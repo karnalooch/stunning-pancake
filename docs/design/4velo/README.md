@@ -8,6 +8,7 @@
 
 | Zadanie | Pliki |
 |---|---|
+| Przeczytaj zatwierdzoną definicję produktu | [Oryginał MASTER STATE v2.19 i pełna specyfikacja 07D](sources/product-definition/) |
 | Sprawdź bieżący punkt i decyzje | [Plan i dziennik](Kontrola_E5/Plan.md) · [Kontrola](Kontrola_E5/Kontrola.md) |
 | Odszukaj wymaganie | [Inwentarz E2 v0.2](Kontrola_E5/4VELO_PRODUCT-07E_E2_INVENTORY_v0.2.md) · [REQ](Kontrola_E5/REQ.csv) · [DS](Kontrola_E5/DS.csv) |
 | Sprawdź przebieg | [Rodziny](Kontrola_E5/Rodziny.csv) · [NAV](Kontrola_E5/NAV.csv) · [FLOW](Kontrola_E5/FLOW.csv) · [Stany](Kontrola_E5/Stany.csv) |
@@ -35,7 +36,7 @@ python tests/check.py http://127.0.0.1:3000/r1/
 2. Pracuj w R1. Porównaj wynik z planem, popraw usterki i powtórz testy na pięciu szerokościach. Zapisz dowody i luki w dzienniku i odpowiednich wierszach CSV.
 3. Pokaż PNG i działającą próbkę. Uwagi dotyczą bieżącego punktu. Zapisz zakres wyraźnej akceptacji przed przejściem dalej. Zmiany wersjonuj w Git wraz z dokumentacją.
 
-A nie przyznaje dostępu i nie wywołuje API. Weryfikacja sprzętowa, pełny MASTER STATE v2.19 i załącznik A pozostają otwarte. E5 i PRODUCT-07E w toku, formalnie 0/20. E6–E8, PRODUCT-07F i 08 wstrzymane. GAP-05F-12 i BL-06 otwarte.
+A nie przyznaje dostępu i nie wywołuje API. [Pełny MASTER STATE v2.19 i załącznik A](sources/product-definition/) są dostępne i zweryfikowane bajtowo. Weryfikacja sprzętowa i kompletność wcześniejszych źródeł nadal pozostają otwarte. Punkt B jest wstrzymany. E5 i PRODUCT-07E w toku, formalnie 0/20. E6–E8, PRODUCT-07F i 08 wstrzymane. GAP-05F-12 i BL-06 otwarte.
 
 ALPINE IVORY jest kierunkiem projektowym następnego interfejsu. Obecny kontrakt aplikacji opisują [Product UX v2](../PRODUCT_UX_V2.md) i [Mobile Visual Composition Architecture](../MOBILE_VISUAL_COMPOSITION_ARCHITECTURE_V1.md). Przeniesienie materiałów nie zmienia działającej aplikacji.
 

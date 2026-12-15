@@ -68,3 +68,10 @@ Zakres — indeks projektu, komplet kontroli E5, działająca próbka A i jej te
 Kontrole — porównanie danych CSV, kompletności źródeł i plików na gałęzi, guardy dokumentacji, próba Chromium z katalogu repo. Bez wdrożenia, PR, usuwania starego interfejsu i zmian kodu aplikacji.
 
 Właściciel rozszerzył zgodę na publikację całego przekazanego projektu, w tym FIG i źródeł. [Historia](../history/) obejmuje 487 plików z manifestu oraz SHA256.txt. Aktywny prototyp R1 z repo przeszedł test Chromium przy 320, 360, 390, 430 i 454 px. Potwierdzono zgodność danych sześciu rejestrów z dostawą A. Bez zmian statusu odbioru. Historyczne polecenia tworzenia ZIP i ograniczenia publikacji tej dostawy zastępuje niniejsza decyzja.
+
+
+### Synchronizacja źródeł produktowych · 2026-12-15 · #423
+
+Dołączono [pełny MASTER STATE v2.19 i samodzielny PRODUCT-07D v0.1](../sources/product-definition/) z zachowaniem bajtów. Suma SHA-256 obu plików zgadza się z zapisami formalnego zamknięcia; pełny załącznik A wyodrębniony według znacznika i reguły separatora z v2.19 jest bajtowo zgodny z osobnym plikiem 07D. Archiwum historyczne i jego manifest pozostawiono bez zmian.
+
+To porządek w źródłach, nie odbiór A ani rozpoczęcie B, nie zamyka też luk dotyczących wcześniejszych etapów. B pozostaje wstrzymany; E5 i PRODUCT-07E bez zmian formalnie 0/20, SOURCE VERIFICATION INCOMPLETE, GAP-05F-12 i BL-06 OPEN. Prototyp R1 A, sześć rejestrów CSV, FIG i `mobile/` niezmienione.

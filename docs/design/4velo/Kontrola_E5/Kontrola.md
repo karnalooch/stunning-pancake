@@ -4,7 +4,7 @@
 
 # 4VELO · Kontrola kompletności po E5.09
 
-Zakres obejmuje E2 v0.2, dokumenty odbioru E3–E4, rejestry i próbki E5.01–09. Brak dowodu oznacza brak w dostarczonym materiale. Pełny MASTER STATE v2.19 i jego załącznik A pozostają niezweryfikowane. Bez audytu aplikacji.
+Zakres obejmuje E2 v0.2, dokumenty odbioru E3–E4, rejestry i próbki E5.01–09. Brak dowodu oznacza brak w dostarczonym materiale. W pierwotnej dostawie pełny MASTER STATE v2.19 i jego załącznik A były niezweryfikowane. Aktualizacja 2026-12-15: [oba oryginały są dostępne i zweryfikowane](../sources/product-definition/). Nie jest to dowód kompletności wcześniejszych źródeł ani audyt aplikacji.
 
 ## Najbliższe decyzje
 
