@@ -152,3 +152,13 @@ Właściciel przyjął prototyp C i zlecił D. Odbiór dotyczy próbki, nie prod
 - [Chromium](../../prototypes/e5-10/r1-d/tests/check.py): D-01–D-06 na 320, 390 i 454 px, klawiatura, fokus, tekst 200%, granica C→D, brak POST i ruchu zewnętrznego. Po zmianie wersji stare zaznaczenie nie przechodzi na aktualny dokument; przy niepotwierdzonym wyniku dostępny jest odczyt statusu zamiast ponownego potwierdzenia. Dopisano częściowe dowody w rejestrach.
 - Po przeglądzie odróżniono wyłączony przycisk od aktywnego kolorem i brakiem cienia, dodano odstęp pod statusem i uproszczono treść wyniku. Ponowiono próbę Chromium.
 - Bez produkcyjnej treści prawnej, sesji, API, trwałej historii zgód i dowodu na fizycznym telefonie lub czytniku. Granica CORE nie otwiera Dzisiaj. A–C, FIG, historia, backend i `mobile/` bez zmian. Formalne bramki bez zmian; D oczekuje na odbiór, E nie rozpoczęto.
+
+### E5.10 R1 D · odbiór właściciela · 2026-12-15
+
+Właściciel przyjął prototyp D i zlecił E. Odbiór dotyczy próbki, nie treści prawnej, trwałego zapisu i formalnych bramek. A–D pozostają niezmienione.
+
+### E5.10 R1 E · plan przed wykonaniem · 2026-12-15
+
+**Zakres i źródła:** karta E, H-P1/H-P11/H-X3, NAV-07D-02, część FLOW-07B-01, REQ-07B-16–18, SC-07B-11/12, EDGE-07B-06, AC-07B-06 oraz [Stany](Stany.csv). Osobna próbka zachowuje wznowienie opcjonalnego przewodnika z A i odróżnia je od przerwanej testowej akceptacji D. Bez powtórnego przechodzenia przewodnika. Wznowienie sprawdzania operacji prowadzi przez potwierdzenie sesji z C. W sesji karty można zachować wyłącznie fikcyjny znacznik przerwania, nie dane konta, zgodę ani wynik. Backend, FIG, archiwum i A–D bez zmian.
+
+**Próby:** E-01 przerwij przewodnik, przeładuj, wznów ten sam temat świadomie; E-02 pomiń przewodnik bez blokowania wejścia do konta; E-03 przerwij próbę D przed odpowiedzią, po przeładowaniu zobacz osobny powrót i brak automatycznego sukcesu lub ponowienia; E-04 kontrola zwraca oczekiwanie albo potwierdzenie tylko bieżącej wersji, bez ponownego wysłania; E-05 po zmianie wersji pokaż aktualny dokument z niezaznaczonym polem; E-06 przy niedostępnej pamięci nie obiecuj wznowienia i nie symuluj wysłania bez znacznika. Chromium na 320/390/454 px, klawiatura i tekst 200%, PNG. Współbieżność realnego API, rewalidacja prawdziwej sesji, urządzenie i czytnik pozostają do sprawdzenia. Po pokazaniu E czekać na decyzję.
