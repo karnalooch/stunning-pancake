@@ -233,3 +233,9 @@ Bieżąca praca projektowa: porównać aktywną próbkę i wcześniejsze makiety
 | OPERATIONS | W bazowej kolumnie NAV pozycje 26–39 nie mają osobnych próbek. | Zacząć od desktopowej ścieżki z jasnym zakresem organizacji, przejściem do programu, obsługą uczestnictwa i wyniku oraz odmową przy braku prawa. Odczytać PRODUCT-07C przed makietą; istniejący panel nie zastępuje nowego projektu. |
 
 **Rekomendowana kolejność projektu, nie zlecenie builda:** najpierw brakujący przebieg od rozpoczęcia jazdy do widocznego wyniku (łączy pierwszy cel zawodnika z RIDE i PERSONAL), równolegle przygotowanie kontraktu zakresu OPERATIONS w dokumentacji. Trwa STOP kompilacji, bez zmian w aplikacji i bez zamykania jakiejkolwiek bramki.
+
+### Karta RIDE→PERSONAL · plan próbki projektowej · 2026-12-15
+
+**Zakres:** z „Dzisiaj” R1 F przez przygotowanie (03), aktywny zapis i pauzę (04–05), zakończenie (06), stan przetworzenia (10), tę samą aktywność w historii i szczegółach (07/09). H-R1–3, H-P2/3, REQ-07B-28–39 i 43–48, FLOW-07B-04–08 i odpowiadające im wiersze z końca jazdy, [Stany](Stany.csv). ALPINE IVORY na postoju oraz licznik wg V04–V17/E5.02: wielkie nieruchome pola, kontrast, bez pixel artu i zadań PERSONAL aż do potwierdzonego końca.
+
+**Sprawdzenie:** R1 dostępne pomiary przed startem i jawne potwierdzenie zamiaru; R2 brak odpowiedzi nie tworzy stanu aktywnego; R3 pauza i wznowienie nie tworzą drugiej sesji; R4 brak GPS/HR różny od zera, bez kwalifikacji live; R5 po zatrzymaniu rozróżnij utrwalenie lokalne, oczekiwanie na synchronizację, przyjęcie i przetworzenie; R6 sprawdzenie stanu wskazuje tę samą aktywność w historii i nie tworzy drugiej. Próba na pięciu szerokościach, z klawiaturą i tekstem 200%. Nie jest to dowód sensorów, synchronizacji, wariantów urządzeń, pełnego Indoor Assurance ani testów telefonu. Bez APK, Gradle, wdrożenia i modyfikacji aplikacji. Inne gałęzie produktu, E5.11 i odbiory formalne pozostają odrębne.
