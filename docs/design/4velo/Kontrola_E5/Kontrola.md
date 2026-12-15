@@ -1,4 +1,4 @@
-**E5.10 R1 A · oczekuje na odbiór właściciela** — [karta i wyniki](Plan.md). Ostatnia kolumna sześciu CSV zawiera dowody częściowe. Poniżej historia. Bez zmiany bramek.
+**E5.10 R1 · A–D odebrane jako próbki, E–F sprawdzone technicznie** — [karty i wyniki](Plan.md). Kolumny rejestrów zawierają dowody częściowe, nie odbiór formalny. Poniżej historia. Bez zmiany bramek.
 
 **Aktualizacja po E5.10** — przed każdym krokiem przeczytaj [plan i dziennik](Plan.md), zapisz zakres, źródła i kryteria sprawdzenia oraz pokaż plan właścicielowi. Po pracy porównaj wynik z planem i zapisz dowody oraz luki. Bieżące zadanie to E5.10 R1 A, powitanie z dwiema drogami dostępu. E5.11 wstrzymane. Poniżej zachowano wcześniejszy stan. **2026-12-15:** [odbiór właściciela A w zakresie MVP](Plan.md#e510-r1-a--odbiór-właściciela--2026-12-15). Odbiór dotyczy próbki, nie pełnych przebiegów, testów sprzętowych ani formalnych bramek. Kolumna dowodów A w rejestrach pozostaje zapisem stanu próbki w momencie prezentacji; aktualna decyzja jest w dzienniku.
 
