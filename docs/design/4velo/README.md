@@ -4,7 +4,7 @@
 
 ![Powitanie, przewodnik i granice rejestracji oraz logowania](../prototypes/e5-10/r1/previews/A.png)
 
-**Po pierwszym uruchomieniu, tylko projekt UI:** [licznik i zapis do historii](../prototypes/e5-10/ride-flow/) · [historia i źródła aktywności](../prototypes/e5-10/activity-flow/) · [desktopowy przebieg programu](../prototypes/e5-operations/). To częściowe próbki do sprawdzenia względem dokumentacji. STOP APK i wdrożeń do odrębnej decyzji.
+**Po pierwszym uruchomieniu, tylko projekt UI:** [licznik i zapis do historii](../prototypes/e5-10/ride-flow/) · [historia i źródła aktywności](../prototypes/e5-10/activity-flow/) · [desktopowy przebieg programu](../prototypes/e5-operations/) · [program od publikacji do wyniku zawodnika](../prototypes/e5-program-bridge/). To częściowe próbki do sprawdzenia względem dokumentacji. STOP APK i wdrożeń do odrębnej decyzji.
 
 ## Od czego zacząć
 

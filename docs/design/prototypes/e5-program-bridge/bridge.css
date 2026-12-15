@@ -1,0 +1,14 @@
+.switcher { display:flex; flex-wrap:wrap; gap:.4rem; padding:.75rem clamp(1rem,3vw,2rem); background:#e9dfd2; border-bottom:1px solid #d5c6b5; }
+.switcher .eyebrow { align-self:center; margin-right:.45rem; }
+.switcher button[aria-pressed=true] { background:#e8cfae; }
+.frame.athlete { display:block; max-width:32rem; background:linear-gradient(#fffaf4,#f7ecdd); box-shadow:0 12px 36px #43331f29; }
+.athlete main { padding:1.55rem 5.5%; }
+.athlete h1 { font-size:clamp(1.7rem,8vw,2.4rem); }
+.athlete .card { margin-top:.85rem; }
+.athlete .group { display:grid; }
+.athlete button { min-height:48px; }
+.athlete .check { display:flex; align-items:flex-start; gap:.65rem; margin:.75rem 0; min-height:48px; padding:.65rem .65rem .25rem; }
+.athlete .check input { flex:none; width:1.3rem; height:1.3rem; margin:.1rem 0 0; accent-color:#785020; }
+.bridge-back { margin-top:.9rem; }
+#bridge [hidden]{display:none}
+@media(max-width:520px){header .eyebrow{font-size:.68rem} .switcher{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.3rem;align-items:center} .switcher button{padding:.4rem;font-size:.81rem} .switcher .eyebrow{font-size:.71rem;margin-right:0}}
