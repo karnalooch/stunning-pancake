@@ -88,3 +88,19 @@ To porządek w źródłach, nie odbiór A ani rozpoczęcie B, nie zamyka też lu
 - W sprawdzonym kodzie produkcyjnym tej gałęzi formularz mobilny żąda nazwy użytkownika, e-maila, hasła i powtórzenia hasła. Payload zawiera jedynie username, email i password; powtórzenie nie trafia do API. Typ współdzielony zawiera opcjonalne tenant_id, ale builder mobilny go nie wysyła, a serwerowy RegisterSerializer nie ma go w polach. Rozdzielić rzeczywistą obowiązkowość e-maila po stronie UI i serwera; nie przenosić automatycznie wymagań starego interfejsu do definicji produktu.
 - Najważniejszy przypadek do planu: serwer tworzy konto (201), ale następujące po nim logowanie lub pobranie profilu nie kończy się powodzeniem. Nie ogłaszać dostępu ani nie wysyłać automatycznie ponownie tworzenia konta. Przewidzieć też nieznany skutek po przerwanym żądaniu, walidację, duplikat, dostępność akcji powrotu oraz brak otwarcia Dzisiaj bez potwierdzonego dostępu.
 - Gdy właściciel odblokuje B: najpierw plan z mapowaniem do REQ-07B-04–06, zwięzłym kontraktem API i osobnym rozpisaniem stanu „konto utworzone, dostęp jeszcze niepotwierdzony”. Dopiero potem ekrany i dowody według bramek E5. Ten odczyt nie jest zmianą reguł ani rozstrzygnięciem błędu technicznego.
+
+#### B · przypadki graniczne i oczekiwane wyniki · 2026-12-15
+
+Reguły pochodzą z REQ-07B-04–06, AC-07B-02 i [rejestru stanów](Stany.csv). Poniższe wyniki to kryteria przyszłej weryfikacji, nie nowa polityka, odbiór ani dowód działania.
+
+| Przypadek | Oczekiwane zachowanie | Co ma wykazać test |
+| --- | --- | --- |
+| B-01 · Serwer potwierdził utworzenie konta, ale logowanie nie powiodło się | Pokaż „Konto utworzone. Nie udało się zalogować.” Zaproponuj „Przejdź do logowania” (C), nie kolejną rejestrację. | Jeden POST rejestracji, brak dostępu do Dzisiaj; akcja przejścia nie ponawia POST. |
+| B-02 · Konto potwierdzone, token otrzymany, ale profilu nie udało się pobrać | Konto pozostaje utworzone, dostęp nadal niepotwierdzony. Nie przechodź do Dzisiaj z samym tokenem. | Po błędzie i po restarcie brak dostępu bez pomyślnie zweryfikowanego profilu. Sprawdź cykl zapisu i czyszczenia sesji, nie tylko tekst komunikatu. |
+| B-03 · Po wysłaniu rejestracji brak odpowiedzi, np. timeout | Pokaż „Nie udało się potwierdzić, czy konto zostało utworzone.” Nie ogłaszaj sukcesu ani odmowy. Daj przejść do logowania, nie ponawiaj rejestracji w tle. | Ten sam wynik UI niezależnie od tego, czy serwer przed zerwaniem zapisał konto. Brak automatycznego drugiego POST. |
+| B-04 · Dwa szybkie kliknięcia podczas rejestracji | Jedna trwająca operacja dla jednego wysłania; stan oczekiwania pozostaje widoczny. | Dwa wejścia zanim przyjdzie odpowiedź → jeden POST; nie uznawać samego przyciemnienia przycisku za dowód. |
+| B-05 · Serwer jednoznacznie odrzucił dane przy walidacji | Pokaż błąd pola, jeśli API go wskazuje, albo bezpieczny komunikat ogólny. Pozwól świadomie poprawić dane i wysłać ponownie. | Brak sukcesu i dostępu; wskazany błąd nie ginie dla czytnika, a korekta jest dostępna. |
+
+**Ślad w kodzie:** [authSession.ts:26–43](../../../../mobile/src/services/authSession.ts#L26-L43) rozdziela utworzenie konta, logowanie i pobranie profilu, a token zapisuje przed pobraniem profilu. [useAuthSession.ts:232–264](../../../../mobile/src/bootstrap/useAuthSession.ts#L232-L264) obejmuje tę sekwencję wspólną obsługą błędu. To wskazuje, gdzie rozdzielić wyniki; nie potwierdza błędu w działającej aplikacji ani jego naprawy. Nie dodajemy pól lub nowej polityki ponawiania po nieznanym wyniku.
+
+**Proces:** dla kolejnych przypadków zapisać źródło, oczekiwane zachowanie i sposób weryfikacji. Jeśli rozwiązanie zmienia zatwierdzoną regułę, oznaczyć je jako decyzję do odbioru, nie jako już obowiązującą. B pozostaje wstrzymany na poziomie prototypu i implementacji. Po odblokowaniu te przypadki wchodzą do planu B; testy wykonawcze są jeszcze niewykonane.
