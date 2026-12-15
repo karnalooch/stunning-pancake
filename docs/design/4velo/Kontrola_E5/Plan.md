@@ -221,3 +221,15 @@ Właściciel skorygował kolejność: najpierw kompletne UI zgodne z dokumentacj
 Uruchomiony przed korektą [bazowy przebieg Android](https://github.com/karnalooch/stunning-pancake/actions/runs/49643289945) zakończył się błędem bez artefaktów przed próbą anulowania. Nie ponawiano go, nie wdrożono aplikacji ani nie zmieniono `mobile/`.
 
 Bieżąca praca projektowa: porównać aktywną próbkę i wcześniejsze makiety ALPINE IVORY z [NAV](NAV.csv), [FLOW](FLOW.csv), [REQ](REQ.csv) i [stanami](Stany.csv). Osobno PERSONAL, RIDE i OPERATIONS. Dla każdej ścieżki odróżnić komplet od zastępnika, samego wejścia lub braku; wpisać brakujący ekran, stan, przejście lub dowód. A–F są próbką pierwszego wejścia, nie dowodem kompletnego UI. Żadnej zmiany zakresu MVP ani odbioru formalnego.
+
+### Porównanie pokrycia UI po E5.10 · odczyt rejestrów · 2026-12-15
+
+[NAV](NAV.csv) ma 39 celów. Historyczna kolumna E5.09: 5 próbek, 5 samych wejść, 3 zastępniki, 26 bez osobnej próbki. Dowody A–F są w osobnych kolumnach i nie są pominięte w ocenie opisowej poniżej. W [FLOW](FLOW.csv) wszystkie 40 wierszy nadal ma status całego przebiegu „Do wykazania”. To brak pełnego dowodu, nie brak wszystkich makiet, i nie oznacza potrzeby robienia 39 osobnych ekranów.
+
+| Obszar | Już pokazane | Następna rzeczywista luka w UI |
+| --- | --- | --- |
+| PERSONAL | A–F: wejście, błędy, warunki, puste lub testowe Dzisiaj. E5.09: układ i mapa EXPLORE. | Aktywności (07–10) potrzebują pełnego widoku listy, dodania, wyniku i przetwarzania; nie tylko fikcyjnego wpisu. Wnętrza COMPETE/COOPERATE/PROGRESS (12/13/15) nadal mają tylko wejścia, a organizacje/konto (16/20) zastępniki. |
+| RIDE | 04/05 mają próbki licznika, pauzy i wybranego problemu z GPS. 03/06 mają wejścia/komunikaty. | Połączyć 03→04/05→06→10→09. Pokazać dostępną jakość pomiaru, start lub powrót do tej samej sesji, pauzę, zakończenie, zapis lokalny vs oczekiwanie na synchronizację oraz działające przejście do szczegółów. Utrzymać czytelny licznik bez dekoracji podczas jazdy. |
+| OPERATIONS | W bazowej kolumnie NAV pozycje 26–39 nie mają osobnych próbek. | Zacząć od desktopowej ścieżki z jasnym zakresem organizacji, przejściem do programu, obsługą uczestnictwa i wyniku oraz odmową przy braku prawa. Odczytać PRODUCT-07C przed makietą; istniejący panel nie zastępuje nowego projektu. |
+
+**Rekomendowana kolejność projektu, nie zlecenie builda:** najpierw brakujący przebieg od rozpoczęcia jazdy do widocznego wyniku (łączy pierwszy cel zawodnika z RIDE i PERSONAL), równolegle przygotowanie kontraktu zakresu OPERATIONS w dokumentacji. Trwa STOP kompilacji, bez zmian w aplikacji i bez zamykania jakiejkolwiek bramki.
