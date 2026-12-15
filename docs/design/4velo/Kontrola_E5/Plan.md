@@ -135,3 +135,13 @@ Właściciel przyjął prototyp B i zlecił C. Odbiór dotyczy próbki i wykazan
 - [Próbka C](../../prototypes/e5-10/r1-c/) zachowuje wygląd A/B. [Logowanie](../../prototypes/e5-10/r1-c/previews/390-login.png), [niepotwierdzona próba](../../prototypes/e5-10/r1-c/previews/390-no-response.png) i [widok resetu](../../prototypes/e5-10/r1-c/previews/390-reset.png). Ścieżka odzyskania jest odrębna, a retest zawiera powrót z B bez przenoszenia danych formularza.
 - [Chromium](../../prototypes/e5-10/r1-c/tests/check.py): C-01–C-06 na 320, 390 i 454 px, próba z niepotwierdzonym profilem, podwójne wysłanie, klawiatura i fokus, formularz przy tekście 200%. Identyczny komunikat resetu dla dwóch fikcyjnych adresów. Brak ruchu poza GET do lokalnego serwera. Stan sesji wygasłej i reset są wyłącznie symulowane.
 - Potwierdzona sesja zatrzymuje się przed D; nie udaje dostępu do aplikacji. Błąd sieci lub profilu jest odrębny od błędnych danych. Przebieg zewnętrzny OAuth, trwałość sesji i danych na prawdziwym urządzeniu, czytnik, API i dostarczanie wiadomości pozostają otwarte. Brak zmian A/B, FIG, historii, backendu i `mobile/`. Formalne bramki bez zmian; C oczekuje na odbiór, D nie rozpoczęto.
+
+### E5.10 R1 C · odbiór właściciela · 2026-12-15
+
+Właściciel przyjął prototyp C i zlecił D. Odbiór dotyczy próbki, nie produkcyjnego logowania, resetu ani formalnych bramek. A–C pozostają niezmienione.
+
+### E5.10 R1 D · plan przed wykonaniem · 2026-12-15
+
+**Zakres i źródła:** karta D, H-P1/H-P11/H-P12, NAV-07D-02 i częściowo 21, FLOW-07B-01, REQ-07B-04–06, 17 i 23, SC-07B-03/04, EDGE-07B-02, [Stany](Stany.csv). Start za potwierdzoną sesją w C; D rozróżnia informację, wymagany dokument z wersją i dobrowolny wybór. Wymagany dokument i cel opcjonalny są jawnie przykładowe, nie stanowią prawa, nowej zgody ani decyzji o tym, gdzie produkcyjnie następuje rejestracja i zapis akceptacji. Próbka nie wchodzi do Dzisiaj; wskazuje granicę CORE tylko po potwierdzeniu aktualnej wymaganej akceptacji. E (przerwana operacja) osobno.
+
+**Próby:** D-01 sam odczyt dokumentu nie akceptuje; D-02 odmowa wymaganych warunków nie kończy kroku, daje powrót bez sugestii usunięcia konta; D-03 brak dobrowolnej zgody nie blokuje granicy CORE, a oba wybory są rozdzielone; D-04 zmiana wersji między wyborem a potwierdzeniem czyści stary wybór i pokazuje aktualny dokument; D-05 przy nieznanym skutku nie ogłaszaj przyjęcia, osobno sprawdź status bez ponownego wysłania; D-06 dwuklik, fokus, klawiatura i tekst 200%, 320/390/454 px. Nie wysyłamy ani nie zapisujemy prawdziwych danych. Sprzęt, czytnik, API i finalna treść prawna poza dowodem. Po pokazaniu D czekamy na odbiór przed E.
