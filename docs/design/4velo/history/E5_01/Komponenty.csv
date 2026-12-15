@@ -1,0 +1,87 @@
+ID;Nazwa E4;W;H;Użycie w 17 widokach i 5 paskach
+C01;PERSONAL / Start;428;87.5;V01
+C02;PERSONAL / COMPETE;108;116;V01
+C03;PERSONAL / COOPERATE;108;116;V01
+C04;PERSONAL / EXPLORE;108;116;V01
+C05;PERSONAL / PROGRESS;108;116;V01
+C06;PERSONAL / Pasek / Dzisiaj;452;150.67;V01, P1
+C07;PERSONAL / Ikona / Dzisiaj · aktywne;32.464;31.007;V01, P1
+C08;PERSONAL / Ikona / Aktywności · zwykłe;49.112;31.007;V01, V02, V03, P1, P3, P4, P5
+C09;PERSONAL / Ikona / Filary · zwykłe;34.961;31.007;V01, P1, P2, P4, P5
+C10;PERSONAL / Ikona / Organizacje · zwykłe;42.661;31.007;V01, V02, V03, P1, P2, P3, P5
+C11;PERSONAL / Ikona / Konto · zwykłe;31.632;31.007;V01, V02, V03, P1, P2, P3, P4
+C12;PERSONAL / Mapa;123;40;V01
+C13;PERSONAL / Karta COMPETE;436;172;V02
+C14;PERSONAL / Karta COOPERATE;436;172;V02
+C15;PERSONAL / Karta EXPLORE;436;172;V02
+C16;PERSONAL / Karta PROGRESS;436;172;V02
+C17;PERSONAL / Pasek / Filary;452;150.67;V02, P3
+C18;PERSONAL / Ikona / Dzisiaj · zwykłe;32.464;31.007;V02, V03, P2, P3, P4, P5
+C19;PERSONAL / Ikona / Filary · aktywne;34.961;31.007;V02, V03, P3
+C20;PERSONAL / Pasek / Filary · EXPLORE;452;150.667;V03
+C21;RIDE / Dzień / Stan zapisu / Zapis trwa;156;44;V04, V05, V07, V08, V10
+C22;RIDE / Dzień / Kontrola / Pauza;215.13;84.13;V04, V05, V07, V08, V10
+C23;RIDE / Dzień / Koniec / Zakończ;215.13;84.13;V04, V05, V06, V07, V08, V09, V10
+C24;RIDE / Dzień / Pokaż licznik / Pokaż licznik;141;26;V04, V05, V06
+C25;RIDE / Dzień / Stan zapisu / Pauza;154;44;V06, V09
+C26;RIDE / Dzień / Kontrola / Wznów;215.13;84.13;V06, V09
+C27;RIDE / Dzień / Pokaż mapę / Pokaż mapę;108;26;V07, V08, V09
+C28;RIDE / Noc / Stan zapisu / Zapis trwa;156;44;V11, V12, V14, V15, V16
+C29;RIDE / Noc / Kontrola / Pauza;215.13;84.13;V11, V12, V14, V15, V16
+C30;RIDE / Noc / Koniec / Zakończ;215.13;84.13;V11, V12, V13, V14, V15, V16, V17
+C31;RIDE / Noc / Pokaż mapę / Pokaż mapę;200;46;V11, V12, V13
+C32;RIDE / Noc / Stan zapisu / Pauza;154;44;V13, V17
+C33;RIDE / Noc / Kontrola / Wznów;215.13;84.13;V13, V17
+C34;RIDE / Noc / Pokaż licznik / Pokaż licznik;141;26;V15, V16, V17
+C35;PERSONAL / Materiał paska;452;150.67;P2, P4, P5
+C36;PERSONAL / Wypukłe pole;94;150.67;P2, P4, P5
+C37;PERSONAL / Pasek / Aktywności;452;150.67;P2
+C38;PERSONAL / Ikona / Aktywności · aktywne;49.112;31.007;P2
+C39;PERSONAL / Pasek / Organizacje;452;150.67;P4
+C40;PERSONAL / Ikona / Organizacje · aktywne;42.661;31.007;P4
+C41;PERSONAL / Pasek / Konto;452;150.67;P5
+C42;PERSONAL / Ikona / Konto · aktywne;31.632;31.007;P5
+C43;PERSONAL / Kolarz · V01;454;302.67;V01
+C44;PERSONAL / Logo · V01;262;60;V01
+C45;PERSONAL / Odznaka · V01;55;55;V01
+C46;PERSONAL / Mapa miejsc · V03;414;436;V03
+C47;PERSONAL / Partner · V03;23.56;27.9;V03
+C48;PERSONAL / Zadanie · V03;23.56;27.9;V03
+C49;PERSONAL / Miejsce · V03;23.56;27.903;V03
+C50;PERSONAL / Kategoria · V03;38;45;V03
+C51;Dzień / Mapa jazdy · V04;414;236;V04, V06
+C52;Dzień / Pole Dystans · V04;126;93;V04, V06, V07, V09
+C53;Dzień / Pole Czas jazdy · V04;188;92;V04, V06, V07, V09, V10
+C54;Dzień / Pole Śr. prędkość · V04;154;93;V04, V06, V07, V09
+C55;Dzień / Pole Tętno · V04;197;91;V04, V07
+C56;Dzień / Mapa jazdy · V05;414;236;V05
+C57;Dzień / Pole Dystans · V05;135;118;V05, V08
+C58;Dzień / Pole Czas jazdy · V05;188;92;V05, V08
+C59;Dzień / Pole Śr. prędkość · V05;154;118;V05, V08
+C60;Dzień / Pole Tętno · V05;197;118;V05, V08
+C61;Dzień / Pole Tętno · V06;197;91;V06, V09
+C62;Dzień / Prędkość · V07;426;246;V07
+C63;Dzień / Prędkość · V08;426;246;V08
+C64;Dzień / Prędkość · V09;426;246;V09
+C65;Dzień / Prędkość · V10;426;246;V10
+C66;Dzień / Pole Dystans · V10;126;118;V10
+C67;Dzień / Pole Śr. prędkość · V10;154;118;V10
+C68;Dzień / Pole Tętno · V10;197;91;V10
+C69;Noc / Prędkość · V11;426;246;V11
+C70;Noc / Pole Dystans · V11;126;93;V11, V13, V15, V17
+C71;Noc / Pole Czas jazdy · V11;188;92;V11, V13, V14, V15, V17
+C72;Noc / Pole Śr. prędkość · V11;154;93;V11, V13, V15, V17
+C73;Noc / Pole Tętno · V11;197;91;V11, V15
+C74;Noc / Prędkość · V12;426;246;V12
+C75;Noc / Pole Dystans · V12;135;118;V12, V16
+C76;Noc / Pole Czas jazdy · V12;188;92;V12, V16
+C77;Noc / Pole Śr. prędkość · V12;154;118;V12, V16
+C78;Noc / Pole Tętno · V12;197;118;V12, V16
+C79;Noc / Prędkość · V13;426;246;V13
+C80;Noc / Pole Tętno · V13;197;91;V13, V17
+C81;Noc / Prędkość · V14;426;246;V14
+C82;Noc / Pole Dystans · V14;126;118;V14
+C83;Noc / Pole Śr. prędkość · V14;154;118;V14
+C84;Noc / Pole Tętno · V14;197;91;V14
+C85;Noc / Mapa jazdy · V15;414;236;V15, V17
+C86;Noc / Mapa jazdy · V16;414;236;V16

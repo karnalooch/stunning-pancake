@@ -1,0 +1,13 @@
+Kontynuuj 4VELO w języku polskim z załączonego 4VELO_START_E510_R1.zip. Rozpakuj pakiet i zacznij od START_4VELO.md. Bieżący punkt to E5.10 R1 A — powitanie z dwiema drogami dostępu. E5.10 to niepełna próbka, E5.11 pozostaje wstrzymane.
+
+Pracuj samodzielnie po jednym punkcie. Przy każdym punkcie, również po uwagach, zachowaj kolejność.
+
+1. Dokładnie sprawdź dokumentację. Przeczytaj 4VELO/docs/Kontrola_E5/Plan.md, Kontrola.md, odpowiednie fragmenty inwentarza E2, sześć rejestrów CSV, wcześniejsze decyzje, referencję ALPINE IVORY, ASSEMBLY 03.6 oraz 4VELO/README.md. Porównaj z prototypem i wskazaną dokumentacją mobilną i API. Wskaż identyfikatory wymagań, zależności, sprzeczności i braki. Brak pełnego MASTER STATE v2.19 i jego załącznika A pozostaje otwarty. Nie zgaduj pól, zgód, metod dostępu ani znaczenia tenant_id.
+2. Zapisz kartę kroku w Plan.md i pokaż mi plan przed tworzeniem ekranów. Określ cel, wejścia i wyjścia, stany, zakres wyłączony, źródła i kryteria odbioru. Po przedstawieniu planu wykonaj go samodzielnie.
+3. Stwórz gotowe ekrany i działającą próbkę interakcji. Zachowaj ALPINE IVORY, pixel art, typografię, własne kontrolki, Mapę na dolnej belce w PERSONAL, obsługę obu dłoni, opcjonalną haptykę i redukcję ruchu. Zachowaj poprzednią wersję.
+4. Przeprowadź własną krytyczną analizę ekranów i przejść. Sprawdź zgodność z każdym kryterium, czytelność, hierarchię, odstępy, rozmiary, zasięg kciuka, dostępność, klawiaturę, fokus i warianty 320/360/390/430/454 px. Popraw wykryte usterki i powtórz testy. Oddziel symulację od działania produktu i testy przeglądarkowe od sprzętowych.
+5. Pokaż mi PNG bezpośrednio w rozmowie, udostępnij działający podgląd i ZIP offline. Podaj wyniki, ograniczenia i rekomendację. Uzupełnij dziennik i rejestry dowodami. Zatrzymaj się na moim odbiorze. Dopiero po mojej wyraźnej akceptacji zapisz jej zakres i zacznij następny punkt od dokumentacji i planu. Uwagi oznaczają poprawkę i ponowny odbiór tego samego punktu. Nie uznawaj ciszy za zgodę.
+
+W A pokaż od razu „Utwórz konto” i „Mam już konto”, opcjonalny przewodnik, pominięcie, przerwanie, powrót oraz dostęp do pomocy i praw. Sprawdź obie drogi do granicy B i C. Oznacz granice prototypu. Bez automatycznego sukcesu po 1,5 s i bez przyznawania dostępu po pominięciu przewodnika. Formularze B i C dopiero po osobnych odbiorach poprzednich punktów.
+
+Zachowaj wszystkie wcześniejsze bramki. Publiczna baza E5.10 to karnalooch/stunning-pancake, design/423-first-run, f2e443b, docs/design/prototypes/e5-10, Issue #423. Nie publikuj wewnętrznych materiałów ani FIG. Bez zmian aplikacji, PR i wdrożenia. Zacznij teraz od sprawdzenia źródeł i planu A.

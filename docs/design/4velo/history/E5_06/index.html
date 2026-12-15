@@ -1,0 +1,18 @@
+<!doctype html><html lang="pl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>4VELO · E5.06</title>
+<style>
+@font-face{font-family:IS;src:url(assets/InstrumentSans.ttf)}*{box-sizing:border-box}body{margin:0;background:#eee6db;color:#171d21;font:16px IS,sans-serif}
+nav,main{display:flex;justify-content:center;align-items:center;gap:14px;flex-wrap:wrap;padding:16px}nav{background:#fffbf6}button,select{font:inherit;color:inherit;background:#f8eedf;border:1px solid #baaa95;min-height:48px;border-radius:14px;padding:8px 14px;cursor:pointer}button[aria-pressed=true]{background:#244153;color:white}main{width:max-content;margin:auto;align-items:start;gap:22px}figure{margin:0}figcaption{text-align:center;letter-spacing:.4px;margin-bottom:12px}section{position:relative}img{display:block;border-radius:24px}i{display:none;position:absolute;box-shadow:0 0 0 2px #fffbf6,0 0 0 5px #073e61;border-radius:14px}.focus i{display:block}
+@media(max-width:850px){main{flex-direction:column-reverse;padding:12px 0}nav{gap:6px;padding:8px}img{border-radius:0}}
+</style>
+<nav>4VELO　/　Dzisiaj<select id="widthChoice" aria-label="Szerokość"><option>320</option><option>360</option><option>390</option></select><button id="toggle" aria-pressed="false">Fokus COOPERATE</button></nav>
+<main id="board"></main>
+<script>
+function render(){
+let w=+widthChoice.value
+board.innerHTML=[1,0].map(old=>{
+let [x,y,a,b]=w===390?[110,old?627:635,82,87]:[w/2+(old?4:5),w===320?(old?457:445):(old?538:528),w/2-(old?18:19),w===360?52:(old?48:50)]
+return '<figure><figcaption>'+(old?'Przed · '+(w===390?'E5.03':'E5.04'):'Po · E5.06')+'　/　'+w+' px</figcaption><section><img src="assets/'+(old?'b':'')+w+'.png" alt="Dzisiaj '+(old?'przed':'po')+'"><i style="left:'+x+'px;top:'+y+'px;width:'+a+'px;height:'+b+'px"></i></section></figure>'
+}).join('')
+}
+widthChoice.onchange=render;toggle.onclick=()=>toggle.setAttribute('aria-pressed',board.classList.toggle('focus'));render()
+</script></html>

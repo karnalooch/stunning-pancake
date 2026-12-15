@@ -1,0 +1,96 @@
+﻿E4;Nazwa;Obszar;Stan;Źródło wyglądu;Szerokość celu;Wysokość celu;Render;Decyzja
+C01;Rozpocznij jazdę;PERSONAL;Spoczynek;E5.02;410;72;C01-0.png;Zatwierdzono
+C01;Rozpocznij jazdę;PERSONAL;Nacisk;E5.02;410;72;C01-1.png;Zatwierdzono
+C01;Rozpocznij jazdę;PERSONAL;Fokus;E5.02;410;72;C01-2.png;Zatwierdzono
+C01;Rozpocznij jazdę;PERSONAL;Niedostępny;E5.02;410;72;C01-3.png;Zatwierdzono
+C12;Mapa;PERSONAL;Spoczynek;E5.02;123;48;C12-0.png;Zatwierdzono
+C12;Mapa;PERSONAL;Nacisk;E5.02;123;48;C12-1.png;Zatwierdzono
+C12;Mapa;PERSONAL;Fokus;E5.02;123;48;C12-2.png;Zatwierdzono
+C12;Mapa;PERSONAL;Niedostępny;E5.02;123;48;C12-3.png;Zatwierdzono
+C02;COMPETE;PERSONAL;Spoczynek;E5.02;100;106;C02-0.png;Zatwierdzono
+C02;COMPETE;PERSONAL;Nacisk;E5.02;100;106;C02-1.png;Zatwierdzono
+C02;COMPETE;PERSONAL;Fokus;E5.02;100;106;C02-2.png;Zatwierdzono
+C02;COMPETE;PERSONAL;Niedostępny;E5.02;100;106;C02-3.png;Zatwierdzono
+C03;COOPERATE;PERSONAL;Spoczynek;E5.02;100;106;C03-0.png;Zatwierdzono
+C03;COOPERATE;PERSONAL;Nacisk;E5.02;100;106;C03-1.png;Zatwierdzono
+C03;COOPERATE;PERSONAL;Fokus;E5.02;100;106;C03-2.png;Zatwierdzono
+C03;COOPERATE;PERSONAL;Niedostępny;E5.02;100;106;C03-3.png;Zatwierdzono
+C04;EXPLORE;PERSONAL;Spoczynek;E5.02;100;106;C04-0.png;Zatwierdzono
+C04;EXPLORE;PERSONAL;Nacisk;E5.02;100;106;C04-1.png;Zatwierdzono
+C04;EXPLORE;PERSONAL;Fokus;E5.02;100;106;C04-2.png;Zatwierdzono
+C04;EXPLORE;PERSONAL;Niedostępny;E5.02;100;106;C04-3.png;Zatwierdzono
+C05;PROGRESS;PERSONAL;Spoczynek;E5.02;100;106;C05-0.png;Zatwierdzono
+C05;PROGRESS;PERSONAL;Nacisk;E5.02;100;106;C05-1.png;Zatwierdzono
+C05;PROGRESS;PERSONAL;Fokus;E5.02;100;106;C05-2.png;Zatwierdzono
+C05;PROGRESS;PERSONAL;Niedostępny;E5.02;100;106;C05-3.png;Zatwierdzono
+C13;Karta COMPETE;PERSONAL;Spoczynek;E5.02;428;162;C13-0.png;Zatwierdzono
+C13;Karta COMPETE;PERSONAL;Nacisk;E5.02;428;162;C13-1.png;Zatwierdzono
+C13;Karta COMPETE;PERSONAL;Fokus;E5.02;428;162;C13-2.png;Zatwierdzono
+C13;Karta COMPETE;PERSONAL;Niedostępny;E5.02;428;162;C13-3.png;Zatwierdzono
+C14;Karta COOPERATE;PERSONAL;Spoczynek;E5.02;428;162;C14-0.png;Zatwierdzono
+C14;Karta COOPERATE;PERSONAL;Nacisk;E5.02;428;162;C14-1.png;Zatwierdzono
+C14;Karta COOPERATE;PERSONAL;Fokus;E5.02;428;162;C14-2.png;Zatwierdzono
+C14;Karta COOPERATE;PERSONAL;Niedostępny;E5.02;428;162;C14-3.png;Zatwierdzono
+C15;Karta EXPLORE;PERSONAL;Spoczynek;E5.02;428;162;C15-0.png;Zatwierdzono
+C15;Karta EXPLORE;PERSONAL;Nacisk;E5.02;428;162;C15-1.png;Zatwierdzono
+C15;Karta EXPLORE;PERSONAL;Fokus;E5.02;428;162;C15-2.png;Zatwierdzono
+C15;Karta EXPLORE;PERSONAL;Niedostępny;E5.02;428;162;C15-3.png;Zatwierdzono
+C16;Karta PROGRESS;PERSONAL;Spoczynek;E5.02;428;162;C16-0.png;Zatwierdzono
+C16;Karta PROGRESS;PERSONAL;Nacisk;E5.02;428;162;C16-1.png;Zatwierdzono
+C16;Karta PROGRESS;PERSONAL;Fokus;E5.02;428;162;C16-2.png;Zatwierdzono
+C16;Karta PROGRESS;PERSONAL;Niedostępny;E5.02;428;162;C16-3.png;Zatwierdzono
+C22;Pauza;RIDE dzień;Spoczynek;E5.02;205;74;C22-0.png;Zatwierdzono
+C22;Pauza;RIDE dzień;Nacisk;E5.02;205;74;C22-1.png;Zatwierdzono
+C22;Pauza;RIDE dzień;Fokus;E5.02;205;74;C22-2.png;Zatwierdzono
+C22;Pauza;RIDE dzień;Niedostępny;E5.02;205;74;C22-3.png;Zatwierdzono
+C26;Wznów;RIDE dzień;Spoczynek;E5.02;205;74;C26-0.png;Zatwierdzono
+C26;Wznów;RIDE dzień;Nacisk;E5.02;205;74;C26-1.png;Zatwierdzono
+C26;Wznów;RIDE dzień;Fokus;E5.02;205;74;C26-2.png;Zatwierdzono
+C26;Wznów;RIDE dzień;Niedostępny;E5.02;205;74;C26-3.png;Zatwierdzono
+C23;Zakończ;RIDE dzień;Spoczynek;E5.02;205;74;C23-0.png;Zatwierdzono
+C23;Zakończ;RIDE dzień;Nacisk;E5.02;205;74;C23-1.png;Zatwierdzono
+C23;Zakończ;RIDE dzień;Fokus;E5.02;205;74;C23-2.png;Zatwierdzono
+C23;Zakończ;RIDE dzień;Niedostępny;E5.02;205;74;C23-3.png;Zatwierdzono
+C24;Pokaż licznik;RIDE dzień;Spoczynek;E5.02 R1;176;48;C24-0.png;Zatwierdzono
+C24;Pokaż licznik;RIDE dzień;Nacisk;E5.02 R1;176;48;C24-1.png;Zatwierdzono
+C24;Pokaż licznik;RIDE dzień;Fokus;E5.02 R1;176;48;C24-2.png;Zatwierdzono
+C24;Pokaż licznik;RIDE dzień;Niedostępny;E5.02 R1;176;48;C24-3.png;Zatwierdzono
+C27;Pokaż mapę;RIDE dzień;Spoczynek;E5.02 R1;176;48;C27-0.png;Zatwierdzono
+C27;Pokaż mapę;RIDE dzień;Nacisk;E5.02 R1;176;48;C27-1.png;Zatwierdzono
+C27;Pokaż mapę;RIDE dzień;Fokus;E5.02 R1;176;48;C27-2.png;Zatwierdzono
+C27;Pokaż mapę;RIDE dzień;Niedostępny;E5.02 R1;176;48;C27-3.png;Zatwierdzono
+C29;Pauza;RIDE noc;Spoczynek;E5.02;205;74;C29-0.png;Zatwierdzono
+C29;Pauza;RIDE noc;Nacisk;E5.02;205;74;C29-1.png;Zatwierdzono
+C29;Pauza;RIDE noc;Fokus;E5.02;205;74;C29-2.png;Zatwierdzono
+C29;Pauza;RIDE noc;Niedostępny;E5.02;205;74;C29-3.png;Zatwierdzono
+C33;Wznów;RIDE noc;Spoczynek;E5.02;205;74;C33-0.png;Zatwierdzono
+C33;Wznów;RIDE noc;Nacisk;E5.02;205;74;C33-1.png;Zatwierdzono
+C33;Wznów;RIDE noc;Fokus;E5.02;205;74;C33-2.png;Zatwierdzono
+C33;Wznów;RIDE noc;Niedostępny;E5.02;205;74;C33-3.png;Zatwierdzono
+C30;Zakończ;RIDE noc;Spoczynek;E5.02;205;74;C30-0.png;Zatwierdzono
+C30;Zakończ;RIDE noc;Nacisk;E5.02;205;74;C30-1.png;Zatwierdzono
+C30;Zakończ;RIDE noc;Fokus;E5.02;205;74;C30-2.png;Zatwierdzono
+C30;Zakończ;RIDE noc;Niedostępny;E5.02;205;74;C30-3.png;Zatwierdzono
+C34;Pokaż licznik;RIDE noc;Spoczynek;E5.02 R1;176;48;C34-0.png;Zatwierdzono
+C34;Pokaż licznik;RIDE noc;Nacisk;E5.02 R1;176;48;C34-1.png;Zatwierdzono
+C34;Pokaż licznik;RIDE noc;Fokus;E5.02 R1;176;48;C34-2.png;Zatwierdzono
+C34;Pokaż licznik;RIDE noc;Niedostępny;E5.02 R1;176;48;C34-3.png;Zatwierdzono
+C31;Pokaż mapę;RIDE noc;Spoczynek;E5.02 R1;176;48;C31-0.png;Zatwierdzono
+C31;Pokaż mapę;RIDE noc;Nacisk;E5.02 R1;176;48;C31-1.png;Zatwierdzono
+C31;Pokaż mapę;RIDE noc;Fokus;E5.02 R1;176;48;C31-2.png;Zatwierdzono
+C31;Pokaż mapę;RIDE noc;Niedostępny;E5.02 R1;176;48;C31-3.png;Zatwierdzono
+C06;Dzisiaj;Nawigacja;Wybrano;E5.02;84;82;C06-0.png;Zatwierdzono
+C06;Dzisiaj;Nawigacja;Nacisk;E5.02;84;82;C06-1.png;Zatwierdzono
+C06;Dzisiaj;Nawigacja;Fokus;E5.02;84;82;C06-2.png;Zatwierdzono
+C37;Aktywności;Nawigacja;Wybrano;E5.02;84;82;C37-0.png;Zatwierdzono
+C37;Aktywności;Nawigacja;Nacisk;E5.02;84;82;C37-1.png;Zatwierdzono
+C37;Aktywności;Nawigacja;Fokus;E5.02;84;82;C37-2.png;Zatwierdzono
+C17;Filary;Nawigacja;Wybrano;E5.02;84;82;C17-0.png;Zatwierdzono
+C17;Filary;Nawigacja;Nacisk;E5.02;84;82;C17-1.png;Zatwierdzono
+C17;Filary;Nawigacja;Fokus;E5.02;84;82;C17-2.png;Zatwierdzono
+C39;Organizacje;Nawigacja;Wybrano;E5.02;84;82;C39-0.png;Zatwierdzono
+C39;Organizacje;Nawigacja;Nacisk;E5.02;84;82;C39-1.png;Zatwierdzono
+C39;Organizacje;Nawigacja;Fokus;E5.02;84;82;C39-2.png;Zatwierdzono
+C41;Konto;Nawigacja;Wybrano;E5.02;84;82;C41-0.png;Zatwierdzono
+C41;Konto;Nawigacja;Nacisk;E5.02;84;82;C41-1.png;Zatwierdzono
+C41;Konto;Nawigacja;Fokus;E5.02;84;82;C41-2.png;Zatwierdzono

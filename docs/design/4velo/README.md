@@ -38,3 +38,19 @@ python tests/check.py http://127.0.0.1:3000/r1/
 A nie przyznaje dostępu i nie wywołuje API. Weryfikacja sprzętowa, pełny MASTER STATE v2.19 i załącznik A pozostają otwarte. E5 i PRODUCT-07E w toku, formalnie 0/20. E6–E8, PRODUCT-07F i 08 wstrzymane. GAP-05F-12 i BL-06 otwarte.
 
 ALPINE IVORY jest kierunkiem projektowym następnego interfejsu. Obecny kontrakt aplikacji opisują [Product UX v2](../PRODUCT_UX_V2.md) i [Mobile Visual Composition Architecture](../MOBILE_VISUAL_COMPOSITION_ARCHITECTURE_V1.md). Przeniesienie materiałów nie zmienia działającej aplikacji.
+
+## Historia projektu
+
+W katalogu history znajdują się materiały wcześniejszych etapów. Zachowujemy historyczne instrukcje, oceny i ścieżki w pierwotnej postaci. Aktualne decyzje zapisujemy wyłącznie w [dzienniku](Kontrola_E5/Plan.md) i rejestrach powyżej.
+
+| Etap | Materiały |
+|---|---|
+| E5.01–02 | [Fundamenty i tokeny](history/E5_01/) · [Odbiór E5.02 R1](history/E5_02_APPROVED/) |
+| E5.03–04 | [Przegląd ekranów](history/E5_03/) · [Układ filarów](history/E5_04/) |
+| E5.05–07 | [Stany](history/E5_05/) · [Proporcje](history/E5_06/) · [Mapa](history/E5_07/) |
+| E5.08–09 | [Obsługa obiema dłońmi](history/E5_08/) · [Kierunek XL](history/E5_09/) |
+| E5.10 | [Pierwsza próbka i historyczne rejestry](history/4VELO/) |
+| Edytowalne FIG | [E5.10](history/4VELO/design/4VELO_E5_10.fig) · [E5.08](history/E5_08/4VELO_E5_08.fig) |
+| Wzorce i decyzje | [ALPINE IVORY](history/source/Zrodla/4VELO_ALPINE_IVORY_FROZEN_REFERENCE.png) · [ASSEMBLY 03.6](history/source/assembly/4VELO_E3_03_6.png) · [Odbiór E3](history/source/4VELO_E3_CHECKPOINT_APPROVED_2026-12-14.md) |
+
+FIG E5.10 jest bazą sprzed R1. Aktualny ekran A znajduje się w HTML. Całe history pochodzi z pakietu 4f70831. Aby sprawdzić jego zgodność, wykonaj w tym katalogu projektu `(cd history && sha256sum -c SHA256.txt)`. Zmiany wprowadzaj poza history, żeby zachować oryginalne sumy kontrolne.

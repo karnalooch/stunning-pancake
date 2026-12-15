@@ -1,0 +1,403 @@
+Widok;Tekst;Krój;Rozmiar;Waga;Kolor;X w rodzicu;Y w rodzicu;W;H
+V01;10:24;Instrument Sans;20;700;#171D21;36;19;60;28
+V01;Gotowy;Instrument Sans;44;700;#171D21;26;160;159;62
+V01;na jazdę?;Instrument Sans;44;700;#171D21;26;206;238;62
+V01;Trenuj, odkrywaj i jedź;Instrument Sans;16;400;#181C21;27;295;221;23
+V01;razem z innymi.;Instrument Sans;16;400;#181C21;27;315;144;23
+V01;Rozpocznij jazdę;Instrument Sans;27;700;#41321D;80.5;18.5;260;38
+V01;Twoja aktywność;Instrument Sans;28;700;#171D21;25;517;252;40
+V01;Ostatnie 7 dni;Instrument Sans;16;400;#1D1B19;310;529;135;23
+V01;Dystans;Instrument Sans;17;400;#171A1C;95;579;72;24
+V01;Przewyższenie;Instrument Sans;17;400;#171A1C;298;579;133;24
+V01;186 km;Instrument Sans;34;700;#171D21;52;604;123;48
+V01;+2 180 m;Instrument Sans;34;700;#171D21;264;604;164;48
+V01;Cztery filary 4VELO;Instrument Sans;27;700;#171D21;25;673;308;38
+V01;COMPETE;Instrument Sans;15;700;#171C1E;22.5;60;63;21
+V01;COOPERATE;Instrument Sans;13.25;700;#171C1E;6;61;96;20
+V01;EXPLORE;Instrument Sans;15;700;#171C1E;22.5;60;63;21
+V01;PROGRESS;Instrument Sans;15;700;#171C1E;18;60;72;21
+V01;Dzisiaj;Instrument Sans;13.9;600;#171717;1.75;38.5;97.5;18
+V01;Aktywności;Instrument Sans;13.35;500;#181818;1.25;40;84.5;18
+V01;Filary;Instrument Sans;14;500;#181818;0.5;40;83;18
+V01;Organizacje;Instrument Sans;13.9;500;#181818;1.25;40;86.5;18
+V01;Konto;Instrument Sans;14;500;#181818;0.75;40;88.5;18
+V01;Mapa;Instrument Sans;18;700;#49351E;50;9;44;26
+V02;10:24;Instrument Sans;20;700;#171D21;36;19;60;28
+V02;Cztery filary 4VELO;Instrument Sans;34;700;#171D21;26;75;388;48
+V02;Rywalizacja, współpraca, odkrywanie i rozwój.;Instrument Sans;17;400;#202223;27;122;459;24
+V02;COMPETE;Instrument Sans;25;700;#171D21;27;54;105;35
+V02;Rywalizuj;Instrument Sans;17;400;#171C1E;28;86;92;24
+V02;w wyzwaniach;Instrument Sans;17;400;#171C1E;28;105;123;24
+V02;i rankingach;Instrument Sans;17;400;#171C1E;28;124;123;24
+V02;COOPERATE;Instrument Sans;23.5;700;#171D21;27;54;155;35
+V02;Działaj razem;Instrument Sans;17;400;#171C1E;28;86;133;24
+V02;w drużynach;Instrument Sans;17;400;#171C1E;28;105;113;24
+V02;i inicjatywach;Instrument Sans;17;400;#171C1E;28;124;143;24
+V02;EXPLORE;Instrument Sans;25;700;#171D21;27;54;105;35
+V02;Odkrywaj;Instrument Sans;17;400;#171C1E;28;86;82;24
+V02;nowe trasy;Instrument Sans;17;400;#171C1E;28;105;102;24
+V02;i miejsca;Instrument Sans;17;400;#171C1E;28;124;92;24
+V02;PROGRESS;Instrument Sans;25;700;#171D21;27;54;120;35
+V02;Rozwijaj formę;Instrument Sans;17;400;#171C1E;28;86;143;24
+V02;i śledź swoje;Instrument Sans;17;400;#171C1E;28;105;133;24
+V02;postępy;Instrument Sans;17;400;#171C1E;28;124;72;24
+V02;Dzisiaj;Instrument Sans;13.9;500;#181818;1.75;38.5;97.5;18
+V02;Aktywności;Instrument Sans;13.35;500;#181818;1.25;40;84.5;18
+V02;Filary;Instrument Sans;14;600;#171717;0.5;40;83;18
+V02;Organizacje;Instrument Sans;13.9;500;#181818;1.25;40;86.5;18
+V02;Konto;Instrument Sans;14;500;#181818;0.75;40;88.5;18
+V03;10:24;Instrument Sans;20;700;#171D21;36;19;60;28
+V03;Mapa;Instrument Sans;32;700;#171D21;72;78;77;45
+V03;EXPLORE;Instrument Sans;16;700;#956020;359;89;68;23
+V03;Jezioro;Instrument Sans;13;400;#265E70;20;31;55;19
+V03;Przełęcz;Instrument Sans;13;400;#405B3B;318;26;63;19
+V03;Las;Instrument Sans;14;400;#48603E;34;250;26;20
+V03;Rynek;Instrument Sans;14;400;#695A48;256;350;42;20
+V03;Partner;Instrument Sans;16;400;#26221A;59;604;68;23
+V03;Zadanie;Instrument Sans;16;400;#26221A;196;604;68;23
+V03;Miejsce;Instrument Sans;16;400;#26221A;333;604;68;23
+V03;Partner;Instrument Sans;17;700;#984020;92;685;72;24
+V03;Kawiarnia nad jeziorem;Instrument Sans;25;700;#171D21;42;725;330;35
+V03;Przystanek przy przystani.;Instrument Sans;17;400;#463D34;42;766;266;24
+V03;Dzisiaj;Instrument Sans;13.9;500;#181818;1.75;38.5;97.5;18
+V03;Aktywności;Instrument Sans;13.35;500;#181818;1.25;40;84.5;18
+V03;Filary;Instrument Sans;14;600;#171717;0.5;40;83;18
+V03;Organizacje;Instrument Sans;13.9;500;#181818;1.25;40;86.5;18
+V03;Konto;Instrument Sans;14;500;#181818;0.75;40;88.5;18
+V04;10:24;Instrument Sans;20;700;#171D21;36;19;60;28
+V04;Jazda;Instrument Sans;34;700;#181C20;27;80;102;48
+V04;Zapis trwa;Instrument Sans;19;700;#43591F;42;10;114;27
+V04;Jezioro;Instrument Sans;13;400;#265E70;20;31;55;19
+V04;Przełęcz;Instrument Sans;13;400;#405B3B;318;26;63;19
+V04;31,4;Instrument Sans;64;700;#171D21;28;398;154;90
+V04;km/h;Instrument Sans;24;700;#171D21;170;436;58;34
+V04;Prędkość;Instrument Sans;18;400;#504635;333;435;87;26
+V04;Dystans;Instrument Sans;19;400;#494239;0;0;80;27
+V04;19,6;Instrument Sans;42;700;#181C20;0;34;101;59
+V04;km;Instrument Sans;23;400;#181C20;98;51;28;33
+V04;Czas jazdy;Instrument Sans;19;400;#494239;0;0;114;27
+V04;00:42:18;Instrument Sans;39;700;#181C20;0;37;188;55
+V04;Śr. prędkość;Instrument Sans;19;400;#494239;0;0;137;27
+V04;27,8;Instrument Sans;42;700;#181C20;0;34;101;59
+V04;km/h;Instrument Sans;23;400;#181C20;98;51;56;33
+V04;Tętno;Instrument Sans;19;400;#494239;9;0;57;27
+V04;146;Instrument Sans;36;700;#181C20;42;40;65;51
+V04;ud./min;Instrument Sans;17;400;#181C20;113;57;72;24
+V04;Pauza;Instrument Sans;25.56;700;#47351E;72.42;20.235;77;36
+V04;Zakończ;Instrument Sans;25.56;700;#832F12;68.16;20.235;108;36
+V04;Pokaż licznik;Instrument Sans;18;700;#574025;0;0;141;26
+V05;10:24;Instrument Sans;20;700;#171D21;36;19;60;28
+V05;Jazda;Instrument Sans;34;700;#181C20;27;80;102;48
+V05;Zapis trwa;Instrument Sans;19;700;#43591F;42;10;114;27
+V05;Jezioro;Instrument Sans;13;400;#265E70;20;31;55;19
+V05;Przełęcz;Instrument Sans;13;400;#405B3B;318;26;63;19
+V05;—;Instrument Sans;64;700;#171D21;28;398;39;90
+V05;km/h;Instrument Sans;24;700;#171D21;170;436;58;34
+V05;Brak sygnału GPS;Instrument Sans;18;400;#814009;247;435;173;26
+V05;Dystans;Instrument Sans;19;400;#494239;0;0;80;27
+V05;19,6;Instrument Sans;42;700;#494239;0;34;101;59
+V05;km;Instrument Sans;23;400;#181C20;98;51;28;33
+V05;Ostatni odczyt;Instrument Sans;16;400;#814009;0;95;135;23
+V05;Czas jazdy;Instrument Sans;19;400;#494239;0;0;114;27
+V05;00:42:36;Instrument Sans;39;700;#181C20;0;37;188;55
+V05;Śr. prędkość;Instrument Sans;19;400;#494239;0;0;137;27
+V05;27,8;Instrument Sans;42;700;#494239;0;34;101;59
+V05;km/h;Instrument Sans;23;400;#181C20;98;51;56;33
+V05;Ostatni odczyt;Instrument Sans;16;400;#814009;0;95;135;23
+V05;Tętno;Instrument Sans;19;400;#494239;9;0;57;27
+V05;—;Instrument Sans;36;700;#181C20;42;40;22;51
+V05;ud./min;Instrument Sans;17;400;#181C20;113;57;72;24
+V05;Brak pomiaru;Instrument Sans;16;400;#494239;9;95;116;23
+V05;Pauza;Instrument Sans;25.56;700;#47351E;72.42;20.235;77;36
+V05;Zakończ;Instrument Sans;25.56;700;#832F12;68.16;20.235;108;36
+V05;Pokaż licznik;Instrument Sans;18;700;#574025;0;0;141;26
+V06;10:24;Instrument Sans;20;700;#171D21;36;19;60;28
+V06;Jazda;Instrument Sans;34;700;#181C20;27;80;102;48
+V06;Pauza;Instrument Sans;19;700;#814009;54;10;57;27
+V06;Jezioro;Instrument Sans;13;400;#265E70;20;31;55;19
+V06;Przełęcz;Instrument Sans;13;400;#405B3B;318;26;63;19
+V06;0,0;Instrument Sans;64;700;#171D21;28;398;116;90
+V06;km/h;Instrument Sans;24;700;#171D21;170;436;58;34
+V06;Prędkość;Instrument Sans;18;400;#504635;333;435;87;26
+V06;Dystans;Instrument Sans;19;400;#494239;0;0;80;27
+V06;19,6;Instrument Sans;42;700;#181C20;0;34;101;59
+V06;km;Instrument Sans;23;400;#181C20;98;51;28;33
+V06;Czas jazdy;Instrument Sans;19;400;#494239;0;0;114;27
+V06;00:42:18;Instrument Sans;39;700;#181C20;0;37;188;55
+V06;Śr. prędkość;Instrument Sans;19;400;#494239;0;0;137;27
+V06;27,8;Instrument Sans;42;700;#181C20;0;34;101;59
+V06;km/h;Instrument Sans;23;400;#181C20;98;51;56;33
+V06;Tętno;Instrument Sans;19;400;#494239;9;0;57;27
+V06;118;Instrument Sans;36;700;#181C20;42;40;65;51
+V06;ud./min;Instrument Sans;17;400;#181C20;113;57;72;24
+V06;Wznów;Instrument Sans;25.56;700;#47351E;72.42;20.235;77;36
+V06;Zakończ;Instrument Sans;25.56;700;#832F12;68.16;20.235;108;36
+V06;Pokaż licznik;Instrument Sans;18;700;#574025;0;0;141;26
+V07;10:24;Instrument Sans;20;700;#171D21;36;19;60;28
+V07;Jazda;Instrument Sans;34;700;#181C20;27;80;102;48
+V07;Zapis trwa;Instrument Sans;19;700;#43591F;42;10;114;27
+V07;Prędkość;Instrument Sans;21;400;#494239;162.5;27;101;30
+V07;31,4;Instrument Sans;116;700;#181C20;26.5;52;279;163
+V07;km/h;Instrument Sans;31;400;#181C20;298;134;75;44
+V07;Dystans;Instrument Sans;19;400;#494239;0;0;80;27
+V07;19,6;Instrument Sans;42;700;#181C20;0;34;101;59
+V07;km;Instrument Sans;23;400;#181C20;98;51;28;33
+V07;Czas jazdy;Instrument Sans;19;400;#494239;0;0;114;27
+V07;00:42:18;Instrument Sans;39;700;#181C20;0;37;188;55
+V07;Śr. prędkość;Instrument Sans;19;400;#494239;0;0;137;27
+V07;27,8;Instrument Sans;42;700;#181C20;0;34;101;59
+V07;km/h;Instrument Sans;23;400;#181C20;98;51;56;33
+V07;Tętno;Instrument Sans;19;400;#494239;9;0;57;27
+V07;146;Instrument Sans;36;700;#181C20;42;40;65;51
+V07;ud./min;Instrument Sans;17;400;#181C20;113;57;72;24
+V07;Pauza;Instrument Sans;25.56;700;#47351E;72.42;20.235;77;36
+V07;Zakończ;Instrument Sans;25.56;700;#832F12;68.16;20.235;108;36
+V07;Pokaż mapę;Instrument Sans;18;700;#574025;0;0;108;26
+V08;10:24;Instrument Sans;20;700;#171D21;36;19;60;28
+V08;Jazda;Instrument Sans;34;700;#181C20;27;80;102;48
+V08;Zapis trwa;Instrument Sans;19;700;#43591F;42;10;114;27
+V08;Prędkość;Instrument Sans;21;400;#494239;162.5;27;101;30
+V08;—;Instrument Sans;116;700;#181C20;131;52;70;163
+V08;km/h;Instrument Sans;31;400;#181C20;298;134;75;44
+V08;Brak sygnału GPS;Instrument Sans;18;400;#814009;126.5;193;173;26
+V08;Dystans;Instrument Sans;19;400;#494239;0;0;80;27
+V08;19,6;Instrument Sans;42;700;#494239;0;34;101;59
+V08;km;Instrument Sans;23;400;#181C20;98;51;28;33
+V08;Ostatni odczyt;Instrument Sans;16;400;#814009;0;95;135;23
+V08;Czas jazdy;Instrument Sans;19;400;#494239;0;0;114;27
+V08;00:42:36;Instrument Sans;39;700;#181C20;0;37;188;55
+V08;Śr. prędkość;Instrument Sans;19;400;#494239;0;0;137;27
+V08;27,8;Instrument Sans;42;700;#494239;0;34;101;59
+V08;km/h;Instrument Sans;23;400;#181C20;98;51;56;33
+V08;Ostatni odczyt;Instrument Sans;16;400;#814009;0;95;135;23
+V08;Tętno;Instrument Sans;19;400;#494239;9;0;57;27
+V08;—;Instrument Sans;36;700;#181C20;42;40;22;51
+V08;ud./min;Instrument Sans;17;400;#181C20;113;57;72;24
+V08;Brak pomiaru;Instrument Sans;16;400;#494239;9;95;116;23
+V08;Pauza;Instrument Sans;25.56;700;#47351E;72.42;20.235;77;36
+V08;Zakończ;Instrument Sans;25.56;700;#832F12;68.16;20.235;108;36
+V08;Pokaż mapę;Instrument Sans;18;700;#574025;0;0;108;26
+V09;10:24;Instrument Sans;20;700;#171D21;36;19;60;28
+V09;Jazda;Instrument Sans;34;700;#181C20;27;80;102;48
+V09;Pauza;Instrument Sans;19;700;#814009;54;10;57;27
+V09;Prędkość;Instrument Sans;21;400;#494239;162.5;27;101;30
+V09;0,0;Instrument Sans;116;700;#181C20;61.5;52;209;163
+V09;km/h;Instrument Sans;31;400;#181C20;298;134;75;44
+V09;Pomiar podczas postoju;Instrument Sans;18;400;#494239;94;193;238;26
+V09;Dystans;Instrument Sans;19;400;#494239;0;0;80;27
+V09;19,6;Instrument Sans;42;700;#181C20;0;34;101;59
+V09;km;Instrument Sans;23;400;#181C20;98;51;28;33
+V09;Czas jazdy;Instrument Sans;19;400;#494239;0;0;114;27
+V09;00:42:18;Instrument Sans;39;700;#181C20;0;37;188;55
+V09;Śr. prędkość;Instrument Sans;19;400;#494239;0;0;137;27
+V09;27,8;Instrument Sans;42;700;#181C20;0;34;101;59
+V09;km/h;Instrument Sans;23;400;#181C20;98;51;56;33
+V09;Tętno;Instrument Sans;19;400;#494239;9;0;57;27
+V09;118;Instrument Sans;36;700;#181C20;42;40;65;51
+V09;ud./min;Instrument Sans;17;400;#181C20;113;57;72;24
+V09;Wznów;Instrument Sans;25.56;700;#47351E;72.42;20.235;77;36
+V09;Zakończ;Instrument Sans;25.56;700;#832F12;68.16;20.235;108;36
+V09;Pokaż mapę;Instrument Sans;18;700;#574025;0;0;108;26
+V10;10:24;Instrument Sans;20;700;#171D21;36;19;60;28
+V10;Trening indoor;Instrument Sans;26;700;#181C20;27;88;219;37
+V10;Zapis trwa;Instrument Sans;19;700;#43591F;42;10;114;27
+V10;Prędkość;Instrument Sans;21;400;#494239;162.5;27;101;30
+V10;—;Instrument Sans;116;700;#181C20;131;52;70;163
+V10;km/h;Instrument Sans;31;400;#181C20;298;134;75;44
+V10;Brak pomiaru prędkości;Instrument Sans;18;400;#494239;94;193;238;26
+V10;Dystans;Instrument Sans;19;400;#494239;0;0;80;27
+V10;—;Instrument Sans;42;700;#181C20;0;34;26;59
+V10;km;Instrument Sans;23;400;#181C20;98;51;28;33
+V10;Brak pomiaru;Instrument Sans;16;400;#494239;0;95;116;23
+V10;Czas jazdy;Instrument Sans;19;400;#494239;0;0;114;27
+V10;00:42:18;Instrument Sans;39;700;#181C20;0;37;188;55
+V10;Śr. prędkość;Instrument Sans;19;400;#494239;0;0;137;27
+V10;—;Instrument Sans;42;700;#181C20;0;34;26;59
+V10;km/h;Instrument Sans;23;400;#181C20;98;51;56;33
+V10;Brak pomiaru;Instrument Sans;16;400;#494239;0;95;116;23
+V10;Tętno;Instrument Sans;19;400;#494239;9;0;57;27
+V10;142;Instrument Sans;36;700;#181C20;42;40;65;51
+V10;ud./min;Instrument Sans;17;400;#181C20;113;57;72;24
+V10;Pauza;Instrument Sans;25.56;700;#47351E;72.42;20.235;77;36
+V10;Zakończ;Instrument Sans;25.56;700;#832F12;68.16;20.235;108;36
+V11;10:24;Instrument Sans;20;700;#FFF5E6;36;19;60;28
+V11;Jazda;Instrument Sans;34;700;#FFF5E6;27;80;102;48
+V11;Zapis trwa;Instrument Sans;19;700;#C5DA94;42;10;114;27
+V11;Prędkość;Instrument Sans;21;400;#D8CCBB;162.5;27;101;30
+V11;31,4;Instrument Sans;116;700;#FFF5E6;26.5;52;279;163
+V11;km/h;Instrument Sans;31;400;#FFF5E6;298;134;75;44
+V11;Dystans;Instrument Sans;19;400;#D8CCBB;0;0;80;27
+V11;19,6;Instrument Sans;42;700;#FFF5E6;0;34;101;59
+V11;km;Instrument Sans;23;400;#FFF5E6;98;51;28;33
+V11;Czas jazdy;Instrument Sans;19;400;#D8CCBB;0;0;114;27
+V11;00:42:18;Instrument Sans;39;700;#FFF5E6;0;37;188;55
+V11;Śr. prędkość;Instrument Sans;19;400;#D8CCBB;0;0;137;27
+V11;27,8;Instrument Sans;42;700;#FFF5E6;0;34;101;59
+V11;km/h;Instrument Sans;23;400;#FFF5E6;98;51;56;33
+V11;Tętno;Instrument Sans;19;400;#D8CCBB;9;0;57;27
+V11;146;Instrument Sans;36;700;#FFF5E6;42;40;65;51
+V11;ud./min;Instrument Sans;17;400;#FFF5E6;113;57;72;24
+V11;Pauza;Instrument Sans;25.56;700;#FFF2DC;72.42;20.235;77;36
+V11;Zakończ;Instrument Sans;25.56;700;#FFD4BA;68.16;20.235;108;36
+V11;Pokaż mapę;Instrument Sans;18;700;#F3D09D;46;15;108;26
+V12;10:24;Instrument Sans;20;700;#FFF5E6;36;19;60;28
+V12;Jazda;Instrument Sans;34;700;#FFF5E6;27;80;102;48
+V12;Zapis trwa;Instrument Sans;19;700;#C5DA94;42;10;114;27
+V12;Prędkość;Instrument Sans;21;400;#D8CCBB;162.5;27;101;30
+V12;—;Instrument Sans;116;700;#FFF5E6;131;52;70;163
+V12;km/h;Instrument Sans;31;400;#FFF5E6;298;134;75;44
+V12;Brak sygnału GPS;Instrument Sans;18;400;#FFCD85;126.5;193;173;26
+V12;Dystans;Instrument Sans;19;400;#D8CCBB;0;0;80;27
+V12;19,6;Instrument Sans;42;700;#D8CCBB;0;34;101;59
+V12;km;Instrument Sans;23;400;#FFF5E6;98;51;28;33
+V12;Ostatni odczyt;Instrument Sans;16;400;#FFCD85;0;95;135;23
+V12;Czas jazdy;Instrument Sans;19;400;#D8CCBB;0;0;114;27
+V12;00:42:36;Instrument Sans;39;700;#FFF5E6;0;37;188;55
+V12;Śr. prędkość;Instrument Sans;19;400;#D8CCBB;0;0;137;27
+V12;27,8;Instrument Sans;42;700;#D8CCBB;0;34;101;59
+V12;km/h;Instrument Sans;23;400;#FFF5E6;98;51;56;33
+V12;Ostatni odczyt;Instrument Sans;16;400;#FFCD85;0;95;135;23
+V12;Tętno;Instrument Sans;19;400;#D8CCBB;9;0;57;27
+V12;—;Instrument Sans;36;700;#FFF5E6;42;40;22;51
+V12;ud./min;Instrument Sans;17;400;#FFF5E6;113;57;72;24
+V12;Brak pomiaru;Instrument Sans;16;400;#D8CCBB;9;95;116;23
+V12;Pauza;Instrument Sans;25.56;700;#FFF2DC;72.42;20.235;77;36
+V12;Zakończ;Instrument Sans;25.56;700;#FFD4BA;68.16;20.235;108;36
+V12;Pokaż mapę;Instrument Sans;18;700;#F3D09D;46;15;108;26
+V13;10:24;Instrument Sans;20;700;#FFF5E6;36;19;60;28
+V13;Jazda;Instrument Sans;34;700;#FFF5E6;27;80;102;48
+V13;Pauza;Instrument Sans;19;700;#FFCD85;54;10;57;27
+V13;Prędkość;Instrument Sans;21;400;#D8CCBB;162.5;27;101;30
+V13;0,0;Instrument Sans;116;700;#FFF5E6;61.5;52;209;163
+V13;km/h;Instrument Sans;31;400;#FFF5E6;298;134;75;44
+V13;Pomiar podczas postoju;Instrument Sans;18;400;#D8CCBB;94;193;238;26
+V13;Dystans;Instrument Sans;19;400;#D8CCBB;0;0;80;27
+V13;19,6;Instrument Sans;42;700;#FFF5E6;0;34;101;59
+V13;km;Instrument Sans;23;400;#FFF5E6;98;51;28;33
+V13;Czas jazdy;Instrument Sans;19;400;#D8CCBB;0;0;114;27
+V13;00:42:18;Instrument Sans;39;700;#FFF5E6;0;37;188;55
+V13;Śr. prędkość;Instrument Sans;19;400;#D8CCBB;0;0;137;27
+V13;27,8;Instrument Sans;42;700;#FFF5E6;0;34;101;59
+V13;km/h;Instrument Sans;23;400;#FFF5E6;98;51;56;33
+V13;Tętno;Instrument Sans;19;400;#D8CCBB;9;0;57;27
+V13;118;Instrument Sans;36;700;#FFF5E6;42;40;65;51
+V13;ud./min;Instrument Sans;17;400;#FFF5E6;113;57;72;24
+V13;Wznów;Instrument Sans;25.56;700;#FFF2DC;72.42;20.235;77;36
+V13;Zakończ;Instrument Sans;25.56;700;#FFD4BA;68.16;20.235;108;36
+V13;Pokaż mapę;Instrument Sans;18;700;#F3D09D;46;15;108;26
+V14;10:24;Instrument Sans;20;700;#FFF5E6;36;19;60;28
+V14;Trening indoor;Instrument Sans;26;700;#FFF5E6;27;88;219;37
+V14;Zapis trwa;Instrument Sans;19;700;#C5DA94;42;10;114;27
+V14;Prędkość;Instrument Sans;21;400;#D8CCBB;162.5;27;101;30
+V14;—;Instrument Sans;116;700;#FFF5E6;131;52;70;163
+V14;km/h;Instrument Sans;31;400;#FFF5E6;298;134;75;44
+V14;Brak pomiaru prędkości;Instrument Sans;18;400;#D8CCBB;94;193;238;26
+V14;Dystans;Instrument Sans;19;400;#D8CCBB;0;0;80;27
+V14;—;Instrument Sans;42;700;#FFF5E6;0;34;26;59
+V14;km;Instrument Sans;23;400;#FFF5E6;98;51;28;33
+V14;Brak pomiaru;Instrument Sans;16;400;#D8CCBB;0;95;116;23
+V14;Czas jazdy;Instrument Sans;19;400;#D8CCBB;0;0;114;27
+V14;00:42:18;Instrument Sans;39;700;#FFF5E6;0;37;188;55
+V14;Śr. prędkość;Instrument Sans;19;400;#D8CCBB;0;0;137;27
+V14;—;Instrument Sans;42;700;#FFF5E6;0;34;26;59
+V14;km/h;Instrument Sans;23;400;#FFF5E6;98;51;56;33
+V14;Brak pomiaru;Instrument Sans;16;400;#D8CCBB;0;95;116;23
+V14;Tętno;Instrument Sans;19;400;#D8CCBB;9;0;57;27
+V14;142;Instrument Sans;36;700;#FFF5E6;42;40;65;51
+V14;ud./min;Instrument Sans;17;400;#FFF5E6;113;57;72;24
+V14;Pauza;Instrument Sans;25.56;700;#FFF2DC;72.42;20.235;77;36
+V14;Zakończ;Instrument Sans;25.56;700;#FFD4BA;68.16;20.235;108;36
+V15;10:24;Instrument Sans;20;700;#FFF5E6;36;19;60;28
+V15;Jazda;Instrument Sans;34;700;#FFF5E6;27;80;102;48
+V15;Zapis trwa;Instrument Sans;19;700;#C5DA94;42;10;114;27
+V15;Jezioro;Instrument Sans;13;400;#C1E3EF;20;31;55;19
+V15;Przełęcz;Instrument Sans;13;400;#D4E5CF;318;26;63;19
+V15;31,4;Instrument Sans;64;700;#FFF5E6;28;398;154;90
+V15;km/h;Instrument Sans;24;700;#FFF5E6;170;436;58;34
+V15;Prędkość;Instrument Sans;18;400;#DFD2BD;333;435;87;26
+V15;Dystans;Instrument Sans;19;400;#D8CCBB;0;0;80;27
+V15;19,6;Instrument Sans;42;700;#FFF5E6;0;34;101;59
+V15;km;Instrument Sans;23;400;#FFF5E6;98;51;28;33
+V15;Czas jazdy;Instrument Sans;19;400;#D8CCBB;0;0;114;27
+V15;00:42:18;Instrument Sans;39;700;#FFF5E6;0;37;188;55
+V15;Śr. prędkość;Instrument Sans;19;400;#D8CCBB;0;0;137;27
+V15;27,8;Instrument Sans;42;700;#FFF5E6;0;34;101;59
+V15;km/h;Instrument Sans;23;400;#FFF5E6;98;51;56;33
+V15;Tętno;Instrument Sans;19;400;#D8CCBB;9;0;57;27
+V15;146;Instrument Sans;36;700;#FFF5E6;42;40;65;51
+V15;ud./min;Instrument Sans;17;400;#FFF5E6;113;57;72;24
+V15;Pauza;Instrument Sans;25.56;700;#FFF2DC;72.42;20.235;77;36
+V15;Zakończ;Instrument Sans;25.56;700;#FFD4BA;68.16;20.235;108;36
+V15;Pokaż licznik;Instrument Sans;18;700;#F3D09D;0;0;141;26
+V16;10:24;Instrument Sans;20;700;#FFF5E6;36;19;60;28
+V16;Jazda;Instrument Sans;34;700;#FFF5E6;27;80;102;48
+V16;Zapis trwa;Instrument Sans;19;700;#C5DA94;42;10;114;27
+V16;Jezioro;Instrument Sans;13;400;#C1E3EF;20;31;55;19
+V16;Przełęcz;Instrument Sans;13;400;#D4E5CF;318;26;63;19
+V16;—;Instrument Sans;64;700;#FFF5E6;28;398;39;90
+V16;km/h;Instrument Sans;24;700;#FFF5E6;170;436;58;34
+V16;Brak sygnału GPS;Instrument Sans;18;400;#FFCD85;247;435;173;26
+V16;Dystans;Instrument Sans;19;400;#D8CCBB;0;0;80;27
+V16;19,6;Instrument Sans;42;700;#D8CCBB;0;34;101;59
+V16;km;Instrument Sans;23;400;#FFF5E6;98;51;28;33
+V16;Ostatni odczyt;Instrument Sans;16;400;#FFCD85;0;95;135;23
+V16;Czas jazdy;Instrument Sans;19;400;#D8CCBB;0;0;114;27
+V16;00:42:36;Instrument Sans;39;700;#FFF5E6;0;37;188;55
+V16;Śr. prędkość;Instrument Sans;19;400;#D8CCBB;0;0;137;27
+V16;27,8;Instrument Sans;42;700;#D8CCBB;0;34;101;59
+V16;km/h;Instrument Sans;23;400;#FFF5E6;98;51;56;33
+V16;Ostatni odczyt;Instrument Sans;16;400;#FFCD85;0;95;135;23
+V16;Tętno;Instrument Sans;19;400;#D8CCBB;9;0;57;27
+V16;—;Instrument Sans;36;700;#FFF5E6;42;40;22;51
+V16;ud./min;Instrument Sans;17;400;#FFF5E6;113;57;72;24
+V16;Brak pomiaru;Instrument Sans;16;400;#D8CCBB;9;95;116;23
+V16;Pauza;Instrument Sans;25.56;700;#FFF2DC;72.42;20.235;77;36
+V16;Zakończ;Instrument Sans;25.56;700;#FFD4BA;68.16;20.235;108;36
+V16;Pokaż licznik;Instrument Sans;18;700;#F3D09D;0;0;141;26
+V17;10:24;Instrument Sans;20;700;#FFF5E6;36;19;60;28
+V17;Jazda;Instrument Sans;34;700;#FFF5E6;27;80;102;48
+V17;Pauza;Instrument Sans;19;700;#FFCD85;54;10;57;27
+V17;Jezioro;Instrument Sans;13;400;#C1E3EF;20;31;55;19
+V17;Przełęcz;Instrument Sans;13;400;#D4E5CF;318;26;63;19
+V17;0,0;Instrument Sans;64;700;#FFF5E6;28;398;116;90
+V17;km/h;Instrument Sans;24;700;#FFF5E6;170;436;58;34
+V17;Prędkość;Instrument Sans;18;400;#DFD2BD;333;435;87;26
+V17;Dystans;Instrument Sans;19;400;#D8CCBB;0;0;80;27
+V17;19,6;Instrument Sans;42;700;#FFF5E6;0;34;101;59
+V17;km;Instrument Sans;23;400;#FFF5E6;98;51;28;33
+V17;Czas jazdy;Instrument Sans;19;400;#D8CCBB;0;0;114;27
+V17;00:42:18;Instrument Sans;39;700;#FFF5E6;0;37;188;55
+V17;Śr. prędkość;Instrument Sans;19;400;#D8CCBB;0;0;137;27
+V17;27,8;Instrument Sans;42;700;#FFF5E6;0;34;101;59
+V17;km/h;Instrument Sans;23;400;#FFF5E6;98;51;56;33
+V17;Tętno;Instrument Sans;19;400;#D8CCBB;9;0;57;27
+V17;118;Instrument Sans;36;700;#FFF5E6;42;40;65;51
+V17;ud./min;Instrument Sans;17;400;#FFF5E6;113;57;72;24
+V17;Wznów;Instrument Sans;25.56;700;#FFF2DC;72.42;20.235;77;36
+V17;Zakończ;Instrument Sans;25.56;700;#FFD4BA;68.16;20.235;108;36
+V17;Pokaż licznik;Instrument Sans;18;700;#F3D09D;0;0;141;26
+P1;Dzisiaj;Instrument Sans;13.9;600;#171717;1.75;38.5;97.5;18
+P1;Aktywności;Instrument Sans;13.35;500;#181818;1.25;40;84.5;18
+P1;Filary;Instrument Sans;14;500;#181818;0.5;40;83;18
+P1;Organizacje;Instrument Sans;13.9;500;#181818;1.25;40;86.5;18
+P1;Konto;Instrument Sans;14;500;#181818;0.75;40;88.5;18
+P2;Dzisiaj;Instrument Sans;13.9;500;#181818;1.75;38.5;97.5;18
+P2;Aktywności;Instrument Sans;13.35;600;#171717;1.25;40;84.5;18
+P2;Filary;Instrument Sans;14;500;#181818;0.5;40;83;18
+P2;Organizacje;Instrument Sans;13.9;500;#181818;1.25;40;86.5;18
+P2;Konto;Instrument Sans;14;500;#181818;0.75;40;88.5;18
+P3;Dzisiaj;Instrument Sans;13.9;500;#181818;1.75;38.5;97.5;18
+P3;Aktywności;Instrument Sans;13.35;500;#181818;1.25;40;84.5;18
+P3;Filary;Instrument Sans;14;600;#171717;0.5;40;83;18
+P3;Organizacje;Instrument Sans;13.9;500;#181818;1.25;40;86.5;18
+P3;Konto;Instrument Sans;14;500;#181818;0.75;40;88.5;18
+P4;Dzisiaj;Instrument Sans;13.9;500;#181818;1.75;38.5;97.5;18
+P4;Aktywności;Instrument Sans;13.35;500;#181818;1.25;40;84.5;18
+P4;Filary;Instrument Sans;14;500;#181818;0.5;40;83;18
+P4;Organizacje;Instrument Sans;12.6;600;#171717;1.25;40;86.5;18
+P4;Konto;Instrument Sans;14;500;#181818;0.75;40;88.5;18
+P5;Dzisiaj;Instrument Sans;13.9;500;#181818;1.75;38.5;97.5;18
+P5;Aktywności;Instrument Sans;13.35;500;#181818;1.25;40;84.5;18
+P5;Filary;Instrument Sans;14;500;#181818;0.5;40;83;18
+P5;Organizacje;Instrument Sans;13.9;500;#181818;1.25;40;86.5;18
+P5;Konto;Instrument Sans;14;600;#171717;0.75;40;88.5;18

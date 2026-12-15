@@ -1,0 +1,40 @@
+<!doctype html><html lang="pl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>4VELO • E5.05</title>
+<style>
+@font-face{font-family:IS;src:url(assets/Regular.ttf)}@font-face{font-family:IS;font-weight:bold;src:url(assets/InstrumentSans.ttf)}
+*{box-sizing:border-box}body{margin:0;background:#eee6db;color:#171d21;font:16px IS,sans-serif}main{display:flex;gap:30px;justify-content:center;align-items:flex-start;margin:30px auto;flex-wrap:wrap}
+section{max-width:100%;overflow:auto}#phone{position:relative;background-size:cover;border-radius:26px;overflow:hidden}button,select{font:bold 16px IS;color:inherit;cursor:pointer}
+#phone button{position:absolute;background:transparent;border:0;padding:0;outline:none}#phone img{position:absolute;left:-6px;top:-6px;pointer-events:none}
+article{max-width:100%}#board{width:max-content;padding:26px;background:#fffaf3;border-radius:22px}
+header{display:flex;justify-content:space-between;color:#86511e;font-weight:bold;letter-spacing:1px;font-size:13px}h1{font-size:29px;letter-spacing:-.7px;margin:9px 0 22px}
+#matrix{display:grid;grid-template-columns:repeat(4,auto);gap:10px 6px;text-align:center;align-items:center;font-size:14px;font-weight:bold;background:#f6ecdf;padding:16px 10px 7px;border-radius:16px}
+#controls{padding:18px 12px;max-width:720px}select{border:1px solid #bcaa93;border-radius:12px;padding:10px;background:#fffaf3;min-height:48px}label{display:inline-block;margin:4px}p{line-height:1.45;margin:10px 4px}output{font-weight:bold;color:#364f20}
+@media(max-width:780px){main{margin:0;gap:0}#phone{border-radius:0}#board{padding:10px}#matrix{grid-template-columns:repeat(4,auto)}}
+</style>
+<main><section><div id="phone"></div></section><article>
+<div id="controls"><label>Ekran <select id="size"><option>320</option><option>360</option></select></label>
+<label>COOPERATE <select id="mode"><option>Interakcja</option><option>Nacisk</option><option>Fokus</option><option>Niedostępny</option></select></label>
+<p>W trybie interakcji przytrzymaj kafel lub użyj Tab. Aktywne są tylko cztery filary. Próbka nie zmienia uprawnień.</p><output id="result" aria-live="polite"></output></div>
+<section><div id="board"><header><span>4VELO　/　PERSONAL</span><span id="tag"></span></header><h1>Cztery filary</h1><div id="matrix"></div></div></section></article></main>
+<script>
+const names=['COMPETE','COOPERATE','EXPLORE','PROGRESS'],states=['Spoczynek','Nacisk','Fokus','Niedostępny']
+function draw(){
+const w=+size.value,k=w===360?1:0,W=w/2-18,H=48+4*k,url=(j,s)=>'assets/'+w+'-'+j+'-'+s+'.png'
+phone.replaceChildren();result.textContent=''
+Object.assign(phone.style,{width:w+'px',height:(k?740:640)+'px',backgroundImage:'url(assets/'+w+'-base.png)'})
+tag.textContent='E5.05　/　'+w+' px'
+matrix.innerHTML=states.map(s=>'<span>'+s+'</span>').join('')
+names.forEach((name,j)=>{
+const b=document.createElement('button'),img=new Image(),fixed=j===1?mode.selectedIndex:0
+b.ariaLabel=name;b.disabled=fixed===3;img.alt='';b.append(img);phone.append(b)
+Object.assign(b.style,{left:14+j%2*(W+8)+'px',top:(k?538:457)+Math.floor(j/2)*(H+6)+'px',width:W+'px',height:H+'px'})
+function show(s){s=fixed||s;img.src=url(j,s);b.style.zIndex=s===2?3:s===1?2:1}
+function rest(){show(b.matches(':focus-visible')?2:0)}
+b.onfocus=()=>{if(b.matches(':focus-visible'))show(2)};b.onblur=()=>show(0);b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);show(1)};b.onpointerup=b.onpointercancel=rest
+b.onkeydown=e=>{if([' ','Enter'].includes(e.key))show(1)};b.onkeyup=rest
+b.onclick=()=>result.textContent=name+' · próba nacisku'
+show(0)
+states.forEach((state,s)=>{let a=new Image();a.src=url(j,s);a.alt=name+' · '+state;matrix.append(a)})
+})
+}
+size.onchange=mode.onchange=draw;draw()
+</script></html>

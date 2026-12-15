@@ -1,0 +1,47 @@
+const { chromium } = require('playwright')
+const assert = require('node:assert/strict')
+const path = require('node:path')
+const { pathToFileURL } = require('node:url')
+;(async()=>{
+ const b=await chromium.launch({executablePath:'/usr/bin/chromium',args:['--no-sandbox']})
+ const errors=[]
+ const url=process.argv[2]||pathToFileURL(path.resolve(__dirname,'../prototype/index.html')).href
+ for(const [width,height] of [[320,640],[360,740],[390,844],[430,932],[454,964]]){
+  const p=await b.newPage({viewport:{width,height},hasTouch:true,reducedMotion:'reduce'})
+  p.setDefaultTimeout(4000)
+  p.on('pageerror',e=>errors.push(String(e)))
+  p.on('response',r=>{if(r.status()>=400)errors.push(r.url())})
+  await p.goto(url)
+  const next=async n=>p.locator('#intro [data-next="'+n+'"]').tap()
+  const check=async n=>{
+   assert.equal(await p.evaluate(()=>step),n)
+   await p.evaluate(async()=>{await document.fonts.ready;await Promise.all([...document.images].map(x=>x.decode()))})
+   assert(await p.evaluate(()=>intro.scrollWidth<=intro.clientWidth&&[...intro.querySelectorAll('button')].every(b=>b.offsetHeight>=48&&b.offsetWidth>=48)))
+  }
+  await check('welcome')
+  await next('help');await p.keyboard.press('Escape');await check('welcome')
+  await next('tour');await check('tour')
+  for(let i=0;i<4;i++){await next('pillar'+i);await check('pillar'+i);await next('tour')}
+  await next('hands');await check('hands')
+  await p.tap('[data-hand="left"]');await p.check('#haptic');await next('skip')
+  await check('account');await next('document');await check('document');await next('account')
+  await next('check');await next('pending');await p.reload();await check('pending')
+  await next('check');await p.waitForFunction(()=>step==='today')
+  assert(await p.evaluate(()=>hand==='right'&&verified))
+  await p.tap('nav button:last-child');assert(await p.evaluate(()=>map));await p.tap('nav button:last-child')
+  await p.tap('[aria-label="Rozpocznij jazdę"]');await check('ride');await next('today')
+  await p.click('#restart');await next('skip');await check('account')
+  await p.click('#pauseDemo');await next('revision');await check('revision');await next('changed');await check('changed')
+  await p.reload();await check('revision')
+  await p.click('#restart');await next('tour');await p.reload();await check('account')
+  await p.selectOption('#scenario','known');await check('today')
+  await p.close();console.log(width,'PASS')
+ }
+ const p=await b.newPage({viewport:{width:1250,height:1050}})
+ await p.goto(url);await p.keyboard.press('Tab');await p.keyboard.press('Enter')
+ assert.equal(await p.evaluate(()=>step),'tour')
+ await p.locator('[data-next=hands]').click();await p.click('[data-hand=left]');await p.check('#haptic');await p.click('[data-next=skip]');await p.click('[data-next=check]');await p.waitForFunction(()=>step==='today')
+ assert(await p.evaluate(()=>hand==='left'&&vib.checked&&nav.lastChild.offsetLeft===6))
+ assert.deepEqual(errors,[])
+ console.log('Keyboard, hand, haptics selection PASS');await b.close()
+})().catch(e=>{console.error(e);process.exit(1)})

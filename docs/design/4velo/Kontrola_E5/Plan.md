@@ -66,3 +66,5 @@ Decyzja właściciela — praca bezpośrednio na design/423-first-run. Dokumenta
 Zakres — indeks projektu, komplet kontroli E5, działająca próbka A i jej testy, powiązanie ze źródłami oraz historią. Wcześniejsze ścieżki prototype/, previews/ i tests/ dla R1 odpowiadają [katalogowi R1](../../prototypes/e5-10/r1/), jego previews/ i tests/. Baza E5.10 pozostaje w katalogu nadrzędnym. Zachowujemy ALPINE IVORY, wcześniejsze decyzje i formalne bramki. Zmiana organizacji plików nie jest odbiorem A ani zmianą obecnego kontraktu UI aplikacji.
 
 Kontrole — porównanie danych CSV, kompletności źródeł i plików na gałęzi, guardy dokumentacji, próba Chromium z katalogu repo. Bez wdrożenia, PR, usuwania starego interfejsu i zmian kodu aplikacji.
+
+Właściciel rozszerzył zgodę na publikację całego przekazanego projektu, w tym FIG i źródeł. [Historia](../history/) obejmuje 487 plików z manifestu oraz SHA256.txt. Aktywny prototyp R1 z repo przeszedł test Chromium przy 320, 360, 390, 430 i 454 px. Potwierdzono zgodność danych sześciu rejestrów z dostawą A. Bez zmian statusu odbioru. Historyczne polecenia tworzenia ZIP i ograniczenia publikacji tej dostawy zastępuje niniejsza decyzja.

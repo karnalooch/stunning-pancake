@@ -1,0 +1,23 @@
+<!doctype html><html lang="pl"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>4VELO · E5.03 · Przegląd ekranów</title>
+<style>
+@font-face{font-family:IS;src:url(assets/InstrumentSans.ttf)}*{box-sizing:border-box}body{margin:0;color:#242621;background:#efe8dc;font:16px/1.4 IS,sans-serif}
+main{display:grid;grid-template-columns: minmax(0,510px) 352px;gap:40px;max-width:954px;padding:26px;margin:auto;align-items:start}
+section{min-width:0;overflow:auto}#device{position:relative;margin:auto;overflow:hidden;border-radius:28px;background:#fffbf6}#view,#fx,#fx svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+aside{background:#fffcf6;border:1px solid #d5c6b0;border-radius:22px;padding:22px;box-shadow:0 6px 12px #50390e12;position:sticky;top:12px}
+h1{font-size:29px;letter-spacing:-1px;margin:6px 0 16px}header,.row,label{display:flex;align-items:center;justify-content:space-between;gap:8px}header{color:#895019;font-size:13px;font-weight:700;letter-spacing:1.6px}
+button,select,textarea{font:inherit;color:inherit;background:#fffdf9;border:1px solid #bca890;border-radius:12px;padding:8px;min-height:48px;min-width:0}select,textarea{width:100%;margin:5px 0 10px}textarea{resize:vertical;display:block}button,select,input{cursor:pointer}button{font-weight:650;flex:1;background:linear-gradient(#fffdf9,#eedcc3);box-shadow:0 2px 0 #b59876}button:active{transform:translateY(1px)}#save{background:#34482c;color:white;width:100%;border-color:#304226;box-shadow:0 3px #1e2d17}
+label{font-weight:600;font-size:15px}label:has(input){min-height:48px;justify-content:start}input{width:21px;height:21px;accent-color:#485e27}small,p{font-size:14px;color:#625340;display:block;margin:10px 0}#note{min-height:42px;border-left:3px solid #bb7536;padding-left:10px}hr{border:0;border-top:1px solid #ded0ba;margin:16px 0}
+:focus-visible{outline:3px solid #0064ac;outline-offset:2px}.hit{position:absolute;min-height:0;border:0;background:none;box-shadow:none;padding:0;transform:none!important}.show .hit{box-shadow:inset 0 0 0 2px #007287;background:#009bbc1c}.show .hit:after{content:attr(data-n);position:absolute;top:1px;left:1px;border-radius:50%;width:22px;line-height:22px;background:#074456;color:white;font-size:13px}.hit:focus-visible,.hit:active{outline:3px solid white;outline-offset:-6px;box-shadow:inset 0 0 0 4px #005a98,inset 0 0 0 8px #005a98}
+#toast{position:sticky;bottom:15px;display:block;width:fit-content;margin:-54px auto 0;max-width:95%;border-radius:12px;background:#202520;color:white;padding:10px 16px;pointer-events:none}#toast:empty{display:none}
+@media(max-width:890px){main{grid-template-columns:100%;gap:16px;padding:0}aside{width:min(100%,520px);margin:auto;position:static;padding:16px}#device{border-radius:0}}
+</style>
+<main><section aria-label="Interaktywna plansza"><div id="device"><img id="view" alt=""><div id="fx"></div><div id="hits"></div></div><output id="toast"></output></section>
+<aside><header><span>4VELO　/　E5.03</span><span id="count"></span></header><h1>Przegląd ekranów</h1>
+<label for="screenId">Widok</label><select id="screenId"></select><div class="row"><button id="prev">← Wstecz</button><button id="next">Dalej →</button></div><br>
+<label for="size">Rozmiar <span id="dims"></span></label><select id="size"><option value="0">Automatyczny</option></select>
+<div class="row"><label><input id="touch" type="checkbox">Pola i Tab</label><label><input id="motion" type="checkbox">Ruch tła</label></div>
+<button id="theme" hidden>Tryb nocny</button><p id="note" role="status"></p><small id="order" hidden></small><hr>
+<label for="vote">Ocena widoku <span id="total"></span></label><select id="vote"><option value="">Bez oceny</option><option>Akceptuję</option><option>Do poprawy</option><option>Do omówienia</option></select>
+<label for="comments">Uwagi do wszystkich rozmiarów</label><textarea rows="2" id="comments" placeholder="Podaj rozmiar i opisz szczegół…"></textarea>
+<button id="save">Pobierz oceny JSON</button><small>Eksport obejmuje 17 widoków. Puste pozycje oznaczają zgodę. Sama uwaga zostawia widok do omówienia.</small></aside></main>
+<script src="ruch.js"></script><script src="review.js"></script></html>

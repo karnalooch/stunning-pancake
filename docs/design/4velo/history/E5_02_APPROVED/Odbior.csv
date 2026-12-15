@@ -1,0 +1,26 @@
+﻿ID;Grupa;Nazwa;Ocena w JSON;Uwaga;Decyzja;Liczba stanów
+C01;PERSONAL;Rozpocznij jazdę;;;Zatwierdzono domyślnie;4
+C12;PERSONAL;Mapa;;;Zatwierdzono domyślnie;4
+C02;PERSONAL;COMPETE;;;Zatwierdzono domyślnie;4
+C03;PERSONAL;COOPERATE;;;Zatwierdzono domyślnie;4
+C04;PERSONAL;EXPLORE;;;Zatwierdzono domyślnie;4
+C05;PERSONAL;PROGRESS;;;Zatwierdzono domyślnie;4
+C13;PERSONAL;Karta COMPETE;;;Zatwierdzono domyślnie;4
+C14;PERSONAL;Karta COOPERATE;;;Zatwierdzono domyślnie;4
+C15;PERSONAL;Karta EXPLORE;;;Zatwierdzono domyślnie;4
+C16;PERSONAL;Karta PROGRESS;;;Zatwierdzono domyślnie;4
+C22;RIDE · Dzień;Pauza;;;Zatwierdzono domyślnie;4
+C26;RIDE · Dzień;Wznów;;;Zatwierdzono domyślnie;4
+C23;RIDE · Dzień;Zakończ;;;Zatwierdzono domyślnie;4
+C24;RIDE · Dzień;Pokaż licznik;;delikatne wyróżnienie? tło lub delikatne obramowanie? zaproponuj coś;Zatwierdzono R1 w rozmowie;4
+C27;RIDE · Dzień;Pokaż mapę;;delikatne wyróżnienie? tło lub delikatne obramowanie? zaproponuj coś;Zatwierdzono R1 w rozmowie;4
+C29;RIDE · Noc;Pauza;;;Zatwierdzono domyślnie;4
+C33;RIDE · Noc;Wznów;;;Zatwierdzono domyślnie;4
+C30;RIDE · Noc;Zakończ;;;Zatwierdzono domyślnie;4
+C34;RIDE · Noc;Pokaż licznik;;delikatne wyróżnienie? tło lub delikatne obramowanie? zaproponuj coś;Zatwierdzono R1 w rozmowie;4
+C31;RIDE · Noc;Pokaż mapę;;delikatne wyróżnienie? tło lub delikatne obramowanie? zaproponuj coś;Zatwierdzono R1 w rozmowie;4
+C06;Nawigacja;Dzisiaj;;;Zatwierdzono domyślnie;3
+C37;Nawigacja;Aktywności;;;Zatwierdzono domyślnie;3
+C17;Nawigacja;Filary;;;Zatwierdzono domyślnie;3
+C39;Nawigacja;Organizacje;;;Zatwierdzono domyślnie;3
+C41;Nawigacja;Konto;;;Zatwierdzono domyślnie;3
