@@ -213,3 +213,11 @@ Właściciel doprecyzował, że celem jest **jedna spójna wersja całego zatwie
 | Wydanie testowe | Repozytoryjny Gumball, Mobile Native Smoke i bramki wydania. | APK z SHA oraz sumą, zgodna wersja API/panelu i środowisko z danymi testowymi, instrukcja, test instalacji na urządzeniu, raport PASS/FAIL z pozycji CORE. Brak wdrożenia produkcyjnego w ramach tego celu. |
 
 Zlecono [bazową kompilację porównawczą dla `main` `8adaa9b`](https://github.com/karnalooch/stunning-pancake/pull/415#issuecomment-7749255248) przez zatwierdzony broker. To kontrola narzędzi i starego runtime przed integracją, **nie zamówienie ani odbiór kandydata MVP**. Stan na zapis: polecenie widoczne na PR; wynik i artefakt wymagają dalszej weryfikacji. Przed gotowością do testów pozostają bramki E5/07E i niepotwierdzone punkty źródłowe; bez deklarowania pełnej zgodności, bez podmiany starych modułów w ciemno.
+
+### STOP kompilacji · najpierw zgodność UI · 2026-12-15
+
+Właściciel skorygował kolejność: najpierw kompletne UI zgodne z dokumentacją 4VELO, potem instalowalne MVP do testów. **Nie uruchamiać buildów Android, wydań, wdrożeń ani ponowień przed osobną decyzją właściciela.** Wcześniejszy przekrojowy plan wydania pozostaje materiałem na później, nie jest bieżącym zleceniem na kompilację.
+
+Uruchomiony przed korektą [bazowy przebieg Android](https://github.com/karnalooch/stunning-pancake/actions/runs/49643289945) zakończył się błędem bez artefaktów przed próbą anulowania. Nie ponawiano go, nie wdrożono aplikacji ani nie zmieniono `mobile/`.
+
+Bieżąca praca projektowa: porównać aktywną próbkę i wcześniejsze makiety ALPINE IVORY z [NAV](NAV.csv), [FLOW](FLOW.csv), [REQ](REQ.csv) i [stanami](Stany.csv). Osobno PERSONAL, RIDE i OPERATIONS. Dla każdej ścieżki odróżnić komplet od zastępnika, samego wejścia lub braku; wpisać brakujący ekran, stan, przejście lub dowód. A–F są próbką pierwszego wejścia, nie dowodem kompletnego UI. Żadnej zmiany zakresu MVP ani odbioru formalnego.
