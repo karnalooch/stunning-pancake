@@ -1,7 +1,9 @@
 import React from 'react';
 import { Pressable, Text } from 'react-native';
-import { StyleSheet } from 'react-native-unistyles';
+import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 
+import { ALPINE_IVORY, isAlpineIvoryDaylight } from '../../theme/alpineIvory';
+import { IvoryButtonFace } from './IvoryButtonFace';
 import { getSemanticColors } from '../../theme/semantic';
 import { PRODUCT_TYPOGRAPHY } from '../../theme/typography';
 
@@ -14,6 +16,7 @@ interface PrimaryButtonProps {
   disabled?: boolean;
   accessibilityLabel?: string;
   testID?: string;
+  treatment?: 'alpineIvory';
 }
 
 const stylesheet = StyleSheet.create((theme) => {
@@ -73,8 +76,12 @@ export const PrimaryButton: React.FC<PrimaryButtonProps> = ({
   disabled = false,
   accessibilityLabel,
   testID,
+  treatment,
 }) => {
   const s = stylesheet;
+  const { theme } = useUnistyles();
+  const ivory = treatment === 'alpineIvory' && variant === 'primary'
+    && isAlpineIvoryDaylight(theme.colors);
 
   return (
     <Pressable
@@ -91,18 +98,25 @@ export const PrimaryButton: React.FC<PrimaryButtonProps> = ({
         variant === 'destructive' && s.destructive,
         pressed && variant === 'primary' && s.primaryPressed,
         pressed && variant === 'secondary' && s.secondaryPressed,
-        disabled && s.disabled,
+        disabled && !ivory && s.disabled,
+        ivory && { borderColor: ALPINE_IVORY.shellEdge },
       ]}
     >
-      <Text
-        style={[
-          s.label,
-          variant === 'primary' && s.labelOnAction,
-          variant === 'destructive' && s.labelOnDestructive,
-        ]}
-      >
-        {label}
-      </Text>
+      {({ pressed }) => (
+        <>
+          {ivory && <IvoryButtonFace radius={11} pressed={pressed} disabled={disabled} />}
+          <Text
+            style={[
+              s.label,
+              variant === 'primary' && s.labelOnAction,
+              variant === 'destructive' && s.labelOnDestructive,
+              ivory && { color: disabled ? ALPINE_IVORY.mutedInk : ALPINE_IVORY.ink },
+            ]}
+          >
+            {label}
+          </Text>
+        </>
+      )}
     </Pressable>
   );
 };

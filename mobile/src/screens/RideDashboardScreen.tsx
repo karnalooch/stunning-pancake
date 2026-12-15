@@ -473,6 +473,7 @@ export const RideDashboardScreen: React.FC<RideDashboardScreenProps> = observer(
                 <PrimaryButton
                   label={t.dashboard.goToRide}
                   onPress={handleGoToRide}
+                  treatment="alpineIvory"
                   testID="home-go-to-ride"
                 />
               </>
@@ -480,6 +481,7 @@ export const RideDashboardScreen: React.FC<RideDashboardScreenProps> = observer(
               <PrimaryButton
                 label={t.dashboard.startRide}
                 onPress={handleOpenStartRide}
+                treatment="alpineIvory"
                 testID="home-open-start-ride"
               />
             )}

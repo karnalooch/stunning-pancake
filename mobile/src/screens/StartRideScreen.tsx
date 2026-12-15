@@ -142,6 +142,7 @@ export const StartRideScreen: React.FC<StartRideScreenProps> = ({
               <PrimaryButton
                 label={t.dashboard.goToRide}
                 onPress={onGoToRide}
+                treatment="alpineIvory"
                 testID="start-ride-go-live"
               />
             ) : (
@@ -161,6 +162,7 @@ export const StartRideScreen: React.FC<StartRideScreenProps> = ({
                   label={isStarting ? t.dashboard.startingRide : t.dashboard.startRide}
                   onPress={() => void handleStartRide()}
                   disabled={isStarting}
+                  treatment="alpineIvory"
                   testID="start-ride-primary"
                 />
               </>
