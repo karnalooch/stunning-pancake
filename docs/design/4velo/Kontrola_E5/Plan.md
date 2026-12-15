@@ -75,3 +75,16 @@ Właściciel rozszerzył zgodę na publikację całego przekazanego projektu, w 
 Dołączono [pełny MASTER STATE v2.19 i samodzielny PRODUCT-07D v0.1](../sources/product-definition/) z zachowaniem bajtów. Suma SHA-256 obu plików zgadza się z zapisami formalnego zamknięcia; pełny załącznik A wyodrębniony według znacznika i reguły separatora z v2.19 jest bajtowo zgodny z osobnym plikiem 07D. Archiwum historyczne i jego manifest pozostawiono bez zmian.
 
 To porządek w źródłach, nie odbiór A ani rozpoczęcie B, nie zamyka też luk dotyczących wcześniejszych etapów. B pozostaje wstrzymany; E5 i PRODUCT-07E bez zmian formalnie 0/20, SOURCE VERIFICATION INCOMPLETE, GAP-05F-12 i BL-06 OPEN. Prototyp R1 A, sześć rejestrów CSV, FIG i `mobile/` niezmienione.
+
+### E5.10 R1 A · odbiór właściciela · 2026-12-15
+
+**Decyzja:** właściciel przyjął punkt A do MVP: powitanie ALPINE IVORY, dwie drogi dostępu („Utwórz konto” i „Mam już konto”), opcjonalny przewodnik oraz odrębne wejścia do pomocy i praw osoby. Przyjęty jest [istniejący prototyp R1 A](../../prototypes/e5-10/r1/) i jego [plansza wynikowa](../../prototypes/e5-10/r1/previews/A.png), nie wdrożenie w `mobile/`.
+
+**Zakres dowodu:** przegląd i testy opisane w sekcji wyniku A pozostają przypisane do odpowiednich przypadków. Odbiór nie oznacza działającej rejestracji, logowania, weryfikacji ani wysyłki, nie zamyka REQ-07D-78 i nie potwierdza pełnego FLOW-07B-01. Próba na fizycznym telefonie i z czytnikiem pozostaje otwarta. E5 i PRODUCT-07E pozostają w toku; formalny odbiór 0/20 i wszystkie istniejące bramki bez zmian. B pozostaje wstrzymany; żadnych zmian prototypu, FIG, kodu aplikacji ani historycznych dowodów.
+
+#### B · ustalenia wejściowe — odczyt, nie rozpoczęcie
+
+- Karta B i REQ-07B-04–06 zachowują konto bez obowiązkowego klubu, persony, profilu sportowego, CONNECT i opcjonalnych zgód. Warunki i zgody jako własna karta D, logowanie i odzyskiwanie jako C. Dla B nie dopisywać pól z makiety ani wnioskować o polityce prawnej z istniejącego kodu.
+- W sprawdzonym kodzie produkcyjnym tej gałęzi formularz mobilny żąda nazwy użytkownika, e-maila, hasła i powtórzenia hasła. Payload zawiera jedynie username, email i password; powtórzenie nie trafia do API. Typ współdzielony zawiera opcjonalne tenant_id, ale builder mobilny go nie wysyła, a serwerowy RegisterSerializer nie ma go w polach. Rozdzielić rzeczywistą obowiązkowość e-maila po stronie UI i serwera; nie przenosić automatycznie wymagań starego interfejsu do definicji produktu.
+- Najważniejszy przypadek do planu: serwer tworzy konto (201), ale następujące po nim logowanie lub pobranie profilu nie kończy się powodzeniem. Nie ogłaszać dostępu ani nie wysyłać automatycznie ponownie tworzenia konta. Przewidzieć też nieznany skutek po przerwanym żądaniu, walidację, duplikat, dostępność akcji powrotu oraz brak otwarcia Dzisiaj bez potwierdzonego dostępu.
+- Gdy właściciel odblokuje B: najpierw plan z mapowaniem do REQ-07B-04–06, zwięzłym kontraktem API i osobnym rozpisaniem stanu „konto utworzone, dostęp jeszcze niepotwierdzony”. Dopiero potem ekrany i dowody według bramek E5. Ten odczyt nie jest zmianą reguł ani rozstrzygnięciem błędu technicznego.

@@ -1,6 +1,6 @@
 # 4VELO · ALPINE IVORY
 
-**E5.10 R1 A · powitanie czeka na odbiór właściciela.** B–F i E5.11 czekają. [Issue #423](https://github.com/karnalooch/stunning-pancake/issues/423) · gałąź `design/423-first-run`.
+**E5.10 R1 A · powitanie i wybór drogi dostępu przyjęte do MVP.** Próba na urządzeniu pozostaje otwarta. B pozostaje wstrzymany; C–F i E5.11 czekają. [Issue #423](https://github.com/karnalooch/stunning-pancake/issues/423) · gałąź `design/423-first-run`.
 
 ![Powitanie, przewodnik i granice rejestracji oraz logowania](../prototypes/e5-10/r1/previews/A.png)
 
