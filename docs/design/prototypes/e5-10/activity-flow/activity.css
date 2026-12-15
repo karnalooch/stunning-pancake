@@ -1,0 +1,14 @@
+#dashboard .activity-page { margin: 0; padding: 1.15rem 5.5%; }
+#dashboard .activity-page h1 { margin: 0 0 .65rem; }
+#dashboard .activity-page .lead { color: #594635; }
+#dashboard .activity-page .tile { margin: .55rem 0; }
+#dashboard .activity-page .tile button { text-align: left; }
+#dashboard .activity-page .notice { margin: .8rem 0; padding: .7rem; border-left: 3px solid #854811; background: #fffaf4; }
+#dashboard .activity-page .field { font-weight: bold; display: block; margin: .7rem 0 .35rem; }
+#dashboard .activity-page select { width:100%; min-height:48px; color:#171d21; background:#fffdfa; border:1px solid #876e55; padding:.55rem .65rem; border-radius:12px; font:inherit; }
+#dashboard .activity-page .check { display:flex; align-items:flex-start; gap:.65rem; min-height:48px; margin:.7rem 0; padding:.35rem 0; }
+#dashboard .activity-page input { flex:none; width:1.35rem; height:1.35rem; margin:.1rem 0 0; accent-color:#784718; }
+#dashboard .activity-stack { margin-top:.8rem; }
+#dashboard .activity-stack button { margin-bottom:.55rem; }
+#dashboard .activity-page h1 { max-width:none; font-size:clamp(1.75rem,8.5cqw,2.1rem); overflow-wrap:anywhere; }
+#dashboard .activity-page button:is([data-action="history"],[data-action="choose"],[data-action="home"]).secondary:after { left:7%;right:auto;transform:translateY(-50%) rotate(-135deg); }

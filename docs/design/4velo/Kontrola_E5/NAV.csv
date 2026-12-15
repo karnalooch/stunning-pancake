@@ -1,40 +1,40 @@
-﻿NAV;Cel;Rodzina;CTX;IF;Obowiązek;Stan;Materiał;Wiersz E2;Odbiór;E5.10 · próbka do oceny, bez odbioru;E5.10 R1 A · dowód częściowy · oczekuje na odbiór;E5.10 R1 B · dowód częściowy · oczekuje na odbiór;E5.10 R1 C · dowód częściowy · oczekuje na odbiór;E5.10 R1 D · dowód częściowy · oczekuje na odbiór;E5.10 R1 E · dowód częściowy · bez odbioru właściciela;E5.10 R1 F · dowód częściowy · bez odbioru właściciela;RIDE → PERSONAL · częściowa próbka projektowa
-NAV-07D-01;Dzisiaj;H-P1,H-P4;05;02;"Neutralne wejście i bezpośredni start; brak feedu.";Próbka;V01, E5.04–09. Start kończy się komunikatem w E5.03.;685;;today, ride;;;;;;r1-f · Dzisiaj dla nowej i powracającej osoby, bez feedu;
-NAV-07D-02;Wprowadzenie i konto;H-P1,H-P11;05;02,08;Opcjonalne wprowadzenie, przed logowaniem tylko dopuszczona treść.;Brak osobnej próbki;;686;;welcome, tour, hands, account, pending, revision;390-home/B/C.png · tests/check.py · wybór i wznowienie bez dostępu. Warunki i operacje D/E poza A;r1-b · A → formularz B → granica C lub powrót;r1-c · A lub B → logowanie i reset, bez dostępu do zadań;r1-d · aktualny dokument za sprawdzoną sesją w symulacji;r1-e · odrębne wznowienie przewodnika i statusu próby;r1-f · zintegrowane wejście za warunkami;
-NAV-07D-03;Przygotowanie zapisu;H-R1;01;01;"Outdoor/indoor, fakty dostępności i warunki; bez gwarancji kwalifikacji.";Tylko wejście;C01, E5.03 komunikat;687;;;;;;;;r1-f · wejście do przygotowania, brak startu zapisu;ride-flow · wybór rodzaju i dostępne pomiary, brak automatycznego startu
-NAV-07D-04;Aktywna rejestracja;H-R2;02,03;01;"Warianty outdoor/indoor, pauza i fakty pomiarów; brak dekoracji.";Próbka;V04–V17. Mapa, licznik, pauza, indoor. Brak pełnego cyklu.;688;;;;;;;;;ride-flow · licznik dzień/noc, jeden stan aktywny i pauza
-NAV-07D-05;Istotny problem zapisu;H-R2,H-X2;02,03,04;01;"Minimalny komunikat i potrzebna czynność; długa diagnostyka odroczona.";Próbka;V05, V08, V12, V16. Brak GPS. Do sprawdzenia HR i odroczenie.;689;;;;;;;;;ride-flow · pokazano brak GPS i HR, nie pełną klasę NOT-06C
-NAV-07D-06;Zakończenie i odzyskiwanie;H-R3;04;01;"Stan końca/zachowania/odzyskania, bez gwarancji; RIDE aż do rzeczywistego końca.";Tylko wejście;C23 i odpowiednik nocny, E5.03 komunikat;690;;;;;;;;;ride-flow · jawny koniec i osobne stany danych po końcu
-NAV-07D-07;Aktywności;H-P2;06;02;Jedna historia, dopuszczone źródła, stan przetworzenia.;Zastępnik;E5.09 plansza testowa;691;;;;;;;;r1-f · pusta i testowa historia bez rzeczywistych danych;ride-flow · jeden testowy wpis historii
-NAV-07D-08;Dodawanie aktywności;H-P2;06;02;Odrębne FIT/GPX i manual, prawa, L0 i deduplikacja.;Brak osobnej próbki;;692;;;;;;;;;
-NAV-07D-09;Szczegóły aktywności;H-P3;06;02;Źródło, metryki, wersja, korekta i kwalifikacja per kontekst.;Brak osobnej próbki;;693;;;;;;;;;ride-flow · testowe szczegóły tego samego wpisu
-NAV-07D-10;Podsumowanie i stan przetwarzania;H-P3,H-R3;06;02;Przyjęcie, zachowanie i przetworzenie nie są kwalifikacją.;Brak osobnej próbki;;694;;;;;;;;;ride-flow · lokalny, przyjęty i przetworzony odrębnie
-NAV-07D-11;Cztery filary;H-P4;07,08;02;Równa ranga, wyróżnienie kontekstowe bez ukrywania.;Próbka;V02. Cztery wejścia. W E5.09 aktywne tylko EXPLORE.;695;;;;;;;;;
-NAV-07D-12;COMPETE;H-P5,H-P10;07;02,08;Dopuszczone wyniki, aktualna wersja, odwołanie.;Tylko wejście;V02 C13;696;;;;;;;;;
-NAV-07D-13;COOPERATE;H-P6,H-P10;07;02,08;Cel, niezależne wkłady, kamienie i dopuszczony postęp.;Tylko wejście;V02 C14;697;;;;;;;;;
-NAV-07D-14;EXPLORE;H-P7,H-P3;07,08;02,08;"Miejsca/obszary i dowód; brak nawigacji drogowej.";Próbka;V03 i E5.07–09. Mapa demonstracyjna, bez dowodu odwiedzin.;698;;;;;;;;;
-NAV-07D-15;PROGRESS;H-P8;08;02;"Własne cele i statystyki; prywatność, brak oficjalnej finalizacji.";Tylko wejście;V02 C16;699;;;;;;;;;
-NAV-07D-16;Organizacje;H-P9;07;02;"Dopuszczony zakres i własne członkostwa; brak nadania praw.";Zastępnik;E5.09 plansza testowa;700;;;;;;;;;
-NAV-07D-17;Członkostwo;H-P9;07;02;Trzy polityki niezależne od widoczności.;Brak osobnej próbki;;701;;;;;;;;;
-NAV-07D-18;Program i zasady;H-P10;07;02,08;"Wersja, okres i warunki; to samo znaczenie z filaru lub organizacji.";Brak osobnej próbki;;702;;;;;;;;;
-NAV-07D-19;Własne uczestnictwo;H-P10;07;02;Udział, kategoria, reprezentacja i historia odrębnie.;Brak osobnej próbki;;703;;;;;;;;;
-NAV-07D-20;Konto;H-P11;05,09;02;Globalne konto i opcjonalny profil.;Zastępnik;E5.09 plansza testowa;704;;;;;;;;;
-NAV-07D-21;Prywatność i zgody;H-P12;09;02;Cztery osie PRIV, podstawa i cel, wersje, skutki.;Brak osobnej próbki;;705;;;;;;"r1-d · rozdział wymaganych warunków i zgody przykładowej; nie pełne ustawienia";;;
-NAV-07D-22;Źródła i integracje;H-P12,H-P2;06,09;02,09;"Źródła CORE; IF-09 tylko CONNECT warunkowy; odłączenie i wcześniejsze dane.";Brak osobnej próbki;;706;;;;;;;;;
-NAV-07D-23;Prawa osoby i cykl konta;H-P13;09;02,06;"Także zweryfikowana droga bez konta; brak domysłów retencji.";Brak osobnej próbki;;707;;help · wejście;390-help.png i 390-rights.png · tylko wejścia bez konta, brak weryfikacji;;;;;;
-NAV-07D-24;Komunikaty i preferencje;H-P14;09;02;Klasy i priorytety, preferencje, bezpieczne linki.;Brak osobnej próbki;;708;;;;;;;;;
-NAV-07D-25;Pomoc i własna sprawa;H-P13;09;02,06;Zgłoszenie, dopuszczone śledzenie i odwołanie niezależne od klubu.;Brak osobnej próbki;;709;;help · wejście;390-help.png i 390-rights.png · tylko wejścia bez konta, brak weryfikacji;;;;;;
-NAV-07D-26;Kontekst OPERATIONS;H-O1;10,11,12;03,04,05,06,07;"Jawna kompetencja, organizacja/program/cykl lub zakres globalny; izolacja.";Brak osobnej próbki;;710;;;;;;;;;
-NAV-07D-27;Organizacja i aktywacja;H-P9 / H-O2;07,10;02,03,07;"Dwie osobne perspektywy: zgłaszający i uprawniony operator; brak automatycznego przejścia.";Brak osobnej próbki;;711;;;;;;;;;
-NAV-07D-28;Odpowiedzialność i ciągłość;H-O2;10;03,07;Istniejąca odpowiedzialność i eskalacja bez nowych ról.;Brak osobnej próbki;;712;;;;;;;;;
-NAV-07D-29;Członkowie i uczestnicy;H-O3;10,11;03,04;Odrębne członkostwo, Participation/Enrollment, CAT, okres i reprezentacja.;Brak osobnej próbki;;713;;;;;;;;;
-NAV-07D-30;Programy operacyjne;H-O4,H-O1;11;04;Programy, organizator wiodący i współorganizatorzy.;Brak osobnej próbki;;714;;;;;;;;;
-NAV-07D-31;Konfiguracja programu;H-O4;11;04;TPL/PAR, dopuszczone kombinacje, wersja robocza.;Brak osobnej próbki;;715;;;;;;;;;
-NAV-07D-32;Publikacja i wersje;H-O5;11;04;"Warunki, podstawa, wersja, skutek; brak edycji historii.";Brak osobnej próbki;;716;;;;;;;;;
-NAV-07D-33;Monitoring programu;H-O6;11;04,05;Dopuszczone agregaty i wyniki, bez PROGRESS i BI.;Brak osobnej próbki;;717;;;;;;;;;
-NAV-07D-34;Kwalifikacja i dowody;H-O7;11,12;05,06;Minimalny dowód, L0/L1/L2, GPS, odpowiedzialność odrębna.;Brak osobnej próbki;;718;;;;;;;;;
-NAV-07D-35;Rozliczenia;H-O8;11;05;Cykl, warunki gotowości/finalizacji, niezależne skutki.;Brak osobnej próbki;;719;;;;;;;;;
-NAV-07D-36;Korekty i ponowne otwarcie;H-O8;11,12;05,06;Rewizja, podstawa, częściowe skutki, ponowienie.;Brak osobnej próbki;;720;;;;;;;;;
-NAV-07D-37;Obsługa spraw;H-O9;12;06;Routing, dowody, konflikt interesów, odwołanie.;Brak osobnej próbki;;721;;;;;;;;;
-NAV-07D-38;Administracja i incydenty;H-O10;12;07;Właściwa lokalna/globalna kompetencja, incydent i ślad.;Brak osobnej próbki;;722;;;;;;;;;
-NAV-07D-39;Operacyjna realizacja praw osoby;H-O10,H-P13 (punkt styku);12;07,06;"Istniejąca procedura, odrębny skutek i podstawa; nie nowy moduł.";Brak osobnej próbki;;723;;;;;;;;;
+﻿NAV;Cel;Rodzina;CTX;IF;Obowiązek;Stan;Materiał;Wiersz E2;Odbiór;E5.10 · próbka do oceny, bez odbioru;E5.10 R1 A · dowód częściowy · oczekuje na odbiór;E5.10 R1 B · dowód częściowy · oczekuje na odbiór;E5.10 R1 C · dowód częściowy · oczekuje na odbiór;E5.10 R1 D · dowód częściowy · oczekuje na odbiór;E5.10 R1 E · dowód częściowy · bez odbioru właściciela;E5.10 R1 F · dowód częściowy · bez odbioru właściciela;RIDE → PERSONAL · częściowa próbka projektowa;PERSONAL · dodanie i historia · częściowa próbka projektowa
+NAV-07D-01;Dzisiaj;H-P1,H-P4;05;02;"Neutralne wejście i bezpośredni start; brak feedu.";Próbka;V01, E5.04–09. Start kończy się komunikatem w E5.03.;685;;today, ride;;;;;;r1-f · Dzisiaj dla nowej i powracającej osoby, bez feedu;;
+NAV-07D-02;Wprowadzenie i konto;H-P1,H-P11;05;02,08;Opcjonalne wprowadzenie, przed logowaniem tylko dopuszczona treść.;Brak osobnej próbki;;686;;welcome, tour, hands, account, pending, revision;390-home/B/C.png · tests/check.py · wybór i wznowienie bez dostępu. Warunki i operacje D/E poza A;r1-b · A → formularz B → granica C lub powrót;r1-c · A lub B → logowanie i reset, bez dostępu do zadań;r1-d · aktualny dokument za sprawdzoną sesją w symulacji;r1-e · odrębne wznowienie przewodnika i statusu próby;r1-f · zintegrowane wejście za warunkami;;
+NAV-07D-03;Przygotowanie zapisu;H-R1;01;01;"Outdoor/indoor, fakty dostępności i warunki; bez gwarancji kwalifikacji.";Tylko wejście;C01, E5.03 komunikat;687;;;;;;;;r1-f · wejście do przygotowania, brak startu zapisu;ride-flow · wybór rodzaju i dostępne pomiary, brak automatycznego startu;
+NAV-07D-04;Aktywna rejestracja;H-R2;02,03;01;"Warianty outdoor/indoor, pauza i fakty pomiarów; brak dekoracji.";Próbka;V04–V17. Mapa, licznik, pauza, indoor. Brak pełnego cyklu.;688;;;;;;;;;ride-flow · licznik dzień/noc, jeden stan aktywny i pauza;
+NAV-07D-05;Istotny problem zapisu;H-R2,H-X2;02,03,04;01;"Minimalny komunikat i potrzebna czynność; długa diagnostyka odroczona.";Próbka;V05, V08, V12, V16. Brak GPS. Do sprawdzenia HR i odroczenie.;689;;;;;;;;;ride-flow · pokazano brak GPS i HR, nie pełną klasę NOT-06C;
+NAV-07D-06;Zakończenie i odzyskiwanie;H-R3;04;01;"Stan końca/zachowania/odzyskania, bez gwarancji; RIDE aż do rzeczywistego końca.";Tylko wejście;C23 i odpowiednik nocny, E5.03 komunikat;690;;;;;;;;;ride-flow · jawny koniec i osobne stany danych po końcu;
+NAV-07D-07;Aktywności;H-P2;06;02;Jedna historia, dopuszczone źródła, stan przetworzenia.;Zastępnik;E5.09 plansza testowa;691;;;;;;;;r1-f · pusta i testowa historia bez rzeczywistych danych;ride-flow · jeden testowy wpis historii;activity-flow · wspólna historia dla testowych źródeł
+NAV-07D-08;Dodawanie aktywności;H-P2;06;02;Odrębne FIT/GPX i manual, prawa, L0 i deduplikacja.;Brak osobnej próbki;;692;;;;;;;;;;activity-flow · osobno FIT/GPX i manual, prawa/format/duplikat
+NAV-07D-09;Szczegóły aktywności;H-P3;06;02;Źródło, metryki, wersja, korekta i kwalifikacja per kontekst.;Brak osobnej próbki;;693;;;;;;;;;ride-flow · testowe szczegóły tego samego wpisu;activity-flow · pochodzenie, brak HR i istniejący wpis
+NAV-07D-10;Podsumowanie i stan przetwarzania;H-P3,H-R3;06;02;Przyjęcie, zachowanie i przetworzenie nie są kwalifikacją.;Brak osobnej próbki;;694;;;;;;;;;ride-flow · lokalny, przyjęty i przetworzony odrębnie;activity-flow · przyjęcie nie udaje przetworzenia
+NAV-07D-11;Cztery filary;H-P4;07,08;02;Równa ranga, wyróżnienie kontekstowe bez ukrywania.;Próbka;V02. Cztery wejścia. W E5.09 aktywne tylko EXPLORE.;695;;;;;;;;;;
+NAV-07D-12;COMPETE;H-P5,H-P10;07;02,08;Dopuszczone wyniki, aktualna wersja, odwołanie.;Tylko wejście;V02 C13;696;;;;;;;;;;
+NAV-07D-13;COOPERATE;H-P6,H-P10;07;02,08;Cel, niezależne wkłady, kamienie i dopuszczony postęp.;Tylko wejście;V02 C14;697;;;;;;;;;;
+NAV-07D-14;EXPLORE;H-P7,H-P3;07,08;02,08;"Miejsca/obszary i dowód; brak nawigacji drogowej.";Próbka;V03 i E5.07–09. Mapa demonstracyjna, bez dowodu odwiedzin.;698;;;;;;;;;;
+NAV-07D-15;PROGRESS;H-P8;08;02;"Własne cele i statystyki; prywatność, brak oficjalnej finalizacji.";Tylko wejście;V02 C16;699;;;;;;;;;;
+NAV-07D-16;Organizacje;H-P9;07;02;"Dopuszczony zakres i własne członkostwa; brak nadania praw.";Zastępnik;E5.09 plansza testowa;700;;;;;;;;;;
+NAV-07D-17;Członkostwo;H-P9;07;02;Trzy polityki niezależne od widoczności.;Brak osobnej próbki;;701;;;;;;;;;;
+NAV-07D-18;Program i zasady;H-P10;07;02,08;"Wersja, okres i warunki; to samo znaczenie z filaru lub organizacji.";Brak osobnej próbki;;702;;;;;;;;;;
+NAV-07D-19;Własne uczestnictwo;H-P10;07;02;Udział, kategoria, reprezentacja i historia odrębnie.;Brak osobnej próbki;;703;;;;;;;;;;
+NAV-07D-20;Konto;H-P11;05,09;02;Globalne konto i opcjonalny profil.;Zastępnik;E5.09 plansza testowa;704;;;;;;;;;;
+NAV-07D-21;Prywatność i zgody;H-P12;09;02;Cztery osie PRIV, podstawa i cel, wersje, skutki.;Brak osobnej próbki;;705;;;;;;"r1-d · rozdział wymaganych warunków i zgody przykładowej; nie pełne ustawienia";;;;
+NAV-07D-22;Źródła i integracje;H-P12,H-P2;06,09;02,09;"Źródła CORE; IF-09 tylko CONNECT warunkowy; odłączenie i wcześniejsze dane.";Brak osobnej próbki;;706;;;;;;;;;;
+NAV-07D-23;Prawa osoby i cykl konta;H-P13;09;02,06;"Także zweryfikowana droga bez konta; brak domysłów retencji.";Brak osobnej próbki;;707;;help · wejście;390-help.png i 390-rights.png · tylko wejścia bez konta, brak weryfikacji;;;;;;;
+NAV-07D-24;Komunikaty i preferencje;H-P14;09;02;Klasy i priorytety, preferencje, bezpieczne linki.;Brak osobnej próbki;;708;;;;;;;;;;
+NAV-07D-25;Pomoc i własna sprawa;H-P13;09;02,06;Zgłoszenie, dopuszczone śledzenie i odwołanie niezależne od klubu.;Brak osobnej próbki;;709;;help · wejście;390-help.png i 390-rights.png · tylko wejścia bez konta, brak weryfikacji;;;;;;;
+NAV-07D-26;Kontekst OPERATIONS;H-O1;10,11,12;03,04,05,06,07;"Jawna kompetencja, organizacja/program/cykl lub zakres globalny; izolacja.";Brak osobnej próbki;;710;;;;;;;;;;
+NAV-07D-27;Organizacja i aktywacja;H-P9 / H-O2;07,10;02,03,07;"Dwie osobne perspektywy: zgłaszający i uprawniony operator; brak automatycznego przejścia.";Brak osobnej próbki;;711;;;;;;;;;;
+NAV-07D-28;Odpowiedzialność i ciągłość;H-O2;10;03,07;Istniejąca odpowiedzialność i eskalacja bez nowych ról.;Brak osobnej próbki;;712;;;;;;;;;;
+NAV-07D-29;Członkowie i uczestnicy;H-O3;10,11;03,04;Odrębne członkostwo, Participation/Enrollment, CAT, okres i reprezentacja.;Brak osobnej próbki;;713;;;;;;;;;;
+NAV-07D-30;Programy operacyjne;H-O4,H-O1;11;04;Programy, organizator wiodący i współorganizatorzy.;Brak osobnej próbki;;714;;;;;;;;;;
+NAV-07D-31;Konfiguracja programu;H-O4;11;04;TPL/PAR, dopuszczone kombinacje, wersja robocza.;Brak osobnej próbki;;715;;;;;;;;;;
+NAV-07D-32;Publikacja i wersje;H-O5;11;04;"Warunki, podstawa, wersja, skutek; brak edycji historii.";Brak osobnej próbki;;716;;;;;;;;;;
+NAV-07D-33;Monitoring programu;H-O6;11;04,05;Dopuszczone agregaty i wyniki, bez PROGRESS i BI.;Brak osobnej próbki;;717;;;;;;;;;;
+NAV-07D-34;Kwalifikacja i dowody;H-O7;11,12;05,06;Minimalny dowód, L0/L1/L2, GPS, odpowiedzialność odrębna.;Brak osobnej próbki;;718;;;;;;;;;;
+NAV-07D-35;Rozliczenia;H-O8;11;05;Cykl, warunki gotowości/finalizacji, niezależne skutki.;Brak osobnej próbki;;719;;;;;;;;;;
+NAV-07D-36;Korekty i ponowne otwarcie;H-O8;11,12;05,06;Rewizja, podstawa, częściowe skutki, ponowienie.;Brak osobnej próbki;;720;;;;;;;;;;
+NAV-07D-37;Obsługa spraw;H-O9;12;06;Routing, dowody, konflikt interesów, odwołanie.;Brak osobnej próbki;;721;;;;;;;;;;
+NAV-07D-38;Administracja i incydenty;H-O10;12;07;Właściwa lokalna/globalna kompetencja, incydent i ślad.;Brak osobnej próbki;;722;;;;;;;;;;
+NAV-07D-39;Operacyjna realizacja praw osoby;H-O10,H-P13 (punkt styku);12;07,06;"Istniejąca procedura, odrębny skutek i podstawa; nie nowy moduł.";Brak osobnej próbki;;723;;;;;;;;;;
