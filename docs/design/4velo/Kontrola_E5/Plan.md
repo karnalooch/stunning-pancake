@@ -247,3 +247,9 @@ Bieżąca praca projektowa: porównać aktywną próbkę i wcześniejsze makiety
 - Nadal brak dowodu rzeczywistych czujników, wymaganych wariantów jazdy i mapy, pełnego Indoor Assurance, przetworzenia na serwerze, zachowania po restarcie i testów urządzeniowych. Nie projektowano tu dodawania FIT/GPX/manual ani pełnej historii, korekty i kwalifikacji. Dopisano wyłącznie dowody częściowe, bez zmian całych statusów FLOW, odbiorów formalnych lub STOP kompilacji.
 
 **Następne braki do rozpisania:** wejścia dodawania aktywności (FIT/GPX i manual rozdzielone, przyjęcie i duplikat jawnie) w PERSONAL oraz przekrojowa ścieżka organizatora w OPERATIONS. To nie jest polecenie kompilacji.
+
+### Karta PERSONAL · dodanie i odczyt aktywności · plan próbki · 2026-12-15
+
+**Zakres:** z Aktywności NAV-07D-07 do wspólnego wejścia 08, odrębnych ścieżek FIT/GPX i manual, przetworzenia 10 i szczegółów 09. REQ-07B-49–52, REQ-07D-40–42, FLOW-07B-11–13, H-P2/H-P3. Import posługuje się przykładowymi źródłami bez odczytu pliku. Manual ma jawny przykładowy wpis L0 i nie udaje faktycznego śladu. Nie wprowadzamy nowych obowiązkowych pól, polityki akceptacji plików, korekt ani integracji CONNECT.
+
+**Próby:** P1 wybór FIT/GPX i prawa do dodania sprawdzane odrębnie, brak podstawy zatrzymuje próbę; P2 przyjęcie nie udaje przetworzenia ani kwalifikacji; P3 błąd formatu bez zapisu, duplikat prowadzi do istniejącej aktywności; P4 wpis ręczny L0 odrębny od GPS, brak pomiaru różny od zera; P5 po powrocie ta sama historia bez duplikatów, klawiatura i tekst 200%, 320/360/390/430/454 px. Bez rzeczywistych plików, API, uprawnień, APK i zmian `mobile/`.
