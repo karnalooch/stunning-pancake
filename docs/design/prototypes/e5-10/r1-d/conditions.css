@@ -1,0 +1,10 @@
+#registration .document { border: 1px solid #876e55; padding: 0 .85rem .75rem; border-radius: 12px; background: #fffdfa; }
+#registration .document:not([open]) { padding-bottom: 0; }
+#registration summary { display: list-item; min-height: 48px; padding: .8rem 0; cursor: pointer; font-weight: bold; }
+#registration summary:focus-visible { outline: 3px solid #073e61; outline-offset: 2px; }
+#registration .accept { display: flex; align-items: flex-start; gap: .75rem; min-height: 48px; margin: .85rem 0; padding: .45rem 0; cursor: pointer; }
+#registration .accept input { appearance: auto; width: 1.4rem; height: 1.4rem; min-height: 0; flex: none; margin: 0; accent-color: #784718; }
+#registration .conditions-actions { display: grid; gap: .25rem; margin-top: .75rem; }
+#registration .conditions-actions button { margin-bottom: .35rem; }
+#registration .registration-status:not(:empty) { margin-bottom: .75rem; }
+#registration .conditions-actions button:disabled { color: #5e5550; background: #e9e1d8; border-color: #ede6dd; box-shadow: none; opacity: 1; }

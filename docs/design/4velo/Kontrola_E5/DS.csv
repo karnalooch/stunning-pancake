@@ -1,33 +1,33 @@
-﻿Decyzja;Temat;Rodziny;Planowany dowód;Wiersz E2;Realizacja;Dowód;Odbiór realizacji;E5.10 · próbka do oceny, bez odbioru;E5.10 R1 A · dowód częściowy · oczekuje na odbiór;E5.10 R1 B · dowód częściowy · oczekuje na odbiór;E5.10 R1 C · dowód częściowy · oczekuje na odbiór
-DS-07E-01;Charakter marki;H-X4;"Jeden wspólny język sportowy, dwa natężenia; próbka porównawcza w E3.";961;Do sprawdzenia;;;;;;
-DS-07E-02;Zakres pixel art;H-P4,H-P3,H-P5,H-P6,H-P7,H-P8,H-R2,H-X4;"Ilustracje/odznaki tylko w zatwierdzonej funkcji; statyczne ikony w RIDE.";962;Do sprawdzenia;;;;;;
-DS-07E-03;Typografia;H-R2,H-X4,H-X2;Czytelne cyfry i jednostki, krój dekoracyjny tylko poza danymi użytkowymi.;963;Do sprawdzenia;;;;;;
-DS-07E-04;Paleta;H-X4,H-X2;"Wspólna marka i semantyczne tokeny; znaczenie niezależne od koloru.";964;Do sprawdzenia;;;;;;
-DS-07E-05;Motywy;H-X4,H-R2;"Jasny i ciemny; nie narzucać niezatwierdzonego mechanizmu automatycznej zmiany.";965;Do sprawdzenia;;;;;;
-DS-07E-06;Animacje;H-X4,H-R2,H-P3;"Redukcja ruchu; żadnej dekoracji przez cały zapis, również pauzę.";966;Do sprawdzenia;;;;;;
-DS-07E-07;Assety;H-X4;"Wzorzec kolarza i odznaki; PixelLab kandydat, porównanie licencji i spójności w E3.";967;Do sprawdzenia;;;;;;
-DS-07E-08;Układ licznika;H-R2;Stałe położenie, hierarchia, duże liczby, stan i jednostki.;968;Do sprawdzenia;;;;;;
-DS-07E-09;Gęstość danych;H-R2,H-X2;Pola krytyczne na pierwszym planie, pozostałe bez rozpraszania.;969;Do sprawdzenia;;;;;;
-DS-07E-10;Outdoor/indoor;H-R1,H-R2,H-R3;Wspólny wzorzec z wariantami rzeczywiście dostępnych pomiarów.;970;Do sprawdzenia;;;;;;
-DS-07E-11;Interakcja w zapisie;H-R2,H-X3;Minimum dużych i przewidywalnych elementów, bez nowych operacji.;971;Do sprawdzenia;;;;;;
-DS-07E-12;Pauza;H-R2,H-R3;Ograniczenia do faktycznego końca rejestracji.;972;Do sprawdzenia;;;;;;
-DS-07E-13;Problemy zapisu;H-R2,H-R3,H-P14;NOT-06C-18, minimalny komunikat i potrzebna czynność.;973;Do sprawdzenia;;;;;;
-DS-07E-14;Zakończenie;H-R3,H-P3;Fakty końca/zachowania/synchronizacji/przetworzenia/kwalifikacji rozdzielone.;974;Do sprawdzenia;;;;;;
-DS-07E-15;Dzisiaj;H-P1,H-P4;Neutralny start i bezpośrednia jazda, bez globalnego rankingu.;975;Do sprawdzenia;;;today;;;
-DS-07E-16;Fizyczna nawigacja;H-X1,H-P1,H-P2,H-P4,H-P9,H-P11;"Pięć miejsc i wzorzec kontekstowy, niezależne wejścia; wybór formy w E4.";976;Do sprawdzenia;;;;;;
-DS-07E-17;Równorzędność filarów;H-P4,H-P5,H-P6,H-P7,H-P8;Wspólna ranga wizualna, kontekstowe wyróżnienie nie marginalizuje innych.;977;Do sprawdzenia;;;;;;
-DS-07E-18;PROGRESS;H-P8,H-X5;Prywatny cel i statystyki, bez widoku organizatora.;978;Do sprawdzenia;;;;;;
-DS-07E-19;Historia;H-P2,H-P3;Kanoniczna Activity, niezależne kwalifikacje i rewizje.;979;Do sprawdzenia;;;;;;
-DS-07E-20;Wizualizacja danych;H-P3,H-P8,H-O6,H-X2;Czytelne wykresy, podsumowanie przed szczegółem, bez dekoracji zasłaniającej dane.;980;Do sprawdzenia;;;;;;
-DS-07E-21;OPERATIONS;H-O1,H-O2,H-O3,H-O4,H-O5,H-O6,H-O7,H-O8,H-O9,H-O10;Desktop-first złożone, lista/szczegół/panel kontekstowy, mobilne w dopuszczonym zakresie.;981;Do sprawdzenia;;;;;;
-DS-07E-22;Widoczność organizacji;H-O1,H-X3;Jawna organizacja/program/cykl lub zakres globalny, przed działaniem i odczytem skutku.;982;Do sprawdzenia;;;;;;
-DS-07E-23;Zmiana kontekstu;H-O1,H-X1,H-X3;"Izolacja danych, filtrów, niezatwierdzonych działań; rewalidacja.";983;Do sprawdzenia;;;;;;
-DS-07E-24;Istotne czynności;H-X3,H-O5,H-O8,H-O9,H-O10;Zakres, wersja, podstawa i skutek, wyłącznie wymagane potwierdzenia.;984;Do sprawdzenia;;;;;;
-DS-07E-25;Utrata kompetencji;H-X1,H-O1,H-P13;Bez chronionej treści po utracie praw, bezpieczny powrót i niezależne prawa.;985;Do sprawdzenia;;;;;;
-DS-07E-26;Dostępność;H-X4,H-X2;"Kontrast, czytelność, tekstowe statusy, fokus i redukcja ruchu; mierzalne kryteria w E5/E6.";986;Do sprawdzenia;;;klawiatura i ograniczenie ruchu;prototype/style.css i tests/check.py · pięć szerokości, sprzęt otwarty;"r1-b · klawiatura, fokus, etykiety, tekstowy status; sprzęt i czytnik otwarte";"r1-c · test klawiatury, fokusu i tekstu 200%; sprzęt i czytnik otwarte"
-DS-07E-27;Responsywność;H-X4;Adaptacja do zadania i urządzenia, bez parytetu wszystkich operacji.;987;Do sprawdzenia;;;320–454 px;prototype/style.css i tests/check.py · pięć szerokości, sprzęt otwarty;r1-b · Chromium 320/390/454 px i 200% tekstu formularza;r1-c · Chromium 320/390/454 px
-DS-07E-28;Design system;H-X1,H-X2,H-X3,H-X4,H-X5;Wspólne tokeny i komponenty, warianty, stany i reguły użycia w E5.;988;Do sprawdzenia;;;;prototype/style.css i tests/check.py · pięć szerokości, sprzęt otwarty;r1-b · wspólne fonty, logo i akcje R1;r1-c · wspólne zasoby, style i pola A/B
-DS-07E-29;Stany interfejsu;H-X2,H-X1,H-X3;"Katalog stanów i bezpiecznych ograniczeń; rzeczywisty stan przed dekoracją.";989;Do sprawdzenia;;;;prototype/style.css i tests/check.py · pięć szerokości, sprzęt otwarty;r1-b · osobne stany przyjęcia, częściowego wyniku i błędu;r1-c · odrębne wyniki logowania i resetu
-DS-07E-30;Prywatność/prawa;H-P12,H-P13,H-O10,H-X5;Cztery osie, kontrola danych i niezależne drogi praw osoby.;990;Do sprawdzenia;;;;390-help.png i 390-rights.png · tylko wejścia bez konta, brak weryfikacji;;
-DS-07E-31;Zakres makiet;H-R1–H-R3,H-P1–H-P14,H-O1–H-O10,H-X1–H-X5;40 FLOW i 39 NAV rozliczone przez widoki/komponenty/stany, nie jeden ekran per NAV.;991;Do sprawdzenia;;;;;;
-DS-07E-32;Zakres prototypów;H-R1–H-R3,H-P1–H-P14,H-O1–H-O10,H-X1–H-X5;P1–P6, krytyczne/alternatywne/błędne przebiegi, pełne rozliczenie źródeł w E7/E8.;992;Do sprawdzenia;;;;;;
+﻿Decyzja;Temat;Rodziny;Planowany dowód;Wiersz E2;Realizacja;Dowód;Odbiór realizacji;E5.10 · próbka do oceny, bez odbioru;E5.10 R1 A · dowód częściowy · oczekuje na odbiór;E5.10 R1 B · dowód częściowy · oczekuje na odbiór;E5.10 R1 C · dowód częściowy · oczekuje na odbiór;E5.10 R1 D · dowód częściowy · oczekuje na odbiór
+DS-07E-01;Charakter marki;H-X4;"Jeden wspólny język sportowy, dwa natężenia; próbka porównawcza w E3.";961;Do sprawdzenia;;;;;;;
+DS-07E-02;Zakres pixel art;H-P4,H-P3,H-P5,H-P6,H-P7,H-P8,H-R2,H-X4;"Ilustracje/odznaki tylko w zatwierdzonej funkcji; statyczne ikony w RIDE.";962;Do sprawdzenia;;;;;;;
+DS-07E-03;Typografia;H-R2,H-X4,H-X2;Czytelne cyfry i jednostki, krój dekoracyjny tylko poza danymi użytkowymi.;963;Do sprawdzenia;;;;;;;
+DS-07E-04;Paleta;H-X4,H-X2;"Wspólna marka i semantyczne tokeny; znaczenie niezależne od koloru.";964;Do sprawdzenia;;;;;;;
+DS-07E-05;Motywy;H-X4,H-R2;"Jasny i ciemny; nie narzucać niezatwierdzonego mechanizmu automatycznej zmiany.";965;Do sprawdzenia;;;;;;;
+DS-07E-06;Animacje;H-X4,H-R2,H-P3;"Redukcja ruchu; żadnej dekoracji przez cały zapis, również pauzę.";966;Do sprawdzenia;;;;;;;
+DS-07E-07;Assety;H-X4;"Wzorzec kolarza i odznaki; PixelLab kandydat, porównanie licencji i spójności w E3.";967;Do sprawdzenia;;;;;;;
+DS-07E-08;Układ licznika;H-R2;Stałe położenie, hierarchia, duże liczby, stan i jednostki.;968;Do sprawdzenia;;;;;;;
+DS-07E-09;Gęstość danych;H-R2,H-X2;Pola krytyczne na pierwszym planie, pozostałe bez rozpraszania.;969;Do sprawdzenia;;;;;;;
+DS-07E-10;Outdoor/indoor;H-R1,H-R2,H-R3;Wspólny wzorzec z wariantami rzeczywiście dostępnych pomiarów.;970;Do sprawdzenia;;;;;;;
+DS-07E-11;Interakcja w zapisie;H-R2,H-X3;Minimum dużych i przewidywalnych elementów, bez nowych operacji.;971;Do sprawdzenia;;;;;;;
+DS-07E-12;Pauza;H-R2,H-R3;Ograniczenia do faktycznego końca rejestracji.;972;Do sprawdzenia;;;;;;;
+DS-07E-13;Problemy zapisu;H-R2,H-R3,H-P14;NOT-06C-18, minimalny komunikat i potrzebna czynność.;973;Do sprawdzenia;;;;;;;
+DS-07E-14;Zakończenie;H-R3,H-P3;Fakty końca/zachowania/synchronizacji/przetworzenia/kwalifikacji rozdzielone.;974;Do sprawdzenia;;;;;;;
+DS-07E-15;Dzisiaj;H-P1,H-P4;Neutralny start i bezpośrednia jazda, bez globalnego rankingu.;975;Do sprawdzenia;;;today;;;;
+DS-07E-16;Fizyczna nawigacja;H-X1,H-P1,H-P2,H-P4,H-P9,H-P11;"Pięć miejsc i wzorzec kontekstowy, niezależne wejścia; wybór formy w E4.";976;Do sprawdzenia;;;;;;;
+DS-07E-17;Równorzędność filarów;H-P4,H-P5,H-P6,H-P7,H-P8;Wspólna ranga wizualna, kontekstowe wyróżnienie nie marginalizuje innych.;977;Do sprawdzenia;;;;;;;
+DS-07E-18;PROGRESS;H-P8,H-X5;Prywatny cel i statystyki, bez widoku organizatora.;978;Do sprawdzenia;;;;;;;
+DS-07E-19;Historia;H-P2,H-P3;Kanoniczna Activity, niezależne kwalifikacje i rewizje.;979;Do sprawdzenia;;;;;;;
+DS-07E-20;Wizualizacja danych;H-P3,H-P8,H-O6,H-X2;Czytelne wykresy, podsumowanie przed szczegółem, bez dekoracji zasłaniającej dane.;980;Do sprawdzenia;;;;;;;
+DS-07E-21;OPERATIONS;H-O1,H-O2,H-O3,H-O4,H-O5,H-O6,H-O7,H-O8,H-O9,H-O10;Desktop-first złożone, lista/szczegół/panel kontekstowy, mobilne w dopuszczonym zakresie.;981;Do sprawdzenia;;;;;;;
+DS-07E-22;Widoczność organizacji;H-O1,H-X3;Jawna organizacja/program/cykl lub zakres globalny, przed działaniem i odczytem skutku.;982;Do sprawdzenia;;;;;;;
+DS-07E-23;Zmiana kontekstu;H-O1,H-X1,H-X3;"Izolacja danych, filtrów, niezatwierdzonych działań; rewalidacja.";983;Do sprawdzenia;;;;;;;
+DS-07E-24;Istotne czynności;H-X3,H-O5,H-O8,H-O9,H-O10;Zakres, wersja, podstawa i skutek, wyłącznie wymagane potwierdzenia.;984;Do sprawdzenia;;;;;;;
+DS-07E-25;Utrata kompetencji;H-X1,H-O1,H-P13;Bez chronionej treści po utracie praw, bezpieczny powrót i niezależne prawa.;985;Do sprawdzenia;;;;;;;
+DS-07E-26;Dostępność;H-X4,H-X2;"Kontrast, czytelność, tekstowe statusy, fokus i redukcja ruchu; mierzalne kryteria w E5/E6.";986;Do sprawdzenia;;;klawiatura i ograniczenie ruchu;prototype/style.css i tests/check.py · pięć szerokości, sprzęt otwarty;"r1-b · klawiatura, fokus, etykiety, tekstowy status; sprzęt i czytnik otwarte";"r1-c · test klawiatury, fokusu i tekstu 200%; sprzęt i czytnik otwarte";"r1-d · klawiatura, fokus i tekst 200%; sprzęt i czytnik otwarte"
+DS-07E-27;Responsywność;H-X4;Adaptacja do zadania i urządzenia, bez parytetu wszystkich operacji.;987;Do sprawdzenia;;;320–454 px;prototype/style.css i tests/check.py · pięć szerokości, sprzęt otwarty;r1-b · Chromium 320/390/454 px i 200% tekstu formularza;r1-c · Chromium 320/390/454 px;r1-d · Chromium 320/390/454 px
+DS-07E-28;Design system;H-X1,H-X2,H-X3,H-X4,H-X5;Wspólne tokeny i komponenty, warianty, stany i reguły użycia w E5.;988;Do sprawdzenia;;;;prototype/style.css i tests/check.py · pięć szerokości, sprzęt otwarty;r1-b · wspólne fonty, logo i akcje R1;r1-c · wspólne zasoby, style i pola A/B;r1-d · wspólne zasoby, style i akcje R1
+DS-07E-29;Stany interfejsu;H-X2,H-X1,H-X3;"Katalog stanów i bezpiecznych ograniczeń; rzeczywisty stan przed dekoracją.";989;Do sprawdzenia;;;;prototype/style.css i tests/check.py · pięć szerokości, sprzęt otwarty;r1-b · osobne stany przyjęcia, częściowego wyniku i błędu;r1-c · odrębne wyniki logowania i resetu;r1-d · rozdzielone odmowa, nieznany skutek i zmiana wersji
+DS-07E-30;Prywatność/prawa;H-P12,H-P13,H-O10,H-X5;Cztery osie, kontrola danych i niezależne drogi praw osoby.;990;Do sprawdzenia;;;;390-help.png i 390-rights.png · tylko wejścia bez konta, brak weryfikacji;;;
+DS-07E-31;Zakres makiet;H-R1–H-R3,H-P1–H-P14,H-O1–H-O10,H-X1–H-X5;40 FLOW i 39 NAV rozliczone przez widoki/komponenty/stany, nie jeden ekran per NAV.;991;Do sprawdzenia;;;;;;;
+DS-07E-32;Zakres prototypów;H-R1–H-R3,H-P1–H-P14,H-O1–H-O10,H-X1–H-X5;P1–P6, krytyczne/alternatywne/błędne przebiegi, pełne rozliczenie źródeł w E7/E8.;992;Do sprawdzenia;;;;;;;
