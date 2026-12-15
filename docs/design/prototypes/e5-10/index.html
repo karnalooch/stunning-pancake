@@ -1,0 +1,70 @@
+<!doctype html><html lang="pl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>4VELO · E5.10</title>
+<style>
+@font-face{font-family:IS;src:url(assets/Regular.ttf)}@font-face{font-family:IS;font-weight:bold;src:url(assets/InstrumentSans.ttf)}
+*{box-sizing:border-box}body{margin:0;color:#171d21;background:#efe8dd;font:16px/1.45 IS,sans-serif}
+main{display:flex;align-items:flex-start;justify-content:center;gap:32px;margin:24px auto;flex-wrap:wrap}
+#phone{position:relative;overflow:hidden;border-radius:28px;user-select:none;background:#fff9f3;box-shadow:0 12px 30px #4e391924}
+#bodyArea,nav,#status,#foot,.sheet,button{position:absolute;left:0;width:100%;overflow:hidden}
+#bodyArea{touch-action:pan-y pinch-zoom}.sheet{inset:0;background:linear-gradient(#fffaf4,#f8eee0);display:grid;place-content:center;text-align:center;padding:20px}
+.sheet b{font-size:30px;letter-spacing:-1px}.sheet small{font-weight:bold;color:#85521b;letter-spacing:2px}.sheet p{max-width:245px}
+img{position:absolute;left:0;pointer-events:none}button{border:none;background:none;cursor:pointer;padding:0;border-radius:14px}
+button:focus-visible,button:active{outline:3px solid #073e61;outline-offset:-3px;box-shadow:inset 0 0 0 5px #fffaf3}button:active{background:#5a390f20}
+aside{padding:24px;background:#fffcf6;border:1px solid #d5c6b0;border-radius:22px;width:min(100%,350px)}
+h1{font-size:28px;line-height:1.15;letter-spacing:-1px;margin:12px 0 18px}header{font-weight:bold;color:#895019;letter-spacing:1px;font-size:13px}
+select{font:bold 16px IS;background:#f6eadb;border:1px solid #bca890;border-radius:12px;min-height:48px;padding:8px;width:100%;margin:5px 0 14px}
+output{display:block;color:#385324;font-weight:bold}aside small{display:block;border-top:1px solid #ded0ba;padding-top:14px;color:#625340}
+@media(max-width:850px){main{margin:0;display:block}#phone,aside{margin:auto;border-radius:0}aside{margin-top:16px}}
+
+nav{touch-action:none;-webkit-touch-callout:none}
+nav button:active{outline:none;box-shadow:none;background:transparent}
+#lift{position:absolute;pointer-events:none;z-index:3;min-width:118px;background:linear-gradient(#fffefb,#f4e4cc);border:1px solid white;padding:7px 14px 9px;border-radius:20px;box-shadow:0 6px 16px #48361555;text-align:center;font-size:16px}
+#lens{height:39px;width:62px;border-radius:14px;position:relative;overflow:hidden;margin:0 auto 5px}
+#lens img{transform-origin:top left}
+#lift:after{content:'';position:absolute;bottom:-6px;left:var(--tip);background:#f4e4cc;width:12px;height:12px;transform:rotate(45deg)}
+#phone canvas{position:absolute;inset:0;touch-action:none;z-index:5}
+aside{width:min(100%,372px);padding:20px}
+aside button{position:static;width:auto;min-height:48px;background:linear-gradient(#fffcf6,#edddc5);border:1px solid #c8b291;font:bold 15px IS;color:#312617;padding:8px 12px}
+.row{display:flex;gap:6px;margin:9px 0 14px}.row button{flex:1}
+aside button[aria-pressed=true]{color:white;background:#304937;border-color:#304937}
+#pulse{font-size:14px;margin:6px 0;min-height:40px;color:#664618}
+fieldset{border:1px solid #d5c6b0;border-radius:16px;margin:14px 0 8px;padding:8px 12px}
+fieldset label{display:flex;align-items:center;font-weight:bold;gap:8px;min-height:48px}
+input{width:22px;height:22px;accent-color:#395426}
+aside p{font-size:15px;margin:9px 0}
+#trace{width:100%}#reach{font-size:14px}
+@media(max-width:850px){aside{margin-top:8px}#phone{border-radius:0}}
+
+#bodyArea{overflow-y:auto;scrollbar-width:none}
+.xl{display:flex;align-items:center;font-weight:bold;gap:8px;min-height:48px}
+#dots:not(:empty){display:flex;gap:6px;justify-content:center;margin:8px 0 3px}
+#dots i{border-radius:8px;background:#ac987e;width:7px;height:7px}
+#dots i.on{background:#304937;width:21px}
+#lift.short{width:157px;background:linear-gradient(#fffefa,#f6e5cb);border-radius:22px}
+#lift.short b{font-size:18px}
+#phone{background:#f9f0e5}
+</style><link rel="stylesheet" href="first.css">
+<main><div><div id="phone"><section id="intro" aria-label="Pierwsze uruchomienie"></section><div id="status"></div><div id="bodyArea"></div><div id="foot"></div><nav aria-label="PERSONAL"></nav><div id="lift" hidden><div id="lens"></div><b></b><div id="dots"></div></div><canvas id="trail" hidden></canvas></div></div>
+<aside><header>4VELO　/　E5.10</header><h1>Pierwsze uruchomienie</h1>
+<p>Symulacja bez logowania, zapisu danych osobowych i udzielania zgód.</p>
+<label>Scenariusz<select id="scenario">
+<option value="welcome">Pierwsze otwarcie</option>
+<option value="known">Konto już zweryfikowane</option>
+<option value="resume">Przerwany przewodnik</option>
+<option value="pending">Przerwana operacja</option>
+<option value="revision">Zmiana zasad po przerwie</option>
+</select></label>
+<div class="row"><button id="pauseDemo">Przerwij próbę</button><button id="restart">Od początku</button></div>
+<label>Rozmiar<select id="size"></select></label>
+<output aria-live="polite" id="now"></output>
+<p id="stage"></p>
+<details id="settings"><summary>Obsługa jedną ręką</summary>
+<div class="row"><button id="left">Lewa dłoń</button><button id="right">Prawa dłoń</button><button id="both">Obie</button></div>
+
+<label class="xl"><input type="checkbox" id="xl" checked>Krótki gest od Mapy</label><p id="guide"></p><p>Puść, żeby otworzyć. Wyjedź nad pasek, żeby anulować. Mapę otwiera tylko stuknięcie.</p>
+<fieldset><legend>Haptyka</legend><label><input id="vib" type="checkbox">Wibracje przy wyborze</label>
+<button id="test">Sprawdź wibracje</button><div id="pulse" role="status"></div></fieldset>
+<button id="trace" aria-pressed="false">Sprawdź zasięg kciuka</button>
+<p id="reach">Na postoju zakreśl kciukiem wygodny obszar. Ślad pozostaje na ekranie do zakończenia próby.</p>
+<p>Treść przesuwaj w bok. Możesz też użyć przycisków lub klawiszy ← → i Esc.</p>
+</details><small>Próba nawigacji. Aktywności, Organizacje i Konto to miejsca testowe. Działają też wejścia EXPLORE. Mapa jest statyczna. Brak zapisu jazdy i pobierania pozycji.</small></aside></main>
+<script src="config.js"></script><script src="demo.js"></script><script src="first.js"></script></html>
