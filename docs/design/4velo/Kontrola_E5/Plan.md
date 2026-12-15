@@ -104,3 +104,11 @@ Reguły pochodzą z REQ-07B-04–06, AC-07B-02 i [rejestru stanów](Stany.csv). 
 **Ślad w kodzie:** [authSession.ts:26–43](../../../../mobile/src/services/authSession.ts#L26-L43) rozdziela utworzenie konta, logowanie i pobranie profilu, a token zapisuje przed pobraniem profilu. [useAuthSession.ts:232–264](../../../../mobile/src/bootstrap/useAuthSession.ts#L232-L264) obejmuje tę sekwencję wspólną obsługą błędu. To wskazuje, gdzie rozdzielić wyniki; nie potwierdza błędu w działającej aplikacji ani jego naprawy. Nie dodajemy pól lub nowej polityki ponawiania po nieznanym wyniku.
 
 **Proces:** dla kolejnych przypadków zapisać źródło, oczekiwane zachowanie i sposób weryfikacji. Jeśli rozwiązanie zmienia zatwierdzoną regułę, oznaczyć je jako decyzję do odbioru, nie jako już obowiązującą. B pozostaje wstrzymany na poziomie prototypu i implementacji. Po odblokowaniu te przypadki wchodzą do planu B; testy wykonawcze są jeszcze niewykonane.
+
+### E5.10 R1 B · plan przed wykonaniem · 2026-12-15
+
+**Zakres:** właściciel polecił kontynuację MVP po opisaniu przypadków brzegowych. Zdejmujemy STOP wyłącznie z B. Próbka zaczyna się na zaakceptowanym powitaniu A i prowadzi do formularza konta. Zachowujemy oryginalną A w katalogu r1; rozszerzenie w osobnym katalogu. C (logowanie/odzysk), D (warunki/zgody) i Dzisiaj pozostają granicami. Nie zmieniamy FIG, historii, backendu ani mobile.
+
+**Podstawa:** H-P1/H-P11, NAV-07D-02, część FLOW-07B-01, REQ-07B-04–06, AC-07B-02, [Stany](Stany.csv). Formularz odzwierciedla cztery pola istniejącego UI: nazwa użytkownika, e-mail, hasło, powtórzenie hasła; powtórzenie nie wchodzi do payloadu. Nie dokładamy klubu, persony, profilu sportowego, CONNECT ani zgód. Wymogi D i wynik API tylko jako jawne dane testowe; nie wnioskujemy o tym, kiedy wolno wysłać rzeczywistą rejestrację.
+
+**Weryfikacja:** przypadki B-01–B-05, poprawne dane, powrót, brak prawdziwego API i brak dostępu do PERSONAL. Osobne scenariusze testowe z ustalonym wynikiem zamiast prawdziwych danych. Dowód: asercje zachowania formularza, kontrola widoków 320/390/454 px, klawiatury, fokusu i powiększenia, PNG oraz próba na fizycznym telefonie odrębnie. Brak dowodu pozostaje jawny. Po pokazaniu B czekamy na odbiór przed C. Formalne bramki bez zmian.
