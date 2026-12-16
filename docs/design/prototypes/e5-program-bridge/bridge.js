@@ -17,6 +17,17 @@ let applied=false
 let changed=false
 let entrance='COMPETE'
 
+const demo=params.has('compete')
+if(demo) {
+  perspective='athlete'
+  version=participation='V2'
+  route='standings'
+}
+const hasResult=['tymczasowy','finalny'].includes(historical)
+const zero=params.get('wartosc')==='zero'
+const amount=zero?'0,0 km':'19,6 km'
+const resultVersion=historical==='finalny'?'V1':null
+
 function b(id,label,cls='') {
   return `<button type="button" class="${cls}" data-action="${id}">${label}</button>`
 }
@@ -42,6 +53,26 @@ function athlete() {
     body=state('Brak dostępnych programów','Nie ma teraz programu, który można tu pokazać.')
   } else if (route==='list') {
     body+=`<section class="card"><p class="eyebrow">Przez ${entrance}</p><h2>${program}</h2><p>${organization}</p><span class="badge">${version}</span><div class="group">${b('details','Zobacz zasady programu','primary')}</div></section>`
+    if(entrance==='COMPETE' && participation) body+=b('standings','Klasyfikacja OPEN')
+  } else if (route==='standings' || route==='appeal') {
+    const snapshot=resultVersion || participation
+    const context=program+' · '+snapshot+' · '+dateRange+' · OPEN'
+    if(route==='appeal') {
+      title='Pomoc i własna sprawa'
+      body=`<section class="card"><h2>Odwołanie od wyniku</h2><p>${context}</p><strong>Dystans · ${amount}</strong><p>Wskaż, co wymaga sprawdzenia w Twoim wyniku. Członkostwo w klubie nie jest wymagane.</p><p>To podgląd. Niczego nie wysłano ani nie zmieniono.</p></section>${b('standings','Wróć do klasyfikacji')}`
+    } else {
+      title='Klasyfikacja OPEN'
+      const rows=[['Sosna','28,4 km'],['Brzoza','12,1 km']]
+      if(hasResult) rows.splice(zero?2:1,0,['Ty',amount])
+      body=`<p>${program} · ${dateRange}</p>
+        <section class="board"><p class="eyebrow">${resultVersion?'Historia · wynik finalny':'Klasyfikacja tymczasowa'} · ${snapshot}</p>
+        <h2>Dystans <small>MET-01 · CAT-01</small></h2>
+        <ol>${rows.map(([name,value])=>`<li class="${name==='Ty'?'mine':''}">${name} <strong>${value}</strong></li>`).join('')}</ol></section>
+        <section class="card"><h2>${hasResult?'Twój wynik kwalifikuje się':'Brak wyniku'}</h2>
+        <p>${hasResult?'W tej wersji programu Twój dystans zaliczono do kategorii OPEN.':'Masz potwierdzony udział. Bez wyniku nie przypisujemy miejsca ani 0 km.'}</p>
+        ${resultVersion?'<p>To zapis V1. Aktualne zasady V2 dotyczą osobnej klasyfikacji.</p>':''}
+        <div class="group">${b('details','Zasady programu · '+version,'primary')}${b('result','Mój wynik')}${hasResult?b('appeal','Odwołaj się od wyniku'):''}</div></section>`
+    }
   } else if (route==='details') {
     title=program
     body=`<p>${organization} · ${entrance}</p><section class="card"><h2>Zasady programu</h2>${facts(version)}<p>Sam udział w programie nie oznacza członkostwa ani kwalifikacji wyniku.</p></section>`
@@ -62,10 +93,11 @@ function athlete() {
     title='Mój wynik'
     const result = historical === 'tymczasowy' || historical === 'finalny'
     const ver=historical === 'finalny' ? 'V1 · zapis historyczny' : participation
-    const amount=params.get('wartosc')==='zero'?'0,0 km':'19,6 km'
+
     body=`<section class="card"><h2>${program}</h2>${facts(ver)}${result
       ? state(historical==='finalny'?'Wynik finalny · historia':'Wynik tymczasowy',amount+' · wartość testowa. Przypisanie w tym wyniku: OPEN (CAT-01). Bez przeniesienia do nowszej wersji.')
       : state('Brak wyniku','Udział jest potwierdzony, ale nie ma jeszcze wyniku do pokazania. To nie jest 0 km.')}</section>`
+    if(entrance==='COMPETE') body+=b('standings','Klasyfikacja OPEN','primary')
     body+='<div class="group">'+b('details','Wróć do programu')+'</div>'
   }
   if (access && version && route!=='list') body+='<div class="bridge-back">'+b('list','Wróć do listy')+'</div>'
@@ -80,7 +112,7 @@ function render(focus=false, targetSelector='h1') {
       <button type="button" data-action="organization" aria-pressed="${perspective==='athlete' && entrance!=='COMPETE'}">Zawodnik · Organizacja</button>
     </div>
     ${perspective==='ops'?ops():athlete()}`
-  if (focus) root.querySelector(targetSelector)?.focus({preventScroll:true})
+  if (focus) root.querySelector(targetSelector)?.focus()
 }
 root.onchange=e=> {
   if(e.target.id!=='join-check') return
@@ -107,6 +139,11 @@ root.onclick=e=>{
       else if(fixture==='nieznany') applied=true
       else if(reviewed===version && !participation) { participation=reviewed; changed=false }
     } else if(['list','details'].includes(id)) route=id
+    else if(id==='standings' && participation) route='standings'
+    else if(id==='appeal' && route==='standings' && hasResult) {
+      if(fixture==='utrata') { access=false; route='list' }
+      else route='appeal'
+    }
     else if(id==='result' && participation) route='result'
     else if(id==='status' && applied) {
       render(false)

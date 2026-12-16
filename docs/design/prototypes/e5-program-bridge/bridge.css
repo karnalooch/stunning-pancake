@@ -12,3 +12,11 @@
 .bridge-back { margin-top:.9rem; }
 #bridge [hidden]{display:none}
 @media(max-width:520px){header .eyebrow{font-size:.68rem} .switcher{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.3rem;align-items:center} .switcher button{padding:.4rem;font-size:.81rem} .switcher .eyebrow{font-size:.71rem;margin-right:0}}
+.board{background:#183c37;color:#fffaf0;border-radius:1rem;padding:1rem}
+.board .eyebrow,.board small{color:#f3d09b}
+.board small{font-size:.77rem;display:block}
+.board ol{padding:0;list-style:decimal inside;margin-bottom:0}
+.board li{padding:.75rem;border-top:1px solid #ffffff36;display:list-item;overflow:auto}
+.board strong{float:right}
+.board .mine{background:#f6d69d;color:#182f2c;border-radius:.6rem;font-weight:bold}
+.athlete .card+button{margin-top:.8rem}

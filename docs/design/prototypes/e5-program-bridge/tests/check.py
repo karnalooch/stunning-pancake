@@ -43,6 +43,36 @@ def fit(page):
 
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=os.environ.get("CHROMIUM"),args=["--no-sandbox"])
+    for width in (320,360,390,430,454):
+        page=browser.new_page(viewport={"width":width,"height":844})
+        for query,position in (("",0),("&wynik=tymczasowy",2),("&wynik=tymczasowy&wartosc=zero",3),("&wynik=finalny",2)):
+            page.goto(url+"?compete"+query)
+            expect(page.locator("h1")).to_have_text("Klasyfikacja OPEN")
+            expect(page.locator(".mine")).to_have_count(int(bool(position)))
+            if position:
+                expect(page.locator(f"li:nth-child({position})")).to_contain_text("Ty")
+                expect(page.locator(".board")).to_contain_text("V1" if "finalny" in query else "V2")
+            if width==390 and query=="&wynik=tymczasowy":
+                page.locator("main").screenshot(path=str(out/"390-compete.png"))
+            page.add_style_tag(content="html{font-size:200%}")
+            fit(page)
+            if position:
+                page.locator("[data-action=appeal]").focus()
+                page.keyboard.press("Enter")
+                expect(page.locator("h1")).to_be_focused()
+                expect(page.locator("h1")).to_have_text("Pomoc i własna sprawa")
+                fit(page)
+                role(page,"Wróć do klasyfikacji")
+                role(page,"Zasady programu · V2")
+                result(page)
+                role(page,"Klasyfikacja OPEN")
+            else:
+                expect(page.locator("[data-action=appeal]")).to_have_count(0)
+        page.goto(url+"?compete&wynik=tymczasowy&przyklad=utrata")
+        role(page,"Odwołaj się od wyniku")
+        expect(page.locator("main")).not_to_contain_text("km")
+        page.close()
+        print("PASS COMPETE",width)
     for width,height in ((320,700),(390,844),(960,740),(1280,800)):
         page=browser.new_page(viewport={"width":width,"height":height})
         errors,traffic=[],[]
