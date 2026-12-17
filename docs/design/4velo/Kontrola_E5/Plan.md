@@ -304,3 +304,8 @@ Wynik częściowy · 390-cooperate.png. Chromium PASS 320/360/390/430/454 px, te
 Porównać z E5.10 assets/390-p2.png oraz 320-p2.png. Jeden panel pięciu pozycji, aktywny filar i osobna Mapa. Sprawdzić dolne położenie, wszystkie zakładki, 320–454 px i 200% tekstu. Bez zmian zakresu funkcjonalnego.
 
 Wynik · Chromium PASS 320/360/390/430/454 px, sześć pozycji i aktywna zakładka. Standardowy tekst w jednym rzędzie, przy 200% układ wielorzędowy. Belka na końcu treści, na krótkich ekranach dosunięta do dołu widoku. COMPETE, COOPERATE i J1–J6 PASS. Bez odbioru wizualnego.
+
+### 2026-12-17 · E5-DS-01 · plan
+DS-07E-16, E5.10 i R1 F. Inwentaryzacja w prototypach i mobile. Wspólna belka PERSONAL dla Dzisiaj oraz próbek filarów. Porównać render, tekst 200%, fokus i przejścia. Bez modyfikacji aplikacji, CI, formalnego zamrożenia i rozpoczęcia EXPLORE.
+
+Wynik · [E5-DS-01](E5-DS-01.md). Lokalny Chromium PASS dla 10 porównań trzech widoków, F-01–F-05, COMPETE, COOPERATE i J1–J6. Pola 46 × 48 px poprawione do minimum 48 × 48 px na badanych szerokościach. Odbiór właściciela, migracja mobile i automatyzacja w CI pozostają otwarte.

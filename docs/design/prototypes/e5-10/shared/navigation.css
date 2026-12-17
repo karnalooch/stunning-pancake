@@ -1,0 +1,44 @@
+/* E5-DS-01 · shared portrait controls, placement belongs to each screen. */
+.dash-nav{
+  --nav-hit:48px;
+  --nav-gap:1.5%;
+  --nav-selected:linear-gradient(#f9e7c4,#bd996a);
+}
+.athlete .dash-nav{margin-inline:-4.4%}
+#dashboard .dash-nav{margin-inline:1%}
+
+.dash-nav{
+  margin:auto 0 0;padding-top:1.1rem;display:flex;
+  gap:var(--nav-gap);container-type:inline-size;
+}
+.rail,.dash-nav>button{
+  border:1px solid #fffdf9;border-radius:1.25rem;
+  background:linear-gradient(#fffaf3,#e9daca);
+  box-shadow:0 4px 3px #5534164d;
+}
+.rail{display:grid;grid-template-columns:minmax(48px,1fr) 1.22fr minmax(48px,1fr) 1.26fr minmax(48px,1fr);flex:1;min-width:0;padding:2px}
+:is(.athlete,#dashboard) .dash-nav button{
+  font-family:IS,sans-serif;color:#28221c;position:relative;width:auto;cursor:pointer;overflow-wrap:anywhere;
+  display:flex;flex-direction:column;justify-content:center;align-items:center;
+  gap:.17rem;border:0;border-radius:.8rem;background:none;box-shadow:none;
+  padding:.25rem 0;font-size:clamp(.6rem,3cqi,.78rem);font-weight:400;
+  line-height:1.2;min-height:max(var(--nav-hit),15cqi);min-width:0;
+}
+ .dash-nav svg{fill:none;stroke:currentColor;stroke-linejoin:round;stroke-linecap:round;width:7cqi;height:7cqi;stroke-width:1.55}
+:is(.athlete,#dashboard) .rail button[aria-current]{
+  background:var(--nav-selected);font-weight:bold;
+  box-shadow:inset 0 1px 1px #fff9e6,0 1px 1px #83552844;
+}
+:is(.athlete,#dashboard) .dash-nav>button{
+  flex:0 0 15.5%;font-weight:bold;background:linear-gradient(#ffeac6,#d69d54);
+  box-shadow:0 3px 0 #976431,0 5px 3px #55341640;
+}
+:is(.athlete,#dashboard) .dash-nav>button[aria-current]{outline:2px solid #694019;outline-offset:-3px}
+.dash-nav>button svg{width:8cqi;height:8cqi}
+.dash-nav button:focus-visible{outline:3px solid #174c73;outline-offset:-3px}
+@container (width < 19rem){
+  .rail{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .rail button:last-child{grid-column:span 2}
+  :is(.athlete,#dashboard) .dash-nav button{font-size:.72rem}
+  :is(.athlete,#dashboard) .dash-nav>button{flex-basis:22%}
+}

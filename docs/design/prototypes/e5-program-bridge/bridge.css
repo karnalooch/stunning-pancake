@@ -80,37 +80,3 @@ button:focus-visible,select:focus-visible{outline:3px solid #073e61;outline-offs
   display:flex;flex-direction:column;min-height:100svh;
   padding-bottom:max(.75rem,env(safe-area-inset-bottom));
 }
-.dash-nav{
-  margin:auto -4.4% 0;padding-top:1.1rem;display:flex;
-  gap:1.5%;container-type:inline-size;
-}
-.rail,.dash-nav>button{
-  border:1px solid #fffdf9;border-radius:1.25rem;
-  background:linear-gradient(#fffaf3,#e9daca);
-  box-shadow:0 4px 3px #5534164d;
-}
-.rail{display:grid;grid-template-columns:1fr 1.22fr 1fr 1.26fr 1fr;flex:1;min-width:0;padding:2px}
-.athlete .dash-nav button{
-  display:flex;flex-direction:column;justify-content:center;align-items:center;
-  gap:.17rem;border:0;border-radius:.8rem;background:none;box-shadow:none;
-  padding:.25rem 0;font-size:clamp(.6rem,3cqi,.78rem);font-weight:400;
-  line-height:1.2;min-height:max(48px,15cqi);min-width:0;
-}
-.dash-nav svg{width:7cqi;height:7cqi;stroke-width:1.55}
-.athlete .rail button[aria-current]{
-  background:linear-gradient(#f9e7c4,#bd996a);font-weight:bold;
-  box-shadow:inset 0 1px 1px #fff9e6,0 1px 1px #83552844;
-}
-.athlete .dash-nav>button{
-  flex:0 0 15.5%;font-weight:bold;background:linear-gradient(#ffeac6,#d69d54);
-  box-shadow:0 3px 0 #976431,0 5px 3px #55341640;
-}
-.athlete .dash-nav>button[aria-current]{outline:2px solid #694019;outline-offset:-3px}
-.dash-nav>button svg{width:8cqi;height:8cqi}
-.dash-nav button:focus-visible{outline:3px solid #174c73;outline-offset:-3px}
-@container (width < 19rem){
-  .rail{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .rail button:last-child{grid-column:span 2}
-  .athlete .dash-nav button{font-size:.72rem}
-  .athlete .dash-nav>button{flex-basis:22%}
-}
