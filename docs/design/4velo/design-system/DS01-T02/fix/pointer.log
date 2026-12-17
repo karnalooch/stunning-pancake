@@ -1,0 +1,52 @@
+127.0.0.1 - - [17/Dec/2026 13:41:52] "GET /e5-10/r1-f/index.html?osoba=wraca&sesja=wazna HTTP/1.1" 200 -
+127.0.0.1 - - [17/Dec/2026 13:41:52] "GET /e5-10/r1/style.css HTTP/1.1" 200 -
+127.0.0.1 - - [17/Dec/2026 13:41:52] "GET /e5-10/r1-b/registration.css HTTP/1.1" 200 -
+127.0.0.1 - - [17/Dec/2026 13:41:52] "GET /e5-10/r1-c/access.css HTTP/1.1" 200 -
+127.0.0.1 - - [17/Dec/2026 13:41:52] "GET /e5-10/r1-d/conditions.css HTTP/1.1" 200 -
+127.0.0.1 - - [17/Dec/2026 13:41:52] "GET /e5-10/r1-f/today.css HTTP/1.1" 200 -
+127.0.0.1 - - [17/Dec/2026 13:41:52] "GET /e5-10/shared/navigation.css HTTP/1.1" 200 -
+127.0.0.1 - - [17/Dec/2026 13:41:52] "GET /e5-10/shared/navigation.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Dec/2026 13:41:52] "GET /e5-10/r1-f/registration.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Dec/2026 13:41:52] "GET /e5-10/r1-e/recovery.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Dec/2026 13:41:52] "GET /e5-10/r1-f/conditions.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Dec/2026 13:41:52] "GET /e5-10/r1-f/access.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Dec/2026 13:41:52] "GET /e5-10/r1-f/today.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Dec/2026 13:41:52] "GET /e5-10/r1-f/welcome.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Dec/2026 13:41:52] "GET /e5-10/assets/Regular.ttf HTTP/1.1" 200 -
+127.0.0.1 - - [17/Dec/2026 13:41:52] "GET /e5-10/assets/InstrumentSans.ttf HTTP/1.1" 200 -
+127.0.0.1 - - [17/Dec/2026 13:41:52] "GET /e5-10/assets/hero.png HTTP/1.1" 200 -
+127.0.0.1 - - [17/Dec/2026 13:41:52] "GET /e5-10/assets/logo.png HTTP/1.1" 200 -
+127.0.0.1 - - [17/Dec/2026 13:41:52] code 404, message File not found
+127.0.0.1 - - [17/Dec/2026 13:41:52] "GET /favicon.ico HTTP/1.1" 404 -
+127.0.0.1 - - [17/Dec/2026 13:41:53] "GET /e5-program-bridge/index.html?compete&wynik=tymczasowy HTTP/1.1" 200 -
+127.0.0.1 - - [17/Dec/2026 13:41:53] "GET /e5-operations/ops.css HTTP/1.1" 200 -
+127.0.0.1 - - [17/Dec/2026 13:41:53] "GET /e5-program-bridge/bridge.css HTTP/1.1" 200 -
+127.0.0.1 - - [17/Dec/2026 13:41:53] "GET /e5-program-bridge/bridge.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Dec/2026 13:41:53] "GET /e5-10/assets/guide.png HTTP/1.1" 200 -
+127.0.0.1 - - [17/Dec/2026 13:41:54] "GET /e5-program-bridge/index.html?cooperate HTTP/1.1" 200 -
+welcome 1 [{'x': 185.6999969482422, 'y': 618.7833251953125, 'width': 408.6000061035156, 'height': 63.56666564941406, 'top': 618.7833251953125, 'right': 594.3000030517578, 'bottom': 682.3499908447266, 'left': 185.6999969482422}, 'Mam już konto']
+Mam już konto probe 100 100 center 390 587.5666580200195
+Przejdź do Dzisiaj probe 100 100 center 390 403.7666702270508
+Filary probe 100 100 center 350.8666763305664 695.6333312988281
+Mapa probe 100 100 center 577.9916610717773 695.6333312988281
+Wróć do Dzisiaj probe 100 100 center 390 351.9333267211914
+PASS 1 0 780 1
+Mapa probe 100 100 center 601.8166809082031 705.0833358764648
+Wróć do klasyfikacji probe 100 100 center 390 250.35000610351562
+PASS 1 1 780 1
+Mapa probe 100 100 center 601.8166809082031 705.3999862670898
+Wróć do celu probe 100 100 center 390 250.35000610351562
+PASS 1 2 780 1
+welcome 2 [{'x': 19.5, 'y': 150.23333740234375, 'width': 351, 'height': 54.59999084472656, 'top': 150.23333740234375, 'right': 370.5, 'bottom': 204.8333282470703, 'left': 19.5}, 'Mam już konto']
+Mam już konto probe 50 50 center 195 177.53333282470703
+Przejdź do Dzisiaj probe 50 50 center 195 205.11666870117188
+Filary probe 50 50 center 161.4000015258789 286.31666564941406
+Mapa probe 50 50 center 356.48333740234375 286.25
+Wróć do Dzisiaj probe 50 50 center 195 181.6999969482422
+PASS 2 0 390 2
+Mapa probe 50 50 center 356.34166717529297 284.55833435058594
+Wróć do klasyfikacji probe 50 50 center 195 210.93333435058594
+PASS 2 1 390 2
+Mapa probe 50 50 center 356.34166717529297 284.1416702270508
+Wróć do celu probe 50 50 center 195 210.93333435058594
+PASS 2 2 390 2
