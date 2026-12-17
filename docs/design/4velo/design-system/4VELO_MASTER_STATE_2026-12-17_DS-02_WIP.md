@@ -36,6 +36,10 @@ DS02-T02 to tokenizacja 1:1 bez zmian wizualnych, z zachowaniem celowych różni
 
 **DS-02 OPEN · OWNER REVIEW.** Nie zamykać bez odbioru właściciela.
 
+## Decyzja właściciela · 17.12.2026 15:58 UTC
+
+**DS02-D03:** kierunek przycisku A zaakceptowany. Zaokrąglone prostokąty w RIDE przyjęte jako świadomy wariant kontekstowy. Stan disabled do dopracowania w DS-02 jako DS02-P02 (ALPINE IVORY, czytelne etykiety, semantyka dostępności, jednoznaczne odróżnienie od aktywnego). Liczbowa weryfikacja kontrastu w trybie nocnym (uwaga: nocna Pauza wydaje się ciemna). Wszystkie stany przycisków, także nocne, regresja wizualna i funkcjonalna. Bez DS-03 przed odbiorem DS-02.
+
 ## Następny krok (przed D02)
 
 CI dla a78c762 [SUCCESS](https://github.com/karnalooch/stunning-pancake/actions/runs/50083982726). Kolejna transza po zleceniu właściciela: DS02-T03: tokeny typografii, odstępów i promieni, ta sama metoda 1:1. Wdrożenie DS02-P01 wyłącznie po potwierdzeniu właściciela.
