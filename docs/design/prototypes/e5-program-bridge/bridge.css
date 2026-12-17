@@ -61,6 +61,8 @@ button:focus-visible,select:focus-visible{outline:3px solid var(--av-focus);outl
 /* DS02-P01 · primary button A (DS02-D01), including its pressed state from R1. */
 .athlete button.primary{background:var(--av-btn-a-face);box-shadow:var(--av-btn-a-shadow);border-width:2px;border-radius:var(--av-btn-a-radius)}
 .athlete button.primary:active{filter:brightness(.91)}
+/* DS02-P02 · disabled control: flat stone face, muted ink, no shadow and no pressed effect (R1-D pattern). Native disabled keeps it out of the tab order. */
+.athlete button:disabled,.athlete button:disabled:active{color:var(--av-disabled-ink);background:var(--av-disabled-face);border-color:var(--av-disabled-edge);box-shadow:none;filter:none;cursor:default}
 .athlete button.link,.bridge-back button{background:none;box-shadow:none;border:0;text-decoration:underline}
 .coop .race:after{background-position:73% 40%}
 .coop .eyebrow,.coop .qualify,.coop .done{color:var(--av-olive-4d622c)}

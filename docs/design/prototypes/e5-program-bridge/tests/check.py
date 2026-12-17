@@ -29,7 +29,13 @@ def join(page,ver="V2"):
     page.get_by_role("button",name="Przejdź do zapisu").click()
     expect(page.get_by_role("heading",name="Zapis do programu")).to_be_focused()
     expect(page.get_by_role("button",name="Potwierdź udział")).to_be_disabled()
+    # DS02-P02: the inactive state is visibly distinct (flat face, no shadow) and outside the tab order.
+    look="b=>{const s=getComputedStyle(b);return [s.backgroundImage,s.backgroundColor,s.boxShadow,s.color,b.tabIndex,b.matches(':disabled')]}"
+    off=page.get_by_role("button",name="Potwierdź udział").evaluate(look)
+    assert off[0]=="none" and off[2]=="none" and off[5], off
     page.get_by_role("checkbox",name=f"Chcę wziąć udział według zasad {ver}").check()
+    on=page.get_by_role("button",name="Potwierdź udział").evaluate(look)
+    assert on[0]!="none" and on[2]!="none" and on[3]!=off[3] and not on[5], on
     page.get_by_role("button",name="Potwierdź udział").click()
 def result(page):
     page.get_by_role("button",name="Zobacz mój wynik").click()

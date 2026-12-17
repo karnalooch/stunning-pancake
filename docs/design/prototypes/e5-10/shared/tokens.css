@@ -342,6 +342,10 @@
   --av-shadow-frame:0 12px 36px var(--av-shade-43331f29);
   --av-radius-field:var(--av-size-12px);
   --av-radius-card:var(--av-size-18px);
+  /* SEMANTIC · disabled control (R1-D pattern, DS02-P02) */
+  --av-disabled-face:var(--av-sand-e9e1d8);
+  --av-disabled-ink:var(--av-graphite-5e5550);
+  --av-disabled-edge:var(--av-sand-ede6dd);
   /* SEMANTIC · typography */
   /* UI typeface, full stack */ --av-font-ui:var(--av-family-is-sans-serif);
   /* UI typeface, short stack (intro) */ --av-font-ui-short:var(--av-family-is);

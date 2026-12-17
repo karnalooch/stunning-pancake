@@ -7,4 +7,4 @@
 #registration .conditions-actions { display: grid; gap: var(--av-space-p25rem); margin-top: var(--av-space-p75rem); }
 #registration .conditions-actions button { margin-bottom: var(--av-space-p35rem); }
 #registration .registration-status:not(:empty) { margin-bottom: var(--av-space-p75rem); }
-#registration .conditions-actions button:disabled { color: var(--av-graphite-5e5550); background: var(--av-sand-e9e1d8); border-color: var(--av-sand-ede6dd); box-shadow: none; opacity: 1; }
+#registration .conditions-actions button:disabled { color: var(--av-disabled-ink); background: var(--av-disabled-face); border-color: var(--av-disabled-edge); box-shadow: none; opacity: 1; }
