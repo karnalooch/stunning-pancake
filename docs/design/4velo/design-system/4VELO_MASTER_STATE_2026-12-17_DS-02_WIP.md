@@ -2,9 +2,9 @@
 
 17 grudnia 2026 · ALPINE IVORY FROZEN · design/423-first-run · #423 · baza 9313a59 · bez nowego PR i merge
 
-## Stan bieżący · 17.12.2026 · po DS02-P03
+## Stan bieżący · 17.12.2026 · po zadaniach zamykających D05
 
-**DS-02 OPEN · gotowe do odbioru właściciela.** [Raport odbiorowy](DS02_RAPORT_ODBIOROWY.md). Kod a1e2eed, CI [SUCCESS](https://github.com/karnalooch/stunning-pancake/actions/runs/50100795523). T01–T03 i P01–P03 sprawdzone technicznie. Następny krok: odbiór i zamrożenie DS-02 przez Adama. DS-03 nie rozpoczynać bez zatwierdzenia. Starsze sekcje „Następny krok” poniżej są historyczne.
+**DS-02 OPEN · gotowe do formalnego zamknięcia.** [Raport odbiorowy (finalny)](DS02_RAPORT_ODBIOROWY.md). Kod 7e2e2b4, CI [SUCCESS](https://github.com/karnalooch/stunning-pancake/actions/runs/50104238949). Zadania D05: test R1 bez zaszytej ścieżki, w CI (f71f7da); kolory JS stokenizowane 1:1 (7e2e2b4), fonty canvas jako udokumentowany wyjątek; rejestr ograniczeń L01–L15 z etapami; SHA-256 `tokens.css` w [DS-02_TOKENS.sha256](DS-02_TOKENS.sha256). Tokeny: BASE 312, SEMANTIC 38, COMPONENT 26. Następny krok: formalne zamknięcie DS-02 przez Adama. DS-03 nie rozpoczynać przed zamknięciem. Hosting i Biblioteka: ChatGPT. Starsze sekcje „Stan bieżący” i „Następny krok” niżej są historyczne.
 
 ## Decyzja właściciela · 17.12.2026 16:34 UTC
 
@@ -70,4 +70,4 @@ CI dla a78c762 [SUCCESS](https://github.com/karnalooch/stunning-pancake/actions/
 
 ## Ograniczenia
 
-Zachowane wszystkie wcześniejsze: SOURCE VERIFICATION INCOMPLETE, GAP-05F-12, BL-06, bramki DS-00/DS-01. Bez zmian MVP, produkcji, migracji i hostingu. DS02-F09 (kontrast aktywnej nawigacji względem szyny) informacyjnie do DS-08, DS-01 nie jest otwierany. Biblioteka 4VELO niezsynchronizowana.
+Zachowane wszystkie wcześniejsze: SOURCE VERIFICATION INCOMPLETE, GAP-05F-12, BL-06, bramki DS-00/DS-01. Bez zmian MVP, produkcji, migracji i hostingu. Pełny rejestr L01–L15 z przypisaniem do etapów: [raport odbiorowy](DS02_RAPORT_ODBIOROWY.md#rejestr-ograniczeń). Hosting i Biblioteka 4VELO: synchronizacja po stronie ChatGPT (D05).
