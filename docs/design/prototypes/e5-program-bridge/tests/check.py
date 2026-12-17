@@ -42,6 +42,12 @@ def assert_tab_order(page,expected):
     stops=tab_stops(page,len(expected))
     assert [s[0] for s in stops]==expected, stops
     assert all(s[1] and s[2] for s in stops), ("focus not visible",stops)
+    # Shift+Tab walks the same stops backwards and focus stays visible.
+    back=[]
+    for _ in range(len(expected)-1):
+        page.keyboard.press("Shift+Tab")
+        back.append(page.evaluate("()=>{const e=document.activeElement,s=getComputedStyle(e);return [e.getAttribute('aria-label')||e.textContent.trim()||e.type||e.tagName,e.matches(':focus-visible')&&((s.outlineStyle!=='none'&&parseFloat(s.outlineWidth)>0)||s.boxShadow!=='none')]}"))
+    assert [b[0] for b in back]==expected[-2::-1] and all(b[1] for b in back), ("shift+tab",back)
 def join(page,ver="V2"):
     page.get_by_role("button",name="Przejdź do zapisu").click()
     expect(page.get_by_role("heading",name="Zapis do programu")).to_be_focused()
