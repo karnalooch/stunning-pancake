@@ -25,6 +25,23 @@ def details(page, perspective="Zawodnik · COMPETE"):
     role(page,perspective)
     page.get_by_role("button",name="Zobacz zasady programu").click()
     expect(page.get_by_role("heading",name="Klubowe kilometry")).to_be_focused()
+def tab_stops(page,count):
+    """Press Tab `count` times from the focused heading; return [(name, focus-visible, outline-visible)]."""
+    probe="""e=>{const s=getComputedStyle(e);
+        return [e.getAttribute('aria-label')||e.textContent.trim()||e.type||e.tagName,
+                e.matches(':focus-visible'),
+                (s.outlineStyle!=='none'&&parseFloat(s.outlineWidth)>0)||s.boxShadow!=='none']}"""
+    stops=[]
+    for _ in range(count):
+        page.keyboard.press("Tab")
+        stops.append(page.evaluate(f"()=>({probe})(document.activeElement)"))
+    return stops
+def assert_tab_order(page,expected):
+    """DS02 audit gap: Tab reaches the controls in this order and each stop shows a visible keyboard focus."""
+    page.locator("main h1").focus()
+    stops=tab_stops(page,len(expected))
+    assert [s[0] for s in stops]==expected, stops
+    assert all(s[1] and s[2] for s in stops), ("focus not visible",stops)
 def join(page,ver="V2"):
     page.get_by_role("button",name="Przejdź do zapisu").click()
     expect(page.get_by_role("heading",name="Zapis do programu")).to_be_focused()
@@ -33,9 +50,13 @@ def join(page,ver="V2"):
     look="b=>{const s=getComputedStyle(b);return [s.backgroundImage,s.backgroundColor,s.boxShadow,s.color,b.tabIndex,b.matches(':disabled')]}"
     off=page.get_by_role("button",name="Potwierdź udział").evaluate(look)
     assert off[0]=="none" and off[2]=="none" and off[5], off
+    # Disabled confirm is skipped by Tab; checkbox -> Nie teraz -> Wróć do listy.
+    assert_tab_order(page,["checkbox","Nie teraz","Wróć do listy"])
     page.get_by_role("checkbox",name=f"Chcę wziąć udział według zasad {ver}").check()
     on=page.get_by_role("button",name="Potwierdź udział").evaluate(look)
     assert on[0]!="none" and on[2]!="none" and on[3]!=off[3] and not on[5], on
+    # Once enabled, confirm joins the tab order between the checkbox and Nie teraz.
+    assert_tab_order(page,["checkbox","Potwierdź udział","Nie teraz"])
     page.get_by_role("button",name="Potwierdź udział").click()
 def result(page):
     page.get_by_role("button",name="Zobacz mój wynik").click()

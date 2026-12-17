@@ -46,19 +46,32 @@ with sync_playwright() as pw:
             for c in clicks: p.get_by_role("button",name=c,exact=True).click()
             res[f"{mode}-{name}"]=p.evaluate(AUDIT)
             p.screenshot(path=str(out/f"{mode}-{name}.png"),full_page=True)
-            # focus each button by keyboard
+            # focus each button by keyboard; a button Tab cannot reach, or one without :focus-visible, is an error (never skipped)
             btns=p.locator(".ride-shell button")
             for i in range(btns.count()):
-                el=btns.nth(i); el.evaluate("e=>e.blur()")
+                el=btns.nth(i); label=el.evaluate("e=>e.innerText.trim()"); el.evaluate("e=>e.blur()")
                 for _ in range(40):
                     p.keyboard.press("Tab")
                     if el.evaluate("e=>e===document.activeElement"): break
-                if el.evaluate("e=>e.matches(':focus-visible')"):
+                if not el.evaluate("e=>e===document.activeElement"):
+                    res[f"{mode}-{name}"].append({'kind':'focus-error','el':'BUTTON '+label,'reason':'not reached by Tab within 40 presses'})
+                elif not el.evaluate("e=>e.matches(':focus-visible')"):
+                    res[f"{mode}-{name}"].append({'kind':'focus-error','el':'BUTTON '+label,'reason':'focused by Tab but not :focus-visible'})
+                else:
                     res[f"{mode}-{name}"]+= [x for x in p.evaluate(AUDIT) if x['kind']=='focus']
             p.close()
     b.close()
 json.dump(res,open(out/"night-audit.json","w"),ensure_ascii=False,indent=1)
+# Night is the DS02-P03 scope: any violation or focus error fails the run (exit 1).
+# Day buttons are separated by gradient fills, not by an edge; the heuristic boundary ratio there is a known
+# visual property (unchanged, Adam's decision) and is reported as KNOWN without failing.
+fail=0
 for k,v in res.items():
-    bad=[x for x in v if (x['kind']=='text' and x['ratio']<4.5) or (x['kind']=='button-boundary' and max(x['ratio_bg'],x['ratio_border'])<3) or (x['kind']=='focus' and x['ratio_vs_page']<3)]
-    print(k,len(v),'items, below threshold:',len(bad))
+    bad=[x for x in v if x['kind']=='focus-error' or (x['kind']=='text' and x['ratio']<4.5) or (x['kind']=='button-boundary' and max(x['ratio_bg'],x['ratio_border'])<3) or (x['kind']=='focus' and x['ratio_vs_page']<3)]
+    known=k.startswith('dzien-') and all(x['kind']=='button-boundary' for x in bad)
+    print(k,len(v),'items, below threshold:',len(bad),'(KNOWN, day, not failing)' if known and bad else '')
     for x in bad: print('   ',x)
+    if bad and not known: fail+=len(bad)
+if fail:
+    print(f'FAIL: {fail} violation(s) in night states',file=sys.stderr)
+    sys.exit(1)

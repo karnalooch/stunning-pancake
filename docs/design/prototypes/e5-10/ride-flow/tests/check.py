@@ -93,12 +93,16 @@ with sync_playwright() as pw:
         assert pause.evaluate("(b) => getComputedStyle(b).backgroundColor") == "rgb(106, 79, 55)"
         end = page.get_by_role("button",name="Zakończ",exact=True)
         assert end.evaluate("(b) => getComputedStyle(b).backgroundColor") == "rgb(101, 50, 36)"
-        pause.evaluate("(b) => b.blur()")
-        for _ in range(40):
-            page.keyboard.press("Tab")
-            if pause.evaluate("(b) => b === document.activeElement"): break
-        assert pause.evaluate("(b) => b.matches(':focus-visible') && getComputedStyle(b).outlineColor") == "rgb(142, 197, 236)"
-        pause.evaluate("(b) => b.blur()")
+        # Keyboard focus must be reached and visible (light steel blue, 3px, offset 2px) on both Wznów and Zakończ.
+        for name, button in (("Wznów", pause), ("Zakończ", end)):
+            button.evaluate("(b) => b.blur()")
+            for _ in range(40):
+                page.keyboard.press("Tab")
+                if button.evaluate("(b) => b === document.activeElement"): break
+            assert button.evaluate("(b) => b === document.activeElement"), f"{name}: Tab did not reach the button"
+            focus = button.evaluate("(b) => { const s = getComputedStyle(b); return [b.matches(':focus-visible'), s.outlineColor, s.outlineStyle, s.outlineWidth, s.outlineOffset] }")
+            assert focus == [True, "rgb(142, 197, 236)", "solid", "3px", "2px"], (name, focus)
+            button.evaluate("(b) => b.blur()")
         if width == 390:
             page.screenshot(path=str(out / "390-ride-offline.png"),full_page=True)
         finish(page)
