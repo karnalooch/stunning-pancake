@@ -6,7 +6,7 @@ const icon=path=>`<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${path}"/
 function alpineNavigation(active, attribute='data-action') {
   const tabs = [
     ['Dzisiaj','today','M2 11l10-8 10 8 M5 10v11h5v-6h4v6h5V10'],
-    ['Aktywności','activities','M5 19a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M19 19a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M5 15l4-7 4 7h6l-4-10h3 M7 8h4'],
+    ['Aktywności','activities','M5 22a3.75 3.75 0 1 0 0-7.5 3.75 3.75 0 0 0 0 7.5z M19 22a3.75 3.75 0 1 0 0-7.5 3.75 3.75 0 0 0 0 7.5z M5 18.25h6l-1.25-5z M16 13.25L11 18.25 M16 13.25l3 5 M15.5 11.75h1.5 M17.75 6.25a1.5 1.5 0 1 0 0 .01 M9.5 11l5.5-2.75 1 3.5 M9.5 11l3.75 2-1.75 5.25'],
     ['Filary','pillars',cup], ['Organizacje','teams',teamIcon],
     ['Konto','account','M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 21a8 8 0 0 1 16 0'],
     ['Mapa','map','M3 5l6-3 6 3 6-3v17l-6 3-6-3-6 3V5z M9 2v17 M15 5v17']
