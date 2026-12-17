@@ -36,3 +36,9 @@ Przy bezpośrednim wejściu z #0 skrypt uruchamiał się podczas parsowania menu
 
 Motion & Haptics — propozycja do późniejszego rozpatrzenia, poza bieżącym zakresem. Uwzględnić ograniczenie ruchu, opcjonalne wibracje, sygnały alternatywne i oszczędność energii podczas jazdy. Bez zmian MVP. DS-01 OPEN, DS-02 ON HOLD. Kolejny krok to próba Mapy i powrotu przez właściciela oraz ocena rozmieszczenia na Redmi. Wszystkie wcześniejsze blokady pozostają.
 
+
+## 17.12.2026 · DS01-T03 · Redmi — wynik próby właściciela
+
+Adam wykonał próbę na Redmi Note 13 (prywatny podgląd, pion) według listy A1–A3 i B4–B8. Zgłoszony wynik: „wszystko git”, czyli powrót z Mapy do Dzisiaj, Klasyfikacji OPEN i Wspólnego celu OK oraz zasięg kciuka, proporcje, kontrast zaznaczenia, osobna Mapa i brak przewijania w poziomie bez uwag. Jedna uwaga wizualna: ikona roweru (Aktywności) w dolnej nawigacji wymaga dopracowania. To jest wynik testu, nie formalny odbiór DS-01. Szczegółowe odpowiedzi punkt po punkcie nie zostały podane.
+
+Następny krok: warianty ikony Aktywności do wyboru przez właściciela, bez zmiany pozostałych ikon, palety i układu. Po wyborze zmiana wyłącznie w e5-10/shared/navigation.js, regresja i CI. Czytnik ekranu, języki, słońce i rękawiczki nadal niesprawdzone. Wszystkie wcześniejsze bramki pozostają. DS-01 OPEN / OWNER REVIEW, DS-02 ON HOLD.
