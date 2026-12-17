@@ -22,7 +22,11 @@ DS02-T02 to tokenizacja 1:1 bez zmian wizualnych, z zachowaniem celowych różni
 - 1:1: rozwinięcie tokenów 11/11 arkuszy identyczne z 9313a59, 16/16 zrzutów i 72/72 obrazów DS01 identycznych pikselowo, regresje Chromium exit 0. CI dla c1b7fe6 [SUCCESS](https://github.com/karnalooch/stunning-pancake/actions/runs/50082064464), z Firefoksem i zoomem.
 - DS02-P01 (przycisk A w RIDE i moście) [odłożony jako propozycja](DS02-T02/proposal-button-A/README.md), niewdrożony.
 
-## Następny krok
+## Decyzja właściciela · 17.12.2026 15:19 UTC
+
+**DS02-D02:** najpierw DS02-T03 (typografia, odstępy, promienie, tokeny 1:1 bez zmian wizualnych), potem wdrożenie DS02-P01 (przycisk A w RIDE i moście) jako osobny commit z regresją.
+
+## Następny krok (przed D02)
 
 CI dla a78c762 [SUCCESS](https://github.com/karnalooch/stunning-pancake/actions/runs/50083982726). Kolejna transza po zleceniu właściciela: DS02-T03: tokeny typografii, odstępów i promieni, ta sama metoda 1:1. Wdrożenie DS02-P01 wyłącznie po potwierdzeniu właściciela.
 
