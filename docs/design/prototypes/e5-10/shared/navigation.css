@@ -8,21 +8,21 @@
 #dashboard .dash-nav{margin-inline:1%}
 
 .dash-nav{
-  margin:auto 0 0;padding-top:1.1rem;display:flex;
+  margin:auto 0 0;padding-top:var(--av-space-1p1rem);display:flex;
   gap:var(--nav-gap);container-type:inline-size;
 }
 .rail,.dash-nav>button{
-  border:1px solid var(--av-edge-light);border-radius:1.25rem;
+  border:1px solid var(--av-edge-light);border-radius:var(--av-radius-1p25rem);
   background:var(--av-nav-rail-face);
   box-shadow:var(--av-nav-rail-shadow);
 }
-.rail{display:grid;grid-template-columns:minmax(48px,1fr) 1.22fr minmax(48px,1fr) 1.26fr minmax(48px,1fr);flex:1;min-width:0;padding:2px}
+.rail{display:grid;grid-template-columns:minmax(48px,1fr) 1.22fr minmax(48px,1fr) 1.26fr minmax(48px,1fr);flex:1;min-width:0;padding:var(--av-space-2px)}
 :is(.athlete,#dashboard) .dash-nav button{
-  font-family:IS,sans-serif;color:var(--av-ink-button);position:relative;width:auto;cursor:pointer;overflow-wrap:anywhere;
+  font-family:var(--av-font-ui);color:var(--av-ink-button);position:relative;width:auto;cursor:pointer;overflow-wrap:anywhere;
   display:flex;flex-direction:column;justify-content:center;align-items:center;
-  gap:.17rem;border:0;border-radius:.8rem;background:none;box-shadow:none;
-  padding:.25rem 0;font-size:clamp(.6rem,3cqi,.78rem);font-weight:400;
-  line-height:1.2;min-height:max(var(--nav-hit),15cqi);min-width:0;
+  gap:var(--av-space-p17rem);border:0;border-radius:var(--av-radius-p8rem);background:none;box-shadow:none;
+  padding:var(--av-space-p25rem) 0;font-size:var(--av-nav-label-size);font-weight:400;
+  line-height:var(--av-lh-1p2);min-height:max(var(--nav-hit),15cqi);min-width:0;
 }
  .dash-nav svg{fill:none;stroke:currentColor;stroke-linejoin:round;stroke-linecap:round;width:7cqi;height:7cqi;stroke-width:1.55}
 :is(.athlete,#dashboard) .rail button[aria-current]{
@@ -39,11 +39,11 @@
 @container (width < 19rem){
   .rail{grid-template-columns:repeat(2,minmax(0,1fr))}
   .rail button:last-child{grid-column:span 2}
-  :is(.athlete,#dashboard) .dash-nav button{font-size:.72rem}
+  :is(.athlete,#dashboard) .dash-nav button{font-size:var(--av-fs-p72rem)}
   :is(.athlete,#dashboard) .dash-nav>button{flex-basis:22%}
 }
 /* Give the two longer labels their intrinsic width when text is enlarged. */
 @container (width < 12rem){
   .rail{grid-template-columns:minmax(0,1fr) minmax(max-content,1fr)}
-  :is(.athlete,#dashboard) .rail button:nth-child(even){padding-inline:.2rem}
+  :is(.athlete,#dashboard) .rail button:nth-child(even){padding-inline:var(--av-space-p2rem)}
 }

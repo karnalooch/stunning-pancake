@@ -35,9 +35,23 @@ for tier in ("SEMANTIC", "COMPONENT"):
         refs = set(re.findall(r"var\((--av-[\w-]+)\)", value))
         allowed = names["BASE"] | (names["SEMANTIC"] if tier == "COMPONENT" else set())
         assert refs and refs <= allowed, (tier, name, refs - allowed)
-for css in sorted((root).glob("e5-*/**/*.css")):
-    if css.name != "tokens.css":
-        assert not HEX.search(re.sub(r"/\*.*?\*/", "", css.read_text(encoding="utf-8"), flags=re.S)), css
+# DS02-T03: colours, typography, spacing and radii come from tokens in every stylesheet
+# and in the inline <style> of e5-10/index.html.
+LEN = re.compile(r"(?<![\w.#-])-?(?:\d+\.?\d*|\.\d+)(?:rem|px|em)(?![\w%])")
+PROPS = re.compile(r"^(font-size|line-height|letter-spacing|font-family|font|border-radius|(margin|padding)(-[a-z-]+)?|(row-|column-)?gap)$")
+DECL = re.compile(r"(?<=[{;])\s*([a-z-]+)\s*:([^;{}]+?)(?=\s*[;}])")
+sources = [c for c in sorted(root.glob("e5-*/**/*.css")) if c.name != "tokens.css" and "tests" not in c.parts]
+html = (root/"e5-10/index.html").read_text(encoding="utf-8")
+blocks = [(c, c.read_text(encoding="utf-8")) for c in sources]
+blocks.append(("e5-10/index.html <style>", html[html.index("<style>"):html.index("</style>")]))
+for where, body in blocks:
+    body = re.sub(r"/\*.*?\*/", "", body, flags=re.S)
+    body = re.sub(r"@font-face\s*\{[^}]*\}", "", body)
+    assert not HEX.search(body), (where, HEX.search(body).group())
+    for prop, value in DECL.findall(body):
+        if PROPS.match(prop):
+            raw = re.sub(r"var\(--av-[\w-]+\)", "", value)
+            assert not LEN.search(raw) and "IS" not in raw, (where, prop, value)
 print("PASS tiers", {k: len(v) for k, v in tiers.items()})
 entries = ["e5-10/index.html", "e5-10/r1/index.html", "e5-10/r1-b/index.html", "e5-10/r1-c/index.html",
            "e5-10/r1-d/index.html", "e5-10/r1-e/index.html", "e5-10/r1-f/index.html", "e5-10/ride-flow/index.html",
