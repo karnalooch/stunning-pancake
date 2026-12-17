@@ -289,3 +289,8 @@ Bieżąca praca projektowa: porównać aktywną próbkę i wcześniejsze makiety
 H-P5, NAV-07D-12, FLOW-07B-19 i wyjątek NAV-07D-25 według PRODUCT-07D. Rozszerzyć e5-program-bridge o dozwoloną klasyfikację OPEN, kwalifikację własnego wyniku i podgląd odwołania. Bez GPS, zapisu, API i formalnego odbioru. Sprawdzić wersje, brak, zero, utratę dostępu, klawiaturę, tekst 200% i pięć szerokości 320–454 px.
 
 Wynik częściowy · e5-program-bridge/?compete&wynik=tymczasowy · previews/390-compete.png. Chromium PASS 320/360/390/430/454 px, tekst 200%, Enter i fokus odwołania, brak/zero, V1/V2, utrata prawa. Regresja J1–J6 PASS 320/390/960/1280. Po przeglądzie poprawiono numerację miejsc. Poza próbką pozostają pełne wejście z czterech filarów, rewizja i obsługa spraw. Bez odbioru właściciela.
+
+### 2026-12-17 · COMPETE · korekta wizualna przed zmianą
+Porównać E3 ALPINE IVORY, przewodnik R1 i R1 F. Zastosować ilustrację COMPETE, puchar, błękit i wspólną nawigację. Oddzielić próbkę zawodnika od kontrolek organizatora. Ponowić FLOW-07B-19, J1–J6, kontrolę powiększenia i zrzutów. Bez zmian produktu i formalnego odbioru.
+
+Wynik · 390-compete.png oraz widoki udziału, zmiany zasad i historii odświeżone. Ponowny test Chromium PASS na 320/360/390/430/454 px, 200% tekstu, fokus, powrót z Filarów i J1–J6 na 320/390/960/1280 px. Korekta kadru i podpisów menu po przeglądzie. Inne moduły menu pozostają poglądowe. Oczekuje na odbiór.

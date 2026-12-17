@@ -12,11 +12,56 @@
 .bridge-back { margin-top:.9rem; }
 #bridge [hidden]{display:none}
 @media(max-width:520px){header .eyebrow{font-size:.68rem} .switcher{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.3rem;align-items:center} .switcher button{padding:.4rem;font-size:.81rem} .switcher .eyebrow{font-size:.71rem;margin-right:0}}
-.board{background:#183c37;color:#fffaf0;border-radius:1rem;padding:1rem}
-.board .eyebrow,.board small{color:#f3d09b}
-.board small{font-size:.77rem;display:block}
-.board ol{padding:0;list-style:decimal inside;margin-bottom:0}
-.board li{padding:.75rem;border-top:1px solid #ffffff36;display:list-item;overflow:auto}
-.board strong{float:right}
-.board .mine{background:#f6d69d;color:#182f2c;border-radius:.6rem;font-weight:bold}
-.athlete .card+button{margin-top:.8rem}
+@font-face{font-family:IS;src:url(../e5-10/assets/Regular.ttf)}
+@font-face{font-family:IS;src:url(../e5-10/assets/InstrumentSans.ttf);font-weight:bold}
+*{box-sizing:border-box}
+body{margin:0;color:#171d21;background:#f2ebe1;font:1rem/1.45 IS,sans-serif}
+header{background:#fffcf6;border-bottom:1px solid #d5c6b5;padding:1.05rem 2rem;display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+header img{width:min(190px,55vw)}
+.eyebrow,.tiny{margin:0;color:#80501f;font-size:.81rem;font-weight:bold;letter-spacing:.085em;text-transform:uppercase}
+.scope-note{font-size:.92rem;color:#514638}
+h1,h2,p{overflow-wrap:anywhere}
+h1{font-size:clamp(1.75rem,4vw,2.75rem);letter-spacing:-.04em;line-height:1.05;margin:.55rem 0}
+h2{font-size:1.18rem;line-height:1.16;margin:.3rem 0 .65rem}
+p{margin:.5rem 0}
+.card{margin-top:1.35rem;max-width:58rem;padding:clamp(.85rem,2.5vw,1.5rem);border:1px solid #d5c6b5;border-radius:1.125rem;background:#fffcf6;box-shadow:0 3px 4px #563c2814}
+dl{margin:.75rem 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(9rem,100%),1fr));gap:.75rem}
+dt{color:#594a39;font-size:.88rem}dd{margin:.2rem 0;font-weight:bold}
+.group{margin-top:1.1rem;display:flex;flex-wrap:wrap;gap:.45rem .6rem}
+button{color:#262018;background:#fff9ee;border:1px solid #92714d;min-height:44px;font:bold .96rem/1.15 IS,sans-serif;border-radius:1.4rem;padding:.62rem 1rem;cursor:pointer;max-width:100%;overflow-wrap:anywhere}
+button.primary{background:linear-gradient(#fff9ee,#e6cca7);border-color:#9c7248;box-shadow:0 2px 3px #55341632}
+button:focus-visible,select:focus-visible{outline:3px solid #073e61;outline-offset:3px}
+.notice{max-width:58rem;margin-top:1rem;padding:.7rem 1rem;border-left:4px solid #855321;background:#fff9ef}
+.athlete{margin:auto;min-height:100vh;overflow-wrap:anywhere}
+.athlete main{padding:1rem 5%}
+.brand,.summary,.period,.board li,.dash-nav{display:flex;align-items:center}
+.brand{justify-content:space-between;color:#835528;font-size:.73rem;text-transform:uppercase;font-weight:bold}
+.brand img{width:44%}
+.athlete svg{width:1.35rem;height:1.35rem;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+.athlete .eyebrow{display:flex;align-items:center;gap:.45rem;color:#245981}
+.race,.heading{margin:1rem 0}
+.race{position:relative;isolation:isolate;padding:.55rem 44% .5rem 0;min-height:112px}
+.race:after{content:'';position:absolute;z-index:-1;top:50%;right:0;transform:translateY(-50%);width:46%;aspect-ratio:1.53;background:url(../e5-10/assets/guide.png) 73% 22.5% / 288% auto;clip-path:polygon(25% 0,100% 0,100% 100%,0 100%);border-radius:0 16px 16px 0}
+.race h1{font-size:clamp(1.48rem,7.3vw,2rem);margin-bottom:0}
+.board,.athlete .card,.athlete button{background:linear-gradient(#fffdf8,#f1e2ce);border:1px solid #fffdf9;box-shadow:0 2px 3px #55341655;border-radius:18px}
+.board{padding:1rem;background:linear-gradient(#fffefa,#f7eddf)}
+.board .eyebrow{font-size:1rem;letter-spacing:0;text-transform:none;color:#181d22;margin:0}
+.period,.summary small{font-size:.86rem;color:#605547}
+.summary{margin-top:.7rem;border-top:1px solid #daccba;padding-top:.65rem}
+.summary div{flex:1}
+.summary div+div{padding-left:6%;border-left:1px solid #daccba}
+.summary strong{display:block;font-size:1.8rem;letter-spacing:-.04em;line-height:1.15}
+.qualify{font-size:.87rem;color:#245981;font-weight:bold}
+.board ol{margin:.75rem 0 0;padding:0}
+.board li{gap:.65rem;padding:.54rem .75rem;border-top:1px solid #e1d5c5}
+.board li strong{margin-left:auto}
+.board .mine{background:#dcebf5;color:#164465;border-radius:.65rem;font-weight:bold;border-color:#bad1df}
+.athlete .group{gap:.65rem;margin-top:1rem}
+.athlete button{border-radius:30px}
+.athlete button.primary{background:linear-gradient(#fff6e6,#d6b389);box-shadow:inset 0 1px 3px white,0 3px 5px #55341655}
+.athlete button.link,.bridge-back button{background:none;box-shadow:none;border:0;text-decoration:underline}
+.dash-nav{gap:.28rem;flex-wrap:wrap;border-top:1px solid #dac9b3;padding-top:.85rem;margin-top:.55rem}
+.dash-nav button{flex:1 0 auto;max-width:100%;display:grid;place-items:center;gap:.2rem;font-size:.72rem;padding:.3rem .1rem;border-radius:.85rem}
+.dash-nav button[aria-current]{background:linear-gradient(#fbe9c8,#d5b17f)}
+@media(max-width:21rem){.race{padding-right:36%}.race:after{width:36%}}
+@media(max-width:23rem){.dash-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}}

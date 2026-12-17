@@ -32,7 +32,7 @@ function b(id,label,cls='') {
   return `<button type="button" class="${cls}" data-action="${id}">${label}</button>`
 }
 function facts(ver) {
-  return `<dl><div><dt>Wersja zasad</dt><dd>${ver}</dd></div><div><dt>Okres</dt><dd>${dateRange}</dd></div><div><dt>Metryka</dt><dd>Dystans (MET-01)</dd></div><div><dt>Kategoria programu</dt><dd>OPEN (CAT-01)</dd></div></dl>`
+  return `<dl><div><dt>Wersja zasad</dt><dd>${ver}</dd></div><div><dt>Okres</dt><dd>${dateRange}</dd></div><div><dt>Metryka</dt><dd>Dystans${perspective==='ops'?' (MET-01)':''}</dd></div><div><dt>Kategoria programu</dt><dd>OPEN${perspective==='ops'?' (CAT-01)':''}</dd></div></dl>`
 }
 function state(label,body) {
   return `<div class="notice" role="status"><strong>${label}</strong><p>${body}</p></div>`
@@ -45,12 +45,34 @@ function ops() {
   if (opsPage==='published') body+=facts(version)+'<h2>Dopuszczony przegląd</h2><p>Potwierdzony udział w symulacji: '+(participation?'1':'0')+'.</p><p>Prywatne statystyki i dane zawodnika nie są pokazywane w tym widoku.</p>'
   return `<div class="frame"><aside><p class="tiny">OPERATIONS</p><p>${organization}</p><p class="scope-note">Uprawniony organizator w scenariuszu.</p></aside><main><h1 tabindex="-1">${title}</h1>${body}</section></main></div>`
 }
+// Icon paths follow the R1 F dashboard.
+const cup='M7 3h10v5c0 3-2 5-5 5S7 11 7 8V3z M7 5H3v2c0 3 2 4 5 4 M17 5h4v2c0 3-2 4-5 4 M12 13v5 M8 21h8l-1-3H9z'
+const icon=path=>`<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${path}"/></svg>`
+const sections={today:'Dzisiaj',activities:'Aktywności',pillars:'Cztery filary 4VELO',teams:'Organizacje',account:'Konto',map:'Mapa'}
+function navigation() {
+  const active=sections[route]?route:entrance==='COMPETE'?'pillars':'teams'
+  const nav = '<nav aria-label="Nawigacja próbki" class="dash-nav">' + [
+    ['Dzisiaj','today','M2 11l10-8 10 8 M5 10v11h5v-6h4v6h5V10'],
+    ['Aktywności','activities','M5 19a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M19 19a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M5 15l4-7 4 7h6l-4-10h3 M7 8h4'],
+    ['Filary','pillars',cup], ['Organizacje','teams','M12 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M6 20v-3a6 6 0 0 1 12 0v3H6z M5 10a2 2 0 1 0 0-4 M19 10a2 2 0 1 1 0-4 M5 12a4 4 0 0 0-3 4v2h2 M19 12a4 4 0 0 1 3 4v2h-2'],
+    ['Konto','account','M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 21a8 8 0 0 1 16 0'],
+    ['Mapa','map','M3 5l6-3 6 3 6-3v17l-6 3-6-3-6 3V5z M9 2v17 M15 5v17']
+  ].map(([label,id,svg])=>`<button data-action="${id}" ${id===active?'aria-current="page"':''}>${icon(svg)}${label}</button>`).join('') + '</nav>'
+  return nav
+}
 function athlete() {
   let title='Programy'
   let body='<p>W tej próbce można wejść do programu z filaru albo z organizacji.</p>'
   if (!access || !version) {
     title='Programy'
     body=state('Brak dostępnych programów','Nie ma teraz programu, który można tu pokazać.')
+  } else if (sections[route]) {
+    title=sections[route]
+    const destination=participation && entrance==='COMPETE'?'standings':'list'
+    body=route==='pillars'
+      ? '<p>Rywalizuj, współpracuj, odkrywaj i rozwijaj się.</p><div class="group">'+b('compete','COMPETE · Rywalizuj','primary')+'<p>COOPERATE · EXPLORE · PROGRESS</p></div>'
+      : '<p>W tej próbce dostępne są programy i wyniki zawodnika.</p>'
+    body+='<div class="group">'+b(destination,destination==='standings'?'Wróć do klasyfikacji':'Programy')+'</div>'
   } else if (route==='list') {
     body+=`<section class="card"><p class="eyebrow">Przez ${entrance}</p><h2>${program}</h2><p>${organization}</p><span class="badge">${version}</span><div class="group">${b('details','Zobacz zasady programu','primary')}</div></section>`
     if(entrance==='COMPETE' && participation) body+=b('standings','Klasyfikacja OPEN')
@@ -64,14 +86,17 @@ function athlete() {
       title='Klasyfikacja OPEN'
       const rows=[['Sosna','28,4 km'],['Brzoza','12,1 km']]
       if(hasResult) rows.splice(zero?2:1,0,['Ty',amount])
-      body=`<p>${program} · ${dateRange}</p>
-        <section class="board"><p class="eyebrow">${resultVersion?'Historia · wynik finalny':'Klasyfikacja tymczasowa'} · ${snapshot}</p>
-        <h2>Dystans <small>MET-01 · CAT-01</small></h2>
-        <ol>${rows.map(([name,value])=>`<li class="${name==='Ty'?'mine':''}">${name} <strong>${value}</strong></li>`).join('')}</ol></section>
-        <section class="card"><h2>${hasResult?'Twój wynik kwalifikuje się':'Brak wyniku'}</h2>
-        <p>${hasResult?'W tej wersji programu Twój dystans zaliczono do kategorii OPEN.':'Masz potwierdzony udział. Bez wyniku nie przypisujemy miejsca ani 0 km.'}</p>
+      const status=resultVersion?'Wynik finalny · historia':'Wynik tymczasowy'
+      body=`<section class="board">
+        <p class="eyebrow">${program}</p>
+        <div class="period">${dateRange} · ${snapshot}</div>
+        <div class="summary"><div><small>Twoje miejsce</small><strong>${hasResult?(zero?'3.':'2.'):'—'}</strong></div>
+        <div><small>Twój dystans</small><strong>${hasResult?amount:'—'}</strong></div></div>
+        <p class="qualify">${hasResult?status+' · Zaliczono do OPEN':'Brak wyniku · Udział potwierdzony'}</p>
+        <ol>${rows.map(([name,value],i)=>`<li class="${name==='Ty'?'mine':''}"><span>${i+1}.</span> ${name} <strong>${value}</strong></li>`).join('')}</ol></section>
+        ${!hasResult?'<p>Bez wyniku nie przypisujemy miejsca ani 0 km.</p>':''}
         ${resultVersion?'<p>To zapis V1. Aktualne zasady V2 dotyczą osobnej klasyfikacji.</p>':''}
-        <div class="group">${b('details','Zasady programu · '+version,'primary')}${b('result','Mój wynik')}${hasResult?b('appeal','Odwołaj się od wyniku'):''}</div></section>`
+        <div class="group">${b('result','Mój wynik','primary')}${b('details','Zasady programu · '+version)}${hasResult?b('appeal','Odwołaj się od wyniku','link'):''}</div>`
     }
   } else if (route==='details') {
     title=program
@@ -95,16 +120,23 @@ function athlete() {
     const ver=historical === 'finalny' ? 'V1 · zapis historyczny' : participation
 
     body=`<section class="card"><h2>${program}</h2>${facts(ver)}${result
-      ? state(historical==='finalny'?'Wynik finalny · historia':'Wynik tymczasowy',amount+' · wartość testowa. Przypisanie w tym wyniku: OPEN (CAT-01). Bez przeniesienia do nowszej wersji.')
+      ? state(historical==='finalny'?'Wynik finalny · historia':'Wynik tymczasowy',amount+' · Zaliczono do kategorii OPEN w tej wersji programu.')
       : state('Brak wyniku','Udział jest potwierdzony, ale nie ma jeszcze wyniku do pokazania. To nie jest 0 km.')}</section>`
     if(entrance==='COMPETE') body+=b('standings','Klasyfikacja OPEN','primary')
     body+='<div class="group">'+b('details','Wróć do programu')+'</div>'
   }
-  if (access && version && route!=='list') body+='<div class="bridge-back">'+b('list','Wróć do listy')+'</div>'
-  return `<div class="frame athlete"><main><p class="eyebrow">PERSONAL</p><h1 tabindex="-1">${title}</h1>${body}</main></div>`
+  if (access && version && route!=='list' && !sections[route] && route!=='standings') body+='<div class="bridge-back">'+b('list','Wróć do listy')+'</div>'
+  const hero=route==='standings' && access
+  const label=sections[route]?'4VELO':entrance
+  return `<div class="frame athlete"><main>
+    <div class="brand"><img src="../e5-10/assets/logo.png" alt="4VELO"><span>Próbka</span></div>
+    <div class="${hero?'race':'heading'}"><p class="eyebrow">${label==='COMPETE'?icon(cup):''}${label}</p>
+    <h1 tabindex="-1">${title}</h1></div>
+    ${body}${access && version?navigation():''}</main></div>`
 }
 function render(focus=false, targetSelector='h1') {
-  root.innerHTML=`
+  document.getElementById('ops-style').media=perspective==='ops'?'all':'not all'
+  root.innerHTML=demo?athlete():`
     <header><img src="../e5-10/assets/logo.png" alt="4VELO"><p class="eyebrow">Próbka projektowa · bez rzeczywistych danych</p></header>
     <div class="switcher" aria-label="Sterowanie testem"><span class="eyebrow">Perspektywa w próbce</span>
       <button type="button" data-action="ops" aria-pressed="${perspective==='ops'}">Organizator</button>
@@ -112,7 +144,10 @@ function render(focus=false, targetSelector='h1') {
       <button type="button" data-action="organization" aria-pressed="${perspective==='athlete' && entrance!=='COMPETE'}">Zawodnik · Organizacja</button>
     </div>
     ${perspective==='ops'?ops():athlete()}`
-  if (focus) root.querySelector(targetSelector)?.focus()
+  if (focus) {
+    root.querySelector(targetSelector)?.focus({preventScroll:true})
+    root.querySelector('main')?.scrollIntoView()
+  }
 }
 root.onchange=e=> {
   if(e.target.id!=='join-check') return
@@ -122,7 +157,8 @@ root.onchange=e=> {
 root.onclick=e=>{
   const id=e.target.closest('button[data-action]')?.dataset.action
   if(!id) return
-  if(id==='ops') perspective='ops'
+  if(perspective==='athlete' && access && Object.hasOwn(sections,id)) route=id
+  else if(id==='ops') perspective='ops'
   else if(['compete','organization'].includes(id)) {
     perspective='athlete'; entrance=id==='compete'?'COMPETE':'Organizacja'; route='list'
   } else if(perspective==='ops') {

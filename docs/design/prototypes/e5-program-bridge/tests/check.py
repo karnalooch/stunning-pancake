@@ -48,6 +48,9 @@ with sync_playwright() as pw:
         for query,position in (("",0),("&wynik=tymczasowy",2),("&wynik=tymczasowy&wartosc=zero",3),("&wynik=finalny",2)):
             page.goto(url+"?compete"+query)
             expect(page.locator("h1")).to_have_text("Klasyfikacja OPEN")
+            assert "MET-01" not in page.locator("main").inner_text()
+            role(page,"Filary")
+            role(page,"Wróć do klasyfikacji")
             expect(page.locator(".mine")).to_have_count(int(bool(position)))
             if position:
                 expect(page.locator(f"li:nth-child({position})")).to_contain_text("Ty")
