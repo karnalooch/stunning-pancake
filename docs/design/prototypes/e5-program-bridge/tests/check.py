@@ -45,6 +45,47 @@ with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=os.environ.get("CHROMIUM"),args=["--no-sandbox"])
     for width in (320,360,390,430,454):
         page=browser.new_page(viewport={"width":width,"height":844})
+        page.set_default_timeout(2500)
+        page.goto(url+"?cooperate")
+        if width==390:
+            page.locator("main").screenshot(path=str(out/"390-cooperate.png"))
+        role(page,"Filary")
+        role(page,"COOPERATE · Współpracuj")
+        page.add_style_tag(content="html{font-size:200%}")
+        fit(page)
+        expect(page.locator("progress")).to_have_attribute("value","760")
+        expect(page.locator(".done")).to_have_count(3)
+        role(page,"Zasady programu")
+        fit(page)
+        role(page,"Mój udział")
+        fit(page)
+        page.locator("[data-action=correction]").focus()
+        page.keyboard.press("Enter")
+        expect(page.locator("h1")).to_be_focused()
+        for _ in range(2):
+            expect(page.locator(".distance")).to_have_text("20 km")
+            role(page,"Wróć do celu")
+            expect(page.locator("progress")).to_have_attribute("value","740")
+            expect(page.locator(".done")).to_have_count(2)
+            expect(page.locator(".qualify")).to_contain_text("10 km")
+            role(page,"Mój udział")
+        role(page,"Filary")
+        role(page,"COMPETE · Rywalizuj")
+        expect(page.locator("h1")).to_have_text("Klasyfikacja OPEN")
+        for case,value in [("brak","Brak danych"),("zero","0 km"),("prywatny","40 km"),("utrata","40 km")]:
+            page.goto(url+"?cooperate&przyklad="+case)
+            expect(page.locator(".own strong")).to_have_text(value)
+            if case=="prywatny":
+                expect(page.locator("progress")).to_have_count(0)
+                expect(page.locator("main")).not_to_contain_text("760")
+            if case=="utrata":
+                role(page,"Mój udział")
+                no_program(page)
+                expect(page.locator("main")).not_to_contain_text("km")
+        page.close()
+        print("PASS COOPERATE",width)
+    for width in (320,360,390,430,454):
+        page=browser.new_page(viewport={"width":width,"height":844})
         for query,position in (("",0),("&wynik=tymczasowy",2),("&wynik=tymczasowy&wartosc=zero",3),("&wynik=finalny",2)):
             page.goto(url+"?compete"+query)
             expect(page.locator("h1")).to_have_text("Klasyfikacja OPEN")

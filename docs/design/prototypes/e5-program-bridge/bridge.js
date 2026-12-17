@@ -17,11 +17,11 @@ let applied=false
 let changed=false
 let entrance='COMPETE'
 
-const demo=params.has('compete')
+const demo=params.has('compete') || params.has('cooperate')
 if(demo) {
   perspective='athlete'
   version=participation='V2'
-  route='standings'
+  route=params.has('cooperate')?'goal':'standings'
 }
 const hasResult=['tymczasowy','finalny'].includes(historical)
 const zero=params.get('wartosc')==='zero'
@@ -46,6 +46,7 @@ function ops() {
   return `<div class="frame"><aside><p class="tiny">OPERATIONS</p><p>${organization}</p><p class="scope-note">Uprawniony organizator w scenariuszu.</p></aside><main><h1 tabindex="-1">${title}</h1>${body}</section></main></div>`
 }
 // Icon paths follow the R1 F dashboard.
+const teamIcon='M12 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M6 20v-3a6 6 0 0 1 12 0v3H6z M5 10a2 2 0 1 0 0-4 M19 10a2 2 0 1 1 0-4 M5 12a4 4 0 0 0-3 4v2h2 M19 12a4 4 0 0 1 3 4v2h-2'
 const cup='M7 3h10v5c0 3-2 5-5 5S7 11 7 8V3z M7 5H3v2c0 3 2 4 5 4 M17 5h4v2c0 3-2 4-5 4 M12 13v5 M8 21h8l-1-3H9z'
 const icon=path=>`<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${path}"/></svg>`
 const sections={today:'Dzisiaj',activities:'Aktywności',pillars:'Cztery filary 4VELO',teams:'Organizacje',account:'Konto',map:'Mapa'}
@@ -54,11 +55,45 @@ function navigation() {
   const nav = '<nav aria-label="Nawigacja próbki" class="dash-nav">' + [
     ['Dzisiaj','today','M2 11l10-8 10 8 M5 10v11h5v-6h4v6h5V10'],
     ['Aktywności','activities','M5 19a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M19 19a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M5 15l4-7 4 7h6l-4-10h3 M7 8h4'],
-    ['Filary','pillars',cup], ['Organizacje','teams','M12 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M6 20v-3a6 6 0 0 1 12 0v3H6z M5 10a2 2 0 1 0 0-4 M19 10a2 2 0 1 1 0-4 M5 12a4 4 0 0 0-3 4v2h2 M19 12a4 4 0 0 1 3 4v2h-2'],
+    ['Filary','pillars',cup], ['Organizacje','teams',teamIcon],
     ['Konto','account','M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 21a8 8 0 0 1 16 0'],
     ['Mapa','map','M3 5l6-3 6 3 6-3v17l-6 3-6-3-6 3V5z M9 2v17 M15 5v17']
   ].map(([label,id,svg])=>`<button data-action="${id}" ${id===active?'aria-current="page"':''}>${icon(svg)}${label}</button>`).join('') + '</nav>'
   return nav
+}
+// Independent fixture. Replacing the same ride never adds a second contribution.
+const sharedRoutes=['goal','rules','contribution']
+let shared=route==='goal'
+let corrected=fixture==='korekta'
+function cooperation() {
+  const aggregate=fixture!=='prywatny'
+  const own=fixture==='brak'?null:fixture==='zero'?0:corrected?20:40
+  const total=720+(own??0)
+  const target=1000
+  const steps=[250,500,750,target]
+  const next=steps.find(km=>km>total)
+  const context='<p class="eyebrow">Razem przez Alpy</p><div class="period">1–31 maja · V1</div>'
+  const value=own===null?'Brak danych':own+' km'
+  if(route==='rules') return ['Zasady programu',`<section class="board">${context}
+    <h2>Wspólnie pokonajmy 1 000 km</h2>
+    <p>Sumujemy zaliczone kilometry z jazd w maju. Każdy przejazd liczy się raz.</p>
+    <p>Co 250 km osiągamy kolejny etap. Liczy się łączny dystans, niezależnie od liczby osób.</p>
+    <p>Korekta zmienia tylko wskazany wkład i sumę. Etap może ponownie być przed nami.</p></section>
+    <div class="group">${b('contribution','Mój udział','primary')}${b('goal','Wróć do celu')}</div>`]
+  if(route==='contribution') return ['Mój udział',`<section class="board">${context}
+    <h2>Udział potwierdzony</h2><p>Twój wkład</p><strong class="distance">${value}</strong>
+    ${own===null?'<p>Nie mamy jeszcze danych o zaliczonych przejazdach.</p>':own===0?'<p>Potwierdzony dystans wynosi 0 km.</p>':
+    '<p>12 maja · Jazda rowerowa</p>'+(corrected?'<p role="status">Po korekcie zaliczono 20 km zamiast 40 km. Pozostałe wkłady bez zmian.</p>':'<p>Zaliczono 40 km.</p>')}</section>
+    <div class="group">${b('goal','Wróć do celu','primary')}${own>0 && !corrected?b('correction','Próbka · pokaż korektę jazdy','link'):''}</div>`]
+  const progress=aggregate?`<p class="distance">${total} <small>z 1 000 km</small></p>
+    <progress aria-label="Wspólny dystans w kilometrach" value="${total}" max="${target}"></progress>
+    <div class="steps">${steps.map(km=>`<span class="${total>=km?'done':''}">${total>=km?'✓ ':''}${km}</span>`).join('')}</div>
+    <p class="qualify">Do ${next===target?'celu':'etapu '+next+' km'} brakuje ${next-total} km</p>`
+    :'<h2>Cel grupy · 1 000 km</h2><p>Nie masz dostępu do łącznego dystansu grupy.</p>'
+  return ['Wspólny cel',`<section class="board">${context}${progress}
+    <div class="own">Twój wkład <strong>${value}</strong></div>
+    ${corrected && own>0?'<p>Po korekcie jazdy z 12 maja.</p>':''}</section>
+    <div class="group">${b('rules','Zasady programu','primary')}${b('contribution','Mój udział')}</div>`]
 }
 function athlete() {
   let title='Programy'
@@ -66,13 +101,17 @@ function athlete() {
   if (!access || !version) {
     title='Programy'
     body=state('Brak dostępnych programów','Nie ma teraz programu, który można tu pokazać.')
+  } else if (sharedRoutes.includes(route)) {
+    const view=cooperation()
+    title=view[0]
+    body=view[1]
   } else if (sections[route]) {
     title=sections[route]
-    const destination=participation && entrance==='COMPETE'?'standings':'list'
+    const destination=shared?'goal':participation && entrance==='COMPETE'?'standings':'list'
     body=route==='pillars'
-      ? '<p>Rywalizuj, współpracuj, odkrywaj i rozwijaj się.</p><div class="group">'+b('compete','COMPETE · Rywalizuj','primary')+'<p>COOPERATE · EXPLORE · PROGRESS</p></div>'
+      ? '<p>Rywalizuj, współpracuj, odkrywaj i rozwijaj się.</p><div class="group">'+b('compete','COMPETE · Rywalizuj','primary')+(demo?b('goal','COOPERATE · Współpracuj'):'<p>COOPERATE</p>')+'<p>EXPLORE · PROGRESS</p></div>'
       : '<p>W tej próbce dostępne są programy i wyniki zawodnika.</p>'
-    body+='<div class="group">'+b(destination,destination==='standings'?'Wróć do klasyfikacji':'Programy')+'</div>'
+    body+='<div class="group">'+b(destination,shared?'Wróć do celu':destination==='standings'?'Wróć do klasyfikacji':'Programy')+'</div>'
   } else if (route==='list') {
     body+=`<section class="card"><p class="eyebrow">Przez ${entrance}</p><h2>${program}</h2><p>${organization}</p><span class="badge">${version}</span><div class="group">${b('details','Zobacz zasady programu','primary')}</div></section>`
     if(entrance==='COMPETE' && participation) body+=b('standings','Klasyfikacja OPEN')
@@ -125,12 +164,12 @@ function athlete() {
     if(entrance==='COMPETE') body+=b('standings','Klasyfikacja OPEN','primary')
     body+='<div class="group">'+b('details','Wróć do programu')+'</div>'
   }
-  if (access && version && route!=='list' && !sections[route] && route!=='standings') body+='<div class="bridge-back">'+b('list','Wróć do listy')+'</div>'
-  const hero=route==='standings' && access
-  const label=sections[route]?'4VELO':entrance
-  return `<div class="frame athlete"><main>
+  if (!shared && access && version && route!=='list' && !sections[route] && route!=='standings') body+='<div class="bridge-back">'+b('list','Wróć do listy')+'</div>'
+  const hero=['standings','goal'].includes(route) && access
+  const label=sections[route]?'4VELO':shared?'COOPERATE':entrance
+  return `<div class="frame athlete ${shared?'coop':''}"><main>
     <div class="brand"><img src="../e5-10/assets/logo.png" alt="4VELO"><span>Próbka</span></div>
-    <div class="${hero?'race':'heading'}"><p class="eyebrow">${label==='COMPETE'?icon(cup):''}${label}</p>
+    <div class="${hero?'race':'heading'}"><p class="eyebrow">${label==='COMPETE'?icon(cup):label==='COOPERATE'?icon(teamIcon):''}${label}</p>
     <h1 tabindex="-1">${title}</h1></div>
     ${body}${access && version?navigation():''}</main></div>`
 }
@@ -158,7 +197,16 @@ root.onclick=e=>{
   const id=e.target.closest('button[data-action]')?.dataset.action
   if(!id) return
   if(perspective==='athlete' && access && Object.hasOwn(sections,id)) route=id
-  else if(id==='ops') perspective='ops'
+  else if(demo && access && sharedRoutes.includes(id)) {
+    shared=true
+    route=id
+    if(fixture==='utrata' && id==='contribution') access=false
+  } else if(shared && access && route==='contribution' && id==='correction') {
+    corrected=true
+  } else if(demo && access && id==='compete') {
+    shared=false
+    route='standings'
+  } else if(id==='ops') perspective='ops'
   else if(['compete','organization'].includes(id)) {
     perspective='athlete'; entrance=id==='compete'?'COMPETE':'Organizacja'; route='list'
   } else if(perspective==='ops') {

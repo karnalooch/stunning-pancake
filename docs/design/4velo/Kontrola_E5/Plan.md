@@ -294,3 +294,8 @@ Wynik częściowy · e5-program-bridge/?compete&wynik=tymczasowy · previews/390
 Porównać E3 ALPINE IVORY, przewodnik R1 i R1 F. Zastosować ilustrację COMPETE, puchar, błękit i wspólną nawigację. Oddzielić próbkę zawodnika od kontrolek organizatora. Ponowić FLOW-07B-19, J1–J6, kontrolę powiększenia i zrzutów. Bez zmian produktu i formalnego odbioru.
 
 Wynik · 390-compete.png oraz widoki udziału, zmiany zasad i historii odświeżone. Ponowny test Chromium PASS na 320/360/390/430/454 px, 200% tekstu, fokus, powrót z Filarów i J1–J6 na 320/390/960/1280 px. Korekta kadru i podpisów menu po przeglądzie. Inne moduły menu pozostają poglądowe. Oczekuje na odbiór.
+
+### 2026-12-17 · COOPERATE · plan przed zmianą
+H-P6, NAV-07D-13, FLOW-07B-20, REQ-07B-67–69. Filary → wspólny cel → zasady → własny udział. Jeden dystans, okres i etapy. Oddzielny dostęp do sumy i wkładu, korekta bez podwójnego zaliczenia, bez rankingu, publikacji i progu osób. ALPINE IVORY, ilustracja przewodnika i oliwka. Próba Chromium 320–454 px, 200%, fokus, regresja COMPETE oraz J1–J6. Bez zmian aplikacji.
+
+Wynik częściowy · 390-cooperate.png. Chromium PASS 320/360/390/430/454 px, tekst 200%, Enter i fokus. Korekta 40 → 20 km przy stałych 720 km, etap 750 ponownie otwarty, powtórny odczyt stabilny. Brak danych, zero, ukryta suma i utrata dostępu sprawdzone w symulacji. COMPETE oraz J1–J6 PASS. Bez odbioru i bez weryfikacji serwera.

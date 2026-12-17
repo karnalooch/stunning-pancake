@@ -10,3 +10,6 @@ Sprawdzenie: `python docs/design/prototypes/e5-program-bridge/tests/check.py` (P
 
 ### COMPETE · ALPINE IVORY
 Otwórz `?compete&wynik=tymczasowy` dla samodzielnego widoku zawodnika. Warianty to `?compete` (brak wyniku), `?compete&wynik=tymczasowy&wartosc=zero`, `?compete&wynik=finalny` (historia) i `?compete&wynik=tymczasowy&przyklad=utrata` (utrata prawa przy odwołaniu). Dane są przykładowe. Dolne menu pokazuje granice próbki i powrót. Pozostałe moduły oraz wysyłanie odwołań są poza zakresem. Ilustracja pochodzi z e5-10/assets/guide.png, ikony z R1 F.
+
+### COOPERATE · ALPINE IVORY
+Otwórz `?cooperate`. Wybierz Zasady programu → Mój udział → Próbka · pokaż korektę jazdy → Wróć do celu. Wkład 40 → 20 km, grupa 760 → 740 km, etap 750 km znów przed grupą. Powrót zachowuje stan do przeładowania. Warianty parametru `&przyklad=` to `korekta`, `brak`, `zero`, `prywatny` (tylko własny wkład) i `utrata` (utrata dostępu przy wejściu w udział). Filary łączą obie próbki w trybie samodzielnym. Program, daty i wartości są fikcyjne. Bez publikacji, API, rzeczywistej kontroli dostępu ani zmiany danych.

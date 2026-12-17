@@ -65,3 +65,17 @@ button:focus-visible,select:focus-visible{outline:3px solid #073e61;outline-offs
 .dash-nav button[aria-current]{background:linear-gradient(#fbe9c8,#d5b17f)}
 @media(max-width:21rem){.race{padding-right:36%}.race:after{width:36%}}
 @media(max-width:23rem){.dash-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}}
+.coop .race:after{background-position:73% 40%}
+.coop .eyebrow,.coop .qualify,.coop .done{color:#4d622c}
+.coop .board .eyebrow{color:#171d21}
+.coop h2{margin-top:1.2rem}
+.coop .distance{font-size:2.4rem;line-height:1.2;letter-spacing:-.04em;font-weight:bold}
+.coop .distance small{font-size:1.2rem;color:#61594f;letter-spacing:0}
+.coop progress{display:block;width:100%;height:.85rem;appearance:none;border:0;border-radius:1rem;background:#e6dfcf;overflow:hidden}
+.coop progress::-webkit-progress-bar{background:#e6dfcf}
+.coop progress::-webkit-progress-value{background:linear-gradient(#869e54,#546d30);border-radius:1rem}
+.coop progress::-moz-progress-bar{background:#576f34}
+.coop .steps{display:grid;grid-template-columns:repeat(4,1fr);text-align:right;font-size:.81rem;padding-top:.45rem}
+.coop .done{font-weight:bold}
+.coop .own{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;border-top:1px solid #daccba;margin-top:1rem;padding-top:.8rem}
+.coop .own strong{font-size:1.35rem}
