@@ -38,7 +38,7 @@ def ride(p,q):
     if "indoor" in q: p.select_option("#ride-kind","indoor")
 res={}
 with sync_playwright() as pw:
-    b=pw.chromium.launch(executable_path=os.environ["CHROMIUM"],args=["--no-sandbox"])
+    b=pw.chromium.launch(executable_path=os.environ.get("CHROMIUM"),args=["--no-sandbox"])
     for mode,q in (("noc","&tryb=noc"),("noc-indoor","&tryb=noc&rodzaj=indoor"),("noc-bez-gps","&tryb=noc&pomiar=brak"),("dzien","")):
         steps=[("zapis",["Rozpocznij zapis"]),("pauza",["Rozpocznij zapis","Pauza"]),("potwierdzenie",["Rozpocznij zapis","Zakończ"])]
         for name,clicks in steps:

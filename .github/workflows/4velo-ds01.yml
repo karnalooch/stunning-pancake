@@ -9,6 +9,7 @@ on:
       - 'docs/design/prototypes/e5-10/**'
       - 'docs/design/prototypes/e5-program-bridge/**'
       - 'docs/design/prototypes/e5-operations/ops.css'
+      - 'docs/design/4velo/design-system/DS02-P03/scripts/**'
 permissions:
   contents: read
 concurrency:
@@ -17,12 +18,14 @@ concurrency:
 jobs:
   navigation:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
-          sparse-checkout: docs/design/prototypes
+          sparse-checkout: |
+            docs/design/prototypes
+            docs/design/4velo/design-system/DS02-P03/scripts
       - name: Prepare isolated Playwright
         run: |
           python3 -m venv "$RUNNER_TEMP/venv"
@@ -43,7 +46,7 @@ jobs:
             local label=$1
             shift
             local code=0
-            timeout 120 "$@" > "evidence/$label.log" 2>&1 || code=$?
+            timeout "${CHECK_TIMEOUT:-120}" "$@" > "evidence/$label.log" 2>&1 || code=$?
             echo "$label $code" | tee -a evidence/exits
             if [ "$code" != 0 ]; then
               tail -c 2000 "evidence/$label.log"
@@ -58,6 +61,10 @@ jobs:
           check r1 python e5-10/r1/tests/check.py
           check r1-f python e5-10/r1-f/tests/check.py
           check bridge python e5-program-bridge/tests/check.py
+          check ride-flow python e5-10/ride-flow/tests/check.py
+          CHECK_TIMEOUT=300 check night python ../4velo/design-system/DS02-P03/scripts/night.py . evidence/night
+          check focus-chromium node e5-10/shared/focus_tab_check.cjs chromium
+          check focus-firefox node e5-10/shared/focus_tab_check.cjs firefox
           exit "$failed"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
