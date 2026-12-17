@@ -40,6 +40,14 @@ DS02-T02 to tokenizacja 1:1 bez zmian wizualnych, z zachowaniem celowych różni
 
 **DS02-D03:** kierunek przycisku A zaakceptowany. Zaokrąglone prostokąty w RIDE przyjęte jako świadomy wariant kontekstowy. Stan disabled do dopracowania w DS-02 jako DS02-P02 (ALPINE IVORY, czytelne etykiety, semantyka dostępności, jednoznaczne odróżnienie od aktywnego). Liczbowa weryfikacja kontrastu w trybie nocnym (uwaga: nocna Pauza wydaje się ciemna). Wszystkie stany przycisków, także nocne, regresja wizualna i funkcjonalna. Bez DS-03 przed odbiorem DS-02.
 
+## DS02-P02 · disabled wdrożony, kontrast nocny zmierzony
+
+[Raport](DS02-P02/README.md). Kod 1a095a1: wyraźny stan disabled w moście według wzorca R1-D, wspólne tokeny `--av-disabled-*`, test funkcjonalny. 29/30 zrzutów stanów, 16/16 ekranów i 72/72 obrazy DS01 identyczne, zmienia się tylko disabled w moście. Regresje exit 0, CI [SUCCESS](https://github.com/karnalooch/stunning-pancake/actions/runs/50096073124).
+
+Tryb nocny RIDE: teksty ≥ 8,25:1, krawędź przycisków 3,21–3,33:1, wypełnienie Pauzy do tła 1,37:1. **Fokus klawiatury 1,34:1, niezgodny z WCAG 1.4.11.** Warianty fokusu (#8ec5ec, #fff5e6) i jaśniejszego wypełnienia czekają na decyzję właściciela. Bez decyzji nie zmieniamy nocy.
+
+**DS-02 OPEN · OWNER REVIEW.** DS-03 nie rozpoczynać przed odbiorem DS-02.
+
 ## Następny krok (przed D02)
 
 CI dla a78c762 [SUCCESS](https://github.com/karnalooch/stunning-pancake/actions/runs/50083982726). Kolejna transza po zleceniu właściciela: DS02-T03: tokeny typografii, odstępów i promieni, ta sama metoda 1:1. Wdrożenie DS02-P01 wyłącznie po potwierdzeniu właściciela.
