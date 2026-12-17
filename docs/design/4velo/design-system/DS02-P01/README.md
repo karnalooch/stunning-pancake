@@ -17,16 +17,16 @@ Status: **sprawdzone technicznie, czeka na odbiór właściciela.** Decyzje DS02
 
 - [P01-RIDE-stany.png](P01-RIDE-stany.png): wzorzec A z Dzisiaj, Pauza, Zakończ, Wznów, noc. Stany default, pressed i focus-visible.
 - [P01-most-stany.png](P01-most-stany.png): Mój wynik (COMPETE), Zasady programu (COOPERATE), Potwierdź udział (disabled, default, pressed, focus-visible).
-- Kontrola stanów w skrypcie: pressed potwierdzony `:active`, focus-visible osiągnięty klawiszem Tab i potwierdzony `:focus-visible`, disabled potwierdzony. [log](evidence/states.log), [skrypt](scripts/states.py)
+- Kontrola stanów w skrypcie: pressed potwierdzony `:active`, focus-visible osiągnięty klawiszem Tab i potwierdzony `:focus-visible`, disabled potwierdzony. log `states.log` niedostępny (nie zachowano w git ani CI), [skrypt](scripts/states.py)
 
 ## Regresja
 
 | Kontrola | Wynik |
 |---|---|
-| 16 ekranów, pełne strony | 12 identycznych. Różnice tylko w rzędzie przycisków: ride-active, ride-pause, bridge-compete, bridge-coop · [log](evidence/screens-16.log) |
+| 16 ekranów, pełne strony | 12 identycznych. Różnice tylko w rzędzie przycisków: ride-active, ride-pause, bridge-compete, bridge-coop · log `screens-16.log` niedostępny (nie zachowano w git ani CI) |
 | 25 zrzutów stanów | Wzorzec A z Dzisiaj i RIDE noc identyczne. Pozostałe różnią się zgodnie z zakresem |
-| Harness DS01 Chromium | 36/36 obrazów znormalizowanych (sama nawigacja) identycznych. 11 obrazów naturalnych mostu przy 200% różni się przesunięciem subpikselowym, bo przycisk z krawędzią 2 px jest o 2 px wyższy (jeden obraz o 1 px wyższy). Nawigacja bez zmian · [log](evidence/ds01-72.log) |
-| 9 × `tests/check.py`, `shared/check.py`, `tokens_check.py`, DS01 Chromium | exit 0 · [log](evidence/regressions-tail.log) |
+| Harness DS01 Chromium | 36/36 obrazów znormalizowanych (sama nawigacja) identycznych. 11 obrazów naturalnych mostu przy 200% różni się przesunięciem subpikselowym, bo przycisk z krawędzią 2 px jest o 2 px wyższy (jeden obraz o 1 px wyższy). Nawigacja bez zmian · log `ds01-72.log` niedostępny (nie zachowano w git ani CI) |
+| 9 × `tests/check.py`, `shared/check.py`, `tokens_check.py`, DS01 Chromium | exit 0 · log `regressions-tail.log` niedostępny (nie zachowano w git ani CI) |
 | CI: Chromium, Firefox, zoom, tokens, trzy check.py | [50090196040](https://github.com/karnalooch/stunning-pancake/actions/runs/50090196040) SUCCESS dla 74617b6 |
 
 ## Do decyzji właściciela (bez zmian w P01)

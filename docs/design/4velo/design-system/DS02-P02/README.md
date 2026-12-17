@@ -29,10 +29,10 @@ Status: **disabled wdrożony i sprawdzony technicznie, czeka na odbiór. Fokus n
 
 | Kontrola | Wynik |
 |---|---|
-| 30 zrzutów stanów (default, pressed, focus-visible, disabled; dzień i noc; RIDE, most, R1-D, wzorzec A) | 29 identycznych, zmienia się tylko `Most · Potwierdź udział · disabled` · [log](evidence/states.log) |
-| 16 ekranów | 16/16 identyczne z P01 · [log](evidence/screens-16.log) |
-| DS01 Chromium, 72 obrazy | 72/72 identyczne z P01 · [log](evidence/ds01-72.log) |
-| 9 × `tests/check.py`, `shared/check.py`, `tokens_check.py`, DS01 Chromium | exit 0 · [log](evidence/regressions-tail.log) |
+| 30 zrzutów stanów (default, pressed, focus-visible, disabled; dzień i noc; RIDE, most, R1-D, wzorzec A) | 29 identycznych, zmienia się tylko `Most · Potwierdź udział · disabled` · log `states.log` niedostępny (nie zachowano w git ani CI) |
+| 16 ekranów | 16/16 identyczne z P01 · log `screens-16.log` niedostępny (nie zachowano w git ani CI) |
+| DS01 Chromium, 72 obrazy | 72/72 identyczne z P01 · log `ds01-72.log` niedostępny (nie zachowano w git ani CI) |
+| 9 × `tests/check.py`, `shared/check.py`, `tokens_check.py`, DS01 Chromium | exit 0 · log `regressions-tail.log` niedostępny (nie zachowano w git ani CI) |
 | CI: Chromium, Firefox, zoom, tokens, trzy check.py | [50096073124](https://github.com/karnalooch/stunning-pancake/actions/runs/50096073124) SUCCESS dla 1a095a1 |
 
 ## Kontrast trybu nocnego RIDE (pomiar automatyczny, [JSON](evidence/night-audit.json))

@@ -32,8 +32,8 @@ Pozostałe komponenty RIDE nocą (przegląd analogicznych problemów): chip stan
 
 | Kontrola | Wynik |
 |---|---|
-| 39 zrzutów stanów | Zmieniają się tylko przyciski nocne (15 zrzutów; Zakończ default i pressed tylko krawędzią sąsiedniej Pauzy). Dzień, most, R1-D i wzorzec A identyczne (24) · [log](evidence/states.log) |
-| 16 ekranów | 15 identycznych, `ride-night` różni się tylko obszarem Pauzy · [log](evidence/screens-16.log) |
-| DS01 Chromium, 72 obrazy | 72/72 identyczne · [log](evidence/ds01-72.log) |
-| 9 × `tests/check.py`, `shared/check.py`, `tokens_check.py`, DS01 Chromium | exit 0 · [log](evidence/regressions-tail.log) |
+| 39 zrzutów stanów | Zmieniają się tylko przyciski nocne (15 zrzutów; Zakończ default i pressed tylko krawędzią sąsiedniej Pauzy). Dzień, most, R1-D i wzorzec A identyczne (24) · log `states.log` niedostępny (nie zachowano w git ani CI) |
+| 16 ekranów | 15 identycznych, `ride-night` różni się tylko obszarem Pauzy · log `screens-16.log` niedostępny (nie zachowano w git ani CI) |
+| DS01 Chromium, 72 obrazy | 72/72 identyczne · log `ds01-72.log` niedostępny (nie zachowano w git ani CI) |
+| 9 × `tests/check.py`, `shared/check.py`, `tokens_check.py`, DS01 Chromium | exit 0 · log `regressions-tail.log` niedostępny (nie zachowano w git ani CI) |
 | CI: Chromium, Firefox, zoom, tokens, trzy check.py | [50100795523](https://github.com/karnalooch/stunning-pancake/actions/runs/50100795523) SUCCESS dla a1e2eed |

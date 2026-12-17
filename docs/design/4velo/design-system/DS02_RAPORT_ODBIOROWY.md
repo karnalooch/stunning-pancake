@@ -30,7 +30,7 @@ Kolory, typografia, odstępy, gradienty i cienie w prototypach `docs/design/prot
 | [P02 disabled](DS02-P02/README.md) | 1a095a1 | Most: wyraźny disabled według wzorca R1-D | 29/30 stanów identycznych, test funkcjonalny | [50096073124](https://github.com/karnalooch/stunning-pancake/actions/runs/50096073124) |
 | [P03 RIDE noc](DS02-P03/README.md) | a1e2eed | Fokus nocny #8ec5ec, akcje #6a4f37 | 24/39 stanów identycznych, zmieniają się tylko przyciski nocne, test funkcjonalny | [50100795523](https://github.com/karnalooch/stunning-pancake/actions/runs/50100795523) |
 | Zamknięcie: test R1 | f71f7da | bez zmian | test serwuje e5-10 sam, Chromium z `CHROMIUM` (domyślnie Playwright), PASS 320/360/390/430/454 px, dodany do CI | [50104238949](https://github.com/karnalooch/stunning-pancake/actions/runs/50104238949) |
-| Zamknięcie: kolory JS | 7e2e2b4 | **bez zmian** | nakładka zasięgu kciuka 6/6 zrzutów identycznych, zrzuty 16/16, DS01 72/72 | [50104238949](https://github.com/karnalooch/stunning-pancake/actions/runs/50104238949) |
+| Zamknięcie: kolory JS | 7e2e2b4 | **bez zmian** | nakładka zasięgu kciuka 6/6 zrzutów identycznych (wynik niedostępny: nie zachowano w git ani CI), zrzuty 16/16, DS01 72/72 | [50104238949](https://github.com/karnalooch/stunning-pancake/actions/runs/50104238949) |
 
 ## Stan systemu tokenów
 
