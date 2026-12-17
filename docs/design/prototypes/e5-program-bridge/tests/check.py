@@ -47,6 +47,21 @@ with sync_playwright() as pw:
         page=browser.new_page(viewport={"width":width,"height":844})
         page.set_default_timeout(2500)
         page.goto(url+"?cooperate")
+        nav=page.locator(".dash-nav")
+        expect(nav.locator(".rail button")).to_have_count(5)
+        expect(nav.locator(":scope > button")).to_have_text("Mapa")
+        assert nav.evaluate("""n => {
+            const tabs=[...n.querySelectorAll('button')]
+            const box=n.getBoundingClientRect()
+            return Math.abs(box.bottom-innerHeight)<20 &&
+              tabs.every(t=>t.clientHeight>=48 && t.scrollWidth<=t.clientWidth &&
+                Math.abs(t.getBoundingClientRect().top-tabs[0].getBoundingClientRect().top)<5 &&
+                t.clientHeight < 75)
+        }""")
+        for tab in ("Dzisiaj","Aktywności","Organizacje","Konto","Mapa","Filary"):
+            role(page,tab)
+            expect(nav.locator('[aria-current="page"]')).to_have_text(tab)
+        role(page,"Wróć do celu")
         if width==390:
             page.locator("main").screenshot(path=str(out/"390-cooperate.png"))
         role(page,"Filary")

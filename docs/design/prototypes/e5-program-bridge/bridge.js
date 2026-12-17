@@ -52,14 +52,15 @@ const icon=path=>`<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${path}"/
 const sections={today:'Dzisiaj',activities:'Aktywności',pillars:'Cztery filary 4VELO',teams:'Organizacje',account:'Konto',map:'Mapa'}
 function navigation() {
   const active=sections[route]?route:entrance==='COMPETE'?'pillars':'teams'
-  const nav = '<nav aria-label="Nawigacja próbki" class="dash-nav">' + [
+  const tabs = [
     ['Dzisiaj','today','M2 11l10-8 10 8 M5 10v11h5v-6h4v6h5V10'],
     ['Aktywności','activities','M5 19a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M19 19a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M5 15l4-7 4 7h6l-4-10h3 M7 8h4'],
     ['Filary','pillars',cup], ['Organizacje','teams',teamIcon],
     ['Konto','account','M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 21a8 8 0 0 1 16 0'],
     ['Mapa','map','M3 5l6-3 6 3 6-3v17l-6 3-6-3-6 3V5z M9 2v17 M15 5v17']
-  ].map(([label,id,svg])=>`<button data-action="${id}" ${id===active?'aria-current="page"':''}>${icon(svg)}${label}</button>`).join('') + '</nav>'
-  return nav
+  ].map(([label,id,svg])=>`<button data-action="${id}" ${id===active?'aria-current="page"':''}>${icon(svg)}${label}</button>`)
+  const map=tabs.pop()
+  return `<nav aria-label="Nawigacja próbki" class="dash-nav"><div class="rail">${tabs.join('')}</div>${map}</nav>`
 }
 // Independent fixture. Replacing the same ride never adds a second contribution.
 const sharedRoutes=['goal','rules','contribution']

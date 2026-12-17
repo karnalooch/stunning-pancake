@@ -299,3 +299,8 @@ Wynik · 390-compete.png oraz widoki udziału, zmiany zasad i historii odśwież
 H-P6, NAV-07D-13, FLOW-07B-20, REQ-07B-67–69. Filary → wspólny cel → zasady → własny udział. Jeden dystans, okres i etapy. Oddzielny dostęp do sumy i wkładu, korekta bez podwójnego zaliczenia, bez rankingu, publikacji i progu osób. ALPINE IVORY, ilustracja przewodnika i oliwka. Próba Chromium 320–454 px, 200%, fokus, regresja COMPETE oraz J1–J6. Bez zmian aplikacji.
 
 Wynik częściowy · 390-cooperate.png. Chromium PASS 320/360/390/430/454 px, tekst 200%, Enter i fokus. Korekta 40 → 20 km przy stałych 720 km, etap 750 ponownie otwarty, powtórny odczyt stabilny. Brak danych, zero, ukryta suma i utrata dostępu sprawdzone w symulacji. COMPETE oraz J1–J6 PASS. Bez odbioru i bez weryfikacji serwera.
+
+### 2026-12-17 · korekta dolnej nawigacji COMPETE i COOPERATE
+Porównać z E5.10 assets/390-p2.png oraz 320-p2.png. Jeden panel pięciu pozycji, aktywny filar i osobna Mapa. Sprawdzić dolne położenie, wszystkie zakładki, 320–454 px i 200% tekstu. Bez zmian zakresu funkcjonalnego.
+
+Wynik · Chromium PASS 320/360/390/430/454 px, sześć pozycji i aktywna zakładka. Standardowy tekst w jednym rzędzie, przy 200% układ wielorzędowy. Belka na końcu treści, na krótkich ekranach dosunięta do dołu widoku. COMPETE, COOPERATE i J1–J6 PASS. Bez odbioru wizualnego.
