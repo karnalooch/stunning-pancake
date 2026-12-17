@@ -1,0 +1,1260 @@
+{
+ "files": 50,
+ "colors": {
+  "#171d21": {
+   "total": 9,
+   "files": {
+    "e5-10/activity-flow/activity.css": 1,
+    "e5-10/index.html": 1,
+    "e5-10/r1-b/registration.css": 1,
+    "e5-10/r1/style.css": 1,
+    "e5-10/ride-flow/ride.css": 2,
+    "e5-operations/ops.css": 1,
+    "e5-program-bridge/bridge.css": 2
+   }
+  },
+  "#fffaf4": {
+   "total": 8,
+   "files": {
+    "e5-10/activity-flow/activity.css": 1,
+    "e5-10/first.css": 1,
+    "e5-10/index.html": 1,
+    "e5-10/r1-b/registration.css": 1,
+    "e5-10/r1/style.css": 1,
+    "e5-10/ride-flow/ride.css": 2,
+    "e5-program-bridge/bridge.css": 1
+   }
+  },
+  "#fffdf9": {
+   "total": 8,
+   "files": {
+    "e5-10/first.css": 2,
+    "e5-10/r1-f/today.css": 1,
+    "e5-10/r1/style.css": 1,
+    "e5-10/ride-flow/ride.css": 1,
+    "e5-10/shared/navigation.css": 1,
+    "e5-operations/ops.css": 1,
+    "e5-program-bridge/bridge.css": 1
+   }
+  },
+  "#fff9ee": {
+   "total": 8,
+   "files": {
+    "e5-10/first.css": 1,
+    "e5-10/r1/style.css": 1,
+    "e5-10/ride-flow/ride.css": 2,
+    "e5-operations/ops.css": 2,
+    "e5-program-bridge/bridge.css": 2
+   }
+  },
+  "#fffcf6": {
+   "total": 7,
+   "files": {
+    "e5-10/first.css": 1,
+    "e5-10/index.html": 2,
+    "e5-operations/ops.css": 2,
+    "e5-program-bridge/bridge.css": 2
+   }
+  },
+  "#073e61": {
+   "total": 7,
+   "files": {
+    "e5-10/first.css": 1,
+    "e5-10/index.html": 1,
+    "e5-10/r1-b/registration.css": 1,
+    "e5-10/r1-d/conditions.css": 1,
+    "e5-10/r1/style.css": 1,
+    "e5-operations/ops.css": 1,
+    "e5-program-bridge/bridge.css": 1
+   }
+  },
+  "#d5c6b5": {
+   "total": 7,
+   "files": {
+    "e5-operations/ops.css": 4,
+    "e5-program-bridge/bridge.css": 3
+   }
+  },
+  "#55341655": {
+   "total": 6,
+   "files": {
+    "e5-10/r1-f/today.css": 1,
+    "e5-10/r1/style.css": 1,
+    "e5-10/ride-flow/ride.css": 2,
+    "e5-program-bridge/bridge.css": 2
+   }
+  },
+  "#854811": {
+   "total": 5,
+   "files": {
+    "e5-10/activity-flow/activity.css": 1,
+    "e5-10/r1-b/registration.css": 1,
+    "e5-10/r1-f/today.css": 1,
+    "e5-10/r1/style.css": 1,
+    "e5-10/ride-flow/ride.css": 1
+   }
+  },
+  "#f7ecdd": {
+   "total": 5,
+   "files": {
+    "e5-10/first.css": 1,
+    "e5-10/r1-f/today.css": 1,
+    "e5-10/r1/style.css": 1,
+    "e5-10/ride-flow/ride.css": 1,
+    "e5-program-bridge/bridge.css": 1
+   }
+  },
+  "#fffdfa": {
+   "total": 4,
+   "files": {
+    "e5-10/activity-flow/activity.css": 1,
+    "e5-10/r1-b/registration.css": 1,
+    "e5-10/r1-d/conditions.css": 1,
+    "e5-10/ride-flow/ride.css": 1
+   }
+  },
+  "#876e55": {
+   "total": 4,
+   "files": {
+    "e5-10/activity-flow/activity.css": 1,
+    "e5-10/r1-b/registration.css": 1,
+    "e5-10/r1-d/conditions.css": 1,
+    "e5-10/ride-flow/ride.css": 1
+   }
+  },
+  "#000000": {
+   "total": 4,
+   "files": {
+    "e5-10/first.css": 2,
+    "e5-10/r1/style.css": 2
+   }
+  },
+  "#304937": {
+   "total": 4,
+   "files": {
+    "e5-10/first.css": 1,
+    "e5-10/index.html": 3
+   }
+  },
+  "#fff9f3": {
+   "total": 3,
+   "files": {
+    "e5-10/index.html": 1,
+    "e5-10/ride-flow/ride.css": 2
+   }
+  },
+  "#fffefa": {
+   "total": 3,
+   "files": {
+    "e5-10/index.html": 1,
+    "e5-10/r1/style.css": 1,
+    "e5-program-bridge/bridge.css": 1
+   }
+  },
+  "#fffdf8": {
+   "total": 3,
+   "files": {
+    "e5-10/r1-f/today.css": 1,
+    "e5-10/r1/style.css": 1,
+    "e5-program-bridge/bridge.css": 1
+   }
+  },
+  "#fff5e6": {
+   "total": 3,
+   "files": {
+    "e5-10/ride-flow/ride.css": 3
+   }
+  },
+  "#daccba": {
+   "total": 3,
+   "files": {
+    "e5-program-bridge/bridge.css": 3
+   }
+  },
+  "#784718": {
+   "total": 2,
+   "files": {
+    "e5-10/activity-flow/activity.css": 1,
+    "e5-10/r1-d/conditions.css": 1
+   }
+  },
+  "#edd8bd": {
+   "total": 2,
+   "files": {
+    "e5-10/first.css": 1,
+    "e5-10/r1/style.css": 1
+   }
+  },
+  "#d1af84": {
+   "total": 2,
+   "files": {
+    "e5-10/first.css": 1,
+    "e5-10/r1/style.css": 1
+   }
+  },
+  "#ffffff99": {
+   "total": 2,
+   "files": {
+    "e5-10/first.css": 1,
+    "e5-10/r1/style.css": 1
+   }
+  },
+  "#b2834b50": {
+   "total": 2,
+   "files": {
+    "e5-10/first.css": 1,
+    "e5-10/r1/style.css": 1
+   }
+  },
+  "#b98550": {
+   "total": 2,
+   "files": {
+    "e5-10/first.css": 1,
+    "e5-10/r1/style.css": 1
+   }
+  },
+  "#fffaf3": {
+   "total": 2,
+   "files": {
+    "e5-10/index.html": 1,
+    "e5-10/shared/navigation.css": 1
+   }
+  },
+  "#d5c6b0": {
+   "total": 2,
+   "files": {
+    "e5-10/index.html": 2
+   }
+  },
+  "#f4e4cc": {
+   "total": 2,
+   "files": {
+    "e5-10/index.html": 2
+   }
+  },
+  "#8e2921": {
+   "total": 2,
+   "files": {
+    "e5-10/r1-b/registration.css": 2
+   }
+  },
+  "#fffbf6": {
+   "total": 2,
+   "files": {
+    "e5-10/r1-f/today.css": 1,
+    "e5-10/ride-flow/ride.css": 1
+   }
+  },
+  "#f1e2ce": {
+   "total": 2,
+   "files": {
+    "e5-10/r1-f/today.css": 1,
+    "e5-program-bridge/bridge.css": 1
+   }
+  },
+  "#43331f29": {
+   "total": 2,
+   "files": {
+    "e5-10/r1/style.css": 1,
+    "e5-program-bridge/bridge.css": 1
+   }
+  },
+  "#28221c": {
+   "total": 2,
+   "files": {
+    "e5-10/r1/style.css": 1,
+    "e5-10/shared/navigation.css": 1
+   }
+  },
+  "#d5c2ab": {
+   "total": 2,
+   "files": {
+    "e5-10/r1/style.css": 1,
+    "e5-10/ride-flow/ride.css": 1
+   }
+  },
+  "#d4b68f": {
+   "total": 2,
+   "files": {
+    "e5-10/ride-flow/ride.css": 2
+   }
+  },
+  "#e5b496": {
+   "total": 2,
+   "files": {
+    "e5-10/ride-flow/ride.css": 2
+   }
+  },
+  "#6f270f": {
+   "total": 2,
+   "files": {
+    "e5-10/ride-flow/ride.css": 2
+   }
+  },
+  "#4e3825": {
+   "total": 2,
+   "files": {
+    "e5-10/ride-flow/ride.css": 2
+   }
+  },
+  "#857459": {
+   "total": 2,
+   "files": {
+    "e5-10/ride-flow/ride.css": 2
+   }
+  },
+  "#ffe0cc": {
+   "total": 2,
+   "files": {
+    "e5-10/ride-flow/ride.css": 2
+   }
+  },
+  "#653224": {
+   "total": 2,
+   "files": {
+    "e5-10/ride-flow/ride.css": 2
+   }
+  },
+  "#986953": {
+   "total": 2,
+   "files": {
+    "e5-10/ride-flow/ride.css": 2
+   }
+  },
+  "#f2ebe1": {
+   "total": 2,
+   "files": {
+    "e5-operations/ops.css": 1,
+    "e5-program-bridge/bridge.css": 1
+   }
+  },
+  "#80501f": {
+   "total": 2,
+   "files": {
+    "e5-operations/ops.css": 1,
+    "e5-program-bridge/bridge.css": 1
+   }
+  },
+  "#514638": {
+   "total": 2,
+   "files": {
+    "e5-operations/ops.css": 1,
+    "e5-program-bridge/bridge.css": 1
+   }
+  },
+  "#563c2814": {
+   "total": 2,
+   "files": {
+    "e5-operations/ops.css": 1,
+    "e5-program-bridge/bridge.css": 1
+   }
+  },
+  "#594a39": {
+   "total": 2,
+   "files": {
+    "e5-operations/ops.css": 1,
+    "e5-program-bridge/bridge.css": 1
+   }
+  },
+  "#262018": {
+   "total": 2,
+   "files": {
+    "e5-operations/ops.css": 1,
+    "e5-program-bridge/bridge.css": 1
+   }
+  },
+  "#92714d": {
+   "total": 2,
+   "files": {
+    "e5-operations/ops.css": 1,
+    "e5-program-bridge/bridge.css": 1
+   }
+  },
+  "#e6cca7": {
+   "total": 2,
+   "files": {
+    "e5-operations/ops.css": 1,
+    "e5-program-bridge/bridge.css": 1
+   }
+  },
+  "#9c7248": {
+   "total": 2,
+   "files": {
+    "e5-operations/ops.css": 1,
+    "e5-program-bridge/bridge.css": 1
+   }
+  },
+  "#55341632": {
+   "total": 2,
+   "files": {
+    "e5-operations/ops.css": 1,
+    "e5-program-bridge/bridge.css": 1
+   }
+  },
+  "#855321": {
+   "total": 2,
+   "files": {
+    "e5-operations/ops.css": 1,
+    "e5-program-bridge/bridge.css": 1
+   }
+  },
+  "#fff9ef": {
+   "total": 2,
+   "files": {
+    "e5-operations/ops.css": 1,
+    "e5-program-bridge/bridge.css": 1
+   }
+  },
+  "#245981": {
+   "total": 2,
+   "files": {
+    "e5-program-bridge/bridge.css": 2
+   }
+  },
+  "#e6dfcf": {
+   "total": 2,
+   "files": {
+    "e5-program-bridge/bridge.css": 2
+   }
+  },
+  "#594635": {
+   "total": 1,
+   "files": {
+    "e5-10/activity-flow/activity.css": 1
+   }
+  },
+  "#fffcf67a": {
+   "total": 1,
+   "files": {
+    "e5-10/demo.js": 1
+   }
+  },
+  "#233b30": {
+   "total": 1,
+   "files": {
+    "e5-10/demo.js": 1
+   }
+  },
+  "#234d41": {
+   "total": 1,
+   "files": {
+    "e5-10/demo.js": 1
+   }
+  },
+  "#197456": {
+   "total": 1,
+   "files": {
+    "e5-10/demo.js": 1
+   }
+  },
+  "#8a501b": {
+   "total": 1,
+   "files": {
+    "e5-10/first.css": 1
+   }
+  },
+  "#3b352d": {
+   "total": 1,
+   "files": {
+    "e5-10/first.css": 1
+   }
+  },
+  "#29231d": {
+   "total": 1,
+   "files": {
+    "e5-10/first.css": 1
+   }
+  },
+  "#41321d": {
+   "total": 1,
+   "files": {
+    "e5-10/first.css": 1
+   }
+  },
+  "#54371755": {
+   "total": 1,
+   "files": {
+    "e5-10/first.css": 1
+   }
+  },
+  "#ffffff": {
+   "total": 1,
+   "files": {
+    "e5-10/first.css": 1
+   }
+  },
+  "#f2e4d1": {
+   "total": 1,
+   "files": {
+    "e5-10/first.css": 1
+   }
+  },
+  "#63381338": {
+   "total": 1,
+   "files": {
+    "e5-10/first.css": 1
+   }
+  },
+  "#bba78f": {
+   "total": 1,
+   "files": {
+    "e5-10/first.css": 1
+   }
+  },
+  "#b2773e": {
+   "total": 1,
+   "files": {
+    "e5-10/first.css": 1
+   }
+  },
+  "#f8eedf": {
+   "total": 1,
+   "files": {
+    "e5-10/first.css": 1
+   }
+  },
+  "#bf8d43": {
+   "total": 1,
+   "files": {
+    "e5-10/first.css": 1
+   }
+  },
+  "#efe8dd": {
+   "total": 1,
+   "files": {
+    "e5-10/index.html": 1
+   }
+  },
+  "#4e391924": {
+   "total": 1,
+   "files": {
+    "e5-10/index.html": 1
+   }
+  },
+  "#f8eee0": {
+   "total": 1,
+   "files": {
+    "e5-10/index.html": 1
+   }
+  },
+  "#85521b": {
+   "total": 1,
+   "files": {
+    "e5-10/index.html": 1
+   }
+  },
+  "#5a390f20": {
+   "total": 1,
+   "files": {
+    "e5-10/index.html": 1
+   }
+  },
+  "#895019": {
+   "total": 1,
+   "files": {
+    "e5-10/index.html": 1
+   }
+  },
+  "#f6eadb": {
+   "total": 1,
+   "files": {
+    "e5-10/index.html": 1
+   }
+  },
+  "#bca890": {
+   "total": 1,
+   "files": {
+    "e5-10/index.html": 1
+   }
+  },
+  "#385324": {
+   "total": 1,
+   "files": {
+    "e5-10/index.html": 1
+   }
+  },
+  "#ded0ba": {
+   "total": 1,
+   "files": {
+    "e5-10/index.html": 1
+   }
+  },
+  "#625340": {
+   "total": 1,
+   "files": {
+    "e5-10/index.html": 1
+   }
+  },
+  "#fffefb": {
+   "total": 1,
+   "files": {
+    "e5-10/index.html": 1
+   }
+  },
+  "#48361555": {
+   "total": 1,
+   "files": {
+    "e5-10/index.html": 1
+   }
+  },
+  "#edddc5": {
+   "total": 1,
+   "files": {
+    "e5-10/index.html": 1
+   }
+  },
+  "#c8b291": {
+   "total": 1,
+   "files": {
+    "e5-10/index.html": 1
+   }
+  },
+  "#312617": {
+   "total": 1,
+   "files": {
+    "e5-10/index.html": 1
+   }
+  },
+  "#664618": {
+   "total": 1,
+   "files": {
+    "e5-10/index.html": 1
+   }
+  },
+  "#395426": {
+   "total": 1,
+   "files": {
+    "e5-10/index.html": 1
+   }
+  },
+  "#ac987e": {
+   "total": 1,
+   "files": {
+    "e5-10/index.html": 1
+   }
+  },
+  "#f6e5cb": {
+   "total": 1,
+   "files": {
+    "e5-10/index.html": 1
+   }
+  },
+  "#f9f0e5": {
+   "total": 1,
+   "files": {
+    "e5-10/index.html": 1
+   }
+  },
+  "#634a37": {
+   "total": 1,
+   "files": {
+    "e5-10/r1-b/registration.css": 1
+   }
+  },
+  "#5e5550": {
+   "total": 1,
+   "files": {
+    "e5-10/r1-d/conditions.css": 1
+   }
+  },
+  "#e9e1d8": {
+   "total": 1,
+   "files": {
+    "e5-10/r1-d/conditions.css": 1
+   }
+  },
+  "#ede6dd": {
+   "total": 1,
+   "files": {
+    "e5-10/r1-d/conditions.css": 1
+   }
+  },
+  "#fffaf3f3": {
+   "total": 1,
+   "files": {
+    "e5-10/r1-f/today.css": 1
+   }
+  },
+  "#fffaf394": {
+   "total": 1,
+   "files": {
+    "e5-10/r1-f/today.css": 1
+   }
+  },
+  "#ad752f": {
+   "total": 1,
+   "files": {
+    "e5-10/r1-f/today.css": 1
+   }
+  },
+  "#194d73": {
+   "total": 1,
+   "files": {
+    "e5-10/r1-f/today.css": 1
+   }
+  },
+  "#456127": {
+   "total": 1,
+   "files": {
+    "e5-10/r1-f/today.css": 1
+   }
+  },
+  "#80501e": {
+   "total": 1,
+   "files": {
+    "e5-10/r1-f/today.css": 1
+   }
+  },
+  "#8d3e2f": {
+   "total": 1,
+   "files": {
+    "e5-10/r1-f/today.css": 1
+   }
+  },
+  "#674723": {
+   "total": 1,
+   "files": {
+    "e5-10/r1-f/today.css": 1
+   }
+  },
+  "#42301c": {
+   "total": 1,
+   "files": {
+    "e5-10/r1-f/today.css": 1
+   }
+  },
+  "#e8dfd3": {
+   "total": 1,
+   "files": {
+    "e5-10/r1/style.css": 1
+   }
+  },
+  "#54371744": {
+   "total": 1,
+   "files": {
+    "e5-10/r1/style.css": 1
+   }
+  },
+  "#f8ebd9": {
+   "total": 1,
+   "files": {
+    "e5-10/r1/style.css": 1
+   }
+  },
+  "#b69770": {
+   "total": 1,
+   "files": {
+    "e5-10/r1/style.css": 1
+   }
+  },
+  "#54371733": {
+   "total": 1,
+   "files": {
+    "e5-10/r1/style.css": 1
+   }
+  },
+  "#f2e3cd": {
+   "total": 1,
+   "files": {
+    "e5-10/r1/style.css": 1
+   }
+  },
+  "#58361850": {
+   "total": 1,
+   "files": {
+    "e5-10/r1/style.css": 1
+   }
+  },
+  "#996431": {
+   "total": 1,
+   "files": {
+    "e5-10/r1/style.css": 1
+   }
+  },
+  "#22272c": {
+   "total": 1,
+   "files": {
+    "e5-10/ride-flow/ride.css": 1
+   }
+  },
+  "#14181b": {
+   "total": 1,
+   "files": {
+    "e5-10/ride-flow/ride.css": 1
+   }
+  },
+  "#3e5425": {
+   "total": 1,
+   "files": {
+    "e5-10/ride-flow/ride.css": 1
+   }
+  },
+  "#e6ecd8": {
+   "total": 1,
+   "files": {
+    "e5-10/ride-flow/ride.css": 1
+   }
+  },
+  "#763f09": {
+   "total": 1,
+   "files": {
+    "e5-10/ride-flow/ride.css": 1
+   }
+  },
+  "#f4e3c9": {
+   "total": 1,
+   "files": {
+    "e5-10/ride-flow/ride.css": 1
+   }
+  },
+  "#def1bd": {
+   "total": 1,
+   "files": {
+    "e5-10/ride-flow/ride.css": 1
+   }
+  },
+  "#30412b": {
+   "total": 1,
+   "files": {
+    "e5-10/ride-flow/ride.css": 1
+   }
+  },
+  "#ffe0a6": {
+   "total": 1,
+   "files": {
+    "e5-10/ride-flow/ride.css": 1
+   }
+  },
+  "#4b3521": {
+   "total": 1,
+   "files": {
+    "e5-10/ride-flow/ride.css": 1
+   }
+  },
+  "#efe2cf": {
+   "total": 1,
+   "files": {
+    "e5-10/ride-flow/ride.css": 1
+   }
+  },
+  "#50391b65": {
+   "total": 1,
+   "files": {
+    "e5-10/ride-flow/ride.css": 1
+   }
+  },
+  "#272e33": {
+   "total": 1,
+   "files": {
+    "e5-10/ride-flow/ride.css": 1
+   }
+  },
+  "#4b514e": {
+   "total": 1,
+   "files": {
+    "e5-10/ride-flow/ride.css": 1
+   }
+  },
+  "#00000088": {
+   "total": 1,
+   "files": {
+    "e5-10/ride-flow/ride.css": 1
+   }
+  },
+  "#555c56": {
+   "total": 1,
+   "files": {
+    "e5-10/ride-flow/ride.css": 1
+   }
+  },
+  "#fffef9": {
+   "total": 1,
+   "files": {
+    "e5-10/ride-flow/ride.css": 1
+   }
+  },
+  "#362514": {
+   "total": 1,
+   "files": {
+    "e5-10/ride-flow/ride.css": 1
+   }
+  },
+  "#f9e7c4": {
+   "total": 1,
+   "files": {
+    "e5-10/shared/navigation.css": 1
+   }
+  },
+  "#bd996a": {
+   "total": 1,
+   "files": {
+    "e5-10/shared/navigation.css": 1
+   }
+  },
+  "#e9daca": {
+   "total": 1,
+   "files": {
+    "e5-10/shared/navigation.css": 1
+   }
+  },
+  "#5534164d": {
+   "total": 1,
+   "files": {
+    "e5-10/shared/navigation.css": 1
+   }
+  },
+  "#fff9e6": {
+   "total": 1,
+   "files": {
+    "e5-10/shared/navigation.css": 1
+   }
+  },
+  "#83552844": {
+   "total": 1,
+   "files": {
+    "e5-10/shared/navigation.css": 1
+   }
+  },
+  "#ffeac6": {
+   "total": 1,
+   "files": {
+    "e5-10/shared/navigation.css": 1
+   }
+  },
+  "#d69d54": {
+   "total": 1,
+   "files": {
+    "e5-10/shared/navigation.css": 1
+   }
+  },
+  "#976431": {
+   "total": 1,
+   "files": {
+    "e5-10/shared/navigation.css": 1
+   }
+  },
+  "#55341640": {
+   "total": 1,
+   "files": {
+    "e5-10/shared/navigation.css": 1
+   }
+  },
+  "#694019": {
+   "total": 1,
+   "files": {
+    "e5-10/shared/navigation.css": 1
+   }
+  },
+  "#174c73": {
+   "total": 1,
+   "files": {
+    "e5-10/shared/navigation.css": 1
+   }
+  },
+  "#f9f2e7": {
+   "total": 1,
+   "files": {
+    "e5-operations/ops.css": 1
+   }
+  },
+  "#806648": {
+   "total": 1,
+   "files": {
+    "e5-operations/ops.css": 1
+   }
+  },
+  "#bca88c": {
+   "total": 1,
+   "files": {
+    "e5-operations/ops.css": 1
+   }
+  },
+  "#fffcf4": {
+   "total": 1,
+   "files": {
+    "e5-operations/ops.css": 1
+   }
+  },
+  "#e9dfd2": {
+   "total": 1,
+   "files": {
+    "e5-program-bridge/bridge.css": 1
+   }
+  },
+  "#e8cfae": {
+   "total": 1,
+   "files": {
+    "e5-program-bridge/bridge.css": 1
+   }
+  },
+  "#785020": {
+   "total": 1,
+   "files": {
+    "e5-program-bridge/bridge.css": 1
+   }
+  },
+  "#835528": {
+   "total": 1,
+   "files": {
+    "e5-program-bridge/bridge.css": 1
+   }
+  },
+  "#f7eddf": {
+   "total": 1,
+   "files": {
+    "e5-program-bridge/bridge.css": 1
+   }
+  },
+  "#181d22": {
+   "total": 1,
+   "files": {
+    "e5-program-bridge/bridge.css": 1
+   }
+  },
+  "#605547": {
+   "total": 1,
+   "files": {
+    "e5-program-bridge/bridge.css": 1
+   }
+  },
+  "#e1d5c5": {
+   "total": 1,
+   "files": {
+    "e5-program-bridge/bridge.css": 1
+   }
+  },
+  "#dcebf5": {
+   "total": 1,
+   "files": {
+    "e5-program-bridge/bridge.css": 1
+   }
+  },
+  "#164465": {
+   "total": 1,
+   "files": {
+    "e5-program-bridge/bridge.css": 1
+   }
+  },
+  "#bad1df": {
+   "total": 1,
+   "files": {
+    "e5-program-bridge/bridge.css": 1
+   }
+  },
+  "#fff6e6": {
+   "total": 1,
+   "files": {
+    "e5-program-bridge/bridge.css": 1
+   }
+  },
+  "#d6b389": {
+   "total": 1,
+   "files": {
+    "e5-program-bridge/bridge.css": 1
+   }
+  },
+  "#4d622c": {
+   "total": 1,
+   "files": {
+    "e5-program-bridge/bridge.css": 1
+   }
+  },
+  "#61594f": {
+   "total": 1,
+   "files": {
+    "e5-program-bridge/bridge.css": 1
+   }
+  },
+  "#869e54": {
+   "total": 1,
+   "files": {
+    "e5-program-bridge/bridge.css": 1
+   }
+  },
+  "#546d30": {
+   "total": 1,
+   "files": {
+    "e5-program-bridge/bridge.css": 1
+   }
+  },
+  "#576f34": {
+   "total": 1,
+   "files": {
+    "e5-program-bridge/bridge.css": 1
+   }
+  }
+ },
+ "props": {
+  "font-size": {
+   ".81rem": 4,
+   ".92rem": 3,
+   ".88rem": 3,
+   "15px": 2,
+   "14px": 2,
+   ".86rem": 2,
+   ".72rem": 2,
+   ".8rem": 2,
+   "clamp(1.75rem,4vw,2.75rem)": 2,
+   "1.18rem": 2,
+   "clamp(1.75rem,8.5cqw,2.1rem)": 1,
+   "clamp(12px,3.3cqw,15px)": 1,
+   "clamp(27px,8cqw,39px)": 1,
+   "clamp(32px,11.1cqw,51px)": 1,
+   "clamp(15px,4.35cqw,19px)": 1,
+   "clamp(17px,5cqw,23px)": 1,
+   "clamp(14px,4cqw,18px)": 1,
+   "30px": 1,
+   "28px": 1,
+   "13px": 1,
+   "16px": 1,
+   "18px": 1,
+   "clamp(2rem,10cqw,2.7rem)": 1,
+   "1.25rem": 1,
+   "clamp(1.75rem,8.6cqw,2.5rem)": 1,
+   "1.15rem": 1,
+   "1.08rem": 1,
+   "clamp(1.7rem,8cqw,2.1rem) !important": 1,
+   "clamp(3rem,23cqw,6rem)": 1,
+   "1.07rem": 1,
+   ".94rem": 1,
+   "clamp(1.16rem,7.8cqw,2.12rem)": 1,
+   "clamp(1rem,4.7cqw,1.3rem)": 1,
+   "clamp(.6rem,3cqi,.78rem)": 1,
+   "clamp(1.7rem,8vw,2.4rem)": 1,
+   ".68rem": 1,
+   ".71rem": 1,
+   ".73rem": 1,
+   "clamp(1.48rem,7.3vw,2rem)": 1,
+   "1rem": 1,
+   "1.8rem": 1,
+   ".87rem": 1,
+   "2.4rem": 1,
+   "1.2rem": 1,
+   "1.35rem": 1
+  },
+  "border-radius": {
+   "12px": 7,
+   "22px": 3,
+   "18px": 3,
+   "1rem": 3,
+   "14px": 2,
+   "0": 2,
+   "26px": 2,
+   "0 16px 16px 0": 2,
+   "1.25rem": 2,
+   ".65rem": 2,
+   "1.125rem": 2,
+   "1.4rem": 2,
+   "60px": 1,
+   "19px": 1,
+   "28px": 1,
+   "20px": 1,
+   "16px": 1,
+   "8px": 1,
+   "2px": 1,
+   "48px": 1,
+   "1.6rem": 1,
+   ".8rem": 1,
+   "30px": 1
+  },
+  "gap": {
+   ".75rem": 6,
+   ".65rem": 4,
+   "8px": 4,
+   "6px": 3,
+   ".25rem": 2,
+   "1rem": 2,
+   ".45rem .6rem": 2,
+   "32px": 1,
+   ".42rem": 1,
+   "10px": 1,
+   ".3rem .6rem": 1,
+   ".55rem": 1,
+   "1.5%": 1,
+   "var(--nav-gap)": 1,
+   ".17rem": 1,
+   ".45rem .65rem": 1,
+   ".4rem": 1,
+   ".3rem": 1,
+   ".45rem": 1
+  },
+  "font-weight": {
+   "bold": 30,
+   "normal": 3,
+   "400": 1
+  },
+  "box-shadow": {
+   "none": 4,
+   "0 2px 3px #55341655": 3,
+   "0 12px 36px #43331f29": 2,
+   "0 3px 4px #563c2814": 2,
+   "0 2px 3px #55341632": 2,
+   "inset 0 2px 3px #fff9,inset 0 -3px 4px #b2834b50,0 2px 1px #b98550,0 6px 7px #54371755": 1,
+   "0 3px 4px #63381338": 1,
+   "inset 0 0 0 2px #bf8d43": 1,
+   "0 12px 30px #4e391924": 1,
+   "inset 0 0 0 5px #fffaf3": 1,
+   "0 6px 16px #48361555": 1,
+   "inset 0 2px 3px #fff9,inset 0 -3px 4px #b2834b50,0 2px 1px #b98550,0 6px 7px #54371744": 1,
+   "0 2px 1px #b69770,0 4px 6px #54371733": 1,
+   "0 3px 4px #58361850": 1,
+   "0 4px 6px #55341655": 1,
+   "0 3px 4px #50391b65": 1,
+   "0 3px 4px #0008": 1,
+   "0 3px 4px #55341655": 1,
+   "0 4px 3px #5534164d": 1,
+   "inset 0 1px 1px #fff9e6,0 1px 1px #83552844": 1,
+   "0 3px 0 #976431,0 5px 3px #55341640": 1,
+   "inset 0 1px 3px white,0 3px 5px #55341655": 1
+  },
+  "letter-spacing": {
+   "-.04em": 6,
+   "0": 4,
+   "2px": 2,
+   "-1px": 2,
+   ".085em": 2,
+   "-.02em": 1,
+   "1px": 1,
+   "normal": 1,
+   ".14em": 1,
+   "-.06em": 1
+  },
+  "line-height": {
+   "1.05": 4,
+   "1.15": 3,
+   "1.04": 2,
+   "1.2": 2,
+   "1.16": 2,
+   "1.36": 1,
+   "1.25": 1
+  },
+  "gradient": {
+   "linear-gradient(#fffaf4 40%,#f7ecdd)": 2,
+   "linear-gradient(#fff9ee,#edd8bd 47%,#d1af84)": 2,
+   "linear-gradient(#fffdf8,#f1e2ce)": 2,
+   "linear-gradient(#fffaf4,#f7ecdd)": 2,
+   "linear-gradient(#fff9ee,#d4b68f)": 2,
+   "linear-gradient(#fff9f3,#e5b496)": 2,
+   "linear-gradient(#fff9ee,#e6cca7)": 2,
+   "linear-gradient(transparent,#000 9%,#000 85%,transparent)": 1,
+   "linear-gradient(#fffdf9,#f2e4d1)": 1,
+   "linear-gradient(#fffaf4,#f8eee0)": 1,
+   "linear-gradient(#fffefb,#f4e4cc)": 1,
+   "linear-gradient(#fffcf6,#edddc5)": 1,
+   "linear-gradient(#fffefa,#f6e5cb)": 1,
+   "linear-gradient(90deg,#fffbf6 8%,#fffaf3f3 27%,#fffaf394 49%,transparent 73%)": 1,
+   "linear-gradient(transparent,#f7ecdd)": 1,
+   "linear-gradient(transparent,#000 10%,#000 85%,transparent)": 1,
+   "linear-gradient(#fffefa,#f8ebd9)": 1,
+   "linear-gradient(#fffdf8,#f2e3cd)": 1,
+   "linear-gradient(#22272c,#14181b)": 1,
+   "linear-gradient(#fffbf6,#efe2cf)": 1,
+   "linear-gradient(#f9e7c4,#bd996a)": 1,
+   "linear-gradient(#fffaf3,#e9daca)": 1,
+   "linear-gradient(#ffeac6,#d69d54)": 1,
+   "linear-gradient(#fffefa,#f7eddf)": 1,
+   "linear-gradient(#fff6e6,#d6b389)": 1,
+   "linear-gradient(#869e54,#546d30)": 1
+  }
+ }
+}
