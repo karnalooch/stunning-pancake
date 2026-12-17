@@ -26,6 +26,10 @@ DS02-T02 to tokenizacja 1:1 bez zmian wizualnych, z zachowaniem celowych różni
 
 **DS02-D02:** najpierw DS02-T03 (typografia, odstępy, promienie, tokeny 1:1 bez zmian wizualnych), potem wdrożenie DS02-P01 (przycisk A w RIDE i moście) jako osobny commit z regresją.
 
+## DS02-T03 · sprawdzone technicznie
+
+[Raport](DS02-T03/README.md). Kod 25797f0: typografia, odstępy i promienie oraz kolory intro w tokenach (BASE 306, SEMANTIC 28, COMPONENT 23). Rozwinięcie 12/12, zrzuty 16/16 i 72/72 identyczne, regresje exit 0, CI [SUCCESS](https://github.com/karnalooch/stunning-pancake/actions/runs/50087874630). Następnie DS02-P01.
+
 ## Następny krok (przed D02)
 
 CI dla a78c762 [SUCCESS](https://github.com/karnalooch/stunning-pancake/actions/runs/50083982726). Kolejna transza po zleceniu właściciela: DS02-T03: tokeny typografii, odstępów i promieni, ta sama metoda 1:1. Wdrożenie DS02-P01 wyłącznie po potwierdzeniu właściciela.
