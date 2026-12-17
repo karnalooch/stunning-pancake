@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/4velo-ds01.yml'
       - 'docs/design/prototypes/check-ds01.cjs'
+      - 'docs/design/prototypes/ds01-zoom.py'
       - 'docs/design/prototypes/e5-10/**'
       - 'docs/design/prototypes/e5-program-bridge/**'
       - 'docs/design/prototypes/e5-operations/ops.css'
@@ -50,6 +51,7 @@ jobs:
             fi
           }
           check chromium node check-ds01.cjs chromium
+          check zoom python ds01-zoom.py
           check firefox node check-ds01.cjs firefox
           check shared python e5-10/shared/check.py
           check r1-f python e5-10/r1-f/tests/check.py
