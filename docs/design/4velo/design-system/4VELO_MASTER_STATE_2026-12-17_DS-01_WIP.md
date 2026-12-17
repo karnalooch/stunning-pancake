@@ -23,3 +23,7 @@ Następny krok to ocena właściciela na podstawie naturalnych zrzutów, zwłasz
 ## 17.12.2026 · poprawka po rewalidacji DS-01
 
 Aktualizacja po 50c8c93. Naprawiono łamanie etykiet w prototypie i dodano regresję. CI [#2](https://github.com/karnalooch/stunning-pancake/actions/runs/50055215697) SUCCESS 5/5 dla 210df13f540a0a13e82dc57283a8176c41e2e173. Firefox przy zoomie 200% zaliczył test kliknięć po kalibracji współrzędnych. [Raport](DS01-T02/fix/README.md) i kopia 4VELO_DS01_fix_210df13.zip. Zachować wcześniejsze bramki. DS-01 OPEN / OWNER REVIEW. Do oceny naturalny układ, kontrast, proporcje, osobna Mapa i długa strona. Pozostają próby urządzeniowe i rzeczywisty zoom Chromium. DS-02 ON HOLD.
+
+## DS01-T03 · 17.12.2026 · test mobilny gotowy
+
+CI [#3](https://github.com/karnalooch/stunning-pancake/actions/runs/50056237125) na 3113dc5fde6d13f7843f7c6f6d969350fccd5d11 SUCCESS 6/6, w tym rzeczywisty zoom Chromium. [Dowody i instrukcja](DS01-T03/README.md). Pakiet offline w Bibliotece 4VELO. Następny krok to próba właściciela na Redmi i odbiór wizualny. Bez zmian produktu. Wszystkie wcześniejsze ograniczenia pozostają. DS-01 OPEN, DS-02 ON HOLD.
