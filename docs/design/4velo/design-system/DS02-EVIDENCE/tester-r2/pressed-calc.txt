@@ -1,0 +1,6 @@
+Pauza_Wznow bg #22272c (top) | IDLE edge/bg 3.33 face/bg 2 text/face 6.98 | PRESSED(.91) edge/bg 2.86 #796a51 face/bg 1.77 #604832 text/face 6.44 #e8dfd1 edge/face 1.62
+Pauza_Wznow bg #14181b (bottom) | IDLE edge/bg 3.94 face/bg 2.37 text/face 6.98 | PRESSED(.91) edge/bg 3.4 #796a51 face/bg 2.1 #604832 text/face 6.44 #e8dfd1 edge/face 1.62
+Pauza_Wznow bg #15191c (measured at buttons) | IDLE edge/bg 3.91 face/bg 2.35 text/face 6.98 | PRESSED(.91) edge/bg 3.36 #796a51 face/bg 2.08 #604832 text/face 6.44 #e8dfd1 edge/face 1.62
+Zakoncz bg #22272c (top) | IDLE edge/bg 3.21 face/bg 1.46 text/face 8.25 | PRESSED(.91) edge/bg 2.77 #8a604c face/bg 1.34 #5c2e21 text/face 7.38 #e8ccba edge/face 2.07
+Zakoncz bg #14181b (bottom) | IDLE edge/bg 3.81 face/bg 1.73 text/face 8.25 | PRESSED(.91) edge/bg 3.28 #8a604c face/bg 1.59 #5c2e21 text/face 7.38 #e8ccba edge/face 2.07
+Zakoncz bg #15191c (measured at buttons) | IDLE edge/bg 3.77 face/bg 1.71 text/face 8.25 | PRESSED(.91) edge/bg 3.25 #8a604c face/bg 1.57 #5c2e21 text/face 7.38 #e8ccba edge/face 2.07

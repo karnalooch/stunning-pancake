@@ -1,0 +1,993 @@
+{
+ "ride-flow/day/recording": {
+  "interactiveCount": 2,
+  "tabCount": 2,
+  "trap": false,
+  "endedBy": {
+   "body": true
+  },
+  "unreached": [],
+  "noFocusIndicator": [],
+  "ringBelow3": [],
+  "visited": [
+   {
+    "t": "button",
+    "n": "Pauza",
+    "id": "pause",
+    "ring": "solid 3px #073e61 off2px",
+    "vs": [
+     9.69,
+     8.65
+    ],
+    "inView": true
+   },
+   {
+    "t": "button",
+    "n": "Zakończ",
+    "id": "end",
+    "ring": "solid 3px #073e61 off2px",
+    "vs": [
+     9.69,
+     8.65
+    ],
+    "inView": true
+   },
+   {
+    "body": true
+   }
+  ]
+ },
+ "pressed/ride-flow/day/recording": [
+  {
+   "button": "Pauza",
+   "computed": {
+    "color": "rgb(54, 37, 20)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "border": "rgb(255, 253, 249)",
+    "borderWidth": "1px",
+    "pageBg": "rgb(232, 223, 211)"
+   },
+   "idle": {
+    "edge": "#ead6bd",
+    "face": "#ebd5b8",
+    "outside": "#f4eadb",
+    "text": "#362514",
+    "edgeVsOutside": 1.19,
+    "edgeVsFace": 1.01,
+    "textVsFace": 10.3,
+    "faceVsOutside": 1.2
+   },
+   "pressed": {
+    "edge": "#d5c3ac",
+    "face": "#d6c2a7",
+    "outside": "#f4eadb",
+    "text": "#312212",
+    "edgeVsOutside": 1.44,
+    "edgeVsFace": 1.01,
+    "textVsFace": 8.87,
+    "faceVsOutside": 1.45
+   }
+  },
+  {
+   "button": "Zakończ",
+   "computed": {
+    "color": "rgb(111, 39, 15)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "border": "rgb(255, 253, 249)",
+    "borderWidth": "1px",
+    "pageBg": "rgb(232, 223, 211)"
+   },
+   "idle": {
+    "edge": "#efd6c4",
+    "face": "#f1d5c3",
+    "outside": "#eadecf",
+    "text": "#6f270f",
+    "edgeVsOutside": 1.05,
+    "edgeVsFace": 1,
+    "textVsFace": 7.63,
+    "faceVsOutside": 1.05
+   },
+   "pressed": {
+    "edge": "#d9c3b2",
+    "face": "#dbc2b1",
+    "outside": "#eadecf",
+    "text": "#65230e",
+    "edgeVsOutside": 1.28,
+    "edgeVsFace": 1,
+    "textVsFace": 6.87,
+    "faceVsOutside": 1.28
+   }
+  }
+ ],
+ "ride-flow/day/paused(Wznów,Zakończ)": {
+  "interactiveCount": 2,
+  "tabCount": 2,
+  "trap": false,
+  "endedBy": {
+   "body": true
+  },
+  "unreached": [],
+  "noFocusIndicator": [],
+  "ringBelow3": [],
+  "visited": [
+   {
+    "t": "button",
+    "n": "Wznów",
+    "id": "pause",
+    "ring": "solid 3px #073e61 off2px",
+    "vs": [
+     9.69,
+     8.65
+    ],
+    "inView": true
+   },
+   {
+    "t": "button",
+    "n": "Zakończ",
+    "id": "end",
+    "ring": "solid 3px #073e61 off2px",
+    "vs": [
+     9.69,
+     8.65
+    ],
+    "inView": true
+   },
+   {
+    "body": true
+   }
+  ]
+ },
+ "pressed/ride-flow/day/paused": [
+  {
+   "button": "Wznów",
+   "computed": {
+    "color": "rgb(54, 37, 20)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "border": "rgb(255, 253, 249)",
+    "borderWidth": "1px",
+    "pageBg": "rgb(232, 223, 211)"
+   },
+   "idle": {
+    "edge": "#ead6bd",
+    "face": "#ebd5b8",
+    "outside": "#f4eadb",
+    "text": "#362514",
+    "edgeVsOutside": 1.19,
+    "edgeVsFace": 1.01,
+    "textVsFace": 10.3,
+    "faceVsOutside": 1.2
+   },
+   "pressed": {
+    "edge": "#d5c3ac",
+    "face": "#d6c2a7",
+    "outside": "#f4eadb",
+    "text": "#312212",
+    "edgeVsOutside": 1.44,
+    "edgeVsFace": 1.01,
+    "textVsFace": 8.87,
+    "faceVsOutside": 1.45
+   }
+  },
+  {
+   "button": "Zakończ",
+   "computed": {
+    "color": "rgb(111, 39, 15)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "border": "rgb(255, 253, 249)",
+    "borderWidth": "1px",
+    "pageBg": "rgb(232, 223, 211)"
+   },
+   "idle": {
+    "edge": "#efd6c4",
+    "face": "#f1d5c3",
+    "outside": "#eadecf",
+    "text": "#6f270f",
+    "edgeVsOutside": 1.05,
+    "edgeVsFace": 1,
+    "textVsFace": 7.63,
+    "faceVsOutside": 1.05
+   },
+   "pressed": {
+    "edge": "#d9c3b2",
+    "face": "#dbc2b1",
+    "outside": "#eadecf",
+    "text": "#65230e",
+    "edgeVsOutside": 1.28,
+    "edgeVsFace": 1,
+    "textVsFace": 6.87,
+    "faceVsOutside": 1.28
+   }
+  }
+ ],
+ "ride-flow/day/confirm-end": {
+  "interactiveCount": 2,
+  "tabCount": 2,
+  "trap": false,
+  "endedBy": {
+   "body": true
+  },
+  "unreached": [],
+  "noFocusIndicator": [],
+  "ringBelow3": [],
+  "visited": [
+   {
+    "t": "button",
+    "n": "Wróć do jazdy",
+    "id": "keep",
+    "ring": "solid 3px #073e61 off2px",
+    "vs": [
+     9.71,
+     8.65
+    ],
+    "inView": true
+   },
+   {
+    "t": "button",
+    "n": "Potwierdź zakończenie",
+    "id": "finish",
+    "ring": "solid 3px #073e61 off2px",
+    "vs": [
+     9.71,
+     8.65
+    ],
+    "inView": true
+   },
+   {
+    "body": true
+   }
+  ]
+ },
+ "pressed/ride-flow/day/confirm": [
+  {
+   "button": "Wróć do jazdy",
+   "computed": {
+    "color": "rgb(54, 37, 20)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "border": "rgb(255, 253, 249)",
+    "borderWidth": "1px",
+    "pageBg": "rgb(232, 223, 211)"
+   },
+   "idle": {
+    "edge": "#ead6be",
+    "face": "#ebd5b9",
+    "outside": "#f4e9db",
+    "text": "#362514",
+    "edgeVsOutside": 1.18,
+    "edgeVsFace": 1.01,
+    "textVsFace": 10.3,
+    "faceVsOutside": 1.19
+   },
+   "pressed": {
+    "edge": "#d5c3ad",
+    "face": "#d6c2a8",
+    "outside": "#f4e9db",
+    "text": "#312212",
+    "edgeVsOutside": 1.43,
+    "edgeVsFace": 1.01,
+    "textVsFace": 8.87,
+    "faceVsOutside": 1.44
+   }
+  },
+  {
+   "button": "Potwierdź zakończenie",
+   "computed": {
+    "color": "rgb(54, 37, 20)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "border": "rgb(255, 253, 249)",
+    "borderWidth": "1px",
+    "pageBg": "rgb(232, 223, 211)"
+   },
+   "idle": {
+    "edge": "#ead6be",
+    "face": "#ebd5b9",
+    "outside": "#eadece",
+    "text": "#362514",
+    "edgeVsOutside": 1.07,
+    "edgeVsFace": 1.01,
+    "textVsFace": 10.3,
+    "faceVsOutside": 1.07
+   },
+   "pressed": {
+    "edge": "#d5c3ad",
+    "face": "#d6c2a8",
+    "outside": "#eadece",
+    "text": "#312212",
+    "edgeVsOutside": 1.29,
+    "edgeVsFace": 1.01,
+    "textVsFace": 8.87,
+    "faceVsOutside": 1.3
+   }
+  }
+ ],
+ "ride-flow/day/summary": {
+  "interactiveCount": 2,
+  "tabCount": 2,
+  "trap": false,
+  "endedBy": {
+   "wrap": "BUTTON|check-sync"
+  },
+  "unreached": [],
+  "noFocusIndicator": [],
+  "ringBelow3": [],
+  "visited": [
+   {
+    "t": "button",
+    "n": "Sprawdź status",
+    "id": "check-sync",
+    "ring": "solid 3px #073e61 off2px",
+    "vs": [
+     10.47,
+     9.26
+    ],
+    "inView": true
+   },
+   {
+    "t": "button",
+    "n": "Zobacz w historii",
+    "id": "history",
+    "ring": "solid 3px #073e61 off2px",
+    "vs": [
+     10.13,
+     9.86
+    ],
+    "inView": true
+   },
+   {
+    "wrap": "BUTTON|check-sync"
+   }
+  ]
+ },
+ "ride-flow/night/recording": {
+  "interactiveCount": 2,
+  "tabCount": 2,
+  "trap": false,
+  "endedBy": {
+   "body": true
+  },
+  "unreached": [],
+  "noFocusIndicator": [],
+  "ringBelow3": [],
+  "visited": [
+   {
+    "t": "button",
+    "n": "Pauza",
+    "id": "pause",
+    "ring": "solid 3px #8ec5ec off2px",
+    "vs": [
+     9.55,
+     9.65
+    ],
+    "inView": true
+   },
+   {
+    "t": "button",
+    "n": "Zakończ",
+    "id": "end",
+    "ring": "solid 3px #8ec5ec off2px",
+    "vs": [
+     9.55,
+     9.65
+    ],
+    "inView": true
+   },
+   {
+    "body": true
+   }
+  ]
+ },
+ "pressed/ride-flow/night/recording": [
+  {
+   "button": "Pauza",
+   "computed": {
+    "color": "rgb(255, 245, 230)",
+    "bg": "rgb(106, 79, 55)",
+    "border": "rgb(133, 116, 89)",
+    "borderWidth": "1px",
+    "pageBg": "rgb(232, 223, 211)"
+   },
+   "idle": {
+    "edge": "#6a4f37",
+    "face": "#6a4f37",
+    "outside": "#15191c",
+    "text": "#fff5e6",
+    "edgeVsOutside": 2.35,
+    "edgeVsFace": 1,
+    "textVsFace": 6.98,
+    "faceVsOutside": 2.35
+   },
+   "pressed": {
+    "edge": "#604832",
+    "face": "#604832",
+    "outside": "#15191c",
+    "text": "#e8dfd1",
+    "edgeVsOutside": 2.08,
+    "edgeVsFace": 1,
+    "textVsFace": 6.44,
+    "faceVsOutside": 2.08
+   }
+  },
+  {
+   "button": "Zakończ",
+   "computed": {
+    "color": "rgb(255, 224, 204)",
+    "bg": "rgb(101, 50, 36)",
+    "border": "rgb(152, 105, 83)",
+    "borderWidth": "1px",
+    "pageBg": "rgb(232, 223, 211)"
+   },
+   "idle": {
+    "edge": "#653224",
+    "face": "#653224",
+    "outside": "#161a1c",
+    "text": "#ffe0cc",
+    "edgeVsOutside": 1.7,
+    "edgeVsFace": 1,
+    "textVsFace": 8.25,
+    "faceVsOutside": 1.7
+   },
+   "pressed": {
+    "edge": "#5c2d21",
+    "face": "#5c2d21",
+    "outside": "#161a1c",
+    "text": "#e8ccba",
+    "edgeVsOutside": 1.55,
+    "edgeVsFace": 1,
+    "textVsFace": 7.44,
+    "faceVsOutside": 1.55
+   }
+  }
+ ],
+ "ride-flow/night/paused(Wznów,Zakończ)": {
+  "interactiveCount": 2,
+  "tabCount": 2,
+  "trap": false,
+  "endedBy": {
+   "body": true
+  },
+  "unreached": [],
+  "noFocusIndicator": [],
+  "ringBelow3": [],
+  "visited": [
+   {
+    "t": "button",
+    "n": "Wznów",
+    "id": "pause",
+    "ring": "solid 3px #8ec5ec off2px",
+    "vs": [
+     9.55,
+     9.65
+    ],
+    "inView": true
+   },
+   {
+    "t": "button",
+    "n": "Zakończ",
+    "id": "end",
+    "ring": "solid 3px #8ec5ec off2px",
+    "vs": [
+     9.55,
+     9.65
+    ],
+    "inView": true
+   },
+   {
+    "body": true
+   }
+  ]
+ },
+ "pressed/ride-flow/night/paused": [
+  {
+   "button": "Wznów",
+   "computed": {
+    "color": "rgb(255, 245, 230)",
+    "bg": "rgb(106, 79, 55)",
+    "border": "rgb(133, 116, 89)",
+    "borderWidth": "1px",
+    "pageBg": "rgb(232, 223, 211)"
+   },
+   "idle": {
+    "edge": "#6a4f37",
+    "face": "#6a4f37",
+    "outside": "#15191c",
+    "text": "#fff5e6",
+    "edgeVsOutside": 2.35,
+    "edgeVsFace": 1,
+    "textVsFace": 6.98,
+    "faceVsOutside": 2.35
+   },
+   "pressed": {
+    "edge": "#604832",
+    "face": "#604832",
+    "outside": "#15191c",
+    "text": "#e8dfd1",
+    "edgeVsOutside": 2.08,
+    "edgeVsFace": 1,
+    "textVsFace": 6.44,
+    "faceVsOutside": 2.08
+   }
+  },
+  {
+   "button": "Zakończ",
+   "computed": {
+    "color": "rgb(255, 224, 204)",
+    "bg": "rgb(101, 50, 36)",
+    "border": "rgb(152, 105, 83)",
+    "borderWidth": "1px",
+    "pageBg": "rgb(232, 223, 211)"
+   },
+   "idle": {
+    "edge": "#653224",
+    "face": "#653224",
+    "outside": "#161a1c",
+    "text": "#ffe0cc",
+    "edgeVsOutside": 1.7,
+    "edgeVsFace": 1,
+    "textVsFace": 8.25,
+    "faceVsOutside": 1.7
+   },
+   "pressed": {
+    "edge": "#5c2d21",
+    "face": "#5c2d21",
+    "outside": "#161a1c",
+    "text": "#e8ccba",
+    "edgeVsOutside": 1.55,
+    "edgeVsFace": 1,
+    "textVsFace": 7.44,
+    "faceVsOutside": 1.55
+   }
+  }
+ ],
+ "ride-flow/night/confirm-end": {
+  "interactiveCount": 2,
+  "tabCount": 2,
+  "trap": false,
+  "endedBy": {
+   "body": true
+  },
+  "unreached": [],
+  "noFocusIndicator": [],
+  "ringBelow3": [],
+  "visited": [
+   {
+    "t": "button",
+    "n": "Wróć do jazdy",
+    "id": "keep",
+    "ring": "solid 3px #8ec5ec off2px",
+    "vs": [
+     9.55,
+     9.65
+    ],
+    "inView": true
+   },
+   {
+    "t": "button",
+    "n": "Potwierdź zakończenie",
+    "id": "finish",
+    "ring": "solid 3px #8ec5ec off2px",
+    "vs": [
+     9.55,
+     9.65
+    ],
+    "inView": true
+   },
+   {
+    "body": true
+   }
+  ]
+ },
+ "pressed/ride-flow/night/confirm": [
+  {
+   "button": "Wróć do jazdy",
+   "computed": {
+    "color": "rgb(255, 245, 230)",
+    "bg": "rgb(106, 79, 55)",
+    "border": "rgb(133, 116, 89)",
+    "borderWidth": "1px",
+    "pageBg": "rgb(232, 223, 211)"
+   },
+   "idle": {
+    "edge": "#6a4f37",
+    "face": "#6a4f37",
+    "outside": "#14181c",
+    "text": "#fff5e6",
+    "edgeVsOutside": 2.37,
+    "edgeVsFace": 1,
+    "textVsFace": 6.98,
+    "faceVsOutside": 2.37
+   },
+   "pressed": {
+    "edge": "#604832",
+    "face": "#604832",
+    "outside": "#14181c",
+    "text": "#e8dfd1",
+    "edgeVsOutside": 2.1,
+    "edgeVsFace": 1,
+    "textVsFace": 6.44,
+    "faceVsOutside": 2.1
+   }
+  },
+  {
+   "button": "Potwierdź zakończenie",
+   "computed": {
+    "color": "rgb(255, 245, 230)",
+    "bg": "rgb(106, 79, 55)",
+    "border": "rgb(133, 116, 89)",
+    "borderWidth": "1px",
+    "pageBg": "rgb(232, 223, 211)"
+   },
+   "idle": {
+    "edge": "#6a4f37",
+    "face": "#6a4f37",
+    "outside": "#161a1c",
+    "text": "#fff5e6",
+    "edgeVsOutside": 2.32,
+    "edgeVsFace": 1,
+    "textVsFace": 6.98,
+    "faceVsOutside": 2.32
+   },
+   "pressed": {
+    "edge": "#604832",
+    "face": "#604832",
+    "outside": "#161a1c",
+    "text": "#e8dfd1",
+    "edgeVsOutside": 2.06,
+    "edgeVsFace": 1,
+    "textVsFace": 6.44,
+    "faceVsOutside": 2.06
+   }
+  }
+ ],
+ "ride-flow/night/summary": {
+  "interactiveCount": 2,
+  "tabCount": 2,
+  "trap": false,
+  "endedBy": {
+   "wrap": "BUTTON|check-sync"
+  },
+  "unreached": [],
+  "noFocusIndicator": [],
+  "ringBelow3": [],
+  "visited": [
+   {
+    "t": "button",
+    "n": "Sprawdź status",
+    "id": "check-sync",
+    "ring": "solid 3px #073e61 off2px",
+    "vs": [
+     10.47,
+     9.26
+    ],
+    "inView": true
+   },
+   {
+    "t": "button",
+    "n": "Zobacz w historii",
+    "id": "history",
+    "ring": "solid 3px #073e61 off2px",
+    "vs": [
+     10.13,
+     9.86
+    ],
+    "inView": true
+   },
+   {
+    "wrap": "BUTTON|check-sync"
+   }
+  ]
+ },
+ "r1/welcome": {
+  "interactiveCount": 5,
+  "tabCount": 5,
+  "trap": false,
+  "endedBy": {
+   "body": true
+  },
+  "unreached": [],
+  "noFocusIndicator": [],
+  "ringBelow3": [],
+  "visited": [
+   {
+    "t": "button",
+    "n": "Utwórz konto",
+    "id": "B",
+    "ring": "solid 3px #073e61 off2px",
+    "vs": [
+     10.2,
+     9.02
+    ],
+    "inView": true
+   },
+   {
+    "t": "button",
+    "n": "Mam już konto",
+    "id": "C",
+    "ring": "solid 3px #073e61 off2px",
+    "vs": [
+     7.41,
+     9.7
+    ],
+    "inView": true
+   },
+   {
+    "t": "button",
+    "n": "Poznaj 4VELO",
+    "id": "tour",
+    "ring": "solid 3px #073e61 off2px",
+    "vs": [
+     8.61,
+     9.78
+    ],
+    "inView": true
+   },
+   {
+    "t": "button",
+    "n": "Pomoc",
+    "id": "help",
+    "ring": "solid 3px #073e61 off2px",
+    "vs": [
+     9.78,
+     9.62
+    ],
+    "inView": true
+   },
+   {
+    "t": "button",
+    "n": "Prawa osoby",
+    "id": "rights",
+    "ring": "solid 3px #073e61 off2px",
+    "vs": [
+     9.78,
+     9.62
+    ],
+    "inView": true
+   },
+   {
+    "body": true
+   }
+  ]
+ },
+ "pressed/r1/welcome": [
+  {
+   "button": "Utwórz konto",
+   "computed": {
+    "color": "rgb(40, 34, 28)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "border": "rgb(255, 253, 249)",
+    "borderWidth": "2px",
+    "pageBg": "rgb(232, 223, 211)"
+   },
+   "idle": {
+    "edge": "#fffdf9",
+    "face": "#ebd5b9",
+    "outside": "#f9f0e4",
+    "text": "#28221c",
+    "edgeVsOutside": 1.11,
+    "edgeVsFace": 1.4,
+    "textVsFace": 11.04,
+    "faceVsOutside": 1.26
+   },
+   "pressed": {
+    "edge": "#e8e6e3",
+    "face": "#d6c2a8",
+    "outside": "#f9f0e4",
+    "text": "#241f19",
+    "edgeVsOutside": 1.1,
+    "edgeVsFace": 1.39,
+    "textVsFace": 9.45,
+    "faceVsOutside": 1.53
+   }
+  },
+  {
+   "button": "Mam już konto",
+   "computed": {
+    "color": "rgb(40, 34, 28)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "border": "rgb(255, 253, 249)",
+    "borderWidth": "2px",
+    "pageBg": "rgb(232, 223, 211)"
+   },
+   "idle": {
+    "edge": "#fffdf9",
+    "face": "#fcf5ea",
+    "outside": "#f8efe3",
+    "text": "#28221c",
+    "edgeVsOutside": 1.12,
+    "edgeVsFace": 1.07,
+    "textVsFace": 14.51,
+    "faceVsOutside": 1.05
+   },
+   "pressed": {
+    "edge": "#e8e6e3",
+    "face": "#e5dfd5",
+    "outside": "#f8efe3",
+    "text": "#241f19",
+    "edgeVsOutside": 1.09,
+    "edgeVsFace": 1.06,
+    "textVsFace": 12.33,
+    "faceVsOutside": 1.16
+   }
+  },
+  {
+   "button": "Poznaj 4VELO",
+   "computed": {
+    "color": "rgb(40, 34, 28)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "border": "rgb(40, 34, 28)",
+    "borderWidth": "0px",
+    "pageBg": "rgb(232, 223, 211)"
+   },
+   "idle": {
+    "edge": "#f8eee1",
+    "face": "#f8eee1",
+    "outside": "#f8eee1",
+    "text": "#28221c",
+    "edgeVsOutside": 1,
+    "edgeVsFace": 1,
+    "textVsFace": 13.71,
+    "faceVsOutside": 1
+   },
+   "pressed": {
+    "edge": "#f8eee1",
+    "face": "#f8eee1",
+    "outside": "#f8eee1",
+    "text": "#241f19",
+    "edgeVsOutside": 1,
+    "edgeVsFace": 1,
+    "textVsFace": 14.25,
+    "faceVsOutside": 1
+   }
+  },
+  {
+   "button": "Pomoc",
+   "computed": {
+    "color": "rgb(40, 34, 28)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "border": "rgb(40, 34, 28)",
+    "borderWidth": "0px",
+    "pageBg": "rgb(232, 223, 211)"
+   },
+   "idle": {
+    "edge": "#f7ecde",
+    "face": "#f7ecde",
+    "outside": "#f7edde",
+    "text": "#28221c",
+    "edgeVsOutside": 1.01,
+    "edgeVsFace": 1,
+    "textVsFace": 13.48,
+    "faceVsOutside": 1.01
+   },
+   "pressed": {
+    "edge": "#f7ecde",
+    "face": "#f7ecde",
+    "outside": "#f7edde",
+    "text": "#241f19",
+    "edgeVsOutside": 1.01,
+    "edgeVsFace": 1,
+    "textVsFace": 14.01,
+    "faceVsOutside": 1.01
+   }
+  },
+  {
+   "button": "Prawa osoby",
+   "computed": {
+    "color": "rgb(40, 34, 28)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "border": "rgb(40, 34, 28)",
+    "borderWidth": "0px",
+    "pageBg": "rgb(232, 223, 211)"
+   },
+   "idle": {
+    "edge": "#f7edde",
+    "face": "#f7edde",
+    "outside": "#f7edde",
+    "text": "#28221c",
+    "edgeVsOutside": 1,
+    "edgeVsFace": 1,
+    "textVsFace": 13.57,
+    "faceVsOutside": 1
+   },
+   "pressed": {
+    "edge": "#f7edde",
+    "face": "#f7edde",
+    "outside": "#f7edde",
+    "text": "#241f19",
+    "edgeVsOutside": 1,
+    "edgeVsFace": 1,
+    "textVsFace": 14.1,
+    "faceVsOutside": 1
+   }
+  }
+ ],
+ "bridge/initial": {
+  "interactiveCount": 4,
+  "tabCount": 4,
+  "trap": false,
+  "endedBy": {
+   "body": true
+  },
+  "unreached": [],
+  "noFocusIndicator": [],
+  "ringBelow3": [],
+  "visited": [
+   {
+    "t": "button",
+    "n": "Organizator",
+    "id": "",
+    "ring": "solid 3px #073e61 off3px",
+    "vs": [
+     8.53,
+     4.27
+    ],
+    "inView": true
+   },
+   {
+    "t": "button",
+    "n": "Zawodnik · COMPETE",
+    "id": "",
+    "ring": "solid 3px #073e61 off3px",
+    "vs": [
+     8.53,
+     8.53
+    ],
+    "inView": true
+   },
+   {
+    "t": "button",
+    "n": "Zawodnik · Organizacja",
+    "id": "",
+    "ring": "solid 3px #073e61 off3px",
+    "vs": [
+     7.47,
+     8.53
+    ],
+    "inView": true
+   },
+   {
+    "t": "button",
+    "n": "Sprawdź publikację",
+    "id": "",
+    "ring": "solid 3px #073e61 off3px",
+    "vs": [
+     10.96,
+     10.96
+    ],
+    "inView": true
+   },
+   {
+    "body": true
+   }
+  ]
+ },
+ "pressed/bridge/primary": [
+  {
+   "button": "Sprawdź publikację",
+   "computed": {
+    "color": "rgb(38, 32, 24)",
+    "bg": "rgba(0, 0, 0, 0)",
+    "border": "rgb(156, 114, 72)",
+    "borderWidth": "1px",
+    "pageBg": "rgb(255, 252, 246)"
+   },
+   "idle": {
+    "edge": "#f2e2c9",
+    "face": "#f2e2ca",
+    "outside": "#fffcf6",
+    "text": "#262018",
+    "edgeVsOutside": 1.24,
+    "edgeVsFace": 1,
+    "textVsFace": 12.68,
+    "faceVsOutside": 1.24
+   },
+   "pressed": {
+    "edge": "#f2e2c9",
+    "face": "#f2e2ca",
+    "outside": "#fffcf6",
+    "text": "#262018",
+    "edgeVsOutside": 1.24,
+    "edgeVsFace": 1,
+    "textVsFace": 12.68,
+    "faceVsOutside": 1.24
+   }
+  }
+ ]
+}
