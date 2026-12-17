@@ -30,6 +30,12 @@ DS02-T02 to tokenizacja 1:1 bez zmian wizualnych, z zachowaniem celowych różni
 
 [Raport](DS02-T03/README.md). Kod 25797f0: typografia, odstępy i promienie oraz kolory intro w tokenach (BASE 306, SEMANTIC 28, COMPONENT 23). Rozwinięcie 12/12, zrzuty 16/16 i 72/72 identyczne, regresje exit 0, CI [SUCCESS](https://github.com/karnalooch/stunning-pancake/actions/runs/50087874630). Następnie DS02-P01.
 
+## DS02-P01 · wdrożone, sprawdzone technicznie, czeka na odbiór
+
+[Raport i zrzuty stanów](DS02-P01/README.md). Kod 74617b6: przycisk A w RIDE (twarz i cień, kształt kafla, noc bez zmian) i w moście COMPETE/COOPERATE (twarz, cień, krawędź 2 px, pigułka, pressed z R1). Regresje exit 0, CI [SUCCESS](https://github.com/karnalooch/stunning-pancake/actions/runs/50090196040). Do decyzji: brak osobnego wyglądu disabled w moście (luka istniejąca wcześniej, propozycja do DS-03).
+
+**DS-02 OPEN · OWNER REVIEW.** Nie zamykać bez odbioru właściciela.
+
 ## Następny krok (przed D02)
 
 CI dla a78c762 [SUCCESS](https://github.com/karnalooch/stunning-pancake/actions/runs/50083982726). Kolejna transza po zleceniu właściciela: DS02-T03: tokeny typografii, odstępów i promieni, ta sama metoda 1:1. Wdrożenie DS02-P01 wyłącznie po potwierdzeniu właściciela.

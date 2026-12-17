@@ -1,4 +1,6 @@
-# DS02-P01 · przycisk A w RIDE i moście COMPETE/COOPERATE · propozycja, niewdrożona
+# DS02-P01 · przycisk A w RIDE i moście COMPETE/COOPERATE · propozycja (historyczna)
+
+Zastąpione wdrożeniem w 74617b6: [DS02-P01](../../DS02-P01/README.md).
 
 Wynika z DS02-D01 (wybór wariantu A). Odłożona, bo właściciel określił DS02-T02 jako tokenizację 1:1 bez zmian wizualnych (17.12.2026 15:00 UTC).
 
