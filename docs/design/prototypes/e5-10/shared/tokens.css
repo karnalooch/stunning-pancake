@@ -147,6 +147,9 @@
   /* BASE · sizes */
   --av-size-12px:12px;
   --av-size-18px:18px;
+  /* BASE · colours (night RIDE, DS02-P03) */
+  --av-blue-8ec5ec:#8ec5ec;
+  --av-brown-6a4f37:#6a4f37;
   /* BASE · colours (inline intro style) */
   --av-brown-625340:#625340;
   --av-brown-664618:#664618;
@@ -346,6 +349,14 @@
   --av-disabled-face:var(--av-sand-e9e1d8);
   --av-disabled-ink:var(--av-graphite-5e5550);
   --av-disabled-edge:var(--av-sand-ede6dd);
+  /* SEMANTIC · night RIDE (DS02-P03) */
+  --av-night-focus:var(--av-blue-8ec5ec);
+  --av-night-action-face:var(--av-brown-6a4f37);
+  --av-night-action-edge:var(--av-brown-857459);
+  --av-night-action-ink:var(--av-ivory-fff5e6);
+  --av-night-end-face:var(--av-terra-653224);
+  --av-night-end-edge:var(--av-terra-986953);
+  --av-night-end-ink:var(--av-sand-ffe0cc);
   /* SEMANTIC · typography */
   /* UI typeface, full stack */ --av-font-ui:var(--av-family-is-sans-serif);
   /* UI typeface, short stack (intro) */ --av-font-ui-short:var(--av-family-is);

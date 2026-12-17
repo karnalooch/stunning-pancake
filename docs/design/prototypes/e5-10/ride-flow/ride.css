@@ -23,8 +23,8 @@
 /* DS02-P01 · primary button A (DS02-D01): face and shadow. Shape and edge stay with the RIDE tile; Zakończ keeps its own face; night keeps its look. */
 .ride-actions button { min-height:52px; border-radius:var(--av-radius-1rem); border:2px solid var(--av-ivory-fffef9); background:var(--av-btn-a-face);box-shadow:var(--av-btn-a-shadow); }
 .ride-actions button[data-ride="end"] { background:var(--av-ride-end-face); color:var(--av-terra-6f270f); }
-.ride-shell[data-night="true"] .ride-actions button { color:var(--av-ivory-fff5e6);background:var(--av-brown-4e3825);border-color:var(--av-brown-857459);box-shadow:var(--av-shadow-e2); }
-.ride-shell[data-night="true"] .ride-actions button[data-ride="end"] { color:var(--av-sand-ffe0cc);background:var(--av-terra-653224);border-color:var(--av-terra-986953); }
+.ride-shell[data-night="true"] .ride-actions button { color:var(--av-night-action-ink);background:var(--av-night-action-face);border-color:var(--av-night-action-edge);box-shadow:var(--av-shadow-e2); }
+.ride-shell[data-night="true"] .ride-actions button[data-ride="end"] { color:var(--av-night-end-ink);background:var(--av-night-end-face);border-color:var(--av-night-end-edge); }
 .ride-confirm { margin:var(--av-space-p3rem) 0 var(--av-space-p6rem); padding:var(--av-space-p7rem); border:1px solid currentColor; border-radius:var(--av-radius-field); }
 .ride-review .tile { margin:var(--av-space-p5rem) 0; }
 .ride-review .tile p { margin:var(--av-space-p22rem) 0 0 !important; }
@@ -35,5 +35,7 @@
 #dashboard .ride-shell { margin: 0; }
 #dashboard .ride-actions button { font-size:var(--av-fs-clamp-1rem-4p7cqw-1p3rem); color:var(--av-graphite-362514); background:var(--av-btn-a-face);box-shadow:var(--av-btn-a-shadow); min-height:54px; }
 #dashboard .ride-actions button[data-ride="end"] { background:var(--av-ride-end-face); color:var(--av-terra-6f270f); }
-#dashboard .ride-shell[data-night="true"] .ride-actions button { color:var(--av-ivory-fff5e6);background:var(--av-brown-4e3825);border-color:var(--av-brown-857459);box-shadow:0 3px 4px var(--av-shade-55341655); }
-#dashboard .ride-shell[data-night="true"] .ride-actions button[data-ride="end"] { color:var(--av-sand-ffe0cc);background:var(--av-terra-653224);border-color:var(--av-terra-986953); }
+#dashboard .ride-shell[data-night="true"] .ride-actions button { color:var(--av-night-action-ink);background:var(--av-night-action-face);border-color:var(--av-night-action-edge);box-shadow:0 3px 4px var(--av-shade-55341655); }
+#dashboard .ride-shell[data-night="true"] .ride-actions button[data-ride="end"] { color:var(--av-night-end-ink);background:var(--av-night-end-face);border-color:var(--av-night-end-edge); }
+/* DS02-P03 · night focus ring: light steel blue, >= 3:1 against the night page, fills and edges. */
+.ride-shell[data-night="true"] :focus-visible { outline-color:var(--av-night-focus); }

@@ -89,7 +89,16 @@ with sync_playwright() as pw:
         page.get_by_role("button",name="Pauza",exact=True).click()
         expect(page.get_by_text("0,0",exact=False)).to_have_count(0)
         pause = page.get_by_role("button",name="Wznów",exact=True)
-        assert pause.evaluate("(b) => getComputedStyle(b).backgroundColor") == "rgb(78, 56, 37)"
+        # DS02-P03: lighter night action fill, distinct Zakończ, light steel blue keyboard focus.
+        assert pause.evaluate("(b) => getComputedStyle(b).backgroundColor") == "rgb(106, 79, 55)"
+        end = page.get_by_role("button",name="Zakończ",exact=True)
+        assert end.evaluate("(b) => getComputedStyle(b).backgroundColor") == "rgb(101, 50, 36)"
+        pause.evaluate("(b) => b.blur()")
+        for _ in range(40):
+            page.keyboard.press("Tab")
+            if pause.evaluate("(b) => b === document.activeElement"): break
+        assert pause.evaluate("(b) => b.matches(':focus-visible') && getComputedStyle(b).outlineColor") == "rgb(142, 197, 236)"
+        pause.evaluate("(b) => b.blur()")
         if width == 390:
             page.screenshot(path=str(out / "390-ride-offline.png"),full_page=True)
         finish(page)
