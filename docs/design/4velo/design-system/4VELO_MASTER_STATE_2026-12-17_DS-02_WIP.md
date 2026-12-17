@@ -8,9 +8,13 @@
 - **DS-02 OPEN · audyt.** DS02-T01 (audyt statyczny) DONE technicznie: [raport](DS02-T01/README.md). 29/29 par tekstowych PASS kontrastu. Główne ustalenie: brak tokenów (167 wartości kolorów, 22 cienie, 45 rozmiarów fontu, 4 warianty przycisku głównego).
 - Konwencja: DS-02 na gałęzi design/423-first-run, jak DS-00 i DS-01 (issue #423).
 
-## Następny krok
+## Decyzja właściciela · 17.12.2026 14:49 UTC
 
-Decyzja właściciela: kanoniczny przycisk główny (A/B/C/D) i zgoda na DS02-T02 (tokeny CSS, podmiana 1:1 bez zmiany wyglądu, dowód zrzutami). Bez decyzji nie zmieniamy prototypów.
+**DS02-D01:** przycisk główny wariant **A** (R1/Dzisiaj, trójstopniowy gradient, wypukły) jest wzorcem dla wszystkich ekranów PERSONAL i RIDE oraz mostu COMPETE/COOPERATE. Przyjęte z kartą decyzji: dopasowanie RIDE i COMPETE/COOPERATE w DS02-T02. OPERATIONS (wariant D) bez zmian jako desktopowy, do osobnej decyzji.
+
+## W toku
+
+DS02-T02: `e5-10/shared/tokens.css`, podmiana wartości 1:1 (dowód: zrzuty pikselowe identyczne), następnie przycisk A w RIDE i moście (dowód: zrzuty przed/po do oceny właściciela), regresje check.py i CI DS-01.
 
 ## Ograniczenia
 
