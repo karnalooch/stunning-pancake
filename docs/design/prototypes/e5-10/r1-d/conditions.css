@@ -1,4 +1,4 @@
-#registration .document { border: 1px solid var(--av-field-border); padding: 0 .85rem .75rem; border-radius:var(--av-radius-field); background: var(--av-field); }
+#registration .document { border: 1px solid var(--av-field-border); padding: 0 .85rem .75rem; border-radius: var(--av-radius-field); background: var(--av-field); }
 #registration .document:not([open]) { padding-bottom: 0; }
 #registration summary { display: list-item; min-height: 48px; padding: .8rem 0; cursor: pointer; font-weight: bold; }
 #registration summary:focus-visible { outline: 3px solid var(--av-focus); outline-offset: 2px; }
@@ -7,4 +7,4 @@
 #registration .conditions-actions { display: grid; gap: .25rem; margin-top: .75rem; }
 #registration .conditions-actions button { margin-bottom: .35rem; }
 #registration .registration-status:not(:empty) { margin-bottom: .75rem; }
-#registration .conditions-actions button:disabled { color: #5e5550; background: #e9e1d8; border-color: #ede6dd; box-shadow: none; opacity: 1; }
+#registration .conditions-actions button:disabled { color: var(--av-graphite-5e5550); background: var(--av-sand-e9e1d8); border-color: var(--av-sand-ede6dd); box-shadow: none; opacity: 1; }

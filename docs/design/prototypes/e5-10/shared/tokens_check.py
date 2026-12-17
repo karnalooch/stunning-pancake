@@ -1,5 +1,6 @@
-"""DS02-T02 · every var(--av-*) used by an entry page resolves on :root (tokens.css loaded first)."""
+"""DS02-T02 · token tiers are clean and every var(--av-*) used by an entry page resolves (tokens.css loaded first)."""
 import os
+import re
 from functools import partial
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from pathlib import Path
@@ -13,6 +14,31 @@ class Quiet(SimpleHTTPRequestHandler):
 server = ThreadingHTTPServer(("127.0.0.1", 0), partial(Quiet, directory=root))
 Thread(target=server.serve_forever, daemon=True).start()
 base = f"http://127.0.0.1:{server.server_port}/"
+
+# Tier rules: BASE holds raw values only; SEMANTIC and COMPONENT hold no raw colours and
+# SEMANTIC refers to BASE only. Stylesheets outside tokens.css keep no raw hex colours.
+text = (root/"e5-10/shared/tokens.css").read_text(encoding="utf-8")
+tiers = {"BASE": [], "SEMANTIC": [], "COMPONENT": []}
+tier = None
+for line in text.splitlines():
+    head = re.search(r"/\* (BASE|SEMANTIC|COMPONENT)\b", line)
+    if head: tier = head.group(1)
+    for name, value in re.findall(r"(--av-[\w-]+):([^;]+);", line):
+        tiers[tier].append((name, value))
+names = {tier: {n for n, _ in items} for tier, items in tiers.items()}
+HEX = re.compile(r"#[0-9a-fA-F]{3,8}\b")
+assert all(tiers.values()), {k: len(v) for k, v in tiers.items()}
+assert all("var(" not in v for _, v in tiers["BASE"]), "BASE must not reference tokens"
+for tier in ("SEMANTIC", "COMPONENT"):
+    for name, value in tiers[tier]:
+        assert not HEX.search(value), (tier, name, value)
+        refs = set(re.findall(r"var\((--av-[\w-]+)\)", value))
+        allowed = names["BASE"] | (names["SEMANTIC"] if tier == "COMPONENT" else set())
+        assert refs and refs <= allowed, (tier, name, refs - allowed)
+for css in sorted((root).glob("e5-*/**/*.css")):
+    if css.name != "tokens.css":
+        assert not HEX.search(re.sub(r"/\*.*?\*/", "", css.read_text(encoding="utf-8"), flags=re.S)), css
+print("PASS tiers", {k: len(v) for k, v in tiers.items()})
 entries = ["e5-10/index.html", "e5-10/r1/index.html", "e5-10/r1-b/index.html", "e5-10/r1-c/index.html",
            "e5-10/r1-d/index.html", "e5-10/r1-e/index.html", "e5-10/r1-f/index.html", "e5-10/ride-flow/index.html",
            "e5-10/activity-flow/index.html", "e5-operations/index.html", "e5-program-bridge/index.html"]

@@ -1,5 +1,5 @@
 #registration .access-actions { display: grid; gap: .25rem; margin-top: .75rem; }
 #registration .access-actions button { margin-bottom: .35rem; }
 #registration .access-link { text-decoration: underline; text-underline-offset: .2em; }
-#registration .access-link:focus-visible { border-radius:var(--av-radius-field); }
+#registration .access-link:focus-visible { border-radius: var(--av-radius-field); }
 #registration .boundary { outline: none; }

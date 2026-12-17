@@ -1,6 +1,6 @@
 #dashboard .activity-page { margin: 0; padding: 1.15rem 5.5%; }
 #dashboard .activity-page h1 { margin: 0 0 .65rem; }
-#dashboard .activity-page .lead { color: #594635; }
+#dashboard .activity-page .lead { color: var(--av-brown-594635); }
 #dashboard .activity-page .tile { margin: .55rem 0; }
 #dashboard .activity-page .tile button { text-align: left; }
 #dashboard .activity-page .notice { margin: .8rem 0; padding: .7rem; border-left: 3px solid var(--av-label); background: var(--av-bg-top); }

@@ -3,16 +3,16 @@ main:has(#dashboard) { position: relative; }
 #dashboard header { display: flex; align-items: center; justify-content: space-between; padding: 1.15rem 5.5% .75rem; gap: .75rem; }
 #dashboard header .logo { margin: 0; max-width: 59%; }
 #dashboard .demo { color: var(--av-label); font: bold .72rem/1.2 IS,sans-serif; text-transform: uppercase; text-align: right; }
-#dashboard .today-hero { position: relative; min-height: 238px; padding: 20px 5.5%; overflow: hidden; background: linear-gradient(90deg,#fffbf6 8%,#fffaf3f3 27%,#fffaf394 49%,transparent 73%),url(../assets/hero.png) 62% 55%/cover; }
+#dashboard .today-hero { position: relative; min-height: 238px; padding: 20px 5.5%; overflow: hidden; background: linear-gradient(90deg,var(--av-ivory-fffbf6) 8%,var(--av-shade-fffaf3f3) 27%,var(--av-shade-fffaf394) 49%,transparent 73%),url(../assets/hero.png) 62% 55%/cover; }
 #dashboard .today-hero:after { content: ''; pointer-events: none; position: absolute; inset: auto 0 0; height: 24px; background: linear-gradient(transparent,var(--av-bg-bottom)); }
 #dashboard h1 { font-size: clamp(2rem,10cqw,2.7rem); max-width: 7em; }
 #dashboard [tabindex="-1"]:focus-visible { outline: none; }
 #dashboard .today-hero p { margin: .85rem 0 0; max-width: 14ch; }
-#dashboard .rule { width: 47px; height: 4px; background: #ad752f; border-radius: 2px; margin-top: .9rem; }
+#dashboard .rule { width: 47px; height: 4px; background: var(--av-brown-ad752f); border-radius: 2px; margin-top: .9rem; }
 #dashboard .today-body { padding: 0 5.5% .8rem; }
 #dashboard .today-body h2 { font-size: 1.25rem; margin: .55rem 0 .45rem; line-height: 1.15; }
 #dashboard .today-body .primary { margin-top: -1rem; }
-#dashboard .tile { display: block; min-height: 48px; border: 1px solid var(--av-edge-light); border-radius:var(--av-radius-card); background: linear-gradient(var(--av-card-top),var(--av-card-bottom)); box-shadow: var(--av-shadow-e2); line-height: 1.25; padding: .65rem .6rem; }
+#dashboard .tile { display: block; min-height: 48px; border: 1px solid var(--av-edge-light); border-radius: var(--av-radius-card); background: var(--av-card-face); box-shadow: var(--av-shadow-e2); line-height: 1.25; padding: .65rem .6rem; }
 #dashboard .tile span { display: block; font-size: .86rem; font-weight: normal; margin-top: .25rem; }
 #dashboard .pillars { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(4rem,100%),1fr)); gap: .42rem; }
 #dashboard .pillars button { font-size: .72rem; padding: .45rem .15rem; }
@@ -27,6 +27,6 @@ main:has(#dashboard) { position: relative; }
 #dashboard .dash-sub .tile { margin-bottom: 1rem; }
 #dashboard .dash-sub .tile p { margin: .4rem 0 0; }
 #dashboard .today-body h2 { margin-top: .9rem; }
-#dashboard .today-body .primary svg { position: absolute; width: 27px; height: 27px; left: 8%; top: 50%; transform: translateY(-50%); fill: #674723; stroke: #42301c; stroke-width: 1; }
+#dashboard .today-body .primary svg { position: absolute; width: 27px; height: 27px; left: 8%; top: 50%; transform: translateY(-50%); fill: var(--av-brown-674723); stroke: var(--av-graphite-42301c); stroke-width: 1; }
 
 #dashboard{flex:1;display:flex;flex-direction:column}
