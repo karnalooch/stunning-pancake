@@ -8,7 +8,7 @@
 
 ## Od czego zacząć
 
-[DS-00 v0.1 · zasady i PERSONAL Web](design-system/DS-00_v0.1.md) · do decyzji właściciela · [suma SHA-256](design-system/DS-00_v0.1.sha256)
+[DS-00 v0.1 · zasady i PERSONAL Web](design-system/DS-00_v0.1.md) · **zatwierdzone i zamrożone 17.12.2026** · [MASTER STATE DS-00](design-system/4VELO_MASTER_STATE_2026-12-17_DS-00_CLOSED.md) · [suma SHA-256](design-system/DS-00_v0.1.sha256)
 
 | Zadanie | Pliki |
 |---|---|

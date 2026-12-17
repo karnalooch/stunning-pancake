@@ -314,3 +314,6 @@ Wynik · [E5-DS-01](E5-DS-01.md). Lokalny Chromium PASS dla 10 porównań trzech
 Zweryfikować źródła i ograniczenia interfejsów. Zapisać zasady DS, rozdzielić PERSONAL Web od OPERATIONS i administracji, określić odbiór oraz zależność DS-01. Bez zmian w MVP, aplikacji i zatwierdzeniach.
 
 [DS-00 v0.1](../design-system/DS-00_v0.1.md) · projekt do decyzji. 12 zasad i 6 scenariuszy przyszłego odbioru PERSONAL Web. Sprawdzono numerację, lokalne odnośniki i sumy źródeł 07D. Bez testów portalu i zmian w kodzie. Po decyzji właściciela zachować zatwierdzone bajty i przygotować checkpoint przed rewalidacją DS-01.
+
+### 2026-12-17 · DS-00 v0.1 · CLOSED
+Właściciel zatwierdził 12/12 zasad, 6/6 scenariuszy PERSONAL Web i kierunek DS-00–12 bez uwag. [MASTER STATE z pełnym załącznikiem](../design-system/4VELO_MASTER_STATE_2026-12-17_DS-00_CLOSED.md). Zachowano ALPINE IVORY, wcześniejsze decyzje i ograniczenia. PERSONAL Web opcjonalny, MVP bez zmian. Formalnej rewalidacji DS-01 nie rozpoczęto.
