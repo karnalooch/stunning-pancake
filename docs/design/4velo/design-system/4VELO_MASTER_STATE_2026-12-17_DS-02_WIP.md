@@ -12,9 +12,19 @@
 
 **DS02-D01:** przycisk główny wariant **A** (R1/Dzisiaj, trójstopniowy gradient, wypukły) jest wzorcem dla wszystkich ekranów PERSONAL i RIDE oraz mostu COMPETE/COOPERATE. Przyjęte z kartą decyzji: dopasowanie RIDE i COMPETE/COOPERATE w DS02-T02. OPERATIONS (wariant D) bez zmian jako desktopowy, do osobnej decyzji.
 
-## W toku
+## Polecenie właściciela · 17.12.2026 15:00 UTC
 
-DS02-T02: `e5-10/shared/tokens.css`, podmiana wartości 1:1 (dowód: zrzuty pikselowe identyczne), następnie przycisk A w RIDE i moście (dowód: zrzuty przed/po do oceny właściciela), regresje check.py i CI DS-01.
+DS02-T02 to tokenizacja 1:1 bez zmian wizualnych, z zachowaniem celowych różnic, bez redukcji kolorów, cieni i typografii. Tokeny bazowe, semantyczne i komponentowe rozdzielone. Regresja pikselowa przed/po oraz testy Chromium i Firefox.
+
+## DS02-T02 · sprawdzone technicznie
+
+- [Raport](DS02-T02/README.md). Kod a78c762 (warstwy), wcześniej c1b7fe6 (wspólny plik). BASE 142, SEMANTIC 23, COMPONENT 19.
+- 1:1: rozwinięcie tokenów 11/11 arkuszy identyczne z 9313a59, 16/16 zrzutów i 72/72 obrazów DS01 identycznych pikselowo, regresje Chromium exit 0. CI dla c1b7fe6 [SUCCESS](https://github.com/karnalooch/stunning-pancake/actions/runs/50082064464), z Firefoksem i zoomem.
+- DS02-P01 (przycisk A w RIDE i moście) [odłożony jako propozycja](DS02-T02/proposal-button-A/README.md), niewdrożony.
+
+## Następny krok
+
+Potwierdzić CI dla a78c762. Potem DS02-T03: tokeny typografii, odstępów i promieni, ta sama metoda 1:1. Wdrożenie DS02-P01 wyłącznie po potwierdzeniu właściciela.
 
 ## Ograniczenia
 
