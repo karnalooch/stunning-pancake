@@ -1,0 +1,36 @@
+/* DS02-T02 · ALPINE IVORY tokens. Values copied 1:1 from the prototypes (DS02-T01 audit).
+   Changing a value here changes every screen that uses it: re-run screenshots and check.py. */
+:root{
+  /* Surfaces */
+  --av-bg-top:#fffaf4;
+  --av-bg-bottom:#f7ecdd;
+  --av-card-top:#fffdf8;
+  --av-card-bottom:#f1e2ce;
+  --av-field:#fffdfa;
+  --av-edge-light:#fffdf9;
+  /* Text */
+  --av-ink:#171d21;
+  --av-ink-button:#28221c;
+  --av-label:#854811;
+  --av-error:#8e2921;
+  /* Lines and controls */
+  --av-line:#d5c2ab;
+  --av-line-ops:#d5c6b5;
+  --av-field-border:#876e55;
+  --av-check:#784718;
+  --av-focus:#073e61;
+  /* Four pillars (text-safe accents, darker than the PNG bars) */
+  --av-compete:#194d73;
+  --av-cooperate:#456127;
+  --av-explore:#80501e;
+  --av-progress:#8d3e2f;
+  /* Elevation */
+  --av-shadow-e2:0 2px 3px #55341655;
+  --av-shadow-frame:0 12px 36px #43331f29;
+  /* Radii */
+  --av-radius-field:12px;
+  --av-radius-card:18px;
+  /* Primary button A (DS02-D01) */
+  --av-btn-a-face:linear-gradient(#fff9ee,#edd8bd 47%,#d1af84);
+  --av-btn-a-shadow:inset 0 2px 3px #fff9,inset 0 -3px 4px #b2834b50,0 2px 1px #b98550,0 6px 7px #54371744;
+}

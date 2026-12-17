@@ -12,13 +12,13 @@
   gap:var(--nav-gap);container-type:inline-size;
 }
 .rail,.dash-nav>button{
-  border:1px solid #fffdf9;border-radius:1.25rem;
+  border:1px solid var(--av-edge-light);border-radius:1.25rem;
   background:linear-gradient(#fffaf3,#e9daca);
   box-shadow:0 4px 3px #5534164d;
 }
 .rail{display:grid;grid-template-columns:minmax(48px,1fr) 1.22fr minmax(48px,1fr) 1.26fr minmax(48px,1fr);flex:1;min-width:0;padding:2px}
 :is(.athlete,#dashboard) .dash-nav button{
-  font-family:IS,sans-serif;color:#28221c;position:relative;width:auto;cursor:pointer;overflow-wrap:anywhere;
+  font-family:IS,sans-serif;color:var(--av-ink-button);position:relative;width:auto;cursor:pointer;overflow-wrap:anywhere;
   display:flex;flex-direction:column;justify-content:center;align-items:center;
   gap:.17rem;border:0;border-radius:.8rem;background:none;box-shadow:none;
   padding:.25rem 0;font-size:clamp(.6rem,3cqi,.78rem);font-weight:400;
