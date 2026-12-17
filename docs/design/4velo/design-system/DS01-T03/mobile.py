@@ -34,6 +34,6 @@ function show(){
  window.onhashchange=()=>location.reload()
 }
 window.onhashchange=show
-show()
+window.addEventListener('load',show,{once:true})
 </script></html>"""
 Path('4VELO_DS01.html').write_text(page.replace('SOURCES',js([bundle('e5-10/r1-f/index.html'),bundle('e5-program-bridge/index.html')])).replace('ASSETS',js(assets)))

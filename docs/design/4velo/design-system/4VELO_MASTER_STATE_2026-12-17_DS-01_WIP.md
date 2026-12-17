@@ -27,3 +27,12 @@ Aktualizacja po 50c8c93. Naprawiono łamanie etykiet w prototypie i dodano regre
 ## DS01-T03 · 17.12.2026 · test mobilny gotowy
 
 CI [#3](https://github.com/karnalooch/stunning-pancake/actions/runs/50056237125) na 3113dc5fde6d13f7843f7c6f6d969350fccd5d11 SUCCESS 6/6, w tym rzeczywisty zoom Chromium. [Dowody i instrukcja](DS01-T03/README.md). Pakiet offline w Bibliotece 4VELO. Następny krok to próba właściciela na Redmi i odbiór wizualny. Bez zmian produktu. Wszystkie wcześniejsze ograniczenia pozostają. DS-01 OPEN, DS-02 ON HOLD.
+
+## 17.12.2026 · DS01-T03 · Redmi — odbiór częściowy techniczny, bez akceptacji właściciela
+
+Dwa zrzuty użytkownika z Redmi Note 13 potwierdzają wyświetlenie Dzisiaj w pionie, sześć czytelnych etykiet nawigacji i cztery nazwy kart na tym ekranie. Właściciel zmieniał zoom. Nie znamy dokładnych skal ani pozycji przewinięcia. Nie przypisujemy im przyczyny ucięcia nagłówka. Brak potwierdzenia gestów, ergonomii, TalkBack i pracy w terenie.
+
+Przy bezpośrednim wejściu z #0 skrypt uruchamiał się podczas parsowania menu. Przy 390 px pozostawało 343,22 px. Po przeniesieniu uruchomienia do load sprawdzono odświeżenie w pięciu rozmiarach (redmi.py, redmi.json). Limit main 454 px pozostaje celowy w prototypie. Przy 510 px zmierzono marginesy 28 px. Elastyczna przestrzeń przed belką zmienia się z wysokością. Bez zmiany stylów. Lokalna regresja 18/18, trzy zrzuty identyczne. Prywatny podgląd https://velo-ds01-alpine-423.plaidhill3.chatgpt.site · źródło 20e58d95b98c6dec5ecdbe4d9ca88961d60d6a6d. Stary 4VELO_QR.png w archiwum prowadzi do wersji offline, używać adresu prywatnego. CI #3 dotyczy poprzedniej rewizji, brak nowego przebiegu dla pakietu.
+
+Motion & Haptics — propozycja do późniejszego rozpatrzenia, poza bieżącym zakresem. Uwzględnić ograniczenie ruchu, opcjonalne wibracje, sygnały alternatywne i oszczędność energii podczas jazdy. Bez zmian MVP. DS-01 OPEN, DS-02 ON HOLD. Kolejny krok to próba Mapy i powrotu przez właściciela oraz ocena rozmieszczenia na Redmi. Wszystkie wcześniejsze blokady pozostają.
+
