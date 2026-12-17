@@ -42,3 +42,8 @@
   :is(.athlete,#dashboard) .dash-nav button{font-size:.72rem}
   :is(.athlete,#dashboard) .dash-nav>button{flex-basis:22%}
 }
+/* Give the two longer labels their intrinsic width when text is enlarged. */
+@container (width < 12rem){
+  .rail{grid-template-columns:minmax(0,1fr) minmax(max-content,1fr)}
+  :is(.athlete,#dashboard) .rail button:nth-child(even){padding-inline:.2rem}
+}

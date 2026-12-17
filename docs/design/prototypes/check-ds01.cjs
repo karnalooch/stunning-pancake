@@ -29,6 +29,12 @@ for(const width of [320,360,390,430,454,844])for(const scale of [100,200]){
  assert.deepEqual(await nav.locator('button').allInnerTexts(),['Dzisiaj','Aktywności','Filary','Organizacje','Konto','Mapa'])
  assert.equal(await nav.locator('[aria-current="page"]').innerText(),'Filary')
  assert.ok(await nav.locator('button').evaluateAll(bs=>bs.every(b=>getComputedStyle(b).fontFamily.split(',')[0]==='IS')))
+ const lines=await nav.locator('button').evaluateAll(bs=>bs.map(b=>{
+   const range=document.createRange()
+   range.selectNodeContents(b.lastChild)
+   return range.getClientRects().length
+ }))
+ record({width,scale,i,lines})
  const dims=await nav.evaluate(n=>[n.scrollWidth<=n.clientWidth, ...Array.from(n.querySelectorAll('button'),b=>[b.getBoundingClientRect().width,b.getBoundingClientRect().height,b.scrollWidth<=b.clientWidth && b.scrollHeight<=b.clientHeight])])
  record({width,scale,i,buttons:dims,natural:await nav.evaluate(n=>{const r=n.getBoundingClientRect();return {left:r.left,right:r.right,width:r.width,viewport:innerWidth}})})
  await nav.screenshot({path:`natural-${engine}-${width}-${scale}-${i}.png`,timeout:60000})
@@ -73,7 +79,7 @@ for(const scale of [100,200])for(const [i,p] of pages.entries()){
  record({i,scale,name,focus,next})
  if(name==='Mapa')console.log(i,focus,next)
  }}
-const issues=log.filter(x=>x.dims&&(!x.equal||!x.dims[0]||x.dims.slice(1).some(([w,h,f])=>w<48||h<48||!f))||x.natural&&(x.natural.left<0||x.natural.right>x.natural.viewport+1))
+const issues=log.filter(x=>x.lines&&x.lines.some(n=>n!==1)||x.dims&&(!x.equal||!x.dims[0]||x.dims.slice(1).some(([w,h,f])=>w<48||h<48||!f))||x.natural&&(x.natural.left<0||x.natural.right>x.natural.viewport+1))
 assert.equal(log.filter(x=>x.dims).length,36)
 assert.equal(log.filter(x=>x.name&&x.focus&&x.next).length,48)
 assert.equal(log.filter(x=>x.returned).length,6)
