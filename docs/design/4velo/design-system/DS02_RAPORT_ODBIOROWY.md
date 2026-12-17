@@ -58,7 +58,7 @@ W `e5-10/demo.js` nakładka „zasięg kciuka” rysowała na canvas 4 literały
 
 ## Kontrole wykonane przy każdej transzy
 
-Zrzuty pikselowe Chromium, 9 × `tests/check.py` (od zamknięcia 10, z R1), `shared/check.py` (nawigacja 320–454 px, 100/200%), `tokens_check.py` i harness DS01 Chromium wykonane lokalnie z exit 0. W CI dodatkowo Firefox i rzeczywisty zoom Chromium. Wszystkie przebiegi SUCCESS.
+Zrzuty pikselowe Chromium, 9 × `tests/check.py` (od zamknięcia 10, z R1), `shared/check.py` (nawigacja 320–454 px, 100/200%), `tokens_check.py` i harness DS01 Chromium wykonane lokalnie z exit 0. W CI dodatkowo Firefox i rzeczywisty zoom Chromium. Od 2026-12-17 workflow `4velo-ds01.yml` uruchamia też `ride-flow/tests/check.py`, `DS02-P03/scripts/night.py` (kod wyjścia ≠ 0 przy naruszeniach nocnych) oraz audyt fokusu i Tab (`e5-10/shared/focus_tab_check.cjs`, Chromium i Firefox); wyniki w `evidence/exits`. Wszystkie przebiegi SUCCESS.
 
 ## Rejestr ograniczeń
 
@@ -79,6 +79,12 @@ Zrzuty pikselowe Chromium, 9 × `tests/check.py` (od zamknięcia 10, z R1), `sha
 | L13 | Brak testów na urządzeniu, TalkBack, w słońcu i w rękawiczkach | DS-08, DS-09, DS-10 | otwarte |
 | L14 | Prywatny hosting i Biblioteka 4VELO pokazują stan sprzed DS-02 | ChatGPT (D05) | przekazane |
 | L15 | Komponenty (pola, karty, kontrolki) nadal mają warianty lokalne. Tokeny są 1:1, bez unifikacji | DS-03 | otwarte |
+| L16 | Brak nagłówka CSP (`<meta http-equiv="Content-Security-Policy">`) w `docs/design/prototypes/e5-10/index.html` i `e5-10/r1/index.html`. Ryzyko niskie: strony statyczne, bez sieci i bez danych. Pozostałe `index.html` prototypów mają CSP. Decyzja Adama 2026-12-17 | DS-08 | otwarte, ryzyko niskie |
+| L17 | Metadane C2PA (chunk `caBX`) w 3 PNG: `docs/design/prototypes/e5-10/assets/medal.png`, `docs/design/4velo/history/4VELO/prototype/assets/medal.png`, `docs/design/4velo/history/source/Zrodla/4VELO_ALPINE_IVORY_FROZEN_REFERENCE.png`. To podpisany znacznik pochodzenia obrazu; nie wykryto danych osobowych. Zachowane decyzją Adama 2026-12-17, PNG nie są modyfikowane | — | zachowane decyzją |
+
+## Przyszłe prace · audyt bezpieczeństwa projektu 4VELO
+
+Gitleaks (sekrety w historii i drzewie), Trivy (zależności i obrazy) oraz CodeQL (analiza statyczna) zaplanowane do przyszłego audytu bezpieczeństwa całego projektu 4VELO (decyzja Adama 2026-12-17). Nie zostały uruchomione w DS-02; dotychczasowy skan sekretów w DS-02 był regexem na dodanych liniach (`DS02_AUDYT_ODBIOROWY_NIEZALEZNY.md`, sekcja Bezpieczeństwo).
 
 Zachowane bez zmian: DS-00 i DS-01 CLOSED, SOURCE VERIFICATION INCOMPLETE, GAP-05F-12, BL-06 i pozostałe bramki. Motion & Haptics wyłącznie jako propozycje (DS-07).
 
