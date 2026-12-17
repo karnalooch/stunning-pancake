@@ -1,0 +1,33 @@
+node 0
+e5-10-shared-check.py 0
+e5-10-r1-f-tests-check.py 0
+e5-program-bridge-tests-check.py 0
+PASS 320px · F-01–F-05, bez POST i uruchomienia zapisu
+PASS 360px · F-01–F-05, bez POST i uruchomienia zapisu
+PASS 390px · F-01–F-05, bez POST i uruchomienia zapisu
+PASS 430px · F-01–F-05, bez POST i uruchomienia zapisu
+PASS 454px · F-01–F-05, bez POST i uruchomienia zapisu
+PASS 320 100
+PASS 320 200
+PASS 360 100
+PASS 360 200
+PASS 390 100
+PASS 390 200
+PASS 430 100
+PASS 430 200
+PASS 454 100
+PASS 454 200
+PASS COOPERATE 320
+PASS COOPERATE 360
+PASS COOPERATE 390
+PASS COOPERATE 430
+PASS COOPERATE 454
+PASS COMPETE 320
+PASS COMPETE 360
+PASS COMPETE 390
+PASS COMPETE 430
+PASS COMPETE 454
+PASS 320px · J1–J6, dwa wejścia, prawa/wersja/wynik, bez POST
+PASS 390px · J1–J6, dwa wejścia, prawa/wersja/wynik, bez POST
+PASS 960px · J1–J6, dwa wejścia, prawa/wersja/wynik, bez POST
+PASS 1280px · J1–J6, dwa wejścia, prawa/wersja/wynik, bez POST
