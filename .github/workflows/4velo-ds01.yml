@@ -1,0 +1,68 @@
+name: 4VELO DS-01
+on:
+  push:
+    branches: [design/423-first-run]
+    paths:
+      - '.github/workflows/4velo-ds01.yml'
+      - 'docs/design/prototypes/check-ds01.cjs'
+      - 'docs/design/prototypes/e5-10/**'
+      - 'docs/design/prototypes/e5-program-bridge/**'
+      - 'docs/design/prototypes/e5-operations/ops.css'
+permissions:
+  contents: read
+concurrency:
+  group: ds01-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  navigation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          sparse-checkout: docs/design/prototypes
+      - name: Prepare isolated Playwright
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install playwright==1.62.0
+          "$RUNNER_TEMP/venv/bin/python" -m playwright install --with-deps chromium firefox
+          npm install --prefix "$RUNNER_TEMP/ds" --no-audit --no-fund --ignore-scripts playwright-core@1.62.0
+      - name: Test both engines and all three existing suites
+        working-directory: docs/design/prototypes
+        run: |
+          export NODE_PATH="$RUNNER_TEMP/ds/node_modules"
+          export PATH="$RUNNER_TEMP/venv/bin:$PATH"
+          mkdir -p evidence
+          git rev-parse HEAD > evidence/source.txt
+          test "$(cat evidence/source.txt)" = "$GITHUB_SHA"
+          node --check check-ds01.cjs
+          failed=0
+          check() {
+            local label=$1
+            shift
+            local code=0
+            timeout 120 "$@" > "evidence/$label.log" 2>&1 || code=$?
+            echo "$label $code" | tee -a evidence/exits
+            if [ "$code" != 0 ]; then
+              tail -c 2000 "evidence/$label.log"
+              failed=1
+            fi
+          }
+          check chromium node check-ds01.cjs chromium
+          check firefox node check-ds01.cjs firefox
+          check shared python e5-10/shared/check.py
+          check r1-f python e5-10/r1-f/tests/check.py
+          check bridge python e5-program-bridge/tests/check.py
+          exit "$failed"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: ds01-${{ github.sha }}
+          retention-days: 7
+          if-no-files-found: error
+          path: |
+            docs/design/prototypes/evidence/
+            docs/design/prototypes/results-*.json
+            docs/design/prototypes/normalized-*.png
+            docs/design/prototypes/natural-*.png
