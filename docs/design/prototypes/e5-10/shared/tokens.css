@@ -357,12 +357,10 @@
   /* Tile / card */ --av-card-face:linear-gradient(var(--av-card-top),var(--av-card-bottom));
   /* R1 secondary button */ --av-btn-secondary-face:linear-gradient(var(--av-ivory-fffefa),var(--av-sand-f8ebd9));
   /* R1 secondary button */ --av-btn-secondary-shadow:0 2px 1px var(--av-ochre-b69770),0 4px 6px var(--av-shade-54371733);
-  /* RIDE action, day */ --av-ride-action-face:linear-gradient(var(--av-ivory-fff9ee),var(--av-ochre-d4b68f));
   /* RIDE end, day */ --av-ride-end-face:linear-gradient(var(--av-ivory-fff9f3),var(--av-sand-e5b496));
   /* OPERATIONS primary button */ --av-ops-btn-primary-face:linear-gradient(var(--av-ivory-fff9ee),var(--av-sand-e6cca7));
   /* OPERATIONS primary button */ --av-ops-btn-primary-shadow:0 2px 3px var(--av-shade-55341632);
   /* OPERATIONS card */ --av-ops-card-shadow:0 3px 4px var(--av-shade-563c2814);
-  /* Bridge COMPETE/COOPERATE primary button */ --av-bridge-btn-primary-face:linear-gradient(var(--av-ivory-fff6e6),var(--av-ochre-d6b389));
   /* Navigation rail */ --av-nav-rail-face:linear-gradient(var(--av-ivory-fffaf3),var(--av-sand-e9daca));
   /* Navigation rail */ --av-nav-rail-shadow:0 4px 3px var(--av-shade-5534164d);
   /* Navigation selected item */ --av-nav-selected-face:linear-gradient(var(--av-sand-f9e7c4),var(--av-ochre-bd996a));

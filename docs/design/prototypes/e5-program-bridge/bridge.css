@@ -58,7 +58,9 @@ button:focus-visible,select:focus-visible{outline:3px solid var(--av-focus);outl
 .board .mine{background:var(--av-sand-dcebf5);color:var(--av-blue-164465);border-radius:var(--av-radius-p65rem);font-weight:bold;border-color:var(--av-sand-bad1df)}
 .athlete .group{gap:var(--av-space-p65rem);margin-top:var(--av-space-1rem)}
 .athlete button{border-radius:var(--av-radius-30px)}
-.athlete button.primary{background:var(--av-bridge-btn-primary-face);box-shadow:inset 0 1px 3px white,0 3px 5px var(--av-shade-55341655)}
+/* DS02-P01 · primary button A (DS02-D01), including its pressed state from R1. */
+.athlete button.primary{background:var(--av-btn-a-face);box-shadow:var(--av-btn-a-shadow);border-width:2px;border-radius:var(--av-btn-a-radius)}
+.athlete button.primary:active{filter:brightness(.91)}
 .athlete button.link,.bridge-back button{background:none;box-shadow:none;border:0;text-decoration:underline}
 .coop .race:after{background-position:73% 40%}
 .coop .eyebrow,.coop .qualify,.coop .done{color:var(--av-olive-4d622c)}
