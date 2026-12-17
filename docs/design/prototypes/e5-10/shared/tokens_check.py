@@ -52,6 +52,12 @@ for where, body in blocks:
         if PROPS.match(prop):
             raw = re.sub(r"var\(--av-[\w-]+\)", "", value)
             assert not LEN.search(raw) and "IS" not in raw, (where, prop, value)
+# DS02 closure: scripts take colours from tokens too (no hex or named canvas colours).
+for js in sorted(root.glob("e5-*/**/*.js")):
+    if "tests" in js.parts: continue
+    code = js.read_text(encoding="utf-8")
+    assert not HEX.search(code), (js, HEX.search(code).group())
+    assert not re.search(r"(fill|stroke)Style\s*=\s*['\"]", code), js
 print("PASS tiers", {k: len(v) for k, v in tiers.items()})
 entries = ["e5-10/index.html", "e5-10/r1/index.html", "e5-10/r1-b/index.html", "e5-10/r1-c/index.html",
            "e5-10/r1-d/index.html", "e5-10/r1-e/index.html", "e5-10/r1-f/index.html", "e5-10/ride-flow/index.html",

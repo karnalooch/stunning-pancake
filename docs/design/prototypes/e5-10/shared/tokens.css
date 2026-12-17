@@ -147,6 +147,11 @@
   /* BASE · sizes */
   --av-size-12px:12px;
   --av-size-18px:18px;
+  /* BASE · colours (thumb-reach overlay canvas in demo.js, DS02 closure) */
+  --av-graphite-233b30:#233b30;
+  --av-olive-234d41:#234d41;
+  --av-olive-197456:#197456;
+  --av-shade-fffcf67a:#fffcf67a;
   /* BASE · colours (night RIDE, DS02-P03) */
   --av-blue-8ec5ec:#8ec5ec;
   --av-brown-6a4f37:#6a4f37;
@@ -382,6 +387,12 @@
   /* Navigation selected item */ --av-nav-selected-shadow:inset 0 1px 1px var(--av-ivory-fff9e6),0 1px 1px var(--av-shade-83552844);
   /* Navigation Map */ --av-nav-map-face:linear-gradient(var(--av-sand-ffeac6),var(--av-ochre-d69d54));
   /* Navigation Map */ --av-nav-map-shadow:0 3px 0 var(--av-brown-976431),0 5px 3px var(--av-shade-55341640);
+  /* COMPONENT · thumb-reach overlay (canvas, read at runtime by demo.js) */
+  --av-reach-veil:var(--av-shade-fffcf67a);
+  --av-reach-banner:var(--av-graphite-233b30);
+  --av-reach-ink:var(--av-ivory-fff);
+  --av-reach-step:var(--av-olive-234d41);
+  --av-reach-trail:var(--av-olive-197456);
   /* COMPONENT · typography and shape */
   /* Primary button A shape */ --av-btn-a-radius:var(--av-radius-48px);
   /* Navigation label */ --av-nav-label-size:var(--av-fs-clamp-p6rem-3cqi-p78rem);

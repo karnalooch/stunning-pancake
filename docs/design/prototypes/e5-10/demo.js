@@ -197,6 +197,8 @@ nav.onpointerup=e=>{
 }
 nav.onpointercancel=nav.onlostpointercapture=stopScrub
 window.addEventListener('blur',stopScrub)
+// DS02: canvas colours come from tokens.css (COMPONENT · thumb-reach overlay).
+const avToken=name=>getComputedStyle(document.documentElement).getPropertyValue(name).trim()
 function traceMode(on){
  tracing=on;stopScrub();painting=null;nav.inert=area.inert=on||!$('#intro').hidden
  trail.hidden=!on;trail.width=w;trail.height=vh
@@ -204,18 +206,18 @@ function traceMode(on){
  trace.textContent=on?'Zakończ i usuń ślad':'Sprawdź zasięg kciuka'
  $('#reach').textContent=on?'Narysuj łuk bez zmiany chwytu. Przyciski są wyłączone. Kreski poniżej pokazują kroki wyboru.':'Na postoju zakreśl kciukiem wygodny obszar. Po próbie ślad znika.'
  if(!on)return
- ctx.fillStyle='#fffcf67a';ctx.fillRect(0,0,w,bottomY)
- ctx.fillStyle='#233b30';ctx.beginPath();ctx.roundRect(16,54,w-32,54,15);ctx.fill()
- ctx.fillStyle='white';ctx.textAlign='center';ctx.font='bold 15px IS';ctx.fillText('Przesuń kciuk bez zmiany chwytu',w/2,77);ctx.font='13px IS';ctx.fillText('Ślad pozostanie tylko na tej planszy',w/2,95)
+ ctx.fillStyle=avToken('--av-reach-veil');ctx.fillRect(0,0,w,bottomY)
+ ctx.fillStyle=avToken('--av-reach-banner');ctx.beginPath();ctx.roundRect(16,54,w-32,54,15);ctx.fill()
+ ctx.fillStyle=avToken('--av-reach-ink');ctx.textAlign='center';ctx.font='bold 15px IS';ctx.fillText('Przesuń kciuk bez zmiany chwytu',w/2,77);ctx.font='13px IS';ctx.fillText('Ślad pozostanie tylko na tej planszy',w/2,95)
  let start=hand==='left'?c.xs[0]+shift()+c.ws[0]/2:c.xs[4]+c.ws[4]/2
  for(let i=0;i<5;i++){
  let X=hand==='both'?c.xs[i]+c.ws[i]/2:start+(hand==='left'?1:-1)*30*i
  if(quick())X=(hand==='left'?6+c.M/2:c.X+c.M/2)+(hand==='left'?1:-1)*20*(i+1)
- ctx.fillStyle='#234d41';ctx.beginPath();ctx.arc(X,bottomY-10,9,0,Math.PI*2);ctx.fill();ctx.fillStyle='white';ctx.font='bold 11px IS';ctx.fillText(i+1,X,bottomY-6)
+ ctx.fillStyle=avToken('--av-reach-step');ctx.beginPath();ctx.arc(X,bottomY-10,9,0,Math.PI*2);ctx.fill();ctx.fillStyle=avToken('--av-reach-ink');ctx.font='bold 11px IS';ctx.fillText(i+1,X,bottomY-6)
  }
 }
 trace.onclick=()=>traceMode(!tracing)
-trail.onpointerdown=e=>{if(e.isPrimary){painting=e.pointerId;trail.setPointerCapture(painting);ctx.beginPath();ctx.moveTo(e.offsetX,e.offsetY);ctx.lineCap='round';ctx.lineWidth=15;ctx.strokeStyle='#197456'}}
+trail.onpointerdown=e=>{if(e.isPrimary){painting=e.pointerId;trail.setPointerCapture(painting);ctx.beginPath();ctx.moveTo(e.offsetX,e.offsetY);ctx.lineCap='round';ctx.lineWidth=15;ctx.strokeStyle=avToken('--av-reach-trail')}}
 trail.onpointermove=e=>{if(painting===e.pointerId){ctx.lineTo(e.offsetX,e.offsetY);ctx.stroke()}}
 trail.onpointerup=trail.onpointercancel=()=>painting=null
 size.onchange=()=>{traceMode(false);setup();if(!$('#intro').hidden)show(step,false)}
