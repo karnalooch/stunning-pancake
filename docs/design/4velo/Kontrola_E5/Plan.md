@@ -309,3 +309,8 @@ Wynik · Chromium PASS 320/360/390/430/454 px, sześć pozycji i aktywna zakład
 DS-07E-16, E5.10 i R1 F. Inwentaryzacja w prototypach i mobile. Wspólna belka PERSONAL dla Dzisiaj oraz próbek filarów. Porównać render, tekst 200%, fokus i przejścia. Bez modyfikacji aplikacji, CI, formalnego zamrożenia i rozpoczęcia EXPLORE.
 
 Wynik · [E5-DS-01](E5-DS-01.md). Lokalny Chromium PASS dla 10 porównań trzech widoków, F-01–F-05, COMPETE, COOPERATE i J1–J6. Pola 46 × 48 px poprawione do minimum 48 × 48 px na badanych szerokościach. Odbiór właściciela, migracja mobile i automatyzacja w CI pozostają otwarte.
+
+### 2026-12-17 · E5-DS-00 · plan
+Zweryfikować źródła i ograniczenia interfejsów. Zapisać zasady DS, rozdzielić PERSONAL Web od OPERATIONS i administracji, określić odbiór oraz zależność DS-01. Bez zmian w MVP, aplikacji i zatwierdzeniach.
+
+[DS-00 v0.1](../design-system/DS-00_v0.1.md) · projekt do decyzji. 12 zasad i 6 scenariuszy przyszłego odbioru PERSONAL Web. Sprawdzono numerację, lokalne odnośniki i sumy źródeł 07D. Bez testów portalu i zmian w kodzie. Po decyzji właściciela zachować zatwierdzone bajty i przygotować checkpoint przed rewalidacją DS-01.

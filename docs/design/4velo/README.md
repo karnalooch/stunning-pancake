@@ -8,6 +8,8 @@
 
 ## Od czego zacząć
 
+[DS-00 v0.1 · zasady i PERSONAL Web](design-system/DS-00_v0.1.md) · do decyzji właściciela · [suma SHA-256](design-system/DS-00_v0.1.sha256)
+
 | Zadanie | Pliki |
 |---|---|
 | Przeczytaj zatwierdzoną definicję produktu | [Oryginał MASTER STATE v2.19 i pełna specyfikacja 07D](sources/product-definition/) |
