@@ -64,6 +64,7 @@ scripts/.railway-load-test-*
 *.log
 infrastructure/traccar/logs/*
 infrastructure/simulators/*.log
+!docs/design/4velo/design-system/DS02-EVIDENCE/**/*.log
 simulator_output.log
 
 # 💻 IDEs & Editor

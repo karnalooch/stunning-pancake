@@ -1,0 +1,12 @@
+PASS tiers {'BASE': 306, 'SEMANTIC': 28, 'COMPONENT': 21}
+PASS e5-10/index.html 154 tokens
+PASS e5-10/r1/index.html 107 tokens
+PASS e5-10/r1-b/index.html 119 tokens
+PASS e5-10/r1-c/index.html 120 tokens
+PASS e5-10/r1-d/index.html 126 tokens
+PASS e5-10/r1-e/index.html 126 tokens
+PASS e5-10/r1-f/index.html 171 tokens
+PASS e5-10/ride-flow/index.html 193 tokens
+PASS e5-10/activity-flow/index.html 196 tokens
+PASS e5-operations/index.html 123 tokens
+PASS e5-program-bridge/index.html 185 tokens
