@@ -11,3 +11,11 @@ Sześć aktywacji Mapy w trzech kontekstach kierowało na H1 Mapa. Tab prowadzi�
 
 ## Checkpoint DS01-T02 — harness WIP
 Branch design/423-first-run; #423. Harness commits 49f0ca1bf9c8710b98b95078eddc80e981ae0a58 and 7aff2ce9c0a3bd7eaf42172e0c436de5ec43ed9f. Remote file readback verified. Static second pass: launch failure capture, incremental focus evidence, engine/context-specific natural and normalized screenshots, exact outline assertion. No production changes. Runtime and syntax execution NOT RUN; project font identity verification, actual return activation, browser zoom, and independent review remain open. Root font scaling is not browser zoom. CI not checked. Library copy pending. DS01-T01 DONE; DS01-T02 WIP; DS-02 ON HOLD. Next: execute harness and three existing check.py scripts, resolve technical failures, retain evidence; owner acceptance required before DS-02.
+
+## Aktualny checkpoint · 17.12.2026 · po CI #1
+
+Ten wpis aktualizuje wcześniejsze statusy WIP oraz NOT RUN. DS-00 CLOSED, DS01-T01 DONE, DS01-T02 DONE w zakresie automatycznym. DS-01 OPEN / OWNER REVIEW. DS-02 ON HOLD. Zachować SOURCE VERIFICATION INCOMPLETE, GAP-05F-12, BL-06 i pozostałe bramki. Bez nowego PR, merge, migracji, wdrożenia i rozszerzenia MVP.
+
+Na design/423-first-run, #423, wykonano lokalnie oba silniki i 3 regresje. CI [50053115618](https://github.com/karnalooch/stunning-pancake/actions/runs/50053115618) SUCCESS 5/5 dla 5f834b72c47cf279528831d92870eceffa621d2f. Artefakt 17114114956 dostępny do 24.12.2026 według API. [Raport i ograniczenia](DS01-T02/README.md) w 711c715ae718148270430b6b4bc73005d4a9ab49. Weryfikacja PNG i JSON oraz osobny test zoomu Firefox zaliczone lokalnie. Późniejsze dowody nie zmieniają prototypu. Bez ponawiania zweryfikowanych testów na tych samych źródłach.
+
+Następny krok to ocena właściciela na podstawie naturalnych zrzutów, zwłaszcza podziału słów przy 320 px i tekście 200%, proporcji, kontrastu, oddzielnej Mapy oraz przewijania. Pozostają próby na urządzeniach, kliknięcie przy zoomie Firefox i zoom strony Chromium. Nie zamykać DS-01 bez odbioru. Kopia w /4VELO, pakiet 4VELO_DS01_T02_2026-12-17.zip.
