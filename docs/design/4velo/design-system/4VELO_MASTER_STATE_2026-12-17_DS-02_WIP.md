@@ -48,6 +48,10 @@ Tryb nocny RIDE: teksty ≥ 8,25:1, krawędź przycisków 3,21–3,33:1, wypełn
 
 **DS-02 OPEN · OWNER REVIEW.** DS-03 nie rozpoczynać przed odbiorem DS-02.
 
+## Decyzja właściciela · 17.12.2026 16:19 UTC
+
+**DS02-D04:** tryb nocny RIDE, wariant D: fokus #8ec5ec, wypełnienie Pauzy #6a4f37, zachować czytelność tekstu i odrębność Zakończ. Zweryfikować kontrast fokusu wobec przylegających kolorów i granic przycisków wobec otoczenia. Osobny commit DS02-P03 z aktualizacją tokenów semantycznych, regresją wizualną i funkcjonalną oraz CI. Przegląd pozostałych komponentów RIDE w nocy. Następnie kompletny raport odbiorowy DS-02. Bez DS-03 przed zatwierdzeniem.
+
 ## Następny krok (przed D02)
 
 CI dla a78c762 [SUCCESS](https://github.com/karnalooch/stunning-pancake/actions/runs/50083982726). Kolejna transza po zleceniu właściciela: DS02-T03: tokeny typografii, odstępów i promieni, ta sama metoda 1:1. Wdrożenie DS02-P01 wyłącznie po potwierdzeniu właściciela.
