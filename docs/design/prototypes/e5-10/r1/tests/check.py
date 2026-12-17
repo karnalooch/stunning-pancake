@@ -1,9 +1,24 @@
-from playwright.sync_api import sync_playwright
+from functools import partial
+from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from pathlib import Path
+from threading import Thread
+import os
 import sys
-url=sys.argv[1] if len(sys.argv)>1 else 'http://localhost:3000/r1/'
+from playwright.sync_api import sync_playwright
+# DS02 closure: no hard-coded browser path or external server. CHROMIUM selects the browser
+# (Playwright default when unset); an optional URL argument still targets another server.
+root=Path(__file__).resolve().parents[2]
+out=Path(__file__).resolve().parents[1]/'previews'
+if len(sys.argv)>1:
+ url=sys.argv[1]
+else:
+ class Quiet(SimpleHTTPRequestHandler):
+  def log_message(self,*args):pass
+ server=ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory=root))
+ Thread(target=server.serve_forever,daemon=True).start()
+ url=f'http://127.0.0.1:{server.server_port}/r1/'
 with sync_playwright() as pw:
- b=pw.chromium.launch(executable_path='/usr/bin/chromium')
+ b=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM'),args=['--no-sandbox'])
  for w,h in [(320,640),(360,740),(390,844),(430,932),(454,964)]:
   p=b.new_page(viewport=dict(width=w,height=h),has_touch=True,reduced_motion="reduce")
   errors=[]
@@ -14,7 +29,7 @@ with sync_playwright() as pw:
   def go(id):btn(id).evaluate('b=>b.click()')
   def check(id):
    p.evaluate('document.fonts.ready')
-   if w in (320,390):p.screenshot(path=f'previews/{w}-{id}.png',full_page=True)
+   if w in (320,390):p.screenshot(path=str(out/f'{w}-{id}.png'),full_page=True)
    print(w,id,p.evaluate('document.body.scrollHeight')) if w==320 else None
    assert p.evaluate('document.body.scrollWidth<=innerWidth && [...document.querySelectorAll("button")].every(b=>b.offsetHeight>=48 && b.scrollWidth<=b.offsetWidth+1)')
   check('home')

@@ -55,6 +55,7 @@ jobs:
           check firefox node check-ds01.cjs firefox
           check shared python e5-10/shared/check.py
           check tokens python e5-10/shared/tokens_check.py
+          check r1 python e5-10/r1/tests/check.py
           check r1-f python e5-10/r1-f/tests/check.py
           check bridge python e5-program-bridge/tests/check.py
           exit "$failed"
