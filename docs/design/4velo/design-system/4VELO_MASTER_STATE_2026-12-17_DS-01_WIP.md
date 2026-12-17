@@ -46,3 +46,5 @@ Następny krok: warianty ikony Aktywności do wyboru przez właściciela, bez zm
 ## 17.12.2026 · DS-01 · ikona Aktywności — decyzja właściciela
 
 Adam wybrał wariant „2 · Kolarz w ruchu” z drugiej rundy (podgląd w Bibliotece projektu: ds01/ikona-roweru-warianty-v2.png). Zmiana wyłącznie ścieżki SVG Aktywności w e5-10/shared/navigation.js, ta sama siatka 24, grubość 1,55 i zaokrąglenia co pozostałe ikony belki. Bez zmiany innych ikon, palety, układu ani tras. Lokalnie node check-ds01.cjs chromium zakończony kodem 0. Pełna regresja w CI 4VELO DS-01 po pushu. Prywatny hosting i pakiet offline nadal pokazują starą ikonę, wymagają osobnej aktualizacji. Stara ikona pozostaje w e5-10/activity-flow i e5-10/ride-flow, poza zakresem DS-01. DS-01 OPEN / OWNER REVIEW, DS-02 ON HOLD.
+
+CI [#4](https://github.com/karnalooch/stunning-pancake/actions/runs/50075337530) SUCCESS 6/6 dla d6763dad7ced760f29fbe6e5a522981a53febb05 (zmiana ikony Aktywności). Hosting i pakiet offline nadal bez aktualizacji.
