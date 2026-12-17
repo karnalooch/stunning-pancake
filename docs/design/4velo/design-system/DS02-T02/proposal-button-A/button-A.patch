@@ -1,0 +1,41 @@
+diff --git a/docs/design/prototypes/e5-10/ride-flow/ride.css b/docs/design/prototypes/e5-10/ride-flow/ride.css
+index 9dcd63b..bd97bfa 100644
+--- a/docs/design/prototypes/e5-10/ride-flow/ride.css
++++ b/docs/design/prototypes/e5-10/ride-flow/ride.css
+@@ -20,9 +20,10 @@
+ .ride-grid dd span { font-size:.8rem; font-weight:normal; }
+ .ride-grid small { letter-spacing:0; text-transform:none; margin:.3rem 0 0; color:inherit; }
+ .ride-actions { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(7rem,100%),1fr)); align-content:end; gap:.55rem; margin:auto 0 0; padding:.5rem 0; }
+-.ride-actions button { min-height:52px; border-radius:1rem; border:2px solid #fffef9; background:linear-gradient(#fff9ee,#d4b68f);box-shadow:var(--av-shadow-e2); }
++/* DS02-D01 · primary button A face, edge, shadow and pill shape; Zakończ keeps its own colour. */
++.ride-actions button { min-height:52px; border-radius:48px; border:2px solid var(--av-edge-light); background:var(--av-btn-a-face);box-shadow:var(--av-btn-a-shadow); }
+ .ride-actions button[data-ride="end"] { background:linear-gradient(#fff9f3,#e5b496); color:#6f270f; }
+-.ride-shell[data-night="true"] .ride-actions button { color:#fff5e6;background:#4e3825;border-color:#857459; }
++.ride-shell[data-night="true"] .ride-actions button { color:#fff5e6;background:#4e3825;border-color:#857459;box-shadow:var(--av-shadow-e2); }
+ .ride-shell[data-night="true"] .ride-actions button[data-ride="end"] { color:#ffe0cc;background:#653224;border-color:#986953; }
+ .ride-confirm { margin:.3rem 0 .6rem; padding:.7rem; border:1px solid currentColor; border-radius:var(--av-radius-field); }
+ .ride-review .tile { margin:.5rem 0; }
+@@ -32,7 +33,7 @@
+ .ride-review select { min-height:48px;width:100%;font:inherit;padding:.45rem;border:1px solid var(--av-field-border);border-radius:var(--av-radius-field);background:var(--av-field);color:var(--av-ink); }
+ .ride-status { margin-top:.7rem; padding:.6rem; border-left:3px solid var(--av-label); background:var(--av-bg-top); }
+ #dashboard .ride-shell { margin: 0; }
+-#dashboard .ride-actions button { font-size:clamp(1rem,4.7cqw,1.3rem); color:#362514; background:linear-gradient(#fff9ee,#d4b68f);box-shadow:0 3px 4px #55341655; min-height:54px; }
++#dashboard .ride-actions button { font-size:clamp(1rem,4.7cqw,1.3rem); color:#362514; background:var(--av-btn-a-face);box-shadow:var(--av-btn-a-shadow); min-height:54px; }
+ #dashboard .ride-actions button[data-ride="end"] { background:linear-gradient(#fff9f3,#e5b496); color:#6f270f; }
+-#dashboard .ride-shell[data-night="true"] .ride-actions button { color:#fff5e6;background:#4e3825;border-color:#857459; }
++#dashboard .ride-shell[data-night="true"] .ride-actions button { color:#fff5e6;background:#4e3825;border-color:#857459;box-shadow:0 3px 4px #55341655; }
+ #dashboard .ride-shell[data-night="true"] .ride-actions button[data-ride="end"] { color:#ffe0cc;background:#653224;border-color:#986953; }
+diff --git a/docs/design/prototypes/e5-program-bridge/bridge.css b/docs/design/prototypes/e5-program-bridge/bridge.css
+index 7382d09..6e52f2f 100644
+--- a/docs/design/prototypes/e5-program-bridge/bridge.css
++++ b/docs/design/prototypes/e5-program-bridge/bridge.css
+@@ -58,7 +58,8 @@ button:focus-visible,select:focus-visible{outline:3px solid var(--av-focus);outl
+ .board .mine{background:#dcebf5;color:#164465;border-radius:.65rem;font-weight:bold;border-color:#bad1df}
+ .athlete .group{gap:.65rem;margin-top:1rem}
+ .athlete button{border-radius:30px}
+-.athlete button.primary{background:linear-gradient(#fff6e6,#d6b389);box-shadow:inset 0 1px 3px white,0 3px 5px #55341655}
++/* DS02-D01 · primary button A */
++.athlete button.primary{background:var(--av-btn-a-face);box-shadow:var(--av-btn-a-shadow);border-width:2px;border-radius:48px}
+ .athlete button.link,.bridge-back button{background:none;box-shadow:none;border:0;text-decoration:underline}
+ .coop .race:after{background-position:73% 40%}
+ .coop .eyebrow,.coop .qualify,.coop .done{color:#4d622c}
