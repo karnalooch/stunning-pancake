@@ -1,0 +1,2942 @@
+{
+ "noc-zapis": [
+  {
+   "kind": "text",
+   "el": "H1",
+   "text": "Jazda",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "31.2px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "SPAN.ride-chip",
+   "text": "Zapis trwa",
+   "fg": "rgb(222, 241, 189)",
+   "bg": "[[48,65,43]]",
+   "ratio": 9.09,
+   "size": "16px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "DIV",
+   "text": "Prędkość",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[39,46,51]]",
+   "ratio": 12.76,
+   "size": "16px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "STRONG",
+   "text": "31,4",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[39,46,51]]",
+   "ratio": 12.76,
+   "size": "89.7px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "SPAN",
+   "text": "km/h",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[39,46,51]]",
+   "ratio": 12.76,
+   "size": "17.12px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DT",
+   "text": "Dystans",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "15.04px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DD",
+   "text": "19,6",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "30.42px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "SPAN",
+   "text": "km",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "12.8px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DT",
+   "text": "Czas jazdy",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "15.04px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DD",
+   "text": "00:42:18",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "30.42px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "DT",
+   "text": "Śr. prędkość",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "15.04px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DD",
+   "text": "27,8",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "30.42px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "SPAN",
+   "text": "km/h",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "12.8px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DT",
+   "text": "Tętno",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "15.04px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DD",
+   "text": "146",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "30.42px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "SPAN",
+   "text": "ud./min",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "12.8px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "BUTTON[pause].tile",
+   "text": "Pauza",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[78,56,37]]",
+   "ratio": 10.15,
+   "size": "18.33px",
+   "weight": "700"
+  },
+  {
+   "kind": "button-boundary",
+   "el": "BUTTON Pauza",
+   "ratio_bg": 1.37,
+   "ratio_border": 3.33,
+   "border": "rgb(133, 116, 89)",
+   "bg": "[[78,56,37]]",
+   "page": "[[34,39,44],[20,24,27]]"
+  },
+  {
+   "kind": "text",
+   "el": "BUTTON[end].tile",
+   "text": "Zakończ",
+   "fg": "rgb(255, 224, 204)",
+   "bg": "[[101,50,36]]",
+   "ratio": 8.25,
+   "size": "18.33px",
+   "weight": "700"
+  },
+  {
+   "kind": "button-boundary",
+   "el": "BUTTON Zakończ",
+   "ratio_bg": 1.46,
+   "ratio_border": 3.21,
+   "border": "rgb(152, 105, 83)",
+   "bg": "[[101,50,36]]",
+   "page": "[[34,39,44],[20,24,27]]"
+  },
+  {
+   "kind": "focus",
+   "el": "BUTTON Pauza",
+   "outline": "rgb(7, 62, 97)",
+   "offset": "2px",
+   "width": "3px",
+   "ratio_vs_page": 1.34,
+   "ratio_vs_button": 1.02,
+   "ratio_vs_edge": 2.48
+  },
+  {
+   "kind": "focus",
+   "el": "BUTTON Zakończ",
+   "outline": "rgb(7, 62, 97)",
+   "offset": "2px",
+   "width": "3px",
+   "ratio_vs_page": 1.34,
+   "ratio_vs_button": 1.09,
+   "ratio_vs_edge": 2.4
+  }
+ ],
+ "noc-pauza": [
+  {
+   "kind": "text",
+   "el": "H1",
+   "text": "Jazda",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "31.2px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "SPAN.ride-chip",
+   "text": "Pauza",
+   "fg": "rgb(255, 224, 166)",
+   "bg": "[[75,53,33]]",
+   "ratio": 9,
+   "size": "16px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "DIV",
+   "text": "Prędkość",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[39,46,51]]",
+   "ratio": 12.76,
+   "size": "16px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "STRONG",
+   "text": "0,0",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[39,46,51]]",
+   "ratio": 12.76,
+   "size": "89.7px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "SPAN",
+   "text": "km/h",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[39,46,51]]",
+   "ratio": 12.76,
+   "size": "17.12px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "P",
+   "text": "Pomiar podczas postoju",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[39,46,51]]",
+   "ratio": 12.76,
+   "size": "16px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DT",
+   "text": "Dystans",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "15.04px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DD",
+   "text": "19,6",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "30.42px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "SPAN",
+   "text": "km",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "12.8px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DT",
+   "text": "Czas jazdy",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "15.04px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DD",
+   "text": "00:42:18",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "30.42px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "DT",
+   "text": "Śr. prędkość",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "15.04px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DD",
+   "text": "27,8",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "30.42px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "SPAN",
+   "text": "km/h",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "12.8px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DT",
+   "text": "Tętno",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "15.04px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DD",
+   "text": "146",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "30.42px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "SPAN",
+   "text": "ud./min",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "12.8px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "BUTTON[pause].tile",
+   "text": "Wznów",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[78,56,37]]",
+   "ratio": 10.15,
+   "size": "18.33px",
+   "weight": "700"
+  },
+  {
+   "kind": "button-boundary",
+   "el": "BUTTON Wznów",
+   "ratio_bg": 1.37,
+   "ratio_border": 3.33,
+   "border": "rgb(133, 116, 89)",
+   "bg": "[[78,56,37]]",
+   "page": "[[34,39,44],[20,24,27]]"
+  },
+  {
+   "kind": "text",
+   "el": "BUTTON[end].tile",
+   "text": "Zakończ",
+   "fg": "rgb(255, 224, 204)",
+   "bg": "[[101,50,36]]",
+   "ratio": 8.25,
+   "size": "18.33px",
+   "weight": "700"
+  },
+  {
+   "kind": "button-boundary",
+   "el": "BUTTON Zakończ",
+   "ratio_bg": 1.46,
+   "ratio_border": 3.21,
+   "border": "rgb(152, 105, 83)",
+   "bg": "[[101,50,36]]",
+   "page": "[[34,39,44],[20,24,27]]"
+  },
+  {
+   "kind": "focus",
+   "el": "BUTTON Wznów",
+   "outline": "rgb(7, 62, 97)",
+   "offset": "2px",
+   "width": "3px",
+   "ratio_vs_page": 1.34,
+   "ratio_vs_button": 1.02,
+   "ratio_vs_edge": 2.48
+  },
+  {
+   "kind": "focus",
+   "el": "BUTTON Zakończ",
+   "outline": "rgb(7, 62, 97)",
+   "offset": "2px",
+   "width": "3px",
+   "ratio_vs_page": 1.34,
+   "ratio_vs_button": 1.09,
+   "ratio_vs_edge": 2.4
+  }
+ ],
+ "noc-potwierdzenie": [
+  {
+   "kind": "text",
+   "el": "H1",
+   "text": "Jazda",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "31.2px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "SPAN.ride-chip",
+   "text": "Zapis trwa",
+   "fg": "rgb(222, 241, 189)",
+   "bg": "[[48,65,43]]",
+   "ratio": 9.09,
+   "size": "16px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "DIV",
+   "text": "Prędkość",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[39,46,51]]",
+   "ratio": 12.76,
+   "size": "16px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "STRONG",
+   "text": "31,4",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[39,46,51]]",
+   "ratio": 12.76,
+   "size": "89.7px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "SPAN",
+   "text": "km/h",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[39,46,51]]",
+   "ratio": 12.76,
+   "size": "17.12px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DT",
+   "text": "Dystans",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "15.04px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DD",
+   "text": "19,6",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "30.42px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "SPAN",
+   "text": "km",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "12.8px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DT",
+   "text": "Czas jazdy",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "15.04px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DD",
+   "text": "00:42:18",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "30.42px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "DT",
+   "text": "Śr. prędkość",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "15.04px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DD",
+   "text": "27,8",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "30.42px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "SPAN",
+   "text": "km/h",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "12.8px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DT",
+   "text": "Tętno",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "15.04px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DD",
+   "text": "146",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "30.42px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "SPAN",
+   "text": "ud./min",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "12.8px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DIV.ride-confirm",
+   "text": "Zakończyć tę sesję? Po potwierdzeniu prz",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "16px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "BUTTON[keep].tile",
+   "text": "Wróć do jazdy",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[78,56,37]]",
+   "ratio": 10.15,
+   "size": "18.33px",
+   "weight": "700"
+  },
+  {
+   "kind": "button-boundary",
+   "el": "BUTTON Wróć do jazdy",
+   "ratio_bg": 1.37,
+   "ratio_border": 3.33,
+   "border": "rgb(133, 116, 89)",
+   "bg": "[[78,56,37]]",
+   "page": "[[34,39,44],[20,24,27]]"
+  },
+  {
+   "kind": "text",
+   "el": "BUTTON[finish].tile",
+   "text": "Potwierdź zakończenie",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[78,56,37]]",
+   "ratio": 10.15,
+   "size": "18.33px",
+   "weight": "700"
+  },
+  {
+   "kind": "button-boundary",
+   "el": "BUTTON Potwierdź zakończenie",
+   "ratio_bg": 1.37,
+   "ratio_border": 3.33,
+   "border": "rgb(133, 116, 89)",
+   "bg": "[[78,56,37]]",
+   "page": "[[34,39,44],[20,24,27]]"
+  },
+  {
+   "kind": "focus",
+   "el": "BUTTON Wróć do jazdy",
+   "outline": "rgb(7, 62, 97)",
+   "offset": "2px",
+   "width": "3px",
+   "ratio_vs_page": 1.34,
+   "ratio_vs_button": 1.02,
+   "ratio_vs_edge": 2.48
+  },
+  {
+   "kind": "focus",
+   "el": "BUTTON Potwierdź zakończenie",
+   "outline": "rgb(7, 62, 97)",
+   "offset": "2px",
+   "width": "3px",
+   "ratio_vs_page": 1.34,
+   "ratio_vs_button": 1.02,
+   "ratio_vs_edge": 2.48
+  }
+ ],
+ "noc-indoor-zapis": [
+  {
+   "kind": "text",
+   "el": "H1",
+   "text": "Jazda",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "31.2px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "SPAN.ride-chip",
+   "text": "Zapis trwa",
+   "fg": "rgb(222, 241, 189)",
+   "bg": "[[48,65,43]]",
+   "ratio": 9.09,
+   "size": "16px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "DIV",
+   "text": "Prędkość",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[39,46,51]]",
+   "ratio": 12.76,
+   "size": "16px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "STRONG",
+   "text": "—",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[39,46,51]]",
+   "ratio": 12.76,
+   "size": "89.7px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "SPAN",
+   "text": "km/h",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[39,46,51]]",
+   "ratio": 12.76,
+   "size": "17.12px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "P",
+   "text": "Brak pomiaru prędkości",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[39,46,51]]",
+   "ratio": 12.76,
+   "size": "16px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DT",
+   "text": "Dystans",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "15.04px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DD",
+   "text": "—",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "30.42px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "SPAN",
+   "text": "km",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "12.8px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "SMALL",
+   "text": "Brak pomiaru",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "12.8px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "DT",
+   "text": "Czas jazdy",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "15.04px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DD",
+   "text": "00:42:18",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "30.42px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "DT",
+   "text": "Śr. prędkość",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "15.04px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DD",
+   "text": "—",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "30.42px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "SPAN",
+   "text": "km/h",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "12.8px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "SMALL",
+   "text": "Brak pomiaru",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "12.8px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "DT",
+   "text": "Tętno",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "15.04px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DD",
+   "text": "—",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "30.42px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "SPAN",
+   "text": "ud./min",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "12.8px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "SMALL",
+   "text": "Brak pomiaru",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "12.8px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "BUTTON[pause].tile",
+   "text": "Pauza",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[78,56,37]]",
+   "ratio": 10.15,
+   "size": "18.33px",
+   "weight": "700"
+  },
+  {
+   "kind": "button-boundary",
+   "el": "BUTTON Pauza",
+   "ratio_bg": 1.37,
+   "ratio_border": 3.33,
+   "border": "rgb(133, 116, 89)",
+   "bg": "[[78,56,37]]",
+   "page": "[[34,39,44],[20,24,27]]"
+  },
+  {
+   "kind": "text",
+   "el": "BUTTON[end].tile",
+   "text": "Zakończ",
+   "fg": "rgb(255, 224, 204)",
+   "bg": "[[101,50,36]]",
+   "ratio": 8.25,
+   "size": "18.33px",
+   "weight": "700"
+  },
+  {
+   "kind": "button-boundary",
+   "el": "BUTTON Zakończ",
+   "ratio_bg": 1.46,
+   "ratio_border": 3.21,
+   "border": "rgb(152, 105, 83)",
+   "bg": "[[101,50,36]]",
+   "page": "[[34,39,44],[20,24,27]]"
+  },
+  {
+   "kind": "focus",
+   "el": "BUTTON Pauza",
+   "outline": "rgb(7, 62, 97)",
+   "offset": "2px",
+   "width": "3px",
+   "ratio_vs_page": 1.34,
+   "ratio_vs_button": 1.02,
+   "ratio_vs_edge": 2.48
+  },
+  {
+   "kind": "focus",
+   "el": "BUTTON Zakończ",
+   "outline": "rgb(7, 62, 97)",
+   "offset": "2px",
+   "width": "3px",
+   "ratio_vs_page": 1.34,
+   "ratio_vs_button": 1.09,
+   "ratio_vs_edge": 2.4
+  }
+ ],
+ "noc-indoor-pauza": [
+  {
+   "kind": "text",
+   "el": "H1",
+   "text": "Jazda",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "31.2px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "SPAN.ride-chip",
+   "text": "Pauza",
+   "fg": "rgb(255, 224, 166)",
+   "bg": "[[75,53,33]]",
+   "ratio": 9,
+   "size": "16px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "DIV",
+   "text": "Prędkość",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[39,46,51]]",
+   "ratio": 12.76,
+   "size": "16px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "STRONG",
+   "text": "—",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[39,46,51]]",
+   "ratio": 12.76,
+   "size": "89.7px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "SPAN",
+   "text": "km/h",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[39,46,51]]",
+   "ratio": 12.76,
+   "size": "17.12px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "P",
+   "text": "Brak pomiaru prędkości",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[39,46,51]]",
+   "ratio": 12.76,
+   "size": "16px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DT",
+   "text": "Dystans",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "15.04px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DD",
+   "text": "—",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "30.42px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "SPAN",
+   "text": "km",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "12.8px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "SMALL",
+   "text": "Brak pomiaru",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "12.8px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "DT",
+   "text": "Czas jazdy",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "15.04px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DD",
+   "text": "00:42:18",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "30.42px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "DT",
+   "text": "Śr. prędkość",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "15.04px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DD",
+   "text": "—",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "30.42px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "SPAN",
+   "text": "km/h",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "12.8px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "SMALL",
+   "text": "Brak pomiaru",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "12.8px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "DT",
+   "text": "Tętno",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "15.04px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DD",
+   "text": "—",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "30.42px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "SPAN",
+   "text": "ud./min",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "12.8px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "SMALL",
+   "text": "Brak pomiaru",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "12.8px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "BUTTON[pause].tile",
+   "text": "Wznów",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[78,56,37]]",
+   "ratio": 10.15,
+   "size": "18.33px",
+   "weight": "700"
+  },
+  {
+   "kind": "button-boundary",
+   "el": "BUTTON Wznów",
+   "ratio_bg": 1.37,
+   "ratio_border": 3.33,
+   "border": "rgb(133, 116, 89)",
+   "bg": "[[78,56,37]]",
+   "page": "[[34,39,44],[20,24,27]]"
+  },
+  {
+   "kind": "text",
+   "el": "BUTTON[end].tile",
+   "text": "Zakończ",
+   "fg": "rgb(255, 224, 204)",
+   "bg": "[[101,50,36]]",
+   "ratio": 8.25,
+   "size": "18.33px",
+   "weight": "700"
+  },
+  {
+   "kind": "button-boundary",
+   "el": "BUTTON Zakończ",
+   "ratio_bg": 1.46,
+   "ratio_border": 3.21,
+   "border": "rgb(152, 105, 83)",
+   "bg": "[[101,50,36]]",
+   "page": "[[34,39,44],[20,24,27]]"
+  },
+  {
+   "kind": "focus",
+   "el": "BUTTON Wznów",
+   "outline": "rgb(7, 62, 97)",
+   "offset": "2px",
+   "width": "3px",
+   "ratio_vs_page": 1.34,
+   "ratio_vs_button": 1.02,
+   "ratio_vs_edge": 2.48
+  },
+  {
+   "kind": "focus",
+   "el": "BUTTON Zakończ",
+   "outline": "rgb(7, 62, 97)",
+   "offset": "2px",
+   "width": "3px",
+   "ratio_vs_page": 1.34,
+   "ratio_vs_button": 1.09,
+   "ratio_vs_edge": 2.4
+  }
+ ],
+ "noc-indoor-potwierdzenie": [
+  {
+   "kind": "text",
+   "el": "H1",
+   "text": "Jazda",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "31.2px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "SPAN.ride-chip",
+   "text": "Zapis trwa",
+   "fg": "rgb(222, 241, 189)",
+   "bg": "[[48,65,43]]",
+   "ratio": 9.09,
+   "size": "16px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "DIV",
+   "text": "Prędkość",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[39,46,51]]",
+   "ratio": 12.76,
+   "size": "16px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "STRONG",
+   "text": "—",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[39,46,51]]",
+   "ratio": 12.76,
+   "size": "89.7px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "SPAN",
+   "text": "km/h",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[39,46,51]]",
+   "ratio": 12.76,
+   "size": "17.12px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "P",
+   "text": "Brak pomiaru prędkości",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[39,46,51]]",
+   "ratio": 12.76,
+   "size": "16px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DT",
+   "text": "Dystans",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "15.04px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DD",
+   "text": "—",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "30.42px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "SPAN",
+   "text": "km",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "12.8px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "SMALL",
+   "text": "Brak pomiaru",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "12.8px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "DT",
+   "text": "Czas jazdy",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "15.04px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DD",
+   "text": "00:42:18",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "30.42px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "DT",
+   "text": "Śr. prędkość",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "15.04px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DD",
+   "text": "—",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "30.42px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "SPAN",
+   "text": "km/h",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "12.8px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "SMALL",
+   "text": "Brak pomiaru",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "12.8px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "DT",
+   "text": "Tętno",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "15.04px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DD",
+   "text": "—",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "30.42px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "SPAN",
+   "text": "ud./min",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "12.8px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "SMALL",
+   "text": "Brak pomiaru",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "12.8px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "DIV.ride-confirm",
+   "text": "Zakończyć tę sesję? Po potwierdzeniu prz",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "16px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "BUTTON[keep].tile",
+   "text": "Wróć do jazdy",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[78,56,37]]",
+   "ratio": 10.15,
+   "size": "18.33px",
+   "weight": "700"
+  },
+  {
+   "kind": "button-boundary",
+   "el": "BUTTON Wróć do jazdy",
+   "ratio_bg": 1.37,
+   "ratio_border": 3.33,
+   "border": "rgb(133, 116, 89)",
+   "bg": "[[78,56,37]]",
+   "page": "[[34,39,44],[20,24,27]]"
+  },
+  {
+   "kind": "text",
+   "el": "BUTTON[finish].tile",
+   "text": "Potwierdź zakończenie",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[78,56,37]]",
+   "ratio": 10.15,
+   "size": "18.33px",
+   "weight": "700"
+  },
+  {
+   "kind": "button-boundary",
+   "el": "BUTTON Potwierdź zakończenie",
+   "ratio_bg": 1.37,
+   "ratio_border": 3.33,
+   "border": "rgb(133, 116, 89)",
+   "bg": "[[78,56,37]]",
+   "page": "[[34,39,44],[20,24,27]]"
+  },
+  {
+   "kind": "focus",
+   "el": "BUTTON Wróć do jazdy",
+   "outline": "rgb(7, 62, 97)",
+   "offset": "2px",
+   "width": "3px",
+   "ratio_vs_page": 1.34,
+   "ratio_vs_button": 1.02,
+   "ratio_vs_edge": 2.48
+  },
+  {
+   "kind": "focus",
+   "el": "BUTTON Potwierdź zakończenie",
+   "outline": "rgb(7, 62, 97)",
+   "offset": "2px",
+   "width": "3px",
+   "ratio_vs_page": 1.34,
+   "ratio_vs_button": 1.02,
+   "ratio_vs_edge": 2.48
+  }
+ ],
+ "noc-bez-gps-zapis": [
+  {
+   "kind": "text",
+   "el": "H1",
+   "text": "Jazda",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "31.2px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "SPAN.ride-chip",
+   "text": "Zapis trwa",
+   "fg": "rgb(222, 241, 189)",
+   "bg": "[[48,65,43]]",
+   "ratio": 9.09,
+   "size": "16px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "DIV",
+   "text": "Prędkość",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[39,46,51]]",
+   "ratio": 12.76,
+   "size": "16px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "STRONG",
+   "text": "—",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[39,46,51]]",
+   "ratio": 12.76,
+   "size": "89.7px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "SPAN",
+   "text": "km/h",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[39,46,51]]",
+   "ratio": 12.76,
+   "size": "17.12px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "P",
+   "text": "Brak sygnału GPS",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[39,46,51]]",
+   "ratio": 12.76,
+   "size": "16px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DT",
+   "text": "Dystans",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "15.04px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DD",
+   "text": "19,6",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "30.42px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "SPAN",
+   "text": "km",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "12.8px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "SMALL",
+   "text": "Ostatni odczyt",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "12.8px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "DT",
+   "text": "Czas jazdy",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "15.04px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DD",
+   "text": "00:42:18",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "30.42px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "DT",
+   "text": "Śr. prędkość",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "15.04px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DD",
+   "text": "27,8",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "30.42px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "SPAN",
+   "text": "km/h",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "12.8px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "SMALL",
+   "text": "Ostatni odczyt",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "12.8px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "DT",
+   "text": "Tętno",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "15.04px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DD",
+   "text": "—",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "30.42px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "SPAN",
+   "text": "ud./min",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "12.8px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "SMALL",
+   "text": "Brak pomiaru",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "12.8px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "BUTTON[pause].tile",
+   "text": "Pauza",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[78,56,37]]",
+   "ratio": 10.15,
+   "size": "18.33px",
+   "weight": "700"
+  },
+  {
+   "kind": "button-boundary",
+   "el": "BUTTON Pauza",
+   "ratio_bg": 1.37,
+   "ratio_border": 3.33,
+   "border": "rgb(133, 116, 89)",
+   "bg": "[[78,56,37]]",
+   "page": "[[34,39,44],[20,24,27]]"
+  },
+  {
+   "kind": "text",
+   "el": "BUTTON[end].tile",
+   "text": "Zakończ",
+   "fg": "rgb(255, 224, 204)",
+   "bg": "[[101,50,36]]",
+   "ratio": 8.25,
+   "size": "18.33px",
+   "weight": "700"
+  },
+  {
+   "kind": "button-boundary",
+   "el": "BUTTON Zakończ",
+   "ratio_bg": 1.46,
+   "ratio_border": 3.21,
+   "border": "rgb(152, 105, 83)",
+   "bg": "[[101,50,36]]",
+   "page": "[[34,39,44],[20,24,27]]"
+  },
+  {
+   "kind": "focus",
+   "el": "BUTTON Pauza",
+   "outline": "rgb(7, 62, 97)",
+   "offset": "2px",
+   "width": "3px",
+   "ratio_vs_page": 1.34,
+   "ratio_vs_button": 1.02,
+   "ratio_vs_edge": 2.48
+  },
+  {
+   "kind": "focus",
+   "el": "BUTTON Zakończ",
+   "outline": "rgb(7, 62, 97)",
+   "offset": "2px",
+   "width": "3px",
+   "ratio_vs_page": 1.34,
+   "ratio_vs_button": 1.09,
+   "ratio_vs_edge": 2.4
+  }
+ ],
+ "noc-bez-gps-pauza": [
+  {
+   "kind": "text",
+   "el": "H1",
+   "text": "Jazda",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "31.2px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "SPAN.ride-chip",
+   "text": "Pauza",
+   "fg": "rgb(255, 224, 166)",
+   "bg": "[[75,53,33]]",
+   "ratio": 9,
+   "size": "16px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "DIV",
+   "text": "Prędkość",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[39,46,51]]",
+   "ratio": 12.76,
+   "size": "16px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "STRONG",
+   "text": "—",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[39,46,51]]",
+   "ratio": 12.76,
+   "size": "89.7px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "SPAN",
+   "text": "km/h",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[39,46,51]]",
+   "ratio": 12.76,
+   "size": "17.12px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "P",
+   "text": "Brak sygnału GPS",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[39,46,51]]",
+   "ratio": 12.76,
+   "size": "16px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DT",
+   "text": "Dystans",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "15.04px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DD",
+   "text": "19,6",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "30.42px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "SPAN",
+   "text": "km",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "12.8px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "SMALL",
+   "text": "Ostatni odczyt",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "12.8px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "DT",
+   "text": "Czas jazdy",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "15.04px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DD",
+   "text": "00:42:18",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "30.42px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "DT",
+   "text": "Śr. prędkość",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "15.04px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DD",
+   "text": "27,8",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "30.42px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "SPAN",
+   "text": "km/h",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "12.8px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "SMALL",
+   "text": "Ostatni odczyt",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "12.8px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "DT",
+   "text": "Tętno",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "15.04px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DD",
+   "text": "—",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "30.42px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "SPAN",
+   "text": "ud./min",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "12.8px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "SMALL",
+   "text": "Brak pomiaru",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "12.8px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "BUTTON[pause].tile",
+   "text": "Wznów",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[78,56,37]]",
+   "ratio": 10.15,
+   "size": "18.33px",
+   "weight": "700"
+  },
+  {
+   "kind": "button-boundary",
+   "el": "BUTTON Wznów",
+   "ratio_bg": 1.37,
+   "ratio_border": 3.33,
+   "border": "rgb(133, 116, 89)",
+   "bg": "[[78,56,37]]",
+   "page": "[[34,39,44],[20,24,27]]"
+  },
+  {
+   "kind": "text",
+   "el": "BUTTON[end].tile",
+   "text": "Zakończ",
+   "fg": "rgb(255, 224, 204)",
+   "bg": "[[101,50,36]]",
+   "ratio": 8.25,
+   "size": "18.33px",
+   "weight": "700"
+  },
+  {
+   "kind": "button-boundary",
+   "el": "BUTTON Zakończ",
+   "ratio_bg": 1.46,
+   "ratio_border": 3.21,
+   "border": "rgb(152, 105, 83)",
+   "bg": "[[101,50,36]]",
+   "page": "[[34,39,44],[20,24,27]]"
+  },
+  {
+   "kind": "focus",
+   "el": "BUTTON Wznów",
+   "outline": "rgb(7, 62, 97)",
+   "offset": "2px",
+   "width": "3px",
+   "ratio_vs_page": 1.34,
+   "ratio_vs_button": 1.02,
+   "ratio_vs_edge": 2.48
+  },
+  {
+   "kind": "focus",
+   "el": "BUTTON Zakończ",
+   "outline": "rgb(7, 62, 97)",
+   "offset": "2px",
+   "width": "3px",
+   "ratio_vs_page": 1.34,
+   "ratio_vs_button": 1.09,
+   "ratio_vs_edge": 2.4
+  }
+ ],
+ "noc-bez-gps-potwierdzenie": [
+  {
+   "kind": "text",
+   "el": "H1",
+   "text": "Jazda",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "31.2px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "SPAN.ride-chip",
+   "text": "Zapis trwa",
+   "fg": "rgb(222, 241, 189)",
+   "bg": "[[48,65,43]]",
+   "ratio": 9.09,
+   "size": "16px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "DIV",
+   "text": "Prędkość",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[39,46,51]]",
+   "ratio": 12.76,
+   "size": "16px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "STRONG",
+   "text": "—",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[39,46,51]]",
+   "ratio": 12.76,
+   "size": "89.7px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "SPAN",
+   "text": "km/h",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[39,46,51]]",
+   "ratio": 12.76,
+   "size": "17.12px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "P",
+   "text": "Brak sygnału GPS",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[39,46,51]]",
+   "ratio": 12.76,
+   "size": "16px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DT",
+   "text": "Dystans",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "15.04px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DD",
+   "text": "19,6",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "30.42px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "SPAN",
+   "text": "km",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "12.8px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "SMALL",
+   "text": "Ostatni odczyt",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "12.8px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "DT",
+   "text": "Czas jazdy",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "15.04px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DD",
+   "text": "00:42:18",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "30.42px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "DT",
+   "text": "Śr. prędkość",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "15.04px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DD",
+   "text": "27,8",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "30.42px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "SPAN",
+   "text": "km/h",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "12.8px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "SMALL",
+   "text": "Ostatni odczyt",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "12.8px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "DT",
+   "text": "Tętno",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "15.04px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DD",
+   "text": "—",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "30.42px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "SPAN",
+   "text": "ud./min",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "12.8px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "SMALL",
+   "text": "Brak pomiaru",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "12.8px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "DIV.ride-confirm",
+   "text": "Zakończyć tę sesję? Po potwierdzeniu prz",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[34,39,44],[20,24,27]]",
+   "ratio": 13.95,
+   "size": "16px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "BUTTON[keep].tile",
+   "text": "Wróć do jazdy",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[78,56,37]]",
+   "ratio": 10.15,
+   "size": "18.33px",
+   "weight": "700"
+  },
+  {
+   "kind": "button-boundary",
+   "el": "BUTTON Wróć do jazdy",
+   "ratio_bg": 1.37,
+   "ratio_border": 3.33,
+   "border": "rgb(133, 116, 89)",
+   "bg": "[[78,56,37]]",
+   "page": "[[34,39,44],[20,24,27]]"
+  },
+  {
+   "kind": "text",
+   "el": "BUTTON[finish].tile",
+   "text": "Potwierdź zakończenie",
+   "fg": "rgb(255, 245, 230)",
+   "bg": "[[78,56,37]]",
+   "ratio": 10.15,
+   "size": "18.33px",
+   "weight": "700"
+  },
+  {
+   "kind": "button-boundary",
+   "el": "BUTTON Potwierdź zakończenie",
+   "ratio_bg": 1.37,
+   "ratio_border": 3.33,
+   "border": "rgb(133, 116, 89)",
+   "bg": "[[78,56,37]]",
+   "page": "[[34,39,44],[20,24,27]]"
+  },
+  {
+   "kind": "focus",
+   "el": "BUTTON Wróć do jazdy",
+   "outline": "rgb(7, 62, 97)",
+   "offset": "2px",
+   "width": "3px",
+   "ratio_vs_page": 1.34,
+   "ratio_vs_button": 1.02,
+   "ratio_vs_edge": 2.48
+  },
+  {
+   "kind": "focus",
+   "el": "BUTTON Potwierdź zakończenie",
+   "outline": "rgb(7, 62, 97)",
+   "offset": "2px",
+   "width": "3px",
+   "ratio_vs_page": 1.34,
+   "ratio_vs_button": 1.02,
+   "ratio_vs_edge": 2.48
+  }
+ ],
+ "dzien-zapis": [
+  {
+   "kind": "text",
+   "el": "H1",
+   "text": "Jazda",
+   "fg": "rgb(23, 29, 33)",
+   "bg": "[[255,250,244],[247,236,221]]",
+   "ratio": 14.58,
+   "size": "31.2px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "SPAN.ride-chip",
+   "text": "Zapis trwa",
+   "fg": "rgb(62, 84, 37)",
+   "bg": "[[230,236,216]]",
+   "ratio": 6.94,
+   "size": "16px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "DIV",
+   "text": "Prędkość",
+   "fg": "rgb(23, 29, 33)",
+   "bg": "[[255,251,246],[239,226,207]]",
+   "ratio": 13.33,
+   "size": "16px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "STRONG",
+   "text": "31,4",
+   "fg": "rgb(23, 29, 33)",
+   "bg": "[[255,251,246],[239,226,207]]",
+   "ratio": 13.33,
+   "size": "89.7px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "SPAN",
+   "text": "km/h",
+   "fg": "rgb(23, 29, 33)",
+   "bg": "[[255,251,246],[239,226,207]]",
+   "ratio": 13.33,
+   "size": "17.12px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DT",
+   "text": "Dystans",
+   "fg": "rgb(23, 29, 33)",
+   "bg": "[[255,250,244],[247,236,221]]",
+   "ratio": 14.58,
+   "size": "15.04px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DD",
+   "text": "19,6",
+   "fg": "rgb(23, 29, 33)",
+   "bg": "[[255,250,244],[247,236,221]]",
+   "ratio": 14.58,
+   "size": "30.42px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "SPAN",
+   "text": "km",
+   "fg": "rgb(23, 29, 33)",
+   "bg": "[[255,250,244],[247,236,221]]",
+   "ratio": 14.58,
+   "size": "12.8px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DT",
+   "text": "Czas jazdy",
+   "fg": "rgb(23, 29, 33)",
+   "bg": "[[255,250,244],[247,236,221]]",
+   "ratio": 14.58,
+   "size": "15.04px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DD",
+   "text": "00:42:18",
+   "fg": "rgb(23, 29, 33)",
+   "bg": "[[255,250,244],[247,236,221]]",
+   "ratio": 14.58,
+   "size": "30.42px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "DT",
+   "text": "Śr. prędkość",
+   "fg": "rgb(23, 29, 33)",
+   "bg": "[[255,250,244],[247,236,221]]",
+   "ratio": 14.58,
+   "size": "15.04px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DD",
+   "text": "27,8",
+   "fg": "rgb(23, 29, 33)",
+   "bg": "[[255,250,244],[247,236,221]]",
+   "ratio": 14.58,
+   "size": "30.42px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "SPAN",
+   "text": "km/h",
+   "fg": "rgb(23, 29, 33)",
+   "bg": "[[255,250,244],[247,236,221]]",
+   "ratio": 14.58,
+   "size": "12.8px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DT",
+   "text": "Tętno",
+   "fg": "rgb(23, 29, 33)",
+   "bg": "[[255,250,244],[247,236,221]]",
+   "ratio": 14.58,
+   "size": "15.04px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DD",
+   "text": "146",
+   "fg": "rgb(23, 29, 33)",
+   "bg": "[[255,250,244],[247,236,221]]",
+   "ratio": 14.58,
+   "size": "30.42px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "SPAN",
+   "text": "ud./min",
+   "fg": "rgb(23, 29, 33)",
+   "bg": "[[255,250,244],[247,236,221]]",
+   "ratio": 14.58,
+   "size": "12.8px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "BUTTON[pause].tile",
+   "text": "Pauza",
+   "fg": "rgb(54, 37, 20)",
+   "bg": "[[255,249,238],[237,216,189],[209,175,132]]",
+   "ratio": 7.11,
+   "size": "18.33px",
+   "weight": "700"
+  },
+  {
+   "kind": "button-boundary",
+   "el": "BUTTON Pauza",
+   "ratio_bg": 1.01,
+   "ratio_border": 1.02,
+   "border": "rgb(255, 253, 249)",
+   "bg": "[[255,249,238],[237,216,189],[209,175,132]]",
+   "page": "[[255,250,244],[247,236,221]]"
+  },
+  {
+   "kind": "text",
+   "el": "BUTTON[end].tile",
+   "text": "Zakończ",
+   "fg": "rgb(111, 39, 15)",
+   "bg": "[[255,249,243],[229,180,150]]",
+   "ratio": 5.73,
+   "size": "18.33px",
+   "weight": "700"
+  },
+  {
+   "kind": "button-boundary",
+   "el": "BUTTON Zakończ",
+   "ratio_bg": 1.01,
+   "ratio_border": 1.02,
+   "border": "rgb(255, 253, 249)",
+   "bg": "[[255,249,243],[229,180,150]]",
+   "page": "[[255,250,244],[247,236,221]]"
+  },
+  {
+   "kind": "focus",
+   "el": "BUTTON Pauza",
+   "outline": "rgb(7, 62, 97)",
+   "offset": "2px",
+   "width": "3px",
+   "ratio_vs_page": 9.62,
+   "ratio_vs_button": 5.44,
+   "ratio_vs_edge": 11.05
+  },
+  {
+   "kind": "focus",
+   "el": "BUTTON Zakończ",
+   "outline": "rgb(7, 62, 97)",
+   "offset": "2px",
+   "width": "3px",
+   "ratio_vs_page": 9.62,
+   "ratio_vs_button": 6.04,
+   "ratio_vs_edge": 11.05
+  }
+ ],
+ "dzien-pauza": [
+  {
+   "kind": "text",
+   "el": "H1",
+   "text": "Jazda",
+   "fg": "rgb(23, 29, 33)",
+   "bg": "[[255,250,244],[247,236,221]]",
+   "ratio": 14.58,
+   "size": "31.2px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "SPAN.ride-chip",
+   "text": "Pauza",
+   "fg": "rgb(118, 63, 9)",
+   "bg": "[[244,227,201]]",
+   "ratio": 6.71,
+   "size": "16px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "DIV",
+   "text": "Prędkość",
+   "fg": "rgb(23, 29, 33)",
+   "bg": "[[255,251,246],[239,226,207]]",
+   "ratio": 13.33,
+   "size": "16px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "STRONG",
+   "text": "0,0",
+   "fg": "rgb(23, 29, 33)",
+   "bg": "[[255,251,246],[239,226,207]]",
+   "ratio": 13.33,
+   "size": "89.7px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "SPAN",
+   "text": "km/h",
+   "fg": "rgb(23, 29, 33)",
+   "bg": "[[255,251,246],[239,226,207]]",
+   "ratio": 13.33,
+   "size": "17.12px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "P",
+   "text": "Pomiar podczas postoju",
+   "fg": "rgb(23, 29, 33)",
+   "bg": "[[255,251,246],[239,226,207]]",
+   "ratio": 13.33,
+   "size": "16px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DT",
+   "text": "Dystans",
+   "fg": "rgb(23, 29, 33)",
+   "bg": "[[255,250,244],[247,236,221]]",
+   "ratio": 14.58,
+   "size": "15.04px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DD",
+   "text": "19,6",
+   "fg": "rgb(23, 29, 33)",
+   "bg": "[[255,250,244],[247,236,221]]",
+   "ratio": 14.58,
+   "size": "30.42px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "SPAN",
+   "text": "km",
+   "fg": "rgb(23, 29, 33)",
+   "bg": "[[255,250,244],[247,236,221]]",
+   "ratio": 14.58,
+   "size": "12.8px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DT",
+   "text": "Czas jazdy",
+   "fg": "rgb(23, 29, 33)",
+   "bg": "[[255,250,244],[247,236,221]]",
+   "ratio": 14.58,
+   "size": "15.04px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DD",
+   "text": "00:42:18",
+   "fg": "rgb(23, 29, 33)",
+   "bg": "[[255,250,244],[247,236,221]]",
+   "ratio": 14.58,
+   "size": "30.42px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "DT",
+   "text": "Śr. prędkość",
+   "fg": "rgb(23, 29, 33)",
+   "bg": "[[255,250,244],[247,236,221]]",
+   "ratio": 14.58,
+   "size": "15.04px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DD",
+   "text": "27,8",
+   "fg": "rgb(23, 29, 33)",
+   "bg": "[[255,250,244],[247,236,221]]",
+   "ratio": 14.58,
+   "size": "30.42px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "SPAN",
+   "text": "km/h",
+   "fg": "rgb(23, 29, 33)",
+   "bg": "[[255,250,244],[247,236,221]]",
+   "ratio": 14.58,
+   "size": "12.8px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DT",
+   "text": "Tętno",
+   "fg": "rgb(23, 29, 33)",
+   "bg": "[[255,250,244],[247,236,221]]",
+   "ratio": 14.58,
+   "size": "15.04px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DD",
+   "text": "146",
+   "fg": "rgb(23, 29, 33)",
+   "bg": "[[255,250,244],[247,236,221]]",
+   "ratio": 14.58,
+   "size": "30.42px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "SPAN",
+   "text": "ud./min",
+   "fg": "rgb(23, 29, 33)",
+   "bg": "[[255,250,244],[247,236,221]]",
+   "ratio": 14.58,
+   "size": "12.8px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "BUTTON[pause].tile",
+   "text": "Wznów",
+   "fg": "rgb(54, 37, 20)",
+   "bg": "[[255,249,238],[237,216,189],[209,175,132]]",
+   "ratio": 7.11,
+   "size": "18.33px",
+   "weight": "700"
+  },
+  {
+   "kind": "button-boundary",
+   "el": "BUTTON Wznów",
+   "ratio_bg": 1.01,
+   "ratio_border": 1.02,
+   "border": "rgb(255, 253, 249)",
+   "bg": "[[255,249,238],[237,216,189],[209,175,132]]",
+   "page": "[[255,250,244],[247,236,221]]"
+  },
+  {
+   "kind": "text",
+   "el": "BUTTON[end].tile",
+   "text": "Zakończ",
+   "fg": "rgb(111, 39, 15)",
+   "bg": "[[255,249,243],[229,180,150]]",
+   "ratio": 5.73,
+   "size": "18.33px",
+   "weight": "700"
+  },
+  {
+   "kind": "button-boundary",
+   "el": "BUTTON Zakończ",
+   "ratio_bg": 1.01,
+   "ratio_border": 1.02,
+   "border": "rgb(255, 253, 249)",
+   "bg": "[[255,249,243],[229,180,150]]",
+   "page": "[[255,250,244],[247,236,221]]"
+  },
+  {
+   "kind": "focus",
+   "el": "BUTTON Wznów",
+   "outline": "rgb(7, 62, 97)",
+   "offset": "2px",
+   "width": "3px",
+   "ratio_vs_page": 9.62,
+   "ratio_vs_button": 5.44,
+   "ratio_vs_edge": 11.05
+  },
+  {
+   "kind": "focus",
+   "el": "BUTTON Zakończ",
+   "outline": "rgb(7, 62, 97)",
+   "offset": "2px",
+   "width": "3px",
+   "ratio_vs_page": 9.62,
+   "ratio_vs_button": 6.04,
+   "ratio_vs_edge": 11.05
+  }
+ ],
+ "dzien-potwierdzenie": [
+  {
+   "kind": "text",
+   "el": "H1",
+   "text": "Jazda",
+   "fg": "rgb(23, 29, 33)",
+   "bg": "[[255,250,244],[247,236,221]]",
+   "ratio": 14.58,
+   "size": "31.2px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "SPAN.ride-chip",
+   "text": "Zapis trwa",
+   "fg": "rgb(62, 84, 37)",
+   "bg": "[[230,236,216]]",
+   "ratio": 6.94,
+   "size": "16px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "DIV",
+   "text": "Prędkość",
+   "fg": "rgb(23, 29, 33)",
+   "bg": "[[255,251,246],[239,226,207]]",
+   "ratio": 13.33,
+   "size": "16px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "STRONG",
+   "text": "31,4",
+   "fg": "rgb(23, 29, 33)",
+   "bg": "[[255,251,246],[239,226,207]]",
+   "ratio": 13.33,
+   "size": "89.7px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "SPAN",
+   "text": "km/h",
+   "fg": "rgb(23, 29, 33)",
+   "bg": "[[255,251,246],[239,226,207]]",
+   "ratio": 13.33,
+   "size": "17.12px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DT",
+   "text": "Dystans",
+   "fg": "rgb(23, 29, 33)",
+   "bg": "[[255,250,244],[247,236,221]]",
+   "ratio": 14.58,
+   "size": "15.04px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DD",
+   "text": "19,6",
+   "fg": "rgb(23, 29, 33)",
+   "bg": "[[255,250,244],[247,236,221]]",
+   "ratio": 14.58,
+   "size": "30.42px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "SPAN",
+   "text": "km",
+   "fg": "rgb(23, 29, 33)",
+   "bg": "[[255,250,244],[247,236,221]]",
+   "ratio": 14.58,
+   "size": "12.8px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DT",
+   "text": "Czas jazdy",
+   "fg": "rgb(23, 29, 33)",
+   "bg": "[[255,250,244],[247,236,221]]",
+   "ratio": 14.58,
+   "size": "15.04px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DD",
+   "text": "00:42:18",
+   "fg": "rgb(23, 29, 33)",
+   "bg": "[[255,250,244],[247,236,221]]",
+   "ratio": 14.58,
+   "size": "30.42px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "DT",
+   "text": "Śr. prędkość",
+   "fg": "rgb(23, 29, 33)",
+   "bg": "[[255,250,244],[247,236,221]]",
+   "ratio": 14.58,
+   "size": "15.04px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DD",
+   "text": "27,8",
+   "fg": "rgb(23, 29, 33)",
+   "bg": "[[255,250,244],[247,236,221]]",
+   "ratio": 14.58,
+   "size": "30.42px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "SPAN",
+   "text": "km/h",
+   "fg": "rgb(23, 29, 33)",
+   "bg": "[[255,250,244],[247,236,221]]",
+   "ratio": 14.58,
+   "size": "12.8px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DT",
+   "text": "Tętno",
+   "fg": "rgb(23, 29, 33)",
+   "bg": "[[255,250,244],[247,236,221]]",
+   "ratio": 14.58,
+   "size": "15.04px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DD",
+   "text": "146",
+   "fg": "rgb(23, 29, 33)",
+   "bg": "[[255,250,244],[247,236,221]]",
+   "ratio": 14.58,
+   "size": "30.42px",
+   "weight": "700"
+  },
+  {
+   "kind": "text",
+   "el": "SPAN",
+   "text": "ud./min",
+   "fg": "rgb(23, 29, 33)",
+   "bg": "[[255,250,244],[247,236,221]]",
+   "ratio": 14.58,
+   "size": "12.8px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "DIV.ride-confirm",
+   "text": "Zakończyć tę sesję? Po potwierdzeniu prz",
+   "fg": "rgb(23, 29, 33)",
+   "bg": "[[255,250,244],[247,236,221]]",
+   "ratio": 14.58,
+   "size": "16px",
+   "weight": "400"
+  },
+  {
+   "kind": "text",
+   "el": "BUTTON[keep].tile",
+   "text": "Wróć do jazdy",
+   "fg": "rgb(54, 37, 20)",
+   "bg": "[[255,249,238],[237,216,189],[209,175,132]]",
+   "ratio": 7.11,
+   "size": "18.33px",
+   "weight": "700"
+  },
+  {
+   "kind": "button-boundary",
+   "el": "BUTTON Wróć do jazdy",
+   "ratio_bg": 1.01,
+   "ratio_border": 1.02,
+   "border": "rgb(255, 253, 249)",
+   "bg": "[[255,249,238],[237,216,189],[209,175,132]]",
+   "page": "[[255,250,244],[247,236,221]]"
+  },
+  {
+   "kind": "text",
+   "el": "BUTTON[finish].tile",
+   "text": "Potwierdź zakończenie",
+   "fg": "rgb(54, 37, 20)",
+   "bg": "[[255,249,238],[237,216,189],[209,175,132]]",
+   "ratio": 7.11,
+   "size": "18.33px",
+   "weight": "700"
+  },
+  {
+   "kind": "button-boundary",
+   "el": "BUTTON Potwierdź zakończenie",
+   "ratio_bg": 1.01,
+   "ratio_border": 1.02,
+   "border": "rgb(255, 253, 249)",
+   "bg": "[[255,249,238],[237,216,189],[209,175,132]]",
+   "page": "[[255,250,244],[247,236,221]]"
+  },
+  {
+   "kind": "focus",
+   "el": "BUTTON Wróć do jazdy",
+   "outline": "rgb(7, 62, 97)",
+   "offset": "2px",
+   "width": "3px",
+   "ratio_vs_page": 9.62,
+   "ratio_vs_button": 5.44,
+   "ratio_vs_edge": 11.05
+  },
+  {
+   "kind": "focus",
+   "el": "BUTTON Potwierdź zakończenie",
+   "outline": "rgb(7, 62, 97)",
+   "offset": "2px",
+   "width": "3px",
+   "ratio_vs_page": 9.62,
+   "ratio_vs_button": 5.44,
+   "ratio_vs_edge": 11.05
+  }
+ ]
+}

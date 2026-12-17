@@ -1,0 +1,18 @@
+noc-zapis 22 items, below threshold: 0
+noc-pauza 23 items, below threshold: 0
+noc-potwierdzenie 23 items, below threshold: 0
+noc-indoor-zapis 26 items, below threshold: 0
+noc-indoor-pauza 26 items, below threshold: 0
+noc-indoor-potwierdzenie 27 items, below threshold: 0
+noc-bez-gps-zapis 26 items, below threshold: 0
+noc-bez-gps-pauza 26 items, below threshold: 0
+noc-bez-gps-potwierdzenie 27 items, below threshold: 0
+dzien-zapis 22 items, below threshold: 2
+    {'kind': 'button-boundary', 'el': 'BUTTON Pauza', 'ratio_bg': 1.01, 'ratio_border': 1.02, 'border': 'rgb(255, 253, 249)', 'bg': '[[255,249,238],[237,216,189],[209,175,132]]', 'page': '[[255,250,244],[247,236,221]]'}
+    {'kind': 'button-boundary', 'el': 'BUTTON Zakończ', 'ratio_bg': 1.01, 'ratio_border': 1.02, 'border': 'rgb(255, 253, 249)', 'bg': '[[255,249,243],[229,180,150]]', 'page': '[[255,250,244],[247,236,221]]'}
+dzien-pauza 23 items, below threshold: 2
+    {'kind': 'button-boundary', 'el': 'BUTTON Wznów', 'ratio_bg': 1.01, 'ratio_border': 1.02, 'border': 'rgb(255, 253, 249)', 'bg': '[[255,249,238],[237,216,189],[209,175,132]]', 'page': '[[255,250,244],[247,236,221]]'}
+    {'kind': 'button-boundary', 'el': 'BUTTON Zakończ', 'ratio_bg': 1.01, 'ratio_border': 1.02, 'border': 'rgb(255, 253, 249)', 'bg': '[[255,249,243],[229,180,150]]', 'page': '[[255,250,244],[247,236,221]]'}
+dzien-potwierdzenie 23 items, below threshold: 2
+    {'kind': 'button-boundary', 'el': 'BUTTON Wróć do jazdy', 'ratio_bg': 1.01, 'ratio_border': 1.02, 'border': 'rgb(255, 253, 249)', 'bg': '[[255,249,238],[237,216,189],[209,175,132]]', 'page': '[[255,250,244],[247,236,221]]'}
+    {'kind': 'button-boundary', 'el': 'BUTTON Potwierdź zakończenie', 'ratio_bg': 1.01, 'ratio_border': 1.02, 'border': 'rgb(255, 253, 249)', 'bg': '[[255,249,238],[237,216,189],[209,175,132]]', 'page': '[[255,250,244],[247,236,221]]'}

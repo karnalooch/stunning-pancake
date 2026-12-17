@@ -1,0 +1,36 @@
+noc-zapis 22 items, below threshold: 2
+    {'kind': 'focus', 'el': 'BUTTON Pauza', 'outline': 'rgb(7, 62, 97)', 'offset': '2px', 'width': '3px', 'ratio_vs_page': 1.34, 'ratio_vs_button': 1.02, 'ratio_vs_edge': 2.48}
+    {'kind': 'focus', 'el': 'BUTTON Zakończ', 'outline': 'rgb(7, 62, 97)', 'offset': '2px', 'width': '3px', 'ratio_vs_page': 1.34, 'ratio_vs_button': 1.09, 'ratio_vs_edge': 2.4}
+noc-pauza 23 items, below threshold: 2
+    {'kind': 'focus', 'el': 'BUTTON Wznów', 'outline': 'rgb(7, 62, 97)', 'offset': '2px', 'width': '3px', 'ratio_vs_page': 1.34, 'ratio_vs_button': 1.02, 'ratio_vs_edge': 2.48}
+    {'kind': 'focus', 'el': 'BUTTON Zakończ', 'outline': 'rgb(7, 62, 97)', 'offset': '2px', 'width': '3px', 'ratio_vs_page': 1.34, 'ratio_vs_button': 1.09, 'ratio_vs_edge': 2.4}
+noc-potwierdzenie 23 items, below threshold: 2
+    {'kind': 'focus', 'el': 'BUTTON Wróć do jazdy', 'outline': 'rgb(7, 62, 97)', 'offset': '2px', 'width': '3px', 'ratio_vs_page': 1.34, 'ratio_vs_button': 1.02, 'ratio_vs_edge': 2.48}
+    {'kind': 'focus', 'el': 'BUTTON Potwierdź zakończenie', 'outline': 'rgb(7, 62, 97)', 'offset': '2px', 'width': '3px', 'ratio_vs_page': 1.34, 'ratio_vs_button': 1.02, 'ratio_vs_edge': 2.48}
+noc-indoor-zapis 26 items, below threshold: 2
+    {'kind': 'focus', 'el': 'BUTTON Pauza', 'outline': 'rgb(7, 62, 97)', 'offset': '2px', 'width': '3px', 'ratio_vs_page': 1.34, 'ratio_vs_button': 1.02, 'ratio_vs_edge': 2.48}
+    {'kind': 'focus', 'el': 'BUTTON Zakończ', 'outline': 'rgb(7, 62, 97)', 'offset': '2px', 'width': '3px', 'ratio_vs_page': 1.34, 'ratio_vs_button': 1.09, 'ratio_vs_edge': 2.4}
+noc-indoor-pauza 26 items, below threshold: 2
+    {'kind': 'focus', 'el': 'BUTTON Wznów', 'outline': 'rgb(7, 62, 97)', 'offset': '2px', 'width': '3px', 'ratio_vs_page': 1.34, 'ratio_vs_button': 1.02, 'ratio_vs_edge': 2.48}
+    {'kind': 'focus', 'el': 'BUTTON Zakończ', 'outline': 'rgb(7, 62, 97)', 'offset': '2px', 'width': '3px', 'ratio_vs_page': 1.34, 'ratio_vs_button': 1.09, 'ratio_vs_edge': 2.4}
+noc-indoor-potwierdzenie 27 items, below threshold: 2
+    {'kind': 'focus', 'el': 'BUTTON Wróć do jazdy', 'outline': 'rgb(7, 62, 97)', 'offset': '2px', 'width': '3px', 'ratio_vs_page': 1.34, 'ratio_vs_button': 1.02, 'ratio_vs_edge': 2.48}
+    {'kind': 'focus', 'el': 'BUTTON Potwierdź zakończenie', 'outline': 'rgb(7, 62, 97)', 'offset': '2px', 'width': '3px', 'ratio_vs_page': 1.34, 'ratio_vs_button': 1.02, 'ratio_vs_edge': 2.48}
+noc-bez-gps-zapis 26 items, below threshold: 2
+    {'kind': 'focus', 'el': 'BUTTON Pauza', 'outline': 'rgb(7, 62, 97)', 'offset': '2px', 'width': '3px', 'ratio_vs_page': 1.34, 'ratio_vs_button': 1.02, 'ratio_vs_edge': 2.48}
+    {'kind': 'focus', 'el': 'BUTTON Zakończ', 'outline': 'rgb(7, 62, 97)', 'offset': '2px', 'width': '3px', 'ratio_vs_page': 1.34, 'ratio_vs_button': 1.09, 'ratio_vs_edge': 2.4}
+noc-bez-gps-pauza 26 items, below threshold: 2
+    {'kind': 'focus', 'el': 'BUTTON Wznów', 'outline': 'rgb(7, 62, 97)', 'offset': '2px', 'width': '3px', 'ratio_vs_page': 1.34, 'ratio_vs_button': 1.02, 'ratio_vs_edge': 2.48}
+    {'kind': 'focus', 'el': 'BUTTON Zakończ', 'outline': 'rgb(7, 62, 97)', 'offset': '2px', 'width': '3px', 'ratio_vs_page': 1.34, 'ratio_vs_button': 1.09, 'ratio_vs_edge': 2.4}
+noc-bez-gps-potwierdzenie 27 items, below threshold: 2
+    {'kind': 'focus', 'el': 'BUTTON Wróć do jazdy', 'outline': 'rgb(7, 62, 97)', 'offset': '2px', 'width': '3px', 'ratio_vs_page': 1.34, 'ratio_vs_button': 1.02, 'ratio_vs_edge': 2.48}
+    {'kind': 'focus', 'el': 'BUTTON Potwierdź zakończenie', 'outline': 'rgb(7, 62, 97)', 'offset': '2px', 'width': '3px', 'ratio_vs_page': 1.34, 'ratio_vs_button': 1.02, 'ratio_vs_edge': 2.48}
+dzien-zapis 22 items, below threshold: 2
+    {'kind': 'button-boundary', 'el': 'BUTTON Pauza', 'ratio_bg': 1.01, 'ratio_border': 1.02, 'border': 'rgb(255, 253, 249)', 'bg': '[[255,249,238],[237,216,189],[209,175,132]]', 'page': '[[255,250,244],[247,236,221]]'}
+    {'kind': 'button-boundary', 'el': 'BUTTON Zakończ', 'ratio_bg': 1.01, 'ratio_border': 1.02, 'border': 'rgb(255, 253, 249)', 'bg': '[[255,249,243],[229,180,150]]', 'page': '[[255,250,244],[247,236,221]]'}
+dzien-pauza 23 items, below threshold: 2
+    {'kind': 'button-boundary', 'el': 'BUTTON Wznów', 'ratio_bg': 1.01, 'ratio_border': 1.02, 'border': 'rgb(255, 253, 249)', 'bg': '[[255,249,238],[237,216,189],[209,175,132]]', 'page': '[[255,250,244],[247,236,221]]'}
+    {'kind': 'button-boundary', 'el': 'BUTTON Zakończ', 'ratio_bg': 1.01, 'ratio_border': 1.02, 'border': 'rgb(255, 253, 249)', 'bg': '[[255,249,243],[229,180,150]]', 'page': '[[255,250,244],[247,236,221]]'}
+dzien-potwierdzenie 23 items, below threshold: 2
+    {'kind': 'button-boundary', 'el': 'BUTTON Wróć do jazdy', 'ratio_bg': 1.01, 'ratio_border': 1.02, 'border': 'rgb(255, 253, 249)', 'bg': '[[255,249,238],[237,216,189],[209,175,132]]', 'page': '[[255,250,244],[247,236,221]]'}
+    {'kind': 'button-boundary', 'el': 'BUTTON Potwierdź zakończenie', 'ratio_bg': 1.01, 'ratio_border': 1.02, 'border': 'rgb(255, 253, 249)', 'bg': '[[255,249,238],[237,216,189],[209,175,132]]', 'page': '[[255,250,244],[247,236,221]]'}
