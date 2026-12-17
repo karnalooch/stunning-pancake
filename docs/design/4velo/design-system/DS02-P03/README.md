@@ -23,7 +23,7 @@ Status: **wdrożone, sprawdzone technicznie, czeka na odbiór.** Decyzja DS02-D0
 | Granica Zakończ: krawędź #986953 do tła | 3,21:1 | 3,21:1 🟢 | 3:1 |
 | Wypełnienie Pauzy do tła | 1,37:1 | **2,00:1** | informacyjnie |
 | Najniższy tekst | 8,25:1 (Zakończ) | **6,98:1** (Pauza #fff5e6 na #6a4f37) 🟢 | 4,5:1 |
-| Pressed (brightness .91): tekst Pauza / Zakończ | — | 7,88:1 / 8,99:1 🟢 | 4,5:1 |
+| Pressed (brightness .91): tekst Pauza / Zakończ | — | 6,44:1 / 7,38:1 🟢 (szacunek z mnożenia kolorów przez .91, [pressed-calc.txt](../DS02-EVIDENCE/tester-r2/pressed-calc.txt)) | 4,5:1 |
 | Odrębność Zakończ od Pauzy | — | barwa 13° wobec 28°, jasność 1,37:1, inny kolor tekstu (#ffe0cc) i krawędzi (#986953) | wizualnie |
 
 Pozostałe komponenty RIDE nocą (przegląd analogicznych problemów): chip stanu 9,00–9,09:1, prędkość i wartości ≥ 12,76:1, notatki „Brak sygnału GPS” i „Brak pomiaru” ≥ 4,5:1, komunikat potwierdzenia ma ramkę w kolorze tekstu. Nagłówek `h1` z `tabindex=-1` celowo bez obrysu (fokus programowy). Ramka panelu prędkości 1,85:1, linie siatki 2,19:1, kreska pod tytułem 3,85:1: to elementy dekoracyjne lub grupujące, nie kontrolki, więc bez progu WCAG 1.4.11. Bez zmian. [Audyt przed](evidence/night-audit-before.txt), [po](evidence/night-audit-after.txt), [JSON](evidence/night-audit-after.json).
