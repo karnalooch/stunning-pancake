@@ -24,7 +24,7 @@ DS02-T02 to tokenizacja 1:1 bez zmian wizualnych, z zachowaniem celowych różni
 
 ## Następny krok
 
-Potwierdzić CI dla a78c762. Potem DS02-T03: tokeny typografii, odstępów i promieni, ta sama metoda 1:1. Wdrożenie DS02-P01 wyłącznie po potwierdzeniu właściciela.
+CI dla a78c762 [SUCCESS](https://github.com/karnalooch/stunning-pancake/actions/runs/50083982726). Kolejna transza po zleceniu właściciela: DS02-T03: tokeny typografii, odstępów i promieni, ta sama metoda 1:1. Wdrożenie DS02-P01 wyłącznie po potwierdzeniu właściciela.
 
 ## Ograniczenia
 

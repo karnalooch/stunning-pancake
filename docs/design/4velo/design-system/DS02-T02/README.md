@@ -23,7 +23,7 @@ Status: **sprawdzone technicznie, bez zmian wizualnych.** Polecenie właściciel
 | `tokens_check.py` (nowy, w CI): warstwy czyste, brak hex poza tokens.css, każdy token rozwiązany, tokens.css pierwszy | PASS · test negatywny (usunięty token) FAIL zgodnie z oczekiwaniem |
 | 9 regresji `tests/check.py`, `shared/check.py`, DS01 Chromium | wszystkie exit 0 · [log](evidence/regressions-tail.log) |
 | `e5-10/r1/tests/check.py` | NOT RUN lokalnie: skrypt ma zaszytą ścieżkę `/usr/bin/chromium`. Nie jest w CI. Bez zmian |
-| Firefox (`check-ds01.cjs firefox`) i `ds01-zoom.py` | Lokalnie NOT RUN (brak Firefoksa i przeglądarki dla Python Playwright w sesji). W CI: run [50082064464](https://github.com/karnalooch/stunning-pancake/actions/runs/50082064464) dla c1b7fe6 SUCCESS. Wynik dla a78c762 w MASTER STATE |
+| Firefox (`check-ds01.cjs firefox`) i `ds01-zoom.py` | Lokalnie NOT RUN (brak Firefoksa i przeglądarki dla Python Playwright w sesji). W CI SUCCESS: [50082064464](https://github.com/karnalooch/stunning-pancake/actions/runs/50082064464) dla c1b7fe6 i [50083982726](https://github.com/karnalooch/stunning-pancake/actions/runs/50083982726) dla a78c762 (Chromium, Firefox, zoom, tokens, trzy check.py) |
 
 Zrzuty porównawcze lokalne (Chromium 1243 w sesji). Zapisane podglądy `previews/*.png` pochodzą z innego środowiska i różnią się od lokalnych niezależnie od zmiany, dlatego nie były nadpisywane.
 
