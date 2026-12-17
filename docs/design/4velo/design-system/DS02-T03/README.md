@@ -16,10 +16,10 @@ Status: **sprawdzone technicznie, bez zmian wizualnych.** Decyzja DS02-D02. Wart
 
 | Kontrola | Wynik |
 |---|---|
-| Rozwinięcie wszystkich `var(--av-*)` względem 9313a59 (11 arkuszy + intro) | 12/12 identyczne · [log](evidence/expand_check.log) |
-| Zrzuty 16 stanów, Chromium, przed (9313a59) i po | 16/16 identyczne pikselowo · [log](evidence/screens-16.log) |
-| Harness DS01 Chromium, 72 obrazy (320–844 px, tekst 100/200%) | 72/72 identyczne · [log](evidence/ds01-72.log) |
+| Rozwinięcie wszystkich `var(--av-*)` względem 9313a59 (11 arkuszy + intro) | 12/12 identyczne · log `expand_check.log` niedostępny (nie zachowano w git ani CI) |
+| Zrzuty 16 stanów, Chromium, przed (9313a59) i po | 16/16 identyczne pikselowo · log `screens-16.log` niedostępny (nie zachowano w git ani CI) |
+| Harness DS01 Chromium, 72 obrazy (320–844 px, tekst 100/200%) | 72/72 identyczne · log `ds01-72.log` niedostępny (nie zachowano w git ani CI) |
 | `tokens_check.py`: warstwy, brak surowego hex, rozmiaru, odstępu, promienia i rodziny fontu poza tokens.css | PASS · test negatywny (`padding:7px`) FAIL zgodnie z oczekiwaniem |
-| 9 × `tests/check.py`, `shared/check.py`, DS01 Chromium | exit 0 · [log](evidence/regressions-tail.log) |
+| 9 × `tests/check.py`, `shared/check.py`, DS01 Chromium | exit 0 · log `regressions-tail.log` niedostępny (nie zachowano w git ani CI) |
 | CI: Chromium, Firefox, zoom, tokens, trzy check.py | [50087874630](https://github.com/karnalooch/stunning-pancake/actions/runs/50087874630) SUCCESS dla 25797f0 |
 | `e5-10/r1/tests/check.py` | NOT RUN (zaszyta ścieżka `/usr/bin/chromium`, poza CI) |
