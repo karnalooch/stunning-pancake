@@ -53,8 +53,8 @@ Nowe ilustracje i odznaki bez zatwierdzonej funkcji, wybór generatora grafiki (
 | Rodzaj | Stan dziś |
 |---|---|
 | Ikony SVG wstawiane w kodzie | 9 wystąpień `<svg` w 4 plikach (nawigacja 1, ekran Dzisiaj w 3 wariantach: 3 + 3 + 2) |
-| Obrazy PNG marki w `assets/` | 5 grafik: logo, hero, guide, medal oraz pliki fontów (Instrument Sans) |
-| Użycia obrazów w kodzie | 46 tagów `<img` (logo 28, hero 14, guide 4, medal 1 według odwołań `assets/…png`) |
+| Obrazy PNG marki w `assets/` | 4 grafiki PNG (logo, hero, guide, medal) oraz font Instrument Sans (TTF) |
+| Użycia obrazów w kodzie | 46 tagów `<img` (odwołania do `assets/…png`: logo 28, hero 14, guide 4, medal 1) |
 | Znaki tekstowe jako ikony (strzałki, znaczniki, symbole) | występują w wielu plikach JS/HTML; nie ma wspólnej listy ani nazw |
 | Biblioteka ikon | brak; każdy ekran rysuje własne |
 | Pixel art | medal 1254 × 1254 px (RGBA) i grafiki marki; brak udokumentowanej skali ani zasady wyświetlania |
