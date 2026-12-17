@@ -35,7 +35,7 @@
 }
 :is(.athlete,#dashboard) .dash-nav>button[aria-current]{outline:2px solid #694019;outline-offset:-3px}
 .dash-nav>button svg{width:8cqi;height:8cqi}
-:is(.athlete,#dashboard) .dash-nav button:focus-visible{outline:3px solid #174c73;outline-offset:-3px}
+:is(.athlete,#dashboard) .dash-nav>button[aria-current]:focus-visible,.dash-nav button:focus-visible{outline:3px solid #174c73;outline-offset:-3px}
 @container (width < 19rem){
   .rail{grid-template-columns:repeat(2,minmax(0,1fr))}
   .rail button:last-child{grid-column:span 2}

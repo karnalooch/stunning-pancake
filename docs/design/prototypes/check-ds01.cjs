@@ -37,7 +37,7 @@ for(const [i,p] of pages.entries()){
  if(name==='Mapa'){
  const probe=async()=>{await b.focus();return b.evaluate(e=>[e.matches(':focus-visible'),getComputedStyle(e).outline])}
  const before=await probe()
- const fix=await p.addStyleTag({content:':is(.athlete,#dashboard) .dash-nav button:focus-visible{outline:3px solid #174c73;outline-offset:-3px}'})
+ const fix=await p.addStyleTag({content:':is(.athlete,#dashboard) .dash-nav>button[aria-current]:focus-visible,.dash-nav button:focus-visible{outline:3px solid #174c73;outline-offset:-3px}'})
  const after=await probe()
  await fix.evaluate(e=>e.remove())
  log.push({i,before,after});console.log(before,after)
