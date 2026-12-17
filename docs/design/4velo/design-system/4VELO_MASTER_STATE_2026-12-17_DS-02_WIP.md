@@ -6,6 +6,10 @@
 
 **DS-02 OPEN · gotowe do odbioru właściciela.** [Raport odbiorowy](DS02_RAPORT_ODBIOROWY.md). Kod a1e2eed, CI [SUCCESS](https://github.com/karnalooch/stunning-pancake/actions/runs/50100795523). T01–T03 i P01–P03 sprawdzone technicznie. Następny krok: odbiór i zamrożenie DS-02 przez Adama. DS-03 nie rozpoczynać bez zatwierdzenia. Starsze sekcje „Następny krok” poniżej są historyczne.
 
+## Decyzja właściciela · 17.12.2026 16:34 UTC
+
+**DS02-D05:** P01, P02 i P03 zaakceptowane wizualnie. Przed formalnym zamknięciem: test R1 bez zaszytej ścieżki Chromium (zmienna środowiskowa), analiza 3 kolorów w JS (tokenizacja 1:1 albo udokumentowany wyjątek), rejestr ograniczeń z przypisaniem do etapów, regresja i CI, finalny raport i SHA-256 tokenów (DS00-11). Synchronizację prywatnego hostingu i Biblioteki 4VELO wykona ChatGPT. DS-03 dopiero po formalnym zamknięciu DS-02.
+
 ## Stan
 
 - DS-00 CLOSED, DS-01 APPROVED / CLOSED ([MASTER STATE](4VELO_MASTER_STATE_2026-12-17_DS-01_CLOSED.md)). Właściciel dał „start” DS-02 17.12.2026.
