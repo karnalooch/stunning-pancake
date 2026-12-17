@@ -6,8 +6,9 @@ const output='results-'+engine+'.json'
 const save=()=>fs.writeFileSync(output,JSON.stringify({status:'WIP',log,errors},null,2))
 const record=x=>{log.push(x);save()}
 save()
-const browser=await pw[engine].launch()
+let browser
 try{
+browser=await pw[engine].launch()
 const pages=[]
 for(const [i,q] of ['e5-10/r1-f/index.html?osoba=wraca&sesja=wazna','e5-program-bridge/index.html?compete&wynik=tymczasowy','e5-program-bridge/index.html?cooperate'].entries()){
  const p=await browser.newPage();pages.push(p);p.setDefaultTimeout(60000)
@@ -25,10 +26,11 @@ for(const width of [320,360,390,430,454,844])for(const scale of [100,200]){
  const nav=p.locator('.dash-nav')
  const dims=await nav.evaluate(n=>[n.scrollWidth<=n.clientWidth, ...Array.from(n.querySelectorAll('button'),b=>[b.getBoundingClientRect().width,b.getBoundingClientRect().height,b.scrollWidth<=b.clientWidth])])
  record({width,scale,i,natural:await nav.evaluate(n=>{const r=n.getBoundingClientRect();return {left:r.left,right:r.right,width:r.width,viewport:innerWidth}})})
+ await nav.screenshot({path:`natural-${engine}-${width}-${scale}-${i}.png`,timeout:60000})
  const style=await p.addStyleTag({content:'.dash-nav{position:fixed;top:0;left:0;width:'+Math.round(width*.98)+'px;margin:0!important;background:#f7ecdd;z-index:10}'})
  const png=await nav.screenshot({timeout:60000})
  if(!ref)ref=png
- if(!i&&width===320)fs.writeFileSync('nav'+scale+'.png',png)
+ fs.writeFileSync(`normalized-${engine}-${width}-${scale}-${i}.png`,png)
  record({width,scale,i,dims,equal:ref.equals(png)})
  await style.evaluate(e=>e.remove())
  }}
@@ -40,12 +42,12 @@ for(const scale of [100,200])for(const [i,p] of pages.entries()){
  const b=nav.getByRole('button',{name,exact:true});await b.focus();await p.keyboard.press(name==='Mapa'?'Space':'Enter')
  assert.equal(await nav.locator('[aria-current]').innerText(),name)
  const active=()=>p.evaluate(()=>[document.activeElement.tagName,document.activeElement.innerText.slice(0,40)])
- const focus=await active();assert.equal(focus[0],'H1');await p.keyboard.press('Tab');const next=await active()
+ const focus=await active();record({i,scale,name,focus});assert.equal(focus[0],'H1');await p.keyboard.press('Tab');const next=await active();record({i,scale,name,next})
  assert.equal(next[0],'BUTTON')
  if(name==='Mapa'){
  const probe=async()=>{await b.focus();return b.evaluate(e=>[e.matches(':focus-visible'),getComputedStyle(e).outline])}
  const before=await probe()
- record({i,scale,mapFocus:before});assert.equal(before[0],true);assert.match(before[1],/3px/)
+ record({i,scale,mapFocus:before});assert.equal(before[0],true);assert.equal(before[1],'rgb(23, 76, 115) solid 3px')
  assert.equal(next[1],['Wróć do Dzisiaj','Wróć do klasyfikacji','Wróć do celu'][i])
  }
  record({i,scale,name,focus,next})
@@ -55,5 +57,5 @@ const issues=log.filter(x=>x.dims&&(!x.equal||!x.dims[0]||x.dims.slice(1).some((
 assert.equal(errors.length,0,JSON.stringify(errors))
 assert.equal(issues.length,0,JSON.stringify(issues))
 fs.writeFileSync(output,JSON.stringify({status:'PASS',log,errors},null,2))
-}catch(e){errors.push(String(e));fs.writeFileSync(output,JSON.stringify({status:'FAIL',log,errors},null,2));throw e}finally{await browser.close()}
+}catch(e){errors.push(String(e));fs.writeFileSync(output,JSON.stringify({status:'FAIL',log,errors},null,2));throw e}finally{if(browser)await browser.close()}
 })()
