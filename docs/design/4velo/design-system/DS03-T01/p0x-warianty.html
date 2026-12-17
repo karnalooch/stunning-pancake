@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="pl">
+<meta charset="utf-8">
+<title>DS03-T01 · warianty decyzji P0x (podgląd, nie prototyp)</title>
+<link rel="stylesheet" href="../../../prototypes/e5-10/shared/tokens.css">
+<style>
+/* Podgląd porównawczy dla Adama. Wartości wzięte z tokens.css i arkuszy prototypów; nic tu nie jest wdrożone. */
+*{box-sizing:border-box}body{margin:0;padding:24px;width:1100px;background:var(--av-sand-f2ebe1);color:var(--av-ink);font:15px/1.35 var(--av-font-ui)}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:17px;margin:28px 0 4px}p.n{margin:0 0 10px;color:var(--av-brown-594a39);font-size:13px}
+.row{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start}.v{background:var(--av-ivory-fffcf6);border:1px solid var(--av-line-ops);border-radius:14px;padding:12px;width:260px}
+.v b{display:block;font-size:12px;letter-spacing:.06em;color:var(--av-brown-80501f);margin-bottom:8px}.v i{display:block;font-style:normal;font-size:12px;color:var(--av-brown-594a39);margin-top:8px}
+button{font:bold 15px/1.2 var(--av-font-ui);color:var(--av-ink-button);cursor:pointer;display:block;width:100%;margin:6px 0}
+.a{background:var(--av-btn-a-face);box-shadow:var(--av-btn-a-shadow);border:2px solid var(--av-edge-light);border-radius:var(--av-btn-a-radius);min-height:52px}
+.sec{background:var(--av-btn-secondary-face);box-shadow:var(--av-btn-secondary-shadow);border:2px solid var(--av-edge-light);border-radius:var(--av-btn-a-radius);min-height:48px}
+.dis-flat{background:var(--av-disabled-face);color:var(--av-disabled-ink);border:2px solid var(--av-disabled-edge);border-radius:var(--av-btn-a-radius);min-height:48px;box-shadow:none;cursor:default}
+.dis-op{opacity:.8;cursor:default}
+.dis-op2{opacity:.5;cursor:default}
+.ops{background:var(--av-ivory-fff9ee);border:1px solid var(--av-brown-92714d);border-radius:var(--av-radius-1p4rem);padding:var(--av-space-p62rem) var(--av-space-1rem)}
+.opsp{background:var(--av-ops-btn-primary-face);border-color:var(--av-brown-9c7248);box-shadow:var(--av-ops-btn-primary-shadow)}
+.h44{min-height:44px}.h48{min-height:48px}
+.rd{width:100%;height:46px;display:flex;align-items:center;justify-content:center;background:var(--av-btn-a-face);border:2px solid var(--av-edge-light);font-weight:bold;margin:6px 0}
+.ck{display:flex;gap:10px;align-items:center;margin:8px 0}.ck span{display:inline-block;border:2px solid var(--av-field-border);background:var(--av-field)}
+</style>
+<h1>DS03-T01 · warianty decyzji P0x</h1>
+<p class="n">Podgląd porównawczy wygenerowany z tokenów prototypu. Wersje oznaczone „dziś” istnieją w prototypie. Pozostałe są propozycjami do wyboru i nie są wdrożone.</p>
+
+<h2>P0x-1 · Wyłączony przycisk (dziś 3 sposoby)</h2>
+<p class="n">Dotyczy: R1-B (wysyłka), R1-C/D/E/F (dostęp, warunki), most (udział w programie), panel testera intro.</p>
+<div class="row">
+<div class="v"><b>DZIŚ · R1-B</b><button class="a dis-op" disabled>Utwórz konto</button><i>Zwykły przycisk z krycem 80%. Nadal wypukły, wygląda prawie jak aktywny.</i></div>
+<div class="v"><b>DZIŚ · R1-D i most</b><button class="dis-flat" disabled>Potwierdź warunki</button><i>Płaski kamień, szary tekst, bez cienia. Wyraźnie wyłączony.</i></div>
+<div class="v"><b>A · wszędzie płaski kamień</b><button class="dis-flat" disabled>Utwórz konto</button><i>Jeden wzorzec jak R1-D. R1-B zmienia wygląd podczas wysyłki.</i></div>
+<div class="v"><b>B · wszędzie 50% krycia</b><button class="a dis-op2" disabled>Utwórz konto</button><i>Zachowuje kształt i kolor. Mniejszy kontrast tekstu.</i></div>
+</div>
+
+<h2>P0x-2 · Wysokość pola dotyku (dziś 44 px w OPERATIONS i moście organizatora, 48 px poza tym)</h2>
+<p class="n">Dotyczy: ekran OPERATIONS (wszystkie przyciski i lista), most w widoku Organizator. Zawodnik w moście i cała aplikacja osobista ma już 48 px.</p>
+<div class="row">
+<div class="v"><b>DZIŚ · OPERATIONS 44 px</b><button class="ops h44">Sprawdź publikację</button></div>
+<div class="v"><b>A · wszędzie 48 px</b><button class="ops h48">Sprawdź publikację</button><i>Wartość reszty aplikacji. OPERATIONS rośnie o 4 px na przycisk.</i></div>
+<div class="v"><b>B · wszędzie 44 px</b><button class="ops h44">Sprawdź publikację</button><i>Aplikacja osobista maleje o 4 px. Pozostaje na poziomie 44 px. Test w rękawiczkach nie był wykonany (L13).</i></div>
+</div>
+
+<h2>P0x-3 · Zaokrąglenia przycisków (dziś 6 wartości)</h2>
+<p class="n">Dziś: 60 px (intro), 48 px (A), 16 px (RIDE), 22 px (OPERATIONS), 30 px (most zawodnik), 14 px (powłoka intro). RIDE zostaje prostokątny (DS02-D03).</p>
+<div class="row">
+<div class="v"><b>DZIŚ · mieszanka</b><button class="a" style="border-radius:60px">60 px · intro</button><button class="a" style="border-radius:48px">48 px · A</button><button class="a" style="border-radius:16px">16 px · RIDE</button><button class="ops h44">22 px · OPERATIONS</button></div>
+<div class="v"><b>A · 3 wartości</b><button class="a" style="border-radius:48px">48 px · pigułka (osobista)</button><button class="a" style="border-radius:16px">16 px · RIDE</button><button class="ops h44" style="border-radius:16px">16 px · OPERATIONS</button><i>Pigułka dla aplikacji, 16 px dla RIDE i OPERATIONS.</i></div>
+<div class="v"><b>B · 2 wartości</b><button class="a" style="border-radius:48px">48 px</button><button class="a" style="border-radius:48px">48 px · RIDE</button><i>Wymaga zmiany decyzji DS02-D03 (RIDE prostokątny).</i></div>
+</div>
+
+<h2>P0x-4 · Przyciski w OPERATIONS: płaskie czy wypukłe</h2>
+<p class="n">Dotyczy: OPERATIONS, most w widoku Organizator. Dziś: drugorzędne płaskie z cienką ramką, główny z lekkim cieniem.</p>
+<div class="row">
+<div class="v"><b>DZIŚ · płaskie</b><button class="ops h44">Cofnij</button><button class="ops opsp h44">Opublikuj</button></div>
+<div class="v"><b>A · wypukłe jak w aplikacji</b><button class="sec">Cofnij</button><button class="a">Opublikuj</button><i>Wspólny język materiału. OPERATIONS traci „narzędziowy” charakter.</i></div>
+<div class="v"><b>B · główny wypukły, reszta płaska</b><button class="ops h44">Cofnij</button><button class="a">Opublikuj</button><i>Kompromis: tylko akcja główna jak w aplikacji.</i></div>
+</div>
+
+<h2>P0x-5 · Checkbox (dziś 4 rozmiary i 2 kolory akcentu)</h2>
+<p class="n">Dziś: 1,4 rem (R1-D), 1,35 rem (aktywności), 1,3 rem + inny brąz (most), 22 px + oliwka (panel testera).</p>
+<div class="row">
+<div class="v"><b>DZIŚ</b><div class="ck"><span style="width:1.4rem;height:1.4rem"></span>1,4 rem · warunki</div><div class="ck"><span style="width:1.35rem;height:1.35rem"></span>1,35 rem · aktywności</div><div class="ck"><span style="width:1.3rem;height:1.3rem"></span>1,3 rem · most</div></div>
+<div class="v"><b>A · 1,4 rem wszędzie, akcent --av-check</b><div class="ck"><span style="width:1.4rem;height:1.4rem"></span>aktywności, most, warunki</div><i>Zmiana o 0,05–0,1 rem i odcień akcentu w moście.</i></div>
+</div>

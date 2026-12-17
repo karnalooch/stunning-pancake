@@ -1,6 +1,6 @@
-# DS-03 · Karta etapu · PROPOZYCJA DO ZATWIERDZENIA
+# DS-03 · Karta etapu · ZATWIERDZONA T01–T02
 
-> Status: **propozycja**. DS-03 nie jest rozpoczęte. Start wymaga zatwierdzenia przez Adama.
+> Status: **ZATWIERDZONA T01–T02, 2026-12-17, P0x wymagają osobnej decyzji**. Adam zatwierdził start T01 (katalog) i T02 (refaktor 1:1). Zmiany wyglądu P0x nie są zatwierdzone. L15 pozostaje otwarte do weryfikacji. Wykonanie: [DS03-T01](DS03-T01/README.md), [DS03-T02](DS03-T02/README.md).
 > Data: 2026-12-17 · Podstawa: inwentarz tylko do odczytu na `design/423-first-run`, DS-00 v0.1, MASTER STATE DS-02 CLOSED.
 
 ## Co dostaniesz
@@ -66,4 +66,4 @@ Prostokątne przyciski RIDE zostają (decyzja DS02-D03).
 
 ## Do zatwierdzenia teraz
 
-**Czy zatwierdzasz tę kartę i start T01–T02?** Zmiany wyglądu (P0x) i tak wrócą do Ciebie osobno.
+**Czy zatwierdzasz tę kartę i start T01–T02?** Odpowiedź: tak (2026-12-17). Zmiany wyglądu (P0x) wracają do Ciebie osobno.
