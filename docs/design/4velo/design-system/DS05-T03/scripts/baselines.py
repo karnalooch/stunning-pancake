@@ -91,6 +91,8 @@ def main():
         b = pw.chromium.launch(args=BROWSER_ARGS); env = {"playwright": getattr(playwright, "__version__", "?"), "chromium": b.version, "platform": "linux", "reduced_motion": True}
         r1, r2 = render(base, out / "pass1", b), render(base, out / "pass2", b); b.close()
     unstable = sorted(k for k in r1 if r1[k]["sha256"] != r2[k]["sha256"])
+    for k in r1:  # keep the artifact small: the second pass is kept only for unstable states
+        if k not in unstable: (out / "pass2" / f"{k}.png").unlink(missing_ok=True)
     new = {"scope": "DS05-T03 layout baselines (docs/design/prototypes), synthetic data, no device measurement (L13)", "environment": env,
            "states": len(r1), "screenshots": dict(sorted(r1.items()))}
     (out / "manifest.json").write_text(json.dumps(new, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
