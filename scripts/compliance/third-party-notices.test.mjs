@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { resolvePipLicense, runCheck } from './generate-third-party-notices.mjs';
+import { pkgKey, requiredInputProblems, resolvePipLicense, runCheck } from './generate-third-party-notices.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const SCRIPT = join(here, 'generate-third-party-notices.mjs');
@@ -27,7 +27,7 @@ const assertRejected = (name, version, text) => {
 test('verified numpy and h3 variants resolve to their SPDX id', () => {
   assert.equal(resolve('numpy', '1.26.4', NUMPY), 'BSD-3-Clause');
   assert.equal(resolve('h3', '4.5.1', H3), 'Apache-2.0');
-  assert.equal(resolve('h3', '4.5.0', H3), 'Apache-2.0');
+  assertRejected('h3', '4.5.0', H3);
   assert.equal(errorsFor('numpy', 'BSD-3-Clause').length, 0);
 });
 
@@ -87,11 +87,11 @@ test('errors take precedence over copyleft warnings', () => {
 const tmpDirs = [];
 after(() => tmpDirs.forEach((d) => rmSync(d, { recursive: true, force: true })));
 
-function runCli(rows, requirements) {
+function runCli(rows, requirements, { writeRequirements = true } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'notices-'));
   tmpDirs.push(root);
   mkdirSync(join(root, 'backend'), { recursive: true });
-  writeFileSync(join(root, 'backend', 'requirements.txt'), requirements.join('\n') + '\n');
+  if (writeRequirements) writeFileSync(join(root, 'backend', 'requirements.txt'), requirements.join('\n') + '\n');
   const bin = join(root, 'bin');
   mkdirSync(bin);
   writeFileSync(join(root, 'rows.json'), JSON.stringify(rows));
@@ -139,4 +139,81 @@ test('CLI --check: Milord counter-examples exit 1', () => {
     const r = runCli(rows, reqs);
     assert.equal(r.status, 1, `${label}: expected exit 1\n${r.stdout}${r.stderr}`);
   }
+});
+
+test('CLI --check: duplicate pip-licenses rows: contradictory = exit 1, identical = exit 0', () => {
+  const [n, h, r] = good();
+  // Contradictory duplicate: the clean row first or last must not matter.
+  for (const rows of [
+    [n, h, r, row('requests', '2.0.0', 'GPL-3.0; UNKNOWN')],
+    [row('requests', '2.0.0', 'GPL-3.0; UNKNOWN'), n, h, r],
+    [n, h, r, row('requests', '9.9.9', 'Apache-2.0')],
+    [n, row('numpy', '1.26.4', 'BSD-3-Clause'), h, r],
+  ]) {
+    const res = runCli(rows, REQS);
+    assert.equal(res.status, 1, `${JSON.stringify(rows.map((x) => x.Name + x.Version))}\n${res.stdout}${res.stderr}`);
+    assert.match(res.stdout + res.stderr, /conflicting duplicate/);
+  }
+  const same = runCli([n, h, r, { ...r }], REQS);
+  assert.equal(same.status, 0, same.stdout + same.stderr);
+});
+
+test('CLI --check: missing or empty required inputs exit 1', () => {
+  const noReq = runCli(good(), REQS, { writeRequirements: false });
+  assert.equal(noReq.status, 1, noReq.stdout + noReq.stderr);
+  assert.match(noReq.stdout + noReq.stderr, /requirements\.txt not found/);
+  const empty = runCli([], []);
+  assert.equal(empty.status, 1, empty.stdout + empty.stderr);
+  assert.match(empty.stdout + empty.stderr, /no requirements/);
+});
+
+test('requiredInputProblems: missing file, empty list, ok', () => {
+  assert.equal(requiredInputProblems([], false).length, 1);
+  assert.equal(requiredInputProblems([], true).length, 1);
+  assert.equal(requiredInputProblems([{ name: 'a', spec: 'a' }], true).length, 0);
+});
+
+test('pkgKey is PEP 503 normalisation', () => {
+  for (const n of ['django-cors-headers', 'Django_CORS.Headers', 'DJANGO--cors__headers']) {
+    assert.equal(pkgKey(n), 'django-cors-headers');
+  }
+});
+
+test('requiredInputProblems: unparsed requirement lines are reported', () => {
+  const specs = [{ name: 'a', spec: 'a' }];
+  specs.unparsed = ['-r other.txt'];
+  assert.equal(requiredInputProblems(specs, true).length, 1);
+});
+
+test('CLI --check: scanner without real data cannot pass', () => {
+  const cors = ['django-cors-headers==4.0'];
+  const cases = {
+    'empty array from scanner': [[], REQS],
+    'one package row missing (requests)': [good().slice(0, 2), REQS],
+    'missing row even though a fallback-map name': [good(), [...REQS, 'django']],
+    'cors MIT first, cors UNKNOWN second (different spelling)': [
+      [...good(), row('django-cors-headers', '4.0', 'MIT'), row('django_cors_headers', '4.0', 'UNKNOWN')],
+      [...REQS, ...cors],
+    ],
+    'cors UNKNOWN first, cors MIT second (different spelling)': [
+      [...good(), row('django_cors_headers', '4.0', 'UNKNOWN'), row('django-cors-headers', '4.0', 'MIT')],
+      [...REQS, ...cors],
+    ],
+    'unscanned include line': [good(), [...REQS, '-r other.txt']],
+  };
+  for (const [label, [rows, reqs]] of Object.entries(cases)) {
+    const r = runCli(rows, reqs);
+    assert.equal(r.status, 1, `${label}: expected exit 1\n${r.stdout}${r.stderr}`);
+  }
+  const missing = runCli(good().slice(0, 2), REQS);
+  assert.match(missing.stdout + missing.stderr, /requests/);
+});
+
+test('CLI --check: different spelling of the same name with real data exits 0', () => {
+  const rows = [...good().slice(0, 2), row('requests', '2.0.0', 'Apache-2.0'), row('Django_CORS.Headers', '4.0', 'MIT')];
+  const r = runCli(rows, ['numpy==1.26.4', 'h3>=3.7.0', 'Requests==2.0.0', 'django-cors-headers==4.0']);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  // Verified-package rows are matched by normalised key as well.
+  const n = runCli([row('NumPy', '1.26.4', NUMPY), row('H3', '4.5.1', H3)], ['numpy==1.26.4', 'h3']);
+  assert.equal(n.status, 0, n.stdout + n.stderr);
 });

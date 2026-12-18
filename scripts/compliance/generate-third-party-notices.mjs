@@ -33,7 +33,7 @@ const NPM_LICENSE_FALLBACK = {
 };
 
 /** SPDX-ish names for top-level backend deps when pip metadata is unavailable (offline fallback). */
-const PY_LICENSE_FALLBACK = {
+const PY_LICENSE_FALLBACK_RAW = {
   django: 'BSD-3-Clause',
   djangorestframework: 'BSD-3-Clause',
   'django-cors-headers': 'MIT',
@@ -63,6 +63,15 @@ const PY_LICENSE_FALLBACK = {
   cryptography: 'Apache-2.0 OR BSD-3-Clause',
   'django-stubs': 'MIT',
 };
+
+/** One package-key function for every map, lookup and allowlist (PEP 503). */
+export function pkgKey(name) {
+  return String(name).toLowerCase().replace(/[-_.]+/g, '-');
+}
+
+const PY_LICENSE_FALLBACK = new Map(
+  Object.entries(PY_LICENSE_FALLBACK_RAW).map(([k, v]) => [pkgKey(k), v]),
+);
 
 function parseArgs(argv) {
   const args = { check: false, out: DEFAULT_OUT };
@@ -149,12 +158,16 @@ function parseRequirementsTxt() {
   if (!existsSync(BACKEND_REQ)) return [];
   const lines = readFileSync(BACKEND_REQ, 'utf8').split(/\r?\n/);
   const specs = [];
+  specs.unparsed = [];
   for (const line of lines) {
     const trimmed = line.trim();
     if (!trimmed || trimmed.startsWith('#')) continue;
     const bare = trimmed.split('#')[0].trim();
     const match = bare.match(/^([A-Za-z0-9][A-Za-z0-9._-]*)(.*)$/);
-    if (!match) continue;
+    if (!match) {
+      specs.unparsed.push(bare);
+      continue;
+    }
     let name = match[1];
     const extras = name.match(/^([^\[]+)\[([^\]]+)\]$/);
     if (extras) name = extras[1];
@@ -163,7 +176,33 @@ function parseRequirementsTxt() {
   return specs;
 }
 
+/**
+ * --check must fail closed when its required inputs are missing. The only
+ * required input is backend/requirements.txt (non-empty). admin/package-lock.json
+ * is intentionally NOT required: the repo uses pnpm, so no npm lockfile exists
+ * (known npm scanning gap, see the PR report).
+ */
+export function requiredInputProblems(specs, requirementsExists) {
+  const problems = [];
+  if (!requirementsExists) {
+    problems.push('backend/requirements.txt not found');
+  } else if (specs.length === 0) {
+    problems.push('backend/requirements.txt contains no requirements');
+  }
+  // Includes (-r/-c), editable/URL-only lines etc. would silently skip packages.
+  for (const line of specs.unparsed ?? []) {
+    problems.push(`backend/requirements.txt line not scanned: ${line}`);
+  }
+  return problems;
+}
+
+let pipLicensesCache;
 function pipLicensesJson() {
+  if (pipLicensesCache === undefined) pipLicensesCache = pipLicensesJsonUncached();
+  return pipLicensesCache;
+}
+
+function pipLicensesJsonUncached() {
   try {
     const out = execSync('pip-licenses --format=json --with-urls', {
       cwd: join(ROOT, 'backend'),
@@ -229,18 +268,18 @@ export const VERIFIED_PIP_LICENSE_TEXTS = {
     spdx: 'Apache-2.0',
     variants: {
       // "<Apache-2.0 text>; Apache Software License" (CI run 50329479298 and local)
-      '4.5.0': ['6b85b7df3b3d88ae93770aa31a397227a72545b3868e36daf0049090ad79875b'],
       '4.5.1': ['6b85b7df3b3d88ae93770aa31a397227a72545b3868e36daf0049090ad79875b'],
     },
   },
 };
 
-export function isVerifiedPackage(key) {
-  return Object.hasOwn(VERIFIED_PIP_LICENSE_TEXTS, key);
+export function isVerifiedPackage(name) {
+  return Object.hasOwn(VERIFIED_PIP_LICENSE_TEXTS, pkgKey(name));
 }
 
 export function resolvePipLicense(key, version, rawLicense) {
   if (!isVerifiedPackage(key)) return rawLicense;
+  key = pkgKey(key);
   const rule = VERIFIED_PIP_LICENSE_TEXTS[key];
   const text = rawLicense == null ? '' : String(rawLicense);
   const allowed = Object.hasOwn(rule.variants, version) ? rule.variants[version] : [];
@@ -248,28 +287,44 @@ export function resolvePipLicense(key, version, rawLicense) {
   return `UNKNOWN (unverified ${key}@${version || '?'} license metadata, sha256 ${licenseTextSha256(text).slice(0, 12)})`;
 }
 
-function scanPythonRequirements() {
+function scanPythonRequirements(strict = false) {
   const specs = parseRequirementsTxt();
   const pipMap = new Map();
   const pipJson = pipLicensesJson();
-  if (pipJson) {
+  if (Array.isArray(pipJson)) {
     for (const row of pipJson) {
-      pipMap.set(row.Name.toLowerCase(), {
-        license: normalizeLicense(row.License),
-        version: row.Version || '',
-      });
+      if (typeof row?.Name !== 'string') continue;
+      const key = pkgKey(row.Name);
+      const next = { license: normalizeLicense(row.License), version: row.Version || '' };
+      const prev = pipMap.get(key);
+      // Duplicate package rows: identical data is harmless, contradictory data
+      // is a refusal (never "last row wins").
+      if (prev && (prev.conflict || prev.license !== next.license || prev.version !== next.version)) {
+        pipMap.set(key, { conflict: true, license: 'UNKNOWN', version: prev.version || next.version });
+      } else if (!prev) {
+        pipMap.set(key, next);
+      }
     }
   }
 
   const entries = [];
   for (const { name, spec } of specs) {
-    const key = name.toLowerCase();
+    const key = pkgKey(name);
     let license = 'UNKNOWN';
     let version = '';
     const fromPip = pipMap.get(key);
-    if (fromPip) {
+    if (fromPip?.conflict) {
+      license = `UNKNOWN (conflicting duplicate pip-licenses rows for ${key})`;
+      version = fromPip.version;
+    } else if (fromPip) {
       license = resolvePipLicense(key, fromPip.version, fromPip.license);
       version = fromPip.version;
+    } else if (strict) {
+      // --check: no pip-licenses row means no license evidence. No pip show,
+      // no fallback map: refuse, naming the package.
+      license = `UNKNOWN (no pip-licenses row for ${name})`;
+      const verMatch = spec.match(/==\s*([^\s,;]+)/);
+      if (verMatch) version = verMatch[1];
     } else {
       const shown = isVerifiedPackage(key) ? null : pipShowLicense(name);
       if (isVerifiedPackage(key)) {
@@ -278,8 +333,8 @@ function scanPythonRequirements() {
       } else if (shown?.license) {
         license = normalizeLicense(shown.license);
         version = shown.version;
-      } else if (PY_LICENSE_FALLBACK[key]) {
-        license = PY_LICENSE_FALLBACK[key];
+      } else if (PY_LICENSE_FALLBACK.has(key)) {
+        license = PY_LICENSE_FALLBACK.get(key);
       }
       if (!version) {
         const verMatch = spec.match(/==\s*([^\s,;]+)/);
@@ -412,8 +467,24 @@ export function runCheck(npmEntries, pipEntries) {
 
 function main() {
   const args = parseArgs(process.argv);
+  if (process.env.THIRD_PARTY_NOTICES_ROOT) {
+    console.warn(`warn: THIRD_PARTY_NOTICES_ROOT override active: ${ROOT}`);
+  }
+  if (args.check) {
+    const missing = requiredInputProblems(parseRequirementsTxt(), existsSync(BACKEND_REQ));
+    if (missing.length) {
+      console.error('\nLicense compliance check FAILED (required input missing):');
+      for (const m of missing) console.error(`  [error] ${m} (root: ${ROOT})`);
+      process.exit(1);
+    }
+    const scan = pipLicensesJson();
+    if (!Array.isArray(scan) || scan.length === 0) {
+      console.error('\nLicense compliance check FAILED: pip-licenses output unavailable or empty (pip install -r backend/requirements.txt && pip install pip-licenses).');
+      process.exit(1);
+    }
+  }
   const npmEntries = scanNpmLockfile();
-  const pipEntries = scanPythonRequirements();
+  const pipEntries = scanPythonRequirements(args.check);
   const md = buildMarkdown(npmEntries, pipEntries);
 
   if (!args.check) {
