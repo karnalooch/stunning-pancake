@@ -1,6 +1,6 @@
 name: DB persistence
 concurrency:
-  group: db-persistence-${{ github.event.pull_request.number || github.run_id }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # Narrow filter: only the db service definition, its pin, the proof script and this file.
