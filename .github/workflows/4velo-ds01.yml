@@ -15,6 +15,8 @@ on:
       - 'docs/design/4velo/design-system/DS04-T01/scripts/**'
       - 'docs/design/4velo/design-system/DS05-T01/scripts/**'
       - 'docs/design/4velo/design-system/DS05-T01/layout-inventory.json'
+      - 'docs/design/4velo/design-system/DS05-T03/scripts/**'
+      - 'docs/design/4velo/design-system/DS05-T03/manifest.json'
 permissions:
   contents: read
 concurrency:
@@ -34,6 +36,8 @@ jobs:
             docs/design/4velo/design-system/DS04-PNG/icons
             docs/design/4velo/design-system/DS04-T01
             docs/design/4velo/design-system/DS05-T01
+            docs/design/4velo/design-system/DS05-T03
+            .github/workflows
       - name: Prepare isolated Playwright
         run: |
           python3 -m venv "$RUNNER_TEMP/venv"
@@ -81,6 +85,8 @@ jobs:
           CHECK_TIMEOUT=240 check nav-edge python e5-10/shared/nav_edge_check.py --out evidence/nav-edge
           CHECK_TIMEOUT=300 check layout python e5-10/shared/layout_check.py --out evidence/layout
           check layout-inventory python ../4velo/design-system/DS05-T01/scripts/layout_inventory.py --check
+          check routing python ../4velo/design-system/DS05-T03/scripts/routing_check.py
+          CHECK_TIMEOUT=420 check baselines python ../4velo/design-system/DS05-T03/scripts/baselines.py --check --out evidence/baselines
           exit "$failed"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
