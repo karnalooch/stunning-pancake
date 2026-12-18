@@ -88,22 +88,23 @@ class MainTests(unittest.TestCase):
         self.assertIn("EXPO_PUBLIC_API_URL=https://api.example.com\n", out)
         self.assertIn("EXPO_PUBLIC_TELEMETRY_URL=https://tel.example.com:8443\n", out)
 
-    def test_masks_before_exporting_and_never_prints_values_unmasked(self):
+    def test_output_is_a_fixed_message_without_any_endpoint_part(self):
         import contextlib
         import io
 
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
-            self.run_main(
+            code, _ = self.run_main(
                 {
                     "INPUT_API_URL": "https://api.example.com",
-                    "INPUT_TELEMETRY_URL": "https://tel.example.com",
+                    "INPUT_TELEMETRY_URL": "https://tel.example.com:8443",
                 }
             )
-        lines = buf.getvalue().splitlines()
-        for line in lines:
-            if "example.com" in line:
-                self.assertTrue(line.startswith("::add-mask::"), line)
+        self.assertEqual(code, 0)
+        self.assertEqual(
+            buf.getvalue(),
+            "Endpoints accepted: both https, DNS-named, non-local (values not printed).\n",
+        )
 
     def test_fail_closed_when_missing_or_local_and_nothing_exported(self):
         for env in (

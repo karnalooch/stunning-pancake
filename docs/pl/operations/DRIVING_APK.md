@@ -29,7 +29,7 @@ Start: GitHub -> Actions -> *Driving APK (Adam test only)* -> Run workflow (gał
 Repo i Actions są publiczne.
 
 - **Wejścia** widać na stronie uruchomienia i w nagłówku logu: nazwa hosta jest publiczna.
-- **Sekrety** (Settings -> Secrets and variables -> Actions): workflow najpierw rejestruje wartości w masce logów, więc w logach jest `***`. Zalecane.
+- **Sekrety** (Settings -> Secrets and variables -> Actions): GitHub maskuje dokładną wartość sekretu w logach, a krok workflow maskuje też formy hosta wyprowadzone z sekretu (bez `https://`, bez portu), więc w logach jest `***`. Zalecane.
 - **Nie do uniknięcia:** nazwa hosta jest wbudowana w APK, a artefakty publicznego repo może pobrać każdy zalogowany użytkownik GitHub. Przy HTTPS z Tailscale nazwa `*.ts.net` jest też publiczna w logach certyfikatów (CT). Dostęp pozostaje prywatny (tylko tailnet), więc ujawniona jest nazwa, nie dostęp. Wybierz neutralną nazwę maszyny.
 
 ## Podpis - ważne

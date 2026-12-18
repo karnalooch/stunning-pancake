@@ -1,9 +1,10 @@
 """Validate and export API/telemetry endpoints for the manual driving-APK build.
 
 Runs BEFORE any build step. The endpoint values are supplied at run time (workflow
-inputs or repository secrets) and are never stored in the repository. Every accepted
-value is registered with the GitHub Actions log masker first, so the host name does
-not appear in later log lines. Output never echoes a value.
+inputs or repository secrets) and are never stored in the repository. This script never
+writes an endpoint (or any part of it) to stdout/stderr. Log masking is done by the
+workflow: GitHub masks secret values automatically, and the preceding workflow step adds
+masks for the host forms derived from the secrets.
 """
 
 from __future__ import annotations
@@ -78,12 +79,6 @@ def main() -> int:
         print(f"::error::{exc}", file=sys.stderr)
         return 1
 
-    for secret in (api, telemetry):
-        host = secret.split("://", 1)[1]
-        print(f"::add-mask::{secret}")
-        print(f"::add-mask::{host}")
-        print(f"::add-mask::{host.split(':', 1)[0]}")
-
     env_file = env.get("GITHUB_ENV")
     if not env_file:
         print("::error::GITHUB_ENV is not set", file=sys.stderr)
@@ -91,7 +86,7 @@ def main() -> int:
     with Path(env_file).open("a", encoding="utf-8") as handle:
         handle.write(f"EXPO_PUBLIC_API_URL={api}\n")
         handle.write(f"EXPO_PUBLIC_TELEMETRY_URL={telemetry}\n")
-    print("Endpoints accepted: both https, DNS-named, non-local (values masked).")
+    print("Endpoints accepted: both https, DNS-named, non-local (values not printed).")
     return 0
 
 

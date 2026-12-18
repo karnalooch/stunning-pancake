@@ -117,6 +117,19 @@ class DrivingApkWorkflowTests(unittest.TestCase):
         for uses in re.findall(r"uses: (\S+)", text()):
             self.assertRegex(uses, r"@[0-9a-f]{40}$")
 
+    def test_secret_host_forms_are_masked_by_the_workflow_before_validation(self):
+        steps = doc()["jobs"]["driving-apk"]["steps"]
+        mask = step_index("Mask host forms of the endpoint secrets")
+        self.assertLess(mask, step_index("Validate endpoints before any build"))
+        self.assertIn("::add-mask::", steps[mask]["run"])
+
+    def test_python_validator_never_writes_endpoint_values_to_logs(self):
+        source = (ROOT / "scripts" / "driving_apk_inputs.py").read_text(encoding="utf-8")
+        self.assertNotIn("add-mask", source)
+        for line in source.splitlines():
+            if "print(" in line:
+                self.assertNotRegex(line, r"\b(api|telemetry|value|raw|host|secret)\b")
+
     def test_no_eas_cloud_build(self):
         raw = text()
         self.assertNotIn("eas build", raw)

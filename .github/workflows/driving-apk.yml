@@ -61,6 +61,24 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
 
+      - name: Mask host forms of the endpoint secrets (GitHub masks the exact secret itself)
+        env:
+          SECRET_API_URL: ${{ secrets.DRIVING_APK_API_URL }}
+          SECRET_TELEMETRY_URL: ${{ secrets.DRIVING_APK_TELEMETRY_URL }}
+        run: |
+          set -eu
+          for value in "$SECRET_API_URL" "$SECRET_TELEMETRY_URL"; do
+            value="$(printf '%s' "$value" | tr -d '[:space:]')"
+            [ -n "$value" ] || continue
+            host="${value#https://}"
+            host="${host%/}"
+            echo "::add-mask::${host}"
+            echo "::add-mask::${host,,}"
+            bare="${host%%:*}"
+            echo "::add-mask::${bare}"
+            echo "::add-mask::${bare,,}"
+          done
+
       - name: Validate endpoints before any build (https, DNS name, non-local; masked)
         env:
           INPUT_API_URL: ${{ inputs.api_url }}
