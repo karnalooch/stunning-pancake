@@ -4,7 +4,7 @@ Komplet 6 ikon dolnej belki nawigacji (`docs/design/prototypes/e5-10`) zaprojekt
 
 ## Zawartość katalogu
 
-- [`plansza.html`](plansza.html) oraz [`plansza.png`](plansza.png) — plansza porównawcza: cała belka w dzień i w nocy, ikony `24 px` w polach dotyku `≥ 48×48 px`, stan zwykły i aktywny (zakładka oraz `Mapa`), oba warianty obok siebie, powiększenie `4×` (`96×96 px`) na siatce pikseli oraz podgląd przy zoomie `200%` (`@2x`).
+- [`plansza.png`](plansza.png) (plik `plansza.html` nie jest częścią repozytorium) — plansza porównawcza: cała belka w dzień i w nocy, ikony `24 px` w polach dotyku `≥ 48×48 px`, stan zwykły i aktywny (zakładka oraz `Mapa`), oba warianty obok siebie, powiększenie `4×` (`96×96 px`) na siatce pikseli oraz podgląd przy zoomie `200%` (`@2x`).
 - [`icons/manifest.json`](icons/manifest.json) — manifest JSON z mapowaniem znaczenie → pliki (`1x`, `2x`, `3x`, `day`, `night`), dostępną nazwą oraz zmierzonymi kontrastami WCAG.
 - `icons/variant-a/{day,night}/` — **Wariant A**: brązowy kontur (`#4b3521` / `#fff5e6`, `2 px`) z oszczędnym złotym wypełnieniem (`#d69d54`).
 - `icons/variant-b/{day,night}/` — **Wariant B**: lżejszy jednobarwny (`#28221c` / `#fff5e6`, `1.5 px`).

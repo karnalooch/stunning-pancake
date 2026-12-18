@@ -1,5 +1,5 @@
 {
-  "schema": "DS04-PNG/nav-icons.v1",
+  "schema": "DS04-PNG/nav-icons.v2",
   "grid_px": 24,
   "hit_target_min_px": 48,
   "scales": [
@@ -482,6 +482,242 @@
             },
             "3x": {
               "path": "variant-b/night/nav-map@3x.png",
+              "size_px": 72
+            }
+          }
+        }
+      }
+    }
+  ],
+  "ui_icons": [
+    {
+      "meaning": "play",
+      "role": "ui",
+      "label": "Rozpocznij jazdę",
+      "accessible_name": "Rozpocznij jazdę",
+      "decorative_when_labeled": true,
+      "variants": {
+        "variant-b": {
+          "day": {
+            "1x": {
+              "path": "variant-b/day/ui-play.png",
+              "size_px": 24
+            },
+            "2x": {
+              "path": "variant-b/day/ui-play@2x.png",
+              "size_px": 48
+            },
+            "3x": {
+              "path": "variant-b/day/ui-play@3x.png",
+              "size_px": 72
+            }
+          },
+          "night": {
+            "1x": {
+              "path": "variant-b/night/ui-play.png",
+              "size_px": 24
+            },
+            "2x": {
+              "path": "variant-b/night/ui-play@2x.png",
+              "size_px": 48
+            },
+            "3x": {
+              "path": "variant-b/night/ui-play@3x.png",
+              "size_px": 72
+            }
+          }
+        }
+      }
+    },
+    {
+      "meaning": "explore",
+      "role": "ui",
+      "label": "EXPLORE",
+      "accessible_name": "EXPLORE",
+      "decorative_when_labeled": true,
+      "variants": {
+        "variant-b": {
+          "day": {
+            "1x": {
+              "path": "variant-b/day/ui-explore.png",
+              "size_px": 24
+            },
+            "2x": {
+              "path": "variant-b/day/ui-explore@2x.png",
+              "size_px": 48
+            },
+            "3x": {
+              "path": "variant-b/day/ui-explore@3x.png",
+              "size_px": 72
+            }
+          },
+          "night": {
+            "1x": {
+              "path": "variant-b/night/ui-explore.png",
+              "size_px": 24
+            },
+            "2x": {
+              "path": "variant-b/night/ui-explore@2x.png",
+              "size_px": 48
+            },
+            "3x": {
+              "path": "variant-b/night/ui-explore@3x.png",
+              "size_px": 72
+            }
+          }
+        }
+      }
+    },
+    {
+      "meaning": "progress",
+      "role": "ui",
+      "label": "PROGRESS",
+      "accessible_name": "PROGRESS",
+      "decorative_when_labeled": true,
+      "variants": {
+        "variant-b": {
+          "day": {
+            "1x": {
+              "path": "variant-b/day/ui-progress.png",
+              "size_px": 24
+            },
+            "2x": {
+              "path": "variant-b/day/ui-progress@2x.png",
+              "size_px": 48
+            },
+            "3x": {
+              "path": "variant-b/day/ui-progress@3x.png",
+              "size_px": 72
+            }
+          },
+          "night": {
+            "1x": {
+              "path": "variant-b/night/ui-progress.png",
+              "size_px": 24
+            },
+            "2x": {
+              "path": "variant-b/night/ui-progress@2x.png",
+              "size_px": 48
+            },
+            "3x": {
+              "path": "variant-b/night/ui-progress@3x.png",
+              "size_px": 72
+            }
+          }
+        }
+      }
+    },
+    {
+      "meaning": "check",
+      "role": "ui",
+      "label": "Zaliczono",
+      "accessible_name": "Zaliczono",
+      "decorative_when_labeled": true,
+      "variants": {
+        "variant-b": {
+          "day": {
+            "1x": {
+              "path": "variant-b/day/ui-check.png",
+              "size_px": 24
+            },
+            "2x": {
+              "path": "variant-b/day/ui-check@2x.png",
+              "size_px": 48
+            },
+            "3x": {
+              "path": "variant-b/day/ui-check@3x.png",
+              "size_px": 72
+            }
+          },
+          "night": {
+            "1x": {
+              "path": "variant-b/night/ui-check.png",
+              "size_px": 24
+            },
+            "2x": {
+              "path": "variant-b/night/ui-check@2x.png",
+              "size_px": 48
+            },
+            "3x": {
+              "path": "variant-b/night/ui-check@3x.png",
+              "size_px": 72
+            }
+          }
+        }
+      }
+    },
+    {
+      "meaning": "arrow-right",
+      "role": "ui",
+      "label": "Dalej",
+      "accessible_name": "Dalej",
+      "decorative_when_labeled": true,
+      "variants": {
+        "variant-b": {
+          "day": {
+            "1x": {
+              "path": "variant-b/day/ui-arrow-right.png",
+              "size_px": 24
+            },
+            "2x": {
+              "path": "variant-b/day/ui-arrow-right@2x.png",
+              "size_px": 48
+            },
+            "3x": {
+              "path": "variant-b/day/ui-arrow-right@3x.png",
+              "size_px": 72
+            }
+          },
+          "night": {
+            "1x": {
+              "path": "variant-b/night/ui-arrow-right.png",
+              "size_px": 24
+            },
+            "2x": {
+              "path": "variant-b/night/ui-arrow-right@2x.png",
+              "size_px": 48
+            },
+            "3x": {
+              "path": "variant-b/night/ui-arrow-right@3x.png",
+              "size_px": 72
+            }
+          }
+        }
+      }
+    },
+    {
+      "meaning": "arrow-left",
+      "role": "ui",
+      "label": "Wstecz",
+      "accessible_name": "Wstecz",
+      "decorative_when_labeled": true,
+      "variants": {
+        "variant-b": {
+          "day": {
+            "1x": {
+              "path": "variant-b/day/ui-arrow-left.png",
+              "size_px": 24
+            },
+            "2x": {
+              "path": "variant-b/day/ui-arrow-left@2x.png",
+              "size_px": 48
+            },
+            "3x": {
+              "path": "variant-b/day/ui-arrow-left@3x.png",
+              "size_px": 72
+            }
+          },
+          "night": {
+            "1x": {
+              "path": "variant-b/night/ui-arrow-left.png",
+              "size_px": 24
+            },
+            "2x": {
+              "path": "variant-b/night/ui-arrow-left@2x.png",
+              "size_px": 48
+            },
+            "3x": {
+              "path": "variant-b/night/ui-arrow-left@3x.png",
               "size_px": 72
             }
           }

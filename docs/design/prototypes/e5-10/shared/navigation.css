@@ -33,7 +33,8 @@ main:has(.dash-nav){padding-bottom:0}
   padding:var(--av-space-p25rem) 0;font-size:var(--av-nav-label-size);font-weight:400;
   line-height:var(--av-lh-1p2);min-height:max(var(--nav-hit),15cqi);min-width:0;
 }
- .dash-nav svg{fill:none;stroke:currentColor;stroke-linejoin:round;stroke-linecap:round;width:7cqi;height:7cqi;stroke-width:1.55}
+/* DS04-D08: PNG icons 24 px (grid of the approved set), the 48 px hit area comes from the button. */
+.av-icon{flex:none;width:24px;height:24px}
 :is(.athlete,#dashboard) .rail button[aria-current]{
   background:var(--nav-selected);font-weight:bold;
   box-shadow:var(--av-nav-selected-shadow);
@@ -43,7 +44,6 @@ main:has(.dash-nav){padding-bottom:0}
   box-shadow:var(--av-nav-map-shadow);
 }
 :is(.athlete,#dashboard) .dash-nav>button[aria-current]{outline:2px solid var(--av-brown-694019);outline-offset:-3px}
-.dash-nav>button svg{width:8cqi;height:8cqi}
 :is(.athlete,#dashboard) .dash-nav>button[aria-current]:focus-visible,.dash-nav button:focus-visible{outline:3px solid var(--av-blue-174c73);outline-offset:-3px}
 @container (width < 19rem){
   .rail{grid-template-columns:repeat(2,minmax(0,1fr))}

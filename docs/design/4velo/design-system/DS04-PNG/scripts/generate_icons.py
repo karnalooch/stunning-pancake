@@ -271,6 +271,53 @@ ICONS: list[dict[str, object]] = [
     {"meaning": "map", "nav_id": "map", "stem": "nav-map", "label": "Mapa", "accessible_name": "Mapa", "sdf": map_sdf},
 ]
 
+# ---- DS04-D06/D05: ikony pomocnicze UI (wariant B, kreska 1,5 px, ta sama siatka 24) ----
+PLAY_TRI = [(7.0, 4.5), (19.0, 12.0), (7.0, 19.5)]
+EXPLORE_OUTLINE = sample_arc((12.0, 9.5), 6.5, 150.0, 390.0, 40) + [(12.0, 21.5)]
+PROGRESS_BARS = [
+    [(4.5, 20.0), (4.5, 15.5), (7.5, 15.5), (7.5, 20.0)],
+    [(10.5, 20.0), (10.5, 11.0), (13.5, 11.0), (13.5, 20.0)],
+    [(16.5, 20.0), (16.5, 6.5), (19.5, 6.5), (19.5, 20.0)],
+]
+
+
+def play_sdf(px: float, py: float) -> tuple[float, float]:
+    return sd_polyline(px, py, PLAY_TRI, closed=True), 1e9
+
+
+def explore_sdf(px: float, py: float) -> tuple[float, float]:
+    return min(sd_polyline(px, py, EXPLORE_OUTLINE, closed=True), sd_circle_ring(px, py, (12.0, 9.5), 2.25)), 1e9
+
+
+def progress_sdf(px: float, py: float) -> tuple[float, float]:
+    d = sd_segment(px, py, (3.0, 20.0), (21.0, 20.0))
+    for bar in PROGRESS_BARS:
+        d = min(d, sd_polyline(px, py, bar))
+    return d, 1e9
+
+
+def check_sdf(px: float, py: float) -> tuple[float, float]:
+    return sd_polyline(px, py, [(5.0, 12.5), (10.0, 17.5), (19.5, 7.0)]), 1e9
+
+
+def arrow_right_sdf(px: float, py: float) -> tuple[float, float]:
+    return sd_polyline(px, py, [(9.5, 5.5), (16.0, 12.0), (9.5, 18.5)]), 1e9
+
+
+def arrow_left_sdf(px: float, py: float) -> tuple[float, float]:
+    return sd_polyline(px, py, [(14.5, 5.5), (8.0, 12.0), (14.5, 18.5)]), 1e9
+
+
+# role "ui": tylko wariant B (zatwierdzony). Przycisk ma tekst, więc ikony są ozdobne (alt="").
+UI_ICONS: list[dict[str, object]] = [
+    {"meaning": "play", "stem": "ui-play", "label": "Rozpocznij jazdę", "sdf": play_sdf},
+    {"meaning": "explore", "stem": "ui-explore", "label": "EXPLORE", "sdf": explore_sdf},
+    {"meaning": "progress", "stem": "ui-progress", "label": "PROGRESS", "sdf": progress_sdf},
+    {"meaning": "check", "stem": "ui-check", "label": "Zaliczono", "sdf": check_sdf},
+    {"meaning": "arrow-right", "stem": "ui-arrow-right", "label": "Dalej", "sdf": arrow_right_sdf},
+    {"meaning": "arrow-left", "stem": "ui-arrow-left", "label": "Wstecz", "sdf": arrow_left_sdf},
+]
+
 
 def render_icon(
     sdf_fn: Callable[[float, float], tuple[float, float]],
@@ -306,6 +353,19 @@ def render_icon(
             px_out[ix, iy] = (r, g, b, a)
 
     return img
+
+
+PROTO_ICONS = ROOT.parents[2] / "prototypes" / "e5-10" / "assets" / "icons"
+
+
+def sync_prototypes() -> None:
+    """Kopia wariantu B (zatwierdzony) do katalogu serwowanego z prototypami; kontrola png_icons_check.py pilnuje zgodności bajt w bajt."""
+    import shutil
+    for theme in TOKENS:
+        dst = PROTO_ICONS / theme
+        dst.mkdir(parents=True, exist_ok=True)
+        for f in sorted((ICONS_DIR / "variant-b" / theme).glob("*.png")):
+            shutil.copyfile(f, dst / f.name)
 
 
 def main() -> None:
@@ -375,8 +435,25 @@ def main() -> None:
                 entry["variants"][var_key][theme_key] = files_map
         manifest_items.append(entry)
 
+
+    ui_items = []
+    for icon in UI_ICONS:
+        entry = {"meaning": icon["meaning"], "role": "ui", "label": icon["label"],
+                 "accessible_name": icon["label"], "decorative_when_labeled": True, "variants": {"variant-b": {}}}
+        for theme_key, theme_cfg in TOKENS.items():
+            out_dir = ICONS_DIR / "variant-b" / theme_key
+            files_map = {}
+            for scale, suffix in [(1, ""), (2, "@2x"), (3, "@3x")]:
+                filename = f"{icon['stem']}{suffix}.png"
+                img = render_icon(icon["sdf"], scale=scale, stroke_width_1x=1.5,  # type: ignore[arg-type]
+                                  stroke_hex=theme_cfg["contour_b"], fill_hex=None)
+                img.save(out_dir / filename, format="PNG", optimize=True)
+                files_map[f"{scale}x"] = {"path": f"variant-b/{theme_key}/{filename}", "size_px": 24 * scale}
+            entry["variants"]["variant-b"][theme_key] = files_map
+        ui_items.append(entry)
+
     manifest = {
-        "schema": "DS04-PNG/nav-icons.v1",
+        "schema": "DS04-PNG/nav-icons.v2",
         "grid_px": 24,
         "hit_target_min_px": 48,
         "scales": ["1x (24px)", "2x (48px)", "3x (72px)"],
@@ -397,11 +474,13 @@ def main() -> None:
         },
         "wcag_contrast_ratios": contrasts,
         "icons": manifest_items,
+        "ui_icons": ui_items,
     }
 
     manifest_path = ICONS_DIR / "manifest.json"
     manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(f"Generated {len(ICONS) * 2 * 2 * 3} PNG icons and {manifest_path.name}")
+    sync_prototypes()
+    print(f"Generated {(len(ICONS) * 2 + len(UI_ICONS)) * 2 * 3} PNG icons and {manifest_path.name}")
 
 
 if __name__ == "__main__":

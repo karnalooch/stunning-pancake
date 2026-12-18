@@ -109,7 +109,7 @@
    },
    {
     "file": "e5-program-bridge/bridge.css",
-    "line": 71,
+    "line": 72,
     "uses": [
      "safe-area-inset-bottom"
     ],
@@ -207,7 +207,7 @@
    },
    {
     "file": "e5-10/shared/components.css",
-    "line": 91,
+    "line": 92,
     "at": "media",
     "query": "(max-width:520px)"
    },
@@ -244,14 +244,14 @@
   ],
   "units": {
    "cqw": 9,
-   "cqi": 5,
+   "cqi": 1,
    "cqh": 29,
    "svh": 8,
    "vh": 2,
    "vw": 5,
    "rem": 13,
    "em": 2,
-   "px": 77,
+   "px": 79,
    "%": 86,
    "ch": 3
   },
@@ -958,42 +958,42 @@
    },
    {
     "file": "e5-10/shared/components.css",
-    "line": 54,
+    "line": 55,
     "property": "min-height",
     "value": "clamp(140px,48cqw,208px)",
     "token": false
    },
    {
     "file": "e5-10/shared/components.css",
-    "line": 58,
+    "line": 59,
     "property": "width",
     "value": "100%",
     "token": false
    },
    {
     "file": "e5-10/shared/components.css",
-    "line": 88,
+    "line": 89,
     "property": "max-width",
-    "value": "100%",
-    "token": false
-   },
-   {
-    "file": "e5-10/shared/components.css",
-    "line": 92,
-    "property": "max-width",
-    "value": "100%",
-    "token": false
-   },
-   {
-    "file": "e5-10/shared/components.css",
-    "line": 92,
-    "property": "width",
     "value": "100%",
     "token": false
    },
    {
     "file": "e5-10/shared/components.css",
     "line": 93,
+    "property": "max-width",
+    "value": "100%",
+    "token": false
+   },
+   {
+    "file": "e5-10/shared/components.css",
+    "line": 93,
+    "property": "width",
+    "value": "100%",
+    "token": false
+   },
+   {
+    "file": "e5-10/shared/components.css",
+    "line": 94,
     "property": "padding",
     "value": "clamp(var(--av-space-p85rem),2.5vw,var(--av-space-1p5rem))",
     "token": true
@@ -1028,37 +1028,9 @@
    },
    {
     "file": "e5-10/shared/navigation.css",
-    "line": 36,
-    "property": "width",
-    "value": "7cqi",
-    "token": false
-   },
-   {
-    "file": "e5-10/shared/navigation.css",
-    "line": 36,
-    "property": "height",
-    "value": "7cqi",
-    "token": false
-   },
-   {
-    "file": "e5-10/shared/navigation.css",
-    "line": 42,
+    "line": 43,
     "property": "flex",
     "value": "0 0 15.5%",
-    "token": false
-   },
-   {
-    "file": "e5-10/shared/navigation.css",
-    "line": 46,
-    "property": "width",
-    "value": "8cqi",
-    "token": false
-   },
-   {
-    "file": "e5-10/shared/navigation.css",
-    "line": 46,
-    "property": "height",
-    "value": "8cqi",
     "token": false
    },
    {
@@ -1147,48 +1119,48 @@
    },
    {
     "file": "e5-program-bridge/bridge.css",
-    "line": 35,
+    "line": 36,
     "property": "padding",
     "value": "var(--av-space-p55rem) 44% var(--av-space-p5rem) 0",
     "token": true
    },
    {
     "file": "e5-program-bridge/bridge.css",
-    "line": 36,
+    "line": 37,
     "property": "top",
     "value": "50%",
     "token": false
    },
    {
     "file": "e5-program-bridge/bridge.css",
-    "line": 36,
+    "line": 37,
     "property": "width",
     "value": "46%",
     "token": false
    },
    {
     "file": "e5-program-bridge/bridge.css",
-    "line": 43,
+    "line": 44,
     "property": "padding-left",
     "value": "6%",
     "token": false
    },
    {
     "file": "e5-program-bridge/bridge.css",
-    "line": 57,
+    "line": 58,
     "property": "width",
     "value": "100%",
     "token": false
    },
    {
     "file": "e5-program-bridge/bridge.css",
-    "line": 68,
+    "line": 69,
     "property": "min-height",
     "value": "calc(100svh - var(--av-inset-t,0px))",
     "token": true
    }
   ],
-  "relative_layout_values_total": 133,
+  "relative_layout_values_total": 129,
   "relative_layout_values_by_file": {
    "e5-10/activity-flow/activity.css": 2,
    "e5-10/first.css": 54,
@@ -1198,7 +1170,7 @@
    "e5-10/r1-f/today.css": 9,
    "e5-10/ride-flow/ride.css": 3,
    "e5-10/shared/components.css": 13,
-   "e5-10/shared/navigation.css": 10,
+   "e5-10/shared/navigation.css": 6,
    "e5-operations/ops.css": 4,
    "e5-program-bridge/bridge.css": 13
   },
