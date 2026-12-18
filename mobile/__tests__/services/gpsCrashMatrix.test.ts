@@ -57,7 +57,7 @@ async function record(n: number, startTs = 1_700_000_000_000, lat0 = 52.0) {
 const T_STOP = '2026-12-18T10:00:00.000Z';
 const T_RESTART = '2026-12-18T11:30:00.000Z';
 
-function useFakeDate(iso: string) {
+function freezeDateAt(iso: string) {
   jest.useFakeTimers({
     now: new Date(iso),
     doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate', 'clearImmediate', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'performance', 'hrtime'],
@@ -208,7 +208,7 @@ let m0: Mgr;
 describe('GPS pipeline survives the process being killed at every write', () => {
   beforeEach(() => {
     resetWorld();
-    useFakeDate(T_STOP);
+    freezeDateAt(T_STOP);
   });
   afterEach(() => {
     m0?.stopGpsBackgroundSync();
@@ -230,7 +230,7 @@ describe('GPS pipeline survives the process being killed at every write', () => 
       const failures: string[] = [];
       for (let k = 1; k <= total; k += 1) {
         resetWorld();
-        useFakeDate(T_STOP);
+        freezeDateAt(T_STOP);
         seedOtherAccount();
         sc.prepare?.();
         m0 = load();
@@ -289,7 +289,7 @@ describe('review round 3: individual guarantees', () => {
   let m: Mgr;
   beforeEach(() => {
     resetWorld();
-    useFakeDate(T_STOP);
+    freezeDateAt(T_STOP);
     m = load();
   });
   afterEach(() => {
@@ -524,7 +524,7 @@ describe('review round 3: individual guarantees', () => {
     const mk = (owner: number, activity: number, n: number) => Array.from({ length: n }, (_, i) => pt(owner, activity, i + 1));
     const seed = () => {
       resetWorld();
-      useFakeDate(T_STOP);
+      freezeDateAt(T_STOP);
       const w = world();
       const other = mk(2, 995, 600);
       const mine = mk(1, 996, 2000);
