@@ -308,7 +308,18 @@ export async function retryPendingSessionCreate(): Promise<number | null> {
  * independent: a ride with undelivered points or a server refusal stays queued
  * (never dropped, never blocks the others). Returns true when the queue is empty.
  */
-export async function retryPendingFinalization(): Promise<boolean> {
+// Launch recovery, STOP and the manual retry all drain this queue. Run one
+// drain at a time so none of them can finalize the same ride twice or act on
+// a queue the previous drain is still editing.
+let finalizationDrain: Promise<unknown> = Promise.resolve();
+
+export function retryPendingFinalization(): Promise<boolean> {
+  const run = finalizationDrain.then(drainPendingFinalizations, drainPendingFinalizations);
+  finalizationDrain = run.catch(() => undefined);
+  return run;
+}
+
+async function drainPendingFinalizations(): Promise<boolean> {
   const storage = await initializeGpsStorage();
   if (!storage) return false;
 
@@ -757,18 +768,25 @@ export class GpsSyncManager {
         '{"distanceM":0,"elevationGainM":0,"speedMs":0,"paceSecPerKm":0}',
     );
     const tracking = loadTrackingState(storage);
+    // The ride in the single tracking slot may belong to another account (or to
+    // nobody known): its distance and position are not the signed-in rider's.
+    const foreignRide = Boolean(tracking?.activityId) && !isActiveGpsOwner(tracking?.userId);
     const wallStartRaw = storage.getString('ride_wall_start_ms');
     const wallStartMs = wallStartRaw ? parseInt(wallStartRaw, 10) : null;
-    const rideWallClockS = rideElapsedSeconds(tracking, wallStartMs, Date.now());
+    const rideWallClockS = foreignRide
+      ? 0
+      : rideElapsedSeconds(tracking, wallStartMs, Date.now());
 
     this._onUpdate({
-      ...currentStats,
+      ...(foreignRide
+        ? { distanceM: 0, elevationGainM: 0, speedMs: 0, paceSecPerKm: 0 }
+        : currentStats),
       pendingPoints: pendingPointCountForOwner(storage, getActiveGpsOwner()),
       ingestPaused: isGlobalIngestPaused(),
       lastAckAt: getLastAckAt(),
       rideWallClockS,
-      gpsActiveTimeS: currentStats.gpsActiveTimeS,
-      lastCoord: tracking?.lastCoord ?? null,
+      gpsActiveTimeS: foreignRide ? undefined : currentStats.gpsActiveTimeS,
+      lastCoord: foreignRide ? null : (tracking?.lastCoord ?? null),
       headingDeg: null,
     });
   }
@@ -809,18 +827,8 @@ export class GpsSyncManager {
       throw new Error('Durable encrypted GPS storage unavailable');
     }
 
-    const { status: foregroundStatus } = await Location.requestForegroundPermissionsAsync();
-    if (foregroundStatus !== 'granted') {
-      await this._closeUnstartedActivity(storage, activityId);
-      throw new Error('Foreground location permission not granted');
-    }
-
-    const { status: backgroundStatus } = await Location.requestBackgroundPermissionsAsync();
-    if (backgroundStatus !== 'granted') {
-      await this._closeUnstartedActivity(storage, activityId);
-      throw new Error('Background location permission not granted');
-    }
-
+    // Done before anything can fail (permissions, native start): both failure
+    // paths overwrite the single tracking slot.
     // The tracking state and stats are single slots. A ride that was never
     // stopped (paused, or suspended when its account signed out) must not vanish
     // when another ride starts: record it as stopped, at the moment recording
@@ -840,6 +848,18 @@ export class GpsSyncManager {
         owner_user_id: unstopped.userId ?? null,
       });
       setRecoveryPending(storage, true);
+    }
+
+    const { status: foregroundStatus } = await Location.requestForegroundPermissionsAsync();
+    if (foregroundStatus !== 'granted') {
+      await this._closeUnstartedActivity(storage, activityId);
+      throw new Error('Foreground location permission not granted');
+    }
+
+    const { status: backgroundStatus } = await Location.requestBackgroundPermissionsAsync();
+    if (backgroundStatus !== 'granted') {
+      await this._closeUnstartedActivity(storage, activityId);
+      throw new Error('Background location permission not granted');
     }
 
     storage.set(
@@ -939,6 +959,8 @@ export class GpsSyncManager {
 
     const state = loadTrackingState(storage);
     if (!state?.activityId) return false;
+    // Only the account that started the ride may pause it.
+    if (!isActiveGpsOwner(state.userId)) return false;
     if (state.isPaused) {
       this._emitStats();
       return true;
@@ -980,6 +1002,8 @@ export class GpsSyncManager {
 
     const state = loadTrackingState(storage);
     if (!state?.activityId) return false;
+    // Only the account that started the ride may resume it.
+    if (!isActiveGpsOwner(state.userId)) return false;
     if (state.isTracking && !state.isPaused) {
       this._emitStats();
       return true;
@@ -1060,6 +1084,11 @@ export class GpsSyncManager {
     const stopRequestedAt = new Date().toISOString();
     if (earlyStorage) {
       const live = loadTrackingState(earlyStorage);
+      // Another account's ride (or one with no known owner) is not this
+      // rider's to stop: it stays exactly as it is, for its owner.
+      if (live?.activityId && !isActiveGpsOwner(live.userId)) {
+        return { finalized: false, pendingUpload: 0 };
+      }
       if (live?.activityId) {
         // The first recorded STOP is authoritative: a repeated STOP (after a
         // restart that found the intent) never moves the end time.

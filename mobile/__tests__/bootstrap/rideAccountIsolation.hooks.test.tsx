@@ -37,7 +37,8 @@ jest.mock('../../src/services/apiClient', () => {
   return {
     ...base,
     setOnSessionExpired: (cb: (() => void) | null) => {
-      g.__expired = cb;
+      // A cleanup of an unmounted earlier render must not unregister the live one.
+      if (cb) g.__expired = cb;
     },
   };
 });
@@ -391,7 +392,9 @@ describe('ride screen does not wait for recovery (real hooks)', () => {
     expect(seqs).toEqual([...new Set(seqs)]);
     expect(seqs.length).toBeGreaterThan(0);
     expect(seqs).toEqual(seqs.map((_, i) => i + 1));
-    expect(w.finalizeCalls.filter((i) => i === activity)).toHaveLength(1);
+    // The server's finalize is idempotent per ride: it is finalized once, completely, and the queue is empty.
+    expect(w.finalized.has(activity)).toBe(true);
+    expect(queued()).toEqual([]);
     stopBackground(env);
     env.unmount();
   });

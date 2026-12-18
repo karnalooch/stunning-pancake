@@ -17,6 +17,7 @@ import {
   setActiveGpsOwner,
   type TrackingStats,
 } from '../services/GpsSyncManager';
+import { getGpsSessionEpoch, subscribeActiveGpsOwner } from '../services/gpsOwner';
 import { recordRideComplete } from '../game/progression';
 import { syncRideQuestProgress } from '../game/quests';
 import type { RideEdgeMessage } from '../services/apiRetry';
@@ -88,43 +89,69 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
     [],
   );
 
+  // Whatever the screen shows belongs to the account that was signed in. On
+  // every change (sign-out, expiry, another account) it is cleared; the next
+  // account's own ride, if any, is restored from the store afterwards.
+  const resetRideView = useCallback(() => {
+    setIsRecording(false);
+    setRidePaused(false);
+    setLiveSpeed(0);
+    setLiveDistanceKm(0);
+    setLiveElevationGainM(0);
+    setLiveElapsedS(0);
+    setLiveCoord(null);
+    setGpsRecoveryVisible(false);
+    setRideFinishState(null);
+  }, []);
+
+  useEffect(() => subscribeActiveGpsOwner(() => resetRideView()), [resetRideView]);
+
+  const recoverForAccount = useCallback(async (epoch: number, restored: boolean) => {
+    try {
+      const result = await recoverGpsDataOnLaunch();
+      if (getGpsSessionEpoch() !== epoch) return;
+      setGpsRecoveryVisible(
+        result.pendingBuffer > 0 ||
+          result.outboxCount > 0 ||
+          result.pendingSession ||
+          result.pendingFinalization ||
+          isTrackingRecoveryPending(),
+      );
+      if (!restored) {
+        const recovered = classifyRideRecoveryAfterLaunch(result.pendingFinalization);
+        setRideFinishState((current) =>
+          recovered ??
+          (current?.kind === 'recovery-required' &&
+          current.reason === 'pending-finalization-after-relaunch'
+            ? null
+            : current),
+        );
+      }
+    } catch (e) {
+      console.warn('[GPS] account recovery failed', e);
+    }
+  }, []);
+
   const onUserSessionReady = useCallback(
     async (uid: number | null) => {
       userIdRef.current = uid;
       // Delivery is allowed only for the signed-in account; data recorded under
       // another account waits on the device for its owner.
       setActiveGpsOwner(uid);
+      const epoch = getGpsSessionEpoch();
       wireGpsStatsCallback(uid);
-      const restored = applyRestoredRideState(await restoreRideSessionIfNeeded(uid));
+      const restoredState = await restoreRideSessionIfNeeded(uid);
+      // The account changed while the ride was being restored: not this view's any more.
+      if (getGpsSessionEpoch() !== epoch) return;
+      const restored = applyRestoredRideState(restoredState);
       if (uid != null) {
-        // Launch recovery ran before the account was known and could deliver
-        // nothing. Run it now for the signed-in owner, also when that owner's
-        // ride was just restored: their pending data must not be skipped.
-        try {
-          const result = await recoverGpsDataOnLaunch();
-          setGpsRecoveryVisible(
-            result.pendingBuffer > 0 ||
-              result.outboxCount > 0 ||
-              result.pendingSession ||
-              result.pendingFinalization ||
-              isTrackingRecoveryPending(),
-          );
-          if (!restored) {
-            const recovered = classifyRideRecoveryAfterLaunch(result.pendingFinalization);
-            setRideFinishState((current) =>
-              recovered ??
-              (current?.kind === 'recovery-required' &&
-              current.reason === 'pending-finalization-after-relaunch'
-                ? null
-                : current),
-            );
-          }
-        } catch (e) {
-          console.warn('[GPS] account recovery failed', e);
-        }
+        // Delivery of what is pending runs in the background: the ride screen
+        // (pause/STOP) must not wait for the network. Its result is applied
+        // only if the same account is still signed in.
+        void recoverForAccount(epoch, restored);
       }
     },
-    [applyRestoredRideState, wireGpsStatsCallback],
+    [applyRestoredRideState, recoverForAccount, wireGpsStatsCallback],
   );
 
   useEffect(() => {

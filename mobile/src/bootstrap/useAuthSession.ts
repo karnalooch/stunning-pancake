@@ -16,6 +16,7 @@ import { AuthService } from '../services/api';
 import { OfflineCacheService } from '../services/OfflineCacheService';
 import { registerDevicePushToken } from '../services/PushNotificationService';
 import { setOnSessionExpired } from '../services/apiClient';
+import { setActiveGpsOwner } from '../services/gpsOwner';
 import {
   isOnboardingCompleteForUser,
   isOnboardingCompleteGlobal,
@@ -78,6 +79,8 @@ export function useAuthSession(onUserReady: (userId: number | null) => Promise<v
   );
 
   const handleSessionExpired = useCallback(() => {
+    // Nobody is signed in any more: the ride stays on the device for its owner.
+    setActiveGpsOwner(null);
     OfflineCacheService.clearHistory();
     auth.user.set(null);
     auth.isAuthenticated.set(false);
