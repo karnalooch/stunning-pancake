@@ -15,10 +15,10 @@
 
 ---
 
-**Status:** ✅ Active  
-**Ostatnia aktualizacja:** 2026-12-18  
-**Cel:** Krótkie przewodniki „co zrobić na Railway / w symulatorze / w testach obciążeniowych / w pilocie / na mobile”.  
-**Macierz (doc · rola · kadencja):** [OPERATIONS_INDEX.md](./OPERATIONS_INDEX.md)  
+**Status:** ✅ Active
+**Ostatnia aktualizacja:** 2026-12-18
+**Cel:** Krótkie przewodniki „co zrobić na Railway / w symulatorze / w testach obciążeniowych / w pilocie / na mobile”.
+**Macierz (doc · rola · kadencja):** [OPERATIONS_INDEX.md](./OPERATIONS_INDEX.md)
 **Standard sekcji:** [DOCUMENTATION_STANDARDS.md](../../DOCUMENTATION_STANDARDS.md)
 
 ---

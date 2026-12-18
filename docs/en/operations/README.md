@@ -14,10 +14,10 @@
 
 ---
 
-**Status:** ✅ Active  
-**Last update:** 2026-12-18  
-**Purpose:** Short guides for Railway, simulator, load testing, pilot, and mobile.  
-**Matrix (doc · role · cadence):** [OPERATIONS_INDEX.md](./OPERATIONS_INDEX.md)  
+**Status:** ✅ Active
+**Last update:** 2026-12-18
+**Purpose:** Short guides for Railway, simulator, load testing, pilot, and mobile.
+**Matrix (doc · role · cadence):** [OPERATIONS_INDEX.md](./OPERATIONS_INDEX.md)
 **Section standard:** [DOCUMENTATION_STANDARDS.md](../DOCUMENTATION_STANDARDS.md)
 
 Polish canonical runbooks: [../../pl/operations/](../../pl/operations/). Legacy URLs under `docs/operations/` are phase-2 redirect stubs.

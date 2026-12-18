@@ -865,6 +865,7 @@ jobs:
         run: |
           pip install -r backend/requirements.txt
           pip install pip-licenses
+          node --test scripts/compliance/third-party-notices.test.mjs
           node scripts/compliance/generate-third-party-notices.mjs --check
 
   # ──────────────────────────────────────────
