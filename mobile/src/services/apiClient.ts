@@ -8,8 +8,9 @@ import { authTokenStorage } from './authTokenStorage';
 import { AuthAppError, NetworkAppError, telemetryContext, toAppError } from './appError';
 import { firebaseCapture } from './FirebaseService';
 import { isMmkvFallbackActive } from './mmkvSupport';
+import { API_BASE_URL } from './apiBaseUrl';
 
-const BASE_URL = process.env.EXPO_PUBLIC_API_URL ?? '';
+const BASE_URL = API_BASE_URL;
 
 if (!BASE_URL) {
   console.warn(

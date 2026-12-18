@@ -33,6 +33,7 @@ Polish canonical index: [../../pl/operations/OPERATIONS_INDEX.md](../../pl/opera
 | [RAILWAY_KUBERNETES.md](./RAILWAY_KUBERNETES.md) | Railway vs K8s decision, mapping | Tech Lead / DevOps | Quarterly or before migration |
 | [KUBERNETES.md](./KUBERNETES.md) | `kubectl`, manifests, HPA | DevOps | When `infrastructure/k8s/` changes |
 | [HOME_LAB.md](./HOME_LAB.md) | Isolated pilot operator flow: config, health, migrations, encrypted backup/restore evidence | Platform Operator | Before pilot sign-off and after pilot config/runtime changes |
+| [DRIVING_APK.md](./DRIVING_APK.md) | Manual release APK for a test ride (endpoints at run time, test signing key) | Platform Operator | When the workflow or mobile release config changes |
 | [SIMULATOR.md](./SIMULATOR.md) | Batch → live, wizard, FSM | Platform Operator + Admin Owner | After simulator API changes |
 | [LIVE_MAP.md](./LIVE_MAP.md) | Live Map: SSE, LOD, ingest ADR 011 | Admin Owner + Platform Operator | After `telemetry/live` or admin Live Map changes |
 | [BROUTER.md](./BROUTER.md) | BRouter, island, `pass=0` | Platform Operator | After preset / volume changes |
