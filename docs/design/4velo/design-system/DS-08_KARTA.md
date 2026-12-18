@@ -1,6 +1,6 @@
-# DS-08 · Karta etapu · Dostępność i ergonomia · PRZYGOTOWANE, NIEROZPOCZĘTE
+# DS-08 · Karta etapu · Dostępność i ergonomia · W TOKU
 
-> Status: **PRZYGOTOWANE, NIEROZPOCZĘTE.** Start wymaga odrębnej decyzji Adama po zatwierdzeniu paczki z sekcji 7. Bez PR, merge i wdrożeń.
+> Status: **W TOKU (start 2026-12-18).** Decyzje DS08-P01…P04 zatwierdzone przez Adama na rekomendację Doradcy ([DS-08_DECYZJE.md](DS-08_DECYZJE.md)). Bez PR, merge, MASTER STATE i wdrożeń.
 > Data: 2026-12-18 · Podstawa: wiersz DS-08 w [DS-04-12_KARTY_PROPOZYCJA.md](DS-04-12_KARTY_PROPOZYCJA.md), [DS-06-07_KARTA.md](DS-06-07_KARTA.md), [checkpoint DS-06/07](4VELO_DS-06-07_CHECKPOINT_2026-12-18.md), [DS-03_DECYZJE.md](DS-03_DECYZJE.md) (DS03-D12). Wzór struktury: [DS-06-07_KARTA.md](DS-06-07_KARTA.md).
 
 ## 1. Cel
@@ -72,4 +72,4 @@ Bez wdrażania. Rekomendacja Doradcy oznaczona ★.
 
 ## 8. Status
 
-**PRZYGOTOWANE, NIEROZPOCZĘTE (2026-12-18).** Żadne zadanie DS-08 nie zostało rozpoczęte.
+**W TOKU (2026-12-18).** Rejestr: [DS-08_DECYZJE.md](DS-08_DECYZJE.md). Zadania w kolejności: T01 → T02 → P01, P03 → DEV (tylko protokół) → ZAM (Archiwista). Test na urządzeniu: brak pomiaru na urządzeniu, L13 otwarte.
