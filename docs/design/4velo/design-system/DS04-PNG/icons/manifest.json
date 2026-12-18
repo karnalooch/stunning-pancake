@@ -1,0 +1,492 @@
+{
+  "schema": "DS04-PNG/nav-icons.v1",
+  "grid_px": 24,
+  "hit_target_min_px": 48,
+  "scales": [
+    "1x (24px)",
+    "2x (48px)",
+    "3x (72px)"
+  ],
+  "tokens_source": "docs/design/prototypes/e5-10/shared/tokens.css",
+  "variants": {
+    "variant-a": {
+      "title": "Wariant A · Brązowy kontur + oszczędne złote wypełnienie",
+      "stroke_px_1x": 2.0,
+      "day_colors": {
+        "contour": "#4b3521",
+        "fill": "#d69d54"
+      },
+      "night_colors": {
+        "contour": "#fff5e6",
+        "fill": "#d69d54"
+      }
+    },
+    "variant-b": {
+      "title": "Wariant B · Lżejszy jednobarwny",
+      "stroke_px_1x": 1.5,
+      "day_colors": {
+        "contour": "#28221c"
+      },
+      "night_colors": {
+        "contour": "#fff5e6"
+      }
+    }
+  },
+  "wcag_contrast_ratios": {
+    "day": {
+      "variant-a": {
+        "contour_vs_rail_top": 11.05,
+        "contour_vs_rail_bottom": 8.38,
+        "contour_vs_selected_top": 9.43,
+        "contour_vs_selected_bottom": 4.33,
+        "contour_vs_map_top": 9.74,
+        "contour_vs_map_bottom": 4.81,
+        "fill_vs_rail_top": 2.3,
+        "fill_vs_rail_bottom": 1.74,
+        "fill_vs_selected_top": 1.96,
+        "fill_vs_selected_bottom": 1.11,
+        "fill_vs_map_top": 2.02,
+        "fill_vs_map_bottom": 1.0
+      },
+      "variant-b": {
+        "contour_vs_rail_top": 15.14,
+        "contour_vs_rail_bottom": 11.49,
+        "contour_vs_selected_top": 12.92,
+        "contour_vs_selected_bottom": 5.94,
+        "contour_vs_map_top": 13.35,
+        "contour_vs_map_bottom": 6.6
+      }
+    },
+    "night": {
+      "variant-a": {
+        "contour_vs_rail": 12.76,
+        "contour_vs_selected": 6.98,
+        "contour_vs_map": 6.98,
+        "fill_vs_rail": 5.78,
+        "fill_vs_selected": 3.16,
+        "fill_vs_map": 3.16
+      },
+      "variant-b": {
+        "contour_vs_rail": 12.76,
+        "contour_vs_selected": 6.98,
+        "contour_vs_map": 6.98
+      }
+    }
+  },
+  "icons": [
+    {
+      "meaning": "today",
+      "nav_id": "today",
+      "label": "Dzisiaj",
+      "accessible_name": "Dzisiaj",
+      "decorative_when_labeled": true,
+      "variants": {
+        "variant-a": {
+          "day": {
+            "1x": {
+              "path": "variant-a/day/nav-today.png",
+              "size_px": 24
+            },
+            "2x": {
+              "path": "variant-a/day/nav-today@2x.png",
+              "size_px": 48
+            },
+            "3x": {
+              "path": "variant-a/day/nav-today@3x.png",
+              "size_px": 72
+            }
+          },
+          "night": {
+            "1x": {
+              "path": "variant-a/night/nav-today.png",
+              "size_px": 24
+            },
+            "2x": {
+              "path": "variant-a/night/nav-today@2x.png",
+              "size_px": 48
+            },
+            "3x": {
+              "path": "variant-a/night/nav-today@3x.png",
+              "size_px": 72
+            }
+          }
+        },
+        "variant-b": {
+          "day": {
+            "1x": {
+              "path": "variant-b/day/nav-today.png",
+              "size_px": 24
+            },
+            "2x": {
+              "path": "variant-b/day/nav-today@2x.png",
+              "size_px": 48
+            },
+            "3x": {
+              "path": "variant-b/day/nav-today@3x.png",
+              "size_px": 72
+            }
+          },
+          "night": {
+            "1x": {
+              "path": "variant-b/night/nav-today.png",
+              "size_px": 24
+            },
+            "2x": {
+              "path": "variant-b/night/nav-today@2x.png",
+              "size_px": 48
+            },
+            "3x": {
+              "path": "variant-b/night/nav-today@3x.png",
+              "size_px": 72
+            }
+          }
+        }
+      }
+    },
+    {
+      "meaning": "activity",
+      "nav_id": "activities",
+      "label": "Aktywności",
+      "accessible_name": "Aktywności",
+      "decorative_when_labeled": true,
+      "variants": {
+        "variant-a": {
+          "day": {
+            "1x": {
+              "path": "variant-a/day/nav-activity.png",
+              "size_px": 24
+            },
+            "2x": {
+              "path": "variant-a/day/nav-activity@2x.png",
+              "size_px": 48
+            },
+            "3x": {
+              "path": "variant-a/day/nav-activity@3x.png",
+              "size_px": 72
+            }
+          },
+          "night": {
+            "1x": {
+              "path": "variant-a/night/nav-activity.png",
+              "size_px": 24
+            },
+            "2x": {
+              "path": "variant-a/night/nav-activity@2x.png",
+              "size_px": 48
+            },
+            "3x": {
+              "path": "variant-a/night/nav-activity@3x.png",
+              "size_px": 72
+            }
+          }
+        },
+        "variant-b": {
+          "day": {
+            "1x": {
+              "path": "variant-b/day/nav-activity.png",
+              "size_px": 24
+            },
+            "2x": {
+              "path": "variant-b/day/nav-activity@2x.png",
+              "size_px": 48
+            },
+            "3x": {
+              "path": "variant-b/day/nav-activity@3x.png",
+              "size_px": 72
+            }
+          },
+          "night": {
+            "1x": {
+              "path": "variant-b/night/nav-activity.png",
+              "size_px": 24
+            },
+            "2x": {
+              "path": "variant-b/night/nav-activity@2x.png",
+              "size_px": 48
+            },
+            "3x": {
+              "path": "variant-b/night/nav-activity@3x.png",
+              "size_px": 72
+            }
+          }
+        }
+      }
+    },
+    {
+      "meaning": "pillars",
+      "nav_id": "pillars",
+      "label": "Filary",
+      "accessible_name": "Filary",
+      "decorative_when_labeled": true,
+      "variants": {
+        "variant-a": {
+          "day": {
+            "1x": {
+              "path": "variant-a/day/nav-pillars.png",
+              "size_px": 24
+            },
+            "2x": {
+              "path": "variant-a/day/nav-pillars@2x.png",
+              "size_px": 48
+            },
+            "3x": {
+              "path": "variant-a/day/nav-pillars@3x.png",
+              "size_px": 72
+            }
+          },
+          "night": {
+            "1x": {
+              "path": "variant-a/night/nav-pillars.png",
+              "size_px": 24
+            },
+            "2x": {
+              "path": "variant-a/night/nav-pillars@2x.png",
+              "size_px": 48
+            },
+            "3x": {
+              "path": "variant-a/night/nav-pillars@3x.png",
+              "size_px": 72
+            }
+          }
+        },
+        "variant-b": {
+          "day": {
+            "1x": {
+              "path": "variant-b/day/nav-pillars.png",
+              "size_px": 24
+            },
+            "2x": {
+              "path": "variant-b/day/nav-pillars@2x.png",
+              "size_px": 48
+            },
+            "3x": {
+              "path": "variant-b/day/nav-pillars@3x.png",
+              "size_px": 72
+            }
+          },
+          "night": {
+            "1x": {
+              "path": "variant-b/night/nav-pillars.png",
+              "size_px": 24
+            },
+            "2x": {
+              "path": "variant-b/night/nav-pillars@2x.png",
+              "size_px": 48
+            },
+            "3x": {
+              "path": "variant-b/night/nav-pillars@3x.png",
+              "size_px": 72
+            }
+          }
+        }
+      }
+    },
+    {
+      "meaning": "teams",
+      "nav_id": "teams",
+      "label": "Organizacje",
+      "accessible_name": "Organizacje",
+      "decorative_when_labeled": true,
+      "variants": {
+        "variant-a": {
+          "day": {
+            "1x": {
+              "path": "variant-a/day/nav-teams.png",
+              "size_px": 24
+            },
+            "2x": {
+              "path": "variant-a/day/nav-teams@2x.png",
+              "size_px": 48
+            },
+            "3x": {
+              "path": "variant-a/day/nav-teams@3x.png",
+              "size_px": 72
+            }
+          },
+          "night": {
+            "1x": {
+              "path": "variant-a/night/nav-teams.png",
+              "size_px": 24
+            },
+            "2x": {
+              "path": "variant-a/night/nav-teams@2x.png",
+              "size_px": 48
+            },
+            "3x": {
+              "path": "variant-a/night/nav-teams@3x.png",
+              "size_px": 72
+            }
+          }
+        },
+        "variant-b": {
+          "day": {
+            "1x": {
+              "path": "variant-b/day/nav-teams.png",
+              "size_px": 24
+            },
+            "2x": {
+              "path": "variant-b/day/nav-teams@2x.png",
+              "size_px": 48
+            },
+            "3x": {
+              "path": "variant-b/day/nav-teams@3x.png",
+              "size_px": 72
+            }
+          },
+          "night": {
+            "1x": {
+              "path": "variant-b/night/nav-teams.png",
+              "size_px": 24
+            },
+            "2x": {
+              "path": "variant-b/night/nav-teams@2x.png",
+              "size_px": 48
+            },
+            "3x": {
+              "path": "variant-b/night/nav-teams@3x.png",
+              "size_px": 72
+            }
+          }
+        }
+      }
+    },
+    {
+      "meaning": "account",
+      "nav_id": "account",
+      "label": "Konto",
+      "accessible_name": "Konto",
+      "decorative_when_labeled": true,
+      "variants": {
+        "variant-a": {
+          "day": {
+            "1x": {
+              "path": "variant-a/day/nav-account.png",
+              "size_px": 24
+            },
+            "2x": {
+              "path": "variant-a/day/nav-account@2x.png",
+              "size_px": 48
+            },
+            "3x": {
+              "path": "variant-a/day/nav-account@3x.png",
+              "size_px": 72
+            }
+          },
+          "night": {
+            "1x": {
+              "path": "variant-a/night/nav-account.png",
+              "size_px": 24
+            },
+            "2x": {
+              "path": "variant-a/night/nav-account@2x.png",
+              "size_px": 48
+            },
+            "3x": {
+              "path": "variant-a/night/nav-account@3x.png",
+              "size_px": 72
+            }
+          }
+        },
+        "variant-b": {
+          "day": {
+            "1x": {
+              "path": "variant-b/day/nav-account.png",
+              "size_px": 24
+            },
+            "2x": {
+              "path": "variant-b/day/nav-account@2x.png",
+              "size_px": 48
+            },
+            "3x": {
+              "path": "variant-b/day/nav-account@3x.png",
+              "size_px": 72
+            }
+          },
+          "night": {
+            "1x": {
+              "path": "variant-b/night/nav-account.png",
+              "size_px": 24
+            },
+            "2x": {
+              "path": "variant-b/night/nav-account@2x.png",
+              "size_px": 48
+            },
+            "3x": {
+              "path": "variant-b/night/nav-account@3x.png",
+              "size_px": 72
+            }
+          }
+        }
+      }
+    },
+    {
+      "meaning": "map",
+      "nav_id": "map",
+      "label": "Mapa",
+      "accessible_name": "Mapa",
+      "decorative_when_labeled": true,
+      "variants": {
+        "variant-a": {
+          "day": {
+            "1x": {
+              "path": "variant-a/day/nav-map.png",
+              "size_px": 24
+            },
+            "2x": {
+              "path": "variant-a/day/nav-map@2x.png",
+              "size_px": 48
+            },
+            "3x": {
+              "path": "variant-a/day/nav-map@3x.png",
+              "size_px": 72
+            }
+          },
+          "night": {
+            "1x": {
+              "path": "variant-a/night/nav-map.png",
+              "size_px": 24
+            },
+            "2x": {
+              "path": "variant-a/night/nav-map@2x.png",
+              "size_px": 48
+            },
+            "3x": {
+              "path": "variant-a/night/nav-map@3x.png",
+              "size_px": 72
+            }
+          }
+        },
+        "variant-b": {
+          "day": {
+            "1x": {
+              "path": "variant-b/day/nav-map.png",
+              "size_px": 24
+            },
+            "2x": {
+              "path": "variant-b/day/nav-map@2x.png",
+              "size_px": 48
+            },
+            "3x": {
+              "path": "variant-b/day/nav-map@3x.png",
+              "size_px": 72
+            }
+          },
+          "night": {
+            "1x": {
+              "path": "variant-b/night/nav-map.png",
+              "size_px": 24
+            },
+            "2x": {
+              "path": "variant-b/night/nav-map@2x.png",
+              "size_px": 48
+            },
+            "3x": {
+              "path": "variant-b/night/nav-map@3x.png",
+              "size_px": 72
+            }
+          }
+        }
+      }
+    }
+  ]
+}
