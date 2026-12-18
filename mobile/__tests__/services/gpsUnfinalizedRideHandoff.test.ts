@@ -28,6 +28,9 @@ const mockServer = {
   batches: [] as Batch[],
   finalized: new Map<number, { distance: number }>(),
   finalizeCalls: [] as number[],
+  patches: [] as { activityId: number; coords: [number, number][] }[],
+  /** Real order of everything that reached the server. */
+  events: [] as string[],
 };
 let mockTaskHandler: ((arg: { data?: unknown; error?: unknown }) => Promise<void>) | null = null;
 
@@ -81,13 +84,18 @@ jest.mock('../../src/services/apiClient', () => ({
   getTelemetryIngestToken: async (activityId: number) =>
     mockNet.online ? { token: `t${activityId}`, expires_at: '', audience: 'telemetry', activity_id: activityId } : null,
   api: {
-    patch: async () => ({ data: {} }),
+    patch: async (path: string, body: { route_path: [number, number][] }) => {
+      const m = /sessions\/(\d+)\/sync_path/.exec(path) ?? /sessions\/(\d+)\//.exec(path);
+      mockServer.patches.push({ activityId: Number(m?.[1]), coords: body.route_path });
+      return { data: {} };
+    },
     post: async (path: string, body: { distance?: number }) => {
       const m = /sessions\/(\d+)\/finalize-durable/.exec(path);
       if (!m) throw new Error(`unexpected post ${path}`);
       if (!mockNet.online) throw new Error('offline');
       const id = Number(m[1]);
       mockServer.finalizeCalls.push(id);
+      mockServer.events.push(`finalize:${id}`);
       const seqs = mockServer.batches
         .filter((b) => b.activityId === id)
         .flatMap((b) => b.seqs)
@@ -112,6 +120,7 @@ jest.mock('axios', () => ({
       _url: string,
       body: { packets: GpsPoint[]; client_batch_id: string; activity_id: number | null },
     ) => {
+      mockServer.events.push(`ingest:${body.activity_id}`);
       mockServer.batches.push({
         activityId: body.activity_id,
         pointActivityIds: body.packets.map((p) => p.activity_id),
@@ -165,6 +174,8 @@ describe('unfinalized ride survives the start of the next ride', () => {
     mockServer.batches = [];
     mockServer.finalized.clear();
     mockServer.finalizeCalls = [];
+    mockServer.patches = [];
+    mockServer.events = [];
     mockNet.online = true;
     m = load();
   });
@@ -306,5 +317,63 @@ describe('unfinalized ride survives the start of the next ride', () => {
     expect(mockServer.finalized.has(152)).toBe(true);
     expect(mockServer.finalized.has(151)).toBe(false);
     expect(m.isTrackingRecoveryPending()).toBe(true); // 151 still queued, visible, not deleted
+  });
+});
+
+describe('review blockers', () => {
+  let m: Mgr;
+
+  beforeEach(() => {
+    mockMem.clear();
+    mockServer.batches = [];
+    mockServer.finalized.clear();
+    mockServer.finalizeCalls = [];
+    mockServer.patches = [];
+    mockServer.events = [];
+    mockNet.online = true;
+    m = load();
+  });
+
+  afterEach(() => {
+    m.stopGpsBackgroundSync();
+  });
+
+  // Blocker 2
+  test('stop PATCH of ride B carries only ride B coordinates', async () => {
+    const mgr = new m.GpsSyncManager('dev', 1);
+    await mgr.startTracking(201);
+    await record(4, 1_700_000_000_000, 52.0);
+    // ingest paused (429 Retry-After) => ride A points stay in the buffer
+    mockMem.set('gps_ingest_pause_until', String(Date.now() + 600_000));
+    await mgr.stopTracking();
+    mockMem.delete('gps_ingest_pause_until');
+
+    await mgr.startTracking(202);
+    await record(4, 1_700_100_000_000, 53.0);
+    mockServer.patches = [];
+    await mgr.stopTracking();
+
+    const patchB = mockServer.patches.filter((p) => p.activityId === 202);
+    expect(patchB.length).toBeGreaterThan(0);
+    for (const p of patchB) {
+      expect(p.coords.length).toBe(4);
+      expect(p.coords.every(([, lat]) => lat >= 53.0 && lat < 53.01)).toBe(true);
+    }
+  });
+
+  // Blocker 6
+  test('sequence numbers are assigned only to accepted points (no gaps after a rejected fix)', async () => {
+    const mgr = new m.GpsSyncManager('dev', 1);
+    await mgr.startTracking(301);
+    const locs = locations(6, 1_700_000_000_000, 52.0);
+    locs[2].coords.accuracy = 500; // rejected by the accuracy filter
+    locs[4].coords.accuracy = 500;
+    await mockTaskHandler!({ data: { locations: locs } });
+    const stop = await mgr.stopTracking();
+
+    const seqs = batchesFor(301).flatMap((b) => b.seqs).sort((a, b) => a - b);
+    expect(seqs).toEqual([1, 2, 3, 4]);
+    expect(stop.finalized).toBe(true);
+    expect(mockServer.finalized.has(301)).toBe(true);
   });
 });

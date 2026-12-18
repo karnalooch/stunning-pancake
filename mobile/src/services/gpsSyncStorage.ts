@@ -268,10 +268,13 @@ function loadPointSeqState(storage: GpsStorageAdapter): Record<string, number> {
 }
 
 /**
- * Return a sequence number that is monotonic for the whole activity, including
- * after ACKed batches have been removed from both the buffer and outbox.
+ * Next free sequence number for an activity WITHOUT consuming it. The number
+ * is monotonic for the whole activity, including after ACKed batches have been
+ * removed from both the buffer and outbox. Only accepted points may consume a
+ * number (see commitPointSeq): a gap in the sequence makes the server refuse
+ * finalization (sequence_range_incomplete).
  */
-export function nextPointSeq(storage: GpsStorageAdapter, activityId: number): number {
+export function peekNextPointSeq(storage: GpsStorageAdapter, activityId: number): number {
   const state = loadPointSeqState(storage);
   const key = String(activityId);
   let maxSeq = Number.isFinite(state[key]) ? state[key]! : 0;
@@ -286,12 +289,30 @@ export function nextPointSeq(storage: GpsStorageAdapter, activityId: number): nu
       }
     }
   }
-  const next = maxSeq + 1;
-  storage.set(
-    GPS_STORAGE_KEYS.POINT_SEQ_STATE,
-    JSON.stringify({ ...state, [key]: next }),
-  );
-  return next;
+  return maxSeq + 1;
+}
+
+/**
+ * Record that `seq` was used. Call AFTER the point is in the durable buffer:
+ * a crash in between only leaves the (harmless) lower persisted floor, because
+ * peekNextPointSeq also scans the buffer and outbox.
+ */
+export function commitPointSeq(
+  storage: GpsStorageAdapter,
+  activityId: number,
+  seq: number,
+): void {
+  const state = loadPointSeqState(storage);
+  const key = String(activityId);
+  if ((state[key] ?? 0) >= seq) return;
+  storage.set(GPS_STORAGE_KEYS.POINT_SEQ_STATE, JSON.stringify({ ...state, [key]: seq }));
+}
+
+/** Peek + commit in one step (callers that append immediately and cannot be rejected). */
+export function nextPointSeq(storage: GpsStorageAdapter, activityId: number): number {
+  const seq = peekNextPointSeq(storage, activityId);
+  commitPointSeq(storage, activityId, seq);
+  return seq;
 }
 
 export function clearPointSeq(storage: GpsStorageAdapter, activityId: number): void {

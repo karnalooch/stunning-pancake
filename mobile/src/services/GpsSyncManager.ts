@@ -35,7 +35,8 @@ import {
   pauseTrackingState,
   resumeTrackingState,
   rideElapsedSeconds,
-  nextPointSeq,
+  commitPointSeq,
+  peekNextPointSeq,
   pendingPointCount,
   pendingPointCountForActivity,
   removePendingFinalization,
@@ -515,7 +516,7 @@ TaskManager.defineTask(LOCATION_TASK_NAME, async ({ data, error }) => {
       const filterState = loadFilterState(storage, activityId);
       const prevAcceptedTs = filterState.lastAccepted?.timestamp ?? 0;
       const resumeSegmentBreak = Boolean(state.resumeSegmentBreakPending);
-      const seq = nextPointSeq(storage, activityId);
+      const seq = peekNextPointSeq(storage, activityId);
       const candidate = buildGpsPoint(
         {
           device_id: state.deviceId,
@@ -557,6 +558,7 @@ TaskManager.defineTask(LOCATION_TASK_NAME, async ({ data, error }) => {
         ...candidate,
         segment_break: resumeSegmentBreak || filterState.segmentBreak || undefined,
       });
+      commitPointSeq(storage, activityId, seq);
 
       state = {
         ...state,
@@ -932,11 +934,16 @@ export class GpsSyncManager {
     }
 
     const stopBufferSnapshot = loadBuffer(storage);
-    if (activityId && stopBufferSnapshot.length >= 2) {
-      await saveLocalRideSnapshot(activityId, stopBufferSnapshot);
+    // The buffer is shared by every ride/account on the device: only this
+    // ride's points may leave through its route PATCH or local snapshot.
+    const ownRideSnapshot = stopBufferSnapshot.filter(
+      (p) => p.activity_id === activityId && (p.user_id ?? null) === (stoppedState.userId ?? null),
+    );
+    if (activityId && ownRideSnapshot.length >= 2) {
+      await saveLocalRideSnapshot(activityId, ownRideSnapshot);
     }
-    if (activityId && stopBufferSnapshot.length > 0) {
-      await syncRoutePath(activityId, stopBufferSnapshot);
+    if (activityId && ownRideSnapshot.length > 0) {
+      await syncRoutePath(activityId, ownRideSnapshot);
     }
 
     await processGpsOutbox();
