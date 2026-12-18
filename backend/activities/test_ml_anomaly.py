@@ -93,6 +93,14 @@ class TestMLAnomaly(SimpleTestCase):
 
 
 class TestMLRetrainFromSim(TestCase):
+    @classmethod
+    def setUpClass(cls):
+        # sklearn's first import runs threadpoolctl, which open()s /proc/self/maps
+        # on Linux. The tests below patch builtins.open, so import it beforehand.
+        import sklearn.ensemble  # noqa: F401
+
+        super().setUpClass()
+
     @patch("activities.models.Activity.objects.filter")
     @patch("activities.ml_retrain.pickle.dump")
     @patch("activities.ml_retrain.Path.exists", return_value=False)
