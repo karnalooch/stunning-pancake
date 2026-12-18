@@ -15,7 +15,7 @@
 
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
-import { isAbsolute, join, relative, resolve } from 'node:path';
+import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 /** SPDX ids accepted as permissive. Anything else is "unknown" and is refused. */
 export const PERMISSIVE_SPDX = new Set([
@@ -32,10 +32,26 @@ export const PERMISSIVE_SPDX = new Set([
   'Unlicense',
 ]);
 
-/** Copyleft ids that pass with a legal-review warning (same set as the Python side). */
-const COPYLEFT_REVIEW_ID = /^(LGPL-[0-9A-Za-z.+-]+|MPL-2\.0)$/;
-/** Strong copyleft / non-commercial / proprietary ids: refused. */
-const DISALLOWED_ID = /(^|[-_.])(A?GPL|GNU|NC|Non-?Commercial|Commercial|proprietary)([-_.0-9]|$)/i;
+/**
+ * Closed lists of EXACT, case-sensitive SPDX ids (no prefix, fragment or case-insensitive
+ * matching). Copyleft ids that pass with a legal-review warning:
+ */
+const COPYLEFT_REVIEW_IDS = new Set([
+  'LGPL-2.0-only',
+  'LGPL-2.0-or-later',
+  'LGPL-2.1-only',
+  'LGPL-2.1-or-later',
+  'LGPL-3.0-only',
+  'LGPL-3.0-or-later',
+  'LGPL-2.0',
+  'LGPL-2.1',
+  'LGPL-3.0',
+  'MPL-2.0',
+]);
+/** Strong copyleft ids (known, refused). Anything not listed anywhere is "unknown", also refused. */
+const DISALLOWED_IDS = new Set(
+  ['GPL-1.0', 'GPL-2.0', 'GPL-3.0', 'AGPL-1.0', 'AGPL-3.0'].flatMap((id) => [id, `${id}-only`, `${id}-or-later`]),
+);
 
 /**
  * Owner-approved exceptions for EXACT name@version AND EXACT license expression.
@@ -111,7 +127,8 @@ export function buildVerifiedNotices(entries) {
     for (const file of v.notice.files) {
       const full = join(e.path, file);
       if (!existsSync(full)) throw new Error(`${key}: ${file} not found in installed package`);
-      lines.push('```text', readFileSync(full, 'utf8').replace(/\r\n/g, '\n').trimEnd(), '```', '');
+      // Trailing whitespace is not part of the license text; trimming it keeps the file diff-clean.
+      lines.push('```text', readFileSync(full, 'utf8').replace(/\r\n/g, '\n').replace(/[ \t]+$/gm, '').trimEnd(), '```', '');
     }
     if (v.notice.attribution) {
       const pkg = JSON.parse(readFileSync(join(e.path, 'package.json'), 'utf8'));
@@ -137,8 +154,8 @@ function tokenize(expr) {
 
 function classifyId(id) {
   if (PERMISSIVE_SPDX.has(id)) return { verdict: 'allow', kind: null, id };
-  if (COPYLEFT_REVIEW_ID.test(id)) return { verdict: 'warn', kind: 'copyleft', id };
-  if (DISALLOWED_ID.test(id)) return { verdict: 'deny', kind: 'disallowed', id };
+  if (COPYLEFT_REVIEW_IDS.has(id)) return { verdict: 'warn', kind: 'copyleft', id };
+  if (DISALLOWED_IDS.has(id)) return { verdict: 'deny', kind: 'disallowed', id };
   return { verdict: 'deny', kind: 'unknown', id };
 }
 
@@ -303,6 +320,20 @@ function declaredDependencyCount(pkgJsonPath) {
 /** Plain relative workspace dirs only: no quotes, spaces, shell metacharacters or `..` segments. */
 const SAFE_WORKSPACE_DIR = /^(?!.*(?:^|\/)\.\.?(?:\/|$))[A-Za-z0-9_@][A-Za-z0-9_@.\-]*(?:\/[A-Za-z0-9_@][A-Za-z0-9_@.\-]*)*$/;
 
+/**
+ * Real path of a workspace directory: plain relative path (SAFE_WORKSPACE_DIR) whose
+ * realpath stays inside the realpath of root (a link cannot lead out of the repo).
+ */
+function resolveWorkspaceDir(root, dir) {
+  if (dir !== '.' && !SAFE_WORKSPACE_DIR.test(dir)) throw new Error(`unsafe workspace path "${dir}"`);
+  const real = realpathSync(dir === '.' ? root : join(root, dir));
+  const rel = relative(realpathSync(root), real);
+  if (rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
+    throw new Error(`workspace "${dir}" resolves outside the repository root`);
+  }
+  return real;
+}
+
 const toRel = (root, p) => relative(root, resolve(p)).replace(/\\/g, '/') || '.';
 
 /**
@@ -387,9 +418,8 @@ export function scanPnpmWorkspaces(root, run = defaultRun) {
   }
   const declaredByDir = new Map();
   for (const p of projects) {
-    const pj = join(root, p.dir, 'package.json');
     try {
-      declaredByDir.set(p.dir, declaredDependencyCount(pj));
+      declaredByDir.set(p.dir, declaredDependencyCount(join(resolveWorkspaceDir(root, p.dir), 'package.json')));
     } catch (err) {
       fail(`cannot read ${p.dir}/package.json: ${err.message}`);
       declaredByDir.set(p.dir, 0);
@@ -422,11 +452,7 @@ export function scanPnpmWorkspaces(root, run = defaultRun) {
     const label = `workspace ${p.dir}`;
     let map;
     try {
-      // The directory is only ever used as cwd: plain relative path whose real path stays inside root.
-      if (p.dir !== '.' && !SAFE_WORKSPACE_DIR.test(p.dir)) throw new Error(`unsafe workspace path "${p.dir}"`);
-      const cwd = realpathSync(p.dir === '.' ? root : join(root, p.dir));
-      const rel = relative(realpathSync(root), cwd);
-      if (rel.startsWith('..') || isAbsolute(rel)) throw new Error(`workspace "${p.dir}" resolves outside the repository root`);
+      const cwd = resolveWorkspaceDir(root, p.dir);
       // Constant arguments: `--filter .` selects the project in the cwd.
       map = parsePnpmLicensesJson(run(['--filter', '.', 'licenses', 'list', '--json'], cwd), label);
     } catch (err) {

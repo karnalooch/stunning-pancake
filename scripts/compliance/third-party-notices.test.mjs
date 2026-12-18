@@ -580,7 +580,8 @@ test('scanPnpmWorkspaces: a workspace whose real path is outside the root is ref
   const outside = mkdtempSync(join(tmpdir(), 'notices-outside-'));
   tmpDirs.push(root, outside);
   writePnpmFixture(root);
-  writeFileSync(join(outside, 'package.json'), JSON.stringify({ name: 'evil' }));
+  // Unparseable on purpose: if the manifest were read, the problem would be a JSON error.
+  writeFileSync(join(outside, 'package.json'), '{not json');
   mkdirSync(join(root, 'packages'), { recursive: true });
   try {
     symlinkSync(outside, join(root, 'packages', 'evil'), 'junction');
@@ -596,6 +597,7 @@ test('scanPnpmWorkspaces: a workspace whose real path is outside the root is ref
   const res = scanPnpmWorkspaces(root, run);
   assert.ok(res.problems.some((p) => /outside the repository root/.test(p)), res.problems.join('\n'));
   assert.ok(!ran.some((c) => realpathSync(c) === realpathSync(outside)), 'the outside directory was used as cwd');
+  assert.ok(res.problems.every((p) => !/JSON|Unexpected token/.test(p)), `manifest outside root was read:\n${res.problems.join('\n')}`);
 });
 
 // ---- Owner-verified exact exceptions ---------------------------------------
@@ -670,4 +672,42 @@ test('buildVerifiedNotices copies the installed license texts verbatim', () => {
   // Missing notice file or a different version/license produces nothing (never invented text).
   assert.throws(() => buildVerifiedNotices(entries.map((e) => (e.name.endsWith('vt323') ? { ...e, path: join(root, 'nope') } : e))));
   assert.doesNotMatch(buildVerifiedNotices(entries.map((e) => ({ ...e, license: 'MIT' }))), /Press Start/);
+});
+
+// ---- Closed copyleft lists: exact ids only ----------------------------------
+const WARN_IDS = ['LGPL-2.0-only', 'LGPL-2.0-or-later', 'LGPL-2.1-only', 'LGPL-2.1-or-later', 'LGPL-3.0-only', 'LGPL-3.0-or-later', 'LGPL-2.0', 'LGPL-2.1', 'LGPL-3.0', 'MPL-2.0'];
+const FAKE_COPYLEFT = ['LGPL-UNKNOWN', 'LGPL-', 'LGPL-3.0+', 'LGPL-4.0', 'LGPL-3.0-foo', 'lgpl-3.0', 'Lgpl-2.1', 'MPL-2.0-fake', 'MPL-3.0', 'MPL-2.0+', 'mpl-2.0', 'MPL-UNKNOWN', 'MPL', 'LGPL'];
+
+test('SPDX: copyleft warnings only for the closed list of exact ids', () => {
+  for (const id of WARN_IDS) {
+    assert.equal(evaluateSpdx(id).verdict, 'warn', id);
+    assert.equal(evaluateSpdx(`(${id} AND MIT)`).verdict, 'warn', id);
+  }
+  for (const id of FAKE_COPYLEFT) {
+    assert.equal(evaluateSpdx(id).verdict, 'deny', id);
+    assert.equal(evaluateSpdx(id).kind, 'unknown', id);
+    // A made-up id can never be rescued by a warning in an OR, nor hide behind an AND.
+    assert.equal(evaluateSpdx(`MPL-2.0 OR ${id}`).verdict, 'deny', id);
+    assert.equal(evaluateSpdx(`MPL-2.0 AND ${id}`).verdict, 'deny', id);
+  }
+  // No fragment / case-insensitive matching either: made-up "disallowed-looking" ids are unknown.
+  for (const id of ['gpl-3.0', 'GPL-3.0-fake', 'Foo-NC-1.0', 'Commercial', 'proprietary', 'CC-BY-NC-4.0', 'GNU-GPL']) {
+    assert.equal(evaluateSpdx(id).kind, 'unknown', id);
+    assert.equal(evaluateSpdx(`MPL-2.0 OR ${id}`).verdict, 'deny', id);
+  }
+});
+
+test('CLI --check (pnpm): made-up LGPL/MPL variants exit 1, exact ones exit 0 with a warning', () => {
+  const lic = (license) => cliJs({ workspaces: W({ admin: { pkgs: [['x', '1.2.3', license]] } }) });
+  for (const id of FAKE_COPYLEFT) {
+    // Group key and package field agree (licJson builds both from the same string).
+    const r = lic(id);
+    assert.equal(r.status, 1, `${id}\n${r.stdout}${r.stderr}`);
+    assert.match(r.stdout + r.stderr, /x@1\.2\.3/);
+  }
+  for (const id of WARN_IDS) {
+    const r = lic(id);
+    assert.equal(r.status, 0, `${id}\n${r.stdout}${r.stderr}`);
+    assert.ok((r.stdout + r.stderr).includes(`x@1.2.3: ${id} (copyleft`), `${id} must warn`);
+  }
 });
