@@ -5,6 +5,8 @@ export interface TokenPair {
 
 export interface TokenRefreshResponse {
   access: string;
+  /** Present when the server rotates refresh tokens; replaces the one just used. */
+  refresh?: string;
 }
 
 export interface UserProfile {

@@ -63,6 +63,16 @@ export async function discardSession(): Promise<void> {
   await authTokenStorage.clearTokens();
 }
 
+/**
+ * The stored credentials could not be checked now (no coverage, server down).
+ * Nobody is signed in, but the tokens stay for the next launch: only a refusal
+ * by the refresh endpoint ends the session, and apiClient removes them then.
+ */
+export function suspendSession(): void {
+  lockGpsOwner();
+  setAuthToken(null);
+}
+
 export async function restoreSessionFromStorage(): Promise<string | null> {
   const epoch = getGpsSessionEpoch();
   const access = await authTokenStorage.getAccessToken();

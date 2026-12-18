@@ -92,38 +92,61 @@ async function secureDelete(key: string): Promise<void> {
   await SecureStore.deleteItemAsync(key);
 }
 
+/**
+ * One operation at a time, in call order. A pair is two keystore writes; without
+ * the queue a token refresh and a sign-in could leave a mix of two accounts.
+ */
+let queue: Promise<unknown> = Promise.resolve();
+
+function enqueue<T>(operation: () => Promise<T>): Promise<T> {
+  const result = queue.then(operation);
+  queue = result.catch(() => undefined);
+  return result;
+}
+
 export const authTokenStorage = {
-  async getAccessToken(): Promise<string | null> {
-    await migrateFromLegacyMmkv();
-    return secureGet(ACCESS_KEY);
+  getAccessToken(): Promise<string | null> {
+    return enqueue(async () => {
+      await migrateFromLegacyMmkv();
+      return secureGet(ACCESS_KEY);
+    });
   },
 
-  async getRefreshToken(): Promise<string | null> {
-    await migrateFromLegacyMmkv();
-    return secureGet(REFRESH_KEY);
+  getRefreshToken(): Promise<string | null> {
+    return enqueue(async () => {
+      await migrateFromLegacyMmkv();
+      return secureGet(REFRESH_KEY);
+    });
   },
 
-  async setTokens(access: string, refresh: string | null): Promise<void> {
-    await secureSet(ACCESS_KEY, access);
-    if (refresh) {
-      await secureSet(REFRESH_KEY, refresh);
-    } else {
+  setTokens(access: string, refresh: string | null): Promise<void> {
+    return enqueue(async () => {
+      // Refresh first: killed in between, an old access token still renews itself,
+      // while an old (rotated, blacklisted) refresh token would end the session.
+      if (refresh) {
+        await secureSet(REFRESH_KEY, refresh);
+      } else {
+        await secureDelete(REFRESH_KEY);
+      }
+      await secureSet(ACCESS_KEY, access);
+    });
+  },
+
+  clearTokens(): Promise<void> {
+    return enqueue(async () => {
+      await secureDelete(ACCESS_KEY);
       await secureDelete(REFRESH_KEY);
-    }
-  },
-
-  async clearTokens(): Promise<void> {
-    await secureDelete(ACCESS_KEY);
-    await secureDelete(REFRESH_KEY);
-    const legacy = getLegacyMmkv();
-    legacy?.delete(LEGACY_ACCESS);
-    legacy?.delete(LEGACY_REFRESH);
+      const legacy = getLegacyMmkv();
+      legacy?.delete(LEGACY_ACCESS);
+      legacy?.delete(LEGACY_REFRESH);
+    });
   },
 
   /** Test-only: reset in-memory fallback state. */
-  __resetForTests(): void {
+  __resetForTests(options = { memoryFallback: true }): void {
+    queue = Promise.resolve();
     memoryStore.clear();
     migrationDone = false;
-    memoryFallback = true;
+    memoryFallback = options.memoryFallback;
   },
 };
