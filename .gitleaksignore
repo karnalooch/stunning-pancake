@@ -1,0 +1,9 @@
+# Fałszywe alarmy gitleaks (ocenione przez Cerbera, zatwierdzone przez Adama).
+# UWAGA: odciski (Fingerprint) zawierają numer linii — wpisy przestaną działać
+# po przesunięciu linii w pliku i wtedy trzeba je zaktualizować.
+
+# test fixture, dane demo bez wartości produkcyjnej
+docs/design/prototypes/e5-10/r1-b/tests/test-registration.cjs:generic-api-key:8
+
+# nazwa klucza sessionStorage, nie sekret
+docs/design/prototypes/e5-10/r1-e/recovery.js:generic-api-key:4
