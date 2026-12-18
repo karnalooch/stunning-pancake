@@ -6,9 +6,9 @@ Decyzja Adama z 2026-12-18: zatwierdza paczkę z [karty DS-08](DS-08_KARTA.md), 
 
 | ID | Wariant | Decyzja | Status | Data | Adnotacja |
 |---|---|---|---|---|---|
-| DS08-P01 | A | Widoczny fokus (DS03-D12): jeden wspólny pierścień 3 px z odstępem, kontrast ≥ 3:1, bez przesunięć układu. | zatwierdzone, do wdrożenia | 2026-12-18 | zatwierdzone przez Adama na rekomendację Doradcy |
-| DS08-P02 | A | 8 problemów axe (most, RIDE noc): naprawa semantyki 1:1, bez zmiany wyglądu. | zatwierdzone, do wdrożenia (DS08-T02) | 2026-12-18 | zatwierdzone przez Adama na rekomendację Doradcy |
-| DS08-P03 | A | Wyjątek R1-C: poprawić test i dodać „Spróbuj ponownie”. | zatwierdzone, do wdrożenia | 2026-12-18 | zatwierdzone przez Adama na rekomendację Doradcy |
-| DS08-P04 | A | Test na urządzeniu: protokół Adam + wykonawca w jednej sesji (TalkBack, zoom, rękawice, ruch, haptyka). **Brak pomiaru na urządzeniu.** | zatwierdzone; przygotowany tylko protokół, L13 otwarte | 2026-12-18 | zatwierdzone przez Adama na rekomendację Doradcy |
+| DS08-P01 | A | Widoczny fokus (DS03-D12): jeden wspólny pierścień 3 px z odstępem, kontrast ≥ 3:1, bez przesunięć układu. | wdrożone (dowody: DS08-P0x/P01), bez odbioru wizualnego | 2026-12-18 | zatwierdzone przez Adama na rekomendację Doradcy |
+| DS08-P02 | A | 8 problemów axe (most, RIDE noc): naprawa semantyki 1:1, bez zmiany wyglądu. | wdrożone (dowody: DS08-T02), bez odbioru wizualnego | 2026-12-18 | zatwierdzone przez Adama na rekomendację Doradcy |
+| DS08-P03 | A | Wyjątek R1-C: poprawić test i dodać „Spróbuj ponownie”. | wdrożone (dowody: DS08-P0x/P03), bez odbioru wizualnego | 2026-12-18 | zatwierdzone przez Adama na rekomendację Doradcy |
+| DS08-P04 | A | Test na urządzeniu: protokół Adam + wykonawca w jednej sesji (TalkBack, zoom, rękawice, ruch, haptyka). **Brak pomiaru na urządzeniu.** | protokół przygotowany ([DS08-DEV/PROTOKOL.md](DS08-DEV/PROTOKOL.md)), niewykonany; L13 otwarte | 2026-12-18 | zatwierdzone przez Adama na rekomendację Doradcy |
 
 Powiązanie: DS03-D12 ([DS-03_DECYZJE.md](DS-03_DECYZJE.md)) jest wdrażane przez DS08-P01. Kolumna „Status” jest aktualizowana po każdym commicie decyzji.

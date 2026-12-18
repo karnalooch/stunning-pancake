@@ -72,4 +72,4 @@ Bez wdrażania. Rekomendacja Doradcy oznaczona ★.
 
 ## 8. Status
 
-**W TOKU (2026-12-18).** Rejestr: [DS-08_DECYZJE.md](DS-08_DECYZJE.md). Zadania w kolejności: T01 → T02 → P01, P03 → DEV (tylko protokół) → ZAM (Archiwista). Test na urządzeniu: brak pomiaru na urządzeniu, L13 otwarte.
+**W TOKU (2026-12-18).** Rejestr: [DS-08_DECYZJE.md](DS-08_DECYZJE.md). Wykonane (technicznie, bez odbioru wizualnego): DS08-T01 ([spis](DS08-T01/README.md)), DS08-T02 ([semantyka 1:1](DS08-T02/README.md): axe 28 par 0 naruszeń, 56 zrzutów identycznych), DS08-P01 ([pierścień fokusu](DS08-P0x/P01/README.md)), DS08-P03 ([R1-C](DS08-P0x/P03/README.md)), krok `a11y` w `4VELO DS-01`. DS08-DEV: przygotowany [protokół](DS08-DEV/PROTOKOL.md), **niewykonany; brak pomiaru na urządzeniu, L13 otwarte**. Zostaje: sesja DEV (Adam z wykonawcą), DS-08-ZAM (Archiwista).
