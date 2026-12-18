@@ -1,0 +1,361 @@
+/**
+ * JavaScript licence scan of the REAL pnpm workspace tree (pnpm-workspace.yaml +
+ * pnpm-lock.yaml), used by generate-third-party-notices.mjs.
+ *
+ * Fail-closed contract (same spirit as the Python side):
+ *  - every workspace is scanned individually (`pnpm --filter ./<dir> licenses list --json`);
+ *  - a workspace with declared dependencies and an empty scan is a problem;
+ *  - the union of the per-workspace scans must equal the recursive scan (`pnpm -r`);
+ *  - workspaces known to pnpm, to pnpm-workspace.yaml and to pnpm-lock.yaml must agree;
+ *  - malformed / empty / contradictory pnpm output is a problem, never "0 packages";
+ *  - the key of a package is name@version (one name may legally have many versions);
+ *  - no fallback maps, no substring matching in --check: licences are parsed as SPDX
+ *    expressions (OR passes if at least one option is allowed, AND only if all are).
+ */
+
+import { execSync } from 'node:child_process';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { join, relative, resolve } from 'node:path';
+
+/** SPDX ids accepted as permissive. Anything else is "unknown" and is refused. */
+export const PERMISSIVE_SPDX = new Set([
+  '0BSD',
+  'Apache-2.0',
+  'BlueOak-1.0.0',
+  'BSD-2-Clause',
+  'BSD-3-Clause',
+  'CC0-1.0',
+  'ISC',
+  'MIT',
+  'MIT-0',
+  'Python-2.0',
+  'Unlicense',
+]);
+
+/** Copyleft ids that pass with a legal-review warning (same set as the Python side). */
+const COPYLEFT_REVIEW_ID = /^(LGPL-[0-9A-Za-z.+-]+|MPL-2\.0)$/;
+/** Strong copyleft / non-commercial / proprietary ids: refused. */
+const DISALLOWED_ID = /(^|[-_.])(A?GPL|GNU|NC|Non-?Commercial|Commercial|proprietary)([-_.0-9]|$)/i;
+
+const RANK = { allow: 0, warn: 1, deny: 2 };
+
+/** Tokenise an SPDX expression; returns null for empty input. */
+function tokenize(expr) {
+  const tokens = String(expr).match(/\(|\)|[^\s()]+/g);
+  return tokens && tokens.length ? tokens : null;
+}
+
+function classifyId(id) {
+  if (PERMISSIVE_SPDX.has(id)) return { verdict: 'allow', kind: null, id };
+  if (COPYLEFT_REVIEW_ID.test(id)) return { verdict: 'warn', kind: 'copyleft', id };
+  if (DISALLOWED_ID.test(id)) return { verdict: 'deny', kind: 'disallowed', id };
+  return { verdict: 'deny', kind: 'unknown', id };
+}
+
+function combineOr(parts) {
+  if (parts.some((p) => p.verdict === 'allow')) return { verdict: 'allow', kind: null };
+  // No fully allowed option: unknown outranks a warning, a warning outranks disallowed.
+  const unknown = parts.find((p) => p.kind === 'unknown');
+  if (unknown) return unknown;
+  const warn = parts.find((p) => p.verdict === 'warn');
+  if (warn) return warn;
+  return parts[0];
+}
+
+function combineAnd(parts) {
+  const unknown = parts.find((p) => p.kind === 'unknown');
+  if (unknown) return unknown;
+  return parts.reduce((worst, p) => (RANK[p.verdict] > RANK[worst.verdict] ? p : worst));
+}
+
+/**
+ * Evaluate an SPDX licence expression.
+ * @returns {{verdict:'allow'|'warn'|'deny', kind:null|'copyleft'|'disallowed'|'unknown', reason:string}}
+ */
+export function evaluateSpdx(expression) {
+  const unknown = (reason) => ({ verdict: 'deny', kind: 'unknown', reason });
+  if (typeof expression !== 'string') return unknown('licence is not a string');
+  const tokens = tokenize(expression);
+  if (!tokens) return unknown('empty licence');
+  let pos = 0;
+  const peek = () => tokens[pos];
+
+  function parseAtom() {
+    const t = tokens[pos++];
+    if (t === undefined) throw new Error('unexpected end of expression');
+    if (t === '(') {
+      const inner = parseOr();
+      if (tokens[pos++] !== ')') throw new Error('missing closing parenthesis');
+      return inner;
+    }
+    if (t === ')' || t === 'AND' || t === 'OR' || t === 'WITH') throw new Error(`unexpected "${t}"`);
+    return classifyId(t);
+  }
+  function parseAnd() {
+    const parts = [parseAtom()];
+    while (peek() === 'AND') {
+      pos++;
+      parts.push(parseAtom());
+    }
+    return parts.length === 1 ? parts[0] : combineAnd(parts);
+  }
+  function parseOr() {
+    const parts = [parseAnd()];
+    while (peek() === 'OR') {
+      pos++;
+      parts.push(parseAnd());
+    }
+    return parts.length === 1 ? parts[0] : combineOr(parts);
+  }
+
+  let result;
+  try {
+    result = parseOr();
+    if (pos !== tokens.length) throw new Error(`unexpected "${tokens[pos]}"`);
+  } catch (err) {
+    return unknown(`unparseable SPDX expression (${err.message})`);
+  }
+  const reasons = {
+    allow: 'allowed',
+    warn: 'copyleft — legal review required',
+    deny: result.kind === 'disallowed' ? 'disallowed license' : 'unknown license',
+  };
+  return { verdict: result.verdict, kind: result.kind, reason: reasons[result.verdict] };
+}
+
+/**
+ * Validate and flatten the JSON printed by `pnpm licenses list --json`
+ * ({ "<license>": [{ name, versions[], paths[], license, ... }] }).
+ * Throws Error with a precise message on anything unexpected.
+ * @returns {Map<string,{name:string,version:string,license:string}>} keyed by name@version
+ */
+export function parsePnpmLicensesJson(text, label = 'pnpm licenses') {
+  let json;
+  try {
+    json = JSON.parse(text);
+  } catch (err) {
+    throw new Error(`${label}: output is not valid JSON (${err.message})`);
+  }
+  if (json === null || typeof json !== 'object' || Array.isArray(json)) {
+    throw new Error(`${label}: unexpected JSON shape (expected an object keyed by license)`);
+  }
+  const out = new Map();
+  for (const [group, items] of Object.entries(json)) {
+    if (!Array.isArray(items)) throw new Error(`${label}: license group "${group}" is not an array`);
+    for (const item of items) {
+      if (item === null || typeof item !== 'object') throw new Error(`${label}: invalid entry in group "${group}"`);
+      const { name, versions, paths, license } = item;
+      if (typeof name !== 'string' || !name.trim()) throw new Error(`${label}: entry without name in group "${group}"`);
+      if (!Array.isArray(versions) || versions.length === 0 || versions.some((v) => typeof v !== 'string' || !v.trim())) {
+        throw new Error(`${label}: ${name} has no valid versions`);
+      }
+      if (!Array.isArray(paths) || paths.length !== versions.length) {
+        throw new Error(`${label}: ${name} versions/paths mismatch`);
+      }
+      if (typeof license !== 'string') throw new Error(`${label}: ${name} has no license field`);
+      if (license !== group) {
+        throw new Error(`${label}: ${name} license "${license}" contradicts its group "${group}"`);
+      }
+      for (const version of versions) {
+        const key = `${name}@${version}`;
+        const prev = out.get(key);
+        if (prev && prev.license !== license) {
+          throw new Error(`${label}: conflicting licenses for ${key}: "${prev.license}" vs "${license}"`);
+        }
+        out.set(key, { name, version, license });
+      }
+    }
+  }
+  return out;
+}
+
+/** Minimal reader for the `packages:` list of pnpm-workspace.yaml (no YAML dependency). */
+export function parseWorkspacePatterns(yamlText) {
+  const lines = yamlText.split(/\r?\n/);
+  const start = lines.findIndex((l) => /^packages:\s*$/.test(l));
+  if (start === -1) return [];
+  const patterns = [];
+  for (const line of lines.slice(start + 1)) {
+    if (!line.trim() || line.trim().startsWith('#')) continue;
+    const m = line.match(/^\s+-\s+(?:"([^"]+)"|'([^']+)'|(\S+))\s*(?:#.*)?$/);
+    if (!m) break;
+    patterns.push(m[1] ?? m[2] ?? m[3]);
+  }
+  return patterns;
+}
+
+/** Importer keys (relative workspace dirs) from the `importers:` block of pnpm-lock.yaml. */
+export function parseLockImporters(lockText) {
+  const lines = lockText.split(/\r?\n/);
+  const start = lines.findIndex((l) => /^importers:\s*$/.test(l));
+  if (start === -1) return null;
+  const keys = [];
+  for (const line of lines.slice(start + 1)) {
+    if (/^\S/.test(line)) break;
+    const m = line.match(/^ {2}(?:'([^']+)'|"([^"]+)"|([^\s'"][^:]*)):\s*$/);
+    if (m) keys.push(m[1] ?? m[2] ?? m[3]);
+  }
+  return keys;
+}
+
+function declaredDependencyCount(pkgJsonPath) {
+  const pkg = JSON.parse(readFileSync(pkgJsonPath, 'utf8'));
+  let n = 0;
+  for (const field of ['dependencies', 'devDependencies', 'optionalDependencies']) {
+    for (const spec of Object.values(pkg[field] ?? {})) {
+      // workspace:/link: dependencies are links to workspaces, not scanned packages.
+      if (!/^(workspace|link|file):/.test(String(spec))) n++;
+    }
+  }
+  return n;
+}
+
+const toRel = (root, p) => relative(root, resolve(p)).replace(/\\/g, '/') || '.';
+
+/** Run a command and return stdout; failures become precise problems. */
+export function defaultRun(command, cwd) {
+  return execSync(command, {
+    cwd,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+    timeout: 300_000,
+    maxBuffer: 512 * 1024 * 1024,
+  });
+}
+
+/**
+ * Scan every pnpm workspace under `root`.
+ * @param {string} root repository root
+ * @param {(command:string, cwd:string)=>string} [run] command runner (test seam)
+ * @returns {{entries:Array, workspaces:Array<{dir:string,name:string,packages:number,declared:number}>, problems:string[]}}
+ */
+export function scanPnpmWorkspaces(root, run = defaultRun) {
+  const problems = [];
+  const fail = (msg) => problems.push(msg);
+  const workspaces = [];
+  const entries = new Map(); // name@version -> entry
+
+  const wsFile = join(root, 'pnpm-workspace.yaml');
+  const lockFile = join(root, 'pnpm-lock.yaml');
+  let patterns = [];
+  if (!existsSync(wsFile)) fail('pnpm-workspace.yaml not found');
+  else {
+    patterns = parseWorkspacePatterns(readFileSync(wsFile, 'utf8'));
+    if (patterns.length === 0) fail('pnpm-workspace.yaml lists no packages');
+  }
+  let importers = null;
+  if (!existsSync(lockFile)) fail('pnpm-lock.yaml not found');
+  else {
+    importers = parseLockImporters(readFileSync(lockFile, 'utf8'));
+    if (!importers || importers.length === 0) fail('pnpm-lock.yaml has no importers');
+  }
+
+  // 1. Workspace list as pnpm sees it.
+  let projects;
+  try {
+    const parsed = JSON.parse(run('pnpm ls -r --depth -1 --json', root));
+    if (!Array.isArray(parsed) || parsed.length === 0) throw new Error('empty or non-array project list');
+    projects = parsed.map((p) => {
+      if (typeof p?.path !== 'string') throw new Error('project without path');
+      return { name: String(p.name ?? p.path), dir: toRel(root, p.path) };
+    });
+  } catch (err) {
+    fail(`cannot list pnpm workspaces: ${err.message}`);
+    return { entries: [], workspaces, problems };
+  }
+
+  // 2. Cross-check against pnpm-workspace.yaml globs and pnpm-lock.yaml importers.
+  const dirs = new Set(projects.map((p) => p.dir));
+  if (!dirs.has('.')) fail('workspace root is missing from the pnpm project list');
+  for (const pattern of patterns) {
+    if (/^[\w@./-]+$/.test(pattern) && !pattern.includes('*')) {
+      if (!dirs.has(pattern.replace(/^\.\//, ''))) fail(`workspace "${pattern}" from pnpm-workspace.yaml is not in the pnpm project list`);
+    } else if (/^[\w@./-]+\/\*$/.test(pattern)) {
+      const base = pattern.slice(0, -2);
+      const baseAbs = join(root, base);
+      if (existsSync(baseAbs) && statSync(baseAbs).isDirectory()) {
+        for (const d of readdirSync(baseAbs)) {
+          const full = join(baseAbs, d);
+          if (statSync(full).isDirectory() && existsSync(join(full, 'package.json')) && !dirs.has(`${base}/${d}`)) {
+            fail(`workspace "${base}/${d}" matches pnpm-workspace.yaml but is not in the pnpm project list`);
+          }
+        }
+      }
+    } else {
+      fail(`unsupported pnpm-workspace.yaml pattern "${pattern}" (cannot verify it is fully scanned)`);
+    }
+  }
+  const declaredByDir = new Map();
+  for (const p of projects) {
+    const pj = join(root, p.dir, 'package.json');
+    try {
+      declaredByDir.set(p.dir, declaredDependencyCount(pj));
+    } catch (err) {
+      fail(`cannot read ${p.dir}/package.json: ${err.message}`);
+      declaredByDir.set(p.dir, 0);
+    }
+  }
+  for (const imp of importers ?? []) {
+    if (!dirs.has(imp)) fail(`pnpm-lock.yaml importer "${imp}" is not a scanned workspace`);
+  }
+  for (const p of projects) {
+    if (importers && !importers.includes(p.dir) && declaredByDir.get(p.dir) > 0) {
+      fail(`workspace "${p.dir}" has dependencies but no pnpm-lock.yaml importer`);
+    }
+  }
+
+  // 3. Per-workspace scans.
+  const merged = new Map();
+  const absorb = (map, label, into, workspaceDir) => {
+    for (const [key, e] of map) {
+      const prev = into.get(key);
+      if (prev && prev.license !== e.license) {
+        fail(`${label}: conflicting licenses for ${key}: "${prev.license}" vs "${e.license}"`);
+      } else if (!prev) {
+        into.set(key, { ecosystem: 'npm', ...e, workspaces: workspaceDir ? [workspaceDir] : [] });
+      } else if (workspaceDir && !prev.workspaces.includes(workspaceDir)) {
+        prev.workspaces.push(workspaceDir);
+      }
+    }
+  };
+  for (const p of projects) {
+    const label = `workspace ${p.dir}`;
+    let map;
+    try {
+      const target = p.dir === '.' ? '.' : `./${p.dir}`;
+      map = parsePnpmLicensesJson(run(`pnpm --filter "${target}" licenses list --json`, root), label);
+    } catch (err) {
+      fail(`${label}: pnpm licenses failed: ${err.message}`);
+      continue;
+    }
+    const declared = declaredByDir.get(p.dir) ?? 0;
+    if (map.size === 0 && declared > 0) {
+      fail(`${label}: pnpm licenses returned no packages although ${declared} dependencies are declared`);
+    }
+    workspaces.push({ dir: p.dir, name: p.name, packages: map.size, declared });
+    absorb(map, label, merged, p.dir);
+  }
+
+  // 4. Union of per-workspace scans must equal the recursive scan.
+  let recursive;
+  try {
+    recursive = parsePnpmLicensesJson(run('pnpm -r licenses list --json', root), 'recursive scan');
+  } catch (err) {
+    fail(`recursive scan: pnpm licenses failed: ${err.message}`);
+  }
+  if (recursive) {
+    for (const [key, e] of recursive) {
+      const m = merged.get(key);
+      if (!m) fail(`${key} is in the recursive scan but in no workspace scan`);
+      else if (m.license !== e.license) fail(`${key}: workspace scans say "${m.license}", recursive scan says "${e.license}"`);
+    }
+    for (const key of merged.keys()) {
+      if (!recursive.has(key)) fail(`${key} is in a workspace scan but not in the recursive scan`);
+    }
+  }
+  if (merged.size === 0) fail('pnpm scan found 0 packages');
+
+  for (const [key, e] of merged) entries.set(key, e);
+  const list = [...entries.values()].sort((a, b) => a.name.localeCompare(b.name) || a.version.localeCompare(b.version));
+  return { entries: list, workspaces, problems };
+}

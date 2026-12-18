@@ -35,11 +35,10 @@ Używaj razem z:
 | Generator | [`scripts/compliance/generate-trzeciej-notices.mjs`](../../../scripts/compliance/generate-third-party-notices.mjs) |
 
 **Regeneruj przed wydaniem** (z katalogu głównego repozytorium):```bash
-# Admin: uses package-lock.json only (no network)
+# JavaScript: scans the real pnpm tree of ALL workspaces (admin, mobile, packages/*)
+# via `pnpm licenses list --json`; install first (there is no package-lock.json)
+pnpm install --frozen-lockfile
 node scripts/compliance/generate-third-party-notices.mjs
-
-# Or from admin/
-cd admin && npm run licenses:report
 
 # Backend: install deps for full pip metadata (recommended)
 pip install -r backend/requirements.txt
@@ -48,7 +47,9 @@ node scripts/compliance/generate-third-party-notices.mjs
 
 # CI / pre-release gate (fails on GPL/AGPL/UNKNOWN)
 node scripts/compliance/generate-third-party-notices.mjs --check
-```Commit the updated `THIRD_PARTY_NOTICES.md` with the release tag.
+```
+
+Reguły JavaScript w `--check`: licencje są wyrażeniami SPDX oceniane dla `nazwa@wersja` (ta sama nazwa może wystąpić w wielu wersjach). `OR` przechodzi, gdy dozwolona jest co najmniej jedna opcja, `AND` tylko gdy wszystkie. Nieznane, puste, niepoprawne lub `WITH` wyrażenia, brak/pusty/niepoprawny wynik `pnpm`, nieskanowany workspace oraz sprzeczne dane (workspace vs skan rekursywny, zduplikowane wiersze) dają exit 1. Brak map zastępczych i dopasowań fragmentów. Dozwolone identyfikatory: `PERMISSIVE_SPDX` w `scripts/compliance/pnpm-licenses.mjs`; copyleft MPL-2.0/LGPL tylko ostrzega. Skan obejmuje to, co `pnpm install --frozen-lockfile` instaluje na bieżącej platformie (opcjonalne paczki innych systemów nie są widoczne).Commit the updated `THIRD_PARTY_NOTICES.md` with the release tag.
 
 Każdy release musi mieć komplet:
 

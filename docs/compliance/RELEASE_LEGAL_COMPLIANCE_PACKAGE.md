@@ -29,7 +29,7 @@ Używaj razem z:
 
 ## 1) OSS license compliance checklist
 
-### Third-party notices (admin + backend)
+### Third-party notices (JavaScript workspaces + backend)
 
 | Artifact | Location |
 |----------|----------|
@@ -39,11 +39,10 @@ Używaj razem z:
 **Regenerate before release** (from repo root):
 
 ```bash
-# Admin: uses package-lock.json only (no network)
+# JavaScript: scans the real pnpm tree of ALL workspaces (admin, mobile, packages/*)
+# via `pnpm licenses list --json`; install first (there is no package-lock.json)
+pnpm install --frozen-lockfile
 node scripts/compliance/generate-third-party-notices.mjs
-
-# Or from admin/
-cd admin && npm run licenses:report
 
 # Backend: install deps for full pip metadata (recommended)
 pip install -r backend/requirements.txt
@@ -53,6 +52,8 @@ node scripts/compliance/generate-third-party-notices.mjs
 # CI / pre-release gate (fails on GPL/AGPL/UNKNOWN)
 node scripts/compliance/generate-third-party-notices.mjs --check
 ```
+
+JavaScript rules in `--check`: licenses are SPDX expressions evaluated per `name@version` (the same name may exist in several versions). `OR` passes when at least one option is allowed, `AND` only when all are. Unknown, empty, unparseable or `WITH` expressions, a missing/empty/malformed `pnpm` result, a workspace that is not scanned, or contradictory data (workspace vs. recursive scan, duplicate rows) exit 1. There are no fallback maps and no substring matching. Allowed ids: see `PERMISSIVE_SPDX` in `scripts/compliance/pnpm-licenses.mjs`; copyleft MPL-2.0/LGPL only warns. The scan covers what `pnpm install --frozen-lockfile` installs on the running platform (platform-specific optional packages for other OSes are not visible).
 
 Commit the updated `THIRD_PARTY_NOTICES.md` with the release tag.
 
