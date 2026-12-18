@@ -611,3 +611,153 @@ describe('same account: recovery running while a new ride starts', () => {
     expect(world().batches.every((b) => b.pointActivityIds.every((i) => i === b.activityId))).toBe(true);
   });
 });
+
+describe('review round 4: guarantees the earlier tests did not pin down', () => {
+  let m: Mgr;
+  beforeEach(() => {
+    resetWorld();
+    freezeDateAt(T_STOP);
+    m = load();
+  });
+  afterEach(() => {
+    m.stopGpsBackgroundSync();
+    jest.useRealTimers();
+  });
+
+  // Mutation (a): the order of the two buffer keys when a point is appended above 2000.
+  test('appending a point to a full buffer never loses a stored point (kill at every write)', async () => {
+    const mk = (n: number) => Array.from({ length: n }, (_, i) => pt(1, 1601, i + 1));
+    // The main key is always full (2000) when an overflow exists.
+    const stock = (withOverflow: boolean) => (withOverflow ? 2500 : 2000);
+    const seed = (withOverflow: boolean) => {
+      resetWorld();
+      const w = world();
+      w.mem.set('gps_buffer_schema', '2');
+      w.mem.set('gps_buffer', JSON.stringify(mk(stock(withOverflow)).slice(-2000)));
+      if (withOverflow) w.mem.set('gps_buffer_overflow', JSON.stringify([mk(2500).slice(0, 500)]));
+    };
+    const stored = () => {
+      const s = require('../../src/services/gpsSyncStorage') as typeof import('../../src/services/gpsSyncStorage');
+      return s.loadBuffer(storageFor()).map((p) => p.seq);
+    };
+    const storageFor = () => ({
+      getString: (k: string) => world().mem.get(k) ?? undefined,
+      set: (k: string, v: string) => world().mem.set(k, v),
+      delete: (k: string) => world().mem.delete(k),
+    });
+    for (const withOverflow of [false, true]) {
+      seed(withOverflow);
+      m = load();
+      const s = require('../../src/services/gpsSyncStorage') as typeof import('../../src/services/gpsSyncStorage');
+      const before = world().ops;
+      s.appendToBuffer(require('../../src/services/gpsEncryptedStorage').getGpsStorage(), pt(1, 1601, 9999));
+      const total = world().ops - before;
+      expect(total).toBeGreaterThanOrEqual(2);
+      for (let k = 1; k <= total; k += 1) {
+        seed(withOverflow);
+        m = load();
+        const st = require('../../src/services/gpsSyncStorage') as typeof import('../../src/services/gpsSyncStorage');
+        const gps = require('../../src/services/gpsEncryptedStorage').getGpsStorage();
+        world().crashAtOp = world().ops + k;
+        try {
+          st.appendToBuffer(gps, pt(1, 1601, 9999));
+        } catch (e) {
+          if ((e as Error).message !== KILLED) throw e;
+        }
+        m = load();
+        const seqs = new Set(stored());
+        for (let i = 1; i <= stock(withOverflow); i += 1) {
+          if (!seqs.has(i)) throw new Error(`overflow=${withOverflow} kill #${k}: lost point ${i}`);
+        }
+      }
+    }
+  });
+
+  // Mutation (b): the session epoch. Account 1 -> 2 -> 1 is not "still the same session".
+  test('account 1 -> 2 -> 1 during the telemetry retry loop sends nothing more', async () => {
+    const mgr = new m.GpsSyncManager('dev', 1);
+    world().online = false;
+    await mgr.startTracking(1611);
+    await record(3);
+    await mgr.stopTracking();
+    world().online = true;
+    const w = world();
+    let requests = 0;
+    w.ingestFailures = 1;
+    w.onIngestRequest = () => {
+      requests += 1;
+      if (requests === 1) {
+        m.setActiveGpsOwner(2);
+        m.setActiveGpsOwner(1);
+      }
+    };
+    const done = m.processGpsOutbox();
+    await flushTimers(120_000);
+    await done;
+    expect(requests).toBe(1);
+  });
+
+  test('account 1 -> 2 -> 1 during the finalization loop stops the retries', async () => {
+    const mgr = new m.GpsSyncManager('dev', 1);
+    world().online = false;
+    await mgr.startTracking(1621);
+    await record(3);
+    await mgr.stopTracking();
+    world().online = true;
+    await m.processGpsOutbox();
+    const w = world();
+    let requests = 0;
+    w.finalizeFailures = 3;
+    w.onFinalizeRequest = () => {
+      requests += 1;
+      if (requests === 1) {
+        m.setActiveGpsOwner(2);
+        m.setActiveGpsOwner(1);
+      }
+    };
+    await m.retryPendingFinalization();
+    expect(requests).toBe(1);
+  });
+
+  // Mutation (c): session creation is bound to the signed-in account.
+  test('a ride session is never created for an account that is no longer signed in', async () => {
+    const { createSessionWithDurability } = require('../../src/services/sessionDurability') as typeof import('../../src/services/sessionDurability');
+    m.setActiveGpsOwner(2);
+    await expect(
+      createSessionWithDurability({ type: 'BIKE', start_time: T_STOP, owner_user_id: 1 }),
+    ).rejects.toThrow(/account changed/);
+    expect(world().sessionCreates).toBe(0);
+    expect(world().mem.get('pending_sessions')).toBeUndefined();
+  });
+
+  // Mutation (d): the live counter shown to the rider.
+  test('the live pending-point counter counts only the signed-in account', async () => {
+    seedOtherAccount();
+    const seen: number[] = [];
+    const mgr = new m.GpsSyncManager('dev', 1);
+    mgr.setUpdateCallback((s) => seen.push(s.pendingPoints));
+    expect(seen).toEqual([0]);
+    m.setActiveGpsOwner(2);
+    mgr.setUpdateCallback((s) => seen.push(s.pendingPoints));
+    expect(seen[1]).toBe(2);
+  });
+
+  // Note 2: B cannot start (no location permission) - A's paused ride must still be queued.
+  test('a ride start that fails on permissions does not lose another account\'s paused ride', async () => {
+    const mgrA = new m.GpsSyncManager('dev', 1);
+    await mgrA.startTracking(1631);
+    await record(4);
+    await mgrA.pauseTracking();
+    const distance = JSON.parse(world().mem.get('current_stats')!).distanceM as number;
+    m.setActiveGpsOwner(2);
+    world().locationDenied = true;
+    const mgrB = new m.GpsSyncManager('dev', 2);
+    await expect(mgrB.startTracking(1632)).rejects.toThrow(/permission/);
+    m.setActiveGpsOwner(1);
+    world().locationDenied = false;
+    jest.setSystemTime(new Date(T_RESTART));
+    await m.recoverGpsDataOnLaunch();
+    expect(world().finalized.get(1631)?.distance).toBeCloseTo(distance, 3);
+    expect(serverSeqs(1631).sort()).toEqual([1, 2, 3, 4]);
+  });
+});

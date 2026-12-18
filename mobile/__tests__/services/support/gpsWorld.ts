@@ -45,6 +45,14 @@ export type World = {
   taskHandler: ((arg: { data?: unknown; error?: unknown }) => Promise<void>) | null;
   locationStarts: number;
   locationStops: number;
+  /** While set, every telemetry/finalize request waits for it (a slow network). */
+  gate: Promise<void> | null;
+  /** The location permission prompt is answered "denied". */
+  locationDenied: boolean;
+  /** Session-create requests that reached the server. */
+  sessionCreates: number;
+  /** Whose token the API client currently carries (null: whoever is signed in). */
+  tokenUser: number | null;
 };
 
 function fresh(): World {
@@ -73,6 +81,10 @@ function fresh(): World {
     taskHandler: null,
     locationStarts: 0,
     locationStops: 0,
+    gate: null,
+    locationDenied: false,
+    sessionCreates: 0,
+    tokenUser: null,
   };
 }
 
@@ -133,7 +145,7 @@ export const factories = {
   }),
   location: () => ({
     Accuracy: { BestForNavigation: 6, High: 4, Balanced: 3 },
-    requestForegroundPermissionsAsync: async () => ({ status: 'granted' }),
+    requestForegroundPermissionsAsync: async () => ({ status: world().locationDenied ? 'denied' : 'granted' }),
     requestBackgroundPermissionsAsync: async () => ({ status: 'granted' }),
     startLocationUpdatesAsync: async () => {
       world().locationStarts += 1;
@@ -179,7 +191,8 @@ export const factories = {
         // The real endpoint is scoped to the caller: someone else's ride is a 404.
         // The caller is whoever is signed in right now.
         const { getActiveGpsOwner } = jest.requireActual('../../../src/services/gpsOwner');
-        if (w.serverOwners.get(id) !== getActiveGpsOwner()) throw httpError(404);
+        const caller = w.tokenUser !== null ? w.tokenUser : getActiveGpsOwner();
+        if (w.serverOwners.get(id) !== caller) throw httpError(404);
         return { data: { id } };
       },
       patch: async (path: string, body: { route_path: [number, number][] }) => {
@@ -197,11 +210,13 @@ export const factories = {
         const w = world();
         if (/\/api\/activities\/sessions\/?$/.test(path)) {
           if (!w.online || w.sessionCreateFails) throw new Error('session create failed');
+          w.sessionCreates += 1;
           return { data: { id: w.nextSessionId } };
         }
         const m = /sessions\/(\d+)\/finalize-durable/.exec(path);
         if (!m) throw new Error(`unexpected post ${path}`);
         w.onFinalizeRequest?.();
+        if (w.gate) await w.gate;
         if (!w.online) throw new Error('offline');
         if (w.finalizeFailures > 0) {
           w.finalizeFailures -= 1;
@@ -230,6 +245,7 @@ export const factories = {
       ) => {
         const w = world();
         w.onIngestRequest?.();
+        if (w.gate) await w.gate;
         if (w.ingestFailures > 0) {
           w.ingestFailures -= 1;
           throw new Error('ingest failed');
