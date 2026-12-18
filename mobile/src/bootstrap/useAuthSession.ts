@@ -14,6 +14,7 @@ import {
   registerAndLogin,
   restoreSessionFromStorage,
   SessionSupersededError,
+  suspendSession,
 } from '../services/authSession';
 import { AuthService } from '../services/api';
 import { OfflineCacheService } from '../services/OfflineCacheService';
@@ -87,7 +88,7 @@ export function useAuthSession(onUserReady: (userId: number | null) => Promise<v
 
   const handleSessionExpired = useCallback(() => {
     // Delivery and the ride screen are closed until somebody signs in. This is
-    // not a sign-out (a refresh fails without coverage too): recording goes on.
+    // not a sign-out (the rider did not ask for it): recording goes on.
     lockGpsOwner();
     OfflineCacheService.clearHistory();
     auth.user.set(null);
@@ -127,7 +128,7 @@ export function useAuthSession(onUserReady: (userId: number | null) => Promise<v
             e instanceof SessionSupersededError || (owner != null && owner !== userId);
           if (!superseded) {
             OfflineCacheService.clearHistory();
-            await discardSession();
+            suspendSession();
           }
         } finally {
           auth.isLoading.set(false);

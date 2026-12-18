@@ -595,6 +595,21 @@ describe('review round 5: whoever awaited may only touch their own ride and scre
     expect(env.probe.ride.ridePaused).toBe(false);
   });
 
+  // Only a refusal by the refresh endpoint ends a session (#456).
+  test('a launch without coverage keeps the stored tokens: the next launch is signed in', async () => {
+    await login(env, 'a@x.pl');
+    const failing = Promise.reject(new Error('no coverage'));
+    failing.catch(() => undefined);
+    (globalThis as unknown as { __profileGate: Promise<void> }).__profileGate = failing;
+    await restart();
+    (globalThis as unknown as { __profileGate: unknown }).__profileGate = null;
+    expect(env.probe.auth.auth.isAuthenticated.get()).toBe(false);
+    expect(phone()).toEqual({ access: 'tok:1', apiToken: null });
+    await restart();
+    expect(env.probe.auth.auth.isAuthenticated.get()).toBe(true);
+    expect(env.gps.getActiveGpsOwner()).toBe(1);
+  });
+
   // Mutation: the owner must be cleared as soon as new credentials are in use.
   test('A: while new credentials are being checked the previous account owns nothing', async () => {
     await login(env, 'a@x.pl');
