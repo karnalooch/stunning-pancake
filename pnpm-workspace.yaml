@@ -47,6 +47,7 @@ overrides:
   source-map-js: 1.2.2
   websocket-driver: 0.8.3
   'ws@>=7.0.0 <8.0.0': 7.5.14
+  'ws@>=8.0.0 <9.0.0': 8.23.0
 
 # pnpm 12 blocks dependency lifecycle scripts unless each package is reviewed.
 # Keep approvals version-scoped so dependency upgrades require a fresh decision.
