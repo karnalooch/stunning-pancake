@@ -64,6 +64,7 @@ export const stringsEn = {
     notConnected: 'Not connected',
     lastSync: 'Last sync',
     immersive: 'Grand Prix pixel theme',
+    newLook: 'New look (test)',
     on: 'On',
     off: 'Off',
     kg: 'kg',
