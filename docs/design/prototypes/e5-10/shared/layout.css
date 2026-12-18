@@ -1,0 +1,12 @@
+/* DS05-T02 · DS05-D01 safe area (viewport-fit=cover). Layout-only file of the DS-05 stage; loaded last by every prototype page.
+   Every value falls back to 0px when the device reports no inset, so pages without a notch look exactly as before.
+   The --av-safe-* hooks are for CI emulation only (a browser cannot set env()); real notch / gesture bar = NOT MEASURED.
+   Bottom inset: the page bottom (r1 main) and the navigation band (navigation.css) already handle it. */
+:root{
+  --av-inset-t:var(--av-safe-top,env(safe-area-inset-top,0px));
+  --av-inset-r:var(--av-safe-right,env(safe-area-inset-right,0px));
+  --av-inset-b:var(--av-safe-bottom,env(safe-area-inset-bottom,0px));
+  --av-inset-l:var(--av-safe-left,env(safe-area-inset-left,0px));
+}
+body{padding:var(--av-inset-t) var(--av-inset-r) 0 var(--av-inset-l)}
+/* the min-height of screens that fill the viewport gives the top inset back (r1/style.css main, bridge.css .athlete and nav screen), so the bottom navigation stays in the first screenful */

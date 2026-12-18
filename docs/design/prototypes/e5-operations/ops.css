@@ -19,3 +19,6 @@ dl{margin:var(--av-space-p75rem) 0;display:grid;grid-template-columns:repeat(aut
 dt{color:var(--av-brown-594a39);font-size:var(--av-fs-p88rem)}dd{margin:var(--av-space-p2rem) 0;font-weight:bold}
 .group{margin-top:var(--av-space-1p1rem);display:flex;flex-wrap:wrap;gap:var(--av-space-p45rem) var(--av-space-p6rem)}
 @media(max-width:720px){.frame{grid-template-columns:minmax(0,1fr)}aside{border-right:0;border-bottom:1px solid var(--av-line-ops);padding:var(--av-space-1rem)}header{padding:var(--av-space-p85rem) var(--av-space-1rem)}}
+/* DS05-T02 (p.2): the same one-column layout also when enlarged text narrows the container: 45rem = 720px at 100% text, rem follows the text size (a media query ignores author text size). Only the OPERATIONS page is a container; the bridge page, which shares this file, keeps the media query only. */
+#ops{container-type:inline-size}
+@container (width < 45rem){.frame{grid-template-columns:minmax(0,1fr)}aside{border-right:0;border-bottom:1px solid var(--av-line-ops);padding:var(--av-space-1rem)}header{padding:var(--av-space-p85rem) var(--av-space-1rem)}}

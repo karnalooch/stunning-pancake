@@ -35,10 +35,10 @@ Status: **spis wykonany i sprawdzony technicznie; bez odbioru wizualnego.** Zakr
 
 Kryterium 1 karty (320 px, także 200 %) dla ekranów zawodnika: **spełnione w mierzonych stanach**. Zoom przeglądarki 200 % mierzy osobno istniejący `ds01-zoom.py`. Wyjątek OPERATIONS 768 px/200 % to rzecz dla T02 (korekta kontenera) albo wpisu w rejestrze; nie naprawiano go w T01 (poza zakresem).
 
-## Ustalenia poza zakresem T01 (nienaprawione)
+## Ustalenia poza zakresem T01 (pkt 1 i 2 zamknięte w [DS05-T02](../DS05-T02/README.md))
 
-1. **`ride-flow` i `activity-flow` nie ładują `shared/navigation.css`.** Ich pas nawigacji jest bez stylów (ikony SVG bez rozmiaru, pas ok. 2500 px wysokości); stan sprzed T01. Kontrola `nav_edge_check.py` raportuje te dwa ekrany jako KNOWN, nieliczone, tylko dopóki strona rzeczywiście nie ładuje `navigation.css`; po podpięciu arkusza kontrola zaczyna je liczyć. Decyzja, czy to wpis do rejestru, czy poprawka w T02: Adam / koordynator.
-2. Brak `viewport-fit=cover`, więc zgodność z DS05-D01 wymaga T02 (meta i `env()` z zapasem 0 w jednym `shared/layout.css`).
+1. (Zamknięte w T02.) **`ride-flow` i `activity-flow` nie ładują `shared/navigation.css`.** Ich pas nawigacji jest bez stylów (ikony SVG bez rozmiaru, pas ok. 2500 px wysokości); stan sprzed T01. Kontrola `nav_edge_check.py` raportuje te dwa ekrany jako KNOWN, nieliczone, tylko dopóki strona rzeczywiście nie ładuje `navigation.css`; po podpięciu arkusza kontrola zaczyna je liczyć. Decyzja, czy to wpis do rejestru, czy poprawka w T02: Adam / koordynator.
+2. (Zamknięte w T02.) Brak `viewport-fit=cover`, więc zgodność z DS05-D01 wymaga T02 (meta i `env()` z zapasem 0 w jednym `shared/layout.css`).
 3. Fizyczne wycięcie i pasek gestów: **brak pomiaru na urządzeniu** (L13). Kontrola CI używa emulacji (`--av-safe-bottom`), nie `env()` prawdziwego urządzenia.
 
 ## Odniesienia

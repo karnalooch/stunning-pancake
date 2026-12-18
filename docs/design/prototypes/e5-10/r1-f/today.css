@@ -13,6 +13,9 @@ main:has(#dashboard) { position: relative; }
 #dashboard .today-body h2 { font-size: var(--av-fs-1p25rem); margin: var(--av-space-p55rem) 0 var(--av-space-p45rem); line-height: var(--av-lh-1p15); }
 #dashboard .today-body .primary { margin-top: var(--av-space-n1rem); }
 #dashboard .pillars { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(4rem,100%),1fr)); gap: var(--av-space-p42rem); }
+/* DS05-T02 (p.3): four narrow tiles cut COOPERATE and PROGRESS inside the word (320 px, enlarged text); two columns below 26rem and one column below 14rem keep whole words. */
+@container (width < 26rem) { #dashboard .pillars { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+@container (width < 14rem) { #dashboard .pillars { grid-template-columns: minmax(0,1fr); } }
 #dashboard .dash-sub { padding: var(--av-space-1rem) 5.5%; }
 #dashboard .dash-sub h1 { margin-bottom: var(--av-space-p7rem); }
 #dashboard .dash-sub p { margin: 0 0 var(--av-space-1rem); max-width: 35ch; }

@@ -21,8 +21,7 @@ TODAY = ("Mam już konto", "Przejdź do Dzisiaj")
 SCREENS = {  # name: (url, clicks, nav required)
     "r1f-today": ("e5-10/r1-f/index.html?sesja=wazna&osoba=wraca", TODAY, True),
     "r1f-filary": ("e5-10/r1-f/index.html?sesja=wazna&osoba=wraca", TODAY + ("Filary",), True),
-    # KNOWN (pre-existing, not P04-B): ride-flow and activity-flow never load navigation.css, their nav is unstyled.
-    # Reported, not counted, only while the page really lacks navigation.css; once it is linked the checks count.
+    # Since DS05-T02 ride-flow and activity-flow load navigation.css; a page without it now fails (no KNOWN exception).
     "ride-today": ("e5-10/ride-flow/index.html?sesja=wazna&osoba=wraca", TODAY, True),
     "activity-today": ("e5-10/activity-flow/index.html?sesja=wazna&osoba=wraca", TODAY, True),
     "bridge-compete": ("e5-program-bridge/index.html?compete", (), True),
@@ -115,8 +114,7 @@ def main():
                         f = out / f"{name}-{cfg}-s{inset}.png"
                         p.screenshot(path=str(f), full_page=True)
                         row["png"] = f.name; row["sha256"] = hashlib.sha256(f.read_bytes()).hexdigest()
-                    if res is not None and not res["styled"] and row["violations"]:
-                        row["known"], row["violations"] = row["violations"], []  # KNOWN: navigation.css not loaded on this page
+                    if res is not None and not res["styled"]: row["violations"].append("navigation.css not loaded")  # fail-closed since DS05-T02 (no KNOWN exception)
                     fails += len(row["violations"])
                     rows.append(row)
                     p.close()
@@ -125,8 +123,7 @@ def main():
         (out / "results.json").write_text(json.dumps({"legacy_emulation": a.legacy, "rows": rows}, ensure_ascii=False, indent=1), encoding="utf-8")
     for r in rows:
         if r["violations"]: print(r["screen"], r["config"], f"inset={r['inset']}", *r["violations"], sep="\n   ")
-    known = sorted({r["screen"] for r in rows if r.get("known")})
-    print(f"nav_edge_check: {len(rows)} states, {fails} violation(s); KNOWN (navigation.css not loaded, not counted): {known or 'none'}")
+    print(f"nav_edge_check: {len(rows)} states, {fails} violation(s)")
     sys.exit(0 if (a.report_only or not fails) else 1)
 
 

@@ -1,6 +1,6 @@
-# DS-05 · Karta etapu · Układy ekranów, okna i obszary bezpieczne · T01 WYKONANE, T02 NIEROZPOCZĘTE
+# DS-05 · Karta etapu · Układy ekranów, okna i obszary bezpieczne · T01 i T02 WYKONANE (T02 bez odbioru wizualnego), T03 NIEROZPOCZĘTE
 
-> Status: **T01 WYKONANE, T02 i dalsze NIEROZPOCZĘTE.** Adam zatwierdził DS05-P01…P05 (A, A, A, B, C) na rekomendację Doradcy i zgodził się na start wyłącznie T01 (2026-12-18); zapis: [DS-05_DECYZJE.md](DS-05_DECYZJE.md). Zgoda obejmuje DS05-P04-B i wynikającą z niej punktową zmianę DS-01 (pas nawigacji do krawędzi). T02, T03 i każda inna zmiana wyglądu wymagają osobnej decyzji Adama. Wynik T01: [DS05-T01](DS05-T01/README.md), zmiana P04-B: [DS05-P0x](DS05-P0x/README.md).
+> Status: **T01 i T02 WYKONANE (T02 bez odbioru wizualnego i bez pomiaru na urządzeniu), T03 i dalsze NIEROZPOCZĘTE.** Adam zatwierdził DS05-P01…P05 (A, A, A, B, C) na rekomendację Doradcy i zgodził się na start wyłącznie T01 (2026-12-18); zapis: [DS-05_DECYZJE.md](DS-05_DECYZJE.md). Zgoda obejmuje DS05-P04-B i wynikającą z niej punktową zmianę DS-01 (pas nawigacji do krawędzi). Adam odebrał wizualnie T01 i zatwierdził T02 w zakresie: nawigacja w RIDE i aktywnościach, OPERATIONS 200 %, kafelki filarów, `viewport-fit=cover` i safe-area. T03 i każda inna zmiana wyglądu wymagają osobnej decyzji Adama. Wynik T02: [DS05-T02](DS05-T02/README.md). Wynik T01: [DS05-T01](DS05-T01/README.md), zmiana P04-B: [DS05-P0x](DS05-P0x/README.md).
 > Data: 2026-12-18 · Podstawa: [DS-04-12_KARTY_PROPOZYCJA.md](DS-04-12_KARTY_PROPOZYCJA.md) (tabela, wiersz DS-05), [DS-03_DECYZJE.md](DS-03_DECYZJE.md), [MASTER STATE DS-02 CLOSED](4VELO_MASTER_STATE_2026-12-17_DS-02_CLOSED.md) (L05, L11), [DS03-T01](DS03-T01/README.md). Karta bliźniacza: [DS-04_KARTA.md](DS-04_KARTA.md).
 > Zakres pierwotnego dokumentu: dokumentacja. Zmiany z T01: spis układów (skrypt + JSON), pas nawigacji DS-01 wg DS05-D04 oraz kontrole `nav-edge` i `layout-inventory` w workflow `4VELO DS-01`. Brak wdrożeń.
 
@@ -89,5 +89,7 @@ Bez wdrażania. Rekomendacja Doradcy oznaczona ★. Adam może odpowiedzieć jed
 **Do odpowiedzi:** czy zatwierdzasz DS05-P01…P05 na rekomendację (A, A, A, B, C) albo podajesz wyjątki. Zatwierdzenie decyzji nie startuje etapu; start T01 osobna zgoda.
 
 ## 10. Status
+
+**T02 wykonane (2026-12-18), bez odbioru wizualnego:** `navigation.css` w RIDE i aktywnościach, OPERATIONS jednokolumnowe przy powiększonym tekście, kafelki filarów bez ucięcia słów, `viewport-fit=cover` z `shared/layout.css` (inset = 0 bez wycięcia), kontrola CI `layout_check.py`; zrzuty przed/po: 167 identycznych, 37 zmienionych (wszystkie przypisane do punktów 1–3, punkt 4 bez zmiany widocznej). Wyjątki w rejestrze [DS05-T02](DS05-T02/README.md). Fizyczny pomiar safe-area: **brak pomiaru na urządzeniu**. T03, DS05-D02 i L11 bez zmian.
 
 **T01 wykonane (2026-12-18).** Wdrożone tylko: DS05-D04 (pas nawigacji do krawędzi ekranu, kontrola CI `nav-edge`) i spis `layout-inventory` z kontrolą dryfu. DS05-D01…D03 i D05 zapisane, bez wdrożenia (T02). L05 i L11 pozostają otwarte (L11: lista 133 wartości względnych w spisie, klasyfikacja w T02). Fizyczny pomiar safe-area: **brak pomiaru na urządzeniu**.

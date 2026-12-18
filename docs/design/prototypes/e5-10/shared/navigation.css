@@ -16,7 +16,9 @@ main:has(.dash-nav){padding-bottom:0}
   margin:auto 0 0;padding-top:var(--av-space-1p1rem);display:flex;
   gap:var(--nav-gap);container-type:inline-size;
   padding-bottom:max(var(--av-space-10px),var(--av-safe-bottom,env(safe-area-inset-bottom,var(--nav-zero))));
-  background:var(--av-bg-bottom);box-shadow:inset 0 1px 0 var(--av-line);
+  background:var(--av-bg-bottom);
+  /* DS05-T02: the two outer shadows carry the band colour under a side notch (landscape); --av-inset-l/r come from layout.css and are 0px without a notch, so nothing is painted. The controls stay inside the screen box, which body padding keeps inside the safe area. */
+  box-shadow:inset 0 1px 0 var(--av-line),calc(0px - var(--av-inset-l,0px)) 0 0 0 var(--av-bg-bottom),var(--av-inset-r,0px) 0 0 0 var(--av-bg-bottom);
 }
 .rail,.dash-nav>button{
   border:1px solid var(--av-edge-light);border-radius:var(--av-radius-1p25rem);

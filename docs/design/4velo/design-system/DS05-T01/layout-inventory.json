@@ -5,67 +5,91 @@
    {
     "file": "e5-10/activity-flow/index.html",
     "line": 4,
-    "tag": "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
+    "tag": "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1,viewport-fit=cover\">"
    },
    {
     "file": "e5-10/index.html",
     "line": 1,
-    "tag": "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
+    "tag": "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1,viewport-fit=cover\">"
    },
    {
     "file": "e5-10/r1/index.html",
     "line": 4,
-    "tag": "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
+    "tag": "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1,viewport-fit=cover\">"
    },
    {
     "file": "e5-10/r1-b/index.html",
     "line": 4,
-    "tag": "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
+    "tag": "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1,viewport-fit=cover\">"
    },
    {
     "file": "e5-10/r1-c/index.html",
     "line": 4,
-    "tag": "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
+    "tag": "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1,viewport-fit=cover\">"
    },
    {
     "file": "e5-10/r1-d/index.html",
     "line": 4,
-    "tag": "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
+    "tag": "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1,viewport-fit=cover\">"
    },
    {
     "file": "e5-10/r1-e/index.html",
     "line": 4,
-    "tag": "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
+    "tag": "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1,viewport-fit=cover\">"
    },
    {
     "file": "e5-10/r1-f/index.html",
     "line": 4,
-    "tag": "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
+    "tag": "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1,viewport-fit=cover\">"
    },
    {
     "file": "e5-10/ride-flow/index.html",
     "line": 4,
-    "tag": "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
+    "tag": "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1,viewport-fit=cover\">"
    },
    {
     "file": "e5-operations/index.html",
     "line": 4,
-    "tag": "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
+    "tag": "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1,viewport-fit=cover\">"
    },
    {
     "file": "e5-program-bridge/index.html",
     "line": 4,
-    "tag": "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
+    "tag": "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1,viewport-fit=cover\">"
    }
   ],
   "safe_area": [
    {
-    "file": "e5-10/r1/style.css",
-    "line": 5,
+    "file": "e5-10/shared/layout.css",
+    "line": 6,
+    "uses": [
+     "safe-area-inset-top"
+    ],
+    "fallback": true
+   },
+   {
+    "file": "e5-10/shared/layout.css",
+    "line": 7,
+    "uses": [
+     "safe-area-inset-right"
+    ],
+    "fallback": true
+   },
+   {
+    "file": "e5-10/shared/layout.css",
+    "line": 8,
     "uses": [
      "safe-area-inset-bottom"
     ],
-    "fallback": false
+    "fallback": true
+   },
+   {
+    "file": "e5-10/shared/layout.css",
+    "line": 9,
+    "uses": [
+     "safe-area-inset-left"
+    ],
+    "fallback": true
    },
    {
     "file": "e5-10/shared/navigation.css",
@@ -106,6 +130,11 @@
    {
     "file": "e5-10/shared/navigation.css",
     "line": 17,
+    "value": "inline-size"
+   },
+   {
+    "file": "e5-operations/ops.css",
+    "line": 23,
     "value": "inline-size"
    }
   ],
@@ -159,6 +188,18 @@
     "query": "(max-height:700px)"
    },
    {
+    "file": "e5-10/r1-f/today.css",
+    "line": 17,
+    "at": "container",
+    "query": "(width < 26rem)"
+   },
+   {
+    "file": "e5-10/r1-f/today.css",
+    "line": 18,
+    "at": "container",
+    "query": "(width < 14rem)"
+   },
+   {
     "file": "e5-10/shared/components.css",
     "line": 18,
     "at": "media",
@@ -172,13 +213,13 @@
    },
    {
     "file": "e5-10/shared/navigation.css",
-    "line": 46,
+    "line": 48,
     "at": "container",
     "query": "(width < 19rem)"
    },
    {
     "file": "e5-10/shared/navigation.css",
-    "line": 53,
+    "line": 55,
     "at": "container",
     "query": "(width < 12rem)"
    },
@@ -187,6 +228,12 @@
     "line": 21,
     "at": "media",
     "query": "(max-width:720px)"
+   },
+   {
+    "file": "e5-operations/ops.css",
+    "line": 24,
+    "at": "container",
+    "query": "(width < 45rem)"
    },
    {
     "file": "e5-program-bridge/bridge.css",
@@ -204,7 +251,7 @@
    "vw": 5,
    "rem": 13,
    "em": 2,
-   "px": 73,
+   "px": 77,
    "%": 86,
    "ch": 3
   },
@@ -647,8 +694,8 @@
     "file": "e5-10/r1/style.css",
     "line": 5,
     "property": "min-height",
-    "value": "min(100svh,964px)",
-    "token": false
+    "value": "min(calc(100svh - var(--av-inset-t,0px)),964px)",
+    "token": true
    },
    {
     "file": "e5-10/r1/style.css",
@@ -738,8 +785,8 @@
     "file": "e5-10/r1/style.css",
     "line": 19,
     "property": "min-height",
-    "value": "min(964px,100svh - 32px)",
-    "token": false
+    "value": "min(964px,calc(100svh - 32px - var(--av-inset-t,0px)))",
+    "token": true
    },
    {
     "file": "e5-10/r1/style.css",
@@ -820,21 +867,21 @@
    },
    {
     "file": "e5-10/r1-f/today.css",
-    "line": 16,
+    "line": 19,
     "property": "padding",
     "value": "var(--av-space-1rem) 5.5%",
     "token": true
    },
    {
     "file": "e5-10/r1-f/today.css",
-    "line": 22,
+    "line": 25,
     "property": "left",
     "value": "8%",
     "token": false
    },
    {
     "file": "e5-10/r1-f/today.css",
-    "line": 22,
+    "line": 25,
     "property": "top",
     "value": "50%",
     "token": false
@@ -974,49 +1021,49 @@
    },
    {
     "file": "e5-10/shared/navigation.css",
-    "line": 32,
+    "line": 34,
     "property": "min-height",
     "value": "max(var(--nav-hit),15cqi)",
     "token": false
    },
    {
     "file": "e5-10/shared/navigation.css",
-    "line": 34,
+    "line": 36,
     "property": "width",
     "value": "7cqi",
     "token": false
    },
    {
     "file": "e5-10/shared/navigation.css",
-    "line": 34,
+    "line": 36,
     "property": "height",
     "value": "7cqi",
     "token": false
    },
    {
     "file": "e5-10/shared/navigation.css",
-    "line": 40,
+    "line": 42,
     "property": "flex",
     "value": "0 0 15.5%",
     "token": false
    },
    {
     "file": "e5-10/shared/navigation.css",
-    "line": 44,
+    "line": 46,
     "property": "width",
     "value": "8cqi",
     "token": false
    },
    {
     "file": "e5-10/shared/navigation.css",
-    "line": 44,
+    "line": 46,
     "property": "height",
     "value": "8cqi",
     "token": false
    },
    {
     "file": "e5-10/shared/navigation.css",
-    "line": 50,
+    "line": 52,
     "property": "flex-basis",
     "value": "22%",
     "token": false
@@ -1081,8 +1128,8 @@
     "file": "e5-program-bridge/bridge.css",
     "line": 27,
     "property": "min-height",
-    "value": "100vh",
-    "token": false
+    "value": "calc(100vh - var(--av-inset-t,0px))",
+    "token": true
    },
    {
     "file": "e5-program-bridge/bridge.css",
@@ -1137,8 +1184,8 @@
     "file": "e5-program-bridge/bridge.css",
     "line": 68,
     "property": "min-height",
-    "value": "100svh",
-    "token": false
+    "value": "calc(100svh - var(--av-inset-t,0px))",
+    "token": true
    }
   ],
   "relative_layout_values_total": 133,
@@ -1156,7 +1203,7 @@
    "e5-program-bridge/bridge.css": 13
   },
   "html_files_without_viewport": [],
-  "viewport_fit_cover": 0
+  "viewport_fit_cover": 11
  },
  "matrix": {
   "method": "Playwright 1.62.0 Chromium, text zoom = html font-size 100%/200%; browser zoom is covered by ds01-zoom.py",

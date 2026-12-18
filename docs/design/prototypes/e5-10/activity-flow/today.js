@@ -22,13 +22,14 @@ function mountDashboard(panel, view) {
   }
   const button = (label,id,style='tile',body='') => `<button type="button" class="${style}" data-id="${id}"${view === id ? ' aria-current="page"' : ''}>${label}${body}</button>`
   const header = '<header><img class="logo" src="../assets/logo.png" alt="4VELO"><span class="demo">Próbka</span></header>'
-  const nav = '<nav aria-label="Nawigacja próbki" class="dash-nav">' + [
+  const navTabs = [
     ['Dzisiaj','today','home'],
     ['Aktywności','activities','activities-flow'],
     ['Filary','pillars','cup'], ['Organizacje','teams','team'],
     ['Konto','account','account'],
     ['Mapa','map','map']
-  ].map(([label,id,ico])=>button(label,id).replace('>'+label,'>'+avIcon(ico)+label)).join('') + '</nav>'
+  ].map(([label,id,ico])=>button(label,id).replace('>'+label,'>'+avIcon(ico)+label))
+  const nav = '<nav aria-label="Nawigacja próbki" class="dash-nav"><div class="rail">' + navTabs.slice(0,5).join('') + '</div>' + navTabs[5] + '</nav>'
   const historyTitle = ride.record ? 'Jazda testowa' : returningExample ? 'Jazda testowa' : 'Jeszcze bez przejazdów'
   const historyDesc = ride.record ? rideLabel() : returningExample ? 'Przykładowy wpis zachowany dla wracającej osoby.' : 'Tu zobaczysz swoje zapisane jazdy.'
   const hero = '<div class="today-hero"><h1 tabindex="-1">Gotowy<br>na jazdę?</h1><div class="rule"></div><p>Trenuj, odkrywaj i jedź razem z innymi.</p></div>'

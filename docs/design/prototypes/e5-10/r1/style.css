@@ -2,7 +2,7 @@
 @font-face{font-family:IS;font-weight:bold;src:url(../assets/InstrumentSans.ttf)}
 *{box-sizing:border-box}
 body{margin:0;background:var(--av-sand-e8dfd3);color:var(--av-ink);font:var(--av-fs-1rem)/var(--av-leading-body) var(--av-font-ui)}
-main{width:min(454px,100%);margin:auto;min-height:min(100svh,964px);display:flex;flex-direction:column;text-align:center;background:var(--av-screen-face);container-type:inline-size;padding-bottom:max(var(--av-space-10px),env(safe-area-inset-bottom));box-shadow:var(--av-shadow-frame)}
+main{width:min(454px,100%);margin:auto;min-height:min(calc(100svh - var(--av-inset-t,0px)),964px);display:flex;flex-direction:column;text-align:center;background:var(--av-screen-face);container-type:inline-size;padding-bottom:max(var(--av-space-10px),var(--av-inset-b));box-shadow:var(--av-shadow-frame)}
 .logo{width:53%;margin:clamp(var(--av-space-14px),3svh,var(--av-space-29px)) auto}
 .hero{width:100%;height:min(67cqw,31svh);object-fit:cover;object-position:68% 50%;mask-image:linear-gradient(transparent,var(--av-graphite-000) 10%,var(--av-graphite-000) 85%,transparent)}
 section{margin:auto 6%;padding:var(--av-space-14px) 0}
@@ -16,7 +16,7 @@ footer{width:90%;margin:0 auto}
 .art{position:absolute;right:0;top:0;width:43%;height:100%;clip-path:polygon(20% 0,100% 0,100% 100%,0 100%);background:url(../assets/guide.png) 78% var(--y)/auto 710% no-repeat;border-left:3px solid var(--av-brown-996431)}
 .scene{position:relative;width:80%;aspect-ratio:1.65;margin:4% auto;border-radius:var(--av-radius-22px);overflow:hidden;box-shadow:0 4px 6px var(--av-shade-55341655)}
 .scene .art{width:100%;clip-path:none;border:0;background-position-x:83%}
-@media(min-width:500px){main{margin:var(--av-space-16px) auto;border-radius:var(--av-radius-26px);min-height:min(964px,100svh - 32px)}}
+@media(min-width:500px){main{margin:var(--av-space-16px) auto;border-radius:var(--av-radius-26px);min-height:min(964px,calc(100svh - 32px - var(--av-inset-t,0px)))}}
 @media(max-height:700px){.hero{height:27svh}small{margin-bottom:var(--av-space-6px)}section{padding:var(--av-space-10px) 0}.logo{margin:var(--av-space-14px) auto}}
 .list .art{height:auto;aspect-ratio:1.55;top:50%;transform:translateY(-50%);background-size:203.125% auto;background-position-x:83%;border:0;border-radius:var(--av-radius-0-16px-16px-0)}
 .scene .art{background-size:300% auto;background-position-x:70%}

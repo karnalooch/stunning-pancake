@@ -77,6 +77,7 @@ jobs:
           check focus-chromium node e5-10/shared/focus_tab_check.cjs chromium
           check focus-firefox node e5-10/shared/focus_tab_check.cjs firefox
           CHECK_TIMEOUT=240 check nav-edge python e5-10/shared/nav_edge_check.py --out evidence/nav-edge
+          CHECK_TIMEOUT=300 check layout python e5-10/shared/layout_check.py --out evidence/layout
           check layout-inventory python ../4velo/design-system/DS05-T01/scripts/layout_inventory.py --check
           exit "$failed"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
