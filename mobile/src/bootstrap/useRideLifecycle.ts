@@ -96,9 +96,10 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
       setActiveGpsOwner(uid);
       wireGpsStatsCallback(uid);
       const restored = applyRestoredRideState(await restoreRideSessionIfNeeded(uid));
-      if (!restored && uid != null) {
+      if (uid != null) {
         // Launch recovery ran before the account was known and could deliver
-        // nothing; run it for the now-known owner.
+        // nothing. Run it now for the signed-in owner, also when that owner's
+        // ride was just restored: their pending data must not be skipped.
         try {
           const result = await recoverGpsDataOnLaunch();
           setGpsRecoveryVisible(
@@ -108,14 +109,16 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
               result.pendingFinalization ||
               isTrackingRecoveryPending(),
           );
-          const recovered = classifyRideRecoveryAfterLaunch(result.pendingFinalization);
-          setRideFinishState((current) =>
-            recovered ??
-            (current?.kind === 'recovery-required' &&
-            current.reason === 'pending-finalization-after-relaunch'
-              ? null
-              : current),
-          );
+          if (!restored) {
+            const recovered = classifyRideRecoveryAfterLaunch(result.pendingFinalization);
+            setRideFinishState((current) =>
+              recovered ??
+              (current?.kind === 'recovery-required' &&
+              current.reason === 'pending-finalization-after-relaunch'
+                ? null
+                : current),
+            );
+          }
         } catch (e) {
           console.warn('[GPS] account recovery failed', e);
         }

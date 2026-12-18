@@ -19,6 +19,7 @@ import {
   ownerOfOutboxEntry,
   OutboxEntry,
   pendingPointCount,
+  pendingPointCountForOwner,
   reconcileBufferWithOutbox,
   removeOutboxEntry,
   removePointsFromBuffer,
@@ -35,7 +36,14 @@ import {
   type IngestAckResult,
 } from './gpsIngestAck';
 import { ActivitySerialQueue } from './gpsActivityQueue';
-import { getActiveGpsOwner, isActiveGpsOwner } from './gpsOwner';
+import { claimUnownedGpsData } from './gpsLegacyOwnership';
+import {
+  captureGpsDeliveryContext,
+  getActiveGpsOwner,
+  isActiveGpsOwner,
+  isGpsDeliveryContextCurrent,
+  type GpsDeliveryContext,
+} from './gpsOwner';
 
 import { TELEMETRY_URL } from './gpsTelemetryUrl';
 import { measureAsync } from './performanceBudget';
@@ -84,7 +92,7 @@ export function getGpsSyncStatus(): {
 } {
   const storage = getGpsStorage();
   return {
-    pendingPoints: storage ? pendingPointCount(storage) : 0,
+    pendingPoints: storage ? pendingPointCountForOwner(storage, getActiveGpsOwner()) : 0,
     ingestPaused: isGlobalIngestPaused(),
     pauseUntil: Math.max(_ingestPauseUntil, storage ? getIngestPauseUntil(storage) : 0),
     lastAckAt: _lastAckAt,
@@ -94,7 +102,10 @@ export function getGpsSyncStatus(): {
 async function postTelemetryBatch(
   points: GpsPoint[],
   clientBatchId: string,
+  ctx: GpsDeliveryContext | null,
 ): Promise<IngestAckResult> {
+  const notAcked: IngestAckResult = { acked: false, inserted: 0 };
+  if (!isGpsDeliveryContextCurrent(ctx)) return notAcked;
   if (!TELEMETRY_URL) {
     if (__DEV__) {
       console.warn('[GPS] Missing EXPO_PUBLIC_TELEMETRY_URL, skipping telemetry ingest.');
@@ -124,6 +135,8 @@ async function postTelemetryBatch(
     }
     ingestToken = issued.token;
   }
+  // The token request awaited: the signed-in account may have changed meanwhile.
+  if (!isGpsDeliveryContextCurrent(ctx)) return notAcked;
   if (WS_INGEST_ENABLED) {
     const wsAck = await postTelemetryBatchViaWs(points, maxSeq >= 0 ? maxSeq : null, ingestToken);
     if (wsAck?.acked) return wsAck;
@@ -151,11 +164,14 @@ async function postTelemetryBatch(
 async function uploadPointsWithRetryInner(
   points: GpsPoint[],
   clientBatchId: string,
+  ctx: GpsDeliveryContext | null,
   attempt = 1,
 ): Promise<IngestAckResult> {
   if (points.length === 0) return { acked: true, inserted: 0 };
+  // Direct check before every request and every retry (owner AND session epoch).
+  if (!isGpsDeliveryContextCurrent(ctx)) return { acked: false, inserted: 0 };
   try {
-    const ack = await postTelemetryBatch(points, clientBatchId);
+    const ack = await postTelemetryBatch(points, clientBatchId, ctx);
     if (ack.acked) {
       _lastAckAt = Date.now();
       return ack;
@@ -170,11 +186,12 @@ async function uploadPointsWithRetryInner(
         return { acked: false, inserted: 0 };
       }
     }
+    if (!isGpsDeliveryContextCurrent(ctx)) return { acked: false, inserted: 0 };
     if (attempt < MAX_RETRIES) {
       const jitter = Math.random() * 500;
       const delay = Math.min(2 ** attempt * 1_000, 30_000) + jitter;
       await new Promise((resolve) => setTimeout(resolve, delay));
-      return uploadPointsWithRetryInner(points, clientBatchId, attempt + 1);
+      return uploadPointsWithRetryInner(points, clientBatchId, ctx, attempt + 1);
     }
     firebaseCapture(err, 'GPS_UPLOAD_FAILED');
     return { acked: false, inserted: 0 };
@@ -191,13 +208,18 @@ export async function uploadPointsWithRetry(
     return { acked: false, inserted: 0 };
   }
 
+  // Delivery is bound to the account signed in NOW and to this session epoch.
+  // The batch must belong to that account; otherwise nothing is sent.
+  const ctx = captureGpsDeliveryContext();
+  if (!ctx || points[0]?.user_id !== ctx.owner) return { acked: false, inserted: 0 };
+
   const activityId = points[0]?.activity_id;
   if (activityId != null) {
     return _activityUploadQueue.run(activityId, () =>
-      uploadPointsWithRetryInner(points, clientBatchId, attempt),
+      uploadPointsWithRetryInner(points, clientBatchId, ctx, attempt),
     );
   }
-  return uploadPointsWithRetryInner(points, clientBatchId, attempt);
+  return uploadPointsWithRetryInner(points, clientBatchId, ctx, attempt);
 }
 
 async function flushOutboxEntry(entry: OutboxEntry): Promise<boolean> {
@@ -231,6 +253,8 @@ export async function processGpsOutbox(): Promise<void> {
     reconcileBufferWithOutbox(storage);
     // Older finalization records get their owner stamped before delivery erases the evidence.
     loadPendingFinalizations(storage);
+    // Data from older versions has no owner: the server decides whose it is.
+    await claimUnownedGpsData();
     // 'acked' entries are included on purpose: a process death between marking
     // a batch acked and removing it must not leave it counted as undelivered.
     // Only the signed-in account's batches leave the device; others wait.

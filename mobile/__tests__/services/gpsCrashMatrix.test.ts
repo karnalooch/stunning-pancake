@@ -8,7 +8,7 @@
  * completed. Invariants must hold after every one of those deaths.
  */
 
-import { KILLED, factories, resetWorld, world } from './support/gpsWorld';
+import { KILLED, resetWorld, world } from './support/gpsWorld';
 
 jest.mock('../../src/services/gpsBackgroundProofLogging', () => ({
   isGpsBackgroundProofEnabled: () => false,

@@ -76,7 +76,7 @@ export async function restoreRideSessionIfNeeded(
   userId: number | null,
 ): Promise<'active' | 'paused' | null> {
   const manager = getRideGpsManager(userId);
-  const restored = await restoreRideTrackingAfterRelaunch();
+  const restored = await restoreRideTrackingAfterRelaunch(userId);
   if (restored) manager.startStatsUpdates();
   return restored;
 }

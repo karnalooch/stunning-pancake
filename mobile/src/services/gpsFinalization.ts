@@ -5,6 +5,11 @@ export interface GpsFinalizationDeps {
   now?: () => Date;
   /** Recorded stop instant (ISO). Wins over now(). */
   endTime?: string;
+  /**
+   * Checked right before every request and after every back-off wait. When it
+   * turns false (the signed-in account changed) the loop stops without sending.
+   */
+  canProceed?: () => boolean;
 }
 
 export async function finalizeActivityWithRetry(
@@ -17,6 +22,7 @@ export async function finalizeActivityWithRetry(
   const now = deps.now ?? (() => new Date());
 
   for (let attempt = 1; attempt <= maxRetries; attempt += 1) {
+    if (deps.canProceed && !deps.canProceed()) return false;
     try {
       await deps.postFinalize(activityId, {
         end_time: deps.endTime ?? now().toISOString(),
@@ -28,6 +34,7 @@ export async function finalizeActivityWithRetry(
         deps.capture(error, 'GPS_FINALIZE_FAILED');
         return false;
       }
+      if (deps.canProceed && !deps.canProceed()) return false;
       await sleep(Math.min(2 ** attempt * 1_000, 30_000));
     }
   }
