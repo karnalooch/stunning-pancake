@@ -218,9 +218,15 @@
    },
    {
     "file": "e5-10/shared/components.css",
-    "line": 93,
+    "line": 99,
     "at": "media",
     "query": "(max-width:520px)"
+   },
+   {
+    "file": "e5-10/shared/motion.css",
+    "line": 10,
+    "at": "media",
+    "query": "(prefers-reduced-motion: no-preference)"
    },
    {
     "file": "e5-10/shared/navigation.css",
@@ -273,7 +279,7 @@
    "vh": 2,
    "vw": 5,
    "rem": 12,
-   "em": 4,
+   "em": 7,
    "px": 81,
    "%": 86,
    "ch": 3
@@ -988,42 +994,42 @@
    },
    {
     "file": "e5-10/shared/components.css",
-    "line": 56,
+    "line": 55,
     "property": "min-height",
     "value": "clamp(140px,48cqw,208px)",
     "token": false
    },
    {
     "file": "e5-10/shared/components.css",
-    "line": 60,
+    "line": 59,
     "property": "width",
     "value": "100%",
     "token": false
    },
    {
     "file": "e5-10/shared/components.css",
-    "line": 90,
+    "line": 96,
     "property": "max-width",
     "value": "100%",
     "token": false
    },
    {
     "file": "e5-10/shared/components.css",
-    "line": 94,
+    "line": 100,
     "property": "max-width",
     "value": "100%",
     "token": false
    },
    {
     "file": "e5-10/shared/components.css",
-    "line": 94,
+    "line": 100,
     "property": "width",
     "value": "100%",
     "token": false
    },
    {
     "file": "e5-10/shared/components.css",
-    "line": 95,
+    "line": 101,
     "property": "padding",
     "value": "clamp(var(--av-space-p85rem),2.5vw,var(--av-space-1p5rem))",
     "token": true

@@ -966,9 +966,9 @@
    "screen": "Intro",
    "state": "ruch (pojawianie ekranu)",
    "file": "e5-10/first.css",
-   "fragment": "animation:appear .24s ease-out",
+   "fragment": "animation:appear var(--av-motion-base)",
    "aria_today": "—",
-   "recovery_today": "włączane tylko przy prefers-reduced-motion:no-preference"
+   "recovery_today": "200 ms (od DS07-T01, wcześniej 240 ms); włączane tylko przy prefers-reduced-motion:no-preference"
   }
  ]
 }

@@ -57,7 +57,7 @@ CATALOG = [
     ("OPERATIONS", "brak uprawnień", "e5-operations/ops.js", "Uprawnienie do działania nie jest już potwierdzone", "role=alert (od DS06-T02; wcześniej status)", "dziś brak akcji (ślepy zaułek wg kryterium 1)"),
     ("OPERATIONS", "błąd (konflikt wersji)", "e5-operations/ops.js", "Konflikt wersji", "bez role", "„Wróć do programów”"),
     ("Intro (demo)", "wibracja", "e5-10/demo.js", "navigator.vibrate", "role=status (#pulse)", "tekst „Brak obsługi wibracji”; jedyne miejsce z haptyką (strona demonstracyjna)"),
-    ("Intro", "ruch (pojawianie ekranu)", "e5-10/first.css", "animation:appear .24s ease-out", "—", "włączane tylko przy prefers-reduced-motion:no-preference"),
+    ("Intro", "ruch (pojawianie ekranu)", "e5-10/first.css", "animation:appear var(--av-motion-base)", "—", "200 ms (od DS07-T01, wcześniej 240 ms); włączane tylko przy prefers-reduced-motion:no-preference"),
 ]
 
 
