@@ -49,7 +49,7 @@ class HomeLabTests(unittest.TestCase):
             self.assertTrue(home_lab.legacy_database_container())
 
     def test_legacy_database_guard_allows_fixed_or_absent_container(self):
-        fixed = '[{"Type":"volume","Destination":"%s"}]' % home_lab.DB_DATA_PATH
+        fixed = json.dumps([{"Type": "volume", "Destination": home_lab.DB_DATA_PATH}])
         with patch.object(home_lab.subprocess, "run", return_value=self._inspect(0, fixed)):
             self.assertFalse(home_lab.legacy_database_container())
             home_lab.guard_legacy_database()
