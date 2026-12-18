@@ -166,7 +166,7 @@ function render(focus=false, targetSelector='h1') {
   document.getElementById('ops-style').media=perspective==='ops'?'all':'not all'
   root.innerHTML=demo?athlete():`
     <header><img src="../e5-10/assets/logo.png" alt="4VELO"><p class="eyebrow">Próbka projektowa · bez rzeczywistych danych</p></header>
-    <div class="switcher" aria-label="Sterowanie testem"><span class="eyebrow">Perspektywa w próbce</span>
+    <div class="switcher" role="region" aria-label="Sterowanie testem"><span class="eyebrow">Perspektywa w próbce</span>
       <button type="button" data-action="ops" aria-pressed="${perspective==='ops'}">Organizator</button>
       <button type="button" data-action="compete" aria-pressed="${perspective==='athlete' && entrance==='COMPETE'}">Zawodnik · COMPETE</button>
       <button type="button" data-action="organization" aria-pressed="${perspective==='athlete' && entrance!=='COMPETE'}">Zawodnik · Organizacja</button>

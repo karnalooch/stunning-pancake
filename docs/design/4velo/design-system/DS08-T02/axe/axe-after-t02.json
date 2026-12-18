@@ -1,0 +1,203 @@
+{
+ "axe": "4.14.1",
+ "scenes": 28,
+ "with_violations": 0,
+ "rows": [
+  {
+   "scene": "cond-required",
+   "kind": "wyłączony",
+   "config": "w390-t100",
+   "passes": 31,
+   "violations": []
+  },
+  {
+   "scene": "cond-required",
+   "kind": "wyłączony",
+   "config": "w320-t200",
+   "passes": 32,
+   "violations": []
+  },
+  {
+   "scene": "cond-pending",
+   "kind": "ładowanie, wyłączony",
+   "config": "w390-t100",
+   "passes": 34,
+   "violations": []
+  },
+  {
+   "scene": "cond-pending",
+   "kind": "ładowanie, wyłączony",
+   "config": "w320-t200",
+   "passes": 35,
+   "violations": []
+  },
+  {
+   "scene": "login-pending",
+   "kind": "ładowanie, wyłączony",
+   "config": "w390-t100",
+   "passes": 34,
+   "violations": []
+  },
+  {
+   "scene": "login-pending",
+   "kind": "ładowanie, wyłączony",
+   "config": "w320-t200",
+   "passes": 35,
+   "violations": []
+  },
+  {
+   "scene": "login-error-brak",
+   "kind": "błąd",
+   "config": "w390-t100",
+   "passes": 34,
+   "violations": []
+  },
+  {
+   "scene": "login-error-brak",
+   "kind": "błąd",
+   "config": "w320-t200",
+   "passes": 35,
+   "violations": []
+  },
+  {
+   "scene": "login-error-odmowa",
+   "kind": "błąd",
+   "config": "w390-t100",
+   "passes": 34,
+   "violations": []
+  },
+  {
+   "scene": "login-error-odmowa",
+   "kind": "błąd",
+   "config": "w320-t200",
+   "passes": 35,
+   "violations": []
+  },
+  {
+   "scene": "reg-pending",
+   "kind": "ładowanie, wyłączony",
+   "config": "w390-t100",
+   "passes": 34,
+   "violations": []
+  },
+  {
+   "scene": "reg-pending",
+   "kind": "ładowanie, wyłączony",
+   "config": "w320-t200",
+   "passes": 35,
+   "violations": []
+  },
+  {
+   "scene": "ops-empty",
+   "kind": "pusty",
+   "config": "w390-t100",
+   "passes": 33,
+   "violations": []
+  },
+  {
+   "scene": "ops-empty",
+   "kind": "pusty",
+   "config": "w320-t200",
+   "passes": 34,
+   "violations": []
+  },
+  {
+   "scene": "ops-denied",
+   "kind": "brak uprawnień",
+   "config": "w390-t100",
+   "passes": 36,
+   "violations": []
+  },
+  {
+   "scene": "ops-denied",
+   "kind": "brak uprawnień",
+   "config": "w320-t200",
+   "passes": 37,
+   "violations": []
+  },
+  {
+   "scene": "bridge-empty",
+   "kind": "pusty",
+   "config": "w390-t100",
+   "passes": 32,
+   "violations": []
+  },
+  {
+   "scene": "bridge-empty",
+   "kind": "pusty",
+   "config": "w320-t200",
+   "passes": 33,
+   "violations": []
+  },
+  {
+   "scene": "bridge-denied",
+   "kind": "brak uprawnień",
+   "config": "w390-t100",
+   "passes": 32,
+   "violations": []
+  },
+  {
+   "scene": "bridge-denied",
+   "kind": "brak uprawnień",
+   "config": "w320-t200",
+   "passes": 33,
+   "violations": []
+  },
+  {
+   "scene": "bridge-join-disabled",
+   "kind": "wyłączony",
+   "config": "w390-t100",
+   "passes": 38,
+   "violations": []
+  },
+  {
+   "scene": "bridge-join-disabled",
+   "kind": "wyłączony",
+   "config": "w320-t200",
+   "passes": 39,
+   "violations": []
+  },
+  {
+   "scene": "ride-prep-day",
+   "kind": "kontrola RIDE (dzień)",
+   "config": "w390-t100",
+   "passes": 25,
+   "violations": []
+  },
+  {
+   "scene": "ride-prep-day",
+   "kind": "kontrola RIDE (dzień)",
+   "config": "w320-t200",
+   "passes": 26,
+   "violations": []
+  },
+  {
+   "scene": "ride-night",
+   "kind": "kontrola RIDE (noc)",
+   "config": "w390-t100",
+   "passes": 21,
+   "violations": []
+  },
+  {
+   "scene": "ride-night",
+   "kind": "kontrola RIDE (noc)",
+   "config": "w320-t200",
+   "passes": 22,
+   "violations": []
+  },
+  {
+   "scene": "ride-start-unknown",
+   "kind": "kontrola RIDE (stan błędu, bez zmian)",
+   "config": "w390-t100",
+   "passes": 25,
+   "violations": []
+  },
+  {
+   "scene": "ride-start-unknown",
+   "kind": "kontrola RIDE (stan błędu, bez zmian)",
+   "config": "w320-t200",
+   "passes": 26,
+   "violations": []
+  }
+ ]
+}

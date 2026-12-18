@@ -13,6 +13,8 @@
 .ride-grid dd { margin:var(--av-space-p4rem) 0 0; line-height:var(--av-lh-1p05); font-size:var(--av-ride-metric-size); font-weight:bold; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
 .ride-grid dd span { font-size:var(--av-fs-p8rem); font-weight:normal; }
 .ride-grid small { letter-spacing:0; text-transform:none; margin:var(--av-space-p3rem) 0 0; color:inherit; }
+/* DS08-T02: the note is a second <dd> (a <small> directly in the <div> broke the definition list); this reset keeps the former look 1:1 */
+.ride-grid dd.ride-note { margin:0; font:inherit; line-height:inherit; font-variant-numeric:normal; overflow-wrap:normal; }
 .ride-actions { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(7rem,100%),1fr)); align-content:end; gap:var(--av-space-p55rem); margin:auto 0 0; padding:var(--av-space-p5rem) 0; }
 .ride-confirm { margin:var(--av-space-p3rem) 0 var(--av-space-p6rem); }
 .ride-review .tile { margin:var(--av-space-p5rem) 0; }

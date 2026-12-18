@@ -44,7 +44,7 @@ function mountRide(panel,view) {
       const speed = missing ? '—' : paused ? '0,0' : '31,4'
       const state = paused ? 'Pauza' : 'Zapis trwa'
       function metric(name,value,unit,note='') {
-        return `<div><dt>${name}</dt><dd>${value} <span>${unit}</span></dd><small>${note}</small></div>`
+        return `<div><dt>${name}</dt><dd>${value} <span>${unit}</span></dd><dd class="ride-note"><small>${note}</small></dd></div>`
       }
       panel.innerHTML = `<section class="ride-shell" data-night="${rideParams.get('tryb') === 'noc'}">
         <header><div><h1 tabindex="-1">Jazda</h1><div class="rule"></div></div><span class="ride-chip" data-paused="${paused}">${state}</span></header>

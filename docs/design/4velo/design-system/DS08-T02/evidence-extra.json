@@ -1,0 +1,54 @@
+{
+ "tool": "extra_shots.py",
+ "note": "RIDE noc z brakiem GPS, RIDE dzień, aktywność (noc, GPS); 390 px i 320 px z tekstem 200 %",
+ "rows": [
+  {
+   "png": "act-gps-320-200.png",
+   "sha256_before": "400d7f1230fbc7d4e71b805d72378f04a1c0a19899887649103caa5f2a30d255",
+   "sha256_after": "400d7f1230fbc7d4e71b805d72378f04a1c0a19899887649103caa5f2a30d255",
+   "identical": true
+  },
+  {
+   "png": "act-gps-390-100.png",
+   "sha256_before": "ddc7d10f43d9dae580995959e851f8ec634b643ef5d40e5bb51ad86c6a7d7b1b",
+   "sha256_after": "ddc7d10f43d9dae580995959e851f8ec634b643ef5d40e5bb51ad86c6a7d7b1b",
+   "identical": true
+  },
+  {
+   "png": "act-night-320-200.png",
+   "sha256_before": "4340939a579940a8244d63164567009304a738f58ad9d8d1b0d791e0fbb51518",
+   "sha256_after": "4340939a579940a8244d63164567009304a738f58ad9d8d1b0d791e0fbb51518",
+   "identical": true
+  },
+  {
+   "png": "act-night-390-100.png",
+   "sha256_before": "a03741fc6914d57eeddcba89c08575a5d3f517b0e42b4629ee40df6bd62bbf3e",
+   "sha256_after": "a03741fc6914d57eeddcba89c08575a5d3f517b0e42b4629ee40df6bd62bbf3e",
+   "identical": true
+  },
+  {
+   "png": "ride-day-320-200.png",
+   "sha256_before": "c962fa1415b7d2551fd0dde82f65167726e68b06cc4b3fd65c099d6beaf6319f",
+   "sha256_after": "c962fa1415b7d2551fd0dde82f65167726e68b06cc4b3fd65c099d6beaf6319f",
+   "identical": true
+  },
+  {
+   "png": "ride-day-390-100.png",
+   "sha256_before": "ea05bdc30fbe7d7b6465301c09f4025cbcb2ec7c2b5fba92a4213c92edcb1c64",
+   "sha256_after": "ea05bdc30fbe7d7b6465301c09f4025cbcb2ec7c2b5fba92a4213c92edcb1c64",
+   "identical": true
+  },
+  {
+   "png": "ride-night-gps-320-200.png",
+   "sha256_before": "932183a1e679bdd65b7a6076d84de461948ed15f172945648243ec6879f9a1db",
+   "sha256_after": "932183a1e679bdd65b7a6076d84de461948ed15f172945648243ec6879f9a1db",
+   "identical": true
+  },
+  {
+   "png": "ride-night-gps-390-100.png",
+   "sha256_before": "fd42ce4eca226766ea4d3f6acae3ff3bdfdb0dc678c3ba20352c704d7abd7197",
+   "sha256_after": "fd42ce4eca226766ea4d3f6acae3ff3bdfdb0dc678c3ba20352c704d7abd7197",
+   "identical": true
+  }
+ ]
+}
