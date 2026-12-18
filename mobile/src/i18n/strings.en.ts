@@ -103,6 +103,17 @@ export const stringsEn = {
     openMarketplace: 'Marketplace',
     marketHint: 'Exchange XP for partner vouchers and race rewards.',
   },
+  startAlpine: {
+    title: 'Ride preparation',
+    kindLabel: 'Ride type',
+    gpsNote: 'GPS measurement starts when you begin. The phone will ask for location permission.',
+    start: 'Start recording',
+    starting: 'Starting…',
+    backToToday: 'Back to Today',
+    goToRide: 'Back to ride',
+    gpsWizard: 'GPS check wizard',
+    inProgress: 'A ride is in progress. You can return to it.',
+  },
   dashboard: {
     ready: 'Ready to ride?',
     currentRide: 'Current ride',

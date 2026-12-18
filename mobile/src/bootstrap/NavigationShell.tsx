@@ -10,6 +10,8 @@ import { ProductTabBar } from '../navigation/ProductTabBar';
 import type { MainTabParamList, RootStackParamList } from '../navigation/types';
 import { RideDashboardScreen } from '../screens/RideDashboardScreen';
 import { StartRideScreen } from '../screens/StartRideScreen';
+import { StartAlpine } from '../screens/alpine/StartAlpine';
+import { usePresentation } from '../presentation/usePresentation';
 import { CityHubScreen } from '../screens/CityHubScreen';
 import { AthleteProfileScreen } from '../screens/AthleteProfileScreen';
 import { ActiveRideHUDScreen } from '../screens/ActiveRideHUDScreen';
@@ -116,6 +118,8 @@ function MainTabs({
     tenant_name?: string | null;
   } | null;
 
+  const presentation = usePresentation((state) => state.presentation);
+
   const gpsRecoveryProps = {
     gpsRecoveryVisible,
     gpsRecoveryBusy,
@@ -174,19 +178,34 @@ function MainTabs({
         )}
       </Tab.Screen>
       <Tab.Screen name="StartRide">
-        {() => (
-          <StartRideScreen
-            isRecording={isRecording}
-            onStartRide={(sport) => void handleStartRide(sport)}
-            onGoToRide={() => navRef.current?.navigate('MainTabs', { screen: 'Tracking' })}
-            onOpenGpsWizard={() => navRef.current?.navigate('GpsDiagnostics')}
-            startRideError={startRideError}
-            onDismissStartRideError={clearStartRideError}
-            rideEdgeMessage={rideEdgeMessage}
-            onDismissRideEdgeMessage={clearRideEdgeMessage}
-            {...gpsRecoveryProps}
-          />
-        )}
+        {() =>
+          presentation === 'alpine' ? (
+            <StartAlpine
+              isRecording={isRecording}
+              onStartRide={(sport) => handleStartRide(sport)}
+              onGoToRide={() => navRef.current?.navigate('MainTabs', { screen: 'Tracking' })}
+              onOpenGpsWizard={() => navRef.current?.navigate('GpsDiagnostics')}
+              onBackToToday={() => navRef.current?.navigate('MainTabs', { screen: 'Today' })}
+              startRideError={startRideError}
+              onDismissStartRideError={clearStartRideError}
+              rideEdgeMessage={rideEdgeMessage}
+              onDismissRideEdgeMessage={clearRideEdgeMessage}
+              {...gpsRecoveryProps}
+            />
+          ) : (
+            <StartRideScreen
+              isRecording={isRecording}
+              onStartRide={(sport) => void handleStartRide(sport)}
+              onGoToRide={() => navRef.current?.navigate('MainTabs', { screen: 'Tracking' })}
+              onOpenGpsWizard={() => navRef.current?.navigate('GpsDiagnostics')}
+              startRideError={startRideError}
+              onDismissStartRideError={clearStartRideError}
+              rideEdgeMessage={rideEdgeMessage}
+              onDismissRideEdgeMessage={clearRideEdgeMessage}
+              {...gpsRecoveryProps}
+            />
+          )
+        }
       </Tab.Screen>
       <Tab.Screen name="Club">
         {() => (
