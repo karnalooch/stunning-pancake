@@ -1,0 +1,352 @@
+{
+  "schema": "MIG-MOBILE-PNG/tab-icons.v1",
+  "status": "PROJEKT (krok 1) – kod mobile/ niezmieniony",
+  "style": "DS04-PNG wariant B, kreska 1,5 dp, przezroczyste PNG RGBA, pojedynczy kolor",
+  "base_dp": {
+    "Today": 22,
+    "Discover": 22,
+    "Club": 22,
+    "You": 22,
+    "StartRide": 24
+  },
+  "base_dp_source": "ProductTabBar.tsx: size={isStartRide ? 24 : 22}; wcześniej ProductTabIcon size=22",
+  "scales": [
+    "1x",
+    "2x",
+    "3x"
+  ],
+  "colors": {
+    "shell": "#0B1D33",
+    "inactive": "#EDD9B0",
+    "active": "#D4A373",
+    "on_action": "#FFFFFF",
+    "cta": "#DD6B33",
+    "cta_pressed": "#9E4318",
+    "border_top": "#6B5844",
+    "border_top_night": "#7BA8B8",
+    "canvas_light": "#FBF3E2",
+    "canvas_night": "#0B1D33"
+  },
+  "colors_source": "mobile/src/theme/semantic.ts (navigation.*, action.*), grandPrix.ts; grandPrixNight.ts nie nadpisuje gpDeepSea/goldAmber/gpGoldLight/cta",
+  "theme_note": "Pasek zakładek ma w obu motywach (jasnym i ciemnym) te same kolory, więc jeden komplet plików obsługuje oba motywy; stan aktywny odróżnia też 2 px górna kreska i pogrubiona etykieta, nie sam kolor.",
+  "tabs": [
+    {
+      "route": "Today",
+      "testID": "tab-today",
+      "accessible_name": {
+        "pl": "Dzisiaj",
+        "en": "Today"
+      },
+      "metaphor": "dom (jak „Dzisiaj” w belce DS-04)",
+      "base_dp": 22,
+      "sizes_px": [
+        22,
+        44,
+        66
+      ],
+      "state_to_files": {
+        "normal": {
+          "1x": {
+            "file": "icons/tab-today.png",
+            "px": 22,
+            "color": "#EDD9B0"
+          },
+          "2x": {
+            "file": "icons/tab-today@2x.png",
+            "px": 44,
+            "color": "#EDD9B0"
+          },
+          "3x": {
+            "file": "icons/tab-today@3x.png",
+            "px": 66,
+            "color": "#EDD9B0"
+          }
+        },
+        "active": {
+          "1x": {
+            "file": "icons/tab-today-active.png",
+            "px": 22,
+            "color": "#D4A373"
+          },
+          "2x": {
+            "file": "icons/tab-today-active@2x.png",
+            "px": 44,
+            "color": "#D4A373"
+          },
+          "3x": {
+            "file": "icons/tab-today-active@3x.png",
+            "px": 66,
+            "color": "#D4A373"
+          }
+        }
+      },
+      "theme_to_files": {
+        "light": "identyczne jak stan z state_to_files",
+        "dark": "identyczne jak stan z state_to_files"
+      }
+    },
+    {
+      "route": "Discover",
+      "testID": "tab-discover",
+      "accessible_name": {
+        "pl": "Odkrywaj",
+        "en": "Discover"
+      },
+      "metaphor": "kompas: okrąg + igła",
+      "base_dp": 22,
+      "sizes_px": [
+        22,
+        44,
+        66
+      ],
+      "state_to_files": {
+        "normal": {
+          "1x": {
+            "file": "icons/tab-discover.png",
+            "px": 22,
+            "color": "#EDD9B0"
+          },
+          "2x": {
+            "file": "icons/tab-discover@2x.png",
+            "px": 44,
+            "color": "#EDD9B0"
+          },
+          "3x": {
+            "file": "icons/tab-discover@3x.png",
+            "px": 66,
+            "color": "#EDD9B0"
+          }
+        },
+        "active": {
+          "1x": {
+            "file": "icons/tab-discover-active.png",
+            "px": 22,
+            "color": "#D4A373"
+          },
+          "2x": {
+            "file": "icons/tab-discover-active@2x.png",
+            "px": 44,
+            "color": "#D4A373"
+          },
+          "3x": {
+            "file": "icons/tab-discover-active@3x.png",
+            "px": 66,
+            "color": "#D4A373"
+          }
+        }
+      },
+      "theme_to_files": {
+        "light": "identyczne jak stan z state_to_files",
+        "dark": "identyczne jak stan z state_to_files"
+      }
+    },
+    {
+      "route": "StartRide",
+      "testID": "tab-start-ride",
+      "accessible_name": {
+        "pl": "Start",
+        "en": "Start ride"
+      },
+      "metaphor": "rower szosowy z barankiem (jak „Aktywności” w belce DS-04)",
+      "base_dp": 24,
+      "sizes_px": [
+        24,
+        48,
+        72
+      ],
+      "state_to_files": {
+        "normal": {
+          "1x": {
+            "file": "icons/tab-start-ride.png",
+            "px": 24,
+            "color": "#FFFFFF"
+          },
+          "2x": {
+            "file": "icons/tab-start-ride@2x.png",
+            "px": 48,
+            "color": "#FFFFFF"
+          },
+          "3x": {
+            "file": "icons/tab-start-ride@3x.png",
+            "px": 72,
+            "color": "#FFFFFF"
+          }
+        },
+        "active": {
+          "1x": {
+            "file": "icons/tab-start-ride.png",
+            "px": 24,
+            "color": "#FFFFFF"
+          },
+          "2x": {
+            "file": "icons/tab-start-ride@2x.png",
+            "px": 48,
+            "color": "#FFFFFF"
+          },
+          "3x": {
+            "file": "icons/tab-start-ride@3x.png",
+            "px": 72,
+            "color": "#FFFFFF"
+          }
+        }
+      },
+      "theme_to_files": {
+        "light": "identyczne jak stan z state_to_files",
+        "dark": "identyczne jak stan z state_to_files"
+      }
+    },
+    {
+      "route": "Club",
+      "testID": "tab-club",
+      "accessible_name": {
+        "pl": "Klub",
+        "en": "Club"
+      },
+      "metaphor": "troje kolarzy (jak „Organizacje” w belce DS-04)",
+      "base_dp": 22,
+      "sizes_px": [
+        22,
+        44,
+        66
+      ],
+      "state_to_files": {
+        "normal": {
+          "1x": {
+            "file": "icons/tab-club.png",
+            "px": 22,
+            "color": "#EDD9B0"
+          },
+          "2x": {
+            "file": "icons/tab-club@2x.png",
+            "px": 44,
+            "color": "#EDD9B0"
+          },
+          "3x": {
+            "file": "icons/tab-club@3x.png",
+            "px": 66,
+            "color": "#EDD9B0"
+          }
+        },
+        "active": {
+          "1x": {
+            "file": "icons/tab-club-active.png",
+            "px": 22,
+            "color": "#D4A373"
+          },
+          "2x": {
+            "file": "icons/tab-club-active@2x.png",
+            "px": 44,
+            "color": "#D4A373"
+          },
+          "3x": {
+            "file": "icons/tab-club-active@3x.png",
+            "px": 66,
+            "color": "#D4A373"
+          }
+        }
+      },
+      "theme_to_files": {
+        "light": "identyczne jak stan z state_to_files",
+        "dark": "identyczne jak stan z state_to_files"
+      }
+    },
+    {
+      "route": "You",
+      "testID": "tab-you",
+      "accessible_name": {
+        "pl": "Ty",
+        "en": "You"
+      },
+      "metaphor": "sylwetka (jak „Konto” w belce DS-04)",
+      "base_dp": 22,
+      "sizes_px": [
+        22,
+        44,
+        66
+      ],
+      "state_to_files": {
+        "normal": {
+          "1x": {
+            "file": "icons/tab-you.png",
+            "px": 22,
+            "color": "#EDD9B0"
+          },
+          "2x": {
+            "file": "icons/tab-you@2x.png",
+            "px": 44,
+            "color": "#EDD9B0"
+          },
+          "3x": {
+            "file": "icons/tab-you@3x.png",
+            "px": 66,
+            "color": "#EDD9B0"
+          }
+        },
+        "active": {
+          "1x": {
+            "file": "icons/tab-you-active.png",
+            "px": 22,
+            "color": "#D4A373"
+          },
+          "2x": {
+            "file": "icons/tab-you-active@2x.png",
+            "px": 44,
+            "color": "#D4A373"
+          },
+          "3x": {
+            "file": "icons/tab-you-active@3x.png",
+            "px": 66,
+            "color": "#D4A373"
+          }
+        }
+      },
+      "theme_to_files": {
+        "light": "identyczne jak stan z state_to_files",
+        "dark": "identyczne jak stan z state_to_files"
+      }
+    }
+  ],
+  "wcag_contrast_ratios": {
+    "tab_inactive_vs_shell": 12.24,
+    "tab_active_vs_shell": 7.5,
+    "tab_inactive_pressed_opacity_0.72_vs_shell": 6.86,
+    "start_ride_white_vs_cta": 3.37,
+    "start_ride_white_vs_cta_pressed": 6.42,
+    "active_vs_inactive_icon_colour": 1.63,
+    "shell_vs_canvas_light_edge": 15.37,
+    "shell_vs_canvas_night_edge": 1.0,
+    "top_border_light_vs_shell": 2.51,
+    "top_border_night_vs_shell": 6.57,
+    "cta_vs_shell": 5.03
+  },
+  "wcag_threshold": "1.4.11 non-text >= 3:1",
+  "files_sha256": {
+    "tab-club-active.png": "68d9294a7f2379bec72ca3f45786082de8a2dfe24f5460ca1f38210dbc6899aa",
+    "tab-club-active@2x.png": "c707fd78c6ba30c3ba197114d7c1df8f73b341e89cddf81cbcadbc43fce79a6d",
+    "tab-club-active@3x.png": "7fdee09ec791196618731ad36e54249075656cc5e04d4e14759451c6ed9e465f",
+    "tab-club.png": "657f375f9d08299d4039ae0cb9aacf19167907933ae4b423db0e701ab320846d",
+    "tab-club@2x.png": "a6de172faab6f002563ba8b233e4785e18b1863541018bf9129b8a371e12a040",
+    "tab-club@3x.png": "1d4d39362ff2db0fe96d6cfc180a5207c111784bbcf8706553b6895fa1bd2c2d",
+    "tab-discover-active.png": "faa1d29609475b20d346f8acea05607691a729bf6dc0c835cf0dd7e071443b9f",
+    "tab-discover-active@2x.png": "ee04fed52def66a70b5a8ae53ba9ba473f0f0db438ff3205fd59d5785bb09d95",
+    "tab-discover-active@3x.png": "ea5834173dec0908be7a4a6648424d28dff9acf2560fd226d0add712a5a7fd8f",
+    "tab-discover.png": "2319563ce9a01f36bade4b523bf43ec1bc76e31fde34f7301c31103125c4453e",
+    "tab-discover@2x.png": "8b4c04d1dadee65ee5ebe1b0b7e31c69e0fd02d61e79059b6464bec8b02a2534",
+    "tab-discover@3x.png": "a92684dad726b7cb4ff0119860fde3445ce94569796c8fbdc3769453727da13f",
+    "tab-start-ride.png": "bdcfb2b8425389b84540a4e78a620caaef693b39fd1b9f6fdd24a7872b99205c",
+    "tab-start-ride@2x.png": "e788bdff4a0125add2131fbe7eb27b46076688b6f88ce8daa6b6954db6b898a7",
+    "tab-start-ride@3x.png": "2b1d0b0e0461c556c87c8f8b01f4a28f4299bc40053b9ca1937b56c163f6c4a2",
+    "tab-today-active.png": "eeaf5a56ab9ba85ed4cbc05134cc63f30493e77456fc4e410c6caec60aaa60b0",
+    "tab-today-active@2x.png": "9361ee5f51d18f5a095177517358a285dc2f89d0d883ea66ff4cc66b38ce71d8",
+    "tab-today-active@3x.png": "4136de4d2f992be5ac04bd65c65852390c5a4624621f7f318edbc6302bfd81a6",
+    "tab-today.png": "27aed4eef8f53ec23b3c0c6651f586600fcfe9a7a70ce70c3a16e1ac01ab7870",
+    "tab-today@2x.png": "0604735e9f8cb2e5ec232e27839fb108403b705248ac855645ac2a56892bd8a9",
+    "tab-today@3x.png": "be58b7c831854abc134ef7e16c15064227786779a51fe43066158dd37f3c7cfd",
+    "tab-you-active.png": "1e57b547983c5d6853d925a04634024cc894dbaecb53233fe4a3770068ef82b1",
+    "tab-you-active@2x.png": "051e09d82aec86b9f9d7cc7be10add3b8712fc1a109119e77246639316720c62",
+    "tab-you-active@3x.png": "e789a2c3356ec7dd898816c833465a60f9fe62b7a0fbd045880758e687d25643",
+    "tab-you.png": "67da484da1fcd1b6566051e760e0945bbd531395770e124f304e139bba4a5421",
+    "tab-you@2x.png": "e1f7ca1f4a048e33669f34ed3b7dcb14d221d47ba1df2326e8dbbf3fc77e59c3",
+    "tab-you@3x.png": "1e4645e2ec21f19863e70db467d0252ca93f2762d9d1cf5494e14c7e13bc985d"
+  }
+}
