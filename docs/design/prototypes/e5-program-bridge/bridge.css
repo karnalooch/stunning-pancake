@@ -66,5 +66,6 @@ dt{color:var(--av-brown-594a39);font-size:var(--av-fs-p88rem)}dd{margin:var(--av
 /* E5.10 portrait · five destinations and a separate map control. */
 .athlete main:has(.dash-nav){
   display:flex;flex-direction:column;min-height:100svh;
-  padding-bottom:max(var(--av-space-p75rem),env(safe-area-inset-bottom));
+  padding-bottom:0; /* DS05-P04-B: the bottom gap and safe area now live in the nav band (navigation.css) */
 }
+.athlete .dash-nav{padding-bottom:max(var(--av-space-p75rem),var(--av-safe-bottom,env(safe-area-inset-bottom,var(--nav-zero))))}

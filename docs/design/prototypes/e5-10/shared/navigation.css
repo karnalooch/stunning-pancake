@@ -2,14 +2,21 @@
 .dash-nav{
   --nav-hit:48px;
   --nav-gap:1.5%;
+  --nav-zero:0px;
   --nav-selected:var(--av-nav-selected-face);
 }
-.athlete .dash-nav{margin-inline:-4.4%}
-#dashboard .dash-nav{margin-inline:1%}
+/* DS05-P04-B (point change to DS-01): the band reaches the screen edges, the controls keep their former
+   position (side inset as padding) and stay above the bottom system bar with the 48px hit area unchanged.
+   Hook --av-safe-bottom lets CI emulate env(safe-area-inset-bottom); 0px when the device has none. */
+.athlete .dash-nav{margin-inline:calc(-100% / 18);padding-inline:calc(100% * .0104 / .9)}
+#dashboard .dash-nav{margin-inline:0;padding-inline:1%}
+main:has(.dash-nav){padding-bottom:0}
 
 .dash-nav{
   margin:auto 0 0;padding-top:var(--av-space-1p1rem);display:flex;
   gap:var(--nav-gap);container-type:inline-size;
+  padding-bottom:max(var(--av-space-10px),var(--av-safe-bottom,env(safe-area-inset-bottom,var(--nav-zero))));
+  background:var(--av-bg-bottom);box-shadow:inset 0 1px 0 var(--av-line);
 }
 .rail,.dash-nav>button{
   border:1px solid var(--av-edge-light);border-radius:var(--av-radius-1p25rem);

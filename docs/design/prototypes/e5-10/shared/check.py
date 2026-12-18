@@ -24,8 +24,8 @@ with sync_playwright() as pw:
                 expect(nav.locator("button")).to_have_text(["Dzisiaj","Aktywności","Filary","Organizacje","Konto","Mapa"])
                 assert nav.evaluate("""n=>n.scrollWidth<=n.clientWidth && [...n.querySelectorAll('button')].every(
                     b=>b.clientWidth>=48 && b.clientHeight>=48 && b.scrollWidth<=b.clientWidth)""")
-                # Normalize host background and fractional placement only for image comparison.
-                style = page.add_style_tag(content=f".dash-nav{{position:fixed;top:0;left:0;width:{round(width*.98)}px;margin:0!important;background:#f7ecdd;z-index:10}}")
+                # Normalize host background and placement (margin and, since DS05-P04-B, band padding) only for image comparison.
+                style = page.add_style_tag(content=f".dash-nav{{position:fixed;top:0;left:0;width:{round(width*.98)}px;margin:0!important;padding:0!important;box-shadow:none;background:#f7ecdd;z-index:10}}")
                 height = int(nav.bounding_box()['height'])
                 renders.append(page.screenshot(clip=dict(x=0,y=0,width=round(width*.98),height=height)))
                 style.evaluate("e=>e.remove()")

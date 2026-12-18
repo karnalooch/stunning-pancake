@@ -38,7 +38,7 @@ for(const width of [320,360,390,430,454,844])for(const scale of [100,200]){
  const dims=await nav.evaluate(n=>[n.scrollWidth<=n.clientWidth, ...Array.from(n.querySelectorAll('button'),b=>[b.getBoundingClientRect().width,b.getBoundingClientRect().height,b.scrollWidth<=b.clientWidth && b.scrollHeight<=b.clientHeight])])
  record({width,scale,i,buttons:dims,natural:await nav.evaluate(n=>{const r=n.getBoundingClientRect();return {left:r.left,right:r.right,width:r.width,viewport:innerWidth}})})
  await nav.screenshot({path:`natural-${engine}-${width}-${scale}-${i}.png`,timeout:60000})
- const style=await p.addStyleTag({content:'.dash-nav{position:fixed;top:0;left:0;width:'+Math.round(width*.98)+'px;margin:0!important;background:#f7ecdd;z-index:10}'})
+ const style=await p.addStyleTag({content:'.dash-nav{position:fixed;top:0;left:0;width:'+Math.round(width*.98)+'px;margin:0!important;padding:0!important;box-shadow:none;background:#f7ecdd;z-index:10}'})
  // Match shared/check.py: compare every complete CSS pixel inside the bar.
  const box=await nav.boundingBox()
  assert.equal(box.x,0)
