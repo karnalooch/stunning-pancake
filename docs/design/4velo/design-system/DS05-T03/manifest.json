@@ -261,8 +261,8 @@
    "device_scale": 1,
    "insets": null,
    "theme": "day",
-   "bytes": 205232,
-   "sha256": "35ae2e76c17b154156b69f5c954f446622bfcb5c59b84c5c094665412e61ac26"
+   "bytes": 205228,
+   "sha256": "ac52813a45999f26cc5869440e16473fe19a51b6a1a1b58da121810cb4d57871"
   },
   "activity-today-w390-t200": {
    "state": "activity-today",
@@ -3997,8 +3997,8 @@
    "device_scale": 1,
    "insets": null,
    "theme": "day",
-   "bytes": 229125,
-   "sha256": "6af9859263a8c2d2b2135341441960d44ef529a1353c581a30fb2cb82ac2cfb2"
+   "bytes": 229093,
+   "sha256": "55e9167f5436093c01c98c94b6ac2e668152a270d0be1cbbaf560271c7522dee"
   },
   "ride-today-w454-t200": {
    "state": "ride-today",
