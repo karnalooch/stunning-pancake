@@ -136,6 +136,11 @@
     "file": "e5-operations/ops.css",
     "line": 23,
     "value": "inline-size"
+   },
+   {
+    "file": "e5-program-bridge/bridge.css",
+    "line": 79,
+    "value": "inline-size"
    }
   ],
   "breakpoints": [
@@ -240,10 +245,16 @@
     "line": 11,
     "at": "media",
     "query": "(max-width:520px)"
+   },
+   {
+    "file": "e5-program-bridge/bridge.css",
+    "line": 80,
+    "at": "container",
+    "query": "(width < 17.5rem)"
    }
   ],
   "units": {
-   "cqw": 9,
+   "cqw": 10,
    "cqi": 1,
    "cqh": 29,
    "svh": 8,
@@ -908,6 +919,13 @@
     "token": false
    },
    {
+    "file": "e5-10/ride-flow/ride.css",
+    "line": 27,
+    "property": "padding-inline",
+    "value": "min(var(--av-space-32px),7cqw)",
+    "token": true
+   },
+   {
     "file": "e5-10/shared/components.css",
     "line": 8,
     "property": "width",
@@ -1160,7 +1178,7 @@
     "token": true
    }
   ],
-  "relative_layout_values_total": 129,
+  "relative_layout_values_total": 130,
   "relative_layout_values_by_file": {
    "e5-10/activity-flow/activity.css": 2,
    "e5-10/first.css": 54,
@@ -1168,7 +1186,7 @@
    "e5-10/r1/style.css": 18,
    "e5-10/r1-b/registration.css": 2,
    "e5-10/r1-f/today.css": 9,
-   "e5-10/ride-flow/ride.css": 3,
+   "e5-10/ride-flow/ride.css": 4,
    "e5-10/shared/components.css": 13,
    "e5-10/shared/navigation.css": 6,
    "e5-operations/ops.css": 4,
