@@ -1,0 +1,162 @@
+{
+ "rows": [
+  {
+   "screen": "intro",
+   "motion": "reduce",
+   "button_transition": [
+    "none",
+    "0s",
+    "ease"
+   ],
+   "intro_screen_animation": [
+    "none",
+    "0s",
+    "ease"
+   ],
+   "loading_ring_animation": null,
+   "running_animations": 0
+  },
+  {
+   "screen": "intro",
+   "motion": "no-preference",
+   "button_transition": [
+    "filter",
+    "0.12s",
+    "ease-out"
+   ],
+   "intro_screen_animation": [
+    "appear",
+    "0.2s",
+    "ease-out"
+   ],
+   "loading_ring_animation": null,
+   "running_animations": 1
+  },
+  {
+   "screen": "r1f-login",
+   "motion": "reduce",
+   "button_transition": [
+    "none",
+    "0s",
+    "ease"
+   ],
+   "intro_screen_animation": null,
+   "loading_ring_animation": null,
+   "running_animations": 0
+  },
+  {
+   "screen": "r1f-login",
+   "motion": "no-preference",
+   "button_transition": [
+    "filter",
+    "0.12s",
+    "ease-out"
+   ],
+   "intro_screen_animation": null,
+   "loading_ring_animation": null,
+   "running_animations": 0
+  },
+  {
+   "screen": "r1f-login-pending",
+   "motion": "reduce",
+   "button_transition": [
+    "none",
+    "0s",
+    "ease"
+   ],
+   "intro_screen_animation": null,
+   "loading_ring_animation": [
+    "none",
+    "0s"
+   ],
+   "running_animations": 0
+  },
+  {
+   "screen": "r1f-login-pending",
+   "motion": "no-preference",
+   "button_transition": [
+    "filter",
+    "0.12s",
+    "ease-out"
+   ],
+   "intro_screen_animation": null,
+   "loading_ring_animation": [
+    "av-spin",
+    "0.9s"
+   ],
+   "running_animations": 1
+  },
+  {
+   "screen": "ops",
+   "motion": "reduce",
+   "button_transition": [
+    "none",
+    "0s",
+    "ease"
+   ],
+   "intro_screen_animation": null,
+   "loading_ring_animation": null,
+   "running_animations": 0
+  },
+  {
+   "screen": "ops",
+   "motion": "no-preference",
+   "button_transition": [
+    "filter",
+    "0.12s",
+    "ease-out"
+   ],
+   "intro_screen_animation": null,
+   "loading_ring_animation": null,
+   "running_animations": 0
+  },
+  {
+   "screen": "ride-prep",
+   "motion": "reduce",
+   "button_transition": [
+    "none",
+    "0s",
+    "ease"
+   ],
+   "intro_screen_animation": null,
+   "loading_ring_animation": null,
+   "running_animations": 0
+  },
+  {
+   "screen": "ride-prep",
+   "motion": "no-preference",
+   "button_transition": [
+    "none",
+    "0s",
+    "ease"
+   ],
+   "intro_screen_animation": null,
+   "loading_ring_animation": null,
+   "running_animations": 0
+  },
+  {
+   "screen": "ride-night",
+   "motion": "reduce",
+   "button_transition": [
+    "none",
+    "0s",
+    "ease"
+   ],
+   "intro_screen_animation": null,
+   "loading_ring_animation": null,
+   "running_animations": 0
+  },
+  {
+   "screen": "ride-night",
+   "motion": "no-preference",
+   "button_transition": [
+    "none",
+    "0s",
+    "ease"
+   ],
+   "intro_screen_animation": null,
+   "loading_ring_animation": null,
+   "running_animations": 0
+  }
+ ]
+}

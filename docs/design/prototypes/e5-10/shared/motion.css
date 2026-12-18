@@ -1,0 +1,13 @@
+/* DS07-T01 · motion tokens and rules (DS-07 stage, DS07-P06 A). Loaded right after states.css on every prototype page. Owner: DS-06/07 executor.
+ * Rules: only short transitions, at most 200 ms, ease-out; nothing moves under prefers-reduced-motion: reduce (states.css switch);
+ * RIDE is always static (DS-07E-02); the only looping motion is the loading ring (DS06-P03 B, states.css), static under reduce.
+ * Haptics: rules only, none in the prototypes (DS07-P07 A), see DS07-T01/README.md. Enforced by shared/motion_check.py and states_check.py. */
+:root{
+  --av-motion-fast:120ms;
+  --av-motion-base:200ms;
+  --av-motion-ease:ease-out;
+}
+@media (prefers-reduced-motion: no-preference) {
+  button{transition:filter var(--av-motion-fast) var(--av-motion-ease)}
+  .ride-shell button,.ride-review button{transition:none}
+}

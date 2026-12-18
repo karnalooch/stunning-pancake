@@ -30,7 +30,7 @@
 #intro button:focus-visible{outline:3px solid var(--av-focus);outline-offset:2px}
 #stage{padding:var(--av-space-10px) var(--av-space-12px);border-left:3px solid var(--av-brown-b2773e);background:var(--av-sand-f8eedf)}
 summary{font-weight:bold;cursor:pointer;padding:var(--av-space-12px) 0}
-@media(prefers-reduced-motion:no-preference){.screen{animation:appear .24s ease-out}@keyframes appear{from{opacity:.55}to{opacity:1}}}
+@media(prefers-reduced-motion:no-preference){.screen{animation:appear var(--av-motion-base) var(--av-motion-ease)}@keyframes appear{from{opacity:.55}to{opacity:1}}}
 @media(max-height:700px){#intro .logo{margin:2cqh auto}#intro .tag{margin:1.5cqh 0}#intro .medal{margin:1.5cqh 0;width:23%}}
 
 #intro .cards button{height:25%;width:89%;min-height:0}

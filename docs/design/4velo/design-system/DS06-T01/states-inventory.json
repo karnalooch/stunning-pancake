@@ -21,6 +21,7 @@
    "reduced-motion": {
     "e5-10/demo.js": 1,
     "e5-10/first.css": 1,
+    "e5-10/shared/motion.css": 2,
     "e5-10/shared/states.css": 3
    },
    "vibrate": {
@@ -68,6 +69,7 @@
     "e5-10/shared/components.css": 2
    },
    "transition": {
+    "e5-10/shared/motion.css": 2,
     "e5-10/shared/states.css": 1
    },
    "role-alert": {
@@ -157,19 +159,19 @@
     "kind": "keyframes",
     "file": "e5-10/first.css",
     "line": 33,
-    "context": "ppear .24s ease-out}@keyframes appear{from{opacity:.55}to{opacity:1}}}"
+    "context": "r(--av-motion-ease)}@keyframes appear{from{opacity:.55}to{opacity:1}}}"
    },
    {
     "kind": "animation",
     "file": "e5-10/first.css",
     "line": 33,
-    "context": "preference){.screen{animation:appear .24s ease-out}@keyframes appear{from{opacit"
+    "context": "preference){.screen{animation:appear var(--av-motion-base) var(--av-motion-ease)"
    },
    {
     "kind": "reduced-motion",
     "file": "e5-10/first.css",
     "line": 33,
-    "context": "@media(prefers-reduced-motion:no-preference){.screen{animation:appear .24s ease"
+    "context": "@media(prefers-reduced-motion:no-preference){.screen{animation:appear var(--av-"
    },
    {
     "kind": "vibrate",
@@ -611,6 +613,30 @@
    },
    {
     "kind": "reduced-motion",
+    "file": "e5-10/shared/motion.css",
+    "line": 2,
+    "context": "nothing moves under prefers-reduced-motion: reduce (states.css switch);"
+   },
+   {
+    "kind": "reduced-motion",
+    "file": "e5-10/shared/motion.css",
+    "line": 10,
+    "context": "@media (prefers-reduced-motion: no-preference) {"
+   },
+   {
+    "kind": "transition",
+    "file": "e5-10/shared/motion.css",
+    "line": 11,
+    "context": "button{transition:filter var(--av-motion-fast) var(--av-motion-ease)"
+   },
+   {
+    "kind": "transition",
+    "file": "e5-10/shared/motion.css",
+    "line": 12,
+    "context": ".ride-review button{transition:none}"
+   },
+   {
+    "kind": "reduced-motion",
     "file": "e5-10/shared/states.css",
     "line": 3,
     "context": "otion switch: under prefers-reduced-motion: reduce nothing moves (DS07-P06, criterion 3 of t"
@@ -715,6 +741,7 @@
   "files_with_reduced_motion_query": [
    "e5-10/demo.js",
    "e5-10/first.css",
+   "e5-10/shared/motion.css",
    "e5-10/shared/states.css"
   ],
   "motion_declarations_outside_tokens": [
@@ -722,13 +749,25 @@
     "kind": "keyframes",
     "file": "e5-10/first.css",
     "line": 33,
-    "context": "ppear .24s ease-out}@keyframes appear{from{opacity:.55}to{opacity:1}}}"
+    "context": "r(--av-motion-ease)}@keyframes appear{from{opacity:.55}to{opacity:1}}}"
    },
    {
     "kind": "animation",
     "file": "e5-10/first.css",
     "line": 33,
-    "context": "preference){.screen{animation:appear .24s ease-out}@keyframes appear{from{opacit"
+    "context": "preference){.screen{animation:appear var(--av-motion-base) var(--av-motion-ease)"
+   },
+   {
+    "kind": "transition",
+    "file": "e5-10/shared/motion.css",
+    "line": 11,
+    "context": "button{transition:filter var(--av-motion-fast) var(--av-motion-ease)"
+   },
+   {
+    "kind": "transition",
+    "file": "e5-10/shared/motion.css",
+    "line": 12,
+    "context": ".ride-review button{transition:none}"
    },
    {
     "kind": "animation",
