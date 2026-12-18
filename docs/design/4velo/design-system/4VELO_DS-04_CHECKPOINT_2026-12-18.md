@@ -68,8 +68,9 @@ Workflow `4VELO DS-01`:
 | [50264223712](https://github.com/karnalooch/stunning-pancake/actions/runs/50264223712) | `627b4615` (DS05-T02-FIX) | failure, naprawione w `6546880e` |
 | [50265218237](https://github.com/karnalooch/stunning-pancake/actions/runs/50265218237) | `5344fb80` | cancelled (zastąpiony) |
 | [50265632677](https://github.com/karnalooch/stunning-pancake/actions/runs/50265632677) | `6546880e` | success |
+| [50271631007](https://github.com/karnalooch/stunning-pancake/actions/runs/50271631007) | `14eee5a4` (checkpoint, odświeżone podglądy) | success |
 
-`1d947096` i `dcca45aa` nie mają własnych runów (wypchnięte razem z kolejnymi commitami). Kontrole D08, D05 i D06 pokrywa zielony run `6546880e`, który obejmuje cały stos. Run dla commita z tym checkpointem i odświeżonymi podglądami: uzupełnić po zielonym wyniku (patrz raport wykonawcy).
+`1d947096` i `dcca45aa` nie mają własnych runów (wypchnięte razem z kolejnymi commitami). Kontrole D08, D05 i D06 pokrywa zielony run `6546880e`, który obejmuje cały stos. Run dla commita z checkpointem i odświeżonymi podglądami (`14eee5a4`): success.
 
 ## Prace poza prototypami: NIEROZPOCZĘTE
 
