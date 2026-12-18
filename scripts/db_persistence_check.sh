@@ -39,12 +39,14 @@ lc() { docker compose -p "$P" --project-directory . -f "$WORK/legacy-compose.yml
 
 ready() { # <compose-fn>
   for _ in $(seq 1 90); do
-    "$1" exec -T db pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB" >/dev/null 2>&1 && return 0
+    # TCP (-h) on purpose: the entrypoint's temporary init server listens on the socket only,
+    # so a socket check can pass while initdb is still running and writes would hit that server.
+    "$1" exec -T db pg_isready -h 127.0.0.1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" >/dev/null 2>&1 && return 0
     sleep 2
   done
   echo "db never became ready"; "$1" logs db | tail -30; return 1
 }
-sql() { "$1" exec -T db psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "$2"; }
+sql() { "$1" exec -T db psql -h 127.0.0.1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "$2"; }
 fresh() {
   dc down -v >/dev/null 2>&1; lc down -v >/dev/null 2>&1
   docker rm -f 4velo_db 4velo_db_legacy >/dev/null 2>&1
