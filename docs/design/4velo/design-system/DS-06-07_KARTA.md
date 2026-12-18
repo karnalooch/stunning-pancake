@@ -90,3 +90,5 @@ Nie ograniczamy: bezpieczeństwa i prywatności, niezawodności GPS, dostępnoś
 ## 10. Status
 
 **W TOKU (2026-12-18).** Decyzje zatwierdzone ([rejestr](DS-06-07_DECYZJE.md)), start udzielony. Kolejność wykonania: DS06-T01 → T02 → P0x (osobny commit na decyzję) → DS07-T01 → ZAM (Archiwista, poza tym zadaniem). Wyniki w katalogach `DS06-*` i `DS07-*`.
+
+**Wykonane (2026-12-18, bez odbioru wizualnego, bez pomiaru na urządzeniu):** [DS06-T01](DS06-T01/README.md), [DS06-T02](DS06-T02/README.md), DS06-P01…P05 ([DS06-P0x](DS06-P0x/)), [DS07-T01](DS07-T01/README.md) (ruch + zasady haptyki). Pozostaje DS-06/07-ZAM (Archiwista) po odbiorze Adama; MASTER STATE nie zapisany.
