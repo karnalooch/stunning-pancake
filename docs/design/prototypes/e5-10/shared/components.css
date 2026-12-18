@@ -47,7 +47,6 @@
 /* ============ PILLAR BUTTONS ============ */
 .pillars button{font-size:var(--av-fs-p72rem);padding:var(--av-space-p45rem) var(--av-space-p15rem)}
 .pillars .av-icon{margin:0 auto var(--av-space-p32rem);display:block}
-.pillars svg{width:28px;height:28px;margin:0 auto var(--av-space-p32rem);display:block;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
 .pillars button:nth-child(1){color:var(--av-compete)}
 .pillars button:nth-child(2){color:var(--av-cooperate)}
 .pillars button:nth-child(3){color:var(--av-explore)}

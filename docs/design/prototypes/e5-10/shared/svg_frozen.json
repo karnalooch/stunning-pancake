@@ -1,6 +1,4 @@
 {
-  "decision": "DS04-D06: SVG wycofywane z UI 4VELO; lista tylko maleje, po migracji ma być pusta",
-  "uses": {
-    "e5-10/shared/icons.js": 1
-  }
+  "decision": "DS04-D06: SVG wycofane z UI prototypów (migracja do PNG zakończona, DS04-D08); lista pusta, CI uruchamia tryb --post-migration",
+  "uses": {}
 }

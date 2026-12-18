@@ -2,7 +2,7 @@
 
 18 grudnia 2026 · design/423-first-run · #423 · podstawa: decyzja DS04-D06 ([DS-04_DECYZJE.md](../DS-04_DECYZJE.md)), `decyzja Adama przekazana przez Doradcę`.
 
-**Bez zmian aplikacji.** Spis wykonano przez `git grep` / `git ls-files` na stanie `3b840cb9` (poza `docs/design/prototypes`, `docs/design/4velo`, lockfile'ami, `.kilo/`, `CHANGELOG.md`, `THIRD_PARTY_NOTICES.md`). Zakres prototypów: lista zamrożona w [svg_frozen.json](../../../prototypes/e5-10/shared/svg_frozen.json) (po T02 1 użycie w 1 pliku: szablon `<svg>` w `shared/icons.js`; przed T02 9 miejsc w 5 plikach).
+**Bez zmian aplikacji.** Spis wykonano przez `git grep` / `git ls-files` na stanie `3b840cb9` (poza `docs/design/prototypes`, `docs/design/4velo`, lockfile'ami, `.kilo/`, `CHANGELOG.md`, `THIRD_PARTY_NOTICES.md`). Zakres prototypów: lista zamrożona w [svg_frozen.json](../../../prototypes/e5-10/shared/svg_frozen.json) (po T02 1 użycie w 1 pliku: szablon `<svg>` w `shared/icons.js`; przed T02 9 miejsc w 5 plikach). **Aktualizacja DS04-D08:** prototypy mają 0 użyć SVG, lista jest pusta, CI uruchamia `--post-migration`.
 
 ## Aplikacja mobilna (`mobile/`, Expo / React Native)
 
@@ -43,4 +43,4 @@ Admin jest poza UI 4VELO opisanym w D06 (UI prototypów i aplikacji); czy D06 ob
 
 1. Czy D06 obejmuje `admin/` i `assets/branding/` (logo SVG) oraz generatory zasobów, czy tylko UI prototypów i aplikacji mobilnej.
 2. Zamiennik `ProductTabIcon.tsx` (osobny wykonawca PNG): po nim usunięcie zależności `react-native-svg` i `react-native-svg-transformer` (zmiana manifestów: wymaga osobnej transzy i nie kwalifikuje się do auto-merge).
-3. Po migracji prototypów: `svg_frozen.json` pusty i `svg_freeze_check.py --post-migration` w CI.
+3. ~~Po migracji prototypów: `svg_frozen.json` pusty i `svg_freeze_check.py --post-migration` w CI.~~ Wykonane (DS04-D08).

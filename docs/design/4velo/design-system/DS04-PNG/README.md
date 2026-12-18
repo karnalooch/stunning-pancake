@@ -35,3 +35,7 @@ Komplet 6 ikon dolnej belki nawigacji (`docs/design/prototypes/e5-10`) zaprojekt
 ## Rekomendacja
 
 Rekomendowany wybór: **Wariant B (`lżejszy jednobarwny`)** — maksymalna czytelność drobnych detali (rower szosowy z barankiem, troje kolarzy w Organizacjach) przy `24 px`, najwyższy kontrast na aktywnej zakładce i Mapie (`5.94–15.14 : 1`) oraz spójna waga optyczna z typografią `Instrument Sans`.
+
+## Wdrożenie (DS04-D08)
+
+Zatwierdzony przez Adama jest **Wariant B** (kreska 1,5 px zamiast 2 px z DS04-D01, odstępstwo zapisane w [DS-04_DECYZJE.md](../DS-04_DECYZJE.md)). Prototypy `e5-10` i most programu używają kopii wariantu B z `docs/design/prototypes/e5-10/assets/icons/{day,night}/` (tworzy ją `scripts/generate_icons.py`; `icons_check.py` w CI pilnuje zgodności bajt w bajt i rozmiarów 24/48/72 px). Ikony pomocnicze `ui-*` (play, explore, progress, check, strzałki) są narysowane w stylu B, w tym samym katalogu i manifeście (`ui_icons`). Obrazy są ozdobne (`alt=""`, `aria-hidden`), nazwę niesie etykieta. Dowody przed/po: [evidence/DS04-D08_zrzuty.json](evidence/DS04-D08_zrzuty.json); zrzuty robi `scripts/shots.py`, scala `scripts/merge_evidence.py`.

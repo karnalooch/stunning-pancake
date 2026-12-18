@@ -1,8 +1,8 @@
 """DS04-T02 · jedno źródło ikon i dostępność ikon.
 
-Statycznie: znak `<svg` występuje tylko w shared/icons.js; każdy szablon <svg> tam ma aria-hidden="true"; każde użycie
-avIcon('x') wskazuje ikonę z katalogu. W przeglądarce (Chromium): na ekranie Dzisiaj (R1-F, aktywności, RIDE) i w moście
-każda <svg> jest aria-hidden, stoi w przycisku z widoczną etykietą albo aria-label (ikona nie jest jedynym nośnikiem znaczenia),
+Statycznie (DS04-D06/D08: ikony to PNG wariantu B, zero SVG): w prototypach nie ma znacznika `<svg`; każde użycie
+avIcon('x') wskazuje ikonę z katalogu; pliki PNG (24/48/72 px, dzień i noc) istnieją i są kopią źródła DS04-PNG. W przeglądarce (Chromium):
+na ekranie Dzisiaj (R1-F, aktywności, RIDE) i w moście każdy obraz ikony (img.av-icon) ma alt="" i aria-hidden, jest załadowany, stoi w przycisku z widoczną etykietą albo aria-label (ikona nie jest jedynym nośnikiem znaczenia),
 a przycisk z samą ikoną musi mieć aria-label.
 Uruchomienie z docs/design/prototypes: python e5-10/shared/icons_check.py   (CHROMIUM opcjonalnie)"""
 import os
@@ -47,8 +47,8 @@ else:
 if len(catalog) < 10:
     bad(f"katalog ikon: znaleziono {len(catalog)} nazw, oczekiwano co najmniej 10")
 templates = re.findall(r"<svg\b[^>]*>", src)
-if len(templates) > 1 or any('aria-hidden="true"' not in t for t in templates):
-    bad("icons.js: szablon <svg> (jeśli jest) musi mieć aria-hidden=\"true\"")
+if templates:
+    bad("icons.js: po migracji DS04-D06 nie ma szablonu <svg> (tylko PNG)")
 if 'alt="" aria-hidden="true"' not in src:
     bad("icons.js: obraz PNG ikony musi mieć alt=\"\" i aria-hidden=\"true\" (ikona ozdobna, nazwę niesie etykieta)")
 
@@ -59,7 +59,7 @@ for f in sorted(root.rglob("*")):
         continue
     text = f.read_text(encoding="utf-8")
     if re.search(r"<svg\b|<symbol\b", text):
-        bad(f"{rel}: lokalna ikona (<svg) poza shared/icons.js")
+        bad(f"{rel}: SVG w prototypach (po migracji DS04-D06 zero SVG)")
     for name in re.findall(r"avIcon\(\s*'([^']+)'", text):
         used.add(name)
         if name not in catalog:

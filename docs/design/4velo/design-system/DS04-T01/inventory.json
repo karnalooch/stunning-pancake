@@ -179,20 +179,35 @@
  "counts": {
   "bar_preview_png": 75,
   "brand_png": 4,
-  "catalog_entries_without_source": 0,
+  "catalog_entries_without_source": 10,
   "css_pseudo_icons": 4,
   "image_rendering_declarations": 0,
-  "img_decorative": 9,
+  "img_decorative": 10,
   "img_missing_alt": 0,
   "img_named": 37,
-  "img_sites": 46,
-  "svg_aria_hidden": 9,
-  "svg_sites": 9,
+  "img_sites": 47,
+  "svg_aria_hidden": 0,
+  "svg_sites": 0,
   "svg_without_aria_hidden_or_name": 0,
-  "text_glyph_icons": 6,
+  "text_glyph_icons": 5,
   "unreviewed_glyphs_or_pseudo": 0
  },
  "css_images": [
+  {
+   "file": "e5-10/first.css",
+   "line": 17,
+   "url": "assets/icons/day/ui-arrow-right.png"
+  },
+  {
+   "file": "e5-10/first.css",
+   "line": 17,
+   "url": "assets/icons/day/ui-arrow-right@2x.png"
+  },
+  {
+   "file": "e5-10/first.css",
+   "line": 17,
+   "url": "assets/icons/day/ui-arrow-right@3x.png"
+  },
   {
    "file": "e5-10/r1/style.css",
    "line": 16,
@@ -204,8 +219,53 @@
    "url": "../assets/hero.png"
   },
   {
+   "file": "e5-10/shared/components.css",
+   "line": 11,
+   "url": "../assets/icons/day/ui-arrow-right.png"
+  },
+  {
+   "file": "e5-10/shared/components.css",
+   "line": 11,
+   "url": "../assets/icons/day/ui-arrow-right@2x.png"
+  },
+  {
+   "file": "e5-10/shared/components.css",
+   "line": 11,
+   "url": "../assets/icons/day/ui-arrow-right@3x.png"
+  },
+  {
+   "file": "e5-10/shared/components.css",
+   "line": 13,
+   "url": "../assets/icons/night/ui-arrow-right.png"
+  },
+  {
+   "file": "e5-10/shared/components.css",
+   "line": 13,
+   "url": "../assets/icons/night/ui-arrow-right@2x.png"
+  },
+  {
+   "file": "e5-10/shared/components.css",
+   "line": 13,
+   "url": "../assets/icons/night/ui-arrow-right@3x.png"
+  },
+  {
+   "file": "e5-10/shared/components.css",
+   "line": 19,
+   "url": "../assets/icons/day/ui-arrow-left.png"
+  },
+  {
+   "file": "e5-10/shared/components.css",
+   "line": 19,
+   "url": "../assets/icons/day/ui-arrow-left@2x.png"
+  },
+  {
+   "file": "e5-10/shared/components.css",
+   "line": 19,
+   "url": "../assets/icons/day/ui-arrow-left@3x.png"
+  },
+  {
    "file": "e5-program-bridge/bridge.css",
-   "line": 36,
+   "line": 39,
    "url": "../e5-10/assets/guide.png"
   }
  ],
@@ -213,7 +273,7 @@
   {
    "content": "",
    "file": "e5-10/first.css",
-   "kind": "css-drawn-chevron",
+   "kind": "background-image",
    "line": 16,
    "manual_review": {
     "disposition": "zastąpić ikoną z zestawu (P05)",
@@ -239,7 +299,7 @@
   {
    "content": "",
    "file": "e5-10/shared/components.css",
-   "kind": "css-drawn-chevron",
+   "kind": "background-image",
    "line": 10,
    "manual_review": {
     "disposition": "zastąpić ikoną z zestawu (P05)",
@@ -253,7 +313,7 @@
    "content": "",
    "file": "e5-program-bridge/bridge.css",
    "kind": "background-image",
-   "line": 35,
+   "line": 38,
    "manual_review": {
     "disposition": "zostaje; zapis jako użycie guide.png",
     "icon_status": "ozdobna grafika CSS",
@@ -267,11 +327,7 @@
   {
    "accessible_name": "Dzisiaj",
    "decorative_aria_hidden": true,
-   "defined_in": [
-    "e5-10/activity-flow/today.js",
-    "e5-10/ride-flow/today.js",
-    "e5-10/shared/navigation.js"
-   ],
+   "defined_in": [],
    "disposition": "zostaje; jedno źródło (T02)",
    "id": "ICO-home",
    "role": "nawigacja dolna"
@@ -279,9 +335,7 @@
   {
    "accessible_name": "Aktywności",
    "decorative_aria_hidden": true,
-   "defined_in": [
-    "e5-10/shared/navigation.js"
-   ],
+   "defined_in": [],
    "disposition": "zostaje; wersja wzorcowa do scalenia",
    "id": "ICO-activities-shared",
    "role": "nawigacja dolna (shared/navigation.js)"
@@ -289,10 +343,7 @@
   {
    "accessible_name": "Aktywności",
    "decorative_aria_hidden": true,
-   "defined_in": [
-    "e5-10/activity-flow/today.js",
-    "e5-10/ride-flow/today.js"
-   ],
+   "defined_in": [],
    "disposition": "scalić z ICO-activities-shared; inny kształt = zmiana wyglądu (DS04-P0x), nie T02",
    "id": "ICO-activities-flow",
    "role": "nawigacja dolna (activity-flow, ride-flow)"
@@ -300,11 +351,7 @@
   {
    "accessible_name": "Filary / COMPETE",
    "decorative_aria_hidden": true,
-   "defined_in": [
-    "e5-10/activity-flow/today.js",
-    "e5-10/ride-flow/today.js",
-    "e5-10/shared/navigation.js"
-   ],
+   "defined_in": [],
    "disposition": "zostaje; to samo znaczenie w dwóch miejscach do przeglądu (DS00-04)",
    "id": "ICO-cup",
    "role": "nawigacja (Filary) i filar COMPETE"
@@ -312,11 +359,7 @@
   {
    "accessible_name": "Organizacje / COOPERATE",
    "decorative_aria_hidden": true,
-   "defined_in": [
-    "e5-10/activity-flow/today.js",
-    "e5-10/ride-flow/today.js",
-    "e5-10/shared/navigation.js"
-   ],
+   "defined_in": [],
    "disposition": "zostaje; to samo znaczenie w dwóch miejscach do przeglądu (DS00-04)",
    "id": "ICO-team",
    "role": "nawigacja (Organizacje) i filar COOPERATE"
@@ -324,11 +367,7 @@
   {
    "accessible_name": "Konto",
    "decorative_aria_hidden": true,
-   "defined_in": [
-    "e5-10/activity-flow/today.js",
-    "e5-10/ride-flow/today.js",
-    "e5-10/shared/navigation.js"
-   ],
+   "defined_in": [],
    "disposition": "zostaje",
    "id": "ICO-account",
    "role": "nawigacja dolna"
@@ -336,11 +375,7 @@
   {
    "accessible_name": "Mapa",
    "decorative_aria_hidden": true,
-   "defined_in": [
-    "e5-10/activity-flow/today.js",
-    "e5-10/ride-flow/today.js",
-    "e5-10/shared/navigation.js"
-   ],
+   "defined_in": [],
    "disposition": "zostaje",
    "id": "ICO-map",
    "role": "nawigacja dolna"
@@ -348,11 +383,7 @@
   {
    "accessible_name": "EXPLORE",
    "decorative_aria_hidden": true,
-   "defined_in": [
-    "e5-10/activity-flow/today.js",
-    "e5-10/r1-f/today.js",
-    "e5-10/ride-flow/today.js"
-   ],
+   "defined_in": [],
    "disposition": "zostaje",
    "id": "ICO-explore",
    "role": "karta filaru"
@@ -360,11 +391,7 @@
   {
    "accessible_name": "PROGRESS",
    "decorative_aria_hidden": true,
-   "defined_in": [
-    "e5-10/activity-flow/today.js",
-    "e5-10/r1-f/today.js",
-    "e5-10/ride-flow/today.js"
-   ],
+   "defined_in": [],
    "disposition": "zostaje",
    "id": "ICO-progress",
    "role": "karta filaru"
@@ -372,11 +399,7 @@
   {
    "accessible_name": "Rozpocznij jazdę",
    "decorative_aria_hidden": true,
-   "defined_in": [
-    "e5-10/activity-flow/today.js",
-    "e5-10/r1-f/today.js",
-    "e5-10/ride-flow/today.js"
-   ],
+   "defined_in": [],
    "disposition": "zostaje; ozdobna, tekst niesie znaczenie",
    "id": "ICO-play",
    "role": "przycisk główny Dzisiaj (obok tekstu)"
@@ -729,6 +752,14 @@
    "src": "../assets/logo.png"
   },
   {
+   "alt": "",
+   "alt_kind": "decorative",
+   "class": "av-icon",
+   "file": "e5-10/shared/icons.js",
+   "line": 23,
+   "src": "' + dir + stem + '.png"
+  },
+  {
    "alt": "4VELO",
    "alt_kind": "named",
    "class": null,
@@ -754,167 +785,9 @@
   }
  ],
  "schema": "DS04-T01/inventory.v1",
- "svg": [
-  {
-   "aria_hidden": true,
-   "aria_label": null,
-   "context": ".map(([label,id,svg])=>button(label,id).replace('>'+label,'><svg aria-hidden=\"true\" viewBox=\"0 0 24 24\"><path ",
-   "file": "e5-10/activity-flow/today.js",
-   "line": 31,
-   "role": null,
-   "viewBox": "0 0 24 24"
-  },
-  {
-   "aria_hidden": true,
-   "aria_label": null,
-   "context": ",i)=>button(label,'pillar'+i,'tile','').replace('>'+label,'><svg aria-hidden=\"true\" viewBox=\"0 0 24 24\"><path ",
-   "file": "e5-10/activity-flow/today.js",
-   "line": 35,
-   "role": null,
-   "viewBox": "0 0 24 24"
-  },
-  {
-   "aria_hidden": true,
-   "aria_label": null,
-   "context": "today-body\">' + button('Rozpocznij jazdę','ride','primary','<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\"><path ",
-   "file": "e5-10/activity-flow/today.js",
-   "line": 37,
-   "role": null,
-   "viewBox": "0 0 24 24"
-  },
-  {
-   "aria_hidden": true,
-   "aria_label": null,
-   "context": ",i)=>button(label,'pillar'+i,'tile','').replace('>'+label,'><svg aria-hidden=\"true\" viewBox=\"0 0 24 24\"><path ",
-   "file": "e5-10/r1-f/today.js",
-   "line": 24,
-   "role": null,
-   "viewBox": "0 0 24 24"
-  },
-  {
-   "aria_hidden": true,
-   "aria_label": null,
-   "context": "today-body\">' + button('Rozpocznij jazdę','ride','primary','<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\"><path ",
-   "file": "e5-10/r1-f/today.js",
-   "line": 26,
-   "role": null,
-   "viewBox": "0 0 24 24"
-  },
-  {
-   "aria_hidden": true,
-   "aria_label": null,
-   "context": ".map(([label,id,svg])=>button(label,id).replace('>'+label,'><svg aria-hidden=\"true\" viewBox=\"0 0 24 24\"><path ",
-   "file": "e5-10/ride-flow/today.js",
-   "line": 30,
-   "role": null,
-   "viewBox": "0 0 24 24"
-  },
-  {
-   "aria_hidden": true,
-   "aria_label": null,
-   "context": ",i)=>button(label,'pillar'+i,'tile','').replace('>'+label,'><svg aria-hidden=\"true\" viewBox=\"0 0 24 24\"><path ",
-   "file": "e5-10/ride-flow/today.js",
-   "line": 34,
-   "role": null,
-   "viewBox": "0 0 24 24"
-  },
-  {
-   "aria_hidden": true,
-   "aria_label": null,
-   "context": "today-body\">' + button('Rozpocznij jazdę','ride','primary','<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\"><path ",
-   "file": "e5-10/ride-flow/today.js",
-   "line": 36,
-   "role": null,
-   "viewBox": "0 0 24 24"
-  },
-  {
-   "aria_hidden": true,
-   "aria_label": null,
-   "context": "4v2c0 3-2 4-5 4 M12 13v5 M8 21h8l-1-3H9z'",
-   "file": "e5-10/shared/navigation.js",
-   "line": 5,
-   "role": null,
-   "viewBox": "0 0 24 24"
-  }
- ],
- "svg_path_data_shared_by_files": {
-  "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 21a8 8 0 0 1 16 0": [
-   "e5-10/activity-flow/today.js",
-   "e5-10/ride-flow/today.js",
-   "e5-10/shared/navigation.js"
-  ],
-  "M12 22S5 15 5 9a7 7 0 0 1 14 0c0 6-7 13-7 13z M12 12a3 3 0 1": [
-   "e5-10/activity-flow/today.js",
-   "e5-10/r1-f/today.js",
-   "e5-10/ride-flow/today.js"
-  ],
-  "M12 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M6 20v-3a6 6 0 0 1 12 0v3": [
-   "e5-10/activity-flow/today.js",
-   "e5-10/ride-flow/today.js",
-   "e5-10/shared/navigation.js"
-  ],
-  "M2 11l10-8 10 8 M5 10v11h5v-6h4v6h5V10": [
-   "e5-10/activity-flow/today.js",
-   "e5-10/ride-flow/today.js",
-   "e5-10/shared/navigation.js"
-  ],
-  "M3 21h18 M4 17v-4h3v4z M10 17V9h3v8z M16 17V5h3v12z": [
-   "e5-10/activity-flow/today.js",
-   "e5-10/r1-f/today.js",
-   "e5-10/ride-flow/today.js"
-  ],
-  "M3 5l6-3 6 3 6-3v17l-6 3-6-3-6 3V5z M9 2v17 M15 5v17": [
-   "e5-10/activity-flow/today.js",
-   "e5-10/ride-flow/today.js",
-   "e5-10/shared/navigation.js"
-  ],
-  "M5 19a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M19 19a4 4 0 1 0 0-8 4 4 ": [
-   "e5-10/activity-flow/today.js",
-   "e5-10/ride-flow/today.js"
-  ],
-  "M5 2l16 10L5 22z": [
-   "e5-10/activity-flow/today.js",
-   "e5-10/r1-f/today.js",
-   "e5-10/ride-flow/today.js"
-  ],
-  "M7 3h10v5c0 3-2 5-5 5S7 11 7 8V3z M7 5H3v2c0 3 2 4 5 4 M17 5": [
-   "e5-10/activity-flow/today.js",
-   "e5-10/ride-flow/today.js",
-   "e5-10/shared/navigation.js"
-  ]
- },
- "svg_size_rules": [
-  {
-   "declarations": "position: absolute; width: 27px; height: 27px; left: 8%; top: 50%; transform: translateY(-50%); fill: var(--av-brown-674723); stroke: var(--av-graphite-42301c); stroke-width: 1;",
-   "file": "e5-10/r1-f/today.css",
-   "line": 21,
-   "selector": "#dashboard .today-body .primary svg"
-  },
-  {
-   "declarations": "width:28px;height:28px;margin:0 auto var(--av-space-p32rem);display:block;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round",
-   "file": "e5-10/shared/components.css",
-   "line": 46,
-   "selector": ".pillars svg"
-  },
-  {
-   "declarations": "fill:none;stroke:currentColor;stroke-linejoin:round;stroke-linecap:round;width:7cqi;height:7cqi;stroke-width:1.55",
-   "file": "e5-10/shared/navigation.css",
-   "line": 26,
-   "selector": ".dash-nav svg"
-  },
-  {
-   "declarations": "width:8cqi;height:8cqi",
-   "file": "e5-10/shared/navigation.css",
-   "line": 36,
-   "selector": ".dash-nav>button svg"
-  },
-  {
-   "declarations": "width:1.35rem;height:1.35rem;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round",
-   "file": "e5-program-bridge/bridge.css",
-   "line": 31,
-   "selector": ".athlete svg"
-  }
- ],
+ "svg": [],
+ "svg_path_data_shared_by_files": {},
+ "svg_size_rules": [],
  "text_glyph_icons": [
   {
    "char": "×",
@@ -985,20 +858,6 @@
     "use": "hierarchia Organizacja → program → wersja"
    },
    "name": "RIGHTWARDS ARROW"
-  },
-  {
-   "char": "✓",
-   "codepoint": "U+2713",
-   "context": "<div class=\"steps\">${steps.map(km=>`<span class=\"${total>=km?'done':''}\">${total>=km?'✓ ':''}${km}</span>`).join('')}</d",
-   "file": "e5-program-bridge/bridge.js",
-   "line": 79,
-   "manual_review": {
-    "disposition": "zastąpić ikoną z zestawu z aria-hidden (P05, T02)",
-    "icon_status": "ikona-znak; znaczenie niesie też klasa done i liczba, ale czytnik odczyta „check mark”",
-    "reviewed": "ręcznie",
-    "use": "znacznik osiągniętego etapu przed liczbą km"
-   },
-   "name": "CHECK MARK"
   }
  ]
 }
