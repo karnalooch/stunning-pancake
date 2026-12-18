@@ -13,7 +13,7 @@ virtualStoreDirMaxLength: 40
 # Single dependency-override authority for the monorepo. Package-local
 # `overrides` blocks are forbidden because pnpm workspace resolution is owned here.
 overrides:
-  shell-quote: 1.10.0
+  shell-quote: 1.11.0
   tar: 7.5.21
   '@xmldom/xmldom@>=0.7.0 <0.9.0': 0.8.15
   '@xmldom/xmldom@>=0.9.0 <0.10.0': 0.9.12
@@ -36,8 +36,17 @@ overrides:
   'esbuild@>=0.27.3 <0.28.1': 0.28.1
   'ts-jest>esbuild': 0.28.1
   'xcode>uuid': 11.1.1
-  'query-string>decode-uri-component': 0.5.0
+  'query-string>decode-uri-component': 0.5.1
   image-size: npm:image-size-next@1.2.2
+  '@grpc/grpc-js@<1.14.0': 1.14.5
+  compression: 1.8.2
+  'cross-spawn@>=7.0.0 <8.0.0': 7.1.1
+  follow-redirects: 1.16.2
+  node-forge: 1.4.1
+  react-router: 7.18.5
+  source-map-js: 1.2.2
+  websocket-driver: 0.8.3
+  'ws@>=7.0.0 <8.0.0': 7.5.14
 
 # pnpm 12 blocks dependency lifecycle scripts unless each package is reviewed.
 # Keep approvals version-scoped so dependency upgrades require a fresh decision.
