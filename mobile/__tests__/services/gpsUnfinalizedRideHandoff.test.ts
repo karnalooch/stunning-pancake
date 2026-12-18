@@ -11,7 +11,7 @@ import type { GpsPoint } from '../../src/services/gpsSyncStorage';
 
 type Batch = {
   activityId: number | null;
-  pointActivityIds: Array<number | null>;
+  pointActivityIds: (number | null)[];
   seqs: number[];
   clientBatchId: string;
 };
