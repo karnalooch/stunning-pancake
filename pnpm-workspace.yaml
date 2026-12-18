@@ -14,7 +14,7 @@ virtualStoreDirMaxLength: 40
 # `overrides` blocks are forbidden because pnpm workspace resolution is owned here.
 overrides:
   shell-quote: 1.11.0
-  tar: 7.5.24
+  tar: 8.0.2
   '@xmldom/xmldom@>=0.7.0 <0.9.0': 0.8.15
   '@xmldom/xmldom@>=0.9.0 <0.10.0': 0.9.12
   'brace-expansion@<2.0.0': 1.1.20
