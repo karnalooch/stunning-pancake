@@ -402,6 +402,8 @@
   /* Navigation label */ --av-nav-label-size:var(--av-fs-clamp-p6rem-3cqi-p78rem);
   /* RIDE speed */ --av-ride-speed-size:var(--av-fs-clamp-3rem-23cqw-6rem);
   /* RIDE metric value */ --av-ride-metric-size:var(--av-fs-clamp-1p16rem-7p8cqw-2p12rem);
+  /* COMPONENT · compact button radius (RIDE actions, OPERATIONS and bridge organizer buttons; DS03-D03) */
+  --av-btn-radius-compact:var(--av-radius-1rem);
   /* COMPONENT · field, checkbox, disabled, chip, tile (DS03-T02, values 1:1 with the former per-screen definitions) */
   --av-field-pad-input:var(--av-space-p65rem) var(--av-space-p8rem);
   --av-field-pad-select:var(--av-space-p55rem) var(--av-space-p65rem);

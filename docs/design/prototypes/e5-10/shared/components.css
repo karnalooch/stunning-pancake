@@ -25,8 +25,8 @@
 :where([data-av=app]) .access-link:focus-visible{border-radius:var(--av-radius-field)}
 
 /* BUTTON · RIDE actions (day and night). The former #dashboard copies are merged in: RIDE is always rendered inside #dashboard. */
-/* Values are the merged cascade result of the former .ride-actions and #dashboard .ride-actions rules. RIDE buttons also carry .tile: border and radius come from the tile (the former 1rem radius and 2px ivory border were never applied). */
-:where([data-av=app]) .ride-actions button{min-height:54px;background:var(--av-btn-a-face);box-shadow:var(--av-btn-a-shadow);font-size:var(--av-fs-clamp-1rem-4p7cqw-1p3rem);color:var(--av-graphite-362514)}
+/* Values are the merged cascade result of the former .ride-actions and #dashboard .ride-actions rules. RIDE buttons also carry .tile: the border comes from the tile. Radius: compact (DS03-D03); the former 1rem radius was never applied because the tile radius won. */
+:where([data-av=app]) .ride-actions button{min-height:54px;border-radius:var(--av-btn-radius-compact);background:var(--av-btn-a-face);box-shadow:var(--av-btn-a-shadow);font-size:var(--av-fs-clamp-1rem-4p7cqw-1p3rem);color:var(--av-graphite-362514)}
 :where([data-av=app]) .ride-actions button[data-ride="end"]{background:var(--av-ride-end-face);color:var(--av-terra-6f270f)}
 :where([data-av=app]) .ride-shell[data-night="true"] .ride-actions button{color:var(--av-night-action-ink);background:var(--av-night-action-face);border-color:var(--av-night-action-edge);box-shadow:0 3px 4px var(--av-shade-55341655)}
 :where([data-av=app]) .ride-shell[data-night="true"] .ride-actions button[data-ride="end"]{color:var(--av-night-end-ink);background:var(--av-night-end-face);border-color:var(--av-night-end-edge)}
@@ -85,7 +85,7 @@
 .ride-confirm{padding:var(--av-space-p7rem);border:1px solid currentColor;border-radius:var(--av-radius-field)}
 
 /* ============ profile ops (data-av="ops" on the program bridge, "ops host" on OPERATIONS): BUTTON, SELECT, CARD, NOTICE, CHIP ============ */
-:where([data-av~=ops]) button{color:var(--av-graphite-262018);background:var(--av-ivory-fff9ee);border:1px solid var(--av-brown-92714d);min-height:48px;font:bold var(--av-fs-p96rem)/var(--av-lh-1p15) var(--av-font-ui);border-radius:var(--av-radius-1p4rem);padding:var(--av-space-p62rem) var(--av-space-1rem);cursor:pointer;max-width:100%;overflow-wrap:anywhere}
+:where([data-av~=ops]) button{color:var(--av-graphite-262018);background:var(--av-ivory-fff9ee);border:1px solid var(--av-brown-92714d);min-height:48px;font:bold var(--av-fs-p96rem)/var(--av-lh-1p15) var(--av-font-ui);border-radius:var(--av-btn-radius-compact);padding:var(--av-space-p62rem) var(--av-space-1rem);cursor:pointer;max-width:100%;overflow-wrap:anywhere}
 :where([data-av~=ops]) button.primary{background:var(--av-ops-btn-primary-face);border-color:var(--av-brown-9c7248);box-shadow:var(--av-ops-btn-primary-shadow)}
 :where([data-av~=ops]) button:focus-visible,:where([data-av~=ops]) select:focus-visible{outline:3px solid var(--av-focus);outline-offset:3px}
 @media(max-width:520px){:where([data-av~=ops]) .switcher button{padding:var(--av-space-p4rem);font-size:var(--av-fs-p81rem)}}
@@ -97,7 +97,7 @@
 /* ============ program bridge · athlete perspective (profile ops) ============ */
 :where([data-av~=ops]) .switcher button[aria-pressed=true]{background:var(--av-sand-e8cfae)}
 :where([data-av~=ops]) .athlete .card,:where([data-av~=ops]) .board,:where([data-av~=ops]) .athlete button{background:var(--av-card-face);border:1px solid var(--av-edge-light);box-shadow:var(--av-shadow-e2);border-radius:var(--av-radius-card)}
-:where([data-av~=ops]) .athlete button{border-radius:var(--av-radius-30px);min-height:48px}
+:where([data-av~=ops]) .athlete button{border-radius:var(--av-btn-a-radius);min-height:48px}
 :where([data-av~=ops]) .athlete button.primary{background:var(--av-btn-a-face);box-shadow:var(--av-btn-a-shadow);border-width:2px;border-radius:var(--av-btn-a-radius)}
 :where([data-av~=ops]) .athlete button.primary:active{filter:brightness(.91)}
 :where([data-av~=ops]) .athlete button:disabled,:where([data-av~=ops]) .athlete button:disabled:active{color:var(--av-disabled-ink);background:var(--av-disabled-face);border-color:var(--av-disabled-edge);box-shadow:none;filter:none;cursor:default}
