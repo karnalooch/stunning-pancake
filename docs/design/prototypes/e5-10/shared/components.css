@@ -87,7 +87,7 @@
 /* ============ profile ops (data-av="ops" on the program bridge, "ops host" on OPERATIONS): BUTTON, SELECT, CARD, NOTICE, CHIP ============ */
 :where([data-av~=ops]) button{color:var(--av-graphite-262018);background:var(--av-ivory-fff9ee);border:1px solid var(--av-brown-92714d);min-height:48px;font:bold var(--av-fs-p96rem)/var(--av-lh-1p15) var(--av-font-ui);border-radius:var(--av-btn-radius-compact);padding:var(--av-space-p62rem) var(--av-space-1rem);cursor:pointer;max-width:100%;overflow-wrap:anywhere}
 :where([data-av~=ops]) button.primary{background:var(--av-ops-btn-primary-face);border-color:var(--av-brown-9c7248);box-shadow:var(--av-ops-btn-primary-shadow)}
-:where([data-av~=ops]) button:focus-visible,:where([data-av~=ops]) select:focus-visible{outline:3px solid var(--av-focus);outline-offset:3px}
+:where([data-av~=ops]) button:focus-visible,:where([data-av~=ops]) select:focus-visible{outline:3px solid var(--av-focus);outline-offset:2px}
 @media(max-width:520px){:where([data-av~=ops]) .switcher button{padding:var(--av-space-p4rem);font-size:var(--av-fs-p81rem)}}
 :where([data-av~=ops]) select{max-width:100%;width:100%;min-height:48px;color:inherit;background:var(--av-edge-light);border:1px solid var(--av-brown-806648);border-radius:var(--av-radius-p65rem);font:inherit;padding:var(--av-space-p45rem)}
 :where([data-av~=ops]) .card{margin-top:var(--av-space-1p35rem);max-width:58rem;padding:clamp(var(--av-space-p85rem),2.5vw,var(--av-space-1p5rem));border:1px solid var(--av-line-ops);border-radius:var(--av-radius-1p125rem);background:var(--av-ivory-fffcf6);box-shadow:var(--av-ops-card-shadow)}
