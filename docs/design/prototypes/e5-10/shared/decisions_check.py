@@ -1,0 +1,176 @@
+"""DS03 · decisions DS03-D02, D03, D05, D07, D10 hold on the prototypes (Chromium).
+
+D02 touch targets >= 48 px (OPERATIONS and bridge too), also at 320 px and 200 % text.
+D03 button radius: 48 px personal, 16 px RIDE and OPERATIONS.
+D05 checkbox 1.4 rem, one accent colour, label click toggles the box.
+D07 invalid field: 2 px edge without moving the field (1 px border + 1 px inset ring), focus ring still outside the edge.
+D10 focus ring offset 2 px outside navigation, night colour kept, ring not clipped by an overflow ancestor.
+Run from docs/design/prototypes: python e5-10/shared/decisions_check.py (CHROMIUM may point to the browser)."""
+import os
+from functools import partial
+from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
+from pathlib import Path
+from threading import Thread
+from playwright.sync_api import sync_playwright
+
+root = Path(__file__).resolve().parents[2]
+class Quiet(SimpleHTTPRequestHandler):
+    def log_message(self, *args): pass
+server = ThreadingHTTPServer(("127.0.0.1", 0), partial(Quiet, directory=root))
+Thread(target=server.serve_forever, daemon=True).start()
+BASE = f"http://127.0.0.1:{server.server_port}/"
+
+def click(page, *names):
+    for name in names: page.get_by_role("button", name=name, exact=True).click()
+
+def ride(page, night=False, *more):
+    page.goto(BASE + "e5-10/ride-flow/index.html?sesja=wazna&osoba=wraca" + ("&tryb=noc" if night else ""))
+    click(page, "Mam już konto", "Przejdź do Dzisiaj", "Rozpocznij jazdę", "Rozpocznij zapis", *more)
+
+def bridge_join(page):
+    page.goto(BASE + "e5-program-bridge/index.html")
+    click(page, "Organizator", "Sprawdź publikację", "Potwierdź publikację w próbce", "Zawodnik · COMPETE")
+    click(page, "Zobacz zasady programu", "Przejdź do zapisu")
+
+def conditions(page):
+    page.goto(BASE + "e5-10/r1-d/index.html?sesja=wazna")
+    click(page, "Mam już konto", "Przejdź do warunków")
+
+def activity_form(page):
+    page.goto(BASE + "e5-10/activity-flow/index.html?sesja=wazna&osoba=wraca")
+    click(page, "Mam już konto", "Przejdź do Dzisiaj")
+    page.get_by_role("button", name="Aktywności", exact=True).click()
+    click(page, "Dodaj aktywność", "Importuj plik FIT lub GPX")
+
+def registration(page):
+    page.goto(BASE + "e5-10/r1-b/index.html")
+    click(page, "Utwórz konto")
+
+SCREENS = {  # name -> (setup, profile)
+    "ops": (lambda p: p.goto(BASE + "e5-operations/index.html"), "ops"),
+    "bridge-organizer": (lambda p: p.goto(BASE + "e5-program-bridge/index.html"), "ops"),
+    "bridge-compete": (lambda p: p.goto(BASE + "e5-program-bridge/index.html?compete"), "ops"),
+    "bridge-join": (bridge_join, "ops"),
+    "r1": (lambda p: p.goto(BASE + "e5-10/r1/index.html"), "app"),
+    "registration": (registration, "app"),
+    "conditions": (conditions, "app"),
+    "ride": (lambda p: ride(p), "app"),
+    "ride-night": (lambda p: ride(p, True), "app"),
+    "intro": (lambda p: p.goto(BASE + "e5-10/index.html"), "intro"),
+}
+INTERACTIVE = "button, select, summary, input:not([type=checkbox]), label:has(input[type=checkbox])"
+JS_TARGETS = """(sel) => [...document.querySelectorAll(sel)].filter(e => {
+  const r = e.getBoundingClientRect(); const cs = getComputedStyle(e);
+  return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && !e.closest('.dash-nav, nav, #bodyArea, #foot, #status, aside, [hidden]');
+}).map(e => { const r = e.getBoundingClientRect(); const cs = getComputedStyle(e);
+  return {tag: e.tagName.toLowerCase(), text: (e.innerText || e.id || e.className || '').slice(0, 30), h: r.height, radius: cs.borderTopLeftRadius,
+          cls: e.className, inRide: !!e.closest('.ride-actions')} })"""
+JS_FOCUS = """() => { const e = document.activeElement; if (!e || e === document.body) return null; const cs = getComputedStyle(e);
+  if (!e.matches(':focus-visible') || e.closest('.dash-nav, nav, aside, #bodyArea')) return {skip: true};
+  const r = e.getBoundingClientRect(); const ring = parseFloat(cs.outlineOffset) + parseFloat(cs.outlineWidth);
+  const box = {l: r.left - ring, t: r.top - ring, r: r.right + ring, b: r.bottom + ring};
+  let clipped = null;
+  for (let p = e.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
+    const o = getComputedStyle(p); if (o.overflowX === 'visible' && o.overflowY === 'visible') continue;
+    const pr = p.getBoundingClientRect();
+    if (box.l < pr.left - .5 || box.r > pr.right + .5 || (o.overflowY !== 'visible' && o.overflowY !== 'auto' && (box.t < pr.top - .5 || box.b > pr.bottom + .5))) { clipped = p.className || p.tagName; break }
+  }
+  return {offset: cs.outlineOffset, style: cs.outlineStyle, width: cs.outlineWidth, color: cs.outlineColor, tag: e.tagName.toLowerCase(), text: (e.innerText || e.id || '').slice(0, 30), clipped} }"""
+
+failures = []
+def check(cond, msg):
+    if not cond: failures.append(msg)
+
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(executable_path=os.environ.get("CHROMIUM"), args=["--no-sandbox"])
+    for view, (width, height, zoom) in {"320": (320, 740, 100), "200%": (390, 844, 200), "1280": (1280, 800, 100)}.items():
+        for name, (setup, profile) in SCREENS.items():
+            if view == "1280" and profile == "app": continue
+            ctx = browser.new_context(viewport={"width": width, "height": height}, reduced_motion="reduce")
+            page = ctx.new_page(); setup(page); page.evaluate("document.fonts.ready")
+            if zoom != 100: page.evaluate("z => document.documentElement.style.fontSize = z + '%'", zoom)
+            if name == "intro":  # first-run intro: only the product part (#intro), not the tester panel
+                targets = page.evaluate(JS_TARGETS.replace("document.querySelectorAll(sel)", "document.querySelectorAll('#intro button, #intro label')"), INTERACTIVE)
+            else:
+                targets = page.evaluate(JS_TARGETS, INTERACTIVE)
+            check(targets, f"{name} {view}: no interactive elements found")
+            for t in targets:
+                where = f"{name} {view} {t['tag']} '{t['text']}'"
+                if t["cls"] != "cards" and not (name == "intro" and t["h"] < 48):
+                    check(t["h"] >= 47.9, f"D02 {where}: height {t['h']:.1f} < 48")
+                if view == "320" and profile == "ops" and t["tag"] == "button":
+                    check(t["radius"] in ("16px", "48px"), f"D03 {where}: radius {t['radius']}")
+            ctx.close()
+
+    # D03 radii: RIDE actions 16 px, OPERATIONS 16 px, personal primary 48 px, intro primary 48 px, athlete bridge 48 px
+    def radii(page, selector):
+        return page.evaluate("s => [...document.querySelectorAll(s)].filter(e => e.getBoundingClientRect().width && !e.closest('.dash-nav')).map(e => getComputedStyle(e).borderTopLeftRadius)", selector)
+    page = browser.new_page(viewport={"width": 390, "height": 844}, reduced_motion="reduce")
+    ride(page); check(set(radii(page, ".ride-actions button")) == {"16px"}, f"D03 RIDE actions: {radii(page, '.ride-actions button')}")
+    page.goto(BASE + "e5-operations/index.html"); check(set(radii(page, "button")) == {"16px"}, f"D03 OPERATIONS: {radii(page, 'button')}")
+    bridge_join(page); check(set(radii(page, ".athlete button")) == {"48px"}, f"D03 bridge athlete: {radii(page, '.athlete button')}")
+    page.goto(BASE + "e5-10/r1/index.html"); check(set(radii(page, ".primary, .secondary")) == {"48px"}, f"D03 R1: {radii(page, '.primary, .secondary')}")
+    page.goto(BASE + "e5-10/index.html"); check(set(radii(page, "#intro .primary")) == {"48px"}, f"D03 intro: {radii(page, '#intro .primary')}")
+    page.close()
+
+    # D05 checkbox: 1.4 rem, shared accent, clickable label
+    accent = None
+    for name, setup, box in (("conditions", conditions, "#accept-conditions"), ("bridge", bridge_join, "#join-check"), ("activity", activity_form, "#file-rights")):
+        page = browser.new_page(viewport={"width": 390, "height": 844}, reduced_motion="reduce")
+        try: setup(page)
+        except Exception as error: failures.append(f"D05 {name}: cannot reach the form ({str(error).splitlines()[0]})"); page.close(); continue
+        el = page.locator(box)
+        if not el.count(): failures.append(f"D05 {name}: checkbox {box} not found"); page.close(); continue
+        info = el.evaluate("e => { const cs = getComputedStyle(e), l = e.closest('label'); return {w: e.getBoundingClientRect().width, h: e.getBoundingClientRect().height, accent: cs.accentColor, cursor: l && getComputedStyle(l).cursor} }")
+        check(abs(info["w"] - 22.4) < .05 and abs(info["h"] - 22.4) < .05, f"D05 {name}: size {info['w']}x{info['h']}")
+        accent = accent or info["accent"]; check(info["accent"] == accent, f"D05 {name}: accent {info['accent']} != {accent}")
+        check(info["cursor"] == "pointer", f"D05 {name}: label cursor {info['cursor']}")
+        before = el.is_checked(); page.locator("label:has(" + box + ")").click(position={"x": 120, "y": 12}); check(el.is_checked() != before, f"D05 {name}: label click did not toggle")
+        page.close()
+    page = browser.new_page(viewport={"width": 390, "height": 844}, reduced_motion="reduce"); page.goto(BASE + "e5-10/index.html")
+    info = page.evaluate("() => [...document.querySelectorAll('input[type=checkbox]')].map(e => [e.getBoundingClientRect().width, getComputedStyle(e).accentColor])")
+    check(info and all(abs(w - 22.4) < .05 and a == accent for w, a in info), f"D05 intro/tester checkboxes: {info} accent {accent}")
+    page.close()
+
+    # D07 invalid field: 1 px border + 1 px inset ring, the field does not move or resize
+    page = browser.new_page(viewport={"width": 390, "height": 844}, reduced_motion="reduce"); registration(page)
+    field = page.locator("input").first; box0 = field.bounding_box()
+    click(page, "Sprawdź rejestrację")
+    check(field.get_attribute("aria-invalid") == "true", "D07: submit did not mark the first field invalid")
+    box1 = field.bounding_box(); cs = field.evaluate("e => { const s = getComputedStyle(e); return {w: s.borderTopWidth, shadow: s.boxShadow, color: s.borderTopColor, x: s.paddingLeft} }")
+    check(box0["x"] == box1["x"] and box0["y"] == box1["y"] and box0["width"] == box1["width"] and box0["height"] == box1["height"], f"D07: field moved or resized {box0} -> {box1}")
+    check(cs["w"] == "1px" and "inset" in cs["shadow"] and "0px 0px 0px 1px" in cs["shadow"], f"D07: edge {cs}")
+    field.focus(); page.keyboard.press("Shift+Tab"); page.keyboard.press("Tab")
+    ring = field.evaluate("e => { const s = getComputedStyle(e); return [s.outlineStyle, s.outlineWidth, s.outlineOffset] }")
+    check(ring == ["solid", "3px", "2px"], f"D07: focus ring on an invalid field {ring}")
+    page.close()
+
+    # D10 focus ring: offset 2 px, night colour, not clipped
+    NIGHT = "rgb(142, 197, 236)"
+    exceptions = {}
+    for name, (setup, profile) in SCREENS.items():
+        for width in (320, 390):
+            ctx = browser.new_context(viewport={"width": width, "height": 844}, reduced_motion="reduce")
+            page = ctx.new_page(); setup(page); page.evaluate("document.fonts.ready")
+            if name == "intro": page.locator("#intro button").first.focus(); page.keyboard.press("Shift+Tab"); page.keyboard.press("Tab")
+            seen = 0
+            for _ in range(14):
+                page.keyboard.press("Tab")
+                f = page.evaluate(JS_FOCUS)
+                if not f or f.get("skip"): continue
+                seen += 1
+                where = f"{name} {width} {f['tag']} '{f['text']}'"
+                check(f["style"] != "none" and f["offset"] == "2px", f"D10 {where}: outline {f['style']} offset {f['offset']}")
+                if name == "ride-night": check(f["color"] == NIGHT, f"D10 {where}: night ring colour {f['color']}")
+                if f["clipped"]: exceptions.setdefault(f["clipped"], set()).add(f"{name} {f['tag']} '{f['text']}'")
+            check(seen, f"D10 {name} {width}: no focusable element reached")
+            ctx.close()
+    for clipper, who in exceptions.items():
+        failures.append(f"D10 focus ring clipped by .{clipper}: {sorted(who)[:3]}")
+    browser.close()
+
+if failures:
+    print("FAIL")
+    for f in sorted(set(failures)): print("  ", f)
+    raise SystemExit(1)
+print("PASS D02 touch 48 px (320 px, 200 %, 1280 px), D03 radii, D05 checkbox, D07 invalid edge, D10 focus ring")
