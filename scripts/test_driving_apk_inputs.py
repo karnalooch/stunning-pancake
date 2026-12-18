@@ -25,15 +25,26 @@ AMBIGUOUS_HOSTS = [
 
 
 class NormalizeEndpointTests(unittest.TestCase):
-    def test_accepts_https_dns_origin_with_optional_port(self):
-        self.assertEqual(
-            dai.normalize_endpoint("x", "https://Box.tail1234.ts.net"),
-            "https://box.tail1234.ts.net",
-        )
-        self.assertEqual(
-            dai.normalize_endpoint("x", " https://a.example.com:8443/ "),
-            "https://a.example.com:8443",
-        )
+    def test_accepts_only_the_canonical_origin(self):
+        for good in ("https://box.tail1234.ts.net", "https://a.example.com:8443"):
+            self.assertEqual(dai.normalize_endpoint("x", good), good)
+
+    def test_rejects_every_non_canonical_form_without_revealing_it(self):
+        # A form that normalization would rewrite makes the exported value differ from the
+        # secret GitHub masks, so it could appear unmasked in the public log (B3).
+        for bad in (
+            "https://Box.tail1234.ts.net",
+            "https://box.tail1234.ts.net.",
+            "https://box.tail1234.ts.net.:8443",
+            "https://box.tail1234.ts.net/",
+            " https://a.example.com:8443/ ",
+            "https://a.example.com\n",
+            "https://A.EXAMPLE.COM",
+        ):
+            with self.subTest(bad=bad), self.assertRaises(dai.EndpointError) as ctx:
+                dai.normalize_endpoint("x", bad)
+            self.assertNotIn("example", str(ctx.exception).lower())
+            self.assertNotIn("tail1234", str(ctx.exception))
 
     def test_rejects_non_https_and_local_targets(self):
         bad = [
@@ -148,7 +159,10 @@ class MainTests(unittest.TestCase):
                 "ENDPOINT_API_ORIGIN": "https://api.example.com",
                 "ENDPOINT_TELEMETRY_ORIGIN": "http://localhost:8001",
             },
-            {"ENDPOINT_API_ORIGIN": "https://127.2", "ENDPOINT_TELEMETRY_ORIGIN": "https://t.example.com"},
+            {
+                "ENDPOINT_API_ORIGIN": "https://127.2",
+                "ENDPOINT_TELEMETRY_ORIGIN": "https://t.example.com",
+            },
             {
                 "ENDPOINT_API_ORIGIN": "https://a.example.com",
                 "ENDPOINT_TELEMETRY_ORIGIN": "https://%31%32%37.0.0.2",

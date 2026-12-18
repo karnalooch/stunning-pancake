@@ -8,12 +8,9 @@ import { authTokenStorage } from './authTokenStorage';
 import { AuthAppError, NetworkAppError, telemetryContext, toAppError } from './appError';
 import { firebaseCapture } from './FirebaseService';
 import { isMmkvFallbackActive } from './mmkvSupport';
+import { API_BASE_URL } from './apiBaseUrl';
 
-const BASE_URL = process.env.EXPO_PUBLIC_API_URL ?? '';
-
-/** Release-proof probe (scripts/driving_apk_bundle.py): binds the endpoint this client uses to its role (literal + inlined env
- * folds to one Hermes string). */
-export const API_ENDPOINT_ROLE_PROBE = '4velo-endpoint:api=' + process.env.EXPO_PUBLIC_API_URL;
+const BASE_URL = API_BASE_URL;
 
 if (!BASE_URL) {
   console.warn(

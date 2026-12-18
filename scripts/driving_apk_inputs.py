@@ -54,8 +54,8 @@ def check_host(label: str, host: str) -> None:
 
 
 def normalize_endpoint(label: str, raw: str | None) -> str:
-    value = (raw or "").strip()
-    if not value:
+    value = raw or ""
+    if not value.strip():
         raise EndpointError(f"{label} is empty")
     if len(value) > MAX_LENGTH or any(ch.isspace() or ord(ch) < 32 for ch in value):
         raise EndpointError(f"{label} contains whitespace/control characters or is too long")
@@ -78,7 +78,17 @@ def normalize_endpoint(label: str, raw: str | None) -> str:
     check_host(label, host)
     if port is not None and not 1 <= port <= 65535:
         raise EndpointError(f"{label} has an invalid port")
-    return f"https://{host}" + (f":{port}" if port is not None else "")
+    canonical = f"https://{host}" + (f":{port}" if port is not None else "")
+    # Only the exact canonical origin is accepted. Anything that normalization would rewrite
+    # (trailing dot or slash, upper case, default port, ...) makes the value that is
+    # written to GITHUB_ENV differ from the secret that GitHub and the mask step know,
+    # which could print an unmasked address in the public log.
+    if value != canonical:
+        raise EndpointError(
+            f"{label} must be exactly https://<lowercase-dns-name>[:port] "
+            "(no trailing dot or slash, no upper case)"
+        )
+    return canonical
 
 
 def resolve(label: str, raw: str | None) -> str:

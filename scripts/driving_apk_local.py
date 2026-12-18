@@ -10,8 +10,15 @@ runs on the owner's server, outside the repository's CI:
               has the local certificate and NOT the debug one
 
 Private keys are created with mode 0600 in a 0700 directory, are never printed and never
-belong in the repository. Requires: openssl, and for `sign` also zipalign + apksigner
-(`sudo apt install apksigner zipalign`).
+belong in the repository (--keys and --out inside the repository are refused). Requires
+openssl; `sign` also needs Android build-tools exactly 36.0.0 (the version Gradle uses;
+apksigner 37 prints a different layout) under $ANDROID_HOME/build-tools/36.0.0.
+
+  check-endpoints  BEFORE setting/changing the GitHub secrets: verify that the backend and
+                   telemetry addresses are canonical and answer as the right service
+                   (reads DRIVING_APK_API_URL / DRIVING_APK_TELEMETRY_URL from the
+                   environment; prints no address). No check inside the build can detect
+                   two swapped secrets, so this is the only guard against that mistake.
 """
 
 from __future__ import annotations
@@ -27,8 +34,16 @@ import tempfile
 import zipfile
 from pathlib import Path
 
-from driving_apk_verify import EXPECTED_SIGNER_SHA256, normalize_fingerprint
+from driving_apk_inputs import EndpointError, normalize_endpoint
+from driving_apk_verify import (
+    BUILD_TOOLS_VERSION,
+    EXPECTED_SIGNER_SHA256,
+    find_build_tools,
+    normalize_fingerprint,
+    parse_apksigner_sha256,
+)
 
+REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_KEYS = Path.home() / ".4velo-driving-apk-keys"
 SIGNATURE_ENTRY = re.compile(r"^META-INF/[^/]+\.(RSA|DSA|EC|SF|MF)$", re.IGNORECASE)
 SHA256_HEX = re.compile(r"^[0-9a-fA-F]{64}$")
@@ -47,6 +62,26 @@ def need(tool: str) -> str:
     if not path:
         raise LocalError(f"required tool not found: {tool}")
     return path
+
+
+def build_tool(name: str) -> str:
+    """Executable from the pinned build-tools directory (never PATH, never another version)."""
+    try:
+        directory = find_build_tools(os.environ.get("ANDROID_HOME"))
+    except ValueError as exc:
+        raise LocalError(str(exc)) from exc
+    for ext in ("", ".exe", ".bat"):
+        candidate = directory / f"{name}{ext}"
+        if candidate.is_file():
+            return str(candidate)
+    raise LocalError(f"{name} missing in build-tools {BUILD_TOOLS_VERSION}")
+
+
+def refuse_inside_repo(path: Path, what: str) -> Path:
+    resolved = path.expanduser().resolve()
+    if resolved == REPO_ROOT or REPO_ROOT in resolved.parents:
+        raise LocalError(f"{what} must be outside the repository (keys/APKs are never committed)")
+    return resolved
 
 
 def sha256_file(path: Path) -> str:
@@ -69,6 +104,7 @@ def cert_fingerprint(cert_pem: Path) -> str:
 
 
 def init_keys(keys: Path) -> None:
+    keys = refuse_inside_repo(keys, "--keys")
     openssl = need("openssl")
     if keys.exists() and any(keys.iterdir()):
         raise LocalError("key directory is not empty; refusing to overwrite")
@@ -124,10 +160,12 @@ def strip_signatures(src: Path, dst: Path) -> list[str]:
 
 def parse_signer(verify_output: str) -> dict[str, str]:
     info: dict[str, str] = {}
+    try:
+        info["sha256"] = parse_apksigner_sha256(verify_output)
+    except ValueError:
+        return {}
     for line in verify_output.splitlines():
-        if line.startswith("Signer #1 certificate SHA-256 digest:"):
-            info["sha256"] = normalize_fingerprint(line.split(":", 1)[1])
-        elif line.startswith("Signer #1 certificate DN:"):
+        if line.startswith("Signer #1 certificate DN:"):
             info["dn"] = line.split(":", 1)[1].strip()
         elif re.match(r"Verified using v[23]\b.*: true", line):
             info["v2v3"] = "true"
@@ -155,7 +193,9 @@ def check_final_signer(info: dict[str, str], expected_sha256: str) -> list[str]:
 def sign(encrypted: Path, expected_sha256: str, out_dir: Path, keys: Path) -> Path:
     if not SHA256_HEX.match(expected_sha256):
         raise LocalError("expected SHA-256 must be 64 hex characters (from the run summary)")
-    zipalign, apksigner, openssl = need("zipalign"), need("apksigner"), need("openssl")
+    out_dir = refuse_inside_repo(out_dir, "--out")
+    keys = refuse_inside_repo(keys, "--keys")
+    zipalign, apksigner, openssl = build_tool("zipalign"), build_tool("apksigner"), need("openssl")
     signing_fp = cert_fingerprint(keys / "signing-cert.pem")
     out_dir.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="4velo-apk-") as tmp_name:
@@ -186,7 +226,10 @@ def sign(encrypted: Path, expected_sha256: str, out_dir: Path, keys: Path) -> Pa
             [apksigner, "sign", "--key", str(pk8), "--cert", str(keys / "signing-cert.pem"),
              "--out", str(final), str(aligned)]
         )  # fmt: skip
+        # apksigner leaves <out>.idsig next to the APK; never keep it (also after a failure).
+        Path(f"{final}.idsig").unlink(missing_ok=True)
         if signed.returncode != 0:
+            final.unlink(missing_ok=True)
             raise LocalError("apksigner sign failed")
         verify = run([apksigner, "verify", "--print-certs", "-v", str(final)])
         errors = check_final_signer(
@@ -202,19 +245,68 @@ def sign(encrypted: Path, expected_sha256: str, out_dir: Path, keys: Path) -> Pa
     return final
 
 
+def fetch_text(url: str) -> tuple[int, str]:
+    import urllib.error
+    import urllib.request
+
+    try:
+        with urllib.request.urlopen(url, timeout=10) as response:  # noqa: S310 - https only
+            return response.status, response.read(4096).decode("utf-8", "replace")
+    except urllib.error.HTTPError as exc:
+        return exc.code, ""
+    except (urllib.error.URLError, OSError):
+        return 0, ""
+
+
+def check_endpoints(api_raw: str | None, telemetry_raw: str | None, fetch=fetch_text) -> list[str]:
+    """Role check of the two addresses that will become the GitHub secrets (no values printed)."""
+    errors: list[str] = []
+    try:
+        api = normalize_endpoint("backend address", api_raw)
+        telemetry = normalize_endpoint("telemetry address", telemetry_raw)
+    except EndpointError as exc:
+        return [str(exc)]
+    if api == telemetry:
+        return ["backend and telemetry addresses are identical"]
+    status, body = fetch(f"{api}/health/")
+    if status != 200 or body.strip() != "OK":
+        errors.append("backend address does not answer /health/ like the backend")
+    status, _ = fetch(f"{telemetry}/api/telemetry/health")
+    if status != 200:
+        errors.append("telemetry address does not answer /api/telemetry/health")
+    status, _ = fetch(f"{api}/api/telemetry/health")
+    if status == 200:
+        errors.append("backend address also serves telemetry health: addresses may be swapped")
+    status, body = fetch(f"{telemetry}/health/")
+    if status == 200 and body.strip() == "OK":
+        errors.append("telemetry address answers like the backend: addresses may be swapped")
+    return errors
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--keys", type=Path, default=DEFAULT_KEYS)
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("init-keys")
+    sub.add_parser("check-endpoints")
     sp = sub.add_parser("sign")
     sp.add_argument("encrypted", type=Path, help="the .apk.cms artifact from GitHub")
     sp.add_argument("--sha256", required=True, help="APK SHA-256 from the run summary")
-    sp.add_argument("--out", type=Path, default=Path.cwd())
+    sp.add_argument("--out", type=Path, default=Path.home() / "4velo-apk-out")
     args = parser.parse_args(argv)
     try:
         if args.command == "init-keys":
             init_keys(args.keys)
+        elif args.command == "check-endpoints":
+            errors = check_endpoints(
+                os.environ.get("DRIVING_APK_API_URL"), os.environ.get("DRIVING_APK_TELEMETRY_URL")
+            )
+            for error in errors:
+                print(f"ERROR: {error}", file=sys.stderr)
+            print(
+                f"check-endpoints: {'FAIL' if errors else 'PASS (roles verified, values not printed)'}"
+            )
+            return 1 if errors else 0
         else:
             sign(args.encrypted, args.sha256, args.out, args.keys)
     except LocalError as exc:

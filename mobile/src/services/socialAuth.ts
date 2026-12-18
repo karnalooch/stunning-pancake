@@ -1,7 +1,8 @@
 import * as Linking from 'expo-linking';
 import { API_PATHS_FULL } from '@4velo/api-client';
+import { API_BASE_URL } from './apiBaseUrl';
 
-const BASE_URL = process.env.EXPO_PUBLIC_API_URL ?? '';
+const BASE_URL = API_BASE_URL;
 
 if (!BASE_URL) {
   console.warn(

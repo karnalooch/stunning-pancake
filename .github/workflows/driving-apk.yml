@@ -48,10 +48,26 @@ jobs:
         with:
           ref: ${{ github.sha }}
 
+      - name: Require the main branch (this workflow builds only reviewed code)
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::run this workflow from main only" >&2
+            exit 1
+          fi
+
       - name: Assert exact source checkout
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+
+      - name: Require the pinned Android build-tools 36.0.0 (fail before the long build)
+        run: |
+          set -euo pipefail
+          BT="$(python scripts/driving_apk_verify.py build-tools | head -n 1)"
+          echo "ANDROID_BUILD_TOOLS=$BT" >> "$GITHUB_ENV"
+
+      - name: Check that every client reads its endpoint from the shared module
+        run: python scripts/driving_apk_sources.py
 
       - name: Mask host forms of the endpoint secrets (GitHub masks the exact secret itself)
         env:
@@ -64,11 +80,13 @@ jobs:
             [ -n "$value" ] || continue
             host="${value#https://}"
             host="${host%/}"
+            echo "::add-mask::${value}"
             echo "::add-mask::${host}"
             echo "::add-mask::${host,,}"
             bare="${host%%:*}"
             echo "::add-mask::${bare}"
             echo "::add-mask::${bare,,}"
+            echo "::add-mask::${bare%.}"
           done
 
       - name: Validate endpoint secrets before any build (https, DNS name, unambiguous, non-local)
@@ -100,7 +118,7 @@ jobs:
 
       - name: Driving APK contract tests
         working-directory: scripts
-        run: python -m unittest test_driving_apk_inputs.py test_driving_apk_verify.py test_driving_apk_bundle.py test_driving_apk_local.py -v
+        run: python -m unittest test_driving_apk_inputs.py test_driving_apk_verify.py test_driving_apk_bundle.py test_driving_apk_local.py test_driving_apk_sources.py test_driving_apk_workflow.py -v
 
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
@@ -144,8 +162,9 @@ jobs:
           python scripts/driving_apk_verify.py manifest \
             mobile/android/app/src/main/AndroidManifest.xml \
             mobile/android/app/build.gradle
-          FP="$(keytool -list -v -keystore mobile/android/app/debug.keystore -storepass android -alias androiddebugkey | sed -n 's/^ *SHA256: *//p')"
-          python scripts/driving_apk_verify.py signer "$FP"
+          keytool -list -v -keystore mobile/android/app/debug.keystore \
+            -storepass android -alias androiddebugkey > "$RUNNER_TEMP/keytool.txt"
+          python scripts/driving_apk_verify.py keytool-signer "$RUNNER_TEMP/keytool.txt"
 
       - name: Harden Gradle release memory
         working-directory: mobile/android
@@ -163,11 +182,12 @@ jobs:
           set -euo pipefail
           APK="mobile/android/app/build/outputs/apk/release/app-release.apk"
           test -f "$APK"
-          BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          BT="$ANDROID_BUILD_TOOLS"
 
-          CERT="$("$BT/apksigner" verify --print-certs "$APK" | sed -n 's/^Signer #1 certificate SHA-256 digest: *//p')"
-          python scripts/driving_apk_verify.py signer "$CERT"
-          echo "DEBUG_SIGNER_SHA256=$CERT" >> "$GITHUB_ENV"
+          "$BT/apksigner" verify --print-certs "$APK" > "$RUNNER_TEMP/apksigner.txt"
+          python scripts/driving_apk_verify.py apksigner-signer "$RUNNER_TEMP/apksigner.txt"
+          # The parsed signer equals the pinned public debug key (checked just above).
+          python -c 'import sys; sys.path.insert(0, "scripts"); from driving_apk_verify import EXPECTED_SIGNER_SHA256 as e; print("DEBUG_SIGNER_SHA256=" + e)' >> "$GITHUB_ENV"
 
           "$BT/aapt2" dump xmltree --file AndroidManifest.xml "$APK" > "$RUNNER_TEMP/apk-manifest.txt"
           python scripts/driving_apk_verify.py apk-manifest "$RUNNER_TEMP/apk-manifest.txt"

@@ -19,6 +19,12 @@ from driving_apk_inputs import EndpointError, normalize_endpoint
 # update the previous install in place.
 EXPECTED_SIGNER_SHA256 = "FAC61745DC0903786FB9EDE62A962B399F7348F0BB6F899B8332667591033B9C"
 
+# Android build-tools pinned for the whole pipeline (Gradle uses the same version). apksigner
+# 37 prints a different `verify --print-certs` layout, so the parser below accepts only the
+# 36 layout and fails closed on anything else.
+BUILD_TOOLS_VERSION = "36.0.0"
+BUILD_TOOLS_BINARIES = ("apksigner", "aapt2", "zipalign")
+
 FORBIDDEN_EXTRA_PREFIXES = ("EXPO_PUBLIC_E2E_",)
 
 
@@ -87,6 +93,50 @@ def normalize_fingerprint(value: str) -> str:
     return re.sub(r"[^0-9A-Fa-f]", "", value).upper()
 
 
+_KEYTOOL_SHA256 = re.compile(
+    r"^[ \t]*SHA256:[ \t]*([0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){31})[ \t]*$", re.M
+)
+_APKSIGNER_SHA256 = re.compile(
+    r"^Signer #(\d+) certificate SHA-256 digest:[ \t]*([0-9A-Fa-f]{64})[ \t]*$", re.M
+)
+
+
+def parse_keytool_sha256(text: str) -> str:
+    """Fingerprint of `keytool -list -v` output (lines are tab/space indented, CRLF on Windows)."""
+    found = _KEYTOOL_SHA256.findall(text.replace("\r\n", "\n"))
+    if len(found) != 1:
+        raise ValueError("keytool output has no single SHA256 fingerprint line")
+    return normalize_fingerprint(found[0])
+
+
+def parse_apksigner_sha256(text: str) -> str:
+    """Single signer digest from build-tools 36 `apksigner verify --print-certs` output."""
+    found = _APKSIGNER_SHA256.findall(text.replace("\r\n", "\n"))
+    if len(found) != 1 or found[0][0] != "1":
+        raise ValueError(
+            f"apksigner output is not the build-tools {BUILD_TOOLS_VERSION} single-signer layout"
+        )
+    return normalize_fingerprint(found[0][1])
+
+
+def find_build_tools(android_home: str | None) -> Path:
+    """Pinned build-tools directory with every required binary, or raise (before any build)."""
+    if not android_home:
+        raise ValueError("ANDROID_HOME is not set")
+    directory = Path(android_home) / "build-tools" / BUILD_TOOLS_VERSION
+    missing = [
+        name
+        for name in BUILD_TOOLS_BINARIES
+        if not any((directory / f"{name}{ext}").is_file() for ext in ("", ".exe", ".bat"))
+    ]
+    if missing:
+        raise ValueError(
+            f"Android build-tools {BUILD_TOOLS_VERSION} not complete on this machine "
+            f"(missing: {', '.join(missing)})"
+        )
+    return directory
+
+
 def check_signer(fingerprint: str) -> list[str]:
     if normalize_fingerprint(fingerprint) != EXPECTED_SIGNER_SHA256:
         return ["APK signer SHA-256 differs from the stable Expo template debug key"]
@@ -108,8 +158,24 @@ def main(argv: list[str]) -> int:
         errors = check_apk_manifest_dump(Path(argv[2]).read_text(encoding="utf-8"))
     elif cmd == "signer":
         errors = check_signer(argv[2])
+    elif cmd in ("keytool-signer", "apksigner-signer"):
+        parse = parse_keytool_sha256 if cmd == "keytool-signer" else parse_apksigner_sha256
+        try:
+            errors = check_signer(parse(Path(argv[2]).read_text(encoding="utf-8")))
+        except ValueError as exc:
+            errors = [str(exc)]
+    elif cmd == "build-tools":
+        try:
+            print(find_build_tools(os.environ.get("ANDROID_HOME")))
+        except ValueError as exc:
+            errors = [str(exc)]
+        else:
+            return 0
     else:
-        print("usage: driving_apk_verify.py expo|manifest|apk-manifest|signer ...", file=sys.stderr)
+        print(
+            "usage: driving_apk_verify.py expo|manifest|apk-manifest|signer|keytool-signer|apksigner-signer|build-tools ...",
+            file=sys.stderr,
+        )
         return 2
     for error in errors:
         print(f"::error::{error}", file=sys.stderr)

@@ -19,7 +19,7 @@ Ręczny workflow GitHub Actions `.github/workflows/driving-apk.yml` buduje **rel
 
 | Sekret | Zawartość | Reguła (sprawdzana przed budowaniem; brak sekretu przerywa run) |
 |---|---|---|
-| `DRIVING_APK_API_URL` | origin backendu, np. `https://<host>.<tailnet>.ts.net` | `https`, jednoznaczna ASCII nazwa DNS; bez IP w dowolnym zapisie (`127.2`, `2130706433`, `0x7f.1`), bez `%`-escape, bez nie-ASCII/punycode, bez `localhost` / `.local` / `.internal` / `.lan` / `.home`, bez poświadczeń, ścieżki, query |
+| `DRIVING_APK_API_URL` | origin backendu, np. `https://<host>.<tailnet>.ts.net` | dokładnie postać kanoniczna `https://<nazwa-małymi>[:port]` (bez kropki na końcu i ukośnika, bez wielkich liter, spacji i nowej linii: wszystko, co walidator by przepisał, jest odrzucane); `https`, jednoznaczna ASCII nazwa DNS; bez IP w dowolnym zapisie (`127.2`, `2130706433`, `0x7f.1`), bez `%`-escape, bez nie-ASCII/punycode, bez `localhost` / `.local` / `.internal` / `.lan` / `.home`, bez poświadczeń, ścieżki, query |
 | `DRIVING_APK_TELEMETRY_URL` | origin telemetrii, np. `https://<host>.<tailnet>.ts.net:8443` | te same reguły. Telemetria jest wymagana: punkty i finalizacja przejazdu idą przez nią |
 | `DRIVING_APK_ENCRYPTION_CERT` | **publiczny** certyfikat (PEM) klucza transportowego | RSA >= 3072, nieprzeterminowany; klucz prywatny jest odrzucany |
 
@@ -28,18 +28,28 @@ Komunikaty błędów nigdy nie ujawniają adresu. Te same reguły niejednoznaczn
 Klucze generuj **na serwerze testowym (4velo-home), nigdy w GitHubie**:
 
 ```bash
-sudo apt install -y apksigner zipalign openssl
+sudo apt install -y openssl
+# Android build-tools DOKŁADNIE 36.0.0 (wersja używana przez Gradle; apksigner 37 ma inny układ wyjścia)
+sdkmanager "build-tools;36.0.0" && export ANDROID_HOME="$HOME/Android/Sdk"
 python3 scripts/driving_apk_local.py init-keys
 ```
 
-Tworzy to `~/.4velo-driving-apk-keys/` (tryb 700) z parą transportową (`decrypt-key`) i parą podpisu właściciela (`signing-key`); wypisuje tylko odciski. Wklej `decrypt-key/cert.pem` (publiczny) do sekretu `DRIVING_APK_ENCRYPTION_CERT`. Klucze prywatne nie opuszczają serwera.
+Tworzy to `~/.4velo-driving-apk-keys/` (tryb 700) z parą transportową (`decrypt-key`) i parą podpisu właściciela (`signing-key`); wypisuje tylko odciski. `--keys` i `--out` wewnątrz repozytorium są odrzucane.
+
+**Przed ustawieniem lub zmianą sekretów** sprawdź na serwerze, że adresy nie są zamienione (żadna kontrola w buildzie nie wykryje zamiany wartości dwóch sekretów, bo oczekiwanie buildu pochodzi z tych samych sekretów):
+
+```bash
+DRIVING_APK_API_URL=... DRIVING_APK_TELEMETRY_URL=... python3 scripts/driving_apk_local.py check-endpoints
+```
+
+Sprawdza, że adres backendu odpowiada na `/health/` jak backend, a adres telemetrii na `/api/telemetry/health`; nie wypisuje adresów (wymaga włączonego Serve). Wklej `decrypt-cert.pem` (publiczny certyfikat; **nigdy** `decrypt-key.pem`) do sekretu `DRIVING_APK_ENCRYPTION_CERT`. Klucze prywatne nie opuszczają serwera.
 
 ## Uruchomienie
 
-GitHub -> Actions -> *Driving APK (Adam test only, encrypted)* -> Run workflow (gałąź `main`). Build:
+GitHub -> Actions -> *Driving APK (Adam test only, encrypted)* -> Run workflow. Workflow działa **tylko z `main`** (inaczej kończy się błędem w pierwszym kroku) i wymaga Android build-tools 36.0.0 na runnerze (sprawdzane przed startem budowania). Build:
 
 1. waliduje trzy sekrety przed instalacją czegokolwiek;
-2. sprawdza wygenerowany projekt i **zbudowany APK**: scalony manifest bez cleartext / `networkSecurityConfig`; pakiet Hermes faktycznie kieruje adres backendu do klienta API, a adres telemetrii do klienta telemetrii (zamiana przerywa build; sondy `API_ENDPOINT_ROLE_PROBE` / `TELEMETRY_ENDPOINT_ROLE_PROBE` w `mobile/src`);
+2. sprawdza wygenerowany projekt i **zbudowany APK**: scalony manifest bez cleartext / `networkSecurityConfig`; pakiet Hermes faktycznie kieruje adres backendu do klienta API, a adres telemetrii do klienta telemetrii (niezgodność przerywa build. Każdy klient czyta adres z jednej wspólnej wartości (`apiBaseUrl.ts`, `gpsTelemetryUrl.ts`; wymusza to `scripts/driving_apk_sources.py`), którą opisują sondy `API_ENDPOINT_ROLE_PROBE` / `TELEMETRY_ENDPOINT_ROLE_PROBE`. Zamiany **wartości dwóch sekretów** nie wykryje żadna kontrola w buildzie; użyj `check-endpoints` powyżej);
 3. szyfruje APK przez `openssl cms` do publicznego certyfikatu. Jawny APK nigdy nie jest artefaktem (krok kończy się błędem, gdy taki istnieje).
 
 Wynik: artefakt `4velo-ADAM-TEST-ONLY-ENCRYPTED-<pełny SHA>` (3 dni): `*.apk.cms`, `SHA256SUMS`, `manifest.json` (bez adresów). Podsumowanie runu pokazuje **SHA-256 jawnego APK**.
@@ -52,7 +62,7 @@ Pobierz artefakt na serwer i uruchom:
 python3 scripts/driving_apk_local.py sign 4velo-ADAM-TEST-ONLY-<sha12>.apk.cms --sha256 <SHA-256 jawnego APK z podsumowania runu> --out ~/apk-out
 ```
 
-Skrypt deszyfruje, porównuje SHA-256 z podsumowaniem runu, usuwa podpis pośredni, robi `zipalign`, podpisuje kluczem właściciela (nigdy w GitHubie) i sprawdza, że wynik jest podpisany nim, a **nie** kluczem debug (v2/v3 zweryfikowane). Wynik: `4velo-ADAM-<sha12>.apk`. Na telefon przenieś go samodzielnie (np. przez tailnet).
+Skrypt deszyfruje, porównuje SHA-256 z podsumowaniem runu, usuwa podpis pośredni, robi `zipalign`, podpisuje kluczem właściciela (nigdy w GitHubie) i sprawdza, że wynik jest podpisany nim, a **nie** kluczem debug (v2/v3 zweryfikowane). Pozostały plik `.idsig` jest usuwany. Wynik: `4velo-ADAM-<sha12>.apk`. Na telefon przenieś go samodzielnie (np. przez tailnet).
 
 Autentyczność opiera się na SHA-256 z publicznego podsumowania runu i zaufaniu do Actions repozytorium; sam artefakt jest czytelny tylko z kluczem prywatnym serwera.
 

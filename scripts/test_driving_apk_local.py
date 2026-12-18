@@ -62,6 +62,56 @@ class ApkHandlingTests(unittest.TestCase):
             local.sign(Path("x.cms"), "not-a-hash", Path("."), Path("."))
 
 
+class PinnedToolsAndPathsTests(unittest.TestCase):
+    def test_apksigner_37_layout_is_not_silently_accepted(self):
+        fixture = Path(__file__).parent / "fixtures" / "driving_apk" / "apksigner37_print_certs.txt"
+        self.assertEqual(local.parse_signer(fixture.read_text(encoding="utf-8")), {})
+        self.assertTrue(local.check_final_signer({}, LOCAL_FP))
+
+    def test_missing_pinned_build_tools_fail_before_any_work(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            old = os.environ.get("ANDROID_HOME")
+            os.environ["ANDROID_HOME"] = tmp
+            try:
+                with self.assertRaises(local.LocalError):
+                    local.build_tool("apksigner")
+            finally:
+                if old is None:
+                    os.environ.pop("ANDROID_HOME")
+                else:
+                    os.environ["ANDROID_HOME"] = old
+
+    def test_keys_and_output_inside_the_repository_are_refused(self):
+        for inside in (local.REPO_ROOT, local.REPO_ROOT / "scripts" / "x", Path(__file__).parent):
+            with self.assertRaises(local.LocalError):
+                local.refuse_inside_repo(inside, "--out")
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(local.refuse_inside_repo(Path(tmp), "--out"), Path(tmp).resolve())
+        with self.assertRaises(local.LocalError):
+            local.init_keys(local.REPO_ROOT / "keys-test")
+        self.assertFalse((local.REPO_ROOT / "keys-test").exists())
+
+    def test_check_endpoints_detects_missing_swapped_and_noncanonical(self):
+        api, tel = "https://api.example.com", "https://tel.example.com:8443"
+
+        def good(url):
+            if url == f"{api}/health/":
+                return 200, "OK"
+            if url == f"{tel}/api/telemetry/health":
+                return 200, "{}"
+            return 404, ""
+
+        self.assertEqual(local.check_endpoints(api, tel, good), [])
+        # swapped values: the telemetry host does not answer /health/ as telemetry etc.
+        self.assertTrue(local.check_endpoints(tel, api, good))
+        self.assertTrue(local.check_endpoints(api, api, good))
+        self.assertTrue(local.check_endpoints(api + "/", tel, good))
+        self.assertTrue(local.check_endpoints(None, tel, good))
+        self.assertTrue(local.check_endpoints(api, tel, lambda url: (0, "")))
+        for message in local.check_endpoints(tel, api, good):
+            self.assertNotIn("example", message)
+
+
 @unittest.skipUnless(HAVE_OPENSSL, "openssl not installed")
 class CryptoRoundTripTests(unittest.TestCase):
     def test_workflow_encryption_decrypts_locally_and_hash_mismatch_is_refused(self):

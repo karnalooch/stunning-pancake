@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import os
 import re
+import shutil
+import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -145,12 +149,40 @@ class DrivingApkWorkflowTests(unittest.TestCase):
         self.assertNotIn("echo $EXPO_PUBLIC_API_URL", raw)
         self.assertNotIn("EXPO_PUBLIC_API_URL: ${{", raw)
 
-    def test_signing_identity_is_verified_before_and_after_the_build(self):
+    def test_signing_identity_is_read_by_tested_parsers_not_inline_sed(self):
         raw = text()
-        self.assertEqual(raw.count("driving_apk_verify.py signer"), 2)
-        self.assertIn('apksigner" verify', raw)
+        self.assertEqual(raw.count("driving_apk_verify.py keytool-signer"), 1)
+        self.assertEqual(raw.count("driving_apk_verify.py apksigner-signer"), 1)
+        self.assertNotIn("sed -n 's/^ *SHA256", raw)  # B1: keytool indents with a TAB
+        self.assertNotIn("Signer #1 certificate", raw)  # B2: parsed by driving_apk_verify.py
         self.assertLess(raw.index("keytool -list"), raw.index("assembleRelease --no-daemon"))
-        self.assertLess(raw.index("assembleRelease --no-daemon"), raw.index('apksigner" verify'))
+        self.assertLess(
+            raw.index("driving_apk_verify.py keytool-signer"),
+            raw.index("assembleRelease --no-daemon"),
+        )
+        self.assertLess(
+            raw.index("assembleRelease --no-daemon"),
+            raw.index("driving_apk_verify.py apksigner-signer"),
+        )
+
+    def test_build_tools_are_pinned_and_checked_before_any_expensive_step(self):
+        raw = text()
+        self.assertNotIn("sort -V | tail", raw)  # never "newest build-tools"
+        pin = step_index("Require the pinned Android build-tools 36.0.0")
+        self.assertLess(pin, step_index("Frozen workspace install"))
+        self.assertLess(pin, step_index("Compile Android release APK"))
+        self.assertIn(
+            "driving_apk_verify.py build-tools", doc()["jobs"]["driving-apk"]["steps"][pin]["run"]
+        )
+        self.assertIn('BT="$ANDROID_BUILD_TOOLS"', raw)
+
+    def test_runs_only_from_main_and_checks_client_wiring_early(self):
+        first = step_index("Require the main branch")
+        self.assertLess(first, step_index("Validate endpoint secrets"))
+        self.assertIn("refs/heads/main", doc()["jobs"]["driving-apk"]["steps"][first]["run"])
+        self.assertLess(
+            step_index("every client reads its endpoint"), step_index("Frozen workspace install")
+        )
 
     def test_artifact_is_exact_sha_short_lived_checksummed_and_clearly_named(self):
         raw = text()
@@ -188,6 +220,110 @@ class DrivingApkWorkflowTests(unittest.TestCase):
         self.assertNotIn("eas build", raw)
         self.assertNotIn("expo-github-action", raw)
         self.assertNotIn("EXPO_TOKEN", raw)
+
+
+def step_run(name_fragment: str) -> str:
+    return doc()["jobs"]["driving-apk"]["steps"][step_index(name_fragment)]["run"]
+
+
+def find_bash() -> str | None:
+    """A POSIX bash (not the WSL launcher in System32 that Windows puts on PATH)."""
+    found = shutil.which("bash")
+    if found and "system32" not in found.lower():
+        return found
+    for candidate in (
+        r"C:\Program Files\Git\bin\bash.exe",
+        r"C:\Program Files\Git\usr\bin\bash.exe",
+    ):
+        if Path(candidate).is_file():
+            return candidate
+    return None
+
+
+BASH = find_bash()
+
+
+@unittest.skipUnless(BASH, "bash not available")
+class LiteralShellStepTests(unittest.TestCase):
+    """Run the workflow's own mask + validate steps, not a copy of them (B3)."""
+
+    SCRIPTS = Path(__file__).resolve().parent
+
+    def run_steps(self, api: str, tel: str):
+        with tempfile.TemporaryDirectory() as tmp:
+            env_file = Path(tmp) / "github_env"
+            env_file.write_text("")
+            env = {
+                **os.environ,
+                "ENDPOINT_API_ORIGIN": api,
+                "ENDPOINT_TELEMETRY_ORIGIN": tel,
+                "GITHUB_ENV": str(env_file),
+                "PYTHONDONTWRITEBYTECODE": "1",
+            }
+            mask = subprocess.run(
+                [BASH, "-c", step_run("Mask host forms")],
+                capture_output=True, text=True, env=env, cwd=ROOT,
+            )  # fmt: skip
+            validate = subprocess.run(
+                [BASH, "-c", step_run("Validate endpoint secrets")],
+                capture_output=True, text=True, env=env, cwd=ROOT,
+            )  # fmt: skip
+            written = env_file.read_text()
+        masks = {
+            line.split("::add-mask::", 1)[1]
+            for line in mask.stdout.splitlines()
+            if "::add-mask::" in line
+        }
+        return mask, validate, masks, written
+
+    def test_written_values_are_always_among_the_masked_values(self):
+        api, tel = "https://box.tail12.ts.net", "https://box.tail12.ts.net:8443"
+        mask, validate, masks, written = self.run_steps(api, tel)
+        self.assertEqual(mask.returncode, 0)
+        self.assertEqual(validate.returncode, 0, validate.stderr)
+        values = dict(line.split("=", 1) for line in written.splitlines())
+        self.assertEqual(values["EXPO_PUBLIC_API_URL"], api)
+        self.assertEqual(values["EXPO_PUBLIC_TELEMETRY_URL"], tel)
+        for value in values.values():
+            self.assertIn(value, masks)
+        for host in ("box.tail12.ts.net", "box.tail12.ts.net:8443"):
+            self.assertIn(host, masks)
+        self.assertNotIn("box.tail12", validate.stdout + validate.stderr)
+
+    def test_trailing_dot_secret_is_rejected_and_nothing_is_written(self):
+        for api in ("https://box.tail12.ts.net.", "https://box.tail12.ts.net.:8443"):
+            mask, validate, masks, written = self.run_steps(api, "https://t.tail12.ts.net:8443")
+            self.assertNotEqual(validate.returncode, 0)
+            self.assertEqual(written, "")
+            self.assertNotIn("tail12", validate.stdout + validate.stderr)
+            self.assertIn("box.tail12.ts.net", masks)  # the dotted form is still masked
+
+    def run_build_tools_step(self, versions: tuple[str, ...]):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp) / "sdk"
+            for version in versions:
+                directory = home / "build-tools" / version
+                directory.mkdir(parents=True)
+                for name in ("apksigner", "aapt2", "zipalign"):
+                    (directory / name).write_text("")
+            env_file = Path(tmp) / "github_env"
+            env_file.write_text("")
+            env = {**os.environ, "ANDROID_HOME": str(home), "GITHUB_ENV": str(env_file)}
+            result = subprocess.run(
+                [BASH, "-c", step_run("Require the pinned Android build-tools")],
+                capture_output=True, text=True, env=env, cwd=ROOT,
+            )  # fmt: skip
+            return result, env_file.read_text()
+
+    def test_missing_pinned_build_tools_fail_the_literal_step(self):
+        result, written = self.run_build_tools_step(("37.0.0", "35.0.0"))  # newer is not enough
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(written, "")
+        result, written = self.run_build_tools_step(("37.0.0", "36.0.0"))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("ANDROID_BUILD_TOOLS=", written)
+        self.assertIn("36.0.0", written)
+        self.assertNotIn("37.0.0", written)
 
 
 if __name__ == "__main__":
