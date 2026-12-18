@@ -25,7 +25,12 @@ class HomeLabHostGuardTests(SimpleTestCase):
     def test_home_lab_refuses_wildcards(self):
         from django.core.exceptions import ImproperlyConfigured
 
-        for hosts in (["*"], ["127.0.0.1", "*"], ["127.0.0.1", ".example.test"], ["*.example.test"]):
+        for hosts in (
+            ["*"],
+            ["127.0.0.1", "*"],
+            ["127.0.0.1", ".example.test"],
+            ["*.example.test"],
+        ):
             with self.assertRaises(ImproperlyConfigured, msg=str(hosts)):
                 assert_home_lab_hosts(hosts, "1")
 
