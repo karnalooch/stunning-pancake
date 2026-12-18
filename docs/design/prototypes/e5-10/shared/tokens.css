@@ -423,4 +423,6 @@
   --av-tile-radius:var(--av-radius-card);
   --av-tile-shadow:var(--av-shadow-e2);
   --av-tile-pad:var(--av-space-p65rem) var(--av-space-p6rem);
+  /* Card (content, not interactive; DS03-D08) */ --av-card-border:1px solid var(--av-edge-light);
+  --av-card-shadow:0 3px 4px var(--av-shade-58361850);
 }

@@ -1,10 +1,12 @@
-"""DS03 · decisions DS03-D02, D03, D05, D07, D10 hold on the prototypes (Chromium).
+"""DS03 · decisions DS03-D02, D03, D05, D07, D08, D10 hold on the prototypes (Chromium).
 
 D02 touch targets >= 48 px (OPERATIONS and bridge too), also at 320 px and 200 % text.
 D03 button radius: 48 px personal, 16 px RIDE and OPERATIONS. The 16 px is the base text size (1rem): 16 px at 100 % text, 32 px at 200 % (accessible scaling, no CSS change).
 OPS 320 px at 200 % text: no horizontal overflow (scrollWidth <= clientWidth) on every OPERATIONS screen.
 D05 checkbox 1.4 rem, one accent colour, label click toggles the box.
 D07 invalid field: 2 px edge without moving the field (1 px border + 1 px inset ring), focus ring still outside the edge.
+D08 three card patterns (P08 variant A): tile = interactive element (Today .tile and R1 .list button: 18 px, edge-light, shadow e2), card = content (intro .card: 18 px, edge-light, card shadow),
+    panel = RIDE speed (26 px, 2 px edge, day and night as before); OPERATIONS card keeps its own profile colours.
 D10 focus ring offset 2 px outside navigation, night colour kept, ring not clipped by an overflow ancestor.
 Run from docs/design/prototypes: python e5-10/shared/decisions_check.py (CHROMIUM may point to the browser)."""
 import os
@@ -175,6 +177,53 @@ with sync_playwright() as pw:
     check(ring == ["solid", "3px", "2px"], f"D07: focus ring on an invalid field {ring}")
     page.close()
 
+    # D08 card patterns (P08 variant A): tile (interactive), card (content), panel (RIDE speed); OPERATIONS keeps its profile
+    def resolved(page, prop, value):
+        return page.evaluate("([p, v]) => { const e = document.createElement('div'); e.style.setProperty(p, v); document.body.appendChild(e); const r = getComputedStyle(e)[p === 'border-radius' ? 'borderTopLeftRadius' : p === 'box-shadow' ? 'boxShadow' : p === 'background' ? 'backgroundImage' : 'borderTopColor']; e.remove(); return r }", [prop, value])
+    FIELDS = "e => { const s = getComputedStyle(e); return {w: s.borderTopWidth, st: s.borderTopStyle, c: s.borderTopColor, r: s.borderTopLeftRadius, sh: s.boxShadow, bg: s.backgroundImage, bgc: s.backgroundColor} }"
+    def visible(page, selector):
+        return page.locator(selector + ":visible").first
+    seen = {}
+    def card_checks(label, page, selector, radius, edge, shadow, face):
+        el = visible(page, selector)
+        if not el.count(): failures.append(f"D08 {label}: {selector} not found"); return None
+        g = el.evaluate(FIELDS)
+        check(g["w"] == "1px" and g["st"] == "solid" and g["c"] == resolved(page, "border-color", edge), f"D08 {label}: edge {g['w']} {g['st']} {g['c']}")
+        check(g["r"] == radius, f"D08 {label}: radius {g['r']} != {radius}")
+        check(g["sh"] == resolved(page, "box-shadow", shadow), f"D08 {label}: shadow {g['sh']}")
+        if face: check(g["bg"] == resolved(page, "background", face), f"D08 {label}: face {g['bg']}")
+        seen[label] = (g["r"], g["sh"]); return g
+    TILE = "var(--av-shadow-e2)"; CARD = "var(--av-card-shadow)"; EDGE = "var(--av-edge-light)"; FACE = "var(--av-card-face)"
+    for width in (320, 390):
+        page = browser.new_page(viewport={"width": width, "height": 844}, reduced_motion="reduce")
+        page.goto(BASE + "e5-10/r1/index.html"); click(page, "Poznaj 4VELO"); page.evaluate("document.fonts.ready")
+        card_checks(f"R1 list tile {width}", page, ".list button", "18px", EDGE, TILE, FACE)
+        page.goto(BASE + "e5-10/ride-flow/index.html?sesja=wazna&osoba=wraca"); click(page, "Mam już konto", "Przejdź do Dzisiaj")
+        card_checks(f"Today tile {width}", page, ".tile", "18px", EDGE, TILE, FACE)
+        page.goto(BASE + "e5-10/index.html"); click(page, "Poznaj 4VELO", "Dalej"); page.evaluate("document.fonts.ready")
+        card_checks(f"intro card {width}", page, "#intro .card", "18px", EDGE, CARD, FACE)
+        page.close()
+    check(seen["R1 list tile 390"] == seen["Today tile 390"], f"D08: the two tiles differ {seen['R1 list tile 390']} vs {seen['Today tile 390']}")
+    check(seen["intro card 390"][0] == seen["Today tile 390"][0] and seen["intro card 390"][1] != seen["Today tile 390"][1], "D08: card has the tile radius but its own (content) shadow")
+    # OPERATIONS card keeps its profile: own edge colour, own shadow, flat ivory face
+    page = browser.new_page(viewport={"width": 390, "height": 844}, reduced_motion="reduce")
+    page.goto(BASE + "e5-operations/index.html"); click(page, "Otwórz wersję roboczą")
+    ops = card_checks("OPERATIONS card", page, ".card", "18px", "var(--av-line-ops)", "var(--av-ops-card-shadow)", None)
+    if ops: check(ops["bgc"] == resolved(page, "border-color", "var(--av-ivory-fffcf6)") and ops["c"] != resolved(page, "border-color", EDGE), f"D08 OPERATIONS card lost its profile: {ops}")
+    page.close()
+    # RIDE speed panel unchanged, day and night
+    PANEL = {"day": ("linear-gradient(var(--av-ivory-fffbf6),var(--av-sand-efe2cf))", "var(--av-edge-light)", "0 3px 4px var(--av-shade-50391b65)"),
+             "night": ("var(--av-graphite-272e33)", "var(--av-graphite-4b514e)", "0 3px 4px var(--av-shade-0008)")}
+    for mode, (face, edge, shadow) in PANEL.items():
+        page = browser.new_page(viewport={"width": 390, "height": 844}, reduced_motion="reduce"); ride(page, mode == "night")
+        g = visible(page, ".ride-speed").evaluate("e => { const s = getComputedStyle(e); return {w: s.borderTopWidth, st: s.borderTopStyle, c: s.borderTopColor, r: s.borderTopLeftRadius, sh: s.boxShadow, bg: s.backgroundImage, bgc: s.backgroundColor} }")
+        check(g["w"] == "2px" and g["st"] == "solid" and g["c"] == resolved(page, "border-color", edge), f"D08 RIDE panel {mode}: edge {g['w']} {g['c']}")
+        check(g["r"] == "26px", f"D08 RIDE panel {mode}: radius {g['r']}")
+        check(g["sh"] == resolved(page, "box-shadow", shadow), f"D08 RIDE panel {mode}: shadow {g['sh']}")
+        check((g["bg"] == resolved(page, "background", face)) if mode == "day" else (g["bgc"] == resolved(page, "border-color", face)), f"D08 RIDE panel {mode}: face {g['bg']} {g['bgc']}")
+        seen[f"RIDE panel {mode}"] = (g["r"], g["sh"]); page.close()
+    check({r for r, _ in seen.values()} == {"18px", "26px"}, f"D08: radii {sorted({r for r, _ in seen.values()})}, expected only 18 px (tile, card) and 26 px (panel)")
+
     # D10 focus ring: offset 2 px, night colour, not clipped
     NIGHT = "rgb(142, 197, 236)"
     exceptions = {}
@@ -203,4 +252,4 @@ if failures:
     print("FAIL")
     for f in sorted(set(failures)): print("  ", f)
     raise SystemExit(1)
-print("PASS D02 touch 48 px (320 px, 200 %, 1280 px), D03 radii (16 px at 100 %, 32 px at 200 %), OPS 320 px at 200 % without overflow, D05 checkbox, D07 invalid edge, D10 focus ring")
+print("PASS D02 touch 48 px (320 px, 200 %, 1280 px), D03 radii (16 px at 100 %, 32 px at 200 %), OPS 320 px at 200 % without overflow, D05 checkbox, D07 invalid edge, D08 card patterns, D10 focus ring")

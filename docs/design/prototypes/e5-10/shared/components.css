@@ -12,8 +12,8 @@
 :where([data-av=app]) .links button{font:normal var(--av-fs-p94rem) var(--av-font-ui);text-decoration:underline;text-underline-offset:3px}
 :where([data-av=app]) button:active{filter:brightness(.91)}
 :where([data-av=app]) button:focus-visible{outline:3px solid var(--av-focus);outline-offset:2px}
-/* tile button (list on R1 welcome screens): final values of the two former .list button rules */
-:where([data-av=app]) .list button{overflow:hidden;text-align:left;background:linear-gradient(var(--av-card-top),var(--av-sand-f2e3cd));border-radius:var(--av-radius-card);box-shadow:0 3px 4px var(--av-shade-58361850);min-height:clamp(72px,12.5svh,116px);padding:var(--av-space-10px) 43% var(--av-space-10px) 4%;font-size:var(--av-fs-1p08rem)}
+/* tile button (list on R1 welcome screens): DS03-D08 tile = interactive element, same face, edge and shadow as .tile */
+:where([data-av=app]) .list button{overflow:hidden;text-align:left;background:var(--av-card-face);border:var(--av-tile-border);border-radius:var(--av-tile-radius);box-shadow:var(--av-tile-shadow);min-height:clamp(72px,12.5svh,116px);padding:var(--av-space-10px) 43% var(--av-space-10px) 4%;font-size:var(--av-fs-1p08rem)}
 :where([data-av=app]) [data-id=back]:after{left:7%;right:auto;transform:translateY(-50%) rotate(-135deg)}
 @media(forced-colors:active){:where([data-av=app]) button{border:1px solid ButtonText}}
 /* BUTTON · disabled. Two patterns, kept as they were (decision P01 pending). Scope ids are an exception: E-03. */
