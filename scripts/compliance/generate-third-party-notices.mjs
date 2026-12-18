@@ -197,7 +197,7 @@ function pipShowLicense(pkgName) {
  * the keyword scan below would flag bundled-library notices (e.g. GPL-with-GCC-
  * exception inside numpy's text) as DISALLOWED. Only these two packages, at
  * versions whose metadata was reviewed, and only when the text matches the
- * recognised license, are replaced by the reviewed SPDX id. Anything else
+ * recognised license (pip-licenses prepends/appends the trove classifier), are replaced by the reviewed SPDX id. Anything else
  * (other package, other version, unrecognised or altered text) keeps the raw
  * pip text and goes through the normal DISALLOWED/UNKNOWN checks.
  */
@@ -206,7 +206,7 @@ export const VERIFIED_PIP_LICENSE_EXCEPTIONS = {
     versions: ['1.26.4'],
     spdx: 'BSD-3-Clause',
     recognise: (t) =>
-      /^Copyright \(c\) 2005-2023, NumPy Developers\./.test(t) &&
+      /^(BSD License; )?Copyright \(c\) 2005-2023, NumPy Developers\./.test(t) &&
       t.includes('Redistribution and use in source and binary forms'),
   },
   h3: {
@@ -214,7 +214,7 @@ export const VERIFIED_PIP_LICENSE_EXCEPTIONS = {
     spdx: 'Apache-2.0',
     recognise: (t) =>
       /^Apache License\s+Version 2\.0, January 2004/.test(t) &&
-      /limitations under the License\.\s*$/.test(t),
+      /limitations under the License\.\s*(; Apache Software License\s*)?$/.test(t),
   },
 };
 
