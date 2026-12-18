@@ -33,6 +33,7 @@ import {
   loadTrackingState,
   mergeRouteCoordinates,
   pauseTrackingState,
+  saveBuffer,
   resumeTrackingState,
   rideElapsedSeconds,
   commitPointSeq,
@@ -192,20 +193,32 @@ export async function retryPendingSessionCreate(): Promise<number | null> {
     const res = await api.post<{ id: number }>(API_PATHS_FULL.activitiesSessions, body);
     const activityId = res.data?.id;
     if (activityId) {
+      // Re-attribute ONLY points recorded under the temporary (id-less) session.
+      // Leftovers of other rides keep their own activity_id. The buffer is
+      // rewritten in one save BEFORE the pending record is cleared, so a process
+      // death in between replays this idempotently instead of losing points.
+      const buf = loadBuffer(storage);
+      if (buf.some((p) => p.activity_id == null)) {
+        const updated = buf.map((p) =>
+          p.activity_id == null
+            ? {
+                ...p,
+                activity_id: activityId,
+                idempotency_key: `${activityId}:${p.timestamp}:${p.seq ?? 'na'}`,
+              }
+            : p,
+        );
+        saveBuffer(storage, updated);
+      }
       clearPendingSession(storage);
+      // Only a ride that is waiting for its id may receive it; a stopped or
+      // other ride's tracking state must not be re-pointed at this session.
       const state = loadTrackingState(storage);
-      if (state) {
+      if (state && state.isTracking && state.activityId == null) {
         storage.set(
           GPS_STORAGE_KEYS.TRACKING_STATE,
           JSON.stringify({ ...state, activityId }),
         );
-      }
-      const buf = loadBuffer(storage);
-      if (buf.length > 0) {
-        const updated = buf.map((p) => ({ ...p, activity_id: activityId }));
-        storage.delete(GPS_STORAGE_KEYS.BUFFER);
-        storage.delete(GPS_STORAGE_KEYS.BUFFER_OVERFLOW);
-        updated.forEach((p) => appendToBuffer(storage, p));
       }
       return activityId;
     }

@@ -40,7 +40,7 @@ const mockStorage = {
   },
 };
 
-const mockNet = { online: true };
+const mockNet = { online: true, sessionCreateFails: false, nextSessionId: 502 };
 const mockServer = {
   batches: [] as Batch[],
   finalized: new Map<number, { distance: number }>(),
@@ -107,6 +107,10 @@ jest.mock('../../src/services/apiClient', () => ({
       return { data: {} };
     },
     post: async (path: string, body: { distance?: number }) => {
+      if (/\/api\/activities\/sessions\/?$/.test(path)) {
+        if (!mockNet.online || mockNet.sessionCreateFails) throw new Error('session create failed');
+        return { data: { id: mockNet.nextSessionId } };
+      }
       const m = /sessions\/(\d+)\/finalize-durable/.exec(path);
       if (!m) throw new Error(`unexpected post ${path}`);
       if (!mockNet.online) throw new Error('offline');
@@ -444,5 +448,62 @@ describe('review blockers', () => {
     const seqs = batchesFor(402).flatMap((b) => b.seqs).sort((a, b) => a - b);
     expect(seqs).toEqual([1, 2, 3, 4]);
     expect(new Set(batchesFor(402).map((b) => b.clientBatchId)).size).toBe(batchesFor(402).length);
+  });
+
+  // Blocker 3
+  test('failed start of ride B, then session recovery: ride A leftovers keep their activity id', async () => {
+    const { createSessionWithDurability } = jest.requireActual('../../src/services/sessionDurability') as typeof import('../../src/services/sessionDurability');
+    const mgr = new m.GpsSyncManager('dev', 1);
+    await mgr.startTracking(501);
+    await record(4);
+    mockMem.set('gps_ingest_pause_until', String(Date.now() + 600_000));
+    await mgr.stopTracking(); // A: points stay in the buffer, finalization queued
+    mockMem.delete('gps_ingest_pause_until');
+
+    mockNet.sessionCreateFails = true;
+    await expect(
+      createSessionWithDurability({ type: 'BIKE', start_time: '2026-12-18T10:00:00Z' }),
+    ).rejects.toThrow();
+    mockNet.sessionCreateFails = false;
+
+    m.stopGpsBackgroundSync();
+    m = load();
+    await m.retryPendingSessionCreate();
+
+    const buffered = JSON.parse(mockMem.get('gps_buffer') ?? '[]') as { activity_id: number }[];
+    expect(buffered.length).toBe(4);
+    expect(buffered.every((p) => p.activity_id === 501)).toBe(true);
+    const tracking = JSON.parse(mockMem.get('tracking_state')!);
+    expect(tracking.activityId).toBe(501);
+
+    await m.recoverGpsDataOnLaunch();
+    expect(batchesFor(502).length).toBe(0);
+    expect(batchesFor(501).flatMap((b) => b.seqs).sort((a, b) => a - b)).toEqual([1, 2, 3, 4]);
+    expect(mockServer.finalized.has(501)).toBe(true);
+  });
+
+  test.each([0, 1])('session recovery rewrites only points of the temporary session and survives a kill mid-write (die at buffer write #%i)', async (dieAt) => {
+    const mk = (seq: number, activity: number | null) => ({
+      device_id: 'dev', user_id: 1, activity_id: activity, lat: 52 + seq * 0.0003, lon: 21,
+      altitude_m: 0, speed_ms: 3, accuracy_m: 5, timestamp: 1_700_000_000 + seq * 10, seq,
+      idempotency_key: `${activity ?? 'na'}:${1_700_000_000 + seq * 10}:${seq}`,
+    });
+    mockMem.set('gps_buffer_schema', '2');
+    mockMem.set('gps_buffer', JSON.stringify([mk(1, 601), mk(2, 601), mk(1, null), mk(2, null), mk(3, null)]));
+    mockMem.set('pending_session', JSON.stringify({ type: 'BIKE', start_time: 'x', created_at: 1, attempts: 0 }));
+    mockNet.nextSessionId = 602;
+
+    mockCrash.key = 'gps_buffer';
+    mockCrash.skip = dieAt; // legacy code dies after clearing the buffer (#1), before rebuilding it
+    await m.retryPendingSessionCreate().catch(() => undefined);
+    m.stopGpsBackgroundSync();
+    m = load();
+    mockNet.sessionCreateFails = false;
+    await m.retryPendingSessionCreate();
+
+    const all = JSON.parse(mockMem.get('gps_buffer') ?? '[]') as { activity_id: number; seq: number }[];
+    expect(all.filter((p) => p.activity_id === 601).map((p) => p.seq)).toEqual([1, 2]);
+    expect(all.filter((p) => p.activity_id === 602).map((p) => p.seq).sort()).toEqual([1, 2, 3]);
+    expect(all.length).toBe(5);
   });
 });
