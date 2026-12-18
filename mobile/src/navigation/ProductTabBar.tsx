@@ -103,7 +103,7 @@ export const ProductTabBar: React.FC<BottomTabBarProps> = ({
               opacity: pressed && !isStartRide ? 0.72 : 1,
             })}
           >
-            <ProductTabIcon routeName={routeName} color={iconColor} size={isStartRide ? 24 : 22} />
+            <ProductTabIcon routeName={routeName} focused={isFocused} size={isStartRide ? 24 : 22} />
             <Text
               numberOfLines={1}
               adjustsFontSizeToFit

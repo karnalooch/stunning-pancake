@@ -1,58 +1,61 @@
 import React from 'react';
-import Svg, { Circle, Line, Path } from 'react-native-svg';
+import { Image, type ImageSourcePropType } from 'react-native';
 
 export type ProductTabName = 'Today' | 'Discover' | 'StartRide' | 'Club' | 'You';
 
 type ProductTabIconProps = {
   routeName: ProductTabName;
-  color: string;
+  focused?: boolean;
   size?: number;
 };
 
+// Static require() so Metro bundles the 1x/2x/3x variants (tab-x.png, tab-x@2x.png, tab-x@3x.png).
+// Colour is baked into the PNG (MIG-MOBILE-PNG): inactive #EDD9B0, active #D4A373, Start #FFFFFF.
+const TAB_ICONS: Record<
+  ProductTabName,
+  { normal: ImageSourcePropType; active: ImageSourcePropType }
+> = {
+  Today: {
+    normal: require('../../assets/ui/tabs/tab-today.png'),
+    active: require('../../assets/ui/tabs/tab-today-active.png'),
+  },
+  Discover: {
+    normal: require('../../assets/ui/tabs/tab-discover.png'),
+    active: require('../../assets/ui/tabs/tab-discover-active.png'),
+  },
+  // Single state: white icon on the orange Start button.
+  StartRide: {
+    normal: require('../../assets/ui/tabs/tab-start-ride.png'),
+    active: require('../../assets/ui/tabs/tab-start-ride.png'),
+  },
+  Club: {
+    normal: require('../../assets/ui/tabs/tab-club.png'),
+    active: require('../../assets/ui/tabs/tab-club-active.png'),
+  },
+  You: {
+    normal: require('../../assets/ui/tabs/tab-you.png'),
+    active: require('../../assets/ui/tabs/tab-you-active.png'),
+  },
+};
+
+/**
+ * Decorative tab icon: the accessible name lives on the tab's Pressable
+ * (accessibilityLabel), so the image is hidden from assistive technology.
+ */
 export function ProductTabIcon({
   routeName,
-  color,
+  focused = false,
   size = 22,
 }: ProductTabIconProps) {
-  const common = {
-    stroke: color,
-    strokeWidth: 1.9,
-    strokeLinecap: 'round' as const,
-    strokeLinejoin: 'round' as const,
-    fill: 'none',
-  };
-
+  const icons = TAB_ICONS[routeName];
   return (
-    <Svg width={size} height={size} viewBox="0 0 24 24">
-      {routeName === 'Today' ? (
-        <>
-          <Circle cx="12" cy="12" r="7" {...common} />
-          <Line x1="12" y1="8" x2="12" y2="12" {...common} />
-          <Line x1="12" y1="12" x2="15" y2="14" {...common} />
-        </>
-      ) : routeName === 'Discover' ? (
-        <>
-          <Circle cx="12" cy="12" r="8" {...common} />
-          <Path d="M15.5 8.5l-2.2 4.8-4.8 2.2 2.2-4.8 4.8-2.2z" {...common} />
-        </>
-      ) : routeName === 'StartRide' ? (
-        <>
-          <Circle cx="12" cy="12" r="8" {...common} />
-          <Path d="M10 8.8l5 3.2-5 3.2V8.8z" stroke="none" fill={color} />
-        </>
-      ) : routeName === 'Club' ? (
-        <>
-          <Circle cx="9" cy="9" r="2.5" {...common} />
-          <Circle cx="16.5" cy="10" r="2" {...common} />
-          <Path d="M4.5 18c.5-3 2.1-4.5 4.5-4.5s4 1.5 4.5 4.5" {...common} />
-          <Path d="M14 14.3c2.8-.5 4.6.8 5.2 3.2" {...common} />
-        </>
-      ) : (
-        <>
-          <Circle cx="12" cy="8.5" r="3" {...common} />
-          <Path d="M6.5 19c.6-3.6 2.5-5.4 5.5-5.4s4.9 1.8 5.5 5.4" {...common} />
-        </>
-      )}
-    </Svg>
+    <Image
+      source={focused ? icons.active : icons.normal}
+      style={{ width: size, height: size }}
+      resizeMode="contain"
+      accessible={false}
+      accessibilityElementsHidden
+      importantForAccessibility="no"
+    />
   );
 }

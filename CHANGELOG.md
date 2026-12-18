@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## v0.3.9-dev (2026-12-18) — Expo SDK 55 patch alignment
+
+### Mobile platform
+- Aligned `expo` (`~55.0.32`), `expo-dev-client` (`~55.0.41`), `expo-location` (`~55.1.15`) and `expo-sharing` (`~55.0.25`) with `expo install --check`.
+- Moved the numeric app/runtime boundary to `0.3.9` because these are native-runtime dependencies and Expo uses `runtimeVersion.policy = appVersion`.
+
+
 ## v0.3.8-dev (2026-09-29) — Expo SDK 55 compatibility refresh
 
 ### Mobile platform
