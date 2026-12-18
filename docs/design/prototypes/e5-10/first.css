@@ -14,7 +14,7 @@
 .actions{width:100%;margin:auto 0 0;padding-top:2cqh}
 #intro button{display:block;color:var(--av-graphite-29231d);position:relative;font:bold var(--av-fs-clamp-15px-4p2cqw-19px) var(--av-font-ui-short);min-height:48px;width:90%;margin:auto}
 #intro .primary{font-size:var(--av-fs-clamp-17px-5cqw-23px);letter-spacing:var(--av-ls-np02em);color:var(--av-graphite-41321d);padding:var(--av-space-8px) var(--av-space-26px);min-height:max(52px,15cqw);margin:0 auto 1.35cqh;border:2px solid var(--av-edge-light);border-radius:var(--av-btn-a-radius);background:var(--av-btn-a-face);box-shadow:inset 0 2px 3px var(--av-shade-fff9),inset 0 -3px 4px var(--av-shade-b2834b50),0 2px 1px var(--av-ochre-b98550),0 6px 7px var(--av-shade-54371755)}
-#intro .primary:after{content:'';position:absolute;right:9%;top:50%;width:10px;height:10px;border:solid currentColor;border-width:2.5px 2.5px 0 0;transform:translateY(-50%) rotate(45deg)}
+#intro .primary:after{content:'';position:absolute;right:calc(9% - 7px);top:50%;width:24px;height:24px;background-image:image-set(url(assets/icons/day/ui-arrow-right.png) 1x,url(assets/icons/day/ui-arrow-right@2x.png) 2x,url(assets/icons/day/ui-arrow-right@3x.png) 3x);background-size:contain;background-repeat:no-repeat;background-position:center;transform:translateY(-50%)}
 #intro .primary:active{transform:translateY(2px)}
 #intro .minor{font:normal var(--av-fs-14px) var(--av-font-ui-short);text-decoration:underline;text-underline-offset:3px}
 #intro .card{width:88%;text-align:left;padding:5%;border-radius:var(--av-radius-card);border:var(--av-card-border);background:var(--av-card-face);margin-top:3cqh;box-shadow:var(--av-card-shadow)}

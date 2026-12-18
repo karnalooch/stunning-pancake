@@ -76,7 +76,7 @@ function cooperation() {
     <div class="group">${b('goal','Wróć do celu','primary')}${own>0 && !corrected?b('correction','Próbka · pokaż korektę jazdy','link'):''}</div>`]
   const progress=aggregate?`<p class="distance">${total} <small>z 1 000 km</small></p>
     <progress aria-label="Wspólny dystans w kilometrach" value="${total}" max="${target}"></progress>
-    <div class="steps">${steps.map(km=>`<span class="${total>=km?'done':''}">${total>=km?'✓ ':''}${km}</span>`).join('')}</div>
+    <div class="steps">${steps.map(km=>`<span class="${total>=km?'done':''}">${total>=km?avIcon('check')+'<span class="vh">zaliczono </span>':''}${km}</span>`).join('')}</div>
     <p class="qualify">Do ${next===target?'celu':'etapu '+next+' km'} brakuje ${next-total} km</p>`
     :'<h2>Cel grupy · 1 000 km</h2><p>Nie masz dostępu do łącznego dystansu grupy.</p>'
   return ['Wspólny cel',`<section class="board">${context}${progress}

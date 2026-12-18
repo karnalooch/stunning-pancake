@@ -5,7 +5,7 @@
   python shots.py --compare A_DIR B_DIR --stage ID --decisions "D08,D01-odstępstwo" [--json wynik.json]
 
 Stany: 17 ekranów jak w layout_check.py + ride-day (ten sam ekran RIDE w dzień, para do nocy), szerokości 320 i 1280 px,
-tekst 100 % i 200 % (font-size html). Zrzut = okno widoku (bez przewijania), dane syntetyczne prototypów.
+tekst 100 % i 200 % (font-size html). Zrzut = cała strona (full page), dane syntetyczne prototypów.
 Porównanie: nazwa po nazwie, sha256 pikseli; różne = zmiana zamierzona (przypisana do decyzji etapu), równe = identyczne (porządek 1:1)."""
 import argparse, hashlib, json
 from functools import partial
@@ -58,7 +58,7 @@ def capture(root, out):
                     pg.add_style_tag(content=f"html{{font-size:{fs} !important}}")
                     pg.wait_for_timeout(250)
                     key = f"{name}__{sz}__{z}"
-                    png = pg.screenshot()
+                    png = pg.screenshot(full_page=True)
                     (out / f"{key}.png").write_bytes(png)
                     res[key] = hashlib.sha256(png).hexdigest()
                     pg.close()

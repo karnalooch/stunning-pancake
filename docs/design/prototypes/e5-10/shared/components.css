@@ -8,13 +8,15 @@
 :where([data-av=app]) button{color:var(--av-ink-button);background:none;border:0;cursor:pointer;font:bold var(--av-fs-1rem)/var(--av-lh-1p2) var(--av-font-ui);width:100%;min-height:48px;position:relative;padding:var(--av-space-8px);overflow-wrap:anywhere}
 :where([data-av=app]) .primary,:where([data-av=app]) .secondary{padding:var(--av-space-10px) var(--av-space-32px);border-radius:var(--av-btn-a-radius);font-size:var(--av-fs-1p15rem);min-height:max(52px,14cqw);margin:0 0 var(--av-space-12px);border:2px solid var(--av-edge-light);background:var(--av-btn-a-face);box-shadow:var(--av-btn-a-shadow)}
 :where([data-av=app]) .secondary{background:var(--av-btn-secondary-face);box-shadow:var(--av-btn-secondary-shadow)}
-:where([data-av=app]) .primary:after,:where([data-av=app]) .secondary:after{content:'';position:absolute;right:7%;top:50%;width:9px;height:9px;border:solid currentColor;border-width:2px 2px 0 0;transform:translateY(-50%) rotate(45deg)}
+:where([data-av=app]) .primary:after,:where([data-av=app]) .secondary:after{content:'';position:absolute;right:calc(7% - 7.5px);top:50%;width:24px;height:24px;background-image:image-set(url(../assets/icons/day/ui-arrow-right.png) 1x,url(../assets/icons/day/ui-arrow-right@2x.png) 2x,url(../assets/icons/day/ui-arrow-right@3x.png) 3x);background-size:contain;background-repeat:no-repeat;background-position:center;transform:translateY(-50%)}
+/* DS04-D05/D08: arrow is an image of the approved set (day); night RIDE has its own ink. Decorative, the button text carries the meaning. */
+:where([data-av=app]) .ride-shell[data-night="true"] .primary:after,:where([data-av=app]) .ride-shell[data-night="true"] .secondary:after{background-image:image-set(url(../assets/icons/night/ui-arrow-right.png) 1x,url(../assets/icons/night/ui-arrow-right@2x.png) 2x,url(../assets/icons/night/ui-arrow-right@3x.png) 3x)}
 :where([data-av=app]) .links button{font:normal var(--av-fs-p94rem) var(--av-font-ui);text-decoration:underline;text-underline-offset:3px}
 :where([data-av=app]) button:active{filter:brightness(.91)}
 :where([data-av=app]) button:focus-visible{outline:3px solid var(--av-focus);outline-offset:2px}
 /* tile button (list on R1 welcome screens): DS03-D08 tile = interactive element, same face, edge and shadow as .tile */
 :where([data-av=app]) .list button{overflow:hidden;text-align:left;background:var(--av-card-face);border:var(--av-tile-border);border-radius:var(--av-tile-radius);box-shadow:var(--av-tile-shadow);min-height:clamp(72px,12.5svh,116px);padding:var(--av-space-10px) 43% var(--av-space-10px) 4%;font-size:var(--av-fs-1p08rem)}
-:where([data-av=app]) [data-id=back]:after{left:7%;right:auto;transform:translateY(-50%) rotate(-135deg)}
+:where([data-av=app]) [data-id=back]:after,:where([data-av=app]) .activity-page button:is([data-action=history],[data-action=choose],[data-action=home]).secondary:after{left:calc(7% - 7.5px);right:auto;background-image:image-set(url(../assets/icons/day/ui-arrow-left.png) 1x,url(../assets/icons/day/ui-arrow-left@2x.png) 2x,url(../assets/icons/day/ui-arrow-left@3x.png) 3x)}
 @media(forced-colors:active){:where([data-av=app]) button{border:1px solid ButtonText}}
 /* BUTTON · disabled. Two patterns, kept as they were (decision P01 pending). Scope ids are an exception: E-03. */
 #registration button:disabled{cursor:default;opacity:var(--av-btn-disabled-busy-opacity)}

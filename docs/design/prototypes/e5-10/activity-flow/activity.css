@@ -9,4 +9,4 @@
 #dashboard .activity-stack { margin-top:var(--av-space-p8rem); }
 #dashboard .activity-stack button { margin-bottom:var(--av-space-p55rem); }
 #dashboard .activity-page h1 { max-width:none; font-size:var(--av-fs-clamp-1p75rem-8p5cqw-2p1rem); overflow-wrap:anywhere; }
-#dashboard .activity-page button:is([data-action="history"],[data-action="choose"],[data-action="home"]).secondary:after { left:7%;right:auto;transform:translateY(-50%) rotate(-135deg); }
+#dashboard .activity-page button:is([data-action="history"],[data-action="choose"],[data-action="home"]).secondary:after { left:calc(7% - 7.5px);right:auto; }

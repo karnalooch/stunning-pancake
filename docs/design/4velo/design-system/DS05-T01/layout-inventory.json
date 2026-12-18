@@ -109,7 +109,7 @@
    },
    {
     "file": "e5-program-bridge/bridge.css",
-    "line": 72,
+    "line": 75,
     "uses": [
      "safe-area-inset-bottom"
     ],
@@ -201,13 +201,13 @@
    },
    {
     "file": "e5-10/shared/components.css",
-    "line": 18,
+    "line": 20,
     "at": "media",
     "query": "(forced-colors:active)"
    },
    {
     "file": "e5-10/shared/components.css",
-    "line": 92,
+    "line": 94,
     "at": "media",
     "query": "(max-width:520px)"
    },
@@ -250,8 +250,8 @@
    "vh": 2,
    "vw": 5,
    "rem": 13,
-   "em": 2,
-   "px": 79,
+   "em": 5,
+   "px": 85,
    "%": 86,
    "ch": 3
   },
@@ -267,7 +267,7 @@
     "file": "e5-10/activity-flow/activity.css",
     "line": 12,
     "property": "left",
-    "value": "7%",
+    "value": "calc(7% - 7.5px)",
     "token": false
    },
    {
@@ -386,7 +386,7 @@
     "file": "e5-10/first.css",
     "line": 17,
     "property": "right",
-    "value": "9%",
+    "value": "calc(9% - 7px)",
     "token": false
    },
    {
@@ -925,7 +925,7 @@
     "file": "e5-10/shared/components.css",
     "line": 11,
     "property": "right",
-    "value": "7%",
+    "value": "calc(7% - 7.5px)",
     "token": false
    },
    {
@@ -937,63 +937,63 @@
    },
    {
     "file": "e5-10/shared/components.css",
-    "line": 16,
+    "line": 18,
     "property": "min-height",
     "value": "clamp(72px,12.5svh,116px)",
     "token": false
    },
    {
     "file": "e5-10/shared/components.css",
-    "line": 16,
+    "line": 18,
     "property": "padding",
     "value": "var(--av-space-10px) 43% var(--av-space-10px) 4%",
     "token": true
    },
    {
     "file": "e5-10/shared/components.css",
-    "line": 17,
+    "line": 19,
     "property": "left",
-    "value": "7%",
+    "value": "calc(7% - 7.5px)",
     "token": false
    },
    {
     "file": "e5-10/shared/components.css",
-    "line": 55,
+    "line": 57,
     "property": "min-height",
     "value": "clamp(140px,48cqw,208px)",
     "token": false
    },
    {
     "file": "e5-10/shared/components.css",
-    "line": 59,
+    "line": 61,
     "property": "width",
     "value": "100%",
     "token": false
    },
    {
     "file": "e5-10/shared/components.css",
-    "line": 89,
+    "line": 91,
     "property": "max-width",
     "value": "100%",
     "token": false
    },
    {
     "file": "e5-10/shared/components.css",
-    "line": 93,
+    "line": 95,
     "property": "max-width",
     "value": "100%",
     "token": false
    },
    {
     "file": "e5-10/shared/components.css",
-    "line": 93,
+    "line": 95,
     "property": "width",
     "value": "100%",
     "token": false
    },
    {
     "file": "e5-10/shared/components.css",
-    "line": 94,
+    "line": 96,
     "property": "padding",
     "value": "clamp(var(--av-space-p85rem),2.5vw,var(--av-space-1p5rem))",
     "token": true
@@ -1119,42 +1119,42 @@
    },
    {
     "file": "e5-program-bridge/bridge.css",
-    "line": 36,
+    "line": 39,
     "property": "padding",
     "value": "var(--av-space-p55rem) 44% var(--av-space-p5rem) 0",
     "token": true
    },
    {
     "file": "e5-program-bridge/bridge.css",
-    "line": 37,
+    "line": 40,
     "property": "top",
     "value": "50%",
     "token": false
    },
    {
     "file": "e5-program-bridge/bridge.css",
-    "line": 37,
+    "line": 40,
     "property": "width",
     "value": "46%",
     "token": false
    },
    {
     "file": "e5-program-bridge/bridge.css",
-    "line": 44,
+    "line": 47,
     "property": "padding-left",
     "value": "6%",
     "token": false
    },
    {
     "file": "e5-program-bridge/bridge.css",
-    "line": 58,
+    "line": 61,
     "property": "width",
     "value": "100%",
     "token": false
    },
    {
     "file": "e5-program-bridge/bridge.css",
-    "line": 69,
+    "line": 72,
     "property": "min-height",
     "value": "calc(100svh - var(--av-inset-t,0px))",
     "token": true

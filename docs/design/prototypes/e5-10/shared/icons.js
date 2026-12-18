@@ -16,7 +16,8 @@ const AV_PNG = Object.freeze({
   cup: 'nav-pillars',
   team: 'nav-teams',
   account: 'nav-account',
-  map: 'nav-map'
+  map: 'nav-map',
+  check: 'ui-check'
 })
 const AV_ICON_BASE = (document.currentScript && document.currentScript.src) ? new URL('../assets/icons/', document.currentScript.src).href : ''
 function avIcon(name, theme) {

@@ -87,15 +87,104 @@
     "ride__waski__t100",
     "ride__waski__t200"
    ]
+  },
+  {
+   "stage": "2-D05",
+   "decisions": [
+    "DS04-D05"
+   ],
+   "from": "s1",
+   "to": "s2",
+   "total": 72,
+   "changed_intended": [
+    "activity-today__szeroki__t100",
+    "activity-today__szeroki__t200",
+    "activity-today__waski__t100",
+    "activity-today__waski__t200",
+    "activity__szeroki__t100",
+    "activity__szeroki__t200",
+    "activity__waski__t100",
+    "activity__waski__t200",
+    "bridge-cooperate__szeroki__t100",
+    "bridge-cooperate__szeroki__t200",
+    "bridge-cooperate__waski__t100",
+    "bridge-cooperate__waski__t200",
+    "intro__szeroki__t100",
+    "intro__szeroki__t200",
+    "intro__waski__t100",
+    "intro__waski__t200",
+    "r1__szeroki__t100",
+    "r1__szeroki__t200",
+    "r1__waski__t100",
+    "r1__waski__t200",
+    "r1b__szeroki__t100",
+    "r1b__szeroki__t200",
+    "r1b__waski__t100",
+    "r1b__waski__t200",
+    "r1c__szeroki__t100",
+    "r1c__szeroki__t200",
+    "r1c__waski__t100",
+    "r1c__waski__t200",
+    "r1d__szeroki__t100",
+    "r1d__szeroki__t200",
+    "r1d__waski__t100",
+    "r1d__waski__t200",
+    "r1e__szeroki__t100",
+    "r1e__szeroki__t200",
+    "r1e__waski__t100",
+    "r1e__waski__t200",
+    "r1f-filary__szeroki__t100",
+    "r1f-filary__szeroki__t200",
+    "r1f-filary__waski__t100",
+    "r1f-filary__waski__t200",
+    "r1f-today__szeroki__t100",
+    "r1f-today__szeroki__t200",
+    "r1f-today__waski__t100",
+    "r1f-today__waski__t200",
+    "r1f__szeroki__t100",
+    "r1f__szeroki__t200",
+    "r1f__waski__t100",
+    "r1f__waski__t200",
+    "ride-day__szeroki__t100",
+    "ride-day__szeroki__t200",
+    "ride-day__waski__t100",
+    "ride-day__waski__t200",
+    "ride-night__szeroki__t100",
+    "ride-night__szeroki__t200",
+    "ride-night__waski__t100",
+    "ride-night__waski__t200",
+    "ride-today__szeroki__t100",
+    "ride-today__szeroki__t200",
+    "ride-today__waski__t100",
+    "ride-today__waski__t200",
+    "ride__szeroki__t100",
+    "ride__szeroki__t200",
+    "ride__waski__t100",
+    "ride__waski__t200"
+   ],
+   "identical_1to1": [
+    "bridge-compete__szeroki__t100",
+    "bridge-compete__szeroki__t200",
+    "bridge-compete__waski__t100",
+    "bridge-compete__waski__t200",
+    "ops__szeroki__t100",
+    "ops__szeroki__t200",
+    "ops__waski__t100",
+    "ops__waski__t200"
+   ]
   }
  ],
  "changed_by_stage": {
-  "1-belka": 24
+  "1-belka": 24,
+  "2-D05": 64
  },
  "stage_decisions": {
   "1-belka": [
    "DS04-D08",
    "DS04-D01-odstepstwo"
+  ],
+  "2-D05": [
+   "DS04-D05"
   ]
  }
 }

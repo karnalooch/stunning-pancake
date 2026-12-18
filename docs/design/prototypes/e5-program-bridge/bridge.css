@@ -30,6 +30,9 @@ dt{color:var(--av-brown-594a39);font-size:var(--av-fs-p88rem)}dd{margin:var(--av
 .brand{justify-content:space-between;color:var(--av-brown-835528);font-size:var(--av-fs-p73rem);text-transform:uppercase;font-weight:bold}
 .brand img{width:44%}
 .athlete .av-icon{vertical-align:middle}
+/* DS04-D05: tick before a reached stage; the screen reader reads the hidden text "zaliczono" (image is decorative) */
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.coop .steps .av-icon{width:1em;height:1em;vertical-align:-.15em;margin-right:.25em}
 .athlete svg{width:1.35rem;height:1.35rem;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
 .athlete .eyebrow{display:flex;align-items:center;gap:var(--av-space-p45rem);color:var(--av-blue-245981)}
 .race,.heading{margin:var(--av-space-1rem) 0}
