@@ -343,6 +343,8 @@ export const stringsPl = {
       alpinePause: 'Pauza',
       alpineResume: 'Wznów',
       alpineEnd: 'Zakończ',
+      alpineHoldHint: 'Przytrzymaj „Zakończ” przez około sekundę, aby zakończyć jazdę.',
+      alpineEndAction: 'Zakończ jazdę',
     },
     paused: {
       title: 'Jazda wstrzymana',

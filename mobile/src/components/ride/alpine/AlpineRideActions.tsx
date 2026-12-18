@@ -1,7 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, StyleSheet, Text, View } from 'react-native';
 import { useI18n } from '../../../i18n/useI18n';
 import { AlpineButton } from '../../../presentation/alpine/AlpineButton';
+import { ALPINE_DAY, ALPINE_FONT_FAMILY, ALPINE_NIGHT_RIDE } from '../../../theme/alpineIvory';
+import { ALPINE_NOTICE } from '../../../theme/alpineIvoryParts';
 import { HapticService } from '../../../services/HapticService';
 import { SoundService } from '../../../services/SoundService';
 
@@ -26,6 +28,11 @@ interface AlpineRideActionsProps {
 }
 
 export const STOP_HOLD_MS = 900;
+/** How long the "hold longer" hint stays visible. */
+export const HOLD_HINT_MS = 5000;
+/** A second stop request inside this window is ignored (touch hold + accessibility click). */
+const STOP_DEBOUNCE_MS = 1500;
+const END_ACTION = 'endRide';
 
 export const AlpineRideActions: React.FC<AlpineRideActionsProps> = ({
   isPaused,
@@ -40,13 +47,54 @@ export const AlpineRideActions: React.FC<AlpineRideActionsProps> = ({
   const { t } = useI18n();
   const stopTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [stopArmed, setStopArmed] = useState(false);
+  const [holdHint, setHoldHint] = useState(false);
+  const [screenReader, setScreenReader] = useState(false);
+  const hintTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastStopAt = useRef(0);
 
   useEffect(
     () => () => {
       if (stopTimer.current) clearTimeout(stopTimer.current);
+      if (hintTimer.current) clearTimeout(hintTimer.current);
     },
     [],
   );
+
+  // Screen reader users cannot hold a finger on the button: for them a deliberate
+  // activation (double tap) or the "End ride" custom action finishes the ride.
+  useEffect(() => {
+    let active = true;
+    void Promise.resolve(AccessibilityInfo.isScreenReaderEnabled?.())
+      .then((enabled) => {
+        if (active) setScreenReader(Boolean(enabled));
+      })
+      .catch(() => {});
+    const sub = AccessibilityInfo.addEventListener?.('screenReaderChanged', (enabled: boolean) =>
+      setScreenReader(Boolean(enabled)),
+    );
+    return () => {
+      active = false;
+      sub?.remove?.();
+    };
+  }, []);
+
+  const showHoldHint = () => {
+    setHoldHint(true);
+    if (hintTimer.current) clearTimeout(hintTimer.current);
+    hintTimer.current = setTimeout(() => {
+      hintTimer.current = null;
+      setHoldHint(false);
+    }, HOLD_HINT_MS);
+    AccessibilityInfo.announceForAccessibility?.(t.ride.actions.alpineHoldHint);
+  };
+
+  const hideHoldHint = () => {
+    if (hintTimer.current) {
+      clearTimeout(hintTimer.current);
+      hintTimer.current = null;
+    }
+    setHoldHint(false);
+  };
 
   const clearStopTimer = () => {
     if (stopTimer.current) {
@@ -56,16 +104,33 @@ export const AlpineRideActions: React.FC<AlpineRideActionsProps> = ({
     setStopArmed(false);
   };
 
+  /** Finger lifted before the hold completed: cancel and tell the rider what to do. */
+  const releaseStop = () => {
+    const wasPending = stopTimer.current !== null;
+    clearStopTimer();
+    if (wasPending) showHoldHint();
+  };
+
+  const stopNow = () => {
+    const now = Date.now();
+    if (now - lastStopAt.current < STOP_DEBOUNCE_MS) return;
+    lastStopAt.current = now;
+    clearStopTimer();
+    hideHoldHint();
+    void SoundService.play('ui_confirm');
+    HapticService.trigger('error');
+    onStop();
+  };
+
   const startStopHold = () => {
     clearStopTimer();
+    hideHoldHint();
     setStopArmed(true);
     HapticService.trigger('button_press');
     stopTimer.current = setTimeout(() => {
       stopTimer.current = null;
       setStopArmed(false);
-      void SoundService.play('ui_confirm');
-      HapticService.trigger('error');
-      onStop();
+      stopNow();
     }, STOP_HOLD_MS);
   };
 
@@ -108,8 +173,24 @@ export const AlpineRideActions: React.FC<AlpineRideActionsProps> = ({
         accessibilityHint={t.ride.actions.stopConfirm}
         testID={stopTestID}
         onPressIn={startStopHold}
-        onPressOut={clearStopTimer}
+        onPressOut={releaseStop}
+        onPress={screenReader ? stopNow : undefined}
+        accessibilityActions={[{ name: END_ACTION, label: t.ride.actions.alpineEndAction }]}
+        onAccessibilityAction={(event) => {
+          if (event.nativeEvent.actionName === END_ACTION) stopNow();
+        }}
       />
+      {holdHint ? (
+        <Text
+          testID="ride-stop-hold-hint"
+          accessibilityRole="alert"
+          accessibilityLiveRegion="polite"
+          allowFontScaling
+          style={[styles.hint, { color: night ? ALPINE_NIGHT_RIDE.ink : ALPINE_DAY.ink }]}
+        >
+          {t.ride.actions.alpineHoldHint}
+        </Text>
+      ) : null}
     </View>
   );
 };
@@ -128,4 +209,13 @@ const styles = StyleSheet.create({
     flexBasis: 112,
   },
   armed: { opacity: 0.72 },
+  hint: {
+    flexBasis: '100%',
+    fontFamily: ALPINE_FONT_FAMILY.regular,
+    fontSize: 16,
+    lineHeight: 16 * 1.35,
+    borderLeftWidth: ALPINE_NOTICE.borderLeftWidth,
+    borderLeftColor: ALPINE_DAY.label,
+    padding: ALPINE_NOTICE.padding,
+  },
 });

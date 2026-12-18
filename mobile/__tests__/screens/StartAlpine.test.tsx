@@ -146,6 +146,16 @@ describe('integration contract', () => {
     expect(pres).toContain("DEFAULT_PRESENTATION: Presentation = 'legacy'");
   });
 
+  test('GPS wizard / diagnostics navigation is identical in the legacy and alpine branches', () => {
+    const shell = read('bootstrap/NavigationShell.tsx');
+    const tab = shell.slice(shell.indexOf('<Tab.Screen name="StartRide">'), shell.indexOf('<Tab.Screen name="Club">'));
+    const alpine = tab.slice(tab.indexOf('<StartAlpine'), tab.indexOf('<StartRideScreen'));
+    const legacy = tab.slice(tab.indexOf('<StartRideScreen'));
+    const wizard = "onOpenGpsWizard={() => navRef.current?.navigate('GpsDiagnostics')}";
+    expect(alpine).toContain(wizard);
+    expect(legacy).toContain(wizard);
+  });
+
   test('new screen stays out of the recording path and has no raw colours or SVG', () => {
     const src = read('screens/alpine/StartAlpine.tsx');
     expect(src).not.toMatch(/GpsSyncManager|gpsSyncStorage|rideSessionService|useRideLifecycle|sessionDurability|mmkv/i);

@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import React from 'react';
+import { AccessibilityInfo } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import { AlpineRideActions } from '../../src/components/ride/alpine/AlpineRideActions';
 
@@ -15,6 +16,8 @@ jest.mock('../../src/i18n/useI18n', () => ({
           alpineEnd: 'End',
           alpineResume: 'Resume',
           alpinePause: 'Pause',
+          alpineHoldHint: 'Hold End longer',
+          alpineEndAction: 'End ride',
         },
       },
     },
@@ -30,6 +33,12 @@ jest.mock('../../src/services/SoundService', () => ({
   SoundService: { play: (...args: unknown[]) => mockPlay(...args) },
 }));
 
+const flush = async () => {
+  await act(async () => {
+    await Promise.resolve();
+  });
+};
+
 function mount(props: Partial<React.ComponentProps<typeof AlpineRideActions>> = {}) {
   const onStop = jest.fn();
   const onPause = jest.fn();
@@ -43,6 +52,73 @@ function mount(props: Partial<React.ComponentProps<typeof AlpineRideActions>> = 
   const byId = (id: string) => tree.root.find((n) => n.props?.testID === id && typeof n.props?.accessibilityState === 'object');
   return { tree, onStop, onPause, onResume, byId };
 }
+
+describe('AlpineRideActions TalkBack and short taps', () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  test('a too-short press shows the hold hint, announces it, and does not stop', () => {
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    const { tree, onStop, byId } = mount();
+    const stop = byId('ride-stop-button');
+    act(() => {
+      stop.props.onPressIn();
+      jest.advanceTimersByTime(200);
+      stop.props.onPressOut();
+    });
+    const hint = tree.root.findAll((n) => n.props?.testID === 'ride-stop-hold-hint' && typeof n.props.children === 'string');
+    expect(hint[0]!.props.children).toBe('Hold End longer');
+    expect(announce).toHaveBeenCalledWith('Hold End longer');
+    act(() => {
+      jest.advanceTimersByTime(6000);
+    });
+    expect(tree.root.findAll((n) => n.props?.testID === 'ride-stop-hold-hint').length).toBe(0);
+    expect(onStop).not.toHaveBeenCalled();
+  });
+
+  test('without a screen reader a plain onPress never stops the ride', async () => {
+    jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(false);
+    const { onStop, byId } = mount();
+    await flush();
+    expect(byId('ride-stop-button').props.onPress).toBeUndefined();
+    expect(onStop).not.toHaveBeenCalled();
+  });
+
+  test('with TalkBack a double-tap activation ends the ride without any hold', async () => {
+    jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(true);
+    const { onStop, byId } = mount();
+    await flush();
+    const stop = byId('ride-stop-button');
+    act(() => stop.props.onPress());
+    expect(onStop).toHaveBeenCalledTimes(1);
+    act(() => stop.props.onPress());
+    expect(onStop).toHaveBeenCalledTimes(1);
+  });
+
+  test('the "End ride" custom accessibility action ends the ride once (also next to a real hold)', () => {
+    const { onStop, byId } = mount();
+    const stop = byId('ride-stop-button');
+    expect(stop.props.accessibilityActions).toEqual([{ name: 'endRide', label: 'End ride' }]);
+    act(() => stop.props.onAccessibilityAction({ nativeEvent: { actionName: 'endRide' } }));
+    expect(onStop).toHaveBeenCalledTimes(1);
+    act(() => {
+      stop.props.onPressIn();
+      jest.advanceTimersByTime(901);
+    });
+    expect(onStop).toHaveBeenCalledTimes(1);
+    act(() => stop.props.onAccessibilityAction({ nativeEvent: { actionName: 'other' } }));
+    expect(onStop).toHaveBeenCalledTimes(1);
+  });
+
+  test('exact texts a rider sees after a too-short tap', () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { stringsPl } = require('../../src/i18n/strings.pl');
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { stringsEn } = require('../../src/i18n/strings.en');
+    expect(stringsPl.ride.actions.alpineHoldHint).toBe('Przytrzymaj „Zakończ” przez około sekundę, aby zakończyć jazdę.');
+    expect(stringsEn.ride.actions.alpineHoldHint).toBe('Press and hold “End” for about a second to finish the ride.');
+    expect(stringsPl.ride.actions.alpineEndAction).toBe('Zakończ jazdę');
+  });
+});
 
 describe('AlpineRideActions (hold-to-stop carried over from RideActionBar)', () => {
   beforeEach(() => {

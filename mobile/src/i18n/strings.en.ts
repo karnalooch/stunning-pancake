@@ -343,6 +343,8 @@ export const stringsEn = {
       alpinePause: 'Pause',
       alpineResume: 'Resume',
       alpineEnd: 'End',
+      alpineHoldHint: 'Press and hold “End” for about a second to finish the ride.',
+      alpineEndAction: 'End ride',
     },
     paused: {
       title: 'Ride paused',
