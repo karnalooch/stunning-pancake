@@ -90,8 +90,8 @@
     47
    ],
    "theme": "day",
-   "bytes": 236079,
-   "sha256": "6e4638e6c964f7c5d8b3ca9a1780fd142e70d0be119c45af96a3e54198a4e3eb"
+   "bytes": 236000,
+   "sha256": "f1a1671f0f54d7f49b35b442f2cb2ed273448eb225743d64224c31114d964eb1"
   },
   "activity-today-landscape-568x320-t200": {
    "state": "activity-today",
@@ -107,8 +107,8 @@
     47
    ],
    "theme": "day",
-   "bytes": 330713,
-   "sha256": "d6c9193243331d9d56a527bd9c4542cb8d28be4f51a8c5664cfd716519a01fb4"
+   "bytes": 330409,
+   "sha256": "2420cbe5f442c4129780fa3d7e516243e2c42dab2794ac87b2be552eac88bb98"
   },
   "activity-today-nav-390-dsf1": {
    "state": "activity-today",
@@ -177,8 +177,8 @@
     0
    ],
    "theme": "day",
-   "bytes": 288263,
-   "sha256": "62c5c11adce251a6da7c09604dfafc5af2108de4027ea243272ba73fae260526"
+   "bytes": 288416,
+   "sha256": "c02a66c5d85d0e50f5ceec9fd2b44820193921b6e30128113686c2ffac37fd3e"
   },
   "activity-today-w1280-t100": {
    "state": "activity-today",
@@ -201,8 +201,8 @@
    "device_scale": 1,
    "insets": null,
    "theme": "day",
-   "bytes": 348004,
-   "sha256": "4af7b76d66a764b436a1afdfec01dc2d8545e3096426f627afd487bf4139845b"
+   "bytes": 348144,
+   "sha256": "6958a402f9581ffbc46cc89bd690123dd11bccfb26485b2ab6c359ceefe4e8b6"
   },
   "activity-today-w320-t100": {
    "state": "activity-today",
@@ -213,8 +213,8 @@
    "device_scale": 1,
    "insets": null,
    "theme": "day",
-   "bytes": 177233,
-   "sha256": "1cec06eaa1b2e88780a2fcedacb15dd09a4bb5be1fd7c7006de796c3271534b0"
+   "bytes": 177210,
+   "sha256": "3a0590ea72bf861d086ca8b8595f55260d6b353a8462e8e771ee4b5a176c6cd7"
   },
   "activity-today-w320-t200": {
    "state": "activity-today",
@@ -225,8 +225,8 @@
    "device_scale": 1,
    "insets": null,
    "theme": "day",
-   "bytes": 265731,
-   "sha256": "5284118d55ef1ad714e1d620efb8c3265d671a47b447cfd1b1bb4394a7c3c347"
+   "bytes": 265777,
+   "sha256": "a735155b65c8fe4c5ae22805dd4a3dd14f11dc86e37680b9ac56efa33d36a80f"
   },
   "activity-today-w360-t100": {
    "state": "activity-today",
@@ -237,8 +237,8 @@
    "device_scale": 1,
    "insets": null,
    "theme": "day",
-   "bytes": 193633,
-   "sha256": "9cb6b1bb20433d7f17aa5baf6071c16f6509c61159a98c8b16a828891dced851"
+   "bytes": 193791,
+   "sha256": "df189bb5829ad936025fbc9d060cadddb5e2783b929f87d5b4a01374751cafae"
   },
   "activity-today-w360-t200": {
    "state": "activity-today",
@@ -249,8 +249,8 @@
    "device_scale": 1,
    "insets": null,
    "theme": "day",
-   "bytes": 273529,
-   "sha256": "2fd06beaddd6a03035bf9c0bc12a4a68db587bea49efe1058828e39d6fbd67da"
+   "bytes": 273774,
+   "sha256": "63ba7ca9c620f933ad624881009acbc60dd1d3f11e99ddba7eed303003e4d224"
   },
   "activity-today-w390-t100": {
    "state": "activity-today",
@@ -261,8 +261,8 @@
    "device_scale": 1,
    "insets": null,
    "theme": "day",
-   "bytes": 205228,
-   "sha256": "ac52813a45999f26cc5869440e16473fe19a51b6a1a1b58da121810cb4d57871"
+   "bytes": 205232,
+   "sha256": "35ae2e76c17b154156b69f5c954f446622bfcb5c59b84c5c094665412e61ac26"
   },
   "activity-today-w390-t200": {
    "state": "activity-today",
@@ -273,8 +273,8 @@
    "device_scale": 1,
    "insets": null,
    "theme": "day",
-   "bytes": 287232,
-   "sha256": "8d5a29d2e1f829106a97e7e50ed6f8a80b47f4b7cc080012fa1e88079ba9b30c"
+   "bytes": 287116,
+   "sha256": "32d4709b7ced369f46aab8cf4b5421c410e921be8f0890043e54cf521f6c9d5e"
   },
   "activity-today-w454-t100": {
    "state": "activity-today",
@@ -297,8 +297,8 @@
    "device_scale": 1,
    "insets": null,
    "theme": "day",
-   "bytes": 317995,
-   "sha256": "e64dd55c9abe78c11c80ad4aa0a2fc75141d86c4790f6611bb7587506518502c"
+   "bytes": 318131,
+   "sha256": "5d9e9f624b56301df0554f7d14684c72ad6086c2c41138f49a57ce526c888f58"
   },
   "activity-today-w768-t100": {
    "state": "activity-today",
@@ -321,8 +321,8 @@
    "device_scale": 1,
    "insets": null,
    "theme": "day",
-   "bytes": 339008,
-   "sha256": "cba4711caff260ecbfb880f7b9785760ba32b2416a09aeb9f4d93703a81d4dc9"
+   "bytes": 339205,
+   "sha256": "619797b791e17cf7f00dfbbaf94bfed3a0b67563a1ca1d3c262f74bc4b4f2901"
   },
   "activity-w1280-t100": {
    "state": "activity",
@@ -482,8 +482,8 @@
     47
    ],
    "theme": "day",
-   "bytes": 129305,
-   "sha256": "20bc7e3a3add16ef5dec77e2e6b684c838aa32c16dff914dc29609554d99c669"
+   "bytes": 129863,
+   "sha256": "390b394a48d35549897b4b01f265abfb3700cfda08fefe49e6a4f07108d69976"
   },
   "bridge-compete-landscape-568x320-t200": {
    "state": "bridge-compete",
@@ -499,8 +499,8 @@
     47
    ],
    "theme": "day",
-   "bytes": 154275,
-   "sha256": "53b4097cbfd9cc26e007c536fde5adc0171e93afa035d0ba8b40558031b939d7"
+   "bytes": 154751,
+   "sha256": "398ab3159d10798213db30308529beee8613a74c9da301fe5cf8299ac2077dd8"
   },
   "bridge-compete-nav-390-dsf1": {
    "state": "bridge-compete",
@@ -569,8 +569,8 @@
     0
    ],
    "theme": "day",
-   "bytes": 150145,
-   "sha256": "72d4a546d5b40ec76602964244df2824dae0ff22daa397c7ccfa3e24c9c62e52"
+   "bytes": 150380,
+   "sha256": "3d99312a97c71ae0bc667802e84175ef902a1f619aa8b36a1938b403b835be3f"
   },
   "bridge-compete-w1280-t100": {
    "state": "bridge-compete",
@@ -593,8 +593,8 @@
    "device_scale": 1,
    "insets": null,
    "theme": "day",
-   "bytes": 334279,
-   "sha256": "9e3e6e20369325f9b77c61a5fff1582528eefd2657236161b80a2eb39448b4a9"
+   "bytes": 335236,
+   "sha256": "9ed6e431c25a70e758df8c2ef8109d6e83343e1b5fa2e646dad17daef7b6e802"
   },
   "bridge-compete-w320-t100": {
    "state": "bridge-compete",
@@ -605,8 +605,8 @@
    "device_scale": 1,
    "insets": null,
    "theme": "day",
-   "bytes": 93299,
-   "sha256": "f410afbcbddf85219a92f0618059cbd34b96d9aea8e828242d3b3cf85c9b2974"
+   "bytes": 93340,
+   "sha256": "f5c770874a274c16d6ee2dd6b22300f2b4c184a588ee85cbb56a293408ff3478"
   },
   "bridge-compete-w320-t200": {
    "state": "bridge-compete",
@@ -617,8 +617,8 @@
    "device_scale": 1,
    "insets": null,
    "theme": "day",
-   "bytes": 146098,
-   "sha256": "5d96861f09b7c64d1e932dd6ef2efaa22ddc3f218808aa8ae697993b70f9fe16"
+   "bytes": 146551,
+   "sha256": "b234de067c11f447cba401429d88065e24f45f585df8bd2b4983e96968a6b874"
   },
   "bridge-compete-w360-t100": {
    "state": "bridge-compete",
@@ -629,8 +629,8 @@
    "device_scale": 1,
    "insets": null,
    "theme": "day",
-   "bytes": 99420,
-   "sha256": "38b37f325eaf2e41350229d835e6122fa4f1e69090260a94c47ce45d40b73bf8"
+   "bytes": 99686,
+   "sha256": "718e91941a10838badf0c2957db4a23fec89bb318f22870414f12376b9e4c66e"
   },
   "bridge-compete-w360-t200": {
    "state": "bridge-compete",
@@ -641,8 +641,8 @@
    "device_scale": 1,
    "insets": null,
    "theme": "day",
-   "bytes": 148197,
-   "sha256": "3386d4f00c8f3e84e7d8375264b8c87dece90d9d43966cff1963dd6a329fff46"
+   "bytes": 148433,
+   "sha256": "7f94ca7e414f63017b83611a8e6b1a2416dc4f5a9c9d4a856f63982135ee899c"
   },
   "bridge-compete-w390-t100": {
    "state": "bridge-compete",
@@ -665,8 +665,8 @@
    "device_scale": 1,
    "insets": null,
    "theme": "day",
-   "bytes": 149261,
-   "sha256": "007d415998774107fd519e5e6c75d8ee0f8a4990671eb7ef5cb4bd068c8414b9"
+   "bytes": 149649,
+   "sha256": "d44e2de1161f987b023de13249d20ea8aa707d9bcee497a20d4d956d102242ec"
   },
   "bridge-compete-w454-t100": {
    "state": "bridge-compete",
@@ -689,8 +689,8 @@
    "device_scale": 1,
    "insets": null,
    "theme": "day",
-   "bytes": 144373,
-   "sha256": "e787922ce0ef2c058e073feb06e6b5c758224966da35d6a39f1e1d8eed779369"
+   "bytes": 144673,
+   "sha256": "adc4295d8cd39013ed0a8ca50d5a2f272e7d5d8d051871031a5e7b5da368a6a3"
   },
   "bridge-compete-w768-t100": {
    "state": "bridge-compete",
@@ -713,8 +713,8 @@
    "device_scale": 1,
    "insets": null,
    "theme": "day",
-   "bytes": 250690,
-   "sha256": "e2faf9d855df27c26783fc1a3767d2905c3700ace93060c306a7e0968fd24f4a"
+   "bytes": 251005,
+   "sha256": "dd5be889705723964aac8507d72649feb88852f300966405c7bf6ec4e0e05135"
   },
   "bridge-cooperate-landscape-568x320-t100": {
    "state": "bridge-cooperate",
@@ -730,8 +730,8 @@
     47
    ],
    "theme": "day",
-   "bytes": 124644,
-   "sha256": "022a7114aa66dab497e458a6d244158663d3f6dc5d4f2de86f59cdb607f65367"
+   "bytes": 124936,
+   "sha256": "d3f2c798aeaa0bdf1d63116b60a203be9cf1041c4692077baa2a51c12022c3af"
   },
   "bridge-cooperate-landscape-568x320-t200": {
    "state": "bridge-cooperate",
@@ -747,8 +747,8 @@
     47
    ],
    "theme": "day",
-   "bytes": 130908,
-   "sha256": "5e9ec6857cdba5059072f9210c590bf5aa63178ee14215525642256111e5093c"
+   "bytes": 131216,
+   "sha256": "748d258f48866a5bb61eed56a721f295b57b48c799779b5119fb7477696509cf"
   },
   "bridge-cooperate-portrait-390x844-t100": {
    "state": "bridge-cooperate",
@@ -781,8 +781,8 @@
     0
    ],
    "theme": "day",
-   "bytes": 124366,
-   "sha256": "01661110f72d681bae1a5ab41b4299af0f55afd33b7896d511154f45c363f94f"
+   "bytes": 124753,
+   "sha256": "4f13a28ca29b03d2cb0f1dc8de84ee5640a9c6ea64799f7b3434fe577c5ebcba"
   },
   "bridge-cooperate-w1280-t100": {
    "state": "bridge-cooperate",
@@ -805,8 +805,8 @@
    "device_scale": 1,
    "insets": null,
    "theme": "day",
-   "bytes": 336656,
-   "sha256": "01ae8e957b43d6ae399711627a8eceb3687244ec42f374fe44d010436048687f"
+   "bytes": 337582,
+   "sha256": "c1d79d4025581eeaf1c1301ccea73a2391082d945810fc9b2fb2a0136797fc7f"
   },
   "bridge-cooperate-w320-t100": {
    "state": "bridge-cooperate",
@@ -829,8 +829,8 @@
    "device_scale": 1,
    "insets": null,
    "theme": "day",
-   "bytes": 123290,
-   "sha256": "98bea7697437edf88556cecd25a9678152e5ceb02d68afdb37086cae48511558"
+   "bytes": 123784,
+   "sha256": "837f32aa9854003d95c9eaeec0ee676d416044aaadb8d11cfd87aa102820592d"
   },
   "bridge-cooperate-w360-t100": {
    "state": "bridge-cooperate",
@@ -853,8 +853,8 @@
    "device_scale": 1,
    "insets": null,
    "theme": "day",
-   "bytes": 124580,
-   "sha256": "afaa32c51f4f15ec8a266a837c6228a7d7ed000024eb5bbc8d59d18346087719"
+   "bytes": 125072,
+   "sha256": "09586f33b2a1eb36c048ffc87193189ef64ee49b16b634bcbbc4400d060558c1"
   },
   "bridge-cooperate-w390-t100": {
    "state": "bridge-cooperate",
@@ -877,8 +877,8 @@
    "device_scale": 1,
    "insets": null,
    "theme": "day",
-   "bytes": 124139,
-   "sha256": "7da4ede0aafd4bb985b1d338fcb89896e56f724d89785c7e3cd44f1852eece29"
+   "bytes": 124275,
+   "sha256": "d9d342017af7c8314ed95c526bc32c27479ae6954fd78431e9d5632e737de9e8"
   },
   "bridge-cooperate-w454-t100": {
    "state": "bridge-cooperate",
@@ -901,8 +901,8 @@
    "device_scale": 1,
    "insets": null,
    "theme": "day",
-   "bytes": 122361,
-   "sha256": "aa2923616b2a426e892d904220f7ab1a8c2e3a138abe2d9c9677c70e6fda23dc"
+   "bytes": 122815,
+   "sha256": "b031a846c9b4de77e74613f5bfaf408751f6c17d7f3bcf390d5d22eab92093b6"
   },
   "bridge-cooperate-w768-t100": {
    "state": "bridge-cooperate",
@@ -925,8 +925,8 @@
    "device_scale": 1,
    "insets": null,
    "theme": "day",
-   "bytes": 242205,
-   "sha256": "30d5c77682be7ebb7ba47a3e1290fb6c28b6ee8b4df87837d8a5db0b21bafb76"
+   "bytes": 242767,
+   "sha256": "98cae8012c4ed520e15fefca57c4b13a83c12f7a1641278715722e7fff0a55f9"
   },
   "intro-landscape-568x320-t100": {
    "state": "intro",
@@ -2426,8 +2426,8 @@
     47
    ],
    "theme": "day",
-   "bytes": 66123,
-   "sha256": "a5f0d12af99aa920e996d325c2f89e9fd186ac017f4dc9b56a0810b4f93cf5bb"
+   "bytes": 66148,
+   "sha256": "5492f978dc654661df6450239723a8aa14a36935d431d482138912f95ca1ce82"
   },
   "r1f-filary-landscape-568x320-t200": {
    "state": "r1f-filary",
@@ -2443,8 +2443,8 @@
     47
    ],
    "theme": "day",
-   "bytes": 109919,
-   "sha256": "7e7eeaf0c871019d97bfe7a56c266f4c204cc34e8bf1a545054f53182e18fc41"
+   "bytes": 109914,
+   "sha256": "328354485f861d3e17c767a016749bf7e1b486cd97393f70e09687bef9a075ec"
   },
   "r1f-filary-portrait-390x844-t100": {
    "state": "r1f-filary",
@@ -2460,8 +2460,8 @@
     0
    ],
    "theme": "day",
-   "bytes": 57668,
-   "sha256": "d32fa7d337dfacc0061bbf7f36d598f812caaf83f10a6052971a76455b201441"
+   "bytes": 57931,
+   "sha256": "16633775fc8c7d64ea43723c9607b846ec1de375bcee822b58ad197880c5f95f"
   },
   "r1f-filary-portrait-390x844-t200": {
    "state": "r1f-filary",
@@ -2477,8 +2477,8 @@
     0
    ],
    "theme": "day",
-   "bytes": 111285,
-   "sha256": "b9657b1c6a6d99eaff3ff707fe82d1a6e0353408bd9586e3501b4b67bcb3cd8a"
+   "bytes": 111328,
+   "sha256": "0d3b7a9bbe6e7f0020b96b4d77a25f2f7ced5e4aa5bf34405705a732b30c80b1"
   },
   "r1f-filary-w1280-t100": {
    "state": "r1f-filary",
@@ -2489,8 +2489,8 @@
    "device_scale": 1,
    "insets": null,
    "theme": "day",
-   "bytes": 78092,
-   "sha256": "0b039710358c7bd1f481928e50a41f83fabe77b8ba8d0368f714938c8427ecb8"
+   "bytes": 79464,
+   "sha256": "586d6c0f45e0c3ab76d713f1258f762e6691fda336e9b179baed0311e4ceaf27"
   },
   "r1f-filary-w1280-t200": {
    "state": "r1f-filary",
@@ -2501,8 +2501,8 @@
    "device_scale": 1,
    "insets": null,
    "theme": "day",
-   "bytes": 118593,
-   "sha256": "9b893f06abf2467058f6c5cc5976f114cfb1119d2cb20e2569c696498499d88d"
+   "bytes": 118943,
+   "sha256": "a9168dc14d059a57b42d0ae7e75e3e2409cdbde7139467c74253c5269635f04b"
   },
   "r1f-filary-w320-t100": {
    "state": "r1f-filary",
@@ -2513,8 +2513,8 @@
    "device_scale": 1,
    "insets": null,
    "theme": "day",
-   "bytes": 51651,
-   "sha256": "8af7d549ca0a30088a13cb1b0b141b16cea17e73d5105081f6b0bf1dc380703b"
+   "bytes": 52726,
+   "sha256": "8fb7b02be47b56c9632b6659bcb161c1f29ffe9feae2c1c5c779c0a83352f9a8"
   },
   "r1f-filary-w320-t200": {
    "state": "r1f-filary",
@@ -2525,8 +2525,8 @@
    "device_scale": 1,
    "insets": null,
    "theme": "day",
-   "bytes": 108755,
-   "sha256": "f3f86fe1f1e33d7e01227ae1658dfa975e014d96ff944b82ce2dfa50b77892f5"
+   "bytes": 108621,
+   "sha256": "f744d98fa1412420f76957aee714d209f9e3f91f599b9ddaa6daaab0a8cbe2bc"
   },
   "r1f-filary-w360-t100": {
    "state": "r1f-filary",
@@ -2537,8 +2537,8 @@
    "device_scale": 1,
    "insets": null,
    "theme": "day",
-   "bytes": 54534,
-   "sha256": "ff89ac62dab7ffcd3d89d52f86556ff73c0b5ea59b6f95857e84fd67e267abcc"
+   "bytes": 55947,
+   "sha256": "2cdc5be99fea9f76fbc6ab7c2e705de2265b58e40026a2d319f50b80f057c064"
   },
   "r1f-filary-w360-t200": {
    "state": "r1f-filary",
@@ -2549,8 +2549,8 @@
    "device_scale": 1,
    "insets": null,
    "theme": "day",
-   "bytes": 111455,
-   "sha256": "4d5ecb9617c23f67c3c5c652d0c1549c04f43a98e15d4648198d533af020429a"
+   "bytes": 111442,
+   "sha256": "5c056bbb932f13d1c9a5c50e2b46973ff22ec74225f51093b403ab3d5fe3a2f0"
   },
   "r1f-filary-w390-t100": {
    "state": "r1f-filary",
@@ -2561,8 +2561,8 @@
    "device_scale": 1,
    "insets": null,
    "theme": "day",
-   "bytes": 57897,
-   "sha256": "d8b149478a3e1a6dd0de1a360a16379cbf802c67bf1146298eee404bbafdf170"
+   "bytes": 60465,
+   "sha256": "8e831792d12adbef93b28eae22098da8136e7b8f6a6f49a6b522611783fe55b1"
   },
   "r1f-filary-w390-t200": {
    "state": "r1f-filary",
@@ -2573,8 +2573,8 @@
    "device_scale": 1,
    "insets": null,
    "theme": "day",
-   "bytes": 110721,
-   "sha256": "d5a678c20ac80f06ce96141653e6a3ad02aa59b9064d819ce5c5a33adb24a2b5"
+   "bytes": 110551,
+   "sha256": "b3d03a4b340cf12f360ecc21e2fecc71519c3fa789e90391b87a6b75f170600b"
   },
   "r1f-filary-w454-t100": {
    "state": "r1f-filary",
@@ -2585,8 +2585,8 @@
    "device_scale": 1,
    "insets": null,
    "theme": "day",
-   "bytes": 60694,
-   "sha256": "929b6dc325f6e86a60568ee891ad3addf1689151e057193d05e88e31ac6467c5"
+   "bytes": 66143,
+   "sha256": "eea4603e1e32db954c889ab79be8b4bc80cd4b83c8d2659f7b64e589372c5eea"
   },
   "r1f-filary-w454-t200": {
    "state": "r1f-filary",
@@ -2597,8 +2597,8 @@
    "device_scale": 1,
    "insets": null,
    "theme": "day",
-   "bytes": 101065,
-   "sha256": "53d25e47fe6b6ab503dce74e88c702a92761b5351eb68519bd714547a5048ed0"
+   "bytes": 101263,
+   "sha256": "6f80727d852112e6b7c4c0e27401dc20492da41c4e6f3029460bc3374a41cc16"
   },
   "r1f-filary-w768-t100": {
    "state": "r1f-filary",
@@ -2609,8 +2609,8 @@
    "device_scale": 1,
    "insets": null,
    "theme": "day",
-   "bytes": 76952,
-   "sha256": "5112addf6389d389888c354ad7c9d14a67b93fe13412543395ffbd01cf8fafcd"
+   "bytes": 81063,
+   "sha256": "f5492d7b22aace9a227edc9574bbd1182f9c615620b747b1e3a0598a3e910296"
   },
   "r1f-filary-w768-t200": {
    "state": "r1f-filary",
@@ -2621,8 +2621,8 @@
    "device_scale": 1,
    "insets": null,
    "theme": "day",
-   "bytes": 113580,
-   "sha256": "ebfa33f1f2290d621439829aff6dadec33a7f99b8df17e99642453fbee2e0d8c"
+   "bytes": 113918,
+   "sha256": "f08a8de48ea84edce74818a922ad738ab21fff5fd636448391ad5e13368b2f67"
   },
   "r1f-landscape-568x320-t100": {
    "state": "r1f",
@@ -2706,8 +2706,8 @@
     47
    ],
    "theme": "day",
-   "bytes": 236079,
-   "sha256": "6e4638e6c964f7c5d8b3ca9a1780fd142e70d0be119c45af96a3e54198a4e3eb"
+   "bytes": 236000,
+   "sha256": "f1a1671f0f54d7f49b35b442f2cb2ed273448eb225743d64224c31114d964eb1"
   },
   "r1f-today-landscape-568x320-t200": {
    "state": "r1f-today",
@@ -2723,8 +2723,8 @@
     47
    ],
    "theme": "day",
-   "bytes": 330713,
-   "sha256": "d6c9193243331d9d56a527bd9c4542cb8d28be4f51a8c5664cfd716519a01fb4"
+   "bytes": 330409,
+   "sha256": "2420cbe5f442c4129780fa3d7e516243e2c42dab2794ac87b2be552eac88bb98"
   },
   "r1f-today-nav-390-dsf1": {
    "state": "r1f-today",
@@ -2793,8 +2793,8 @@
     0
    ],
    "theme": "day",
-   "bytes": 288263,
-   "sha256": "62c5c11adce251a6da7c09604dfafc5af2108de4027ea243272ba73fae260526"
+   "bytes": 288416,
+   "sha256": "c02a66c5d85d0e50f5ceec9fd2b44820193921b6e30128113686c2ffac37fd3e"
   },
   "r1f-today-w1280-t100": {
    "state": "r1f-today",
@@ -2817,8 +2817,8 @@
    "device_scale": 1,
    "insets": null,
    "theme": "day",
-   "bytes": 348004,
-   "sha256": "4af7b76d66a764b436a1afdfec01dc2d8545e3096426f627afd487bf4139845b"
+   "bytes": 348144,
+   "sha256": "6958a402f9581ffbc46cc89bd690123dd11bccfb26485b2ab6c359ceefe4e8b6"
   },
   "r1f-today-w320-t100": {
    "state": "r1f-today",
@@ -2829,8 +2829,8 @@
    "device_scale": 1,
    "insets": null,
    "theme": "day",
-   "bytes": 177233,
-   "sha256": "1cec06eaa1b2e88780a2fcedacb15dd09a4bb5be1fd7c7006de796c3271534b0"
+   "bytes": 177210,
+   "sha256": "3a0590ea72bf861d086ca8b8595f55260d6b353a8462e8e771ee4b5a176c6cd7"
   },
   "r1f-today-w320-t200": {
    "state": "r1f-today",
@@ -2841,8 +2841,8 @@
    "device_scale": 1,
    "insets": null,
    "theme": "day",
-   "bytes": 265731,
-   "sha256": "5284118d55ef1ad714e1d620efb8c3265d671a47b447cfd1b1bb4394a7c3c347"
+   "bytes": 265777,
+   "sha256": "a735155b65c8fe4c5ae22805dd4a3dd14f11dc86e37680b9ac56efa33d36a80f"
   },
   "r1f-today-w360-t100": {
    "state": "r1f-today",
@@ -2853,8 +2853,8 @@
    "device_scale": 1,
    "insets": null,
    "theme": "day",
-   "bytes": 193633,
-   "sha256": "9cb6b1bb20433d7f17aa5baf6071c16f6509c61159a98c8b16a828891dced851"
+   "bytes": 193791,
+   "sha256": "df189bb5829ad936025fbc9d060cadddb5e2783b929f87d5b4a01374751cafae"
   },
   "r1f-today-w360-t200": {
    "state": "r1f-today",
@@ -2865,8 +2865,8 @@
    "device_scale": 1,
    "insets": null,
    "theme": "day",
-   "bytes": 273529,
-   "sha256": "2fd06beaddd6a03035bf9c0bc12a4a68db587bea49efe1058828e39d6fbd67da"
+   "bytes": 273774,
+   "sha256": "63ba7ca9c620f933ad624881009acbc60dd1d3f11e99ddba7eed303003e4d224"
   },
   "r1f-today-w390-t100": {
    "state": "r1f-today",
@@ -2889,8 +2889,8 @@
    "device_scale": 1,
    "insets": null,
    "theme": "day",
-   "bytes": 287232,
-   "sha256": "8d5a29d2e1f829106a97e7e50ed6f8a80b47f4b7cc080012fa1e88079ba9b30c"
+   "bytes": 287116,
+   "sha256": "32d4709b7ced369f46aab8cf4b5421c410e921be8f0890043e54cf521f6c9d5e"
   },
   "r1f-today-w454-t100": {
    "state": "r1f-today",
@@ -2913,8 +2913,8 @@
    "device_scale": 1,
    "insets": null,
    "theme": "day",
-   "bytes": 317995,
-   "sha256": "e64dd55c9abe78c11c80ad4aa0a2fc75141d86c4790f6611bb7587506518502c"
+   "bytes": 318131,
+   "sha256": "5d9e9f624b56301df0554f7d14684c72ad6086c2c41138f49a57ce526c888f58"
   },
   "r1f-today-w768-t100": {
    "state": "r1f-today",
@@ -2937,8 +2937,8 @@
    "device_scale": 1,
    "insets": null,
    "theme": "day",
-   "bytes": 339008,
-   "sha256": "cba4711caff260ecbfb880f7b9785760ba32b2416a09aeb9f4d93703a81d4dc9"
+   "bytes": 339205,
+   "sha256": "619797b791e17cf7f00dfbbaf94bfed3a0b67563a1ca1d3c262f74bc4b4f2901"
   },
   "r1f-w1280-t100": {
    "state": "r1f",
@@ -3802,8 +3802,8 @@
     47
    ],
    "theme": "day",
-   "bytes": 236079,
-   "sha256": "6e4638e6c964f7c5d8b3ca9a1780fd142e70d0be119c45af96a3e54198a4e3eb"
+   "bytes": 236000,
+   "sha256": "f1a1671f0f54d7f49b35b442f2cb2ed273448eb225743d64224c31114d964eb1"
   },
   "ride-today-landscape-568x320-t200": {
    "state": "ride-today",
@@ -3819,8 +3819,8 @@
     47
    ],
    "theme": "day",
-   "bytes": 330713,
-   "sha256": "d6c9193243331d9d56a527bd9c4542cb8d28be4f51a8c5664cfd716519a01fb4"
+   "bytes": 330409,
+   "sha256": "2420cbe5f442c4129780fa3d7e516243e2c42dab2794ac87b2be552eac88bb98"
   },
   "ride-today-nav-390-dsf1": {
    "state": "ride-today",
@@ -3889,8 +3889,8 @@
     0
    ],
    "theme": "day",
-   "bytes": 288263,
-   "sha256": "62c5c11adce251a6da7c09604dfafc5af2108de4027ea243272ba73fae260526"
+   "bytes": 288416,
+   "sha256": "c02a66c5d85d0e50f5ceec9fd2b44820193921b6e30128113686c2ffac37fd3e"
   },
   "ride-today-w1280-t100": {
    "state": "ride-today",
@@ -3913,8 +3913,8 @@
    "device_scale": 1,
    "insets": null,
    "theme": "day",
-   "bytes": 348004,
-   "sha256": "4af7b76d66a764b436a1afdfec01dc2d8545e3096426f627afd487bf4139845b"
+   "bytes": 348144,
+   "sha256": "6958a402f9581ffbc46cc89bd690123dd11bccfb26485b2ab6c359ceefe4e8b6"
   },
   "ride-today-w320-t100": {
    "state": "ride-today",
@@ -3925,8 +3925,8 @@
    "device_scale": 1,
    "insets": null,
    "theme": "day",
-   "bytes": 177233,
-   "sha256": "1cec06eaa1b2e88780a2fcedacb15dd09a4bb5be1fd7c7006de796c3271534b0"
+   "bytes": 177210,
+   "sha256": "3a0590ea72bf861d086ca8b8595f55260d6b353a8462e8e771ee4b5a176c6cd7"
   },
   "ride-today-w320-t200": {
    "state": "ride-today",
@@ -3937,8 +3937,8 @@
    "device_scale": 1,
    "insets": null,
    "theme": "day",
-   "bytes": 265731,
-   "sha256": "5284118d55ef1ad714e1d620efb8c3265d671a47b447cfd1b1bb4394a7c3c347"
+   "bytes": 265777,
+   "sha256": "a735155b65c8fe4c5ae22805dd4a3dd14f11dc86e37680b9ac56efa33d36a80f"
   },
   "ride-today-w360-t100": {
    "state": "ride-today",
@@ -3949,8 +3949,8 @@
    "device_scale": 1,
    "insets": null,
    "theme": "day",
-   "bytes": 193633,
-   "sha256": "9cb6b1bb20433d7f17aa5baf6071c16f6509c61159a98c8b16a828891dced851"
+   "bytes": 193791,
+   "sha256": "df189bb5829ad936025fbc9d060cadddb5e2783b929f87d5b4a01374751cafae"
   },
   "ride-today-w360-t200": {
    "state": "ride-today",
@@ -3961,8 +3961,8 @@
    "device_scale": 1,
    "insets": null,
    "theme": "day",
-   "bytes": 273529,
-   "sha256": "2fd06beaddd6a03035bf9c0bc12a4a68db587bea49efe1058828e39d6fbd67da"
+   "bytes": 273774,
+   "sha256": "63ba7ca9c620f933ad624881009acbc60dd1d3f11e99ddba7eed303003e4d224"
   },
   "ride-today-w390-t100": {
    "state": "ride-today",
@@ -3985,8 +3985,8 @@
    "device_scale": 1,
    "insets": null,
    "theme": "day",
-   "bytes": 287232,
-   "sha256": "8d5a29d2e1f829106a97e7e50ed6f8a80b47f4b7cc080012fa1e88079ba9b30c"
+   "bytes": 287116,
+   "sha256": "32d4709b7ced369f46aab8cf4b5421c410e921be8f0890043e54cf521f6c9d5e"
   },
   "ride-today-w454-t100": {
    "state": "ride-today",
@@ -3997,8 +3997,8 @@
    "device_scale": 1,
    "insets": null,
    "theme": "day",
-   "bytes": 229093,
-   "sha256": "55e9167f5436093c01c98c94b6ac2e668152a270d0be1cbbaf560271c7522dee"
+   "bytes": 229125,
+   "sha256": "6af9859263a8c2d2b2135341441960d44ef529a1353c581a30fb2cb82ac2cfb2"
   },
   "ride-today-w454-t200": {
    "state": "ride-today",
@@ -4009,8 +4009,8 @@
    "device_scale": 1,
    "insets": null,
    "theme": "day",
-   "bytes": 317995,
-   "sha256": "e64dd55c9abe78c11c80ad4aa0a2fc75141d86c4790f6611bb7587506518502c"
+   "bytes": 318131,
+   "sha256": "5d9e9f624b56301df0554f7d14684c72ad6086c2c41138f49a57ce526c888f58"
   },
   "ride-today-w768-t100": {
    "state": "ride-today",
@@ -4033,8 +4033,8 @@
    "device_scale": 1,
    "insets": null,
    "theme": "day",
-   "bytes": 339008,
-   "sha256": "cba4711caff260ecbfb880f7b9785760ba32b2416a09aeb9f4d93703a81d4dc9"
+   "bytes": 339205,
+   "sha256": "619797b791e17cf7f00dfbbaf94bfed3a0b67563a1ca1d3c262f74bc4b4f2901"
   },
   "ride-w1280-t100": {
    "state": "ride",

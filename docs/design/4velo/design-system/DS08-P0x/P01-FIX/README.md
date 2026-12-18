@@ -31,7 +31,7 @@ Dolne 220 px okna w każdym z 64 przystanków z naruszeniem, ta sama przeglądar
 ## Zrzuty spoczynkowe i wzorce
 
 - **Spoczynek** (56 stanów DS06-T02, [evidence-rest-ds08-p01-fix.json](evidence-rest-ds08-p01-fix.json)): 53 identyczne, **3 zmienione, wszystkie `bridge-join-disabled`** (320/100, 390/200, 1280/100: treść dotykała paska, dodane 5 px; [montaż](ds08-p01-fix-rest-bridge-join-disabled.png)), 0 niespodziewanych.
-- **Wzorce `baselines.py`** (Linux, tylko CI): zmiana dotyczy wyłącznie stanów z paskiem dotykającym treści; stan i uzasadnienie wzorców: zob. sekcja „CI” poniżej.
+- **Wzorce `baselines.py`** (Linux, tylko CI): pierwszy przebieg CI dla b232d5f9 zgłosił 71 z 316 różnic, **wyłącznie w stanach z dolnym paskiem** (r1f-today 11, r1f-filary 16, ride-today 12, activity-today 12, bridge-compete 11, bridge-cooperate 9: strony dłuższe od okna, gdzie treść dotykała paska, +5 px); żaden stan bez paska (intro, R1, RIDE, noc, OPS, aktywność bez paska) się nie zmienił, środowisko wzorców bez zmian (Playwright, Chromium, platforma). Manifest `DS05-T03/manifest.json` odtworzony z artefaktu tego przebiegu (kandydat z `--check`), zgodnie z procedurą DS05-T03.
 
 ## Kontrole lokalne (Windows, Chromium, Playwright 1.62.0)
 
