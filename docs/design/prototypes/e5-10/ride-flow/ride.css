@@ -24,4 +24,4 @@
 /* DS05-T02-FIX: enlarged text (html font-size 200 %) on the preparation screen. The caps below use cqw of main (container), so at
    100 % text and >= 320 px they equal or exceed the former values (no visible change); only an enlarged rem shrinks them. */
 #dashboard .ride-review h1 { font-size:min(var(--av-fs-clamp-2rem-10cqw-2p7rem),10cqw); }
-.ride-review .primary, .ride-review .secondary { padding-inline:min(var(--av-space-32px),7cqw); font-size:min(var(--av-fs-1p15rem),9cqw); }
+.ride-review .primary, .ride-review .secondary { padding-inline:min(var(--av-space-32px),7cqw); }
