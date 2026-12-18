@@ -8,7 +8,7 @@ Decyzja Adama z 2026-12-18: zatwierdza paczkę z [karty DS-06+DS-07](DS-06-07_KA
 |---|---|---|---|---|---|
 | DS06-P01 | A | Wyłączony przycisk (DS03-D01): jeden wspólny wygląd „płaski kamień” z tekstem powodu lub informacją o wysyłce. | wdrożone (zrzuty: DS06-P0x/P01), bez odbioru wizualnego | 2026-12-18 | zatwierdzone przez Adama na rekomendację Doradcy |
 | DS06-P02 | A | Stan pusty: krótki tekst + jedna akcja, bez ilustracji i bez ikony. | wdrożone (dowody: DS06-P0x/P02), bez odbioru wizualnego | 2026-12-18 | zatwierdzone przez Adama na rekomendację Doradcy |
-| DS06-P03 | B | Stan ładowania: animowany wskaźnik (CSS, bez SVG), statyczny przy `prefers-reduced-motion: reduce`, tekst w `role=status`. | w toku | 2026-12-18 | zatwierdzone przez Adama na rekomendację Doradcy |
+| DS06-P03 | B | Stan ładowania: animowany wskaźnik (CSS, bez SVG), statyczny przy `prefers-reduced-motion: reduce`, tekst w `role=status`. | wdrożone (dowody: DS06-P0x/P03), bez odbioru wizualnego | 2026-12-18 | zatwierdzone przez Adama na rekomendację Doradcy |
 | DS06-P04 | A | Błąd: komunikat z przyczyną w prostym języku i przycisk „Spróbuj ponownie”, kolor + tekst + ramka. | w toku | 2026-12-18 | zatwierdzone przez Adama na rekomendację Doradcy |
 | DS06-P05 | A | Brak uprawnień: wyjaśnienie po co + przejście do ustawień + ścieżka bez zgody, gdzie to możliwe. W RIDE: stan zaprojektowany, wdrożenie po osobnej zgodzie. | w toku | 2026-12-18 | zatwierdzone przez Adama na rekomendację Doradcy |
 | DS07-P06 | A | Ruch: tylko krótkie przejścia (≤ 200 ms), `ease-out`, wyłączane przy `reduce`; RIDE statyczny. | w toku | 2026-12-18 | zatwierdzone przez Adama na rekomendację Doradcy |

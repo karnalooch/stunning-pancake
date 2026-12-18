@@ -118,6 +118,7 @@ function mountAccess(panel) {
       fieldset.disabled = true
       fieldset.setAttribute('aria-busy', 'true')
       status.textContent = 'Sprawdzam w symulacji…'
+      status.dataset.state = 'loading'
       status.focus()
       await new Promise(resolve=>setTimeout(resolve,350))
       if (turn !== generation || !panel.isConnected) return
@@ -134,6 +135,7 @@ function mountAccess(panel) {
         if (failure) {
           fieldset.disabled = false
           fieldset.removeAttribute('aria-busy')
+          delete status.dataset.state
           status.textContent = failure
           field('password').value = ''
         } else {

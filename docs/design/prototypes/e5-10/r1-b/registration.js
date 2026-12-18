@@ -93,12 +93,14 @@ function mountRegistration(panel) {
     fieldset.disabled = true
     fieldset.setAttribute('aria-busy', 'true')
     status.textContent = 'Sprawdzam dane w próbie…'
+    status.dataset.state = 'loading'
     status.focus()
     const result = await attempt(values)
     if (!panel.isConnected || result.kind !== 'result') return
     const { outcome } = result
     status.textContent = outcome.message
     fieldset.removeAttribute('aria-busy')
+    delete status.dataset.state
     if (outcome.locked) {
       form.reset()
       form.hidden = true

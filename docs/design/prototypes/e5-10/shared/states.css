@@ -10,3 +10,8 @@
 
 /* DS06-P01 · reason for a disabled button (text, so the state is never carried by colour alone; type look is in components.css). The slot keeps its height when the reason disappears (no layout shift). */
 .av-reason{margin:var(--av-space-p5rem) 0 0;min-height:1.4em}
+
+/* DS06-P03 (B) · loading: the ring turns (the only looping motion in the prototypes, allowed for progress). Under prefers-reduced-motion: reduce the rule at the top removes it and the ring stays static; RIDE is always static. */
+@keyframes av-spin{to{transform:rotate(1turn)}}
+[data-state=loading]::before{animation:av-spin .9s linear infinite}
+.ride-shell [data-state=loading]::before,.ride-review [data-state=loading]::before{animation:none}

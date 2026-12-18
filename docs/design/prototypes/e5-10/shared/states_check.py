@@ -87,11 +87,13 @@ def main():
         for name, url, steps in items:
             kind = SCENES[name][2] if name in SCENES else "page"
             for motion in ("reduce", "no-preference"):
-                if motion == "no-preference" and not kind.startswith("ride"): continue
+                if motion == "no-preference" and not (kind.startswith("ride") or kind == "pending"): continue
                 ctx, p = open_scene(b, base, url, steps, motion)
                 rows.append({"state": name, "motion": motion, "violations": []})
                 m = p.evaluate(MOTION)
-                if m["bad"] or m["running"]: fail(name, f"motion with prefers-reduced-motion={motion}{' (RIDE must be static)' if motion != 'reduce' else ''}: {m['bad']} running={m['running']}")
+                if motion == "no-preference" and kind == "pending":  # DS06-P03 B: the loading ring turns when motion is allowed (and only the ring)
+                    if m["running"] < 1: fail(name, "loading ring does not animate with prefers-reduced-motion=no-preference (DS06-P03 B)")
+                elif m["bad"] or m["running"]: fail(name, f"motion with prefers-reduced-motion={motion}{' (RIDE must be static)' if motion != 'reduce' else ''}: {m['bad']} running={m['running']}")
                 r = p.evaluate(ARIA)
                 if r["busyOnLive"] or r["panelBusy"]: fail(name, f"live region inside an aria-busy subtree ({r['busyOnLive']}) or aria-busy on the container ({r['panelBusy']})")
                 if motion == "reduce":

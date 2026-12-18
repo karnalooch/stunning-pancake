@@ -21,7 +21,7 @@
    "reduced-motion": {
     "e5-10/demo.js": 1,
     "e5-10/first.css": 1,
-    "e5-10/shared/states.css": 2
+    "e5-10/shared/states.css": 3
    },
    "vibrate": {
     "e5-10/demo.js": 4,
@@ -45,11 +45,12 @@
     "e5-program-bridge/bridge.js": 2
    },
    "keyframes": {
-    "e5-10/first.css": 1
+    "e5-10/first.css": 1,
+    "e5-10/shared/states.css": 1
    },
    "animation": {
     "e5-10/first.css": 1,
-    "e5-10/shared/states.css": 1
+    "e5-10/shared/states.css": 3
    },
    "aria-live": {
     "e5-10/index.html": 1
@@ -227,13 +228,13 @@
    {
     "kind": "aria-busy",
     "file": "e5-10/r1-b/registration.js",
-    "line": 101,
+    "line": 102,
     "context": "et.removeAttribute('aria-busy')"
    },
    {
     "kind": "disabled-js",
     "file": "e5-10/r1-b/registration.js",
-    "line": 106,
+    "line": 108,
     "context": "fieldset.disabled = false"
    },
    {
@@ -263,13 +264,13 @@
    {
     "kind": "disabled-js",
     "file": "e5-10/r1-c/access.js",
-    "line": 130,
+    "line": 131,
     "context": "fieldset.disabled = false"
    },
    {
     "kind": "aria-busy",
     "file": "e5-10/r1-c/access.js",
-    "line": 131,
+    "line": 132,
     "context": "et.removeAttribute('aria-busy')"
    },
    {
@@ -299,13 +300,13 @@
    {
     "kind": "disabled-js",
     "file": "e5-10/r1-d/access.js",
-    "line": 130,
+    "line": 131,
     "context": "fieldset.disabled = false"
    },
    {
     "kind": "aria-busy",
     "file": "e5-10/r1-d/access.js",
-    "line": 131,
+    "line": 132,
     "context": "et.removeAttribute('aria-busy')"
    },
    {
@@ -383,13 +384,13 @@
    {
     "kind": "disabled-js",
     "file": "e5-10/r1-e/access.js",
-    "line": 130,
+    "line": 131,
     "context": "fieldset.disabled = false"
    },
    {
     "kind": "aria-busy",
     "file": "e5-10/r1-e/access.js",
-    "line": 131,
+    "line": 132,
     "context": "et.removeAttribute('aria-busy')"
    },
    {
@@ -473,13 +474,13 @@
    {
     "kind": "disabled-js",
     "file": "e5-10/r1-f/access.js",
-    "line": 135,
+    "line": 136,
     "context": "fieldset.disabled = false"
    },
    {
     "kind": "aria-busy",
     "file": "e5-10/r1-f/access.js",
-    "line": 136,
+    "line": 137,
     "context": "et.removeAttribute('aria-busy')"
    },
    {
@@ -563,13 +564,13 @@
    {
     "kind": "aria-busy",
     "file": "e5-10/r1-f/registration.js",
-    "line": 101,
+    "line": 102,
     "context": "et.removeAttribute('aria-busy')"
    },
    {
     "kind": "disabled-js",
     "file": "e5-10/r1-f/registration.js",
-    "line": 106,
+    "line": 108,
     "context": "fieldset.disabled = false"
    },
    {
@@ -605,7 +606,7 @@
    {
     "kind": "disabled-css",
     "file": "e5-10/shared/components.css",
-    "line": 106,
+    "line": 108,
     "context": "ps]) .athlete button:disabled,:where([data-av~=ops]) .athlete button:disabled:a"
    },
    {
@@ -643,6 +644,30 @@
     "file": "e5-10/shared/states.css",
     "line": 11,
     "context": "6-P01 · reason for a disabled button (text, so the state is never carried by col"
+   },
+   {
+    "kind": "reduced-motion",
+    "file": "e5-10/shared/states.css",
+    "line": 14,
+    "context": "or progress). Under prefers-reduced-motion: reduce the rule at the top removes it and the ri"
+   },
+   {
+    "kind": "keyframes",
+    "file": "e5-10/shared/states.css",
+    "line": 15,
+    "context": "@keyframes av-spin{to{transform:rotate(1turn)}}"
+   },
+   {
+    "kind": "animation",
+    "file": "e5-10/shared/states.css",
+    "line": 16,
+    "context": "te=loading]::before{animation:av-spin .9s linear infinite}"
+   },
+   {
+    "kind": "animation",
+    "file": "e5-10/shared/states.css",
+    "line": 17,
+    "context": "te=loading]::before{animation:none}"
    },
    {
     "kind": "disabled-js",
@@ -716,6 +741,24 @@
     "file": "e5-10/shared/states.css",
     "line": 8,
     "context": "n: none !important; transition: none !important; scroll-behavior: auto !important"
+   },
+   {
+    "kind": "keyframes",
+    "file": "e5-10/shared/states.css",
+    "line": 15,
+    "context": "@keyframes av-spin{to{transform:rotate(1turn)}}"
+   },
+   {
+    "kind": "animation",
+    "file": "e5-10/shared/states.css",
+    "line": 16,
+    "context": "te=loading]::before{animation:av-spin .9s linear infinite}"
+   },
+   {
+    "kind": "animation",
+    "file": "e5-10/shared/states.css",
+    "line": 17,
+    "context": "te=loading]::before{animation:none}"
    }
   ]
  },

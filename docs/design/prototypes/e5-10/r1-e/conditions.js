@@ -84,6 +84,7 @@ function mountConditions(panel) {
         panel.querySelectorAll('[data-action]').forEach(b=> { b.disabled = true })
         const status = panel.querySelector('[role=status]')
         status.textContent = 'Sprawdzam potwierdzenie w symulacji…'
+        status.dataset.state = 'loading'
         status.focus()
         if (interrupt) {
           const pause = document.createElement('button')
