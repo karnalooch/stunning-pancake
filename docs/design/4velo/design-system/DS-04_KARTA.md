@@ -1,6 +1,6 @@
-# DS-04 · Karta etapu · Ikony i pixel art · T01 WYKONANE
+# DS-04 · Karta etapu · Ikony i pixel art · T01 i T02 WYKONANE
 
-> Status: **T01 WYKONANE** (2026-12-18, na zgodę Adama obejmującą tylko T01). Start T02 i każda zmiana wyglądu wymagają osobnej decyzji Adama.
+> Status: **T01 i T02 WYKONANE** (2026-12-18). T02 to porządki 1:1 bez zmiany wyglądu ([DS04-T02](DS04-T02/README.md)). Każda zmiana wyglądu wymaga osobnej decyzji Adama. **Kierunek ikon zmieniony decyzją DS04-D06: SVG wycofywane z UI, docelowo PNG** (sekcja 11); wdrożenie nowych SVG wstrzymane.
 > Data: 2026-12-18 · Podstawa: [DS-04-12_KARTY_PROPOZYCJA.md](DS-04-12_KARTY_PROPOZYCJA.md) (sekcja 2), [DS-03_DECYZJE.md](DS-03_DECYZJE.md), [MASTER STATE DS-02 CLOSED](4VELO_MASTER_STATE_2026-12-17_DS-02_CLOSED.md), [DS03-T01](DS03-T01/README.md). Karta bliźniacza: [DS-05_KARTA.md](DS-05_KARTA.md).
 > Zakres tego dokumentu: dokumentacja. Żadnych zmian prototypów, CSS, CI ani wdrożeń.
 
@@ -91,4 +91,15 @@ Bez wdrażania. Rekomendacja Doradcy oznaczona ★. Adam może odpowiedzieć jed
 
 ## 10. Status
 
-**T01 WYKONANE** ([DS04-T01](DS04-T01/README.md)); T02, P0x i ZAM nierozpoczęte. Żadna zmiana wyglądu nie jest wdrożona. L15 (DS-03) pozostaje otwarte do jego weryfikacji; DS-04 nie zamyka żadnego L.
+**T01 WYKONANE** ([DS04-T01](DS04-T01/README.md)); **T02 WYKONANE** ([DS04-T02](DS04-T02/README.md): jedno źródło ikon `shared/icons.js`, kontrole `icons` i `svg-freeze` w CI, zrzuty 1:1); P0x i ZAM nierozpoczęte. Żadna zmiana wyglądu nie jest wdrożona. ✓ i strzałki CSS nie zamieniono (patrz [DS-04_DECYZJE.md](DS-04_DECYZJE.md)). L15 (DS-03) pozostaje otwarte do jego weryfikacji; DS-04 nie zamyka żadnego L.
+
+## 11. Zasady dla kolejnych etapów i przeniesienia UI na mobile (DS04-D06)
+
+Decyzja Adama przekazana przez Doradcę (2026-12-18): **SVG jest wycofywane z UI 4VELO.** Obowiązuje od teraz dla prototypów, kolejnych etapów DS i przeniesienia UI do aplikacji mobilnej (Expo / React Native):
+
+1. Docelowa ikona to autorskie przezroczyste PNG w trzech rozmiarach: 24, 48 i 72 px (1x, 2x, 3x), we wspólnym katalogu; bez nowych SVG, `react-native-svg` i bibliotek ikon SVG w kodzie UI.
+2. Mapowanie po znaczeniu (nazwa znaczeniowa → zestaw PNG), nie po nazwie pliku w ekranie; jedno miejsce mapowania (dziś `shared/icons.js`, w mobile osobny moduł).
+3. Każda ikona ma dostępną nazwę albo jest jawnie ozdobna; nie jest jedynym nośnikiem znaczenia (DS00-08).
+4. Kontrast ikon informacyjnych (WCAG 1.4.11), ostrość przy powiększeniu (zoom 200 %, `devicePixelRatio` 1/2/3, bez ułamkowego skalowania rastra poza zatwierdzonym wyjątkiem) i kontrola regresji w CI (zrzuty przed/po, inwentarz ikon).
+5. Do czasu gotowych zamienników PNG działające ikony SVG zostają; CI blokuje **nowe** SVG względem zamrożonej listy ([svg_freeze_check.py](../../prototypes/e5-10/shared/svg_freeze_check.py)), po migracji lista pusta = zero SVG (`--post-migration`).
+6. Zakres poza prototypami (aplikacja mobilna, admin, zasoby): [DS04-T02/SVG_ZAKRES.md](DS04-T02/SVG_ZAKRES.md).

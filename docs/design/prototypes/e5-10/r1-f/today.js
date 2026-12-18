@@ -4,10 +4,10 @@ const returningExample = new URLSearchParams(location.search).get('osoba') === '
 const alreadyAcceptedExample = () => returningExample && !pendingConditions()
   && !conditionsFixtures.has('warunki') && !recoveryFixture
 const pillars = [
-  ['COMPETE',cup],
-  ['COOPERATE',teamIcon],
-  ['EXPLORE','M12 22S5 15 5 9a7 7 0 0 1 14 0c0 6-7 13-7 13z M12 12a3 3 0 1 1 0-6 3 3 0 0 1 0 6z'],
-  ['PROGRESS','M3 21h18 M4 17v-4h3v4z M10 17V9h3v8z M16 17V5h3v12z']
+  ['COMPETE','cup'],
+  ['COOPERATE','team'],
+  ['EXPLORE','explore'],
+  ['PROGRESS','progress']
 ]
 let todayAllowed = false
 function openToday() {
@@ -21,9 +21,9 @@ function mountDashboard(panel, view) {
   const historyTitle = returningExample ? 'Jazda testowa' : 'Jeszcze bez przejazdów'
   const historyDesc = returningExample ? 'Przykładowy wpis zachowany dla wracającej osoby.' : 'Tu zobaczysz swoje zapisane jazdy.'
   const hero = '<div class="today-hero"><h1 tabindex="-1">Gotowy<br>na jazdę?</h1><div class="rule"></div><p>Trenuj, odkrywaj i jedź razem z innymi.</p></div>'
-  const pCards = '<div class="pillars">' + pillars.map(([label,svg],i)=>button(label,'pillar'+i,'tile','').replace('>'+label,'><svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+svg+'"></path></svg>'+label)).join('') + '</div>'
+  const pCards = '<div class="pillars">' + pillars.map(([label,ico],i)=>button(label,'pillar'+i,'tile','').replace('>'+label,'>'+avIcon(ico)+label)).join('') + '</div>'
   if (view === 'today') {
-    panel.innerHTML = header + hero + '<div class="today-body">' + button('Rozpocznij jazdę','ride','primary','<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 2l16 10L5 22z"></path></svg>') + '<h2>Twoja aktywność</h2>' + button(historyTitle,'activities','tile','<span>'+historyDesc+'</span>') + '<h2>Cztery filary 4VELO</h2>' + pCards + '</div>' + nav
+    panel.innerHTML = header + hero + '<div class="today-body">' + button('Rozpocznij jazdę','ride','primary',avIcon('play')) + '<h2>Twoja aktywność</h2>' + button(historyTitle,'activities','tile','<span>'+historyDesc+'</span>') + '<h2>Cztery filary 4VELO</h2>' + pCards + '</div>' + nav
   } else {
     const pages = {
       ride:['Przygotowanie jazdy','Tutaj zaczyna się przygotowanie. Próbka nie uruchamia zapisu i nie tworzy aktywności.'],

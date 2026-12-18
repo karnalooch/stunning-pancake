@@ -158,7 +158,7 @@ function athlete() {
   const label=sections[route]?'4VELO':shared?'COOPERATE':entrance
   return `<div class="frame athlete ${shared?'coop':''}"><main>
     <div class="brand"><img src="../e5-10/assets/logo.png" alt="4VELO"><span>Próbka</span></div>
-    <div class="${hero?'race':'heading'}"><p class="eyebrow">${label==='COMPETE'?icon(cup):label==='COOPERATE'?icon(teamIcon):''}${label}</p>
+    <div class="${hero?'race':'heading'}"><p class="eyebrow">${label==='COMPETE'?avIcon('cup'):label==='COOPERATE'?avIcon('team'):''}${label}</p>
     <h1 tabindex="-1">${title}</h1></div>
     ${body}${access && version?navigation():''}</main></div>`
 }

@@ -1,0 +1,123 @@
+{
+ "method": "capture.py shoot (Playwright 1.62.0, Chromium, fake clock); evidence.py compares PNGs pixel by pixel",
+ "t02": {
+  "states": "przed T02 (3b840cb9) vs T02 (drzewo robocze, jedno źródło ikon shared/icons.js)",
+  "compared": 7285,
+  "compared_names_sha256": "027275d5b49608beb5666073965161d8469de52937347c3cacb017821a414a46",
+  "identical": 7276,
+  "different": 9,
+  "only_in_one_side": [],
+  "differences": [
+   {
+    "file": "bridge-cooperate-01-t200-320.png",
+    "kind": "DIFF",
+    "bbox": [
+     16,
+     34,
+     313,
+     2068
+    ]
+   },
+   {
+    "file": "r1f-new-16-el0-focus.png",
+    "kind": "DIFF",
+    "bbox": [
+     125,
+     27,
+     242,
+     42
+    ]
+   },
+   {
+    "file": "r1f-new-16-el1-active.png",
+    "kind": "DIFF",
+    "bbox": [
+     117,
+     26,
+     245,
+     44
+    ]
+   },
+   {
+    "file": "r1f-new-16-el1-focus.png",
+    "kind": "DIFF",
+    "bbox": [
+     119,
+     28,
+     247,
+     46
+    ]
+   },
+   {
+    "file": "r1f-new-16-el1-hover.png",
+    "kind": "DIFF",
+    "bbox": [
+     117,
+     26,
+     245,
+     44
+    ]
+   },
+   {
+    "file": "r1f-new-16-el2-active.png",
+    "kind": "DIFF",
+    "bbox": [
+     127,
+     23,
+     235,
+     39
+    ]
+   },
+   {
+    "file": "r1f-new-16-el2-focus.png",
+    "kind": "DIFF",
+    "bbox": [
+     108,
+     25,
+     258,
+     41
+    ]
+   },
+   {
+    "file": "r1f-new-16-el2-hover.png",
+    "kind": "DIFF",
+    "bbox": [
+     127,
+     23,
+     235,
+     39
+    ]
+   },
+   {
+    "file": "r1f-new-16-w390.png",
+    "kind": "DIFF",
+    "bbox": [
+     23,
+     115,
+     282,
+     946
+    ]
+   }
+  ],
+  "reruns": [
+   {
+    "before": "rb",
+    "after": "ra",
+    "compared": 887,
+    "identical": 887,
+    "different": 0,
+    "covers_differences": true
+   }
+  ],
+  "computed_style": [
+   "COMPUTED states=405 elements=10794 differences=0",
+   "COMPUTED (rerun bridge-cooperate, r1f-new) states=45 elements=1242 differences=0"
+  ],
+  "differences_explained": "wszystkie różnice znikają w czystym ponownym przebiegu (artefakty harnessu: timing :hover/:active/:focus, rozmiar strony przy zoomie 200 %)"
+ },
+ "unstable": {
+  "before": 321,
+  "after": 321,
+  "same": true
+ }
+}

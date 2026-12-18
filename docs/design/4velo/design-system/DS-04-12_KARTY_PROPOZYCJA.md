@@ -99,6 +99,17 @@ Liczby to szybki odczyt na dzień 2026-12-17; T01 je zweryfikuje i uzupełni (w 
 
 Sama praca nie wymaga. Ocena czytelności ikon w słońcu i na małych ekranach to **brak pomiaru na urządzeniu** (L13), przypisana do DS-08/DS-09.
 
+### Aktualizacja 2026-12-18 · ikony: SVG wycofane, docelowo PNG (DS04-D06)
+
+Decyzja Adama przekazana przez Doradcę (2026-12-18): **SVG jest wycofywane z UI 4VELO.** Obowiązuje od teraz dla prototypów, kolejnych etapów DS i przeniesienia UI do aplikacji mobilnej (Expo / React Native):
+
+1. Docelowa ikona to autorskie przezroczyste PNG w trzech rozmiarach: 24, 48 i 72 px (1x, 2x, 3x), we wspólnym katalogu; bez nowych SVG, `react-native-svg` i bibliotek ikon SVG w kodzie UI.
+2. Mapowanie po znaczeniu (nazwa znaczeniowa → zestaw PNG), nie po nazwie pliku w ekranie; jedno miejsce mapowania (dziś `shared/icons.js`, w mobile osobny moduł).
+3. Każda ikona ma dostępną nazwę albo jest jawnie ozdobna; nie jest jedynym nośnikiem znaczenia (DS00-08).
+4. Kontrast ikon informacyjnych (WCAG 1.4.11), ostrość przy powiększeniu (zoom 200 %, `devicePixelRatio` 1/2/3, bez ułamkowego skalowania rastra poza zatwierdzonym wyjątkiem) i kontrola regresji w CI (zrzuty przed/po, inwentarz ikon).
+5. Do czasu gotowych zamienników PNG działające ikony SVG zostają; CI blokuje **nowe** SVG względem zamrożonej listy ([svg_freeze_check.py](../../prototypes/e5-10/shared/svg_freeze_check.py)), po migracji lista pusta = zero SVG (`--post-migration`).
+6. Zakres poza prototypami (aplikacja mobilna, admin, zasoby): [DS04-T02/SVG_ZAKRES.md](DS04-T02/SVG_ZAKRES.md).
+
 ## 3. Do zatwierdzenia teraz
 
 Czy zatwierdzasz **kolejność z rekomendacji (sekcja 1)** i kartę DS-04 jako gotową do startu po DS-03? Pełne karty DS-05…DS-12 przygotuję dopiero przed startem danego etapu.
