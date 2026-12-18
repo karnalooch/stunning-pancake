@@ -5,6 +5,7 @@ from unittest.mock import patch
 from django.test import SimpleTestCase
 
 from core.production_guards import (
+    assert_home_lab_hosts,
     parse_allowed_hosts,
     redirect_exempt_paths,
     warn_insecure_allowed_hosts,
@@ -18,6 +19,24 @@ class ParseAllowedHostsTests(SimpleTestCase):
     def test_empty_defaults_wildcard(self):
         self.assertEqual(parse_allowed_hosts(""), ["*"])
         self.assertEqual(parse_allowed_hosts(None), ["*"])
+
+
+class HomeLabHostGuardTests(SimpleTestCase):
+    def test_home_lab_refuses_wildcards(self):
+        from django.core.exceptions import ImproperlyConfigured
+
+        for hosts in (["*"], ["127.0.0.1", "*"], ["127.0.0.1", ".example.test"], ["*.example.test"]):
+            with self.assertRaises(ImproperlyConfigured, msg=str(hosts)):
+                assert_home_lab_hosts(hosts, "1")
+
+    def test_home_lab_accepts_exact_hosts(self):
+        assert_home_lab_hosts(["127.0.0.1", "lab.example.test", "backend"], "1")
+
+    def test_production_and_dev_are_unchanged(self):
+        # Without the home-lab flag even the historical wildcard default is not enforced here.
+        for flag in (None, "", "0"):
+            assert_home_lab_hosts(["*"], flag)
+            assert_home_lab_hosts([".example.test"], flag)
 
 
 class RedirectExemptPathsTests(SimpleTestCase):

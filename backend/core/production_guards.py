@@ -24,6 +24,25 @@ def redirect_exempt_paths(flag: str | None) -> list[str]:
     return [r"^health/$"] if (flag or "").strip() == "1" else []
 
 
+def assert_home_lab_hosts(hosts: list[str], flag: str | None) -> None:
+    """Home lab (`SECURE_REDIRECT_EXEMPT_HEALTH=1`) never runs with wildcard ALLOWED_HOSTS.
+
+    Compose already refuses an empty value; this also stops a manual `ALLOWED_HOSTS=*` (or a
+    leading-dot wildcard) that would pass Compose. Production and dev do not set the flag, so
+    they are unchanged.
+    """
+    if (flag or "").strip() != "1":
+        return
+    wildcard = [host for host in hosts if "*" in host or host.startswith(".")]
+    if wildcard:
+        from django.core.exceptions import ImproperlyConfigured
+
+        raise ImproperlyConfigured(
+            "ALLOWED_HOSTS must list exact host names in the home lab (no '*' or leading-dot "
+            "wildcards); see docs/en/operations/HOME_LAB.md"
+        )
+
+
 def is_paas_runtime() -> bool:
     return bool(os.getenv("RAILWAY_SERVICE_NAME") or os.getenv("DYNO") or os.getenv("RENDER"))
 

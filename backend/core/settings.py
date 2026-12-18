@@ -37,6 +37,7 @@ if not DEBUG and SECRET_KEY == _DEFAULT_UNSAFE:
             "SECRET_KEY must be set in production. Set the SECRET_KEY environment variable."
         )
 from core.production_guards import (
+    assert_home_lab_hosts,
     parse_allowed_hosts,
     redirect_exempt_paths,
     warn_insecure_allowed_hosts,
@@ -44,6 +45,7 @@ from core.production_guards import (
 
 ALLOWED_HOSTS = parse_allowed_hosts(os.getenv("ALLOWED_HOSTS"))
 warn_insecure_allowed_hosts(ALLOWED_HOSTS, debug=DEBUG)
+assert_home_lab_hosts(ALLOWED_HOSTS, os.getenv("SECURE_REDIRECT_EXEMPT_HEALTH"))
 
 # Feature Flags — gradual rollout control
 DEPARTMENTS_ENABLED = os.getenv("DEPARTMENTS_ENABLED", "1") == "1"

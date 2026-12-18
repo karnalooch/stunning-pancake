@@ -6,14 +6,17 @@ from __future__ import annotations
 import argparse
 import getpass
 import hashlib
+import http.client
 import json
 import os
 import re
 import secrets
 import shlex
 import subprocess
+import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from datetime import UTC, datetime
 from pathlib import Path
@@ -1137,7 +1140,9 @@ def p3_recovery_drill() -> Path:
 # Only the paths the mobile app needs are published; everything else (Django admin, API
 # docs/schema, telemetry docs/queue endpoints, health internals) gets no Serve handler and
 # therefore a 404. Targets are loopback only; the DB, Redis and the admin panel are never
-# published. Paths ending in "/" are subtree mounts, others are exact mounts.
+# published. Every Serve mount is a PREFIX mount (with or without a trailing "/"): each path
+# below also exposes everything under it. The list therefore only contains prefixes whose
+# whole subtree is app traffic; tests assert no other telemetry route shares a prefix.
 SERVE_PORTS = (443, 8443)
 SERVE_ROUTES: dict[int, tuple[str, tuple[str, ...]]] = {
     443: (
@@ -1173,6 +1178,13 @@ SERVE_FORBIDDEN_PATHS = (
     "/api/telemetry/openapi.json",
     "/api/telemetry/ingest/queue/stats",
     "/health/",
+    # Path-traversal / normalisation attempts from inside an allowlisted prefix.
+    "/api/auth/token/../../admin/",
+    "/api/auth/token/%2e%2e/%2e%2e/admin/",
+    "/api/auth/token/..%2f..%2fadmin/",
+    "//admin/",
+    "/api/telemetry/health/../docs",
+    "/api/telemetry/health/%2e%2e/%2e%2e/api/telemetry/ingest/queue/stats",
 )
 TEST_ACCOUNT_PATTERN = re.compile(r"^[a-z0-9][a-z0-9_.-]{2,29}$")
 
@@ -1276,18 +1288,32 @@ def loopback_violations(rows: list[dict]) -> list[str]:
 
 
 def probe_status(url: str) -> int:
-    """HTTP status of a GET without following redirects; raises URLError if unreachable."""
+    """Final HTTP status of a GET sent with the path EXACTLY as given (like curl --path-as-is).
 
-    class NoRedirect(urllib.request.HTTPRedirectHandler):
-        def redirect_request(self, *_args, **_kwargs):
-            return None
-
-    opener = urllib.request.build_opener(NoRedirect)
-    try:
-        with opener.open(url, timeout=10) as response:
-            return response.status
-    except urllib.error.HTTPError as error:
-        return error.code
+    Same-host redirects (e.g. a proxy cleaning `..`) are followed up to 3 hops so the verdict is
+    about where the request really ends up. Raises OSError if unreachable.
+    """
+    parts = urllib.parse.urlsplit(url)
+    host, port = parts.hostname or "", parts.port or 443
+    target = parts.path + (f"?{parts.query}" if parts.query else "")
+    for _hop in range(4):
+        connection = http.client.HTTPSConnection(host, port, timeout=10)
+        try:
+            connection.request("GET", target)
+            response = connection.getresponse()
+            response.read()
+            location = response.getheader("Location") or ""
+            status = response.status
+        finally:
+            connection.close()
+        if 300 <= status < 400 and location:
+            redirected = urllib.parse.urlsplit(location)
+            if redirected.hostname not in (None, host):
+                return status  # off-host redirect: report it, never follow
+            target = redirected.path + (f"?{redirected.query}" if redirected.query else "")
+            continue
+        return status
+    return 599  # redirect loop counts as a failure
 
 
 def forbidden_path_problems(dns_name: str, probe=probe_status) -> list[str]:
@@ -1296,7 +1322,7 @@ def forbidden_path_problems(dns_name: str, probe=probe_status) -> list[str]:
         for path in SERVE_FORBIDDEN_PATHS:
             try:
                 status = probe(f"https://{dns_name}:{port}{path}")
-            except (urllib.error.URLError, OSError) as exc:
+            except (urllib.error.URLError, http.client.HTTPException, OSError) as exc:
                 problems.append(f"port {port} {path}: unreachable ({exc.__class__.__name__})")
                 continue
             if status < 400:
@@ -1357,6 +1383,7 @@ def serve_off() -> None:
 def serve_check() -> None:
     require_environment()
     dns_name = tailscale_dns_name()
+    validate_serve_environment(read_home_environment(), dns_name)  # DEBUG=0 + exact ALLOWED_HOSTS
     problems = verify_serve_config(tailscale_serve_config(), dns_name)
     rows = parse_compose_ps(run_capture(compose_command("ps", "--format", "json")))
     problems += loopback_violations(rows)
@@ -1366,37 +1393,85 @@ def serve_check() -> None:
     print("Serve check PASS: allowlisted paths only, no Funnel, forbidden paths denied, loopback binds")
 
 
-def create_test_account(username: str) -> None:
-    """Create an ATHLETE account; the password is prompted, piped on stdin, never stored."""
+def _backend_shell(code: str, *, env: dict[str, str], stdin: str | None = None) -> None:
+    command = compose_command("exec", "-T")
+    for name, value in env.items():
+        command += ["-e", f"{name}={value}"]
+    command += ["backend", "python", "manage.py", "shell", "-c", code]
+    subprocess.run(command, cwd=ROOT, check=True, text=True, input=stdin)
+
+
+TENANT_NAME_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 ._-]{1,99}$")
+
+
+def create_tenant(name: str) -> None:
+    """Idempotently create an ACTIVE test tenant (no demo data, no extra permissions)."""
+    require_environment()
+    if not TENANT_NAME_PATTERN.fullmatch(name):
+        raise SystemExit("Tenant name must be 2-100 chars of letters, digits, space, '.', '_', '-'")
+    code = (
+        "import os\n"
+        "from users.models import Tenant\n"
+        "name = os.environ['HOME_LAB_TENANT']\n"
+        "tenant = Tenant.objects.filter(name=name).order_by('created_at').first()\n"
+        "if tenant is None:\n"
+        "    tenant = Tenant.objects.create(name=name, is_active=True)\n"
+        "    print('created tenant ' + str(tenant.id))\n"
+        "elif not tenant.is_active:\n"
+        "    raise SystemExit('tenant exists but is inactive: ' + str(tenant.id))\n"
+        "else:\n"
+        "    print('tenant already exists ' + str(tenant.id))\n"
+    )
+    _backend_shell(code, env={"HOME_LAB_TENANT": name})
+
+
+def create_test_account(username: str, tenant: str, *, password_stdin: bool = False) -> None:
+    """Create an ATHLETE account in an existing ACTIVE tenant; the password is never stored.
+
+    Without a tenant the backend rejects every ride (`tenant_context_required`) and the app's
+    onboarding city list stays empty, so the tenant is mandatory and must already exist.
+    """
     require_environment()
     if not TEST_ACCOUNT_PATTERN.fullmatch(username):
         raise SystemExit("Username must be 3-30 chars of a-z, 0-9, '_', '.', '-'")
-    password = getpass.getpass("Test account password (not echoed, not stored): ")
-    if password != getpass.getpass("Repeat password: "):
-        raise SystemExit("Passwords differ")
+    if not TENANT_NAME_PATTERN.fullmatch(tenant or ""):
+        raise SystemExit("A tenant is required: create one with `create-tenant` and pass --tenant")
+    if password_stdin:
+        password = sys.stdin.readline().rstrip("\r\n")
+    else:
+        password = getpass.getpass("Test account password (not echoed, not stored): ")
+        if password != getpass.getpass("Repeat password: "):
+            raise SystemExit("Passwords differ")
     code = (
         "import os, sys\n"
         "from django.contrib.auth import get_user_model\n"
         "from django.contrib.auth.password_validation import validate_password\n"
+        "from users.models import Tenant\n"
         "User = get_user_model()\n"
         "name = os.environ['HOME_LAB_TEST_USER']\n"
+        "tenant = Tenant.objects.filter(name=os.environ['HOME_LAB_TEST_TENANT'], is_active=True)"
+        ".order_by('created_at').first()\n"
+        "if tenant is None:\n"
+        "    raise SystemExit('active tenant not found: create it with create-tenant first')\n"
         "password = sys.stdin.readline().rstrip('\\n')\n"
         "if User.objects.filter(username=name).exists(): raise SystemExit('account already exists')\n"
         "validate_password(password)\n"
-        "User.objects.create_user(username=name, email=name + '@example.invalid',"
-        " password=password, role='ATHLETE')\n"
-        "print('created ' + name)\n"
+        "user = User.objects.create_user(username=name, email=name + '@example.invalid',"
+        " password=password, role='ATHLETE', tenant=tenant)\n"
+        "assert user.tenant_id == tenant.id\n"
+        "print('created ' + name + ' in tenant ' + str(tenant.id))\n"
     )
-    command = compose_command(
-        "exec", "-T", "-e", f"HOME_LAB_TEST_USER={username}", "backend",
-        "python", "manage.py", "shell", "-c", code,
+    _backend_shell(
+        code,
+        env={"HOME_LAB_TEST_USER": username, "HOME_LAB_TEST_TENANT": tenant},
+        stdin=password + "\n",
     )
-    subprocess.run(command, cwd=ROOT, check=True, text=True, input=password + "\n")
 
 
 RIDE_SQL = """\
 SET default_transaction_read_only = on;
-SELECT a.id, a.type, a.start_time, a.end_time, round(a.distance::numeric, 1), a.is_verified,
+SELECT a.id, a.type, a.start_time, coalesce(a.end_time::text, ''), round(a.distance::numeric, 1),
+       a.is_verified,
        (SELECT count(*) FROM gps_points g WHERE g.activity_id = a.id) AS gps_points,
        coalesce((SELECT sum(r.persisted_count) FROM telemetry_ingest_receipts r
                  WHERE r.activity_id = a.id), 0) AS acked_points
@@ -1405,25 +1480,51 @@ WHERE u.username = :'uname' ORDER BY a.id DESC LIMIT 5;
 """
 
 
+def evaluate_latest_ride(rows: list[list[str]]) -> list[str]:
+    """Reasons the NEWEST ride (rows[0], id DESC) is not a verified one; [] means PASS.
+
+    Older rides never rescue a bad newest ride: they are only listed.
+    """
+    if not rows:
+        return ["no activity found for this account"]
+    ride = rows[0]
+    problems = []
+    if not ride[3].strip():
+        problems.append("latest ride has no end_time (not finalized)")
+    gps_points = int(ride[6] or 0)
+    acked_points = int(ride[7] or 0)
+    if gps_points <= 0:
+        problems.append("latest ride has no stored GPS points")
+    if gps_points != acked_points:
+        problems.append(f"stored points ({gps_points}) != acknowledged points ({acked_points})")
+    return problems
+
+
 def verify_ride(username: str) -> None:
-    """Read-only check that a ride (activity + telemetry points) reached the database."""
+    """Read-only check that the latest ride (activity + telemetry points) reached the database."""
     require_environment()
     if not TEST_ACCOUNT_PATTERN.fullmatch(username):
         raise SystemExit("Invalid username")
     values = read_home_environment()
     command = compose_command(
         "exec", "-T", "db", "psql", "-U", values["POSTGRES_USER"], "-d", values["POSTGRES_DB"],
-        "-v", "ON_ERROR_STOP=1", "-v", f"uname={username}", "-At", "-F", " | ",
+        "-v", "ON_ERROR_STOP=1", "-v", f"uname={username}", "-At", "-F", "|",
     )
     result = subprocess.run(
         command, cwd=ROOT, check=True, text=True, capture_output=True, input=RIDE_SQL
     )
-    rows = [line for line in result.stdout.splitlines() if line.strip() and "|" in line]
+    rows = [
+        [cell.strip() for cell in line.split("|")]
+        for line in result.stdout.splitlines()
+        if line.count("|") >= 7
+    ]
     print("id | type | start | end | distance_m | verified | gps_points | acked_points")
-    print("\n".join(rows) or "(no activities)")
-    if not any(int(row.split("|")[6].strip() or 0) > 0 for row in rows):
-        raise SystemExit("No ride with stored telemetry points found for this account")
-    print("Ride verification PASS: activity and telemetry points are in the database")
+    for index, row in enumerate(rows):
+        print(("-> LATEST: " if index == 0 else "   older:  ") + " | ".join(row))
+    problems = evaluate_latest_ride(rows)
+    if problems:
+        raise SystemExit("Ride verification FAILED: " + "; ".join(problems))
+    print("Ride verification PASS: the latest ride is finalized and all points are stored")
 
 
 def parse_args() -> argparse.Namespace:
@@ -1450,8 +1551,14 @@ def parse_args() -> argparse.Namespace:
     sub.add_parser("cold-start-smoke")
     for name in ("serve-on", "serve-off", "serve-check"):
         sub.add_parser(name)
-    for name in ("create-test-account", "verify-ride"):
-        sub.add_parser(name).add_argument("username")
+    sub.add_parser("create-tenant").add_argument("name")
+    account = sub.add_parser("create-test-account")
+    account.add_argument("username")
+    account.add_argument("--tenant", required=True, help="existing ACTIVE tenant (create-tenant)")
+    account.add_argument(
+        "--password-stdin", action="store_true", help="read the password from stdin (CI)"
+    )
+    sub.add_parser("verify-ride").add_argument("username")
     return parser.parse_args()
 
 
@@ -1496,8 +1603,10 @@ def main() -> None:
         serve_off()
     elif args.action == "serve-check":
         serve_check()
+    elif args.action == "create-tenant":
+        create_tenant(args.name)
     elif args.action == "create-test-account":
-        create_test_account(args.username)
+        create_test_account(args.username, args.tenant, password_stdin=args.password_stdin)
     elif args.action == "verify-ride":
         verify_ride(args.username)
 

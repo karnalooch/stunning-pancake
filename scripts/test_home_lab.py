@@ -1,6 +1,7 @@
 import io
 import json
 import os
+import re
 import tempfile
 import time
 import unittest
@@ -234,7 +235,7 @@ class HomeLabTests(unittest.TestCase):
         for port in (443, 8443):
             for path in ("/admin/", "/api/docs/", "/api/schema/"):
                 self.assertIn(f"https://{self.NODE}:{port}{path}", calls)
-        leak = lambda url: 200 if url.endswith("/admin/") else 404  # noqa: E731
+        leak = lambda url: 200 if url.split(":")[-1] in ("443/admin/", "8443/admin/") else 404  # noqa: E731
         problems = home_lab.forbidden_path_problems(self.NODE, probe=leak)
         self.assertEqual(len(problems), 2)
         self.assertIn("/admin/", problems[0])
@@ -293,40 +294,148 @@ class HomeLabTests(unittest.TestCase):
                 home_lab.validate_pilot_configuration()
         self.assertIn("ALLOWED_HOSTS=localhost,127.0.0.1", home_lab.ENV_TEMPLATE.read_text(encoding="utf-8"))
 
-    def test_test_account_and_ride_verification_never_put_the_password_on_a_command_line(self):
+    def test_test_account_is_bound_to_a_tenant_and_never_puts_the_password_on_a_command_line(self):
         with (
             patch.object(home_lab, "require_environment"),
             patch.object(home_lab.getpass, "getpass", return_value="correct horse battery staple"),
             patch.object(home_lab.subprocess, "run") as run_mock,
         ):
-            home_lab.create_test_account("rider.one")
+            home_lab.create_test_account("rider.one", "Test City")
         command = run_mock.call_args.args[0]
         self.assertNotIn("correct horse battery staple", " ".join(command))
         self.assertEqual(run_mock.call_args.kwargs["input"], "correct horse battery staple\n")
         self.assertIn("HOME_LAB_TEST_USER=rider.one", command)
-        with self.assertRaises(SystemExit):
-            home_lab.create_test_account("Bad Name")
-        self.assertIn("default_transaction_read_only = on", home_lab.RIDE_SQL)
-        self.assertNotRegex(home_lab.RIDE_SQL.upper(), r"\b(INSERT|UPDATE|DELETE|DROP|ALTER)\b")
+        self.assertIn("HOME_LAB_TEST_TENANT=Test City", command)
+        code = command[-1]
+        self.assertIn("tenant=tenant", code)  # the account is created WITH its tenant
+        self.assertIn("assert user.tenant_id == tenant.id", code)
+        self.assertIn("active tenant not found", code)  # refuses instead of creating tenant-less
+        with patch.object(home_lab, "require_environment"):
+            with self.assertRaises(SystemExit):
+                home_lab.create_test_account("Bad Name", "Test City")
+            for missing in ("", "  "):
+                with self.assertRaises(SystemExit) as raised:
+                    home_lab.create_test_account("rider.one", missing)
+                self.assertIn("tenant is required", str(raised.exception))
 
-    def test_verify_ride_requires_stored_telemetry_points(self):
+    def test_password_stdin_mode_reads_one_line_without_prompting(self):
+        with (
+            patch.object(home_lab, "require_environment"),
+            patch.object(home_lab.getpass, "getpass") as prompt,
+            patch.object(home_lab.sys, "stdin", io.StringIO("from-a-pipe\n")),
+            patch.object(home_lab.subprocess, "run") as run_mock,
+        ):
+            home_lab.create_test_account("rider.one", "Test City", password_stdin=True)
+        prompt.assert_not_called()
+        self.assertEqual(run_mock.call_args.kwargs["input"], "from-a-pipe\n")
+
+    def test_create_test_account_cli_requires_the_tenant_argument(self):
+        with patch.object(home_lab.sys, "argv", ["home_lab.py", "create-test-account", "rider.one"]):
+            with self.assertRaises(SystemExit) as raised:
+                home_lab.parse_args()
+        self.assertEqual(raised.exception.code, 2)
+        with patch.object(
+            home_lab.sys,
+            "argv",
+            ["home_lab.py", "create-test-account", "rider.one", "--tenant", "Test City"],
+        ):
+            self.assertEqual(home_lab.parse_args().tenant, "Test City")
+
+    def test_create_tenant_is_idempotent_active_and_adds_no_demo_data(self):
+        with (
+            patch.object(home_lab, "require_environment"),
+            patch.object(home_lab.subprocess, "run") as run_mock,
+        ):
+            home_lab.create_tenant("Test City")
+            command = run_mock.call_args.args[0]
+            self.assertIn("HOME_LAB_TENANT=Test City", command)
+            code = command[-1]
+            self.assertIn("Tenant.objects.filter(name=name)", code)  # lookup first: safe to repeat
+            self.assertIn("is_active=True", code)
+            self.assertNotIn("seed", code)
+            with self.assertRaises(SystemExit):
+                home_lab.create_tenant("x; DROP")
+
+    RIDE_OK = ["7", "BIKE", "t0", "t1", "10.0", "f", "42", "42"]
+
+    def test_latest_ride_must_be_finalized_stored_and_fully_acknowledged(self):
+        self.assertEqual(home_lab.evaluate_latest_ride([self.RIDE_OK]), [])
+        old_good = ["3", "BIKE", "t0", "t1", "10.0", "f", "300", "300"]
+        # newest ride has 0 points although an older ride has 300: must NOT pass
+        new_empty = ["8", "BIKE", "t0", "t1", "0.0", "f", "0", "0"]
+        self.assertTrue(home_lab.evaluate_latest_ride([new_empty, old_good]))
+        # newest ride was never finalized
+        not_finalized = ["8", "BIKE", "t0", "", "0.0", "f", "42", "42"]
+        self.assertIn(
+            "no end_time", " ".join(home_lab.evaluate_latest_ride([not_finalized, old_good]))
+        )
+        # 1 stored point against 300 acknowledged
+        short = ["8", "BIKE", "t0", "t1", "1.0", "f", "1", "300"]
+        self.assertIn("!=", " ".join(home_lab.evaluate_latest_ride([short, old_good])))
+        self.assertTrue(home_lab.evaluate_latest_ride([]))
+
+    def test_verify_ride_exits_nonzero_unless_the_latest_ride_is_good(self):
         env = {"POSTGRES_USER": "u", "POSTGRES_DB": "d"}
-
-        def completed(stdout):
-            return subprocess_completed(0, stdout)
-
+        old_good = "3|BIKE|t0|t1|10.0|f|300|300\n"
+        cases = {
+            "7|BIKE|t0|t1|10.0|f|42|42\n": True,
+            "8|BIKE|t0|t1|0.0|f|0|0\n" + old_good: False,  # 0 points, older has 300
+            "8|BIKE|t0||0.0|f|42|42\n" + old_good: False,  # no end_time
+            "8|BIKE|t0|t1|1.0|f|1|300\n" + old_good: False,  # 1 stored vs 300 acked
+            "SET\n": False,
+        }
         with (
             patch.object(home_lab, "require_environment"),
             patch.object(home_lab, "read_home_environment", return_value=env),
         ):
-            with patch.object(home_lab.subprocess, "run", return_value=completed("7 | BIKE | a | b | 10.0 | f | 42 | 42\n")):
-                home_lab.verify_ride("rider.one")
-            with patch.object(home_lab.subprocess, "run", return_value=completed("7 | BIKE | a | b | 10.0 | f | 0 | 0\n")):
-                with self.assertRaises(SystemExit):
-                    home_lab.verify_ride("rider.one")
-            with patch.object(home_lab.subprocess, "run", return_value=completed("SET\n")):
-                with self.assertRaises(SystemExit):
-                    home_lab.verify_ride("rider.one")
+            for output, should_pass in cases.items():
+                with patch.object(
+                    home_lab.subprocess, "run", return_value=subprocess_completed(0, output)
+                ):
+                    if should_pass:
+                        home_lab.verify_ride("rider.one")
+                    else:
+                        with self.assertRaises(SystemExit, msg=output):
+                            home_lab.verify_ride("rider.one")
+        self.assertIn("default_transaction_read_only = on", home_lab.RIDE_SQL)
+        self.assertNotRegex(home_lab.RIDE_SQL.upper(), r"\b(INSERT|UPDATE|DELETE|DROP|ALTER)\b")
+
+    def test_serve_check_revalidates_debug_and_allowed_hosts(self):
+        bad_env = {"DEBUG": "1", "ALLOWED_HOSTS": f"127.0.0.1,{self.NODE}"}
+        with (
+            patch.object(home_lab, "require_environment"),
+            patch.object(home_lab, "tailscale_dns_name", return_value=self.NODE),
+            patch.object(home_lab, "read_home_environment", return_value=bad_env),
+            patch.object(home_lab, "tailscale_serve_config", return_value=self._good_serve_config()),
+        ):
+            with self.assertRaises(SystemExit) as raised:
+                home_lab.serve_check()
+        self.assertIn("DEBUG=0", str(raised.exception))
+
+    def test_path_bypass_attempts_are_probed_on_both_ports(self):
+        for needle in (
+            "/api/auth/token/../../admin/",
+            "/api/auth/token/%2e%2e/%2e%2e/admin/",
+            "//admin/",
+        ):
+            self.assertIn(needle, home_lab.SERVE_FORBIDDEN_PATHS)
+        calls = []
+        home_lab.forbidden_path_problems(self.NODE, probe=lambda url: calls.append(url) or 404)
+        self.assertIn(f"https://{self.NODE}:443//admin/", calls)
+        self.assertIn(f"https://{self.NODE}:8443/api/auth/token/%2e%2e/%2e%2e/admin/", calls)
+
+    def test_prefix_mounts_do_not_expose_other_telemetry_routes(self):
+        """Every Serve mount is a prefix mount: nothing else may share a published prefix."""
+        routes = set()
+        for name in ("routes.py", "durable_routes.py"):
+            text = (home_lab.ROOT / "telemetry" / name).read_text(encoding="utf-8")
+            routes |= set(re.findall(r'@router\.(?:get|post|put|delete|websocket)\("([^"]+)"', text))
+        self.assertIn("/api/telemetry/ingest/queue/stats", routes)  # sanity: regex works
+        published = home_lab.SERVE_ROUTES[8443][1]
+        for route in routes:
+            matching = [m for m in published if route.startswith(m)]
+            if matching:
+                self.assertIn(route, published, f"{route} is exposed by prefix {matching}")
 
     def test_migrate_action_runs_the_guard_before_touching_compose(self):
         order = []
