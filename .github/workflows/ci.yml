@@ -866,6 +866,8 @@ jobs:
           pip install -r backend/requirements.txt
           pip install pip-licenses
           node --test scripts/compliance/third-party-notices.test.mjs
+          # Real repo data only: the test-seam root override must never reach the gate.
+          unset THIRD_PARTY_NOTICES_ROOT
           node scripts/compliance/generate-third-party-notices.mjs --check
 
   # ──────────────────────────────────────────

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { resolvePipLicense, runCheck } from './generate-third-party-notices.mjs';
+import { requiredInputProblems, resolvePipLicense, runCheck } from './generate-third-party-notices.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const SCRIPT = join(here, 'generate-third-party-notices.mjs');
@@ -13,6 +13,7 @@ const read = (n) => readFileSync(join(here, 'fixtures', n), 'utf8');
 // Real pip-licenses `License` values (numpy: with the "BSD License; " trove classifier).
 const NUMPY = read('numpy-1.26.4.pip-licenses.txt');
 const H3 = read('h3-4.5.1.pip-licenses.txt');
+const H3_450 = read('h3-4.5.0.pip-licenses.txt');
 
 const resolve = (name, version, text) => resolvePipLicense(name, version, text);
 const errorsFor = (name, license) =>
@@ -27,7 +28,7 @@ const assertRejected = (name, version, text) => {
 test('verified numpy and h3 variants resolve to their SPDX id', () => {
   assert.equal(resolve('numpy', '1.26.4', NUMPY), 'BSD-3-Clause');
   assert.equal(resolve('h3', '4.5.1', H3), 'Apache-2.0');
-  assert.equal(resolve('h3', '4.5.0', H3), 'Apache-2.0');
+  assert.equal(resolve('h3', '4.5.0', H3_450), 'Apache-2.0');
   assert.equal(errorsFor('numpy', 'BSD-3-Clause').length, 0);
 });
 
@@ -87,11 +88,11 @@ test('errors take precedence over copyleft warnings', () => {
 const tmpDirs = [];
 after(() => tmpDirs.forEach((d) => rmSync(d, { recursive: true, force: true })));
 
-function runCli(rows, requirements) {
+function runCli(rows, requirements, { writeRequirements = true } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'notices-'));
   tmpDirs.push(root);
   mkdirSync(join(root, 'backend'), { recursive: true });
-  writeFileSync(join(root, 'backend', 'requirements.txt'), requirements.join('\n') + '\n');
+  if (writeRequirements) writeFileSync(join(root, 'backend', 'requirements.txt'), requirements.join('\n') + '\n');
   const bin = join(root, 'bin');
   mkdirSync(bin);
   writeFileSync(join(root, 'rows.json'), JSON.stringify(rows));
@@ -139,4 +140,41 @@ test('CLI --check: Milord counter-examples exit 1', () => {
     const r = runCli(rows, reqs);
     assert.equal(r.status, 1, `${label}: expected exit 1\n${r.stdout}${r.stderr}`);
   }
+});
+
+test('CLI --check: duplicate pip-licenses rows: contradictory = exit 1, identical = exit 0', () => {
+  const [n, h, r] = good();
+  // Contradictory duplicate: the clean row first or last must not matter.
+  for (const rows of [
+    [n, h, r, row('requests', '2.0.0', 'GPL-3.0; UNKNOWN')],
+    [row('requests', '2.0.0', 'GPL-3.0; UNKNOWN'), n, h, r],
+    [n, h, r, row('requests', '9.9.9', 'Apache-2.0')],
+    [n, row('numpy', '1.26.4', 'BSD-3-Clause'), h, r],
+  ]) {
+    const res = runCli(rows, REQS);
+    assert.equal(res.status, 1, `${JSON.stringify(rows.map((x) => x.Name + x.Version))}\n${res.stdout}${res.stderr}`);
+    assert.match(res.stdout + res.stderr, /conflicting duplicate/);
+  }
+  const same = runCli([n, h, r, { ...r }], REQS);
+  assert.equal(same.status, 0, same.stdout + same.stderr);
+});
+
+test('CLI --check: missing or empty required inputs exit 1', () => {
+  const noReq = runCli(good(), REQS, { writeRequirements: false });
+  assert.equal(noReq.status, 1, noReq.stdout + noReq.stderr);
+  assert.match(noReq.stdout + noReq.stderr, /requirements\.txt not found/);
+  const empty = runCli([], []);
+  assert.equal(empty.status, 1, empty.stdout + empty.stderr);
+  assert.match(empty.stdout + empty.stderr, /no requirements/);
+});
+
+test('requiredInputProblems: missing file, empty list, ok', () => {
+  assert.equal(requiredInputProblems([], false).length, 1);
+  assert.equal(requiredInputProblems([], true).length, 1);
+  assert.equal(requiredInputProblems([{ name: 'a', spec: 'a' }], true).length, 0);
+});
+
+test('h3 4.5.0 official text is its own fixture and still strict', () => {
+  assertRejected('h3', '4.5.0', `${H3_450} extra`);
+  assertRejected('h3', '4.4.2', H3_450);
 });

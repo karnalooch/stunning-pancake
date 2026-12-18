@@ -163,7 +163,29 @@ function parseRequirementsTxt() {
   return specs;
 }
 
+/**
+ * --check must fail closed when its required inputs are missing. The only
+ * required input is backend/requirements.txt (non-empty). admin/package-lock.json
+ * is intentionally NOT required: the repo uses pnpm, so no npm lockfile exists
+ * (known npm scanning gap, see the PR report).
+ */
+export function requiredInputProblems(specs, requirementsExists) {
+  const problems = [];
+  if (!requirementsExists) {
+    problems.push('backend/requirements.txt not found');
+  } else if (specs.length === 0) {
+    problems.push('backend/requirements.txt contains no requirements');
+  }
+  return problems;
+}
+
+let pipLicensesCache;
 function pipLicensesJson() {
+  if (pipLicensesCache === undefined) pipLicensesCache = pipLicensesJsonUncached();
+  return pipLicensesCache;
+}
+
+function pipLicensesJsonUncached() {
   try {
     const out = execSync('pip-licenses --format=json --with-urls', {
       cwd: join(ROOT, 'backend'),
@@ -229,6 +251,7 @@ export const VERIFIED_PIP_LICENSE_TEXTS = {
     spdx: 'Apache-2.0',
     variants: {
       // "<Apache-2.0 text>; Apache Software License" (CI run 50329479298 and local)
+      // 4.5.0 confirmed from the official wheel METADATA (fixtures/h3-4.5.0.pip-licenses.txt).
       '4.5.0': ['6b85b7df3b3d88ae93770aa31a397227a72545b3868e36daf0049090ad79875b'],
       '4.5.1': ['6b85b7df3b3d88ae93770aa31a397227a72545b3868e36daf0049090ad79875b'],
     },
@@ -254,10 +277,16 @@ function scanPythonRequirements() {
   const pipJson = pipLicensesJson();
   if (pipJson) {
     for (const row of pipJson) {
-      pipMap.set(row.Name.toLowerCase(), {
-        license: normalizeLicense(row.License),
-        version: row.Version || '',
-      });
+      const key = row.Name.toLowerCase();
+      const next = { license: normalizeLicense(row.License), version: row.Version || '' };
+      const prev = pipMap.get(key);
+      // Duplicate package rows: identical data is harmless, contradictory data
+      // is a refusal (never "last row wins").
+      if (prev && (prev.conflict || prev.license !== next.license || prev.version !== next.version)) {
+        pipMap.set(key, { conflict: true, license: 'UNKNOWN', version: prev.version || next.version });
+      } else if (!prev) {
+        pipMap.set(key, next);
+      }
     }
   }
 
@@ -267,7 +296,10 @@ function scanPythonRequirements() {
     let license = 'UNKNOWN';
     let version = '';
     const fromPip = pipMap.get(key);
-    if (fromPip) {
+    if (fromPip?.conflict) {
+      license = `UNKNOWN (conflicting duplicate pip-licenses rows for ${key})`;
+      version = fromPip.version;
+    } else if (fromPip) {
       license = resolvePipLicense(key, fromPip.version, fromPip.license);
       version = fromPip.version;
     } else {
@@ -412,6 +444,21 @@ export function runCheck(npmEntries, pipEntries) {
 
 function main() {
   const args = parseArgs(process.argv);
+  if (process.env.THIRD_PARTY_NOTICES_ROOT) {
+    console.warn(`warn: THIRD_PARTY_NOTICES_ROOT override active: ${ROOT}`);
+  }
+  if (args.check) {
+    const missing = requiredInputProblems(parseRequirementsTxt(), existsSync(BACKEND_REQ));
+    if (missing.length) {
+      console.error('\nLicense compliance check FAILED (required input missing):');
+      for (const m of missing) console.error(`  [error] ${m} (root: ${ROOT})`);
+      process.exit(1);
+    }
+    if (!pipLicensesJson()) {
+      console.error('\nLicense compliance check FAILED: pip-licenses output unavailable (pip install pip-licenses).');
+      process.exit(1);
+    }
+  }
   const npmEntries = scanNpmLockfile();
   const pipEntries = scanPythonRequirements();
   const md = buildMarkdown(npmEntries, pipEntries);
