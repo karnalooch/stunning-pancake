@@ -1,29 +1,21 @@
-name: Driving APK (Adam test only)
-run-name: Driving APK (Adam test only) ${{ github.sha }}
+name: Driving APK (Adam test only, encrypted)
+run-name: Driving APK (Adam test only, encrypted) ${{ github.sha }}
 
-# Manual-only release APK for a test ride against a private HTTPS backend.
+# Manual-only release build for a test ride against a private HTTPS backend.
 #  - Never runs on push / pull_request / schedule (Gumball CI Cost Governor).
-#  - Endpoints are run-time inputs or repository secrets; they are NOT in the repo.
-#    Secrets are masked in logs; inputs are shown in the run page, so prefer secrets.
-#    Either way the host name is embedded in the APK and the artifact of a public
-#    repository can be downloaded by any signed-in GitHub user.
-#  - Signed with the public Expo template DEBUG key: test builds only, same key on every
-#    build (in-place update keeps unsent rides). Never publish or distribute this APK.
+#  - No run-time inputs: both endpoints come ONLY from repository secrets
+#    DRIVING_APK_API_URL / DRIVING_APK_TELEMETRY_URL (missing secret = error). They are
+#    masked in logs; they are not in the repository.
+#  - The repository and artifacts are public, so the APK is NEVER uploaded in clear: it is
+#    encrypted to the PUBLIC certificate in secret DRIVING_APK_ENCRYPTION_CERT (openssl
+#    cms). The private key exists only on the owner's server (4velo-home).
+#  - Gradle signs with the public Expo template DEBUG key (intermediate only). The final
+#    signature is made locally by scripts/driving_apk_local.py with a key that never
+#    reaches GitHub, after decrypting and checking the SHA-256 printed in the run summary.
 #  - Existing variants (pilot-local, preview, production via EAS) are untouched.
 
 on:
   workflow_dispatch:
-    inputs:
-      api_url:
-        description: "Backend origin, e.g. https://host.tailnet.ts.net (empty = secret DRIVING_APK_API_URL). Visible in the run page - prefer the secret."
-        required: false
-        type: string
-        default: ""
-      telemetry_url:
-        description: "Telemetry origin, e.g. https://host.tailnet.ts.net:8443 (empty = secret DRIVING_APK_TELEMETRY_URL). Visible in the run page - prefer the secret."
-        required: false
-        type: string
-        default: ""
 
 permissions:
   contents: read
@@ -34,7 +26,7 @@ concurrency:
 
 jobs:
   driving-apk:
-    name: Release APK (test key, exact SHA)
+    name: Release APK (encrypted artifact, exact SHA)
     runs-on: ubuntu-latest
     timeout-minutes: 75
     env:
@@ -79,17 +71,36 @@ jobs:
             echo "::add-mask::${bare,,}"
           done
 
-      - name: Validate endpoints before any build (https, DNS name, non-local; masked)
+      - name: Validate endpoint secrets before any build (https, DNS name, unambiguous, non-local)
         env:
-          INPUT_API_URL: ${{ inputs.api_url }}
-          INPUT_TELEMETRY_URL: ${{ inputs.telemetry_url }}
           SECRET_API_URL: ${{ secrets.DRIVING_APK_API_URL }}
           SECRET_TELEMETRY_URL: ${{ secrets.DRIVING_APK_TELEMETRY_URL }}
         run: python scripts/driving_apk_inputs.py
 
-      - name: Driving APK validator contract tests
+      - name: Validate the public transport certificate (secret DRIVING_APK_ENCRYPTION_CERT)
+        env:
+          TRANSPORT_CERT_PEM: ${{ secrets.DRIVING_APK_ENCRYPTION_CERT }}
+        run: |
+          set -euo pipefail
+          if [ -z "${TRANSPORT_CERT_PEM// /}" ]; then
+            echo "::error::secret DRIVING_APK_ENCRYPTION_CERT is missing; the APK is never uploaded unencrypted" >&2
+            exit 1
+          fi
+          if printf '%s' "$TRANSPORT_CERT_PEM" | grep -q "PRIVATE KEY"; then
+            echo "::error::DRIVING_APK_ENCRYPTION_CERT contains a private key; set the public certificate only" >&2
+            exit 1
+          fi
+          printf '%s\n' "$TRANSPORT_CERT_PEM" > "$RUNNER_TEMP/transport-cert.pem"
+          openssl x509 -in "$RUNNER_TEMP/transport-cert.pem" -noout
+          openssl x509 -in "$RUNNER_TEMP/transport-cert.pem" -noout -checkend 86400
+          BITS="$(openssl x509 -in "$RUNNER_TEMP/transport-cert.pem" -noout -text | sed -n 's/.*Public-Key: (\([0-9]*\) bit).*/\1/p' | head -1)"
+          openssl x509 -in "$RUNNER_TEMP/transport-cert.pem" -noout -text | grep -q "rsaEncryption"
+          test "${BITS:-0}" -ge 3072
+          echo "TRANSPORT_CERT_SHA256=$(openssl x509 -in "$RUNNER_TEMP/transport-cert.pem" -noout -fingerprint -sha256 | cut -d= -f2)" >> "$GITHUB_ENV"
+
+      - name: Driving APK contract tests
         working-directory: scripts
-        run: python -m unittest test_driving_apk_inputs.py test_driving_apk_verify.py -v
+        run: python -m unittest test_driving_apk_inputs.py test_driving_apk_verify.py test_driving_apk_bundle.py test_driving_apk_local.py -v
 
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
@@ -127,7 +138,7 @@ jobs:
             --android-dir mobile/android \
             --git-sha "$(git rev-parse HEAD)"
 
-      - name: Verify generated project (cleartext off, stable signing key)
+      - name: Verify generated project (cleartext off, intermediate debug signing key)
         run: |
           set -euo pipefail
           python scripts/driving_apk_verify.py manifest \
@@ -147,7 +158,7 @@ jobs:
         working-directory: mobile/android
         run: ./gradlew assembleRelease --no-daemon --stacktrace --max-workers=2
 
-      - name: Verify APK (signer, cleartext) and package exact-SHA artifact
+      - name: Verify the built APK (merged manifest, signer, endpoint roles in the Hermes bundle)
         run: |
           set -euo pipefail
           APK="mobile/android/app/build/outputs/apk/release/app-release.apk"
@@ -156,63 +167,77 @@ jobs:
 
           CERT="$("$BT/apksigner" verify --print-certs "$APK" | sed -n 's/^Signer #1 certificate SHA-256 digest: *//p')"
           python scripts/driving_apk_verify.py signer "$CERT"
+          echo "DEBUG_SIGNER_SHA256=$CERT" >> "$GITHUB_ENV"
 
           "$BT/aapt2" dump xmltree --file AndroidManifest.xml "$APK" > "$RUNNER_TEMP/apk-manifest.txt"
-          if grep -i "usesCleartextTraffic" "$RUNNER_TEMP/apk-manifest.txt" | grep -viE "=false|0x0\b"; then
-            echo "::error::APK manifest enables cleartext traffic" >&2
-            exit 1
-          fi
-          grep -q 'package="com.sport.athlete"' "$RUNNER_TEMP/apk-manifest.txt"
+          python scripts/driving_apk_verify.py apk-manifest "$RUNNER_TEMP/apk-manifest.txt"
 
+          HERMESC="$(ls node_modules/.pnpm/hermes-compiler@*/node_modules/hermes-compiler/hermesc/linux64-bin/hermesc | head -1)"
+          python scripts/driving_apk_bundle.py "$APK" "$HERMESC"
+
+      - name: Encrypt the APK to the public certificate (plain APK is never an artifact)
+        run: |
+          set -euo pipefail
+          APK="mobile/android/app/build/outputs/apk/release/app-release.apk"
           SHORT="${SOURCE_SHA:0:12}"
           OUT="artifacts/driving-apk"
-          NAME="4velo-ADAM-TEST-ONLY-${SHORT}.apk"
+          NAME="4velo-ADAM-TEST-ONLY-${SHORT}.apk.cms"
           mkdir -p "$OUT"
-          cp "$APK" "$OUT/$NAME"
+          APK_SHA256="$(sha256sum "$APK" | awk '{print $1}')"
+          openssl cms -encrypt -binary -aes-256-cbc -outform DER \
+            -in "$APK" -out "$OUT/$NAME" "$RUNNER_TEMP/transport-cert.pem"
+          # Fail closed: the artifact must not be (or contain) a readable APK/zip.
+          if [ "$(head -c 2 "$OUT/$NAME")" = "PK" ]; then echo "::error::artifact looks like an unencrypted zip" >&2; exit 1; fi
+          if [ -n "$(find artifacts -type f -iname '*.apk' -print -quit)" ]; then echo "::error::plain APK present in artifacts" >&2; exit 1; fi
           (cd "$OUT" && sha256sum "$NAME" > SHA256SUMS && cat SHA256SUMS)
-          APK_SHA256="$(sha256sum "$OUT/$NAME" | awk '{print $1}')"
+          CMS_SHA256="$(sha256sum "$OUT/$NAME" | awk '{print $1}')"
           VERSION="$(python -c "import json;print(json.load(open('version.json'))['version'])")"
-          export SOURCE_SHA APK_SHA256 VERSION CERT NAME
+          export SOURCE_SHA APK_SHA256 CMS_SHA256 VERSION NAME
           python - <<'PY'
           import json, os
           from pathlib import Path
 
           manifest = {
-              "purpose": "ADAM TEST ONLY - signed with the public Expo template debug key; do not distribute",
+              "purpose": "ADAM TEST ONLY. Encrypted; decrypt and sign locally with scripts/driving_apk_local.py",
               "sourceSha": os.environ["SOURCE_SHA"],
               "workflowRunId": os.environ["GITHUB_RUN_ID"],
               "file": os.environ["NAME"],
-              "apkSha256": os.environ["APK_SHA256"],
-              "signerCertSha256": os.environ["CERT"],
+              "encryptedFileSha256": os.environ["CMS_SHA256"],
+              "plainApkSha256": os.environ["APK_SHA256"],
+              "transportCertSha256": os.environ["TRANSPORT_CERT_SHA256"],
+              "intermediateSignerSha256 (public Expo debug key, NOT trusted)": os.environ["DEBUG_SIGNER_SHA256"],
               "packageId": "com.sport.athlete",
               "versionName": os.environ["VERSION"],
-              "profile": "release, EAS_BUILD_PROFILE=production guards",
               "telemetryWsIngest": False,
               "firebase": False,
               "visionFixtures": False,
               "e2eBypass": False,
               "cleartext": False,
               "otaUpdates": False,
-              "endpointsInManifest": "intentionally omitted",
+              "endpoints": "intentionally omitted",
           }
           Path("artifacts/driving-apk/manifest.json").write_text(
               json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
           )
           PY
           {
-            echo "### Driving APK (ADAM TEST ONLY)"
+            echo "### Driving APK (ADAM TEST ONLY, encrypted)"
             echo ""
             echo "- source SHA: \`$SOURCE_SHA\`"
-            echo "- file: \`$NAME\`"
-            echo "- SHA-256: \`$APK_SHA256\`"
-            echo "- signer cert SHA-256 (stable test key): \`$CERT\`"
-            echo "- artifact retention: 3 days; endpoints are not printed"
+            echo "- encrypted artifact: \`$NAME\` (SHA-256 \`$CMS_SHA256\`)"
+            echo "- **plain APK SHA-256 (give to the local signing script): \`$APK_SHA256\`**"
+            echo "- transport certificate SHA-256: \`$TRANSPORT_CERT_SHA256\`"
+            echo "- intermediate debug signature is replaced locally; endpoints are not printed"
+            echo "- artifact retention: 3 days"
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Upload exact-SHA artifact (3 days)
+      - name: Upload encrypted exact-SHA artifact (3 days)
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: 4velo-ADAM-TEST-ONLY-${{ github.sha }}
-          path: artifacts/driving-apk
+          name: 4velo-ADAM-TEST-ONLY-ENCRYPTED-${{ github.sha }}
+          path: |
+            artifacts/driving-apk/*.apk.cms
+            artifacts/driving-apk/SHA256SUMS
+            artifacts/driving-apk/manifest.json
           if-no-files-found: error
           retention-days: 3

@@ -38,14 +38,67 @@ class DrivingApkWorkflowTests(unittest.TestCase):
         self.assertEqual(set(doc()["on"]), {"workflow_dispatch"})
         self.assertNotIn("workflow_call", doc()["on"])
 
-    def test_inputs_are_endpoints_only_and_not_required_so_secrets_can_be_used(self):
-        inputs = doc()["on"]["workflow_dispatch"]["inputs"]
-        self.assertEqual(set(inputs), {"api_url", "telemetry_url"})
-        self.assertIn("secrets.DRIVING_APK_API_URL", text())
-        self.assertIn("secrets.DRIVING_APK_TELEMETRY_URL", text())
+    def test_no_run_time_inputs_endpoints_come_only_from_secrets(self):
+        trigger = doc()["on"]["workflow_dispatch"]
+        self.assertFalse(trigger and trigger.get("inputs"))
+        raw = text()
+        self.assertNotIn("${{ inputs.", raw)
+        self.assertNotIn("INPUT_API_URL", raw)
+        for secret in (
+            "DRIVING_APK_API_URL",
+            "DRIVING_APK_TELEMETRY_URL",
+            "DRIVING_APK_ENCRYPTION_CERT",
+        ):
+            self.assertIn(f"secrets.{secret}", raw)
+
+    def test_missing_transport_certificate_fails_the_run_before_any_build(self):
+        steps = doc()["jobs"]["driving-apk"]["steps"]
+        cert = step_index("Validate the public transport certificate")
+        self.assertLess(cert, step_index("Frozen workspace install"))
+        run = steps[cert]["run"]
+        self.assertIn("exit 1", run)
+        self.assertIn("PRIVATE KEY", run)
+        self.assertIn("-ge 3072", run)
+
+    def test_apk_is_only_ever_uploaded_encrypted(self):
+        raw = text()
+        self.assertIn("openssl cms -encrypt -binary -aes-256-cbc -outform DER", raw)
+        upload = doc()["jobs"]["driving-apk"]["steps"][-1]
+        paths = upload["with"]["path"]
+        self.assertIn("*.apk.cms", paths)
+        self.assertNotRegex(paths.replace("*.apk.cms", ""), r"\.apk")
+        self.assertIn("find artifacts -type f -iname '*.apk'", raw)
+        # The plain APK path is only ever an input of the encrypt step / hashing.
+        self.assertNotRegex(raw, r"cp\s+\"?\$APK\"?\s+\"?\$OUT")
+        self.assertLess(raw.index("openssl cms -encrypt"), raw.index("upload-artifact"))
+
+    def test_final_signing_key_never_reaches_github(self):
+        raw = text()
+        for forbidden in (
+            "signing-key",
+            "apksigner sign",
+            "keystore.jks",
+            "STORE_PASSWORD",
+            "release.keystore",
+        ):
+            self.assertNotIn(forbidden, raw)
+        self.assertIn("scripts/driving_apk_local.py", raw)
+
+    def test_built_apk_is_checked_for_endpoint_roles_and_merged_manifest(self):
+        raw = text()
+        self.assertIn("scripts/driving_apk_bundle.py", raw)
+        self.assertIn("hermes-compiler", raw)
+        self.assertIn("driving_apk_verify.py apk-manifest", raw)
+        self.assertLess(
+            raw.index("python scripts/driving_apk_bundle.py"), raw.index("openssl cms -encrypt")
+        )
+        self.assertLess(
+            raw.index("assembleRelease --no-daemon"),
+            raw.index("python scripts/driving_apk_bundle.py"),
+        )
 
     def test_endpoint_validation_precedes_every_install_and_build_step(self):
-        validate = step_index("Validate endpoints before any build")
+        validate = step_index("Validate endpoint secrets before any build")
         for fragment in (
             "setup-node",
             "Frozen workspace install",
@@ -95,9 +148,9 @@ class DrivingApkWorkflowTests(unittest.TestCase):
     def test_signing_identity_is_verified_before_and_after_the_build(self):
         raw = text()
         self.assertEqual(raw.count("driving_apk_verify.py signer"), 2)
-        self.assertIn("apksigner", raw)
+        self.assertIn('apksigner" verify', raw)
         self.assertLess(raw.index("keytool -list"), raw.index("assembleRelease --no-daemon"))
-        self.assertLess(raw.index("assembleRelease --no-daemon"), raw.index("apksigner"))
+        self.assertLess(raw.index("assembleRelease --no-daemon"), raw.index('apksigner" verify'))
 
     def test_artifact_is_exact_sha_short_lived_checksummed_and_clearly_named(self):
         raw = text()
@@ -108,7 +161,7 @@ class DrivingApkWorkflowTests(unittest.TestCase):
         self.assertIn("ADAM-TEST-ONLY", raw)
         self.assertIn("retention-days: 3", raw)
         self.assertIn("if-no-files-found: error", raw)
-        self.assertIn("name: 4velo-ADAM-TEST-ONLY-${{ github.sha }}", raw)
+        self.assertIn("name: 4velo-ADAM-TEST-ONLY-ENCRYPTED-${{ github.sha }}", raw)
         upload = doc()["jobs"]["driving-apk"]["steps"][-1]
         self.assertTrue(upload["uses"].startswith("actions/upload-artifact@"))
 
@@ -120,7 +173,7 @@ class DrivingApkWorkflowTests(unittest.TestCase):
     def test_secret_host_forms_are_masked_by_the_workflow_before_validation(self):
         steps = doc()["jobs"]["driving-apk"]["steps"]
         mask = step_index("Mask host forms of the endpoint secrets")
-        self.assertLess(mask, step_index("Validate endpoints before any build"))
+        self.assertLess(mask, step_index("Validate endpoint secrets before any build"))
         self.assertIn("::add-mask::", steps[mask]["run"])
 
     def test_python_validator_never_writes_endpoint_values_to_logs(self):

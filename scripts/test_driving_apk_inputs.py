@@ -1,3 +1,5 @@
+import contextlib
+import io
 import os
 import tempfile
 import unittest
@@ -5,6 +7,21 @@ from pathlib import Path
 from unittest.mock import patch
 
 import driving_apk_inputs as dai
+
+# Hosts the WHATWG parser (Node/Metro/runtime) normalises to loopback or other IPs.
+AMBIGUOUS_HOSTS = [
+    "https://127.2",
+    "https://%31%32%37.0.0.2",
+    "https://127.0.0.1",
+    "https://2130706433",
+    "https://0x7f.1",
+    "https://0x7f.0.0.1",
+    "https://017700000001",
+    "https://1.2.3",
+    "https://api.example.com%2e",
+    "https://xn--80ak6aa92e.com",
+    "https://exämple.com",
+]
 
 
 class NormalizeEndpointTests(unittest.TestCase):
@@ -42,6 +59,11 @@ class NormalizeEndpointTests(unittest.TestCase):
             with self.subTest(value=value), self.assertRaises(dai.EndpointError):
                 dai.normalize_endpoint("x", value)
 
+    def test_rejects_ambiguous_hosts_that_clients_normalise_to_ip_addresses(self):
+        for value in AMBIGUOUS_HOSTS:
+            with self.subTest(value=value), self.assertRaises(dai.EndpointError):
+                dai.normalize_endpoint("x", value)
+
     def test_rejects_credentials_paths_queries_and_bad_ports(self):
         bad = [
             "https://user:pw@a.example.com",
@@ -58,11 +80,16 @@ class NormalizeEndpointTests(unittest.TestCase):
                 dai.normalize_endpoint("x", value)
 
     def test_error_messages_never_contain_the_value(self):
-        secret = "https://user:topsecret@a.example.com/path"
-        with self.assertRaises(dai.EndpointError) as ctx:
-            dai.normalize_endpoint("API URL", secret)
-        self.assertNotIn("topsecret", str(ctx.exception))
-        self.assertNotIn("a.example.com", str(ctx.exception))
+        for secret in (
+            "https://user:topsecret@a.example.com/path",
+            "https://127.2",
+            "https://%31%32%37.0.0.2",
+        ):
+            with self.subTest(secret=secret), self.assertRaises(dai.EndpointError) as ctx:
+                dai.normalize_endpoint("API URL", secret)
+            message = str(ctx.exception)
+            for fragment in ("topsecret", "a.example", "127", "%31"):
+                self.assertNotIn(fragment, message)
 
 
 class MainTests(unittest.TestCase):
@@ -75,12 +102,10 @@ class MainTests(unittest.TestCase):
                 code = dai.main()
             return code, gh_env.read_text(encoding="utf-8")
 
-    def test_inputs_win_over_secrets_and_are_exported(self):
+    def test_secrets_are_exported(self):
         code, out = self.run_main(
             {
-                "INPUT_API_URL": "https://api.example.com",
-                "SECRET_API_URL": "https://secret.example.com",
-                "INPUT_TELEMETRY_URL": "",
+                "SECRET_API_URL": "https://api.example.com",
                 "SECRET_TELEMETRY_URL": "https://tel.example.com:8443",
             }
         )
@@ -88,16 +113,23 @@ class MainTests(unittest.TestCase):
         self.assertIn("EXPO_PUBLIC_API_URL=https://api.example.com\n", out)
         self.assertIn("EXPO_PUBLIC_TELEMETRY_URL=https://tel.example.com:8443\n", out)
 
-    def test_output_is_a_fixed_message_without_any_endpoint_part(self):
-        import contextlib
-        import io
+    def test_workflow_inputs_are_ignored_only_secrets_count(self):
+        code, out = self.run_main(
+            {
+                "INPUT_API_URL": "https://api.example.com",
+                "INPUT_TELEMETRY_URL": "https://tel.example.com",
+            }
+        )
+        self.assertEqual(code, 1)
+        self.assertEqual(out, "")
 
+    def test_output_is_a_fixed_message_without_any_endpoint_part(self):
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
             code, _ = self.run_main(
                 {
-                    "INPUT_API_URL": "https://api.example.com",
-                    "INPUT_TELEMETRY_URL": "https://tel.example.com:8443",
+                    "SECRET_API_URL": "https://api.example.com",
+                    "SECRET_TELEMETRY_URL": "https://tel.example.com:8443",
                 }
             )
         self.assertEqual(code, 0)
@@ -106,16 +138,24 @@ class MainTests(unittest.TestCase):
             "Endpoints accepted: both https, DNS-named, non-local (values not printed).\n",
         )
 
-    def test_fail_closed_when_missing_or_local_and_nothing_exported(self):
-        for env in (
+    def test_fail_closed_when_a_secret_is_missing_or_unacceptable(self):
+        cases = [
             {},
-            {"INPUT_API_URL": "https://api.example.com"},
+            {"SECRET_API_URL": "https://api.example.com"},
+            {"SECRET_TELEMETRY_URL": "https://tel.example.com"},
+            {"SECRET_API_URL": "https://api.example.com", "SECRET_TELEMETRY_URL": "  "},
             {
-                "INPUT_API_URL": "https://api.example.com",
-                "INPUT_TELEMETRY_URL": "http://localhost:8001",
+                "SECRET_API_URL": "https://api.example.com",
+                "SECRET_TELEMETRY_URL": "http://localhost:8001",
             },
-        ):
-            with self.subTest(env=env):
+            {"SECRET_API_URL": "https://127.2", "SECRET_TELEMETRY_URL": "https://t.example.com"},
+            {
+                "SECRET_API_URL": "https://a.example.com",
+                "SECRET_TELEMETRY_URL": "https://%31%32%37.0.0.2",
+            },
+        ]
+        for env in cases:
+            with self.subTest(env=sorted(env)):
                 code, out = self.run_main(env)
                 self.assertEqual(code, 1)
                 self.assertEqual(out, "")

@@ -13,37 +13,57 @@
 
 ---
 
-Manual GitHub Actions workflow `.github/workflows/driving-apk.yml` that builds a **release APK for a test ride** against a private HTTPS backend (e.g. [Tailscale Serve](./HOME_LAB.md) on the test computer). It never runs on push, pull request or schedule, does not use EAS, and leaves `pilot-local`, preview and production profiles unchanged. Test data only.
+Manual GitHub Actions workflow `.github/workflows/driving-apk.yml` that builds a **release APK for a test ride** against a private HTTPS backend (e.g. [Tailscale Serve](./HOME_LAB.md) on the test computer). It never runs on push, pull request or schedule, does not use EAS, and leaves `pilot-local`, preview and production profiles unchanged. Test data only. The workflow has no run-time inputs and only `contents: read`; retention is 3 days.
 
-## What you enter at run time
+## One-time setup (repository secrets)
 
-| Value | Where | Rule (checked before any build) |
+| Secret | Content | Rule (checked before any build; a missing secret fails the run) |
 |---|---|---|
-| Backend origin, e.g. `https://<host>.<tailnet>.ts.net` | input `api_url` **or** repository secret `DRIVING_APK_API_URL` | `https`, DNS name, no IP / localhost / `.local` / `.internal`, no credentials, path, query |
-| Telemetry origin, e.g. `https://<host>.<tailnet>.ts.net:8443` | input `telemetry_url` **or** secret `DRIVING_APK_TELEMETRY_URL` | same rules. Telemetry is required: points and ride finalization go through it |
+| `DRIVING_APK_API_URL` | backend origin, e.g. `https://<host>.<tailnet>.ts.net` | `https`, unambiguous ASCII DNS name; no IP in any notation (`127.2`, `2130706433`, `0x7f.1`), no `%`-escapes, no non-ASCII/punycode, no `localhost` / `.local` / `.internal` / `.lan` / `.home`, no credentials, path, query |
+| `DRIVING_APK_TELEMETRY_URL` | telemetry origin, e.g. `https://<host>.<tailnet>.ts.net:8443` | same rules. Telemetry is required: points and ride finalization go through it |
+| `DRIVING_APK_ENCRYPTION_CERT` | **public** certificate (PEM) of the transport key | RSA >= 3072, not expired; a private key is rejected |
 
-Start: GitHub -> Actions -> *Driving APK (Adam test only)* -> Run workflow (choose branch `main`).
+Error messages never reveal an address. The same ambiguity rules are enforced in `scripts/driving_apk_inputs.py`, `scripts/driving_apk_verify.py` and `mobile/app.config.js` (checked after WHATWG normalization, as the client sees the host).
+
+Generate the keys **on the test server (4velo-home), never in GitHub**:
+
+```bash
+sudo apt install -y apksigner zipalign openssl
+python3 scripts/driving_apk_local.py init-keys
+```
+
+This creates `~/.4velo-driving-apk-keys/` (mode 700) with a transport pair (`decrypt-key`) and the owner's signing pair (`signing-key`); it prints only fingerprints. Paste `decrypt-key/cert.pem` (public) into the secret `DRIVING_APK_ENCRYPTION_CERT`. Private keys never leave the server.
+
+## Run
+
+GitHub -> Actions -> *Driving APK (Adam test only, encrypted)* -> Run workflow (branch `main`). The build:
+
+1. validates the three secrets before installing anything;
+2. checks the generated project and **the built APK**: merged manifest has no cleartext / `networkSecurityConfig`; the Hermes bundle really routes the backend address to the API client and the telemetry address to the telemetry client (a swap fails the build; probes `API_ENDPOINT_ROLE_PROBE` / `TELEMETRY_ENDPOINT_ROLE_PROBE` in `mobile/src`);
+3. encrypts the APK with `openssl cms` to the public certificate. A plain APK is never an artifact (the step fails if one is present).
+
+Result: artifact `4velo-ADAM-TEST-ONLY-ENCRYPTED-<full SHA>` (3 days): `*.apk.cms`, `SHA256SUMS`, `manifest.json` (no endpoints). The run summary shows the **plain APK SHA-256**.
+
+## Final signature (on 4velo-home)
+
+Download the artifact to the server and run:
+
+```bash
+python3 scripts/driving_apk_local.py sign 4velo-ADAM-TEST-ONLY-<sha12>.apk.cms --sha256 <plain APK SHA-256 from the run summary> --out ~/apk-out
+```
+
+The script decrypts, compares SHA-256 with the run summary, strips the intermediate signature, runs `zipalign`, signs with the owner's key (never in GitHub) and verifies that the result is signed by it and **not** by a debug key (v2/v3 verified). The output is `4velo-ADAM-<sha12>.apk`. Transfer it to the phone yourself (e.g. over the tailnet).
+
+Authenticity rests on the SHA-256 shown in the public run summary and on trusting the repository's Actions; the artifact itself is readable only with the server's private key.
 
 ## Is the host name visible?
 
-The repository and Actions are public.
+The repository and Actions are public. Secrets are masked in logs (the exact value and the host forms derived from it). Not avoidable: the host name is embedded in the APK (which is encrypted in the artifact), and with Tailscale HTTPS the `*.ts.net` name is public in certificate-transparency logs. Reachability stays private (tailnet only). Choose a neutral machine name.
 
-- **Inputs** are shown on the run page and in the log header: the host name is public.
-- **Secrets** (Settings -> Secrets and variables -> Actions): GitHub masks the exact secret value in logs, and a workflow step also masks the host forms derived from it (without `https://`, without port), so logs show `***`. Recommended.
-- **Not avoidable:** the host name is embedded in the APK, and artifacts of a public repository can be downloaded by any signed-in GitHub user. With Tailscale HTTPS the `*.ts.net` name is also public in certificate-transparency logs. Reachability stays private (tailnet only), so the exposure is the name, not access. Choose a neutral machine name.
+## Updates over an existing install
 
-## Signing - important
-
-The release build is signed with the **public Expo template debug key** (the generated project uses `signingConfigs.debug`), certificate SHA-256 `FA:C6:17:45:DC:09:03:78:6F:B9:ED:E6:2A:96:2B:39:9F:73:48:F0:BB:6F:89:9B:83:32:66:75:91:03:3B:9C`. Therefore:
-
-- the artifact is named `4velo-ADAM-TEST-ONLY-<sha>`; never publish or share it, and never use it for the Play Store;
-- the key is identical in every build and the workflow fails if it ever changes, so a newer APK installs **over** the old one and keeps local data (unsent rides). All builds have the same `versionCode`; installing over an existing app is expected to work but was **not tested on a device (NOT RUN)**. Do not uninstall before updating: that deletes unsent rides;
-- anyone can sign an APK with this key, so Android update protection is weak; this is acceptable only for test data.
+The owner's key is fixed, so a newer APK installs **over** the old one and keeps unsent rides (do not uninstall first). All builds share one `versionCode`; install-over was **not tested on a device (NOT RUN)**. Keep a backup of `signing-key`: if lost, the app must be reinstalled.
 
 ## What the APK has
 
-`TELEMETRY_WS_INGEST=false`, Firebase off, `VISION_FIXTURES` off, no E2E/auto-login variables, Android cleartext off (verified in the generated project and in the built APK), Expo OTA off. The `EAS_BUILD_PROFILE=production` release guards in `mobile/app.config.js` also run.
-
-## Result
-
-Artifact `4velo-ADAM-TEST-ONLY-<full SHA>` kept **3 days**: the APK, `SHA256SUMS`, `manifest.json` (no endpoints). Compare the SHA-256 with the run summary before installing (`certutil -hashfile <apk> SHA256` on Windows).
+`TELEMETRY_WS_INGEST=false`, Firebase off, `VISION_FIXTURES` off, no E2E/auto-login variables, Android cleartext off, Expo OTA off. The `EAS_BUILD_PROFILE=production` release guards in `mobile/app.config.js` also run. Never share or publish the APK; it is not for the Play Store.

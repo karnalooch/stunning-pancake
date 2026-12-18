@@ -11,6 +11,10 @@ import { isMmkvFallbackActive } from './mmkvSupport';
 
 const BASE_URL = process.env.EXPO_PUBLIC_API_URL ?? '';
 
+/** Release-proof probe (scripts/driving_apk_bundle.py): binds the endpoint this client uses to its role (literal + inlined env
+ * folds to one Hermes string). */
+export const API_ENDPOINT_ROLE_PROBE = '4velo-endpoint:api=' + process.env.EXPO_PUBLIC_API_URL;
+
 if (!BASE_URL) {
   console.warn(
     '[API] Missing EXPO_PUBLIC_API_URL. Configure runtime env before release builds.',

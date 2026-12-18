@@ -1,0 +1,108 @@
+import os
+import shutil
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+
+import driving_apk_local as local
+from driving_apk_verify import EXPECTED_SIGNER_SHA256
+
+HAVE_OPENSSL = shutil.which("openssl") is not None
+DEBUG_VERIFY = f"""Verifies
+Verified using v1 scheme (JAR signing): true
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): true
+Signer #1 certificate DN: CN=Android Debug, OU=Android, O=Unknown, L=Unknown, ST=Unknown, C=US
+Signer #1 certificate SHA-256 digest: {EXPECTED_SIGNER_SHA256.lower()}
+"""
+LOCAL_FP = "AB" * 32
+LOCAL_VERIFY = DEBUG_VERIFY.replace(
+    "CN=Android Debug, OU=Android", "CN=4velo signing, OU=x"
+).replace(EXPECTED_SIGNER_SHA256.lower(), LOCAL_FP.lower())
+
+
+class SignerChecksTests(unittest.TestCase):
+    def test_debug_signature_is_detected_by_fingerprint_and_by_subject(self):
+        self.assertTrue(local.is_debug_signer(local.parse_signer(DEBUG_VERIFY)))
+        by_dn = {"sha256": "00" * 32, "dn": "CN=Android Debug"}
+        self.assertTrue(local.is_debug_signer(by_dn))
+        self.assertFalse(local.is_debug_signer(local.parse_signer(LOCAL_VERIFY)))
+
+    def test_final_check_requires_the_local_certificate_and_no_debug_key(self):
+        ok = local.parse_signer(LOCAL_VERIFY)
+        self.assertEqual(local.check_final_signer(ok, LOCAL_FP), [])
+        self.assertTrue(local.check_final_signer(local.parse_signer(DEBUG_VERIFY), LOCAL_FP))
+        self.assertTrue(local.check_final_signer(ok, "CD" * 32))
+        self.assertTrue(local.check_final_signer({**ok, "v2v3": ""}, LOCAL_FP))
+
+
+class ApkHandlingTests(unittest.TestCase):
+    def test_signature_entries_are_stripped_and_content_is_kept(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src, dst = Path(tmp) / "a.apk", Path(tmp) / "b.apk"
+            with zipfile.ZipFile(src, "w") as z:
+                z.writestr("AndroidManifest.xml", b"m")
+                z.writestr("META-INF/CERT.RSA", b"x")
+                z.writestr("META-INF/CERT.SF", b"x")
+                z.writestr("META-INF/MANIFEST.MF", b"x")
+                z.writestr("META-INF/services/keep.txt", b"k")
+                z.writestr("assets/index.android.bundle", b"data")
+            removed = local.strip_signatures(src, dst)
+            with zipfile.ZipFile(dst) as z:
+                names = set(z.namelist())
+        self.assertEqual(len(removed), 3)
+        self.assertEqual(
+            names,
+            {"AndroidManifest.xml", "META-INF/services/keep.txt", "assets/index.android.bundle"},
+        )
+
+    def test_sign_refuses_malformed_expected_hash_before_touching_anything(self):
+        with self.assertRaises(local.LocalError):
+            local.sign(Path("x.cms"), "not-a-hash", Path("."), Path("."))
+
+
+@unittest.skipUnless(HAVE_OPENSSL, "openssl not installed")
+class CryptoRoundTripTests(unittest.TestCase):
+    def test_workflow_encryption_decrypts_locally_and_hash_mismatch_is_refused(self):
+        import subprocess
+
+        env = {**os.environ, "MSYS_NO_PATHCONV": "1"}
+        with tempfile.TemporaryDirectory() as tmp:
+            keys = Path(tmp) / "keys"
+            # Smaller keys keep the test fast; init_keys itself uses RSA 4096.
+            keys.mkdir(mode=0o700)
+            subprocess.run(
+                ["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2",
+                 "-subj", "/CN=t", "-keyout", str(keys / "decrypt-key.pem"),
+                 "-out", str(keys / "decrypt-cert.pem")],
+                check=True, capture_output=True, env=env,
+            )  # fmt: skip
+            plain = Path(tmp) / "plain.apk"
+            with zipfile.ZipFile(plain, "w") as z:
+                z.writestr("AndroidManifest.xml", b"m")
+            enc = Path(tmp) / "plain.apk.cms"
+            subprocess.run(
+                ["openssl", "cms", "-encrypt", "-binary", "-aes-256-cbc", "-outform", "DER",
+                 "-in", str(plain), "-out", str(enc), str(keys / "decrypt-cert.pem")],
+                check=True, capture_output=True, env=env,
+            )  # fmt: skip
+            self.assertNotEqual(enc.read_bytes()[:2], b"PK")
+            out = Path(tmp) / "out.apk"
+            local.decrypt(enc, keys, out)
+            self.assertEqual(local.sha256_file(out), local.sha256_file(plain))
+            # Wrong key must fail closed.
+            other = Path(tmp) / "other"
+            other.mkdir()
+            subprocess.run(
+                ["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2",
+                 "-subj", "/CN=o", "-keyout", str(other / "decrypt-key.pem"),
+                 "-out", str(other / "decrypt-cert.pem")],
+                check=True, capture_output=True, env=env,
+            )  # fmt: skip
+            with self.assertRaises(local.LocalError):
+                local.decrypt(enc, other, Path(tmp) / "x.apk")
+
+
+if __name__ == "__main__":
+    unittest.main()

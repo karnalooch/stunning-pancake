@@ -1,7 +1,7 @@
 """Validate and export API/telemetry endpoints for the manual driving-APK build.
 
-Runs BEFORE any build step. The endpoint values are supplied at run time (workflow
-inputs or repository secrets) and are never stored in the repository. This script never
+Runs BEFORE any build step. The endpoint values are supplied at run time ONLY as
+repository secrets (no workflow inputs) and are never stored in the repository. This script never
 writes an endpoint (or any part of it) to stdout/stderr. Log masking is done by the
 workflow: GitHub masks secret values automatically, and the preceding workflow step adds
 masks for the host forms derived from the secrets.
@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import ipaddress
 import os
+import re
 import sys
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -22,6 +23,34 @@ BLOCKED_NAMES = {"localhost", "ip6-localhost"}
 
 class EndpointError(ValueError):
     """Raised with a value-free message when an endpoint is unacceptable."""
+
+
+LABEL = re.compile(r"^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$")
+
+
+def check_host(label: str, host: str) -> None:
+    """Accept only an unambiguous ASCII DNS name.
+
+    Clients normalise hosts with the WHATWG URL parser, which turns ``127.2`` or
+    ``%31%32%37.0.0.2`` into ``127.0.0.2``. Anything the parser could read as an IP
+    (a numeric/hex last label), percent-encoding, IDN/punycode and local-style names
+    are therefore refused instead of being normalised. Messages never contain the host.
+    """
+    if "%" in host or not host.isascii():
+        raise EndpointError(f"{label} must be a plain ASCII DNS name (no escapes)")
+    try:
+        ipaddress.ip_address(host.strip("[]"))
+    except ValueError:
+        pass
+    else:
+        raise EndpointError(f"{label} must use a DNS name, not an IP address")
+    labels = host.split(".")
+    if len(labels) < 2 or not all(LABEL.match(part) for part in labels):
+        raise EndpointError(f"{label} must be a fully qualified DNS name")
+    if not labels[-1][0].isalpha() or any(part.startswith("xn--") for part in labels):
+        raise EndpointError(f"{label} must end in an alphabetic, non-IDN top-level label")
+    if host in BLOCKED_NAMES or host.endswith(BLOCKED_SUFFIXES):
+        raise EndpointError(f"{label} must be a public-style DNS name, not localhost/local")
 
 
 def normalize_endpoint(label: str, raw: str | None) -> str:
@@ -46,35 +75,23 @@ def normalize_endpoint(label: str, raw: str | None) -> str:
     host = (parts.hostname or "").rstrip(".").lower()
     if not host:
         raise EndpointError(f"{label} has no host")
-    try:
-        ipaddress.ip_address(host)
-    except ValueError:
-        pass
-    else:
-        raise EndpointError(f"{label} must use a DNS name, not an IP address")
-    if (
-        host in BLOCKED_NAMES
-        or host.endswith(BLOCKED_SUFFIXES)
-        or "." not in host
-        or host.startswith("xn--")
-    ):
-        raise EndpointError(f"{label} must be a public-style DNS name, not localhost/local")
+    check_host(label, host)
     if port is not None and not 1 <= port <= 65535:
         raise EndpointError(f"{label} has an invalid port")
     return f"https://{host}" + (f":{port}" if port is not None else "")
 
 
-def resolve(label: str, direct: str | None, fallback: str | None) -> str:
-    return normalize_endpoint(label, direct if (direct or "").strip() else fallback)
+def resolve(label: str, secret: str | None) -> str:
+    if not (secret or "").strip():
+        raise EndpointError(f"{label} secret is missing or empty")
+    return normalize_endpoint(label, secret)
 
 
 def main() -> int:
     env = os.environ
     try:
-        api = resolve("API URL", env.get("INPUT_API_URL"), env.get("SECRET_API_URL"))
-        telemetry = resolve(
-            "Telemetry URL", env.get("INPUT_TELEMETRY_URL"), env.get("SECRET_TELEMETRY_URL")
-        )
+        api = resolve("API URL", env.get("SECRET_API_URL"))
+        telemetry = resolve("Telemetry URL", env.get("SECRET_TELEMETRY_URL"))
     except EndpointError as exc:
         print(f"::error::{exc}", file=sys.stderr)
         return 1
