@@ -7,15 +7,19 @@ import { initFirebase } from '../services/FirebaseService';
 import { SocialAuthService } from '../services/socialAuth';
 import {
   clearSession,
+  discardSession,
   loadProfileAfterOAuth,
+  loadSessionProfile,
   loginAndLoadProfile,
   registerAndLogin,
   restoreSessionFromStorage,
+  SessionSupersededError,
 } from '../services/authSession';
 import { AuthService } from '../services/api';
 import { OfflineCacheService } from '../services/OfflineCacheService';
 import { registerDevicePushToken } from '../services/PushNotificationService';
 import { setOnSessionExpired } from '../services/apiClient';
+import { getActiveGpsOwner, getGpsSessionEpoch, lockGpsOwner } from '../services/gpsOwner';
 import {
   isOnboardingCompleteForUser,
   isOnboardingCompleteGlobal,
@@ -68,7 +72,11 @@ export function useAuthSession(onUserReady: (userId: number | null) => Promise<v
       }
       auth.isOnboarded.set(onboarded);
       const userId = user?.id != null ? Number(user.id) : null;
-      await onUserReady(userId);
+      const ready = onUserReady(userId);
+      const epoch = getGpsSessionEpoch();
+      await ready;
+      // Signed out or replaced while the ride state was being restored.
+      if (getGpsSessionEpoch() !== epoch) return;
       if (user.tenant_id) {
         BrandingService.fetch(user.tenant_id);
       }
@@ -78,6 +86,9 @@ export function useAuthSession(onUserReady: (userId: number | null) => Promise<v
   );
 
   const handleSessionExpired = useCallback(() => {
+    // Delivery and the ride screen are closed until somebody signs in. This is
+    // not a sign-out (a refresh fails without coverage too): recording goes on.
+    lockGpsOwner();
     OfflineCacheService.clearHistory();
     auth.user.set(null);
     auth.isAuthenticated.set(false);
@@ -101,15 +112,23 @@ export function useAuthSession(onUserReady: (userId: number | null) => Promise<v
       }
       const token = await restoreSessionFromStorage();
       if (token) {
+        let userId: number | null = null;
         try {
-          const user = await AuthService.getProfile();
+          const user = await loadSessionProfile();
+          userId = user.id != null ? Number(user.id) : null;
           if (shouldSkipOnboardingForE2e()) {
             setOnboardingCompleteForUser(user.id);
           }
           await applyUserSession(user);
-        } catch {
-          await clearSession();
-          OfflineCacheService.clearHistory();
+        } catch (e) {
+          // A newer sign-in owns the session now: nothing of it may be cleared.
+          const owner = getActiveGpsOwner();
+          const superseded =
+            e instanceof SessionSupersededError || (owner != null && owner !== userId);
+          if (!superseded) {
+            OfflineCacheService.clearHistory();
+            await discardSession();
+          }
         } finally {
           auth.isLoading.set(false);
         }
@@ -139,7 +158,15 @@ export function useAuthSession(onUserReady: (userId: number | null) => Promise<v
       try {
         await completeOAuthLogin(tokens.access, tokens.refresh);
       } catch (e: unknown) {
-        const msg = e instanceof Error ? e.message : t.authErrors.oauthFailed;
+        const superseded = e instanceof SessionSupersededError;
+        if (superseded && getActiveGpsOwner() != null) return;
+        if (!superseded && auth.isAuthenticated.get() && getActiveGpsOwner() == null) {
+          // The new credentials replaced the signed-in account's but could not
+          // be verified: do not leave the previous account's screens open.
+          handleSessionExpired();
+          await discardSession();
+        }
+        const msg = e instanceof Error && !superseded ? e.message : t.authErrors.oauthFailed;
         setBanner({ title: t.authErrors.oauthFailed, message: msg, variant: 'error' });
       } finally {
         auth.isSubmitting.set(false);
@@ -149,7 +176,7 @@ export function useAuthSession(onUserReady: (userId: number | null) => Promise<v
     void Linking.getInitialURL().then(handleOAuthUrl);
     const sub = Linking.addEventListener('url', ({ url }) => void handleOAuthUrl(url));
     return () => sub.remove();
-  }, [auth, completeOAuthLogin, setBanner, t]);
+  }, [auth, completeOAuthLogin, handleSessionExpired, setBanner, t]);
 
   const openSocialLogin = async (provider: 'google' | 'facebook') => {
     const url =
@@ -176,6 +203,7 @@ export function useAuthSession(onUserReady: (userId: number | null) => Promise<v
   };
 
   const handleOnboardingFinish = async (options?: { refreshProfile?: boolean }) => {
+    const epoch = getGpsSessionEpoch();
     const userId = auth.user.get()?.id;
     if (userId != null) {
       setOnboardingCompleteForUser(userId);
@@ -187,10 +215,12 @@ export function useAuthSession(onUserReady: (userId: number | null) => Promise<v
     if (options?.refreshProfile !== false) {
       try {
         const profile = await AuthService.getProfile();
-        auth.user.set(profile);
+        if (getGpsSessionEpoch() === epoch) auth.user.set(profile);
       } catch {
         // Ignore refresh errors and still complete onboarding locally.
       }
+      // Another account (or nobody) is signed in now: its onboarding is its own.
+      if (getGpsSessionEpoch() !== epoch) return;
     }
     auth.isOnboarded.set(true);
   };
@@ -252,7 +282,10 @@ export function useAuthSession(onUserReady: (userId: number | null) => Promise<v
         });
       }
     } catch (e: unknown) {
-      const msg = e instanceof Error ? e.message : t.authErrors.operationFailed;
+      const superseded = e instanceof SessionSupersededError;
+      // Somebody else is signed in by now: this attempt's failure is not theirs.
+      if (superseded && getActiveGpsOwner() != null) return;
+      const msg = e instanceof Error && !superseded ? e.message : t.authErrors.operationFailed;
       setBanner({ title: t.authErrors.operationFailed, message: msg, variant: 'error' });
     } finally {
       auth.isSubmitting.set(false);
@@ -260,7 +293,9 @@ export function useAuthSession(onUserReady: (userId: number | null) => Promise<v
   };
 
   const handleLogout = async () => {
-    await clearSession();
+    // Everything on screen changes before the await; after it the app may
+    // already belong to the next account.
+    const cleared = clearSession();
     OfflineCacheService.clearHistory();
     auth.user.set(null);
     auth.isAuthenticated.set(false);
@@ -270,6 +305,7 @@ export function useAuthSession(onUserReady: (userId: number | null) => Promise<v
     auth.confirmPassword.set('');
     auth.mode.set('welcome');
     setBanner(null);
+    await cleared;
   };
 
   return {

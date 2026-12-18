@@ -5,20 +5,70 @@
 import type { TokenPair, UserProfile } from '@4velo/api-client';
 import { AuthService, setAuthToken } from './api';
 import { authTokenStorage } from './authTokenStorage';
+import { getGpsSessionEpoch, lockGpsOwner, setActiveGpsOwner } from './gpsOwner';
+
+/** A newer sign-in, sign-out or expiry happened while this step was waiting. */
+export class SessionSupersededError extends Error {
+  constructor() {
+    super('The session changed while signing in');
+    this.name = 'SessionSupersededError';
+  }
+}
+
+/** Await one step of signing in; its outcome counts only for the same session. */
+async function inSameSession<T>(epoch: number, step: Promise<T>): Promise<T> {
+  try {
+    return await step;
+  } finally {
+    // Throwing here on purpose replaces both the result and the step's own error.
+    assertSameSession(epoch);
+  }
+}
+
+function assertSameSession(epoch: number): void {
+  if (getGpsSessionEpoch() !== epoch) throw new SessionSupersededError();
+}
 
 export async function persistSession(tokens: TokenPair): Promise<void> {
-  await authTokenStorage.setTokens(tokens.access, tokens.refresh ?? null);
+  // New credentials: who they belong to is unknown until the profile is loaded.
+  // Until then nobody is the signed-in GPS owner (no claim, delivery or
+  // finalization may run with the new token under the previous account's id).
+  // Not a sign-out: the same rider may be signing in again during a ride.
+  lockGpsOwner();
+  await inSameSession(
+    getGpsSessionEpoch(),
+    authTokenStorage.setTokens(tokens.access, tokens.refresh ?? null),
+  );
   setAuthToken(tokens.access);
 }
 
+/** Profile of the credentials now in use (just stored, or restored at launch). */
+export async function loadSessionProfile(): Promise<UserProfile> {
+  return inSameSession(getGpsSessionEpoch(), AuthService.getProfile());
+}
+
+/** Deliberate sign-out: a ride being recorded is paused for its owner. */
 export async function clearSession(): Promise<void> {
-  await authTokenStorage.clearTokens();
+  // Nobody is signed in: recorded GPS data stays on the device, undelivered.
+  setActiveGpsOwner(null);
+  // Before the await: afterwards the header may already be the next account's.
   setAuthToken(null);
+  await authTokenStorage.clearTokens();
+}
+
+/** The credentials could not be used (not a sign-out): recording goes on. */
+export async function discardSession(): Promise<void> {
+  lockGpsOwner();
+  setAuthToken(null);
+  await authTokenStorage.clearTokens();
 }
 
 export async function restoreSessionFromStorage(): Promise<string | null> {
+  const epoch = getGpsSessionEpoch();
   const access = await authTokenStorage.getAccessToken();
-  if (!access) return null;
+  // Somebody signed in while the keystore was being read: theirs is the session.
+  if (!access || getGpsSessionEpoch() !== epoch) return null;
+  lockGpsOwner();
   setAuthToken(access);
   return access;
 }
@@ -30,7 +80,7 @@ export async function loginAndLoadProfile(
   const data = await AuthService.login(email, password);
   if (!data.access) throw new Error('Login returned no access token');
   await persistSession(data);
-  return AuthService.getProfile();
+  return loadSessionProfile();
 }
 
 export async function registerAndLogin(
@@ -46,7 +96,6 @@ export async function loadProfileAfterOAuth(
   access: string,
   refresh: string,
 ): Promise<UserProfile> {
-  await authTokenStorage.setTokens(access, refresh);
-  setAuthToken(access);
-  return AuthService.getProfile();
+  await persistSession({ access, refresh });
+  return loadSessionProfile();
 }

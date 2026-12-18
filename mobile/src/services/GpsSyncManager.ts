@@ -19,31 +19,52 @@ import {
   appendToBuffer,
   buildGpsPoint,
   buildRouteCoordinates,
-  clearPendingFinalization,
   clearPendingSession,
   clearPointSeq,
   ensureBufferSchema,
+  findSamePendingSession,
   GPS_STORAGE_KEYS,
   GpsPoint,
   isRecoveryPending,
   loadBuffer,
   loadOutbox,
   loadPendingFinalization,
+  loadPendingFinalizations,
   loadPendingSession,
+  loadPendingSessions,
+  ownerOfFinalization,
+  ownerOfOutboxEntry,
   loadTrackingState,
   mergeRouteCoordinates,
   pauseTrackingState,
+  saveBuffer,
   resumeTrackingState,
   rideElapsedSeconds,
-  nextPointSeq,
+  commitPointSeq,
+  peekNextPointSeq,
   pendingPointCount,
+  pendingPointCountForActivity,
+  pendingPointCountForOwner,
+  hasPendingWorkForOwner,
+  removePendingFinalization,
   savePendingFinalization,
   savePendingSession,
   setRecoveryPending,
   TrackingState,
+  type GpsStorageAdapter,
   type TrackingStats,
 } from './gpsSyncStorage';
 import { initializeGpsStorage } from './gpsEncryptedStorage';
+import {
+  captureGpsDeliveryContext,
+  getActiveGpsOwner,
+  getGpsSessionEpoch,
+  isActiveGpsOwner,
+  isGpsDeliveryContextCurrent,
+  subscribeActiveGpsOwner,
+  type GpsDeliveryContext,
+  type GpsOwnerChange,
+} from './gpsOwner';
 import { saveLocalRideSnapshot } from './gpsLocalExport';
 import { finalizeActivityWithRetry } from './gpsFinalization';
 import {
@@ -95,6 +116,7 @@ function persistFilterStates(storage: NonNullable<ReturnType<typeof getGpsStorag
   storage.set(GPS_STORAGE_KEYS.FILTER_STATE, JSON.stringify(payload));
 }
 
+export { setActiveGpsOwner, getActiveGpsOwner, lockGpsOwner } from './gpsOwner';
 export { getGpsSyncStatus } from './gpsSyncUpload';
 export type { IngestAckResult } from './gpsSyncUpload';
 
@@ -143,6 +165,7 @@ function routePathHash(coords: [number, number][]): string {
 async function syncRoutePath(
   activityId: number,
   points: GpsPoint[],
+  ctx: GpsDeliveryContext | null,
   existingRoute?: [number, number][] | null,
 ): Promise<void> {
   const incoming = buildRouteCoordinates(points);
@@ -151,6 +174,8 @@ async function syncRoutePath(
 
   const pathHash = routePathHash(merged);
   for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
+    // Owner + session epoch are re-checked right before every request.
+    if (!isGpsDeliveryContextCurrent(ctx)) return;
     try {
       await api.patch(mobileActivityPaths.sessionSyncPath(activityId), {
         route_path: merged,
@@ -162,25 +187,210 @@ async function syncRoutePath(
         firebaseCapture(err, 'GPS_SYNC_PATH_FAILED');
         return;
       }
+      if (!isGpsDeliveryContextCurrent(ctx)) return;
       await new Promise((r) => setTimeout(r, Math.min(2 ** attempt * 1_000, 30_000)));
     }
   }
 }
 
-async function finalizeActivity(activityId: number, distanceM: number): Promise<boolean> {
+async function finalizeActivity(
+  activityId: number,
+  distanceM: number,
+  endTime: string | undefined,
+  ctx: GpsDeliveryContext | null,
+): Promise<boolean> {
   return finalizeActivityWithRetry(activityId, distanceM, MAX_RETRIES, {
+    endTime,
+    canProceed: () => isGpsDeliveryContextCurrent(ctx),
     postFinalize: (id, body) => api.post(mobileActivityPaths.sessionFinalize(id), body),
     capture: firebaseCapture,
   });
 }
 
+/**
+ * A recorded STOP always wins. STOP persists its intent (ride id + end time)
+ * first and flips the tracking flag second; a process death between the two
+ * leaves "still tracking" next to a queued finalization. Whoever finds that
+ * (restore, recovery, the location task) completes the stop instead of
+ * resuming the ride or overwriting the first STOP time.
+ */
+function normalizeStopIntent(
+  storage: NonNullable<ReturnType<typeof getGpsStorage>>,
+): void {
+  const state = loadTrackingState(storage);
+  if (!state?.activityId || !(state.isTracking || state.isPaused)) return;
+  if (!loadPendingFinalization(storage, state.activityId)) return;
+  storage.set(
+    GPS_STORAGE_KEYS.TRACKING_STATE,
+    JSON.stringify({ ...state, isTracking: false, isPaused: false, pausedAtMs: null }),
+  );
+}
+
+/*
+ * One rule for everything below that awaits: tracking_state, current_stats and
+ * the native GPS producer are single slots shared by every ride and account on
+ * the device. Code that awaited may touch them only after checking again that
+ * the slot still holds the ride it was working on (activityId), and may start
+ * something new only in the session (epoch) it was started in. Queue records
+ * carry their own ride and owner and are safe to write at any time.
+ */
+
+/** Is this very ride being recorded right now? */
+function isRecordingRide(storage: GpsStorageAdapter, activityId: number): boolean {
+  const state = loadTrackingState(storage);
+  return Boolean(state?.isTracking && !state.isPaused && state.activityId === activityId);
+}
+
+/** Stop the native producer, unless the slot holds a ride that is recording. */
+async function stopProducerIfIdle(storage: GpsStorageAdapter, errorCode: string): Promise<void> {
+  const state = loadTrackingState(storage);
+  if (state?.activityId && state.isTracking && !state.isPaused) return;
+  try {
+    await Location.stopLocationUpdatesAsync(LOCATION_TASK_NAME);
+  } catch (error) {
+    // The persisted state already fences the producer.
+    firebaseCapture(error, errorCode);
+  }
+}
+
+/**
+ * Start the native producer for one ride. Returns false, with the producer
+ * stopped again, when the ride was stopped or suspended while this waited.
+ */
+async function startProducerForRide(
+  storage: GpsStorageAdapter,
+  activityId: number,
+  resolution: PollingResolution,
+): Promise<boolean> {
+  if (!isRecordingRide(storage, activityId)) return false;
+  await Location.startLocationUpdatesAsync(LOCATION_TASK_NAME, {
+    ...RESOLUTION_CONFIG[resolution],
+    foregroundService: {
+      notificationTitle: '4VELO — Tracking Active',
+      notificationBody: `Your route is being recorded (${resolution.toLowerCase()})`,
+      notificationColor: '#00FFFF',
+    },
+  });
+  if (isRecordingRide(storage, activityId)) return true;
+  await stopProducerIfIdle(storage, 'GPS_LOCATION_LATE_START_STOP_FAILED');
+  return false;
+}
+
+/**
+ * Pause a recording ride durably; its points stay in the store and it waits
+ * for its owner. Returns whether there was one to pause.
+ */
+function suspendRecordingRide(storage: GpsStorageAdapter): boolean {
+  const state = loadTrackingState(storage);
+  if (!state?.activityId || !state.isTracking || state.isPaused) return false;
+  storage.set(
+    GPS_STORAGE_KEYS.TRACKING_STATE,
+    JSON.stringify(pauseTrackingState(state, Date.now())),
+  );
+  return true;
+}
+
+/**
+ * Recording ends for a ride only when its owner signs out or ANOTHER account
+ * signs in. A locked session (expiry, credentials being checked) says nothing
+ * about who holds the phone, so the ride keeps recording on the device.
+ */
+function onGpsOwnerChange(owner: number | null, change: GpsOwnerChange): void {
+  if (change === 'locked') return;
+  const storage = getGpsStorage();
+  if (!storage) return;
+  if (owner != null && loadTrackingState(storage)?.userId === owner) return;
+  if (suspendRecordingRide(storage)) {
+    void stopProducerIfIdle(storage, 'GPS_LOCATION_SUSPEND_STOP_FAILED');
+  }
+}
+
+subscribeActiveGpsOwner((owner, _previous, change) => onGpsOwnerChange(owner, change));
+
+function currentDistanceM(storage: GpsStorageAdapter): number {
+  try {
+    const stats = JSON.parse(
+      storage.getString(GPS_STORAGE_KEYS.CURRENT_STATS) || '{"distanceM":0}',
+    ) as { distanceM?: number };
+    return stats.distanceM ?? 0;
+  } catch {
+    return 0;
+  }
+}
+
+/**
+ * The slot is about to be given to another ride. One that was never stopped
+ * (paused, or suspended when its account signed out) must not vanish: record
+ * it as stopped, at the moment recording ceased, for its own owner.
+ */
+function queueUnstoppedRide(storage: GpsStorageAdapter, nextActivityId: number): void {
+  const unstopped = loadTrackingState(storage);
+  if (
+    !unstopped?.activityId ||
+    unstopped.activityId === nextActivityId ||
+    !(unstopped.isTracking || unstopped.isPaused) ||
+    loadPendingFinalization(storage, unstopped.activityId)
+  ) {
+    return;
+  }
+  savePendingFinalization(storage, {
+    activity_id: unstopped.activityId,
+    distance_m: currentDistanceM(storage),
+    attempts: 0,
+    end_time: new Date(unstopped.pausedAtMs ?? Date.now()).toISOString(),
+    owner_user_id: unstopped.userId ?? null,
+  });
+  setRecoveryPending(storage, true);
+}
+
+/**
+ * Give the slot to a ride. Stats are reset first: a process death in between
+ * must not leave the new ride (or account) with the previous one's distance.
+ */
+function takeRideSlot(
+  storage: GpsStorageAdapter,
+  state: TrackingState & { activityId: number },
+): void {
+  queueUnstoppedRide(storage, state.activityId);
+  storage.set(
+    GPS_STORAGE_KEYS.CURRENT_STATS,
+    JSON.stringify({ distanceM: 0, elevationGainM: 0, speedMs: 0, paceSecPerKm: 0 }),
+  );
+  storage.set('ride_wall_start_ms', String(Date.now()));
+  storage.set(GPS_STORAGE_KEYS.TRACKING_STATE, JSON.stringify(state));
+}
+
+/**
+ * The server created a ride that was never recorded (the account changed, or
+ * GPS could not start). It is left for its owner to finalize.
+ */
+export function queueUnrecordedRide(
+  storage: GpsStorageAdapter,
+  activityId: number,
+  owner: number | null,
+): void {
+  if (!loadPendingFinalization(storage, activityId)) {
+    savePendingFinalization(storage, {
+      activity_id: activityId,
+      distance_m: 0,
+      attempts: 0,
+      owner_user_id: owner,
+    });
+  }
+  setRecoveryPending(storage, true);
+}
+
 export async function retryPendingSessionCreate(): Promise<number | null> {
   const storage = await initializeGpsStorage();
   if (!storage) return null;
-  const pending = loadPendingSession(storage);
+  const owner = getActiveGpsOwner();
+  if (owner == null) return null;
+  const pending = loadPendingSession(storage, owner);
   if (!pending) return null;
+  const ctx = captureGpsDeliveryContext();
 
   try {
+    if (!isGpsDeliveryContextCurrent(ctx)) return null;
     const body: Record<string, unknown> = {
       type: pending.type,
       start_time: pending.start_time,
@@ -189,65 +399,107 @@ export async function retryPendingSessionCreate(): Promise<number | null> {
     const res = await api.post<{ id: number }>(API_PATHS_FULL.activitiesSessions, body);
     const activityId = res.data?.id;
     if (activityId) {
-      clearPendingSession(storage);
+      // Re-attribute ONLY points recorded under the temporary (id-less) session.
+      // Leftovers of other rides keep their own activity_id. The buffer is
+      // rewritten in one save BEFORE the pending record is cleared, so a process
+      // death in between replays this idempotently instead of losing points.
+      const buf = loadBuffer(storage);
+      if (buf.some((p) => p.activity_id == null && p.user_id === owner)) {
+        const updated = buf.map((p) =>
+          p.activity_id == null && p.user_id === owner
+            ? {
+                ...p,
+                activity_id: activityId,
+                idempotency_key: `${activityId}:${p.timestamp}:${p.seq ?? 'na'}`,
+              }
+            : p,
+        );
+        saveBuffer(storage, updated);
+      }
+      if (findSamePendingSession(storage, pending)) clearPendingSession(storage, owner);
+      // Only a ride that is waiting for its id may receive it; a stopped or
+      // other ride's tracking state must not be re-pointed at this session.
       const state = loadTrackingState(storage);
-      if (state) {
+      if (state && state.isTracking && state.activityId == null && state.userId === owner) {
         storage.set(
           GPS_STORAGE_KEYS.TRACKING_STATE,
           JSON.stringify({ ...state, activityId }),
         );
       }
-      const buf = loadBuffer(storage);
-      if (buf.length > 0) {
-        const updated = buf.map((p) => ({ ...p, activity_id: activityId }));
-        storage.delete(GPS_STORAGE_KEYS.BUFFER);
-        storage.delete(GPS_STORAGE_KEYS.BUFFER_OVERFLOW);
-        updated.forEach((p) => appendToBuffer(storage, p));
-      }
       return activityId;
     }
   } catch (err) {
-    savePendingSession(storage, {
-      ...pending,
-      attempts: pending.attempts + 1,
-    });
+    // Count the failure on the intent only while it is still waiting. A ride
+    // start awaiting the same create may have resolved it meanwhile; putting it
+    // back would hand the same activity id to the next ride.
+    const current = findSamePendingSession(storage, pending);
+    if (current) savePendingSession(storage, { ...current, attempts: current.attempts + 1 });
     firebaseCapture(err, 'PENDING_SESSION_RETRY_FAILED');
   }
   return null;
 }
 
-export async function retryPendingFinalization(): Promise<boolean> {
+/**
+ * Finalize every queued ride whose points are fully delivered. Each record is
+ * independent: a ride with undelivered points or a server refusal stays queued
+ * (never dropped, never blocks the others). Returns true when the queue is empty.
+ */
+// Launch recovery, STOP and the manual retry all drain this queue. Run one
+// drain at a time so none of them can finalize the same ride twice or act on
+// a queue the previous drain is still editing.
+let finalizationDrain: Promise<unknown> = Promise.resolve();
+
+export function retryPendingFinalization(): Promise<boolean> {
+  const run = finalizationDrain.then(drainPendingFinalizations, drainPendingFinalizations);
+  finalizationDrain = run.catch(() => undefined);
+  return run;
+}
+
+async function drainPendingFinalizations(): Promise<boolean> {
   const storage = await initializeGpsStorage();
   if (!storage) return false;
-  const pending = loadPendingFinalization(storage);
-  if (!pending) return true;
 
-  if (pendingPointCount(storage) > 0) {
-    setRecoveryPending(storage, true);
-    return false;
-  }
+  normalizeStopIntent(storage);
+  for (const pending of loadPendingFinalizations(storage)) {
+    // Another account's (or an unowned legacy) ride is held, never finalized
+    // or dropped by whoever is signed in.
+    if (!isActiveGpsOwner(ownerOfFinalization(storage, pending))) continue;
+    if (pendingPointCountForActivity(storage, pending.activity_id) > 0) {
+      setRecoveryPending(storage, true);
+      continue;
+    }
 
-  const finalized = await finalizeActivity(pending.activity_id, pending.distance_m);
-  if (!finalized) {
-    savePendingFinalization(storage, {
-      ...pending,
-      attempts: pending.attempts + 1,
-    });
-    setRecoveryPending(storage, true);
-    return false;
-  }
-
-  clearPendingFinalization(storage);
-  clearPointSeq(storage, pending.activity_id);
-  _filterStateByActivity.delete(pending.activity_id);
-  const state = loadTrackingState(storage);
-  if (state && !state.isTracking && state.activityId === pending.activity_id) {
-    storage.set(
-      GPS_STORAGE_KEYS.TRACKING_STATE,
-      JSON.stringify({ ...state, activityId: null }),
+    const finalizeCtx = captureGpsDeliveryContext();
+    if (!finalizeCtx) continue;
+    const finalized = await finalizeActivity(
+      pending.activity_id,
+      pending.distance_m,
+      pending.end_time,
+      finalizeCtx,
     );
+    if (!finalized) {
+      // Account changed while finalizing: nothing was confirmed, keep the record as is.
+      if (!isGpsDeliveryContextCurrent(finalizeCtx)) continue;
+      const current = loadPendingFinalization(storage, pending.activity_id);
+      if (current) {
+        savePendingFinalization(storage, { ...current, attempts: current.attempts + 1 });
+      }
+      setRecoveryPending(storage, true);
+      continue;
+    }
+
+    removePendingFinalization(storage, pending.activity_id);
+    clearPointSeq(storage, pending.activity_id);
+    _filterStateByActivity.delete(pending.activity_id);
+    const state = loadTrackingState(storage);
+    if (state && !state.isTracking && state.activityId === pending.activity_id) {
+      storage.set(
+        GPS_STORAGE_KEYS.TRACKING_STATE,
+        JSON.stringify({ ...state, activityId: null }),
+      );
+    }
   }
-  return true;
+  return loadPendingFinalizations(storage).length === 0;
 }
 
 export async function recoverGpsDataOnLaunch(): Promise<RecoveryResult> {
@@ -262,6 +514,7 @@ export async function recoverGpsDataOnLaunch(): Promise<RecoveryResult> {
   if (!storage) return empty;
 
   ensureBufferSchema(storage);
+  normalizeStopIntent(storage);
   await retryPendingSessionCreate();
   await processGpsOutbox();
   await uploadBufferSnapshot();
@@ -270,14 +523,19 @@ export async function recoverGpsDataOnLaunch(): Promise<RecoveryResult> {
   const buffer = loadBuffer(storage);
   const outbox = loadOutbox(storage);
   const state = loadTrackingState(storage);
-  const pendingSession = loadPendingSession(storage) != null;
-  const pendingFinalization = loadPendingFinalization(storage) != null;
+  const owner = getActiveGpsOwner();
+  // What THIS signed-in account still waits for; other accounts' data is held
+  // (and keeps the device-level recovery flag raised) but is not theirs to see.
+  const pendingSession = owner != null && loadPendingSession(storage, owner) != null;
+  const pendingFinalization = loadPendingFinalizations(storage).some((e) =>
+    isActiveGpsOwner(ownerOfFinalization(storage, e)),
+  );
 
   const recoveryPending =
-    pendingSession ||
-    pendingFinalization ||
+    loadPendingSessions(storage).length > 0 ||
+    loadPendingFinalizations(storage).length > 0 ||
     buffer.length > 0 ||
-    outbox.length > 0;
+    outbox.some((e) => e.state !== 'acked');
   const needsResumeUi =
     recoveryPending ||
     Boolean(state?.activityId && (state.isTracking || state.isPaused));
@@ -294,8 +552,11 @@ export async function recoverGpsDataOnLaunch(): Promise<RecoveryResult> {
 
   return {
     needsResumeUi,
-    pendingBuffer: buffer.length,
-    outboxCount: outbox.length,
+    // Counts are the signed-in account's own; other accounts' data is not theirs to see.
+    pendingBuffer: buffer.filter((p) => owner != null && p.user_id === owner).length,
+    outboxCount: outbox.filter(
+      (e) => e.state !== 'acked' && owner != null && ownerOfOutboxEntry(e) === owner,
+    ).length,
     pendingSession,
     pendingFinalization,
   };
@@ -303,7 +564,9 @@ export async function recoverGpsDataOnLaunch(): Promise<RecoveryResult> {
 
 export function isTrackingRecoveryPending(): boolean {
   const storage = getGpsStorage();
-  return storage ? isRecoveryPending(storage) : false;
+  if (!storage || !isRecoveryPending(storage)) return false;
+  // The device-level flag is shared; the banner is about the signed-in account's work.
+  return hasPendingWorkForOwner(storage, getActiveGpsOwner());
 }
 
 export function isRideTrackingActive(): boolean {
@@ -314,11 +577,16 @@ export function isRideTrackingActive(): boolean {
 }
 
 /** Restart Expo location task after app kill if MMKV still marks an active ride. */
-export async function resumeTrackingAfterRelaunch(): Promise<boolean> {
+export async function resumeTrackingAfterRelaunch(
+  owner: number | null = getActiveGpsOwner(),
+): Promise<boolean> {
   const storage = await initializeGpsStorage();
   if (!storage) return false;
+  normalizeStopIntent(storage);
   const state = loadTrackingState(storage);
   if (!state?.isTracking || state.isPaused || !state.activityId) return false;
+  // Only the signed-in owner's ride is resumed; unknown owner: not resumed.
+  if (owner == null || state.userId !== owner) return false;
 
   let started = false;
   try {
@@ -331,16 +599,10 @@ export async function resumeTrackingAfterRelaunch(): Promise<boolean> {
   if (!started) {
     const resolution =
       (state.resolution as PollingResolution) ?? PollingResolution.BALANCED;
-    const config = RESOLUTION_CONFIG[resolution];
-    await Location.startLocationUpdatesAsync(LOCATION_TASK_NAME, {
-      ...config,
-      foregroundService: {
-        notificationTitle: '4VELO — Tracking Active',
-        notificationBody: `Your route is being recorded (${resolution.toLowerCase()})`,
-        notificationColor: '#00FFFF',
-      },
-    });
+    if (!(await startProducerForRide(storage, state.activityId, resolution))) return false;
     restarted = true;
+  } else if (!isRecordingRide(storage, state.activityId)) {
+    return false;
   }
 
   startGpsBackgroundSync();
@@ -364,12 +626,18 @@ export async function resumeTrackingAfterRelaunch(): Promise<boolean> {
 
 export type RestoredRideTrackingState = 'active' | 'paused';
 
-export async function restoreRideTrackingAfterRelaunch(): Promise<RestoredRideTrackingState | null> {
+export async function restoreRideTrackingAfterRelaunch(
+  owner: number | null = getActiveGpsOwner(),
+): Promise<RestoredRideTrackingState | null> {
   const storage = await initializeGpsStorage();
   if (!storage) return null;
 
+  normalizeStopIntent(storage);
   const state = loadTrackingState(storage);
   if (!state?.activityId) return null;
+  // A ride belongs to the account that started it. For anyone else (or when
+  // the owner is unknown) nothing is shown and nothing is resumed.
+  if (owner == null || state.userId !== owner) return null;
 
   if (state.isPaused) {
     // Keep delivery of already-recorded points alive, but do not restart the GPS producer.
@@ -378,7 +646,7 @@ export async function restoreRideTrackingAfterRelaunch(): Promise<RestoredRideTr
   }
 
   if (!state.isTracking) return null;
-  return (await resumeTrackingAfterRelaunch()) ? 'active' : null;
+  return (await resumeTrackingAfterRelaunch(owner)) ? 'active' : null;
 }
 
 export function clearTrackingRecoveryPending(): void {
@@ -396,17 +664,17 @@ export async function runManualGpsRecovery(): Promise<boolean> {
   const storage = getGpsStorage();
   if (!storage) return false;
 
-  const stillPending =
-    loadPendingSession(storage) != null ||
-    loadPendingFinalization(storage) != null ||
+  const stillPendingForMe = hasPendingWorkForOwner(storage, getActiveGpsOwner());
+  const stillPendingAnywhere =
+    loadPendingSessions(storage).length > 0 ||
+    loadPendingFinalizations(storage).length > 0 ||
     loadBuffer(storage).length > 0 ||
-    loadOutbox(storage).length > 0;
+    loadOutbox(storage).some((e) => e.state !== 'acked');
 
-  if (!stillPending) {
-    clearTrackingRecoveryPending();
-    return true;
-  }
-  return false;
+  // The shared flag drops only when nobody on this device waits for anything;
+  // another account's pending data keeps its own banner alive.
+  if (!stillPendingAnywhere) clearTrackingRecoveryPending();
+  return !stillPendingForMe;
 }
 
 export { createSessionWithDurability } from './sessionDurability';
@@ -476,6 +744,10 @@ TaskManager.defineTask(LOCATION_TASK_NAME, async ({ data, error }) => {
     const { locations } = data as { locations: Location.LocationObject[] };
     let state = loadTrackingState(storage);
 
+    if (state?.activityId && loadPendingFinalization(storage, state.activityId)) {
+      normalizeStopIntent(storage);
+      return;
+    }
     if (!state?.isTracking || state.isPaused) return;
     const activityId = state.activityId;
     if (activityId == null) return;
@@ -508,7 +780,7 @@ TaskManager.defineTask(LOCATION_TASK_NAME, async ({ data, error }) => {
       const filterState = loadFilterState(storage, activityId);
       const prevAcceptedTs = filterState.lastAccepted?.timestamp ?? 0;
       const resumeSegmentBreak = Boolean(state.resumeSegmentBreakPending);
-      const seq = nextPointSeq(storage, activityId);
+      const seq = peekNextPointSeq(storage, activityId);
       const candidate = buildGpsPoint(
         {
           device_id: state.deviceId,
@@ -550,6 +822,7 @@ TaskManager.defineTask(LOCATION_TASK_NAME, async ({ data, error }) => {
         ...candidate,
         segment_break: resumeSegmentBreak || filterState.segmentBreak || undefined,
       });
+      commitPointSeq(storage, activityId, seq);
 
       state = {
         ...state,
@@ -625,113 +898,119 @@ export class GpsSyncManager {
         '{"distanceM":0,"elevationGainM":0,"speedMs":0,"paceSecPerKm":0}',
     );
     const tracking = loadTrackingState(storage);
+    // The ride in the single tracking slot may belong to another account (or to
+    // nobody known): its distance and position are not the signed-in rider's.
+    // That holds after the ride was finished too: the slot then has no
+    // activityId, but the last distance and position in it are still theirs.
+    const foreignRide = !isActiveGpsOwner(tracking?.userId);
     const wallStartRaw = storage.getString('ride_wall_start_ms');
     const wallStartMs = wallStartRaw ? parseInt(wallStartRaw, 10) : null;
-    const rideWallClockS = rideElapsedSeconds(tracking, wallStartMs, Date.now());
+    const rideWallClockS = foreignRide
+      ? 0
+      : rideElapsedSeconds(tracking, wallStartMs, Date.now());
 
     this._onUpdate({
-      ...currentStats,
-      pendingPoints: pendingPointCount(storage),
+      ...(foreignRide
+        ? { distanceM: 0, elevationGainM: 0, speedMs: 0, paceSecPerKm: 0 }
+        : currentStats),
+      pendingPoints: pendingPointCountForOwner(storage, getActiveGpsOwner()),
       ingestPaused: isGlobalIngestPaused(),
       lastAckAt: getLastAckAt(),
       rideWallClockS,
-      gpsActiveTimeS: currentStats.gpsActiveTimeS,
-      lastCoord: tracking?.lastCoord ?? null,
+      gpsActiveTimeS: foreignRide ? undefined : currentStats.gpsActiveTimeS,
+      lastCoord: foreignRide ? null : (tracking?.lastCoord ?? null),
       headingDeg: null,
     });
   }
 
-  private async _closeUnstartedActivity(
-    storage: NonNullable<ReturnType<typeof getGpsStorage>>,
+  private _rideState(
     activityId: number,
-  ): Promise<void> {
-    storage.set(
-      GPS_STORAGE_KEYS.TRACKING_STATE,
-      JSON.stringify({
-        isTracking: false,
-        isPaused: false,
-        pausedAtMs: null,
-        activityId,
-        deviceId: this._deviceId,
-        userId: this._userId,
-        lastCoord: null,
-        lastAltitude: null,
-      } satisfies TrackingState),
-    );
-    savePendingFinalization(storage, {
-      activity_id: activityId,
-      distance_m: 0,
-      attempts: 0,
-    });
-    setRecoveryPending(storage, true);
-    await retryPendingFinalization();
+    owner: number | null,
+    isTracking: boolean,
+    resolution: PollingResolution,
+  ): TrackingState & { activityId: number } {
+    return {
+      isTracking,
+      isPaused: false,
+      pausedAtMs: null,
+      accumulatedPausedMs: 0,
+      resumeSegmentBreakPending: false,
+      activityId,
+      deviceId: this._deviceId,
+      userId: owner,
+      lastCoord: null,
+      lastAltitude: null,
+      resolution,
+    };
   }
 
   async startTracking(
     activityId: number,
     resolution: PollingResolution = PollingResolution.BALANCED,
   ): Promise<void> {
+    // The manager is shared and its user id changes with the account: the ride
+    // belongs to whoever pressed start.
+    const owner = this._userId;
+    const epoch = getGpsSessionEpoch();
     const storage = await initializeGpsStorage();
     if (!storage) {
       throw new Error('Durable encrypted GPS storage unavailable');
     }
 
+    const requireSameSession = () => {
+      if (getGpsSessionEpoch() === epoch) return;
+      // The slot may already hold the next account's ride: only queue this one.
+      queueUnrecordedRide(storage, activityId, owner);
+      throw new Error('Signed-in account changed before the ride started');
+    };
+    const refuse = async (message: string): Promise<never> => {
+      requireSameSession();
+      queueUnrecordedRide(storage, activityId, owner);
+      takeRideSlot(storage, this._rideState(activityId, owner, false, resolution));
+      await retryPendingFinalization();
+      throw new Error(message);
+    };
+
+    requireSameSession();
     const { status: foregroundStatus } = await Location.requestForegroundPermissionsAsync();
     if (foregroundStatus !== 'granted') {
-      await this._closeUnstartedActivity(storage, activityId);
-      throw new Error('Foreground location permission not granted');
+      await refuse('Foreground location permission not granted');
     }
+    requireSameSession();
 
     const { status: backgroundStatus } = await Location.requestBackgroundPermissionsAsync();
     if (backgroundStatus !== 'granted') {
-      await this._closeUnstartedActivity(storage, activityId);
-      throw new Error('Background location permission not granted');
+      await refuse('Background location permission not granted');
     }
+    requireSameSession();
 
-    storage.set(
-      GPS_STORAGE_KEYS.TRACKING_STATE,
-      JSON.stringify({
-        isTracking: true,
-        isPaused: false,
-        pausedAtMs: null,
-        accumulatedPausedMs: 0,
-        resumeSegmentBreakPending: false,
-        activityId,
-        deviceId: this._deviceId,
-        userId: this._userId,
-        lastCoord: null,
-        lastAltitude: null,
-        resolution,
-      } satisfies TrackingState),
+    // A second start of the same ride finished first: it is already recording.
+    if (isRecordingRide(storage, activityId)) return;
+
+    takeRideSlot(storage, this._rideState(activityId, owner, true, resolution));
+    // Earlier rides' finalization records and undelivered points are durable
+    // work owned by retryPendingFinalization; starting a ride never discards them.
+    setRecoveryPending(
+      storage,
+      loadPendingFinalizations(storage).length > 0 || pendingPointCount(storage) > 0,
     );
 
-    storage.set(
-      GPS_STORAGE_KEYS.CURRENT_STATS,
-      JSON.stringify({
-        distanceM: 0,
-        elevationGainM: 0,
-        speedMs: 0,
-        paceSecPerKm: 0,
-      }),
-    );
-    clearPendingFinalization(storage);
-    setRecoveryPending(storage, false);
-    storage.set('ride_wall_start_ms', String(Date.now()));
-
-    const config = RESOLUTION_CONFIG[resolution];
+    let started: boolean;
     try {
-      await Location.startLocationUpdatesAsync(LOCATION_TASK_NAME, {
-        ...config,
-        foregroundService: {
-          notificationTitle: '4VELO — Tracking Active',
-          notificationBody: `Your route is being recorded (${resolution.toLowerCase()})`,
-          notificationColor: '#00FFFF',
-        },
-      });
+      started = await startProducerForRide(storage, activityId, resolution);
     } catch (error) {
-      await this._closeUnstartedActivity(storage, activityId);
+      queueUnrecordedRide(storage, activityId, owner);
+      const state = loadTrackingState(storage);
+      if (state?.activityId === activityId) {
+        storage.set(
+          GPS_STORAGE_KEYS.TRACKING_STATE,
+          JSON.stringify({ ...state, isTracking: false, isPaused: false, pausedAtMs: null }),
+        );
+      }
+      await retryPendingFinalization();
       throw error;
     }
+    if (!started) throw new Error('Ride was stopped or suspended before GPS started');
 
     if (isGpsBackgroundProofEnabled()) {
       let taskActive = false;
@@ -755,32 +1034,28 @@ export class GpsSyncManager {
     const storage = await initializeGpsStorage();
     if (!storage) return;
     const state = loadTrackingState(storage);
-    if (!state?.isTracking) return;
+    if (!state?.isTracking || !state.activityId || !isActiveGpsOwner(state.userId)) return;
 
     storage.set(
       GPS_STORAGE_KEYS.TRACKING_STATE,
       JSON.stringify({ ...state, resolution }),
     );
-
-    const config = RESOLUTION_CONFIG[resolution];
-    await Location.startLocationUpdatesAsync(LOCATION_TASK_NAME, {
-      ...config,
-      foregroundService: {
-        notificationTitle: '4VELO — Tracking Active',
-        notificationBody: `Your route is being recorded (${resolution.toLowerCase()})`,
-        notificationColor: '#00FFFF',
-      },
-    });
+    await startProducerForRide(storage, state.activityId, resolution);
   }
 
   async pauseTracking(): Promise<boolean> {
+    const epoch = getGpsSessionEpoch();
     const storage = await initializeGpsStorage();
     if (!storage) {
       throw new Error('Durable encrypted GPS storage unavailable while pausing ride');
     }
+    // Pressed in a session that is over: it says nothing about the current ride.
+    if (getGpsSessionEpoch() !== epoch) return false;
 
     const state = loadTrackingState(storage);
     if (!state?.activityId) return false;
+    // Only the account that started the ride may pause it.
+    if (!isActiveGpsOwner(state.userId)) return false;
     if (state.isPaused) {
       this._emitStats();
       return true;
@@ -802,26 +1077,25 @@ export class GpsSyncManager {
       JSON.stringify({ ...currentStats, speedMs: 0, paceSecPerKm: 0 }),
     );
 
-    try {
-      await Location.stopLocationUpdatesAsync(LOCATION_TASK_NAME);
-    } catch (error) {
-      // Logical producer fencing is already durable above; native cleanup can
-      // fail without allowing new points into the ride.
-      firebaseCapture(error, 'GPS_LOCATION_PAUSE_STOP_FAILED');
-    }
+    await stopProducerIfIdle(storage, 'GPS_LOCATION_PAUSE_STOP_FAILED');
 
     this._emitStats();
     return true;
   }
 
   async resumeTracking(): Promise<boolean> {
+    const epoch = getGpsSessionEpoch();
     const storage = await initializeGpsStorage();
     if (!storage) {
       throw new Error('Durable encrypted GPS storage unavailable while resuming ride');
     }
+    // Pressed in a session that is over: it says nothing about the current ride.
+    if (getGpsSessionEpoch() !== epoch) return false;
 
     const state = loadTrackingState(storage);
     if (!state?.activityId) return false;
+    // Only the account that started the ride may resume it.
+    if (!isActiveGpsOwner(state.userId)) return false;
     if (state.isTracking && !state.isPaused) {
       this._emitStats();
       return true;
@@ -853,27 +1127,21 @@ export class GpsSyncManager {
         started = false;
       }
 
-      if (!started) {
-        const config = RESOLUTION_CONFIG[resolution];
-        await Location.startLocationUpdatesAsync(LOCATION_TASK_NAME, {
-          ...config,
-          foregroundService: {
-            notificationTitle: '4VELO — Tracking Active',
-            notificationBody: `Your route is being recorded (${resolution.toLowerCase()})`,
-            notificationColor: '#00FFFF',
-          },
-        });
-      }
+      if (!started) started = await startProducerForRide(storage, activityId, resolution);
+      // Suspended or stopped while this waited: that decision stands.
+      if (!started || !isRecordingRide(storage, activityId)) return false;
     } catch (error) {
-      storage.set(
-        GPS_STORAGE_KEYS.TRACKING_STATE,
-        JSON.stringify({
-          ...state,
-          isTracking: false,
-          isPaused: true,
-          pausedAtMs: pauseStarted,
-        } satisfies TrackingState),
-      );
+      if (isRecordingRide(storage, activityId)) {
+        storage.set(
+          GPS_STORAGE_KEYS.TRACKING_STATE,
+          JSON.stringify({
+            ...state,
+            isTracking: false,
+            isPaused: true,
+            pausedAtMs: pauseStarted,
+          } satisfies TrackingState),
+        );
+      }
       firebaseCapture(error, 'GPS_LOCATION_RESUME_FAILED');
       throw error;
     }
@@ -884,87 +1152,101 @@ export class GpsSyncManager {
   }
 
   async stopTracking(): Promise<{ finalized: boolean; pendingUpload: number }> {
-    stopGpsBackgroundSync();
-    if (this._statsCheckTimer) {
-      clearInterval(this._statsCheckTimer);
-      this._statsCheckTimer = null;
-    }
-
-    const storage = await initializeGpsStorage();
+    const stopRequestedAt = new Date().toISOString();
+    const storage = getGpsStorage() ?? (await initializeGpsStorage());
     if (!storage) {
+      this._stopBackgroundWork();
       throw new Error('Durable encrypted GPS storage unavailable while stopping ride');
     }
 
     const state = loadTrackingState(storage);
     const activityId = state?.activityId ?? null;
-    const stoppedState: TrackingState = {
-      ...(state ?? {
-        deviceId: this._deviceId,
-        userId: this._userId,
-        lastCoord: null,
-        lastAltitude: null,
-      }),
-      isTracking: false,
-      isPaused: false,
-      pausedAtMs: null,
-      activityId,
-    };
 
-    // Quiesce the producer before taking the final buffer snapshot. The state
-    // flag is persisted first so an already-running TaskManager callback sees
-    // the ride as stopped even if stopping the native location service awaits.
-    storage.set(GPS_STORAGE_KEYS.TRACKING_STATE, JSON.stringify(stoppedState));
-    try {
-      await Location.stopLocationUpdatesAsync(LOCATION_TASK_NAME);
-    } catch (error) {
-      firebaseCapture(error, 'GPS_LOCATION_STOP_FAILED');
+    // Another account's ride (or one with no known owner) is not this rider's
+    // to end. STOP still always silences a working GPS: the ride is paused and
+    // waits for its owner.
+    if (activityId != null && !isActiveGpsOwner(state?.userId)) {
+      suspendRecordingRide(storage);
+      await stopProducerIfIdle(storage, 'GPS_LOCATION_STOP_FAILED');
+      return { finalized: false, pendingUpload: 0 };
     }
 
-    const stopBufferSnapshot = loadBuffer(storage);
-    if (activityId && stopBufferSnapshot.length >= 2) {
-      await saveLocalRideSnapshot(activityId, stopBufferSnapshot);
-    }
-    if (activityId && stopBufferSnapshot.length > 0) {
-      await syncRoutePath(activityId, stopBufferSnapshot);
-    }
-
-    await processGpsOutbox();
-    await uploadBufferSnapshot();
-
-    const pendingUpload = pendingPointCount(storage);
-    const stats = JSON.parse(
-      storage.getString(GPS_STORAGE_KEYS.CURRENT_STATS) || '{"distanceM":0}',
-    ) as { distanceM?: number };
-
-    let finalized = false;
-    if (activityId) {
+    // Everything that describes the stopped ride is read and persisted BEFORE
+    // the first await: GPS stopping, the route PATCH and uploads can each take
+    // long enough for the process to be killed or for another ride to own the
+    // shared slots. The flag below also fences the producer, so the distance
+    // is final.
+    const ctx = captureGpsDeliveryContext();
+    const rideOwner = state?.userId ?? null;
+    if (activityId != null) {
+      // The first recorded STOP is authoritative: a repeated STOP (after a
+      // restart that found the intent) never moves the end time.
+      const firstStop = loadPendingFinalization(storage, activityId);
       savePendingFinalization(storage, {
         activity_id: activityId,
-        distance_m: stats.distanceM ?? 0,
+        distance_m: currentDistanceM(storage),
         attempts: 0,
+        end_time: firstStop?.end_time ?? stopRequestedAt,
+        owner_user_id: firstStop?.owner_user_id ?? rideOwner,
       });
+    }
+    if (state) {
+      storage.set(
+        GPS_STORAGE_KEYS.TRACKING_STATE,
+        JSON.stringify({ ...state, isTracking: false, isPaused: false, pausedAtMs: null }),
+      );
+    }
+    this._stopBackgroundWork();
+    await stopProducerIfIdle(storage, 'GPS_LOCATION_STOP_FAILED');
 
-      if (pendingUpload === 0) {
-        finalized = await retryPendingFinalization();
-      } else {
-        setRecoveryPending(storage, true);
-      }
+    if (activityId != null) {
+      // The buffer is shared by every ride/account on the device: only this
+      // ride's points may leave through its route PATCH or local snapshot.
+      const ownRideSnapshot = loadBuffer(storage).filter(
+        (p) => p.activity_id === activityId && (p.user_id ?? null) === rideOwner,
+      );
+      if (ownRideSnapshot.length >= 2) await saveLocalRideSnapshot(activityId, ownRideSnapshot);
+      if (ownRideSnapshot.length > 0) await syncRoutePath(activityId, ownRideSnapshot, ctx);
     }
 
-    const finalizationPending = loadPendingFinalization(storage) != null;
-    const latestState = loadTrackingState(storage) ?? stoppedState;
-    storage.set(
-      GPS_STORAGE_KEYS.TRACKING_STATE,
-      JSON.stringify({
-        ...latestState,
-        isTracking: false,
-        isPaused: false,
-        pausedAtMs: null,
-        activityId: pendingUpload > 0 || finalizationPending ? activityId : null,
-      }),
-    );
+    // Delivery belongs to the session STOP was pressed in. After an account
+    // change the queued record waits for the owner's own recovery.
+    if (isGpsDeliveryContextCurrent(ctx)) await processGpsOutbox();
+    if (isGpsDeliveryContextCurrent(ctx)) await uploadBufferSnapshot();
 
-    setRecoveryPending(storage, pendingUpload > 0 || finalizationPending);
-    return { finalized, pendingUpload };
+    // Decide on THIS ride's undelivered points; other rides' leftovers must
+    // neither block nor be counted as this ride's.
+    const pendingUpload =
+      activityId != null
+        ? pendingPointCountForActivity(storage, activityId)
+        : pendingPointCountForOwner(storage, ctx?.owner ?? null);
+
+    if (activityId != null && pendingUpload === 0 && isGpsDeliveryContextCurrent(ctx)) {
+      await retryPendingFinalization();
+    }
+    const queued = activityId != null && loadPendingFinalization(storage, activityId) != null;
+
+    // The slot may hold another ride by now; only this ride's entry is released.
+    const latest = loadTrackingState(storage);
+    if (activityId != null && latest?.activityId === activityId && pendingUpload === 0 && !queued) {
+      storage.set(
+        GPS_STORAGE_KEYS.TRACKING_STATE,
+        JSON.stringify({ ...latest, activityId: null }),
+      );
+    }
+
+    setRecoveryPending(
+      storage,
+      pendingPointCount(storage) > 0 || loadPendingFinalizations(storage).length > 0,
+    );
+    return { finalized: activityId != null && !queued, pendingUpload };
+  }
+
+  private _stopBackgroundWork(): void {
+    stopGpsBackgroundSync();
+    if (this._statsCheckTimer) {
+      clearInterval(this._statsCheckTimer);
+      this._statsCheckTimer = null;
+    }
   }
 }

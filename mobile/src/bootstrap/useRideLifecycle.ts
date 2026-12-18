@@ -14,8 +14,10 @@ import {
   recoverGpsDataOnLaunch,
   runManualGpsRecovery,
   startGpsBackgroundSync,
+  setActiveGpsOwner,
   type TrackingStats,
 } from '../services/GpsSyncManager';
+import { getGpsSessionEpoch, subscribeActiveGpsOwner } from '../services/gpsOwner';
 import { recordRideComplete } from '../game/progression';
 import { syncRideQuestProgress } from '../game/quests';
 import type { RideEdgeMessage } from '../services/apiRetry';
@@ -39,6 +41,8 @@ export type RideLifecycleOptions = {
 export function useRideLifecycle(options: RideLifecycleOptions = {}) {
   const { t } = useI18n();
   const userIdRef = useRef<number | null>(null);
+  /** Advances whenever the screen starts or stops showing a ride. */
+  const rideViewRef = useRef(0);
 
   const [isRecording, setIsRecording] = useState(false);
   const [ridePaused, setRidePaused] = useState(false);
@@ -57,6 +61,18 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
     },
     [options.onEdgeMessage],
   );
+
+  /**
+   * Remember whose screen and which ride an action was started on. After every
+   * await the action may touch the view only while the same account is signed
+   * in, and the live ride view only while it still shows the same ride.
+   */
+  const captureView = useCallback(() => {
+    const epoch = getGpsSessionEpoch();
+    const view = rideViewRef.current;
+    const sameAccount = () => getGpsSessionEpoch() === epoch;
+    return { sameAccount, sameRide: () => sameAccount() && rideViewRef.current === view };
+  }, []);
 
   const refreshGpsRecoveryFlag = useCallback(() => {
     setGpsRecoveryVisible(isTrackingRecoveryPending());
@@ -87,13 +103,77 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
     [],
   );
 
+  const clearLiveRide = useCallback(() => {
+    rideViewRef.current += 1;
+    setIsRecording(false);
+    setRidePaused(false);
+    setLiveSpeed(0);
+    setLiveDistanceKm(0);
+    setLiveElevationGainM(0);
+    setLiveElapsedS(0);
+    setLiveCoord(null);
+  }, []);
+
+  // Whatever the screen shows belongs to the account that was signed in. On
+  // every change (sign-out, expiry, another account) it is cleared; the next
+  // account's own ride, if any, is restored from the store afterwards.
+  const resetRideView = useCallback(() => {
+    clearLiveRide();
+    setGpsRecoveryVisible(false);
+    setGpsRecoveryBusy(false);
+    setRideFinishState(null);
+  }, [clearLiveRide]);
+
+  useEffect(() => subscribeActiveGpsOwner(() => resetRideView()), [resetRideView]);
+
+  const recoverForAccount = useCallback(async (restored: boolean) => {
+    const { sameAccount, sameRide } = captureView();
+    try {
+      const result = await recoverGpsDataOnLaunch();
+      if (!sameAccount()) return;
+      setGpsRecoveryVisible(
+        result.pendingBuffer > 0 ||
+          result.outboxCount > 0 ||
+          result.pendingSession ||
+          result.pendingFinalization ||
+          isTrackingRecoveryPending(),
+      );
+      // A ride started or finished meanwhile shows its own state.
+      if (!restored && sameRide()) {
+        const recovered = classifyRideRecoveryAfterLaunch(result.pendingFinalization);
+        setRideFinishState((current) =>
+          recovered ??
+          (current?.kind === 'recovery-required' &&
+          current.reason === 'pending-finalization-after-relaunch'
+            ? null
+            : current),
+        );
+      }
+    } catch (e) {
+      console.warn('[GPS] account recovery failed', e);
+    }
+  }, [captureView]);
+
   const onUserSessionReady = useCallback(
     async (uid: number | null) => {
       userIdRef.current = uid;
+      // Delivery is allowed only for the signed-in account; data recorded under
+      // another account waits on the device for its owner.
+      setActiveGpsOwner(uid);
+      const { sameAccount } = captureView();
       wireGpsStatsCallback(uid);
-      applyRestoredRideState(await restoreRideSessionIfNeeded(uid));
+      const restoredState = await restoreRideSessionIfNeeded(uid);
+      // The account changed while the ride was being restored: not this view's any more.
+      if (!sameAccount()) return;
+      const restored = applyRestoredRideState(restoredState);
+      if (uid != null) {
+        // Delivery of what is pending runs in the background: the ride screen
+        // (pause/STOP) must not wait for the network. Its result is applied
+        // only if the same account is still signed in.
+        void recoverForAccount(restored);
+      }
     },
-    [applyRestoredRideState, wireGpsStatsCallback],
+    [applyRestoredRideState, captureView, recoverForAccount, wireGpsStatsCallback],
   );
 
   useEffect(() => {
@@ -109,9 +189,13 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
         console.warn('[E2E GPS RECOVERY] FAILED', e);
       }
 
+      const { sameAccount } = captureView();
       try {
         const result = await recoverGpsDataOnLaunch();
+        // Somebody signed in meanwhile: onUserSessionReady shows their state.
+        if (!sameAccount()) return;
         const restored = await restoreRideSessionIfNeeded(null);
+        if (!sameAccount()) return;
         if (!applyRestoredRideState(restored)) {
           const recoveryWorkPending =
             result.pendingBuffer > 0 ||
@@ -139,12 +223,14 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
     })();
 
     startGpsBackgroundSync();
-  }, [applyRestoredRideState]);
+  }, [applyRestoredRideState, captureView]);
 
   const handleGpsRecoveryPress = useCallback(async () => {
+    const { sameAccount } = captureView();
     setGpsRecoveryBusy(true);
     try {
       const ok = await runManualGpsRecovery();
+      if (!sameAccount()) return;
       if (ok) {
         setGpsRecoveryVisible(false);
         pushEdge({
@@ -161,16 +247,18 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
         refreshGpsRecoveryFlag();
       }
     } catch (e: unknown) {
+      if (!sameAccount()) return;
       const msg = e instanceof Error ? e.message : t.rideMessages.gpsRecoverError;
       pushEdge({ title: t.rideMessages.gpsRecoverError, message: msg, variant: 'error' });
     } finally {
-      setGpsRecoveryBusy(false);
+      if (sameAccount()) setGpsRecoveryBusy(false);
     }
-  }, [pushEdge, refreshGpsRecoveryFlag, t]);
+  }, [captureView, pushEdge, refreshGpsRecoveryFlag, t]);
 
   const handleStartRide = useCallback(
     async (activityType: ActivitySportType = 'BIKE', eventId?: number) => {
       const userId = userIdRef.current;
+      const { sameAccount } = captureView();
       try {
         wireGpsStatsCallback(userId);
         await startRideSession({
@@ -178,27 +266,32 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
           event_id: eventId,
           userId,
         });
+        if (!sameAccount()) return false;
+        rideViewRef.current += 1;
         setIsRecording(true);
         setRidePaused(false);
         refreshGpsRecoveryFlag();
         options.onStartRideSuccess?.();
         return true;
       } catch (e: unknown) {
+        if (!sameAccount()) return false;
         const msg = e instanceof Error ? e.message : t.errors.startRide;
         options.onStartRideError?.(msg);
         refreshGpsRecoveryFlag();
         return false;
       }
     },
-    [refreshGpsRecoveryFlag, wireGpsStatsCallback, options, t],
+    [captureView, refreshGpsRecoveryFlag, wireGpsStatsCallback, options, t],
   );
 
   const pause = useCallback(async () => {
     if (!isRecording) return false;
     if (ridePaused) return true;
 
+    const { sameRide } = captureView();
     try {
       const ok = await pauseRideSession(userIdRef.current);
+      if (!sameRide()) return false;
       if (!ok) {
         pushEdge({
           title: t.rideMessages.pauseError,
@@ -212,6 +305,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
       return true;
     } catch (e) {
       console.warn('[GPS] pause ride failed', e);
+      if (!sameRide()) return false;
       pushEdge({
         title: t.rideMessages.pauseError,
         message: t.rideMessages.pauseErrorBody,
@@ -225,8 +319,10 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
     if (!isRecording) return false;
     if (!ridePaused) return true;
 
+    const { sameRide } = captureView();
     try {
       const ok = await resumeRideSession(userIdRef.current);
+      if (!sameRide()) return false;
       if (!ok) {
         pushEdge({
           title: t.rideMessages.resumeError,
@@ -239,6 +335,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
       return true;
     } catch (e) {
       console.warn('[GPS] resume ride failed', e);
+      if (!sameRide()) return false;
       pushEdge({
         title: t.rideMessages.resumeError,
         message: t.rideMessages.resumeErrorBody,
@@ -259,9 +356,28 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
     let stopResult: { finalized: boolean; pendingUpload: number } | null = null;
     let errorReason: string | undefined;
 
+    // A pause/resume still waiting must not touch the view of a stopped ride.
+    rideViewRef.current += 1;
+    const { sameAccount, sameRide } = captureView();
+
     try {
       stopResult = await stopRideSession(userId);
+    } catch (e) {
+      console.warn('[GPS] stop ride failed', e);
+      errorReason = e instanceof Error ? e.message : t.rideMessages.stopErrorBody;
+    }
 
+    // The ride is safe in its owner's queue; its summary, messages and game
+    // rewards are not the next account's.
+    if (!sameAccount()) return { navigated: false };
+
+    if (errorReason !== undefined) {
+      pushEdge({
+        title: t.rideMessages.stopError,
+        message: t.rideMessages.stopErrorBody,
+        variant: 'error',
+      });
+    } else if (stopResult) {
       if (stopResult.pendingUpload > 0 || !stopResult.finalized) {
         pushEdge({
           title: t.rideMessages.stopPending,
@@ -275,24 +391,9 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
           variant: 'success',
         });
       }
-    } catch (e) {
-      console.warn('[GPS] stop ride failed', e);
-      errorReason = e instanceof Error ? e.message : t.rideMessages.stopErrorBody;
-      pushEdge({
-        title: t.rideMessages.stopError,
-        message: t.rideMessages.stopErrorBody,
-        variant: 'error',
-      });
-    } finally {
-      setIsRecording(false);
-      setRidePaused(false);
-      setLiveSpeed(0);
-      setLiveDistanceKm(0);
-      setLiveElevationGainM(0);
-      setLiveElapsedS(0);
-      setLiveCoord(null);
-      refreshGpsRecoveryFlag();
     }
+    if (sameRide()) clearLiveRide();
+    refreshGpsRecoveryFlag();
 
     const finishState = classifyRideFinishState(summary, stopResult, errorReason);
 
@@ -309,6 +410,8 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
 
     return { navigated: true, target: 'Today' as const };
   }, [
+    captureView,
+    clearLiveRide,
     liveDistanceKm,
     liveElapsedS,
     liveElevationGainM,

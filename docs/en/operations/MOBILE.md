@@ -208,6 +208,7 @@ Do not force proof with an empty commit or by broadening a trigger. If an exact-
 | **NetInfo** | On online: `flushGpsUploadQueues()` |
 | **AppState** | Unsubscribes NetInfo in background; on `active` — flush + subscription |
 | **Launch recovery** | `recoverGpsDataOnLaunch()` — HUD banner |
+| **Account and ride** | Session expiry and signing in again to the same account close delivery and the ride screen, but recording on the phone continues. Signing out or signing in to another account pauses the ride; it waits for its owner |
 
 MMKV diagram and keys: [DATA_RESILIENCE.md](../../DATA_RESILIENCE.md).
 

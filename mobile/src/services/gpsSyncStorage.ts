@@ -15,8 +15,14 @@ export const GPS_STORAGE_KEYS = {
   TRACKING_STATE: 'tracking_state',
   CURRENT_STATS: 'current_stats',
   RECOVERY_PENDING: 'tracking_recovery_pending',
+  /** Legacy single-slot session intent (read + migrated, never written). */
   PENDING_SESSION: 'pending_session',
+  /** Durable session-create intents, at most one per owner. */
+  PENDING_SESSIONS: 'pending_sessions',
+  /** Legacy single-slot finalization record (read + migrated, never written). */
   PENDING_FINALIZATION: 'pending_finalization',
+  /** Durable finalization queue keyed by activity_id. */
+  PENDING_FINALIZATIONS: 'pending_finalizations',
   PENDING_METRICS: 'gps_pending_metrics',
 } as const;
 
@@ -49,6 +55,8 @@ export interface OutboxEntry {
   activity_id?: number | null;
   point_count?: number;
   max_seq?: number;
+  /** Account that recorded the batch. Absent on entries from older versions. */
+  owner_user_id?: number | null;
 }
 
 export interface PendingSessionPayload {
@@ -57,12 +65,22 @@ export interface PendingSessionPayload {
   event_id?: number;
   created_at: number;
   attempts: number;
+  /** Account that started the ride. Absent on intents from older versions. */
+  owner_user_id?: number | null;
 }
 
 export interface PendingFinalizationPayload {
   activity_id: number;
   distance_m: number;
   attempts: number;
+  /**
+   * ISO instant the rider pressed STOP, recorded before any I/O. Retries and
+   * post-restart recovery report this, not the (later) time they happen to run.
+   * Absent on records written by older app versions.
+   */
+  end_time?: string;
+  /** Account that recorded the ride. Absent on records from older versions. */
+  owner_user_id?: number | null;
 }
 
 export interface TrackingState {
@@ -153,16 +171,74 @@ export function ensureBufferSchema(storage: GpsStorageAdapter): void {
   storage.set(GPS_STORAGE_KEYS.BUFFER_SCHEMA, String(GPS_BUFFER_SCHEMA_VERSION));
 }
 
+function pointIdentity(point: GpsPoint): string {
+  if (point.idempotency_key) return `key:${point.idempotency_key}`;
+  return [
+    'legacy',
+    point.activity_id ?? 'na',
+    point.timestamp,
+    point.lat,
+    point.lon,
+    point.seq ?? 'na',
+  ].join(':');
+}
+
 export function loadBuffer(storage: GpsStorageAdapter): GpsPoint[] {
   const main = parseJson<GpsPoint[]>(storage.getString(GPS_STORAGE_KEYS.BUFFER), []);
   const overflow = parseJson<GpsPoint[][]>(
     storage.getString(GPS_STORAGE_KEYS.BUFFER_OVERFLOW),
     [],
   );
-  return overflow.flat().concat(main);
+  // saveBuffer writes two keys; a process death between them can leave the same
+  // point in both. A point is one identity, whatever was left behind.
+  const seen = new Set<string>();
+  const unique: GpsPoint[] = [];
+  for (const p of overflow.flat().concat(main)) {
+    const id = pointIdentity(p);
+    if (seen.has(id)) continue;
+    seen.add(id);
+    unique.push(p);
+  }
+  return unique;
 }
 
-export function saveBuffer(storage: GpsStorageAdapter, points: GpsPoint[]): void {
+/**
+ * Drop buffered points that are already part of an outbox batch. The upload
+ * path writes the batch to the outbox first and clears the buffer second; a
+ * process death in between leaves both, and re-batching them would give the
+ * same sequence numbers a second client_batch_id.
+ */
+export function reconcileBufferWithOutbox(storage: GpsStorageAdapter): void {
+  const buffer = loadBuffer(storage);
+  if (buffer.length === 0) return;
+  const inOutbox = new Set<string>();
+  for (const e of loadOutbox(storage)) {
+    for (const p of e.points) inOutbox.add(pointIdentity(p));
+  }
+  if (inOutbox.size === 0) return;
+  const remaining = buffer.filter((p) => !inOutbox.has(pointIdentity(p)));
+  if (remaining.length === buffer.length) return;
+  if (remaining.length === 0) clearBuffer(storage);
+  else saveBuffer(storage, remaining);
+}
+
+/**
+ * Persist the buffer. Above MAX_BUFFER_SIZE it is stored in two keys (oldest
+ * points in the overflow chunks, the newest MAX_BUFFER_SIZE in the main key)
+ * and a process death can fall between the two writes. loadBuffer merges both
+ * and drops repeats, so the order must be chosen so that EVERY intermediate
+ * state still contains every point that must survive:
+ *  - growing (append): overflow first - the oldest point leaving the main key
+ *    must already be in the overflow when the main key shrinks;
+ *  - shrinking (points removed): main first - the points that move from the
+ *    overflow into the main key must be in the main key before the overflow
+ *    is cut down.
+ */
+export function saveBuffer(
+  storage: GpsStorageAdapter,
+  points: GpsPoint[],
+  direction: 'grow' | 'shrink' = 'shrink',
+): void {
   if (points.length <= MAX_BUFFER_SIZE) {
     storage.set(GPS_STORAGE_KEYS.BUFFER, JSON.stringify(points));
     storage.delete(GPS_STORAGE_KEYS.BUFFER_OVERFLOW);
@@ -174,34 +250,27 @@ export function saveBuffer(storage: GpsStorageAdapter, points: GpsPoint[]): void
   for (let i = 0; i < overflowPoints.length; i += OVERFLOW_CHUNK_SIZE) {
     chunks.push(overflowPoints.slice(i, i + OVERFLOW_CHUNK_SIZE));
   }
-  storage.set(GPS_STORAGE_KEYS.BUFFER_OVERFLOW, JSON.stringify(chunks));
-  storage.set(
-    GPS_STORAGE_KEYS.BUFFER,
-    JSON.stringify(points.slice(overflowCount)),
-  );
+  const writeOverflow = () => storage.set(GPS_STORAGE_KEYS.BUFFER_OVERFLOW, JSON.stringify(chunks));
+  const writeMain = () =>
+    storage.set(GPS_STORAGE_KEYS.BUFFER, JSON.stringify(points.slice(overflowCount)));
+  if (direction === 'grow') {
+    writeOverflow();
+    writeMain();
+  } else {
+    writeMain();
+    writeOverflow();
+  }
 }
 
 export function appendToBuffer(storage: GpsStorageAdapter, point: GpsPoint): void {
   const buf = loadBuffer(storage);
   buf.push(point);
-  saveBuffer(storage, buf);
+  saveBuffer(storage, buf, 'grow');
 }
 
 export function clearBuffer(storage: GpsStorageAdapter): void {
   storage.delete(GPS_STORAGE_KEYS.BUFFER);
   storage.delete(GPS_STORAGE_KEYS.BUFFER_OVERFLOW);
-}
-
-function pointIdentity(point: GpsPoint): string {
-  if (point.idempotency_key) return `key:${point.idempotency_key}`;
-  return [
-    'legacy',
-    point.activity_id ?? 'na',
-    point.timestamp,
-    point.lat,
-    point.lon,
-    point.seq ?? 'na',
-  ].join(':');
 }
 
 export function removePointsFromBuffer(
@@ -265,10 +334,13 @@ function loadPointSeqState(storage: GpsStorageAdapter): Record<string, number> {
 }
 
 /**
- * Return a sequence number that is monotonic for the whole activity, including
- * after ACKed batches have been removed from both the buffer and outbox.
+ * Next free sequence number for an activity WITHOUT consuming it. The number
+ * is monotonic for the whole activity, including after ACKed batches have been
+ * removed from both the buffer and outbox. Only accepted points may consume a
+ * number (see commitPointSeq): a gap in the sequence makes the server refuse
+ * finalization (sequence_range_incomplete).
  */
-export function nextPointSeq(storage: GpsStorageAdapter, activityId: number): number {
+export function peekNextPointSeq(storage: GpsStorageAdapter, activityId: number): number {
   const state = loadPointSeqState(storage);
   const key = String(activityId);
   let maxSeq = Number.isFinite(state[key]) ? state[key]! : 0;
@@ -283,12 +355,30 @@ export function nextPointSeq(storage: GpsStorageAdapter, activityId: number): nu
       }
     }
   }
-  const next = maxSeq + 1;
-  storage.set(
-    GPS_STORAGE_KEYS.POINT_SEQ_STATE,
-    JSON.stringify({ ...state, [key]: next }),
-  );
-  return next;
+  return maxSeq + 1;
+}
+
+/**
+ * Record that `seq` was used. Call AFTER the point is in the durable buffer:
+ * a crash in between only leaves the (harmless) lower persisted floor, because
+ * peekNextPointSeq also scans the buffer and outbox.
+ */
+export function commitPointSeq(
+  storage: GpsStorageAdapter,
+  activityId: number,
+  seq: number,
+): void {
+  const state = loadPointSeqState(storage);
+  const key = String(activityId);
+  if ((state[key] ?? 0) >= seq) return;
+  storage.set(GPS_STORAGE_KEYS.POINT_SEQ_STATE, JSON.stringify({ ...state, [key]: seq }));
+}
+
+/** Peek + commit in one step (callers that append immediately and cannot be rejected). */
+export function nextPointSeq(storage: GpsStorageAdapter, activityId: number): number {
+  const seq = peekNextPointSeq(storage, activityId);
+  commitPointSeq(storage, activityId, seq);
+  return seq;
 }
 
 export function clearPointSeq(storage: GpsStorageAdapter, activityId: number): void {
@@ -337,14 +427,179 @@ export function removeOutboxEntry(
   storage: GpsStorageAdapter,
   clientBatchId: string,
 ): void {
+  const outbox = loadOutbox(storage);
+  const entry = outbox.find((e) => e.client_batch_id === clientBatchId);
+  if (entry) {
+    // Persist the highest sequence number BEFORE the points disappear: once a
+    // confirmed batch is gone, nothing else remembers how far the ride got, and
+    // a number could be handed out a second time after a restart.
+    const maxByActivity = new Map<number, number>();
+    for (const p of entry.points) {
+      if (p.activity_id != null && p.seq != null) {
+        maxByActivity.set(p.activity_id, Math.max(maxByActivity.get(p.activity_id) ?? 0, p.seq));
+      }
+    }
+    for (const [activityId, seq] of maxByActivity) commitPointSeq(storage, activityId, seq);
+  }
   saveOutbox(
     storage,
-    loadOutbox(storage).filter((e) => e.client_batch_id !== clientBatchId),
+    outbox.filter((e) => e.client_batch_id !== clientBatchId),
   );
 }
 
+/** Unacknowledged points (buffer + outbox) that belong to one ride. */
+export function pendingPointCountForActivity(
+  storage: GpsStorageAdapter,
+  activityId: number,
+): number {
+  const buffered = loadBuffer(storage).filter((p) => p.activity_id === activityId).length;
+  const queued = loadOutbox(storage).reduce(
+    (n, e) =>
+      e.state === 'acked'
+        ? n
+        : n +
+      (e.activity_id != null
+        ? e.activity_id === activityId
+          ? e.points.length
+          : 0
+        : e.points.filter((p) => p.activity_id === activityId).length),
+    0,
+  );
+  return buffered + queued;
+}
+
+/** Single recorded owner of a set of points, or null when unknown/mixed. */
+function uniformPointOwner(points: GpsPoint[]): number | null {
+  let owner: number | null = null;
+  for (const p of points) {
+    if (p.user_id == null) return null;
+    if (owner == null) owner = p.user_id;
+    else if (owner !== p.user_id) return null;
+  }
+  return owner;
+}
+
+/** Owner recorded on the batch, else the one recorded on its points (older versions). */
+export function ownerOfOutboxEntry(entry: OutboxEntry): number | null {
+  return entry.owner_user_id ?? uniformPointOwner(entry.points);
+}
+
+/**
+ * Owner of a queued finalization. Older records carry none; only a recorded
+ * fact may stand in (the owner stored on that ride's undelivered points or on
+ * its tracking state). Otherwise the record is unowned and is held.
+ */
+export function ownerOfFinalization(
+  storage: GpsStorageAdapter,
+  entry: PendingFinalizationPayload,
+): number | null {
+  if (entry.owner_user_id != null) return entry.owner_user_id;
+  const points = loadBuffer(storage).filter((p) => p.activity_id === entry.activity_id);
+  for (const e of loadOutbox(storage)) {
+    if (e.activity_id === entry.activity_id || e.points.some((p) => p.activity_id === entry.activity_id)) {
+      points.push(...e.points.filter((p) => p.activity_id === entry.activity_id));
+    }
+  }
+  const fromPoints = points.length > 0 ? uniformPointOwner(points) : null;
+  if (fromPoints != null) return fromPoints;
+  const state = loadTrackingState(storage);
+  return state?.activityId === entry.activity_id ? (state.userId ?? null) : null;
+}
+
+/** Undelivered points that belong to one account (buffer + outbox, acked batches excluded). */
+export function pendingPointCountForOwner(
+  storage: GpsStorageAdapter,
+  owner: number | null,
+): number {
+  if (owner == null) return 0;
+  const buffered = loadBuffer(storage).filter((p) => p.user_id === owner).length;
+  const queued = loadOutbox(storage).reduce(
+    (n, e) => (e.state !== 'acked' && ownerOfOutboxEntry(e) === owner ? n + e.points.length : n),
+    0,
+  );
+  return buffered + queued;
+}
+
+/** Does this account still wait for anything: points, a ride to finalize, a session to create? */
+export function hasPendingWorkForOwner(
+  storage: GpsStorageAdapter,
+  owner: number | null,
+): boolean {
+  if (owner == null) return false;
+  return (
+    pendingPointCountForOwner(storage, owner) > 0 ||
+    loadPendingFinalizations(storage).some((e) => ownerOfFinalization(storage, e) === owner) ||
+    loadPendingSessions(storage).some((e) => e.owner_user_id === owner)
+  );
+}
+
+/** Activity ids of recorded data that has no owner at all (written by older versions). */
+export function listUnownedActivityIds(storage: GpsStorageAdapter): number[] {
+  const ids = new Set<number>();
+  for (const p of loadBuffer(storage)) {
+    if (p.user_id == null && p.activity_id != null) ids.add(p.activity_id);
+  }
+  for (const e of loadOutbox(storage)) {
+    if (ownerOfOutboxEntry(e) != null) continue;
+    const id = e.activity_id ?? e.points[0]?.activity_id;
+    if (id != null) ids.add(id);
+  }
+  for (const f of loadPendingFinalizations(storage)) {
+    if (ownerOfFinalization(storage, f) == null) ids.add(f.activity_id);
+  }
+  return [...ids];
+}
+
+/**
+ * Attach an owner to unowned data of one activity. Only call after the server
+ * confirmed in that account's own session that the ride is theirs. Every step
+ * is idempotent, so a process death between steps is completed by a re-run.
+ */
+export function assignOwnerToActivity(
+  storage: GpsStorageAdapter,
+  activityId: number,
+  owner: number,
+): void {
+  const outbox = loadOutbox(storage);
+  let outboxChanged = false;
+  const stamped = outbox.map((e) => {
+    const id = e.activity_id ?? e.points[0]?.activity_id;
+    if (id !== activityId || ownerOfOutboxEntry(e) != null) return e;
+    outboxChanged = true;
+    return {
+      ...e,
+      owner_user_id: owner,
+      points: e.points.map((p) => (p.user_id == null ? { ...p, user_id: owner } : p)),
+    };
+  });
+  if (outboxChanged) saveOutbox(storage, stamped);
+
+  const buffer = loadBuffer(storage);
+  if (buffer.some((p) => p.activity_id === activityId && p.user_id == null)) {
+    saveBuffer(
+      storage,
+      buffer.map((p) => (p.activity_id === activityId && p.user_id == null ? { ...p, user_id: owner } : p)),
+    );
+  }
+
+  const queue = loadPendingFinalizations(storage);
+  let queueChanged = false;
+  for (const f of queue) {
+    if (f.activity_id !== activityId || f.owner_user_id != null) continue;
+    const derived = ownerOfFinalization(storage, f);
+    if (derived == null || derived === owner) {
+      f.owner_user_id = owner;
+      queueChanged = true;
+    }
+  }
+  if (queueChanged) writeFinalizationQueue(storage, queue);
+}
+
 export function pendingPointCount(storage: GpsStorageAdapter): number {
-  return loadBuffer(storage).length + loadOutbox(storage).reduce((n, e) => n + e.points.length, 0);
+  return (
+    loadBuffer(storage).length +
+    loadOutbox(storage).reduce((n, e) => (e.state === 'acked' ? n : n + e.points.length), 0)
+  );
 }
 
 export function loadTrackingState(storage: GpsStorageAdapter): TrackingState | null {
@@ -436,42 +691,187 @@ export function createClientBatchId(): string {
   });
 }
 
-export function loadPendingSession(storage: GpsStorageAdapter): PendingSessionPayload | null {
-  return parseJson<PendingSessionPayload | null>(
-    storage.getString(GPS_STORAGE_KEYS.PENDING_SESSION),
-    null,
-  );
+function isSessionPayload(v: unknown): v is PendingSessionPayload {
+  if (!v || typeof v !== 'object') return false;
+  const o = v as Record<string, unknown>;
+  return typeof o.type === 'string' && typeof o.start_time === 'string';
+}
+
+function sameOwner(a: number | null | undefined, b: number | null | undefined): boolean {
+  return (a ?? null) === (b ?? null);
+}
+
+function writeSessionQueue(storage: GpsStorageAdapter, queue: PendingSessionPayload[]): void {
+  if (queue.length === 0) storage.delete(GPS_STORAGE_KEYS.PENDING_SESSIONS);
+  else storage.set(GPS_STORAGE_KEYS.PENDING_SESSIONS, JSON.stringify(queue));
+}
+
+/**
+ * All unresolved session-create intents (one per owner). A legacy single-slot
+ * intent is merged in WITHOUT an owner: it is never silently attributed to
+ * whoever happens to be signed in; it is held and ignored by delivery.
+ */
+export function loadPendingSessions(storage: GpsStorageAdapter): PendingSessionPayload[] {
+  const raw = parseJson<unknown>(storage.getString(GPS_STORAGE_KEYS.PENDING_SESSIONS), []);
+  const queue = Array.isArray(raw) ? raw.filter(isSessionPayload) : [];
+  const legacyRaw = storage.getString(GPS_STORAGE_KEYS.PENDING_SESSION);
+  if (!legacyRaw) return queue;
+  const legacy = parseJson<unknown>(legacyRaw, null);
+  if (isSessionPayload(legacy) && !queue.some((e) => sameOwner(e.owner_user_id, legacy.owner_user_id))) {
+    queue.push({ ...legacy, owner_user_id: legacy.owner_user_id ?? null });
+    writeSessionQueue(storage, queue);
+  }
+  storage.delete(GPS_STORAGE_KEYS.PENDING_SESSION);
+  return queue;
+}
+
+export function loadPendingSession(
+  storage: GpsStorageAdapter,
+  owner?: number | null,
+): PendingSessionPayload | null {
+  const queue = loadPendingSessions(storage);
+  if (owner === undefined) return queue[0] ?? null;
+  return queue.find((e) => sameOwner(e.owner_user_id, owner)) ?? null;
 }
 
 export function savePendingSession(
   storage: GpsStorageAdapter,
   payload: PendingSessionPayload,
 ): void {
-  storage.set(GPS_STORAGE_KEYS.PENDING_SESSION, JSON.stringify(payload));
+  const queue = loadPendingSessions(storage);
+  const i = queue.findIndex((e) => sameOwner(e.owner_user_id, payload.owner_user_id));
+  if (i >= 0) queue[i] = payload;
+  else queue.push(payload);
+  writeSessionQueue(storage, queue);
 }
 
-export function clearPendingSession(storage: GpsStorageAdapter): void {
-  storage.delete(GPS_STORAGE_KEYS.PENDING_SESSION);
+export function clearPendingSession(
+  storage: GpsStorageAdapter,
+  owner?: number | null,
+): void {
+  if (owner === undefined) {
+    storage.delete(GPS_STORAGE_KEYS.PENDING_SESSION);
+    storage.delete(GPS_STORAGE_KEYS.PENDING_SESSIONS);
+    return;
+  }
+  writeSessionQueue(
+    storage,
+    loadPendingSessions(storage).filter((e) => !sameOwner(e.owner_user_id, owner)),
+  );
+}
+
+/**
+ * The stored intent of the same owner, only if it is still the very same
+ * request. Two callers (launch recovery and a ride start) may await the same
+ * create; whoever answers second must neither restore an intent the other one
+ * already resolved nor clear a newer one.
+ */
+export function findSamePendingSession(
+  storage: GpsStorageAdapter,
+  intent: PendingSessionPayload,
+): PendingSessionPayload | null {
+  const stored = loadPendingSession(storage, intent.owner_user_id ?? null);
+  return stored &&
+    stored.start_time === intent.start_time &&
+    stored.created_at === intent.created_at
+    ? stored
+    : null;
+}
+
+function isFinalizationPayload(v: unknown): v is PendingFinalizationPayload {
+  if (!v || typeof v !== 'object') return false;
+  const o = v as Record<string, unknown>;
+  return (
+    typeof o.activity_id === 'number' &&
+    Number.isFinite(o.activity_id) &&
+    typeof o.distance_m === 'number' &&
+    typeof o.attempts === 'number'
+  );
+}
+
+function readFinalizationQueue(storage: GpsStorageAdapter): PendingFinalizationPayload[] {
+  const raw = parseJson<unknown>(storage.getString(GPS_STORAGE_KEYS.PENDING_FINALIZATIONS), []);
+  return Array.isArray(raw) ? raw.filter(isFinalizationPayload) : [];
+}
+
+function writeFinalizationQueue(
+  storage: GpsStorageAdapter,
+  queue: PendingFinalizationPayload[],
+): void {
+  if (queue.length === 0) {
+    storage.delete(GPS_STORAGE_KEYS.PENDING_FINALIZATIONS);
+  } else {
+    storage.set(GPS_STORAGE_KEYS.PENDING_FINALIZATIONS, JSON.stringify(queue));
+  }
+}
+
+/**
+ * All unconfirmed ride finalizations, oldest first. A record written by an
+ * earlier app version in the single legacy slot is merged into the queue
+ * (queue write first, legacy key deleted only afterwards) so an app update
+ * between rides never loses it.
+ */
+export function loadPendingFinalizations(
+  storage: GpsStorageAdapter,
+): PendingFinalizationPayload[] {
+  const queue = readFinalizationQueue(storage);
+  let changed = false;
+  const legacyRaw = storage.getString(GPS_STORAGE_KEYS.PENDING_FINALIZATION);
+  const legacy = legacyRaw ? parseJson<unknown>(legacyRaw, null) : null;
+  if (isFinalizationPayload(legacy) && !queue.some((e) => e.activity_id === legacy.activity_id)) {
+    queue.unshift(legacy);
+    changed = true;
+  }
+  // Stamp the owner onto records from older versions while the facts it is
+  // derived from (the ride's undelivered points, its tracking state) still
+  // exist; delivery removes them. Underivable records stay unowned and held.
+  for (const e of queue) {
+    if (e.owner_user_id != null) continue;
+    const owner = ownerOfFinalization(storage, e);
+    if (owner != null) {
+      e.owner_user_id = owner;
+      changed = true;
+    }
+  }
+  if (changed) writeFinalizationQueue(storage, queue);
+  // Queue is durable first; only then is the legacy slot dropped.
+  if (legacyRaw) storage.delete(GPS_STORAGE_KEYS.PENDING_FINALIZATION);
+  return queue;
 }
 
 export function loadPendingFinalization(
   storage: GpsStorageAdapter,
+  activityId?: number,
 ): PendingFinalizationPayload | null {
-  return parseJson<PendingFinalizationPayload | null>(
-    storage.getString(GPS_STORAGE_KEYS.PENDING_FINALIZATION),
-    null,
-  );
+  const queue = loadPendingFinalizations(storage);
+  if (activityId == null) return queue[0] ?? null;
+  return queue.find((e) => e.activity_id === activityId) ?? null;
 }
 
+/** Insert or replace the record for payload.activity_id; other rides are untouched. */
 export function savePendingFinalization(
   storage: GpsStorageAdapter,
   payload: PendingFinalizationPayload,
 ): void {
-  storage.set(GPS_STORAGE_KEYS.PENDING_FINALIZATION, JSON.stringify(payload));
+  const queue = loadPendingFinalizations(storage);
+  const i = queue.findIndex((e) => e.activity_id === payload.activity_id);
+  if (i >= 0) queue[i] = payload;
+  else queue.push(payload);
+  writeFinalizationQueue(storage, queue);
+}
+
+/** Remove one ride's record. Call only after the server confirmed finalization. */
+export function removePendingFinalization(
+  storage: GpsStorageAdapter,
+  activityId: number,
+): void {
+  const queue = loadPendingFinalizations(storage).filter((e) => e.activity_id !== activityId);
+  writeFinalizationQueue(storage, queue);
 }
 
 export function clearPendingFinalization(storage: GpsStorageAdapter): void {
   storage.delete(GPS_STORAGE_KEYS.PENDING_FINALIZATION);
+  storage.delete(GPS_STORAGE_KEYS.PENDING_FINALIZATIONS);
 }
 
 export function isRecoveryPending(storage: GpsStorageAdapter): boolean {
