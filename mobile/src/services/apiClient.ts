@@ -112,13 +112,15 @@ function isRefreshPaused(session: number): boolean {
   return left > 0 && left <= MAX_REFRESH_PAUSE_MS;
 }
 
-function noteRetryAfter(session: number, error: AxiosError): void {
+function retryAfterMs(error: AxiosError): number {
   const seconds = Number(error.response?.headers?.['retry-after']);
-  if (!Number.isFinite(seconds) || seconds <= 0) return;
-  refreshPause = {
-    session,
-    until: Date.now() + Math.min(seconds * 1000, MAX_REFRESH_PAUSE_MS),
-  };
+  if (!Number.isFinite(seconds) || seconds <= 0) return 0;
+  return Math.min(seconds * 1000, MAX_REFRESH_PAUSE_MS);
+}
+
+function noteRetryAfter(session: number, error: AxiosError): void {
+  const wait = retryAfterMs(error);
+  if (wait > 0) refreshPause = { session, until: Date.now() + wait };
 }
 
 async function endSession(): Promise<RefreshOutcome> {
@@ -177,7 +179,7 @@ async function refreshAccessToken(session: number): Promise<RefreshOutcome> {
   setAuthToken(access);
   try {
     // Queued before any later sign-in or sign-out writes, so it cannot overwrite them.
-    await authTokenStorage.setTokens(access, nextRefresh);
+    await authTokenStorage.replaceTokens(access, nextRefresh);
   } catch (err) {
     firebaseCapture(err, 'AUTH_TOKEN_STORE_FAILED');
   }
@@ -257,7 +259,12 @@ api.interceptors.response.use(
     const appErr =
       error.response?.status === 401 && !refreshUnavailable
         ? new AuthAppError(msg, telemetryContext(toAppError(error, msg)))
-        : new NetworkAppError(msg, telemetryContext(toAppError(error, msg)));
+        : new NetworkAppError(msg, {
+            ...telemetryContext(toAppError(error, msg)),
+            // No answer, or no verdict on the session, has no status of its own.
+            status: refreshUnavailable ? undefined : error.response?.status,
+            retryAfterMs: retryAfterMs(error),
+          });
 
     if (__DEV__) {
       console.warn(

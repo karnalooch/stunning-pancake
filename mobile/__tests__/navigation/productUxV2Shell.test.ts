@@ -89,4 +89,15 @@ describe('Product UX v2 main shell contract', () => {
     expect(linking).toContain('Club: ROUTE_PATHS.club');
     expect(linking).toContain('You: ROUTE_PATHS.you');
   });
+
+  // #461: restarted without coverage during a ride, pause and STOP come first.
+  test('the app opens on Today, or on the ride HUD when a ride is shown offline', () => {
+    expect(read('bootstrap/NavigationShell.tsx')).toContain(
+      "initialRouteName={openOnRide ? 'Tracking' : 'Today'}",
+    );
+    expect(read('app/AppRoot.tsx')).toContain('openOnRide={auth.isOfflineRide.get()}');
+    expect(read('app/AppRoot.tsx')).toContain(
+      'useAuthSession(ride.onUserSessionReady, ride.onOfflineAccount)',
+    );
+  });
 });

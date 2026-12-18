@@ -12,6 +12,7 @@ import type {
 type LegacyNavigationBridgeProps = {
   user: NavigationShellProps['user'];
   ride: RideController;
+  openOnRide: boolean;
   startRideError: string | null;
   clearStartRideError: () => void;
   rideEdgeMessage: RideControllerNotice | null;
@@ -23,6 +24,7 @@ type LegacyNavigationBridgeProps = {
 export function LegacyNavigationBridge({
   user,
   ride,
+  openOnRide,
   startRideError,
   clearStartRideError,
   rideEdgeMessage,
@@ -33,6 +35,7 @@ export function LegacyNavigationBridge({
   return (
     <NavigationShell
       user={user}
+      openOnRide={openOnRide}
       isRecording={ride.isRecording}
       ridePaused={ride.ridePaused}
       onPauseRide={() => ride.pause()}

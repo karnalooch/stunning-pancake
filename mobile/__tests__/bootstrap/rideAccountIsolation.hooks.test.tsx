@@ -65,6 +65,7 @@ jest.mock('../../src/services/authTokenStorage', () => ({
       (globalThis as unknown as { __phone: Phone }).__phone.access = null;
     },
     getAccessToken: async () => (globalThis as unknown as { __phone: Phone }).__phone.access,
+    setAccountId: async () => undefined,
   },
 }));
 jest.mock('../../src/services/api', () => {

@@ -116,7 +116,12 @@ function persistFilterStates(storage: NonNullable<ReturnType<typeof getGpsStorag
   storage.set(GPS_STORAGE_KEYS.FILTER_STATE, JSON.stringify(payload));
 }
 
-export { setActiveGpsOwner, getActiveGpsOwner, lockGpsOwner } from './gpsOwner';
+export {
+  setActiveGpsOwner,
+  setOfflineGpsOwner,
+  getActiveGpsOwner,
+  lockGpsOwner,
+} from './gpsOwner';
 export { getGpsSyncStatus } from './gpsSyncUpload';
 export type { IngestAckResult } from './gpsSyncUpload';
 
@@ -647,6 +652,17 @@ export async function restoreRideTrackingAfterRelaunch(
 
   if (!state.isTracking) return null;
   return (await resumeTrackingAfterRelaunch(owner)) ? 'active' : null;
+}
+
+/** Is the unfinished (recording or paused) ride on this phone this account's? */
+export async function hasUnfinishedRideOf(owner: number): Promise<boolean> {
+  const storage = await initializeGpsStorage();
+  if (!storage) return false;
+  normalizeStopIntent(storage);
+  const state = loadTrackingState(storage);
+  return Boolean(
+    state?.activityId && (state.isTracking || state.isPaused) && state.userId === owner,
+  );
 }
 
 export function clearTrackingRecoveryPending(): void {

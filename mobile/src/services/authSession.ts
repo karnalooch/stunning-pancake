@@ -4,7 +4,9 @@
 
 import type { TokenPair, UserProfile } from '@4velo/api-client';
 import { AuthService, setAuthToken } from './api';
+import { NetworkAppError } from './appError';
 import { authTokenStorage } from './authTokenStorage';
+import { firebaseCapture } from './FirebaseService';
 import { getGpsSessionEpoch, lockGpsOwner, setActiveGpsOwner } from './gpsOwner';
 
 /** A newer sign-in, sign-out or expiry happened while this step was waiting. */
@@ -43,8 +45,26 @@ export async function persistSession(tokens: TokenPair): Promise<void> {
 }
 
 /** Profile of the credentials now in use (just stored, or restored at launch). */
-export async function loadSessionProfile(): Promise<UserProfile> {
-  return inSameSession(getGpsSessionEpoch(), AuthService.getProfile());
+export async function loadSessionProfile(epoch = getGpsSessionEpoch()): Promise<UserProfile> {
+  assertSameSession(epoch);
+  const user = await inSameSession(epoch, AuthService.getProfile());
+  // 200 without an account is not our server talking (captive portal, proxy).
+  if (user?.id == null || !Number.isFinite(Number(user.id))) {
+    throw new NetworkAppError('Brak połączenia z serwerem. Sprawdź internet i spróbuj ponownie.');
+  }
+  // Same session and no await since: the write is queued behind this session's
+  // tokens and before those of any later sign-in, which removes it again.
+  assertSameSession(epoch);
+  authTokenStorage
+    .setAccountId(Number(user.id))
+    .catch((err) => firebaseCapture(err, 'AUTH_ACCOUNT_STORE_FAILED'));
+  return user;
+}
+
+/** Account of the stored tokens, as the server last confirmed it. */
+export async function loadRememberedAccount(epoch: number): Promise<number | null> {
+  assertSameSession(epoch);
+  return inSameSession(epoch, authTokenStorage.getAccountId());
 }
 
 /** Deliberate sign-out: a ride being recorded is paused for its owner. */
@@ -73,14 +93,15 @@ export function suspendSession(): void {
   setAuthToken(null);
 }
 
-export async function restoreSessionFromStorage(): Promise<string | null> {
+/** Returns the epoch of the restored session, or null when there is none to restore. */
+export async function restoreSessionFromStorage(): Promise<number | null> {
   const epoch = getGpsSessionEpoch();
   const access = await authTokenStorage.getAccessToken();
   // Somebody signed in while the keystore was being read: theirs is the session.
   if (!access || getGpsSessionEpoch() !== epoch) return null;
   lockGpsOwner();
   setAuthToken(access);
-  return access;
+  return getGpsSessionEpoch();
 }
 
 export async function loginAndLoadProfile(

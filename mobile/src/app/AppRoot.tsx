@@ -103,7 +103,7 @@ const AppContent = observer(function AppContent({
     handleOnboardingFinish,
     openSocialLogin,
     clearAuthBanner,
-  } = useAuthSession(ride.onUserSessionReady);
+  } = useAuthSession(ride.onUserSessionReady, ride.onOfflineAccount);
 
   const authUser = auth.user.get();
 
@@ -166,6 +166,7 @@ const AppContent = observer(function AppContent({
     <LegacyNavigationBridge
       user={user}
       ride={ride}
+      openOnRide={auth.isOfflineRide.get()}
       startRideError={presentation.startRideError}
       clearStartRideError={() => presentation.setStartRideError(null)}
       rideEdgeMessage={presentation.rideEdgeMessage}

@@ -222,6 +222,7 @@ Ten proof jest jawny i exact-SHA. Rutynowy PR/main nie uruchamia go automatyczni
 | **AppState** | W tle odpina NetInfo; przy `active` — flush + subskrypcja |
 | **Launch recovery** | `recoverGpsDataOnLaunch()` — baner w HUD |
 | **Konto a jazda** | Wygaśnięcie sesji i ponowne logowanie tego samego konta zamykają wysyłkę i ekran jazdy, ale zapis na telefonie trwa. Wylogowanie lub zalogowanie innego konta wstrzymuje jazdę; czeka ona na właściciela |
+| **Restart bez zasięgu w trakcie jazdy** | Gdy nie da się sprawdzić konta (brak sieci, limit czasu, 429, 5xx), aplikacja otwiera ekran jazdy ostatnio zalogowanego konta z pauzą, wznowieniem i STOP. Zapamiętany jest tylko identyfikator konta, w bezpiecznym magazynie razem z tokenami; bez zgodności z właścicielem jazdy zostaje ekran logowania. Nic nie jest wysyłane, dopóki serwer nie potwierdzi konta; aplikacja sama ponawia próby (co 5 s do 60 s, z poszanowaniem `Retry-After`), a potem wysyła zaległości. Odmowa (400/401) kończy się ekranem logowania |
 
 Diagram i klucze MMKV: [DATA_RESILIENCE.md](../../DATA_RESILIENCE.md).
 

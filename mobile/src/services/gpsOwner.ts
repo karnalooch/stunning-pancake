@@ -18,6 +18,11 @@
  *    checked, so who is signed in is simply not known right now. Delivery and
  *    the ride screen are closed, but a ride being recorded keeps recording.
  *
+ * An account can also be the owner OFFLINE (setOfflineGpsOwner): it was the last
+ * one signed in with the stored tokens and the server cannot be asked now. Its
+ * ride can be shown, paused and stopped, but there is no delivery context, so
+ * nothing is sent, claimed or finalized until the server confirms the account.
+ *
  * Holds only numeric ids, never a token.
  */
 
@@ -29,6 +34,8 @@ type OwnerListener = (
 ) => void;
 
 let activeOwner: number | null = null;
+/** The server confirmed activeOwner; without that nothing may be delivered. */
+let confirmed = false;
 let epoch = 0;
 const listeners = new Set<OwnerListener>();
 
@@ -46,12 +53,22 @@ function changeOwner(next: number | null, change: GpsOwnerChange): void {
 /** An account is signed in, or (null) the rider deliberately signed out. */
 export function setActiveGpsOwner(userId: number | null): void {
   const next = typeof userId === 'number' && Number.isFinite(userId) ? userId : null;
+  // Confirming the offline owner is not a session boundary: same account, same
+  // ride on the screen, so an action in progress stays valid.
+  confirmed = next != null;
   changeOwner(next, next == null ? 'signed-out' : 'signed-in');
 }
 
 /** The signed-in account is unknown for now (expiry, unverified credentials). */
 export function lockGpsOwner(): void {
+  confirmed = false;
   changeOwner(null, 'locked');
+}
+
+/** The last signed-in account, not confirmed by the server yet (only from locked). */
+export function setOfflineGpsOwner(userId: number): void {
+  confirmed = false;
+  changeOwner(userId, 'signed-in');
 }
 
 export function getActiveGpsOwner(): number | null {
@@ -72,7 +89,7 @@ export function isActiveGpsOwner(owner: number | null | undefined): boolean {
 export type GpsDeliveryContext = { owner: number; epoch: number };
 
 export function captureGpsDeliveryContext(): GpsDeliveryContext | null {
-  return activeOwner == null ? null : { owner: activeOwner, epoch };
+  return activeOwner == null || !confirmed ? null : { owner: activeOwner, epoch };
 }
 
 export function isGpsDeliveryContextCurrent(ctx: GpsDeliveryContext | null): boolean {

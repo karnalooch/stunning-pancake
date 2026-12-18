@@ -255,6 +255,7 @@ export async function processGpsOutbox(): Promise<void> {
     loadPendingFinalizations(storage);
     // Data from older versions has no owner: the server decides whose it is.
     await claimUnownedGpsData();
+    if (!captureGpsDeliveryContext()) return; // nobody confirmed as signed in
     // 'acked' entries are included on purpose: a process death between marking
     // a batch acked and removing it must not leave it counted as undelivered.
     // Only the signed-in account's batches leave the device; others wait.
@@ -277,9 +278,9 @@ async function uploadNextBufferBatch(): Promise<boolean> {
 
   // A batch is addressed to one activity (token, activity_id, receipts): never
   // let points of a later ride ride along with an earlier ride's leftovers.
-  const owner = getActiveGpsOwner();
+  const owner = captureGpsDeliveryContext()?.owner ?? null;
   const head = owner == null ? undefined : buffered.find((p) => p.user_id === owner);
-  if (!head) return false; // nobody signed in, or only other accounts' points
+  if (!head) return false; // nobody confirmed as signed in, or only other accounts' points
   const batchActivityId = head.activity_id ?? null;
   const points = buffered
     .filter((p) => (p.activity_id ?? null) === batchActivityId && p.user_id === owner)

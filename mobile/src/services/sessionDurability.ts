@@ -11,7 +11,8 @@ import {
   savePendingSession,
 } from './gpsSyncStorage';
 import { initializeGpsStorage } from './gpsEncryptedStorage';
-import { isActiveGpsOwner } from './gpsOwner';
+import { captureGpsDeliveryContext, isActiveGpsOwner } from './gpsOwner';
+import { NetworkAppError } from './appError';
 
 export async function createSessionWithDurability(
   payload: Omit<PendingSessionPayload, 'created_at' | 'attempts'>,
@@ -26,6 +27,10 @@ export async function createSessionWithDurability(
   // for that account.
   if (owner != null && !isActiveGpsOwner(owner)) {
     throw new Error('Signed-in account changed before the ride session was created');
+  }
+  // Signed in offline only: the server has not confirmed the account yet.
+  if (owner != null && !captureGpsDeliveryContext()) {
+    throw new NetworkAppError('Brak połączenia z serwerem. Sprawdź internet i spróbuj ponownie.');
   }
   // One unresolved intent per account: another account's intent neither blocks
   // nor is overwritten by this start.
