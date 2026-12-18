@@ -17,6 +17,7 @@ import {
   loadOutbox,
   OutboxEntry,
   pendingPointCount,
+  reconcileBufferWithOutbox,
   removeOutboxEntry,
   removePointsFromBuffer,
   setIngestPauseUntil,
@@ -224,9 +225,10 @@ export async function processGpsOutbox(): Promise<void> {
     const storage = await initializeGpsStorage();
     if (!storage) return;
     ensureBufferSchema(storage);
-    const pending = loadOutbox(storage).filter(
-      (e) => e.state === 'pending' || e.state === 'syncing',
-    );
+    reconcileBufferWithOutbox(storage);
+    // 'acked' entries are included on purpose: a process death between marking
+    // a batch acked and removing it must not leave it counted as undelivered.
+    const pending = loadOutbox(storage);
     for (const entry of pending) {
       await flushOutboxEntry(entry);
     }
@@ -238,6 +240,7 @@ async function uploadNextBufferBatch(): Promise<boolean> {
   const storage = await initializeGpsStorage();
   if (!storage) return false;
   ensureBufferSchema(storage);
+  reconcileBufferWithOutbox(storage);
   const buffered = loadBuffer(storage);
   if (buffered.length === 0) return false;
   if (isGlobalIngestPaused()) return false;

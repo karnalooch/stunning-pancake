@@ -17,10 +17,27 @@ type Batch = {
 };
 
 const mockMem = new Map<string, string>();
+/** Simulates the OS killing the process in the middle of an operation. */
+const mockCrash = { key: null as string | null, skip: 0 };
+function mockMaybeCrash(k: string): void {
+  if (mockCrash.key !== k) return;
+  if (mockCrash.skip > 0) {
+    mockCrash.skip -= 1;
+    return;
+  }
+  mockCrash.key = null;
+  throw new Error('PROCESS_KILLED');
+}
 const mockStorage = {
   getString: (k: string) => mockMem.get(k) ?? undefined,
-  set: (k: string, v: string) => void mockMem.set(k, v),
-  delete: (k: string) => void mockMem.delete(k),
+  set: (k: string, v: string) => {
+    mockMaybeCrash(k);
+    mockMem.set(k, v);
+  },
+  delete: (k: string) => {
+    mockMaybeCrash(k);
+    mockMem.delete(k);
+  },
 };
 
 const mockNet = { online: true };
@@ -324,6 +341,8 @@ describe('review blockers', () => {
   let m: Mgr;
 
   beforeEach(() => {
+    mockCrash.key = null;
+    mockCrash.skip = 0;
     mockMem.clear();
     mockServer.batches = [];
     mockServer.finalized.clear();
@@ -375,5 +394,55 @@ describe('review blockers', () => {
     expect(seqs).toEqual([1, 2, 3, 4]);
     expect(stop.finalized).toBe(true);
     expect(mockServer.finalized.has(301)).toBe(true);
+  });
+
+  // Blocker 5a
+  test('crash between marking a batch acked and removing it: restart converges, nothing resent', async () => {
+    const mgr = new m.GpsSyncManager('dev', 1);
+    await mgr.startTracking(401);
+    await record(4);
+    mockNet.online = false;
+    await mgr.stopTracking(); // batch waits in the outbox
+    mockNet.online = true;
+
+    // flush writes OUTBOX: syncing, acked, remove => die on the removal
+    mockCrash.key = 'gps_outbox';
+    mockCrash.skip = 2;
+    await expect(m.recoverGpsDataOnLaunch()).rejects.toThrow('PROCESS_KILLED');
+    const ingestedBeforeRestart = batchesFor(401).length;
+    expect(ingestedBeforeRestart).toBe(1);
+
+    m.stopGpsBackgroundSync();
+    m = load();
+    await m.recoverGpsDataOnLaunch();
+
+    expect(batchesFor(401).length).toBe(1); // acked batch is not sent again
+    expect(JSON.parse(mockMem.get('gps_outbox') ?? '[]')).toEqual([]);
+    expect(mockServer.finalized.has(401)).toBe(true);
+    expect(m.isTrackingRecoveryPending()).toBe(false);
+  });
+
+  // Blocker 5b
+  test('crash between writing the batch to the outbox and clearing the buffer: no second batch id for the same sequences', async () => {
+    const mgr = new m.GpsSyncManager('dev', 1);
+    await mgr.startTracking(402);
+    await record(4);
+    mockNet.online = false;
+
+    mockCrash.key = 'gps_buffer';
+    mockCrash.skip = 0;
+    await expect(mgr.stopTracking()).rejects.toThrow('PROCESS_KILLED');
+    // state at the moment of death: the same 4 points are in the outbox AND the buffer
+    expect(JSON.parse(mockMem.get('gps_outbox')!)[0].points.length).toBe(4);
+
+    m.stopGpsBackgroundSync();
+    m = load();
+    mockNet.online = true;
+    await m.recoverGpsDataOnLaunch();
+    await m.runManualGpsRecovery();
+
+    const seqs = batchesFor(402).flatMap((b) => b.seqs).sort((a, b) => a - b);
+    expect(seqs).toEqual([1, 2, 3, 4]);
+    expect(new Set(batchesFor(402).map((b) => b.clientBatchId)).size).toBe(batchesFor(402).length);
   });
 });

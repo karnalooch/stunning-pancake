@@ -285,7 +285,7 @@ export async function recoverGpsDataOnLaunch(): Promise<RecoveryResult> {
     pendingSession ||
     pendingFinalization ||
     buffer.length > 0 ||
-    outbox.length > 0;
+    outbox.some((e) => e.state !== 'acked');
   const needsResumeUi =
     recoveryPending ||
     Boolean(state?.activityId && (state.isTracking || state.isPaused));
@@ -408,7 +408,7 @@ export async function runManualGpsRecovery(): Promise<boolean> {
     loadPendingSession(storage) != null ||
     loadPendingFinalization(storage) != null ||
     loadBuffer(storage).length > 0 ||
-    loadOutbox(storage).length > 0;
+    loadOutbox(storage).some((e) => e.state !== 'acked');
 
   if (!stillPending) {
     clearTrackingRecoveryPending();

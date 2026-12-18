@@ -156,13 +156,55 @@ export function ensureBufferSchema(storage: GpsStorageAdapter): void {
   storage.set(GPS_STORAGE_KEYS.BUFFER_SCHEMA, String(GPS_BUFFER_SCHEMA_VERSION));
 }
 
+function pointIdentity(point: GpsPoint): string {
+  if (point.idempotency_key) return `key:${point.idempotency_key}`;
+  return [
+    'legacy',
+    point.activity_id ?? 'na',
+    point.timestamp,
+    point.lat,
+    point.lon,
+    point.seq ?? 'na',
+  ].join(':');
+}
+
 export function loadBuffer(storage: GpsStorageAdapter): GpsPoint[] {
   const main = parseJson<GpsPoint[]>(storage.getString(GPS_STORAGE_KEYS.BUFFER), []);
   const overflow = parseJson<GpsPoint[][]>(
     storage.getString(GPS_STORAGE_KEYS.BUFFER_OVERFLOW),
     [],
   );
-  return overflow.flat().concat(main);
+  // saveBuffer writes two keys; a process death between them can leave the same
+  // point in both. A point is one identity, whatever was left behind.
+  const seen = new Set<string>();
+  const unique: GpsPoint[] = [];
+  for (const p of overflow.flat().concat(main)) {
+    const id = pointIdentity(p);
+    if (seen.has(id)) continue;
+    seen.add(id);
+    unique.push(p);
+  }
+  return unique;
+}
+
+/**
+ * Drop buffered points that are already part of an outbox batch. The upload
+ * path writes the batch to the outbox first and clears the buffer second; a
+ * process death in between leaves both, and re-batching them would give the
+ * same sequence numbers a second client_batch_id.
+ */
+export function reconcileBufferWithOutbox(storage: GpsStorageAdapter): void {
+  const buffer = loadBuffer(storage);
+  if (buffer.length === 0) return;
+  const inOutbox = new Set<string>();
+  for (const e of loadOutbox(storage)) {
+    for (const p of e.points) inOutbox.add(pointIdentity(p));
+  }
+  if (inOutbox.size === 0) return;
+  const remaining = buffer.filter((p) => !inOutbox.has(pointIdentity(p)));
+  if (remaining.length === buffer.length) return;
+  if (remaining.length === 0) clearBuffer(storage);
+  else saveBuffer(storage, remaining);
 }
 
 export function saveBuffer(storage: GpsStorageAdapter, points: GpsPoint[]): void {
@@ -193,18 +235,6 @@ export function appendToBuffer(storage: GpsStorageAdapter, point: GpsPoint): voi
 export function clearBuffer(storage: GpsStorageAdapter): void {
   storage.delete(GPS_STORAGE_KEYS.BUFFER);
   storage.delete(GPS_STORAGE_KEYS.BUFFER_OVERFLOW);
-}
-
-function pointIdentity(point: GpsPoint): string {
-  if (point.idempotency_key) return `key:${point.idempotency_key}`;
-  return [
-    'legacy',
-    point.activity_id ?? 'na',
-    point.timestamp,
-    point.lat,
-    point.lon,
-    point.seq ?? 'na',
-  ].join(':');
 }
 
 export function removePointsFromBuffer(
@@ -375,7 +405,9 @@ export function pendingPointCountForActivity(
   const buffered = loadBuffer(storage).filter((p) => p.activity_id === activityId).length;
   const queued = loadOutbox(storage).reduce(
     (n, e) =>
-      n +
+      e.state === 'acked'
+        ? n
+        : n +
       (e.activity_id != null
         ? e.activity_id === activityId
           ? e.points.length
@@ -387,7 +419,10 @@ export function pendingPointCountForActivity(
 }
 
 export function pendingPointCount(storage: GpsStorageAdapter): number {
-  return loadBuffer(storage).length + loadOutbox(storage).reduce((n, e) => n + e.points.length, 0);
+  return (
+    loadBuffer(storage).length +
+    loadOutbox(storage).reduce((n, e) => (e.state === 'acked' ? n : n + e.points.length), 0)
+  );
 }
 
 export function loadTrackingState(storage: GpsStorageAdapter): TrackingState | null {
