@@ -44,7 +44,7 @@ CATALOG = [
     ("R1 C–F Dostęp (logowanie)", "błąd (odmowa, brak połączenia, profil)", "e5-10/r1-f/access.js", "Nie udało się potwierdzić logowania", "role=status (nie alert)", "ponowne wysłanie ręcznie; brak przycisku „Spróbuj ponownie”"),
     ("R1 C–F Dostęp (logowanie)", "błąd (sesja wygasła)", "e5-10/r1-f/access.js", "Sesja wygasła. Zaloguj się ponownie", "role=status", "formularz logowania w miejscu"),
     ("R1 C–F Dostęp (link)", "błąd (link nieważny)", "e5-10/r1-f/access.js", "Link jest nieważny lub wygasł", "h1 z fokusem, bez role", "„Poproś o nowy link”"),
-    ("R1 D–F Warunki", "wyłączony (przycisk do czasu zaznaczenia)", "e5-10/r1-f/conditions.js", "Potwierdź warunki", "button disabled, bez powodu w tekście", "zaznaczenie pola akceptacji"),
+    ("R1 D–F Warunki", "wyłączony (przycisk do czasu zaznaczenia)", "e5-10/r1-f/conditions.js", "Potwierdź warunki", "button disabled + powód w tekście i aria-describedby (od DS06-P01)", "zaznaczenie pola akceptacji"),
     ("R1 D–F Warunki", "ładowanie", "e5-10/r1-f/conditions.js", "Sprawdzam potwierdzenie w symulacji", "role=status, wszystkie przyciski disabled", "„Wróć później” w scenariuszu przerwania"),
     ("R1 D–F Warunki", "błąd (zapis niepotwierdzony)", "e5-10/r1-f/conditions.js", "Nie wiadomo jeszcze, czy akceptacja została zapisana", "h1 z fokusem; status role=status", "„Sprawdź status”"),
     ("RIDE / aktywności (przygotowanie)", "błąd (start niepotwierdzony)", "e5-10/ride-flow/ride.js", "Nie udało się potwierdzić rozpoczęcia", "role=status", "„Sprawdź stan”; RIDE poza P0x"),

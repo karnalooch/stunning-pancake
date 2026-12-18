@@ -141,7 +141,7 @@ function athlete() {
     }
   } else if (route==='join') {
     title='Zapis do programu'
-    body=`<section class="card"><h2>${program}</h2>${facts(version)}<p>Wybór dotyczy tylko tego programu. Nie zmienia członkostwa w organizacji.</p><label class="check av-check-label"><input class="av-check av-check--bridge" type="checkbox" id="join-check">Chcę wziąć udział według zasad ${version}</label><div class="group"><button type="button" class="primary" data-action="confirm" disabled>Potwierdź udział</button>${b('details','Nie teraz')}</div></section>`
+    body=`<section class="card"><h2>${program}</h2>${facts(version)}<p>Wybór dotyczy tylko tego programu. Nie zmienia członkostwa w organizacji.</p><label class="check av-check-label"><input class="av-check av-check--bridge" type="checkbox" id="join-check">Chcę wziąć udział według zasad ${version}</label><div class="group"><button type="button" class="primary" data-action="confirm" aria-describedby="join-reason" disabled>Potwierdź udział</button>${b('details','Nie teraz')}</div><p class="av-reason" id="join-reason">Zaznacz zgodę, aby potwierdzić udział.</p></section>`
   } else if (route==='result') {
     title='Mój wynik'
     const result = historical === 'tymczasowy' || historical === 'finalny'
@@ -180,7 +180,10 @@ function render(focus=false, targetSelector='h1') {
 root.onchange=e=> {
   if(e.target.id!=='join-check') return
   const confirm=root.querySelector('[data-action=confirm]')
-  if (confirm) confirm.disabled=!e.target.checked
+  if (confirm) {
+    confirm.disabled=!e.target.checked
+    root.querySelector('#join-reason').textContent=e.target.checked?'':'Zaznacz zgodę, aby potwierdzić udział.'
+  }
 }
 root.onclick=e=>{
   const id=e.target.closest('button[data-action]')?.dataset.action

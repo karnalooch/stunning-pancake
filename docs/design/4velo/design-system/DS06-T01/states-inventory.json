@@ -39,6 +39,8 @@
     "e5-10/r1-f/access.js": 2,
     "e5-10/r1-f/conditions.js": 5,
     "e5-10/r1-f/registration.js": 2,
+    "e5-10/shared/components.css": 1,
+    "e5-10/shared/states.css": 1,
     "e5-10/shared/tokens.css": 1,
     "e5-program-bridge/bridge.js": 2
    },
@@ -62,7 +64,7 @@
     "e5-10/shared/states.css": 1
    },
    "disabled-css": {
-    "e5-10/shared/components.css": 3
+    "e5-10/shared/components.css": 2
    },
    "transition": {
     "e5-10/shared/states.css": 1
@@ -327,31 +329,31 @@
    {
     "kind": "role-status",
     "file": "e5-10/r1-d/conditions.js",
-    "line": 51,
+    "line": 52,
     "context": "=== 'required' ? '[role=status]' : 'h1'"
    },
    {
     "kind": "disabled-js",
     "file": "e5-10/r1-d/conditions.js",
-    "line": 56,
-    "context": "hange',()=> { submit.disabled = !box.checked || pending })"
+    "line": 61,
+    "context": "submit.disabled = !box.checked || pending"
    },
    {
     "kind": "disabled-js",
     "file": "e5-10/r1-d/conditions.js",
-    "line": 66,
+    "line": 74,
     "context": "box.disabled = true"
    },
    {
     "kind": "disabled-js",
     "file": "e5-10/r1-d/conditions.js",
-    "line": 67,
+    "line": 75,
     "context": "n]').forEach(b=> { b.disabled = true })"
    },
    {
     "kind": "role-status",
     "file": "e5-10/r1-d/conditions.js",
-    "line": 68,
+    "line": 76,
     "context": "nel.querySelector('[role=status]')"
    },
    {
@@ -411,37 +413,37 @@
    {
     "kind": "role-status",
     "file": "e5-10/r1-e/conditions.js",
-    "line": 54,
+    "line": 55,
     "context": ".includes(view) ? '[role=status]' : 'h1'"
    },
    {
     "kind": "disabled-js",
     "file": "e5-10/r1-e/conditions.js",
-    "line": 59,
-    "context": "hange',()=> { submit.disabled = !box.checked || pending })"
+    "line": 64,
+    "context": "submit.disabled = !box.checked || pending"
    },
    {
     "kind": "role-status",
     "file": "e5-10/r1-e/conditions.js",
-    "line": 68,
+    "line": 76,
     "context": "nel.querySelector('[role=status]')"
    },
    {
     "kind": "disabled-js",
     "file": "e5-10/r1-e/conditions.js",
-    "line": 75,
+    "line": 83,
     "context": "box.disabled = true"
    },
    {
     "kind": "disabled-js",
     "file": "e5-10/r1-e/conditions.js",
-    "line": 76,
+    "line": 84,
     "context": "n]').forEach(b=> { b.disabled = true })"
    },
    {
     "kind": "role-status",
     "file": "e5-10/r1-e/conditions.js",
-    "line": 77,
+    "line": 85,
     "context": "nel.querySelector('[role=status]')"
    },
    {
@@ -501,37 +503,37 @@
    {
     "kind": "role-status",
     "file": "e5-10/r1-f/conditions.js",
-    "line": 54,
+    "line": 55,
     "context": ".includes(view) ? '[role=status]' : 'h1'"
    },
    {
     "kind": "disabled-js",
     "file": "e5-10/r1-f/conditions.js",
-    "line": 59,
-    "context": "hange',()=> { submit.disabled = !box.checked || pending })"
+    "line": 64,
+    "context": "submit.disabled = !box.checked || pending"
    },
    {
     "kind": "role-status",
     "file": "e5-10/r1-f/conditions.js",
-    "line": 68,
+    "line": 76,
     "context": "nel.querySelector('[role=status]')"
    },
    {
     "kind": "disabled-js",
     "file": "e5-10/r1-f/conditions.js",
-    "line": 75,
+    "line": 83,
     "context": "box.disabled = true"
    },
    {
     "kind": "disabled-js",
     "file": "e5-10/r1-f/conditions.js",
-    "line": 76,
+    "line": 84,
     "context": "n]').forEach(b=> { b.disabled = true })"
    },
    {
     "kind": "role-status",
     "file": "e5-10/r1-f/conditions.js",
-    "line": 77,
+    "line": 85,
     "context": "nel.querySelector('[role=status]')"
    },
    {
@@ -592,18 +594,18 @@
     "kind": "disabled-css",
     "file": "e5-10/shared/components.css",
     "line": 22,
-    "context": "#registration button:disabled{cursor:default;opacity:var(--av-btn-disabled-busy"
+    "context": "#registration button:disabled{color:var(--av-disabled-ink);background:var(--av-"
+   },
+   {
+    "kind": "disabled-js",
+    "file": "e5-10/shared/components.css",
+    "line": 87,
+    "context": "reason text under a disabled button (DS06-P01); spacing in states.css */"
    },
    {
     "kind": "disabled-css",
     "file": "e5-10/shared/components.css",
-    "line": 23,
-    "context": "tions-actions button:disabled{color:var(--av-disabled-ink);background:var(--av-"
-   },
-   {
-    "kind": "disabled-css",
-    "file": "e5-10/shared/components.css",
-    "line": 105,
+    "line": 106,
     "context": "ps]) .athlete button:disabled,:where([data-av~=ops]) .athlete button:disabled:a"
    },
    {
@@ -638,6 +640,12 @@
    },
    {
     "kind": "disabled-js",
+    "file": "e5-10/shared/states.css",
+    "line": 11,
+    "context": "6-P01 · reason for a disabled button (text, so the state is never carried by col"
+   },
+   {
+    "kind": "disabled-js",
     "file": "e5-10/shared/tokens.css",
     "line": 355,
     "context": "/* SEMANTIC · disabled control (R1-D pattern, DS02-P02) */"
@@ -664,18 +672,18 @@
     "kind": "disabled-js",
     "file": "e5-program-bridge/bridge.js",
     "line": 144,
-    "context": "ata-action=\"confirm\" disabled>Potwierdź udział</button>${b('details','Nie teraz'"
+    "context": "ibedby=\"join-reason\" disabled>Potwierdź udział</button>${b('details','Nie teraz'"
    },
    {
     "kind": "disabled-js",
     "file": "e5-program-bridge/bridge.js",
-    "line": 183,
-    "context": "if (confirm) confirm.disabled=!e.target.checked"
+    "line": 184,
+    "context": "confirm.disabled=!e.target.checked"
    },
    {
     "kind": "role-status",
     "file": "e5-program-bridge/bridge.js",
-    "line": 223,
+    "line": 226,
     "context": "oot.querySelector('[role=status] p')"
    }
   ],
@@ -773,7 +781,7 @@
    "state": "wyłączony (przycisk do czasu zaznaczenia)",
    "file": "e5-10/r1-f/conditions.js",
    "fragment": "Potwierdź warunki",
-   "aria_today": "button disabled, bez powodu w tekście",
+   "aria_today": "button disabled + powód w tekście i aria-describedby (od DS06-P01)",
    "recovery_today": "zaznaczenie pola akceptacji"
   },
   {

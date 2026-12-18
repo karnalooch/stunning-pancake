@@ -33,8 +33,10 @@ for k in sorted(rb):
         e["noise_pixels"] = int(((delta > 0) & ~d).sum())
     if changed_px == 0 and "size_before" not in e:
         e["result"] = "IDENTICAL"; identical.append(e); files.append(e); continue
-    ys, xs = np.where(d) if changed_px is not None else ([0], [0])
-    e.update(changed_pixels=changed_px, bbox=[int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1])
+    if changed_px is None: bbox = [0, 0, int(d.shape[1]), int(d.shape[0])]  # page size changed: whole page
+    else:
+        ys, xs = np.where(d); bbox = [int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1]
+    e.update(changed_pixels=changed_px, bbox=bbox)
     if k[0] in expect: e["result"] = "CHANGED"; e["assigned"] = a.decision; changed.append(e)
     else: e["result"] = "UNEXPECTED"; unexpected.append(e)
     files.append(e)

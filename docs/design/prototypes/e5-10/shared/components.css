@@ -18,9 +18,8 @@
 :where([data-av=app]) .list button{overflow:hidden;text-align:left;background:var(--av-card-face);border:var(--av-tile-border);border-radius:var(--av-tile-radius);box-shadow:var(--av-tile-shadow);min-height:clamp(72px,12.5svh,116px);padding:var(--av-space-10px) 43% var(--av-space-10px) 4%;font-size:var(--av-fs-1p08rem)}
 :where([data-av=app]) [data-id=back]:after,:where([data-av=app]) .activity-page button:is([data-action=history],[data-action=choose],[data-action=home]).secondary:after{left:calc(7% - 7.5px);right:auto;background-image:image-set(url(../assets/icons/day/ui-arrow-left.png) 1x,url(../assets/icons/day/ui-arrow-left@2x.png) 2x,url(../assets/icons/day/ui-arrow-left@3x.png) 3x)}
 @media(forced-colors:active){:where([data-av=app]) button{border:1px solid ButtonText}}
-/* BUTTON · disabled. Two patterns, kept as they were (decision P01 pending). Scope ids are an exception: E-03. */
-#registration button:disabled{cursor:default;opacity:var(--av-btn-disabled-busy-opacity)}
-#registration .conditions-actions button:disabled{color:var(--av-disabled-ink);background:var(--av-disabled-face);border-color:var(--av-disabled-edge);box-shadow:none;opacity:1}
+/* BUTTON · disabled. ONE look, the flat stone (DS03-D01, implemented by DS06-P01): same face, ink and edge in the registration screens (id scope: exception E-03) and in the program bridge (rule below, profile ops). The reason (or the sending info) is text next to the button: .av-reason in states.css, the status line. */
+#registration button:disabled{color:var(--av-disabled-ink);background:var(--av-disabled-face);border-color:var(--av-disabled-edge);box-shadow:none;filter:none;opacity:1;cursor:default}
 
 /* BUTTON · text link (R1-C access link) */
 :where([data-av=app]) .access-link{text-decoration:underline;text-underline-offset:.2em}
@@ -85,6 +84,8 @@
 :where([data-av=app]) .notice{border-left:3px solid var(--av-label);background:var(--av-bg-top)}
 .ride-status{padding:var(--av-space-p6rem);border-left:3px solid var(--av-label);background:var(--av-bg-top)}
 .ride-confirm{padding:var(--av-space-p7rem);border:1px solid currentColor;border-radius:var(--av-radius-field)}
+/* reason text under a disabled button (DS06-P01); spacing in states.css */
+.av-reason{font-size:var(--av-fs-p94rem);color:var(--av-ink)}
 
 /* ============ profile ops (data-av="ops" on the program bridge, "ops host" on OPERATIONS): BUTTON, SELECT, CARD, NOTICE, CHIP ============ */
 :where([data-av~=ops]) button{color:var(--av-graphite-262018);background:var(--av-ivory-fff9ee);border:1px solid var(--av-brown-92714d);min-height:48px;font:bold var(--av-fs-p96rem)/var(--av-lh-1p15) var(--av-font-ui);border-radius:var(--av-btn-radius-compact);padding:var(--av-space-p62rem) var(--av-space-1rem);cursor:pointer;max-width:100%;overflow-wrap:anywhere}

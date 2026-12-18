@@ -7,3 +7,6 @@
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* DS06-P01 · reason for a disabled button (text, so the state is never carried by colour alone; type look is in components.css). The slot keeps its height when the reason disappears (no layout shift). */
+.av-reason{margin:var(--av-space-p5rem) 0 0;min-height:1.4em}

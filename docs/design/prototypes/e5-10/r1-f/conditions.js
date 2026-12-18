@@ -48,6 +48,7 @@ function mountConditions(panel) {
       </section>
       <p class="registration-status" role="status" aria-atomic="true" tabindex="-1">${['required','recovery'].includes(view) ? notice : ''}</p>
       ${fields}
+      ${view === 'required' ? '<p class="av-reason" id="accept-reason">Zaznacz akceptację, aby potwierdzić.</p>' : ''}
       <div class="conditions-actions">${actions[view]}</div>`
     if (focus) {
       window.scrollTo(0,0)
@@ -56,7 +57,14 @@ function mountConditions(panel) {
     }
     const box = panel.querySelector('#accept-conditions')
     const submit = panel.querySelector('[data-action=accept]')
-    if (box) box.addEventListener('change',()=> { submit.disabled = !box.checked || pending })
+    if (box) {
+      const reason = panel.querySelector('#accept-reason')
+      submit.setAttribute('aria-describedby', 'accept-reason')
+      box.addEventListener('change',()=> {
+        submit.disabled = !box.checked || pending
+        reason.textContent = box.checked ? '' : 'Zaznacz akceptację, aby potwierdzić.'
+      })
+    }
     panel.onclick = async event => {
       const button = event.target.closest('button[data-action]')
       if (!button || pending) return
