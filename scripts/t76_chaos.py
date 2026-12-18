@@ -446,6 +446,7 @@ def restart_service(service: str) -> None:
         raise T76Error(f"Unsupported fault service: {service}")
     if not HOME_ENV.is_file():
         raise T76Error("Missing .env.home; initialize the home lab first")
+    home_lab.guard_legacy_database()
     run_visible(home_lab.compose_command("restart", service))
     run_visible(home_lab.compose_command("up", "-d", "--wait"))
     check_home_lab()

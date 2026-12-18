@@ -144,7 +144,11 @@ docker tag 4velo-admin registry.example.com/4velo-admin:v0.2.1
 # Push
 docker push registry.example.com/4velo-backend:v0.2.1
 docker push registry.example.com/4velo-admin:v0.2.1
-```### Verification after update```bash
+```
+
+> **Existing database warning (#448).** `docker-compose.yml` now requires `DB_PGDATA_MIGRATED` and refuses every Compose command without it, because the Postgres volume layout changed: a database created by an older checkout lives only in the old `4velo_db` container and a plain `docker compose up -d`/`down` would replace it with an empty one. **Do not set the variable to get past the error** until you have migrated: [HOME_LAB.md, "Migrating a pre-fix database"](operations/HOME_LAB.md#migrating-a-pre-fix-database). Fresh installs get `DB_PGDATA_MIGRATED=1` from `.env.example`.
+
+### Verification after update```bash
 # Uruchom kontenery
 docker compose up -d
 
@@ -259,6 +263,7 @@ pip install -r requirements.txt
 # Cofnij do poprzedniej wersji
 npm install react@18.2.0
 ```### Docker```bash
+# UWAGA: najpierw przeczytaj ostrzeżenie o DB_PGDATA_MIGRATED powyżej; down/up na starej bazie ją kasuje.
 # Użyj poprzedniego obrazu
 docker compose down
 docker tag registry.example.com/4velo-backend:v0.2.0 4velo-backend:latest

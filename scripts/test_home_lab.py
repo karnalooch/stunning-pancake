@@ -4,11 +4,18 @@ import os
 import tempfile
 import time
 import unittest
+from contextlib import ExitStack
 from pathlib import Path
 from unittest.mock import patch
 
 import home_lab
 from backup_crypto import decode_key
+
+
+def subprocess_completed(returncode, stdout="", stderr=""):
+    import subprocess
+
+    return subprocess.CompletedProcess([], returncode, stdout=stdout, stderr=stderr)
 
 
 class HomeLabTests(unittest.TestCase):
@@ -26,6 +33,135 @@ class HomeLabTests(unittest.TestCase):
         self.assertEqual(
             command[-6:], ["--profile", "routing", "--profile", "simulation", "config", "--quiet"]
         )
+
+    def _inspect(self, returncode, stdout="", stderr=""):
+        return subprocess_completed(returncode, stdout, stderr)
+
+    def _unacknowledged(self):
+        # No DB_PGDATA_MIGRATED in the process environment or in .env.home.
+        stack = ExitStack()
+        stack.enter_context(patch.dict(os.environ, {}, clear=False))
+        os.environ.pop("DB_PGDATA_MIGRATED", None)
+        stack.enter_context(patch.object(home_lab, "home_env_value", return_value=""))
+        return stack
+
+    LEGACY = {"Image": "sha256:img", "Mounts": [{"Destination": "/var/lib/postgresql/data"}]}
+    MIGRATED = {"Image": "sha256:img", "Mounts": [{"Destination": "/home/postgres/pgdata/data"}]}
+    NO_SUCH = {"stderr": "Error: No such object: 4velo_db", "rc": 1}
+
+    def _docker(self, container=None, volume="absent", probe=0, inspect_error=None):
+        """Fake `subprocess.run`: container = dict | None; volume absent|present|error."""
+
+        def fake(command, **_kwargs):
+            if command[:2] == ["docker", "inspect"]:
+                if inspect_error:
+                    return subprocess_completed(1, "", inspect_error)
+                if container is None:
+                    return subprocess_completed(1, "", self.NO_SUCH["stderr"])
+                return subprocess_completed(0, json.dumps(container))
+            if command[:3] == ["docker", "volume", "inspect"]:
+                if volume == "absent":
+                    return subprocess_completed(1, "", "Error: No such volume: x")
+                if volume == "error":
+                    return subprocess_completed(1, "", "permission denied")
+                return subprocess_completed(0, "[]")
+            if command[:2] == ["docker", "run"]:
+                return subprocess_completed(probe, "", "")
+            raise AssertionError(command)
+
+        return patch.object(home_lab.subprocess, "run", side_effect=fake)
+
+    def _env(self, acknowledged):
+        stack = ExitStack()
+        stack.enter_context(patch.dict(os.environ, {}, clear=False))
+        os.environ.pop("DB_PGDATA_MIGRATED", None)
+        stack.enter_context(
+            patch.object(home_lab, "home_env_value", return_value="1" if acknowledged else "")
+        )
+        return stack
+
+    def _guard(self, acknowledged, **docker):
+        with self._env(acknowledged), self._docker(**docker):
+            return home_lab.guard_legacy_database()
+
+    def test_variable_alone_never_lets_a_legacy_container_through(self):
+        # A fresh .env.home always contains DB_PGDATA_MIGRATED=1: no volume => refuse.
+        with self.assertRaises(SystemExit) as raised:
+            self._guard(True, container=self.LEGACY, volume="absent")
+        self.assertIn("EMPTY database", str(raised.exception))
+
+    def test_legacy_container_with_empty_or_foreign_volume_is_refused(self):
+        with self.assertRaises(SystemExit):
+            self._guard(True, container=self.LEGACY, volume="present", probe=1)
+
+    def test_legacy_container_with_unverifiable_volume_is_refused(self):
+        with self.assertRaises(SystemExit):
+            self._guard(True, container=self.LEGACY, volume="error")
+        with self.assertRaises(SystemExit):
+            self._guard(True, container=self.LEGACY, volume="present", probe=125)
+
+    def test_legacy_container_without_variable_is_refused_even_with_populated_volume(self):
+        with self.assertRaises(SystemExit):
+            self._guard(False, container=self.LEGACY, volume="present", probe=0)
+
+    def test_step_five_passes_after_a_real_migration(self):
+        self._guard(True, container=self.LEGACY, volume="present", probe=0)
+
+    def test_fresh_install_without_container_passes_when_acknowledged(self):
+        self._guard(True, container=None)
+        with self.assertRaises(SystemExit) as raised:
+            self._guard(False, container=None)
+        self.assertIn("DB_PGDATA_MIGRATED=1", str(raised.exception))
+
+    def test_migrated_container_passes(self):
+        self._guard(True, container=self.MIGRATED)
+
+    def test_container_inspection_distinguishes_missing_container_from_docker_error(self):
+        with self._docker(container=None):
+            self.assertFalse(home_lab.legacy_database_container())
+        with self._docker(container=self.MIGRATED):
+            self.assertFalse(home_lab.legacy_database_container())
+        with self._docker(container=self.LEGACY):
+            self.assertTrue(home_lab.legacy_database_container())
+        with self._docker(inspect_error="Cannot connect to the Docker daemon"):
+            with self.assertRaises(SystemExit) as raised:
+                home_lab.legacy_database_container()
+        self.assertIn("Cannot determine", str(raised.exception))
+        with patch.object(
+            home_lab.subprocess, "run", return_value=subprocess_completed(0, "not json")
+        ):
+            self.assertTrue(home_lab.legacy_database_container())  # fail closed
+
+    def test_migrate_action_runs_the_guard_before_touching_compose(self):
+        order = []
+        with (
+            patch.object(home_lab, "require_environment"),
+            patch.object(home_lab, "guard_legacy_database", side_effect=lambda: order.append("g")),
+            patch.object(home_lab, "apply_migrations", side_effect=lambda: order.append("m")),
+            patch.object(
+                home_lab, "parse_args", return_value=home_lab.argparse.Namespace(action="migrate")
+            ),
+        ):
+            home_lab.main()
+        self.assertEqual(order, ["g", "m"])
+
+    def test_compose_requires_migration_ack_and_templates_provide_it(self):
+        base = home_lab.BASE_COMPOSE_FILE.read_text(encoding="utf-8")
+        self.assertIn("${DB_PGDATA_MIGRATED:?", base)
+        self.assertIn("HOME_LAB.md", base.split("${DB_PGDATA_MIGRATED:?", 1)[1].split("}", 1)[0])
+        for template in (home_lab.ENV_TEMPLATE, home_lab.ROOT / ".env.example"):
+            self.assertRegex(template.read_text(encoding="utf-8"), r"(?m)^DB_PGDATA_MIGRATED=1$")
+        rendered = home_lab.render_environment(home_lab.ENV_TEMPLATE.read_text(encoding="utf-8"))
+        self.assertRegex(rendered, r"(?m)^DB_PGDATA_MIGRATED=1$")
+
+    def test_compose_mounts_volume_exactly_at_image_pgdata_with_pinned_digest(self):
+        base = home_lab.BASE_COMPOSE_FILE.read_text(encoding="utf-8")
+        self.assertIn(f"pgdata_ha:{home_lab.DB_DATA_PATH}", base)
+        self.assertNotIn("/var/lib/postgresql/data", base)
+        for path in (home_lab.BASE_COMPOSE_FILE, home_lab.HOME_COMPOSE_FILE):
+            for line in path.read_text(encoding="utf-8").splitlines():
+                if "timescale/timescaledb-ha" in line and "image:" in line:
+                    self.assertRegex(line, r":pg15-[\w.-]+@sha256:[0-9a-f]{64}$")
 
     def test_render_environment_replaces_all_secret_placeholders(self):
         rendered = home_lab.render_environment(home_lab.ENV_TEMPLATE.read_text())
@@ -245,6 +381,7 @@ class HomeLabTests(unittest.TestCase):
         failure = home_lab.subprocess.CalledProcessError(1, ["docker", "compose", "up"])
         with (
             patch.object(home_lab, "require_environment"),
+            patch.object(home_lab, "guard_legacy_database"),
             patch.object(home_lab, "checked_out_commit", return_value="e" * 40),
             patch.object(home_lab, "validate_pilot_configuration", return_value={}),
             patch.object(home_lab, "run", side_effect=[None, None, None, None, failure]),
@@ -287,6 +424,7 @@ class HomeLabTests(unittest.TestCase):
             }
             with (
                 patch.object(home_lab, "require_environment"),
+                patch.object(home_lab, "guard_legacy_database"),
                 patch.object(home_lab, "checked_out_commit", return_value="d" * 40),
                 patch.object(
                     home_lab,
