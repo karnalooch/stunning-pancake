@@ -1,0 +1,200 @@
+name: Driving APK (Adam test only)
+run-name: Driving APK (Adam test only) ${{ github.sha }}
+
+# Manual-only release APK for a test ride against a private HTTPS backend.
+#  - Never runs on push / pull_request / schedule (Gumball CI Cost Governor).
+#  - Endpoints are run-time inputs or repository secrets; they are NOT in the repo.
+#    Secrets are masked in logs; inputs are shown in the run page, so prefer secrets.
+#    Either way the host name is embedded in the APK and the artifact of a public
+#    repository can be downloaded by any signed-in GitHub user.
+#  - Signed with the public Expo template DEBUG key: test builds only, same key on every
+#    build (in-place update keeps unsent rides). Never publish or distribute this APK.
+#  - Existing variants (pilot-local, preview, production via EAS) are untouched.
+
+on:
+  workflow_dispatch:
+    inputs:
+      api_url:
+        description: "Backend origin, e.g. https://host.tailnet.ts.net (empty = secret DRIVING_APK_API_URL). Visible in the run page - prefer the secret."
+        required: false
+        type: string
+        default: ""
+      telemetry_url:
+        description: "Telemetry origin, e.g. https://host.tailnet.ts.net:8443 (empty = secret DRIVING_APK_TELEMETRY_URL). Visible in the run page - prefer the secret."
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: driving-apk-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  driving-apk:
+    name: Release APK (test key, exact SHA)
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      NODE_ENV: production
+      # `production` activates the release guards in mobile/app.config.js (https +
+      # non-local endpoints, no E2E/VISION_FIXTURES) and keeps Android cleartext off
+      # (the cleartext plugin is registered only for the pilot-local profile).
+      EAS_BUILD_PROFILE: production
+      # Only effect in app.config.js: disables Expo OTA, so the APK runs exactly its
+      # embedded bundle for this SHA.
+      MOBILE_RUNTIME_ACCEPTANCE: "true"
+      EXPO_PUBLIC_TELEMETRY_WS_INGEST: "false"
+      EXPO_PUBLIC_ENABLE_FIREBASE: "false"
+      EXPO_PUBLIC_VISION_FIXTURES: "false"
+      SOURCE_SHA: ${{ github.sha }}
+
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Assert exact source checkout
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+
+      - name: Validate endpoints before any build (https, DNS name, non-local; masked)
+        env:
+          INPUT_API_URL: ${{ inputs.api_url }}
+          INPUT_TELEMETRY_URL: ${{ inputs.telemetry_url }}
+          SECRET_API_URL: ${{ secrets.DRIVING_APK_API_URL }}
+          SECRET_TELEMETRY_URL: ${{ secrets.DRIVING_APK_TELEMETRY_URL }}
+        run: python scripts/driving_apk_inputs.py
+
+      - name: Driving APK validator contract tests
+        working-directory: scripts
+        run: python -m unittest test_driving_apk_inputs.py test_driving_apk_verify.py -v
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24.21.0
+
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Activate canonical pnpm
+        run: |
+          corepack enable
+          corepack prepare pnpm@12.4.2 --activate
+
+      - name: Frozen workspace install
+        run: pnpm install --frozen-lockfile
+
+      - name: Resolve and verify Expo config (no login bypass, no fixtures, OTA off)
+        working-directory: mobile
+        run: |
+          set -euo pipefail
+          pnpm exec expo config --type public --json > "$RUNNER_TEMP/driving-expo-public.json"
+          python ../scripts/driving_apk_verify.py expo "$RUNNER_TEMP/driving-expo-public.json"
+
+      - name: Clean Android prebuild
+        working-directory: mobile
+        run: pnpm exec expo prebuild --clean --platform android --no-install
+
+      - name: Validate generated Android provenance
+        run: |
+          python scripts/validate_mobile_native_provenance.py \
+            --expo-config "$RUNNER_TEMP/driving-expo-public.json" \
+            --version-file version.json \
+            --android-dir mobile/android \
+            --git-sha "$(git rev-parse HEAD)"
+
+      - name: Verify generated project (cleartext off, stable signing key)
+        run: |
+          set -euo pipefail
+          python scripts/driving_apk_verify.py manifest \
+            mobile/android/app/src/main/AndroidManifest.xml \
+            mobile/android/app/build.gradle
+          FP="$(keytool -list -v -keystore mobile/android/app/debug.keystore -storepass android -alias androiddebugkey | sed -n 's/^ *SHA256: *//p')"
+          python scripts/driving_apk_verify.py signer "$FP"
+
+      - name: Harden Gradle release memory
+        working-directory: mobile/android
+        run: |
+          sed -i 's/-Xmx2048m/-Xmx4096m/' gradle.properties
+          sed -i 's/-XX:MaxMetaspaceSize=512m/-XX:MaxMetaspaceSize=1g/' gradle.properties
+          grep -F -- "-Xmx4096m" gradle.properties
+
+      - name: Compile Android release APK
+        working-directory: mobile/android
+        run: ./gradlew assembleRelease --no-daemon --stacktrace --max-workers=2
+
+      - name: Verify APK (signer, cleartext) and package exact-SHA artifact
+        run: |
+          set -euo pipefail
+          APK="mobile/android/app/build/outputs/apk/release/app-release.apk"
+          test -f "$APK"
+          BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+
+          CERT="$("$BT/apksigner" verify --print-certs "$APK" | sed -n 's/^Signer #1 certificate SHA-256 digest: *//p')"
+          python scripts/driving_apk_verify.py signer "$CERT"
+
+          "$BT/aapt2" dump xmltree --file AndroidManifest.xml "$APK" > "$RUNNER_TEMP/apk-manifest.txt"
+          if grep -i "usesCleartextTraffic" "$RUNNER_TEMP/apk-manifest.txt" | grep -viE "=false|0x0\b"; then
+            echo "::error::APK manifest enables cleartext traffic" >&2
+            exit 1
+          fi
+          grep -q 'package="com.sport.athlete"' "$RUNNER_TEMP/apk-manifest.txt"
+
+          SHORT="${SOURCE_SHA:0:12}"
+          OUT="artifacts/driving-apk"
+          NAME="4velo-ADAM-TEST-ONLY-${SHORT}.apk"
+          mkdir -p "$OUT"
+          cp "$APK" "$OUT/$NAME"
+          (cd "$OUT" && sha256sum "$NAME" > SHA256SUMS && cat SHA256SUMS)
+          APK_SHA256="$(sha256sum "$OUT/$NAME" | awk '{print $1}')"
+          VERSION="$(python -c "import json;print(json.load(open('version.json'))['version'])")"
+          export SOURCE_SHA APK_SHA256 VERSION CERT NAME
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+
+          manifest = {
+              "purpose": "ADAM TEST ONLY - signed with the public Expo template debug key; do not distribute",
+              "sourceSha": os.environ["SOURCE_SHA"],
+              "workflowRunId": os.environ["GITHUB_RUN_ID"],
+              "file": os.environ["NAME"],
+              "apkSha256": os.environ["APK_SHA256"],
+              "signerCertSha256": os.environ["CERT"],
+              "packageId": "com.sport.athlete",
+              "versionName": os.environ["VERSION"],
+              "profile": "release, EAS_BUILD_PROFILE=production guards",
+              "telemetryWsIngest": False,
+              "firebase": False,
+              "visionFixtures": False,
+              "e2eBypass": False,
+              "cleartext": False,
+              "otaUpdates": False,
+              "endpointsInManifest": "intentionally omitted",
+          }
+          Path("artifacts/driving-apk/manifest.json").write_text(
+              json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
+          )
+          PY
+          {
+            echo "### Driving APK (ADAM TEST ONLY)"
+            echo ""
+            echo "- source SHA: \`$SOURCE_SHA\`"
+            echo "- file: \`$NAME\`"
+            echo "- SHA-256: \`$APK_SHA256\`"
+            echo "- signer cert SHA-256 (stable test key): \`$CERT\`"
+            echo "- artifact retention: 3 days; endpoints are not printed"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload exact-SHA artifact (3 days)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: 4velo-ADAM-TEST-ONLY-${{ github.sha }}
+          path: artifacts/driving-apk
+          if-no-files-found: error
+          retention-days: 3
