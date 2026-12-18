@@ -164,13 +164,12 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
       // Delivery is allowed only for the signed-in account; data recorded under
       // another account waits on the device for its owner.
       setActiveGpsOwner(uid);
-      const { sameAccount, sameRide } = captureView();
+      const { sameAccount } = captureView();
       wireGpsStatsCallback(uid);
       const restoredState = await restoreRideSessionIfNeeded(uid);
       // The account changed while the ride was being restored: not this view's any more.
       if (!sameAccount()) return;
-      // Stopped meanwhile (the ride was already on the screen, signed in offline).
-      const restored = sameRide() && applyRestoredRideState(restoredState);
+      const restored = applyRestoredRideState(restoredState);
       if (uid != null) {
         // Delivery of what is pending runs in the background: the ride screen
         // (pause/STOP) must not wait for the network. Its result is applied

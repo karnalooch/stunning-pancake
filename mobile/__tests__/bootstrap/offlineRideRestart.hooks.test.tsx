@@ -40,7 +40,17 @@ jest.mock('expo-secure-store', () => {
 });
 jest.mock('expo-location', () => require('../services/support/gpsWorld').factories.location());
 jest.mock('expo-task-manager', () => require('../services/support/gpsWorld').factories.taskManager());
-jest.mock('../../src/services/gpsEncryptedStorage', () => require('../services/support/gpsWorld').factories.encryptedStorage());
+jest.mock('../../src/services/gpsEncryptedStorage', () => {
+  const store = require('../services/support/gpsWorld').factories.encryptedStorage();
+  return {
+    ...store,
+    initializeGpsStorage: async () => {
+      const { storeGate } = (globalThis as unknown as { __phone461: Phone }).__phone461;
+      if (storeGate) await storeGate;
+      return store.getGpsStorage();
+    },
+  };
+});
 jest.mock('../../src/services/FirebaseService', () => ({
   firebaseCapture: (e: unknown, code: string) =>
     (globalThis as unknown as { __phone461: Phone }).__phone461.logged.push(
@@ -94,6 +104,8 @@ type Phone = {
   connected: boolean;
   /** Reading this key waits. */
   readGate: { key: string; wait: Promise<void> } | null;
+  /** Opening the encrypted GPS store waits. */
+  storeGate: Promise<void> | null;
   oauth: { access: string; refresh: string } | null;
   logged: string[];
 };
@@ -118,6 +130,7 @@ const fresh = () => ({
   profileFailure: null as Failure | null,
   /** Awaited by profile requests before they are answered. */
   profileGate: null as Promise<void> | null,
+  loginGate: null as Promise<void> | null,
   requests: [] as { method: string; path: string; user: number | null }[],
   nextRide: 501,
   owners: new Map<number, number>(),
@@ -143,7 +156,9 @@ async function answer(path: string, token: string, body: any): Promise<Failure> 
     return { status: 200, data: issue(Number(body.refresh.split(':')[1])) };
   }
   if (path.includes('/auth/token/')) {
-    return USERS[body.username] ? { status: 200, data: issue(USERS[body.username]) } : REFUSED;
+    if (server.loginGate) await server.loginGate;
+    const user = USERS[body.username];
+    return user ? { status: 200, data: issue(user) } : REFUSED;
   }
   if (path.includes('telemetry.test')) {
     const ride = Number(token.split(':')[1]);
@@ -382,7 +397,8 @@ beforeEach(async () => {
   resetWorld();
   server = fresh();
   (globalThis as unknown as { __phone461: Phone }).__phone461 = {
-    keystore: new Map(), netListeners: new Set(), connected: true, readGate: null, oauth: null, logged: [],
+    keystore: new Map(), netListeners: new Set(), connected: true, readGate: null, storeGate: null, oauth: null,
+    logged: [],
   };
   await launch();
 });
@@ -489,9 +505,9 @@ describe('2. STOP without coverage', () => {
     expect(env.ride.rideFinishState?.kind).toBe('pending-finalization');
     expect(tracking()).toMatchObject({ isTracking: false, isPaused: false });
     expect(queued()).toEqual([expect.objectContaining({ activity_id: ride, owner_user_id: 1 })]);
-    expect(queued()[0].distance_m).toBeGreaterThan(0);
+    expect(queued()[0]!.distance_m).toBeGreaterThan(0);
     expect(server.requests.length).toBe(before);
-    const stop = queued()[0];
+    const stop = queued()[0]!;
     await record(3);
 
     await restart(); // the stopped ride does not come back
@@ -537,7 +553,7 @@ describe('3. coverage comes back', () => {
     offline();
     await restart();
     await press(() => env.ride.handleStopRide());
-    const { end_time } = queued()[0];
+    const { end_time } = queued()[0]!;
     await coverage();
     await pass(6_000);
     expect(deliveredSeqs(ride)).toEqual(upTo(5));
@@ -597,6 +613,17 @@ describe('3. coverage comes back', () => {
     expect(env.auth.auth.user.get()?.username).toBe('u1');
     expect(server.validRefresh.has(phone().keystore.get(REFRESH)!)).toBe(true);
     expect(phone().keystore.get(ACCOUNT)).toBe('1');
+  });
+
+  test('tokens renewed during the ride still open it at the next restart', async () => {
+    await aRides();
+    const before = phone().keystore.get(REFRESH);
+    server.validAccess.clear();
+    await press(() => env.gps.runManualGpsRecovery());
+    expect(phone().keystore.get(REFRESH)).not.toBe(before);
+    offline();
+    await restart();
+    expect([signedIn(), env.ride.isRecording]).toEqual([true, true]);
   });
 
   test('a server outage the phone gets no event about ends by itself', async () => {
@@ -696,6 +723,22 @@ describe('4. the server refuses', () => {
     expect([loading(), signedIn(), env.ride.isRecording]).toEqual([false, false, false]);
     expect(phone().keystore.has(REFRESH)).toBe(true);
   });
+
+  test('403 after coverage comes back: login screen, tokens stay, no more questions', async () => {
+    const ride = await aRides();
+    offline();
+    await restart();
+    expect(env.ride.isRecording).toBe(true);
+    server.profileFailure = { status: 403, data: {} };
+    await coverage();
+    await pass(6_000);
+    expect([signedIn(), shownUser(), env.ride.isRecording]).toEqual([false, null, false]);
+    expect(phone().keystore.has(REFRESH)).toBe(true);
+    expect(tracking()).toMatchObject({ activityId: ride, isTracking: true });
+    const asked = server.requests.length;
+    await pass(300_000);
+    expect(server.requests.length).toBe(asked);
+  });
 });
 
 describe('5. somebody else', () => {
@@ -761,6 +804,15 @@ describe('5. somebody else', () => {
     expect([signedIn(), shownUser(), env.ride.isRecording]).toEqual([true, 2, false]);
     expect(tracking()).toMatchObject({ activityId: ride, userId: 1, isPaused: true });
     expect(requestsTo(`sessions/${ride}`).filter((r) => r.user === 2)).toEqual([]);
+  });
+
+  test('is remembered while the ride of A is being recorded: not shown and not touched', async () => {
+    const ride = await aRides();
+    phone().keystore.set(ACCOUNT, '2');
+    offline();
+    await restart();
+    expect([signedIn(), shownUser(), env.ride.isRecording]).toEqual([false, null, false]);
+    expect(tracking()).toMatchObject({ activityId: ride, userId: 1, isTracking: true });
   });
 
   test('the answer about A arrives after B signed in: the screen and the memory stay B', async () => {
@@ -845,6 +897,37 @@ describe('6. nothing to show', () => {
     expect([signedIn(), shownUser()]).toEqual([true, 2]);
     expect(phone().keystore.get(ACCOUNT)).toBe('2');
   });
+
+  test('while somebody is signing in by hand the stored session is neither opened nor asked about', async () => {
+    await login('a@x.pl');
+    offline();
+    await restart();
+    const stored = gate();
+    const typed = gate();
+    server.profileGate = stored.wait;
+    server.loginGate = typed.wait;
+    await coverage();
+    await pass(5_000); // the stored session of A is being checked
+    let signing!: Promise<void>;
+    await env.act(async () => {
+      env.auth.auth.mode.set('login');
+      env.auth.auth.email.set('b@x.pl');
+      env.auth.auth.password.set('pw');
+      signing = env.auth.handleAuth();
+      await tick(5);
+    });
+    server.profileGate = null;
+    stored.open();
+    await settle();
+    expect([signedIn(), shownUser()]).toEqual([false, null]);
+    const asked = profiles();
+    await pass(120_000);
+    expect(profiles()).toBe(asked);
+    typed.open();
+    await env.act(async () => signing);
+    await settle();
+    expect([signedIn(), shownUser()]).toEqual([true, 2]);
+  });
 });
 
 describe('7. the account changes while the offline start is waiting', () => {
@@ -866,6 +949,47 @@ describe('7. the account changes while the offline start is waiting', () => {
     await settle();
     expect([loading(), signedIn(), shownUser(), env.ride.isRecording]).toEqual([false, true, 2, false]);
     expect(env.shown).not.toContain(true);
+  });
+
+  /** B signs in by link while `hold` keeps the offline start of A waiting. */
+  async function linkDuring(g: ReturnType<typeof gate>, release: () => void) {
+    server.down = null;
+    phone().oauth = issue(2);
+    await env.act(async () => {
+      env.openUrl();
+      await tick();
+      release();
+      g.open();
+      await tick();
+    });
+    await settle();
+    expect([signedIn(), shownUser(), env.gps.getActiveGpsOwner()]).toEqual([true, 2, 2]);
+    expect([loading(), env.ride.isRecording, env.auth.auth.isOfflineRide.get()]).toEqual([false, false, false]);
+    expect(tracking()).toMatchObject({ userId: 1, isPaused: true });
+  }
+
+  test('signed in by link while the ride is being looked up', async () => {
+    await aRides();
+    offline();
+    const account = gate();
+    phone().readGate = { key: ACCOUNT, wait: account.wait };
+    await restart();
+    const g = gate();
+    phone().storeGate = g.wait;
+    phone().readGate = null;
+    account.open();
+    await settle(); // the lookup now waits for the store
+    await linkDuring(g, () => (phone().storeGate = null));
+  });
+
+  test('signed in by link while the ride is being restored', async () => {
+    await aRides();
+    offline();
+    const g = gate();
+    world().hasStartedGate = g.wait;
+    await restart();
+    expect(env.gps.getActiveGpsOwner()).toBe(1);
+    await linkDuring(g, () => (world().hasStartedGate = null));
   });
 
   test('signed out while the ride is being restored: it is paused and not shown', async () => {
