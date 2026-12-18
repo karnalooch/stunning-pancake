@@ -113,6 +113,11 @@ services:
     # The backend issues the activity-scoped telemetry JWT, so it MUST use
     # the same signing key as the telemetry verifier in this isolated pilot.
     environment:
+      # Never defaults to "*": an empty/missing value stops Compose before anything starts.
+      # Must list the exact Tailscale Serve host plus loopback/service names (HOME_LAB.md).
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:?err_ALLOWED_HOSTS_not_set_see_HOME_LAB_md}
+      # Plain-HTTP loopback health probes stay reachable with DEBUG=0 (SECURE_SSL_REDIRECT).
+      SECURE_REDIRECT_EXEMPT_HEALTH: "1"
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?err_ADMIN_PASSWORD_not_set}
       TELEMETRY_INGEST_JWT_SECRET: ${TELEMETRY_INGEST_JWT_SECRET:?err_TELEMETRY_INGEST_JWT_SECRET_not_set}
       DATABASE_URL: postgres://${APP_DB_USER:-4velo_runtime}:${DB_PASSWORD:?err_DB_PASSWORD_not_set}@db:5432/${POSTGRES_DB:?err_POSTGRES_DB_not_set}

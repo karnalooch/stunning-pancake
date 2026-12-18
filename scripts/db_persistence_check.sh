@@ -8,7 +8,8 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 export POSTGRES_DB=persistdb POSTGRES_USER=persistuser DB_PASSWORD=ci-not-a-secret \
-  SECRET_KEY=ci-not-a-secret TELEMETRY_INGEST_JWT_SECRET=ci-not-a-secret ADMIN_PASSWORD=ci-not-a-secret
+  SECRET_KEY=ci-not-a-secret TELEMETRY_INGEST_JWT_SECRET=ci-not-a-secret ADMIN_PASSWORD=ci-not-a-secret \
+  ALLOWED_HOSTS=localhost,127.0.0.1,backend
 unset DB_PGDATA_MIGRATED
 P=dbp
 FAILED=0
@@ -65,6 +66,9 @@ verdict() { # name got expected
 echo "=========== layout ==========="
 fresh
 dc config -q || { echo "compose config invalid"; exit 1; }
+if env -u ALLOWED_HOSTS DB_PGDATA_MIGRATED=1 docker compose -p "$P" -f docker-compose.yml "${OVERLAY[@]}" config -q 2>/dev/null; then
+  fail "home compose must refuse an empty/missing ALLOWED_HOSTS"
+else echo "home compose refuses missing ALLOWED_HOSTS (expected)"; fi
 dc up -d db && ready dc || exit 1
 PGDATA_ENV=$(dc exec -T db printenv PGDATA)
 DATA_DIR=$(sql dc 'SHOW data_directory')

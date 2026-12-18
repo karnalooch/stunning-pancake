@@ -1,6 +1,7 @@
 import io
 import json
 import os
+import re
 import tempfile
 import time
 import unittest
@@ -131,6 +132,310 @@ class HomeLabTests(unittest.TestCase):
             home_lab.subprocess, "run", return_value=subprocess_completed(0, "not json")
         ):
             self.assertTrue(home_lab.legacy_database_container())  # fail closed
+
+    def test_missing_docker_socket_is_not_treated_as_missing_container(self):
+        socket_error = (
+            "Cannot connect to the Docker daemon at unix:///var/run/docker.sock: "
+            "connect: no such file or directory"
+        )
+        with self._docker(inspect_error=socket_error):
+            with self.assertRaises(SystemExit) as raised:
+                home_lab.database_container_state()
+        self.assertIn("Cannot determine", str(raised.exception))
+        self.assertFalse(home_lab.is_docker_not_found(socket_error, ("object", "container")))
+        self.assertFalse(home_lab.is_docker_not_found(socket_error, ("volume",)))
+        for message, kinds in (
+            ("Error: No such object: 4velo_db", ("object", "container")),
+            ("Error response from daemon: No such container: x", ("object", "container")),
+            ("Error response from daemon: get x: no such volume: x", ("volume",)),
+        ):
+            self.assertTrue(home_lab.is_docker_not_found(message, kinds), message)
+        # A volume probe that dies on a daemon error must refuse, not report "absent".
+        with self._env(True), self._docker(container=self.LEGACY, volume="error"):
+            with self.assertRaises(SystemExit):
+                home_lab.guard_legacy_database()
+
+    # --- Tailscale Serve hardening (all host names below are fictional) -------------------
+    NODE = "rider-lab.example.test"
+
+    def _good_serve_config(self):
+        web = {}
+        for hostport, handlers in home_lab.serve_expected(self.NODE).items():
+            web[hostport] = {"Handlers": {path: {"Proxy": proxy} for path, proxy in handlers.items()}}
+        return {
+            "TCP": {"443": {"HTTPS": True}, "8443": {"HTTPS": True}},
+            "Web": web,
+            "AllowFunnel": {f"{self.NODE}:443": False},
+        }
+
+    def test_serve_allowlist_publishes_only_app_paths_on_443_and_8443(self):
+        self.assertEqual(home_lab.SERVE_PORTS, (443, 8443))
+        published = {p for _t, paths in home_lab.SERVE_ROUTES.values() for p in paths}
+        for forbidden in ("/admin/", "/api/docs/", "/api/schema/", "/api/telemetry/docs", "/"):
+            self.assertFalse(
+                any(forbidden == p or (p.endswith("/") and forbidden.startswith(p)) for p in published),
+                forbidden,
+            )
+        self.assertIn("/api/auth/token/", published)  # login + refresh
+        self.assertIn("/api/activities/sessions/", published)  # route, finalize, telemetry token
+        self.assertIn("/api/telemetry/ingest/batch", published)
+        for target, _paths in home_lab.SERVE_ROUTES.values():
+            self.assertTrue(target.startswith("http://127.0.0.1:"))
+
+    def test_serve_commands_are_https_only_never_funnel_and_proxy_to_loopback(self):
+        commands = home_lab.serve_on_commands(["tailscale"])
+        self.assertTrue(commands)
+        for command in commands:
+            self.assertEqual(command[:3], ["tailscale", "serve", "--bg"])
+            self.assertIn(command[3], ("--https=443", "--https=8443"))
+            self.assertTrue(command[4].startswith("--set-path=/"))
+            self.assertTrue(command[5].startswith("http://127.0.0.1:"))
+            self.assertTrue(command[5].endswith(command[4].removeprefix("--set-path=")))
+            self.assertNotIn("funnel", " ".join(command).lower())
+        self.assertEqual(
+            home_lab.serve_off_commands(["tailscale"]),
+            [["tailscale", "serve", "--https=443", "off"], ["tailscale", "serve", "--https=8443", "off"]],
+        )
+
+    def test_verify_serve_config_accepts_the_exact_allowlist(self):
+        self.assertEqual(home_lab.verify_serve_config(self._good_serve_config(), self.NODE), [])
+
+    def test_verify_serve_config_rejects_funnel_extra_ports_root_and_forbidden_paths(self):
+        config = self._good_serve_config()
+        config["AllowFunnel"] = {f"{self.NODE}:443": True}
+        config["TCP"]["10000"] = {"HTTPS": True}
+        config["Web"][f"{self.NODE}:443"]["Handlers"]["/"] = {"Proxy": "http://127.0.0.1:8000"}
+        config["Web"][f"{self.NODE}:443"]["Handlers"]["/admin/"] = {
+            "Proxy": "http://127.0.0.1:8000/admin/"
+        }
+        config["Web"][f"{self.NODE}:8443"]["Handlers"]["/api/telemetry/ingest/batch"] = {
+            "Proxy": "http://10.0.0.5:8001/api/telemetry/ingest/batch"
+        }
+        config["Web"][f"{self.NODE}:9999"] = {"Handlers": {"/": {"Proxy": "http://127.0.0.1:5432"}}}
+        problems = "\n".join(home_lab.verify_serve_config(config, self.NODE))
+        for needle in ("Funnel", "port 10000", "unexpected published path /", "/admin/",
+                       "Proxy to http://127.0.0.1:8001", "unexpected Serve listener"):
+            self.assertIn(needle, problems)
+        self.assertNotIn(self.NODE, problems)  # host names are masked in output
+
+    def test_verify_serve_config_flags_missing_paths_unless_enabling(self):
+        config = self._good_serve_config()
+        del config["Web"][f"{self.NODE}:8443"]
+        self.assertTrue(home_lab.verify_serve_config(config, self.NODE))
+        self.assertEqual(home_lab.verify_serve_config(config, self.NODE, require_all=False), [])
+
+    def test_forbidden_paths_must_be_denied_on_both_ports(self):
+        calls = []
+
+        def denied(url):
+            calls.append(url)
+            return 404
+
+        self.assertEqual(home_lab.forbidden_path_problems(self.NODE, probe=denied), [])
+        for port in (443, 8443):
+            for path in ("/admin/", "/api/docs/", "/api/schema/"):
+                self.assertIn(f"https://{self.NODE}:{port}{path}", calls)
+        leak = lambda url: 200 if url.split(":")[-1] in ("443/admin/", "8443/admin/") else 404  # noqa: E731
+        problems = home_lab.forbidden_path_problems(self.NODE, probe=leak)
+        self.assertEqual(len(problems), 2)
+        self.assertIn("/admin/", problems[0])
+        redirect = lambda url: 302  # noqa: E731
+        self.assertTrue(home_lab.forbidden_path_problems(self.NODE, probe=redirect))
+
+        def down(url):
+            raise OSError("refused")
+
+        self.assertTrue(home_lab.forbidden_path_problems(self.NODE, probe=down))
+
+    def test_loopback_violations_flag_every_non_loopback_publisher(self):
+        rows = [
+            {"Service": "db", "Publishers": [{"URL": "127.0.0.1", "PublishedPort": 5432}]},
+            {"Service": "redis", "Publishers": [{"URL": "0.0.0.0", "PublishedPort": 6379}]},
+            {"Service": "backend", "Publishers": [{"URL": "", "PublishedPort": 0}]},
+        ]
+        problems = home_lab.loopback_violations(rows)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("redis", problems[0])
+
+    def test_serve_environment_requires_debug_off_and_exact_host(self):
+        good = {"DEBUG": "0", "ALLOWED_HOSTS": f"localhost,127.0.0.1,backend,{self.NODE}"}
+        home_lab.validate_serve_environment(good, self.NODE)
+        for patch_values in (
+            {"DEBUG": "1"},
+            {"ALLOWED_HOSTS": "localhost,127.0.0.1,backend"},
+            {"ALLOWED_HOSTS": f"*,{self.NODE},127.0.0.1"},
+            {"ALLOWED_HOSTS": ""},
+        ):
+            with self.assertRaises(SystemExit):
+                home_lab.validate_serve_environment({**good, **patch_values}, self.NODE)
+
+    def test_allowed_hosts_validation_refuses_empty_wildcards_and_missing_loopback(self):
+        self.assertEqual(
+            home_lab.validate_allowed_hosts("localhost, 127.0.0.1 ,backend"),
+            ["localhost", "127.0.0.1", "backend"],
+        )
+        for bad in ("", " , ", "*", "127.0.0.1,*", "127.0.0.1,.example.test", "localhost,backend"):
+            with self.assertRaises(SystemExit, msg=bad):
+                home_lab.validate_allowed_hosts(bad)
+
+    def test_home_compose_forwards_allowed_hosts_without_default_and_exempts_health(self):
+        home = home_lab.HOME_COMPOSE_FILE.read_text(encoding="utf-8")
+        backend = home.split("\n  backend:\n", 1)[1].split("\n  telemetry:\n", 1)[0]
+        self.assertIn("ALLOWED_HOSTS: ${ALLOWED_HOSTS:?", backend)
+        self.assertNotIn("ALLOWED_HOSTS:-", backend)
+        self.assertIn('SECURE_REDIRECT_EXEMPT_HEALTH: "1"', backend)
+        base = home_lab.BASE_COMPOSE_FILE.read_text(encoding="utf-8")
+        self.assertNotIn("SECURE_REDIRECT_EXEMPT_HEALTH", base)  # dev/prod unchanged
+
+    def test_pilot_configuration_requires_valid_allowed_hosts(self):
+        with patch.object(home_lab, "read_home_environment", return_value={"ALLOWED_HOSTS": ""}):
+            with self.assertRaises(SystemExit):
+                # missing T87 keys fail first; the dedicated validator is covered above
+                home_lab.validate_pilot_configuration()
+        self.assertIn("ALLOWED_HOSTS=localhost,127.0.0.1", home_lab.ENV_TEMPLATE.read_text(encoding="utf-8"))
+
+    def test_test_account_is_bound_to_a_tenant_and_never_puts_the_password_on_a_command_line(self):
+        with (
+            patch.object(home_lab, "require_environment"),
+            patch.object(home_lab.getpass, "getpass", return_value="correct horse battery staple"),
+            patch.object(home_lab.subprocess, "run") as run_mock,
+        ):
+            home_lab.create_test_account("rider.one", "Test City")
+        command = run_mock.call_args.args[0]
+        self.assertNotIn("correct horse battery staple", " ".join(command))
+        self.assertEqual(run_mock.call_args.kwargs["input"], "correct horse battery staple\n")
+        self.assertIn("HOME_LAB_TEST_USER=rider.one", command)
+        self.assertIn("HOME_LAB_TEST_TENANT=Test City", command)
+        code = command[-1]
+        self.assertIn("tenant=tenant", code)  # the account is created WITH its tenant
+        self.assertIn("assert user.tenant_id == tenant.id", code)
+        self.assertIn("active tenant not found", code)  # refuses instead of creating tenant-less
+        with patch.object(home_lab, "require_environment"):
+            with self.assertRaises(SystemExit):
+                home_lab.create_test_account("Bad Name", "Test City")
+            for missing in ("", "  "):
+                with self.assertRaises(SystemExit) as raised:
+                    home_lab.create_test_account("rider.one", missing)
+                self.assertIn("tenant is required", str(raised.exception))
+
+    def test_password_stdin_mode_reads_one_line_without_prompting(self):
+        with (
+            patch.object(home_lab, "require_environment"),
+            patch.object(home_lab.getpass, "getpass") as prompt,
+            patch.object(home_lab.sys, "stdin", io.StringIO("from-a-pipe\n")),
+            patch.object(home_lab.subprocess, "run") as run_mock,
+        ):
+            home_lab.create_test_account("rider.one", "Test City", password_stdin=True)
+        prompt.assert_not_called()
+        self.assertEqual(run_mock.call_args.kwargs["input"], "from-a-pipe\n")
+
+    def test_create_test_account_cli_requires_the_tenant_argument(self):
+        with patch.object(home_lab.sys, "argv", ["home_lab.py", "create-test-account", "rider.one"]):
+            with self.assertRaises(SystemExit) as raised:
+                home_lab.parse_args()
+        self.assertEqual(raised.exception.code, 2)
+        with patch.object(
+            home_lab.sys,
+            "argv",
+            ["home_lab.py", "create-test-account", "rider.one", "--tenant", "Test City"],
+        ):
+            self.assertEqual(home_lab.parse_args().tenant, "Test City")
+
+    def test_create_tenant_is_idempotent_active_and_adds_no_demo_data(self):
+        with (
+            patch.object(home_lab, "require_environment"),
+            patch.object(home_lab.subprocess, "run") as run_mock,
+        ):
+            home_lab.create_tenant("Test City")
+            command = run_mock.call_args.args[0]
+            self.assertIn("HOME_LAB_TENANT=Test City", command)
+            code = command[-1]
+            self.assertIn("Tenant.objects.filter(name=name)", code)  # lookup first: safe to repeat
+            self.assertIn("is_active=True", code)
+            self.assertNotIn("seed", code)
+            with self.assertRaises(SystemExit):
+                home_lab.create_tenant("x; DROP")
+
+    RIDE_OK = ["7", "BIKE", "t0", "t1", "10.0", "f", "42", "42"]
+
+    def test_latest_ride_must_be_finalized_stored_and_fully_acknowledged(self):
+        self.assertEqual(home_lab.evaluate_latest_ride([self.RIDE_OK]), [])
+        old_good = ["3", "BIKE", "t0", "t1", "10.0", "f", "300", "300"]
+        # newest ride has 0 points although an older ride has 300: must NOT pass
+        new_empty = ["8", "BIKE", "t0", "t1", "0.0", "f", "0", "0"]
+        self.assertTrue(home_lab.evaluate_latest_ride([new_empty, old_good]))
+        # newest ride was never finalized
+        not_finalized = ["8", "BIKE", "t0", "", "0.0", "f", "42", "42"]
+        self.assertIn(
+            "no end_time", " ".join(home_lab.evaluate_latest_ride([not_finalized, old_good]))
+        )
+        # 1 stored point against 300 acknowledged
+        short = ["8", "BIKE", "t0", "t1", "1.0", "f", "1", "300"]
+        self.assertIn("!=", " ".join(home_lab.evaluate_latest_ride([short, old_good])))
+        self.assertTrue(home_lab.evaluate_latest_ride([]))
+
+    def test_verify_ride_exits_nonzero_unless_the_latest_ride_is_good(self):
+        env = {"POSTGRES_USER": "u", "POSTGRES_DB": "d"}
+        old_good = "3|BIKE|t0|t1|10.0|f|300|300\n"
+        cases = {
+            "7|BIKE|t0|t1|10.0|f|42|42\n": True,
+            "8|BIKE|t0|t1|0.0|f|0|0\n" + old_good: False,  # 0 points, older has 300
+            "8|BIKE|t0||0.0|f|42|42\n" + old_good: False,  # no end_time
+            "8|BIKE|t0|t1|1.0|f|1|300\n" + old_good: False,  # 1 stored vs 300 acked
+            "SET\n": False,
+        }
+        with (
+            patch.object(home_lab, "require_environment"),
+            patch.object(home_lab, "read_home_environment", return_value=env),
+        ):
+            for output, should_pass in cases.items():
+                with patch.object(
+                    home_lab.subprocess, "run", return_value=subprocess_completed(0, output)
+                ):
+                    if should_pass:
+                        home_lab.verify_ride("rider.one")
+                    else:
+                        with self.assertRaises(SystemExit, msg=output):
+                            home_lab.verify_ride("rider.one")
+        self.assertIn("default_transaction_read_only = on", home_lab.RIDE_SQL)
+        self.assertNotRegex(home_lab.RIDE_SQL.upper(), r"\b(INSERT|UPDATE|DELETE|DROP|ALTER)\b")
+
+    def test_serve_check_revalidates_debug_and_allowed_hosts(self):
+        bad_env = {"DEBUG": "1", "ALLOWED_HOSTS": f"127.0.0.1,{self.NODE}"}
+        with (
+            patch.object(home_lab, "require_environment"),
+            patch.object(home_lab, "tailscale_dns_name", return_value=self.NODE),
+            patch.object(home_lab, "read_home_environment", return_value=bad_env),
+            patch.object(home_lab, "tailscale_serve_config", return_value=self._good_serve_config()),
+        ):
+            with self.assertRaises(SystemExit) as raised:
+                home_lab.serve_check()
+        self.assertIn("DEBUG=0", str(raised.exception))
+
+    def test_path_bypass_attempts_are_probed_on_both_ports(self):
+        for needle in (
+            "/api/auth/token/../../admin/",
+            "/api/auth/token/%2e%2e/%2e%2e/admin/",
+            "//admin/",
+        ):
+            self.assertIn(needle, home_lab.SERVE_FORBIDDEN_PATHS)
+        calls = []
+        home_lab.forbidden_path_problems(self.NODE, probe=lambda url: calls.append(url) or 404)
+        self.assertIn(f"https://{self.NODE}:443//admin/", calls)
+        self.assertIn(f"https://{self.NODE}:8443/api/auth/token/%2e%2e/%2e%2e/admin/", calls)
+
+    def test_prefix_mounts_do_not_expose_other_telemetry_routes(self):
+        """Every Serve mount is a prefix mount: nothing else may share a published prefix."""
+        routes = set()
+        for name in ("routes.py", "durable_routes.py"):
+            text = (home_lab.ROOT / "telemetry" / name).read_text(encoding="utf-8")
+            routes |= set(re.findall(r'@router\.(?:get|post|put|delete|websocket)\("([^"]+)"', text))
+        self.assertIn("/api/telemetry/ingest/queue/stats", routes)  # sanity: regex works
+        published = home_lab.SERVE_ROUTES[8443][1]
+        for route in routes:
+            matching = [m for m in published if route.startswith(m)]
+            if matching:
+                self.assertIn(route, published, f"{route} is exposed by prefix {matching}")
 
     def test_migrate_action_runs_the_guard_before_touching_compose(self):
         order = []
