@@ -1,6 +1,6 @@
-# DS-06 + DS-07 · Wspólna karta etapu · Stany, błędy, odzyskiwanie oraz ruch i haptyka · W TOKU
+# DS-06 + DS-07 · Wspólna karta etapu · Stany, błędy, odzyskiwanie oraz ruch i haptyka · ZAMKNIĘTE (APPROVED / CLOSED)
 
-> Status: **W TOKU (start 2026-12-18).** Adam zatwierdził DS06-P01…P05 i DS07-P06…P07 na rekomendację Doradcy (A, A, B, A, A, A, A) i zgodził się na start; zapis: [DS-06-07_DECYZJE.md](DS-06-07_DECYZJE.md). Bez PR, merge, wdrożeń i MASTER STATE.
+> Status: **ZAMKNIĘTE (APPROVED / CLOSED, 2026-12-18)**, odebrane przez Adama na rekomendację Doradcy; wynik, ograniczenia i CI: [checkpoint DS-06/07](4VELO_DS-06-07_CHECKPOINT_2026-12-18.md), [MASTER STATE](4VELO_MASTER_STATE_2026-12-18_DS-06-07_CLOSED.md). Treść poniżej to karta z początku etapu. Adam zatwierdził DS06-P01…P05 i DS07-P06…P07 na rekomendację Doradcy (A, A, B, A, A, A, A) i zgodził się na start; zapis: [DS-06-07_DECYZJE.md](DS-06-07_DECYZJE.md). Bez PR, merge i wdrożeń.
 > Data: 2026-12-18 · Podstawa: [DS-04-12_KARTY_PROPOZYCJA.md](DS-04-12_KARTY_PROPOZYCJA.md) (wiersze DS-06, DS-07, rekomendacja „jedna transza”), [DS-03_DECYZJE.md](DS-03_DECYZJE.md) (DS03-D01 odłożone → DS-06), [DS-05_KARTA.md](DS-05_KARTA.md), [DS-04_DECYZJE.md](DS-04_DECYZJE.md) (D06: PNG, ikony RIDE statyczne). Karta bliźniacza: [DS-05_KARTA.md](DS-05_KARTA.md).
 
 ## 1. Cel
@@ -89,6 +89,4 @@ Nie ograniczamy: bezpieczeństwa i prywatności, niezawodności GPS, dostępnoś
 
 ## 10. Status
 
-**W TOKU (2026-12-18).** Decyzje zatwierdzone ([rejestr](DS-06-07_DECYZJE.md)), start udzielony. Kolejność wykonania: DS06-T01 → T02 → P0x (osobny commit na decyzję) → DS07-T01 → ZAM (Archiwista, poza tym zadaniem). Wyniki w katalogach `DS06-*` i `DS07-*`.
-
-**Wykonane (2026-12-18, bez odbioru wizualnego, bez pomiaru na urządzeniu):** [DS06-T01](DS06-T01/README.md), [DS06-T02](DS06-T02/README.md), DS06-P01…P05 ([DS06-P0x](DS06-P0x/)), [DS07-T01](DS07-T01/README.md) (ruch + zasady haptyki). Pozostaje DS-06/07-ZAM (Archiwista) po odbiorze Adama; MASTER STATE nie zapisany.
+**ZAMKNIĘTE (APPROVED / CLOSED, 2026-12-18)**, odebrane przez Adama na rekomendację Doradcy. Zadania DS06-T01, T02, P01…P05 i DS07-T01 wykonane; ograniczenia (brak lokalizacji w RIDE → DS-09, 8 problemów axe → DS-08, wyjątek R1-C, brak pomiaru na urządzeniu) i dowody CI: [checkpoint](4VELO_DS-06-07_CHECKPOINT_2026-12-18.md), [MASTER STATE](4VELO_MASTER_STATE_2026-12-18_DS-06-07_CLOSED.md). Następny etap: [DS-08_KARTA.md](DS-08_KARTA.md) (NIEROZPOCZĘTE).
