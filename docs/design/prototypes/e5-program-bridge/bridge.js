@@ -34,8 +34,8 @@ function b(id,label,cls='') {
 function facts(ver) {
   return `<dl><div><dt>Wersja zasad</dt><dd>${ver}</dd></div><div><dt>Okres</dt><dd>${dateRange}</dd></div><div><dt>Metryka</dt><dd>Dystans${perspective==='ops'?' (MET-01)':''}</dd></div><div><dt>Kategoria programu</dt><dd>OPEN${perspective==='ops'?' (CAT-01)':''}</dd></div></dl>`
 }
-function state(label,body) {
-  return `<div class="notice" role="status"><strong>${label}</strong><p>${body}</p></div>`
+function state(label,body,role='status') {
+  return `<div class="notice" role="${role}"><strong>${label}</strong><p>${body}</p></div>`
 }
 function ops() {
   const title={draft:'Szkic programu',review:'Kontrola publikacji',published:'Program opublikowany w symulacji'}[opsPage]
@@ -89,7 +89,7 @@ function athlete() {
   let body='<p>W tej próbce można wejść do programu z filaru albo z organizacji.</p>'
   if (!access || !version) {
     title='Programy'
-    body=state('Brak dostępnych programów','Nie ma teraz programu, który można tu pokazać.')+(access?'<div class="group">'+b('ops','Wróć do widoku organizatora','primary')+'</div>':'')
+    body=state('Brak dostępnych programów',access?'Nie ma teraz programu, który można tu pokazać.':'Uprawnienie do tego programu nie jest potwierdzone, dlatego nie pokazujemy programów. To nie jest awaria. Nic nie zostało zgłoszone ani zmienione.',access?'status':'alert')+'<div class="group">'+b('ops','Wróć do widoku organizatora','primary')+'</div>'
   } else if (sharedRoutes.includes(route)) {
     const view=cooperation()
     title=view[0]

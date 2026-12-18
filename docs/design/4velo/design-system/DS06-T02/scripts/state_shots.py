@@ -30,6 +30,7 @@ SCENES = {  # name: (url, steps, state kind)
     "ops-empty": ("e5-operations/index.html", (("select", "#ops-scope", "empty-org"),), "pusty"),
     "ops-denied": ("e5-operations/index.html?przyklad=utrata", OPS_DENIED, "brak uprawnień"),
     "bridge-empty": ("e5-program-bridge/index.html", (("click", "Zawodnik · COMPETE"),), "pusty"),
+    "bridge-denied": ("e5-program-bridge/index.html?przyklad=brak-prawa", (("click", "Zawodnik · COMPETE"),), "brak uprawnień"),
     "bridge-join-disabled": ("e5-program-bridge/index.html", (("click", "Organizator"), ("click", "Sprawdź publikację"), ("click", "Potwierdź publikację w próbce"),
                              ("click", "Zawodnik · COMPETE"), ("click", "Zobacz zasady programu"), ("click", "Przejdź do zapisu")), "wyłączony"),
     "ride-prep-day": ("e5-10/ride-flow/index.html?sesja=wazna&osoba=wraca", TODAY + (("click", "Rozpocznij jazdę"),), "kontrola RIDE (dzień)"),

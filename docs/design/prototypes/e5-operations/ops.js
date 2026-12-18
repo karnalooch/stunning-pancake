@@ -21,7 +21,7 @@ function render(focus=false) {
   const fields = `<dl><div><dt>Szablon w scenariuszu</dt><dd>${template}</dd></div><div><dt>Wersja robocza</dt><dd>V2</dd></div><div><dt>Wersja obowiązująca</dt><dd>${published ? 'V2' : 'V1'}</dd></div></dl>`
   let card=''
   if (stage==='denied') {
-    card='<div role="alert" class="notice">Uprawnienie do działania nie jest już potwierdzone. Nie wykonano publikacji.</div>'
+    card='<div role="alert" class="notice">Uprawnienie do działania nie jest już potwierdzone. Nie wykonano publikacji.</div><section class="card"><p>Publikacja zmienia program widoczny dla innych, dlatego wymaga aktualnego uprawnienia organizatora. To nie jest awaria. Nic nie zostało zmienione.</p><div class="group">'+button('choose-scope','Wybierz inny zakres','primary')+'</div></section>'
   } else if (stage==='list' && !valid) {
     card='<section class="card"><h2>Brak programów w tym zakresie</h2><p>To dozwolona, pusta organizacja w scenariuszu. Nie pokazujemy listy z poprzedniego kontekstu.</p><div class="group">'+button('scope-a','Przejdź do organizacji testowej A','primary')+'</div></section>'
   } else if (stage==='list') {
@@ -59,6 +59,10 @@ target.onchange=event=>{
 }
 target.onclick=event=>{
   const id=event.target.closest('button[data-action]')?.dataset.action
+  if (id==='choose-scope') {
+    target.querySelector('#ops-scope').focus()
+    return
+  }
   if (id==='scope-a' && scope==='empty-org') {
     scope='ride-org'; stage='list'; render(true)
     return

@@ -684,8 +684,8 @@
    {
     "kind": "role-status",
     "file": "e5-program-bridge/bridge.js",
-    "line": 38,
-    "context": "<div class=\"notice\" role=\"status\"><strong>${label}</strong><p>${body}</p></div>`"
+    "line": 37,
+    "context": "on state(label,body,role='status') {"
    },
    {
     "kind": "role-status",
