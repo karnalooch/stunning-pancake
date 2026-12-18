@@ -190,7 +190,7 @@ flowchart LR
 
 | System | Rola | Źródło (fakt) |
 |---|---|---|
-| PostgreSQL 15 + PostGIS | Główna baza (Django GIS). Obraz compose: `timescale/timescaledb-ha:pg15-latest`; prod/CI: `postgis/postgis:15-3.3`. | `docker-compose.yml`, `docker-compose.prod.yml`, `ci.yml` |
+| PostgreSQL 15 + PostGIS | Główna baza (Django GIS). Obraz compose: `timescale/timescaledb-ha:pg15-ts2.10-latest@sha256:a8e3…` (tag + digest, wolumen `pgdata_ha` w PGDATA); prod/CI: `postgis/postgis:15-3.3`. | `docker-compose.yml`, `docker-compose.prod.yml`, `ci.yml` |
 | TimescaleDB (hypertable) | Szeregi czasowe pozycji live (`gps_points`), snapshoty live map. | `activities/live_map_timescale.py`, `settings.py` beat |
 | Citus (sharding) | Opcjonalne sharding po tenantach (`CITUS_SHARD_COUNT=32`, `core/citus.py`). | `core/citus.py`, `railway.json` |
 | SQLite | Tylko lokalny fallback dev (`backend/db.sqlite3`, gitignored); wymusza Celery eager. | `settings.py` (warunek `sqlite`) |

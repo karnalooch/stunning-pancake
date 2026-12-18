@@ -1,17 +1,27 @@
 services:
   # Database: TimescaleDB + PostGIS (Constitution §24.3 — Time-Series Hypertables)
   db:
-    image: timescale/timescaledb-ha:pg15-latest
+    # Pinned tag + digest (the digest is authoritative). PGDATA of this image is
+    # /home/postgres/pgdata/data; the volume MUST be mounted exactly there, otherwise the
+    # cluster lives in the container layer and is lost on down/up or --force-recreate.
+    # Guarded by .github/workflows/db-persistence.yml. Legacy installs: HOME_LAB.md.
+    image: timescale/timescaledb-ha:pg15-ts2.10-latest@sha256:a8e3322e1cf936828698cb4de2a9c4b59acae1b123909f023bb15f42270af95d
     container_name: 4velo_db
     restart: always
     environment:
       POSTGRES_DB: ${POSTGRES_DB:?err_POSTGRES_DB_not_set}
       POSTGRES_USER: ${POSTGRES_USER:?err_POSTGRES_USER_not_set}
       POSTGRES_PASSWORD: ${DB_PASSWORD:?err_DB_PASSWORD_not_set}
+    labels:
+      # Fail-closed gate: Compose refuses ANY command on this file until the variable is
+      # set, so a plain `docker compose up` cannot recreate a pre-fix db container (whose
+      # data lives only in its container layer) as an empty database. Set it only after
+      # migrating (or for a fresh install / disposable data): HOME_LAB.md.
+      com.4velo.pgdata-layout: "${DB_PGDATA_MIGRATED:?DB_PGDATA_MIGRATED is not set. The db volume layout changed (pgdata_ha mounted at PGDATA). An EXISTING database must be migrated first or it is silently replaced by an empty one - see docs/en/operations/HOME_LAB.md section Migrating a pre-fix database. Fresh installs - set DB_PGDATA_MIGRATED=1 (see .env.example).}"
     ports:
       - "5432:5432"
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      - pgdata_ha:/home/postgres/pgdata/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 5s
@@ -302,5 +312,5 @@ services:
       - redis
 
 volumes:
-  pgdata:
+  pgdata_ha:
   osrm_data:

@@ -40,6 +40,7 @@ DENIED1\tunauthorized
             env.write_text("initialized", encoding="utf-8")
             with (
                 patch.object(t76_chaos, "HOME_ENV", env),
+                patch.object(t76_chaos.home_lab, "guard_legacy_database") as guard_mock,
                 patch.object(
                     t76_chaos.home_lab,
                     "compose_command",
@@ -50,6 +51,7 @@ DENIED1\tunauthorized
             ):
                 t76_chaos.restart_service("backend")
 
+        guard_mock.assert_called_once_with()
         self.assertEqual(
             compose_mock.call_args_list,
             [call("restart", "backend"), call("up", "-d", "--wait")],
