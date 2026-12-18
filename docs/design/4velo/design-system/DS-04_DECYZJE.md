@@ -20,3 +20,11 @@ Warunek Adama: zamiana tylko przy identycznym renderowaniu i zachowanej dostępn
 
 - `✓` przed liczbą km (`bridge.js:79`): znak fontowy (glif kroju UI) ma inne piksele niż jakakolwiek grafika, więc identyczne renderowanie nie jest osiągalne. Dostępność dziś: czytnik odczytuje znak jako „check mark” przed liczbą, więc znaczenie „etap zaliczony” jest niesione (słabo). Zamiennik graficzny ozdobny (`aria-hidden`) musiałby dodać tekst dla czytnika (np. „zaliczono”), co jest zmianą DOM; do rozstrzygnięcia przy migracji PNG (D06).
 - strzałki `first.css:16` i `shared/components.css:10`: chevrony rysowane obramowaniem obróconego pseudo-elementu (`:after`), ozdobne, bez znaczenia dla czytnika. Grafika (PNG lub SVG) nie odtworzy tego samego antyaliasingu krawędzi 45°, a pseudo-element jest na każdym `.primary`/`.secondary` (markup generowany w wielu plikach). Wymaga osobnej decyzji z zrzutami przed/po po T02 i po D06.
+
+## Doprecyzowanie DS04-D06 (2026-12-18)
+
+Adnotacja: decyzja Adama doprecyzowana przez Doradcę (upoważnienie do 14:00). Dotyczy tylko dokumentacji; kod i zależności admina i mobile nie są zmieniane.
+
+1. **Zasięg.** Wycofanie SVG obejmuje docelowo cały UI 4VELO, także `admin/` (Lucide, Tabler, favicon, loga logowania, znaczniki mapy) i `mobile/` (`ProductTabIcon.tsx`, `react-native-svg`, `react-native-svg-transformer`). W DS-04 zmieniają się tylko prototypy. Admin i mobile to osobne prace migracyjne: [MIG-ADMIN-SVG i MIG-MOBILE-SVG](DS-04-12_KARTY_PROPOZYCJA.md#prace-migracyjne-poza-prototypami-nierozpoczete), **NIEROZPOCZĘTE**, wymagają zgody Adama; zakres w [SVG_ZAKRES.md](DS04-T02/SVG_ZAKRES.md).
+2. **Zasoby i narzędzia.** Zakres obejmuje logo i inne zasoby dostarczane do UI. Generatory zasobów dla interfejsu mają dostarczać PNG. Źródłowe SVG zostają poza dystrybucją, a narzędzia do innych celów nie są objęte. Walidacji wykrywającej SVG (`svg_freeze_check.py`, kontrole zasobów mobile) nie usuwać. Przy logo zachować wzór marki.
+3. **✓ i strzałki (zgodnie z D05).** Po wyborze stylu z planszy PNG zastąpić `✓` (`bridge.js:79`) i obie strzałki CSS (`first.css:16`, `shared/components.css:10`) ikonami PNG, w osobnej zmianie wizualnej, z zachowaniem kierunków strzałek i tekstowego znaczenia potwierdzenia dla czytnika (np. „zaliczono”). Po wymianie ostatniego użycia SVG w prototypach włączyć `svg_freeze_check.py --post-migration`.

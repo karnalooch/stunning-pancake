@@ -110,6 +110,15 @@ Decyzja Adama przekazana przez Doradcę (2026-12-18): **SVG jest wycofywane z UI
 5. Do czasu gotowych zamienników PNG działające ikony SVG zostają; CI blokuje **nowe** SVG względem zamrożonej listy ([svg_freeze_check.py](../../prototypes/e5-10/shared/svg_freeze_check.py)), po migracji lista pusta = zero SVG (`--post-migration`).
 6. Zakres poza prototypami (aplikacja mobilna, admin, zasoby): [DS04-T02/SVG_ZAKRES.md](DS04-T02/SVG_ZAKRES.md).
 
+### Prace migracyjne poza prototypami (NIEROZPOCZĘTE)
+
+Wynikają z doprecyzowania DS04-D06 ([DS-04_DECYZJE.md](DS-04_DECYZJE.md#doprecyzowanie-ds04-d06-2026-12-18)). Każda wymaga zgody Adama przed startem; żadna nie jest zaczęta. Zakres wyjściowy: [DS04-T02/SVG_ZAKRES.md](DS04-T02/SVG_ZAKRES.md).
+
+| Id | Zakres | Status |
+|---|---|---|
+| MIG-ADMIN-SVG | `admin/`: `lucide-react` (68 plików), `@tabler/icons-react` (3 pliki), `public/favicon.svg`, `public/icons.svg`, inline `<svg` w `LoginPage.tsx` i `liveMapMarkers.ts`; `assets/branding/*.svg` i `assets/admin/icons_admin.svg` (źródła poza dystrybucją, wzór marki zachowany); generatory dostarczające PNG | NIEROZPOCZĘTE, wymaga zgody Adama |
+| MIG-MOBILE-SVG | `mobile/src/navigation/ProductTabIcon.tsx` na PNG 24/48/72 px; potem usunięcie `react-native-svg` i `react-native-svg-transformer` z `mobile/package.json` (zmiana manifestów, nie auto-merge) | NIEROZPOCZĘTE, wymaga zgody Adama |
+
 ## 3. Do zatwierdzenia teraz
 
 Czy zatwierdzasz **kolejność z rekomendacji (sekcja 1)** i kartę DS-04 jako gotową do startu po DS-03? Pełne karty DS-05…DS-12 przygotuję dopiero przed startem danego etapu.
