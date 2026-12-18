@@ -1,16 +1,19 @@
 #!/usr/bin/env node
 /**
- * Generate THIRD_PARTY_NOTICES.md from admin/package-lock.json and backend/requirements.txt.
- * No network required for npm (lockfile licenses). Python uses pip-licenses or pip show when available.
+ * Generate THIRD_PARTY_NOTICES.md from the pnpm workspace tree (all workspaces of
+ * pnpm-workspace.yaml, via `pnpm licenses list --json`; run `pnpm install --frozen-lockfile`
+ * first) and backend/requirements.txt. Python uses pip-licenses (--check) or pip show.
  *
  * Usage:
  *   node scripts/compliance/generate-third-party-notices.mjs [--check] [--out PATH]
  *
- * --check  Exit 1 if disallowed licenses (GPL/AGPL/NC/proprietary) or UNKNOWN are found.
+ * --check  Exit 1 if disallowed licenses (GPL/AGPL/NC/proprietary) or UNKNOWN are found,
+ *          or if the pnpm/pip scan is missing, empty, malformed or contradictory.
  */
 
 import { execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { buildVerifiedNotices, evaluateNpmPackage, scanPnpmWorkspaces } from './pnpm-licenses.mjs';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,17 +23,11 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = process.env.THIRD_PARTY_NOTICES_ROOT
   ? resolve(process.env.THIRD_PARTY_NOTICES_ROOT)
   : resolve(__dirname, '../..');
-const ADMIN_LOCK = join(ROOT, 'admin/package-lock.json');
 const BACKEND_REQ = join(ROOT, 'backend/requirements.txt');
 const DEFAULT_OUT = join(ROOT, 'THIRD_PARTY_NOTICES.md');
 
 const DISALLOWED = /\b(AGPL|GPL|GNU General Public|GNU Affero|Non-Commercial|Non Commercial|Commercial|proprietary)\b/i;
 const COPYLEFT_REVIEW = /\b(LGPL|MPL-2\.0|Mozilla Public)\b/i;
-
-/** When package-lock.json omits license (offline fallback). */
-const NPM_LICENSE_FALLBACK = {
-  '@mapbox/jsonlint-lines-primitives': 'MIT',
-};
 
 /** SPDX-ish names for top-level backend deps when pip metadata is unavailable (offline fallback). */
 const PY_LICENSE_FALLBACK_RAW = {
@@ -104,54 +101,6 @@ function licenseGroupKey(license) {
   if (n.includes('MPL')) return 'MPL';
   if (n === 'UNKNOWN') return 'UNKNOWN';
   return license;
-}
-
-function packageNameFromLockPath(lockPath) {
-  const idx = lockPath.lastIndexOf('node_modules/');
-  if (idx === -1) return null;
-  return lockPath.slice(idx + 'node_modules/'.length);
-}
-
-function readNpmPackageJsonLicense(name) {
-  const pkgJsonPath = join(ROOT, 'admin/node_modules', name, 'package.json');
-  if (!existsSync(pkgJsonPath)) return null;
-  try {
-    const pkg = JSON.parse(readFileSync(pkgJsonPath, 'utf8'));
-    return normalizeLicense(pkg.license);
-  } catch {
-    return null;
-  }
-}
-
-function resolveNpmLicense(name, lockLicense) {
-  const fromLock = normalizeLicense(lockLicense);
-  if (fromLock !== 'UNKNOWN') return fromLock;
-  const fromNode = readNpmPackageJsonLicense(name);
-  if (fromNode && fromNode !== 'UNKNOWN') return fromNode;
-  if (NPM_LICENSE_FALLBACK[name]) return NPM_LICENSE_FALLBACK[name];
-  return 'UNKNOWN';
-}
-
-function scanNpmLockfile() {
-  if (!existsSync(ADMIN_LOCK)) {
-    console.warn('warn: admin/package-lock.json not found');
-    return [];
-  }
-  const lock = JSON.parse(readFileSync(ADMIN_LOCK, 'utf8'));
-  const entries = [];
-  for (const [path, meta] of Object.entries(lock.packages || {})) {
-    if (!path.startsWith('node_modules/')) continue;
-    const name = packageNameFromLockPath(path);
-    if (!name) continue;
-    entries.push({
-      ecosystem: 'npm',
-      name,
-      version: meta.version || '',
-      license: resolveNpmLicense(name, meta.license),
-    });
-  }
-  entries.sort((a, b) => a.name.localeCompare(b.name) || a.version.localeCompare(b.version));
-  return entries;
 }
 
 function parseRequirementsTxt() {
@@ -380,7 +329,7 @@ function formatEntry(e) {
   return `- \`${e.name}${ver}\` — ${e.license}`;
 }
 
-function buildMarkdown(npmEntries, pipEntries) {
+function buildMarkdown(npmEntries, pipEntries, workspaces = []) {
   const generated = new Date().toISOString().slice(0, 10);
   const lines = [
     '# Third-Party Notices',
@@ -391,11 +340,9 @@ function buildMarkdown(npmEntries, pipEntries) {
     '## How to regenerate',
     '',
     '```bash',
-    '# From repository root (npm lockfile only; no network required for admin):',
+    '# JavaScript licenses come from the installed pnpm workspace tree:',
+    'pnpm install --frozen-lockfile',
     'node scripts/compliance/generate-third-party-notices.mjs',
-    '',
-    '# Or from admin workspace (after npm ci):',
-    'cd admin && npm run licenses:report',
     '',
     '# For accurate Python licenses, install backend deps first:',
     'pip install -r backend/requirements.txt',
@@ -407,17 +354,19 @@ function buildMarkdown(npmEntries, pipEntries) {
     '',
     `| Stack | Packages | Source |`,
     `|-------|----------|--------|`,
-    `| Admin (npm) | ${npmEntries.length} | \`admin/package-lock.json\` |`,
+    `| JavaScript (pnpm, all workspaces, unique name@version) | ${npmEntries.length} | \`pnpm licenses list --json\` |`,
     `| Backend (pip, direct) | ${pipEntries.length} | \`backend/requirements.txt\` |`,
+    '',
+    ...workspaces.map((w) => `> pnpm workspace \`${w.dir}\` (${w.name}): ${w.packages} packages`),
     '',
     '> Transitive Python dependencies are included when `pip-licenses` is installed; otherwise only direct requirements are listed with fallback SPDX names.',
     '',
-    '## Admin Dashboard (npm)',
+    '## JavaScript (pnpm workspaces)',
     '',
   ];
 
   if (npmEntries.length === 0) {
-    lines.push('_No npm packages found._', '');
+    lines.push('_No JavaScript packages found._', '');
   } else {
     for (const [group, items] of groupByLicense(npmEntries)) {
       lines.push(`### ${group}`, '');
@@ -437,6 +386,8 @@ function buildMarkdown(npmEntries, pipEntries) {
     }
   }
 
+  lines.push(buildVerifiedNotices(npmEntries), '');
+
   lines.push(
     '## License policy',
     '',
@@ -453,6 +404,13 @@ export function runCheck(npmEntries, pipEntries) {
   const problems = [];
   const all = [...npmEntries, ...pipEntries];
   for (const e of all) {
+    if (e.ecosystem === 'npm') {
+      // npm licenses are SPDX expressions: OR passes if one option is allowed, AND needs all.
+      const r = evaluateNpmPackage(e.name, e.version, e.license);
+      if (r.verdict === 'deny') problems.push({ level: 'error', pkg: `${e.name}@${e.version}`, license: e.license, reason: r.reason });
+      else if (r.verdict === 'warn') problems.push({ level: 'warn', pkg: `${e.name}@${e.version}`, license: e.license, reason: r.reason });
+      continue;
+    }
     // Errors take precedence over warnings: LGPL + UNKNOWN is a refusal.
     if (DISALLOWED.test(e.license)) {
       problems.push({ level: 'error', pkg: e.name, license: e.license, reason: 'disallowed license' });
@@ -483,14 +441,22 @@ function main() {
       process.exit(1);
     }
   }
-  const npmEntries = scanNpmLockfile();
+  const npmScan = scanPnpmWorkspaces(ROOT);
+  if (npmScan.problems.length) {
+    console.error('\nJavaScript license scan FAILED (pnpm workspace tree):');
+    for (const p of npmScan.problems) console.error(`  [error] ${p} (root: ${ROOT})`);
+    process.exit(1);
+  }
+  const npmEntries = npmScan.entries;
+  for (const w of npmScan.workspaces) console.log(`pnpm workspace ${w.dir}: ${w.packages} packages scanned`);
+  console.log(`pnpm total: ${npmEntries.length} unique name@version packages`);
   const pipEntries = scanPythonRequirements(args.check);
-  const md = buildMarkdown(npmEntries, pipEntries);
 
   if (!args.check) {
+    const md = buildMarkdown(npmEntries, pipEntries, npmScan.workspaces);
     writeFileSync(args.out, md, 'utf8');
     console.log(`Wrote ${args.out}`);
-    console.log(`  npm: ${npmEntries.length} packages`);
+    console.log(`  pnpm: ${npmEntries.length} packages`);
     console.log(`  pip: ${pipEntries.length} direct packages`);
   }
 

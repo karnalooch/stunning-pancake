@@ -29,6 +29,7 @@ jobs:
       admin: ${{ steps.filter.outputs.admin }}
       packages: ${{ steps.filter.outputs.packages }}
       dependency_security: ${{ steps.filter.outputs.dependency_security }}
+      compliance: ${{ steps.filter.outputs.compliance }}
       scripts: ${{ steps.filter.outputs.scripts }}
       docs: ${{ steps.classifier.outputs.lane_docs_policy }}
       visual: ${{ steps.classifier.outputs.visual_contract_required }}
@@ -81,6 +82,8 @@ jobs:
               - 'mobile/package.json'
               - 'backend/requirements*.txt'
               - 'telemetry/requirements*.txt'
+            compliance:
+              - 'scripts/compliance/**'
             scripts:
               - 'scripts/**'
               - '.gumball/**'
@@ -831,7 +834,10 @@ jobs:
         needs.changes.outputs.full == 'true' ||
         needs.changes.outputs.backend == 'true' ||
         needs.changes.outputs.admin == 'true' ||
-        needs.changes.outputs.mobile == 'true'
+        needs.changes.outputs.mobile == 'true' ||
+        needs.changes.outputs.packages == 'true' ||
+        needs.changes.outputs.dependency_security == 'true' ||
+        needs.changes.outputs.compliance == 'true'
       ) && (
         needs.backend.result == 'success' || needs.backend.result == 'skipped'
       ) && (
