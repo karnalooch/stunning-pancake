@@ -13,7 +13,7 @@
 
 import { execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { evaluateSpdx, scanPnpmWorkspaces } from './pnpm-licenses.mjs';
+import { buildVerifiedNotices, evaluateNpmPackage, scanPnpmWorkspaces } from './pnpm-licenses.mjs';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -386,6 +386,8 @@ function buildMarkdown(npmEntries, pipEntries, workspaces = []) {
     }
   }
 
+  lines.push(buildVerifiedNotices(npmEntries), '');
+
   lines.push(
     '## License policy',
     '',
@@ -404,7 +406,7 @@ export function runCheck(npmEntries, pipEntries) {
   for (const e of all) {
     if (e.ecosystem === 'npm') {
       // npm licenses are SPDX expressions: OR passes if one option is allowed, AND needs all.
-      const r = evaluateSpdx(e.license);
+      const r = evaluateNpmPackage(e.name, e.version, e.license);
       if (r.verdict === 'deny') problems.push({ level: 'error', pkg: `${e.name}@${e.version}`, license: e.license, reason: r.reason });
       else if (r.verdict === 'warn') problems.push({ level: 'warn', pkg: `${e.name}@${e.version}`, license: e.license, reason: r.reason });
       continue;
@@ -449,9 +451,9 @@ function main() {
   for (const w of npmScan.workspaces) console.log(`pnpm workspace ${w.dir}: ${w.packages} packages scanned`);
   console.log(`pnpm total: ${npmEntries.length} unique name@version packages`);
   const pipEntries = scanPythonRequirements(args.check);
-  const md = buildMarkdown(npmEntries, pipEntries, npmScan.workspaces);
 
   if (!args.check) {
+    const md = buildMarkdown(npmEntries, pipEntries, npmScan.workspaces);
     writeFileSync(args.out, md, 'utf8');
     console.log(`Wrote ${args.out}`);
     console.log(`  pnpm: ${npmEntries.length} packages`);

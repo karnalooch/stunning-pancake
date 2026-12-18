@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { delimiter, dirname, join } from 'node:path';
+import { delimiter, dirname, join, relative } from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { pkgKey, requiredInputProblems, resolvePipLicense, runCheck } from './generate-third-party-notices.mjs';
-import { evaluateSpdx, parsePnpmLicensesJson, parseLockImporters, parseWorkspacePatterns, scanPnpmWorkspaces } from './pnpm-licenses.mjs';
+import { VERIFIED_NPM_PACKAGES, buildVerifiedNotices, evaluateNpmPackage, evaluateSpdx, parsePnpmLicensesJson, parseLockImporters, parseWorkspacePatterns, scanPnpmWorkspaces } from './pnpm-licenses.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const SCRIPT = join(here, 'generate-third-party-notices.mjs');
@@ -153,6 +153,7 @@ function writePnpmFixture(root, { workspaces = DEFAULT_WORKSPACES, ...over } = {
 }
 
 const FAKE_PNPM = `import {readFileSync} from 'node:fs';
+import path from 'node:path';
 const d = JSON.parse(readFileSync(process.env.FAKE_PNPM, 'utf8'));
 const a = process.argv.slice(2);
 const out = (v) => {
@@ -160,7 +161,12 @@ const out = (v) => {
   process.stdout.write(typeof v === 'string' ? v : JSON.stringify(v));
 };
 if (a[0] === 'ls') out(d.projects);
-else if (a[0] === '--filter') out(Object.hasOwn(d.scans, a[1]) ? d.scans[a[1]] : {});
+else if (a[0] === '--filter' && a[1] === '.') {
+  // Like real pnpm: the project is selected by the cwd.
+  const rel = path.relative(process.env.FAKE_ROOT, process.cwd()).split(path.sep).join('/');
+  const key = rel === '' ? '.' : './' + rel;
+  out(Object.hasOwn(d.scans, key) ? d.scans[key] : {});
+}
 else if (a[0] === '-r') out(d.recursive);
 else { process.stderr.write('unexpected: ' + a.join(' ')); process.exit(2); }
 `;
@@ -186,7 +192,7 @@ function runCli(rows, requirements, { writeRequirements = true, pnpm = {}, noPnp
     writeFileSync(join(bin, 'pnpm'), '#!/bin/sh\nexec node "$(dirname "$0")/fake-pnpm.mjs" "$@"\n');
     chmodSync(join(bin, 'pnpm'), 0o755);
   }
-  const env = { ...process.env, THIRD_PARTY_NOTICES_ROOT: root, FAKE_ROWS: join(root, 'rows.json'), FAKE_PNPM: join(root, 'pnpm-data.json') };
+  const env = { ...process.env, THIRD_PARTY_NOTICES_ROOT: root, FAKE_ROWS: join(root, 'rows.json'), FAKE_PNPM: join(root, 'pnpm-data.json'), FAKE_ROOT: realpathSync(root) };
   for (const k of Object.keys(env)) if (k.toLowerCase() === 'path') delete env[k];
   env.PATH = `${bin}${delimiter}${process.env.PATH ?? process.env.Path ?? ''}`;
   return spawnSync(process.execPath, [SCRIPT, '--check'], { env, encoding: 'utf8' });
@@ -527,13 +533,14 @@ test('scanPnpmWorkspaces: injectable runner, no workspace is skipped silently', 
   tmpDirs.push(root);
   const data = writePnpmFixture(root);
   const calls = [];
-  const run = (args) => {
+  const run = (args, cwd) => {
     const cmd = args.join(' ');
     calls.push(cmd);
     if (cmd.startsWith('ls')) return JSON.stringify(data.projects);
     if (cmd.startsWith('-r')) return JSON.stringify(data.recursive);
-    const m = cmd.match(/--filter (\S+)/);
-    return JSON.stringify(data.scans[m[1]] ?? {});
+    assert.equal(cmd, '--filter . licenses list --json'); // constant arguments
+    const rel = relative(realpathSync(root), cwd).split(/[\\/]/).join('/');
+    return JSON.stringify(data.scans[rel === '' ? '.' : `./${rel}`] ?? {});
   };
   const res = scanPnpmWorkspaces(root, run);
   assert.deepEqual(res.problems, []);
@@ -556,9 +563,9 @@ test('scanPnpmWorkspaces: workspace paths with shell metacharacters or .. are re
   writePnpmFixture(root);
   for (const bad of ['admin" & calc & "', 'admin;rm', '../escape', 'a b', 'a/../b', '$(x)']) {
     const calls = [];
-    const run = (args) => {
+    const run = (args, cwd) => {
       const cmd = args.join(' ');
-      calls.push(cmd);
+      calls.push(`${cmd} @ ${cwd}`);
       if (cmd.startsWith('ls')) return JSON.stringify([{ name: 'root', path: root }, { name: 'bad', path: join(root, bad) }]);
       return '{}';
     };
@@ -566,4 +573,101 @@ test('scanPnpmWorkspaces: workspace paths with shell metacharacters or .. are re
     assert.ok(res.problems.length >= 1, bad);
     assert.ok(!calls.some((c) => c.includes(bad)), `unsafe path reached a command: ${bad}`);
   }
+});
+
+test('scanPnpmWorkspaces: a workspace whose real path is outside the root is refused and never run', () => {
+  const root = mkdtempSync(join(tmpdir(), 'notices-root-'));
+  const outside = mkdtempSync(join(tmpdir(), 'notices-outside-'));
+  tmpDirs.push(root, outside);
+  writePnpmFixture(root);
+  writeFileSync(join(outside, 'package.json'), JSON.stringify({ name: 'evil' }));
+  mkdirSync(join(root, 'packages'), { recursive: true });
+  try {
+    symlinkSync(outside, join(root, 'packages', 'evil'), 'junction');
+  } catch (err) {
+    assert.fail(`cannot create test link: ${err.message}`);
+  }
+  const ran = [];
+  const run = (args, cwd) => {
+    ran.push(cwd);
+    if (args[0] === 'ls') return JSON.stringify([{ name: 'root', path: root }, { name: 'evil', path: join(root, 'packages', 'evil') }]);
+    return '{}';
+  };
+  const res = scanPnpmWorkspaces(root, run);
+  assert.ok(res.problems.some((p) => /outside the repository root/.test(p)), res.problems.join('\n'));
+  assert.ok(!ran.some((c) => realpathSync(c) === realpathSync(outside)), 'the outside directory was used as cwd');
+});
+
+// ---- Owner-verified exact exceptions ---------------------------------------
+const FONTS = [
+  ['@expo-google-fonts/press-start-2p', '0.4.1', 'MIT AND OFL-1.1'],
+  ['@expo-google-fonts/silkscreen', '0.4.2', 'MIT AND OFL-1.1'],
+  ['@expo-google-fonts/vt323', '0.4.1', 'MIT AND OFL-1.1'],
+  ['caniuse-lite', '1.0.30001810', 'CC-BY-4.0'],
+  ['truncate-utf8-bytes', '1.0.2', 'WTFPL'],
+];
+
+test('verified npm exceptions: every entry has reason, date and owner approval', () => {
+  assert.deepEqual(Object.keys(VERIFIED_NPM_PACKAGES).sort(), FONTS.map(([n, v]) => `${n}@${v}`).sort());
+  for (const v of Object.values(VERIFIED_NPM_PACKAGES)) {
+    assert.ok(v.reason.length > 20);
+    assert.equal(v.approvedOn, '2026-12-18');
+    assert.equal(v.approvedBy, 'zatwierdzone przez właściciela');
+  }
+  // They never widen the general allowlist.
+  for (const lic of ['OFL-1.1', 'MIT AND OFL-1.1', 'CC-BY-4.0', 'WTFPL']) assert.equal(verdict(lic), 'deny', lic);
+});
+
+test('verified npm exceptions: exact name@version + exact license passes, everything else is refused', () => {
+  for (const [name, version, license] of FONTS) {
+    assert.equal(evaluateNpmPackage(name, version, license).verdict, 'allow', `${name}@${version}`);
+    assert.equal(evaluateNpmPackage(name, '9.9.9', license).verdict, 'deny', `${name} other version`);
+    assert.equal(evaluateNpmPackage(name, version, 'GPL-3.0').verdict, 'deny', `${name} other license`);
+    assert.equal(evaluateNpmPackage(name, version, `${license} `).verdict, 'deny', `${name} edited expression`);
+    assert.equal(evaluateNpmPackage(`${name}-x`, version, license).verdict, 'deny', `${name} other package`);
+    assert.equal(evaluateNpmPackage('some-other-package', version, license).verdict, 'deny', 'other package, same license');
+  }
+  assert.equal(evaluateNpmPackage('@expo-google-fonts/vt323', '0.4.1', 'OFL-1.1 AND MIT').verdict, 'deny');
+  assert.equal(evaluateNpmPackage('toString', '1', 'WTFPL').verdict, 'deny');
+});
+
+test('CLI --check (pnpm): verified exceptions exit 0; other version / license / package exit 1', () => {
+  const withPkgs = (pkgs) => cliJs({ workspaces: W({ mobile: { pkgs } }) });
+  const ok = withPkgs(FONTS);
+  assert.equal(ok.status, 0, ok.stdout + ok.stderr);
+  for (const [name, version, license] of FONTS) {
+    const bad = {
+      'other version': [[name, '9.9.9', license]],
+      'other license': [[name, version, 'GPL-3.0']],
+      'unlisted combination': [[name, version, 'OFL-1.1 AND MIT']],
+      'other package with the same license': [[`other-${name.replace('@', '').replace('/', '-')}`, version, license]],
+    };
+    for (const [label, pkgs] of Object.entries(bad)) {
+      const r = withPkgs(pkgs);
+      assert.equal(r.status, 1, `${name}: ${label}\n${r.stdout}${r.stderr}`);
+      assert.match(r.stdout + r.stderr, new RegExp(`${pkgs[0][0].replace(/[/@.]/g, '\\$&')}@${pkgs[0][1].replace(/\./g, '\\.')}`));
+    }
+  }
+});
+
+test('buildVerifiedNotices copies the installed license texts verbatim', () => {
+  const root = mkdtempSync(join(tmpdir(), 'notices-text-'));
+  tmpDirs.push(root);
+  const entries = [];
+  for (const [key, v] of Object.entries(VERIFIED_NPM_PACKAGES)) {
+    const at = key.lastIndexOf('@');
+    const dir = join(root, key.replace(/[/@]/g, '_'));
+    mkdirSync(dir, { recursive: true });
+    for (const f of v.notice?.files ?? []) writeFileSync(join(dir, f), `Copyright of ${key}\r\nSIL OPEN FONT LICENSE Version 1.1\r\n`);
+    writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: key.slice(0, at), version: key.slice(at + 1), description: 'd', author: { name: 'Ben Briggs' }, repository: 'browserslist/caniuse-lite' }));
+    entries.push({ name: key.slice(0, at), version: key.slice(at + 1), license: v.license, path: dir });
+  }
+  const md = buildVerifiedNotices(entries);
+  assert.match(md, /Copyright of @expo-google-fonts\/vt323@0\.4\.1\nSIL OPEN FONT LICENSE Version 1\.1/);
+  assert.match(md, /Author: Ben Briggs/);
+  assert.match(md, /CC-BY-4\.0/);
+  assert.doesNotMatch(md, /truncate-utf8-bytes/); // no notice required
+  // Missing notice file or a different version/license produces nothing (never invented text).
+  assert.throws(() => buildVerifiedNotices(entries.map((e) => (e.name.endsWith('vt323') ? { ...e, path: join(root, 'nope') } : e))));
+  assert.doesNotMatch(buildVerifiedNotices(entries.map((e) => ({ ...e, license: 'MIT' }))), /Press Start/);
 });

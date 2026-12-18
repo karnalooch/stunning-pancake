@@ -55,6 +55,8 @@ node scripts/compliance/generate-third-party-notices.mjs --check
 
 JavaScript rules in `--check`: licenses are SPDX expressions evaluated per `name@version` (the same name may exist in several versions). `OR` passes when at least one option is allowed, `AND` only when all are. Unknown, empty, unparseable or `WITH` expressions, a missing/empty/malformed `pnpm` result, a workspace that is not scanned, or contradictory data (workspace vs. recursive scan, duplicate rows) exit 1. There are no fallback maps and no substring matching. Allowed ids: see `PERMISSIVE_SPDX` in `scripts/compliance/pnpm-licenses.mjs`; copyleft MPL-2.0/LGPL only warns. The scan covers what `pnpm install --frozen-lockfile` installs on the running platform (platform-specific optional packages for other OSes are not visible).
 
+Owner-verified npm exceptions (2026-12-18) exist only for the exact `name@version` and exact license expression listed in `VERIFIED_NPM_PACKAGES` (`scripts/compliance/pnpm-licenses.mjs`): the three `@expo-google-fonts/*` packages (MIT AND OFL-1.1), `caniuse-lite@1.0.30001810` (CC-BY-4.0) and `truncate-utf8-bytes@1.0.2` (WTFPL). Any other version, expression or package with those licenses is still refused. Their required texts (full OFL text and font copyright notices, caniuse-lite attribution) are copied from the installed packages into `THIRD_PARTY_NOTICES.md`. **Open before a store release:** the mobile app has no in-app licenses screen, so the OFL notices of the bundled fonts must still be surfaced to users (in-app or store listing).
+
 Commit the updated `THIRD_PARTY_NOTICES.md` with the release tag.
 
 Każdy release musi mieć komplet:

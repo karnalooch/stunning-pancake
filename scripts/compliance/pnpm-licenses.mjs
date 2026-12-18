@@ -14,8 +14,8 @@
  */
 
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
-import { join, relative, resolve } from 'node:path';
+import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
+import { isAbsolute, join, relative, resolve } from 'node:path';
 
 /** SPDX ids accepted as permissive. Anything else is "unknown" and is refused. */
 export const PERMISSIVE_SPDX = new Set([
@@ -36,6 +36,96 @@ export const PERMISSIVE_SPDX = new Set([
 const COPYLEFT_REVIEW_ID = /^(LGPL-[0-9A-Za-z.+-]+|MPL-2\.0)$/;
 /** Strong copyleft / non-commercial / proprietary ids: refused. */
 const DISALLOWED_ID = /(^|[-_.])(A?GPL|GNU|NC|Non-?Commercial|Commercial|proprietary)([-_.0-9]|$)/i;
+
+/**
+ * Owner-approved exceptions for EXACT name@version AND EXACT license expression.
+ * They never extend PERMISSIVE_SPDX: another version, another expression or another
+ * package carrying the same license (OFL-1.1, CC-BY-4.0, WTFPL) is still refused.
+ * `notice` lists files (relative to the installed package) whose text is copied verbatim
+ * into THIRD_PARTY_NOTICES.md because the license requires notices/attribution.
+ */
+const APPROVED_ON = '2026-12-18';
+const APPROVED_BY = 'zatwierdzone przez właściciela';
+export const VERIFIED_NPM_PACKAGES = {
+  '@expo-google-fonts/press-start-2p@0.4.1': {
+    license: 'MIT AND OFL-1.1',
+    reason: 'Czcionka Press Start 2P (SIL OFL-1.1) dołączana do aplikacji mobilnej; OFL pozwala na osadzanie i redystrybucję przy zachowaniu noty autorskiej i tekstu licencji.',
+    approvedOn: APPROVED_ON,
+    approvedBy: APPROVED_BY,
+    notice: { title: 'Press Start 2P font (@expo-google-fonts/press-start-2p)', files: ['LICENSE_FONT'] },
+  },
+  '@expo-google-fonts/silkscreen@0.4.2': {
+    license: 'MIT AND OFL-1.1',
+    reason: 'Czcionka Silkscreen (SIL OFL-1.1) dołączana do aplikacji mobilnej; OFL pozwala na osadzanie i redystrybucję przy zachowaniu noty autorskiej i tekstu licencji.',
+    approvedOn: APPROVED_ON,
+    approvedBy: APPROVED_BY,
+    notice: { title: 'Silkscreen font (@expo-google-fonts/silkscreen)', files: ['LICENSE_FONT'] },
+  },
+  '@expo-google-fonts/vt323@0.4.1': {
+    license: 'MIT AND OFL-1.1',
+    reason: 'Czcionka VT323 (SIL OFL-1.1) dołączana do aplikacji mobilnej; OFL pozwala na osadzanie i redystrybucję przy zachowaniu noty autorskiej i tekstu licencji.',
+    approvedOn: APPROVED_ON,
+    approvedBy: APPROVED_BY,
+    notice: { title: 'VT323 font (@expo-google-fonts/vt323)', files: ['LICENSE_FONT'] },
+  },
+  'caniuse-lite@1.0.30001810': {
+    license: 'CC-BY-4.0',
+    reason: 'Dane o wsparciu przeglądarek używane wyłącznie w narzędziach budowania (browserslist/babel); CC-BY-4.0 wymaga atrybucji, która jest w THIRD_PARTY_NOTICES.md.',
+    approvedOn: APPROVED_ON,
+    approvedBy: APPROVED_BY,
+    notice: { title: 'caniuse-lite (build tooling, not shipped in the app bundle)', files: [], attribution: true },
+  },
+  'truncate-utf8-bytes@1.0.2': {
+    license: 'WTFPL',
+    reason: 'Permisywna licencja WTFPL; tranzytywna zależność deweloperska admin (electron-builder → sanitize-filename), nie trafia do aplikacji mobilnej.',
+    approvedOn: APPROVED_ON,
+    approvedBy: APPROVED_BY,
+    notice: null,
+  },
+};
+
+/** Evaluate one installed npm package: verified exact entry first, SPDX policy otherwise. */
+export function evaluateNpmPackage(name, version, license) {
+  const key = `${name}@${version}`;
+  const verified = Object.hasOwn(VERIFIED_NPM_PACKAGES, key) ? VERIFIED_NPM_PACKAGES[key] : null;
+  if (verified && license === verified.license) {
+    return { verdict: 'allow', kind: null, reason: `verified exception (${verified.approvedOn}, ${verified.approvedBy})` };
+  }
+  return evaluateSpdx(license);
+}
+
+/** Markdown section with the license texts / attributions that verified entries require. */
+export function buildVerifiedNotices(entries) {
+  const lines = [
+    '## Bundled font licenses and required attributions',
+    '',
+    'Texts below are copied verbatim from the installed packages (pnpm tree). Exceptions are owner-approved for the exact name@version and license expression only.',
+    '',
+  ];
+  const byKey = new Map(entries.map((e) => [`${e.name}@${e.version}`, e]));
+  for (const [key, v] of Object.entries(VERIFIED_NPM_PACKAGES)) {
+    const e = byKey.get(key);
+    if (!e || e.license !== v.license || !v.notice) continue;
+    lines.push(`### ${v.notice.title} — \`${key}\` (${v.license})`, '', `Approved ${v.approvedOn} (${v.approvedBy}): ${v.reason}`, '');
+    if (!e.path) throw new Error(`${key}: installed package path unknown, cannot read notice files`);
+    for (const file of v.notice.files) {
+      const full = join(e.path, file);
+      if (!existsSync(full)) throw new Error(`${key}: ${file} not found in installed package`);
+      lines.push('```text', readFileSync(full, 'utf8').replace(/\r\n/g, '\n').trimEnd(), '```', '');
+    }
+    if (v.notice.attribution) {
+      const pkg = JSON.parse(readFileSync(join(e.path, 'package.json'), 'utf8'));
+      lines.push(
+        `caniuse-lite ${pkg.version} — ${pkg.description}`,
+        `Author: ${pkg.author?.name ?? 'unknown'}; repository: ${typeof pkg.repository === 'string' ? `https://github.com/${pkg.repository}` : pkg.repository?.url ?? 'unknown'}.`,
+        'Licensed under Creative Commons Attribution 4.0 International (CC-BY-4.0): https://creativecommons.org/licenses/by/4.0/',
+        'Full license text: the `LICENSE` file shipped in the package.',
+        '',
+      );
+    }
+  }
+  return lines.join('\n');
+}
 
 const RANK = { allow: 0, warn: 1, deny: 2 };
 
@@ -127,7 +217,7 @@ export function evaluateSpdx(expression) {
  * Validate and flatten the JSON printed by `pnpm licenses list --json`
  * ({ "<license>": [{ name, versions[], paths[], license, ... }] }).
  * Throws Error with a precise message on anything unexpected.
- * @returns {Map<string,{name:string,version:string,license:string}>} keyed by name@version
+ * @returns {Map<string,{name:string,version:string,license:string,path:string}>} keyed by name@version
  */
 export function parsePnpmLicensesJson(text, label = 'pnpm licenses') {
   let json;
@@ -162,7 +252,7 @@ export function parsePnpmLicensesJson(text, label = 'pnpm licenses') {
         if (prev && prev.license !== license) {
           throw new Error(`${label}: conflicting licenses for ${key}: "${prev.license}" vs "${license}"`);
         }
-        out.set(key, { name, version, license });
+        out.set(key, { name, version, license, path: paths[versions.indexOf(version)] });
       }
     }
   }
@@ -332,10 +422,13 @@ export function scanPnpmWorkspaces(root, run = defaultRun) {
     const label = `workspace ${p.dir}`;
     let map;
     try {
-      // The directory ends up in a pnpm argument: allow only plain relative workspace paths.
+      // The directory is only ever used as cwd: plain relative path whose real path stays inside root.
       if (p.dir !== '.' && !SAFE_WORKSPACE_DIR.test(p.dir)) throw new Error(`unsafe workspace path "${p.dir}"`);
-      const target = p.dir === '.' ? '.' : `./${p.dir}`;
-      map = parsePnpmLicensesJson(run(['--filter', target, 'licenses', 'list', '--json'], root), label);
+      const cwd = realpathSync(p.dir === '.' ? root : join(root, p.dir));
+      const rel = relative(realpathSync(root), cwd);
+      if (rel.startsWith('..') || isAbsolute(rel)) throw new Error(`workspace "${p.dir}" resolves outside the repository root`);
+      // Constant arguments: `--filter .` selects the project in the cwd.
+      map = parsePnpmLicensesJson(run(['--filter', '.', 'licenses', 'list', '--json'], cwd), label);
     } catch (err) {
       fail(`${label}: pnpm licenses failed: ${err.message}`);
       continue;
