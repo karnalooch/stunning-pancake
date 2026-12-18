@@ -37,10 +37,10 @@ PATTERNS = {  # kind: regex (searched per line)
 
 # (ekran, stan, plik, fragment tekstu w pliku, rola/ARIA dziś, akcja odzyskania dziś)
 CATALOG = [
-    ("R1 B–F Rejestracja", "ładowanie", "e5-10/r1-f/registration.js", "Sprawdzam dane w próbie", "role=status (aria-atomic), fieldset disabled", "brak (krótkie, wynik zastępuje tekst)"),
+    ("R1 B–F Rejestracja", "ładowanie", "e5-10/r1-f/registration.js", "Sprawdzam dane w próbie", "role=status (aria-atomic), fieldset disabled + aria-busy (od DS06-T02)", "brak (krótkie, wynik zastępuje tekst)"),
     ("R1 B–F Rejestracja", "błąd (serwer, nazwa zajęta)", "e5-10/r1-f/registration.js", "Ta nazwa jest niedostępna", "pole aria-invalid + .field-error, status role=status", "poprawa pola i ponowne wysłanie"),
     ("R1 B–F Rejestracja", "błąd (niepotwierdzone konto)", "e5-10/r1-f/registration.js", "Nie udało się potwierdzić, czy konto zostało utworzone", "role=status", "przejście do logowania / warunków"),
-    ("R1 C–F Dostęp (logowanie)", "ładowanie", "e5-10/r1-f/access.js", "Sprawdzam w symulacji", "role=status, fieldset disabled", "brak"),
+    ("R1 C–F Dostęp (logowanie)", "ładowanie", "e5-10/r1-f/access.js", "Sprawdzam w symulacji", "role=status, fieldset disabled + aria-busy (od DS06-T02)", "brak"),
     ("R1 C–F Dostęp (logowanie)", "błąd (odmowa, brak połączenia, profil)", "e5-10/r1-f/access.js", "Nie udało się potwierdzić logowania", "role=status (nie alert)", "ponowne wysłanie ręcznie; brak przycisku „Spróbuj ponownie”"),
     ("R1 C–F Dostęp (logowanie)", "błąd (sesja wygasła)", "e5-10/r1-f/access.js", "Sesja wygasła. Zaloguj się ponownie", "role=status", "formularz logowania w miejscu"),
     ("R1 C–F Dostęp (link)", "błąd (link nieważny)", "e5-10/r1-f/access.js", "Link jest nieważny lub wygasł", "h1 z fokusem, bez role", "„Poproś o nowy link”"),
@@ -54,7 +54,7 @@ CATALOG = [
     ("Most programu", "błąd (brak potwierdzenia)", "e5-program-bridge/bridge.js", "Nadal brak potwierdzenia", "role=status", "„Sprawdź” (ponowne sprawdzenie), niczego nie wysyła ponownie"),
     ("Most programu", "wyłączony (przycisk do czasu zaznaczenia)", "e5-program-bridge/bridge.js", "confirm.disabled", "button disabled, wygląd „kamień” z components.css", "zaznaczenie pola"),
     ("OPERATIONS", "pusty (organizacja bez programów)", "e5-operations/ops.js", "Brak programów w tym zakresie", "bez role (karta)", "dziś brak akcji (ślepy zaułek wg kryterium 1)"),
-    ("OPERATIONS", "brak uprawnień", "e5-operations/ops.js", "Uprawnienie do działania nie jest już potwierdzone", "role=status", "dziś brak akcji (ślepy zaułek wg kryterium 1)"),
+    ("OPERATIONS", "brak uprawnień", "e5-operations/ops.js", "Uprawnienie do działania nie jest już potwierdzone", "role=alert (od DS06-T02; wcześniej status)", "dziś brak akcji (ślepy zaułek wg kryterium 1)"),
     ("OPERATIONS", "błąd (konflikt wersji)", "e5-operations/ops.js", "Konflikt wersji", "bez role", "„Wróć do programów”"),
     ("Intro (demo)", "wibracja", "e5-10/demo.js", "navigator.vibrate", "role=status (#pulse)", "tekst „Brak obsługi wibracji”; jedyne miejsce z haptyką (strona demonstracyjna)"),
     ("Intro", "ruch (pojawianie ekranu)", "e5-10/first.css", "animation:appear .24s ease-out", "—", "włączane tylko przy prefers-reduced-motion:no-preference"),

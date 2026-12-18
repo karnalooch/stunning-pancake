@@ -1,0 +1,9 @@
+/* DS06-T02 · shared state sheet (DS-06 stage). Loaded right after layout.css on every prototype page.
+ * Owner: DS-06/07 executor. Component appearance (button, field, notice) stays in components.css; this file holds only state rules:
+ *   - the single motion switch: under prefers-reduced-motion: reduce nothing moves (DS07-P06, criterion 3 of the DS-06+DS-07 card);
+ *   - state hooks: [data-state=loading|error|denied|empty] and .av-state-* classes, styled by the DS06-P0x decisions (one commit per decision).
+ * Hook contract (T02, no visual change yet): a state message keeps its role (status for progress and neutral results, alert for a denial or a blocking error);
+ * a pending form sets aria-busy=true on its fieldset (never on the live region itself) and removes it when the result arrives. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}

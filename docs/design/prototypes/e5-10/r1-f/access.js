@@ -116,6 +116,7 @@ function mountAccess(panel) {
         return
       }
       fieldset.disabled = true
+      fieldset.setAttribute('aria-busy', 'true')
       status.textContent = 'Sprawdzam w symulacji…'
       status.focus()
       await new Promise(resolve=>setTimeout(resolve,350))
@@ -132,6 +133,7 @@ function mountAccess(panel) {
           : ''
         if (failure) {
           fieldset.disabled = false
+          fieldset.removeAttribute('aria-busy')
           status.textContent = failure
           field('password').value = ''
         } else {

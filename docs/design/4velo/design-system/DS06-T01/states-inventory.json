@@ -16,12 +16,12 @@
     "e5-10/r1-f/conditions.js": 4,
     "e5-10/r1-f/registration.js": 2,
     "e5-10/ride-flow/ride.js": 3,
-    "e5-operations/ops.js": 1,
     "e5-program-bridge/bridge.js": 3
    },
    "reduced-motion": {
     "e5-10/demo.js": 1,
-    "e5-10/first.css": 1
+    "e5-10/first.css": 1,
+    "e5-10/shared/states.css": 2
    },
    "vibrate": {
     "e5-10/demo.js": 4,
@@ -46,13 +46,29 @@
     "e5-10/first.css": 1
    },
    "animation": {
-    "e5-10/first.css": 1
+    "e5-10/first.css": 1,
+    "e5-10/shared/states.css": 1
    },
    "aria-live": {
     "e5-10/index.html": 1
    },
+   "aria-busy": {
+    "e5-10/r1-b/registration.js": 2,
+    "e5-10/r1-c/access.js": 2,
+    "e5-10/r1-d/access.js": 2,
+    "e5-10/r1-e/access.js": 2,
+    "e5-10/r1-f/access.js": 2,
+    "e5-10/r1-f/registration.js": 2,
+    "e5-10/shared/states.css": 1
+   },
    "disabled-css": {
     "e5-10/shared/components.css": 3
+   },
+   "transition": {
+    "e5-10/shared/states.css": 1
+   },
+   "role-alert": {
+    "e5-operations/ops.js": 1
    }
   },
   "hits": [
@@ -201,9 +217,21 @@
     "context": "fieldset.disabled = true"
    },
    {
+    "kind": "aria-busy",
+    "file": "e5-10/r1-b/registration.js",
+    "line": 94,
+    "context": "ldset.setAttribute('aria-busy', 'true')"
+   },
+   {
+    "kind": "aria-busy",
+    "file": "e5-10/r1-b/registration.js",
+    "line": 101,
+    "context": "et.removeAttribute('aria-busy')"
+   },
+   {
     "kind": "disabled-js",
     "file": "e5-10/r1-b/registration.js",
-    "line": 104,
+    "line": 106,
     "context": "fieldset.disabled = false"
    },
    {
@@ -225,10 +253,22 @@
     "context": "fieldset.disabled = true"
    },
    {
+    "kind": "aria-busy",
+    "file": "e5-10/r1-c/access.js",
+    "line": 114,
+    "context": "ldset.setAttribute('aria-busy', 'true')"
+   },
+   {
     "kind": "disabled-js",
     "file": "e5-10/r1-c/access.js",
-    "line": 129,
+    "line": 130,
     "context": "fieldset.disabled = false"
+   },
+   {
+    "kind": "aria-busy",
+    "file": "e5-10/r1-c/access.js",
+    "line": 131,
+    "context": "et.removeAttribute('aria-busy')"
    },
    {
     "kind": "role-status",
@@ -249,10 +289,22 @@
     "context": "fieldset.disabled = true"
    },
    {
+    "kind": "aria-busy",
+    "file": "e5-10/r1-d/access.js",
+    "line": 114,
+    "context": "ldset.setAttribute('aria-busy', 'true')"
+   },
+   {
     "kind": "disabled-js",
     "file": "e5-10/r1-d/access.js",
-    "line": 129,
+    "line": 130,
     "context": "fieldset.disabled = false"
+   },
+   {
+    "kind": "aria-busy",
+    "file": "e5-10/r1-d/access.js",
+    "line": 131,
+    "context": "et.removeAttribute('aria-busy')"
    },
    {
     "kind": "disabled-js",
@@ -321,10 +373,22 @@
     "context": "fieldset.disabled = true"
    },
    {
+    "kind": "aria-busy",
+    "file": "e5-10/r1-e/access.js",
+    "line": 114,
+    "context": "ldset.setAttribute('aria-busy', 'true')"
+   },
+   {
     "kind": "disabled-js",
     "file": "e5-10/r1-e/access.js",
-    "line": 129,
+    "line": 130,
     "context": "fieldset.disabled = false"
+   },
+   {
+    "kind": "aria-busy",
+    "file": "e5-10/r1-e/access.js",
+    "line": 131,
+    "context": "et.removeAttribute('aria-busy')"
    },
    {
     "kind": "disabled-js",
@@ -399,10 +463,22 @@
     "context": "fieldset.disabled = true"
    },
    {
+    "kind": "aria-busy",
+    "file": "e5-10/r1-f/access.js",
+    "line": 119,
+    "context": "ldset.setAttribute('aria-busy', 'true')"
+   },
+   {
     "kind": "disabled-js",
     "file": "e5-10/r1-f/access.js",
-    "line": 134,
+    "line": 135,
     "context": "fieldset.disabled = false"
+   },
+   {
+    "kind": "aria-busy",
+    "file": "e5-10/r1-f/access.js",
+    "line": 136,
+    "context": "et.removeAttribute('aria-busy')"
    },
    {
     "kind": "disabled-js",
@@ -477,9 +553,21 @@
     "context": "fieldset.disabled = true"
    },
    {
+    "kind": "aria-busy",
+    "file": "e5-10/r1-f/registration.js",
+    "line": 94,
+    "context": "ldset.setAttribute('aria-busy', 'true')"
+   },
+   {
+    "kind": "aria-busy",
+    "file": "e5-10/r1-f/registration.js",
+    "line": 101,
+    "context": "et.removeAttribute('aria-busy')"
+   },
+   {
     "kind": "disabled-js",
     "file": "e5-10/r1-f/registration.js",
-    "line": 104,
+    "line": 106,
     "context": "fieldset.disabled = false"
    },
    {
@@ -519,16 +607,46 @@
     "context": "ps]) .athlete button:disabled,:where([data-av~=ops]) .athlete button:disabled:a"
    },
    {
+    "kind": "reduced-motion",
+    "file": "e5-10/shared/states.css",
+    "line": 3,
+    "context": "otion switch: under prefers-reduced-motion: reduce nothing moves (DS07-P06, criterion 3 of t"
+   },
+   {
+    "kind": "aria-busy",
+    "file": "e5-10/shared/states.css",
+    "line": 6,
+    "context": "a pending form sets aria-busy=true on its fieldset (never on the live region it"
+   },
+   {
+    "kind": "reduced-motion",
+    "file": "e5-10/shared/states.css",
+    "line": 7,
+    "context": "@media (prefers-reduced-motion: reduce) {"
+   },
+   {
+    "kind": "animation",
+    "file": "e5-10/shared/states.css",
+    "line": 8,
+    "context": ":before, *::after { animation: none !important; transition: none !important; scr"
+   },
+   {
+    "kind": "transition",
+    "file": "e5-10/shared/states.css",
+    "line": 8,
+    "context": "n: none !important; transition: none !important; scroll-behavior: auto !important"
+   },
+   {
     "kind": "disabled-js",
     "file": "e5-10/shared/tokens.css",
     "line": 355,
     "context": "/* SEMANTIC · disabled control (R1-D pattern, DS02-P02) */"
    },
    {
-    "kind": "role-status",
+    "kind": "role-alert",
     "file": "e5-operations/ops.js",
     "line": 24,
-    "context": "card='<div role=\"status\" class=\"notice\">Uprawnienie do działania nie jest"
+    "context": "card='<div role=\"alert\" class=\"notice\">Uprawnienie do działania nie jest"
    },
    {
     "kind": "role-status",
@@ -563,7 +681,8 @@
   ],
   "files_with_reduced_motion_query": [
    "e5-10/demo.js",
-   "e5-10/first.css"
+   "e5-10/first.css",
+   "e5-10/shared/states.css"
   ],
   "motion_declarations_outside_tokens": [
    {
@@ -577,6 +696,18 @@
     "file": "e5-10/first.css",
     "line": 33,
     "context": "preference){.screen{animation:appear .24s ease-out}@keyframes appear{from{opacit"
+   },
+   {
+    "kind": "animation",
+    "file": "e5-10/shared/states.css",
+    "line": 8,
+    "context": ":before, *::after { animation: none !important; transition: none !important; scr"
+   },
+   {
+    "kind": "transition",
+    "file": "e5-10/shared/states.css",
+    "line": 8,
+    "context": "n: none !important; transition: none !important; scroll-behavior: auto !important"
    }
   ]
  },
@@ -586,7 +717,7 @@
    "state": "ładowanie",
    "file": "e5-10/r1-f/registration.js",
    "fragment": "Sprawdzam dane w próbie",
-   "aria_today": "role=status (aria-atomic), fieldset disabled",
+   "aria_today": "role=status (aria-atomic), fieldset disabled + aria-busy (od DS06-T02)",
    "recovery_today": "brak (krótkie, wynik zastępuje tekst)"
   },
   {
@@ -610,7 +741,7 @@
    "state": "ładowanie",
    "file": "e5-10/r1-f/access.js",
    "fragment": "Sprawdzam w symulacji",
-   "aria_today": "role=status, fieldset disabled",
+   "aria_today": "role=status, fieldset disabled + aria-busy (od DS06-T02)",
    "recovery_today": "brak"
   },
   {
@@ -722,7 +853,7 @@
    "state": "brak uprawnień",
    "file": "e5-operations/ops.js",
    "fragment": "Uprawnienie do działania nie jest już potwierdzone",
-   "aria_today": "role=status",
+   "aria_today": "role=alert (od DS06-T02; wcześniej status)",
    "recovery_today": "dziś brak akcji (ślepy zaułek wg kryterium 1)"
   },
   {
