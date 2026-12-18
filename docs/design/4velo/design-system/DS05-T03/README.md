@@ -2,6 +2,8 @@
 
 18 grudnia 2026 · design/423-first-run · #423 · baza `57462a00`
 
+Korekta 18 grudnia 2026 (**tryb nocny**): 16 wpisów „nocnych” pierwotnego manifestu **nie było nocnych** (stan `ride-night` kończył się na jasnym ekranie „Przygotowanie jazdy”); patrz sekcja „Korekta: wzorce nocne” poniżej. Aktualna macierz: 316 zrzutów, 19 stanów.
+
 Status: **wykonane; wynik CI na dokładnym SHA w raporcie zadania. Bez odbioru wizualnego przez Adama i bez pomiaru na urządzeniu.** Zakres: [DS05-T03_PLAN](../DS-05_T03_PLAN.md) i [karta DS-05](../DS-05_KARTA.md). Zero zmian w prototypach, CSS i tokenach; zmienione są tylko dowody i krok CI. Bez PR, merge, wdrożeń i wpisu do MASTER STATE. Zgoda Adama na start T03: tak (18 grudnia 2026).
 
 ## Co powstało
@@ -13,18 +15,22 @@ Status: **wykonane; wynik CI na dokładnym SHA w raporcie zadania. Bez odbioru w
 | Kontrakt routingu | `scripts/routing_check.py` | RUN i DEFER/SKIP dla filtrów ścieżek workflow, jedyny trigger `push`, brak ciężkich buildów |
 | Krok CI | `.github/workflows/4velo-ds01.yml` | kroki `routing` i `baselines` w istniejącym jobie `navigation`; bez nowych triggerów, bez APK/prebuild |
 
-## Macierz (300 zrzutów, 18 stanów)
+## Macierz (316 zrzutów, 19 stanów; pierwotnie 300 i 18, patrz korekta)
 
-Stany bierze generator z `layout_check.py` (jedno źródło) plus RIDE przygotowanie w dniu. Ekrany: intro, r1, r1b, r1c, r1d, r1e, r1f, r1f-today, r1f-filary, ride, ride-today, ride-prep-day, ride-night, activity, activity-today, bridge-compete, bridge-cooperate, ops.
+Stany bierze generator z `layout_check.py` (jedno źródło) plus RIDE przygotowanie w dniu. Ekrany: intro, r1, r1b, r1c, r1d, r1e, r1f, r1f-today, r1f-filary, ride, ride-today, ride-prep-day, ride-night, ride-night-confirm, activity, activity-today, bridge-compete, bridge-cooperate, ops.
 
 | Grupa | Zrzutów | Konfiguracja |
 |---|---|---|
-| szerokości | 216 | 18 stanów × 320, 360, 390, 454, 768, 1280 px × tekst 100 % i 200 % (cała strona) |
-| obszar bezpieczny, pionowo | 36 | 390×844, emulowane insety 47/0/34/0 px × tekst 100/200 % |
-| obszar bezpieczny, poziomo | 36 | 568×320, emulowane insety 0/47/21/47 px × tekst 100/200 % |
+| szerokości | 228 | 19 stanów × 320, 360, 390, 454, 768, 1280 px × tekst 100 % i 200 % (cała strona) |
+| obszar bezpieczny, pionowo | 38 | 390×844, emulowane insety 47/0/34/0 px × tekst 100/200 % |
+| obszar bezpieczny, poziomo | 38 | 568×320, emulowane insety 0/47/21/47 px × tekst 100/200 % |
 | dolna belka, ikony PNG B | 12 | 4 ekrany z belką (r1f-today, ride-today, activity-today, bridge-compete) × skala urządzenia 1, 2, 3 przy 390 px |
 
-Motyw: 284 dzień, 16 noc (RIDE noc: 12 szerokości i 4 insety). Zoom 200 % to rozmiar tekstu (`html` font-size), nie zoom przeglądarki (ten pokrywa `ds01-zoom.py`).
+Motyw: 284 dzień, 32 noc (RIDE noc: `ride-night` i `ride-night-confirm`, każdy 12 szerokości i 4 insety; `ride-night` to ekran trwającej jazdy z `data-night=true`). Zoom 200 % to rozmiar tekstu (`html` font-size), nie zoom przeglądarki (ten pokrywa `ds01-zoom.py`).
+
+## Korekta: wzorce nocne
+
+Tryb nocny ustawia `data-night="true"` tylko na ekranie trwającej jazdy (po „Rozpocznij zapis”). `baselines.py` bierze stany z `layout_check.py`, a tam `ride-night` zatrzymywał się na ekranie przygotowania: 16 zrzutów oznaczonych `theme: night` w pierwszym manifeście pokazywało **jasny** ekran. Poprawka T02-FIX ([README](../DS05-T02-FIX/README.md), „Korekta: tryb nocny RIDE”) zmienia stan `ride-night` na prawdziwy nocny RIDE, dodaje `ride-night-confirm` i zmienia układ nocnego RIDE przy tekście 200 % (CSS). W `baselines.py`: `NIGHT` obejmuje oba stany nocne, a każdy zrzut jest sprawdzany asercją, że etykieta motywu zgadza się z faktycznym `data-night` (niezgodność = `FAIL`). Manifest odtworzony z artefaktu CI Linux (run na SHA `1baeec1c`, ten sam Playwright i Chromium): 32 wpisy nocne (16 `ride-night` zmienionych, 16 `ride-night-confirm` nowych); pozostałe 284 wpisy dzienne **bez zmian** (SHA-256 identyczne). Uwaga: ten bieg zgłosił jeden stan niestabilny między dwoma przebiegami, dzienny `activity-today-w454-t100` (kilka pikseli przy dolnej belce; ten sam stan różnił się o 7 pikseli także w lokalnych zrzutach T02-FIX). Jego wpis w manifeście się nie zmienił. To istniejące ryzyko migotania wzorca, niezwiązane z trybem nocnym; poza zakresem tej korekty.
 
 ## Stabilizacja i determinizm
 

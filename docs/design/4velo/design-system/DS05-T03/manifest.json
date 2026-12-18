@@ -6,7 +6,7 @@
   "platform": "linux",
   "reduced_motion": true
  },
- "states": 300,
+ "states": 316,
  "screenshots": {
   "activity-landscape-568x320-t100": {
    "state": "activity",
@@ -3118,6 +3118,218 @@
    "bytes": 162375,
    "sha256": "0c73c59fcdcd21cd8efe705356a4f6d17eb2b9bb347e900b15066b452aa55ff8"
   },
+  "ride-night-confirm-landscape-568x320-t100": {
+   "state": "ride-night-confirm",
+   "kind": "landscape",
+   "width": 568,
+   "height": 320,
+   "text_zoom": 100,
+   "device_scale": 1,
+   "insets": [
+    0,
+    47,
+    21,
+    47
+   ],
+   "theme": "night",
+   "bytes": 65957,
+   "sha256": "29248a7dd7bd8de9ddc36640199e2da4d2a0f5e1f6a7000d838a6d6be93eec75"
+  },
+  "ride-night-confirm-landscape-568x320-t200": {
+   "state": "ride-night-confirm",
+   "kind": "landscape",
+   "width": 568,
+   "height": 320,
+   "text_zoom": 200,
+   "device_scale": 1,
+   "insets": [
+    0,
+    47,
+    21,
+    47
+   ],
+   "theme": "night",
+   "bytes": 123730,
+   "sha256": "fdfc9f0d8bc32abb848530df42cafd322b62e4450f00cd94acf95420241f91aa"
+  },
+  "ride-night-confirm-portrait-390x844-t100": {
+   "state": "ride-night-confirm",
+   "kind": "portrait",
+   "width": 390,
+   "height": 844,
+   "text_zoom": 100,
+   "device_scale": 1,
+   "insets": [
+    47,
+    0,
+    34,
+    0
+   ],
+   "theme": "night",
+   "bytes": 56491,
+   "sha256": "90f99e783971cbfdd7e08080893fa915aa773a620f58f6b6f7417ce3d416885e"
+  },
+  "ride-night-confirm-portrait-390x844-t200": {
+   "state": "ride-night-confirm",
+   "kind": "portrait",
+   "width": 390,
+   "height": 844,
+   "text_zoom": 200,
+   "device_scale": 1,
+   "insets": [
+    47,
+    0,
+    34,
+    0
+   ],
+   "theme": "night",
+   "bytes": 113656,
+   "sha256": "87139df632202e25e1a9ce39d7aac6188dfb8994c41613051d34ada539629d19"
+  },
+  "ride-night-confirm-w1280-t100": {
+   "state": "ride-night-confirm",
+   "kind": "width",
+   "width": 1280,
+   "height": 800,
+   "text_zoom": 100,
+   "device_scale": 1,
+   "insets": null,
+   "theme": "night",
+   "bytes": 74604,
+   "sha256": "36dadb29ef892ce3763f3207fff746500ba47b5b55beea559070bd273c2a3e5b"
+  },
+  "ride-night-confirm-w1280-t200": {
+   "state": "ride-night-confirm",
+   "kind": "width",
+   "width": 1280,
+   "height": 800,
+   "text_zoom": 200,
+   "device_scale": 1,
+   "insets": null,
+   "theme": "night",
+   "bytes": 136416,
+   "sha256": "b668d860dd7404baa42ec57333dfeb824e57417d7fbe441c431c24913aba08ce"
+  },
+  "ride-night-confirm-w320-t100": {
+   "state": "ride-night-confirm",
+   "kind": "width",
+   "width": 320,
+   "height": 740,
+   "text_zoom": 100,
+   "device_scale": 1,
+   "insets": null,
+   "theme": "night",
+   "bytes": 50522,
+   "sha256": "c7b93626b4e8e172427abfe0386d8a0dc31003c4236aacce9f229029b5ee2eb2"
+  },
+  "ride-night-confirm-w320-t200": {
+   "state": "ride-night-confirm",
+   "kind": "width",
+   "width": 320,
+   "height": 740,
+   "text_zoom": 200,
+   "device_scale": 1,
+   "insets": null,
+   "theme": "night",
+   "bytes": 113179,
+   "sha256": "cb02ed130a9800134cc5df12cc09fcae036309bfdf220792def01c100115d42f"
+  },
+  "ride-night-confirm-w360-t100": {
+   "state": "ride-night-confirm",
+   "kind": "width",
+   "width": 360,
+   "height": 740,
+   "text_zoom": 100,
+   "device_scale": 1,
+   "insets": null,
+   "theme": "night",
+   "bytes": 51872,
+   "sha256": "e5ac152a4e2d7000e6c23e13bc6c9878c0d911fe059b81ee69e1ab54ebd7fdb9"
+  },
+  "ride-night-confirm-w360-t200": {
+   "state": "ride-night-confirm",
+   "kind": "width",
+   "width": 360,
+   "height": 740,
+   "text_zoom": 200,
+   "device_scale": 1,
+   "insets": null,
+   "theme": "night",
+   "bytes": 113685,
+   "sha256": "fbcb39c352cf0d34146888cf9e91129a028691c9f5035ee387cea57dcb3f807f"
+  },
+  "ride-night-confirm-w390-t100": {
+   "state": "ride-night-confirm",
+   "kind": "width",
+   "width": 390,
+   "height": 844,
+   "text_zoom": 100,
+   "device_scale": 1,
+   "insets": null,
+   "theme": "night",
+   "bytes": 55773,
+   "sha256": "bb336079950fb388b202fd50d1dafb15f92cd7821ae91227844f7f719377d869"
+  },
+  "ride-night-confirm-w390-t200": {
+   "state": "ride-night-confirm",
+   "kind": "width",
+   "width": 390,
+   "height": 844,
+   "text_zoom": 200,
+   "device_scale": 1,
+   "insets": null,
+   "theme": "night",
+   "bytes": 112498,
+   "sha256": "15807c7b4f12e352f43db38b72d77ae74ff05aaceb506500c58b5e96e4d8f2e5"
+  },
+  "ride-night-confirm-w454-t100": {
+   "state": "ride-night-confirm",
+   "kind": "width",
+   "width": 454,
+   "height": 964,
+   "text_zoom": 100,
+   "device_scale": 1,
+   "insets": null,
+   "theme": "night",
+   "bytes": 59842,
+   "sha256": "79faaedb0464945594073f452fd579c35cfd07d1bde70cf19f135bf18c219fda"
+  },
+  "ride-night-confirm-w454-t200": {
+   "state": "ride-night-confirm",
+   "kind": "width",
+   "width": 454,
+   "height": 964,
+   "text_zoom": 200,
+   "device_scale": 1,
+   "insets": null,
+   "theme": "night",
+   "bytes": 110931,
+   "sha256": "4cb2b8623a3a14b93eb1dff69065f81acbde099c3db859e1c2692c9e7b6fd7b9"
+  },
+  "ride-night-confirm-w768-t100": {
+   "state": "ride-night-confirm",
+   "kind": "width",
+   "width": 768,
+   "height": 1024,
+   "text_zoom": 100,
+   "device_scale": 1,
+   "insets": null,
+   "theme": "night",
+   "bytes": 75400,
+   "sha256": "7aa5baebb9b8db24c1e2f704e8fd4a8c1bc9e380a5915c16306e53db5f00c417"
+  },
+  "ride-night-confirm-w768-t200": {
+   "state": "ride-night-confirm",
+   "kind": "width",
+   "width": 768,
+   "height": 1024,
+   "text_zoom": 200,
+   "device_scale": 1,
+   "insets": null,
+   "theme": "night",
+   "bytes": 130476,
+   "sha256": "af8f202d61a8fa37a617e7276e5109a03d6377c3cd74027563bf487826343742"
+  },
   "ride-night-landscape-568x320-t100": {
    "state": "ride-night",
    "kind": "landscape",
@@ -3132,8 +3344,8 @@
     47
    ],
    "theme": "night",
-   "bytes": 64416,
-   "sha256": "d1217082ab6aea765881fa8cbe6ce72d5f1aba6416060cb387f8f10f1bd2e371"
+   "bytes": 51240,
+   "sha256": "62e41f9ec7d9c840c8e2aedb953ddb36ab6131e7be013f071ef385ca8ee70205"
   },
   "ride-night-landscape-568x320-t200": {
    "state": "ride-night",
@@ -3149,8 +3361,8 @@
     47
    ],
    "theme": "night",
-   "bytes": 107596,
-   "sha256": "803675fdc31f5c0bba4d4e0fdcde20411cbbf4487ca443e0eb0695f35fea9578"
+   "bytes": 87828,
+   "sha256": "0620994ec3686464a72c784737c577aa8ff60a84024a1def9742dd3b3a37486a"
   },
   "ride-night-portrait-390x844-t100": {
    "state": "ride-night",
@@ -3166,8 +3378,8 @@
     0
    ],
    "theme": "night",
-   "bytes": 52652,
-   "sha256": "f2a752ccd986dc1dffa1cd2c2c5df62a8f3b68caa07c37ad28349faa9358650e"
+   "bytes": 44443,
+   "sha256": "df3619d0cd7d20841e4880dc00bc02316c181d151a6763d1aae4d482b066b524"
   },
   "ride-night-portrait-390x844-t200": {
    "state": "ride-night",
@@ -3183,8 +3395,8 @@
     0
    ],
    "theme": "night",
-   "bytes": 99204,
-   "sha256": "f3d08e3534553a681b983be4484be526f714f108e018d5ab86efcfa8354307a8"
+   "bytes": 76337,
+   "sha256": "70b334f3d4e1774b26c1f7594a05195bc1e455325a1e554fba86395d01c8664f"
   },
   "ride-night-w1280-t100": {
    "state": "ride-night",
@@ -3195,8 +3407,8 @@
    "device_scale": 1,
    "insets": null,
    "theme": "night",
-   "bytes": 74259,
-   "sha256": "b6c8a34251faabb1e31e158d4aa50e4249f7374ca15194ec9bcdc953df55d1d0"
+   "bytes": 59500,
+   "sha256": "ff69fba44dc15a7ea6e99bb199c37e22cdd755f3f84b132793f8439fd162f439"
   },
   "ride-night-w1280-t200": {
    "state": "ride-night",
@@ -3207,8 +3419,8 @@
    "device_scale": 1,
    "insets": null,
    "theme": "night",
-   "bytes": 117592,
-   "sha256": "be0b5de584348fc65e47618235c8a5cbcea17a907c10a9d8d065f9d9698ce85f"
+   "bytes": 97054,
+   "sha256": "72b69068bea6cfb5bb8dcdb5a8dd7f11aec270945a1e37782461959059961921"
   },
   "ride-night-w320-t100": {
    "state": "ride-night",
@@ -3219,8 +3431,8 @@
    "device_scale": 1,
    "insets": null,
    "theme": "night",
-   "bytes": 47916,
-   "sha256": "4f1470e936c3e08e881bfe0d833d0054d43cd73c6c8ce537b3168ce3f60673c2"
+   "bytes": 38423,
+   "sha256": "6ac7089c32e082d94f2f51cd1e707666e94dceae42c281effe83093cd01c571f"
   },
   "ride-night-w320-t200": {
    "state": "ride-night",
@@ -3231,8 +3443,8 @@
    "device_scale": 1,
    "insets": null,
    "theme": "night",
-   "bytes": 98186,
-   "sha256": "d674076c9e88d01e90e65bc1722ac845c327562853537555b94144f16d05806a"
+   "bytes": 74452,
+   "sha256": "871d40128107077a9430811ccec443f06bde29c5d90c9296756724b20e6d31c7"
   },
   "ride-night-w360-t100": {
    "state": "ride-night",
@@ -3243,8 +3455,8 @@
    "device_scale": 1,
    "insets": null,
    "theme": "night",
-   "bytes": 50113,
-   "sha256": "71a7efb17ff15ff09dca44317dbbb5133cd49f9d72987baf36de5ec48ade95af"
+   "bytes": 40474,
+   "sha256": "bf8f8a9a571f29381c014ed5a027e27c4ef5f9ef7f004138ced7aba6c64208f1"
   },
   "ride-night-w360-t200": {
    "state": "ride-night",
@@ -3255,8 +3467,8 @@
    "device_scale": 1,
    "insets": null,
    "theme": "night",
-   "bytes": 98745,
-   "sha256": "e45602beb717bbcb457361815dbeadbf0f887c166f66c72d5f5b25c7fda48154"
+   "bytes": 74761,
+   "sha256": "5b7b152864697e52169e070543367d9ccc8153605eaeba5eb46ca3d2c688d5f9"
   },
   "ride-night-w390-t100": {
    "state": "ride-night",
@@ -3267,8 +3479,8 @@
    "device_scale": 1,
    "insets": null,
    "theme": "night",
-   "bytes": 53372,
-   "sha256": "3d501b24ad30681e468280cd65e1a2bcbb99a5a8ad9783657a27520f25a8e864"
+   "bytes": 43784,
+   "sha256": "1d914255c3ce25d60a3456608c7e32e419601de43360f2687a1925b857135742"
   },
   "ride-night-w390-t200": {
    "state": "ride-night",
@@ -3279,8 +3491,8 @@
    "device_scale": 1,
    "insets": null,
    "theme": "night",
-   "bytes": 98154,
-   "sha256": "c7a3f3cee4d2a6362cf7d26264599e0138f7a6943621f6a54fb568718cbe1c29"
+   "bytes": 75327,
+   "sha256": "f94919989d3247f0876d9dfb0dd108ef523db1498bdc18f6d760230f58ff30c2"
   },
   "ride-night-w454-t100": {
    "state": "ride-night",
@@ -3291,8 +3503,8 @@
    "device_scale": 1,
    "insets": null,
    "theme": "night",
-   "bytes": 59469,
-   "sha256": "a162596e5867406a62932d9f4de89569e21269cc63f664a4321f2ffee4d0ae9c"
+   "bytes": 47622,
+   "sha256": "0657ae39132d8bd05f7dc46e789405a81bff125f61924a6385bd82e3b8852554"
   },
   "ride-night-w454-t200": {
    "state": "ride-night",
@@ -3303,8 +3515,8 @@
    "device_scale": 1,
    "insets": null,
    "theme": "night",
-   "bytes": 96731,
-   "sha256": "c1a9d0561bc250c0e7d73980e5f2ae15fd15f1d682784c5925d4ae0c3c4b0c6c"
+   "bytes": 75605,
+   "sha256": "20ce86f77e41358e9515921f5b921c4f69c2cd270a0f14b21d82b210cfa1f5eb"
   },
   "ride-night-w768-t100": {
    "state": "ride-night",
@@ -3315,8 +3527,8 @@
    "device_scale": 1,
    "insets": null,
    "theme": "night",
-   "bytes": 76248,
-   "sha256": "43d1740854bef1d4f20e332c33230900c1d860bec4b6d8d3d3952a9f04d7e2f9"
+   "bytes": 62230,
+   "sha256": "1fb4c15205e98741536520dbd9a938f7c784b054cd547d76e16819ddc2480794"
   },
   "ride-night-w768-t200": {
    "state": "ride-night",
@@ -3327,8 +3539,8 @@
    "device_scale": 1,
    "insets": null,
    "theme": "night",
-   "bytes": 112461,
-   "sha256": "a6677d9cf5c683741d50e1791db78ccde82cb4e8650973e69a7f9e44943de499"
+   "bytes": 92555,
+   "sha256": "82584612c401a22dd35ea47df42938b31b7b0b8eafb8c307c5d8236f7adc5bc8"
   },
   "ride-portrait-390x844-t100": {
    "state": "ride",
