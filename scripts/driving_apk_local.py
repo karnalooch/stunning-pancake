@@ -258,6 +258,27 @@ def fetch_text(url: str) -> tuple[int, str]:
         return 0, ""
 
 
+# Paths published by Tailscale Serve (scripts/home_lab.py SERVE_ROUTES; a test keeps them in sync).
+# /health/ is deliberately NOT published, so roles are told apart by these two instead.
+BACKEND_ROLE_PATH = "/api/users/tenants/public/"  # port 443, public, no login
+TELEMETRY_ROLE_PATH = "/api/telemetry/health"  # port 8443, public
+
+
+def looks_like_backend_tenants(status: int, body: str) -> bool:
+    """True for the backend's public tenant list: HTTP 200 and a JSON list (or {"results": [...]})."""
+    import json
+
+    if status != 200:
+        return False
+    try:
+        data = json.loads(body)
+    except ValueError:
+        return False
+    if isinstance(data, dict):
+        data = data.get("results")
+    return isinstance(data, list)
+
+
 def check_endpoints(api_raw: str | None, telemetry_raw: str | None, fetch=fetch_text) -> list[str]:
     """Role check of the two addresses that will become the GitHub secrets (no values printed)."""
     errors: list[str] = []
@@ -268,17 +289,15 @@ def check_endpoints(api_raw: str | None, telemetry_raw: str | None, fetch=fetch_
         return [str(exc)]
     if api == telemetry:
         return ["backend and telemetry addresses are identical"]
-    status, body = fetch(f"{api}/health/")
-    if status != 200 or body.strip() != "OK":
-        errors.append("backend address does not answer /health/ like the backend")
-    status, _ = fetch(f"{telemetry}/api/telemetry/health")
+    if not looks_like_backend_tenants(*fetch(f"{api}{BACKEND_ROLE_PATH}")):
+        errors.append(f"backend address does not answer {BACKEND_ROLE_PATH} like the backend")
+    status, _ = fetch(f"{telemetry}{TELEMETRY_ROLE_PATH}")
     if status != 200:
-        errors.append("telemetry address does not answer /api/telemetry/health")
-    status, _ = fetch(f"{api}/api/telemetry/health")
+        errors.append(f"telemetry address does not answer {TELEMETRY_ROLE_PATH}")
+    status, _ = fetch(f"{api}{TELEMETRY_ROLE_PATH}")
     if status == 200:
         errors.append("backend address also serves telemetry health: addresses may be swapped")
-    status, body = fetch(f"{telemetry}/health/")
-    if status == 200 and body.strip() == "OK":
+    if looks_like_backend_tenants(*fetch(f"{telemetry}{BACKEND_ROLE_PATH}")):
         errors.append("telemetry address answers like the backend: addresses may be swapped")
     return errors
 

@@ -194,6 +194,16 @@ The phone reaches the lab through **Tailscale Serve** (private HTTPS inside the 
    **Never published:** `/admin/`, `/api/docs/`, `/api/schema/`, telemetry docs/OpenAPI/queue endpoints, `/health/`, the database, Redis and the admin panel (these stay bound to `127.0.0.1`). Media is not published (the mobile app does not need it for a ride). To publish one more path, add it to `SERVE_ROUTES` in `scripts/home_lab.py` together with a test, and keep the allowlist minimal.
 5. `serve-check` first re-validates `DEBUG=0` and the exact `ALLOWED_HOSTS` (like `serve-on`), then verifies: only ports 443/8443, only allowlisted paths with loopback proxy targets, Funnel off, every published container port bound to loopback, and that the forbidden paths answer with a denial on both ports: `/`, `/admin/`, `/api/docs/`, `/api/schema/`, telemetry docs/queue, `/health/` **and the bypass attempts** `/api/auth/token/../../admin/`, `/api/auth/token/%2e%2e/%2e%2e/admin/`, `//admin/` (sent with the path exactly as written; a redirect is followed and the final status must still be a denial).
 
+5b. **WSL: the server cannot resolve its own MagicDNS name.** If `serve-check` stops with `socket.gaierror` for this node's own name, the distro's resolver does not know it. Workaround, inside the distro (use the values shown by `tailscale ip -4` and `tailscale status`; never commit them):
+
+   ```sh
+   # 1. keep WSL from regenerating /etc/hosts
+   printf '[network]\ngenerateHosts=false\n' | sudo tee -a /etc/wsl.conf
+   # 2. map this node's own Tailscale address to its own name
+   echo "<tailscale-ip> <node-dns-name>" | sudo tee -a /etc/hosts
+   ```
+
+   Then restart the distro from Windows with `wsl --terminate <distro>` (**never** `wsl --shutdown`; other distros and workers may be running) and run `serve-check` again. If `/etc/wsl.conf` already has a `[network]` section, add the `generateHosts=false` line to it instead of a second section. With `generateHosts=false`, `/etc/hosts` is no longer regenerated, so keep the `127.0.0.1 localhost` line and re-check the entry if the Tailscale address changes.
 ## Test tenant, test account and ride verification (no password is stored)
 
 A fresh server has **no tenant**. Without one the backend rejects every ride (`tenant_context_required`) and the app's onboarding city list is empty, so the account must belong to an active tenant:

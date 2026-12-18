@@ -95,8 +95,8 @@ class PinnedToolsAndPathsTests(unittest.TestCase):
         api, tel = "https://api.example.com", "https://tel.example.com:8443"
 
         def good(url):
-            if url == f"{api}/health/":
-                return 200, "OK"
+            if url == f"{api}/api/users/tenants/public/":
+                return 200, '[{"id": "x", "name": "City"}]'
             if url == f"{tel}/api/telemetry/health":
                 return 200, "{}"
             return 404, ""
@@ -110,6 +110,51 @@ class PinnedToolsAndPathsTests(unittest.TestCase):
         self.assertTrue(local.check_endpoints(api, tel, lambda url: (0, "")))
         for message in local.check_endpoints(tel, api, good):
             self.assertNotIn("example", message)
+
+    def test_check_endpoints_never_asks_for_health_which_serve_does_not_publish(self):
+        seen = []
+
+        def spy(url):
+            seen.append(url)
+            return 0, ""
+
+        local.check_endpoints("https://api.example.com", "https://tel.example.com:8443", spy)
+        self.assertTrue(seen)
+        self.assertFalse([u for u in seen if u.endswith("/health/")])
+
+    def test_backend_shape_is_strict(self):
+        shape = local.looks_like_backend_tenants
+        self.assertTrue(shape(200, "[]"))
+        self.assertTrue(shape(200, '{"count": 0, "results": []}'))
+        for status, body in (
+            (404, '{"detail": "Not Found"}'),
+            (200, "OK"),
+            (200, '{"detail": "x"}'),
+            (0, ""),
+        ):
+            self.assertFalse(shape(status, body))
+
+    def test_role_paths_are_published_by_serve_and_not_forbidden(self):
+        # home_lab needs `cryptography`, which this job lacks: read the constants from source.
+        import ast
+
+        tree = ast.parse((Path(__file__).parent / "home_lab.py").read_text(encoding="utf-8"))
+        consts = {}
+        for node in tree.body:
+            target = node.target if isinstance(node, ast.AnnAssign) else None
+            if target is None and isinstance(node, ast.Assign):
+                target = node.targets[0]
+            if isinstance(target, ast.Name) and target.id in (
+                "SERVE_ROUTES",
+                "SERVE_FORBIDDEN_PATHS",
+            ):
+                consts[target.id] = ast.literal_eval(node.value)
+        routes, forbidden = consts["SERVE_ROUTES"], consts["SERVE_FORBIDDEN_PATHS"]
+        self.assertIn(local.BACKEND_ROLE_PATH, routes[443][1])
+        self.assertIn(local.TELEMETRY_ROLE_PATH, routes[8443][1])
+        self.assertIn("/health/", forbidden)
+        self.assertNotIn(local.BACKEND_ROLE_PATH, forbidden)
+        self.assertNotIn(local.TELEMETRY_ROLE_PATH, forbidden)
 
 
 @unittest.skipUnless(HAVE_OPENSSL, "openssl not installed")
