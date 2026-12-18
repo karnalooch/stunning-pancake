@@ -4,19 +4,19 @@
 |--|--|
 | **Status** | ✅ Active |
 | **Owner role** | Documentation maintainer |
-| **Last reviewed** | 2026-06-04 |
+| **Last reviewed** | 2026-12-18 |
 | **Audience** | See canonical document |
 | **lang** | en |
 | **translation** | [Polski](../../pl/operations/README.md) |
 | **translation_status** | reviewed |
-| **translation_reviewed** | 2026-06-04 |
+| **translation_reviewed** | 2026-12-18 |
 | **canonical_path** | docs/en/operations/README.md |
 
 ---
 
 **Status:** ✅ Active  
-**Last update:** 2026-06-03  
-**Purpose:** Short guides for Railway, simulator, and mobile.  
+**Last update:** 2026-12-18  
+**Purpose:** Short guides for Railway, simulator, load testing, pilot, and mobile.  
 **Matrix (doc · role · cadence):** [OPERATIONS_INDEX.md](./OPERATIONS_INDEX.md)  
 **Section standard:** [DOCUMENTATION_STANDARDS.md](../DOCUMENTATION_STANDARDS.md)
 
@@ -31,6 +31,7 @@ Polish canonical runbooks: [../../pl/operations/](../../pl/operations/). Legacy 
 | [RAILWAY_PRODUCTION_CHECKLIST.md](./RAILWAY_PRODUCTION_CHECKLIST.md) | Checklist + `scripts/railway-verify-production.ps1` |
 | [RAILWAY_CELERY_MEMORY.md](./RAILWAY_CELERY_MEMORY.md) | OOM, routing worker, caps, RAM (SSOT env) |
 | [RAILWAY_CELERY_SIMULATION.md](../../RAILWAY_CELERY_SIMULATION.md) | `celery-worker-simulation` |
+| [RAILWAY_PROD_SIM_CAPACITY.md](../../pl/operations/RAILWAY_PROD_SIM_CAPACITY.md) | Peak/off-peak prod sim infrastructure, sim-lab separation (Polish only) |
 
 ---
 
@@ -41,8 +42,11 @@ Polish canonical runbooks: [../../pl/operations/](../../pl/operations/). Legacy 
 | [SIMULATOR.md](./SIMULATOR.md) | Batch, live map, FSM, wizard Performance |
 | [LIVE_MAP.md](./LIVE_MAP.md) | Live Map SSE, LOD, ingest (ADR 011) |
 | [BROUTER.md](./BROUTER.md) | BRouter, Polish tiles, `pass=0` |
+| [OSRM.md](./OSRM.md) | OSRM sim routing, volume, `SCALE_SIM_ROUTING_BACKEND` |
 | [DISK_GUARD.md](../../DISK_GUARD.md) | Postgres disk budget |
 | [SCALE_TEST_300K.md](../../SCALE_TEST_300K.md) | 300k test |
+| [PERFORMANCE_TESTING.md](./PERFORMANCE_TESTING.md) | Enterprise load: tiers, k6/Locust, JSON reports, CI |
+| [TELEMETRY_LOAD_TEST.md](./TELEMETRY_LOAD_TEST.md) | Telemetry ingest 50k scaffold |
 | [EVENT_BURST_50K.md](../../EVENT_BURST_50K.md) | Event-day burst |
 
 ---
@@ -53,6 +57,7 @@ Polish canonical runbooks: [../../pl/operations/](../../pl/operations/). Legacy 
 |---------|-------------|
 | [RAILWAY_KUBERNETES.md](./RAILWAY_KUBERNETES.md) | Railway does **not** host Kubernetes |
 | [KUBERNETES.md](./KUBERNETES.md) | k8s manifests |
+| [HOME_LAB.md](./HOME_LAB.md) | Isolated pilot operator flow: config, health, migrations, encrypted backup/restore evidence |
 | [PRE_RELEASE_VERIFICATION.md](./PRE_RELEASE_VERIFICATION.md) | Pre-release gate |
 | [MOBILE.md](./MOBILE.md) | EAS build, env, GPS recovery |
 | [MOBILE_FULL_VISION_VERIFICATION.md](./MOBILE_FULL_VISION_VERIFICATION.md) | Full-vision mobile verification gate |
