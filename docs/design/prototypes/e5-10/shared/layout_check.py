@@ -7,6 +7,9 @@ States: the 12 prototype entry pages plus Dzisiaj in R1 F / RIDE / aktywności, 
 at 320, 360, 390, 454, 768, 1280 px, text 100 % and 200 % (html font-size), plus emulated insets (portrait 47/0/34/0 px,
 landscape 568x320 with 0/47/21/47 px) through the --av-safe-* hooks of shared/layout.css.
 env() itself cannot be set in a browser: the real notch and gesture bar are NOT MEASURED (L13).
+DS05-T02-FIX adds a sweep (SWEEPS): RIDE preparation (day and night) and both bridges (COMPETE, COOPERATE) at text 200 %, every
+2 px from 320 to 454 px: no horizontal scroll, no word cut inside the word (the whole RIDE label "Rozpocznij zapis" included),
+touch targets >= 48 px. No device measurement exists (L13).
 Synthetic prototype data only. Exit 1 on any violation (unless --report-only).
 """
 import sys, json, re, argparse
@@ -34,13 +37,17 @@ STATES = {  # name: (url, clicks)
     "ops": ("e5-operations/index.html", ()),
 }
 WIDTHS = [(320, 740), (360, 740), (390, 844), (454, 964), (768, 1024), (1280, 800)]
+SWEEP_WIDTHS = range(320, 455, 2)  # every 2 px, 68 widths
+SWEEPS = {  # name: (url, clicks); text 200 %, whole words, no horizontal scroll, touch targets >= 48 px
+    "ride-prep-day": ("e5-10/ride-flow/index.html?sesja=wazna&osoba=wraca", TODAY + ("Rozpocznij jazdę",)),
+    "ride-prep-night": ("e5-10/ride-flow/index.html?sesja=wazna&osoba=wraca&tryb=noc", TODAY + ("Rozpocznij jazdę",)),
+    "bridge-compete": ("e5-program-bridge/index.html?compete", ()), "bridge-cooperate": ("e5-program-bridge/index.html?cooperate", ()),
+}
 # (label, width, height, (top, right, bottom, left)) - values of the emulated safe area
 INSETS = [("portrait", None, None, (47, 0, 34, 0)), ("landscape", 568, 320, (0, 47, 21, 47))]
-# KNOWN: found by this check, outside the DS05-T02 scope, listed in the output and in the JSON but not counted.
+# KNOWN: found by this check, outside the DS05 scope, listed in the output and in the JSON but not counted.
 # (state, config regex, violation regex, reason). A new violation anywhere else still fails the check.
 KNOWN = [
-    ("ride-night", r"t200", r"horizontal scroll|Przygotowanie jazdy",
-     "RIDE night screen overflows with enlarged text; RIDE layout is outside DS05-T02 without a separate decision (risk table of the DS-05 card)"),
     ("intro", r"portrait|landscape", r"bottom inset",
      "e5-10/index.html is a demo phone frame (#phone, scrolling inside #intro), not an app screen; its bottom edge is not the page edge"),
 ]
@@ -70,11 +77,37 @@ PROBE = """([ctl, insets]) => {
   for (const btn of pil) for (const nd of btn.childNodes) { if (nd.nodeType !== 3 || !nd.nodeValue.trim()) continue
     const rg = document.createRange(); rg.selectNodeContents(nd)
     if (new Set([...rg.getClientRects()].map(x => Math.round(x.top / 4))).size > 1) out.broken.push(nd.nodeValue.trim()) }
+  out.cut = []; const w2 = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let m
+  while (m = w2.nextNode()) { const p = m.parentElement; if (!p || p.closest('script,style') || !vis(p)) continue
+    const re = /[^\\s\\-\\u2013\\u2014/]{3,}/g; let x
+    while (x = re.exec(m.nodeValue)) { const g = document.createRange(); g.setStart(m, x.index); g.setEnd(m, x.index + x[0].length)
+      if (new Set([...g.getClientRects()].map(q => Math.round(q.top / 4))).size > 1) out.cut.push(x[0]) } }
+  const rp = document.querySelector('[data-ride=start]')
+  out.startOk = !rp || (rp.scrollWidth <= rp.clientWidth && (() => { const g = document.createRange(); g.selectNodeContents(rp); const q = g.getBoundingClientRect(), b = rp.getBoundingClientRect(); return q.left >= b.left - .5 && q.right <= b.right + .5 })())
   return out }"""
 
 
 class Q(SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
+
+
+def sweep(b, base):
+    """Dense width sweep at text 200 %. Returns rows like the matrix; a violation fails the check."""
+    rows = []
+    for name, (url, clicks) in SWEEPS.items():
+        p = b.new_page(viewport={"width": 320, "height": 844}); p.goto(base + url)
+        for c in clicks: p.get_by_role("button", name=c, exact=True).click(timeout=5000)
+        p.evaluate("document.documentElement.style.fontSize='200%'"); p.evaluate("document.fonts.ready")
+        for w in SWEEP_WIDTHS:
+            p.set_viewport_size({"width": w, "height": 844}); p.wait_for_timeout(60)
+            r = p.evaluate(PROBE, [CONTROLS, None]); v = []
+            if r["scrollX"] > 0: v.append(f"horizontal scroll {r['scrollX']}px")
+            v += [f"word cut inside the word: {x}" for x in sorted(set(r["cut"]))]
+            if not r["startOk"]: v.append("label of the start button not fully visible")
+            v += [f"touch target < 48 px: {x}" for x in r["small"]]
+            rows.append({"state": name + "-sweep", "config": f"w{w}-t200", "violations": v})
+        p.close()
+    return rows
 
 
 def main():
@@ -101,10 +134,12 @@ def main():
                 v += [f"word cut inside tile: {x}" for x in r["broken"]]
                 v += [f"outside safe area: {x}" for x in r["bad"][:5]]
                 v += [f"touch target < 48 px: {x}" for x in r["small"]]
+                if name in ("bridge-compete", "bridge-cooperate", "ride-night"): v += [f"word cut inside the word: {x}" for x in sorted(set(r["cut"]))]
                 known = [x for x in v if any(name == k[0] and re.search(k[1], cfg) and re.search(k[2], x) for k in KNOWN)]
                 v = [x for x in v if x not in known]
                 rows.append({"state": name, "config": cfg, "violations": v, **({"known": known} if known else {})})
                 if v: fails.append((name, cfg, v))
+        rows += sweep(b, base); fails += [(r["state"], r["config"], r["violations"]) for r in rows[-len(SWEEPS) * len(SWEEP_WIDTHS):] if r["violations"]]
         b.close()
     if a.out:
         Path(a.out).mkdir(parents=True, exist_ok=True)

@@ -72,3 +72,16 @@ dt{color:var(--av-brown-594a39);font-size:var(--av-fs-p88rem)}dd{margin:var(--av
   padding-bottom:0; /* DS05-P04-B: the bottom gap and safe area now live in the nav band (navigation.css) */
 }
 .athlete .dash-nav{padding-bottom:max(var(--av-space-p75rem),var(--av-safe-bottom,env(safe-area-inset-bottom,var(--nav-zero))))}
+
+/* DS05-T02-FIX (decision 2): at enlarged text (html font-size 200 %) the bridge labels must keep whole words. The query container is the
+   content column of main; below 17.5rem it applies only when text is enlarged (at 100 % the column is >= 18rem from 320 px), so
+   the 100 % appearance is unchanged. The decorative photo of the race card is hidden there and its text column takes the full width. */
+.athlete main { container-type:inline-size; }
+@container (width < 17.5rem) {
+  .athlete, .athlete h1, .athlete h2, .athlete p { overflow-wrap:break-word; }
+  .race { padding-right:0; min-height:0; }
+  .race:after { display:none; }
+  .race h1 { font-size:min(var(--av-fs-clamp-1p48rem-7p3vw-2rem),12cqw); }
+  .board li { flex-wrap:wrap; }
+  .coop .steps { font-size:min(var(--av-fs-p81rem),5.5cqw); }
+}

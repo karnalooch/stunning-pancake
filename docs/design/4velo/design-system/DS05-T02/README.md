@@ -45,8 +45,8 @@ Nowy krok `layout` (`e5-10/shared/layout_check.py`, timeout 300 s, ten sam szabl
 
 ## Rejestr odstępstw i ustalenia poza zakresem (nienaprawione)
 
-1. **RIDE noc, tekst 200 %: poziome przewijanie 22–140 px (320…454 px) i słowo „Rozpocznij” ucięte.** Stan sprzed T02 (nie był w macierzy T01). RIDE poza P0x bez osobnej zgody (karta, ryzyko GPS/zapis), więc wpis KNOWN w `layout_check.py`, nie poprawka. Wymaga decyzji Adama.
-2. **Most (COMPETE, COOPERATE) przy tekście 200 %:** słowa w nagłówku/etykiecie (COMPETE, COOPERATE, „Klasyfikacja”, „Wspólny”) łamią się w środku. Poza punktami 1–4 zlecenia (kafelki filarów ≠ etykiety mostu); nie objęte kontrolą i niepoprawiane.
+1. **(Zamknięte w [DS05-T02-FIX](../DS05-T02-FIX/README.md).) RIDE noc, tekst 200 %: poziome przewijanie 22–140 px (320…454 px) i słowo „Rozpocznij” ucięte.** Stan sprzed T02 (nie był w macierzy T01). RIDE poza P0x bez osobnej zgody (karta, ryzyko GPS/zapis), więc wpis KNOWN w `layout_check.py`, nie poprawka. Wymaga decyzji Adama.
+2. **(Zamknięte w [DS05-T02-FIX](../DS05-T02-FIX/README.md).) Most (COMPETE, COOPERATE) przy tekście 200 %:** słowa w nagłówku/etykiecie (COMPETE, COOPERATE, „Klasyfikacja”, „Wspólny”) łamią się w środku. Poza punktami 1–4 zlecenia (kafelki filarów ≠ etykiety mostu); nie objęte kontrolą i niepoprawiane.
 3. **Intro (`e5-10/index.html`)** to ramka telefonu dla demo (przewijanie wewnątrz `#intro`), nie ekran aplikacji; dolny inset nie ma tam sensu (KNOWN `layout_check.py`). Zrzuty intro są niedeterministyczne bez `prefers-reduced-motion` (animacje), dlatego zrzuty dowodowe robione są z ograniczonym ruchem.
 4. Pas nawigacji przy wycięciu bocznym: barwa pod wycięciem to cień; cienka linia u góry pasa kończy się na krawędzi ekranu treści (nie sięga pod wycięcie). Do oceny na urządzeniu.
 5. DS05-D02 (kolumna max 480 px) i klasyfikacja 133 wartości względnych (L11) **nie** były w zakresie tego zlecenia; bez zmian. L05 (wzorce zrzutów w CI) to T03.
