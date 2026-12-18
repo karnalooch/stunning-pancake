@@ -1,0 +1,104 @@
+/* DS03-T02 · shared component sheet. 1:1 with the previous per-screen definitions (no visual change).
+ * Loaded right after tokens.css on every prototype page except the first-run intro (e5-10/index.html + first.css, see DS03-T02 register E-01).
+ * Profiles: <html data-av="app"> (R1 family, Dzisiaj, RIDE, activities) and <html data-av="ops"> (OPERATIONS, program bridge).
+ * Profile scope uses :where() so every selector keeps the specificity it had before the move.
+ * Component appearance lives only here. Screen sheets keep layout (position, margin, grid, flex, width). Enforced by shared/components_check.py. */
+
+/* ============ BUTTON · profile app ============ */
+:where([data-av=app]) button{color:var(--av-ink-button);background:none;border:0;cursor:pointer;font:bold var(--av-fs-1rem)/var(--av-lh-1p2) var(--av-font-ui);width:100%;min-height:48px;position:relative;padding:var(--av-space-8px);overflow-wrap:anywhere}
+:where([data-av=app]) .primary,:where([data-av=app]) .secondary{padding:var(--av-space-10px) var(--av-space-32px);border-radius:var(--av-btn-a-radius);font-size:var(--av-fs-1p15rem);min-height:max(52px,14cqw);margin:0 0 var(--av-space-12px);border:2px solid var(--av-edge-light);background:var(--av-btn-a-face);box-shadow:var(--av-btn-a-shadow)}
+:where([data-av=app]) .secondary{background:var(--av-btn-secondary-face);box-shadow:var(--av-btn-secondary-shadow)}
+:where([data-av=app]) .primary:after,:where([data-av=app]) .secondary:after{content:'';position:absolute;right:7%;top:50%;width:9px;height:9px;border:solid currentColor;border-width:2px 2px 0 0;transform:translateY(-50%) rotate(45deg)}
+:where([data-av=app]) .links button{font:normal var(--av-fs-p94rem) var(--av-font-ui);text-decoration:underline;text-underline-offset:3px}
+:where([data-av=app]) button:active{filter:brightness(.91)}
+:where([data-av=app]) button:focus-visible{outline:3px solid var(--av-focus);outline-offset:2px}
+/* tile button (list on R1 welcome screens): final values of the two former .list button rules */
+:where([data-av=app]) .list button{overflow:hidden;text-align:left;background:linear-gradient(var(--av-card-top),var(--av-sand-f2e3cd));border-radius:var(--av-radius-card);box-shadow:0 3px 4px var(--av-shade-58361850);min-height:clamp(72px,12.5svh,116px);padding:var(--av-space-10px) 43% var(--av-space-10px) 4%;font-size:var(--av-fs-1p08rem)}
+:where([data-av=app]) [data-id=back]:after{left:7%;right:auto;transform:translateY(-50%) rotate(-135deg)}
+@media(forced-colors:active){:where([data-av=app]) button{border:1px solid ButtonText}}
+/* BUTTON · disabled. Two patterns, kept as they were (decision P01 pending). Scope ids are an exception: E-03. */
+#registration button:disabled{cursor:default;opacity:var(--av-btn-disabled-busy-opacity)}
+#registration .conditions-actions button:disabled{color:var(--av-disabled-ink);background:var(--av-disabled-face);border-color:var(--av-disabled-edge);box-shadow:none;opacity:1}
+
+/* BUTTON · text link (R1-C access link) */
+:where([data-av=app]) .access-link{text-decoration:underline;text-underline-offset:.2em}
+:where([data-av=app]) .access-link:focus-visible{border-radius:var(--av-radius-field)}
+
+/* BUTTON · RIDE actions (day and night). The former #dashboard copies are merged in: RIDE is always rendered inside #dashboard. */
+/* Values are the merged cascade result of the former .ride-actions and #dashboard .ride-actions rules. RIDE buttons also carry .tile: border and radius come from the tile (the former 1rem radius and 2px ivory border were never applied). */
+:where([data-av=app]) .ride-actions button{min-height:54px;background:var(--av-btn-a-face);box-shadow:var(--av-btn-a-shadow);font-size:var(--av-fs-clamp-1rem-4p7cqw-1p3rem);color:var(--av-graphite-362514)}
+:where([data-av=app]) .ride-actions button[data-ride="end"]{background:var(--av-ride-end-face);color:var(--av-terra-6f270f)}
+:where([data-av=app]) .ride-shell[data-night="true"] .ride-actions button{color:var(--av-night-action-ink);background:var(--av-night-action-face);border-color:var(--av-night-action-edge);box-shadow:0 3px 4px var(--av-shade-55341655)}
+:where([data-av=app]) .ride-shell[data-night="true"] .ride-actions button[data-ride="end"]{color:var(--av-night-end-ink);background:var(--av-night-end-face);border-color:var(--av-night-end-edge)}
+:where([data-av=app]) .ride-shell[data-night="true"] :focus-visible{outline-color:var(--av-night-focus)}
+
+/* ============ CHIP ============ */
+.ride-chip{display:inline-block;flex:none;padding:var(--av-chip-pad);border-radius:var(--av-chip-radius);color:var(--av-chip-ink);background:var(--av-chip-face);font-weight:bold}
+.ride-chip[data-paused="true"]{color:var(--av-chip-paused-ink);background:var(--av-chip-paused-face)}
+.ride-shell[data-night="true"] .ride-chip{color:var(--av-chip-night-ink);background:var(--av-chip-night-face)}
+.ride-shell[data-night="true"] .ride-chip[data-paused="true"]{color:var(--av-chip-night-paused-ink);background:var(--av-chip-night-paused-face)}
+
+/* ============ TILE ============ */
+.tile{display:block;min-height:48px;border:var(--av-tile-border);border-radius:var(--av-tile-radius);background:var(--av-card-face);box-shadow:var(--av-tile-shadow);line-height:var(--av-lh-1p25);padding:var(--av-tile-pad)}
+.tile span{display:block;font-size:var(--av-fs-p86rem);font-weight:normal;margin-top:var(--av-space-p25rem)}
+
+/* ============ PILLAR BUTTONS ============ */
+.pillars button{font-size:var(--av-fs-p72rem);padding:var(--av-space-p45rem) var(--av-space-p15rem)}
+.pillars svg{width:28px;height:28px;margin:0 auto var(--av-space-p32rem);display:block;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+.pillars button:nth-child(1){color:var(--av-compete)}
+.pillars button:nth-child(2){color:var(--av-cooperate)}
+.pillars button:nth-child(3){color:var(--av-explore)}
+.pillars button:nth-child(4){color:var(--av-progress)}
+
+/* ============ CARD / PANEL · RIDE ============ */
+.ride-speed{padding:var(--av-space-1p15rem) var(--av-space-p5rem) var(--av-space-p65rem);margin:var(--av-space-p8rem) 0 var(--av-space-1p15rem);min-height:clamp(140px,48cqw,208px);text-align:center;background:linear-gradient(var(--av-ivory-fffbf6),var(--av-sand-efe2cf));border:2px solid var(--av-edge-light);border-radius:var(--av-radius-26px);box-shadow:0 3px 4px var(--av-shade-50391b65)}
+.ride-shell[data-night="true"] .ride-speed{background:var(--av-graphite-272e33);border-color:var(--av-graphite-4b514e);box-shadow:0 3px 4px var(--av-shade-0008)}
+
+/* ============ FIELD (text input and select) ============ */
+.av-field{width:100%;min-height:48px;border:1px solid var(--av-field-border);border-radius:var(--av-radius-field);color:var(--av-ink);background:var(--av-field);font:inherit}
+.av-field--input{padding:var(--av-field-pad-input)}
+.av-field--select{padding:var(--av-field-pad-select)}
+.av-field--select-compact{padding:var(--av-field-pad-select-compact)}
+.av-field--input:focus-visible{outline:3px solid var(--av-focus);outline-offset:2px}
+.av-field[aria-invalid=true]{border:var(--av-field-invalid-border)}
+.field-error{letter-spacing:normal;text-transform:none}
+.field-error:not(:empty){display:block;color:var(--av-error);margin-top:var(--av-space-p35rem)}
+.field-error:empty{display:none}
+
+/* ============ CHECKBOX ============ */
+.av-check{flex:none;accent-color:var(--av-check)}
+.av-check--terms{appearance:auto;width:var(--av-check-size-terms);height:var(--av-check-size-terms);min-height:0;margin:0}
+.av-check--activity{width:var(--av-check-size-activity);height:var(--av-check-size-activity);margin:var(--av-space-p1rem) 0 0}
+.av-check--bridge{width:var(--av-check-size-bridge);height:var(--av-check-size-bridge);margin:var(--av-space-p1rem) 0 0;accent-color:var(--av-brown-785020)}
+
+/* ============ DISCLOSURE (details / summary) ============ */
+.av-disclosure{border:1px solid var(--av-field-border);padding:0 var(--av-space-p85rem) var(--av-space-p75rem);border-radius:var(--av-radius-field);background:var(--av-field)}
+.av-disclosure:not([open]){padding-bottom:0}
+.av-disclosure summary{display:list-item;min-height:48px;padding:var(--av-space-p8rem) 0;cursor:pointer;font-weight:bold}
+.av-disclosure summary:focus-visible{outline:3px solid var(--av-focus);outline-offset:2px}
+
+/* ============ NOTICE (status bar) ============ */
+.registration-status{border-left:3px solid var(--av-label);padding:var(--av-space-p5rem) var(--av-space-p75rem);background:var(--av-bg-top)}
+.registration-status:empty{display:none}
+:where([data-av=app]) .notice{border-left:3px solid var(--av-label);background:var(--av-bg-top)}
+.ride-status{padding:var(--av-space-p6rem);border-left:3px solid var(--av-label);background:var(--av-bg-top)}
+.ride-confirm{padding:var(--av-space-p7rem);border:1px solid currentColor;border-radius:var(--av-radius-field)}
+
+/* ============ profile ops (data-av="ops" on the program bridge, "ops host" on OPERATIONS): BUTTON, SELECT, CARD, NOTICE, CHIP ============ */
+:where([data-av~=ops]) button{color:var(--av-graphite-262018);background:var(--av-ivory-fff9ee);border:1px solid var(--av-brown-92714d);min-height:44px;font:bold var(--av-fs-p96rem)/var(--av-lh-1p15) var(--av-font-ui);border-radius:var(--av-radius-1p4rem);padding:var(--av-space-p62rem) var(--av-space-1rem);cursor:pointer;max-width:100%;overflow-wrap:anywhere}
+:where([data-av~=ops]) button.primary{background:var(--av-ops-btn-primary-face);border-color:var(--av-brown-9c7248);box-shadow:var(--av-ops-btn-primary-shadow)}
+:where([data-av~=ops]) button:focus-visible,:where([data-av~=ops]) select:focus-visible{outline:3px solid var(--av-focus);outline-offset:3px}
+@media(max-width:520px){:where([data-av~=ops]) .switcher button{padding:var(--av-space-p4rem);font-size:var(--av-fs-p81rem)}}
+:where([data-av~=ops]) select{max-width:100%;width:100%;min-height:48px;color:inherit;background:var(--av-edge-light);border:1px solid var(--av-brown-806648);border-radius:var(--av-radius-p65rem);font:inherit;padding:var(--av-space-p45rem)}
+:where([data-av~=ops]) .card{margin-top:var(--av-space-1p35rem);max-width:58rem;padding:clamp(var(--av-space-p85rem),2.5vw,var(--av-space-1p5rem));border:1px solid var(--av-line-ops);border-radius:var(--av-radius-1p125rem);background:var(--av-ivory-fffcf6);box-shadow:var(--av-ops-card-shadow)}
+:where([data-av~=ops]) .notice{max-width:58rem;margin-top:var(--av-space-1rem);padding:var(--av-space-p7rem) var(--av-space-1rem);border-left:4px solid var(--av-brown-855321);background:var(--av-ivory-fff9ef)}
+:where([data-av~=host]) .context li,:where([data-av~=host]) .badge{display:inline-block;border:1px solid var(--av-ochre-bca88c);background:var(--av-ivory-fffcf4);border-radius:var(--av-radius-1p25rem);padding:var(--av-space-p24rem) var(--av-space-p7rem);font-size:var(--av-fs-p88rem)}
+
+/* ============ program bridge · athlete perspective (profile ops) ============ */
+:where([data-av~=ops]) .switcher button[aria-pressed=true]{background:var(--av-sand-e8cfae)}
+:where([data-av~=ops]) .athlete .card,:where([data-av~=ops]) .board,:where([data-av~=ops]) .athlete button{background:var(--av-card-face);border:1px solid var(--av-edge-light);box-shadow:var(--av-shadow-e2);border-radius:var(--av-radius-card)}
+:where([data-av~=ops]) .athlete button{border-radius:var(--av-radius-30px);min-height:48px}
+:where([data-av~=ops]) .athlete button.primary{background:var(--av-btn-a-face);box-shadow:var(--av-btn-a-shadow);border-width:2px;border-radius:var(--av-btn-a-radius)}
+:where([data-av~=ops]) .athlete button.primary:active{filter:brightness(.91)}
+:where([data-av~=ops]) .athlete button:disabled,:where([data-av~=ops]) .athlete button:disabled:active{color:var(--av-disabled-ink);background:var(--av-disabled-face);border-color:var(--av-disabled-edge);box-shadow:none;filter:none;cursor:default}
+:where([data-av~=ops]) .athlete button.link,:where([data-av~=ops]) .bridge-back button{background:none;box-shadow:none;border:0;text-decoration:underline}

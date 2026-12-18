@@ -141,7 +141,7 @@ function athlete() {
     }
   } else if (route==='join') {
     title='Zapis do programu'
-    body=`<section class="card"><h2>${program}</h2>${facts(version)}<p>Wybór dotyczy tylko tego programu. Nie zmienia członkostwa w organizacji.</p><label class="check"><input type="checkbox" id="join-check">Chcę wziąć udział według zasad ${version}</label><div class="group"><button type="button" class="primary" data-action="confirm" disabled>Potwierdź udział</button>${b('details','Nie teraz')}</div></section>`
+    body=`<section class="card"><h2>${program}</h2>${facts(version)}<p>Wybór dotyczy tylko tego programu. Nie zmienia członkostwa w organizacji.</p><label class="check"><input class="av-check av-check--bridge" type="checkbox" id="join-check">Chcę wziąć udział według zasad ${version}</label><div class="group"><button type="button" class="primary" data-action="confirm" disabled>Potwierdź udział</button>${b('details','Nie teraz')}</div></section>`
   } else if (route==='result') {
     title='Mój wynik'
     const result = historical === 'tymczasowy' || historical === 'finalny'

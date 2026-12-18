@@ -37,7 +37,7 @@ function mountActivity(panel) {
       body='<p class="lead">Wybierz, skąd pochodzą dane.</p>'
       actions=action('file','Importuj plik FIT lub GPX','primary') + action('manual','Dodaj wpis ręcznie','secondary') + action('history','Wróć do historii','access-link')
     } else if (view === 'file') {
-      body=`<p class="lead">Tryb testowy. Nie wybieramy ani nie odczytujemy prawdziwego pliku.</p><label for="activity-source" class="field">Format przykładu</label><select id="activity-source"><option${source==='FIT'?' selected':''}>FIT</option><option${source==='GPX'?' selected':''}>GPX</option></select><label class="check"><input type="checkbox" id="file-rights">Mam prawo dodać ten plik do konta (symulacja).</label>`
+      body=`<p class="lead">Tryb testowy. Nie wybieramy ani nie odczytujemy prawdziwego pliku.</p><label for="activity-source" class="field">Format przykładu</label><select class="av-field av-field--select" id="activity-source"><option${source==='FIT'?' selected':''}>FIT</option><option${source==='GPX'?' selected':''}>GPX</option></select><label class="check"><input class="av-check av-check--activity" type="checkbox" id="file-rights">Mam prawo dodać ten plik do konta (symulacja).</label>`
       actions=action('send','Sprawdź import','primary') + action('choose','Wróć do wyboru źródła','secondary')
     } else if (view === 'duplicate') {
       body='<p class="lead">Nie dodano drugiej pozycji. Otwórz istniejący wpis.</p>'

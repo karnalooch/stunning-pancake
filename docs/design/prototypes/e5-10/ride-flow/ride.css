@@ -3,12 +3,6 @@
 .ride-shell header { padding: var(--av-space-p5rem) var(--av-space-p3rem) var(--av-space-1rem) !important; }
 .ride-shell h1 { margin: 0; font-size:var(--av-fs-clamp-1p7rem-8cqw-2p1rem) !important; }
 .ride-shell .rule { margin-top:var(--av-space-p4rem) !important; }
-.ride-chip { display:inline-block; flex:none; padding:var(--av-space-p45rem) var(--av-space-p7rem); border-radius:var(--av-radius-1p6rem); color:var(--av-olive-3e5425); background:var(--av-sand-e6ecd8); font-weight:bold; }
-.ride-chip[data-paused="true"] { color:var(--av-brown-763f09);background:var(--av-sand-f4e3c9); }
-.ride-shell[data-night="true"] .ride-chip { color:var(--av-sand-def1bd);background:var(--av-olive-30412b); }
-.ride-shell[data-night="true"] .ride-chip[data-paused="true"] { color:var(--av-sand-ffe0a6);background:var(--av-brown-4b3521); }
-.ride-speed { padding:var(--av-space-1p15rem) var(--av-space-p5rem) var(--av-space-p65rem); margin:var(--av-space-p8rem) 0 var(--av-space-1p15rem); min-height:clamp(140px,48cqw,208px); text-align:center; background:linear-gradient(var(--av-ivory-fffbf6),var(--av-sand-efe2cf)); border:2px solid var(--av-edge-light); border-radius:var(--av-radius-26px);box-shadow:0 3px 4px var(--av-shade-50391b65); }
-.ride-shell[data-night="true"] .ride-speed { background:var(--av-graphite-272e33); border-color:var(--av-graphite-4b514e); box-shadow:0 3px 4px var(--av-shade-0008); }
 .ride-speed strong { display:block; font-size:var(--av-ride-speed-size); font-variant-numeric:tabular-nums; line-height:var(--av-lh-1p05); letter-spacing:var(--av-ls-np06em); }
 .ride-speed strong span { font-size:var(--av-fs-1p07rem); font-weight:normal; letter-spacing:0; }
 .ride-speed p { margin:var(--av-space-p3rem) auto 0 !important; min-height:1.45em; }
@@ -20,22 +14,10 @@
 .ride-grid dd span { font-size:var(--av-fs-p8rem); font-weight:normal; }
 .ride-grid small { letter-spacing:0; text-transform:none; margin:var(--av-space-p3rem) 0 0; color:inherit; }
 .ride-actions { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(7rem,100%),1fr)); align-content:end; gap:var(--av-space-p55rem); margin:auto 0 0; padding:var(--av-space-p5rem) 0; }
-/* DS02-P01 · primary button A (DS02-D01): face and shadow. Shape and edge stay with the RIDE tile; Zakończ keeps its own face; night keeps its look. */
-.ride-actions button { min-height:52px; border-radius:var(--av-radius-1rem); border:2px solid var(--av-ivory-fffef9); background:var(--av-btn-a-face);box-shadow:var(--av-btn-a-shadow); }
-.ride-actions button[data-ride="end"] { background:var(--av-ride-end-face); color:var(--av-terra-6f270f); }
-.ride-shell[data-night="true"] .ride-actions button { color:var(--av-night-action-ink);background:var(--av-night-action-face);border-color:var(--av-night-action-edge);box-shadow:var(--av-shadow-e2); }
-.ride-shell[data-night="true"] .ride-actions button[data-ride="end"] { color:var(--av-night-end-ink);background:var(--av-night-end-face);border-color:var(--av-night-end-edge); }
-.ride-confirm { margin:var(--av-space-p3rem) 0 var(--av-space-p6rem); padding:var(--av-space-p7rem); border:1px solid currentColor; border-radius:var(--av-radius-field); }
+.ride-confirm { margin:var(--av-space-p3rem) 0 var(--av-space-p6rem); }
 .ride-review .tile { margin:var(--av-space-p5rem) 0; }
 .ride-review .tile p { margin:var(--av-space-p22rem) 0 0 !important; }
 .ride-review button { margin-top:var(--av-space-p5rem); }
 .ride-review label { display:block;font-weight:bold;margin:var(--av-space-p65rem) 0 var(--av-space-p25rem); }
-.ride-review select { min-height:48px;width:100%;font:inherit;padding:var(--av-space-p45rem);border:1px solid var(--av-field-border);border-radius:var(--av-radius-field);background:var(--av-field);color:var(--av-ink); }
-.ride-status { margin-top:var(--av-space-p7rem); padding:var(--av-space-p6rem); border-left:3px solid var(--av-label); background:var(--av-bg-top); }
+.ride-status { margin-top:var(--av-space-p7rem); }
 #dashboard .ride-shell { margin: 0; }
-#dashboard .ride-actions button { font-size:var(--av-fs-clamp-1rem-4p7cqw-1p3rem); color:var(--av-graphite-362514); background:var(--av-btn-a-face);box-shadow:var(--av-btn-a-shadow); min-height:54px; }
-#dashboard .ride-actions button[data-ride="end"] { background:var(--av-ride-end-face); color:var(--av-terra-6f270f); }
-#dashboard .ride-shell[data-night="true"] .ride-actions button { color:var(--av-night-action-ink);background:var(--av-night-action-face);border-color:var(--av-night-action-edge);box-shadow:0 3px 4px var(--av-shade-55341655); }
-#dashboard .ride-shell[data-night="true"] .ride-actions button[data-ride="end"] { color:var(--av-night-end-ink);background:var(--av-night-end-face);border-color:var(--av-night-end-edge); }
-/* DS02-P03 · night focus ring: light steel blue, >= 3:1 against the night page, fills and edges. */
-.ride-shell[data-night="true"] :focus-visible { outline-color:var(--av-night-focus); }

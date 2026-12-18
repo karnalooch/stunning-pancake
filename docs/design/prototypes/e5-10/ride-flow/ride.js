@@ -64,7 +64,7 @@ function mountRide(panel,view) {
       if (view === 'ride') {
         body = title('Przygotowanie jazdy','To symulacja bez GPS, czujników i zapisu prawdziwej jazdy.')
         if (blocked) body += '<p class="ride-status" role="status">Nie udało się potwierdzić rozpoczęcia. Nie uruchamiamy drugiej sesji.</p>'+action('check-start','Sprawdź stan','primary')
-        else body += `<label for="ride-kind">Rodzaj jazdy</label><select id="ride-kind"><option value="outdoor"${ride.kind==='outdoor'?' selected':''}>Na zewnątrz</option><option value="indoor"${ride.kind==='indoor'?' selected':''}>Indoor</option></select><p class="ride-status">Dostępne pomiary w symulacji: ${ride.kind === 'indoor' ? 'czas; tętno niedostępne' : rideParams.get('pomiar')==='brak' ? 'czas; brak sygnału GPS' : 'GPS, czas i tętno'}. Zapis nie oznacza kwalifikacji.</p>`+action('start','Rozpocznij zapis','primary')
+        else body += `<label for="ride-kind">Rodzaj jazdy</label><select class="av-field av-field--select-compact" id="ride-kind"><option value="outdoor"${ride.kind==='outdoor'?' selected':''}>Na zewnątrz</option><option value="indoor"${ride.kind==='indoor'?' selected':''}>Indoor</option></select><p class="ride-status">Dostępne pomiary w symulacji: ${ride.kind === 'indoor' ? 'czas; tętno niedostępne' : rideParams.get('pomiar')==='brak' ? 'czas; brak sygnału GPS' : 'GPS, czas i tętno'}. Zapis nie oznacza kwalifikacji.</p>`+action('start','Rozpocznij zapis','primary')
         if (notice) body += '<p class="ride-status" role="status">'+notice+'</p>'
         body += action('home','Wróć do Dzisiaj','secondary')
       } else if (view === 'summary') {

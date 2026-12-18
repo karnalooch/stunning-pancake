@@ -1,17 +1,14 @@
 .switcher { display:flex; flex-wrap:wrap; gap:var(--av-space-p4rem); padding:var(--av-space-p75rem) clamp(var(--av-space-1rem),3vw,var(--av-space-2rem)); background:var(--av-sand-e9dfd2); border-bottom:1px solid var(--av-line-ops); }
 .switcher .eyebrow { align-self:center; margin-right:var(--av-space-p45rem); }
-.switcher button[aria-pressed=true] { background:var(--av-sand-e8cfae); }
 .frame.athlete { display:block; max-width:32rem; background:var(--av-screen-face-flat); box-shadow:var(--av-shadow-frame); }
 .athlete main { padding:var(--av-space-1p55rem) 5.5%; }
 .athlete h1 { font-size:var(--av-fs-clamp-1p7rem-8vw-2p4rem); }
 .athlete .card { margin-top:var(--av-space-p85rem); }
 .athlete .group { display:grid; }
-.athlete button { min-height:48px; }
 .athlete .check { display:flex; align-items:flex-start; gap:var(--av-space-p65rem); margin:var(--av-space-p75rem) 0; min-height:48px; padding:var(--av-space-p65rem) var(--av-space-p65rem) var(--av-space-p25rem); }
-.athlete .check input { flex:none; width:1.3rem; height:1.3rem; margin:var(--av-space-p1rem) 0 0; accent-color:var(--av-brown-785020); }
 .bridge-back { margin-top:var(--av-space-p9rem); }
 #bridge [hidden]{display:none}
-@media(max-width:520px){header .eyebrow{font-size:var(--av-fs-p68rem)} .switcher{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--av-space-p3rem);align-items:center} .switcher button{padding:var(--av-space-p4rem);font-size:var(--av-fs-p81rem)} .switcher .eyebrow{font-size:var(--av-fs-p71rem);margin-right:0}}
+@media(max-width:520px){header .eyebrow{font-size:var(--av-fs-p68rem)} .switcher{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--av-space-p3rem);align-items:center} .switcher .eyebrow{font-size:var(--av-fs-p71rem);margin-right:0}}
 @font-face{font-family:IS;src:url(../e5-10/assets/Regular.ttf)}
 @font-face{font-family:IS;src:url(../e5-10/assets/InstrumentSans.ttf);font-weight:bold}
 *{box-sizing:border-box}
@@ -24,14 +21,9 @@ h1,h2,p{overflow-wrap:anywhere}
 h1{font-size:var(--av-fs-clamp-1p75rem-4vw-2p75rem);letter-spacing:var(--av-tracking-display);line-height:var(--av-lh-1p05);margin:var(--av-space-p55rem) 0}
 h2{font-size:var(--av-fs-1p18rem);line-height:var(--av-lh-1p16);margin:var(--av-space-p3rem) 0 var(--av-space-p65rem)}
 p{margin:var(--av-space-p5rem) 0}
-.card{margin-top:var(--av-space-1p35rem);max-width:58rem;padding:clamp(var(--av-space-p85rem),2.5vw,var(--av-space-1p5rem));border:1px solid var(--av-line-ops);border-radius:var(--av-radius-1p125rem);background:var(--av-ivory-fffcf6);box-shadow:var(--av-ops-card-shadow)}
 dl{margin:var(--av-space-p75rem) 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(9rem,100%),1fr));gap:var(--av-space-p75rem)}
 dt{color:var(--av-brown-594a39);font-size:var(--av-fs-p88rem)}dd{margin:var(--av-space-p2rem) 0;font-weight:bold}
 .group{margin-top:var(--av-space-1p1rem);display:flex;flex-wrap:wrap;gap:var(--av-space-p45rem) var(--av-space-p6rem)}
-button{color:var(--av-graphite-262018);background:var(--av-ivory-fff9ee);border:1px solid var(--av-brown-92714d);min-height:44px;font:bold var(--av-fs-p96rem)/var(--av-lh-1p15) var(--av-font-ui);border-radius:var(--av-radius-1p4rem);padding:var(--av-space-p62rem) var(--av-space-1rem);cursor:pointer;max-width:100%;overflow-wrap:anywhere}
-button.primary{background:var(--av-ops-btn-primary-face);border-color:var(--av-brown-9c7248);box-shadow:var(--av-ops-btn-primary-shadow)}
-button:focus-visible,select:focus-visible{outline:3px solid var(--av-focus);outline-offset:3px}
-.notice{max-width:58rem;margin-top:var(--av-space-1rem);padding:var(--av-space-p7rem) var(--av-space-1rem);border-left:4px solid var(--av-brown-855321);background:var(--av-ivory-fff9ef)}
 .athlete{margin:auto;min-height:100vh;overflow-wrap:anywhere}
 .athlete main{padding:var(--av-space-1rem) 5%}
 .brand,.summary,.period,.board li{display:flex;align-items:center}
@@ -43,7 +35,6 @@ button:focus-visible,select:focus-visible{outline:3px solid var(--av-focus);outl
 .race{position:relative;isolation:isolate;padding:var(--av-space-p55rem) 44% var(--av-space-p5rem) 0;min-height:112px}
 .race:after{content:'';position:absolute;z-index:-1;top:50%;right:0;transform:translateY(-50%);width:46%;aspect-ratio:1.53;background:url(../e5-10/assets/guide.png) 73% 22.5% / 288% auto;clip-path:polygon(25% 0,100% 0,100% 100%,0 100%);border-radius:var(--av-radius-0-16px-16px-0)}
 .race h1{font-size:var(--av-fs-clamp-1p48rem-7p3vw-2rem);margin-bottom:0}
-.board,.athlete .card,.athlete button{background:var(--av-card-face);border:1px solid var(--av-edge-light);box-shadow:var(--av-shadow-e2);border-radius:var(--av-radius-card)}
 .board{padding:var(--av-space-1rem);background:linear-gradient(var(--av-ivory-fffefa),var(--av-sand-f7eddf))}
 .board .eyebrow{font-size:var(--av-fs-1rem);letter-spacing:0;text-transform:none;color:var(--av-graphite-181d22);margin:0}
 .period,.summary small{font-size:var(--av-fs-p86rem);color:var(--av-brown-605547)}
@@ -57,13 +48,6 @@ button:focus-visible,select:focus-visible{outline:3px solid var(--av-focus);outl
 .board li strong{margin-left:auto}
 .board .mine{background:var(--av-sand-dcebf5);color:var(--av-blue-164465);border-radius:var(--av-radius-p65rem);font-weight:bold;border-color:var(--av-sand-bad1df)}
 .athlete .group{gap:var(--av-space-p65rem);margin-top:var(--av-space-1rem)}
-.athlete button{border-radius:var(--av-radius-30px)}
-/* DS02-P01 · primary button A (DS02-D01), including its pressed state from R1. */
-.athlete button.primary{background:var(--av-btn-a-face);box-shadow:var(--av-btn-a-shadow);border-width:2px;border-radius:var(--av-btn-a-radius)}
-.athlete button.primary:active{filter:brightness(.91)}
-/* DS02-P02 · disabled control: flat stone face, muted ink, no shadow and no pressed effect (R1-D pattern). Native disabled keeps it out of the tab order. */
-.athlete button:disabled,.athlete button:disabled:active{color:var(--av-disabled-ink);background:var(--av-disabled-face);border-color:var(--av-disabled-edge);box-shadow:none;filter:none;cursor:default}
-.athlete button.link,.bridge-back button{background:none;box-shadow:none;border:0;text-decoration:underline}
 .coop .race:after{background-position:73% 40%}
 .coop .eyebrow,.coop .qualify,.coop .done{color:var(--av-olive-4d622c)}
 .coop .board .eyebrow{color:var(--av-ink)}

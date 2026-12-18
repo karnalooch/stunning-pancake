@@ -33,7 +33,7 @@ function mountAccess(panel) {
         <fieldset aria-label="Dane dostępu">
           ${model.fields.map(id=>{
             const [label,type,auto] = accessFields[id]
-            return `<div><label for="c-${id}">${label}</label><input id="c-${id}" type="${type}" autocomplete="${auto}" aria-describedby="c-error-${id}" required><small id="c-error-${id}" class="field-error"></small></div>`
+            return `<div><label for="c-${id}">${label}</label><input class="av-field av-field--input" id="c-${id}" type="${type}" autocomplete="${auto}" aria-describedby="c-error-${id}" required><small id="c-error-${id}" class="field-error"></small></div>`
           }).join('')}
           <button type="submit" class="primary">${model.submit}</button>
         </fieldset>

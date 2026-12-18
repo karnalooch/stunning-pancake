@@ -52,7 +52,7 @@ function mountRegistration(panel) {
     </section>
     <form novalidate aria-describedby="registration-note">
       <fieldset aria-label="Dane konta">
-        ${fields.map(([id,label,type,auto])=>`<div><label for="reg-${id}">${label}</label><input id="reg-${id}" type="${type}" autocomplete="${auto}" aria-describedby="error-${id}" required><small id="error-${id}" class="field-error"></small></div>`).join('')}
+        ${fields.map(([id,label,type,auto])=>`<div><label for="reg-${id}">${label}</label><input class="av-field av-field--input" id="reg-${id}" type="${type}" autocomplete="${auto}" aria-describedby="error-${id}" required><small id="error-${id}" class="field-error"></small></div>`).join('')}
         <button type="submit" class="primary">Sprawdź rejestrację</button>
       </fieldset>
     </form>
