@@ -32,7 +32,7 @@ STATES = {**LC_STATES, **EXTRA}
 NIGHT = {"ride-night", "ride-night-confirm"}  # RIDE recording / end confirmation with data-night=true (the preparation screen has no night mode)
 NAV_STATES = ("r1f-today", "ride-today", "activity-today", "bridge-compete")
 SCALES = (1, 2, 3)
-BROWSER_ARGS = ["--no-sandbox", "--disable-gpu", "--force-color-profile=srgb", "--disable-lcd-text", "--num-raster-threads=1"]
+BROWSER_ARGS = ["--no-sandbox", "--disable-gpu", "--force-color-profile=srgb", "--disable-lcd-text", "--num-raster-threads=1", "--disable-partial-raster"]
 WIDTH_JOBS = [{"kind": "width", "w": w, "h": h, "zoom": z, "ins": None, "dsf": 1} for w, h in WIDTHS for z in (100, 200)]
 INSET_JOBS = [{"kind": name, "w": w or 390, "h": h or 844, "zoom": z, "ins": list(ins), "dsf": 1} for name, w, h, ins in INSETS for z in (100, 200)]
 
@@ -58,13 +58,29 @@ def render(base, out, browser):
     rows = {}
     for state, j in jobs():
         ctx = browser.new_context(viewport={"width": j["w"], "height": j["h"]}, device_scale_factor=j["dsf"], reduced_motion="reduce")
+        ctx.add_init_script("""{
+            let seed = 423;
+            Math.random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
+        }""")
         p = ctx.new_page(); url, clicks = STATES[state]; p.goto(base + url)
-        for c in clicks: p.get_by_role("button", name=c, exact=True).click(timeout=5000)
         p.add_style_tag(content="*,*::before,*::after{transition:none!important;animation:none!important;caret-color:transparent!important}")  # settled state only
+        for c in clicks: p.get_by_role("button", name=c, exact=True).click(timeout=5000)
         if j["zoom"] != 100: p.evaluate("z=>document.documentElement.style.fontSize=z+'%'", j["zoom"])
         if j["ins"]: p.add_style_tag(content=":root{--av-safe-top:%dpx;--av-safe-right:%dpx;--av-safe-bottom:%dpx;--av-safe-left:%dpx}" % tuple(j["ins"]))
-        p.wait_for_load_state("load"); p.evaluate("document.fonts.ready"); p.wait_for_timeout(120)
-        p.evaluate("async()=>{await Promise.all([...document.images].map(i=>i.decode().catch(()=>0)));await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))}")  # decoded images, two settled frames
+        # Invalidate the whole page once resources have settled. A partial repaint after
+        # navigation can leave different antialiased edge pixels on identical dashboards.
+        p.evaluate("""async () => {
+            const frames = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+            document.documentElement.getBoundingClientRect();
+            await Promise.all([document.fonts.ready, ...Array.from(document.images, i => i.decode())]);
+            const blank = document.createElement('style');
+            blank.textContent = '* { visibility: hidden !important }';
+            document.head.append(blank);
+            await frames();
+            blank.remove();
+            await document.fonts.ready;
+            await frames();
+        }""")
         jid = job_id(state, j); f = out / f"{jid}.png"
         night = p.evaluate("()=>{const s=document.querySelector('.ride-shell[data-night=true]');return !!s&&getComputedStyle(s).backgroundImage.includes('gradient')}")
         if night != (state in NIGHT): raise SystemExit(f"FAIL: {jid} is declared {'night' if state in NIGHT else 'day'} but the night mode is {'active' if night else 'not active'}")  # the theme label must be true
@@ -75,6 +91,15 @@ def render(base, out, browser):
                      "insets": j["ins"], "theme": "night" if state in NIGHT else "day", "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
         ctx.close()
     return rows
+
+
+def dashboard_diffs(rows):
+    """The three routes show the same Today dashboard, even when updating baselines."""
+    for state, j in jobs():
+        if state != "activity-today": continue
+        keys = [job_id(route, j) for route in ("r1f-today", "ride-today", "activity-today")]
+        if len({rows[k]["sha256"] for k in keys}) != 1:
+            yield ", ".join(keys)
 
 
 def main():
@@ -100,6 +125,10 @@ def main():
     (out / "manifest.json").write_text(json.dumps(new, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
     print(f"rendered {len(r1)} screenshots x 2 passes; non-deterministic: {len(unstable)}")
     for k in unstable: print("  UNSTABLE", k)
+    for label, rows in (("pass1", r1), ("pass2", r2)):
+        mismatches = list(dashboard_diffs(rows))
+        if mismatches:
+            raise SystemExit(f"FAIL: {label} inconsistent Today routes: {mismatches}")
     if a.update:
         if unstable: print("FAIL: refusing to write a manifest from a non-deterministic render"); sys.exit(1)
         Path(a.manifest).write_text(json.dumps(new, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n"); print("manifest written:", a.manifest); return

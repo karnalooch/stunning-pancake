@@ -34,7 +34,11 @@ Tryb nocny ustawia `data-night="true"` tylko na ekranie trwającej jazdy (po „
 
 ## Stabilizacja i determinizm
 
-Stała przeglądarka z przypiętego Playwrighta 1.62.0 (Chromium z manifestu), `prefers-reduced-motion: reduce`, przejścia i animacje wyłączone po załadowaniu, lokalne fonty (Instrument Sans), dane syntetyczne, bez metadanych użytkownika, oczekiwanie na dekodowanie obrazów i dwie klatki. Każdy bieg renderuje macierz **dwa razy**; różnica SHA-256 tego samego stanu to `UNSTABLE` i kod wyjścia 1. Bieg CI generujący manifest: 300 zrzutów × 2 przebiegi, 0 niestabilnych. Piksele zależą od platformy, więc `--check` i `--update` działają tylko na Linuksie (obraz CI); gdzie indziej kod 2 (`BLOCKED`), bo lokalny manifest byłby fałszywym wzorcem. Pierwszy lokalny bieg na Windows miał pojedyncze niestabilne piksele rasteryzacji; to potwierdza sens jednego środowiska (L05).
+Stała przeglądarka z przypiętego Playwrighta 1.62.0 (Chromium z manifestu), `prefers-reduced-motion: reduce`, przejścia i animacje wyłączone przed kliknięciami, stałe ziarno 423 dla Math.random, lokalne fonty (Instrument Sans), dane syntetyczne, bez metadanych użytkownika, oczekiwanie na dekodowanie obrazów i dwie klatki. Każdy bieg renderuje macierz **dwa razy**; różnica SHA-256 tego samego stanu to `UNSTABLE` i kod wyjścia 1. Bieg CI generujący manifest: 300 zrzutów × 2 przebiegi, 0 niestabilnych. Piksele zależą od platformy, więc `--check` i `--update` działają tylko na Linuksie (obraz CI); gdzie indziej kod 2 (`BLOCKED`), bo lokalny manifest byłby fałszywym wzorcem. Pierwszy lokalny bieg na Windows miał pojedyncze niestabilne piksele rasteryzacji; to potwierdza sens jednego środowiska (L05).
+
+### Stabilizacja ekranu Dzisiaj
+
+W artefaktach CI [50280738553](https://github.com/karnalooch/stunning-pancake/actions/runs/50280738553) i [50314436029](https://github.com/karnalooch/stunning-pancake/actions/runs/50314436029) różnice dla activity-today-w454-t100 i ride-today-w454-t100 wystąpiły w tych samych miejscach. Dla activity-today-w390-t100 zmieniło się 10 pikseli przy pasku. Obraz sugeruje wpływ częściowego przerysowania po nawigacji. Generator wyłącza częściową rasteryzację, wymusza obliczenie układu po zmianach, czeka na fonty i dekodowanie obrazów, po czym ukrywa treść na dwie klatki bez zmiany układu i przywraca ją na dwie klatki przed zrzutem. Błąd dekodowania przerywa test. Oba przebiegi sprawdzają też zgodność SHA-256 dla identycznego ekranu Dzisiaj z R1 F, RIDE i aktywności w każdej konfiguracji, również przed zapisem przez --update.
 
 ## Komendy
 
