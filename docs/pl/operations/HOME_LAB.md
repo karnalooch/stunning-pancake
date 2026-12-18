@@ -141,6 +141,8 @@ Polecenia używają nazwy projektu home-labu `4velo-home` i warstwowych plików;
    docker run --rm --user root --entrypoint sh -v 4velo-home_pgdata_ha:/dst 4velo-db-legacy-snapshot -c '[ -z "$(ls -A /dst)" ] || { echo "target volume is not empty - refusing" >&2; exit 1; }; cp -a /home/postgres/pgdata/data/. /dst/'
    ```
 
+   **Jeśli krok 4 się nie powiedzie lub zostanie przerwany:** nowy wolumen jest niepełny. Usuń **wyłącznie ten wolumen**, `docker volume rm 4velo-home_pgdata_ha`, i powtórz krok 4 od `docker volume create`. Nigdy nie usuwaj `4velo_db_legacy`, obrazu `4velo-db-legacy-snapshot` ani zatrzymanego kontenera `4velo_db`: to jedyna kopia danych.
+
 5. **Potwierdź i uruchom nowy stos:** dodaj `DB_PGDATA_MIGRATED=1` do `.env.home` (lub `.env`) i uruchom `python scripts/home_lab.py up` (ręczny stos: `docker compose up -d`). Compose zastępuje zatrzymany stary `4velo_db` nowym kontenerem na wypełnionym wolumenie; stary kontener ma zniknąć, kontener odwrotu i migawka zostają.
 6. **Zweryfikuj, potem posprzątaj.** Sprawdź dane i `python scripts/home_lab.py check`. Dopiero wtedy usuń odwrót: `docker rm 4velo_db_legacy` i `docker rmi 4velo-db-legacy-snapshot`.
 
@@ -149,7 +151,7 @@ Polecenia używają nazwy projektu home-labu `4velo-home` i warstwowych plików;
 Dane zapisane **po** kroku 5 zostają tylko w nowym wolumenie. Jeśli mają znaczenie, najpierw wykonaj `home_lab.py backup`; wycofanie wraca do stanu z kroku 2.
 
 1. W nowym checkoucie: `python scripts/home_lab.py down` (bez `-v`). **Zachowaj `4velo-home_pgdata_ha`**; jest nieszkodliwy, a ponowna próba kroku 4 odmówi, dopóki nie jest pusty. Usuń go (`docker volume rm 4velo-home_pgdata_ha`) tylko, gdy chcesz zacząć od zera.
-2. Przełącz się na commit sprzed poprawki (oraz usuń `DB_PGDATA_MIGRATED` z `.env.home`, jeśli chcesz mieć jednoznaczne stare pliki; stary checkout ją ignoruje).
+2. Przełącz się na commit sprzed poprawki i **usuń `DB_PGDATA_MIGRATED` z `.env.home` (obowiązkowo)**: pozostawiona pozwoliłaby nowemu checkoutowi uznać wycofaną bazę w starym układzie za potwierdzoną. Powrót do nowego stosu oznacza zawsze **pełną migrację od nowa (kroki 2-5) na czysty, pusty `4velo-home_pgdata_ha`**; nigdy samo ponowne ustawienie zmiennej.
 3. Utwórz kontener w starym układzie bez uruchamiania, potem skopiuj klaster z kontenera odwrotu:
 
    ```sh
@@ -160,6 +162,53 @@ Dane zapisane **po** kroku 5 zostają tylko w nowym wolumenie. Jeśli mają znac
 4. Uruchom stary stos (`python scripts/home_lab.py up` ze starego checkoutu) i zweryfikuj. Kontener odwrotu i migawkę trzymaj, aż będziesz pewien; potem usuń jak w kroku 6.
 
 CI wykonuje tę sekwencję na runnerze Linux z Docker Engine (jeden projekt Compose z nakładką home, odmowa niepustego wolumenu docelowego, ocalały kontener odwrotu, wycofanie, odmowa strażnika przy starym kontenerze z brakującym lub pustym wolumenem oraz zwykły Compose bez zmiennej zostawiający starą bazę nietkniętą) w `.github/workflows/db-persistence.yml` (`scripts/db_persistence_check.sh`). Pin obrazu zmienia się tylko świadomie: tag i digest razem, a workflow musi przejść.
+
+## Prywatne HTTPS przez Tailscale Serve (utwardzone)
+
+Telefon łączy się z labem przez **Tailscale Serve** (prywatne HTTPS wewnątrz tailnetu). **Funnel (publiczny internet) nie jest nigdy używany.** Repo nie zawiera nazwy hosta tailnetu; polecenia odczytują ją w czasie działania z `tailscale status`.
+
+1. **Utwardzone środowisko w `.env.home`** (sam lab zostaje `DEBUG=1`, dopóki tego nie zrobisz):
+   - `DEBUG=0`.
+   - `ALLOWED_HOSTS=localhost,127.0.0.1,backend,<dokładna nazwa DNS węzła z tailscale status>`: tylko dokładne nazwy, **bez `*` i bez wildcardów z kropką na początku**; `127.0.0.1` jest wymagany dla sond zdrowia. Backend dostaje tę wartość, a Compose i `home_lab.py` odmawiają startu przy pustej lub z gwiazdką, a sam backend odmawia startu z `*` lub wildcardem z kropką nawet po ręcznym `docker compose up` (sprawdza to, gdy `SECURE_REDIRECT_EXEMPT_HEALTH=1`, czyli tylko w home labie).
+   - Potem `python scripts/home_lab.py up` (lub `cold-start-smoke`).
+2. **Za Serve** TLS kończy Tailscale i przekazuje `X-Forwarded-Proto: https` oraz oryginalny `Host`. Django (`SECURE_PROXY_SSL_HEADER`) widzi więc HTTPS: brak pętli przekierowań, ciasteczka secure działają. Sondy HTTP po loopbacku (healthcheck kontenera, `home_lab.py check`) trafiają w `/health/`, wyjęte z przekierowania na https przez `SECURE_REDIRECT_EXEMPT_HEALTH=1` ustawione **wyłącznie w `docker-compose.home.yml`**; produkcja i zwykły compose deweloperski bez zmian.
+3. **Włączanie / kontrola / wyłączanie.** `serve-on` odmawia, dopóki nie ma `DEBUG=0` i dokładnej nazwy DNS tego węzła w `ALLOWED_HOSTS`, oraz odmawia istniejącej konfiguracji Serve innej niż allowlista (najpierw `serve-off`):
+
+   ```sh
+   python scripts/home_lab.py serve-on
+   python scripts/home_lab.py serve-check
+   python scripts/home_lab.py serve-off
+   ```
+
+   Jeśli CLI `tailscale` w dystrybucji wymaga uprawnień, ustaw `HOME_LAB_TAILSCALE="sudo tailscale"` (albo jednorazowo `tailscale set --operator=$USER`).
+4. **Publikowane są tylko ścieżki.** Każdy mount Serve jest mountem **prefiksowym**, z ukośnikiem na końcu lub bez: każda poniższa ścieżka wystawia też wszystko pod nią, więc lista zawiera tylko prefiksy, których całe poddrzewo to ruch aplikacji (test pilnuje, że żadna inna trasa telemetrii nie dzieli opublikowanego prefiksu). Port **443** do backendu `127.0.0.1:8000`, port **8443** do telemetrii `127.0.0.1:8001`; żadnych innych portów). Wszystko inne nie ma handlera Serve i zwraca 404:
+
+   | Port | Ścieżka | Do czego |
+   |---|---|---|
+   | 443 | `/api/auth/token/` | logowanie, odświeżanie tokenu, weryfikacja |
+   | 443 | `/api/users/profile/`, `/api/users/tenants/public/`, `/api/users/branding/`, `/api/users/preferences/`, `/api/core/notices/active/` | start aplikacji |
+   | 443 | `/api/activities/sessions/` | trasa (tworzenie/sync), domknięcie, token telemetrii, szczegóły |
+   | 443 | `/api/activities/privacy-zones/` | strefy prywatności |
+   | 8443 | `/api/telemetry/ingest/batch`, `/ws/telemetry/ingest`, `/api/telemetry/health` | telemetria |
+
+   **Nigdy nie publikowane:** `/admin/`, `/api/docs/`, `/api/schema/`, dokumentacja/OpenAPI/endpointy kolejki telemetrii, `/health/`, baza, Redis i panel (zostają na `127.0.0.1`). Media nie są publikowane (aplikacja nie potrzebuje ich do jazdy). Aby dodać ścieżkę, dopisz ją w `SERVE_ROUTES` w `scripts/home_lab.py` wraz z testem i trzymaj allowlistę minimalną.
+5. `serve-check` najpierw ponownie waliduje `DEBUG=0` i dokładne `ALLOWED_HOSTS` (jak `serve-on`), potem sprawdza: tylko porty 443/8443, tylko ścieżki z allowlisty z celami na loopbacku, Funnel wyłączony, każdy opublikowany port kontenera związany z loopbackiem oraz to, że ścieżki zakazane odpowiadają odmową na obu portach: `/`, `/admin/`, `/api/docs/`, `/api/schema/`, dokumentacja/kolejka telemetrii, `/health/` **oraz próby obejścia** `/api/auth/token/../../admin/`, `/api/auth/token/%2e%2e/%2e%2e/admin/`, `//admin/` (wysyłane ze ścieżką dokładnie jak zapisano; przekierowanie jest śledzone, a końcowy status nadal musi być odmową).
+
+## Tenant testowy, konto testowe i sprawdzenie jazdy w bazie (hasło nie jest zapisywane)
+
+Świeży serwer **nie ma żadnego tenanta**. Bez niego backend odrzuca każdą jazdę (`tenant_context_required`), a lista miast w onboardingu aplikacji jest pusta, więc konto musi należeć do aktywnego tenanta:
+
+```sh
+python scripts/home_lab.py create-tenant "Test City"                        # idempotentne, bez danych demo
+python scripts/home_lab.py create-test-account rider.one --tenant "Test City"   # dwukrotne pytanie o hasło
+python scripts/home_lab.py verify-ride rider.one                              # po jeździe z telefonu
+```
+
+`create-tenant` tworzy tylko jeden aktywny wiersz tenanta (powtórne uruchomienie zgłasza istniejący; nie dodaje danych demo ani uprawnień). `create-test-account` **wymaga `--tenant`**, odmawia nieznanego lub nieaktywnego tenanta z czytelnym komunikatem i ustawia `tenant_id` nowego konta `ATHLETE`. Hasło jest wczytywane ukrytym promptem i przekazywane do Django wyłącznie przez stdin: nie pojawia się w wierszu poleceń, pliku środowiska, repo ani logu; trzymaj je w menedżerze haseł. Sprawdzają je walidatory haseł Django. `verify-ride` wykonuje jedno zapytanie SQL **tylko do odczytu** (`default_transaction_read_only = on`), wypisuje ostatnie aktywności konta i ocenia **wyłącznie najnowszą**: musi mieć `end_time` (domknięta), `gps_points > 0` oraz `gps_points` równe liczbie potwierdzonych punktów. Starsze jazdy są tylko wypisywane i nigdy nie zastępują najnowszej; każdy błąd kończy się kodem niezerowym.
+
+W CI na prawdziwym stosie działa cały łańcuch (`scripts/home_lab_ride_e2e.py`): tenant, konto z `tenant_id`, logowanie, jazda, paczka telemetrii, durable finalize, `verify-ride` PASS oraz nowsza pusta jazda powodująca błąd `verify-ride`.
+
+Rzeczy, które potwierdzi tylko próba na żywo (CI ich nie obejmuje): zainstalowane CLI `tailscale` przyjmuje `serve --set-path` w tej wersji; próby obejścia ścieżek zawodzą też ręcznie (`curl --path-as-is -k -o /dev/null -w '%{http_code}\n' https://<węzeł>/api/auth/token/../../admin/`, to samo z `/api/auth/token/%2e%2e/%2e%2e/admin/` i `//admin/`, na obu portach: oczekiwane 404/403, nigdy 200); Serve przekazuje oryginalny `Host` i `X-Forwarded-Proto: https`; aplikacja loguje się i kończy trasę wyłącznie przez ścieżki z allowlisty (jeśli ekran potrzebuje innej, rozszerz ją świadomie); ścieżka WebSocket telemetrii działa przez Serve; wybór tenanta nowego konta w aplikacji.
 
 ## Krytyczna ścieżka testowa
 

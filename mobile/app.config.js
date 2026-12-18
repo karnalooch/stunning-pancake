@@ -24,6 +24,23 @@ const resolveE2eExtra = () => ({
   EXPO_PUBLIC_VISION_FIXTURES: process.env.EXPO_PUBLIC_VISION_FIXTURES,
 });
 
+// `URL` (WHATWG, the same normalisation the Node/Metro tooling and the runtime use)
+// rewrites ambiguous hosts such as `127.2` or `%31%32%37.0.0.2` to `127.0.0.2`, so the
+// check runs on the normalised hostname: any IP literal (IPv4/IPv6) and any
+// localhost-style name is rejected; a release endpoint must be a DNS name.
+const isLocalOrAmbiguousHost = (hostname) => {
+  const host = String(hostname || '').toLowerCase().replace(/\.$/, '');
+  if (!host || host.startsWith('[') || /^\d+(\.\d+){0,3}$/.test(host)) return true;
+  if (!/^[a-z0-9-]+(\.[a-z0-9-]+)*$/.test(host) || !host.includes('.')) return true;
+  if (!/^[a-z]/.test(host.split('.').pop())) return true;
+  return (
+    host === 'localhost' ||
+    ['.localhost', '.local', '.internal', '.lan', '.home', '.localdomain'].some((suffix) =>
+      host.endsWith(suffix),
+    )
+  );
+};
+
 const assertReleaseSafePublicEnv = () => {
   if (process.env.EAS_BUILD_PROFILE !== 'production') return;
 
@@ -74,7 +91,7 @@ const assertReleaseSafePublicEnv = () => {
       throw new Error(`Production mobile config has invalid ${key}`);
     }
 
-    if (parsed.protocol !== 'https:' || ['localhost', '127.0.0.1', '::1'].includes(parsed.hostname)) {
+    if (parsed.protocol !== 'https:' || isLocalOrAmbiguousHost(parsed.hostname)) {
       throw new Error(`Production mobile config requires an HTTPS non-local ${key}`);
     }
   }

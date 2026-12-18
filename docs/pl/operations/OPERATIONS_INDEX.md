@@ -33,6 +33,7 @@
 | [RAILWAY_KUBERNETES.md](./RAILWAY_KUBERNETES.md) | Decyzja Railway vs K8s, mapowanie | Tech Lead / DevOps | Kwartalnie lub przed migracją |
 | [KUBERNETES.md](./KUBERNETES.md) | `kubectl`, manifesty, HPA | DevOps | Przy zmianie `infrastructure/k8s/` |
 | [HOME_LAB.md](./HOME_LAB.md) | Izolowana ścieżka operatora pilota: config, health, migracje, zaszyfrowany backup/restore evidence | Platform Operator | Przed sign-off pilota i po zmianach config/runtime pilota |
+| [DRIVING_APK.md](./DRIVING_APK.md) | Ręczny release APK do jazdy testowej (adresy przy uruchomieniu, testowy klucz podpisu) | Platform Operator | Po zmianie workflow lub konfiguracji release mobile |
 | [SIMULATOR.md](./SIMULATOR.md) | Batch → live, wizard, FSM | Platform Operator + Admin Owner | Po zmianie API symulatora |
 | [LIVE_MAP.md](./LIVE_MAP.md) · [EN](../../en/operations/LIVE_MAP.md) | Live Map: SSE, LOD, ingest ADR 011 | Admin Owner + Platform Operator | Po zmianie `telemetry/live` lub admin Live Map |
 | [BROUTER.md](./BROUTER.md) | BRouter, island, `pass=0` | Platform Operator | Po zmianie presetów / volume |

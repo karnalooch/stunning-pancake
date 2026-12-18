@@ -23,10 +23,11 @@
 import axios, { AxiosInstance } from 'axios';
 import { API_PATHS_FULL } from '@4velo/api-client';
 import { firebaseCapture } from './FirebaseService';
+import { API_BASE_URL } from './apiBaseUrl';
 
 // ─── Configuration ────────────────────────────────────────────────
 
-const BACKEND_URL = (process.env.EXPO_PUBLIC_API_URL ?? '').replace(/\/$/, '');
+const BACKEND_URL = API_BASE_URL.replace(/\/$/, '');
 const PROXY_URL = BACKEND_URL ? `${BACKEND_URL}${API_PATHS_FULL.llmProxy}` : '';
 
 const DEFAULT_CONFIG = {

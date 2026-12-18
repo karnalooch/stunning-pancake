@@ -579,6 +579,10 @@ jobs:
           PIPREQS
           python -m unittest scripts/test_security_tooling_workflows.py -v
 
+      - name: Test driving APK contracts
+        working-directory: scripts
+        run: python -m unittest test_driving_apk_inputs test_driving_apk_verify test_driving_apk_bundle test_driving_apk_local test_driving_apk_sources test_driving_apk_workflow -v
+
       - name: Test CI workflow contract
         run: python -m unittest scripts/test_ci_pr_base_coverage.py -v
 
