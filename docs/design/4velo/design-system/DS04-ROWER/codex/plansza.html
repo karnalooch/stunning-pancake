@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="pl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>4VELO · DS-04 · Rower</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f6f1e9;color:#28221c;font:16px 'Segoe UI',sans-serif}
+main{width:1200px;margin:auto;padding:36px 40px 32px}
+header,footer,.sample,.head{display:flex;align-items:center;justify-content:space-between}
+header{margin-bottom:26px}
+h1{font-size:34px;letter-spacing:-1px;margin:6px 0 0}
+small,.head{font-size:12px;font-weight:700;letter-spacing:1.6px}
+small{color:#785433}
+.columns{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+section{padding:0 20px 8px;border-radius:22px;background:#fffcf6;box-shadow:0 1px 3px #55341628}
+.night{background:#211e1a;color:#fff5e6}
+.head{height:56px}
+.sample{height:166px;border-top:1px solid #98765044}
+.night .sample{border-color:#fff5e629}
+h2{font-size:15px;margin:0 0 13px}
+h2 span{color:#96612b;margin-right:10px}
+.night span{color:#f4c98b}
+.zoom{width:96px;height:96px}
+nav,.rail,.tab{display:flex;align-items:center}
+nav{gap:6px}
+.rail,.map{padding:3px;border-radius:18px;background:linear-gradient(#fffaf3,#e9daca);box-shadow:0 3px 3px #55341640}
+.tab{width:57px;height:48px;flex-direction:column;justify-content:center;gap:3px;font-size:11px}
+.active,.org{width:74px}
+.active{font-weight:bold;border-radius:13px;background:linear-gradient(#f9e7c4,#bd996a)}
+.map{height:54px;background:linear-gradient(#ffeac6,#d69d54);font-weight:bold;box-shadow:0 3px #976431}
+.night .rail{background:#37312b;box-shadow:0 3px 3px #0005}
+.night .active,.night .map{background:#6a4f37}
+.night .map{box-shadow:0 3px #857459}
+footer{margin-top:24px;font-size:14px}
+@media(max-width:1199px){main{width:584px;padding:20px 16px}.columns{grid-template-columns:1fr}header,footer{align-items:start;flex-direction:column;gap:10px}}
+</style>
+<main>
+<header><div><small>4VELO　 /　 DS-04</small><h1>Rower w nawigacji</h1></div>
+<div>Ikona 24 px　 ·　 Kreska 2 px　 ·　 Pole dotyku min. 48 × 48 px</div></header>
+<div class="columns">
+<section class="day"><div class="head">DZIEŃ　 /　 24 PX <div>4×　96 PX</div></div>
+<div class="sample"><div><h2><span>A</span>Klasyczny</h2><nav><div class="rail">
+<div class="tab"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d='M2 11l10-8 10 8 M5 10v11h5v-6h4v6h5V10'/></svg>Dzisiaj</div>
+<div class="tab active"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="5" cy="16" r="3.75"/>
+  <circle cx="19" cy="16" r="3.75"/>
+  <path d="M5 16 9 9H16.45L11.5 16 9 9 8 5.5 M6 5.5H10 M19 16 15 5H18"/>
+</svg>Aktywności</div>
+<div class="tab"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d='M7 3h10v5c0 3-2 5-5 5S7 11 7 8V3z M7 5H3v2c0 3 2 4 5 4 M17 5h4v2c0 3-2 4-5 4 M12 13v5 M8 21h8l-1-3H9z'/></svg>Filary</div>
+<div class="tab org"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d='M12 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M6 20v-3a6 6 0 0 1 12 0v3H6z M5 10a2 2 0 1 0 0-4 M19 10a2 2 0 1 1 0-4 M5 12a4 4 0 0 0-3 4v2h2 M19 12a4 4 0 0 1 3 4v2h-2'/></svg>Organizacje</div>
+<div class="tab"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d='M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 21a8 8 0 0 1 16 0'/></svg>Konto</div>
+</div><div class="tab map"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d='M3 5l6-3 6 3 6-3v17l-6 3-6-3-6 3V5z M9 2v17 M15 5v17'/></svg>Mapa</div>
+</nav></div><svg class="zoom" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="5" cy="16" r="3.75"/>
+  <circle cx="19" cy="16" r="3.75"/>
+  <path d="M5 16 9 9H16.45L11.5 16 9 9 8 5.5 M6 5.5H10 M19 16 15 5H18"/>
+</svg></div>
+<div class="sample"><div><h2><span>B</span>Miejski</h2><nav><div class="rail">
+<div class="tab"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d='M2 11l10-8 10 8 M5 10v11h5v-6h4v6h5V10'/></svg>Dzisiaj</div>
+<div class="tab active"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="5" cy="16" r="3.75"/>
+  <circle cx="19" cy="16" r="3.75"/>
+  <path d="M5 16 9 9 11.5 16 Q14 15 16 6 M6 6H10 M8 6 9 9 M19 16 16 5H19L20 4"/>
+</svg>Aktywności</div>
+<div class="tab"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d='M7 3h10v5c0 3-2 5-5 5S7 11 7 8V3z M7 5H3v2c0 3 2 4 5 4 M17 5h4v2c0 3-2 4-5 4 M12 13v5 M8 21h8l-1-3H9z'/></svg>Filary</div>
+<div class="tab org"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d='M12 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M6 20v-3a6 6 0 0 1 12 0v3H6z M5 10a2 2 0 1 0 0-4 M19 10a2 2 0 1 1 0-4 M5 12a4 4 0 0 0-3 4v2h2 M19 12a4 4 0 0 1 3 4v2h-2'/></svg>Organizacje</div>
+<div class="tab"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d='M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 21a8 8 0 0 1 16 0'/></svg>Konto</div>
+</div><div class="tab map"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d='M3 5l6-3 6 3 6-3v17l-6 3-6-3-6 3V5z M9 2v17 M15 5v17'/></svg>Mapa</div>
+</nav></div><svg class="zoom" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="5" cy="16" r="3.75"/>
+  <circle cx="19" cy="16" r="3.75"/>
+  <path d="M5 16 9 9 11.5 16 Q14 15 16 6 M6 6H10 M8 6 9 9 M19 16 16 5H19L20 4"/>
+</svg></div>
+<div class="sample"><div><h2><span>C</span>Sportowy</h2><nav><div class="rail">
+<div class="tab"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d='M2 11l10-8 10 8 M5 10v11h5v-6h4v6h5V10'/></svg>Dzisiaj</div>
+<div class="tab active"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="5" cy="16" r="3.75"/>
+  <circle cx="19" cy="16" r="3.75"/>
+  <path d="M5 16 9.5 10 16 8 12 16H8.75 M6.5 6H10 M8 6 9.5 10 M19 16 15 5H18Q21 5 20 7"/>
+</svg>Aktywności</div>
+<div class="tab"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d='M7 3h10v5c0 3-2 5-5 5S7 11 7 8V3z M7 5H3v2c0 3 2 4 5 4 M17 5h4v2c0 3-2 4-5 4 M12 13v5 M8 21h8l-1-3H9z'/></svg>Filary</div>
+<div class="tab org"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d='M12 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M6 20v-3a6 6 0 0 1 12 0v3H6z M5 10a2 2 0 1 0 0-4 M19 10a2 2 0 1 1 0-4 M5 12a4 4 0 0 0-3 4v2h2 M19 12a4 4 0 0 1 3 4v2h-2'/></svg>Organizacje</div>
+<div class="tab"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d='M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 21a8 8 0 0 1 16 0'/></svg>Konto</div>
+</div><div class="tab map"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d='M3 5l6-3 6 3 6-3v17l-6 3-6-3-6 3V5z M9 2v17 M15 5v17'/></svg>Mapa</div>
+</nav></div><svg class="zoom" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="5" cy="16" r="3.75"/>
+  <circle cx="19" cy="16" r="3.75"/>
+  <path d="M5 16 9.5 10 16 8 12 16H8.75 M6.5 6H10 M8 6 9.5 10 M19 16 15 5H18Q21 5 20 7"/>
+</svg></div>
+</section>
+<section class="night"><div class="head">NOC　 /　 24 PX <div>4×　96 PX</div></div>
+<div class="sample"><div><h2><span>A</span>Klasyczny</h2><nav><div class="rail">
+<div class="tab"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d='M2 11l10-8 10 8 M5 10v11h5v-6h4v6h5V10'/></svg>Dzisiaj</div>
+<div class="tab active"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="5" cy="16" r="3.75"/>
+  <circle cx="19" cy="16" r="3.75"/>
+  <path d="M5 16 9 9H16.45L11.5 16 9 9 8 5.5 M6 5.5H10 M19 16 15 5H18"/>
+</svg>Aktywności</div>
+<div class="tab"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d='M7 3h10v5c0 3-2 5-5 5S7 11 7 8V3z M7 5H3v2c0 3 2 4 5 4 M17 5h4v2c0 3-2 4-5 4 M12 13v5 M8 21h8l-1-3H9z'/></svg>Filary</div>
+<div class="tab org"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d='M12 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M6 20v-3a6 6 0 0 1 12 0v3H6z M5 10a2 2 0 1 0 0-4 M19 10a2 2 0 1 1 0-4 M5 12a4 4 0 0 0-3 4v2h2 M19 12a4 4 0 0 1 3 4v2h-2'/></svg>Organizacje</div>
+<div class="tab"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d='M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 21a8 8 0 0 1 16 0'/></svg>Konto</div>
+</div><div class="tab map"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d='M3 5l6-3 6 3 6-3v17l-6 3-6-3-6 3V5z M9 2v17 M15 5v17'/></svg>Mapa</div>
+</nav></div><svg class="zoom" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="5" cy="16" r="3.75"/>
+  <circle cx="19" cy="16" r="3.75"/>
+  <path d="M5 16 9 9H16.45L11.5 16 9 9 8 5.5 M6 5.5H10 M19 16 15 5H18"/>
+</svg></div>
+<div class="sample"><div><h2><span>B</span>Miejski</h2><nav><div class="rail">
+<div class="tab"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d='M2 11l10-8 10 8 M5 10v11h5v-6h4v6h5V10'/></svg>Dzisiaj</div>
+<div class="tab active"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="5" cy="16" r="3.75"/>
+  <circle cx="19" cy="16" r="3.75"/>
+  <path d="M5 16 9 9 11.5 16 Q14 15 16 6 M6 6H10 M8 6 9 9 M19 16 16 5H19L20 4"/>
+</svg>Aktywności</div>
+<div class="tab"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d='M7 3h10v5c0 3-2 5-5 5S7 11 7 8V3z M7 5H3v2c0 3 2 4 5 4 M17 5h4v2c0 3-2 4-5 4 M12 13v5 M8 21h8l-1-3H9z'/></svg>Filary</div>
+<div class="tab org"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d='M12 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M6 20v-3a6 6 0 0 1 12 0v3H6z M5 10a2 2 0 1 0 0-4 M19 10a2 2 0 1 1 0-4 M5 12a4 4 0 0 0-3 4v2h2 M19 12a4 4 0 0 1 3 4v2h-2'/></svg>Organizacje</div>
+<div class="tab"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d='M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 21a8 8 0 0 1 16 0'/></svg>Konto</div>
+</div><div class="tab map"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d='M3 5l6-3 6 3 6-3v17l-6 3-6-3-6 3V5z M9 2v17 M15 5v17'/></svg>Mapa</div>
+</nav></div><svg class="zoom" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="5" cy="16" r="3.75"/>
+  <circle cx="19" cy="16" r="3.75"/>
+  <path d="M5 16 9 9 11.5 16 Q14 15 16 6 M6 6H10 M8 6 9 9 M19 16 16 5H19L20 4"/>
+</svg></div>
+<div class="sample"><div><h2><span>C</span>Sportowy</h2><nav><div class="rail">
+<div class="tab"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d='M2 11l10-8 10 8 M5 10v11h5v-6h4v6h5V10'/></svg>Dzisiaj</div>
+<div class="tab active"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="5" cy="16" r="3.75"/>
+  <circle cx="19" cy="16" r="3.75"/>
+  <path d="M5 16 9.5 10 16 8 12 16H8.75 M6.5 6H10 M8 6 9.5 10 M19 16 15 5H18Q21 5 20 7"/>
+</svg>Aktywności</div>
+<div class="tab"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d='M7 3h10v5c0 3-2 5-5 5S7 11 7 8V3z M7 5H3v2c0 3 2 4 5 4 M17 5h4v2c0 3-2 4-5 4 M12 13v5 M8 21h8l-1-3H9z'/></svg>Filary</div>
+<div class="tab org"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d='M12 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M6 20v-3a6 6 0 0 1 12 0v3H6z M5 10a2 2 0 1 0 0-4 M19 10a2 2 0 1 1 0-4 M5 12a4 4 0 0 0-3 4v2h2 M19 12a4 4 0 0 1 3 4v2h-2'/></svg>Organizacje</div>
+<div class="tab"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d='M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 21a8 8 0 0 1 16 0'/></svg>Konto</div>
+</div><div class="tab map"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d='M3 5l6-3 6 3 6-3v17l-6 3-6-3-6 3V5z M9 2v17 M15 5v17'/></svg>Mapa</div>
+</nav></div><svg class="zoom" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="5" cy="16" r="3.75"/>
+  <circle cx="19" cy="16" r="3.75"/>
+  <path d="M5 16 9.5 10 16 8 12 16H8.75 M6.5 6H10 M8 6 9.5 10 M19 16 15 5H18Q21 5 20 7"/>
+</svg></div>
+</section>
+</div>
+<footer><b>Rekomendacja · A</b><div>Pozioma rura ramy i prosty chwyt zachowują czytelny obrys przy 24 px.</div></footer>
+</main></html>
