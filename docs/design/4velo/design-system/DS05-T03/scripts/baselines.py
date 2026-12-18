@@ -6,7 +6,7 @@
 Matrix (derived from the DS05-T02 layout check, not from an assumption): every state of e5-10/shared/layout_check.py STATES plus
 the day RIDE preparation, at 320, 360, 390, 454, 768, 1280 px x text 100/200 % (full-page PNG), emulated safe-area portrait
 (390x844, insets 47/0/34/0) and landscape (568x320, insets 0/47/21/47) at text 100/200 %, and the bottom navigation band
-at device scale factor 1, 2 and 3 (390 px, element PNG, PNG icons style B). Theme: day, plus the RIDE night screen.
+at device scale factor 1, 2 and 3 (390 px, element PNG, PNG icons style B). Theme: day, plus the RIDE night screens (recording and end confirmation; the theme label is asserted against data-night).
 Fixed: Chromium of the pinned Playwright, prefers-reduced-motion: reduce, transitions/animations off after load, local fonts (Instrument Sans), synthetic data, no user data.
 
 The manifest stores size and SHA-256 of every PNG. --check is fail-closed: a missing manifest, a missing/extra state, a different
@@ -29,7 +29,7 @@ from layout_check import STATES as LC_STATES, WIDTHS, INSETS, TODAY  # noqa: E40
 
 EXTRA = {"ride-prep-day": ("e5-10/ride-flow/index.html?sesja=wazna&osoba=wraca", TODAY + ("Rozpocznij jazdę",))}
 STATES = {**LC_STATES, **EXTRA}
-NIGHT = {"ride-night"}
+NIGHT = {"ride-night", "ride-night-confirm"}  # RIDE recording / end confirmation with data-night=true (the preparation screen has no night mode)
 NAV_STATES = ("r1f-today", "ride-today", "activity-today", "bridge-compete")
 SCALES = (1, 2, 3)
 BROWSER_ARGS = ["--no-sandbox", "--disable-gpu", "--force-color-profile=srgb", "--disable-lcd-text", "--num-raster-threads=1"]
@@ -66,6 +66,8 @@ def render(base, out, browser):
         p.wait_for_load_state("load"); p.evaluate("document.fonts.ready"); p.wait_for_timeout(120)
         p.evaluate("async()=>{await Promise.all([...document.images].map(i=>i.decode().catch(()=>0)));await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))}")  # decoded images, two settled frames
         jid = job_id(state, j); f = out / f"{jid}.png"
+        night = p.evaluate("()=>{const s=document.querySelector('.ride-shell[data-night=true]');return !!s&&getComputedStyle(s).backgroundImage.includes('gradient')}")
+        if night != (state in NIGHT): raise SystemExit(f"FAIL: {jid} is declared {'night' if state in NIGHT else 'day'} but the night mode is {'active' if night else 'not active'}")  # the theme label must be true
         if j["kind"] == "nav": p.locator(".dash-nav").first.screenshot(path=str(f))
         else: p.screenshot(path=str(f), full_page=True)
         data = f.read_bytes()

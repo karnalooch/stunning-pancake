@@ -205,6 +205,12 @@
     "query": "(width < 14rem)"
    },
    {
+    "file": "e5-10/ride-flow/ride.css",
+    "line": 31,
+    "at": "container",
+    "query": "(max-width: 17.5rem)"
+   },
+   {
     "file": "e5-10/shared/components.css",
     "line": 20,
     "at": "media",
@@ -260,7 +266,7 @@
    "svh": 8,
    "vh": 2,
    "vw": 5,
-   "rem": 11,
+   "rem": 12,
    "em": 4,
    "px": 81,
    "%": 86,
