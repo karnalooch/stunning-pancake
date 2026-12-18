@@ -30,6 +30,8 @@ import {
   loadPendingFinalization,
   loadPendingFinalizations,
   loadPendingSession,
+  loadPendingSessions,
+  ownerOfFinalization,
   loadTrackingState,
   mergeRouteCoordinates,
   pauseTrackingState,
@@ -48,6 +50,7 @@ import {
   type TrackingStats,
 } from './gpsSyncStorage';
 import { initializeGpsStorage } from './gpsEncryptedStorage';
+import { getActiveGpsOwner, isActiveGpsOwner } from './gpsOwner';
 import { saveLocalRideSnapshot } from './gpsLocalExport';
 import { finalizeActivityWithRetry } from './gpsFinalization';
 import {
@@ -99,6 +102,7 @@ function persistFilterStates(storage: NonNullable<ReturnType<typeof getGpsStorag
   storage.set(GPS_STORAGE_KEYS.FILTER_STATE, JSON.stringify(payload));
 }
 
+export { setActiveGpsOwner, getActiveGpsOwner } from './gpsOwner';
 export { getGpsSyncStatus } from './gpsSyncUpload';
 export type { IngestAckResult } from './gpsSyncUpload';
 
@@ -186,7 +190,9 @@ async function finalizeActivity(
 export async function retryPendingSessionCreate(): Promise<number | null> {
   const storage = await initializeGpsStorage();
   if (!storage) return null;
-  const pending = loadPendingSession(storage);
+  const owner = getActiveGpsOwner();
+  if (owner == null) return null;
+  const pending = loadPendingSession(storage, owner);
   if (!pending) return null;
 
   try {
@@ -203,9 +209,9 @@ export async function retryPendingSessionCreate(): Promise<number | null> {
       // rewritten in one save BEFORE the pending record is cleared, so a process
       // death in between replays this idempotently instead of losing points.
       const buf = loadBuffer(storage);
-      if (buf.some((p) => p.activity_id == null)) {
+      if (buf.some((p) => p.activity_id == null && p.user_id === owner)) {
         const updated = buf.map((p) =>
-          p.activity_id == null
+          p.activity_id == null && p.user_id === owner
             ? {
                 ...p,
                 activity_id: activityId,
@@ -215,7 +221,7 @@ export async function retryPendingSessionCreate(): Promise<number | null> {
         );
         saveBuffer(storage, updated);
       }
-      clearPendingSession(storage);
+      clearPendingSession(storage, owner);
       // Only a ride that is waiting for its id may receive it; a stopped or
       // other ride's tracking state must not be re-pointed at this session.
       const state = loadTrackingState(storage);
@@ -247,6 +253,9 @@ export async function retryPendingFinalization(): Promise<boolean> {
   if (!storage) return false;
 
   for (const pending of loadPendingFinalizations(storage)) {
+    // Another account's (or an unowned legacy) ride is held, never finalized
+    // or dropped by whoever is signed in.
+    if (!isActiveGpsOwner(ownerOfFinalization(storage, pending))) continue;
     // A ride that is still being recorded (its stop intent was persisted, then
     // the process died before the tracking flag flipped) is not finished yet.
     const live = loadTrackingState(storage);
@@ -306,12 +315,17 @@ export async function recoverGpsDataOnLaunch(): Promise<RecoveryResult> {
   const buffer = loadBuffer(storage);
   const outbox = loadOutbox(storage);
   const state = loadTrackingState(storage);
-  const pendingSession = loadPendingSession(storage) != null;
-  const pendingFinalization = loadPendingFinalization(storage) != null;
+  const owner = getActiveGpsOwner();
+  // What THIS signed-in account still waits for; other accounts' data is held
+  // (and keeps the device-level recovery flag raised) but is not theirs to see.
+  const pendingSession = owner != null && loadPendingSession(storage, owner) != null;
+  const pendingFinalization = loadPendingFinalizations(storage).some((e) =>
+    isActiveGpsOwner(ownerOfFinalization(storage, e)),
+  );
 
   const recoveryPending =
-    pendingSession ||
-    pendingFinalization ||
+    loadPendingSessions(storage).length > 0 ||
+    loadPendingFinalizations(storage).length > 0 ||
     buffer.length > 0 ||
     outbox.some((e) => e.state !== 'acked');
   const needsResumeUi =
@@ -433,8 +447,8 @@ export async function runManualGpsRecovery(): Promise<boolean> {
   if (!storage) return false;
 
   const stillPending =
-    loadPendingSession(storage) != null ||
-    loadPendingFinalization(storage) != null ||
+    loadPendingSessions(storage).length > 0 ||
+    loadPendingFinalizations(storage).length > 0 ||
     loadBuffer(storage).length > 0 ||
     loadOutbox(storage).some((e) => e.state !== 'acked');
 
@@ -699,6 +713,7 @@ export class GpsSyncManager {
       activity_id: activityId,
       distance_m: 0,
       attempts: 0,
+      owner_user_id: this._userId,
     });
     setRecoveryPending(storage, true);
     await retryPendingFinalization();
@@ -949,6 +964,7 @@ export class GpsSyncManager {
           distance_m: this._currentDistanceM(earlyStorage),
           attempts: 0,
           end_time: stopRequestedAt,
+          owner_user_id: live.userId ?? this._userId,
         });
         earlyStorage.set(
           GPS_STORAGE_KEYS.TRACKING_STATE,
@@ -1026,6 +1042,7 @@ export class GpsSyncManager {
         distance_m: stats.distanceM ?? 0,
         attempts: 0,
         end_time: intent?.end_time ?? stopRequestedAt,
+        owner_user_id: intent?.owner_user_id ?? stoppedState.userId ?? this._userId,
       });
 
       if (pendingUpload === 0) {

@@ -49,6 +49,7 @@ export async function startRideSession(options: {
     type: options.type ?? 'BIKE',
     start_time: new Date().toISOString(),
     event_id: options.event_id,
+    owner_user_id: options.userId,
   });
   const manager = getRideGpsManager(options.userId);
   await manager.startTracking(activityId, PollingResolution.BALANCED);

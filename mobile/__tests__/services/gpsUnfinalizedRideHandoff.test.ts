@@ -166,7 +166,14 @@ function load(): Mgr {
   jest.resetModules();
   mockTaskHandler = null;
   // eslint-disable-next-line @typescript-eslint/no-require-imports
-  return require('../../src/services/GpsSyncManager') as Mgr;
+  const mod = require('../../src/services/GpsSyncManager') as Mgr;
+  setOwner(mod, 1); // the rider (account 1) is logged in unless a test says otherwise
+  return mod;
+}
+
+/** Active signed-in account (null = nobody). No-op on code without account isolation. */
+function setOwner(mod: Mgr, userId: number | null): void {
+  (mod as unknown as { setActiveGpsOwner?: (id: number | null) => void }).setActiveGpsOwner?.(userId);
 }
 
 const STEP_LAT = 0.0003; // ~33 m
@@ -318,6 +325,8 @@ describe('unfinalized ride survives the start of the next ride', () => {
 
   test('legacy single pending_finalization entry is migrated and honoured', async () => {
     mockMem.set('pending_finalization', JSON.stringify({ activity_id: 141, distance_m: 1234, attempts: 2 }));
+    // older versions kept the stopped ride's id and owner in the tracking state
+    mockMem.set('tracking_state', JSON.stringify({ isTracking: false, activityId: 141, userId: 1, deviceId: 'dev', lastCoord: null, lastAltitude: null }));
     mockServer.batches.push({
       activityId: 141,
       pointActivityIds: [141, 141],
@@ -494,7 +503,7 @@ describe('review blockers', () => {
     });
     mockMem.set('gps_buffer_schema', '2');
     mockMem.set('gps_buffer', JSON.stringify([mk(1, 601), mk(2, 601), mk(1, null), mk(2, null), mk(3, null)]));
-    mockMem.set('pending_session', JSON.stringify({ type: 'BIKE', start_time: 'x', created_at: 1, attempts: 0 }));
+    mockMem.set('pending_session', JSON.stringify({ type: 'BIKE', start_time: 'x', created_at: 1, attempts: 0, owner_user_id: 1 }));
     mockNet.nextSessionId = 602;
 
     mockCrash.key = 'gps_buffer';
@@ -558,5 +567,137 @@ describe('review blockers', () => {
     } finally {
       jest.useRealTimers();
     }
+  });
+
+  // Blocker 4
+  async function leaveRideOfAccount1Pending(id: number) {
+    const mgr = new m.GpsSyncManager('dev', 1);
+    mockNet.online = false;
+    await mgr.startTracking(id);
+    await record(4);
+    const dist = JSON.parse(mockMem.get('current_stats')!).distanceM as number;
+    await mgr.stopTracking();
+    mockNet.online = true;
+    return dist;
+  }
+
+  test('another account logging in neither sends nor deletes ride data of the first; it is delivered when they return', async () => {
+    const dist = await leaveRideOfAccount1Pending(801);
+    const outboxBefore = mockMem.get('gps_outbox');
+
+    m.stopGpsBackgroundSync();
+    m = load();
+    setOwner(m, 2);
+    await m.recoverGpsDataOnLaunch();
+    await m.runManualGpsRecovery();
+
+    expect(batchesFor(801).length).toBe(0);
+    expect(mockServer.finalizeCalls).not.toContain(801);
+    expect(mockMem.get('gps_outbox')).toBe(outboxBefore);
+    expect(JSON.parse(mockMem.get('pending_finalizations')!).map((e: { activity_id: number }) => e.activity_id)).toEqual([801]);
+
+    // nobody signed in: still nothing leaves the device
+    setOwner(m, null);
+    await m.recoverGpsDataOnLaunch();
+    expect(batchesFor(801).length).toBe(0);
+
+    // account 1 returns
+    setOwner(m, 1);
+    await m.recoverGpsDataOnLaunch();
+    expect(batchesFor(801).flatMap((b) => b.seqs).sort((a, b) => a - b)).toEqual([1, 2, 3, 4]);
+    expect(mockServer.finalized.get(801)?.distance).toBeCloseTo(dist, 3);
+  });
+
+  test('account 2 can ride and finalize while account 1 data waits', async () => {
+    await leaveRideOfAccount1Pending(811);
+    m.stopGpsBackgroundSync();
+    m = load();
+    setOwner(m, 2);
+
+    const mgr2 = new m.GpsSyncManager('dev', 2);
+    await mgr2.startTracking(812);
+    await record(3, 1_700_100_000_000, 53.0);
+    const stop = await mgr2.stopTracking();
+
+    expect(stop.finalized).toBe(true);
+    expect(mockServer.finalized.has(812)).toBe(true);
+    expect(batchesFor(812).flatMap((b) => b.seqs)).toEqual([1, 2, 3]);
+    expect(batchesFor(811).length).toBe(0);
+    expect(mockServer.finalizeCalls).not.toContain(811);
+    expect(JSON.parse(mockMem.get('pending_finalizations')!).map((e: { activity_id: number }) => e.activity_id)).toEqual([811]);
+  });
+
+  test('buffered points of another account do not go out in account 2 batches and do not block them', async () => {
+    const mgr = new m.GpsSyncManager('dev', 1);
+    await mgr.startTracking(821);
+    await record(4);
+    mockMem.set('gps_ingest_pause_until', String(Date.now() + 600_000));
+    await mgr.stopTracking(); // account 1 points stay in the buffer
+    mockMem.delete('gps_ingest_pause_until');
+
+    m.stopGpsBackgroundSync();
+    m = load();
+    setOwner(m, 2);
+    const mgr2 = new m.GpsSyncManager('dev', 2);
+    await mgr2.startTracking(822);
+    await record(3, 1_700_100_000_000, 53.0);
+    await mgr2.stopTracking();
+
+    for (const b of mockServer.batches) expect(b.activityId).toBe(822);
+    expect(JSON.parse(mockMem.get('gps_buffer')!).every((p: { activity_id: number }) => p.activity_id === 821)).toBe(true);
+    expect(mockServer.finalized.has(822)).toBe(true);
+  });
+
+  test('legacy entries without an owner: derivable owner is honoured, underivable ones are held (never reassigned)', async () => {
+    const pt = (id: number, seq: number, user: number | null) => ({
+      device_id: 'dev', user_id: user, activity_id: id, lat: 52 + seq * 0.0003, lon: 21,
+      altitude_m: 0, speed_ms: 3, accuracy_m: 5, timestamp: 1_700_000_000 + seq * 10, seq,
+      idempotency_key: `${id}:${1_700_000_000 + seq * 10}:${seq}`,
+    });
+    mockMem.set('gps_buffer_schema', '2');
+    mockMem.set('gps_outbox', JSON.stringify([
+      { client_batch_id: 'legacy-a', points: [pt(831, 1, 1), pt(831, 2, 1)], created_at: 1, attempts: 1, state: 'pending', activity_id: 831 },
+      { client_batch_id: 'legacy-x', points: [pt(832, 1, null), pt(832, 2, null)], created_at: 1, attempts: 1, state: 'pending', activity_id: 832 },
+    ]));
+    mockMem.set('pending_finalization', JSON.stringify({ activity_id: 831, distance_m: 70, attempts: 1 }));
+
+    // account 2 is signed in: neither legacy ride is theirs
+    setOwner(m, 2);
+    await m.recoverGpsDataOnLaunch();
+    expect(mockServer.batches.length).toBe(0);
+
+    // account 1 (recorded owner of ride 831): delivered; ride 832 (no recorded owner) stays held
+    setOwner(m, 1);
+    await m.recoverGpsDataOnLaunch();
+    expect(batchesFor(831).flatMap((b) => b.seqs)).toEqual([1, 2]);
+    expect(mockServer.finalized.get(831)?.distance).toBe(70);
+    expect(batchesFor(832).length).toBe(0);
+    expect(JSON.parse(mockMem.get('gps_outbox')!).map((e: { client_batch_id: string }) => e.client_batch_id)).toEqual(['legacy-x']);
+  });
+
+  test('pending session of account 1 is not created by account 2, and does not block account 2 from starting', async () => {
+    const { createSessionWithDurability } = jest.requireActual('../../src/services/sessionDurability') as typeof import('../../src/services/sessionDurability');
+    mockNet.sessionCreateFails = true;
+    await expect(
+      createSessionWithDurability({ type: 'BIKE', start_time: '2026-12-18T10:00:00Z', owner_user_id: 1 } as never),
+    ).rejects.toThrow();
+    mockNet.sessionCreateFails = false;
+
+    m.stopGpsBackgroundSync();
+    m = load();
+    setOwner(m, 2);
+    mockNet.nextSessionId = 841;
+    expect(await m.retryPendingSessionCreate()).toBeNull();
+
+    // account 2 starts a different ride: not blocked by account 1's unresolved intent
+    const { createSessionWithDurability: create2 } = jest.requireActual('../../src/services/sessionDurability') as typeof import('../../src/services/sessionDurability');
+    await expect(
+      create2({ type: 'RUN', start_time: '2026-12-18T11:00:00Z', owner_user_id: 2 } as never),
+    ).resolves.toBe(841);
+    expect(JSON.parse(mockMem.get('pending_sessions') ?? '[]').map((e: { owner_user_id: number }) => e.owner_user_id)).toEqual([1]);
+
+    setOwner(m, 1);
+    mockNet.nextSessionId = 842;
+    expect(await m.retryPendingSessionCreate()).toBe(842);
   });
 });

@@ -14,6 +14,7 @@ import {
   recoverGpsDataOnLaunch,
   runManualGpsRecovery,
   startGpsBackgroundSync,
+  setActiveGpsOwner,
   type TrackingStats,
 } from '../services/GpsSyncManager';
 import { recordRideComplete } from '../game/progression';
@@ -90,8 +91,35 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
   const onUserSessionReady = useCallback(
     async (uid: number | null) => {
       userIdRef.current = uid;
+      // Delivery is allowed only for the signed-in account; data recorded under
+      // another account waits on the device for its owner.
+      setActiveGpsOwner(uid);
       wireGpsStatsCallback(uid);
-      applyRestoredRideState(await restoreRideSessionIfNeeded(uid));
+      const restored = applyRestoredRideState(await restoreRideSessionIfNeeded(uid));
+      if (!restored && uid != null) {
+        // Launch recovery ran before the account was known and could deliver
+        // nothing; run it for the now-known owner.
+        try {
+          const result = await recoverGpsDataOnLaunch();
+          setGpsRecoveryVisible(
+            result.pendingBuffer > 0 ||
+              result.outboxCount > 0 ||
+              result.pendingSession ||
+              result.pendingFinalization ||
+              isTrackingRecoveryPending(),
+          );
+          const recovered = classifyRideRecoveryAfterLaunch(result.pendingFinalization);
+          setRideFinishState((current) =>
+            recovered ??
+            (current?.kind === 'recovery-required' &&
+            current.reason === 'pending-finalization-after-relaunch'
+              ? null
+              : current),
+          );
+        } catch (e) {
+          console.warn('[GPS] account recovery failed', e);
+        }
+      }
     },
     [applyRestoredRideState, wireGpsStatsCallback],
   );

@@ -20,7 +20,10 @@ export async function createSessionWithDurability(
     throw new Error('Durable encrypted GPS storage unavailable');
   }
 
-  const existingPending = loadPendingSession(storage);
+  const owner = payload.owner_user_id ?? null;
+  // One unresolved intent per account: another account's intent neither blocks
+  // nor is overwritten by this start.
+  const existingPending = loadPendingSession(storage, owner);
   let pending: PendingSessionPayload;
   if (existingPending) {
     const sameIntent =
@@ -35,6 +38,7 @@ export async function createSessionWithDurability(
   } else {
     pending = {
       ...payload,
+      owner_user_id: owner,
       created_at: Date.now(),
       attempts: 0,
     };
@@ -54,7 +58,7 @@ export async function createSessionWithDurability(
     const res = await api.post<{ id: number }>(API_PATHS_FULL.activitiesSessions, body);
     const id = res.data?.id;
     if (!id) throw new Error('Session create returned no id');
-    clearPendingSession(storage);
+    clearPendingSession(storage, owner);
     return id;
   } catch (err) {
     // Keep the pre-request intent for launch/manual recovery.

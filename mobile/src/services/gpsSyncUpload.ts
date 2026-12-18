@@ -15,6 +15,8 @@ import {
   isIngestPaused,
   loadBuffer,
   loadOutbox,
+  loadPendingFinalizations,
+  ownerOfOutboxEntry,
   OutboxEntry,
   pendingPointCount,
   reconcileBufferWithOutbox,
@@ -33,6 +35,7 @@ import {
   type IngestAckResult,
 } from './gpsIngestAck';
 import { ActivitySerialQueue } from './gpsActivityQueue';
+import { getActiveGpsOwner, isActiveGpsOwner } from './gpsOwner';
 
 import { TELEMETRY_URL } from './gpsTelemetryUrl';
 import { measureAsync } from './performanceBudget';
@@ -226,9 +229,12 @@ export async function processGpsOutbox(): Promise<void> {
     if (!storage) return;
     ensureBufferSchema(storage);
     reconcileBufferWithOutbox(storage);
+    // Older finalization records get their owner stamped before delivery erases the evidence.
+    loadPendingFinalizations(storage);
     // 'acked' entries are included on purpose: a process death between marking
     // a batch acked and removing it must not leave it counted as undelivered.
-    const pending = loadOutbox(storage);
+    // Only the signed-in account's batches leave the device; others wait.
+    const pending = loadOutbox(storage).filter((e) => isActiveGpsOwner(ownerOfOutboxEntry(e)));
     for (const entry of pending) {
       await flushOutboxEntry(entry);
     }
@@ -247,9 +253,12 @@ async function uploadNextBufferBatch(): Promise<boolean> {
 
   // A batch is addressed to one activity (token, activity_id, receipts): never
   // let points of a later ride ride along with an earlier ride's leftovers.
-  const batchActivityId = buffered[0]?.activity_id ?? null;
+  const owner = getActiveGpsOwner();
+  const head = owner == null ? undefined : buffered.find((p) => p.user_id === owner);
+  if (!head) return false; // nobody signed in, or only other accounts' points
+  const batchActivityId = head.activity_id ?? null;
   const points = buffered
-    .filter((p) => (p.activity_id ?? null) === batchActivityId)
+    .filter((p) => (p.activity_id ?? null) === batchActivityId && p.user_id === owner)
     .slice(0, MAX_UPLOAD_BATCH_POINTS);
   const clientBatchId = createClientBatchId();
   const activityId = points[0]?.activity_id ?? null;
@@ -264,6 +273,7 @@ async function uploadNextBufferBatch(): Promise<boolean> {
     created_at: Date.now(),
     attempts: 0,
     state: 'syncing',
+    owner_user_id: owner,
     activity_id: activityId,
     point_count: points.length,
     max_seq: maxSeq >= 0 ? maxSeq : undefined,

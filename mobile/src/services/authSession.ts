@@ -5,6 +5,7 @@
 import type { TokenPair, UserProfile } from '@4velo/api-client';
 import { AuthService, setAuthToken } from './api';
 import { authTokenStorage } from './authTokenStorage';
+import { setActiveGpsOwner } from './gpsOwner';
 
 export async function persistSession(tokens: TokenPair): Promise<void> {
   await authTokenStorage.setTokens(tokens.access, tokens.refresh ?? null);
@@ -12,6 +13,8 @@ export async function persistSession(tokens: TokenPair): Promise<void> {
 }
 
 export async function clearSession(): Promise<void> {
+  // Nobody is signed in: recorded GPS data stays on the device, undelivered.
+  setActiveGpsOwner(null);
   await authTokenStorage.clearTokens();
   setAuthToken(null);
 }

@@ -15,7 +15,10 @@ export const GPS_STORAGE_KEYS = {
   TRACKING_STATE: 'tracking_state',
   CURRENT_STATS: 'current_stats',
   RECOVERY_PENDING: 'tracking_recovery_pending',
+  /** Legacy single-slot session intent (read + migrated, never written). */
   PENDING_SESSION: 'pending_session',
+  /** Durable session-create intents, at most one per owner. */
+  PENDING_SESSIONS: 'pending_sessions',
   /** Legacy single-slot finalization record (read + migrated, never written). */
   PENDING_FINALIZATION: 'pending_finalization',
   /** Durable finalization queue keyed by activity_id. */
@@ -52,6 +55,8 @@ export interface OutboxEntry {
   activity_id?: number | null;
   point_count?: number;
   max_seq?: number;
+  /** Account that recorded the batch. Absent on entries from older versions. */
+  owner_user_id?: number | null;
 }
 
 export interface PendingSessionPayload {
@@ -60,6 +65,8 @@ export interface PendingSessionPayload {
   event_id?: number;
   created_at: number;
   attempts: number;
+  /** Account that started the ride. Absent on intents from older versions. */
+  owner_user_id?: number | null;
 }
 
 export interface PendingFinalizationPayload {
@@ -72,6 +79,8 @@ export interface PendingFinalizationPayload {
    * Absent on records written by older app versions.
    */
   end_time?: string;
+  /** Account that recorded the ride. Absent on records from older versions. */
+  owner_user_id?: number | null;
 }
 
 export interface TrackingState {
@@ -424,6 +433,44 @@ export function pendingPointCountForActivity(
   return buffered + queued;
 }
 
+/** Single recorded owner of a set of points, or null when unknown/mixed. */
+function uniformPointOwner(points: GpsPoint[]): number | null {
+  let owner: number | null = null;
+  for (const p of points) {
+    if (p.user_id == null) return null;
+    if (owner == null) owner = p.user_id;
+    else if (owner !== p.user_id) return null;
+  }
+  return owner;
+}
+
+/** Owner recorded on the batch, else the one recorded on its points (older versions). */
+export function ownerOfOutboxEntry(entry: OutboxEntry): number | null {
+  return entry.owner_user_id ?? uniformPointOwner(entry.points);
+}
+
+/**
+ * Owner of a queued finalization. Older records carry none; only a recorded
+ * fact may stand in (the owner stored on that ride's undelivered points or on
+ * its tracking state). Otherwise the record is unowned and is held.
+ */
+export function ownerOfFinalization(
+  storage: GpsStorageAdapter,
+  entry: PendingFinalizationPayload,
+): number | null {
+  if (entry.owner_user_id != null) return entry.owner_user_id;
+  const points = loadBuffer(storage).filter((p) => p.activity_id === entry.activity_id);
+  for (const e of loadOutbox(storage)) {
+    if (e.activity_id === entry.activity_id || e.points.some((p) => p.activity_id === entry.activity_id)) {
+      points.push(...e.points.filter((p) => p.activity_id === entry.activity_id));
+    }
+  }
+  const fromPoints = points.length > 0 ? uniformPointOwner(points) : null;
+  if (fromPoints != null) return fromPoints;
+  const state = loadTrackingState(storage);
+  return state?.activityId === entry.activity_id ? (state.userId ?? null) : null;
+}
+
 export function pendingPointCount(storage: GpsStorageAdapter): number {
   return (
     loadBuffer(storage).length +
@@ -520,22 +567,73 @@ export function createClientBatchId(): string {
   });
 }
 
-export function loadPendingSession(storage: GpsStorageAdapter): PendingSessionPayload | null {
-  return parseJson<PendingSessionPayload | null>(
-    storage.getString(GPS_STORAGE_KEYS.PENDING_SESSION),
-    null,
-  );
+function isSessionPayload(v: unknown): v is PendingSessionPayload {
+  if (!v || typeof v !== 'object') return false;
+  const o = v as Record<string, unknown>;
+  return typeof o.type === 'string' && typeof o.start_time === 'string';
+}
+
+function sameOwner(a: number | null | undefined, b: number | null | undefined): boolean {
+  return (a ?? null) === (b ?? null);
+}
+
+function writeSessionQueue(storage: GpsStorageAdapter, queue: PendingSessionPayload[]): void {
+  if (queue.length === 0) storage.delete(GPS_STORAGE_KEYS.PENDING_SESSIONS);
+  else storage.set(GPS_STORAGE_KEYS.PENDING_SESSIONS, JSON.stringify(queue));
+}
+
+/**
+ * All unresolved session-create intents (one per owner). A legacy single-slot
+ * intent is merged in WITHOUT an owner: it is never silently attributed to
+ * whoever happens to be signed in; it is held and ignored by delivery.
+ */
+export function loadPendingSessions(storage: GpsStorageAdapter): PendingSessionPayload[] {
+  const raw = parseJson<unknown>(storage.getString(GPS_STORAGE_KEYS.PENDING_SESSIONS), []);
+  const queue = Array.isArray(raw) ? raw.filter(isSessionPayload) : [];
+  const legacyRaw = storage.getString(GPS_STORAGE_KEYS.PENDING_SESSION);
+  if (!legacyRaw) return queue;
+  const legacy = parseJson<unknown>(legacyRaw, null);
+  if (isSessionPayload(legacy) && !queue.some((e) => sameOwner(e.owner_user_id, legacy.owner_user_id))) {
+    queue.push({ ...legacy, owner_user_id: legacy.owner_user_id ?? null });
+    writeSessionQueue(storage, queue);
+  }
+  storage.delete(GPS_STORAGE_KEYS.PENDING_SESSION);
+  return queue;
+}
+
+export function loadPendingSession(
+  storage: GpsStorageAdapter,
+  owner?: number | null,
+): PendingSessionPayload | null {
+  const queue = loadPendingSessions(storage);
+  if (owner === undefined) return queue[0] ?? null;
+  return queue.find((e) => sameOwner(e.owner_user_id, owner)) ?? null;
 }
 
 export function savePendingSession(
   storage: GpsStorageAdapter,
   payload: PendingSessionPayload,
 ): void {
-  storage.set(GPS_STORAGE_KEYS.PENDING_SESSION, JSON.stringify(payload));
+  const queue = loadPendingSessions(storage);
+  const i = queue.findIndex((e) => sameOwner(e.owner_user_id, payload.owner_user_id));
+  if (i >= 0) queue[i] = payload;
+  else queue.push(payload);
+  writeSessionQueue(storage, queue);
 }
 
-export function clearPendingSession(storage: GpsStorageAdapter): void {
-  storage.delete(GPS_STORAGE_KEYS.PENDING_SESSION);
+export function clearPendingSession(
+  storage: GpsStorageAdapter,
+  owner?: number | null,
+): void {
+  if (owner === undefined) {
+    storage.delete(GPS_STORAGE_KEYS.PENDING_SESSION);
+    storage.delete(GPS_STORAGE_KEYS.PENDING_SESSIONS);
+    return;
+  }
+  writeSessionQueue(
+    storage,
+    loadPendingSessions(storage).filter((e) => !sameOwner(e.owner_user_id, owner)),
+  );
 }
 
 function isFinalizationPayload(v: unknown): v is PendingFinalizationPayload {
@@ -575,15 +673,27 @@ export function loadPendingFinalizations(
   storage: GpsStorageAdapter,
 ): PendingFinalizationPayload[] {
   const queue = readFinalizationQueue(storage);
+  let changed = false;
   const legacyRaw = storage.getString(GPS_STORAGE_KEYS.PENDING_FINALIZATION);
-  if (!legacyRaw) return queue;
-  const legacy = parseJson<unknown>(legacyRaw, null);
-  if (isFinalizationPayload(legacy)) {
-    if (!queue.some((e) => e.activity_id === legacy.activity_id)) queue.unshift(legacy);
-    writeFinalizationQueue(storage, queue);
+  const legacy = legacyRaw ? parseJson<unknown>(legacyRaw, null) : null;
+  if (isFinalizationPayload(legacy) && !queue.some((e) => e.activity_id === legacy.activity_id)) {
+    queue.unshift(legacy);
+    changed = true;
   }
-  // Unparseable legacy data cannot be recovered; a valid one is already queued.
-  storage.delete(GPS_STORAGE_KEYS.PENDING_FINALIZATION);
+  // Stamp the owner onto records from older versions while the facts it is
+  // derived from (the ride's undelivered points, its tracking state) still
+  // exist; delivery removes them. Underivable records stay unowned and held.
+  for (const e of queue) {
+    if (e.owner_user_id != null) continue;
+    const owner = ownerOfFinalization(storage, e);
+    if (owner != null) {
+      e.owner_user_id = owner;
+      changed = true;
+    }
+  }
+  if (changed) writeFinalizationQueue(storage, queue);
+  // Queue is durable first; only then is the legacy slot dropped.
+  if (legacyRaw) storage.delete(GPS_STORAGE_KEYS.PENDING_FINALIZATION);
   return queue;
 }
 
