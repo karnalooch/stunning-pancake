@@ -89,7 +89,7 @@ function athlete() {
   let body='<p>W tej próbce można wejść do programu z filaru albo z organizacji.</p>'
   if (!access || !version) {
     title='Programy'
-    body=state('Brak dostępnych programów','Nie ma teraz programu, który można tu pokazać.')
+    body=state('Brak dostępnych programów','Nie ma teraz programu, który można tu pokazać.')+(access?'<div class="group">'+b('ops','Wróć do widoku organizatora','primary')+'</div>':'')
   } else if (sharedRoutes.includes(route)) {
     const view=cooperation()
     title=view[0]

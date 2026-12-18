@@ -23,7 +23,7 @@ function render(focus=false) {
   if (stage==='denied') {
     card='<div role="alert" class="notice">Uprawnienie do działania nie jest już potwierdzone. Nie wykonano publikacji.</div>'
   } else if (stage==='list' && !valid) {
-    card='<section class="card"><h2>Brak programów w tym zakresie</h2><p>To dozwolona, pusta organizacja w scenariuszu. Nie pokazujemy listy z poprzedniego kontekstu.</p></section>'
+    card='<section class="card"><h2>Brak programów w tym zakresie</h2><p>To dozwolona, pusta organizacja w scenariuszu. Nie pokazujemy listy z poprzedniego kontekstu.</p><div class="group">'+button('scope-a','Przejdź do organizacji testowej A','primary')+'</div></section>'
   } else if (stage==='list') {
     card=`<section class="card"><span class="badge">${published ? 'Obowiązuje V2' : 'Obowiązuje V1 · szkic V2'}</span><h2>${program}</h2><p>${template}</p><div class="group">${published ? button('result','Sprawdź publikację') : button('draft','Otwórz wersję roboczą','primary')}</div></section>`
   } else if (stage==='draft') {
@@ -59,6 +59,10 @@ target.onchange=event=>{
 }
 target.onclick=event=>{
   const id=event.target.closest('button[data-action]')?.dataset.action
+  if (id==='scope-a' && scope==='empty-org') {
+    scope='ride-org'; stage='list'; render(true)
+    return
+  }
   if (!id || scope!=='ride-org' || lost) return
   if (id==='confirm' && stage==='review') {
     if (fixture==='utrata') { lost=true; stage='denied' }
