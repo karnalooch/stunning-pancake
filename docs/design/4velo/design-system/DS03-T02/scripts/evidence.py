@@ -1,12 +1,14 @@
 """DS03 · raw comparison evidence as JSON (T02 1:1 and P0x decisions), rebuilt from capture.py output directories.
 
-usage: evidence.py OUT.json BEFORE AFTER_T02 FINAL [--rerun BEFORE_DIR AFTER_DIR]... [--step D02=DIR[,DIR] ...]
+usage: evidence.py OUT.json BEFORE AFTER_T02 FINAL [--final-id D08 [--final-desc TEXT]] [--rerun BEFORE_DIR AFTER_DIR]... [--step D02=DIR[,DIR] ...]
   BEFORE      shoot output of the state before T02 (d5ced57c)        AFTER_T02  shoot output of T02 (same screens)
-  FINAL       shoot output after the last decision (D10)
+  FINAL       shoot output after the last decision (--final-id)
+  --final-id ID    decision whose step ends at FINAL (default D10); earlier decisions, D10 included, are then given as --step
+  --final-desc T   description of the FINAL state for the report (default: after D10)
   --step ID=DIRS   ordered intermediate states (D02, D03, D05, D07): output directories (a file is taken from the first directory holding it)
   --rerun B A      clean re-run of a harness-artifact entry (before / after directories); a pair is reported as compared
 Pixels: a screenshot differs when its size or any pixel differs (same rule as `capture.py compare`). Attribution: a changed screenshot is
-assigned to every decision whose step changed it relative to the previous step; D10 is the step from the last --step directory to FINAL.
+assigned to every decision whose step changed it relative to the previous step; the --final-id decision is the step from the last --step directory to FINAL.
 Unstable states are the `UNSTABLE <key> <config>` lines of every log-*.txt in the BEFORE / AFTER_T02 / FINAL directories."""
 import sys, re, json, hashlib, collections
 from pathlib import Path
@@ -14,13 +16,15 @@ from PIL import Image, ImageChops
 
 def parse(argv):
     out, before, after, final, *rest = argv
-    reruns, steps, i = [], [], 0
+    reruns, steps, i, final_id, final_desc = [], [], 0, "D10", "after D10 (3a767014)"
     while i < len(rest):
         if rest[i] == "--rerun": reruns.append((rest[i + 1], rest[i + 2])); i += 3
         elif rest[i] == "--step":
             name, dirs = rest[i + 1].split("=", 1); steps.append((name, dirs.split(","))); i += 2
+        elif rest[i] == "--final-id": final_id = rest[i + 1]; i += 2
+        elif rest[i] == "--final-desc": final_desc = rest[i + 1]; i += 2
         else: raise SystemExit(f"unknown argument {rest[i]}")
-    return out, Path(before), Path(after), Path(final), reruns, steps
+    return out, Path(before), Path(after), Path(final), reruns, steps, final_id, final_desc
 
 def locate(dirs, name):
     for d in dirs:
@@ -61,7 +65,7 @@ def unstable(dirs):
     return sets
 
 def main():
-    out, before, after, final, reruns, steps = parse(sys.argv[1:])
+    out, before, after, final, reruns, steps, final_id, final_desc = parse(sys.argv[1:])
     names, same, t02 = diff_dirs(before, after)
     sha = hashlib.sha256("\n".join(names).encode()).hexdigest()
     doc = {"method": "capture.py shoot (Playwright 1.62.0, Chromium, fake clock); evidence.py compares PNGs pixel by pixel",
@@ -79,25 +83,30 @@ def main():
                        "states": [{"key": k, "config": c} for k, c in sorted(sf)],
                        "note": "states whose replay did not reach the expected signature in 8 attempts; absent from every directory, so excluded from all counts"}
     nb, sb_, p0x = diff_dirs(before, final)
-    chain = [("D02..D10 baseline", [str(before)])] + [(n, ds) for n, ds in steps] + [("D10", [str(final)])]
+    chain = [("baseline", [str(before)])] + [(n, ds) for n, ds in steps] + [(final_id, [str(final)])]
     chain_names = [n for n, _ in chain]
     changed, per_decision, unattributed = [], collections.Counter(), []
+    carried = collections.Counter()
     for n, d in p0x.items():
         entry, key, what = kind_of(n)
-        decisions = []
-        for (_, prev_dirs), (dec, dirs) in zip(chain, chain[1:]):
-            fa, fb = locate(prev_dirs, n), locate(dirs, n)
-            if fa is None or fb is None: decisions = None; break
+        decisions = []; fa = locate(chain[0][1], n)
+        for dec, dirs in chain[1:]:
+            fb = locate(dirs, n)
+            if fa is None: decisions = None; break
+            if fb is None:  # the step directories hold only the screens the step could touch; an absent file was not measured in that step (carried over)
+                if dec == final_id: decisions = None; break
+                carried[dec] += 1; continue
             if compare_pair(fa, fb): decisions.append(dec)
+            fa = fb
         if not decisions: unattributed.append(n)
         else: per_decision.update(decisions)
         changed.append(dict(file=n, entry=entry, key=key, config=what, decisions=decisions, **d))
     by_entry = collections.Counter(c["entry"] for c in changed)
     sizes = sum(Path(before / c["file"]).stat().st_size + Path(final / c["file"]).stat().st_size for c in changed if (final / c["file"]).exists())
-    doc["p0x"] = {"states": "before T02 (d5ced57c, pixel-identical to T02 apart from the 2 artifacts) vs after D10 (3a767014)",
+    doc["p0x"] = {"states": f"before T02 (d5ced57c, pixel-identical to T02 apart from the 2 artifacts) vs {final_desc}",
                   "steps": chain_names, "compared": len(nb), "compared_names_sha256": hashlib.sha256("\n".join(nb).encode()).hexdigest(),
                   "identical": sb_, "changed_count": len(changed), "changed_by_entry": dict(sorted(by_entry.items())),
-                  "changed_per_decision": dict(per_decision), "unattributed": unattributed,
+                  "changed_per_decision": dict(per_decision), "step_files_not_measured": dict(carried), "unattributed": unattributed,
                   "changed_pair_images_bytes": sizes, "changed": changed}
     Path(out).write_text(json.dumps(doc, ensure_ascii=False, indent=1, sort_keys=False), encoding="utf-8")
     print(f"t02 compared={len(names)} identical={same} different={len(t02)}; p0x compared={len(nb)} identical={sb_} changed={len(changed)} "

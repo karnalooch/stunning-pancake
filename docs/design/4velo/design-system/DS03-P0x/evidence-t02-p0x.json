@@ -53,9 +53,9 @@
   "same_in_before_after_final": true,
   "entries": {
    "intro-welcome": 63,
+   "intro-pending": 60,
    "intro-revision": 63,
    "intro-resume": 62,
-   "intro-pending": 60,
    "intro-known": 73
   },
   "states": [
@@ -1347,51 +1347,226 @@
   "note": "states whose replay did not reach the expected signature in 8 attempts; absent from every directory, so excluded from all counts"
  },
  "p0x": {
-  "states": "before T02 (d5ced57c, pixel-identical to T02 apart from the 2 artifacts) vs after D10 (3a767014)",
+  "states": "before T02 (d5ced57c, pixel-identical to T02 apart from the 2 artifacts) vs after D08 (variant A on top of the D02-D10 state 3a767014)",
   "steps": [
-   "D02..D10 baseline",
+   "baseline",
    "D02",
    "D03",
    "D05",
    "D07",
-   "D10"
+   "D10",
+   "D08"
   ],
   "compared": 7285,
   "compared_names_sha256": "027275d5b49608beb5666073965161d8469de52937347c3cacb017821a414a46",
-  "identical": 5880,
-  "changed_count": 1405,
+  "identical": 5677,
+  "changed_count": 1608,
   "changed_by_entry": {
-   "activity": 15,
+   "activity": 25,
    "bridge": 511,
    "bridge-compete": 65,
    "bridge-cooperate": 65,
-   "intro-known": 18,
-   "intro-pending": 39,
-   "intro-resume": 27,
-   "intro-revision": 38,
-   "intro-welcome": 36,
+   "intro-known": 25,
+   "intro-pending": 58,
+   "intro-resume": 54,
+   "intro-revision": 55,
+   "intro-welcome": 49,
    "ops": 69,
-   "r1b": 15,
-   "r1c": 15,
-   "r1c-new": 40,
-   "r1d": 15,
-   "r1d-new": 40,
-   "r1e": 15,
-   "r1f": 15,
-   "r1f-new": 40,
-   "ride": 184,
-   "ride-night": 143
+   "r1": 10,
+   "r1b": 25,
+   "r1c": 25,
+   "r1c-new": 50,
+   "r1d": 25,
+   "r1d-new": 50,
+   "r1e": 25,
+   "r1f": 25,
+   "r1f-new": 50,
+   "ride": 194,
+   "ride-night": 153
   },
   "changed_per_decision": {
+   "D08": 266,
    "D07": 240,
    "D02": 508,
    "D03": 791,
    "D10": 255,
    "D05": 153
   },
+  "step_files_not_measured": {
+   "D02": 109,
+   "D03": 109,
+   "D05": 109,
+   "D07": 109
+  },
   "unattributed": [],
-  "changed_pair_images_bytes": 166286199,
+  "changed_pair_images_bytes": 236100438,
   "changed": [
+   {
+    "file": "activity-03-el0-active.png",
+    "entry": "activity",
+    "key": "activity-03",
+    "config": "state-active",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     1,
+     4,
+     362,
+     117
+    ]
+   },
+   {
+    "file": "activity-03-el0-hover.png",
+    "entry": "activity",
+    "key": "activity-03",
+    "config": "state-hover",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     1,
+     4,
+     362,
+     117
+    ]
+   },
+   {
+    "file": "activity-03-t200-320.png",
+    "entry": "activity",
+    "key": "activity-03",
+    "config": "screen-t200-320",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "SIZE",
+    "before": [
+     320,
+     1291
+    ],
+    "after": [
+     320,
+     1299
+    ]
+   },
+   {
+    "file": "activity-03-t200-390.png",
+    "entry": "activity",
+    "key": "activity-03",
+    "config": "screen-t200-390",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "SIZE",
+    "before": [
+     390,
+     1133
+    ],
+    "after": [
+     390,
+     1139
+    ]
+   },
+   {
+    "file": "activity-03-w1280.png",
+    "entry": "activity",
+    "key": "activity-03",
+    "config": "screen-w1280",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     431,
+     225,
+     849,
+     665
+    ]
+   },
+   {
+    "file": "activity-03-w320.png",
+    "entry": "activity",
+    "key": "activity-03",
+    "config": "screen-w320",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     11,
+     204,
+     309,
+     614
+    ]
+   },
+   {
+    "file": "activity-03-w390.png",
+    "entry": "activity",
+    "key": "activity-03",
+    "config": "screen-w390",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     15,
+     253,
+     376,
+     715
+    ]
+   },
+   {
+    "file": "activity-03-w454.png",
+    "entry": "activity",
+    "key": "activity-03",
+    "config": "screen-w454",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     18,
+     322,
+     436,
+     826
+    ]
+   },
+   {
+    "file": "activity-03-w844.png",
+    "entry": "activity",
+    "key": "activity-03",
+    "config": "screen-w844",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     213,
+     189,
+     631,
+     511
+    ]
+   },
+   {
+    "file": "activity-03-zoom200.png",
+    "entry": "activity",
+    "key": "activity-03",
+    "config": "screen-zoom200",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "SIZE",
+    "before": [
+     390,
+     1350
+    ],
+    "after": [
+     390,
+     1362
+    ]
+   },
    {
     "file": "activity-06-el0-active.png",
     "entry": "activity",
@@ -13202,19 +13377,132 @@
     ]
    },
    {
+    "file": "intro-known-09-t200-320.png",
+    "entry": "intro-known",
+    "key": "intro-known-09",
+    "config": "screen-t200-320",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     22,
+     447,
+     432,
+     588
+    ]
+   },
+   {
+    "file": "intro-known-09-t200-390.png",
+    "entry": "intro-known",
+    "key": "intro-known-09",
+    "config": "screen-t200-390",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     22,
+     469,
+     432,
+     610
+    ]
+   },
+   {
+    "file": "intro-known-09-w1280.png",
+    "entry": "intro-known",
+    "key": "intro-known-09",
+    "config": "screen-w1280",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     233,
+     518,
+     643,
+     659
+    ]
+   },
+   {
     "file": "intro-known-09-w320.png",
     "entry": "intro-known",
     "key": "intro-known-09",
     "config": "screen-w320",
     "decisions": [
-     "D10"
+     "D10",
+     "D08"
     ],
     "kind": "DIFF",
     "bbox": [
-     23,
-     122,
-     431,
-     587
+     22,
+     447,
+     432,
+     588
+    ]
+   },
+   {
+    "file": "intro-known-09-w390.png",
+    "entry": "intro-known",
+    "key": "intro-known-09",
+    "config": "screen-w390",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     22,
+     469,
+     432,
+     610
+    ]
+   },
+   {
+    "file": "intro-known-09-w454.png",
+    "entry": "intro-known",
+    "key": "intro-known-09",
+    "config": "screen-w454",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     22,
+     494,
+     432,
+     635
+    ]
+   },
+   {
+    "file": "intro-known-09-w844.png",
+    "entry": "intro-known",
+    "key": "intro-known-09",
+    "config": "screen-w844",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     217,
+     316,
+     627,
+     439
+    ]
+   },
+   {
+    "file": "intro-known-09-zoom200.png",
+    "entry": "intro-known",
+    "key": "intro-known-09",
+    "config": "screen-zoom200",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     45,
+     633,
+     863,
+     877
     ]
    },
    {
@@ -13396,6 +13684,54 @@
     ]
    },
    {
+    "file": "intro-pending-00-t200-320.png",
+    "entry": "intro-pending",
+    "key": "intro-pending-00",
+    "config": "screen-t200-320",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     14,
+     268,
+     306,
+     354
+    ]
+   },
+   {
+    "file": "intro-pending-00-w320.png",
+    "entry": "intro-pending",
+    "key": "intro-pending-00",
+    "config": "screen-w320",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     14,
+     268,
+     306,
+     354
+    ]
+   },
+   {
+    "file": "intro-pending-00-zoom200.png",
+    "entry": "intro-pending",
+    "key": "intro-pending-00",
+    "config": "screen-zoom200",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     29,
+     491,
+     611,
+     659
+    ]
+   },
+   {
     "file": "intro-pending-01-t200-320.png",
     "entry": "intro-pending",
     "key": "intro-pending-01",
@@ -13417,14 +13753,47 @@
     "key": "intro-pending-02",
     "config": "screen-t200-320",
     "decisions": [
-     "D05"
+     "D05",
+     "D08"
     ],
     "kind": "DIFF",
     "bbox": [
-     34,
-     880,
+     14,
      185,
+     306,
      897
+    ]
+   },
+   {
+    "file": "intro-pending-02-w320.png",
+    "entry": "intro-pending",
+    "key": "intro-pending-02",
+    "config": "screen-w320",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     14,
+     185,
+     306,
+     413
+    ]
+   },
+   {
+    "file": "intro-pending-02-zoom200.png",
+    "entry": "intro-pending",
+    "key": "intro-pending-02",
+    "config": "screen-zoom200",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     29,
+     333,
+     611,
+     779
     ]
    },
    {
@@ -13476,12 +13845,61 @@
     ]
    },
    {
+    "file": "intro-pending-05-t200-390.png",
+    "entry": "intro-pending",
+    "key": "intro-pending-05",
+    "config": "screen-t200-390",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     22,
+     469,
+     432,
+     610
+    ]
+   },
+   {
+    "file": "intro-pending-05-w320.png",
+    "entry": "intro-pending",
+    "key": "intro-pending-05",
+    "config": "screen-w320",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     22,
+     447,
+     432,
+     588
+    ]
+   },
+   {
+    "file": "intro-pending-05-w390.png",
+    "entry": "intro-pending",
+    "key": "intro-pending-05",
+    "config": "screen-w390",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     22,
+     469,
+     432,
+     610
+    ]
+   },
+   {
     "file": "intro-pending-06-t200-320.png",
     "entry": "intro-pending",
     "key": "intro-pending-06",
     "config": "screen-t200-320",
     "decisions": [
-     "D05"
+     "D05",
+     "D08"
     ],
     "kind": "SIZE",
     "before": [
@@ -13499,13 +13917,14 @@
     "key": "intro-pending-06",
     "config": "screen-w320",
     "decisions": [
-     "D05"
+     "D05",
+     "D08"
     ],
     "kind": "DIFF",
     "bbox": [
-     25,
-     1330,
-     245,
+     14,
+     268,
+     306,
      1594
     ]
    },
@@ -13515,13 +13934,14 @@
     "key": "intro-pending-06",
     "config": "screen-zoom200",
     "decisions": [
-     "D05"
+     "D05",
+     "D08"
     ],
     "kind": "DIFF",
     "bbox": [
-     50,
-     2572,
-     320,
+     29,
+     491,
+     611,
      3344
     ]
    },
@@ -13547,7 +13967,8 @@
     "key": "intro-pending-09",
     "config": "screen-t200-320",
     "decisions": [
-     "D05"
+     "D05",
+     "D08"
     ],
     "kind": "SIZE",
     "before": [
@@ -13565,13 +13986,14 @@
     "key": "intro-pending-09",
     "config": "screen-w320",
     "decisions": [
-     "D05"
+     "D05",
+     "D08"
     ],
     "kind": "DIFF",
     "bbox": [
-     25,
-     1330,
-     245,
+     14,
+     185,
+     306,
      1594
     ]
    },
@@ -13581,14 +14003,31 @@
     "key": "intro-pending-09",
     "config": "screen-zoom200",
     "decisions": [
-     "D05"
+     "D05",
+     "D08"
     ],
     "kind": "DIFF",
     "bbox": [
-     50,
-     2572,
-     320,
+     29,
+     333,
+     611,
      3344
+    ]
+   },
+   {
+    "file": "intro-pending-10-w320.png",
+    "entry": "intro-pending",
+    "key": "intro-pending-10",
+    "config": "screen-w320",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     14,
+     268,
+     306,
+     373
     ]
    },
    {
@@ -13621,6 +14060,38 @@
      880,
      173,
      894
+    ]
+   },
+   {
+    "file": "intro-pending-13-w320.png",
+    "entry": "intro-pending",
+    "key": "intro-pending-13",
+    "config": "screen-w320",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     14,
+     268,
+     306,
+     373
+    ]
+   },
+   {
+    "file": "intro-pending-14-w320.png",
+    "entry": "intro-pending",
+    "key": "intro-pending-14",
+    "config": "screen-w320",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     14,
+     185,
+     306,
+     413
     ]
    },
    {
@@ -13677,14 +14148,47 @@
     "key": "intro-pending-17",
     "config": "screen-t200-390",
     "decisions": [
-     "D05"
+     "D05",
+     "D08"
     ],
     "kind": "DIFF",
     "bbox": [
-     43,
-     1052,
-     240,
+     22,
+     291,
+     432,
      1227
+    ]
+   },
+   {
+    "file": "intro-pending-17-w320.png",
+    "entry": "intro-pending",
+    "key": "intro-pending-17",
+    "config": "screen-w320",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     22,
+     275,
+     432,
+     441
+    ]
+   },
+   {
+    "file": "intro-pending-17-w390.png",
+    "entry": "intro-pending",
+    "key": "intro-pending-17",
+    "config": "screen-w390",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     22,
+     291,
+     432,
+     457
     ]
    },
    {
@@ -13709,13 +14213,14 @@
     "key": "intro-pending-18",
     "config": "screen-t200-320",
     "decisions": [
-     "D05"
+     "D05",
+     "D08"
     ],
     "kind": "DIFF",
     "bbox": [
-     34,
-     980,
-     231,
+     22,
+     275,
+     432,
      997
     ]
    },
@@ -13725,14 +14230,111 @@
     "key": "intro-pending-18",
     "config": "screen-t200-390",
     "decisions": [
-     "D05"
+     "D05",
+     "D08"
     ],
     "kind": "DIFF",
     "bbox": [
-     43,
-     1052,
-     240,
+     22,
+     291,
+     432,
      1227
+    ]
+   },
+   {
+    "file": "intro-pending-18-w1280.png",
+    "entry": "intro-pending",
+    "key": "intro-pending-18",
+    "config": "screen-w1280",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     233,
+     333,
+     643,
+     659
+    ]
+   },
+   {
+    "file": "intro-pending-18-w320.png",
+    "entry": "intro-pending",
+    "key": "intro-pending-18",
+    "config": "screen-w320",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     22,
+     275,
+     432,
+     595
+    ]
+   },
+   {
+    "file": "intro-pending-18-w390.png",
+    "entry": "intro-pending",
+    "key": "intro-pending-18",
+    "config": "screen-w390",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     22,
+     291,
+     432,
+     614
+    ]
+   },
+   {
+    "file": "intro-pending-18-w454.png",
+    "entry": "intro-pending",
+    "key": "intro-pending-18",
+    "config": "screen-w454",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     22,
+     309,
+     432,
+     635
+    ]
+   },
+   {
+    "file": "intro-pending-18-w844.png",
+    "entry": "intro-pending",
+    "key": "intro-pending-18",
+    "config": "screen-w844",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     217,
+     207,
+     627,
+     440
+    ]
+   },
+   {
+    "file": "intro-pending-18-zoom200.png",
+    "entry": "intro-pending",
+    "key": "intro-pending-18",
+    "config": "screen-zoom200",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     45,
+     415,
+     863,
+     880
     ]
    },
    {
@@ -13869,7 +14471,8 @@
     "key": "intro-pending-21",
     "config": "screen-t200-320",
     "decisions": [
-     "D05"
+     "D05",
+     "D08"
     ],
     "kind": "SIZE",
     "before": [
@@ -13887,7 +14490,8 @@
     "key": "intro-pending-21",
     "config": "screen-t200-390",
     "decisions": [
-     "D05"
+     "D05",
+     "D08"
     ],
     "kind": "SIZE",
     "before": [
@@ -13905,12 +14509,13 @@
     "key": "intro-pending-21",
     "config": "screen-w1280",
     "decisions": [
-     "D05"
+     "D05",
+     "D08"
     ],
     "kind": "DIFF",
     "bbox": [
-     722,
-     666,
+     233,
+     518,
      942,
      908
     ]
@@ -13921,13 +14526,14 @@
     "key": "intro-pending-21",
     "config": "screen-w320",
     "decisions": [
-     "D05"
+     "D05",
+     "D08"
     ],
     "kind": "DIFF",
     "bbox": [
-     25,
-     1430,
-     245,
+     22,
+     447,
+     432,
      1694
     ]
    },
@@ -13937,13 +14543,14 @@
     "key": "intro-pending-21",
     "config": "screen-w390",
     "decisions": [
-     "D05"
+     "D05",
+     "D08"
     ],
     "kind": "DIFF",
     "bbox": [
-     34,
-     1494,
-     254,
+     22,
+     469,
+     432,
      1736
     ]
    },
@@ -13953,13 +14560,14 @@
     "key": "intro-pending-21",
     "config": "screen-w454",
     "decisions": [
-     "D05"
+     "D05",
+     "D08"
     ],
     "kind": "DIFF",
     "bbox": [
-     66,
-     1614,
-     286,
+     22,
+     494,
+     432,
      1856
     ]
    },
@@ -13969,13 +14577,14 @@
     "key": "intro-pending-21",
     "config": "screen-w844",
     "decisions": [
-     "D05"
+     "D05",
+     "D08"
     ],
     "kind": "DIFF",
     "bbox": [
-     261,
-     1090,
-     481,
+     217,
+     316,
+     627,
      1332
     ]
    },
@@ -13985,13 +14594,14 @@
     "key": "intro-pending-21",
     "config": "screen-zoom200",
     "decisions": [
-     "D05"
+     "D05",
+     "D08"
     ],
     "kind": "DIFF",
     "bbox": [
-     50,
-     2526,
-     320,
+     45,
+     633,
+     863,
      3297
     ]
    },
@@ -14001,13 +14611,14 @@
     "key": "intro-pending-22",
     "config": "screen-w320",
     "decisions": [
-     "D05"
+     "D05",
+     "D08"
     ],
     "kind": "DIFF",
     "bbox": [
-     25,
-     1330,
-     245,
+     14,
+     268,
+     306,
      1594
     ]
    },
@@ -14017,14 +14628,63 @@
     "key": "intro-pending-23",
     "config": "screen-w320",
     "decisions": [
-     "D05"
+     "D05",
+     "D08"
     ],
     "kind": "DIFF",
     "bbox": [
-     58,
-     1334,
-     245,
+     14,
+     268,
+     306,
      1570
+    ]
+   },
+   {
+    "file": "intro-resume-00-t200-320.png",
+    "entry": "intro-resume",
+    "key": "intro-resume-00",
+    "config": "screen-t200-320",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     14,
+     268,
+     306,
+     373
+    ]
+   },
+   {
+    "file": "intro-resume-00-w320.png",
+    "entry": "intro-resume",
+    "key": "intro-resume-00",
+    "config": "screen-w320",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     14,
+     268,
+     306,
+     373
+    ]
+   },
+   {
+    "file": "intro-resume-00-zoom200.png",
+    "entry": "intro-resume",
+    "key": "intro-resume-00",
+    "config": "screen-zoom200",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     29,
+     491,
+     611,
+     697
     ]
    },
    {
@@ -14049,14 +14709,47 @@
     "key": "intro-resume-02",
     "config": "screen-t200-320",
     "decisions": [
-     "D05"
+     "D05",
+     "D08"
     ],
     "kind": "DIFF",
     "bbox": [
-     34,
-     880,
-     208,
+     14,
+     206,
+     306,
      897
+    ]
+   },
+   {
+    "file": "intro-resume-02-w320.png",
+    "entry": "intro-resume",
+    "key": "intro-resume-02",
+    "config": "screen-w320",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     14,
+     206,
+     306,
+     329
+    ]
+   },
+   {
+    "file": "intro-resume-02-zoom200.png",
+    "entry": "intro-resume",
+    "key": "intro-resume-02",
+    "config": "screen-zoom200",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     29,
+     373,
+     611,
+     619
     ]
    },
    {
@@ -14065,14 +14758,47 @@
     "key": "intro-resume-03",
     "config": "screen-t200-320",
     "decisions": [
-     "D05"
+     "D05",
+     "D08"
     ],
     "kind": "DIFF",
     "bbox": [
-     34,
-     880,
-     208,
+     14,
+     185,
+     306,
      897
+    ]
+   },
+   {
+    "file": "intro-resume-03-w320.png",
+    "entry": "intro-resume",
+    "key": "intro-resume-03",
+    "config": "screen-w320",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     14,
+     185,
+     306,
+     413
+    ]
+   },
+   {
+    "file": "intro-resume-03-zoom200.png",
+    "entry": "intro-resume",
+    "key": "intro-resume-03",
+    "config": "screen-zoom200",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     29,
+     333,
+     611,
+     779
     ]
    },
    {
@@ -14108,19 +14834,164 @@
     ]
    },
    {
+    "file": "intro-resume-06-t200-320.png",
+    "entry": "intro-resume",
+    "key": "intro-resume-06",
+    "config": "screen-t200-320",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     22,
+     447,
+     432,
+     588
+    ]
+   },
+   {
+    "file": "intro-resume-06-t200-390.png",
+    "entry": "intro-resume",
+    "key": "intro-resume-06",
+    "config": "screen-t200-390",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     22,
+     469,
+     432,
+     610
+    ]
+   },
+   {
+    "file": "intro-resume-06-w1280.png",
+    "entry": "intro-resume",
+    "key": "intro-resume-06",
+    "config": "screen-w1280",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     233,
+     518,
+     643,
+     659
+    ]
+   },
+   {
+    "file": "intro-resume-06-w320.png",
+    "entry": "intro-resume",
+    "key": "intro-resume-06",
+    "config": "screen-w320",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     22,
+     447,
+     432,
+     588
+    ]
+   },
+   {
+    "file": "intro-resume-06-w390.png",
+    "entry": "intro-resume",
+    "key": "intro-resume-06",
+    "config": "screen-w390",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     22,
+     469,
+     432,
+     610
+    ]
+   },
+   {
+    "file": "intro-resume-06-w454.png",
+    "entry": "intro-resume",
+    "key": "intro-resume-06",
+    "config": "screen-w454",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     22,
+     494,
+     432,
+     635
+    ]
+   },
+   {
+    "file": "intro-resume-06-w844.png",
+    "entry": "intro-resume",
+    "key": "intro-resume-06",
+    "config": "screen-w844",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     217,
+     316,
+     627,
+     439
+    ]
+   },
+   {
+    "file": "intro-resume-06-zoom200.png",
+    "entry": "intro-resume",
+    "key": "intro-resume-06",
+    "config": "screen-zoom200",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     45,
+     633,
+     863,
+     877
+    ]
+   },
+   {
     "file": "intro-resume-07-w320.png",
     "entry": "intro-resume",
     "key": "intro-resume-07",
     "config": "screen-w320",
     "decisions": [
-     "D05"
+     "D05",
+     "D08"
     ],
     "kind": "DIFF",
     "bbox": [
-     25,
-     1330,
-     245,
+     14,
+     268,
+     306,
      1594
+    ]
+   },
+   {
+    "file": "intro-resume-08-w320.png",
+    "entry": "intro-resume",
+    "key": "intro-resume-08",
+    "config": "screen-w320",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     14,
+     268,
+     306,
+     354
     ]
    },
    {
@@ -14161,13 +15032,14 @@
     "key": "intro-resume-11",
     "config": "screen-w320",
     "decisions": [
-     "D05"
+     "D05",
+     "D08"
     ],
     "kind": "DIFF",
     "bbox": [
-     25,
-     1330,
-     245,
+     14,
+     206,
+     306,
      1594
     ]
    },
@@ -14177,7 +15049,8 @@
     "key": "intro-resume-12",
     "config": "screen-t200-320",
     "decisions": [
-     "D05"
+     "D05",
+     "D08"
     ],
     "kind": "SIZE",
     "before": [
@@ -14195,13 +15068,14 @@
     "key": "intro-resume-12",
     "config": "screen-w320",
     "decisions": [
-     "D05"
+     "D05",
+     "D08"
     ],
     "kind": "DIFF",
     "bbox": [
-     25,
-     1330,
-     245,
+     14,
+     185,
+     306,
      1594
     ]
    },
@@ -14211,14 +15085,31 @@
     "key": "intro-resume-12",
     "config": "screen-zoom200",
     "decisions": [
-     "D05"
+     "D05",
+     "D08"
     ],
     "kind": "DIFF",
     "bbox": [
-     50,
-     2572,
-     320,
+     29,
+     333,
+     611,
      3344
+    ]
+   },
+   {
+    "file": "intro-resume-13-w320.png",
+    "entry": "intro-resume",
+    "key": "intro-resume-13",
+    "config": "screen-w320",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     14,
+     268,
+     306,
+     373
     ]
    },
    {
@@ -14251,6 +15142,38 @@
      880,
      173,
      894
+    ]
+   },
+   {
+    "file": "intro-resume-16-w320.png",
+    "entry": "intro-resume",
+    "key": "intro-resume-16",
+    "config": "screen-w320",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     14,
+     268,
+     306,
+     373
+    ]
+   },
+   {
+    "file": "intro-resume-17-w320.png",
+    "entry": "intro-resume",
+    "key": "intro-resume-17",
+    "config": "screen-w320",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     14,
+     185,
+     306,
+     413
     ]
    },
    {
@@ -14307,14 +15230,47 @@
     "key": "intro-resume-20",
     "config": "screen-t200-390",
     "decisions": [
-     "D05"
+     "D05",
+     "D08"
     ],
     "kind": "DIFF",
     "bbox": [
-     43,
-     1052,
-     240,
+     22,
+     291,
+     432,
      1227
+    ]
+   },
+   {
+    "file": "intro-resume-20-w320.png",
+    "entry": "intro-resume",
+    "key": "intro-resume-20",
+    "config": "screen-w320",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     22,
+     275,
+     432,
+     441
+    ]
+   },
+   {
+    "file": "intro-resume-20-w390.png",
+    "entry": "intro-resume",
+    "key": "intro-resume-20",
+    "config": "screen-w390",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     22,
+     291,
+     432,
+     457
     ]
    },
    {
@@ -14339,13 +15295,14 @@
     "key": "intro-resume-21",
     "config": "screen-t200-320",
     "decisions": [
-     "D05"
+     "D05",
+     "D08"
     ],
     "kind": "DIFF",
     "bbox": [
-     34,
-     980,
-     231,
+     22,
+     275,
+     432,
      997
     ]
    },
@@ -14355,14 +15312,111 @@
     "key": "intro-resume-21",
     "config": "screen-t200-390",
     "decisions": [
-     "D05"
+     "D05",
+     "D08"
     ],
     "kind": "DIFF",
     "bbox": [
-     43,
-     1052,
-     240,
+     22,
+     291,
+     432,
      1227
+    ]
+   },
+   {
+    "file": "intro-resume-21-w1280.png",
+    "entry": "intro-resume",
+    "key": "intro-resume-21",
+    "config": "screen-w1280",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     233,
+     333,
+     643,
+     659
+    ]
+   },
+   {
+    "file": "intro-resume-21-w320.png",
+    "entry": "intro-resume",
+    "key": "intro-resume-21",
+    "config": "screen-w320",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     22,
+     275,
+     432,
+     595
+    ]
+   },
+   {
+    "file": "intro-resume-21-w390.png",
+    "entry": "intro-resume",
+    "key": "intro-resume-21",
+    "config": "screen-w390",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     22,
+     291,
+     432,
+     614
+    ]
+   },
+   {
+    "file": "intro-resume-21-w454.png",
+    "entry": "intro-resume",
+    "key": "intro-resume-21",
+    "config": "screen-w454",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     22,
+     309,
+     432,
+     635
+    ]
+   },
+   {
+    "file": "intro-resume-21-w844.png",
+    "entry": "intro-resume",
+    "key": "intro-resume-21",
+    "config": "screen-w844",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     217,
+     207,
+     627,
+     440
+    ]
+   },
+   {
+    "file": "intro-resume-21-zoom200.png",
+    "entry": "intro-resume",
+    "key": "intro-resume-21",
+    "config": "screen-zoom200",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     45,
+     415,
+     863,
+     880
     ]
    },
    {
@@ -14462,19 +15516,100 @@
     ]
    },
    {
+    "file": "intro-revision-00-t200-320.png",
+    "entry": "intro-revision",
+    "key": "intro-revision-00",
+    "config": "screen-t200-320",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     14,
+     268,
+     306,
+     373
+    ]
+   },
+   {
+    "file": "intro-revision-00-w320.png",
+    "entry": "intro-revision",
+    "key": "intro-revision-00",
+    "config": "screen-w320",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     14,
+     268,
+     306,
+     373
+    ]
+   },
+   {
+    "file": "intro-revision-00-zoom200.png",
+    "entry": "intro-revision",
+    "key": "intro-revision-00",
+    "config": "screen-zoom200",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     29,
+     491,
+     611,
+     697
+    ]
+   },
+   {
     "file": "intro-revision-01-t200-320.png",
     "entry": "intro-revision",
     "key": "intro-revision-01",
     "config": "screen-t200-320",
     "decisions": [
-     "D05"
+     "D05",
+     "D08"
     ],
     "kind": "DIFF",
     "bbox": [
-     34,
-     880,
-     231,
+     14,
+     185,
+     306,
      897
+    ]
+   },
+   {
+    "file": "intro-revision-01-w320.png",
+    "entry": "intro-revision",
+    "key": "intro-revision-01",
+    "config": "screen-w320",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     14,
+     185,
+     306,
+     309
+    ]
+   },
+   {
+    "file": "intro-revision-01-zoom200.png",
+    "entry": "intro-revision",
+    "key": "intro-revision-01",
+    "config": "screen-zoom200",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     29,
+     333,
+     611,
+     577
     ]
    },
    {
@@ -14483,14 +15618,47 @@
     "key": "intro-revision-02",
     "config": "screen-t200-320",
     "decisions": [
-     "D05"
+     "D05",
+     "D08"
     ],
     "kind": "DIFF",
     "bbox": [
-     34,
-     880,
-     231,
+     14,
+     185,
+     306,
      897
+    ]
+   },
+   {
+    "file": "intro-revision-02-w320.png",
+    "entry": "intro-revision",
+    "key": "intro-revision-02",
+    "config": "screen-w320",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     14,
+     185,
+     306,
+     413
+    ]
+   },
+   {
+    "file": "intro-revision-02-zoom200.png",
+    "entry": "intro-revision",
+    "key": "intro-revision-02",
+    "config": "screen-zoom200",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     29,
+     333,
+     611,
+     779
     ]
    },
    {
@@ -14542,12 +15710,61 @@
     ]
    },
    {
+    "file": "intro-revision-05-t200-390.png",
+    "entry": "intro-revision",
+    "key": "intro-revision-05",
+    "config": "screen-t200-390",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     22,
+     469,
+     432,
+     610
+    ]
+   },
+   {
+    "file": "intro-revision-05-w320.png",
+    "entry": "intro-revision",
+    "key": "intro-revision-05",
+    "config": "screen-w320",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     22,
+     447,
+     432,
+     588
+    ]
+   },
+   {
+    "file": "intro-revision-05-w390.png",
+    "entry": "intro-revision",
+    "key": "intro-revision-05",
+    "config": "screen-w390",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     22,
+     469,
+     432,
+     610
+    ]
+   },
+   {
     "file": "intro-revision-06-t200-320.png",
     "entry": "intro-revision",
     "key": "intro-revision-06",
     "config": "screen-t200-320",
     "decisions": [
-     "D05"
+     "D05",
+     "D08"
     ],
     "kind": "SIZE",
     "before": [
@@ -14565,13 +15782,14 @@
     "key": "intro-revision-06",
     "config": "screen-w320",
     "decisions": [
-     "D05"
+     "D05",
+     "D08"
     ],
     "kind": "DIFF",
     "bbox": [
-     25,
-     1330,
-     245,
+     14,
+     268,
+     306,
      1594
     ]
    },
@@ -14581,13 +15799,14 @@
     "key": "intro-revision-06",
     "config": "screen-zoom200",
     "decisions": [
-     "D05"
+     "D05",
+     "D08"
     ],
     "kind": "DIFF",
     "bbox": [
-     50,
-     2526,
-     320,
+     29,
+     491,
+     611,
      2603
     ]
    },
@@ -14597,13 +15816,14 @@
     "key": "intro-revision-08",
     "config": "screen-w320",
     "decisions": [
-     "D05"
+     "D05",
+     "D08"
     ],
     "kind": "DIFF",
     "bbox": [
-     25,
-     1330,
-     245,
+     14,
+     185,
+     306,
      1594
     ]
    },
@@ -14613,7 +15833,8 @@
     "key": "intro-revision-09",
     "config": "screen-t200-320",
     "decisions": [
-     "D05"
+     "D05",
+     "D08"
     ],
     "kind": "SIZE",
     "before": [
@@ -14631,13 +15852,14 @@
     "key": "intro-revision-09",
     "config": "screen-w320",
     "decisions": [
-     "D05"
+     "D05",
+     "D08"
     ],
     "kind": "DIFF",
     "bbox": [
-     25,
-     1330,
-     245,
+     14,
+     185,
+     306,
      1594
     ]
    },
@@ -14647,13 +15869,14 @@
     "key": "intro-revision-09",
     "config": "screen-zoom200",
     "decisions": [
-     "D05"
+     "D05",
+     "D08"
     ],
     "kind": "DIFF",
     "bbox": [
-     50,
-     2572,
-     320,
+     29,
+     333,
+     611,
      3344
     ]
    },
@@ -14679,14 +15902,63 @@
     "key": "intro-revision-12",
     "config": "screen-t200-320",
     "decisions": [
-     "D05"
+     "D05",
+     "D08"
     ],
     "kind": "DIFF",
     "bbox": [
-     34,
-     880,
-     173,
+     14,
+     268,
+     306,
      894
+    ]
+   },
+   {
+    "file": "intro-revision-12-w320.png",
+    "entry": "intro-revision",
+    "key": "intro-revision-12",
+    "config": "screen-w320",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     14,
+     268,
+     306,
+     373
+    ]
+   },
+   {
+    "file": "intro-revision-12-zoom200.png",
+    "entry": "intro-revision",
+    "key": "intro-revision-12",
+    "config": "screen-zoom200",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     29,
+     491,
+     611,
+     697
+    ]
+   },
+   {
+    "file": "intro-revision-13-w320.png",
+    "entry": "intro-revision",
+    "key": "intro-revision-13",
+    "config": "screen-w320",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     14,
+     185,
+     306,
+     413
     ]
    },
    {
@@ -14761,14 +16033,47 @@
     "key": "intro-revision-16",
     "config": "screen-t200-390",
     "decisions": [
-     "D05"
+     "D05",
+     "D08"
     ],
     "kind": "DIFF",
     "bbox": [
-     43,
-     1052,
-     240,
+     22,
+     291,
+     432,
      1227
+    ]
+   },
+   {
+    "file": "intro-revision-16-w320.png",
+    "entry": "intro-revision",
+    "key": "intro-revision-16",
+    "config": "screen-w320",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     22,
+     275,
+     432,
+     441
+    ]
+   },
+   {
+    "file": "intro-revision-16-w390.png",
+    "entry": "intro-revision",
+    "key": "intro-revision-16",
+    "config": "screen-w390",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     22,
+     291,
+     432,
+     457
     ]
    },
    {
@@ -14793,14 +16098,47 @@
     "key": "intro-revision-17",
     "config": "screen-t200-390",
     "decisions": [
-     "D05"
+     "D05",
+     "D08"
     ],
     "kind": "DIFF",
     "bbox": [
-     43,
-     1052,
-     240,
+     22,
+     291,
+     432,
      1227
+    ]
+   },
+   {
+    "file": "intro-revision-17-w320.png",
+    "entry": "intro-revision",
+    "key": "intro-revision-17",
+    "config": "screen-w320",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     22,
+     275,
+     432,
+     595
+    ]
+   },
+   {
+    "file": "intro-revision-17-w390.png",
+    "entry": "intro-revision",
+    "key": "intro-revision-17",
+    "config": "screen-w390",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     22,
+     291,
+     432,
+     614
     ]
    },
    {
@@ -14953,7 +16291,8 @@
     "key": "intro-revision-20",
     "config": "screen-t200-390",
     "decisions": [
-     "D05"
+     "D05",
+     "D08"
     ],
     "kind": "SIZE",
     "before": [
@@ -14971,13 +16310,14 @@
     "key": "intro-revision-20",
     "config": "screen-w320",
     "decisions": [
-     "D05"
+     "D05",
+     "D08"
     ],
     "kind": "DIFF",
     "bbox": [
-     25,
-     1430,
-     245,
+     22,
+     447,
+     432,
      1694
     ]
    },
@@ -14987,13 +16327,14 @@
     "key": "intro-revision-20",
     "config": "screen-w390",
     "decisions": [
-     "D05"
+     "D05",
+     "D08"
     ],
     "kind": "DIFF",
     "bbox": [
-     34,
-     1494,
-     254,
+     22,
+     469,
+     432,
      1736
     ]
    },
@@ -15003,7 +16344,8 @@
     "key": "intro-revision-21",
     "config": "screen-t200-320",
     "decisions": [
-     "D05"
+     "D05",
+     "D08"
     ],
     "kind": "SIZE",
     "before": [
@@ -15021,13 +16363,14 @@
     "key": "intro-revision-21",
     "config": "screen-w320",
     "decisions": [
-     "D05"
+     "D05",
+     "D08"
     ],
     "kind": "DIFF",
     "bbox": [
-     25,
-     1330,
-     245,
+     14,
+     268,
+     306,
      1594
     ]
    },
@@ -15037,13 +16380,14 @@
     "key": "intro-revision-21",
     "config": "screen-zoom200",
     "decisions": [
-     "D05"
+     "D05",
+     "D08"
     ],
     "kind": "DIFF",
     "bbox": [
-     50,
-     2526,
-     320,
+     29,
+     491,
+     611,
      2603
     ]
    },
@@ -15053,13 +16397,14 @@
     "key": "intro-revision-22",
     "config": "screen-w320",
     "decisions": [
-     "D05"
+     "D05",
+     "D08"
     ],
     "kind": "DIFF",
     "bbox": [
-     58,
-     1334,
-     245,
+     14,
+     268,
+     306,
      1570
     ]
    },
@@ -15069,13 +16414,14 @@
     "key": "intro-revision-23",
     "config": "screen-w320",
     "decisions": [
-     "D05"
+     "D05",
+     "D08"
     ],
     "kind": "DIFF",
     "bbox": [
-     25,
-     1330,
-     245,
+     14,
+     268,
+     306,
      1594
     ]
    },
@@ -15101,14 +16447,47 @@
     "key": "intro-welcome-02",
     "config": "screen-t200-320",
     "decisions": [
-     "D05"
+     "D05",
+     "D08"
     ],
     "kind": "DIFF",
     "bbox": [
-     34,
-     880,
-     173,
+     14,
+     268,
+     306,
      894
+    ]
+   },
+   {
+    "file": "intro-welcome-02-w320.png",
+    "entry": "intro-welcome",
+    "key": "intro-welcome-02",
+    "config": "screen-w320",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     14,
+     268,
+     306,
+     373
+    ]
+   },
+   {
+    "file": "intro-welcome-02-zoom200.png",
+    "entry": "intro-welcome",
+    "key": "intro-welcome-02",
+    "config": "screen-zoom200",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     29,
+     491,
+     611,
+     697
     ]
    },
    {
@@ -15117,14 +16496,47 @@
     "key": "intro-welcome-03",
     "config": "screen-t200-320",
     "decisions": [
-     "D05"
+     "D05",
+     "D08"
     ],
     "kind": "DIFF",
     "bbox": [
-     34,
-     880,
-     173,
+     14,
+     185,
+     306,
      894
+    ]
+   },
+   {
+    "file": "intro-welcome-03-w320.png",
+    "entry": "intro-welcome",
+    "key": "intro-welcome-03",
+    "config": "screen-w320",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     14,
+     185,
+     306,
+     413
+    ]
+   },
+   {
+    "file": "intro-welcome-03-zoom200.png",
+    "entry": "intro-welcome",
+    "key": "intro-welcome-03",
+    "config": "screen-zoom200",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     29,
+     333,
+     611,
+     779
     ]
    },
    {
@@ -15157,6 +16569,54 @@
      3,
      390,
      61
+    ]
+   },
+   {
+    "file": "intro-welcome-05-t200-390.png",
+    "entry": "intro-welcome",
+    "key": "intro-welcome-05",
+    "config": "screen-t200-390",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     22,
+     469,
+     432,
+     610
+    ]
+   },
+   {
+    "file": "intro-welcome-05-w320.png",
+    "entry": "intro-welcome",
+    "key": "intro-welcome-05",
+    "config": "screen-w320",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     22,
+     447,
+     432,
+     588
+    ]
+   },
+   {
+    "file": "intro-welcome-05-w390.png",
+    "entry": "intro-welcome",
+    "key": "intro-welcome-05",
+    "config": "screen-w390",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     22,
+     469,
+     432,
+     610
     ]
    },
    {
@@ -15231,14 +16691,15 @@
     "key": "intro-welcome-11",
     "config": "screen-w320",
     "decisions": [
-     "D05"
+     "D05",
+     "D08"
     ],
     "kind": "DIFF",
     "bbox": [
-     34,
-     373,
-     234,
-     396
+     14,
+     348,
+     306,
+     459
     ]
    },
    {
@@ -15292,12 +16753,29 @@
     ]
    },
    {
+    "file": "intro-welcome-14-w320.png",
+    "entry": "intro-welcome",
+    "key": "intro-welcome-14",
+    "config": "screen-w320",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     14,
+     206,
+     306,
+     329
+    ]
+   },
+   {
     "file": "intro-welcome-15-t200-320.png",
     "entry": "intro-welcome",
     "key": "intro-welcome-15",
     "config": "screen-t200-320",
     "decisions": [
-     "D05"
+     "D05",
+     "D08"
     ],
     "kind": "SIZE",
     "before": [
@@ -15315,13 +16793,14 @@
     "key": "intro-welcome-15",
     "config": "screen-w320",
     "decisions": [
-     "D05"
+     "D05",
+     "D08"
     ],
     "kind": "DIFF",
     "bbox": [
-     25,
-     1330,
-     245,
+     14,
+     268,
+     306,
      1594
     ]
    },
@@ -15331,13 +16810,14 @@
     "key": "intro-welcome-15",
     "config": "screen-zoom200",
     "decisions": [
-     "D05"
+     "D05",
+     "D08"
     ],
     "kind": "DIFF",
     "bbox": [
-     50,
-     2526,
-     320,
+     29,
+     491,
+     611,
      2603
     ]
    },
@@ -15347,14 +16827,31 @@
     "key": "intro-welcome-16",
     "config": "screen-w320",
     "decisions": [
-     "D05"
+     "D05",
+     "D08"
     ],
     "kind": "DIFF",
     "bbox": [
-     25,
-     1330,
-     245,
+     14,
+     185,
+     306,
      1594
+    ]
+   },
+   {
+    "file": "intro-welcome-17-w320.png",
+    "entry": "intro-welcome",
+    "key": "intro-welcome-17",
+    "config": "screen-w320",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     14,
+     268,
+     306,
+     373
     ]
    },
    {
@@ -15429,14 +16926,47 @@
     "key": "intro-welcome-19",
     "config": "screen-t200-390",
     "decisions": [
-     "D05"
+     "D05",
+     "D08"
     ],
     "kind": "DIFF",
     "bbox": [
-     43,
-     1052,
-     240,
+     22,
+     291,
+     432,
      1227
+    ]
+   },
+   {
+    "file": "intro-welcome-19-w320.png",
+    "entry": "intro-welcome",
+    "key": "intro-welcome-19",
+    "config": "screen-w320",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     22,
+     275,
+     432,
+     441
+    ]
+   },
+   {
+    "file": "intro-welcome-19-w390.png",
+    "entry": "intro-welcome",
+    "key": "intro-welcome-19",
+    "config": "screen-w390",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     22,
+     291,
+     432,
+     457
     ]
    },
    {
@@ -15461,14 +16991,47 @@
     "key": "intro-welcome-20",
     "config": "screen-t200-390",
     "decisions": [
-     "D05"
+     "D05",
+     "D08"
     ],
     "kind": "DIFF",
     "bbox": [
-     43,
-     1052,
-     240,
+     22,
+     291,
+     432,
      1227
+    ]
+   },
+   {
+    "file": "intro-welcome-20-w320.png",
+    "entry": "intro-welcome",
+    "key": "intro-welcome-20",
+    "config": "screen-w320",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     22,
+     275,
+     432,
+     595
+    ]
+   },
+   {
+    "file": "intro-welcome-20-w390.png",
+    "entry": "intro-welcome",
+    "key": "intro-welcome-20",
+    "config": "screen-w390",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     22,
+     291,
+     432,
+     614
     ]
    },
    {
@@ -15621,7 +17184,8 @@
     "key": "intro-welcome-23",
     "config": "screen-t200-390",
     "decisions": [
-     "D05"
+     "D05",
+     "D08"
     ],
     "kind": "SIZE",
     "before": [
@@ -15639,13 +17203,14 @@
     "key": "intro-welcome-23",
     "config": "screen-w320",
     "decisions": [
-     "D05"
+     "D05",
+     "D08"
     ],
     "kind": "DIFF",
     "bbox": [
-     25,
-     1430,
-     245,
+     22,
+     447,
+     432,
      1694
     ]
    },
@@ -15655,13 +17220,14 @@
     "key": "intro-welcome-23",
     "config": "screen-w390",
     "decisions": [
-     "D05"
+     "D05",
+     "D08"
     ],
     "kind": "DIFF",
     "bbox": [
-     34,
-     1494,
-     254,
+     22,
+     469,
+     432,
      1736
     ]
    },
@@ -16865,6 +18431,338 @@
     ]
    },
    {
+    "file": "r1-03-el0-active.png",
+    "entry": "r1",
+    "key": "r1-03",
+    "config": "state-active",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     1,
+     4,
+     362,
+     117
+    ]
+   },
+   {
+    "file": "r1-03-el0-hover.png",
+    "entry": "r1",
+    "key": "r1-03",
+    "config": "state-hover",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     1,
+     4,
+     362,
+     117
+    ]
+   },
+   {
+    "file": "r1-03-t200-320.png",
+    "entry": "r1",
+    "key": "r1-03",
+    "config": "screen-t200-320",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "SIZE",
+    "before": [
+     320,
+     1291
+    ],
+    "after": [
+     320,
+     1299
+    ]
+   },
+   {
+    "file": "r1-03-t200-390.png",
+    "entry": "r1",
+    "key": "r1-03",
+    "config": "screen-t200-390",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "SIZE",
+    "before": [
+     390,
+     1133
+    ],
+    "after": [
+     390,
+     1139
+    ]
+   },
+   {
+    "file": "r1-03-w1280.png",
+    "entry": "r1",
+    "key": "r1-03",
+    "config": "screen-w1280",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     431,
+     225,
+     849,
+     665
+    ]
+   },
+   {
+    "file": "r1-03-w320.png",
+    "entry": "r1",
+    "key": "r1-03",
+    "config": "screen-w320",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     11,
+     204,
+     309,
+     614
+    ]
+   },
+   {
+    "file": "r1-03-w390.png",
+    "entry": "r1",
+    "key": "r1-03",
+    "config": "screen-w390",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     15,
+     253,
+     376,
+     715
+    ]
+   },
+   {
+    "file": "r1-03-w454.png",
+    "entry": "r1",
+    "key": "r1-03",
+    "config": "screen-w454",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     18,
+     322,
+     436,
+     826
+    ]
+   },
+   {
+    "file": "r1-03-w844.png",
+    "entry": "r1",
+    "key": "r1-03",
+    "config": "screen-w844",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     213,
+     189,
+     631,
+     511
+    ]
+   },
+   {
+    "file": "r1-03-zoom200.png",
+    "entry": "r1",
+    "key": "r1-03",
+    "config": "screen-zoom200",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "SIZE",
+    "before": [
+     390,
+     1350
+    ],
+    "after": [
+     390,
+     1362
+    ]
+   },
+   {
+    "file": "r1b-03-el0-active.png",
+    "entry": "r1b",
+    "key": "r1b-03",
+    "config": "state-active",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     1,
+     4,
+     362,
+     117
+    ]
+   },
+   {
+    "file": "r1b-03-el0-hover.png",
+    "entry": "r1b",
+    "key": "r1b-03",
+    "config": "state-hover",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     1,
+     4,
+     362,
+     117
+    ]
+   },
+   {
+    "file": "r1b-03-t200-320.png",
+    "entry": "r1b",
+    "key": "r1b-03",
+    "config": "screen-t200-320",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "SIZE",
+    "before": [
+     320,
+     1291
+    ],
+    "after": [
+     320,
+     1299
+    ]
+   },
+   {
+    "file": "r1b-03-t200-390.png",
+    "entry": "r1b",
+    "key": "r1b-03",
+    "config": "screen-t200-390",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "SIZE",
+    "before": [
+     390,
+     1133
+    ],
+    "after": [
+     390,
+     1139
+    ]
+   },
+   {
+    "file": "r1b-03-w1280.png",
+    "entry": "r1b",
+    "key": "r1b-03",
+    "config": "screen-w1280",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     431,
+     225,
+     849,
+     665
+    ]
+   },
+   {
+    "file": "r1b-03-w320.png",
+    "entry": "r1b",
+    "key": "r1b-03",
+    "config": "screen-w320",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     11,
+     204,
+     309,
+     614
+    ]
+   },
+   {
+    "file": "r1b-03-w390.png",
+    "entry": "r1b",
+    "key": "r1b-03",
+    "config": "screen-w390",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     15,
+     253,
+     376,
+     715
+    ]
+   },
+   {
+    "file": "r1b-03-w454.png",
+    "entry": "r1b",
+    "key": "r1b-03",
+    "config": "screen-w454",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     18,
+     322,
+     436,
+     826
+    ]
+   },
+   {
+    "file": "r1b-03-w844.png",
+    "entry": "r1b",
+    "key": "r1b-03",
+    "config": "screen-w844",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     213,
+     189,
+     631,
+     511
+    ]
+   },
+   {
+    "file": "r1b-03-zoom200.png",
+    "entry": "r1b",
+    "key": "r1b-03",
+    "config": "screen-zoom200",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "SIZE",
+    "before": [
+     390,
+     1350
+    ],
+    "after": [
+     390,
+     1362
+    ]
+   },
+   {
     "file": "r1b-06-el0-active.png",
     "entry": "r1b",
     "key": "r1b-06",
@@ -17111,6 +19009,172 @@
     ]
    },
    {
+    "file": "r1c-03-el0-active.png",
+    "entry": "r1c",
+    "key": "r1c-03",
+    "config": "state-active",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     1,
+     4,
+     362,
+     117
+    ]
+   },
+   {
+    "file": "r1c-03-el0-hover.png",
+    "entry": "r1c",
+    "key": "r1c-03",
+    "config": "state-hover",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     1,
+     4,
+     362,
+     117
+    ]
+   },
+   {
+    "file": "r1c-03-t200-320.png",
+    "entry": "r1c",
+    "key": "r1c-03",
+    "config": "screen-t200-320",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "SIZE",
+    "before": [
+     320,
+     1291
+    ],
+    "after": [
+     320,
+     1299
+    ]
+   },
+   {
+    "file": "r1c-03-t200-390.png",
+    "entry": "r1c",
+    "key": "r1c-03",
+    "config": "screen-t200-390",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "SIZE",
+    "before": [
+     390,
+     1133
+    ],
+    "after": [
+     390,
+     1139
+    ]
+   },
+   {
+    "file": "r1c-03-w1280.png",
+    "entry": "r1c",
+    "key": "r1c-03",
+    "config": "screen-w1280",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     431,
+     225,
+     849,
+     665
+    ]
+   },
+   {
+    "file": "r1c-03-w320.png",
+    "entry": "r1c",
+    "key": "r1c-03",
+    "config": "screen-w320",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     11,
+     204,
+     309,
+     614
+    ]
+   },
+   {
+    "file": "r1c-03-w390.png",
+    "entry": "r1c",
+    "key": "r1c-03",
+    "config": "screen-w390",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     15,
+     253,
+     376,
+     715
+    ]
+   },
+   {
+    "file": "r1c-03-w454.png",
+    "entry": "r1c",
+    "key": "r1c-03",
+    "config": "screen-w454",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     18,
+     322,
+     436,
+     826
+    ]
+   },
+   {
+    "file": "r1c-03-w844.png",
+    "entry": "r1c",
+    "key": "r1c-03",
+    "config": "screen-w844",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     213,
+     189,
+     631,
+     511
+    ]
+   },
+   {
+    "file": "r1c-03-zoom200.png",
+    "entry": "r1c",
+    "key": "r1c-03",
+    "config": "screen-zoom200",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "SIZE",
+    "before": [
+     390,
+     1350
+    ],
+    "after": [
+     390,
+     1362
+    ]
+   },
+   {
     "file": "r1c-06-el0-active.png",
     "entry": "r1c",
     "key": "r1c-06",
@@ -17354,6 +19418,172 @@
      333,
      367,
      739
+    ]
+   },
+   {
+    "file": "r1c-new-03-el0-active.png",
+    "entry": "r1c-new",
+    "key": "r1c-new-03",
+    "config": "state-active",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     1,
+     4,
+     362,
+     117
+    ]
+   },
+   {
+    "file": "r1c-new-03-el0-hover.png",
+    "entry": "r1c-new",
+    "key": "r1c-new-03",
+    "config": "state-hover",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     1,
+     4,
+     362,
+     117
+    ]
+   },
+   {
+    "file": "r1c-new-03-t200-320.png",
+    "entry": "r1c-new",
+    "key": "r1c-new-03",
+    "config": "screen-t200-320",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "SIZE",
+    "before": [
+     320,
+     1291
+    ],
+    "after": [
+     320,
+     1299
+    ]
+   },
+   {
+    "file": "r1c-new-03-t200-390.png",
+    "entry": "r1c-new",
+    "key": "r1c-new-03",
+    "config": "screen-t200-390",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "SIZE",
+    "before": [
+     390,
+     1133
+    ],
+    "after": [
+     390,
+     1139
+    ]
+   },
+   {
+    "file": "r1c-new-03-w1280.png",
+    "entry": "r1c-new",
+    "key": "r1c-new-03",
+    "config": "screen-w1280",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     431,
+     225,
+     849,
+     665
+    ]
+   },
+   {
+    "file": "r1c-new-03-w320.png",
+    "entry": "r1c-new",
+    "key": "r1c-new-03",
+    "config": "screen-w320",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     11,
+     204,
+     309,
+     614
+    ]
+   },
+   {
+    "file": "r1c-new-03-w390.png",
+    "entry": "r1c-new",
+    "key": "r1c-new-03",
+    "config": "screen-w390",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     15,
+     253,
+     376,
+     715
+    ]
+   },
+   {
+    "file": "r1c-new-03-w454.png",
+    "entry": "r1c-new",
+    "key": "r1c-new-03",
+    "config": "screen-w454",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     18,
+     322,
+     436,
+     826
+    ]
+   },
+   {
+    "file": "r1c-new-03-w844.png",
+    "entry": "r1c-new",
+    "key": "r1c-new-03",
+    "config": "screen-w844",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     213,
+     189,
+     631,
+     511
+    ]
+   },
+   {
+    "file": "r1c-new-03-zoom200.png",
+    "entry": "r1c-new",
+    "key": "r1c-new-03",
+    "config": "screen-zoom200",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "SIZE",
+    "before": [
+     390,
+     1350
+    ],
+    "after": [
+     390,
+     1362
     ]
    },
    {
@@ -18013,6 +20243,172 @@
     ]
    },
    {
+    "file": "r1d-03-el0-active.png",
+    "entry": "r1d",
+    "key": "r1d-03",
+    "config": "state-active",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     1,
+     4,
+     362,
+     117
+    ]
+   },
+   {
+    "file": "r1d-03-el0-hover.png",
+    "entry": "r1d",
+    "key": "r1d-03",
+    "config": "state-hover",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     1,
+     4,
+     362,
+     117
+    ]
+   },
+   {
+    "file": "r1d-03-t200-320.png",
+    "entry": "r1d",
+    "key": "r1d-03",
+    "config": "screen-t200-320",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "SIZE",
+    "before": [
+     320,
+     1291
+    ],
+    "after": [
+     320,
+     1299
+    ]
+   },
+   {
+    "file": "r1d-03-t200-390.png",
+    "entry": "r1d",
+    "key": "r1d-03",
+    "config": "screen-t200-390",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "SIZE",
+    "before": [
+     390,
+     1133
+    ],
+    "after": [
+     390,
+     1139
+    ]
+   },
+   {
+    "file": "r1d-03-w1280.png",
+    "entry": "r1d",
+    "key": "r1d-03",
+    "config": "screen-w1280",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     431,
+     225,
+     849,
+     665
+    ]
+   },
+   {
+    "file": "r1d-03-w320.png",
+    "entry": "r1d",
+    "key": "r1d-03",
+    "config": "screen-w320",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     11,
+     204,
+     309,
+     614
+    ]
+   },
+   {
+    "file": "r1d-03-w390.png",
+    "entry": "r1d",
+    "key": "r1d-03",
+    "config": "screen-w390",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     15,
+     253,
+     376,
+     715
+    ]
+   },
+   {
+    "file": "r1d-03-w454.png",
+    "entry": "r1d",
+    "key": "r1d-03",
+    "config": "screen-w454",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     18,
+     322,
+     436,
+     826
+    ]
+   },
+   {
+    "file": "r1d-03-w844.png",
+    "entry": "r1d",
+    "key": "r1d-03",
+    "config": "screen-w844",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     213,
+     189,
+     631,
+     511
+    ]
+   },
+   {
+    "file": "r1d-03-zoom200.png",
+    "entry": "r1d",
+    "key": "r1d-03",
+    "config": "screen-zoom200",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "SIZE",
+    "before": [
+     390,
+     1350
+    ],
+    "after": [
+     390,
+     1362
+    ]
+   },
+   {
     "file": "r1d-06-el0-active.png",
     "entry": "r1d",
     "key": "r1d-06",
@@ -18256,6 +20652,172 @@
      333,
      367,
      739
+    ]
+   },
+   {
+    "file": "r1d-new-03-el0-active.png",
+    "entry": "r1d-new",
+    "key": "r1d-new-03",
+    "config": "state-active",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     1,
+     4,
+     362,
+     117
+    ]
+   },
+   {
+    "file": "r1d-new-03-el0-hover.png",
+    "entry": "r1d-new",
+    "key": "r1d-new-03",
+    "config": "state-hover",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     1,
+     4,
+     362,
+     117
+    ]
+   },
+   {
+    "file": "r1d-new-03-t200-320.png",
+    "entry": "r1d-new",
+    "key": "r1d-new-03",
+    "config": "screen-t200-320",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "SIZE",
+    "before": [
+     320,
+     1291
+    ],
+    "after": [
+     320,
+     1299
+    ]
+   },
+   {
+    "file": "r1d-new-03-t200-390.png",
+    "entry": "r1d-new",
+    "key": "r1d-new-03",
+    "config": "screen-t200-390",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "SIZE",
+    "before": [
+     390,
+     1133
+    ],
+    "after": [
+     390,
+     1139
+    ]
+   },
+   {
+    "file": "r1d-new-03-w1280.png",
+    "entry": "r1d-new",
+    "key": "r1d-new-03",
+    "config": "screen-w1280",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     431,
+     225,
+     849,
+     665
+    ]
+   },
+   {
+    "file": "r1d-new-03-w320.png",
+    "entry": "r1d-new",
+    "key": "r1d-new-03",
+    "config": "screen-w320",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     11,
+     204,
+     309,
+     614
+    ]
+   },
+   {
+    "file": "r1d-new-03-w390.png",
+    "entry": "r1d-new",
+    "key": "r1d-new-03",
+    "config": "screen-w390",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     15,
+     253,
+     376,
+     715
+    ]
+   },
+   {
+    "file": "r1d-new-03-w454.png",
+    "entry": "r1d-new",
+    "key": "r1d-new-03",
+    "config": "screen-w454",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     18,
+     322,
+     436,
+     826
+    ]
+   },
+   {
+    "file": "r1d-new-03-w844.png",
+    "entry": "r1d-new",
+    "key": "r1d-new-03",
+    "config": "screen-w844",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     213,
+     189,
+     631,
+     511
+    ]
+   },
+   {
+    "file": "r1d-new-03-zoom200.png",
+    "entry": "r1d-new",
+    "key": "r1d-new-03",
+    "config": "screen-zoom200",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "SIZE",
+    "before": [
+     390,
+     1350
+    ],
+    "after": [
+     390,
+     1362
     ]
    },
    {
@@ -18915,6 +21477,172 @@
     ]
    },
    {
+    "file": "r1e-03-el0-active.png",
+    "entry": "r1e",
+    "key": "r1e-03",
+    "config": "state-active",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     1,
+     4,
+     362,
+     117
+    ]
+   },
+   {
+    "file": "r1e-03-el0-hover.png",
+    "entry": "r1e",
+    "key": "r1e-03",
+    "config": "state-hover",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     1,
+     4,
+     362,
+     117
+    ]
+   },
+   {
+    "file": "r1e-03-t200-320.png",
+    "entry": "r1e",
+    "key": "r1e-03",
+    "config": "screen-t200-320",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "SIZE",
+    "before": [
+     320,
+     1291
+    ],
+    "after": [
+     320,
+     1299
+    ]
+   },
+   {
+    "file": "r1e-03-t200-390.png",
+    "entry": "r1e",
+    "key": "r1e-03",
+    "config": "screen-t200-390",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "SIZE",
+    "before": [
+     390,
+     1133
+    ],
+    "after": [
+     390,
+     1139
+    ]
+   },
+   {
+    "file": "r1e-03-w1280.png",
+    "entry": "r1e",
+    "key": "r1e-03",
+    "config": "screen-w1280",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     431,
+     225,
+     849,
+     665
+    ]
+   },
+   {
+    "file": "r1e-03-w320.png",
+    "entry": "r1e",
+    "key": "r1e-03",
+    "config": "screen-w320",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     11,
+     204,
+     309,
+     614
+    ]
+   },
+   {
+    "file": "r1e-03-w390.png",
+    "entry": "r1e",
+    "key": "r1e-03",
+    "config": "screen-w390",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     15,
+     253,
+     376,
+     715
+    ]
+   },
+   {
+    "file": "r1e-03-w454.png",
+    "entry": "r1e",
+    "key": "r1e-03",
+    "config": "screen-w454",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     18,
+     322,
+     436,
+     826
+    ]
+   },
+   {
+    "file": "r1e-03-w844.png",
+    "entry": "r1e",
+    "key": "r1e-03",
+    "config": "screen-w844",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     213,
+     189,
+     631,
+     511
+    ]
+   },
+   {
+    "file": "r1e-03-zoom200.png",
+    "entry": "r1e",
+    "key": "r1e-03",
+    "config": "screen-zoom200",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "SIZE",
+    "before": [
+     390,
+     1350
+    ],
+    "after": [
+     390,
+     1362
+    ]
+   },
+   {
     "file": "r1e-06-el0-active.png",
     "entry": "r1e",
     "key": "r1e-06",
@@ -19161,6 +21889,172 @@
     ]
    },
    {
+    "file": "r1f-03-el0-active.png",
+    "entry": "r1f",
+    "key": "r1f-03",
+    "config": "state-active",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     1,
+     4,
+     362,
+     117
+    ]
+   },
+   {
+    "file": "r1f-03-el0-hover.png",
+    "entry": "r1f",
+    "key": "r1f-03",
+    "config": "state-hover",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     1,
+     4,
+     362,
+     117
+    ]
+   },
+   {
+    "file": "r1f-03-t200-320.png",
+    "entry": "r1f",
+    "key": "r1f-03",
+    "config": "screen-t200-320",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "SIZE",
+    "before": [
+     320,
+     1291
+    ],
+    "after": [
+     320,
+     1299
+    ]
+   },
+   {
+    "file": "r1f-03-t200-390.png",
+    "entry": "r1f",
+    "key": "r1f-03",
+    "config": "screen-t200-390",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "SIZE",
+    "before": [
+     390,
+     1133
+    ],
+    "after": [
+     390,
+     1139
+    ]
+   },
+   {
+    "file": "r1f-03-w1280.png",
+    "entry": "r1f",
+    "key": "r1f-03",
+    "config": "screen-w1280",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     431,
+     225,
+     849,
+     665
+    ]
+   },
+   {
+    "file": "r1f-03-w320.png",
+    "entry": "r1f",
+    "key": "r1f-03",
+    "config": "screen-w320",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     11,
+     204,
+     309,
+     614
+    ]
+   },
+   {
+    "file": "r1f-03-w390.png",
+    "entry": "r1f",
+    "key": "r1f-03",
+    "config": "screen-w390",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     15,
+     253,
+     376,
+     715
+    ]
+   },
+   {
+    "file": "r1f-03-w454.png",
+    "entry": "r1f",
+    "key": "r1f-03",
+    "config": "screen-w454",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     18,
+     322,
+     436,
+     826
+    ]
+   },
+   {
+    "file": "r1f-03-w844.png",
+    "entry": "r1f",
+    "key": "r1f-03",
+    "config": "screen-w844",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     213,
+     189,
+     631,
+     511
+    ]
+   },
+   {
+    "file": "r1f-03-zoom200.png",
+    "entry": "r1f",
+    "key": "r1f-03",
+    "config": "screen-zoom200",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "SIZE",
+    "before": [
+     390,
+     1350
+    ],
+    "after": [
+     390,
+     1362
+    ]
+   },
+   {
     "file": "r1f-06-el0-active.png",
     "entry": "r1f",
     "key": "r1f-06",
@@ -19404,6 +22298,172 @@
      333,
      367,
      739
+    ]
+   },
+   {
+    "file": "r1f-new-03-el0-active.png",
+    "entry": "r1f-new",
+    "key": "r1f-new-03",
+    "config": "state-active",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     1,
+     4,
+     362,
+     117
+    ]
+   },
+   {
+    "file": "r1f-new-03-el0-hover.png",
+    "entry": "r1f-new",
+    "key": "r1f-new-03",
+    "config": "state-hover",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     1,
+     4,
+     362,
+     117
+    ]
+   },
+   {
+    "file": "r1f-new-03-t200-320.png",
+    "entry": "r1f-new",
+    "key": "r1f-new-03",
+    "config": "screen-t200-320",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "SIZE",
+    "before": [
+     320,
+     1291
+    ],
+    "after": [
+     320,
+     1299
+    ]
+   },
+   {
+    "file": "r1f-new-03-t200-390.png",
+    "entry": "r1f-new",
+    "key": "r1f-new-03",
+    "config": "screen-t200-390",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "SIZE",
+    "before": [
+     390,
+     1133
+    ],
+    "after": [
+     390,
+     1139
+    ]
+   },
+   {
+    "file": "r1f-new-03-w1280.png",
+    "entry": "r1f-new",
+    "key": "r1f-new-03",
+    "config": "screen-w1280",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     431,
+     225,
+     849,
+     665
+    ]
+   },
+   {
+    "file": "r1f-new-03-w320.png",
+    "entry": "r1f-new",
+    "key": "r1f-new-03",
+    "config": "screen-w320",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     11,
+     204,
+     309,
+     614
+    ]
+   },
+   {
+    "file": "r1f-new-03-w390.png",
+    "entry": "r1f-new",
+    "key": "r1f-new-03",
+    "config": "screen-w390",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     15,
+     253,
+     376,
+     715
+    ]
+   },
+   {
+    "file": "r1f-new-03-w454.png",
+    "entry": "r1f-new",
+    "key": "r1f-new-03",
+    "config": "screen-w454",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     18,
+     322,
+     436,
+     826
+    ]
+   },
+   {
+    "file": "r1f-new-03-w844.png",
+    "entry": "r1f-new",
+    "key": "r1f-new-03",
+    "config": "screen-w844",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     213,
+     189,
+     631,
+     511
+    ]
+   },
+   {
+    "file": "r1f-new-03-zoom200.png",
+    "entry": "r1f-new",
+    "key": "r1f-new-03",
+    "config": "screen-zoom200",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "SIZE",
+    "before": [
+     390,
+     1350
+    ],
+    "after": [
+     390,
+     1362
     ]
    },
    {
@@ -20060,6 +23120,172 @@
      278,
      367,
      326
+    ]
+   },
+   {
+    "file": "ride-03-el0-active.png",
+    "entry": "ride",
+    "key": "ride-03",
+    "config": "state-active",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     1,
+     4,
+     362,
+     117
+    ]
+   },
+   {
+    "file": "ride-03-el0-hover.png",
+    "entry": "ride",
+    "key": "ride-03",
+    "config": "state-hover",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     1,
+     4,
+     362,
+     117
+    ]
+   },
+   {
+    "file": "ride-03-t200-320.png",
+    "entry": "ride",
+    "key": "ride-03",
+    "config": "screen-t200-320",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "SIZE",
+    "before": [
+     320,
+     1291
+    ],
+    "after": [
+     320,
+     1299
+    ]
+   },
+   {
+    "file": "ride-03-t200-390.png",
+    "entry": "ride",
+    "key": "ride-03",
+    "config": "screen-t200-390",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "SIZE",
+    "before": [
+     390,
+     1133
+    ],
+    "after": [
+     390,
+     1139
+    ]
+   },
+   {
+    "file": "ride-03-w1280.png",
+    "entry": "ride",
+    "key": "ride-03",
+    "config": "screen-w1280",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     431,
+     225,
+     849,
+     665
+    ]
+   },
+   {
+    "file": "ride-03-w320.png",
+    "entry": "ride",
+    "key": "ride-03",
+    "config": "screen-w320",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     11,
+     204,
+     309,
+     614
+    ]
+   },
+   {
+    "file": "ride-03-w390.png",
+    "entry": "ride",
+    "key": "ride-03",
+    "config": "screen-w390",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     15,
+     253,
+     376,
+     715
+    ]
+   },
+   {
+    "file": "ride-03-w454.png",
+    "entry": "ride",
+    "key": "ride-03",
+    "config": "screen-w454",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     18,
+     322,
+     436,
+     826
+    ]
+   },
+   {
+    "file": "ride-03-w844.png",
+    "entry": "ride",
+    "key": "ride-03",
+    "config": "screen-w844",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     213,
+     189,
+     631,
+     511
+    ]
+   },
+   {
+    "file": "ride-03-zoom200.png",
+    "entry": "ride",
+    "key": "ride-03",
+    "config": "screen-zoom200",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "SIZE",
+    "before": [
+     390,
+     1350
+    ],
+    "after": [
+     390,
+     1362
     ]
    },
    {
@@ -23013,6 +26239,172 @@
     ]
    },
    {
+    "file": "ride-night-03-el0-active.png",
+    "entry": "ride-night",
+    "key": "ride-night-03",
+    "config": "state-active",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     1,
+     4,
+     362,
+     117
+    ]
+   },
+   {
+    "file": "ride-night-03-el0-hover.png",
+    "entry": "ride-night",
+    "key": "ride-night-03",
+    "config": "state-hover",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     1,
+     4,
+     362,
+     117
+    ]
+   },
+   {
+    "file": "ride-night-03-t200-320.png",
+    "entry": "ride-night",
+    "key": "ride-night-03",
+    "config": "screen-t200-320",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "SIZE",
+    "before": [
+     320,
+     1291
+    ],
+    "after": [
+     320,
+     1299
+    ]
+   },
+   {
+    "file": "ride-night-03-t200-390.png",
+    "entry": "ride-night",
+    "key": "ride-night-03",
+    "config": "screen-t200-390",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "SIZE",
+    "before": [
+     390,
+     1133
+    ],
+    "after": [
+     390,
+     1139
+    ]
+   },
+   {
+    "file": "ride-night-03-w1280.png",
+    "entry": "ride-night",
+    "key": "ride-night-03",
+    "config": "screen-w1280",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     431,
+     225,
+     849,
+     665
+    ]
+   },
+   {
+    "file": "ride-night-03-w320.png",
+    "entry": "ride-night",
+    "key": "ride-night-03",
+    "config": "screen-w320",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     11,
+     204,
+     309,
+     614
+    ]
+   },
+   {
+    "file": "ride-night-03-w390.png",
+    "entry": "ride-night",
+    "key": "ride-night-03",
+    "config": "screen-w390",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     15,
+     253,
+     376,
+     715
+    ]
+   },
+   {
+    "file": "ride-night-03-w454.png",
+    "entry": "ride-night",
+    "key": "ride-night-03",
+    "config": "screen-w454",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     18,
+     322,
+     436,
+     826
+    ]
+   },
+   {
+    "file": "ride-night-03-w844.png",
+    "entry": "ride-night",
+    "key": "ride-night-03",
+    "config": "screen-w844",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "DIFF",
+    "bbox": [
+     213,
+     189,
+     631,
+     511
+    ]
+   },
+   {
+    "file": "ride-night-03-zoom200.png",
+    "entry": "ride-night",
+    "key": "ride-night-03",
+    "config": "screen-zoom200",
+    "decisions": [
+     "D08"
+    ],
+    "kind": "SIZE",
+    "before": [
+     390,
+     1350
+    ],
+    "after": [
+     390,
+     1362
+    ]
+   },
+   {
     "file": "ride-night-06-el0-active.png",
     "entry": "ride-night",
     "key": "ride-night-06",
@@ -25306,6 +28698,53 @@
      798
     ]
    }
+  ]
+ },
+ "d08": {
+  "decision": "DS03-D08 (P08 variant A)",
+  "before": "state after D10 (3a767014; CSS identical to HEAD 0d38eab4), 7285 screenshots",
+  "after": "D08 working tree",
+  "compared": 7285,
+  "changed": 266,
+  "changed_also_by_earlier_decision": 63,
+  "newly_changed_vs_D02_D10": 203,
+  "changed_by_entry": {
+   "activity": 10,
+   "intro-known": 8,
+   "intro-pending": 39,
+   "intro-resume": 37,
+   "intro-revision": 37,
+   "intro-welcome": 25,
+   "r1": 10,
+   "r1b": 10,
+   "r1c": 10,
+   "r1c-new": 10,
+   "r1d": 10,
+   "r1d-new": 10,
+   "r1e": 10,
+   "r1f": 10,
+   "r1f-new": 10,
+   "ride": 10,
+   "ride-night": 10
+  },
+  "unchanged": 7019,
+  "unstable_same_as_before": true,
+  "computed_style": {
+   "states": 405,
+   "elements": 10794,
+   "differences": 1064,
+   "states_with_differences": 28,
+   "scope": "all 1064 are on R1 `.list button` (48: border 0->1px solid edge-light, face gradient->card-face, shadow 0 3px 4px->e2) and its content (span width 48, `i.art` width/height/transform 48: 1 px border narrows the content box) and on intro `.card` (20: radius 19->18, edge #fff->edge-light, face gradient->card-face, shadow 63381338->58361850); no other element or property differs"
+  },
+  "changed_without_computed_measurement": {
+   "count": 73,
+   "reason": "intro states whose w390 replay was unstable, so no computed style was stored",
+   "check": "every differing pixel lies within an `#intro .card` / `.list button` rectangle +/-14 px (shadow); passed for 73 of 73"
+  },
+  "ride_panel": "RIDE speed screens (day ride-28.., night ride-night-24..) pixel-identical; ride/ride-night entries changed only at the R1 tour list (ride-03, ride-night-03)",
+  "plates": [
+   "d08-przed-po.png",
+   "d08-panel-bez-zmian.png"
   ]
  }
 }
