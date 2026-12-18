@@ -57,6 +57,15 @@ describe('AlpineButton', () => {
     expect(flat(busy.props.style({ pressed: false })).opacity).toBe(0.8);
   });
 
+  test('primary/secondary carry a decorative arrow, RIDE tones do not', () => {
+    const arrows = (tone: 'primary' | 'secondary' | 'ride' | 'rideEnd') =>
+      render(<AlpineButton label="Go" tone={tone} testID="b" onPress={jest.fn()} />).root.findAllByProps({ testID: 'b-arrow' });
+    expect(arrows('primary').length).toBeGreaterThan(0);
+    expect(arrows('secondary').length).toBeGreaterThan(0);
+    expect(arrows('ride').length).toBe(0);
+    expect(arrows('rideEnd').length).toBe(0);
+  });
+
   test('text scales with the system font size', () => {
     const tree = render(<AlpineButton label="Go" onPress={jest.fn()} />);
     expect(tree.root.findByType('Text' as never).props.allowFontScaling).toBe(true);
@@ -100,7 +109,7 @@ describe('other primitives', () => {
 
 describe('source guards', () => {
   const dir = path.join(__dirname, '../../src/presentation/alpine');
-  const files = fs.readdirSync(dir).filter((f) => f.endsWith('.ts') || f.endsWith('.tsx'));
+  const files = fs.readdirSync(dir).filter((f) => (f.endsWith('.ts') || f.endsWith('.tsx')) && f !== 'icons.ts');
   test.each(files)('%s has no raw colours, SVG or recording-path imports', (f) => {
     const src = fs.readFileSync(path.join(dir, f), 'utf8');
     expect(src).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);

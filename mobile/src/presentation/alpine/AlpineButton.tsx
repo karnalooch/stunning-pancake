@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  Image,
   Pressable,
   StyleSheet,
   Text,
@@ -17,6 +18,7 @@ import {
   ALPINE_RADIUS,
 } from '../../theme/alpineIvory';
 import { ALPINE_BUTTON, ALPINE_NIGHT_ACTION_SHADOW, ALPINE_PAD, ALPINE_RIDE_ACTION_DAY } from '../../theme/alpineIvoryParts';
+import { getAlpineIcon } from './icons';
 import { alpineColumnWidth, alpineGradient, alpineShadow } from './styleHelpers';
 
 /**
@@ -39,6 +41,8 @@ export interface AlpineButtonProps
   busy?: boolean;
   /** Replaces the visible label (e.g. a hold indicator) without changing the accessible name. */
   displayLabel?: string;
+  /** Decorative arrow icon (prototype `.primary:after`); default `right` for primary/secondary, none for RIDE tones. */
+  arrow?: 'left' | 'right' | false;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -93,6 +97,7 @@ export const AlpineButton: React.FC<AlpineButtonProps> = ({
   disabled = false,
   busy = false,
   displayLabel,
+  arrow,
   onPress,
   onPressIn,
   onPressOut,
@@ -105,6 +110,7 @@ export const AlpineButton: React.FC<AlpineButtonProps> = ({
   const column = alpineColumnWidth(width);
   const isRide = tone === 'ride' || tone === 'rideEnd';
   const inert = disabled || busy;
+  const arrowSide = arrow === undefined ? (isRide ? false : 'right') : arrow;
   const { box, ink } = toneStyle(tone, night);
   const minHeight = isRide
     ? ALPINE_BUTTON.rideMinHeight
@@ -146,6 +152,15 @@ export const AlpineButton: React.FC<AlpineButtonProps> = ({
       >
         {displayLabel ?? label}
       </Text>
+      {arrowSide ? (
+        <Image
+          testID={testID ? `${testID}-arrow` : undefined}
+          accessible={false}
+          importantForAccessibility="no"
+          source={getAlpineIcon(night ? 'night' : 'day', arrowSide === 'left' ? 'ui-arrow-left' : 'ui-arrow-right')}
+          style={[styles.arrow, arrowSide === 'left' ? styles.arrowLeft : styles.arrowRight]}
+        />
+      ) : null}
     </Pressable>
   );
 };
@@ -163,6 +178,10 @@ const styles = StyleSheet.create({
     backgroundColor: ALPINE_DAY.disabledFace,
     borderColor: ALPINE_DAY.disabledEdge,
   },
+  /** `right: calc(7% - 7.5px)` = 7% inset shifted 7.5 px outwards. */
+  arrow: { position: 'absolute', top: '50%', width: 24, height: 24, marginTop: -12 },
+  arrowRight: { right: '7%', transform: [{ translateX: 7.5 }] },
+  arrowLeft: { left: '7%', transform: [{ translateX: -7.5 }] },
   label: {
     fontFamily: ALPINE_FONT_FAMILY.bold,
     textAlign: 'center',
