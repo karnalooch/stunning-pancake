@@ -22,6 +22,15 @@ test('h3 4.5.1 with recognised Apache text is accepted', () => {
   assert.equal(errorsFor('h3', lic).length, 0);
 });
 
+test('pip-licenses output with trove classifier is accepted', () => {
+  assert.equal(resolvePipLicense('numpy', '1.26.4', `BSD License; ${NUMPY_TEXT}`), 'BSD-3-Clause');
+  assert.equal(resolvePipLicense('h3', '4.5.0', `${H3_TEXT}; Apache Software License`), 'Apache-2.0');
+  assert.equal(
+    resolvePipLicense('h3', '4.5.0', `${H3_TEXT}; Apache Software License; GPL-3.0`),
+    `${H3_TEXT}; Apache Software License; GPL-3.0`,
+  );
+});
+
 test('multi-line or long field of another package is still rejected', () => {
   const gpl = 'GPL-3.0\nUNKNOWN';
   assert.equal(resolvePipLicense('somepkg', '1.0.0', gpl), gpl);
