@@ -105,8 +105,8 @@ class MainTests(unittest.TestCase):
     def test_secrets_are_exported(self):
         code, out = self.run_main(
             {
-                "SECRET_API_URL": "https://api.example.com",
-                "SECRET_TELEMETRY_URL": "https://tel.example.com:8443",
+                "ENDPOINT_API_ORIGIN": "https://api.example.com",
+                "ENDPOINT_TELEMETRY_ORIGIN": "https://tel.example.com:8443",
             }
         )
         self.assertEqual(code, 0)
@@ -128,8 +128,8 @@ class MainTests(unittest.TestCase):
         with contextlib.redirect_stdout(buf):
             code, _ = self.run_main(
                 {
-                    "SECRET_API_URL": "https://api.example.com",
-                    "SECRET_TELEMETRY_URL": "https://tel.example.com:8443",
+                    "ENDPOINT_API_ORIGIN": "https://api.example.com",
+                    "ENDPOINT_TELEMETRY_ORIGIN": "https://tel.example.com:8443",
                 }
             )
         self.assertEqual(code, 0)
@@ -141,17 +141,17 @@ class MainTests(unittest.TestCase):
     def test_fail_closed_when_a_secret_is_missing_or_unacceptable(self):
         cases = [
             {},
-            {"SECRET_API_URL": "https://api.example.com"},
-            {"SECRET_TELEMETRY_URL": "https://tel.example.com"},
-            {"SECRET_API_URL": "https://api.example.com", "SECRET_TELEMETRY_URL": "  "},
+            {"ENDPOINT_API_ORIGIN": "https://api.example.com"},
+            {"ENDPOINT_TELEMETRY_ORIGIN": "https://tel.example.com"},
+            {"ENDPOINT_API_ORIGIN": "https://api.example.com", "ENDPOINT_TELEMETRY_ORIGIN": "  "},
             {
-                "SECRET_API_URL": "https://api.example.com",
-                "SECRET_TELEMETRY_URL": "http://localhost:8001",
+                "ENDPOINT_API_ORIGIN": "https://api.example.com",
+                "ENDPOINT_TELEMETRY_ORIGIN": "http://localhost:8001",
             },
-            {"SECRET_API_URL": "https://127.2", "SECRET_TELEMETRY_URL": "https://t.example.com"},
+            {"ENDPOINT_API_ORIGIN": "https://127.2", "ENDPOINT_TELEMETRY_ORIGIN": "https://t.example.com"},
             {
-                "SECRET_API_URL": "https://a.example.com",
-                "SECRET_TELEMETRY_URL": "https://%31%32%37.0.0.2",
+                "ENDPOINT_API_ORIGIN": "https://a.example.com",
+                "ENDPOINT_TELEMETRY_ORIGIN": "https://%31%32%37.0.0.2",
             },
         ]
         for env in cases:

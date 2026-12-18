@@ -81,17 +81,17 @@ def normalize_endpoint(label: str, raw: str | None) -> str:
     return f"https://{host}" + (f":{port}" if port is not None else "")
 
 
-def resolve(label: str, secret: str | None) -> str:
-    if not (secret or "").strip():
+def resolve(label: str, raw: str | None) -> str:
+    if not (raw or "").strip():
         raise EndpointError(f"{label} secret is missing or empty")
-    return normalize_endpoint(label, secret)
+    return normalize_endpoint(label, raw)
 
 
 def main() -> int:
     env = os.environ
     try:
-        api = resolve("API URL", env.get("SECRET_API_URL"))
-        telemetry = resolve("Telemetry URL", env.get("SECRET_TELEMETRY_URL"))
+        api = resolve("API URL", env.get("ENDPOINT_API_ORIGIN"))
+        telemetry = resolve("Telemetry URL", env.get("ENDPOINT_TELEMETRY_ORIGIN"))
     except EndpointError as exc:
         print(f"::error::{exc}", file=sys.stderr)
         return 1
