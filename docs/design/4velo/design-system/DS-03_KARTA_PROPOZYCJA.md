@@ -1,6 +1,6 @@
 # DS-03 · Karta etapu · ZATWIERDZONA T01–T02
 
-> Status: **ZATWIERDZONA T01–T02, 2026-12-17, P0x wymagają osobnej decyzji**. Adam zatwierdził start T01 (katalog) i T02 (refaktor 1:1). Zmiany wyglądu P0x nie są zatwierdzone. L15 pozostaje otwarte do weryfikacji. Wykonanie: [DS03-T01](DS03-T01/README.md), [DS03-T02](DS03-T02/README.md).
+> Status: **ZATWIERDZONA T01–T02, 2026-12-17, P0x wymagają osobnej decyzji**. Adam zatwierdził start T01 (katalog) i T02 (refaktor 1:1). Zmiany wyglądu P0x nie są zatwierdzone. L15 zamknięte w [checkpoincie DS-03](4VELO_DS-03_CHECKPOINT_2026-12-18.md#l15-zamknięte). Wykonanie: [DS03-T01](DS03-T01/README.md), [DS03-T02](DS03-T02/README.md).
 > Data: 2026-12-17 · Podstawa: inwentarz tylko do odczytu na `design/423-first-run`, DS-00 v0.1, MASTER STATE DS-02 CLOSED.
 
 ## Co dostaniesz

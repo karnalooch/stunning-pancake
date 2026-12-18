@@ -21,4 +21,4 @@ Decyzja Adama z 2026-12-18: „Zatwierdzam rekomendacje Doradcy P01–P12, z wyj
 
 Zrzuty przed/po wdrożonych decyzji i liczby zmian: [DS03-P0x](DS03-P0x/README.md).
 
-Granice: DS03-D01 i DS03-D12 nie są wdrożone w DS-03. Stan `tokens.css` i `components.css` po D02–D10 i D08 zapisany w [DS-03_TOKENS.sha256](DS-03_TOKENS.sha256) (treść pliku w repo, końce linii LF); `DS-02_TOKENS.sha256` nie jest zmieniany. L15 pozostaje otwarte do weryfikacji.
+Granice: DS03-D01 i DS03-D12 nie są wdrożone w DS-03. Stan `tokens.css` i `components.css` po D02–D10 i D08 zapisany w [DS-03_TOKENS.sha256](DS-03_TOKENS.sha256) (treść pliku w repo, końce linii LF); `DS-02_TOKENS.sha256` nie jest zmieniany. L15 zamknięte w [checkpoincie DS-03](4VELO_DS-03_CHECKPOINT_2026-12-18.md#l15-zamknięte).
