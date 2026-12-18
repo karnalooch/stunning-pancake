@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { requiredInputProblems, resolvePipLicense, runCheck } from './generate-third-party-notices.mjs';
+import { pkgKey, requiredInputProblems, resolvePipLicense, runCheck } from './generate-third-party-notices.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const SCRIPT = join(here, 'generate-third-party-notices.mjs');
@@ -13,7 +13,6 @@ const read = (n) => readFileSync(join(here, 'fixtures', n), 'utf8');
 // Real pip-licenses `License` values (numpy: with the "BSD License; " trove classifier).
 const NUMPY = read('numpy-1.26.4.pip-licenses.txt');
 const H3 = read('h3-4.5.1.pip-licenses.txt');
-const H3_450 = read('h3-4.5.0.pip-licenses.txt');
 
 const resolve = (name, version, text) => resolvePipLicense(name, version, text);
 const errorsFor = (name, license) =>
@@ -28,7 +27,7 @@ const assertRejected = (name, version, text) => {
 test('verified numpy and h3 variants resolve to their SPDX id', () => {
   assert.equal(resolve('numpy', '1.26.4', NUMPY), 'BSD-3-Clause');
   assert.equal(resolve('h3', '4.5.1', H3), 'Apache-2.0');
-  assert.equal(resolve('h3', '4.5.0', H3_450), 'Apache-2.0');
+  assertRejected('h3', '4.5.0', H3);
   assert.equal(errorsFor('numpy', 'BSD-3-Clause').length, 0);
 });
 
@@ -174,7 +173,47 @@ test('requiredInputProblems: missing file, empty list, ok', () => {
   assert.equal(requiredInputProblems([{ name: 'a', spec: 'a' }], true).length, 0);
 });
 
-test('h3 4.5.0 official text is its own fixture and still strict', () => {
-  assertRejected('h3', '4.5.0', `${H3_450} extra`);
-  assertRejected('h3', '4.4.2', H3_450);
+test('pkgKey is PEP 503 normalisation', () => {
+  for (const n of ['django-cors-headers', 'Django_CORS.Headers', 'DJANGO--cors__headers']) {
+    assert.equal(pkgKey(n), 'django-cors-headers');
+  }
+});
+
+test('requiredInputProblems: unparsed requirement lines are reported', () => {
+  const specs = [{ name: 'a', spec: 'a' }];
+  specs.unparsed = ['-r other.txt'];
+  assert.equal(requiredInputProblems(specs, true).length, 1);
+});
+
+test('CLI --check: scanner without real data cannot pass', () => {
+  const cors = ['django-cors-headers==4.0'];
+  const cases = {
+    'empty array from scanner': [[], REQS],
+    'one package row missing (requests)': [good().slice(0, 2), REQS],
+    'missing row even though a fallback-map name': [good(), [...REQS, 'django']],
+    'cors MIT first, cors UNKNOWN second (different spelling)': [
+      [...good(), row('django-cors-headers', '4.0', 'MIT'), row('django_cors_headers', '4.0', 'UNKNOWN')],
+      [...REQS, ...cors],
+    ],
+    'cors UNKNOWN first, cors MIT second (different spelling)': [
+      [...good(), row('django_cors_headers', '4.0', 'UNKNOWN'), row('django-cors-headers', '4.0', 'MIT')],
+      [...REQS, ...cors],
+    ],
+    'unscanned include line': [good(), [...REQS, '-r other.txt']],
+  };
+  for (const [label, [rows, reqs]] of Object.entries(cases)) {
+    const r = runCli(rows, reqs);
+    assert.equal(r.status, 1, `${label}: expected exit 1\n${r.stdout}${r.stderr}`);
+  }
+  const missing = runCli(good().slice(0, 2), REQS);
+  assert.match(missing.stdout + missing.stderr, /requests/);
+});
+
+test('CLI --check: different spelling of the same name with real data exits 0', () => {
+  const rows = [...good().slice(0, 2), row('requests', '2.0.0', 'Apache-2.0'), row('Django_CORS.Headers', '4.0', 'MIT')];
+  const r = runCli(rows, ['numpy==1.26.4', 'h3>=3.7.0', 'Requests==2.0.0', 'django-cors-headers==4.0']);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  // Verified-package rows are matched by normalised key as well.
+  const n = runCli([row('NumPy', '1.26.4', NUMPY), row('H3', '4.5.1', H3)], ['numpy==1.26.4', 'h3']);
+  assert.equal(n.status, 0, n.stdout + n.stderr);
 });
