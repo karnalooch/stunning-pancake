@@ -1,6 +1,6 @@
-# DS-06 + DS-07 · Wspólna karta etapu · Stany, błędy, odzyskiwanie oraz ruch i haptyka · PRZYGOTOWANE, NIEROZPOCZĘTE
+# DS-06 + DS-07 · Wspólna karta etapu · Stany, błędy, odzyskiwanie oraz ruch i haptyka · W TOKU
 
-> Status: **PRZYGOTOWANE, NIEROZPOCZĘTE.** Start wymaga zgody Adama. Karta nie startuje żadnego etapu i nie zmienia prototypów.
+> Status: **W TOKU (start 2026-12-18).** Adam zatwierdził DS06-P01…P05 i DS07-P06…P07 na rekomendację Doradcy (A, A, B, A, A, A, A) i zgodził się na start; zapis: [DS-06-07_DECYZJE.md](DS-06-07_DECYZJE.md). Bez PR, merge, wdrożeń i MASTER STATE.
 > Data: 2026-12-18 · Podstawa: [DS-04-12_KARTY_PROPOZYCJA.md](DS-04-12_KARTY_PROPOZYCJA.md) (wiersze DS-06, DS-07, rekomendacja „jedna transza”), [DS-03_DECYZJE.md](DS-03_DECYZJE.md) (DS03-D01 odłożone → DS-06), [DS-05_KARTA.md](DS-05_KARTA.md), [DS-04_DECYZJE.md](DS-04_DECYZJE.md) (D06: PNG, ikony RIDE statyczne). Karta bliźniacza: [DS-05_KARTA.md](DS-05_KARTA.md).
 
 ## 1. Cel
@@ -89,4 +89,4 @@ Nie ograniczamy: bezpieczeństwa i prywatności, niezawodności GPS, dostępnoś
 
 ## 10. Status
 
-**PRZYGOTOWANE, NIEROZPOCZĘTE (2026-12-18).** Następny krok: Adam odpowiada na paczkę z sekcji 7 i wydaje osobną zgodę na start, po zamknięciu DS-05 (co najmniej T03). Do tego czasu DS-06, DS-07 i DS03-D01 pozostają bez zmian.
+**W TOKU (2026-12-18).** Decyzje zatwierdzone ([rejestr](DS-06-07_DECYZJE.md)), start udzielony. Kolejność wykonania: DS06-T01 → T02 → P0x (osobny commit na decyzję) → DS07-T01 → ZAM (Archiwista, poza tym zadaniem). Wyniki w katalogach `DS06-*` i `DS07-*`.
