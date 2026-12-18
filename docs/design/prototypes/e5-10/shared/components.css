@@ -85,7 +85,7 @@
 .ride-confirm{padding:var(--av-space-p7rem);border:1px solid currentColor;border-radius:var(--av-radius-field)}
 
 /* ============ profile ops (data-av="ops" on the program bridge, "ops host" on OPERATIONS): BUTTON, SELECT, CARD, NOTICE, CHIP ============ */
-:where([data-av~=ops]) button{color:var(--av-graphite-262018);background:var(--av-ivory-fff9ee);border:1px solid var(--av-brown-92714d);min-height:44px;font:bold var(--av-fs-p96rem)/var(--av-lh-1p15) var(--av-font-ui);border-radius:var(--av-radius-1p4rem);padding:var(--av-space-p62rem) var(--av-space-1rem);cursor:pointer;max-width:100%;overflow-wrap:anywhere}
+:where([data-av~=ops]) button{color:var(--av-graphite-262018);background:var(--av-ivory-fff9ee);border:1px solid var(--av-brown-92714d);min-height:48px;font:bold var(--av-fs-p96rem)/var(--av-lh-1p15) var(--av-font-ui);border-radius:var(--av-radius-1p4rem);padding:var(--av-space-p62rem) var(--av-space-1rem);cursor:pointer;max-width:100%;overflow-wrap:anywhere}
 :where([data-av~=ops]) button.primary{background:var(--av-ops-btn-primary-face);border-color:var(--av-brown-9c7248);box-shadow:var(--av-ops-btn-primary-shadow)}
 :where([data-av~=ops]) button:focus-visible,:where([data-av~=ops]) select:focus-visible{outline:3px solid var(--av-focus);outline-offset:3px}
 @media(max-width:520px){:where([data-av~=ops]) .switcher button{padding:var(--av-space-p4rem);font-size:var(--av-fs-p81rem)}}
