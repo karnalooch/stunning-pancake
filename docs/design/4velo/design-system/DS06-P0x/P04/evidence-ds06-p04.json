@@ -1,0 +1,644 @@
+{
+ "decision": "DS06-P04",
+ "method": "state_shots.py (Playwright 1.62.0, Chromium, prefers-reduced-motion: reduce, zegar zatrzymany, dane syntetyczne); oba katalogi z tego samego środowiska",
+ "expected_scenes": [
+  "login-error-brak",
+  "login-error-odmowa"
+ ],
+ "states": 52,
+ "identical": 44,
+ "changed_assigned": 8,
+ "unexpected": 0,
+ "changed_scenes": [
+  "login-error-brak",
+  "login-error-odmowa"
+ ],
+ "files": [
+  {
+   "scene": "bridge-empty",
+   "config": "w1280-t100",
+   "kind": "pusty",
+   "png": "bridge-empty-w1280-t100.png",
+   "sha256_before": "b2f8e449702148871c24a99ffd8c76372a393ef491e0206e0004d6cf1657918b",
+   "sha256_after": "b2f8e449702148871c24a99ffd8c76372a393ef491e0206e0004d6cf1657918b",
+   "noise_pixels": 0,
+   "result": "IDENTICAL"
+  },
+  {
+   "scene": "bridge-empty",
+   "config": "w320-t100",
+   "kind": "pusty",
+   "png": "bridge-empty-w320-t100.png",
+   "sha256_before": "470fcc90937682cf9a66e75f3f16f61a9c3704b627de1440213ae122d7a575d5",
+   "sha256_after": "470fcc90937682cf9a66e75f3f16f61a9c3704b627de1440213ae122d7a575d5",
+   "noise_pixels": 0,
+   "result": "IDENTICAL"
+  },
+  {
+   "scene": "bridge-empty",
+   "config": "w390-t100",
+   "kind": "pusty",
+   "png": "bridge-empty-w390-t100.png",
+   "sha256_before": "733cf3cc576cc0d6cca8530e3e45756b7350bdebe3a33439ba5d0f5fb1ae24c0",
+   "sha256_after": "733cf3cc576cc0d6cca8530e3e45756b7350bdebe3a33439ba5d0f5fb1ae24c0",
+   "noise_pixels": 0,
+   "result": "IDENTICAL"
+  },
+  {
+   "scene": "bridge-empty",
+   "config": "w390-t200",
+   "kind": "pusty",
+   "png": "bridge-empty-w390-t200.png",
+   "sha256_before": "9137d6feb0eb48de10e8e515f0fd30a2478077e158233a9083aa8be3bd0387a1",
+   "sha256_after": "9137d6feb0eb48de10e8e515f0fd30a2478077e158233a9083aa8be3bd0387a1",
+   "noise_pixels": 0,
+   "result": "IDENTICAL"
+  },
+  {
+   "scene": "bridge-join-disabled",
+   "config": "w1280-t100",
+   "kind": "wyłączony",
+   "png": "bridge-join-disabled-w1280-t100.png",
+   "sha256_before": "f15270fe0549aa38755300981d8185e3fce1f5346064b0be5855226a0a052950",
+   "sha256_after": "f15270fe0549aa38755300981d8185e3fce1f5346064b0be5855226a0a052950",
+   "noise_pixels": 0,
+   "result": "IDENTICAL"
+  },
+  {
+   "scene": "bridge-join-disabled",
+   "config": "w320-t100",
+   "kind": "wyłączony",
+   "png": "bridge-join-disabled-w320-t100.png",
+   "sha256_before": "695de6661d92d10a05eb71546551b05ad33a0c81085e2fe31f7410047985c20b",
+   "sha256_after": "695de6661d92d10a05eb71546551b05ad33a0c81085e2fe31f7410047985c20b",
+   "noise_pixels": 0,
+   "result": "IDENTICAL"
+  },
+  {
+   "scene": "bridge-join-disabled",
+   "config": "w390-t100",
+   "kind": "wyłączony",
+   "png": "bridge-join-disabled-w390-t100.png",
+   "sha256_before": "20ea961a3133d180e07f945a97e554b9dde9190af0429216829e44bf82c6e890",
+   "sha256_after": "20ea961a3133d180e07f945a97e554b9dde9190af0429216829e44bf82c6e890",
+   "noise_pixels": 0,
+   "result": "IDENTICAL"
+  },
+  {
+   "scene": "bridge-join-disabled",
+   "config": "w390-t200",
+   "kind": "wyłączony",
+   "png": "bridge-join-disabled-w390-t200.png",
+   "sha256_before": "c837714353b4acf51f8abb619bec59004c270dd26dd5af8d25d8b467112b69dd",
+   "sha256_after": "c837714353b4acf51f8abb619bec59004c270dd26dd5af8d25d8b467112b69dd",
+   "noise_pixels": 0,
+   "result": "IDENTICAL"
+  },
+  {
+   "scene": "cond-pending",
+   "config": "w1280-t100",
+   "kind": "ładowanie, wyłączony",
+   "png": "cond-pending-w1280-t100.png",
+   "sha256_before": "40dc1941c510a0517276c9fade1d7b0b1cc85b38a7bf9d280eb09bf5f4092bad",
+   "sha256_after": "40dc1941c510a0517276c9fade1d7b0b1cc85b38a7bf9d280eb09bf5f4092bad",
+   "noise_pixels": 0,
+   "result": "IDENTICAL"
+  },
+  {
+   "scene": "cond-pending",
+   "config": "w320-t100",
+   "kind": "ładowanie, wyłączony",
+   "png": "cond-pending-w320-t100.png",
+   "sha256_before": "030f823c832ae61da1bc1edf55106d2ba8202923d125f237670556b08034ac28",
+   "sha256_after": "030f823c832ae61da1bc1edf55106d2ba8202923d125f237670556b08034ac28",
+   "noise_pixels": 0,
+   "result": "IDENTICAL"
+  },
+  {
+   "scene": "cond-pending",
+   "config": "w390-t100",
+   "kind": "ładowanie, wyłączony",
+   "png": "cond-pending-w390-t100.png",
+   "sha256_before": "9393aa0628930d6cbaf27a56b91bbc4d0e3ec4a94bd93432703147f497b79bed",
+   "sha256_after": "9393aa0628930d6cbaf27a56b91bbc4d0e3ec4a94bd93432703147f497b79bed",
+   "noise_pixels": 0,
+   "result": "IDENTICAL"
+  },
+  {
+   "scene": "cond-pending",
+   "config": "w390-t200",
+   "kind": "ładowanie, wyłączony",
+   "png": "cond-pending-w390-t200.png",
+   "sha256_before": "380aede5cd59e3093adf19bb30e702cec002c11393358abb2b2916409b3b0e6a",
+   "sha256_after": "380aede5cd59e3093adf19bb30e702cec002c11393358abb2b2916409b3b0e6a",
+   "noise_pixels": 0,
+   "result": "IDENTICAL"
+  },
+  {
+   "scene": "cond-required",
+   "config": "w1280-t100",
+   "kind": "wyłączony",
+   "png": "cond-required-w1280-t100.png",
+   "sha256_before": "031f99a3a1c6e8fee186587ae40ebd0b99305324e1c6e2cd19a9571652a85cd0",
+   "sha256_after": "031f99a3a1c6e8fee186587ae40ebd0b99305324e1c6e2cd19a9571652a85cd0",
+   "noise_pixels": 0,
+   "result": "IDENTICAL"
+  },
+  {
+   "scene": "cond-required",
+   "config": "w320-t100",
+   "kind": "wyłączony",
+   "png": "cond-required-w320-t100.png",
+   "sha256_before": "7b2b6e8d9d136a553a0a5ceb91873c6f54b7c8dd16e8836e3b38991f60395436",
+   "sha256_after": "7b2b6e8d9d136a553a0a5ceb91873c6f54b7c8dd16e8836e3b38991f60395436",
+   "noise_pixels": 0,
+   "result": "IDENTICAL"
+  },
+  {
+   "scene": "cond-required",
+   "config": "w390-t100",
+   "kind": "wyłączony",
+   "png": "cond-required-w390-t100.png",
+   "sha256_before": "322837dab26343390d5fb2c5903745e032ab8cfd40fe59368246a6164631e178",
+   "sha256_after": "322837dab26343390d5fb2c5903745e032ab8cfd40fe59368246a6164631e178",
+   "noise_pixels": 0,
+   "result": "IDENTICAL"
+  },
+  {
+   "scene": "cond-required",
+   "config": "w390-t200",
+   "kind": "wyłączony",
+   "png": "cond-required-w390-t200.png",
+   "sha256_before": "a2410e509cd646b80078a27647925b184004107f9bc50ea5bb448b4ec5a94b7b",
+   "sha256_after": "a2410e509cd646b80078a27647925b184004107f9bc50ea5bb448b4ec5a94b7b",
+   "noise_pixels": 0,
+   "result": "IDENTICAL"
+  },
+  {
+   "scene": "login-error-brak",
+   "config": "w1280-t100",
+   "kind": "błąd",
+   "png": "login-error-brak-w1280-t100.png",
+   "sha256_before": "9af0c124ee85b45ddde53a9ccf739a514b663ba9939f4e52792b5d3fe3d820b3",
+   "sha256_after": "7c8efda7bd3d62602e13289450afc781c371cbc149b9c19c07a258c7cadb633b",
+   "size_before": [
+    800,
+    1280
+   ],
+   "size_after": [
+    854,
+    1280
+   ],
+   "changed_pixels": null,
+   "bbox": [
+    0,
+    0,
+    1280,
+    854
+   ],
+   "result": "CHANGED",
+   "assigned": "DS06-P04"
+  },
+  {
+   "scene": "login-error-brak",
+   "config": "w320-t100",
+   "kind": "błąd",
+   "png": "login-error-brak-w320-t100.png",
+   "sha256_before": "f37b3aee77e77c7752fdbc7f9852f4e4fb63d05e7d2ee5cc677b6e3024d3e673",
+   "sha256_after": "7e4caae3e8964b086aa52fb785c4c003c915e70d668fc8effa736bcd26d7cbe6",
+   "size_before": [
+    740,
+    320
+   ],
+   "size_after": [
+    778,
+    320
+   ],
+   "changed_pixels": null,
+   "bbox": [
+    0,
+    0,
+    320,
+    778
+   ],
+   "result": "CHANGED",
+   "assigned": "DS06-P04"
+  },
+  {
+   "scene": "login-error-brak",
+   "config": "w390-t100",
+   "kind": "błąd",
+   "png": "login-error-brak-w390-t100.png",
+   "sha256_before": "878c0d517db46a310a1760e6723c6845b48f8263ad0a4574d4c90a0eeaa1957f",
+   "sha256_after": "49818e0ab3fbaf271a4f4dbb4ed69e9809d515628e08127944de460c4574f70d",
+   "noise_pixels": 6912,
+   "changed_pixels": 65720,
+   "bbox": [
+    18,
+    503,
+    372,
+    762
+   ],
+   "result": "CHANGED",
+   "assigned": "DS06-P04"
+  },
+  {
+   "scene": "login-error-brak",
+   "config": "w390-t200",
+   "kind": "błąd",
+   "png": "login-error-brak-w390-t200.png",
+   "sha256_before": "a260921492fe9bab081f43a48bed309b80a3df2dc13b153282de96ebe5a13d6a",
+   "sha256_after": "92726a59216f73ed51d6e7ff868835b4109dd9db345fc95bd3c053c908db4503",
+   "size_before": [
+    1398,
+    390
+   ],
+   "size_after": [
+    1532,
+    390
+   ],
+   "changed_pixels": null,
+   "bbox": [
+    0,
+    0,
+    390,
+    1532
+   ],
+   "result": "CHANGED",
+   "assigned": "DS06-P04"
+  },
+  {
+   "scene": "login-error-odmowa",
+   "config": "w1280-t100",
+   "kind": "błąd",
+   "png": "login-error-odmowa-w1280-t100.png",
+   "sha256_before": "09bbb85a7aa9f3afaad8fda399b78505d6fc617762560fbf46e7bce9460669d8",
+   "sha256_after": "2ded41820355ea6102ffcea96441e2d0a3ed9327520564cd55eb2339c879f12d",
+   "size_before": [
+    800,
+    1280
+   ],
+   "size_after": [
+    854,
+    1280
+   ],
+   "changed_pixels": null,
+   "bbox": [
+    0,
+    0,
+    1280,
+    854
+   ],
+   "result": "CHANGED",
+   "assigned": "DS06-P04"
+  },
+  {
+   "scene": "login-error-odmowa",
+   "config": "w320-t100",
+   "kind": "błąd",
+   "png": "login-error-odmowa-w320-t100.png",
+   "sha256_before": "b9e2c8a4b608133f88ee6cb853ede295cf7c34ebc891720f27b836503e7cd7c5",
+   "sha256_after": "f271a0a660f330665fe71e4afd73c20251b5944c37db60ac0826d8bdf9de254a",
+   "size_before": [
+    740,
+    320
+   ],
+   "size_after": [
+    756,
+    320
+   ],
+   "changed_pixels": null,
+   "bbox": [
+    0,
+    0,
+    320,
+    756
+   ],
+   "result": "CHANGED",
+   "assigned": "DS06-P04"
+  },
+  {
+   "scene": "login-error-odmowa",
+   "config": "w390-t100",
+   "kind": "błąd",
+   "png": "login-error-odmowa-w390-t100.png",
+   "sha256_before": "85c4dbb610401b1552e72c3c3ce96108f0355803fe99b5b7a784ec9f579ee6e8",
+   "sha256_after": "06f6bf87db6c52fc0a331878b5d391eccc570faf094828858dc6f2d88fff8675",
+   "noise_pixels": 6912,
+   "changed_pixels": 64670,
+   "bbox": [
+    18,
+    503,
+    372,
+    762
+   ],
+   "result": "CHANGED",
+   "assigned": "DS06-P04"
+  },
+  {
+   "scene": "login-error-odmowa",
+   "config": "w390-t200",
+   "kind": "błąd",
+   "png": "login-error-odmowa-w390-t200.png",
+   "sha256_before": "d721771ad91673a27a55d0bddec898c69013598eefe39b8e066029b5535df938",
+   "sha256_after": "de02d672338f806c95f96e21b386a18dacfb90566787550685483705e5b20994",
+   "size_before": [
+    1398,
+    390
+   ],
+   "size_after": [
+    1532,
+    390
+   ],
+   "changed_pixels": null,
+   "bbox": [
+    0,
+    0,
+    390,
+    1532
+   ],
+   "result": "CHANGED",
+   "assigned": "DS06-P04"
+  },
+  {
+   "scene": "login-pending",
+   "config": "w1280-t100",
+   "kind": "ładowanie, wyłączony",
+   "png": "login-pending-w1280-t100.png",
+   "sha256_before": "85d9dfe285db72732f0b29a0a4b14e3c4802d416872f40aa8df9b819ba80fe49",
+   "sha256_after": "85d9dfe285db72732f0b29a0a4b14e3c4802d416872f40aa8df9b819ba80fe49",
+   "noise_pixels": 0,
+   "result": "IDENTICAL"
+  },
+  {
+   "scene": "login-pending",
+   "config": "w320-t100",
+   "kind": "ładowanie, wyłączony",
+   "png": "login-pending-w320-t100.png",
+   "sha256_before": "44e577c3c96b1aa6157feb7e1a766078a598d2c22b18fa5802cd7dcf9436837a",
+   "sha256_after": "44e577c3c96b1aa6157feb7e1a766078a598d2c22b18fa5802cd7dcf9436837a",
+   "noise_pixels": 0,
+   "result": "IDENTICAL"
+  },
+  {
+   "scene": "login-pending",
+   "config": "w390-t100",
+   "kind": "ładowanie, wyłączony",
+   "png": "login-pending-w390-t100.png",
+   "sha256_before": "4557731ca7b5b7b5a876374277c1254325ce41e6c9e66c42fe806943acf4b864",
+   "sha256_after": "4557731ca7b5b7b5a876374277c1254325ce41e6c9e66c42fe806943acf4b864",
+   "noise_pixels": 0,
+   "result": "IDENTICAL"
+  },
+  {
+   "scene": "login-pending",
+   "config": "w390-t200",
+   "kind": "ładowanie, wyłączony",
+   "png": "login-pending-w390-t200.png",
+   "sha256_before": "3c1515cc2e16931e230e5ecb7febb36168eb687e2243534a11c3bc19c5bb829b",
+   "sha256_after": "3c1515cc2e16931e230e5ecb7febb36168eb687e2243534a11c3bc19c5bb829b",
+   "noise_pixels": 0,
+   "result": "IDENTICAL"
+  },
+  {
+   "scene": "ops-denied",
+   "config": "w1280-t100",
+   "kind": "brak uprawnień",
+   "png": "ops-denied-w1280-t100.png",
+   "sha256_before": "855599e1a86e89cc9ae305f469debd9c309a354d4062ac426941ae53485eac97",
+   "sha256_after": "855599e1a86e89cc9ae305f469debd9c309a354d4062ac426941ae53485eac97",
+   "noise_pixels": 0,
+   "result": "IDENTICAL"
+  },
+  {
+   "scene": "ops-denied",
+   "config": "w320-t100",
+   "kind": "brak uprawnień",
+   "png": "ops-denied-w320-t100.png",
+   "sha256_before": "ba72cbb45fd65d55b54afb9cf2d39728754545f82d57ccd46ba983003011ed2e",
+   "sha256_after": "ba72cbb45fd65d55b54afb9cf2d39728754545f82d57ccd46ba983003011ed2e",
+   "noise_pixels": 0,
+   "result": "IDENTICAL"
+  },
+  {
+   "scene": "ops-denied",
+   "config": "w390-t100",
+   "kind": "brak uprawnień",
+   "png": "ops-denied-w390-t100.png",
+   "sha256_before": "2bcda5a1a2fcbcdda8f126600a07fe99088443d13c17181a44c1e18607d43f3f",
+   "sha256_after": "2bcda5a1a2fcbcdda8f126600a07fe99088443d13c17181a44c1e18607d43f3f",
+   "noise_pixels": 0,
+   "result": "IDENTICAL"
+  },
+  {
+   "scene": "ops-denied",
+   "config": "w390-t200",
+   "kind": "brak uprawnień",
+   "png": "ops-denied-w390-t200.png",
+   "sha256_before": "45647b86a3ba335a3d2af29cc81b1b5af9344758b9ab9dda8b04283c794b60ae",
+   "sha256_after": "45647b86a3ba335a3d2af29cc81b1b5af9344758b9ab9dda8b04283c794b60ae",
+   "noise_pixels": 0,
+   "result": "IDENTICAL"
+  },
+  {
+   "scene": "ops-empty",
+   "config": "w1280-t100",
+   "kind": "pusty",
+   "png": "ops-empty-w1280-t100.png",
+   "sha256_before": "4a012bba55ed52d1c558fbb8a0e59d363c2632b71b0296a768e83937359ff3e6",
+   "sha256_after": "4a012bba55ed52d1c558fbb8a0e59d363c2632b71b0296a768e83937359ff3e6",
+   "noise_pixels": 0,
+   "result": "IDENTICAL"
+  },
+  {
+   "scene": "ops-empty",
+   "config": "w320-t100",
+   "kind": "pusty",
+   "png": "ops-empty-w320-t100.png",
+   "sha256_before": "7bdf1ee1e75840b0a0a4146c9ee78711978a5b569455757deef5e2d9d9551623",
+   "sha256_after": "7bdf1ee1e75840b0a0a4146c9ee78711978a5b569455757deef5e2d9d9551623",
+   "noise_pixels": 0,
+   "result": "IDENTICAL"
+  },
+  {
+   "scene": "ops-empty",
+   "config": "w390-t100",
+   "kind": "pusty",
+   "png": "ops-empty-w390-t100.png",
+   "sha256_before": "fa8e810c95859ce319f8008adc6667007eabe80fb5f18c8e7bbe9c7bb20e3da7",
+   "sha256_after": "fa8e810c95859ce319f8008adc6667007eabe80fb5f18c8e7bbe9c7bb20e3da7",
+   "noise_pixels": 0,
+   "result": "IDENTICAL"
+  },
+  {
+   "scene": "ops-empty",
+   "config": "w390-t200",
+   "kind": "pusty",
+   "png": "ops-empty-w390-t200.png",
+   "sha256_before": "a5288372fce9737971734ca2d32d1fe507edcbbabc920a263c8ee54ebedb9d73",
+   "sha256_after": "a5288372fce9737971734ca2d32d1fe507edcbbabc920a263c8ee54ebedb9d73",
+   "noise_pixels": 0,
+   "result": "IDENTICAL"
+  },
+  {
+   "scene": "reg-pending",
+   "config": "w1280-t100",
+   "kind": "ładowanie, wyłączony",
+   "png": "reg-pending-w1280-t100.png",
+   "sha256_before": "fcd02ae7b89f4ae3ea8c2dcd3543f06dbe91eb3ae253a7b24e0355d0290b1d68",
+   "sha256_after": "fcd02ae7b89f4ae3ea8c2dcd3543f06dbe91eb3ae253a7b24e0355d0290b1d68",
+   "noise_pixels": 0,
+   "result": "IDENTICAL"
+  },
+  {
+   "scene": "reg-pending",
+   "config": "w320-t100",
+   "kind": "ładowanie, wyłączony",
+   "png": "reg-pending-w320-t100.png",
+   "sha256_before": "b181360d8e7f21632b73cca95ab3be8578885697100308ecd5db71e9641a87f1",
+   "sha256_after": "b181360d8e7f21632b73cca95ab3be8578885697100308ecd5db71e9641a87f1",
+   "noise_pixels": 0,
+   "result": "IDENTICAL"
+  },
+  {
+   "scene": "reg-pending",
+   "config": "w390-t100",
+   "kind": "ładowanie, wyłączony",
+   "png": "reg-pending-w390-t100.png",
+   "sha256_before": "e6ae950a24b4e14663e081ab8b7ca58cec3b8f810a039debbbffd9faac614522",
+   "sha256_after": "e6ae950a24b4e14663e081ab8b7ca58cec3b8f810a039debbbffd9faac614522",
+   "noise_pixels": 0,
+   "result": "IDENTICAL"
+  },
+  {
+   "scene": "reg-pending",
+   "config": "w390-t200",
+   "kind": "ładowanie, wyłączony",
+   "png": "reg-pending-w390-t200.png",
+   "sha256_before": "9b142604c3f5b73b054cb5910425259b8f793210d2fe320308ce3f95c118b2e7",
+   "sha256_after": "9b142604c3f5b73b054cb5910425259b8f793210d2fe320308ce3f95c118b2e7",
+   "noise_pixels": 0,
+   "result": "IDENTICAL"
+  },
+  {
+   "scene": "ride-night",
+   "config": "w1280-t100",
+   "kind": "kontrola RIDE (noc)",
+   "png": "ride-night-w1280-t100.png",
+   "sha256_before": "a22baeac66fd727e30e0d00297b2fbb2ec7191c5ba532fbc4404af0cd21558d5",
+   "sha256_after": "a22baeac66fd727e30e0d00297b2fbb2ec7191c5ba532fbc4404af0cd21558d5",
+   "noise_pixels": 0,
+   "result": "IDENTICAL"
+  },
+  {
+   "scene": "ride-night",
+   "config": "w320-t100",
+   "kind": "kontrola RIDE (noc)",
+   "png": "ride-night-w320-t100.png",
+   "sha256_before": "4deeffb690d4fe1935eacab53ac6cd3c28ad36d606e136c584e1e3bcffad4f63",
+   "sha256_after": "4deeffb690d4fe1935eacab53ac6cd3c28ad36d606e136c584e1e3bcffad4f63",
+   "noise_pixels": 0,
+   "result": "IDENTICAL"
+  },
+  {
+   "scene": "ride-night",
+   "config": "w390-t100",
+   "kind": "kontrola RIDE (noc)",
+   "png": "ride-night-w390-t100.png",
+   "sha256_before": "a03741fc6914d57eeddcba89c08575a5d3f517b0e42b4629ee40df6bd62bbf3e",
+   "sha256_after": "a03741fc6914d57eeddcba89c08575a5d3f517b0e42b4629ee40df6bd62bbf3e",
+   "noise_pixels": 0,
+   "result": "IDENTICAL"
+  },
+  {
+   "scene": "ride-night",
+   "config": "w390-t200",
+   "kind": "kontrola RIDE (noc)",
+   "png": "ride-night-w390-t200.png",
+   "sha256_before": "bba4af8e88aa63de8130408d3f818ccc7e7ed8a724ea3f04d447c6be4a42c7ab",
+   "sha256_after": "bba4af8e88aa63de8130408d3f818ccc7e7ed8a724ea3f04d447c6be4a42c7ab",
+   "noise_pixels": 0,
+   "result": "IDENTICAL"
+  },
+  {
+   "scene": "ride-prep-day",
+   "config": "w1280-t100",
+   "kind": "kontrola RIDE (dzień)",
+   "png": "ride-prep-day-w1280-t100.png",
+   "sha256_before": "467d468fb9cabffd094a2f10513afefd761b14b8be299a3e361887a124a66cf5",
+   "sha256_after": "467d468fb9cabffd094a2f10513afefd761b14b8be299a3e361887a124a66cf5",
+   "noise_pixels": 0,
+   "result": "IDENTICAL"
+  },
+  {
+   "scene": "ride-prep-day",
+   "config": "w320-t100",
+   "kind": "kontrola RIDE (dzień)",
+   "png": "ride-prep-day-w320-t100.png",
+   "sha256_before": "45e878ce7a23d61cd0cbc99de6d37909feab371aecf68c2d82fec5afc75d2df2",
+   "sha256_after": "45e878ce7a23d61cd0cbc99de6d37909feab371aecf68c2d82fec5afc75d2df2",
+   "noise_pixels": 0,
+   "result": "IDENTICAL"
+  },
+  {
+   "scene": "ride-prep-day",
+   "config": "w390-t100",
+   "kind": "kontrola RIDE (dzień)",
+   "png": "ride-prep-day-w390-t100.png",
+   "sha256_before": "50d7a3d3c8989cf899fac0191ae6d1e45b5d9113f71ab643f3472f093c4cbb4b",
+   "sha256_after": "50d7a3d3c8989cf899fac0191ae6d1e45b5d9113f71ab643f3472f093c4cbb4b",
+   "noise_pixels": 0,
+   "result": "IDENTICAL"
+  },
+  {
+   "scene": "ride-prep-day",
+   "config": "w390-t200",
+   "kind": "kontrola RIDE (dzień)",
+   "png": "ride-prep-day-w390-t200.png",
+   "sha256_before": "5932d52f114e63807d696287a0dc21c516739e5229a7d8e770d50c269e479683",
+   "sha256_after": "5932d52f114e63807d696287a0dc21c516739e5229a7d8e770d50c269e479683",
+   "noise_pixels": 0,
+   "result": "IDENTICAL"
+  },
+  {
+   "scene": "ride-start-unknown",
+   "config": "w1280-t100",
+   "kind": "kontrola RIDE (stan błędu, bez zmian)",
+   "png": "ride-start-unknown-w1280-t100.png",
+   "sha256_before": "d01fbbd13189fb3916f583e3e75103e73f82f6ea1393ab582cfa81efc689ca7e",
+   "sha256_after": "d01fbbd13189fb3916f583e3e75103e73f82f6ea1393ab582cfa81efc689ca7e",
+   "noise_pixels": 0,
+   "result": "IDENTICAL"
+  },
+  {
+   "scene": "ride-start-unknown",
+   "config": "w320-t100",
+   "kind": "kontrola RIDE (stan błędu, bez zmian)",
+   "png": "ride-start-unknown-w320-t100.png",
+   "sha256_before": "f1e1f2514985f5f4e72af4eda66dc5699007d80c6d3e83fe9a7e1ffb7dee2239",
+   "sha256_after": "f1e1f2514985f5f4e72af4eda66dc5699007d80c6d3e83fe9a7e1ffb7dee2239",
+   "noise_pixels": 0,
+   "result": "IDENTICAL"
+  },
+  {
+   "scene": "ride-start-unknown",
+   "config": "w390-t100",
+   "kind": "kontrola RIDE (stan błędu, bez zmian)",
+   "png": "ride-start-unknown-w390-t100.png",
+   "sha256_before": "6176e08ba87620a149a264ab72714d52f44ad360d627d469ad970a57fc4ced56",
+   "sha256_after": "6176e08ba87620a149a264ab72714d52f44ad360d627d469ad970a57fc4ced56",
+   "noise_pixels": 0,
+   "result": "IDENTICAL"
+  },
+  {
+   "scene": "ride-start-unknown",
+   "config": "w390-t200",
+   "kind": "kontrola RIDE (stan błędu, bez zmian)",
+   "png": "ride-start-unknown-w390-t200.png",
+   "sha256_before": "5d8b152424ad2b0c27b73d1a6637b4c0656a1520993a3cf550992634a386a97f",
+   "sha256_after": "5d8b152424ad2b0c27b73d1a6637b4c0656a1520993a3cf550992634a386a97f",
+   "noise_pixels": 0,
+   "result": "IDENTICAL"
+  }
+ ]
+}

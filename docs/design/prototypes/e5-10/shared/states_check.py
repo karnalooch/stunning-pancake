@@ -53,6 +53,7 @@ ARIA = """() => { const q = s => [...document.querySelectorAll(s)]
   return {alerts: q('[role=alert]').map(e => e.innerText.trim()), statuses: q('[role=status]').map(e => e.innerText.trim()),
     busyFieldsets: q('fieldset[aria-busy=true]').length, busyDisabled: q('fieldset[aria-busy=true]:disabled').length,
     busyOnLive: live.filter(e => e.closest('[aria-busy=true]')).length, panelBusy: q('main[aria-busy=true],#dashboard[aria-busy=true]').length,
+    retry: q('[data-retry]').length, errState: q('[data-state=error]').length,
     night: !!document.querySelector('.ride-shell[data-night=true]'), ride: !!document.querySelector('.ride-shell, .ride-review')} }"""
 
 
@@ -102,7 +103,9 @@ def main():
                         if not any(r["statuses"]): fail(name, "pending form has no status text")
                     elif kind == "pending-conditions":
                         if not any(r["statuses"]): fail(name, "pending conditions has no status text")
-                    elif kind == "settled" and r["busyFieldsets"]: fail(name, "aria-busy left on after the result")
+                    elif kind == "settled":
+                        if r["busyFieldsets"]: fail(name, "aria-busy left on after the result")
+                        if r["retry"] != 1 or r["errState"] != 1: fail(name, "error state needs one framed message with one \"Spróbuj ponownie\" button (DS06-P04 A)")
                     elif kind == "denied" and not any(r["alerts"]): fail(name, "denial is not role=alert with text")
                     elif kind == "ride-night" and not r["night"]: fail(name, "night mode not active")
                 ctx.close()

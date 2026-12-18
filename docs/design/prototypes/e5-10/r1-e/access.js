@@ -75,6 +75,12 @@ function mountAccess(panel) {
       }
     }
     panel.onclick = event => {
+      if (event.target.closest('[data-retry]')) {
+        status.textContent = ''
+        delete status.dataset.state
+        panel.querySelector('#c-password').focus()
+        return
+      }
       const button = event.target.closest('button[data-access]')
       if (!button) return
       const next = button.dataset.access
@@ -132,6 +138,8 @@ function mountAccess(panel) {
           fieldset.removeAttribute('aria-busy')
           delete status.dataset.state
           status.textContent = failure
+          status.dataset.state = 'error'
+          status.insertAdjacentHTML('beforeend', '<button type="button" class="secondary" data-retry>Spróbuj ponownie</button>')
           field('password').value = ''
         } else {
           render('verified')

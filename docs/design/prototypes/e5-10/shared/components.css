@@ -88,6 +88,9 @@
 .av-reason{font-size:var(--av-fs-p94rem);color:var(--av-ink)}
 /* loading indicator (DS06-P03 B): ring before the status text; the text carries the meaning, the ring is decoration. Motion in states.css (static under reduce). */
 [data-state=loading]::before{content:'';display:inline-block;box-sizing:border-box;width:1em;height:1em;margin-right:var(--av-space-p5rem);vertical-align:-.15em;border:2px solid var(--av-label);border-top-color:transparent;border-radius:50%}
+/* error message (DS06-P04 A): colour + text + frame; the retry button sits inside the message */
+[data-state=error]{border:1px solid var(--av-error);border-left-width:3px}
+[data-state=error] button{margin:var(--av-space-p6rem) 0 0}
 
 /* ============ profile ops (data-av="ops" on the program bridge, "ops host" on OPERATIONS): BUTTON, SELECT, CARD, NOTICE, CHIP ============ */
 :where([data-av~=ops]) button{color:var(--av-graphite-262018);background:var(--av-ivory-fff9ee);border:1px solid var(--av-brown-92714d);min-height:48px;font:bold var(--av-fs-p96rem)/var(--av-lh-1p15) var(--av-font-ui);border-radius:var(--av-btn-radius-compact);padding:var(--av-space-p62rem) var(--av-space-1rem);cursor:pointer;max-width:100%;overflow-wrap:anywhere}
