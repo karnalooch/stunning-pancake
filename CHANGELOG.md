@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## v0.3.10-dev (2026-12-18) — Driving APK hardening
+
+### Mobile platform
+- `mobile/app.config.js`: release guard rejects ambiguous/normalized-local hosts (`127.2`, `%31%32%37.0.0.2`, IP notations); added endpoint role probes in `apiClient.ts` / `gpsTelemetryUrl.ts` for the Driving APK build check.
+- Moved the numeric app/runtime boundary to `0.3.10` because `mobile/app.config.js` changed (runtime boundary guard).
+
 ## v0.3.9-dev (2026-12-18) — Expo SDK 55 patch alignment
 
 ### Mobile platform

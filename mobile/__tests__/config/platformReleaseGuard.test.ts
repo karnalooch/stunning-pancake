@@ -99,6 +99,31 @@ describe('release-grade public env guard', () => {
     expect(() => config({ config: {} })).toThrow(/HTTPS non-local EXPO_PUBLIC_API_URL/);
   });
 
+  test.each([
+    'https://127.2',
+    'https://%31%32%37.0.0.2',
+    'https://127.0.0.1',
+    'https://2130706433',
+    'https://0x7f.1',
+    'https://[::1]',
+    'https://10.0.0.5:8443',
+    'https://printer.local',
+    'https://app.localhost',
+  ])('production rejects ambiguous or local endpoint %s in either variable', (endpoint) => {
+    process.env.EAS_BUILD_PROFILE = 'production';
+    for (const [api, telemetry, key] of [
+      [endpoint, 'https://telemetry.example.test', 'EXPO_PUBLIC_API_URL'],
+      ['https://api.example.test', endpoint, 'EXPO_PUBLIC_TELEMETRY_URL'],
+    ]) {
+      process.env.EXPO_PUBLIC_API_URL = api;
+      process.env.EXPO_PUBLIC_TELEMETRY_URL = telemetry;
+      const config = loadConfig();
+      expect(() => config({ config: {} })).toThrow(
+        new RegExp(`HTTPS non-local ${key}`),
+      );
+    }
+  });
+
   test('production accepts clean runtime endpoints', () => {
     process.env.EAS_BUILD_PROFILE = 'production';
     process.env.EXPO_PUBLIC_API_URL = 'https://api.example.test';
