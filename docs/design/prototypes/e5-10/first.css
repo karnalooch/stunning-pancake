@@ -27,7 +27,6 @@
 #intro label{min-height:48px;display:flex;align-items:center;gap:var(--av-space-8px);cursor:pointer}
 #intro .preferences{display:flex;flex-direction:column;align-items:center;width:100%}
 #intro .barDemo{width:95%;margin:1cqh auto}
-#intro button:focus-visible{outline:3px solid var(--av-focus);outline-offset:2px}
 #stage{padding:var(--av-space-10px) var(--av-space-12px);border-left:3px solid var(--av-brown-b2773e);background:var(--av-sand-f8eedf)}
 summary{font-weight:bold;cursor:pointer;padding:var(--av-space-12px) 0}
 @media(prefers-reduced-motion:no-preference){.screen{animation:appear var(--av-motion-base) var(--av-motion-ease)}@keyframes appear{from{opacity:.55}to{opacity:1}}}

@@ -13,7 +13,8 @@
 :where([data-av=app]) .ride-shell[data-night="true"] .primary:after,:where([data-av=app]) .ride-shell[data-night="true"] .secondary:after{background-image:image-set(url(../assets/icons/night/ui-arrow-right.png) 1x,url(../assets/icons/night/ui-arrow-right@2x.png) 2x,url(../assets/icons/night/ui-arrow-right@3x.png) 3x)}
 :where([data-av=app]) .links button{font:normal var(--av-fs-p94rem) var(--av-font-ui);text-decoration:underline;text-underline-offset:3px}
 :where([data-av=app]) button:active{filter:brightness(.91)}
-:where([data-av=app]) button:focus-visible{outline:3px solid var(--av-focus);outline-offset:2px}
+/* FOCUS (DS03-D12, DS08-P01 A): ONE ring for every focusable control, in every screen: 3 px solid --av-focus, 2 px gap. An outline takes no layout space, so focusing never moves content. Contrast with the surface around it is >= 3:1 (day --av-focus; night RIDE --av-night-focus, rule below). Programmatic-only targets (tabindex=-1: headings, boundaries) are excluded and keep outline:none. Per-component copies were merged here. */
+:where(a[href],button,input,select,textarea,summary,[role=button],[tabindex]:not([tabindex="-1"])):focus-visible{outline:3px solid var(--av-focus);outline-offset:2px}
 /* tile button (list on R1 welcome screens): DS03-D08 tile = interactive element, same face, edge and shadow as .tile */
 :where([data-av=app]) .list button{overflow:hidden;text-align:left;background:var(--av-card-face);border:var(--av-tile-border);border-radius:var(--av-tile-radius);box-shadow:var(--av-tile-shadow);min-height:clamp(72px,12.5svh,116px);padding:var(--av-space-10px) 43% var(--av-space-10px) 4%;font-size:var(--av-fs-1p08rem)}
 :where([data-av=app]) [data-id=back]:after,:where([data-av=app]) .activity-page button:is([data-action=history],[data-action=choose],[data-action=home]).secondary:after{left:calc(7% - 7.5px);right:auto;background-image:image-set(url(../assets/icons/day/ui-arrow-left.png) 1x,url(../assets/icons/day/ui-arrow-left@2x.png) 2x,url(../assets/icons/day/ui-arrow-left@3x.png) 3x)}
@@ -60,7 +61,6 @@
 .av-field--input{padding:var(--av-field-pad-input)}
 .av-field--select{padding:var(--av-field-pad-select)}
 .av-field--select-compact{padding:var(--av-field-pad-select-compact)}
-.av-field--input:focus-visible{outline:3px solid var(--av-focus);outline-offset:2px}
 .av-field[aria-invalid=true]{border-color:var(--av-error);box-shadow:var(--av-field-invalid-ring)}
 .field-error{letter-spacing:normal;text-transform:none}
 .field-error:not(:empty){display:block;color:var(--av-error);margin-top:var(--av-space-p35rem)}
@@ -76,7 +76,6 @@
 .av-disclosure{border:1px solid var(--av-field-border);padding:0 var(--av-space-p85rem) var(--av-space-p75rem);border-radius:var(--av-radius-field);background:var(--av-field)}
 .av-disclosure:not([open]){padding-bottom:0}
 .av-disclosure summary{display:list-item;min-height:48px;padding:var(--av-space-p8rem) 0;cursor:pointer;font-weight:bold}
-.av-disclosure summary:focus-visible{outline:3px solid var(--av-focus);outline-offset:2px}
 
 /* ============ NOTICE (status bar) ============ */
 .registration-status{border-left:3px solid var(--av-label);padding:var(--av-space-p5rem) var(--av-space-p75rem);background:var(--av-bg-top)}
@@ -95,7 +94,6 @@
 /* ============ profile ops (data-av="ops" on the program bridge, "ops host" on OPERATIONS): BUTTON, SELECT, CARD, NOTICE, CHIP ============ */
 :where([data-av~=ops]) button{color:var(--av-graphite-262018);background:var(--av-ivory-fff9ee);border:1px solid var(--av-brown-92714d);min-height:48px;font:bold var(--av-fs-p96rem)/var(--av-lh-1p15) var(--av-font-ui);border-radius:var(--av-btn-radius-compact);padding:var(--av-space-p62rem) var(--av-space-1rem);cursor:pointer;max-width:100%;overflow-wrap:anywhere}
 :where([data-av~=ops]) button.primary{background:var(--av-ops-btn-primary-face);border-color:var(--av-brown-9c7248);box-shadow:var(--av-ops-btn-primary-shadow)}
-:where([data-av~=ops]) button:focus-visible,:where([data-av~=ops]) select:focus-visible{outline:3px solid var(--av-focus);outline-offset:2px}
 @media(max-width:520px){:where([data-av~=ops]) .switcher button{padding:var(--av-space-p4rem);font-size:var(--av-fs-p81rem)}}
 :where([data-av~=ops]) select{max-width:100%;width:100%;min-height:48px;color:inherit;background:var(--av-edge-light);border:1px solid var(--av-brown-806648);border-radius:var(--av-radius-p65rem);font:inherit;padding:var(--av-space-p45rem)}
 :where([data-av~=ops]) .card{margin-top:var(--av-space-1p35rem);max-width:58rem;padding:clamp(var(--av-space-p85rem),2.5vw,var(--av-space-1p5rem));border:1px solid var(--av-line-ops);border-radius:var(--av-radius-1p125rem);background:var(--av-ivory-fffcf6);box-shadow:var(--av-ops-card-shadow)}

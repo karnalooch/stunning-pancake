@@ -64,7 +64,7 @@ for(const scale of [100,200])for(const [i,p] of pages.entries()){
  if(name==='Mapa'){
  const probe=async()=>{await b.focus();return b.evaluate(e=>[e.matches(':focus-visible'),...['outlineColor','outlineStyle','outlineWidth','outlineOffset'].map(k=>getComputedStyle(e)[k])])}
  const before=await probe()
- record({i,scale,mapFocus:before});assert.deepEqual(before,[true,'rgb(23, 76, 115)','solid','3px','-3px'])
+ record({i,scale,mapFocus:before});assert.deepEqual(before,[true,'rgb(7, 62, 97)','solid','3px','2px'])
  assert.equal(focus[1],'Mapa')
  assert.equal(next[1],['Wróć do Dzisiaj','Wróć do klasyfikacji','Wróć do celu'][i])
  if(++maps===2){

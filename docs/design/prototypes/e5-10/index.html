@@ -9,7 +9,9 @@ main{display:flex;align-items:flex-start;justify-content:center;gap:var(--av-spa
 #bodyArea{touch-action:pan-y pinch-zoom}.sheet{inset:0;background:linear-gradient(var(--av-ivory-fffaf4),var(--av-sand-f8eee0));display:grid;place-content:center;text-align:center;padding:var(--av-space-20px)}
 .sheet b{font-size:var(--av-fs-30px);letter-spacing:var(--av-ls-n1px)}.sheet small{font-weight:bold;color:var(--av-brown-85521b);letter-spacing:var(--av-ls-2px)}.sheet p{max-width:245px}
 img{position:absolute;left:0;pointer-events:none}button{border:none;background:none;cursor:pointer;padding:0;border-radius:var(--av-radius-14px)}
-button:focus-visible,button:active{outline:3px solid var(--av-blue-073e61);outline-offset:-3px;box-shadow:inset 0 0 0 5px var(--av-ivory-fffaf3)}button:active{background:var(--av-shade-5a390f20)}
+nav button:focus-visible,button:active{outline:3px solid var(--av-blue-073e61);outline-offset:-3px;box-shadow:inset 0 0 0 5px var(--av-ivory-fffaf3)}button:active{background:var(--av-shade-5a390f20)}
+/* DS08-P01: controls outside the phone mock take the common ring (3 px solid --av-focus, 2 px gap; same as shared/components.css FOCUS). Nav buttons of the mock (nav, overflow:hidden) keep the inset ring: same colour and 3 px, light 2 px gap inside, because an outer ring would be clipped. */
+button:focus-visible,select:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid var(--av-focus);outline-offset:2px}
 aside{padding:var(--av-space-24px);background:var(--av-ivory-fffcf6);border:1px solid var(--av-sand-d5c6b0);border-radius:var(--av-radius-22px);width:min(100%,350px)}
 h1{font-size:var(--av-fs-28px);line-height:var(--av-lh-1p15);letter-spacing:var(--av-ls-n1px);margin:var(--av-space-12px) 0 var(--av-space-18px)}header{font-weight:bold;color:var(--av-brown-895019);letter-spacing:var(--av-ls-1px);font-size:var(--av-fs-13px)}
 select{font:bold var(--av-fs-16px) var(--av-font-ui-short);background:var(--av-sand-f6eadb);border:1px solid var(--av-ochre-bca890);border-radius:var(--av-radius-12px);min-height:48px;padding:var(--av-space-8px);width:100%;margin:var(--av-space-5px) 0 var(--av-space-14px)}
