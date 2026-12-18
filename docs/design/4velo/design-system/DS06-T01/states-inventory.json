@@ -1,0 +1,753 @@
+{
+ "scope": "docs/design/prototypes: e5-10, e5-operations, e5-program-bridge (CSS, JS, HTML; bez testów, podglądów i zasobów)",
+ "static": {
+  "counts": {
+   "role-status": {
+    "e5-10/activity-flow/activity.js": 4,
+    "e5-10/activity-flow/ride.js": 3,
+    "e5-10/index.html": 1,
+    "e5-10/r1-b/registration.js": 2,
+    "e5-10/r1-c/access.js": 2,
+    "e5-10/r1-d/access.js": 2,
+    "e5-10/r1-d/conditions.js": 3,
+    "e5-10/r1-e/access.js": 2,
+    "e5-10/r1-e/conditions.js": 4,
+    "e5-10/r1-f/access.js": 2,
+    "e5-10/r1-f/conditions.js": 4,
+    "e5-10/r1-f/registration.js": 2,
+    "e5-10/ride-flow/ride.js": 3,
+    "e5-operations/ops.js": 1,
+    "e5-program-bridge/bridge.js": 3
+   },
+   "reduced-motion": {
+    "e5-10/demo.js": 1,
+    "e5-10/first.css": 1
+   },
+   "vibrate": {
+    "e5-10/demo.js": 4,
+    "e5-10/first.js": 1
+   },
+   "disabled-js": {
+    "e5-10/demo.js": 1,
+    "e5-10/first.js": 2,
+    "e5-10/r1-b/registration.js": 2,
+    "e5-10/r1-c/access.js": 2,
+    "e5-10/r1-d/access.js": 2,
+    "e5-10/r1-d/conditions.js": 5,
+    "e5-10/r1-e/access.js": 2,
+    "e5-10/r1-e/conditions.js": 5,
+    "e5-10/r1-f/access.js": 2,
+    "e5-10/r1-f/conditions.js": 5,
+    "e5-10/r1-f/registration.js": 2,
+    "e5-10/shared/tokens.css": 1,
+    "e5-program-bridge/bridge.js": 2
+   },
+   "keyframes": {
+    "e5-10/first.css": 1
+   },
+   "animation": {
+    "e5-10/first.css": 1
+   },
+   "aria-live": {
+    "e5-10/index.html": 1
+   },
+   "disabled-css": {
+    "e5-10/shared/components.css": 3
+   }
+  },
+  "hits": [
+   {
+    "kind": "role-status",
+    "file": "e5-10/activity-flow/activity.js",
+    "line": 53,
+    "context": "w]}</h1>${body}<div role=\"status\" tabindex=\"-1\"${notice?' class=\"notice\"':''}>${no"
+   },
+   {
+    "kind": "role-status",
+    "file": "e5-10/activity-flow/activity.js",
+    "line": 54,
+    "context": "rySelector(notice?'[role=status]':'h1').focus({preventScroll:true}) }"
+   },
+   {
+    "kind": "role-status",
+    "file": "e5-10/activity-flow/activity.js",
+    "line": 63,
+    "context": "nel.querySelector('[role=status]')"
+   },
+   {
+    "kind": "role-status",
+    "file": "e5-10/activity-flow/activity.js",
+    "line": 70,
+    "context": "nel.querySelector('[role=status]')"
+   },
+   {
+    "kind": "role-status",
+    "file": "e5-10/activity-flow/ride.js",
+    "line": 58,
+    "context": "lass=\"ride-confirm\" role=\"status\">Zakończyć tę sesję? Po potwierdzeniu przejdziesz"
+   },
+   {
+    "kind": "role-status",
+    "file": "e5-10/activity-flow/ride.js",
+    "line": 66,
+    "context": "class=\"ride-status\" role=\"status\">Nie udało się potwierdzić rozpoczęcia. Nie uruch"
+   },
+   {
+    "kind": "role-status",
+    "file": "e5-10/activity-flow/ride.js",
+    "line": 68,
+    "context": "class=\"ride-status\" role=\"status\">'+notice+'</p>'"
+   },
+   {
+    "kind": "reduced-motion",
+    "file": "e5-10/demo.js",
+    "line": 1,
+    "context": "reduce=matchMedia('(prefers-reduced-motion: reduce)')"
+   },
+   {
+    "kind": "vibrate",
+    "file": "e5-10/demo.js",
+    "line": 103,
+    "context": "nt=typeof navigator.vibrate!=='function'?'Brak obsługi wibracji w tej przeglą"
+   },
+   {
+    "kind": "vibrate",
+    "file": "e5-10/demo.js",
+    "line": 107,
+    "context": "if(typeof navigator.vibrate!=='function'){describe();return}"
+   },
+   {
+    "kind": "vibrate",
+    "file": "e5-10/demo.js",
+    "line": 111,
+    "context": "try{sent=navigator.vibrate(ms)}catch{}"
+   },
+   {
+    "kind": "vibrate",
+    "file": "e5-10/demo.js",
+    "line": 114,
+    "context": "ecked)try{navigator.vibrate?.(0)}catch{}describe()}"
+   },
+   {
+    "kind": "disabled-js",
+    "file": "e5-10/demo.js",
+    "line": 119,
+    "context": "xl.disabled=hand==='both'"
+   },
+   {
+    "kind": "keyframes",
+    "file": "e5-10/first.css",
+    "line": 33,
+    "context": "ppear .24s ease-out}@keyframes appear{from{opacity:.55}to{opacity:1}}}"
+   },
+   {
+    "kind": "animation",
+    "file": "e5-10/first.css",
+    "line": 33,
+    "context": "preference){.screen{animation:appear .24s ease-out}@keyframes appear{from{opacit"
+   },
+   {
+    "kind": "reduced-motion",
+    "file": "e5-10/first.css",
+    "line": 33,
+    "context": "@media(prefers-reduced-motion:no-preference){.screen{animation:appear .24s ease"
+   },
+   {
+    "kind": "vibrate",
+    "file": "e5-10/first.js",
+    "line": 38,
+    "context": "'+(typeof navigator.vibrate==='function'?'Krótki impuls przy zmianie zakładki"
+   },
+   {
+    "kind": "disabled-js",
+    "file": "e5-10/first.js",
+    "line": 91,
+    "context": "$('#trace').disabled=!home"
+   },
+   {
+    "kind": "disabled-js",
+    "file": "e5-10/first.js",
+    "line": 92,
+    "context": "$('#pauseDemo').disabled=step==='pause'"
+   },
+   {
+    "kind": "aria-live",
+    "file": "e5-10/index.html",
+    "line": 59,
+    "context": "<output aria-live=\"polite\" id=\"now\"></output>"
+   },
+   {
+    "kind": "role-status",
+    "file": "e5-10/index.html",
+    "line": 66,
+    "context": "ton><div id=\"pulse\" role=\"status\"></div></fieldset>"
+   },
+   {
+    "kind": "role-status",
+    "file": "e5-10/r1-b/registration.js",
+    "line": 59,
+    "context": "egistration-status\" role=\"status\" aria-atomic=\"true\" tabindex=\"-1\"></p>"
+   },
+   {
+    "kind": "role-status",
+    "file": "e5-10/r1-b/registration.js",
+    "line": 64,
+    "context": "nel.querySelector('[role=status]')"
+   },
+   {
+    "kind": "disabled-js",
+    "file": "e5-10/r1-b/registration.js",
+    "line": 93,
+    "context": "fieldset.disabled = true"
+   },
+   {
+    "kind": "disabled-js",
+    "file": "e5-10/r1-b/registration.js",
+    "line": 104,
+    "context": "fieldset.disabled = false"
+   },
+   {
+    "kind": "role-status",
+    "file": "e5-10/r1-c/access.js",
+    "line": 60,
+    "context": "egistration-status\" role=\"status\" aria-atomic=\"true\" tabindex=\"-1\"></p>"
+   },
+   {
+    "kind": "role-status",
+    "file": "e5-10/r1-c/access.js",
+    "line": 62,
+    "context": "nel.querySelector('[role=status]')"
+   },
+   {
+    "kind": "disabled-js",
+    "file": "e5-10/r1-c/access.js",
+    "line": 113,
+    "context": "fieldset.disabled = true"
+   },
+   {
+    "kind": "disabled-js",
+    "file": "e5-10/r1-c/access.js",
+    "line": 129,
+    "context": "fieldset.disabled = false"
+   },
+   {
+    "kind": "role-status",
+    "file": "e5-10/r1-d/access.js",
+    "line": 60,
+    "context": "egistration-status\" role=\"status\" aria-atomic=\"true\" tabindex=\"-1\"></p>"
+   },
+   {
+    "kind": "role-status",
+    "file": "e5-10/r1-d/access.js",
+    "line": 62,
+    "context": "nel.querySelector('[role=status]')"
+   },
+   {
+    "kind": "disabled-js",
+    "file": "e5-10/r1-d/access.js",
+    "line": 113,
+    "context": "fieldset.disabled = true"
+   },
+   {
+    "kind": "disabled-js",
+    "file": "e5-10/r1-d/access.js",
+    "line": 129,
+    "context": "fieldset.disabled = false"
+   },
+   {
+    "kind": "disabled-js",
+    "file": "e5-10/r1-d/conditions.js",
+    "line": 13,
+    "context": "style='secondary', disabled=false) =>"
+   },
+   {
+    "kind": "disabled-js",
+    "file": "e5-10/r1-d/conditions.js",
+    "line": 14,
+    "context": "${id}\"${disabled ? ' disabled' : ''}>${name}</button>`"
+   },
+   {
+    "kind": "role-status",
+    "file": "e5-10/r1-d/conditions.js",
+    "line": 46,
+    "context": "egistration-status\" role=\"status\" aria-atomic=\"true\" tabindex=\"-1\">${view === 'req"
+   },
+   {
+    "kind": "role-status",
+    "file": "e5-10/r1-d/conditions.js",
+    "line": 51,
+    "context": "=== 'required' ? '[role=status]' : 'h1'"
+   },
+   {
+    "kind": "disabled-js",
+    "file": "e5-10/r1-d/conditions.js",
+    "line": 56,
+    "context": "hange',()=> { submit.disabled = !box.checked || pending })"
+   },
+   {
+    "kind": "disabled-js",
+    "file": "e5-10/r1-d/conditions.js",
+    "line": 66,
+    "context": "box.disabled = true"
+   },
+   {
+    "kind": "disabled-js",
+    "file": "e5-10/r1-d/conditions.js",
+    "line": 67,
+    "context": "n]').forEach(b=> { b.disabled = true })"
+   },
+   {
+    "kind": "role-status",
+    "file": "e5-10/r1-d/conditions.js",
+    "line": 68,
+    "context": "nel.querySelector('[role=status]')"
+   },
+   {
+    "kind": "role-status",
+    "file": "e5-10/r1-e/access.js",
+    "line": 60,
+    "context": "egistration-status\" role=\"status\" aria-atomic=\"true\" tabindex=\"-1\"></p>"
+   },
+   {
+    "kind": "role-status",
+    "file": "e5-10/r1-e/access.js",
+    "line": 62,
+    "context": "nel.querySelector('[role=status]')"
+   },
+   {
+    "kind": "disabled-js",
+    "file": "e5-10/r1-e/access.js",
+    "line": 113,
+    "context": "fieldset.disabled = true"
+   },
+   {
+    "kind": "disabled-js",
+    "file": "e5-10/r1-e/access.js",
+    "line": 129,
+    "context": "fieldset.disabled = false"
+   },
+   {
+    "kind": "disabled-js",
+    "file": "e5-10/r1-e/conditions.js",
+    "line": 14,
+    "context": "style='secondary', disabled=false) =>"
+   },
+   {
+    "kind": "disabled-js",
+    "file": "e5-10/r1-e/conditions.js",
+    "line": 15,
+    "context": "${id}\"${disabled ? ' disabled' : ''}>${name}</button>`"
+   },
+   {
+    "kind": "role-status",
+    "file": "e5-10/r1-e/conditions.js",
+    "line": 49,
+    "context": "egistration-status\" role=\"status\" aria-atomic=\"true\" tabindex=\"-1\">${['required','"
+   },
+   {
+    "kind": "role-status",
+    "file": "e5-10/r1-e/conditions.js",
+    "line": 54,
+    "context": ".includes(view) ? '[role=status]' : 'h1'"
+   },
+   {
+    "kind": "disabled-js",
+    "file": "e5-10/r1-e/conditions.js",
+    "line": 59,
+    "context": "hange',()=> { submit.disabled = !box.checked || pending })"
+   },
+   {
+    "kind": "role-status",
+    "file": "e5-10/r1-e/conditions.js",
+    "line": 68,
+    "context": "nel.querySelector('[role=status]')"
+   },
+   {
+    "kind": "disabled-js",
+    "file": "e5-10/r1-e/conditions.js",
+    "line": 75,
+    "context": "box.disabled = true"
+   },
+   {
+    "kind": "disabled-js",
+    "file": "e5-10/r1-e/conditions.js",
+    "line": 76,
+    "context": "n]').forEach(b=> { b.disabled = true })"
+   },
+   {
+    "kind": "role-status",
+    "file": "e5-10/r1-e/conditions.js",
+    "line": 77,
+    "context": "nel.querySelector('[role=status]')"
+   },
+   {
+    "kind": "role-status",
+    "file": "e5-10/r1-f/access.js",
+    "line": 60,
+    "context": "egistration-status\" role=\"status\" aria-atomic=\"true\" tabindex=\"-1\"></p>"
+   },
+   {
+    "kind": "role-status",
+    "file": "e5-10/r1-f/access.js",
+    "line": 62,
+    "context": "nel.querySelector('[role=status]')"
+   },
+   {
+    "kind": "disabled-js",
+    "file": "e5-10/r1-f/access.js",
+    "line": 118,
+    "context": "fieldset.disabled = true"
+   },
+   {
+    "kind": "disabled-js",
+    "file": "e5-10/r1-f/access.js",
+    "line": 134,
+    "context": "fieldset.disabled = false"
+   },
+   {
+    "kind": "disabled-js",
+    "file": "e5-10/r1-f/conditions.js",
+    "line": 14,
+    "context": "style='secondary', disabled=false) =>"
+   },
+   {
+    "kind": "disabled-js",
+    "file": "e5-10/r1-f/conditions.js",
+    "line": 15,
+    "context": "${id}\"${disabled ? ' disabled' : ''}>${name}</button>`"
+   },
+   {
+    "kind": "role-status",
+    "file": "e5-10/r1-f/conditions.js",
+    "line": 49,
+    "context": "egistration-status\" role=\"status\" aria-atomic=\"true\" tabindex=\"-1\">${['required','"
+   },
+   {
+    "kind": "role-status",
+    "file": "e5-10/r1-f/conditions.js",
+    "line": 54,
+    "context": ".includes(view) ? '[role=status]' : 'h1'"
+   },
+   {
+    "kind": "disabled-js",
+    "file": "e5-10/r1-f/conditions.js",
+    "line": 59,
+    "context": "hange',()=> { submit.disabled = !box.checked || pending })"
+   },
+   {
+    "kind": "role-status",
+    "file": "e5-10/r1-f/conditions.js",
+    "line": 68,
+    "context": "nel.querySelector('[role=status]')"
+   },
+   {
+    "kind": "disabled-js",
+    "file": "e5-10/r1-f/conditions.js",
+    "line": 75,
+    "context": "box.disabled = true"
+   },
+   {
+    "kind": "disabled-js",
+    "file": "e5-10/r1-f/conditions.js",
+    "line": 76,
+    "context": "n]').forEach(b=> { b.disabled = true })"
+   },
+   {
+    "kind": "role-status",
+    "file": "e5-10/r1-f/conditions.js",
+    "line": 77,
+    "context": "nel.querySelector('[role=status]')"
+   },
+   {
+    "kind": "role-status",
+    "file": "e5-10/r1-f/registration.js",
+    "line": 59,
+    "context": "egistration-status\" role=\"status\" aria-atomic=\"true\" tabindex=\"-1\"></p>"
+   },
+   {
+    "kind": "role-status",
+    "file": "e5-10/r1-f/registration.js",
+    "line": 64,
+    "context": "nel.querySelector('[role=status]')"
+   },
+   {
+    "kind": "disabled-js",
+    "file": "e5-10/r1-f/registration.js",
+    "line": 93,
+    "context": "fieldset.disabled = true"
+   },
+   {
+    "kind": "disabled-js",
+    "file": "e5-10/r1-f/registration.js",
+    "line": 104,
+    "context": "fieldset.disabled = false"
+   },
+   {
+    "kind": "role-status",
+    "file": "e5-10/ride-flow/ride.js",
+    "line": 58,
+    "context": "lass=\"ride-confirm\" role=\"status\">Zakończyć tę sesję? Po potwierdzeniu przejdziesz"
+   },
+   {
+    "kind": "role-status",
+    "file": "e5-10/ride-flow/ride.js",
+    "line": 66,
+    "context": "class=\"ride-status\" role=\"status\">Nie udało się potwierdzić rozpoczęcia. Nie uruch"
+   },
+   {
+    "kind": "role-status",
+    "file": "e5-10/ride-flow/ride.js",
+    "line": 68,
+    "context": "class=\"ride-status\" role=\"status\">'+notice+'</p>'"
+   },
+   {
+    "kind": "disabled-css",
+    "file": "e5-10/shared/components.css",
+    "line": 22,
+    "context": "#registration button:disabled{cursor:default;opacity:var(--av-btn-disabled-busy"
+   },
+   {
+    "kind": "disabled-css",
+    "file": "e5-10/shared/components.css",
+    "line": 23,
+    "context": "tions-actions button:disabled{color:var(--av-disabled-ink);background:var(--av-"
+   },
+   {
+    "kind": "disabled-css",
+    "file": "e5-10/shared/components.css",
+    "line": 105,
+    "context": "ps]) .athlete button:disabled,:where([data-av~=ops]) .athlete button:disabled:a"
+   },
+   {
+    "kind": "disabled-js",
+    "file": "e5-10/shared/tokens.css",
+    "line": 355,
+    "context": "/* SEMANTIC · disabled control (R1-D pattern, DS02-P02) */"
+   },
+   {
+    "kind": "role-status",
+    "file": "e5-operations/ops.js",
+    "line": 24,
+    "context": "card='<div role=\"status\" class=\"notice\">Uprawnienie do działania nie jest"
+   },
+   {
+    "kind": "role-status",
+    "file": "e5-program-bridge/bridge.js",
+    "line": 38,
+    "context": "<div class=\"notice\" role=\"status\"><strong>${label}</strong><p>${body}</p></div>`"
+   },
+   {
+    "kind": "role-status",
+    "file": "e5-program-bridge/bridge.js",
+    "line": 75,
+    "context": "/p>'+(corrected?'<p role=\"status\">Po korekcie zaliczono 20 km zamiast 40 km. Pozos"
+   },
+   {
+    "kind": "disabled-js",
+    "file": "e5-program-bridge/bridge.js",
+    "line": 144,
+    "context": "ata-action=\"confirm\" disabled>Potwierdź udział</button>${b('details','Nie teraz'"
+   },
+   {
+    "kind": "disabled-js",
+    "file": "e5-program-bridge/bridge.js",
+    "line": 183,
+    "context": "if (confirm) confirm.disabled=!e.target.checked"
+   },
+   {
+    "kind": "role-status",
+    "file": "e5-program-bridge/bridge.js",
+    "line": 223,
+    "context": "oot.querySelector('[role=status] p')"
+   }
+  ],
+  "files_with_reduced_motion_query": [
+   "e5-10/demo.js",
+   "e5-10/first.css"
+  ],
+  "motion_declarations_outside_tokens": [
+   {
+    "kind": "keyframes",
+    "file": "e5-10/first.css",
+    "line": 33,
+    "context": "ppear .24s ease-out}@keyframes appear{from{opacity:.55}to{opacity:1}}}"
+   },
+   {
+    "kind": "animation",
+    "file": "e5-10/first.css",
+    "line": 33,
+    "context": "preference){.screen{animation:appear .24s ease-out}@keyframes appear{from{opacit"
+   }
+  ]
+ },
+ "catalog": [
+  {
+   "screen": "R1 B–F Rejestracja",
+   "state": "ładowanie",
+   "file": "e5-10/r1-f/registration.js",
+   "fragment": "Sprawdzam dane w próbie",
+   "aria_today": "role=status (aria-atomic), fieldset disabled",
+   "recovery_today": "brak (krótkie, wynik zastępuje tekst)"
+  },
+  {
+   "screen": "R1 B–F Rejestracja",
+   "state": "błąd (serwer, nazwa zajęta)",
+   "file": "e5-10/r1-f/registration.js",
+   "fragment": "Ta nazwa jest niedostępna",
+   "aria_today": "pole aria-invalid + .field-error, status role=status",
+   "recovery_today": "poprawa pola i ponowne wysłanie"
+  },
+  {
+   "screen": "R1 B–F Rejestracja",
+   "state": "błąd (niepotwierdzone konto)",
+   "file": "e5-10/r1-f/registration.js",
+   "fragment": "Nie udało się potwierdzić, czy konto zostało utworzone",
+   "aria_today": "role=status",
+   "recovery_today": "przejście do logowania / warunków"
+  },
+  {
+   "screen": "R1 C–F Dostęp (logowanie)",
+   "state": "ładowanie",
+   "file": "e5-10/r1-f/access.js",
+   "fragment": "Sprawdzam w symulacji",
+   "aria_today": "role=status, fieldset disabled",
+   "recovery_today": "brak"
+  },
+  {
+   "screen": "R1 C–F Dostęp (logowanie)",
+   "state": "błąd (odmowa, brak połączenia, profil)",
+   "file": "e5-10/r1-f/access.js",
+   "fragment": "Nie udało się potwierdzić logowania",
+   "aria_today": "role=status (nie alert)",
+   "recovery_today": "ponowne wysłanie ręcznie; brak przycisku „Spróbuj ponownie”"
+  },
+  {
+   "screen": "R1 C–F Dostęp (logowanie)",
+   "state": "błąd (sesja wygasła)",
+   "file": "e5-10/r1-f/access.js",
+   "fragment": "Sesja wygasła. Zaloguj się ponownie",
+   "aria_today": "role=status",
+   "recovery_today": "formularz logowania w miejscu"
+  },
+  {
+   "screen": "R1 C–F Dostęp (link)",
+   "state": "błąd (link nieważny)",
+   "file": "e5-10/r1-f/access.js",
+   "fragment": "Link jest nieważny lub wygasł",
+   "aria_today": "h1 z fokusem, bez role",
+   "recovery_today": "„Poproś o nowy link”"
+  },
+  {
+   "screen": "R1 D–F Warunki",
+   "state": "wyłączony (przycisk do czasu zaznaczenia)",
+   "file": "e5-10/r1-f/conditions.js",
+   "fragment": "Potwierdź warunki",
+   "aria_today": "button disabled, bez powodu w tekście",
+   "recovery_today": "zaznaczenie pola akceptacji"
+  },
+  {
+   "screen": "R1 D–F Warunki",
+   "state": "ładowanie",
+   "file": "e5-10/r1-f/conditions.js",
+   "fragment": "Sprawdzam potwierdzenie w symulacji",
+   "aria_today": "role=status, wszystkie przyciski disabled",
+   "recovery_today": "„Wróć później” w scenariuszu przerwania"
+  },
+  {
+   "screen": "R1 D–F Warunki",
+   "state": "błąd (zapis niepotwierdzony)",
+   "file": "e5-10/r1-f/conditions.js",
+   "fragment": "Nie wiadomo jeszcze, czy akceptacja została zapisana",
+   "aria_today": "h1 z fokusem; status role=status",
+   "recovery_today": "„Sprawdź status”"
+  },
+  {
+   "screen": "RIDE / aktywności (przygotowanie)",
+   "state": "błąd (start niepotwierdzony)",
+   "file": "e5-10/ride-flow/ride.js",
+   "fragment": "Nie udało się potwierdzić rozpoczęcia",
+   "aria_today": "role=status",
+   "recovery_today": "„Sprawdź stan”; RIDE poza P0x"
+  },
+  {
+   "screen": "RIDE (jazda)",
+   "state": "brak pomiaru (GPS, tętno)",
+   "file": "e5-10/ride-flow/ride.js",
+   "fragment": "Brak sygnału GPS",
+   "aria_today": "tekst w dd/small, bez role",
+   "recovery_today": "RIDE poza P0x bez osobnej zgody; brak stanu „brak uprawnień do lokalizacji”"
+  },
+  {
+   "screen": "Aktywności",
+   "state": "pusty",
+   "file": "e5-10/activity-flow/activity.js",
+   "fragment": "Brak aktywności w tej próbce",
+   "aria_today": "kafelek .tile bez role (osobny role=status na komunikaty)",
+   "recovery_today": "„Dodaj aktywność” pod kafelkiem"
+  },
+  {
+   "screen": "Most programu",
+   "state": "pusty (brak programów)",
+   "file": "e5-program-bridge/bridge.js",
+   "fragment": "Brak dostępnych programów",
+   "aria_today": ".notice role=status (state())",
+   "recovery_today": "dziś brak akcji (ślepy zaułek wg kryterium 1)"
+  },
+  {
+   "screen": "Most programu",
+   "state": "błąd (brak potwierdzenia)",
+   "file": "e5-program-bridge/bridge.js",
+   "fragment": "Nadal brak potwierdzenia",
+   "aria_today": "role=status",
+   "recovery_today": "„Sprawdź” (ponowne sprawdzenie), niczego nie wysyła ponownie"
+  },
+  {
+   "screen": "Most programu",
+   "state": "wyłączony (przycisk do czasu zaznaczenia)",
+   "file": "e5-program-bridge/bridge.js",
+   "fragment": "confirm.disabled",
+   "aria_today": "button disabled, wygląd „kamień” z components.css",
+   "recovery_today": "zaznaczenie pola"
+  },
+  {
+   "screen": "OPERATIONS",
+   "state": "pusty (organizacja bez programów)",
+   "file": "e5-operations/ops.js",
+   "fragment": "Brak programów w tym zakresie",
+   "aria_today": "bez role (karta)",
+   "recovery_today": "dziś brak akcji (ślepy zaułek wg kryterium 1)"
+  },
+  {
+   "screen": "OPERATIONS",
+   "state": "brak uprawnień",
+   "file": "e5-operations/ops.js",
+   "fragment": "Uprawnienie do działania nie jest już potwierdzone",
+   "aria_today": "role=status",
+   "recovery_today": "dziś brak akcji (ślepy zaułek wg kryterium 1)"
+  },
+  {
+   "screen": "OPERATIONS",
+   "state": "błąd (konflikt wersji)",
+   "file": "e5-operations/ops.js",
+   "fragment": "Konflikt wersji",
+   "aria_today": "bez role",
+   "recovery_today": "„Wróć do programów”"
+  },
+  {
+   "screen": "Intro (demo)",
+   "state": "wibracja",
+   "file": "e5-10/demo.js",
+   "fragment": "navigator.vibrate",
+   "aria_today": "role=status (#pulse)",
+   "recovery_today": "tekst „Brak obsługi wibracji”; jedyne miejsce z haptyką (strona demonstracyjna)"
+  },
+  {
+   "screen": "Intro",
+   "state": "ruch (pojawianie ekranu)",
+   "file": "e5-10/first.css",
+   "fragment": "animation:appear .24s ease-out",
+   "aria_today": "—",
+   "recovery_today": "włączane tylko przy prefers-reduced-motion:no-preference"
+  }
+ ]
+}

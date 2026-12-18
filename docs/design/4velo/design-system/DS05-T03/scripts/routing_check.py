@@ -15,9 +15,12 @@ HERE = Path(__file__).resolve().parent
 WF = HERE.parents[5] / ".github" / "workflows" / "4velo-ds01.yml"
 RUN = ["docs/design/4velo/design-system/DS05-T03/scripts/baselines.py", "docs/design/4velo/design-system/DS05-T03/scripts/routing_check.py",
        "docs/design/4velo/design-system/DS05-T03/manifest.json", "docs/design/prototypes/e5-10/ride-flow/ride.css",
-       "docs/design/prototypes/e5-program-bridge/bridge.css", ".github/workflows/4velo-ds01.yml"]
+       "docs/design/prototypes/e5-program-bridge/bridge.css", ".github/workflows/4velo-ds01.yml",
+       "docs/design/4velo/design-system/DS06-T01/scripts/states_inventory.py", "docs/design/4velo/design-system/DS06-T01/states-inventory.json",
+       "docs/design/prototypes/e5-10/shared/states.css", "docs/design/prototypes/e5-10/shared/motion.css"]
 SKIP = ["docs/design/4velo/design-system/DS05-T03/README.md", "docs/design/4velo/design-system/DS-05_KARTA.md",
-        "docs/design/4velo/design-system/DS05-T02/README.md", "mobile/app/index.tsx", "backend/app/main.py", "README.md"]
+        "docs/design/4velo/design-system/DS05-T02/README.md", "docs/design/4velo/design-system/DS06-T01/README.md",
+        "docs/design/4velo/design-system/DS-06-07_KARTA.md", "docs/design/4velo/design-system/DS-06-07_DECYZJE.md", "mobile/app/index.tsx", "backend/app/main.py", "README.md"]
 
 
 def rx(glob):
