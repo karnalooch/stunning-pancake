@@ -1,0 +1,299 @@
+{
+ "decision": "DS08-P03",
+ "method": "state_shots.py (Playwright 1.62.0, Chromium, prefers-reduced-motion: reduce, zegar zatrzymany, dane syntetyczne); oba katalogi z tego samego środowiska",
+ "expected_scenes": [
+  "r1c-error-brak",
+  "r1c-error-odmowa",
+  "r1c-error-profil"
+ ],
+ "states": 12,
+ "identical": 0,
+ "changed_assigned": 12,
+ "unexpected": 0,
+ "changed_scenes": [
+  "r1c-error-brak",
+  "r1c-error-odmowa",
+  "r1c-error-profil"
+ ],
+ "files": [
+  {
+   "scene": "r1c-error-brak",
+   "config": "w1280-t100",
+   "kind": "błąd",
+   "png": "r1c-error-brak-w1280-t100.png",
+   "sha256_before": "9af0c124ee85b45ddde53a9ccf739a514b663ba9939f4e52792b5d3fe3d820b3",
+   "sha256_after": "7c8efda7bd3d62602e13289450afc781c371cbc149b9c19c07a258c7cadb633b",
+   "size_before": [
+    800,
+    1280
+   ],
+   "size_after": [
+    854,
+    1280
+   ],
+   "changed_pixels": null,
+   "bbox": [
+    0,
+    0,
+    1280,
+    854
+   ],
+   "result": "CHANGED",
+   "assigned": "DS08-P03"
+  },
+  {
+   "scene": "r1c-error-brak",
+   "config": "w320-t100",
+   "kind": "błąd",
+   "png": "r1c-error-brak-w320-t100.png",
+   "sha256_before": "f37b3aee77e77c7752fdbc7f9852f4e4fb63d05e7d2ee5cc677b6e3024d3e673",
+   "sha256_after": "7e4caae3e8964b086aa52fb785c4c003c915e70d668fc8effa736bcd26d7cbe6",
+   "size_before": [
+    740,
+    320
+   ],
+   "size_after": [
+    778,
+    320
+   ],
+   "changed_pixels": null,
+   "bbox": [
+    0,
+    0,
+    320,
+    778
+   ],
+   "result": "CHANGED",
+   "assigned": "DS08-P03"
+  },
+  {
+   "scene": "r1c-error-brak",
+   "config": "w390-t100",
+   "kind": "błąd",
+   "png": "r1c-error-brak-w390-t100.png",
+   "sha256_before": "878c0d517db46a310a1760e6723c6845b48f8263ad0a4574d4c90a0eeaa1957f",
+   "sha256_after": "49818e0ab3fbaf271a4f4dbb4ed69e9809d515628e08127944de460c4574f70d",
+   "noise_pixels": 6912,
+   "changed_pixels": 65720,
+   "bbox": [
+    18,
+    503,
+    372,
+    762
+   ],
+   "result": "CHANGED",
+   "assigned": "DS08-P03"
+  },
+  {
+   "scene": "r1c-error-brak",
+   "config": "w390-t200",
+   "kind": "błąd",
+   "png": "r1c-error-brak-w390-t200.png",
+   "sha256_before": "a260921492fe9bab081f43a48bed309b80a3df2dc13b153282de96ebe5a13d6a",
+   "sha256_after": "92726a59216f73ed51d6e7ff868835b4109dd9db345fc95bd3c053c908db4503",
+   "size_before": [
+    1398,
+    390
+   ],
+   "size_after": [
+    1532,
+    390
+   ],
+   "changed_pixels": null,
+   "bbox": [
+    0,
+    0,
+    390,
+    1532
+   ],
+   "result": "CHANGED",
+   "assigned": "DS08-P03"
+  },
+  {
+   "scene": "r1c-error-odmowa",
+   "config": "w1280-t100",
+   "kind": "błąd",
+   "png": "r1c-error-odmowa-w1280-t100.png",
+   "sha256_before": "09bbb85a7aa9f3afaad8fda399b78505d6fc617762560fbf46e7bce9460669d8",
+   "sha256_after": "2ded41820355ea6102ffcea96441e2d0a3ed9327520564cd55eb2339c879f12d",
+   "size_before": [
+    800,
+    1280
+   ],
+   "size_after": [
+    854,
+    1280
+   ],
+   "changed_pixels": null,
+   "bbox": [
+    0,
+    0,
+    1280,
+    854
+   ],
+   "result": "CHANGED",
+   "assigned": "DS08-P03"
+  },
+  {
+   "scene": "r1c-error-odmowa",
+   "config": "w320-t100",
+   "kind": "błąd",
+   "png": "r1c-error-odmowa-w320-t100.png",
+   "sha256_before": "b9e2c8a4b608133f88ee6cb853ede295cf7c34ebc891720f27b836503e7cd7c5",
+   "sha256_after": "f271a0a660f330665fe71e4afd73c20251b5944c37db60ac0826d8bdf9de254a",
+   "size_before": [
+    740,
+    320
+   ],
+   "size_after": [
+    756,
+    320
+   ],
+   "changed_pixels": null,
+   "bbox": [
+    0,
+    0,
+    320,
+    756
+   ],
+   "result": "CHANGED",
+   "assigned": "DS08-P03"
+  },
+  {
+   "scene": "r1c-error-odmowa",
+   "config": "w390-t100",
+   "kind": "błąd",
+   "png": "r1c-error-odmowa-w390-t100.png",
+   "sha256_before": "85c4dbb610401b1552e72c3c3ce96108f0355803fe99b5b7a784ec9f579ee6e8",
+   "sha256_after": "06f6bf87db6c52fc0a331878b5d391eccc570faf094828858dc6f2d88fff8675",
+   "noise_pixels": 6912,
+   "changed_pixels": 64670,
+   "bbox": [
+    18,
+    503,
+    372,
+    762
+   ],
+   "result": "CHANGED",
+   "assigned": "DS08-P03"
+  },
+  {
+   "scene": "r1c-error-odmowa",
+   "config": "w390-t200",
+   "kind": "błąd",
+   "png": "r1c-error-odmowa-w390-t200.png",
+   "sha256_before": "d721771ad91673a27a55d0bddec898c69013598eefe39b8e066029b5535df938",
+   "sha256_after": "de02d672338f806c95f96e21b386a18dacfb90566787550685483705e5b20994",
+   "size_before": [
+    1398,
+    390
+   ],
+   "size_after": [
+    1532,
+    390
+   ],
+   "changed_pixels": null,
+   "bbox": [
+    0,
+    0,
+    390,
+    1532
+   ],
+   "result": "CHANGED",
+   "assigned": "DS08-P03"
+  },
+  {
+   "scene": "r1c-error-profil",
+   "config": "w1280-t100",
+   "kind": "błąd",
+   "png": "r1c-error-profil-w1280-t100.png",
+   "sha256_before": "934570521e3543e0affac44c728be321025c9428fb9f0d78aebaefcc3ade81c3",
+   "sha256_after": "532722eff56c29cd69783c64ef677f631c48f5b67d611d2ee99eeab2eaf1c9e6",
+   "size_before": [
+    800,
+    1280
+   ],
+   "size_after": [
+    854,
+    1280
+   ],
+   "changed_pixels": null,
+   "bbox": [
+    0,
+    0,
+    1280,
+    854
+   ],
+   "result": "CHANGED",
+   "assigned": "DS08-P03"
+  },
+  {
+   "scene": "r1c-error-profil",
+   "config": "w320-t100",
+   "kind": "błąd",
+   "png": "r1c-error-profil-w320-t100.png",
+   "sha256_before": "40c365a60a690db4203bb08e77a676d3d44542437fb4f3936b3f9be77177c457",
+   "sha256_after": "bc5a367a2b9365c051738474b914866e1e2265fcfda61a6be18afaed3d03b6f7",
+   "size_before": [
+    740,
+    320
+   ],
+   "size_after": [
+    756,
+    320
+   ],
+   "changed_pixels": null,
+   "bbox": [
+    0,
+    0,
+    320,
+    756
+   ],
+   "result": "CHANGED",
+   "assigned": "DS08-P03"
+  },
+  {
+   "scene": "r1c-error-profil",
+   "config": "w390-t100",
+   "kind": "błąd",
+   "png": "r1c-error-profil-w390-t100.png",
+   "sha256_before": "c40135317b38008fe0e30f42317af2e0fba08f2bd8824329c1157da445ea5ac6",
+   "sha256_after": "ce65ea15e9254ae4d803d9776e547bc3832a9ff81f4e81d874681599b76d5c12",
+   "noise_pixels": 6912,
+   "changed_pixels": 64716,
+   "bbox": [
+    18,
+    503,
+    372,
+    762
+   ],
+   "result": "CHANGED",
+   "assigned": "DS08-P03"
+  },
+  {
+   "scene": "r1c-error-profil",
+   "config": "w390-t200",
+   "kind": "błąd",
+   "png": "r1c-error-profil-w390-t200.png",
+   "sha256_before": "75a38ea1eaab367e179ab3487198c5898069dc903653b05f377864459565b0f9",
+   "sha256_after": "a600c524beec2c4c73164bb17b89f319e20f5fc8602bbbe70ac3b673dec4629a",
+   "size_before": [
+    1355,
+    390
+   ],
+   "size_after": [
+    1488,
+    390
+   ],
+   "changed_pixels": null,
+   "bbox": [
+    0,
+    0,
+    390,
+    1488
+   ],
+   "result": "CHANGED",
+   "assigned": "DS08-P03"
+  }
+ ]
+}
