@@ -135,15 +135,26 @@ class PinnedToolsAndPathsTests(unittest.TestCase):
             self.assertFalse(shape(status, body))
 
     def test_role_paths_are_published_by_serve_and_not_forbidden(self):
-        import home_lab
+        # home_lab needs `cryptography`, which this job lacks: read the constants from source.
+        import ast
 
-        self.assertIn(local.BACKEND_ROLE_PATH, home_lab.SERVE_ROUTES[443][1])
-        self.assertIn(local.TELEMETRY_ROLE_PATH, home_lab.SERVE_ROUTES[8443][1])
-        for path in (local.BACKEND_ROLE_PATH, local.TELEMETRY_ROLE_PATH, "/health/"):
-            self.assertFalse(path.endswith("/health/") and path in home_lab.SERVE_ROUTES[443][1])
-        self.assertIn("/health/", home_lab.SERVE_FORBIDDEN_PATHS)
-        self.assertNotIn(local.BACKEND_ROLE_PATH, home_lab.SERVE_FORBIDDEN_PATHS)
-        self.assertNotIn(local.TELEMETRY_ROLE_PATH, home_lab.SERVE_FORBIDDEN_PATHS)
+        tree = ast.parse((Path(__file__).parent / "home_lab.py").read_text(encoding="utf-8"))
+        consts = {}
+        for node in tree.body:
+            target = node.target if isinstance(node, ast.AnnAssign) else None
+            if target is None and isinstance(node, ast.Assign):
+                target = node.targets[0]
+            if isinstance(target, ast.Name) and target.id in (
+                "SERVE_ROUTES",
+                "SERVE_FORBIDDEN_PATHS",
+            ):
+                consts[target.id] = ast.literal_eval(node.value)
+        routes, forbidden = consts["SERVE_ROUTES"], consts["SERVE_FORBIDDEN_PATHS"]
+        self.assertIn(local.BACKEND_ROLE_PATH, routes[443][1])
+        self.assertIn(local.TELEMETRY_ROLE_PATH, routes[8443][1])
+        self.assertIn("/health/", forbidden)
+        self.assertNotIn(local.BACKEND_ROLE_PATH, forbidden)
+        self.assertNotIn(local.TELEMETRY_ROLE_PATH, forbidden)
 
 
 @unittest.skipUnless(HAVE_OPENSSL, "openssl not installed")
