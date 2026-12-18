@@ -147,8 +147,6 @@
   /* BASE · sizes */
   --av-size-12px:12px;
   --av-size-1p4rem:1.4rem;
-  --av-size-1p35rem:1.35rem;
-  --av-size-1p3rem:1.3rem;
   --av-opacity-p8:.8;
   --av-size-18px:18px;
   /* BASE · colours (thumb-reach overlay canvas in demo.js, DS02 closure) */
@@ -409,9 +407,7 @@
   --av-field-pad-select:var(--av-space-p55rem) var(--av-space-p65rem);
   --av-field-pad-select-compact:var(--av-space-p45rem);
   --av-field-invalid-border:2px solid var(--av-error);
-  --av-check-size-terms:var(--av-size-1p4rem);
-  --av-check-size-activity:var(--av-size-1p35rem);
-  --av-check-size-bridge:var(--av-size-1p3rem);
+  --av-check-size:var(--av-size-1p4rem);
   --av-btn-disabled-busy-opacity:var(--av-opacity-p8);
   --av-chip-pad:var(--av-space-p45rem) var(--av-space-p7rem);
   --av-chip-radius:var(--av-radius-1p6rem);

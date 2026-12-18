@@ -66,10 +66,10 @@
 .field-error:empty{display:none}
 
 /* ============ CHECKBOX ============ */
-.av-check{flex:none;accent-color:var(--av-check)}
-.av-check--terms{appearance:auto;width:var(--av-check-size-terms);height:var(--av-check-size-terms);min-height:0;margin:0}
-.av-check--activity{width:var(--av-check-size-activity);height:var(--av-check-size-activity);margin:var(--av-space-p1rem) 0 0}
-.av-check--bridge{width:var(--av-check-size-bridge);height:var(--av-check-size-bridge);margin:var(--av-space-p1rem) 0 0;accent-color:var(--av-brown-785020)}
+.av-check{flex:none;width:var(--av-check-size);height:var(--av-check-size);accent-color:var(--av-check)}
+.av-check--terms{appearance:auto;min-height:0;margin:0}
+.av-check--activity,.av-check--bridge{margin:var(--av-space-p1rem) 0 0}
+.av-check-label{cursor:pointer}
 
 /* ============ DISCLOSURE (details / summary) ============ */
 .av-disclosure{border:1px solid var(--av-field-border);padding:0 var(--av-space-p85rem) var(--av-space-p75rem);border-radius:var(--av-radius-field);background:var(--av-field)}

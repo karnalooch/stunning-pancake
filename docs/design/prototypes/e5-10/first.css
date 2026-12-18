@@ -24,7 +24,7 @@
 #intro .choices{margin:3cqh auto;width:90%;display:flex;justify-content:center;gap:var(--av-space-6px)}
 #intro .choices button{border:1px solid var(--av-ochre-bba78f);font-size:var(--av-fs-15px);width:32%;background:var(--av-ivory-fffcf6)}
 #intro .choices [aria-pressed=true]{background:var(--av-olive-304937);color:white}
-#intro label{min-height:48px;display:flex;align-items:center;gap:var(--av-space-8px)}
+#intro label{min-height:48px;display:flex;align-items:center;gap:var(--av-space-8px);cursor:pointer}
 #intro .preferences{display:flex;flex-direction:column;align-items:center;width:100%}
 #intro .barDemo{width:95%;margin:1cqh auto}
 #intro button:focus-visible{outline:3px solid var(--av-focus);outline-offset:1px}

@@ -26,7 +26,7 @@ function mountConditions(panel) {
         <summary>Przeczytaj dokument · ${version}</summary>
         <p>To fikcyjny dokument do testu interfejsu. Otwarcie nie oznacza akceptacji. W tej próbce nic nie jest wysyłane ani zapisywane.</p>
       </details>
-      <label class="accept"><input class="av-check av-check--terms" type="checkbox" id="accept-conditions"><span>Akceptuję testowe warunki konta · ${version}</span></label>`
+      <label class="accept av-check-label"><input class="av-check av-check--terms" type="checkbox" id="accept-conditions"><span>Akceptuję testowe warunki konta · ${version}</span></label>`
       : view === 'optional'
       ? '<p class="registration-note">Przykładowy cel: wiadomości o nowościach. Próbka nie zbiera tej zgody i nie uruchamia wysyłki.</p>'
       : ''
