@@ -7,6 +7,7 @@ import { observer } from '@legendapp/state/react';
 import { useUnistyles } from 'react-native-unistyles';
 
 import { SplashScreen } from '../components/SplashScreen';
+import { useAlpineFonts } from '../theme/useAlpineFonts';
 import { OnboardingScreen } from '../screens/OnboardingScreen';
 import { useAuthSession } from '../bootstrap/useAuthSession';
 import { AuthScreen } from '../bootstrap/AuthScreen';
@@ -87,6 +88,8 @@ const AppContent = observer(function AppContent({
     Silkscreen: Silkscreen_700Bold,
     VT323: VT323_400Regular,
   });
+  // Background load only: never gates the splash below (R-10); result unused until a screen adopts the family.
+  useAlpineFonts();
   const { isDownloading, isUpdatePending } = Updates.useUpdates();
   const { theme } = useUnistyles();
 
