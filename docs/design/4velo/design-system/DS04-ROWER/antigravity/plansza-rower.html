@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="pl">
+<meta charset="utf-8">
+<title>DS-04 · Ikona roweru w dolnym pasku nawigacji · 3 warianty</title>
+<link rel="stylesheet" href="../../../../prototypes/e5-10/shared/tokens.css">
+<style>
+@font-face{font-family:IS;src:url(../../../../prototypes/e5-10/assets/Regular.ttf)}
+@font-face{font-family:IS;font-weight:bold;src:url(../../../../prototypes/e5-10/assets/InstrumentSans.ttf)}
+*{box-sizing:border-box}
+body{
+  margin:0;padding:24px 28px;width:1360px;
+  background:var(--av-sand-f2ebe1);color:var(--av-ink);
+  font:14px/1.4 IS,sans-serif;
+}
+header{margin-bottom:16px;border-bottom:1px solid var(--av-line-ops);padding-bottom:12px}
+h1{font-size:22px;margin:0 0 6px;letter-spacing:-.02em}
+.subtitle{margin:0;color:var(--av-brown-594a39);font-size:13px;max-width:1240px}
+.spec-pills{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.pill{
+  display:inline-block;padding:4px 10px;border-radius:999px;
+  background:var(--av-ivory-fffcf6);border:1px solid var(--av-line-ops);
+  font-size:12px;font-weight:bold;color:var(--av-brown-80501f);
+}
+h2{font-size:16px;margin:18px 0 6px;color:var(--av-brown-694019)}
+.section-note{margin:0 0 10px;color:var(--av-brown-594a39);font-size:12.5px}
+
+/* Before row */
+.before-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:18px}
+.card{
+  background:var(--av-ivory-fffcf6);border:1px solid var(--av-line-ops);
+  border-radius:16px;padding:14px;box-shadow:var(--av-ops-card-shadow);
+}
+.card-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px;gap:10px}
+.card-head b{font-size:13.5px;color:var(--av-ink)}
+.card-head span{font-size:11.5px;color:var(--av-brown-594a39)}
+
+/* Variant rows */
+.variants{display:flex;flex-direction:column;gap:14px}
+.variant-card{
+  background:var(--av-ivory-fffcf6);border:1px solid var(--av-line-ops);
+  border-radius:18px;padding:16px;box-shadow:var(--av-ops-card-shadow);
+}
+.variant-card.rec{border:2px solid var(--av-brown-854811)}
+.variant-title{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;gap:12px}
+.variant-title h3{margin:0;font-size:16px}
+.badge-rec{
+  background:var(--av-sand-f9e7c4);color:var(--av-brown-694019);
+  border:1px solid var(--av-ochre-b98550);border-radius:999px;
+  padding:3px 10px;font-size:11px;font-weight:bold;letter-spacing:.03em;text-transform:uppercase;
+}
+.variant-desc{margin:0 0 12px;color:var(--av-brown-594a39);font-size:12.5px}
+.variant-body{display:grid;grid-template-columns:420px 420px 1fr;gap:14px;align-items:stretch}
+
+/* Phone surface containers */
+.surface{border-radius:16px;padding:12px;border:1px solid var(--av-line-ops)}
+.surface.day{background:var(--av-screen-face)}
+.surface.night{background:linear-gradient(var(--av-graphite-22272c),var(--av-graphite-14181b));color:var(--av-ivory-fff5e6);border-color:var(--av-graphite-4b514e)}
+.surface-label{font-size:11px;font-weight:bold;letter-spacing:.05em;text-transform:uppercase;margin-bottom:8px}
+.surface.day .surface-label{color:var(--av-brown-594a39)}
+.surface.night .surface-label{color:var(--av-sand-d5c6b5)}
+
+/* Faithful bottom nav bar at ~390px phone context, DS-04 24px / 2px stroke */
+.dash-nav{display:flex;gap:6px;width:100%;align-items:stretch}
+.rail,.dash-nav>button{border-radius:20px}
+.surface.day .rail,.surface.day .dash-nav>button{
+  border:1px solid var(--av-edge-light);
+  background:var(--av-nav-rail-face);
+  box-shadow:var(--av-nav-rail-shadow);
+}
+.surface.night .rail{
+  border:1px solid var(--av-graphite-4b514e);
+  background:var(--av-graphite-272e33);
+  box-shadow:0 4px 6px var(--av-shade-0008);
+}
+.rail{
+  display:grid;
+  grid-template-columns:minmax(48px,1fr) 1.22fr minmax(48px,1fr) 1.26fr minmax(48px,1fr);
+  flex:1;min-width:0;padding:2px;
+}
+.dash-nav button{
+  font-family:IS,sans-serif;
+  display:flex;flex-direction:column;justify-content:center;align-items:center;
+  gap:3px;border:0;border-radius:13px;background:none;box-shadow:none;
+  padding:5px 0;font-size:11.5px;font-weight:400;line-height:1.2;
+  min-height:52px;min-width:0;
+}
+.surface.day .dash-nav button{color:var(--av-ink-button)}
+.surface.night .dash-nav button{color:var(--av-ivory-fff5e6)}
+.surface.day .rail button[aria-current]{
+  background:var(--av-nav-selected-face);font-weight:bold;
+  box-shadow:var(--av-nav-selected-shadow);
+}
+.surface.night .rail button[aria-current]{
+  background:var(--av-night-action-face);font-weight:bold;
+  box-shadow:inset 0 1px 0 var(--av-night-action-edge);
+}
+.surface.day .dash-nav>button{
+  flex:0 0 58px;font-weight:bold;background:var(--av-nav-map-face);
+  box-shadow:var(--av-nav-map-shadow);color:var(--av-ink-button);
+}
+.surface.night .dash-nav>button{
+  flex:0 0 58px;font-weight:bold;background:var(--av-night-action-face);
+  border:1px solid var(--av-night-action-edge);
+  box-shadow:0 3px 4px var(--av-shade-0008);color:var(--av-night-action-ink);
+}
+.dash-nav svg{
+  width:24px;height:24px;flex:none;
+  fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;
+}
+.dash-nav.legacy svg{stroke-width:1.55}
+
+.bars-stack{display:flex;flex-direction:column;gap:8px}
+.state-tag{font-size:10.5px;margin-bottom:3px;opacity:.8}
+
+/* 4x zoom column: all 3 icons (Dzisiaj, Bike, Filary) at true 4x = 96px */
+.zoom-panel{display:flex;flex-direction:column;gap:8px;justify-content:space-between}
+.zoom-row{
+  display:flex;gap:8px;align-items:center;justify-content:space-between;
+  padding:8px 10px;border-radius:14px;
+}
+.zoom-row.day{background:var(--av-nav-rail-face);border:1px solid var(--av-line-ops);color:var(--av-ink-button)}
+.zoom-row.night{background:var(--av-graphite-272e33);border:1px solid var(--av-graphite-4b514e);color:var(--av-ivory-fff5e6)}
+.zoom-strip{display:flex;gap:6px;align-items:center}
+.zoom-box{
+  position:relative;display:grid;place-items:center;
+  width:96px;height:96px;border-radius:12px;
+}
+.zoom-row.day .zoom-box.focus{background:var(--av-nav-selected-face);box-shadow:var(--av-nav-selected-shadow)}
+.zoom-row.night .zoom-box.focus{background:var(--av-night-action-face);border:1px solid var(--av-night-action-edge)}
+.zoom-grid{
+  background-image:
+    linear-gradient(to right,rgba(128,90,40,.12) 1px,transparent 1px),
+    linear-gradient(to bottom,rgba(128,90,40,.12) 1px,transparent 1px);
+  background-size:4px 4px;
+}
+.zoom-row.night .zoom-grid{
+  background-image:
+    linear-gradient(to right,rgba(255,245,230,.10) 1px,transparent 1px),
+    linear-gradient(to bottom,rgba(255,245,230,.10) 1px,transparent 1px);
+}
+.zoom-box svg,.zoom-neighbor svg{
+  width:96px;height:96px;
+  fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;
+}
+.zoom-neighbor{display:grid;place-items:center;width:96px;height:96px;opacity:.78}
+.zoom-meta{font-size:11px;line-height:1.35;text-align:right;min-width:96px}
+.zoom-meta b{display:block;font-size:11.5px}
+.mono{font-family:ui-monospace,Consolas,monospace;font-size:11px;color:var(--av-brown-594a39)}
+
+footer{margin-top:14px;font-size:12px;color:var(--av-brown-594a39);display:flex;justify-content:space-between}
+</style>
+
+<header>
+  <h1>DS-04 · Ikona roweru w dolnym pasku nawigacji (Aktywności / jazdy)</h1>
+  <p class="subtitle">Porównanie trzech nowych propozycji SVG wobec obecnych kształtów w <code>shared/navigation.js</code> oraz <code>activity-flow</code> / <code>ride-flow</code>. Wszystkie warianty używają <code>viewBox="0 0 24 24"</code>, kreski <code>2 px</code>, <code>currentColor</code>, bez wypełnień i bez tekstu, w polu dotyku &ge; 48 px.</p>
+  <div class="spec-pills">
+    <span class="pill">viewBox 24×24</span>
+    <span class="pill">stroke-width: 2 px</span>
+    <span class="pill">24 px w polu dotyku 48 px</span>
+    <span class="pill">stroke: currentColor · fill: none</span>
+    <span class="pill">Dzień + Noc · 1× (24 px) + 4× (96 px)</span>
+  </div>
+</header>
+
+<h2>Stan obecny (przed) — oba dotychczasowe kształty</h2>
+<p class="section-note">Po lewej: gęsty kolarz z <code>shared/navigation.js</code> (11 podścieżek, ułamki .25/.75, zlewa się przy 24 px). Po prawej: otwarty zygzak z <code>activity-flow/today.js</code> i <code>ride-flow/today.js</code> (brak górnej i dolnej rury ramy).</p>
+<div class="before-grid" id="before-grid"></div>
+
+<h2>Nowe propozycje DS-04 (3 warianty)</h2>
+<p class="section-note">Każdy wariant pokazano w pełnym dolnym pasku (stan nieaktywny i aktywny <code>aria-current="page"</code>) w trybie Dzień i Noc przy 24 px oraz w skali 4× (96 px) obok sąsiednich ikon nawigacji (Dzisiaj i Filary).</p>
+<div class="variants" id="variants"></div>
+
+<footer>
+  <span>4VELO · ALPINE IVORY · DS-04 · wyłącznie nowe pliki w docs/design/4velo/design-system/DS04-ROWER/antigravity/</span>
+  <span>Bez zmian w prototypach, CSS i CI (DS04-T02 w osobnym zadaniu)</span>
+</footer>
+
+<script>
+const SIBLINGS = {
+  today: 'M2 11l10-8 10 8 M5 10v11h5v-6h4v6h5V10',
+  pillars: 'M7 3h10v5c0 3-2 5-5 5S7 11 7 8V3z M7 5H3v2c0 3 2 4 5 4 M17 5h4v2c0 3-2 4-5 4 M12 13v5 M8 21h8l-1-3H9z',
+  teams: 'M12 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M6 20v-3a6 6 0 0 1 12 0v3H6z M5 10a2 2 0 1 0 0-4 M19 10a2 2 0 1 1 0-4 M5 12a4 4 0 0 0-3 4v2h2 M19 12a4 4 0 0 1 3 4v2h-2',
+  account: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 21a8 8 0 0 1 16 0',
+  map: 'M3 5l6-3 6 3 6-3v17l-6 3-6-3-6 3V5z M9 2v17 M15 5v17'
+};
+
+const OLD_SHARED = 'M5 22a3.75 3.75 0 1 0 0-7.5 3.75 3.75 0 0 0 0 7.5z M19 22a3.75 3.75 0 1 0 0-7.5 3.75 3.75 0 0 0 0 7.5z M5 18.25h6l-1.25-5z M16 13.25L11 18.25 M16 13.25l3 5 M15.5 11.75h1.5 M17.75 6.25a1.5 1.5 0 1 0 0 .01 M9.5 11l5.5-2.75 1 3.5 M9.5 11l3.75 2-1.75 5.25';
+const OLD_FLOW = 'M5 19a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M19 19a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M5 15l4-7 4 7h6l-4-10h3 M7 8h4';
+
+const VARIANTS = [
+  {
+    id: 'v1',
+    file: 'rower-v1-klasyczny.svg',
+    title: 'Wariant 1 · Klasyczny diament (Classic Diamond)',
+    rec: false,
+    desc: 'Pełna podwójna rama trójkątna (tylne widełki, suport, rura górna i dolna), prosta kierownica i poziome siodełko. Najbardziej kanoniczna geometria roweru.',
+    inner: `
+      <circle cx="5" cy="17" r="3.5"/>
+      <circle cx="19" cy="17" r="3.5"/>
+      <path d="M5 17h7l4-7h-6z"/>
+      <path d="M9 6.5L12 17"/>
+      <path d="M7 6.5h4"/>
+      <path d="M19 17l-4.5-10.5h3"/>
+    `
+  },
+  {
+    id: 'v2',
+    file: 'rower-v2-szosowy.svg',
+    title: 'Wariant 2 · Szosowy z barankiem (Road Drop-Bar)',
+    rec: true,
+    desc: 'Dynamiczna rama szosowa z lekko opadającą rurą górną, kolinearne łączenia rur i czytelna kierownica szosowa („baranek”) o otwartym łuku r=2.5.',
+    inner: `
+      <circle cx="5" cy="17" r="3.5"/>
+      <circle cx="19" cy="17" r="3.5"/>
+      <path d="M5 17h7l4-8-6 1z"/>
+      <path d="M9 6.5L12 17"/>
+      <path d="M7 6.5h3.5"/>
+      <path d="M19 17l-4.3-11.5H17a2.5 2.5 0 0 1 2.5 2.5v1"/>
+    `
+  },
+  {
+    id: 'v3',
+    file: 'rower-v3-geometryczny.svg',
+    title: 'Wariant 3 · Geometryczny otwarty (Minimalist Touring)',
+    rec: false,
+    desc: 'Większe koła (r=4) i otwarta konstrukcja bez dolnej poziomej rury w kole tylnym — maksimum światła między liniami i spójność z ikonami Dzisiaj i Konto.',
+    inner: `
+      <circle cx="5.5" cy="16.5" r="4"/>
+      <circle cx="18.5" cy="16.5" r="4"/>
+      <path d="M5.5 16.5L10 10.5h6.1L12 16.5"/>
+      <path d="M8.8 7L12 16.5"/>
+      <path d="M6.8 7h4"/>
+      <path d="M18.5 16.5l-4-10h3"/>
+    `
+  }
+];
+
+const svgEl = (inner) => `<svg aria-hidden="true" viewBox="0 0 24 24">${inner}</svg>`;
+const pathSvg = (d) => svgEl(`<path d="${d}"/>`);
+
+function renderNav(bikeInner, activeId = 'today', legacy = false) {
+  const tabs = [
+    ['Dzisiaj', 'today', `<path d="${SIBLINGS.today}"/>`],
+    ['Aktywności', 'activities', bikeInner],
+    ['Filary', 'pillars', `<path d="${SIBLINGS.pillars}"/>`],
+    ['Organizacje', 'teams', `<path d="${SIBLINGS.teams}"/>`],
+    ['Konto', 'account', `<path d="${SIBLINGS.account}"/>`]
+  ].map(([label, id, inner]) =>
+    `<button type="button"${id === activeId ? ' aria-current="page"' : ''}>${svgEl(inner)}${label}</button>`
+  ).join('');
+  const mapBtn = `<button type="button">${svgEl(`<path d="${SIBLINGS.map}"/>`)}Mapa</button>`;
+  return `<nav class="dash-nav${legacy ? ' legacy' : ''}"><div class="rail">${tabs}</div>${mapBtn}</nav>`;
+}
+
+const beforeData = [
+  { name: 'Obecna · shared/navigation.js (kolarz)', sub: 'kreska 1.55 px · zlewa się przy 24 px', path: OLD_SHARED },
+  { name: 'Obecna · activity-flow / ride-flow (zygzak)', sub: 'kreska 1.55 px · brak górnej rury ramy', path: OLD_FLOW }
+];
+document.getElementById('before-grid').innerHTML = beforeData.map(b => `
+  <div class="card">
+    <div class="card-head"><b>${b.name}</b><span>${b.sub}</span></div>
+    <div style="display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center">
+      <div class="surface day" style="padding:10px">${renderNav(`<path d="${b.path}"/>`, 'activities', true)}</div>
+      <div class="zoom-row day" style="padding:6px">
+        <div class="zoom-box focus zoom-grid">${svgEl(`<path d="${b.path}"/>`)}</div>
+      </div>
+    </div>
+  </div>
+`).join('');
+
+document.getElementById('variants').innerHTML = VARIANTS.map(v => `
+  <section class="variant-card${v.rec ? ' rec' : ''}">
+    <div class="variant-title">
+      <h3>${v.title}</h3>
+      <div style="display:flex;gap:8px;align-items:center">
+        <span class="mono">${v.file}</span>
+        ${v.rec ? '<span class="badge-rec">Rekomendacja</span>' : ''}
+      </div>
+    </div>
+    <p class="variant-desc">${v.desc}</p>
+    <div class="variant-body">
+      <div class="surface day">
+        <div class="surface-label">Dzień · 24 px w pasku (pole ≥ 48 px)</div>
+        <div class="bars-stack">
+          <div>
+            <div class="state-tag">Stan spoczynkowy (aktywne Dzisiaj)</div>
+            ${renderNav(v.inner, 'today')}
+          </div>
+          <div>
+            <div class="state-tag">Stan wybrany (aktywne Aktywności)</div>
+            ${renderNav(v.inner, 'activities')}
+          </div>
+        </div>
+      </div>
+      <div class="surface night">
+        <div class="surface-label">Noc · 24 px w pasku (tokeny RIDE noc)</div>
+        <div class="bars-stack">
+          <div>
+            <div class="state-tag">Stan spoczynkowy (aktywne Dzisiaj)</div>
+            ${renderNav(v.inner, 'today')}
+          </div>
+          <div>
+            <div class="state-tag">Stan wybrany (aktywne Aktywności)</div>
+            ${renderNav(v.inner, 'activities')}
+          </div>
+        </div>
+      </div>
+      <div class="zoom-panel">
+        <div class="zoom-row day">
+          <div class="zoom-strip">
+            <div class="zoom-neighbor">${pathSvg(SIBLINGS.today)}</div>
+            <div class="zoom-box focus zoom-grid">${svgEl(v.inner)}</div>
+            <div class="zoom-neighbor">${pathSvg(SIBLINGS.pillars)}</div>
+          </div>
+          <div class="zoom-meta"><b>4× Dzień (96 px)</b>siatka 24×24<br>kreska 2 px</div>
+        </div>
+        <div class="zoom-row night">
+          <div class="zoom-strip">
+            <div class="zoom-neighbor">${pathSvg(SIBLINGS.today)}</div>
+            <div class="zoom-box focus zoom-grid">${svgEl(v.inner)}</div>
+            <div class="zoom-neighbor">${pathSvg(SIBLINGS.pillars)}</div>
+          </div>
+          <div class="zoom-meta"><b>4× Noc (96 px)</b>#fff5e6 na #6a4f37<br>czytelność i światło</div>
+        </div>
+      </div>
+    </div>
+  </section>
+`).join('');
+</script>
+</html>
