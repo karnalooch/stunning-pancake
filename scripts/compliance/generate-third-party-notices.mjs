@@ -56,7 +56,6 @@ const PY_LICENSE_FALLBACK = {
   whitenoise: 'MIT',
   'scikit-learn': 'BSD-3-Clause',
   numpy: 'BSD-3-Clause',
-  h3: 'Apache-2.0',
   sendgrid: 'MIT',
   cryptography: 'Apache-2.0 OR BSD-3-Clause',
   'django-stubs': 'MIT',
@@ -193,6 +192,40 @@ function pipShowLicense(pkgName) {
   }
 }
 
+/**
+ * numpy and h3 wheels put the full license text in the pip `License` field, so
+ * the keyword scan below would flag bundled-library notices (e.g. GPL-with-GCC-
+ * exception inside numpy's text) as DISALLOWED. Only these two packages, at
+ * versions whose metadata was reviewed, and only when the text matches the
+ * recognised license, are replaced by the reviewed SPDX id. Anything else
+ * (other package, other version, unrecognised or altered text) keeps the raw
+ * pip text and goes through the normal DISALLOWED/UNKNOWN checks.
+ */
+export const VERIFIED_PIP_LICENSE_EXCEPTIONS = {
+  numpy: {
+    versions: ['1.26.4'],
+    spdx: 'BSD-3-Clause',
+    recognise: (t) =>
+      /^Copyright \(c\) 2005-2023, NumPy Developers\./.test(t) &&
+      t.includes('Redistribution and use in source and binary forms'),
+  },
+  h3: {
+    versions: ['4.5.0', '4.5.1'],
+    spdx: 'Apache-2.0',
+    recognise: (t) =>
+      /^Apache License\s+Version 2\.0, January 2004/.test(t) &&
+      /limitations under the License\.\s*$/.test(t),
+  },
+};
+
+export function resolvePipLicense(key, version, rawLicense) {
+  const rule = Object.hasOwn(VERIFIED_PIP_LICENSE_EXCEPTIONS, key)
+    ? VERIFIED_PIP_LICENSE_EXCEPTIONS[key]
+    : null;
+  if (rule && rule.versions.includes(version) && rule.recognise(rawLicense)) return rule.spdx;
+  return rawLicense;
+}
+
 function scanPythonRequirements() {
   const specs = parseRequirementsTxt();
   const pipMap = new Map();
@@ -213,11 +246,7 @@ function scanPythonRequirements() {
     let version = '';
     const fromPip = pipMap.get(key);
     if (fromPip) {
-      // Some wheels (e.g. numpy, h3) put the full license text in the License
-      // metadata field. Scanning that prose for keywords gives false positives,
-      // so prefer the curated SPDX identifier for those packages only.
-      const isLicenseProse = fromPip.license.length > 120 || fromPip.license.includes('\n');
-      license = isLicenseProse && PY_LICENSE_FALLBACK[key] ? PY_LICENSE_FALLBACK[key] : fromPip.license;
+      license = resolvePipLicense(key, fromPip.version, fromPip.license);
       version = fromPip.version;
     } else {
       const shown = pipShowLicense(name);
@@ -340,7 +369,7 @@ function buildMarkdown(npmEntries, pipEntries) {
   return lines.join('\n');
 }
 
-function runCheck(npmEntries, pipEntries) {
+export function runCheck(npmEntries, pipEntries) {
   const problems = [];
   const all = [...npmEntries, ...pipEntries];
   for (const e of all) {
@@ -397,4 +426,6 @@ function main() {
   }
 }
 
-main();
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main();
+}
