@@ -19,6 +19,8 @@ on:
       - 'docs/design/4velo/design-system/DS05-T03/manifest.json'
       - 'docs/design/4velo/design-system/DS06-T01/scripts/**'
       - 'docs/design/4velo/design-system/DS06-T01/states-inventory.json'
+      - 'docs/design/4velo/design-system/DS06-T02/scripts/**'
+      - 'docs/design/4velo/design-system/DS08-T01/scripts/**'
 permissions:
   contents: read
 concurrency:
@@ -40,13 +42,15 @@ jobs:
             docs/design/4velo/design-system/DS05-T01
             docs/design/4velo/design-system/DS05-T03
             docs/design/4velo/design-system/DS06-T01
+            docs/design/4velo/design-system/DS06-T02/scripts
+            docs/design/4velo/design-system/DS08-T01/scripts
             .github/workflows
       - name: Prepare isolated Playwright
         run: |
           python3 -m venv "$RUNNER_TEMP/venv"
           "$RUNNER_TEMP/venv/bin/pip" install playwright==1.62.0
           "$RUNNER_TEMP/venv/bin/python" -m playwright install --with-deps chromium firefox
-          npm install --prefix "$RUNNER_TEMP/ds" --no-audit --no-fund --ignore-scripts playwright-core@1.62.0
+          npm install --prefix "$RUNNER_TEMP/ds" --no-audit --no-fund --ignore-scripts playwright-core@1.62.0 axe-core@4.14.1
       - name: Test both engines and all three existing suites
         working-directory: docs/design/prototypes
         run: |
@@ -91,6 +95,7 @@ jobs:
           CHECK_TIMEOUT=300 check layout python e5-10/shared/layout_check.py --out evidence/layout
           check layout-inventory python ../4velo/design-system/DS05-T01/scripts/layout_inventory.py --check
           check states-inventory python ../4velo/design-system/DS06-T01/scripts/states_inventory.py --check
+          CHECK_TIMEOUT=300 check a11y python ../4velo/design-system/DS08-T01/scripts/a11y_inventory.py --ring --root . --axe "$RUNNER_TEMP/ds/node_modules/axe-core/axe.min.js" --out evidence/a11y.json
           check routing python ../4velo/design-system/DS05-T03/scripts/routing_check.py
           CHECK_TIMEOUT=540 check baselines python ../4velo/design-system/DS05-T03/scripts/baselines.py --check --out evidence/baselines
           exit "$failed"
