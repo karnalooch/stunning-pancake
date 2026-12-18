@@ -60,7 +60,7 @@
 .av-field--select{padding:var(--av-field-pad-select)}
 .av-field--select-compact{padding:var(--av-field-pad-select-compact)}
 .av-field--input:focus-visible{outline:3px solid var(--av-focus);outline-offset:2px}
-.av-field[aria-invalid=true]{border:var(--av-field-invalid-border)}
+.av-field[aria-invalid=true]{border-color:var(--av-error);box-shadow:var(--av-field-invalid-ring)}
 .field-error{letter-spacing:normal;text-transform:none}
 .field-error:not(:empty){display:block;color:var(--av-error);margin-top:var(--av-space-p35rem)}
 .field-error:empty{display:none}

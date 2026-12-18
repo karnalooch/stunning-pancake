@@ -406,7 +406,7 @@
   --av-field-pad-input:var(--av-space-p65rem) var(--av-space-p8rem);
   --av-field-pad-select:var(--av-space-p55rem) var(--av-space-p65rem);
   --av-field-pad-select-compact:var(--av-space-p45rem);
-  --av-field-invalid-border:2px solid var(--av-error);
+  --av-field-invalid-ring:inset 0 0 0 1px var(--av-error);
   --av-check-size:var(--av-size-1p4rem);
   --av-btn-disabled-busy-opacity:var(--av-opacity-p8);
   --av-chip-pad:var(--av-space-p45rem) var(--av-space-p7rem);
