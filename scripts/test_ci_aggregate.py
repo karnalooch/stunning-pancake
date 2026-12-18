@@ -58,6 +58,7 @@ BASE_OUTPUT_KEYS = (
     "admin",
     "packages",
     "dependency_security",
+    "compliance",
     "scripts",
     "docs",
     "visual",
@@ -71,8 +72,9 @@ ROUTE_TABLE = {
     "telemetry": ("telemetry",),
     "mobile": ("mobile", "security"),
     "admin": ("admin", "audit", "security", "e2e"),
-    "packages": ("mobile", "admin", "repo-assets"),
-    "dependency_security": ("trivy",),
+    "packages": ("mobile", "admin", "repo-assets", "security"),
+    "dependency_security": ("trivy", "security"),
+    "compliance": ("security",),
     "scripts": ("scripts-python", "audit"),
     "docs": ("docs-links",),
     "visual": ("mobile-visual-contract",),
@@ -365,6 +367,32 @@ class WorkflowStructureTests(unittest.TestCase):
         trivy = _job_block(workflow, "trivy") or ""
         self.assertIn("needs.changes.outputs.dependency_security == 'true'", trivy)
 
+    def test_license_gate_routes_compliance_packages_and_lockfile_to_security(self):
+        # RUN: the job holding the licence check must run for these paths.
+        workflow = _workflow_text()
+        filters = _path_filter_patterns(workflow)
+        self.assertEqual(filters.get("compliance"), ["scripts/compliance/**"])
+        self.assertIn("packages/**", filters.get("packages", []))
+        self.assertIn("pnpm-lock.yaml", filters.get("dependency_security", []))
+        start = workflow.index("\n  security:\n")
+        security = workflow[start : workflow.index("\n  # ", start + 1)]
+        for output in ("full", "backend", "admin", "mobile", "packages", "dependency_security", "compliance"):
+            with self.subTest(output=output):
+                self.assertIn(f"needs.changes.outputs.{output} == 'true'", security)
+        self.assertIn("scripts/compliance/generate-third-party-notices.mjs --check", security)
+        # The licence step is a hard failure: it must not carry continue-on-error.
+        step = security.split("- name: License compliance check")[1]
+        self.assertNotIn("continue-on-error", step)
+
+    def test_security_expectation_matches_job_condition_for_every_route(self):
+        # RUN and DEFER/SKIP: security is expected exactly for the routes that start it.
+        for key in ("compliance", "packages", "dependency_security", "mobile", "admin"):
+            with self.subTest(run=key):
+                self.assertIn("security", agg.PATH_EXPECTED[key])
+        for key in ("docs", "scripts", "telemetry", "visual", "lane_python", "lane_javascript"):
+            with self.subTest(skip=key):
+                self.assertNotIn("security", agg.PATH_EXPECTED[key])
+
 
 # ---------------------------------------------------------------------------
 # Behavior tests — driven by the realistic fixtures above.
@@ -539,7 +567,7 @@ class AggregateScriptTests(unittest.TestCase):
         expected = self._expected_for(outputs)
         self.assertEqual(
             expected,
-            {"affected-test-plan", "mobile", "admin", "repo-assets", "scripts-python", "audit", "codeql"},
+            {"affected-test-plan", "mobile", "admin", "repo-assets", "security", "scripts-python", "audit", "codeql"},
         )
 
     def test_combined_visual_and_docs_pass(self):
