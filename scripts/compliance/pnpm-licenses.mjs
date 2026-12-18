@@ -210,6 +210,9 @@ function declaredDependencyCount(pkgJsonPath) {
   return n;
 }
 
+/** Plain relative workspace dirs only: no quotes, spaces, shell metacharacters or `..` segments. */
+const SAFE_WORKSPACE_DIR = /^(?!.*(?:^|\/)\.\.?(?:\/|$))[A-Za-z0-9_@][A-Za-z0-9_@.\-]*(?:\/[A-Za-z0-9_@][A-Za-z0-9_@.\-]*)*$/;
+
 const toRel = (root, p) => relative(root, resolve(p)).replace(/\\/g, '/') || '.';
 
 /** Run a command and return stdout; failures become precise problems. */
@@ -322,6 +325,8 @@ export function scanPnpmWorkspaces(root, run = defaultRun) {
     const label = `workspace ${p.dir}`;
     let map;
     try {
+      // The directory ends up in a shell command line: allow only plain relative workspace paths.
+      if (p.dir !== '.' && !SAFE_WORKSPACE_DIR.test(p.dir)) throw new Error(`unsafe workspace path "${p.dir}"`);
       const target = p.dir === '.' ? '.' : `./${p.dir}`;
       map = parsePnpmLicensesJson(run(`pnpm --filter "${target}" licenses list --json`, root), label);
     } catch (err) {

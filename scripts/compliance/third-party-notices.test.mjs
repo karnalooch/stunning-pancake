@@ -548,3 +548,20 @@ test('scanPnpmWorkspaces: injectable runner, no workspace is skipped silently', 
   assert.equal(broken.entries.length, 0);
   assert.ok(broken.problems.length >= 1);
 });
+
+test('scanPnpmWorkspaces: workspace paths with shell metacharacters or .. are refused, never executed', () => {
+  const root = mkdtempSync(join(tmpdir(), 'notices-unsafe-'));
+  tmpDirs.push(root);
+  writePnpmFixture(root);
+  for (const bad of ['admin" & calc & "', 'admin;rm', '../escape', 'a b', 'a/../b', '$(x)']) {
+    const calls = [];
+    const run = (cmd) => {
+      calls.push(cmd);
+      if (cmd.startsWith('pnpm ls')) return JSON.stringify([{ name: 'root', path: root }, { name: 'bad', path: join(root, bad) }]);
+      return '{}';
+    };
+    const res = scanPnpmWorkspaces(root, run);
+    assert.ok(res.problems.length >= 1, bad);
+    assert.ok(!calls.some((c) => c.includes(bad)), `unsafe path reached a command: ${bad}`);
+  }
+});
