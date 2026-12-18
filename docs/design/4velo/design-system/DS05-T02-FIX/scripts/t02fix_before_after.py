@@ -3,10 +3,10 @@
   t02fix_before_after.py capture PROTOTYPES_DIR OUT_DIR
   t02fix_before_after.py compare BEFORE_DIR AFTER_DIR OUT_DIR
 
-capture: full-page PNG + measurements for 18 states (the 17 of T02 plus RIDE preparation by day) x 320/360/390/454/768/1280 px
+capture: full-page PNG + measurements for 18 states (the 17 of T02 plus RIDE preparation by day; ride-night = RIDE recording with data-night=true, asserted) x 320/360/390/454/768/1280 px
 x text 100 %/200 % (216 screenshots), day and night, narrow and wide.
 compare: pixel diff of every pair. The intended changes are declared here in advance, one rule per decision of the task:
-  D1  RIDE preparation (states ride-night, ride-prep-day), text 200 %, where the page (or the 454 px column on a wide screen) overflowed sideways or a word was cut before
+  D1  RIDE (states ride-night = recording in night mode, ride-prep-day = preparation by day), text 200 %, where the page (or the 454 px column on a wide screen) overflowed sideways or a word was cut before
   D2  bridge labels (states bridge-compete, bridge-cooperate), text 200 %, where a word was cut inside the word before
 Everything else is a 1:1 cleanup and must be pixel-identical (text 100 % everywhere, all other states). A changed pair that no
 rule covers is UNEXPECTED (exit 1). The cause is measured (before-state), not assumed.
@@ -27,7 +27,7 @@ STATES = {
     "ride": ("e5-10/ride-flow/index.html?sesja=wazna&osoba=wraca", ()),
     "ride-today": ("e5-10/ride-flow/index.html?sesja=wazna&osoba=wraca", TODAY),
     "ride-prep-day": ("e5-10/ride-flow/index.html?sesja=wazna&osoba=wraca", TODAY + ("Rozpocznij jazdę",)),
-    "ride-night": ("e5-10/ride-flow/index.html?sesja=wazna&osoba=wraca&tryb=noc", TODAY + ("Rozpocznij jazdę",)),
+    "ride-night": ("e5-10/ride-flow/index.html?sesja=wazna&osoba=wraca&tryb=noc", TODAY + ("Rozpocznij jazdę", "Rozpocznij zapis")),  # night mode exists only on the recording screen
     "activity": ("e5-10/activity-flow/index.html?sesja=wazna&osoba=wraca", ()),
     "activity-today": ("e5-10/activity-flow/index.html?sesja=wazna&osoba=wraca", TODAY),
     "bridge-compete": ("e5-program-bridge/index.html?compete", ()), "bridge-cooperate": ("e5-program-bridge/index.html?cooperate", ()),
@@ -42,7 +42,10 @@ PROBE = """() => {
       if (new Set([...g.getClientRects()].map(x => Math.round(x.top / 4))).size > 1) broken.push(m[0]) } }
   const d = document.documentElement
   const mn = document.querySelector('main')
-  return {main_overflow: mn ? mn.scrollWidth - mn.clientWidth : 0, scrollWidth: d.scrollWidth, clientWidth: d.clientWidth, pillars: R(document.querySelector('.pillars')), nav: R(document.querySelector('.dash-nav')), broken_words: broken} }"""
+  return {night: !!document.querySelector('.ride-shell[data-night=true]') && getComputedStyle(document.querySelector('.ride-shell')).backgroundImage.includes('gradient'), col_rem: mn ? Math.round((mn.clientWidth - parseFloat(getComputedStyle(mn).paddingLeft) - parseFloat(getComputedStyle(mn).paddingRight)) / parseFloat(getComputedStyle(d).fontSize) * 100) / 100 : null, main_overflow: mn ? mn.scrollWidth - mn.clientWidth : 0, scrollWidth: d.scrollWidth, clientWidth: d.clientWidth, pillars: R(document.querySelector('.pillars')), nav: R(document.querySelector('.dash-nav')), broken_words: broken} }"""
+
+
+NOISE_PX = 100  # Chromium full-page PNGs of the same tree differ by a few anti-aliased pixels from run to run; above this a pair is a real change
 
 
 class Q(SimpleHTTPRequestHandler):
@@ -63,8 +66,14 @@ def capture(proto, out):
                     for c in clicks: p.get_by_role("button", name=c, exact=True).click(timeout=5000)
                     if z != 100: p.evaluate("z=>document.documentElement.style.fontSize=z+'%'", z)
                     p.wait_for_load_state("networkidle"); p.evaluate("document.fonts.ready"); p.wait_for_timeout(500)
-                    f = out / f"{name}-w{w}-t{z}.png"; p.screenshot(path=str(f), full_page=True)
-                    rows.append({"state": name, "width": w, "text": z, "png": f.name, "sha256": hashlib.sha256(f.read_bytes()).hexdigest(), **p.evaluate(PROBE)})
+                    f = out / f"{name}-w{w}-t{z}.png"; prev = None
+                    for _ in range(5):  # wait until two consecutive full-page shots have the same size (late layout of the page is a race, not a change)
+                        p.screenshot(path=str(f), full_page=True); cur = p.evaluate("[document.documentElement.scrollWidth, document.documentElement.scrollHeight]")
+                        if cur == prev: break
+                        prev = cur; p.wait_for_timeout(400)
+                    pr = p.evaluate(PROBE)
+                    assert (pr["night"] is True) == (name == "ride-night"), f"night mode wrong in {name} w{w} t{z}: {pr['night']}"
+                    rows.append({"state": name, "width": w, "text": z, "png": f.name, "sha256": hashlib.sha256(f.read_bytes()).hexdigest(), **pr})
                     ctx.close()
         b.close()
     (out / "capture.json").write_text(json.dumps({"method": "Playwright 1.62.0 Chromium, prefers-reduced-motion: reduce, synthetic prototype data", "rows": rows}, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -74,8 +83,9 @@ def capture(proto, out):
 def points(row, a, b):
     """Decisions whose declared rule covers this state; the cause is the measured before-state of the same state and size."""
     st, z, hit = row["state"], row["text"], []
-    if st in ("ride-night", "ride-prep-day") and z == 200 and (a["scrollWidth"] > a["clientWidth"] or a["main_overflow"] > 0 or a["broken_words"]): hit.append(1)
-    if st in ("bridge-compete", "bridge-cooperate") and z == 200 and a["broken_words"]: hit.append(2)
+    narrow = a["col_rem"] is not None and a["col_rem"] < 17.5  # measured in the before-state: the content column is narrower than the 17.5 rem of the new @container rules
+    if st in ("ride-night", "ride-prep-day") and z == 200 and (a["scrollWidth"] > a["clientWidth"] or a["main_overflow"] > 0 or a["broken_words"] or (st == "ride-night" and narrow)): hit.append(1)
+    if st in ("bridge-compete", "bridge-cooperate") and z == 200 and (a["broken_words"] or narrow): hit.append(2)
     return hit
 
 
@@ -86,7 +96,7 @@ def compare(before, after, out):
     rb = {(r["state"], r["width"], r["text"]): r for r in json.loads((before / "capture.json").read_text(encoding="utf-8"))["rows"]}
     ra = {(r["state"], r["width"], r["text"]): r for r in json.loads((after / "capture.json").read_text(encoding="utf-8"))["rows"]}
     assert rb.keys() == ra.keys(), "state sets differ"
-    files, ident, unexpected = [], [], []
+    files, ident, unexpected, noise = [], [], [], []
     by_point = {1: [], 2: []}
     for k in sorted(rb):
         a, b = rb[k], ra[k]
@@ -104,6 +114,10 @@ def compare(before, after, out):
             ys = np.where(np.any(ia != ib, axis=(1, 2)))[0]
             first = int(ys.min()) if len(ys) else (min(ia.shape[0], ib.shape[0]) if "size_before" in e else None)
         e["kind"] = "DIFF"; e["first_changed_row"] = first
+        if ia.shape == ib.shape:
+            e["changed_pixels"] = int(np.any(ia != ib, axis=2).sum())
+            if not pts and e["changed_pixels"] <= NOISE_PX:  # same-size pair outside every rule with only a few pixels: renderer noise (two captures of the SAME tree differ like this)
+                e["kind"] = "NOISE"; noise.append(e); files.append(e); continue
         if pts:
             e["assigned"] = pts
             for p in pts: by_point[p].append(e)
@@ -114,9 +128,9 @@ def compare(before, after, out):
     def over(rows): return sorted(f"{r['state']} w{r['width']} t{r['text']}" for r in rows.values() if r["scrollWidth"] > r["clientWidth"])
     def cut(rows): return {f"{r['state']} w{r['width']} t{r['text']}": r["broken_words"] for r in rows.values() if r["broken_words"]}
     ev = {"method": "t02fix_before_after.py (Playwright 1.62.0 Chromium, synthetic prototype data); before = 9410033e, after = this change",
-          "states": len(files), "identical_1to1": len(ident), "changed": len(files) - len(ident),
+          "states": len(files), "identical_1to1": len(ident), "renderer_noise_le_%dpx" % NOISE_PX: len(noise), "changed": len(files) - len(ident) - len(noise),
           "changed_by_decision": {str(p): len(v) for p, v in by_point.items()},
-          "decision_labels": {"1": "RIDE preparation at text 200 %: no sideways scroll, whole word Rozpocznij",
+          "decision_labels": {"1": "RIDE at text 200 %: preparation by day (whole word Rozpocznij) and recording in NIGHT mode (data-night=true; whole 00:42:18, no sideways scroll)",
                               "2": "bridge labels at text 200 %: whole words (COMPETE, COOPERATE, Klasyfikacja, Wspolny, names, 1000)"},
           "changed_screens_by_decision": {str(p): sorted({e["state"] for e in v}) for p, v in by_point.items()},
           "unexpected": len(unexpected),

@@ -25,3 +25,7 @@
    100 % text and >= 320 px they equal or exceed the former values (no visible change); only an enlarged rem shrinks them. */
 #dashboard .ride-review h1 { font-size:min(var(--av-fs-clamp-2rem-10cqw-2p7rem),10cqw); }
 .ride-review .primary, .ride-review .secondary { padding-inline:min(var(--av-space-32px),7cqw); }
+/* DS05-T02-FIX (night RIDE): the active-ride screen (data-night) at enlarged text. When the content column of main is narrower than 17.5 rem
+   (only with enlarged text; at 100 % it has >= 18 rem from 320 px) the four metrics stack in one column, so "00:42:18" fits whole
+   and the status chip wraps under the heading, so nothing scrolls sideways. At 100 % text nothing changes. Layout only: no GPS or recording logic. */
+@container (max-width: 17.5rem) { .ride-grid { grid-template-columns:minmax(0,1fr); } .ride-shell header { flex-wrap:wrap; gap:var(--av-space-p5rem); } }

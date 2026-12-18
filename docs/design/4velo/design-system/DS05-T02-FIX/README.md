@@ -2,6 +2,8 @@
 
 18 grudnia 2026 · design/423-first-run · #423 · baza `9410033e`
 
+Korekta 18 grudnia 2026 (**tryb nocny**): wcześniejsza wersja tego dowodu nie sprawdzała prawdziwego trybu nocnego, patrz sekcja „Korekta: tryb nocny” poniżej.
+
 Status: **wykonane i sprawdzone technicznie (lokalnie; wynik CI w raporcie zadania); bez odbioru wizualnego przez Adama i bez pomiaru na urządzeniu.** Zakres: dwie poprawki po T02 zatwierdzone przez Adama (rejestr odstępstw [DS05-T02](../DS05-T02/README.md), pkt 1 i 2). Tylko układ (CSS), bez zmian logiki GPS, zapisu jazdy, ikon (DS-04, osobny wykonawca) i tokenów. T03 nie zaczęte. Bez PR, merge, wdrożeń i wpisu do MASTER STATE.
 
 ## Co się zmieniło
@@ -13,7 +15,18 @@ Status: **wykonane i sprawdzone technicznie (lokalnie; wynik CI w raporcie zadan
 
 Poza tym `e5-10/shared/layout_check.py`: usunięty wpis KNOWN dla RIDE noc; nowa kontrola (sweep) co 2 px od 320 do 454 px (68 szerokości) przy tekście 200 % dla RIDE przygotowanie (dzień, noc) i obu mostów: brak poziomego przewijania, brak słowa uciętego w środku (cały tekst strony, w tym „Rozpocznij zapis”), pełny napis przycisku (`scrollWidth <= clientWidth`, tekst w obrębie przycisku), pola dotyku ≥ 48 px. Kontrola słów w macierzy obejmuje też `bridge-compete`, `bridge-cooperate` i `ride-night`. Workflow `4VELO DS-01` bez zmian (krok `layout` już istniał; czas lokalny ok. 110 s przy limicie 300 s).
 
-Kontrola jest fail-closed: na bazie `9410033e` z tą samą kontrolą wykrywa naruszenia RIDE (136 stanów sweepu z poziomym przewijaniem, 18 z ucięciem „Rozpocznij”) i mostów (323 stany z uciętym słowem). Po poprawce: 544 stany, 0 naruszeń.
+Kontrola jest fail-closed: bez poprawek ta sama kontrola wykrywa naruszenia RIDE (dzień i noc) i mostów (296 stanów). Po poprawce: 628 stanów, 0 naruszeń (tryb nocny: patrz „Korekta”).
+
+## Korekta: tryb nocny RIDE
+
+Tryb nocny (`tryb=noc`) ustawia `data-night="true"` (ciemny gradient `.ride-shell[data-night="true"]`) wyłącznie na ekranie **trwającej jazdy** („Jazda”, po „Rozpocznij zapis”), tak jak w `DS02-P03/scripts/night.py`. Ekran „Przygotowanie jazdy” jest zawsze jasny. Wcześniejsze stany `ride-night` (zrzuty, `layout_check.py`, sweep `ride-prep-night`) kończyły się na ekranie przygotowania, więc **tryb nocny nie był sprawdzany**: plansza `fix-d1-ride.png` pokazywała jasny ekran w obu parach podpisanych „ride-night”.
+
+Co poprawiono:
+
+- `layout_check.py` i `t02fix_before_after.py`: stan `ride-night` klika też „Rozpocznij zapis” (w `layout_check.py` dodatkowo `ride-night-confirm`, ekran potwierdzenia po „Zakończ”); sweep `ride-prep-night` zastąpiony sweepem `ride-night` i `ride-night-confirm`. Kontrola wymaga, by `.ride-shell[data-night=true]` miał ciemny gradient (inaczej naruszenie „night mode not active”); skrypt dowodowy ma analogiczną asercję (`night` w pomiarze, błąd zrzutu gdy tryb nie jest aktywny). Sweep dla przygotowania pozostał dla dnia (`ride-prep-day`; pełny napis „Rozpocznij”).
+- Prawdziwy nocny RIDE przy tekście 200 % **przewijał się w bok** (320 px: 65 px, 360 px: 27 px; w sweepie 320–386 px) i **cięło godzinę „00:42:18”** w środku słowa (320–402 px). Poprawka tylko CSS (`e5-10/ride-flow/ride.css`, na końcu): gdy kolumna treści `main` jest węższa niż 17,5 rem (czyli tylko przy powiększonym tekście), cztery metryki układają się w jednej kolumnie, a chip „Zapis trwa” zawija się pod nagłówek. Bez zmian GPS, zapisu i tokenów; przy tekście 100 % wygląd bez zmian (zrzuty 1:1).
+- Wynik `layout_check.py` po poprawce: 628 stanów, 0 naruszeń (w tym 68 szerokości × 2 stany nocne, pola dotyku ≥ 48 px, `scrollWidth <= clientWidth`, pełne słowa). Na bazie bez poprawek ta sama kontrola: 296 naruszeń (nocne: 8 w macierzy, 84 w sweepie).
+- Zrzuty: `evidence-t02fix.json` i montaże odtworzone na nowych stanach. „Przed” = prototypy z HEAD `6546880e` z usuniętymi blokami `DS05-T02-FIX` w `ride.css` i `bridge.css` (zmiany DS-04 w ikonach zostają po obu stronach; porównanie nie miesza ich z poprawką). W `compare` przyczyna zmiany nocnego RIDE jest mierzona w stanie „przed” (przewijanie, słowo ucięte albo kolumna węższa niż 17,5 rem), a pary tego samego rozmiaru poza regułami z ≤ 100 różnymi pikselami są liczone osobno jako szum renderera (`renderer_noise_le_100px`; w ostatnim przebiegu 0). `capture` czeka na stały rozmiar strony między dwoma zrzutami.
 
 ## Dowody przed/po (zrzuty + JSON)
 
@@ -22,12 +35,12 @@ Kontrola jest fail-closed: na bazie `9410033e` z tą samą kontrolą wykrywa nar
 | Grupa | Zrzutów | Uwagi |
 |---|---|---|
 | **identyczne (1:1)** | **196** | cały tekst 100 %, wszystkie pozostałe stany, mosty przy 768 i 1280 px |
-| zmienione, decyzja 1 (RIDE) | 12 | `ride-night` 6 i `ride-prep-day` 6, tekst 200 %, wszystkie szerokości (przy 768/1280 kolumna 454 px też przepełniała) |
+| zmienione, decyzja 1 (RIDE) | 12 | `ride-night` 6 i `ride-prep-day` 6, tekst 200 %, wszystkie szerokości (przy 768/1280 kolumna 454 px też jest węższa niż 17,5 rem) |
 | zmienione, decyzja 2 (mosty) | 8 | `bridge-compete` 4 i `bridge-cooperate` 4, tekst 200 %, 320–454 px |
 | zmienione bez przypisania (`UNEXPECTED`) | **0** | |
 | **zmienionych łącznie** | **20** | |
 
-Pomiar (te same 216 stanów): stany z poziomym przewijaniem 8 → 0; stany ze słowem uciętym w środku: 0 po poprawce (lista „przed” w JSON). Montaże (lewy = przed, prawy = po): [fix-d1-ride.png](fix-d1-ride.png), [fix-d2-mosty.png](fix-d2-mosty.png).
+Pomiar (te same 216 stanów, `ride-night` = prawdziwy ekran nocny): stany z poziomym przewijaniem 6 → 0 (nocny RIDE 320 i 360 px oraz RIDE przygotowanie dzień 320–454 px); stany ze słowem uciętym w środku: 0 po poprawce (lista „przed” w JSON). Montaże (lewy = przed, prawy = po; pierwsze dwie pary to **nocny ekran jazdy** przy 320 i 390 px, tekst 200 %): [fix-d1-ride.png](fix-d1-ride.png), [fix-d2-mosty.png](fix-d2-mosty.png).
 
 ## Uwagi i ryzyka
 

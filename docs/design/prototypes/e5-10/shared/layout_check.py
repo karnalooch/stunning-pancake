@@ -3,11 +3,11 @@ emulated safe area, touch targets >= 48 px.
 
   python e5-10/shared/layout_check.py [--root DIR] [--out DIR] [--report-only]
 
-States: the 12 prototype entry pages plus Dzisiaj in R1 F / RIDE / aktywności, R1 F Filary and the RIDE night screen,
+States: the 12 prototype entry pages plus Dzisiaj in R1 F / RIDE / aktywności, R1 F Filary and the RIDE night screen (recording, data-night=true; the preparation screen has no night mode) and its end confirmation,
 at 320, 360, 390, 454, 768, 1280 px, text 100 % and 200 % (html font-size), plus emulated insets (portrait 47/0/34/0 px,
 landscape 568x320 with 0/47/21/47 px) through the --av-safe-* hooks of shared/layout.css.
 env() itself cannot be set in a browser: the real notch and gesture bar are NOT MEASURED (L13).
-DS05-T02-FIX adds a sweep (SWEEPS): RIDE preparation (day and night) and both bridges (COMPETE, COOPERATE) at text 200 %, every
+DS05-T02-FIX adds a sweep (SWEEPS): RIDE preparation (day), RIDE recording in night mode (active ride and end confirmation) and both bridges (COMPETE, COOPERATE) at text 200 %, every
 2 px from 320 to 454 px: no horizontal scroll, no word cut inside the word (the whole RIDE label "Rozpocznij zapis" included),
 touch targets >= 48 px. No device measurement exists (L13).
 Synthetic prototype data only. Exit 1 on any violation (unless --report-only).
@@ -30,7 +30,9 @@ STATES = {  # name: (url, clicks)
     "r1f-filary": ("e5-10/r1-f/index.html?sesja=wazna&osoba=wraca", TODAY + ("Filary",)),
     "ride": ("e5-10/ride-flow/index.html?sesja=wazna&osoba=wraca", ()),
     "ride-today": ("e5-10/ride-flow/index.html?sesja=wazna&osoba=wraca", TODAY),
-    "ride-night": ("e5-10/ride-flow/index.html?sesja=wazna&osoba=wraca&tryb=noc", TODAY + ("Rozpocznij jazdę",)),
+    # night mode (data-night) exists only on the recording screen, after "Rozpocznij zapis"; the preparation screen is always light
+    "ride-night": ("e5-10/ride-flow/index.html?sesja=wazna&osoba=wraca&tryb=noc", TODAY + ("Rozpocznij jazdę", "Rozpocznij zapis")),
+    "ride-night-confirm": ("e5-10/ride-flow/index.html?sesja=wazna&osoba=wraca&tryb=noc", TODAY + ("Rozpocznij jazdę", "Rozpocznij zapis", "Zakończ")),
     "activity": ("e5-10/activity-flow/index.html?sesja=wazna&osoba=wraca", ()),
     "activity-today": ("e5-10/activity-flow/index.html?sesja=wazna&osoba=wraca", TODAY),
     "bridge-compete": ("e5-program-bridge/index.html?compete", ()), "bridge-cooperate": ("e5-program-bridge/index.html?cooperate", ()),
@@ -40,7 +42,8 @@ WIDTHS = [(320, 740), (360, 740), (390, 844), (454, 964), (768, 1024), (1280, 80
 SWEEP_WIDTHS = range(320, 455, 2)  # every 2 px, 68 widths
 SWEEPS = {  # name: (url, clicks); text 200 %, whole words, no horizontal scroll, touch targets >= 48 px
     "ride-prep-day": ("e5-10/ride-flow/index.html?sesja=wazna&osoba=wraca", TODAY + ("Rozpocznij jazdę",)),
-    "ride-prep-night": ("e5-10/ride-flow/index.html?sesja=wazna&osoba=wraca&tryb=noc", TODAY + ("Rozpocznij jazdę",)),
+    "ride-night": ("e5-10/ride-flow/index.html?sesja=wazna&osoba=wraca&tryb=noc", TODAY + ("Rozpocznij jazdę", "Rozpocznij zapis")),
+    "ride-night-confirm": ("e5-10/ride-flow/index.html?sesja=wazna&osoba=wraca&tryb=noc", TODAY + ("Rozpocznij jazdę", "Rozpocznij zapis", "Zakończ")),
     "bridge-compete": ("e5-program-bridge/index.html?compete", ()), "bridge-cooperate": ("e5-program-bridge/index.html?cooperate", ()),
 }
 # (label, width, height, (top, right, bottom, left)) - values of the emulated safe area
@@ -82,6 +85,7 @@ PROBE = """([ctl, insets]) => {
     const re = /[^\\s\\-\\u2013\\u2014/]{3,}/g; let x
     while (x = re.exec(m.nodeValue)) { const g = document.createRange(); g.setStart(m, x.index); g.setEnd(m, x.index + x[0].length)
       if (new Set([...g.getClientRects()].map(q => Math.round(q.top / 4))).size > 1) out.cut.push(x[0]) } }
+  out.night = document.querySelector('.ride-shell[data-night=true]') ? getComputedStyle(document.querySelector('.ride-shell')).backgroundImage.includes('gradient') : null
   const rp = document.querySelector('[data-ride=start]')
   out.startOk = !rp || (rp.scrollWidth <= rp.clientWidth && (() => { const g = document.createRange(); g.selectNodeContents(rp); const q = g.getBoundingClientRect(), b = rp.getBoundingClientRect(); return q.left >= b.left - .5 && q.right <= b.right + .5 })())
   return out }"""
@@ -101,6 +105,7 @@ def sweep(b, base):
         for w in SWEEP_WIDTHS:
             p.set_viewport_size({"width": w, "height": 844}); p.wait_for_timeout(60)
             r = p.evaluate(PROBE, [CONTROLS, None]); v = []
+            if name.startswith("ride-night") and r["night"] is not True: v.append("night mode not active (.ride-shell[data-night=true] with a dark gradient is missing)")
             if r["scrollX"] > 0: v.append(f"horizontal scroll {r['scrollX']}px")
             v += [f"word cut inside the word: {x}" for x in sorted(set(r["cut"]))]
             if not r["startOk"]: v.append("label of the start button not fully visible")
@@ -130,11 +135,12 @@ def main():
                 p.evaluate("document.fonts.ready"); p.wait_for_timeout(120)
                 r = p.evaluate(PROBE, [CONTROLS, ins]); p.close()
                 v = []
+                if name.startswith("ride-night") and r["night"] is not True: v.append("night mode not active (.ride-shell[data-night=true] with a dark gradient is missing)")
                 if r["scrollX"] > 0: v.append(f"horizontal scroll {r['scrollX']}px")
                 v += [f"word cut inside tile: {x}" for x in r["broken"]]
                 v += [f"outside safe area: {x}" for x in r["bad"][:5]]
                 v += [f"touch target < 48 px: {x}" for x in r["small"]]
-                if name in ("bridge-compete", "bridge-cooperate", "ride-night"): v += [f"word cut inside the word: {x}" for x in sorted(set(r["cut"]))]
+                if name in ("bridge-compete", "bridge-cooperate", "ride-night", "ride-night-confirm"): v += [f"word cut inside the word: {x}" for x in sorted(set(r["cut"]))]
                 known = [x for x in v if any(name == k[0] and re.search(k[1], cfg) and re.search(k[2], x) for k in KNOWN)]
                 v = [x for x in v if x not in known]
                 rows.append({"state": name, "config": cfg, "violations": v, **({"known": known} if known else {})})
