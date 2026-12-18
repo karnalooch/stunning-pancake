@@ -8,7 +8,7 @@ Decyzja Adama z 2026-12-18: „Zatwierdzam rekomendacje Doradcy P01–P12, z wyj
 |---|---|---|---|---|---|
 | DS03-D01 | P01 A | Jeden wspólny wygląd wyłączonego przycisku (płaski kamień) z zachowaniem informacji o wysyłce; wdrożenie w DS-06. | odłożone → DS-06 | 2026-12-18 | zatwierdzone przez Adama na rekomendację Doradcy |
 | DS03-D02 | P02 A | Pole dotyku ma minimum 48 px wszędzie, także w OPERATIONS i moście organizatora. | wdrożone | 2026-12-18 | zatwierdzone przez Adama na rekomendację Doradcy |
-| DS03-D03 | P03 A | Przyciski mają promień 48 px w aplikacji osobistej oraz 16 px w RIDE i OPERATIONS; 18 px nie przechodzi na karty, RIDE zostaje prostokątny (DS02-D03). | wdrożone | 2026-12-18 | zatwierdzone przez Adama na rekomendację Doradcy |
+| DS03-D03 | P03 A | Przyciski mają promień 48 px w aplikacji osobistej oraz 16 px w RIDE i OPERATIONS (16 px to `1rem`, czyli bazowy rozmiar tekstu, i skaluje się z nim: 16 px przy tekście 100 %, 32 px przy 200 %; to zamierzone zachowanie dostępne, bez zmiany CSS); 18 px nie przechodzi na karty, RIDE zostaje prostokątny (DS02-D03). | wdrożone | 2026-12-18 | zatwierdzone przez Adama na rekomendację Doradcy |
 | DS03-D04 | P04 C | Przyciski OPERATIONS zostają płaskie, lekki cień akcji głównej zostaje. | zapis | 2026-12-18 | zatwierdzone przez Adama na rekomendację Doradcy |
 | DS03-D05 | P05 A | Znak checkboxa ma 1,4 rem, jeden wspólny akcent (`--av-check`), a etykieta jest klikalna. | wdrożone | 2026-12-18 | zatwierdzone przez Adama na rekomendację Doradcy |
 | DS03-D06 | P06 B | Pole listy wyboru OPERATIONS zostaje odrębnym wariantem w katalogu. | zapis | 2026-12-18 | zatwierdzone przez Adama na rekomendację Doradcy |

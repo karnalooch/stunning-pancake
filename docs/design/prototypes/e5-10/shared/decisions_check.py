@@ -1,7 +1,8 @@
 """DS03 · decisions DS03-D02, D03, D05, D07, D10 hold on the prototypes (Chromium).
 
 D02 touch targets >= 48 px (OPERATIONS and bridge too), also at 320 px and 200 % text.
-D03 button radius: 48 px personal, 16 px RIDE and OPERATIONS.
+D03 button radius: 48 px personal, 16 px RIDE and OPERATIONS. The 16 px is the base text size (1rem): 16 px at 100 % text, 32 px at 200 % (accessible scaling, no CSS change).
+OPS 320 px at 200 % text: no horizontal overflow (scrollWidth <= clientWidth) on every OPERATIONS screen.
 D05 checkbox 1.4 rem, one accent colour, label click toggles the box.
 D07 invalid field: 2 px edge without moving the field (1 px border + 1 px inset ring), focus ring still outside the edge.
 D10 focus ring offset 2 px outside navigation, night colour kept, ring not clipped by an overflow ancestor.
@@ -113,6 +114,35 @@ with sync_playwright() as pw:
     page.goto(BASE + "e5-10/index.html"); check(set(radii(page, "#intro .primary")) == {"48px"}, f"D03 intro: {radii(page, '#intro .primary')}")
     page.close()
 
+    # D03 scaling: 16 px is 1rem, so RIDE and OPERATIONS radii follow the text size (16 px at 100 %, 32 px at 200 %)
+    def scaled(page, zoom):
+        page.evaluate("z => document.documentElement.style.fontSize = z + '%'", zoom)
+    page = browser.new_page(viewport={"width": 390, "height": 844}, reduced_motion="reduce")
+    for label, goto, selector in (("RIDE actions", lambda: ride(page), ".ride-actions button"), ("OPERATIONS", lambda: page.goto(BASE + "e5-operations/index.html"), "button")):
+        goto()
+        for zoom, expected in ((100, "16px"), (200, "32px")):
+            scaled(page, zoom); got = radii(page, selector)
+            check(got and set(got) == {expected}, f"D03 {label} at {zoom} % text: radius {sorted(set(got))}, expected {expected}")
+    page.close()
+
+    # OPS at 320 px and 200 % text: every screen fits the width (no horizontal scrolling)
+    OPS_SCREENS = {
+        "list": lambda p: p.goto(BASE + "e5-operations/index.html"),
+        "draft": lambda p: (p.goto(BASE + "e5-operations/index.html"), click(p, "Otwórz wersję roboczą")),
+        "review": lambda p: (p.goto(BASE + "e5-operations/index.html"), click(p, "Otwórz wersję roboczą", "Sprawdź publikację")),
+        "published": lambda p: (p.goto(BASE + "e5-operations/index.html"), click(p, "Otwórz wersję roboczą", "Sprawdź publikację", "Potwierdź w symulacji")),
+        "conflict": lambda p: (p.goto(BASE + "e5-operations/index.html?przyklad=konflikt"), click(p, "Otwórz wersję roboczą", "Sprawdź publikację", "Potwierdź w symulacji")),
+        "denied": lambda p: (p.goto(BASE + "e5-operations/index.html?przyklad=utrata"), click(p, "Otwórz wersję roboczą", "Sprawdź publikację", "Potwierdź w symulacji")),
+        "empty-org": lambda p: (p.goto(BASE + "e5-operations/index.html"), p.get_by_label("Organizacja").select_option("empty-org")),
+    }
+    for name, setup in OPS_SCREENS.items():
+        ctx = browser.new_context(viewport={"width": 320, "height": 740}, reduced_motion="reduce")
+        page = ctx.new_page(); setup(page); page.evaluate("document.fonts.ready"); scaled(page, 200)
+        widths = page.evaluate("() => [document.documentElement, document.body].map(e => [e.scrollWidth, e.clientWidth])")
+        check(page.locator("h1").count() == 1, f"OPS 320 px 200 % {name}: screen not reached")
+        for scroll, client in widths: check(scroll <= client, f"OPS 320 px 200 % {name}: scrollWidth {scroll} > clientWidth {client}")
+        ctx.close()
+
     # D05 checkbox: 1.4 rem, shared accent, clickable label
     accent = None
     for name, setup, box in (("conditions", conditions, "#accept-conditions"), ("bridge", bridge_join, "#join-check"), ("activity", activity_form, "#file-rights")):
@@ -173,4 +203,4 @@ if failures:
     print("FAIL")
     for f in sorted(set(failures)): print("  ", f)
     raise SystemExit(1)
-print("PASS D02 touch 48 px (320 px, 200 %, 1280 px), D03 radii, D05 checkbox, D07 invalid edge, D10 focus ring")
+print("PASS D02 touch 48 px (320 px, 200 %, 1280 px), D03 radii (16 px at 100 %, 32 px at 200 %), OPS 320 px at 200 % without overflow, D05 checkbox, D07 invalid edge, D10 focus ring")

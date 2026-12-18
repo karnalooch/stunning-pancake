@@ -18,6 +18,15 @@ Kontrole wymagane decyzją:
 - D07: ramka 1 px plus wewnętrzny pierścień 1 px; tekst w polu nie przesuwa się względem stanu poprawnego, obwódka fokusu nie jest zasłonięta.
 - D10: kolor nocny bez zmian; obwódka mieści się w kadrze (zrzuty fokusu mają 8 px zapasu) i nie jest przycinana.
 
-Łącznie T02 → po D10 (wszystkie 21 wejść, 7285 zrzutów): zmienionych 1405, w tym intro 158 (zmiany D03, D05 i D10 w `first.css`; intro nie było mierzone krokami). Stany niestabilne: 321, wszystkie w intro, te same co w przebiegu przed zmianą. Computed style (405 stanów, 10794 elementy): 2018 różnic, wszystkie przypisane do decyzji: promienie przycisków 992 (D03, np. most 30→48 px, OPERATIONS 16 px), ramka i pierścień pola z błędem 530 (D07, 2 px → 1 px + pierścień 1 px), wysokość przycisków 44→48 px i wynikowe wysokości kontenerów 275 (D02), rozmiar, akcent i kursor etykiety checkboxa 220 (D05), odsunięcie fokusu listy wyboru 3→2 px 1 (D10; obwódki przycisków zmierzono zrzutami fokusu). Poza pięcioma decyzjami nic nie zmieniono.
+Łącznie T02 → po D10 (wszystkie 21 wejść, 7285 zrzutów): zmienionych 1405, w tym intro 158 (według pomiaru krokowego tylko D05 i D10; D03 nie zmienia zrzutów intro). Stany niestabilne: 321, wszystkie w intro, te same co w przebiegu przed zmianą. Computed style (405 stanów, 10794 elementy): 2018 różnic, wszystkie przypisane do decyzji: promienie przycisków 992 (D03, np. most 30→48 px, OPERATIONS 16 px), ramka i pierścień pola z błędem 530 (D07, 2 px → 1 px + pierścień 1 px), wysokość przycisków 44→48 px i wynikowe wysokości kontenerów 275 (D02), rozmiar, akcent i kursor etykiety checkboxa 220 (D05), odsunięcie fokusu listy wyboru 3→2 px 1 (D10; obwódki przycisków zmierzono zrzutami fokusu). Poza pięcioma decyzjami nic nie zmieniono.
 
 Kontrola CI [decisions_check.py](../../../prototypes/e5-10/shared/decisions_check.py) (commit `e33d97ca`) sprawdza D02, D03, D05, D07 i D10 w przeglądarce w workflow `4velo-ds01.yml`.
+
+## Surowe dowody
+
+[evidence-t02-p0x.json](evidence-t02-p0x.json), generator [evidence.py](../DS03-T02/scripts/evidence.py) (wejście: katalogi wyjściowe `capture.py shoot`):
+
+- `t02`: 7285 porównanych, 7283 identycznych; lista 2 różnic (artefakty harnessu) i dwa czyste ponowne przebiegi (most 603/603, R1-D 438/438 identycznych).
+- `p0x`: stan przed T02 (pikselowo równy T02 poza 2 artefaktami) vs po D10; 7285 porównanych, 5880 identycznych, 1405 zmienionych. Każdy zmieniony zrzut ma pole `decisions` z krokami (D02, D03, D05, D07, D10), w których zmienił się względem kroku poprzedniego; zrzut zmieniony w kilku krokach ma kilka wpisów, więc suma `changed_per_decision` (1947) przekracza 1405. Nieprzypisanych: 0. Kroki D02–D07 zmierzono osobnymi przebiegami na commitach `3a7f2752`, `441129a2`, `73237053`, `2da522f4`.
+- `unstable`: 321 stanów intro (znane: 73, welcome: 63, revision: 63, resume: 62, pending: 60), identyczna lista w przebiegu przed, po T02 i po D10; nie wchodzą do żadnych liczb.
+- Obrazy par zmienionych zrzutów nie są dołączone: 1405 par to ok. 166 MB. Reprezentatywne pary pokazują plansze D02–D10 powyżej.

@@ -173,6 +173,7 @@ def shoot(root, pj, out, only=None):
     base = serve(root); out = Path(out); out.mkdir(parents=True, exist_ok=True)
     paths = json.loads(Path(pj).read_text()); styles = {}; n = 0; sigs = {}
     expected = {}
+    only_keys = set(json.loads(Path(os.environ["KEYS"]).read_text())) if os.environ.get("KEYS") else None  # KEYS=file.json: shoot only these entry-NN keys
     if os.environ.get("BASESIGS"):
         for f in Path(os.environ["BASESIGS"]).glob("sigs-*.json"): expected.update(json.loads(f.read_text()))
     with sync_playwright() as pw:
@@ -181,6 +182,7 @@ def shoot(root, pj, out, only=None):
             if only and entry not in only: continue
             for k, acts in enumerate(plist):
                 acts = [tuple(a) for a in acts]; key = f"{entry}-{k:02d}"
+                if only_keys is not None and key not in only_keys: continue
                 canon = expected.get(key)
                 for name, w, h, zoom, scale in CONFIGS:
                     if os.environ.get('QUICK') and name != 'w390': continue
@@ -247,7 +249,14 @@ def states(p, out, tag):
 NATIVE = set("""color backgroundColor borderTopColor borderRightColor borderBottomColor borderLeftColor fontFamily fontSize fontWeight lineHeight
 letterSpacing outlineColor ::before ::after borderTopWidth borderRightWidth borderBottomWidth borderLeftWidth borderTopStyle borderRightStyle borderBottomStyle borderLeftStyle
 borderTopLeftRadius borderTopRightRadius borderBottomRightRadius borderBottomLeftRadius paddingTop paddingRight paddingBottom paddingLeft textAlign""".split())
-# NATIVE: properties of a native checkbox (appearance:auto) that do not render; the former #registration input rule leaked them onto it.
+# NATIVE: properties of a native checkbox that do not render. They are ignored only for the documented checkbox below (the former
+# `#registration input` rule leaked them onto #accept-conditions in r1-d / r1-e, E-09) and only while appearance is `auto` before and after;
+# any other checkbox, any other property or a custom appearance still counts as a computed-style difference.
+DOCUMENTED_CHECKBOXES = {"accept-conditions"}
+
+def native_only(ea, eb, prop):
+    return (ea.get("ty") == "checkbox" and ea.get("id") in DOCUMENTED_CHECKBOXES and prop in NATIVE
+            and ea.get("appearance") == "auto" and eb.get("appearance") == "auto")
 
 def norm(v):
     import re
@@ -279,7 +288,7 @@ def compare(a, b):
             for p_ in ea:
                 if p_ in ("c",): continue
                 va, vb = norm(ea[p_]), norm(eb.get(p_))
-                if va != vb and not (ea.get("ty") == "checkbox" and p_ in NATIVE):
+                if va != vb and not native_only(ea, eb, p_):
                     sd.append((key, ea["t"], ea["c"], p_, va, vb))
     print(f"PIXELS total={total} identical={same} different={len(diffs)} extra_in_b={len(extra)}")
     for d in diffs[:40]: print("  ", *d)
