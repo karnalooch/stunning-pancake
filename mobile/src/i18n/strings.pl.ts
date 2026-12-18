@@ -64,6 +64,7 @@ export const stringsPl = {
     notConnected: 'Nie połączono',
     lastSync: 'Ostatnia synchronizacja',
     immersive: 'Motyw pixel Grand Prix',
+    newLook: 'Nowy wygląd (test)',
     on: 'Wł.',
     off: 'Wył.',
     kg: 'kg',
