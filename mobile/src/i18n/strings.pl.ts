@@ -329,6 +329,9 @@ export const stringsPl = {
       pause: 'PAUZA',
       resume: 'WZNÓW',
       stopConfirm: 'Przytrzymaj aby zatrzymać jazdę',
+      alpinePause: 'Pauza',
+      alpineResume: 'Wznów',
+      alpineEnd: 'Zakończ',
     },
     paused: {
       title: 'Jazda wstrzymana',

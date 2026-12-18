@@ -329,6 +329,9 @@ export const stringsEn = {
       pause: 'PAUSE',
       resume: 'RESUME',
       stopConfirm: 'Hold to stop ride',
+      alpinePause: 'Pause',
+      alpineResume: 'Resume',
+      alpineEnd: 'End',
     },
     paused: {
       title: 'Ride paused',
