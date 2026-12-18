@@ -527,11 +527,12 @@ test('scanPnpmWorkspaces: injectable runner, no workspace is skipped silently', 
   tmpDirs.push(root);
   const data = writePnpmFixture(root);
   const calls = [];
-  const run = (cmd) => {
+  const run = (args) => {
+    const cmd = args.join(' ');
     calls.push(cmd);
-    if (cmd.startsWith('pnpm ls')) return JSON.stringify(data.projects);
-    if (cmd.startsWith('pnpm -r')) return JSON.stringify(data.recursive);
-    const m = cmd.match(/--filter "([^"]+)"/);
+    if (cmd.startsWith('ls')) return JSON.stringify(data.projects);
+    if (cmd.startsWith('-r')) return JSON.stringify(data.recursive);
+    const m = cmd.match(/--filter (\S+)/);
     return JSON.stringify(data.scans[m[1]] ?? {});
   };
   const res = scanPnpmWorkspaces(root, run);
@@ -555,9 +556,10 @@ test('scanPnpmWorkspaces: workspace paths with shell metacharacters or .. are re
   writePnpmFixture(root);
   for (const bad of ['admin" & calc & "', 'admin;rm', '../escape', 'a b', 'a/../b', '$(x)']) {
     const calls = [];
-    const run = (cmd) => {
+    const run = (args) => {
+      const cmd = args.join(' ');
       calls.push(cmd);
-      if (cmd.startsWith('pnpm ls')) return JSON.stringify([{ name: 'root', path: root }, { name: 'bad', path: join(root, bad) }]);
+      if (cmd.startsWith('ls')) return JSON.stringify([{ name: 'root', path: root }, { name: 'bad', path: join(root, bad) }]);
       return '{}';
     };
     const res = scanPnpmWorkspaces(root, run);

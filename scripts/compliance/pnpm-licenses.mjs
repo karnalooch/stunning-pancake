@@ -13,7 +13,7 @@
  *    expressions (OR passes if at least one option is allowed, AND only if all are).
  */
 
-import { execSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 
@@ -215,21 +215,28 @@ const SAFE_WORKSPACE_DIR = /^(?!.*(?:^|\/)\.\.?(?:\/|$))[A-Za-z0-9_@][A-Za-z0-9_
 
 const toRel = (root, p) => relative(root, resolve(p)).replace(/\\/g, '/') || '.';
 
-/** Run a command and return stdout; failures become precise problems. */
-export function defaultRun(command, cwd) {
-  return execSync(command, {
+/**
+ * Run `pnpm <args>` (no shell string is ever built) and return stdout.
+ * On Windows pnpm is a .cmd shim, so it is launched through cmd.exe with an argument array.
+ */
+export function defaultRun(args, cwd) {
+  const [file, fileArgs] = process.platform === 'win32' ? ['cmd.exe', ['/d', '/s', '/c', 'pnpm', ...args]] : ['pnpm', args];
+  const r = spawnSync(file, fileArgs, {
     cwd,
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
     timeout: 300_000,
     maxBuffer: 512 * 1024 * 1024,
   });
+  if (r.error) throw r.error;
+  if (r.status !== 0) throw new Error(`pnpm ${args.join(' ')} exited with ${r.status}: ${String(r.stderr).trim().slice(0, 300)}`);
+  return r.stdout;
 }
 
 /**
  * Scan every pnpm workspace under `root`.
  * @param {string} root repository root
- * @param {(command:string, cwd:string)=>string} [run] command runner (test seam)
+ * @param {(args:string[], cwd:string)=>string} [run] pnpm runner taking an argument array (test seam)
  * @returns {{entries:Array, workspaces:Array<{dir:string,name:string,packages:number,declared:number}>, problems:string[]}}
  */
 export function scanPnpmWorkspaces(root, run = defaultRun) {
@@ -256,7 +263,7 @@ export function scanPnpmWorkspaces(root, run = defaultRun) {
   // 1. Workspace list as pnpm sees it.
   let projects;
   try {
-    const parsed = JSON.parse(run('pnpm ls -r --depth -1 --json', root));
+    const parsed = JSON.parse(run(['ls', '-r', '--depth', '-1', '--json'], root));
     if (!Array.isArray(parsed) || parsed.length === 0) throw new Error('empty or non-array project list');
     projects = parsed.map((p) => {
       if (typeof p?.path !== 'string') throw new Error('project without path');
@@ -325,10 +332,10 @@ export function scanPnpmWorkspaces(root, run = defaultRun) {
     const label = `workspace ${p.dir}`;
     let map;
     try {
-      // The directory ends up in a shell command line: allow only plain relative workspace paths.
+      // The directory ends up in a pnpm argument: allow only plain relative workspace paths.
       if (p.dir !== '.' && !SAFE_WORKSPACE_DIR.test(p.dir)) throw new Error(`unsafe workspace path "${p.dir}"`);
       const target = p.dir === '.' ? '.' : `./${p.dir}`;
-      map = parsePnpmLicensesJson(run(`pnpm --filter "${target}" licenses list --json`, root), label);
+      map = parsePnpmLicensesJson(run(['--filter', target, 'licenses', 'list', '--json'], root), label);
     } catch (err) {
       fail(`${label}: pnpm licenses failed: ${err.message}`);
       continue;
@@ -344,7 +351,7 @@ export function scanPnpmWorkspaces(root, run = defaultRun) {
   // 4. Union of per-workspace scans must equal the recursive scan.
   let recursive;
   try {
-    recursive = parsePnpmLicensesJson(run('pnpm -r licenses list --json', root), 'recursive scan');
+    recursive = parsePnpmLicensesJson(run(['-r', 'licenses', 'list', '--json'], root), 'recursive scan');
   } catch (err) {
     fail(`recursive scan: pnpm licenses failed: ${err.message}`);
   }
