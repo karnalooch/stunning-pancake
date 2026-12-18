@@ -10,11 +10,14 @@ import {
 } from '../services/rideSessionService';
 import type { ActivitySportType } from '../services/api';
 import {
+  hasUnfinishedRideOf,
   isTrackingRecoveryPending,
   recoverGpsDataOnLaunch,
   runManualGpsRecovery,
   startGpsBackgroundSync,
   setActiveGpsOwner,
+  setOfflineGpsOwner,
+  lockGpsOwner,
   type TrackingStats,
 } from '../services/GpsSyncManager';
 import { getGpsSessionEpoch, subscribeActiveGpsOwner } from '../services/gpsOwner';
@@ -28,6 +31,7 @@ import {
   type RideFinishState,
   type RideSummaryPayload,
 } from '../features/ride/model/RideFinishState';
+import type { OfflineRideResult } from '../features/ride/controller/RideController';
 import { applyDurableRideCompletionEffects } from '../features/ride/controller/applyRideCompletionEffects';
 import { runE2eGpsRecoveryHarnessIfEnabled } from './e2eGpsRecoveryHarness';
 import { e2eConfig } from './e2eConfig';
@@ -160,12 +164,13 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
       // Delivery is allowed only for the signed-in account; data recorded under
       // another account waits on the device for its owner.
       setActiveGpsOwner(uid);
-      const { sameAccount } = captureView();
+      const { sameAccount, sameRide } = captureView();
       wireGpsStatsCallback(uid);
       const restoredState = await restoreRideSessionIfNeeded(uid);
       // The account changed while the ride was being restored: not this view's any more.
       if (!sameAccount()) return;
-      const restored = applyRestoredRideState(restoredState);
+      // Stopped meanwhile (the ride was already on the screen, signed in offline).
+      const restored = sameRide() && applyRestoredRideState(restoredState);
       if (uid != null) {
         // Delivery of what is pending runs in the background: the ride screen
         // (pause/STOP) must not wait for the network. Its result is applied
@@ -174,6 +179,36 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
       }
     },
     [applyRestoredRideState, captureView, recoverForAccount, wireGpsStatsCallback],
+  );
+
+  /**
+   * The stored tokens belong to `uid`, but the server cannot be asked now. Show
+   * this account's unfinished ride with pause and STOP; nothing is delivered
+   * until onUserSessionReady confirms the account. Anyone else's ride (or none)
+   * changes nothing: the session stays locked.
+   */
+  const onOfflineAccount = useCallback(
+    async (uid: number): Promise<OfflineRideResult> => {
+      const locked = captureView();
+      const own = await hasUnfinishedRideOf(uid);
+      if (!locked.sameAccount()) return 'superseded';
+      if (!own) return 'no-ride';
+      userIdRef.current = uid;
+      setOfflineGpsOwner(uid);
+      const { sameAccount } = captureView();
+      wireGpsStatsCallback(uid);
+      let restored: 'active' | 'paused' | null = null;
+      try {
+        restored = await restoreRideSessionIfNeeded(uid);
+      } catch (e) {
+        console.warn('[GPS] offline ride restore failed', e);
+      }
+      if (!sameAccount()) return 'superseded';
+      if (applyRestoredRideState(restored)) return 'shown';
+      lockGpsOwner();
+      return 'no-ride';
+    },
+    [applyRestoredRideState, captureView, wireGpsStatsCallback],
   );
 
   useEffect(() => {
@@ -435,6 +470,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
     rideFinishState,
     setRideFinishState,
     onUserSessionReady,
+    onOfflineAccount,
     handleGpsRecoveryPress,
     handleStartRide,
     handleStopRide,
