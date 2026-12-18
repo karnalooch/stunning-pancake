@@ -233,15 +233,21 @@ export async function processGpsOutbox(): Promise<void> {
   });
 }
 
-export async function uploadBufferSnapshot(): Promise<void> {
+/** Upload one single-activity batch from the buffer. Returns true when it was acked. */
+async function uploadNextBufferBatch(): Promise<boolean> {
   const storage = await initializeGpsStorage();
-  if (!storage) return;
+  if (!storage) return false;
   ensureBufferSchema(storage);
   const buffered = loadBuffer(storage);
-  if (buffered.length === 0) return;
-  if (isGlobalIngestPaused()) return;
+  if (buffered.length === 0) return false;
+  if (isGlobalIngestPaused()) return false;
 
-  const points = buffered.slice(0, MAX_UPLOAD_BATCH_POINTS);
+  // A batch is addressed to one activity (token, activity_id, receipts): never
+  // let points of a later ride ride along with an earlier ride's leftovers.
+  const batchActivityId = buffered[0]?.activity_id ?? null;
+  const points = buffered
+    .filter((p) => (p.activity_id ?? null) === batchActivityId)
+    .slice(0, MAX_UPLOAD_BATCH_POINTS);
   const clientBatchId = createClientBatchId();
   const activityId = points[0]?.activity_id ?? null;
   const maxSeq = points.reduce(
@@ -264,7 +270,7 @@ export async function uploadBufferSnapshot(): Promise<void> {
   const ack = await uploadPointsWithRetry([...points], clientBatchId);
   if (ack.acked) {
     removeOutboxEntry(storage, clientBatchId);
-    return;
+    return true;
   }
 
   updateOutboxEntry(storage, clientBatchId, {
@@ -275,6 +281,19 @@ export async function uploadBufferSnapshot(): Promise<void> {
     console.warn(
       `[GPS] batch retained in outbox (${points.length} pts), pending=${pendingPointCount(storage)}`,
     );
+  }
+  return false;
+}
+
+/**
+ * Drain the buffer batch by batch (each batch holds one activity). Stops at the
+ * first batch that is not acked so a failing network is not hammered.
+ */
+export async function uploadBufferSnapshot(): Promise<void> {
+  const storage = await initializeGpsStorage();
+  if (!storage) return;
+  while (loadBuffer(storage).length > 0) {
+    if (!(await uploadNextBufferBatch())) return;
   }
 }
 

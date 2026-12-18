@@ -1,0 +1,310 @@
+/* eslint-env jest */
+/**
+ * Unfinalized ride must survive the start of the next ride.
+ *
+ * Runs the REAL GpsSyncManager / gpsSyncStorage / gpsSyncUpload / gpsFinalization
+ * logic against an in-memory MMKV-like store and a tiny fake server. Only the
+ * native edges (Location, TaskManager, NetInfo, axios, api client) are faked.
+ */
+
+import type { GpsPoint } from '../../src/services/gpsSyncStorage';
+
+type Batch = {
+  activityId: number | null;
+  pointActivityIds: Array<number | null>;
+  seqs: number[];
+  clientBatchId: string;
+};
+
+const mockMem = new Map<string, string>();
+const mockStorage = {
+  getString: (k: string) => mockMem.get(k) ?? undefined,
+  set: (k: string, v: string) => void mockMem.set(k, v),
+  delete: (k: string) => void mockMem.delete(k),
+};
+
+const mockNet = { online: true };
+const mockServer = {
+  batches: [] as Batch[],
+  finalized: new Map<number, { distance: number }>(),
+  finalizeCalls: [] as number[],
+};
+let mockTaskHandler: ((arg: { data?: unknown; error?: unknown }) => Promise<void>) | null = null;
+
+jest.mock('../../src/services/gpsBackgroundProofLogging', () => ({
+  isGpsBackgroundProofEnabled: () => false,
+  logGpsBackgroundProof: () => undefined,
+}));
+jest.mock('@react-native-community/netinfo', () => ({
+  __esModule: true,
+  default: { addEventListener: () => () => undefined, fetch: async () => ({ isConnected: true }) },
+}));
+jest.mock('expo-location', () => ({
+  Accuracy: { BestForNavigation: 6, High: 4, Balanced: 3 },
+  requestForegroundPermissionsAsync: async () => ({ status: 'granted' }),
+  requestBackgroundPermissionsAsync: async () => ({ status: 'granted' }),
+  startLocationUpdatesAsync: async () => undefined,
+  stopLocationUpdatesAsync: async () => undefined,
+  hasStartedLocationUpdatesAsync: async () => true,
+}));
+jest.mock('expo-task-manager', () => ({
+  defineTask: (_name: string, fn: (arg: { data?: unknown; error?: unknown }) => Promise<void>) => {
+    mockTaskHandler = fn;
+  },
+}));
+jest.mock('../../src/services/FirebaseService', () => ({ firebaseCapture: jest.fn() }));
+jest.mock('../../src/services/gpsLocalExport', () => ({
+  saveLocalRideSnapshot: async () => null,
+}));
+jest.mock('../../src/services/gpsWsIngest', () => ({
+  WS_INGEST_ENABLED: false,
+  postTelemetryBatchViaWs: async () => null,
+}));
+jest.mock('../../src/services/gpsTelemetryUrl', () => ({ TELEMETRY_URL: 'http://telemetry.test' }));
+jest.mock('../../src/services/gpsEncryptedStorage', () => ({
+  initializeGpsStorage: async () => mockStorage,
+  getGpsStorage: () => mockStorage,
+  __setGpsStorageForTests: () => undefined,
+}));
+jest.mock('../../src/services/gpsFinalization', () => {
+  const actual = jest.requireActual('../../src/services/gpsFinalization');
+  return {
+    finalizeActivityWithRetry: (
+      id: number,
+      dist: number,
+      max: number,
+      deps: Record<string, unknown>,
+    ) => actual.finalizeActivityWithRetry(id, dist, max, { ...deps, sleep: async () => undefined }),
+  };
+});
+jest.mock('../../src/services/apiClient', () => ({
+  getTelemetryIngestToken: async (activityId: number) =>
+    mockNet.online ? { token: `t${activityId}`, expires_at: '', audience: 'telemetry', activity_id: activityId } : null,
+  api: {
+    patch: async () => ({ data: {} }),
+    post: async (path: string, body: { distance?: number }) => {
+      const m = /sessions\/(\d+)\/finalize-durable/.exec(path);
+      if (!m) throw new Error(`unexpected post ${path}`);
+      if (!mockNet.online) throw new Error('offline');
+      const id = Number(m[1]);
+      mockServer.finalizeCalls.push(id);
+      const seqs = mockServer.batches
+        .filter((b) => b.activityId === id)
+        .flatMap((b) => b.seqs)
+        .sort((a, b) => a - b);
+      if (seqs.length === 0 || seqs.some((s, i) => s !== i + 1)) {
+        const err = new Error('409') as Error & { response?: unknown };
+        err.response = { status: 409 };
+        throw err;
+      }
+      if (!mockServer.finalized.has(id)) {
+        mockServer.finalized.set(id, { distance: body.distance ?? 0 });
+      }
+      return { data: { id } };
+    },
+  },
+}));
+jest.mock('axios', () => ({
+  __esModule: true,
+  default: {
+    isAxiosError: () => false,
+    post: async (
+      _url: string,
+      body: { packets: GpsPoint[]; client_batch_id: string; activity_id: number | null },
+    ) => {
+      mockServer.batches.push({
+        activityId: body.activity_id,
+        pointActivityIds: body.packets.map((p) => p.activity_id),
+        seqs: body.packets.map((p) => p.seq as number),
+        clientBatchId: body.client_batch_id,
+      });
+      return {
+        status: 202,
+        data: { client_batch_id: body.client_batch_id, acked: true, inserted: body.packets.length },
+      };
+    },
+  },
+}));
+
+type Mgr = typeof import('../../src/services/GpsSyncManager');
+
+function load(): Mgr {
+  jest.resetModules();
+  mockTaskHandler = null;
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  return require('../../src/services/GpsSyncManager') as Mgr;
+}
+
+const STEP_LAT = 0.0003; // ~33 m
+function locations(n: number, startTs: number, lat0: number) {
+  return Array.from({ length: n }, (_, i) => ({
+    coords: {
+      latitude: lat0 + i * STEP_LAT,
+      longitude: 21.0,
+      altitude: 100,
+      speed: 3,
+      accuracy: 5,
+    },
+    timestamp: startTs + i * 10_000,
+  }));
+}
+
+async function record(n: number, startTs = 1_700_000_000_000, lat0 = 52.0) {
+  await mockTaskHandler!({ data: { locations: locations(n, startTs, lat0) } });
+}
+
+function batchesFor(id: number) {
+  return mockServer.batches.filter((b) => b.activityId === id);
+}
+
+describe('unfinalized ride survives the start of the next ride', () => {
+  let m: Mgr;
+
+  beforeEach(() => {
+    mockMem.clear();
+    mockServer.batches = [];
+    mockServer.finalized.clear();
+    mockServer.finalizeCalls = [];
+    mockNet.online = true;
+    m = load();
+  });
+
+  afterEach(() => {
+    m.stopGpsBackgroundSync();
+  });
+
+  test('ride 1 stopped offline, ride 2 started online before ride 1 drained', async () => {
+    const mgr = new m.GpsSyncManager('dev', 1);
+
+    await mgr.startTracking(101);
+    await record(6);
+    const ride1Dist = JSON.parse(mockMem.get('current_stats')!).distanceM as number;
+    expect(ride1Dist).toBeGreaterThan(100);
+
+    mockNet.online = false;
+    const stop1 = await mgr.stopTracking();
+    expect(stop1.finalized).toBe(false);
+    expect(stop1.pendingUpload).toBe(6);
+
+    mockNet.online = true;
+    await mgr.startTracking(102);
+    await record(4, 1_700_100_000_000, 53.0);
+    const stop2 = await mgr.stopTracking();
+    expect(stop2.finalized).toBe(true);
+
+    // Drain whatever is still pending (launch recovery / background sync).
+    await m.recoverGpsDataOnLaunch();
+    await m.runManualGpsRecovery();
+
+    // ride 1 points arrive under their own activity id with their own sequence
+    expect(batchesFor(101).flatMap((b) => b.seqs).sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(batchesFor(101).every((b) => b.pointActivityIds.every((id) => id === 101))).toBe(true);
+    expect(batchesFor(102).flatMap((b) => b.seqs).sort((a, b) => a - b)).toEqual([1, 2, 3, 4]);
+    expect(batchesFor(102).every((b) => b.pointActivityIds.every((id) => id === 102))).toBe(true);
+
+    // ride 1 is closed on the server with its own distance (not lost, not ride 2's)
+    expect(mockServer.finalized.get(101)?.distance).toBeCloseTo(ride1Dist, 3);
+    expect(mockServer.finalized.has(102)).toBe(true);
+    expect(mockServer.finalized.get(102)?.distance).not.toBeCloseTo(ride1Dist, 0);
+  });
+
+  test('app killed between rides: ride 1 still closed after relaunch', async () => {
+    let mgr = new m.GpsSyncManager('dev', 1);
+    await mgr.startTracking(111);
+    await record(5);
+    const ride1Dist = JSON.parse(mockMem.get('current_stats')!).distanceM as number;
+    mockNet.online = false;
+    await mgr.stopTracking();
+
+    // process death; storage persists
+    m.stopGpsBackgroundSync();
+    m = load();
+    mockNet.online = true;
+    mgr = new m.GpsSyncManager('dev', 1);
+    await mgr.startTracking(112);
+    await record(3, 1_700_100_000_000, 53.0);
+
+    // second process death mid ride 2, then relaunch recovery
+    m.stopGpsBackgroundSync();
+    m = load();
+    await m.recoverGpsDataOnLaunch();
+
+    expect(mockServer.finalized.get(111)?.distance).toBeCloseTo(ride1Dist, 3);
+    expect(batchesFor(111).flatMap((b) => b.seqs).sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  test('two unfinalized rides in a row are both closed with their own distance', async () => {
+    const mgr = new m.GpsSyncManager('dev', 1);
+    mockNet.online = false;
+
+    await mgr.startTracking(121);
+    await record(5);
+    const d1 = JSON.parse(mockMem.get('current_stats')!).distanceM as number;
+    await mgr.stopTracking();
+
+    await mgr.startTracking(122);
+    await record(8, 1_700_100_000_000, 53.0);
+    const d2 = JSON.parse(mockMem.get('current_stats')!).distanceM as number;
+    await mgr.stopTracking();
+    expect(d1).not.toBeCloseTo(d2, 0);
+
+    mockNet.online = true;
+    await m.recoverGpsDataOnLaunch();
+    await m.runManualGpsRecovery();
+
+    expect(mockServer.finalized.get(121)?.distance).toBeCloseTo(d1, 3);
+    expect(mockServer.finalized.get(122)?.distance).toBeCloseTo(d2, 3);
+    expect(m.isTrackingRecoveryPending()).toBe(false);
+  });
+
+  test('a batch never mixes points of two rides', async () => {
+    const mgr = new m.GpsSyncManager('dev', 1);
+    mockNet.online = false;
+    await mgr.startTracking(131);
+    await record(700);
+    await mgr.stopTracking(); // one batch (500) moves to outbox, remainder stays in buffer
+
+    mockNet.online = true;
+    await mgr.startTracking(132);
+    await record(3, 1_700_900_000_000, 53.0);
+    await mgr.stopTracking();
+    await m.recoverGpsDataOnLaunch();
+    await m.runManualGpsRecovery();
+
+    for (const b of mockServer.batches) {
+      expect(new Set(b.pointActivityIds)).toEqual(new Set([b.activityId]));
+    }
+    expect(batchesFor(131).flatMap((b) => b.seqs).length).toBe(700);
+    expect(batchesFor(132).flatMap((b) => b.seqs).sort((a, b) => a - b)).toEqual([1, 2, 3]);
+    expect(mockServer.finalized.has(131)).toBe(true);
+    expect(mockServer.finalized.has(132)).toBe(true);
+  });
+
+  test('legacy single pending_finalization entry is migrated and honoured', async () => {
+    mockMem.set('pending_finalization', JSON.stringify({ activity_id: 141, distance_m: 1234, attempts: 2 }));
+    mockServer.batches.push({
+      activityId: 141,
+      pointActivityIds: [141, 141],
+      seqs: [1, 2],
+      clientBatchId: 'seed',
+    });
+    await m.recoverGpsDataOnLaunch();
+    expect(mockServer.finalized.get(141)?.distance).toBe(1234);
+    expect(mockMem.get('pending_finalization')).toBeUndefined();
+  });
+
+  test('a ride the server rejects (409) stays queued and never blocks starting or finalizing another', async () => {
+    const mgr = new m.GpsSyncManager('dev', 1);
+    await mgr.startTracking(151);
+    await mgr.stopTracking(); // zero points: server answers 409, entry must stay
+    expect(mockServer.finalized.has(151)).toBe(false);
+
+    await mgr.startTracking(152);
+    await record(4, 1_700_100_000_000, 53.0);
+    const stop = await mgr.stopTracking();
+    expect(stop.finalized).toBe(true);
+    expect(mockServer.finalized.has(152)).toBe(true);
+    expect(mockServer.finalized.has(151)).toBe(false);
+    expect(m.isTrackingRecoveryPending()).toBe(true); // 151 still queued, visible, not deleted
+  });
+});

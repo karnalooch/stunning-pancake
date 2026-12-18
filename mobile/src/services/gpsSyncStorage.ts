@@ -16,7 +16,10 @@ export const GPS_STORAGE_KEYS = {
   CURRENT_STATS: 'current_stats',
   RECOVERY_PENDING: 'tracking_recovery_pending',
   PENDING_SESSION: 'pending_session',
+  /** Legacy single-slot finalization record (read + migrated, never written). */
   PENDING_FINALIZATION: 'pending_finalization',
+  /** Durable finalization queue keyed by activity_id. */
+  PENDING_FINALIZATIONS: 'pending_finalizations',
   PENDING_METRICS: 'gps_pending_metrics',
 } as const;
 
@@ -343,6 +346,25 @@ export function removeOutboxEntry(
   );
 }
 
+/** Unacknowledged points (buffer + outbox) that belong to one ride. */
+export function pendingPointCountForActivity(
+  storage: GpsStorageAdapter,
+  activityId: number,
+): number {
+  const buffered = loadBuffer(storage).filter((p) => p.activity_id === activityId).length;
+  const queued = loadOutbox(storage).reduce(
+    (n, e) =>
+      n +
+      (e.activity_id != null
+        ? e.activity_id === activityId
+          ? e.points.length
+          : 0
+        : e.points.filter((p) => p.activity_id === activityId).length),
+    0,
+  );
+  return buffered + queued;
+}
+
 export function pendingPointCount(storage: GpsStorageAdapter): number {
   return loadBuffer(storage).length + loadOutbox(storage).reduce((n, e) => n + e.points.length, 0);
 }
@@ -454,24 +476,88 @@ export function clearPendingSession(storage: GpsStorageAdapter): void {
   storage.delete(GPS_STORAGE_KEYS.PENDING_SESSION);
 }
 
-export function loadPendingFinalization(
-  storage: GpsStorageAdapter,
-): PendingFinalizationPayload | null {
-  return parseJson<PendingFinalizationPayload | null>(
-    storage.getString(GPS_STORAGE_KEYS.PENDING_FINALIZATION),
-    null,
+function isFinalizationPayload(v: unknown): v is PendingFinalizationPayload {
+  if (!v || typeof v !== 'object') return false;
+  const o = v as Record<string, unknown>;
+  return (
+    typeof o.activity_id === 'number' &&
+    Number.isFinite(o.activity_id) &&
+    typeof o.distance_m === 'number' &&
+    typeof o.attempts === 'number'
   );
 }
 
+function readFinalizationQueue(storage: GpsStorageAdapter): PendingFinalizationPayload[] {
+  const raw = parseJson<unknown>(storage.getString(GPS_STORAGE_KEYS.PENDING_FINALIZATIONS), []);
+  return Array.isArray(raw) ? raw.filter(isFinalizationPayload) : [];
+}
+
+function writeFinalizationQueue(
+  storage: GpsStorageAdapter,
+  queue: PendingFinalizationPayload[],
+): void {
+  if (queue.length === 0) {
+    storage.delete(GPS_STORAGE_KEYS.PENDING_FINALIZATIONS);
+  } else {
+    storage.set(GPS_STORAGE_KEYS.PENDING_FINALIZATIONS, JSON.stringify(queue));
+  }
+}
+
+/**
+ * All unconfirmed ride finalizations, oldest first. A record written by an
+ * earlier app version in the single legacy slot is merged into the queue
+ * (queue write first, legacy key deleted only afterwards) so an app update
+ * between rides never loses it.
+ */
+export function loadPendingFinalizations(
+  storage: GpsStorageAdapter,
+): PendingFinalizationPayload[] {
+  const queue = readFinalizationQueue(storage);
+  const legacyRaw = storage.getString(GPS_STORAGE_KEYS.PENDING_FINALIZATION);
+  if (!legacyRaw) return queue;
+  const legacy = parseJson<unknown>(legacyRaw, null);
+  if (isFinalizationPayload(legacy)) {
+    if (!queue.some((e) => e.activity_id === legacy.activity_id)) queue.unshift(legacy);
+    writeFinalizationQueue(storage, queue);
+  }
+  // Unparseable legacy data cannot be recovered; a valid one is already queued.
+  storage.delete(GPS_STORAGE_KEYS.PENDING_FINALIZATION);
+  return queue;
+}
+
+export function loadPendingFinalization(
+  storage: GpsStorageAdapter,
+  activityId?: number,
+): PendingFinalizationPayload | null {
+  const queue = loadPendingFinalizations(storage);
+  if (activityId == null) return queue[0] ?? null;
+  return queue.find((e) => e.activity_id === activityId) ?? null;
+}
+
+/** Insert or replace the record for payload.activity_id; other rides are untouched. */
 export function savePendingFinalization(
   storage: GpsStorageAdapter,
   payload: PendingFinalizationPayload,
 ): void {
-  storage.set(GPS_STORAGE_KEYS.PENDING_FINALIZATION, JSON.stringify(payload));
+  const queue = loadPendingFinalizations(storage);
+  const i = queue.findIndex((e) => e.activity_id === payload.activity_id);
+  if (i >= 0) queue[i] = payload;
+  else queue.push(payload);
+  writeFinalizationQueue(storage, queue);
+}
+
+/** Remove one ride's record. Call only after the server confirmed finalization. */
+export function removePendingFinalization(
+  storage: GpsStorageAdapter,
+  activityId: number,
+): void {
+  const queue = loadPendingFinalizations(storage).filter((e) => e.activity_id !== activityId);
+  writeFinalizationQueue(storage, queue);
 }
 
 export function clearPendingFinalization(storage: GpsStorageAdapter): void {
   storage.delete(GPS_STORAGE_KEYS.PENDING_FINALIZATION);
+  storage.delete(GPS_STORAGE_KEYS.PENDING_FINALIZATIONS);
 }
 
 export function isRecoveryPending(storage: GpsStorageAdapter): boolean {

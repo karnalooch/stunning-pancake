@@ -19,7 +19,6 @@ import {
   appendToBuffer,
   buildGpsPoint,
   buildRouteCoordinates,
-  clearPendingFinalization,
   clearPendingSession,
   clearPointSeq,
   ensureBufferSchema,
@@ -29,6 +28,7 @@ import {
   loadBuffer,
   loadOutbox,
   loadPendingFinalization,
+  loadPendingFinalizations,
   loadPendingSession,
   loadTrackingState,
   mergeRouteCoordinates,
@@ -37,6 +37,8 @@ import {
   rideElapsedSeconds,
   nextPointSeq,
   pendingPointCount,
+  pendingPointCountForActivity,
+  removePendingFinalization,
   savePendingFinalization,
   savePendingSession,
   setRecoveryPending,
@@ -216,38 +218,43 @@ export async function retryPendingSessionCreate(): Promise<number | null> {
   return null;
 }
 
+/**
+ * Finalize every queued ride whose points are fully delivered. Each record is
+ * independent: a ride with undelivered points or a server refusal stays queued
+ * (never dropped, never blocks the others). Returns true when the queue is empty.
+ */
 export async function retryPendingFinalization(): Promise<boolean> {
   const storage = await initializeGpsStorage();
   if (!storage) return false;
-  const pending = loadPendingFinalization(storage);
-  if (!pending) return true;
 
-  if (pendingPointCount(storage) > 0) {
-    setRecoveryPending(storage, true);
-    return false;
-  }
+  for (const pending of loadPendingFinalizations(storage)) {
+    if (pendingPointCountForActivity(storage, pending.activity_id) > 0) {
+      setRecoveryPending(storage, true);
+      continue;
+    }
 
-  const finalized = await finalizeActivity(pending.activity_id, pending.distance_m);
-  if (!finalized) {
-    savePendingFinalization(storage, {
-      ...pending,
-      attempts: pending.attempts + 1,
-    });
-    setRecoveryPending(storage, true);
-    return false;
-  }
+    const finalized = await finalizeActivity(pending.activity_id, pending.distance_m);
+    if (!finalized) {
+      const current = loadPendingFinalization(storage, pending.activity_id);
+      if (current) {
+        savePendingFinalization(storage, { ...current, attempts: current.attempts + 1 });
+      }
+      setRecoveryPending(storage, true);
+      continue;
+    }
 
-  clearPendingFinalization(storage);
-  clearPointSeq(storage, pending.activity_id);
-  _filterStateByActivity.delete(pending.activity_id);
-  const state = loadTrackingState(storage);
-  if (state && !state.isTracking && state.activityId === pending.activity_id) {
-    storage.set(
-      GPS_STORAGE_KEYS.TRACKING_STATE,
-      JSON.stringify({ ...state, activityId: null }),
-    );
+    removePendingFinalization(storage, pending.activity_id);
+    clearPointSeq(storage, pending.activity_id);
+    _filterStateByActivity.delete(pending.activity_id);
+    const state = loadTrackingState(storage);
+    if (state && !state.isTracking && state.activityId === pending.activity_id) {
+      storage.set(
+        GPS_STORAGE_KEYS.TRACKING_STATE,
+        JSON.stringify({ ...state, activityId: null }),
+      );
+    }
   }
-  return true;
+  return loadPendingFinalizations(storage).length === 0;
 }
 
 export async function recoverGpsDataOnLaunch(): Promise<RecoveryResult> {
@@ -714,8 +721,12 @@ export class GpsSyncManager {
         paceSecPerKm: 0,
       }),
     );
-    clearPendingFinalization(storage);
-    setRecoveryPending(storage, false);
+    // Earlier rides' finalization records and undelivered points are durable
+    // work owned by retryPendingFinalization; starting a ride never discards them.
+    setRecoveryPending(
+      storage,
+      loadPendingFinalizations(storage).length > 0 || pendingPointCount(storage) > 0,
+    );
     storage.set('ride_wall_start_ms', String(Date.now()));
 
     const config = RESOLUTION_CONFIG[resolution];
@@ -931,7 +942,10 @@ export class GpsSyncManager {
     await processGpsOutbox();
     await uploadBufferSnapshot();
 
-    const pendingUpload = pendingPointCount(storage);
+    // Decide on THIS ride's undelivered points; other rides' leftovers must
+    // neither block nor be counted as this ride's.
+    const pendingUpload =
+      activityId != null ? pendingPointCountForActivity(storage, activityId) : pendingPointCount(storage);
     const stats = JSON.parse(
       storage.getString(GPS_STORAGE_KEYS.CURRENT_STATS) || '{"distanceM":0}',
     ) as { distanceM?: number };
@@ -945,13 +959,15 @@ export class GpsSyncManager {
       });
 
       if (pendingUpload === 0) {
-        finalized = await retryPendingFinalization();
+        await retryPendingFinalization();
+        finalized = loadPendingFinalization(storage, activityId) == null;
       } else {
         setRecoveryPending(storage, true);
       }
     }
 
-    const finalizationPending = loadPendingFinalization(storage) != null;
+    const thisRideQueued = activityId != null && loadPendingFinalization(storage, activityId) != null;
+    const anyFinalizationPending = loadPendingFinalizations(storage).length > 0;
     const latestState = loadTrackingState(storage) ?? stoppedState;
     storage.set(
       GPS_STORAGE_KEYS.TRACKING_STATE,
@@ -960,11 +976,14 @@ export class GpsSyncManager {
         isTracking: false,
         isPaused: false,
         pausedAtMs: null,
-        activityId: pendingUpload > 0 || finalizationPending ? activityId : null,
+        activityId: pendingUpload > 0 || thisRideQueued ? activityId : null,
       }),
     );
 
-    setRecoveryPending(storage, pendingUpload > 0 || finalizationPending);
+    setRecoveryPending(
+      storage,
+      pendingPointCount(storage) > 0 || anyFinalizationPending,
+    );
     return { finalized, pendingUpload };
   }
 }
