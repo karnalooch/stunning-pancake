@@ -37,6 +37,10 @@ open(sys.argv[1], "w", encoding="utf-8").write(c)
 PY
 lc() { docker compose -p "$P" --project-directory . -f "$WORK/legacy-compose.yml" "${OVERLAY[@]}" "$@"; }
 
+# home_lab guard with the acknowledgement set (what a fresh .env.home always has). rc 0 = passes.
+guard_rc() {
+  DB_PGDATA_MIGRATED=1 python3 -c "import sys; sys.path.insert(0,'scripts'); import home_lab; home_lab.PROJECT='$P'; home_lab.guard_legacy_database()" >/dev/null 2>&1
+}
 ready() { # <compose-fn>
   for _ in $(seq 1 90); do
     # TCP (-h) on purpose: the entrypoint's temporary init server listens on the socket only,
@@ -103,6 +107,8 @@ python3 -m pip install -q -r scripts/requirements-home-lab.txt
 python3 -c "import sys; sys.path.insert(0,'scripts'); import home_lab; sys.exit(0 if home_lab.legacy_database_container() else 1)" \
   && echo "home_lab guard: legacy container detected (expected)" || fail "guard did not detect the legacy container"
 
+guard_rc && fail "guard let a legacy container through with the variable set but NO volume" || echo "guard: refuses legacy container + variable + no volume (expected)"
+
 echo; echo "=========== migration (exact documented procedure) ==========="
 SNAP=4velo-db-legacy-snapshot
 VOL="${P}_pgdata_ha"
@@ -113,7 +119,9 @@ docker create --name 4velo_db_legacy "$SNAP"
 [ "$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project"}}' 4velo_db_legacy)" = "legacy-retreat" ] || fail "retreat container still carries the project label"
 dc ps -a -q | grep -q "$(docker inspect -f '{{.Id}}' 4velo_db_legacy | cut -c1-12)" && fail "Compose can see the retreat container"
 docker volume create --label "com.docker.compose.project=$P" --label com.docker.compose.volume=pgdata_ha "$VOL"
+guard_rc && fail "guard let a legacy container through with an EMPTY volume" || echo "guard: refuses legacy container + variable + empty volume (expected)"
 docker run --rm --user root --entrypoint sh -v "$VOL:/dst" "$SNAP" -c "$COPY_CMD" || fail "copy into the empty volume failed"
+guard_rc && echo "guard: passes after the real migration (expected)" || fail "guard refuses after a populated volume"
 echo "-- second copy into the now non-empty volume must be refused:"
 if docker run --rm --user root --entrypoint sh -v "$VOL:/dst" "$SNAP" -c "$COPY_CMD"; then fail "non-empty target volume was NOT refused"; else echo "refused (expected)"; fi
 dc up -d db && ready dc || fail "new stack did not start"
@@ -125,8 +133,7 @@ docker inspect "$OLD_ID" >/dev/null 2>&1 && fail "original container still exist
 echo "source survival: retreat container + snapshot image"
 docker inspect -f '{{.Name}} created-only={{.State.Status}}' 4velo_db_legacy || fail "retreat container is gone"
 docker image inspect "$SNAP" >/dev/null || fail "snapshot image is gone"
-python3 -c "import sys; sys.path.insert(0,'scripts'); import home_lab; sys.exit(1 if home_lab.legacy_database_container() else 0)" \
-  && echo "home_lab guard: migrated container accepted (expected)" || fail "guard still refuses the migrated container"
+guard_rc && echo "home_lab guard: migrated container accepted (expected)" || fail "guard still refuses the migrated container"
 
 echo; echo "=========== rollback (exact documented procedure) ==========="
 dc down

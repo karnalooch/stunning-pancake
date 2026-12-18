@@ -424,16 +424,17 @@ def apply_migrations() -> None:
         print(f"{label} applied by one-shot {service}")
 
 
-def legacy_database_container() -> bool:
-    """True when a pre-fix `4velo_db` container exists whose PGDATA is not on a volume.
+def database_container_state() -> dict | None:
+    """Inspect the fixed-name `4velo_db` container.
 
-    Before the persistence fix the volume was mounted outside PGDATA, so the cluster lives
-    only in that container's writable layer. Removing/recreating the container (`down`,
-    `up` with changed config) would silently replace it with an empty database.
+    Returns None when it does not exist, else {"legacy": bool, "image": str}. `legacy` means
+    its PGDATA is not on a mount: before the persistence fix the cluster lives only in that
+    container's writable layer, so removing/recreating it (`down`, `up` with changed config)
+    would silently replace it with an empty database.
     """
     try:
         result = subprocess.run(
-            ["docker", "inspect", "--format", "{{json .Mounts}}", DB_CONTAINER],
+            ["docker", "inspect", "--format", "{{json .}}", DB_CONTAINER],
             cwd=ROOT,
             check=False,
             text=True,
@@ -443,17 +444,63 @@ def legacy_database_container() -> bool:
         raise SystemExit(f"Cannot inspect {DB_CONTAINER}: Docker CLI unavailable ({exc})") from exc
     if result.returncode != 0:
         if "no such" in result.stderr.lower():
-            return False  # the container really does not exist: nothing to lose
+            return None  # the container really does not exist: nothing to lose
         # Daemon down, permissions, ...: absence is NOT proven, so fail closed.
         raise SystemExit(
             f"Cannot determine whether {DB_CONTAINER} exists (docker inspect exit "
             f"{result.returncode}): {result.stderr.strip() or 'no error output'}"
         )
     try:
-        mounts = json.loads(result.stdout.strip() or "[]") or []
-    except json.JSONDecodeError:
-        return True  # cannot prove the data is on a volume: fail closed
-    return not any(m.get("Destination") == DB_DATA_PATH for m in mounts)
+        document = json.loads(result.stdout)
+        mounts = document.get("Mounts") or []
+        image = str(document.get("Image") or "")
+    except (json.JSONDecodeError, AttributeError):
+        return {"legacy": True, "image": ""}  # cannot prove the data is on a volume: fail closed
+    return {
+        "legacy": not any(m.get("Destination") == DB_DATA_PATH for m in mounts),
+        "image": image,
+    }
+
+
+def legacy_database_container() -> bool:
+    state = database_container_state()
+    return bool(state and state["legacy"])
+
+
+def pgdata_volume_populated(image: str) -> bool:
+    """True only when `<project>_pgdata_ha` exists and holds a PostgreSQL cluster (PG_VERSION).
+
+    Any inability to check (no image, Docker error) raises: the caller must then refuse.
+    """
+    volume = f"{PROJECT}_pgdata_ha"
+    inspected = subprocess.run(
+        ["docker", "volume", "inspect", volume],
+        cwd=ROOT,
+        check=False,
+        text=True,
+        capture_output=True,
+    )
+    if inspected.returncode != 0:
+        if "no such" in inspected.stderr.lower():
+            return False
+        raise SystemExit(f"Cannot inspect volume {volume}: {inspected.stderr.strip()}")
+    if not image:
+        raise SystemExit(f"Cannot check volume {volume}: no image reference to probe it with")
+    probe = subprocess.run(
+        [
+            "docker", "run", "--rm", "--user", "root", "--entrypoint", "sh",
+            "-v", f"{volume}:/dst:ro", image, "-c", "test -f /dst/PG_VERSION",
+        ],
+        cwd=ROOT,
+        check=False,
+        text=True,
+        capture_output=True,
+    )
+    if probe.returncode == 0:
+        return True
+    if probe.returncode == 1:
+        return False  # volume exists but holds no cluster (empty or foreign)
+    raise SystemExit(f"Cannot check volume {volume} (exit {probe.returncode}): {probe.stderr.strip()}")
 
 
 def pgdata_migration_acknowledged() -> bool:
@@ -464,17 +511,27 @@ def pgdata_migration_acknowledged() -> bool:
 
 
 def guard_legacy_database() -> None:
-    """Refuse before Compose could recreate a pre-fix database container as an empty one."""
-    if pgdata_migration_acknowledged():
-        return
-    if legacy_database_container():
+    """Refuse before Compose could recreate a pre-fix database container as an empty one.
+
+    The container is ALWAYS inspected: the variable alone proves nothing (a fresh `.env.home`
+    always contains it). A pre-fix container is only passed through when the variable is set
+    AND `<project>_pgdata_ha` already holds a cluster, i.e. after a real migration (step 5).
+    """
+    acknowledged = pgdata_migration_acknowledged()
+    state = database_container_state()
+    if state is not None and state["legacy"]:
+        if acknowledged and pgdata_volume_populated(state["image"]):
+            return
         raise SystemExit(
             f"Refusing to continue: container {DB_CONTAINER} keeps its PostgreSQL data outside a "
-            f"volume ({DB_DATA_PATH} is not a mount). Recreating it would start an EMPTY database. "
+            f"volume ({DB_DATA_PATH} is not a mount) and volume {PROJECT}_pgdata_ha does not hold "
+            "a migrated cluster. Recreating the container would start an EMPTY database. "
             "Back up and migrate first: docs/en/operations/HOME_LAB.md, section "
-            "'Migrating a pre-fix database'; set DB_PGDATA_MIGRATED=1 in .env.home only afterwards. "
+            "'Migrating a pre-fix database' (DB_PGDATA_MIGRATED=1 alone is not enough). "
             f"If the data is disposable, remove it explicitly with `docker rm -f {DB_CONTAINER}`."
         )
+    if acknowledged:
+        return
     raise SystemExit(
         "DB_PGDATA_MIGRATED is not set in .env.home (required by docker-compose.yml). No legacy "
         f"{DB_CONTAINER} container was found, so add `DB_PGDATA_MIGRATED=1`; see "
@@ -1092,6 +1149,8 @@ def main() -> None:
         require_environment()
         run(compose_command("config", "--quiet", profiles=profiles(args)))
     elif args.action == "migrate":
+        require_environment()
+        guard_legacy_database()
         apply_migrations()
     elif args.action == "check":
         check_health()
