@@ -1,8 +1,8 @@
-# 4VELO · DS-04 · Checkpoint (PROJEKT, do odbioru)
+# 4VELO · DS-04 · Checkpoint (APPROVED / CLOSED)
 
 - Data: 2026-12-18 · Issue: #423 · Design: ALPINE IVORY FROZEN
 - Gałąź: `design/423-first-run` · stan kodu ikon: `88b9e87a` (D06), ostatni zielony run CI na stanie z poprawką DS05-T02-FIX: `6546880e`
-- Status DS-04: **GOTOWE DO ODBIORU, NIEZAMKNIĘTE.** To projekt checkpointu do oceny Adama. Nie ma MASTER STATE DS-04 i nie wolno traktować etapu jako zamkniętego do formalnego odbioru.
+- Status DS-04: **APPROVED / CLOSED** (odebrane przez Adama na rekomendację Doradcy, 2026-12-18; checkpoint `57462a00`). MASTER STATE: [DS-04 CLOSED](4VELO_MASTER_STATE_2026-12-18_DS-04_CLOSED.md).
 - Rejestr decyzji: [DS-04_DECYZJE.md](DS-04_DECYZJE.md) · Karta: [DS-04_KARTA.md](DS-04_KARTA.md) · Dowody: [DS04-T01](DS04-T01/README.md), [DS04-T02](DS04-T02/README.md), [DS04-PNG](DS04-PNG/README.md) · Zakres SVG poza prototypami: [SVG_ZAKRES.md](DS04-T02/SVG_ZAKRES.md)
 
 ## Zakres
@@ -76,8 +76,8 @@ Workflow `4VELO DS-01`:
 
 | Praca | Zakres | Status |
 |---|---|---|
-| MIG-ADMIN-SVG | `admin/` (Lucide, Tabler, favicon, loga, znaczniki mapy), źródła `assets/branding/*.svg` i `assets/admin/icons_admin.svg` | **NIEROZPOCZĘTE**, wymaga zgody Adama |
-| MIG-MOBILE-SVG | `mobile/src/navigation/ProductTabIcon.tsx` na PNG, potem usunięcie `react-native-svg` i `react-native-svg-transformer` (zmiana manifestów, nie auto-merge) | **NIEROZPOCZĘTE**, wymaga zgody Adama |
+| MIG-ADMIN-SVG | `admin/` (Lucide, Tabler, favicon, loga, znaczniki mapy), źródła `assets/branding/*.svg` i `assets/admin/icons_admin.svg` | **NIEROZPOCZĘTE**, odłożone do osobnego etapu (niższy priorytet) |
+| MIG-MOBILE-SVG | `mobile/src/navigation/ProductTabIcon.tsx` na PNG, potem usunięcie `react-native-svg` i `react-native-svg-transformer` (zmiana manifestów, nie auto-merge) | **NIEROZPOCZĘTE**, po zamknięciu DS-05 |
 
 Opis w [DS-04-12_KARTY_PROPOZYCJA.md](DS-04-12_KARTY_PROPOZYCJA.md#prace-migracyjne-poza-prototypami-nierozpoczete). W repozytorium nadal są pliki `.svg` poza prototypami (`admin/public`, `assets/`, `DS04-ROWER/antigravity`); wycofanie SVG dotyczy tylko prototypów.
 
@@ -89,8 +89,10 @@ Opis w [DS-04-12_KARTY_PROPOZYCJA.md](DS-04-12_KARTY_PROPOZYCJA.md#prace-migracy
 4. Zrzuty D08 porównuje harness lokalny, CI ich nie porównuje pikselowo; CI pilnuje `icons_check.py`, `svg_freeze_check.py --post-migration` i pozostałych kontroli.
 5. L01–L17 z rejestru DS-02: bez zmian poza wymienionymi powyżej.
 
-## Do decyzji Adama
+## Decyzje właścicielskie (odbiór)
 
-- Odbiór DS-04 (po nim osobne zlecenie MASTER STATE DS-04 CLOSED przez Archiwistę).
-- Czy uruchomić MIG-ADMIN-SVG i MIG-MOBILE-SVG (osobne transze, zgoda wymagana).
-- Czy użyć nocnych PNG belki w RIDE (zmiana wyglądu, osobna decyzja).
+- **DS-04 odebrane** przez Adama na rekomendację Doradcy.
+- **MIG-MOBILE-SVG:** do wykonania po zamknięciu DS-05 (osobna transza, zmiana manifestów, nie auto-merge).
+- **MIG-ADMIN-SVG:** odłożone do osobnego etapu, niższy priorytet.
+- **Czytelność ikon na telefonie** (kreska 1,5 px przy 24 px, słońce, mały ekran): w etapach z testami na urządzeniu (DS-08/DS-09), bez zmiany w DS-04.
+- Nocne PNG belki w RIDE: weryfikacja nocnego RIDE trwa w DS-05; osobna decyzja o ich użyciu nadal otwarta.
