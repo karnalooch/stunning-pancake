@@ -345,6 +345,7 @@ export const stringsEn = {
       alpineEnd: 'End',
       alpineHoldHint: 'Press and hold “End” for about a second to finish the ride.',
       alpineEndAction: 'End ride',
+      alpineEndReaderHint: 'Double-tap to end the ride.',
     },
     paused: {
       title: 'Ride paused',

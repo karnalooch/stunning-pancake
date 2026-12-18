@@ -345,6 +345,7 @@ export const stringsPl = {
       alpineEnd: 'Zakończ',
       alpineHoldHint: 'Przytrzymaj „Zakończ” przez około sekundę, aby zakończyć jazdę.',
       alpineEndAction: 'Zakończ jazdę',
+      alpineEndReaderHint: 'Stuknij dwukrotnie, aby zakończyć jazdę.',
     },
     paused: {
       title: 'Jazda wstrzymana',

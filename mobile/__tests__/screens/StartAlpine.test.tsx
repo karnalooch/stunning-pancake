@@ -115,6 +115,14 @@ describe('StartAlpine', () => {
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 
+  test('ride edge messages keep their urgency: alert for error/warning/offline, plain for success', () => {
+    for (const [variant, isAlert] of [['error', true], ['warning', true], ['offline', true], ['success', false]] as const) {
+      const { tree } = mount({ rideEdgeMessage: { title: 'T', message: 'M', variant } });
+      const node = tree.root.findAll((n) => n.props?.testID === 'start-ride-edge-message' && typeof n.props.style !== 'undefined')[0]!;
+      expect(node.props.accessibilityRole === 'alert').toBe(isAlert);
+    }
+  });
+
   test('recording: go-live button instead of start, no sport list', () => {
     const { byId, has } = mount({ isRecording: true });
     expect(has('start-ride-go-live')).toBe(true);

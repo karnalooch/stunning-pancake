@@ -50,9 +50,14 @@ const Notice: React.FC<{
   onDismiss?: () => void;
   closeLabel: string;
   alert?: boolean;
+  tone?: 'error' | 'neutral';
   testID?: string;
-}> = ({ title, message, detail, onDismiss, closeLabel, alert, testID }) => (
-  <View testID={testID} accessibilityRole={alert ? 'alert' : undefined} style={styles.notice}>
+}> = ({ title, message, detail, onDismiss, closeLabel, alert, tone = 'neutral', testID }) => (
+  <View
+    testID={testID}
+    accessibilityRole={alert ? 'alert' : undefined}
+    style={[styles.notice, tone === 'error' ? styles.noticeError : null]}
+  >
     {title ? <AlpineText variant="label">{title}</AlpineText> : null}
     <AlpineText>{message}</AlpineText>
     {detail ? <AlpineText variant="caption">{detail}</AlpineText> : null}
@@ -136,6 +141,9 @@ export const StartAlpine: React.FC<StartAlpineProps> = ({
 
       {rideEdgeMessage ? (
         <Notice
+          testID="start-ride-edge-message"
+          alert={rideEdgeMessage.variant !== 'success'}
+          tone={rideEdgeMessage.variant === 'error' ? 'error' : 'neutral'}
           title={rideEdgeMessage.title}
           message={rideEdgeMessage.message}
           onDismiss={onDismissRideEdgeMessage}
@@ -146,6 +154,7 @@ export const StartAlpine: React.FC<StartAlpineProps> = ({
       {startRideError ? (
         <Notice
           alert
+          tone="error"
           testID="start-ride-error"
           message={t.errors.startRide}
           detail={startRideError}
@@ -260,6 +269,7 @@ const styles = StyleSheet.create({
     backgroundColor: ALPINE_DAY.bgTop,
     gap: 4,
   },
+  noticeError: { borderLeftColor: ALPINE_DAY.error },
   dismiss: { minHeight: 48, justifyContent: 'center' },
   dismissText: {
     fontFamily: ALPINE_FONT_FAMILY.bold,

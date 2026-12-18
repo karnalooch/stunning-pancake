@@ -30,8 +30,6 @@ interface AlpineRideActionsProps {
 export const STOP_HOLD_MS = 900;
 /** How long the "hold longer" hint stays visible. */
 export const HOLD_HINT_MS = 5000;
-/** A second stop request inside this window is ignored (touch hold + accessibility click). */
-const STOP_DEBOUNCE_MS = 1500;
 const END_ACTION = 'endRide';
 
 export const AlpineRideActions: React.FC<AlpineRideActionsProps> = ({
@@ -50,12 +48,22 @@ export const AlpineRideActions: React.FC<AlpineRideActionsProps> = ({
   const [holdHint, setHoldHint] = useState(false);
   const [screenReader, setScreenReader] = useState(false);
   const hintTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const lastStopAt = useRef(0);
+  /**
+   * True while a touch gesture that already ended the ride is still being
+   * released. Pressable calls onPress right after onPressOut, so that onPress
+   * belongs to the gesture that stopped the ride and must not stop it again
+   * (screen reader on, finger held past 900 ms). It is per gesture, not a time
+   * window: a NEW press, or a new accessibility activation, can stop again
+   * (for example after a failed stop).
+   */
+  const gestureStopped = useRef(false);
+  const gestureTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(
     () => () => {
       if (stopTimer.current) clearTimeout(stopTimer.current);
       if (hintTimer.current) clearTimeout(hintTimer.current);
+      if (gestureTimer.current) clearTimeout(gestureTimer.current);
     },
     [],
   );
@@ -109,12 +117,17 @@ export const AlpineRideActions: React.FC<AlpineRideActionsProps> = ({
     const wasPending = stopTimer.current !== null;
     clearStopTimer();
     if (wasPending) showHoldHint();
+    if (gestureStopped.current) {
+      // onPress of this same release runs synchronously after onPressOut; clear afterwards.
+      if (gestureTimer.current) clearTimeout(gestureTimer.current);
+      gestureTimer.current = setTimeout(() => {
+        gestureTimer.current = null;
+        gestureStopped.current = false;
+      }, 0);
+    }
   };
 
   const stopNow = () => {
-    const now = Date.now();
-    if (now - lastStopAt.current < STOP_DEBOUNCE_MS) return;
-    lastStopAt.current = now;
     clearStopTimer();
     hideHoldHint();
     void SoundService.play('ui_confirm');
@@ -127,9 +140,15 @@ export const AlpineRideActions: React.FC<AlpineRideActionsProps> = ({
     hideHoldHint();
     setStopArmed(true);
     HapticService.trigger('button_press');
+    gestureStopped.current = false;
+    if (gestureTimer.current) {
+      clearTimeout(gestureTimer.current);
+      gestureTimer.current = null;
+    }
     stopTimer.current = setTimeout(() => {
       stopTimer.current = null;
       setStopArmed(false);
+      gestureStopped.current = true;
       stopNow();
     }, STOP_HOLD_MS);
   };
@@ -169,12 +188,22 @@ export const AlpineRideActions: React.FC<AlpineRideActionsProps> = ({
         style={[styles.item, stopArmed ? styles.armed : null]}
         label={t.ride.actions.alpineEnd}
         displayLabel={stopArmed ? '…' : undefined}
-        accessibilityLabel={t.ride.actions.stopConfirm}
-        accessibilityHint={t.ride.actions.stopConfirm}
+        accessibilityLabel={screenReader ? t.ride.actions.alpineEnd : t.ride.actions.stopConfirm}
+        accessibilityHint={screenReader ? t.ride.actions.alpineEndReaderHint : t.ride.actions.stopConfirm}
         testID={stopTestID}
         onPressIn={startStopHold}
         onPressOut={releaseStop}
-        onPress={screenReader ? stopNow : undefined}
+        onPress={
+          screenReader
+            ? () => {
+                if (gestureStopped.current) {
+                  gestureStopped.current = false;
+                  return;
+                }
+                stopNow();
+              }
+            : undefined
+        }
         accessibilityActions={[{ name: END_ACTION, label: t.ride.actions.alpineEndAction }]}
         onAccessibilityAction={(event) => {
           if (event.nativeEvent.actionName === END_ACTION) stopNow();
