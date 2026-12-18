@@ -1,6 +1,6 @@
 # DS-09/10 · Karta etapów · Jazda (RIDE) oraz wydajność i bateria · PRZYGOTOWANE, NIEROZPOCZĘTE
 
-> Status: **PRZYGOTOWANE, NIEROZPOCZĘTE.** Start wymaga odrębnej decyzji Adama po zatwierdzeniu paczki z sekcji 7 oraz spełnieniu zależności z sekcji 3. Bez PR, merge i wdrożeń w ramach tej karty.
+> Status: **PRZYGOTOWANE, NIEROZPOCZĘTE.** Paczka z sekcji 7 zatwierdzona (rejestr w sekcji 7). Start wymaga odrębnej zgody Adama po DS-08 oraz spełnienia zależności z sekcji 3. Bez PR, merge i wdrożeń w ramach tej karty.
 > Data: 2026-12-18 · Podstawa: wiersze DS-09 i DS-10 w [DS-04-12_KARTY_PROPOZYCJA.md](DS-04-12_KARTY_PROPOZYCJA.md), [checkpoint DS-06/07](4VELO_DS-06-07_CHECKPOINT_2026-12-18.md), [MASTER STATE DS-06/07](4VELO_MASTER_STATE_2026-12-18_DS-06-07_CLOSED.md), [DS-05_KARTA.md](DS-05_KARTA.md) (DS05-P05), [DS-08_KARTA.md](DS-08_KARTA.md). Wzór struktury: [DS-08_KARTA.md](DS-08_KARTA.md).
 > Dwa etapy na jednej karcie, bo oba wymagają tego samego: fizycznego telefonu, aplikacji do pomiarów i jazdy testowej. Zamykane osobno (DS-09, potem DS-10).
 
@@ -33,7 +33,7 @@ Wielkość: duża (oba). **Brak pomiaru na urządzeniu** to stan wyjściowy cał
 | DS-07 (ruch, haptyka) | ZAMKNIĘTE; haptyka tylko jako zasady | pomiar na telefonie w DS-09; budżet ruchu (≤ 200 ms) kontrolowany w DS-10 |
 | DS-03 (komponenty, pola dotyku) | ZAMKNIĘTE | bez zmian |
 
-**Warunek startu DS-09:** telefon z Androidem, działający build aplikacji (z #426 po decyzji o merge albo build z gałęzi roboczej), termin jazdy testowej i zatwierdzona paczka z sekcji 7. **Warunek startu DS-10:** DS-09 zamknięte albo jawnie rozdzielone, ten sam telefon i build.
+**Warunek startu DS-09:** telefon z Androidem, działający build aplikacji (z #426 po decyzji o merge albo build z gałęzi roboczej), termin jazdy testowej (paczka z sekcji 7 zatwierdzona). **Warunek startu DS-10:** DS-09 zamknięte albo jawnie rozdzielone, ten sam telefon i build.
 
 ## 4. Zadania (jeden właściciel na zadanie)
 
@@ -98,8 +98,20 @@ Bez wdrażania. Rekomendacja Doradcy oznaczona ★.
 | DS10-P06 | Telefon i zakres pomiarów | Jeden telefon referencyjny Adama, jazda 60 min dzień i noc | Kilka telefonów | Emulator | ★ **A**: realny, powtarzalny pomiar przy minimalnym koszcie; B po MVP, C nie jest pomiarem na urządzeniu |
 | DS09-P07 | Kolejność względem DS-08 i #426 | DS-09 po DS-08, build z #426 po osobnej decyzji o merge | Wspólna sesja DS-08 DEV i DS-09 DEV, jedna jazda | Start DS-09 bez DS-08 | ★ **B**, jeśli telefon jest dostępny: jedna sesja zamyka urządzeniowe części obu etapów; inaczej **A**. C pomija poprawki dostępności w RIDE |
 
-**Do odpowiedzi:** czy zatwierdzasz DS09-P01…P04, DS10-P05…P06 i DS09-P07 na rekomendację (A, A, A, A, A, A, B albo A) albo podajesz wyjątki. Zatwierdzenie decyzji nie startuje etapów; start wymaga osobnej zgody i spełnienia warunków z sekcji 3.
+### Rejestr decyzji (2026-12-18)
+
+Adam zatwierdził paczkę **na rekomendację Doradcy: A, A, A, A, A, A, B**. Zatwierdzenie decyzji nie startuje etapów; start wymaga osobnej zgody i spełnienia warunków z sekcji 3. Decyzje nie obejmują MASTER STATE, PR, merge ani wdrożeń.
+
+| ID | Wariant | Decyzja | Status | Data | Adnotacja |
+|---|---|---|---|---|---|
+| DS09-P01 | A | Wdrożyć zaprojektowany stan braku lokalizacji w RIDE (z DS06-P05), odróżniony od „Brak sygnału GPS”, po próbie na telefonie. | zatwierdzone, niewdrożone | 2026-12-18 | zatwierdzone przez Adama na rekomendację Doradcy |
+| DS09-P02 | A | Tryb ciemny tylko w RIDE; ramka i linie (L10) do progów WCAG 1.4.11 po pomiarze w słońcu i nocą. | zatwierdzone, niewdrożone | 2026-12-18 | zatwierdzone przez Adama na rekomendację Doradcy |
+| DS09-P03 | A | Orientacja pozioma wspierana w RIDE po próbie w terenie, reszta pionowo; domyślnie pion do czasu pomiaru. | zatwierdzone, niewdrożone | 2026-12-18 | zatwierdzone przez Adama na rekomendację Doradcy |
+| DS09-P04 | A | Weryfikacja zapisu jazdy i GPS protokołem scenariuszy na telefonie, bez skrótów; poprawki jako osobne Issue z testami. | zatwierdzone, niewdrożone | 2026-12-18 | zatwierdzone przez Adama na rekomendację Doradcy |
+| DS10-P05 | A | Budżety wydajności z pomiaru bazowego na telefonie referencyjnym, zatwierdzone przez Adama przed optymalizacją. | zatwierdzone, niewdrożone | 2026-12-18 | zatwierdzone przez Adama na rekomendację Doradcy |
+| DS10-P06 | A | Jeden telefon referencyjny Adama, jazda 60 min dzień i noc. | zatwierdzone, niewdrożone | 2026-12-18 | zatwierdzone przez Adama na rekomendację Doradcy |
+| DS09-P07 | B | Wspólna sesja na telefonie: DS-08 DEV + DS-09 DEV, jedna jazda; DS-09 startuje po DS-08, build z #426 po osobnej decyzji o merge. | zatwierdzone; start po DS-08 (wspólna sesja DS-08 DEV + DS-09 DEV) | 2026-12-18 | zatwierdzone przez Adama na rekomendację Doradcy |
 
 ## 8. Status
 
-**PRZYGOTOWANE, NIEROZPOCZĘTE (2026-12-18).** Żadne zadanie DS-09 ani DS-10 nie zostało rozpoczęte. **Brak pomiaru na urządzeniu** dla całości obu etapów.
+**PRZYGOTOWANE, NIEROZPOCZĘTE (2026-12-18); decyzje DS09-P01…P04, DS10-P05…P06 i DS09-P07 zatwierdzone (A, A, A, A, A, A, B), start po DS-08 we wspólnej sesji na telefonie (DS-08 DEV + DS-09 DEV).** Żadne zadanie DS-09 ani DS-10 nie zostało rozpoczęte. **Brak pomiaru na urządzeniu** dla całości obu etapów.

@@ -1,0 +1,1689 @@
+{
+ "tool": "focus_nav_shots.py",
+ "stops_before": 476,
+ "stops_after": 476,
+ "violations_before": 64,
+ "violations_after": 0,
+ "pairs_without_after": 0,
+ "montages": {
+  "w320-t200": {
+   "png": "ds08-p01-fix-pasek-w320-t200.png",
+   "cases": 36
+  },
+  "w390-t200": {
+   "png": "ds08-p01-fix-pasek-w390-t200.png",
+   "cases": 22
+  },
+  "w320-t100": {
+   "png": "ds08-p01-fix-pasek-w320-t100.png",
+   "cases": 6
+  }
+ },
+ "cases": [
+  {
+   "state": "r1f-today",
+   "config": "w320-t200",
+   "stop": 1,
+   "key": "BUTTON|Jazda testowa\nPrzykładowy wp",
+   "before": {
+    "violations": [
+     "poza oknem"
+    ],
+    "top": 545.5,
+    "bottom": 740.3,
+    "ring": 5,
+    "bar_top": 1316.6,
+    "viewport_h": 740,
+    "scroll_y": 140
+   },
+   "after": {
+    "violations": [],
+    "top": 540.5,
+    "bottom": 735.3,
+    "ring": 5,
+    "bar_top": 1316.6,
+    "viewport_h": 740,
+    "scroll_y": 145
+   }
+  },
+  {
+   "state": "r1f-today",
+   "config": "w320-t200",
+   "stop": 5,
+   "key": "BUTTON|PROGRESS",
+   "before": {
+    "violations": [
+     "poza oknem"
+    ],
+    "top": 645.2,
+    "bottom": 739.0,
+    "ring": 5,
+    "bar_top": 764.6,
+    "viewport_h": 740,
+    "scroll_y": 692
+   },
+   "after": {
+    "violations": [],
+    "top": 641.2,
+    "bottom": 735.0,
+    "ring": 5,
+    "bar_top": 765.6,
+    "viewport_h": 740,
+    "scroll_y": 696
+   }
+  },
+  {
+   "state": "r1f-filary",
+   "config": "w320-t200",
+   "stop": 4,
+   "key": "BUTTON|Wróć do Dzisiaj",
+   "before": {
+    "violations": [
+     "poza oknem"
+    ],
+    "top": 628.1,
+    "bottom": 740.4,
+    "ring": 5,
+    "bar_top": 784.4,
+    "viewport_h": 740,
+    "scroll_y": 556
+   },
+   "after": {
+    "violations": [],
+    "top": 623.1,
+    "bottom": 735.4,
+    "ring": 5,
+    "bar_top": 784.4,
+    "viewport_h": 740,
+    "scroll_y": 561
+   }
+  },
+  {
+   "state": "r1f-filary",
+   "config": "w390-t200",
+   "stop": 5,
+   "key": "BUTTON|Dzisiaj",
+   "before": {
+    "violations": [
+     "poza oknem"
+    ],
+    "top": 771.0,
+    "bottom": 844.0,
+    "ring": 5,
+    "bar_top": 732.8,
+    "viewport_h": 844,
+    "scroll_y": 572
+   },
+   "after": {
+    "violations": [],
+    "top": 766.0,
+    "bottom": 839.0,
+    "ring": 5,
+    "bar_top": 727.8,
+    "viewport_h": 844,
+    "scroll_y": 582
+   }
+  },
+  {
+   "state": "r1f-filary",
+   "config": "w390-t200",
+   "stop": 6,
+   "key": "BUTTON|Aktywności",
+   "before": {
+    "violations": [
+     "poza oknem"
+    ],
+    "top": 771.0,
+    "bottom": 844.0,
+    "ring": 5,
+    "bar_top": 732.8,
+    "viewport_h": 844,
+    "scroll_y": 572
+   },
+   "after": {
+    "violations": [],
+    "top": 766.0,
+    "bottom": 839.0,
+    "ring": 5,
+    "bar_top": 727.8,
+    "viewport_h": 844,
+    "scroll_y": 582
+   }
+  },
+  {
+   "state": "ride-today",
+   "config": "w320-t200",
+   "stop": 1,
+   "key": "BUTTON|Jazda testowa\nPrzykładowy wp",
+   "before": {
+    "violations": [
+     "poza oknem"
+    ],
+    "top": 545.5,
+    "bottom": 740.3,
+    "ring": 5,
+    "bar_top": 1316.6,
+    "viewport_h": 740,
+    "scroll_y": 140
+   },
+   "after": {
+    "violations": [],
+    "top": 540.5,
+    "bottom": 735.3,
+    "ring": 5,
+    "bar_top": 1316.6,
+    "viewport_h": 740,
+    "scroll_y": 145
+   }
+  },
+  {
+   "state": "ride-today",
+   "config": "w320-t200",
+   "stop": 5,
+   "key": "BUTTON|PROGRESS",
+   "before": {
+    "violations": [
+     "poza oknem"
+    ],
+    "top": 645.2,
+    "bottom": 739.0,
+    "ring": 5,
+    "bar_top": 764.6,
+    "viewport_h": 740,
+    "scroll_y": 692
+   },
+   "after": {
+    "violations": [],
+    "top": 641.2,
+    "bottom": 735.0,
+    "ring": 5,
+    "bar_top": 765.6,
+    "viewport_h": 740,
+    "scroll_y": 696
+   }
+  },
+  {
+   "state": "activity-today",
+   "config": "w320-t200",
+   "stop": 1,
+   "key": "BUTTON|Jazda testowa\nPrzykładowy wp",
+   "before": {
+    "violations": [
+     "poza oknem"
+    ],
+    "top": 545.5,
+    "bottom": 740.3,
+    "ring": 5,
+    "bar_top": 1316.6,
+    "viewport_h": 740,
+    "scroll_y": 140
+   },
+   "after": {
+    "violations": [],
+    "top": 540.5,
+    "bottom": 735.3,
+    "ring": 5,
+    "bar_top": 1316.6,
+    "viewport_h": 740,
+    "scroll_y": 145
+   }
+  },
+  {
+   "state": "activity-today",
+   "config": "w320-t200",
+   "stop": 5,
+   "key": "BUTTON|PROGRESS",
+   "before": {
+    "violations": [
+     "poza oknem"
+    ],
+    "top": 645.2,
+    "bottom": 739.0,
+    "ring": 5,
+    "bar_top": 764.6,
+    "viewport_h": 740,
+    "scroll_y": 692
+   },
+   "after": {
+    "violations": [],
+    "top": 641.2,
+    "bottom": 735.0,
+    "ring": 5,
+    "bar_top": 765.6,
+    "viewport_h": 740,
+    "scroll_y": 696
+   }
+  },
+  {
+   "state": "bridge-compete",
+   "config": "w320-t100",
+   "stop": 1,
+   "key": "BUTTON|Zasady programu · V2",
+   "before": {
+    "violations": [
+     "pierścień pod paskiem"
+    ],
+    "top": 604.8,
+    "bottom": 652.8,
+    "ring": 5,
+    "bar_top": 656.4,
+    "viewport_h": 740,
+    "scroll_y": 0
+   },
+   "after": {
+    "violations": [],
+    "top": 604.8,
+    "bottom": 652.8,
+    "ring": 5,
+    "bar_top": 657.8,
+    "viewport_h": 740,
+    "scroll_y": 0
+   }
+  },
+  {
+   "state": "bridge-compete",
+   "config": "w320-t200",
+   "stop": 1,
+   "key": "BUTTON|Zasady programu · V2",
+   "before": {
+    "violations": [
+     "pierścień pod paskiem"
+    ],
+    "top": 430,
+    "bottom": 542.3,
+    "ring": 5,
+    "bar_top": 542.3,
+    "viewport_h": 740,
+    "scroll_y": 989
+   },
+   "after": {
+    "violations": [],
+    "top": 428,
+    "bottom": 540.3,
+    "ring": 5,
+    "bar_top": 545.3,
+    "viewport_h": 740,
+    "scroll_y": 991
+   }
+  },
+  {
+   "state": "bridge-compete",
+   "config": "w320-t200",
+   "stop": 6,
+   "key": "BUTTON|Konto",
+   "before": {
+    "violations": [
+     "poza oknem"
+    ],
+    "top": 666.7,
+    "bottom": 739.8,
+    "ring": 5,
+    "bar_top": 482.3,
+    "viewport_h": 740,
+    "scroll_y": 1049
+   },
+   "after": {
+    "violations": [],
+    "top": 661.7,
+    "bottom": 734.8,
+    "ring": 5,
+    "bar_top": 477.3,
+    "viewport_h": 740,
+    "scroll_y": 1059
+   }
+  },
+  {
+   "state": "bridge-compete",
+   "config": "w320-t200",
+   "stop": 7,
+   "key": "BUTTON|Mapa",
+   "before": {
+    "violations": [
+     "poza oknem"
+    ],
+    "top": 514.5,
+    "bottom": 739.8,
+    "ring": 5,
+    "bar_top": 479.3,
+    "viewport_h": 740,
+    "scroll_y": 1052
+   },
+   "after": {
+    "violations": [],
+    "top": 509.5,
+    "bottom": 734.8,
+    "ring": 5,
+    "bar_top": 474.3,
+    "viewport_h": 740,
+    "scroll_y": 1062
+   }
+  },
+  {
+   "state": "bridge-compete",
+   "config": "w390-t200",
+   "stop": 1,
+   "key": "BUTTON|Zasady programu · V2",
+   "before": {
+    "violations": [
+     "pierścień pod paskiem"
+    ],
+    "top": 482.1,
+    "bottom": 594.4,
+    "ring": 5,
+    "bar_top": 594.4,
+    "viewport_h": 844,
+    "scroll_y": 906
+   },
+   "after": {
+    "violations": [],
+    "top": 480.1,
+    "bottom": 592.4,
+    "ring": 5,
+    "bar_top": 597.4,
+    "viewport_h": 844,
+    "scroll_y": 908
+   }
+  },
+  {
+   "state": "bridge-compete",
+   "config": "w390-t200",
+   "stop": 6,
+   "key": "BUTTON|Konto",
+   "before": {
+    "violations": [
+     "poza oknem"
+    ],
+    "top": 770.7,
+    "bottom": 843.8,
+    "ring": 5,
+    "bar_top": 586.4,
+    "viewport_h": 844,
+    "scroll_y": 914
+   },
+   "after": {
+    "violations": [],
+    "top": 765.7,
+    "bottom": 838.8,
+    "ring": 5,
+    "bar_top": 581.4,
+    "viewport_h": 844,
+    "scroll_y": 924
+   }
+  },
+  {
+   "state": "bridge-compete",
+   "config": "w390-t200",
+   "stop": 7,
+   "key": "BUTTON|Mapa",
+   "before": {
+    "violations": [
+     "poza oknem"
+    ],
+    "top": 618.5,
+    "bottom": 843.8,
+    "ring": 5,
+    "bar_top": 583.4,
+    "viewport_h": 844,
+    "scroll_y": 917
+   },
+   "after": {
+    "violations": [],
+    "top": 613.5,
+    "bottom": 838.8,
+    "ring": 5,
+    "bar_top": 578.4,
+    "viewport_h": 844,
+    "scroll_y": 927
+   }
+  },
+  {
+   "state": "bridge-compete-wynik",
+   "config": "w320-t100",
+   "stop": 2,
+   "key": "BUTTON|Wróć do listy",
+   "before": {
+    "violations": [
+     "poza oknem",
+     "pierścień pod paskiem"
+    ],
+    "top": 692.0,
+    "bottom": 740.0,
+    "ring": 5,
+    "bar_top": 740.0,
+    "viewport_h": 740,
+    "scroll_y": 46
+   },
+   "after": {
+    "violations": [],
+    "top": 603.0,
+    "bottom": 651.0,
+    "ring": 5,
+    "bar_top": 656.0,
+    "viewport_h": 740,
+    "scroll_y": 135
+   }
+  },
+  {
+   "state": "bridge-compete-wynik",
+   "config": "w320-t200",
+   "stop": 2,
+   "key": "BUTTON|Wróć do listy",
+   "before": {
+    "violations": [
+     "pierścień pod paskiem"
+    ],
+    "top": 600.3,
+    "bottom": 675.3,
+    "ring": 5,
+    "bar_top": 675.3,
+    "viewport_h": 740,
+    "scroll_y": 1237
+   },
+   "after": {
+    "violations": [],
+    "top": 597.3,
+    "bottom": 672.3,
+    "ring": 5,
+    "bar_top": 677.3,
+    "viewport_h": 740,
+    "scroll_y": 1240
+   }
+  },
+  {
+   "state": "bridge-compete-wynik",
+   "config": "w320-t200",
+   "stop": 3,
+   "key": "BUTTON|Dzisiaj",
+   "before": {
+    "violations": [
+     "poza oknem"
+    ],
+    "top": 666.5,
+    "bottom": 739.5,
+    "ring": 5,
+    "bar_top": 628.3,
+    "viewport_h": 740,
+    "scroll_y": 1284
+   },
+   "after": {
+    "violations": [],
+    "top": 661.5,
+    "bottom": 734.5,
+    "ring": 5,
+    "bar_top": 623.3,
+    "viewport_h": 740,
+    "scroll_y": 1294
+   }
+  },
+  {
+   "state": "bridge-compete-wynik",
+   "config": "w320-t200",
+   "stop": 4,
+   "key": "BUTTON|Aktywności",
+   "before": {
+    "violations": [
+     "poza oknem"
+    ],
+    "top": 666.5,
+    "bottom": 739.5,
+    "ring": 5,
+    "bar_top": 628.3,
+    "viewport_h": 740,
+    "scroll_y": 1284
+   },
+   "after": {
+    "violations": [],
+    "top": 661.5,
+    "bottom": 734.5,
+    "ring": 5,
+    "bar_top": 623.3,
+    "viewport_h": 740,
+    "scroll_y": 1294
+   }
+  },
+  {
+   "state": "bridge-compete-wynik",
+   "config": "w320-t200",
+   "stop": 5,
+   "key": "BUTTON|Filary",
+   "before": {
+    "violations": [
+     "poza oknem"
+    ],
+    "top": 666.5,
+    "bottom": 739.6,
+    "ring": 5,
+    "bar_top": 555.3,
+    "viewport_h": 740,
+    "scroll_y": 1357
+   },
+   "after": {
+    "violations": [],
+    "top": 661.5,
+    "bottom": 734.6,
+    "ring": 5,
+    "bar_top": 550.3,
+    "viewport_h": 740,
+    "scroll_y": 1367
+   }
+  },
+  {
+   "state": "bridge-compete-wynik",
+   "config": "w320-t200",
+   "stop": 6,
+   "key": "BUTTON|Organizacje",
+   "before": {
+    "violations": [
+     "poza oknem"
+    ],
+    "top": 666.5,
+    "bottom": 739.6,
+    "ring": 5,
+    "bar_top": 555.3,
+    "viewport_h": 740,
+    "scroll_y": 1357
+   },
+   "after": {
+    "violations": [],
+    "top": 661.5,
+    "bottom": 734.6,
+    "ring": 5,
+    "bar_top": 550.3,
+    "viewport_h": 740,
+    "scroll_y": 1367
+   }
+  },
+  {
+   "state": "bridge-compete-wynik",
+   "config": "w320-t200",
+   "stop": 7,
+   "key": "BUTTON|Konto",
+   "before": {
+    "violations": [
+     "poza oknem"
+    ],
+    "top": 666.6,
+    "bottom": 739.7,
+    "ring": 5,
+    "bar_top": 482.3,
+    "viewport_h": 740,
+    "scroll_y": 1430
+   },
+   "after": {
+    "violations": [],
+    "top": 661.6,
+    "bottom": 734.7,
+    "ring": 5,
+    "bar_top": 477.3,
+    "viewport_h": 740,
+    "scroll_y": 1440
+   }
+  },
+  {
+   "state": "bridge-compete-wynik",
+   "config": "w320-t200",
+   "stop": 8,
+   "key": "BUTTON|Mapa",
+   "before": {
+    "violations": [
+     "poza oknem"
+    ],
+    "top": 514.5,
+    "bottom": 739.7,
+    "ring": 5,
+    "bar_top": 479.3,
+    "viewport_h": 740,
+    "scroll_y": 1433
+   },
+   "after": {
+    "violations": [],
+    "top": 509.5,
+    "bottom": 734.7,
+    "ring": 5,
+    "bar_top": 474.3,
+    "viewport_h": 740,
+    "scroll_y": 1443
+   }
+  },
+  {
+   "state": "bridge-compete-wynik",
+   "config": "w390-t200",
+   "stop": 2,
+   "key": "BUTTON|Wróć do listy",
+   "before": {
+    "violations": [
+     "pierścień pod paskiem"
+    ],
+    "top": 599.6,
+    "bottom": 674.5,
+    "ring": 5,
+    "bar_top": 674.5,
+    "viewport_h": 844,
+    "scroll_y": 1035
+   },
+   "after": {
+    "violations": [],
+    "top": 596.6,
+    "bottom": 671.5,
+    "ring": 5,
+    "bar_top": 676.5,
+    "viewport_h": 844,
+    "scroll_y": 1038
+   }
+  },
+  {
+   "state": "bridge-compete-wynik",
+   "config": "w390-t200",
+   "stop": 5,
+   "key": "BUTTON|Filary",
+   "before": {
+    "violations": [
+     "poza oknem"
+    ],
+    "top": 770.8,
+    "bottom": 843.9,
+    "ring": 5,
+    "bar_top": 659.5,
+    "viewport_h": 844,
+    "scroll_y": 1050
+   },
+   "after": {
+    "violations": [],
+    "top": 765.8,
+    "bottom": 838.9,
+    "ring": 5,
+    "bar_top": 654.5,
+    "viewport_h": 844,
+    "scroll_y": 1060
+   }
+  },
+  {
+   "state": "bridge-compete-wynik",
+   "config": "w390-t200",
+   "stop": 6,
+   "key": "BUTTON|Organizacje",
+   "before": {
+    "violations": [
+     "poza oknem"
+    ],
+    "top": 770.8,
+    "bottom": 843.9,
+    "ring": 5,
+    "bar_top": 659.5,
+    "viewport_h": 844,
+    "scroll_y": 1050
+   },
+   "after": {
+    "violations": [],
+    "top": 765.8,
+    "bottom": 838.9,
+    "ring": 5,
+    "bar_top": 654.5,
+    "viewport_h": 844,
+    "scroll_y": 1060
+   }
+  },
+  {
+   "state": "bridge-compete-wynik",
+   "config": "w390-t200",
+   "stop": 7,
+   "key": "BUTTON|Konto",
+   "before": {
+    "violations": [
+     "poza oknem"
+    ],
+    "top": 770.9,
+    "bottom": 844.0,
+    "ring": 5,
+    "bar_top": 586.5,
+    "viewport_h": 844,
+    "scroll_y": 1123
+   },
+   "after": {
+    "violations": [],
+    "top": 765.9,
+    "bottom": 839.0,
+    "ring": 5,
+    "bar_top": 581.5,
+    "viewport_h": 844,
+    "scroll_y": 1133
+   }
+  },
+  {
+   "state": "bridge-compete-wynik",
+   "config": "w390-t200",
+   "stop": 8,
+   "key": "BUTTON|Mapa",
+   "before": {
+    "violations": [
+     "poza oknem"
+    ],
+    "top": 618.7,
+    "bottom": 844.0,
+    "ring": 5,
+    "bar_top": 583.5,
+    "viewport_h": 844,
+    "scroll_y": 1126
+   },
+   "after": {
+    "violations": [],
+    "top": 613.7,
+    "bottom": 839.0,
+    "ring": 5,
+    "bar_top": 578.5,
+    "viewport_h": 844,
+    "scroll_y": 1136
+   }
+  },
+  {
+   "state": "bridge-compete-zasady",
+   "config": "w320-t100",
+   "stop": 0,
+   "key": "BUTTON|Zobacz mój wynik",
+   "before": {
+    "violations": [
+     "poza oknem"
+    ],
+    "top": 692.2,
+    "bottom": 740.2,
+    "ring": 5,
+    "bar_top": 802.6,
+    "viewport_h": 740,
+    "scroll_y": 41
+   },
+   "after": {
+    "violations": [],
+    "top": 687.2,
+    "bottom": 735.2,
+    "ring": 5,
+    "bar_top": 802.6,
+    "viewport_h": 740,
+    "scroll_y": 46
+   }
+  },
+  {
+   "state": "bridge-compete-zasady",
+   "config": "w320-t100",
+   "stop": 1,
+   "key": "BUTTON|Wróć do listy",
+   "before": {
+    "violations": [
+     "pierścień pod paskiem"
+    ],
+    "top": 608.6,
+    "bottom": 656.6,
+    "ring": 5,
+    "bar_top": 656.6,
+    "viewport_h": 740,
+    "scroll_y": 187
+   },
+   "after": {
+    "violations": [],
+    "top": 603.6,
+    "bottom": 651.6,
+    "ring": 5,
+    "bar_top": 656.6,
+    "viewport_h": 740,
+    "scroll_y": 192
+   }
+  },
+  {
+   "state": "bridge-compete-zasady",
+   "config": "w320-t200",
+   "stop": 1,
+   "key": "BUTTON|Wróć do listy",
+   "before": {
+    "violations": [
+     "pierścień pod paskiem"
+    ],
+    "top": 455.5,
+    "bottom": 530.5,
+    "ring": 5,
+    "bar_top": 530.5,
+    "viewport_h": 740,
+    "scroll_y": 1677
+   },
+   "after": {
+    "violations": [],
+    "top": 453.5,
+    "bottom": 528.5,
+    "ring": 5,
+    "bar_top": 533.5,
+    "viewport_h": 740,
+    "scroll_y": 1679
+   }
+  },
+  {
+   "state": "bridge-compete-zasady",
+   "config": "w320-t200",
+   "stop": 6,
+   "key": "BUTTON|Konto",
+   "before": {
+    "violations": [
+     "poza oknem"
+    ],
+    "top": 666.8,
+    "bottom": 739.9,
+    "ring": 5,
+    "bar_top": 482.5,
+    "viewport_h": 740,
+    "scroll_y": 1725
+   },
+   "after": {
+    "violations": [],
+    "top": 661.8,
+    "bottom": 734.9,
+    "ring": 5,
+    "bar_top": 477.5,
+    "viewport_h": 740,
+    "scroll_y": 1735
+   }
+  },
+  {
+   "state": "bridge-compete-zasady",
+   "config": "w320-t200",
+   "stop": 7,
+   "key": "BUTTON|Mapa",
+   "before": {
+    "violations": [
+     "poza oknem"
+    ],
+    "top": 514.6,
+    "bottom": 739.9,
+    "ring": 5,
+    "bar_top": 479.5,
+    "viewport_h": 740,
+    "scroll_y": 1728
+   },
+   "after": {
+    "violations": [],
+    "top": 509.6,
+    "bottom": 734.9,
+    "ring": 5,
+    "bar_top": 474.5,
+    "viewport_h": 740,
+    "scroll_y": 1738
+   }
+  },
+  {
+   "state": "bridge-compete-zasady",
+   "config": "w390-t200",
+   "stop": 1,
+   "key": "BUTTON|Wróć do listy",
+   "before": {
+    "violations": [
+     "pierścień pod paskiem"
+    ],
+    "top": 490.7,
+    "bottom": 565.7,
+    "ring": 5,
+    "bar_top": 565.7,
+    "viewport_h": 844,
+    "scroll_y": 1428
+   },
+   "after": {
+    "violations": [],
+    "top": 487.7,
+    "bottom": 562.7,
+    "ring": 5,
+    "bar_top": 567.7,
+    "viewport_h": 844,
+    "scroll_y": 1431
+   }
+  },
+  {
+   "state": "bridge-compete-wynik-lista",
+   "config": "w320-t200",
+   "stop": 1,
+   "key": "BUTTON|Klasyfikacja OPEN",
+   "before": {
+    "violations": [
+     "pierścień pod paskiem"
+    ],
+    "top": 472.8,
+    "bottom": 585.1,
+    "ring": 5,
+    "bar_top": 585.1,
+    "viewport_h": 740,
+    "scroll_y": 618
+   },
+   "after": {
+    "violations": [],
+    "top": 470.8,
+    "bottom": 583.1,
+    "ring": 5,
+    "bar_top": 588.1,
+    "viewport_h": 740,
+    "scroll_y": 620
+   }
+  },
+  {
+   "state": "bridge-compete-wynik-lista",
+   "config": "w320-t200",
+   "stop": 4,
+   "key": "BUTTON|Filary",
+   "before": {
+    "violations": [
+     "poza oknem"
+    ],
+    "top": 667.3,
+    "bottom": 740.4,
+    "ring": 5,
+    "bar_top": 556.1,
+    "viewport_h": 740,
+    "scroll_y": 647
+   },
+   "after": {
+    "violations": [],
+    "top": 662.3,
+    "bottom": 735.4,
+    "ring": 5,
+    "bar_top": 551.1,
+    "viewport_h": 740,
+    "scroll_y": 657
+   }
+  },
+  {
+   "state": "bridge-compete-wynik-lista",
+   "config": "w320-t200",
+   "stop": 5,
+   "key": "BUTTON|Organizacje",
+   "before": {
+    "violations": [
+     "poza oknem"
+    ],
+    "top": 667.3,
+    "bottom": 740.4,
+    "ring": 5,
+    "bar_top": 556.1,
+    "viewport_h": 740,
+    "scroll_y": 647
+   },
+   "after": {
+    "violations": [],
+    "top": 662.3,
+    "bottom": 735.4,
+    "ring": 5,
+    "bar_top": 551.1,
+    "viewport_h": 740,
+    "scroll_y": 657
+   }
+  },
+  {
+   "state": "bridge-compete-wynik-lista",
+   "config": "w390-t200",
+   "stop": 0,
+   "key": "BUTTON|Zobacz zasady programu",
+   "before": {
+    "violations": [
+     "poza oknem"
+    ],
+    "top": 729.5,
+    "bottom": 843.8,
+    "ring": 5,
+    "bar_top": 949.0,
+    "viewport_h": 844,
+    "scroll_y": 101
+   },
+   "after": {
+    "violations": [],
+    "top": 724.5,
+    "bottom": 838.8,
+    "ring": 5,
+    "bar_top": 949.0,
+    "viewport_h": 844,
+    "scroll_y": 106
+   }
+  },
+  {
+   "state": "bridge-compete-wynik-lista",
+   "config": "w390-t200",
+   "stop": 1,
+   "key": "BUTTON|Klasyfikacja OPEN",
+   "before": {
+    "violations": [
+     "pierścień pod paskiem"
+    ],
+    "top": 483,
+    "bottom": 560.0,
+    "ring": 5,
+    "bar_top": 560.0,
+    "viewport_h": 844,
+    "scroll_y": 490
+   },
+   "after": {
+    "violations": [],
+    "top": 478,
+    "bottom": 555.0,
+    "ring": 5,
+    "bar_top": 560.0,
+    "viewport_h": 844,
+    "scroll_y": 495
+   }
+  },
+  {
+   "state": "bridge-compete-klasyfikacja",
+   "config": "w320-t100",
+   "stop": 1,
+   "key": "BUTTON|Zasady programu · V2",
+   "before": {
+    "violations": [
+     "pierścień pod paskiem"
+    ],
+    "top": 604.8,
+    "bottom": 652.8,
+    "ring": 5,
+    "bar_top": 656.4,
+    "viewport_h": 740,
+    "scroll_y": 0
+   },
+   "after": {
+    "violations": [],
+    "top": 604.8,
+    "bottom": 652.8,
+    "ring": 5,
+    "bar_top": 657.8,
+    "viewport_h": 740,
+    "scroll_y": 0
+   }
+  },
+  {
+   "state": "bridge-compete-klasyfikacja",
+   "config": "w320-t200",
+   "stop": 1,
+   "key": "BUTTON|Zasady programu · V2",
+   "before": {
+    "violations": [
+     "pierścień pod paskiem"
+    ],
+    "top": 430,
+    "bottom": 542.3,
+    "ring": 5,
+    "bar_top": 542.3,
+    "viewport_h": 740,
+    "scroll_y": 989
+   },
+   "after": {
+    "violations": [],
+    "top": 428,
+    "bottom": 540.3,
+    "ring": 5,
+    "bar_top": 545.3,
+    "viewport_h": 740,
+    "scroll_y": 991
+   }
+  },
+  {
+   "state": "bridge-compete-klasyfikacja",
+   "config": "w320-t200",
+   "stop": 6,
+   "key": "BUTTON|Konto",
+   "before": {
+    "violations": [
+     "poza oknem"
+    ],
+    "top": 666.7,
+    "bottom": 739.8,
+    "ring": 5,
+    "bar_top": 482.3,
+    "viewport_h": 740,
+    "scroll_y": 1049
+   },
+   "after": {
+    "violations": [],
+    "top": 661.7,
+    "bottom": 734.8,
+    "ring": 5,
+    "bar_top": 477.3,
+    "viewport_h": 740,
+    "scroll_y": 1059
+   }
+  },
+  {
+   "state": "bridge-compete-klasyfikacja",
+   "config": "w320-t200",
+   "stop": 7,
+   "key": "BUTTON|Mapa",
+   "before": {
+    "violations": [
+     "poza oknem"
+    ],
+    "top": 514.5,
+    "bottom": 739.8,
+    "ring": 5,
+    "bar_top": 479.3,
+    "viewport_h": 740,
+    "scroll_y": 1052
+   },
+   "after": {
+    "violations": [],
+    "top": 509.5,
+    "bottom": 734.8,
+    "ring": 5,
+    "bar_top": 474.3,
+    "viewport_h": 740,
+    "scroll_y": 1062
+   }
+  },
+  {
+   "state": "bridge-compete-klasyfikacja",
+   "config": "w390-t200",
+   "stop": 1,
+   "key": "BUTTON|Zasady programu · V2",
+   "before": {
+    "violations": [
+     "pierścień pod paskiem"
+    ],
+    "top": 482.1,
+    "bottom": 594.4,
+    "ring": 5,
+    "bar_top": 594.4,
+    "viewport_h": 844,
+    "scroll_y": 906
+   },
+   "after": {
+    "violations": [],
+    "top": 480.1,
+    "bottom": 592.4,
+    "ring": 5,
+    "bar_top": 597.4,
+    "viewport_h": 844,
+    "scroll_y": 908
+   }
+  },
+  {
+   "state": "bridge-compete-klasyfikacja",
+   "config": "w390-t200",
+   "stop": 6,
+   "key": "BUTTON|Konto",
+   "before": {
+    "violations": [
+     "poza oknem"
+    ],
+    "top": 770.7,
+    "bottom": 843.8,
+    "ring": 5,
+    "bar_top": 586.4,
+    "viewport_h": 844,
+    "scroll_y": 914
+   },
+   "after": {
+    "violations": [],
+    "top": 765.7,
+    "bottom": 838.8,
+    "ring": 5,
+    "bar_top": 581.4,
+    "viewport_h": 844,
+    "scroll_y": 924
+   }
+  },
+  {
+   "state": "bridge-compete-klasyfikacja",
+   "config": "w390-t200",
+   "stop": 7,
+   "key": "BUTTON|Mapa",
+   "before": {
+    "violations": [
+     "poza oknem"
+    ],
+    "top": 618.5,
+    "bottom": 843.8,
+    "ring": 5,
+    "bar_top": 583.4,
+    "viewport_h": 844,
+    "scroll_y": 917
+   },
+   "after": {
+    "violations": [],
+    "top": 613.5,
+    "bottom": 838.8,
+    "ring": 5,
+    "bar_top": 578.4,
+    "viewport_h": 844,
+    "scroll_y": 927
+   }
+  },
+  {
+   "state": "bridge-cooperate",
+   "config": "w320-t200",
+   "stop": 1,
+   "key": "BUTTON|Mój udział",
+   "before": {
+    "violations": [
+     "pierścień pod paskiem"
+    ],
+    "top": 447.9,
+    "bottom": 524.8,
+    "ring": 5,
+    "bar_top": 524.8,
+    "viewport_h": 740,
+    "scroll_y": 718
+   },
+   "after": {
+    "violations": [],
+    "top": 445.9,
+    "bottom": 522.8,
+    "ring": 5,
+    "bar_top": 527.8,
+    "viewport_h": 740,
+    "scroll_y": 720
+   }
+  },
+  {
+   "state": "bridge-cooperate",
+   "config": "w320-t200",
+   "stop": 6,
+   "key": "BUTTON|Konto",
+   "before": {
+    "violations": [
+     "poza oknem"
+    ],
+    "top": 667.2,
+    "bottom": 740.3,
+    "ring": 5,
+    "bar_top": 482.8,
+    "viewport_h": 740,
+    "scroll_y": 760
+   },
+   "after": {
+    "violations": [],
+    "top": 662.2,
+    "bottom": 735.3,
+    "ring": 5,
+    "bar_top": 477.8,
+    "viewport_h": 740,
+    "scroll_y": 770
+   }
+  },
+  {
+   "state": "bridge-cooperate",
+   "config": "w320-t200",
+   "stop": 7,
+   "key": "BUTTON|Mapa",
+   "before": {
+    "violations": [
+     "poza oknem"
+    ],
+    "top": 515.0,
+    "bottom": 740.3,
+    "ring": 5,
+    "bar_top": 479.8,
+    "viewport_h": 740,
+    "scroll_y": 763
+   },
+   "after": {
+    "violations": [],
+    "top": 510.0,
+    "bottom": 735.3,
+    "ring": 5,
+    "bar_top": 474.8,
+    "viewport_h": 740,
+    "scroll_y": 773
+   }
+  },
+  {
+   "state": "bridge-cooperate",
+   "config": "w390-t200",
+   "stop": 1,
+   "key": "BUTTON|Mój udział",
+   "before": {
+    "violations": [
+     "pierścień pod paskiem"
+    ],
+    "top": 482.6,
+    "bottom": 559.6,
+    "ring": 5,
+    "bar_top": 559.6,
+    "viewport_h": 844,
+    "scroll_y": 616
+   },
+   "after": {
+    "violations": [],
+    "top": 479.6,
+    "bottom": 556.6,
+    "ring": 5,
+    "bar_top": 561.6,
+    "viewport_h": 844,
+    "scroll_y": 619
+   }
+  },
+  {
+   "state": "bridge-cooperate-zasady",
+   "config": "w320-t100",
+   "stop": 1,
+   "key": "BUTTON|Wróć do celu",
+   "before": {
+    "violations": [
+     "pierścień pod paskiem"
+    ],
+    "top": 604.8,
+    "bottom": 652.8,
+    "ring": 5,
+    "bar_top": 656.4,
+    "viewport_h": 740,
+    "scroll_y": 0
+   },
+   "after": {
+    "violations": [],
+    "top": 604.8,
+    "bottom": 652.8,
+    "ring": 5,
+    "bar_top": 657.8,
+    "viewport_h": 740,
+    "scroll_y": 0
+   }
+  },
+  {
+   "state": "bridge-cooperate-zasady",
+   "config": "w320-t200",
+   "stop": 1,
+   "key": "BUTTON|Wróć do celu",
+   "before": {
+    "violations": [
+     "pierścień pod paskiem"
+    ],
+    "top": 430.7,
+    "bottom": 507.7,
+    "ring": 5,
+    "bar_top": 507.7,
+    "viewport_h": 740,
+    "scroll_y": 1383
+   },
+   "after": {
+    "violations": [],
+    "top": 427.7,
+    "bottom": 504.7,
+    "ring": 5,
+    "bar_top": 509.7,
+    "viewport_h": 740,
+    "scroll_y": 1386
+   }
+  },
+  {
+   "state": "bridge-cooperate-zasady",
+   "config": "w320-t200",
+   "stop": 6,
+   "key": "BUTTON|Konto",
+   "before": {
+    "violations": [
+     "poza oknem"
+    ],
+    "top": 667.0,
+    "bottom": 740.1,
+    "ring": 5,
+    "bar_top": 482.7,
+    "viewport_h": 740,
+    "scroll_y": 1408
+   },
+   "after": {
+    "violations": [],
+    "top": 662.0,
+    "bottom": 735.1,
+    "ring": 5,
+    "bar_top": 477.7,
+    "viewport_h": 740,
+    "scroll_y": 1418
+   }
+  },
+  {
+   "state": "bridge-cooperate-zasady",
+   "config": "w320-t200",
+   "stop": 7,
+   "key": "BUTTON|Mapa",
+   "before": {
+    "violations": [
+     "poza oknem"
+    ],
+    "top": 514.9,
+    "bottom": 740.1,
+    "ring": 5,
+    "bar_top": 479.7,
+    "viewport_h": 740,
+    "scroll_y": 1411
+   },
+   "after": {
+    "violations": [],
+    "top": 509.9,
+    "bottom": 735.1,
+    "ring": 5,
+    "bar_top": 474.7,
+    "viewport_h": 740,
+    "scroll_y": 1421
+   }
+  },
+  {
+   "state": "bridge-cooperate-zasady",
+   "config": "w390-t200",
+   "stop": 1,
+   "key": "BUTTON|Wróć do celu",
+   "before": {
+    "violations": [
+     "pierścień pod paskiem"
+    ],
+    "top": 482.2,
+    "bottom": 559.2,
+    "ring": 5,
+    "bar_top": 559.2,
+    "viewport_h": 844,
+    "scroll_y": 1101
+   },
+   "after": {
+    "violations": [],
+    "top": 480.2,
+    "bottom": 557.2,
+    "ring": 5,
+    "bar_top": 562.2,
+    "viewport_h": 844,
+    "scroll_y": 1103
+   }
+  },
+  {
+   "state": "bridge-cooperate-udzial",
+   "config": "w320-t200",
+   "stop": 1,
+   "key": "BUTTON|Próbka · pokaż korektę jazdy",
+   "before": {
+    "violations": [
+     "pierścień pod paskiem"
+    ],
+    "top": 429.9,
+    "bottom": 540.2,
+    "ring": 5,
+    "bar_top": 540.2,
+    "viewport_h": 740,
+    "scroll_y": 739
+   },
+   "after": {
+    "violations": [],
+    "top": 427.9,
+    "bottom": 538.2,
+    "ring": 5,
+    "bar_top": 543.2,
+    "viewport_h": 740,
+    "scroll_y": 741
+   }
+  },
+  {
+   "state": "bridge-cooperate-udzial",
+   "config": "w320-t200",
+   "stop": 6,
+   "key": "BUTTON|Konto",
+   "before": {
+    "violations": [
+     "poza oknem"
+    ],
+    "top": 666.5,
+    "bottom": 739.6,
+    "ring": 5,
+    "bar_top": 482.2,
+    "viewport_h": 740,
+    "scroll_y": 797
+   },
+   "after": {
+    "violations": [],
+    "top": 661.5,
+    "bottom": 734.6,
+    "ring": 5,
+    "bar_top": 477.2,
+    "viewport_h": 740,
+    "scroll_y": 807
+   }
+  },
+  {
+   "state": "bridge-cooperate-udzial",
+   "config": "w320-t200",
+   "stop": 7,
+   "key": "BUTTON|Mapa",
+   "before": {
+    "violations": [
+     "poza oknem"
+    ],
+    "top": 514.3,
+    "bottom": 739.6,
+    "ring": 5,
+    "bar_top": 479.2,
+    "viewport_h": 740,
+    "scroll_y": 800
+   },
+   "after": {
+    "violations": [],
+    "top": 509.3,
+    "bottom": 734.6,
+    "ring": 5,
+    "bar_top": 474.2,
+    "viewport_h": 740,
+    "scroll_y": 810
+   }
+  },
+  {
+   "state": "bridge-cooperate-udzial",
+   "config": "w390-t200",
+   "stop": 1,
+   "key": "BUTTON|Próbka · pokaż korektę jazdy",
+   "before": {
+    "violations": [
+     "pierścień pod paskiem"
+    ],
+    "top": 481.8,
+    "bottom": 592.1,
+    "ring": 5,
+    "bar_top": 592.1,
+    "viewport_h": 844,
+    "scroll_y": 552
+   },
+   "after": {
+    "violations": [],
+    "top": 479.8,
+    "bottom": 590.1,
+    "ring": 5,
+    "bar_top": 595.1,
+    "viewport_h": 844,
+    "scroll_y": 554
+   }
+  },
+  {
+   "state": "bridge-cooperate-udzial",
+   "config": "w390-t200",
+   "stop": 6,
+   "key": "BUTTON|Konto",
+   "before": {
+    "violations": [
+     "poza oknem"
+    ],
+    "top": 770.5,
+    "bottom": 843.5,
+    "ring": 5,
+    "bar_top": 586.1,
+    "viewport_h": 844,
+    "scroll_y": 558
+   },
+   "after": {
+    "violations": [],
+    "top": 765.5,
+    "bottom": 838.5,
+    "ring": 5,
+    "bar_top": 581.1,
+    "viewport_h": 844,
+    "scroll_y": 568
+   }
+  },
+  {
+   "state": "bridge-cooperate-udzial",
+   "config": "w390-t200",
+   "stop": 7,
+   "key": "BUTTON|Mapa",
+   "before": {
+    "violations": [
+     "poza oknem"
+    ],
+    "top": 618.3,
+    "bottom": 843.5,
+    "ring": 5,
+    "bar_top": 583.1,
+    "viewport_h": 844,
+    "scroll_y": 561
+   },
+   "after": {
+    "violations": [],
+    "top": 613.3,
+    "bottom": 838.5,
+    "ring": 5,
+    "bar_top": 578.1,
+    "viewport_h": 844,
+    "scroll_y": 571
+   }
+  },
+  {
+   "state": "bridge-cooperate-korekta",
+   "config": "w320-t200",
+   "stop": 0,
+   "key": "BUTTON|Wróć do celu",
+   "before": {
+    "violations": [
+     "pierścień pod paskiem"
+    ],
+    "top": 376.7,
+    "bottom": 455.6,
+    "ring": 5,
+    "bar_top": 455.6,
+    "viewport_h": 740,
+    "scroll_y": 878
+   },
+   "after": {
+    "violations": [],
+    "top": 371.7,
+    "bottom": 450.6,
+    "ring": 5,
+    "bar_top": 455.6,
+    "viewport_h": 740,
+    "scroll_y": 883
+   }
+  },
+  {
+   "state": "bridge-cooperate-korekta",
+   "config": "w390-t200",
+   "stop": 0,
+   "key": "BUTTON|Wróć do celu",
+   "before": {
+    "violations": [
+     "pierścień pod paskiem"
+    ],
+    "top": 480.6,
+    "bottom": 559.6,
+    "ring": 5,
+    "bar_top": 559.6,
+    "viewport_h": 844,
+    "scroll_y": 639
+   },
+   "after": {
+    "violations": [],
+    "top": 475.6,
+    "bottom": 554.6,
+    "ring": 5,
+    "bar_top": 559.6,
+    "viewport_h": 844,
+    "scroll_y": 644
+   }
+  }
+ ]
+}

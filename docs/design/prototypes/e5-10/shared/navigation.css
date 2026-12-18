@@ -5,6 +5,11 @@
   --nav-zero:0px;
   --nav-selected:var(--av-nav-selected-face);
 }
+/* DS08 focus visibility: the ring of the element in focus must stay fully visible at 320 px and text 200 %.
+   (1) Tab scrolls the element only to the viewport edge, so the ring (and the bottom system bar) would cut it: the viewport keeps ring reach + bottom inset free.
+   (2) The bar is in flow and painted over what it follows: the element directly above it keeps ring reach as space. Layout only; with free space the bar still sits at the bottom. */
+html{--nav-ring-reach:5px /* DS08-P01 ring: 3px outline + 2px offset */;scroll-padding-bottom:calc(var(--nav-ring-reach) + var(--av-inset-b,0px))}
+:is(.athlete,#dashboard) :has(+ .dash-nav){margin-bottom:var(--nav-ring-reach)}
 /* DS05-P04-B (point change to DS-01): the band reaches the screen edges, the controls keep their former
    position (side inset as padding) and stay above the bottom system bar with the 48px hit area unchanged.
    Hook --av-safe-bottom lets CI emulate env(safe-area-inset-bottom); 0px when the device has none. */

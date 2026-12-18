@@ -52,7 +52,7 @@ Zapisać każdy element, który TalkBack czyta błędnie, razem z tym, co usłys
 | ZM-04 | Powiększenie systemowe (Ułatwienia dostępu → Powiększenie, potrójne stuknięcie) | W1 | po powiększeniu fokus i komunikaty błędu pozostają w polu widzenia |
 | ZM-05 | Wymuszone ciemne motywy/odwrócenie kolorów w ustawieniach (jeśli włączone w telefonie) | W1 | wynik opisać; to nie jest wymaganie, tylko obserwacja |
 
-Znana obserwacja z przeglądarki (DS08-P01): na 320 px z tekstem 200 % dolna nawigacja może częściowo zasłaniać pierścień fokusu przycisku „Wróć do listy” w moście; sprawdzić na telefonie i zapisać.
+Obserwacja z przeglądarki (DS08-P01), poprawiona w [DS08-P01-FIX](../DS08-P0x/P01-FIX/README.md): na 320 px z tekstem 200 % dolna nawigacja zasłaniała pierścień fokusu (np. „Wróć do listy” w moście); poprawka sprawdzona tylko w przeglądarce, **sprawdzić na telefonie i zapisać**.
 
 ## 4. Rękawiczki (cele dotyku)
 

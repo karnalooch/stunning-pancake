@@ -10,6 +10,10 @@ env() itself cannot be set in a browser: the real notch and gesture bar are NOT 
 DS05-T02-FIX adds a sweep (SWEEPS): RIDE preparation (day), RIDE recording in night mode (active ride and end confirmation) and both bridges (COMPETE, COOPERATE) at text 200 %, every
 2 px from 320 to 454 px: no horizontal scroll, no word cut inside the word (the whole RIDE label "Rozpocznij zapis" included),
 touch targets >= 48 px. No device measurement exists (L13).
+DS08 focus visibility (FOCUS_STATES, focus_sweep): every Tab stop of the screens with the bottom navigation bar (R1 F Dzisiaj and Filary, RIDE and
+activities Dzisiaj, the bridges COMPETE and COOPERATE with their sub-screens) at 320 and 390 px, text 100 % and 200 %: the focused element together
+with its ring (outline width + offset) lies inside the viewport and, when it is above the bar, ends above the top edge of the bar (the bar is in flow
+and painted over the ring otherwise). A screen without the bar or without stops fails (no vacuous pass).
 Synthetic prototype data only. Exit 1 on any violation (unless --report-only).
 """
 import sys, json, re, argparse
@@ -46,6 +50,28 @@ SWEEPS = {  # name: (url, clicks); text 200 %, whole words, no horizontal scroll
     "ride-night-confirm": ("e5-10/ride-flow/index.html?sesja=wazna&osoba=wraca&tryb=noc", TODAY + ("Rozpocznij jazdę", "Rozpocznij zapis", "Zakończ")),
     "bridge-compete": ("e5-program-bridge/index.html?compete", ()), "bridge-cooperate": ("e5-program-bridge/index.html?cooperate", ()),
 }
+FOCUS_STATES = {  # name: (url, clicks); screens with the bottom navigation bar, every Tab stop
+    "r1f-today": ("e5-10/r1-f/index.html?sesja=wazna&osoba=wraca", TODAY),
+    "r1f-filary": ("e5-10/r1-f/index.html?sesja=wazna&osoba=wraca", TODAY + ("Filary",)),
+    "ride-today": ("e5-10/ride-flow/index.html?sesja=wazna&osoba=wraca", TODAY),
+    "activity-today": ("e5-10/activity-flow/index.html?sesja=wazna&osoba=wraca", TODAY),
+    "bridge-compete": ("e5-program-bridge/index.html?compete", ()),
+    "bridge-compete-wynik": ("e5-program-bridge/index.html?compete", ("Mój wynik",)),
+    "bridge-compete-zasady": ("e5-program-bridge/index.html?compete", ("Zasady programu · V2",)),
+    "bridge-compete-wynik-lista": ("e5-program-bridge/index.html?compete", ("Mój wynik", "Wróć do listy")),
+    "bridge-compete-klasyfikacja": ("e5-program-bridge/index.html?compete", ("Mój wynik", "Klasyfikacja OPEN")),
+    "bridge-cooperate": ("e5-program-bridge/index.html?cooperate", ()),
+    "bridge-cooperate-zasady": ("e5-program-bridge/index.html?cooperate", ("Zasady programu",)),
+    "bridge-cooperate-udzial": ("e5-program-bridge/index.html?cooperate", ("Mój udział",)),
+    "bridge-cooperate-korekta": ("e5-program-bridge/index.html?cooperate", ("Mój udział", "Próbka · pokaż korektę jazdy")),
+}
+FOCUS_CONFIGS = [(w, h, z) for w, h in ((320, 740), (390, 844)) for z in (100, 200)]
+FOCUS_PROBE = """() => { const e = document.activeElement; if (!e || e === document.body) return null
+  const r = e.getBoundingClientRect(), s = getComputedStyle(e), nav = document.querySelector('.dash-nav')
+  const reach = s.outlineStyle !== 'none' ? parseFloat(s.outlineWidth) + Math.max(parseFloat(s.outlineOffset) || 0, 0) : 0
+  const inNav = !!nav && nav.contains(e), nr = nav ? nav.getBoundingClientRect() : null
+  return {key: e.tagName + '|' + (e.innerText || e.id || e.getAttribute('aria-label') || '').trim().slice(0, 28), top: r.top, bottom: r.bottom, reach, inNav,
+          above: !!nav && !inNav && !!(nav.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_PRECEDING), navTop: nr && nr.top, H: innerHeight, hasNav: !!nav} }"""
 # (label, width, height, (top, right, bottom, left)) - values of the emulated safe area
 INSETS = [("portrait", None, None, (47, 0, 34, 0)), ("landscape", 568, 320, (0, 47, 21, 47))]
 # KNOWN: found by this check, outside the DS05 scope, listed in the output and in the JSON but not counted.
@@ -115,6 +141,34 @@ def sweep(b, base):
     return rows
 
 
+def focus_sweep(b, base):
+    """DS08: the element in focus, with its ring, is fully visible above the bottom navigation bar at every Tab stop."""
+    rows = []
+    for name, (url, clicks) in FOCUS_STATES.items():
+        for w, h, z in FOCUS_CONFIGS:
+            p = b.new_page(viewport={"width": w, "height": h}, reduced_motion="reduce"); p.goto(base + url)
+            for c in clicks: p.get_by_role("button", name=c, exact=True).click(timeout=5000)
+            if z != 100: p.evaluate("z=>document.documentElement.style.fontSize=z+'%'", z)
+            p.evaluate("document.fonts.ready"); p.wait_for_timeout(120)
+            p.evaluate("document.activeElement&&document.activeElement.blur();window.scrollTo(0,0)")
+            v, seen = [], []
+            for _ in range(80):
+                p.keyboard.press("Tab"); p.wait_for_timeout(40)
+                f = p.evaluate(FOCUS_PROBE)
+                if not f or f["key"] in seen: break
+                seen.append(f["key"])
+                if not f["hasNav"]: v.append("screen has no bottom navigation bar"); break
+                lab = f["key"]
+                if f["top"] - f["reach"] < -.5 or f["bottom"] + f["reach"] > f["H"] + .5:
+                    v.append(f"focus not fully inside the viewport: {lab} {round(f['top'])}..{round(f['bottom'])} ring {f['reach']:g} px, viewport {f['H']}")
+                if f["above"] and f["bottom"] + f["reach"] > f["navTop"] + .5:
+                    v.append(f"focus ring covered by the navigation bar: {lab} bottom {round(f['bottom'], 1)} + ring {f['reach']:g} px > bar top {round(f['navTop'], 1)}")
+            if not seen and not v: v.append("no Tab stop reached")
+            p.close()
+            rows.append({"state": "focus-" + name, "config": f"w{w}-t{z}", "stops": len(seen), "violations": v})
+    return rows
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", default=str(ROOT)); ap.add_argument("--out"); ap.add_argument("--report-only", action="store_true")
@@ -146,6 +200,7 @@ def main():
                 rows.append({"state": name, "config": cfg, "violations": v, **({"known": known} if known else {})})
                 if v: fails.append((name, cfg, v))
         rows += sweep(b, base); fails += [(r["state"], r["config"], r["violations"]) for r in rows[-len(SWEEPS) * len(SWEEP_WIDTHS):] if r["violations"]]
+        fr = focus_sweep(b, base); rows += fr; fails += [(r["state"], r["config"], r["violations"]) for r in fr if r["violations"]]
         b.close()
     if a.out:
         Path(a.out).mkdir(parents=True, exist_ok=True)
