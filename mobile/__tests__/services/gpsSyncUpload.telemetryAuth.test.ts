@@ -39,6 +39,7 @@ jest.mock('../../src/services/performanceBudget', () => ({
 }));
 
 import { uploadPointsWithRetry } from '../../src/services/gpsSyncUpload';
+import { setActiveGpsOwner } from '../../src/services/gpsOwner';
 
 const point = (activityId: number): GpsPoint => ({
   device_id: 'device-1',
@@ -56,6 +57,7 @@ const point = (activityId: number): GpsPoint => ({
 
 describe('gpsSyncUpload telemetry auth propagation', () => {
   beforeEach(() => {
+    setActiveGpsOwner(7); // the account that recorded `point` is signed in
     mockAxiosPost.mockReset();
     mockGetTelemetryIngestToken.mockReset();
   });
