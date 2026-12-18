@@ -3,6 +3,8 @@ export interface GpsFinalizationDeps {
   capture: (error: unknown, code: string) => void;
   sleep?: (ms: number) => Promise<void>;
   now?: () => Date;
+  /** Recorded stop instant (ISO). Wins over now(). */
+  endTime?: string;
 }
 
 export async function finalizeActivityWithRetry(
@@ -17,7 +19,7 @@ export async function finalizeActivityWithRetry(
   for (let attempt = 1; attempt <= maxRetries; attempt += 1) {
     try {
       await deps.postFinalize(activityId, {
-        end_time: now().toISOString(),
+        end_time: deps.endTime ?? now().toISOString(),
         distance: distanceM,
       });
       return true;

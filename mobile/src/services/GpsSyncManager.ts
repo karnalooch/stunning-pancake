@@ -171,8 +171,13 @@ async function syncRoutePath(
   }
 }
 
-async function finalizeActivity(activityId: number, distanceM: number): Promise<boolean> {
+async function finalizeActivity(
+  activityId: number,
+  distanceM: number,
+  endTime?: string,
+): Promise<boolean> {
   return finalizeActivityWithRetry(activityId, distanceM, MAX_RETRIES, {
+    endTime,
     postFinalize: (id, body) => api.post(mobileActivityPaths.sessionFinalize(id), body),
     capture: firebaseCapture,
   });
@@ -242,12 +247,22 @@ export async function retryPendingFinalization(): Promise<boolean> {
   if (!storage) return false;
 
   for (const pending of loadPendingFinalizations(storage)) {
+    // A ride that is still being recorded (its stop intent was persisted, then
+    // the process died before the tracking flag flipped) is not finished yet.
+    const live = loadTrackingState(storage);
+    if (live && (live.isTracking || live.isPaused) && live.activityId === pending.activity_id) {
+      continue;
+    }
     if (pendingPointCountForActivity(storage, pending.activity_id) > 0) {
       setRecoveryPending(storage, true);
       continue;
     }
 
-    const finalized = await finalizeActivity(pending.activity_id, pending.distance_m);
+    const finalized = await finalizeActivity(
+      pending.activity_id,
+      pending.distance_m,
+      pending.end_time,
+    );
     if (!finalized) {
       const current = loadPendingFinalization(storage, pending.activity_id);
       if (current) {
@@ -909,14 +924,46 @@ export class GpsSyncManager {
     return true;
   }
 
+  private _currentDistanceM(storage: NonNullable<ReturnType<typeof getGpsStorage>>): number {
+    try {
+      const stats = JSON.parse(
+        storage.getString(GPS_STORAGE_KEYS.CURRENT_STATS) || '{"distanceM":0}',
+      ) as { distanceM?: number };
+      return stats.distanceM ?? 0;
+    } catch {
+      return 0;
+    }
+  }
+
   async stopTracking(): Promise<{ finalized: boolean; pendingUpload: number }> {
+    // Persist the stop intent (ride id + end time) BEFORE the first await: GPS
+    // stopping, the route PATCH and uploads can each take long enough for the
+    // process to be killed, and recovery must still be able to finalize.
+    const earlyStorage = getGpsStorage();
+    const stopRequestedAt = new Date().toISOString();
+    if (earlyStorage) {
+      const live = loadTrackingState(earlyStorage);
+      if (live?.activityId) {
+        savePendingFinalization(earlyStorage, {
+          activity_id: live.activityId,
+          distance_m: this._currentDistanceM(earlyStorage),
+          attempts: 0,
+          end_time: stopRequestedAt,
+        });
+        earlyStorage.set(
+          GPS_STORAGE_KEYS.TRACKING_STATE,
+          JSON.stringify({ ...live, isTracking: false, isPaused: false, pausedAtMs: null }),
+        );
+      }
+    }
+
     stopGpsBackgroundSync();
     if (this._statsCheckTimer) {
       clearInterval(this._statsCheckTimer);
       this._statsCheckTimer = null;
     }
 
-    const storage = await initializeGpsStorage();
+    const storage = earlyStorage ?? (await initializeGpsStorage());
     if (!storage) {
       throw new Error('Durable encrypted GPS storage unavailable while stopping ride');
     }
@@ -972,10 +1019,13 @@ export class GpsSyncManager {
 
     let finalized = false;
     if (activityId) {
+      // Final distance (the producer is quiesced now); keep the recorded stop instant.
+      const intent = loadPendingFinalization(storage, activityId);
       savePendingFinalization(storage, {
         activity_id: activityId,
         distance_m: stats.distanceM ?? 0,
         attempts: 0,
+        end_time: intent?.end_time ?? stopRequestedAt,
       });
 
       if (pendingUpload === 0) {

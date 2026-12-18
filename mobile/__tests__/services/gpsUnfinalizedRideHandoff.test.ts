@@ -40,10 +40,10 @@ const mockStorage = {
   },
 };
 
-const mockNet = { online: true, sessionCreateFails: false, nextSessionId: 502 };
+const mockNet = { online: true, sessionCreateFails: false, nextSessionId: 502, killOnPatch: false };
 const mockServer = {
   batches: [] as Batch[],
-  finalized: new Map<number, { distance: number }>(),
+  finalized: new Map<number, { distance: number; endTime?: string }>(),
   finalizeCalls: [] as number[],
   patches: [] as { activityId: number; coords: [number, number][] }[],
   /** Real order of everything that reached the server. */
@@ -102,11 +102,15 @@ jest.mock('../../src/services/apiClient', () => ({
     mockNet.online ? { token: `t${activityId}`, expires_at: '', audience: 'telemetry', activity_id: activityId } : null,
   api: {
     patch: async (path: string, body: { route_path: [number, number][] }) => {
+      if (mockNet.killOnPatch) {
+        mockNet.killOnPatch = false;
+        throw new Error('PROCESS_KILLED');
+      }
       const m = /sessions\/(\d+)\/sync_path/.exec(path) ?? /sessions\/(\d+)\//.exec(path);
       mockServer.patches.push({ activityId: Number(m?.[1]), coords: body.route_path });
       return { data: {} };
     },
-    post: async (path: string, body: { distance?: number }) => {
+    post: async (path: string, body: { distance?: number; end_time?: string }) => {
       if (/\/api\/activities\/sessions\/?$/.test(path)) {
         if (!mockNet.online || mockNet.sessionCreateFails) throw new Error('session create failed');
         return { data: { id: mockNet.nextSessionId } };
@@ -127,7 +131,7 @@ jest.mock('../../src/services/apiClient', () => ({
         throw err;
       }
       if (!mockServer.finalized.has(id)) {
-        mockServer.finalized.set(id, { distance: body.distance ?? 0 });
+        mockServer.finalized.set(id, { distance: body.distance ?? 0, endTime: body.end_time });
       }
       return { data: { id } };
     },
@@ -389,8 +393,8 @@ describe('review blockers', () => {
     const mgr = new m.GpsSyncManager('dev', 1);
     await mgr.startTracking(301);
     const locs = locations(6, 1_700_000_000_000, 52.0);
-    locs[2].coords.accuracy = 500; // rejected by the accuracy filter
-    locs[4].coords.accuracy = 500;
+    locs[2]!.coords.accuracy = 500; // rejected by the accuracy filter
+    locs[4]!.coords.accuracy = 500;
     await mockTaskHandler!({ data: { locations: locs } });
     const stop = await mgr.stopTracking();
 
@@ -505,5 +509,54 @@ describe('review blockers', () => {
     expect(all.filter((p) => p.activity_id === 601).map((p) => p.seq)).toEqual([1, 2]);
     expect(all.filter((p) => p.activity_id === 602).map((p) => p.seq).sort()).toEqual([1, 2, 3]);
     expect(all.length).toBe(5);
+  });
+
+  // Blocker 1
+  test('stop intent (ride id + end time) is durable before the first await of STOP', async () => {
+    const mgr = new m.GpsSyncManager('dev', 1);
+    await mgr.startTracking(701);
+    await record(4);
+    const stopping = mgr.stopTracking(); // do not await: inspect storage synchronously
+    const queue = JSON.parse(mockMem.get('pending_finalizations') ?? '[]') as {
+      activity_id: number;
+      end_time?: string;
+    }[];
+    expect(queue.map((e) => e.activity_id)).toEqual([701]);
+    expect(typeof queue[0]!.end_time).toBe('string');
+    expect(JSON.parse(mockMem.get('tracking_state')!).isTracking).toBe(false);
+    await stopping;
+  });
+
+  test.each([
+    ['before the first batch is written (outbox write)', 'gps_outbox'],
+    ['between the batch write and the buffer clear', 'gps_buffer'],
+  ])('process killed during STOP, %s: restart finalizes with the recorded end time', async (_name, key) => {
+    jest.useFakeTimers({
+      now: new Date('2026-12-18T10:00:00.000Z'),
+      doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate', 'clearImmediate', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'performance', 'hrtime'],
+    });
+    try {
+      const mgr = new m.GpsSyncManager('dev', 1);
+      await mgr.startTracking(702);
+      await record(5);
+      const dist = JSON.parse(mockMem.get('current_stats')!).distanceM as number;
+
+      mockCrash.key = key;
+      mockCrash.skip = 0;
+      await expect(mgr.stopTracking()).rejects.toThrow('PROCESS_KILLED');
+
+      m.stopGpsBackgroundSync();
+      jest.setSystemTime(new Date('2026-12-18T11:30:00.000Z'));
+      m = load();
+      await m.recoverGpsDataOnLaunch();
+
+      const fin = mockServer.finalized.get(702);
+      expect(fin).toBeDefined();
+      expect(fin!.endTime).toBe('2026-12-18T10:00:00.000Z');
+      expect(fin!.distance).toBeCloseTo(dist, 3);
+      expect(batchesFor(702).flatMap((b) => b.seqs).sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5]);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });

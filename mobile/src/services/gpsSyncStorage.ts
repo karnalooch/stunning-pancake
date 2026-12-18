@@ -66,6 +66,12 @@ export interface PendingFinalizationPayload {
   activity_id: number;
   distance_m: number;
   attempts: number;
+  /**
+   * ISO instant the rider pressed STOP, recorded before any I/O. Retries and
+   * post-restart recovery report this, not the (later) time they happen to run.
+   * Absent on records written by older app versions.
+   */
+  end_time?: string;
 }
 
 export interface TrackingState {
