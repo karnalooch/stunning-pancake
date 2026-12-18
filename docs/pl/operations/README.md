@@ -5,20 +5,20 @@
 |--|--|
 | **Status** | ✅ Active |
 | **Owner role** | Documentation maintainer |
-| **Last reviewed** | 2026-06-04 |
+| **Last reviewed** | 2026-12-18 |
 | **Audience** | See canonical document |
 | **lang** | pl |
 | **translation** | [English](../../en/operations/README.md) |
 | **translation_status** | reviewed |
-| **translation_reviewed** | 2026-06-04 |
+| **translation_reviewed** | 2026-12-18 |
 | **canonical_path** | docs/pl/operations/README.md |
 
 ---
 
-**Status:** ✅ Active  
-**Ostatnia aktualizacja:** 2026-06-03  
-**Cel:** Krótkie przewodniki „co zrobić na Railway / w symulatorze / na mobile”.  
-**Macierz (doc · rola · kadencja):** [OPERATIONS_INDEX.md](./OPERATIONS_INDEX.md)  
+**Status:** ✅ Active
+**Ostatnia aktualizacja:** 2026-12-18
+**Cel:** Krótkie przewodniki „co zrobić na Railway / w symulatorze / w testach obciążeniowych / w pilocie / na mobile”.
+**Macierz (doc · rola · kadencja):** [OPERATIONS_INDEX.md](./OPERATIONS_INDEX.md)
 **Standard sekcji:** [DOCUMENTATION_STANDARDS.md](../../DOCUMENTATION_STANDARDS.md)
 
 ---
@@ -30,6 +30,7 @@
 | [RAILWAY_PRODUCTION_CHECKLIST.md](./RAILWAY_PRODUCTION_CHECKLIST.md) | Checklist + `scripts/railway-verify-production.ps1` |
 | [RAILWAY_CELERY_MEMORY.md](./RAILWAY_CELERY_MEMORY.md) | OOM, routing worker, caps, RAM (SSOT env) |
 | [../RAILWAY_CELERY_SIMULATION.md](../../RAILWAY_CELERY_SIMULATION.md) | `celery-worker-simulation` |
+| [RAILWAY_PROD_SIM_CAPACITY.md](./RAILWAY_PROD_SIM_CAPACITY.md) | Peak/off-peak infrastruktura prod sim + separacja sim-lab |
 
 ---
 
@@ -40,8 +41,11 @@
 | [SIMULATOR.md](./SIMULATOR.md) | Batch, live map, FSM, wizard Performance |
 | [LIVE_MAP.md](./LIVE_MAP.md) | Live Map SSE, LOD, ingest (PL · [EN](../../en/operations/LIVE_MAP.md)) |
 | [BROUTER.md](./BROUTER.md) | BRouter, kafelki Polski, `pass=0` |
+| [OSRM.md](./OSRM.md) | OSRM sim routing, volume, `SCALE_SIM_ROUTING_BACKEND` |
 | [../DISK_GUARD.md](../../DISK_GUARD.md) | Budżet dysku Postgres |
 | [../SCALE_TEST_300K.md](../../SCALE_TEST_300K.md) | Test 300k |
+| [PERFORMANCE_TESTING.md](./PERFORMANCE_TESTING.md) | Enterprise load: tiers, k6/Locust, raporty JSON, CI |
+| [TELEMETRY_LOAD_TEST.md](./TELEMETRY_LOAD_TEST.md) | Telemetry ingest 50k scaffold |
 | [../EVENT_BURST_50K.md](../../EVENT_BURST_50K.md) | Burst przy dniu eventu |
 
 ---
@@ -53,6 +57,7 @@
 | [RAILWAY_KUBERNETES.md](./RAILWAY_KUBERNETES.md) | Railway **nie** hostuje K8s |
 | [KUBERNETES.md](./KUBERNETES.md) | Manifesty k8s |
 | [PRE_RELEASE_VERIFICATION.md](./PRE_RELEASE_VERIFICATION.md) | Gate przed release |
+| [HOME_LAB.md](./HOME_LAB.md) | Izolowana ścieżka operatora pilota: config, health, migracje, zaszyfrowany backup/restore evidence |
 | [MOBILE.md](./MOBILE.md) | EAS build, env, GPS recovery |
 | [MOBILE_FULL_VISION_VERIFICATION.md](./MOBILE_FULL_VISION_VERIFICATION.md) | Brama testów i release dla mobile full vision |
 | [MOBILE_STARTUP_HARDENING_PLAYBOOK.md](./MOBILE_STARTUP_HARDENING_PLAYBOOK.md) | Prewencyjny playbook startu przebudowy mobile |

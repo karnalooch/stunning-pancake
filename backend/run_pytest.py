@@ -71,6 +71,7 @@ mock_gdal_datasource = ModuleType("django.contrib.gis.gdal.datasource")
 sys.modules["django.contrib.gis.gdal.datasource"] = mock_gdal_datasource
 
 mock_gdal_driver = ModuleType("django.contrib.gis.gdal.driver")
+mock_gdal_driver.Driver = mock_gdal.Driver  # Django >=5.2.20 gis fields import it
 sys.modules["django.contrib.gis.gdal.driver"] = mock_gdal_driver
 
 

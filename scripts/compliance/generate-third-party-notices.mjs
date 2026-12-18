@@ -10,12 +10,16 @@
  */
 
 import { execSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const ROOT = resolve(__dirname, '../..');
+// THIRD_PARTY_NOTICES_ROOT is a test seam so the CLI can be run on fixture data.
+const ROOT = process.env.THIRD_PARTY_NOTICES_ROOT
+  ? resolve(process.env.THIRD_PARTY_NOTICES_ROOT)
+  : resolve(__dirname, '../..');
 const ADMIN_LOCK = join(ROOT, 'admin/package-lock.json');
 const BACKEND_REQ = join(ROOT, 'backend/requirements.txt');
 const DEFAULT_OUT = join(ROOT, 'THIRD_PARTY_NOTICES.md');
@@ -55,7 +59,6 @@ const PY_LICENSE_FALLBACK = {
   'sentry-sdk': 'MIT',
   whitenoise: 'MIT',
   'scikit-learn': 'BSD-3-Clause',
-  numpy: 'BSD-3-Clause',
   sendgrid: 'MIT',
   cryptography: 'Apache-2.0 OR BSD-3-Clause',
   'django-stubs': 'MIT',
@@ -192,6 +195,59 @@ function pipShowLicense(pkgName) {
   }
 }
 
+/**
+ * numpy and h3 wheels put the full license text in the pip `License` field, so
+ * the keyword scan would flag bundled-library notices (e.g. GPL-with-GCC-
+ * exception inside numpy's text) as DISALLOWED. These two packages get a
+ * reviewed SPDX id ONLY when the complete pip-licenses `License` value, after
+ * whitespace-only normalisation, is byte-for-byte (SHA-256) equal to a variant
+ * captured from real pip-licenses output for that exact package and version.
+ * No fragment matching, no fallback map: anything else (other version, missing
+ * row, empty field, appended/prepended/edited text) becomes an UNKNOWN error.
+ */
+export function normalizeWhitespace(text) {
+  return String(text).replace(/\s+/g, ' ').trim();
+}
+
+export function licenseTextSha256(text) {
+  return createHash('sha256').update(normalizeWhitespace(text)).digest('hex');
+}
+
+export const VERIFIED_PIP_LICENSE_TEXTS = {
+  numpy: {
+    spdx: 'BSD-3-Clause',
+    variants: {
+      '1.26.4': [
+        // CI (ubuntu, pip-licenses, "BSD License; <text>") - run 50329479298
+        '56f816fd36ed44e3efc0dce11d10e8e29c4420816e8b47ad55f93777efe15e61',
+        // Windows wheel (local pip-licenses)
+        'f711d5e9ac650784426d6d7a37bde5d679f6e499ecb17c2c61fdc305bf8cad3a',
+      ],
+    },
+  },
+  h3: {
+    spdx: 'Apache-2.0',
+    variants: {
+      // "<Apache-2.0 text>; Apache Software License" (CI run 50329479298 and local)
+      '4.5.0': ['6b85b7df3b3d88ae93770aa31a397227a72545b3868e36daf0049090ad79875b'],
+      '4.5.1': ['6b85b7df3b3d88ae93770aa31a397227a72545b3868e36daf0049090ad79875b'],
+    },
+  },
+};
+
+export function isVerifiedPackage(key) {
+  return Object.hasOwn(VERIFIED_PIP_LICENSE_TEXTS, key);
+}
+
+export function resolvePipLicense(key, version, rawLicense) {
+  if (!isVerifiedPackage(key)) return rawLicense;
+  const rule = VERIFIED_PIP_LICENSE_TEXTS[key];
+  const text = rawLicense == null ? '' : String(rawLicense);
+  const allowed = Object.hasOwn(rule.variants, version) ? rule.variants[version] : [];
+  if (text.trim() && allowed.includes(licenseTextSha256(text))) return rule.spdx;
+  return `UNKNOWN (unverified ${key}@${version || '?'} license metadata, sha256 ${licenseTextSha256(text).slice(0, 12)})`;
+}
+
 function scanPythonRequirements() {
   const specs = parseRequirementsTxt();
   const pipMap = new Map();
@@ -212,11 +268,14 @@ function scanPythonRequirements() {
     let version = '';
     const fromPip = pipMap.get(key);
     if (fromPip) {
-      license = fromPip.license;
+      license = resolvePipLicense(key, fromPip.version, fromPip.license);
       version = fromPip.version;
     } else {
-      const shown = pipShowLicense(name);
-      if (shown?.license) {
+      const shown = isVerifiedPackage(key) ? null : pipShowLicense(name);
+      if (isVerifiedPackage(key)) {
+        // No pip-licenses row: never trust pip show / the fallback map for these.
+        license = resolvePipLicense(key, '', '');
+      } else if (shown?.license) {
         license = normalizeLicense(shown.license);
         version = shown.version;
       } else if (PY_LICENSE_FALLBACK[key]) {
@@ -335,16 +394,17 @@ function buildMarkdown(npmEntries, pipEntries) {
   return lines.join('\n');
 }
 
-function runCheck(npmEntries, pipEntries) {
+export function runCheck(npmEntries, pipEntries) {
   const problems = [];
   const all = [...npmEntries, ...pipEntries];
   for (const e of all) {
+    // Errors take precedence over warnings: LGPL + UNKNOWN is a refusal.
     if (DISALLOWED.test(e.license)) {
       problems.push({ level: 'error', pkg: e.name, license: e.license, reason: 'disallowed license' });
-    } else if (COPYLEFT_REVIEW.test(e.license)) {
-      problems.push({ level: 'warn', pkg: e.name, license: e.license, reason: 'copyleft — legal review required' });
     } else if (e.license === 'UNKNOWN' || /\bUNKNOWN\b/i.test(e.license)) {
       problems.push({ level: 'error', pkg: e.name, license: e.license, reason: 'unknown license' });
+    } else if (COPYLEFT_REVIEW.test(e.license)) {
+      problems.push({ level: 'warn', pkg: e.name, license: e.license, reason: 'copyleft — legal review required' });
     }
   }
   return problems;
@@ -392,4 +452,6 @@ function main() {
   }
 }
 
-main();
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main();
+}
