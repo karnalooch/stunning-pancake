@@ -83,12 +83,12 @@ def main():
     if platform.system() != "Linux":
         print("BLOCKED: baselines are defined for the Linux CI image only (pixels differ per platform); run in CI, take the manifest from the artifact"); sys.exit(2)
     from playwright.sync_api import sync_playwright
-    import playwright
+    from importlib import metadata
     out = Path(a.out); (out / "pass1").mkdir(parents=True, exist_ok=True); (out / "pass2").mkdir(parents=True, exist_ok=True)
     srv = ThreadingHTTPServer(("127.0.0.1", 0), partial(Q, directory=a.proto)); Thread(target=srv.serve_forever, daemon=True).start()
     base = f"http://127.0.0.1:{srv.server_port}/"
     with sync_playwright() as pw:
-        b = pw.chromium.launch(args=BROWSER_ARGS); env = {"playwright": getattr(playwright, "__version__", "?"), "chromium": b.version, "platform": "linux", "reduced_motion": True}
+        b = pw.chromium.launch(args=BROWSER_ARGS); env = {"playwright": metadata.version("playwright"), "chromium": b.version, "platform": "linux", "reduced_motion": True}
         r1, r2 = render(base, out / "pass1", b), render(base, out / "pass2", b); b.close()
     unstable = sorted(k for k in r1 if r1[k]["sha256"] != r2[k]["sha256"])
     for k in r1:  # keep the artifact small: the second pass is kept only for unstable states

@@ -1,6 +1,6 @@
 # DS-05 · T03 · Plan: wzorce zrzutów w jednym środowisku CI (zamknięcie L05) · PRZYGOTOWANE, NIEROZPOCZĘTE
 
-> Status: **PRZYGOTOWANE, NIEROZPOCZĘTE.** Plan nie startuje T03. Start wymaga wyraźnej zgody Adama i spełnienia warunków wejścia z sekcji 2.
+> Status: **WYKONANE (18 grudnia 2026, zgoda Adama na start; warunki wejścia 1–5 spełnione: DS05-T02-FIX i DS04-D06 na bazie, CI zielone).** Wynik: [DS05-T03](DS05-T03/README.md).
 > Data: 2026-12-18 · Podstawa: [DS-05_KARTA.md](DS-05_KARTA.md) (wiersz DS05-T03, sekcje 4–7), [DS-05_DECYZJE.md](DS-05_DECYZJE.md), [DS05-T02](DS05-T02/README.md) (rejestr odstępstw), [DS04-PNG](DS04-PNG/README.md). Zakres: tylko dokumentacja, bez zmian w prototypach, CSS i CI.
 
 ## 1. Cel i zakres
