@@ -133,7 +133,7 @@ Wnioski: hover istnieje tylko w jednym miejscu (hotspot intro); lista wyboru, ch
 
 ## Rozbieżności wizualne do decyzji Adama (P01–P12)
 
-Nic z poniższych nie jest wdrożone. Podgląd wariantów P01–P05: [p0x-warianty.png](p0x-warianty.png) (źródło [p0x-warianty.html](p0x-warianty.html), czcionka zastępcza).
+Stan na dzień spisu (T01): nic z poniższych nie było wdrożone. Decyzje Adama z 2026-12-18 i ich status: [DS-03_DECYZJE.md](../DS-03_DECYZJE.md). Podgląd wariantów P01–P05: [p0x-warianty.png](p0x-warianty.png) (źródło [p0x-warianty.html](p0x-warianty.html), czcionka zastępcza).
 
 | ID | Rozbieżność | Ekrany | Warianty | Skutek |
 |---|---|---|---|---|

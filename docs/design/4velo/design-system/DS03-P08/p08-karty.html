@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="pl">
+<meta charset="utf-8">
+<title>DS03 · P08 · karty, kafle i panel RIDE: warianty A, B, C (podgląd, nie prototyp)</title>
+<link rel="stylesheet" href="../../../prototypes/e5-10/shared/tokens.css">
+<style>
+/* Plansza porównawcza dla Adama. Wartości z tokens.css i z arkuszy prototypów (stan d5ced57c). Wariant C = stan dzisiejszy. Nic tu nie jest wdrożone. */
+@font-face{font-family:IS;src:url(../../../prototypes/e5-10/assets/Regular.ttf)}
+@font-face{font-family:IS;font-weight:bold;src:url(../../../prototypes/e5-10/assets/InstrumentSans.ttf)}
+*{box-sizing:border-box}body{margin:0;padding:24px;width:1180px;background:var(--av-sand-f2ebe1);color:var(--av-ink);font:15px/1.35 IS,sans-serif}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:17px;margin:26px 0 4px}p.n{margin:0 0 10px;color:var(--av-brown-594a39);font-size:13px;max-width:1100px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}.col{background:var(--av-screen-face-flat);border:1px solid var(--av-line-ops);border-radius:14px;padding:14px}
+.col>b{display:block;font-size:12px;letter-spacing:.06em;color:var(--av-brown-80501f);margin-bottom:10px}.col>i{display:block;font-style:normal;font-size:12px;color:var(--av-brown-594a39);margin:6px 0 12px}
+.lab{font-size:11px;color:var(--av-brown-594a39);margin:10px 0 4px}
+.box{padding:12px 14px;display:block;width:100%;text-align:left;font:bold 15px/1.25 IS,sans-serif;color:var(--av-ink)}.box span{display:block;font:normal 13px IS,sans-serif;margin-top:4px}
+/* C · dziś */
+.c-tile{min-height:48px;border:1px solid var(--av-edge-light);border-radius:18px;background:var(--av-card-face);box-shadow:var(--av-shadow-e2)}
+.c-list{background:linear-gradient(var(--av-card-top),var(--av-sand-f2e3cd));border:0;border-radius:18px;box-shadow:0 3px 4px var(--av-shade-58361850)}
+.c-intro{border:1px solid var(--av-ivory-fff);border-radius:19px;background:linear-gradient(var(--av-edge-light),var(--av-sand-f2e4d1));box-shadow:0 3px 4px var(--av-shade-63381338)}
+.c-ops{border:1px solid var(--av-line-ops);border-radius:18px;background:var(--av-ivory-fffcf6);box-shadow:var(--av-ops-card-shadow)}
+.c-panel{border:2px solid var(--av-edge-light);border-radius:26px;background:linear-gradient(var(--av-ivory-fffbf6),var(--av-sand-efe2cf));box-shadow:0 3px 4px var(--av-shade-50391b65);text-align:center;padding:16px}
+.c-panel-n{background:var(--av-graphite-272e33);border-color:var(--av-graphite-4b514e);box-shadow:0 3px 4px var(--av-shade-0008);color:var(--av-ivory-fff5e6)}
+/* A · 3 wzorce: kafel (interaktywny), karta (treść), panel */
+.a-tile{min-height:48px;border:1px solid var(--av-edge-light);border-radius:18px;background:var(--av-card-face);box-shadow:var(--av-shadow-e2)}
+.a-card{border:1px solid var(--av-edge-light);border-radius:18px;background:var(--av-card-face);box-shadow:0 3px 4px var(--av-shade-58361850)}
+.a-ops{border:1px solid var(--av-line-ops);border-radius:18px;background:var(--av-ivory-fffcf6);box-shadow:var(--av-ops-card-shadow)}
+/* B · 2 wzorce: powierzchnia i panel */
+.b-surface{border:1px solid var(--av-edge-light);border-radius:18px;background:var(--av-card-face);box-shadow:var(--av-shadow-e2)}
+.b-panel{border:2px solid var(--av-edge-light);border-radius:26px;background:linear-gradient(var(--av-ivory-fffbf6),var(--av-sand-efe2cf));box-shadow:var(--av-shadow-e2);text-align:center;padding:16px}
+.b-panel.c-panel-n{background:var(--av-graphite-272e33);border-color:var(--av-graphite-4b514e);box-shadow:var(--av-shadow-e2);color:var(--av-ivory-fff5e6)}
+.speed{font:bold 44px/1 IS,sans-serif;letter-spacing:-.02em}
+</style>
+<h1>DS03 · P08 · karty, kafle i panel RIDE</h1>
+<p class="n">Trzy warianty decyzji P08. Wariant C to stan dzisiejszy prototypów. A i B to propozycje, żaden nie jest wdrożony. Pokazano te same treści: kafel Dzisiaj, przycisk-kafel listy R1, karta intro, karta OPERATIONS i panel prędkości RIDE (dzień i noc).</p>
+<div class="grid">
+<div class="col"><b>C · BEZ ZMIAN (dziś): 7 wzorców kart, 5 promieni, 6 cieni</b>
+ <div class="lab">kafel Dzisiaj (.tile) · 18 px · cień e2</div><div class="box c-tile">Rozpocznij jazdę<span>Zapis trasy w próbie</span></div>
+ <div class="lab">przycisk-kafel listy R1 (.list button) · 18 px · cień 0 3 4</div><div class="box c-list">Poznaj 4VELO<span>Krótki przewodnik</span></div>
+ <div class="lab">karta intro · 19 px · cień 0 3 4</div><div class="box c-intro">Ty decydujesz<span>Profil i klub są opcjonalne.</span></div>
+ <div class="lab">karta OPERATIONS · 18 px · cień OPS</div><div class="box c-ops">Program testowy<span>Wersja 1 · szkic</span></div>
+ <div class="lab">panel prędkości RIDE · 26 px · ramka 2 px</div><div class="c-panel"><div class="speed">24,6</div>km/h</div>
+ <div class="c-panel c-panel-n" style="margin-top:8px"><div class="speed">24,6</div>km/h · noc</div>
+</div>
+<div class="col"><b>A · 3 WZORCE: kafel, karta, panel</b><i>Kafel = interaktywny, cień e2. Karta = treść, cień 0 3 4. Panel = 26 px. Karta intro 19→18 px. Karta OPERATIONS zachowuje kolory profilu.</i>
+ <div class="lab">kafel Dzisiaj (bez zmiany)</div><div class="box a-tile">Rozpocznij jazdę<span>Zapis trasy w próbie</span></div>
+ <div class="lab">przycisk-kafel listy R1 → kafel</div><div class="box a-tile">Poznaj 4VELO<span>Krótki przewodnik</span></div>
+ <div class="lab">karta intro → karta (19→18 px, ramka edge-light)</div><div class="box a-card">Ty decydujesz<span>Profil i klub są opcjonalne.</span></div>
+ <div class="lab">karta OPERATIONS → karta (kolory profilu)</div><div class="box a-ops">Program testowy<span>Wersja 1 · szkic</span></div>
+ <div class="lab">panel RIDE (bez zmiany)</div><div class="c-panel"><div class="speed">24,6</div>km/h</div>
+ <div class="c-panel c-panel-n" style="margin-top:8px"><div class="speed">24,6</div>km/h · noc</div>
+</div>
+<div class="col"><b>B · 2 WZORCE: powierzchnia i panel</b><i>Kafel i karta łączą się w „powierzchnię” (cień e2). Panel RIDE dostaje cień e2 zamiast 0 3 4. Karta OPERATIONS traci ramkę profilu.</i>
+ <div class="lab">kafel Dzisiaj → powierzchnia</div><div class="box b-surface">Rozpocznij jazdę<span>Zapis trasy w próbie</span></div>
+ <div class="lab">przycisk-kafel listy R1 → powierzchnia</div><div class="box b-surface">Poznaj 4VELO<span>Krótki przewodnik</span></div>
+ <div class="lab">karta intro → powierzchnia (19→18 px)</div><div class="box b-surface">Ty decydujesz<span>Profil i klub są opcjonalne.</span></div>
+ <div class="lab">karta OPERATIONS → powierzchnia</div><div class="box b-surface">Program testowy<span>Wersja 1 · szkic</span></div>
+ <div class="lab">panel RIDE → panel (cień e2)</div><div class="b-panel"><div class="speed">24,6</div>km/h</div>
+ <div class="b-panel c-panel-n" style="margin-top:8px"><div class="speed">24,6</div>km/h · noc</div>
+</div>
+</div>
+<h2>Skutki</h2>
+<p class="n"><b>A</b>: 3 wzorce; karta intro 19→18 px; cienie kart zbiegają do trzech wzorców (liczby przed wg DS03-T01). Ekrany: Dzisiaj, aktywności, lista R1, intro, OPERATIONS, most. <b>B</b>: 2 wzorce; cienie zbiegają do dwóch; OPERATIONS traci własną ramkę (sprzeczne z DS01-05 „zachować odrębność OPERATIONS”). <b>C</b>: bez zmian, katalog zapisuje 7 wzorców jako warianty.</p>
