@@ -31,6 +31,8 @@ export async function claimUnownedGpsData(): Promise<void> {
   if (!storage || !ctx) return;
 
   for (const activityId of listUnownedActivityIds(storage)) {
+    // The previous question awaited: ask on only for the account that started asking.
+    if (!isGpsDeliveryContextCurrent(ctx)) return;
     const key = `${ctx.owner}:${activityId}`;
     const refused = _notMine.get(key);
     if (refused != null && Date.now() - refused < NEGATIVE_TTL_MS) continue;

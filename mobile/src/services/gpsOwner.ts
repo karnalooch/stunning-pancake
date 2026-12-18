@@ -12,21 +12,46 @@
  * before every request and after every await, so an account switch in the
  * middle of a retry loop or a back-off wait can never send under the new account.
  *
+ * Nobody being the owner has two different meanings:
+ *  - signed out (setActiveGpsOwner(null)): a deliberate decision of the rider;
+ *  - locked (lockGpsOwner): the session expired or new credentials are being
+ *    checked, so who is signed in is simply not known right now. Delivery and
+ *    the ride screen are closed, but a ride being recorded keeps recording.
+ *
  * Holds only numeric ids, never a token.
  */
 
+export type GpsOwnerChange = 'signed-in' | 'signed-out' | 'locked';
+type OwnerListener = (
+  owner: number | null,
+  previous: number | null,
+  change: GpsOwnerChange,
+) => void;
+
 let activeOwner: number | null = null;
 let epoch = 0;
-const listeners = new Set<(owner: number | null, previous: number | null) => void>();
+const listeners = new Set<OwnerListener>();
 
-export function setActiveGpsOwner(userId: number | null): void {
-  const next = typeof userId === 'number' && Number.isFinite(userId) ? userId : null;
+function changeOwner(next: number | null, change: GpsOwnerChange): void {
   const previous = activeOwner;
   activeOwner = next;
-  if (next !== previous) {
+  // Every sign-out, lock and new credential is a session boundary even when
+  // nobody was signed in before it.
+  if (next !== previous || next == null) {
     epoch += 1;
-    listeners.forEach((cb) => cb(next, previous));
+    listeners.forEach((cb) => cb(next, previous, change));
   }
+}
+
+/** An account is signed in, or (null) the rider deliberately signed out. */
+export function setActiveGpsOwner(userId: number | null): void {
+  const next = typeof userId === 'number' && Number.isFinite(userId) ? userId : null;
+  changeOwner(next, next == null ? 'signed-out' : 'signed-in');
+}
+
+/** The signed-in account is unknown for now (expiry, unverified credentials). */
+export function lockGpsOwner(): void {
+  changeOwner(null, 'locked');
 }
 
 export function getActiveGpsOwner(): number | null {
@@ -54,9 +79,7 @@ export function isGpsDeliveryContextCurrent(ctx: GpsDeliveryContext | null): boo
   return ctx != null && ctx.owner === activeOwner && ctx.epoch === epoch;
 }
 
-export function subscribeActiveGpsOwner(
-  cb: (owner: number | null, previous: number | null) => void,
-): () => void {
+export function subscribeActiveGpsOwner(cb: OwnerListener): () => void {
   listeners.add(cb);
   return () => listeners.delete(cb);
 }

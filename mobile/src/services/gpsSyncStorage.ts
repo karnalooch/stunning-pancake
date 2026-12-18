@@ -760,6 +760,24 @@ export function clearPendingSession(
   );
 }
 
+/**
+ * The stored intent of the same owner, only if it is still the very same
+ * request. Two callers (launch recovery and a ride start) may await the same
+ * create; whoever answers second must neither restore an intent the other one
+ * already resolved nor clear a newer one.
+ */
+export function findSamePendingSession(
+  storage: GpsStorageAdapter,
+  intent: PendingSessionPayload,
+): PendingSessionPayload | null {
+  const stored = loadPendingSession(storage, intent.owner_user_id ?? null);
+  return stored &&
+    stored.start_time === intent.start_time &&
+    stored.created_at === intent.created_at
+    ? stored
+    : null;
+}
+
 function isFinalizationPayload(v: unknown): v is PendingFinalizationPayload {
   if (!v || typeof v !== 'object') return false;
   const o = v as Record<string, unknown>;

@@ -64,7 +64,10 @@ export async function createSessionWithDurability(
     const res = await api.post<{ id: number }>(API_PATHS_FULL.activitiesSessions, body);
     const id = res.data?.id;
     if (!id) throw new Error('Session create returned no id');
-    clearPendingSession(storage, owner);
+    // Launch recovery may have resolved this intent while we waited and a newer
+    // one may be stored by now: only this request's own intent is cleared.
+    const stored = loadPendingSession(storage, owner);
+    if (!stored || stored.start_time === pending.start_time) clearPendingSession(storage, owner);
     return id;
   } catch (err) {
     // Keep the pre-request intent for launch/manual recovery.

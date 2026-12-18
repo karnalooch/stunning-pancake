@@ -221,6 +221,7 @@ Ten proof jest jawny i exact-SHA. Rutynowy PR/main nie uruchamia go automatyczni
 | **NetInfo** | Po online: `flushGpsUploadQueues()` |
 | **AppState** | W tle odpina NetInfo; przy `active` — flush + subskrypcja |
 | **Launch recovery** | `recoverGpsDataOnLaunch()` — baner w HUD |
+| **Konto a jazda** | Wygaśnięcie sesji i ponowne logowanie tego samego konta zamykają wysyłkę i ekran jazdy, ale zapis na telefonie trwa. Wylogowanie lub zalogowanie innego konta wstrzymuje jazdę; czeka ona na właściciela |
 
 Diagram i klucze MMKV: [DATA_RESILIENCE.md](../../DATA_RESILIENCE.md).
 
