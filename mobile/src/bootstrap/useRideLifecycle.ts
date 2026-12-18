@@ -200,7 +200,10 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
       try {
         restored = await restoreRideSessionIfNeeded(uid);
       } catch (e) {
+        // Only the native GPS start of an active ride can fail here. The ride is
+        // still this account's and unfinished: pause and STOP must be available.
         console.warn('[GPS] offline ride restore failed', e);
+        restored = 'active';
       }
       if (!sameAccount()) return 'superseded';
       if (applyRestoredRideState(restored)) return 'shown';

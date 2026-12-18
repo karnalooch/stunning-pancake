@@ -481,6 +481,19 @@ describe('1. restart without coverage during a ride', () => {
     expect(env.ride.isRecording).toBe(true);
   });
 
+  test('the phone refuses to start GPS again: pause and STOP are there all the same', async () => {
+    const ride = await aRides();
+    offline();
+    const refused = Promise.reject(new Error('GPS not allowed'));
+    refused.catch(() => undefined);
+    world().nativeStartGate = refused;
+    await restart();
+    expect([signedIn(), env.ride.isRecording]).toEqual([true, true]);
+    await press(() => env.ride.handleStopRide());
+    expect(queued()).toEqual([expect.objectContaining({ activity_id: ride })]);
+    expect(env.ride.isRecording).toBe(false);
+  });
+
   test('starting a new ride says there is no connection and leaves nothing behind', async () => {
     await aRides();
     offline();
