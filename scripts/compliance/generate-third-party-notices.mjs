@@ -56,6 +56,7 @@ const PY_LICENSE_FALLBACK = {
   whitenoise: 'MIT',
   'scikit-learn': 'BSD-3-Clause',
   numpy: 'BSD-3-Clause',
+  h3: 'Apache-2.0',
   sendgrid: 'MIT',
   cryptography: 'Apache-2.0 OR BSD-3-Clause',
   'django-stubs': 'MIT',
@@ -212,7 +213,11 @@ function scanPythonRequirements() {
     let version = '';
     const fromPip = pipMap.get(key);
     if (fromPip) {
-      license = fromPip.license;
+      // Some wheels (e.g. numpy, h3) put the full license text in the License
+      // metadata field. Scanning that prose for keywords gives false positives,
+      // so prefer the curated SPDX identifier for those packages only.
+      const isLicenseProse = fromPip.license.length > 120 || fromPip.license.includes('\n');
+      license = isLicenseProse && PY_LICENSE_FALLBACK[key] ? PY_LICENSE_FALLBACK[key] : fromPip.license;
       version = fromPip.version;
     } else {
       const shown = pipShowLicense(name);
