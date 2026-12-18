@@ -1,6 +1,6 @@
-# DS-04 · Karta etapu · Ikony i pixel art · PRZYGOTOWANE, NIEROZPOCZĘTE
+# DS-04 · Karta etapu · Ikony i pixel art · T01 WYKONANE
 
-> Status: **PRZYGOTOWANE, NIEROZPOCZĘTE**. Adam zgodził się wyłącznie na przygotowanie karty i paczki decyzji (2026-12-18). Start T01 i każda zmiana wyglądu wymagają osobnej decyzji Adama.
+> Status: **T01 WYKONANE** (2026-12-18, na zgodę Adama obejmującą tylko T01). Start T02 i każda zmiana wyglądu wymagają osobnej decyzji Adama.
 > Data: 2026-12-18 · Podstawa: [DS-04-12_KARTY_PROPOZYCJA.md](DS-04-12_KARTY_PROPOZYCJA.md) (sekcja 2), [DS-03_DECYZJE.md](DS-03_DECYZJE.md), [MASTER STATE DS-02 CLOSED](4VELO_MASTER_STATE_2026-12-17_DS-02_CLOSED.md), [DS03-T01](DS03-T01/README.md). Karta bliźniacza: [DS-05_KARTA.md](DS-05_KARTA.md).
 > Zakres tego dokumentu: dokumentacja. Żadnych zmian prototypów, CSS, CI ani wdrożeń.
 
@@ -87,8 +87,8 @@ Bez wdrażania. Rekomendacja Doradcy oznaczona ★. Adam może odpowiedzieć jed
 | DS04-P04 | Pixel art: skala i źródło grafik | Całkowita skala (×1, ×2, ×3), `image-rendering: pixelated`; źródło tylko istniejące grafiki, nowe po osobnej decyzji | Jak A, plus wybór generatora (np. PixelLab) już teraz | Bez zasady skali | ★ **A**: bez rozmycia i bez nowych zobowiązań licencyjnych; wybór generatora (DS-07E-07) zostaje poza etapem |
 | DS04-P05 | Znaki tekstowe (strzałki, symbole) | Zastąpić ikonami z zestawu, tekst zostaje obok tam gdzie niesie znaczenie | Zostawić znaki tekstowe, dodać tylko nazwy | Mieszane per ekran | ★ **A**: jedno źródło, nazwy dla czytnika; zmiana wyglądu mała (strzałka wstecz w aktywnościach, znaczniki) |
 
-**Do odpowiedzi:** czy zatwierdzasz DS04-P01…P05 na rekomendację (A we wszystkich) albo podajesz wyjątki. Zatwierdzenie decyzji nie startuje etapu; start T01 osobna zgoda.
+**Decyzja Adama (2026-12-18):** DS04-P01…P05 zatwierdzone w wariancie A (A, A, A, A, A) na rekomendację Doradcy; rejestr: [DS-04_DECYZJE.md](DS-04_DECYZJE.md). Zgoda obejmuje tylko T01; T02 wymaga osobnego startu.
 
 ## 10. Status
 
-**PRZYGOTOWANE, NIEROZPOCZĘTE.** Nic z powyższego nie jest wdrożone. L15 (DS-03) pozostaje otwarte do jego weryfikacji; DS-04 nie zamyka żadnego L.
+**T01 WYKONANE** ([DS04-T01](DS04-T01/README.md)); T02, P0x i ZAM nierozpoczęte. Żadna zmiana wyglądu nie jest wdrożona. L15 (DS-03) pozostaje otwarte do jego weryfikacji; DS-04 nie zamyka żadnego L.

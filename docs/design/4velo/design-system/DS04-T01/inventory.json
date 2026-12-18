@@ -1,0 +1,1004 @@
+{
+ "bar_preview_png": {
+  "count": 75,
+  "note": "NNN-{l,p,v}N.png: bar demo/natural previews used by demo.js/first.js"
+ },
+ "brand_png": {
+  "guide.png": {
+   "alt_values": [
+    "",
+    "COMPETE — rywalizuj. COOPERATE — działaj razem. EXPLORE — odkrywaj trasy. PROGRESS — śledź własne postępy."
+   ],
+   "bytes": 309447,
+   "chunks": [
+    {
+     "bytes": 13,
+     "chunk": "IHDR"
+    },
+    {
+     "bytes": 4,
+     "chunk": "sBIT"
+    },
+    {
+     "bytes": 1,
+     "chunk": "sRGB"
+    },
+    {
+     "bytes": 0,
+     "chunk": "IEND"
+    }
+   ],
+   "height": 844,
+   "pixel_probe": {
+    "adjacent_equal_ratio": 0.653,
+    "available": true,
+    "native_block_px": null,
+    "native_pixel_art": false
+   },
+   "sha256": "f91283cd1ad768fc11e116f8d437ba042f11b1c5059e26799acbce218204e34a",
+   "used_by": [
+    "e5-10/first.js"
+   ],
+   "used_by_css": [
+    "e5-10/r1/style.css",
+    "e5-program-bridge/bridge.css"
+   ],
+   "width": 390
+  },
+  "hero.png": {
+   "alt_values": [
+    "",
+    "Kolarz na alpejskiej drodze nad jeziorem"
+   ],
+   "bytes": 449019,
+   "chunks": [
+    {
+     "bytes": 13,
+     "chunk": "IHDR"
+    },
+    {
+     "bytes": 4,
+     "chunk": "sBIT"
+    },
+    {
+     "bytes": 1,
+     "chunk": "sRGB"
+    },
+    {
+     "bytes": 0,
+     "chunk": "IEND"
+    }
+   ],
+   "height": 606,
+   "pixel_probe": {
+    "adjacent_equal_ratio": 0.49,
+    "available": true,
+    "native_block_px": null,
+    "native_pixel_art": false
+   },
+   "sha256": "55259711649db344b92ede7bb33c5a1b7ddb1207aa5891fe65f7704eb503ff05",
+   "used_by": [
+    "e5-10/first.js",
+    "e5-10/r1-b/welcome.js",
+    "e5-10/r1-c/welcome.js",
+    "e5-10/r1-d/welcome.js",
+    "e5-10/r1-e/welcome.js",
+    "e5-10/r1-f/welcome.js",
+    "e5-10/r1/welcome.js"
+   ],
+   "used_by_css": [
+    "e5-10/r1-f/today.css"
+   ],
+   "width": 908
+  },
+  "logo.png": {
+   "alt_values": [
+    "4VELO"
+   ],
+   "bytes": 12309,
+   "chunks": [
+    {
+     "bytes": 13,
+     "chunk": "IHDR"
+    },
+    {
+     "bytes": 4,
+     "chunk": "sBIT"
+    },
+    {
+     "bytes": 1,
+     "chunk": "sRGB"
+    },
+    {
+     "bytes": 0,
+     "chunk": "IEND"
+    }
+   ],
+   "height": 120,
+   "pixel_probe": {
+    "adjacent_equal_ratio": 0.944,
+    "available": true,
+    "native_block_px": null,
+    "native_pixel_art": false
+   },
+   "sha256": "7a89caf3352228796d6d1f8b8f03d59188f9e47bfb01cbf6dce6825b01a8e7f2",
+   "used_by": [
+    "e5-10/activity-flow/activity.js",
+    "e5-10/activity-flow/ride.js",
+    "e5-10/activity-flow/today.js",
+    "e5-10/first.js",
+    "e5-10/r1-b/welcome.js",
+    "e5-10/r1-c/welcome.js",
+    "e5-10/r1-d/welcome.js",
+    "e5-10/r1-e/welcome.js",
+    "e5-10/r1-f/today.js",
+    "e5-10/r1-f/welcome.js",
+    "e5-10/r1/welcome.js",
+    "e5-10/ride-flow/ride.js",
+    "e5-10/ride-flow/today.js",
+    "e5-operations/ops.js",
+    "e5-program-bridge/bridge.js"
+   ],
+   "used_by_css": [],
+   "width": 524
+  },
+  "medal.png": {
+   "alt_values": [
+    ""
+   ],
+   "bytes": 2779973,
+   "chunks": [
+    {
+     "bytes": 13,
+     "chunk": "IHDR"
+    },
+    {
+     "bytes": 23654,
+     "chunk": "caBX"
+    },
+    {
+     "bytes": 0,
+     "chunk": "IEND"
+    }
+   ],
+   "height": 1254,
+   "pixel_probe": {
+    "adjacent_equal_ratio": 0.256,
+    "available": true,
+    "native_block_px": null,
+    "native_pixel_art": false
+   },
+   "sha256": "2ba344605c5df1589a1f59ebb4312828ebd4344f134941297e2a7e7cbfc7f3c0",
+   "used_by": [
+    "e5-10/first.js"
+   ],
+   "used_by_css": [],
+   "width": 1254
+  }
+ },
+ "counts": {
+  "bar_preview_png": 75,
+  "brand_png": 4,
+  "catalog_entries_without_source": 0,
+  "css_pseudo_icons": 4,
+  "image_rendering_declarations": 0,
+  "img_decorative": 9,
+  "img_missing_alt": 0,
+  "img_named": 37,
+  "img_sites": 46,
+  "svg_aria_hidden": 9,
+  "svg_sites": 9,
+  "svg_without_aria_hidden_or_name": 0,
+  "text_glyph_icons": 6,
+  "unreviewed_glyphs_or_pseudo": 0
+ },
+ "css_images": [
+  {
+   "file": "e5-10/r1/style.css",
+   "line": 16,
+   "url": "../assets/guide.png"
+  },
+  {
+   "file": "e5-10/r1-f/today.css",
+   "line": 6,
+   "url": "../assets/hero.png"
+  },
+  {
+   "file": "e5-program-bridge/bridge.css",
+   "line": 36,
+   "url": "../e5-10/assets/guide.png"
+  }
+ ],
+ "css_pseudo_icons": [
+  {
+   "content": "",
+   "file": "e5-10/first.css",
+   "kind": "css-drawn-chevron",
+   "line": 16,
+   "manual_review": {
+    "disposition": "zastąpić ikoną z zestawu (P05)",
+    "icon_status": "ozdobna",
+    "reviewed": "ręcznie",
+    "use": "strzałka „dalej” rysowana obramowaniem"
+   },
+   "selector": "#intro .primary:after"
+  },
+  {
+   "content": "",
+   "file": "e5-10/r1-f/today.css",
+   "kind": "overlay-gradient",
+   "line": 6,
+   "manual_review": {
+    "disposition": "poza spisem ikon",
+    "icon_status": "nie ikona",
+    "reviewed": "ręcznie",
+    "use": "gradient przejścia"
+   },
+   "selector": "#dashboard .today-hero:after"
+  },
+  {
+   "content": "",
+   "file": "e5-10/shared/components.css",
+   "kind": "css-drawn-chevron",
+   "line": 10,
+   "manual_review": {
+    "disposition": "zastąpić ikoną z zestawu (P05)",
+    "icon_status": "ozdobna",
+    "reviewed": "ręcznie",
+    "use": "strzałka rysowana obramowaniem; w aktywnościach „wstecz”"
+   },
+   "selector": ":where([data-av=app]) .primary:after,:where([data-av=app]) .secondary:after"
+  },
+  {
+   "content": "",
+   "file": "e5-program-bridge/bridge.css",
+   "kind": "background-image",
+   "line": 35,
+   "manual_review": {
+    "disposition": "zostaje; zapis jako użycie guide.png",
+    "icon_status": "ozdobna grafika CSS",
+    "reviewed": "ręcznie",
+    "use": "grafika guide.png jako tło karty"
+   },
+   "selector": ".race:after"
+  }
+ ],
+ "icon_catalog": [
+  {
+   "accessible_name": "Dzisiaj",
+   "decorative_aria_hidden": true,
+   "defined_in": [
+    "e5-10/activity-flow/today.js",
+    "e5-10/ride-flow/today.js",
+    "e5-10/shared/navigation.js"
+   ],
+   "disposition": "zostaje; jedno źródło (T02)",
+   "id": "ICO-home",
+   "role": "nawigacja dolna"
+  },
+  {
+   "accessible_name": "Aktywności",
+   "decorative_aria_hidden": true,
+   "defined_in": [
+    "e5-10/shared/navigation.js"
+   ],
+   "disposition": "zostaje; wersja wzorcowa do scalenia",
+   "id": "ICO-activities-shared",
+   "role": "nawigacja dolna (shared/navigation.js)"
+  },
+  {
+   "accessible_name": "Aktywności",
+   "decorative_aria_hidden": true,
+   "defined_in": [
+    "e5-10/activity-flow/today.js",
+    "e5-10/ride-flow/today.js"
+   ],
+   "disposition": "scalić z ICO-activities-shared; inny kształt = zmiana wyglądu (DS04-P0x), nie T02",
+   "id": "ICO-activities-flow",
+   "role": "nawigacja dolna (activity-flow, ride-flow)"
+  },
+  {
+   "accessible_name": "Filary / COMPETE",
+   "decorative_aria_hidden": true,
+   "defined_in": [
+    "e5-10/activity-flow/today.js",
+    "e5-10/ride-flow/today.js",
+    "e5-10/shared/navigation.js"
+   ],
+   "disposition": "zostaje; to samo znaczenie w dwóch miejscach do przeglądu (DS00-04)",
+   "id": "ICO-cup",
+   "role": "nawigacja (Filary) i filar COMPETE"
+  },
+  {
+   "accessible_name": "Organizacje / COOPERATE",
+   "decorative_aria_hidden": true,
+   "defined_in": [
+    "e5-10/activity-flow/today.js",
+    "e5-10/ride-flow/today.js",
+    "e5-10/shared/navigation.js"
+   ],
+   "disposition": "zostaje; to samo znaczenie w dwóch miejscach do przeglądu (DS00-04)",
+   "id": "ICO-team",
+   "role": "nawigacja (Organizacje) i filar COOPERATE"
+  },
+  {
+   "accessible_name": "Konto",
+   "decorative_aria_hidden": true,
+   "defined_in": [
+    "e5-10/activity-flow/today.js",
+    "e5-10/ride-flow/today.js",
+    "e5-10/shared/navigation.js"
+   ],
+   "disposition": "zostaje",
+   "id": "ICO-account",
+   "role": "nawigacja dolna"
+  },
+  {
+   "accessible_name": "Mapa",
+   "decorative_aria_hidden": true,
+   "defined_in": [
+    "e5-10/activity-flow/today.js",
+    "e5-10/ride-flow/today.js",
+    "e5-10/shared/navigation.js"
+   ],
+   "disposition": "zostaje",
+   "id": "ICO-map",
+   "role": "nawigacja dolna"
+  },
+  {
+   "accessible_name": "EXPLORE",
+   "decorative_aria_hidden": true,
+   "defined_in": [
+    "e5-10/activity-flow/today.js",
+    "e5-10/r1-f/today.js",
+    "e5-10/ride-flow/today.js"
+   ],
+   "disposition": "zostaje",
+   "id": "ICO-explore",
+   "role": "karta filaru"
+  },
+  {
+   "accessible_name": "PROGRESS",
+   "decorative_aria_hidden": true,
+   "defined_in": [
+    "e5-10/activity-flow/today.js",
+    "e5-10/r1-f/today.js",
+    "e5-10/ride-flow/today.js"
+   ],
+   "disposition": "zostaje",
+   "id": "ICO-progress",
+   "role": "karta filaru"
+  },
+  {
+   "accessible_name": "Rozpocznij jazdę",
+   "decorative_aria_hidden": true,
+   "defined_in": [
+    "e5-10/activity-flow/today.js",
+    "e5-10/r1-f/today.js",
+    "e5-10/ride-flow/today.js"
+   ],
+   "disposition": "zostaje; ozdobna, tekst niesie znaczenie",
+   "id": "ICO-play",
+   "role": "przycisk główny Dzisiaj (obok tekstu)"
+  }
+ ],
+ "image_rendering": [],
+ "img": [
+  {
+   "alt": "4VELO",
+   "alt_kind": "named",
+   "class": "logo",
+   "file": "e5-10/activity-flow/activity.js",
+   "line": 52,
+   "src": "../assets/logo.png"
+  },
+  {
+   "alt": "4VELO",
+   "alt_kind": "named",
+   "class": "logo",
+   "file": "e5-10/activity-flow/ride.js",
+   "line": 30,
+   "src": "../assets/logo.png"
+  },
+  {
+   "alt": "4VELO",
+   "alt_kind": "named",
+   "class": "logo",
+   "file": "e5-10/activity-flow/today.js",
+   "line": 24,
+   "src": "../assets/logo.png"
+  },
+  {
+   "alt": "",
+   "alt_kind": "decorative",
+   "class": null,
+   "file": "e5-10/demo.js",
+   "line": 5,
+   "src": "assets/'+w+'-'+id+'.png"
+  },
+  {
+   "alt": "4VELO",
+   "alt_kind": "named",
+   "class": "logo",
+   "file": "e5-10/first.js",
+   "line": 3,
+   "src": "assets/logo.png"
+  },
+  {
+   "alt": "",
+   "alt_kind": "decorative",
+   "class": "medal",
+   "file": "e5-10/first.js",
+   "line": 4,
+   "src": "assets/medal.png"
+  },
+  {
+   "alt": "",
+   "alt_kind": "decorative",
+   "class": null,
+   "file": "e5-10/first.js",
+   "line": 21,
+   "src": "assets/guide.png"
+  },
+  {
+   "alt": "Kolarz na alpejskiej drodze nad jeziorem",
+   "alt_kind": "named",
+   "class": "panorama",
+   "file": "e5-10/first.js",
+   "line": 26,
+   "src": "assets/hero.png"
+  },
+  {
+   "alt": "COMPETE — rywalizuj. COOPERATE — działaj razem. EXPLORE — odkrywaj trasy. PROGRESS — śledź własne postępy.",
+   "alt_kind": "named",
+   "class": null,
+   "file": "e5-10/first.js",
+   "line": 31,
+   "src": "assets/guide.png"
+  },
+  {
+   "alt": "Podgląd dolnej belki",
+   "alt_kind": "named",
+   "class": "barDemo",
+   "file": "e5-10/first.js",
+   "line": 36,
+   "src": "assets/'+w+'-'+(hand==='left'?'l':'p')+'0.png"
+  },
+  {
+   "alt": "Kolarz na alpejskiej drodze nad jeziorem",
+   "alt_kind": "named",
+   "class": "hero",
+   "file": "e5-10/r1/welcome.js",
+   "line": 27,
+   "src": "../assets/hero.png"
+  },
+  {
+   "alt": "",
+   "alt_kind": "decorative",
+   "class": "hero",
+   "file": "e5-10/r1/welcome.js",
+   "line": 42,
+   "src": "../assets/hero.png"
+  },
+  {
+   "alt": "4VELO",
+   "alt_kind": "named",
+   "class": "logo",
+   "file": "e5-10/r1/welcome.js",
+   "line": 46,
+   "src": "../assets/logo.png"
+  },
+  {
+   "alt": "Kolarz na alpejskiej drodze nad jeziorem",
+   "alt_kind": "named",
+   "class": "hero",
+   "file": "e5-10/r1-b/welcome.js",
+   "line": 26,
+   "src": "../assets/hero.png"
+  },
+  {
+   "alt": "4VELO",
+   "alt_kind": "named",
+   "class": "logo",
+   "file": "e5-10/r1-b/welcome.js",
+   "line": 42,
+   "src": "../assets/logo.png"
+  },
+  {
+   "alt": "",
+   "alt_kind": "decorative",
+   "class": "hero",
+   "file": "e5-10/r1-b/welcome.js",
+   "line": 48,
+   "src": "../assets/hero.png"
+  },
+  {
+   "alt": "4VELO",
+   "alt_kind": "named",
+   "class": "logo",
+   "file": "e5-10/r1-b/welcome.js",
+   "line": 52,
+   "src": "../assets/logo.png"
+  },
+  {
+   "alt": "Kolarz na alpejskiej drodze nad jeziorem",
+   "alt_kind": "named",
+   "class": "hero",
+   "file": "e5-10/r1-c/welcome.js",
+   "line": 25,
+   "src": "../assets/hero.png"
+  },
+  {
+   "alt": "4VELO",
+   "alt_kind": "named",
+   "class": "logo",
+   "file": "e5-10/r1-c/welcome.js",
+   "line": 41,
+   "src": "../assets/logo.png"
+  },
+  {
+   "alt": "4VELO",
+   "alt_kind": "named",
+   "class": "logo",
+   "file": "e5-10/r1-c/welcome.js",
+   "line": 48,
+   "src": "../assets/logo.png"
+  },
+  {
+   "alt": "",
+   "alt_kind": "decorative",
+   "class": "hero",
+   "file": "e5-10/r1-c/welcome.js",
+   "line": 54,
+   "src": "../assets/hero.png"
+  },
+  {
+   "alt": "4VELO",
+   "alt_kind": "named",
+   "class": "logo",
+   "file": "e5-10/r1-c/welcome.js",
+   "line": 58,
+   "src": "../assets/logo.png"
+  },
+  {
+   "alt": "Kolarz na alpejskiej drodze nad jeziorem",
+   "alt_kind": "named",
+   "class": "hero",
+   "file": "e5-10/r1-d/welcome.js",
+   "line": 25,
+   "src": "../assets/hero.png"
+  },
+  {
+   "alt": "4VELO",
+   "alt_kind": "named",
+   "class": "logo",
+   "file": "e5-10/r1-d/welcome.js",
+   "line": 41,
+   "src": "../assets/logo.png"
+  },
+  {
+   "alt": "4VELO",
+   "alt_kind": "named",
+   "class": "logo",
+   "file": "e5-10/r1-d/welcome.js",
+   "line": 48,
+   "src": "../assets/logo.png"
+  },
+  {
+   "alt": "4VELO",
+   "alt_kind": "named",
+   "class": "logo",
+   "file": "e5-10/r1-d/welcome.js",
+   "line": 55,
+   "src": "../assets/logo.png"
+  },
+  {
+   "alt": "",
+   "alt_kind": "decorative",
+   "class": "hero",
+   "file": "e5-10/r1-d/welcome.js",
+   "line": 61,
+   "src": "../assets/hero.png"
+  },
+  {
+   "alt": "4VELO",
+   "alt_kind": "named",
+   "class": "logo",
+   "file": "e5-10/r1-d/welcome.js",
+   "line": 65,
+   "src": "../assets/logo.png"
+  },
+  {
+   "alt": "Kolarz na alpejskiej drodze nad jeziorem",
+   "alt_kind": "named",
+   "class": "hero",
+   "file": "e5-10/r1-e/welcome.js",
+   "line": 25,
+   "src": "../assets/hero.png"
+  },
+  {
+   "alt": "4VELO",
+   "alt_kind": "named",
+   "class": "logo",
+   "file": "e5-10/r1-e/welcome.js",
+   "line": 41,
+   "src": "../assets/logo.png"
+  },
+  {
+   "alt": "4VELO",
+   "alt_kind": "named",
+   "class": "logo",
+   "file": "e5-10/r1-e/welcome.js",
+   "line": 48,
+   "src": "../assets/logo.png"
+  },
+  {
+   "alt": "4VELO",
+   "alt_kind": "named",
+   "class": "logo",
+   "file": "e5-10/r1-e/welcome.js",
+   "line": 55,
+   "src": "../assets/logo.png"
+  },
+  {
+   "alt": "",
+   "alt_kind": "decorative",
+   "class": "hero",
+   "file": "e5-10/r1-e/welcome.js",
+   "line": 61,
+   "src": "../assets/hero.png"
+  },
+  {
+   "alt": "4VELO",
+   "alt_kind": "named",
+   "class": "logo",
+   "file": "e5-10/r1-e/welcome.js",
+   "line": 65,
+   "src": "../assets/logo.png"
+  },
+  {
+   "alt": "4VELO",
+   "alt_kind": "named",
+   "class": "logo",
+   "file": "e5-10/r1-f/today.js",
+   "line": 19,
+   "src": "../assets/logo.png"
+  },
+  {
+   "alt": "Kolarz na alpejskiej drodze nad jeziorem",
+   "alt_kind": "named",
+   "class": "hero",
+   "file": "e5-10/r1-f/welcome.js",
+   "line": 33,
+   "src": "../assets/hero.png"
+  },
+  {
+   "alt": "4VELO",
+   "alt_kind": "named",
+   "class": "logo",
+   "file": "e5-10/r1-f/welcome.js",
+   "line": 49,
+   "src": "../assets/logo.png"
+  },
+  {
+   "alt": "4VELO",
+   "alt_kind": "named",
+   "class": "logo",
+   "file": "e5-10/r1-f/welcome.js",
+   "line": 56,
+   "src": "../assets/logo.png"
+  },
+  {
+   "alt": "4VELO",
+   "alt_kind": "named",
+   "class": "logo",
+   "file": "e5-10/r1-f/welcome.js",
+   "line": 63,
+   "src": "../assets/logo.png"
+  },
+  {
+   "alt": "",
+   "alt_kind": "decorative",
+   "class": "hero",
+   "file": "e5-10/r1-f/welcome.js",
+   "line": 69,
+   "src": "../assets/hero.png"
+  },
+  {
+   "alt": "4VELO",
+   "alt_kind": "named",
+   "class": "logo",
+   "file": "e5-10/r1-f/welcome.js",
+   "line": 73,
+   "src": "../assets/logo.png"
+  },
+  {
+   "alt": "4VELO",
+   "alt_kind": "named",
+   "class": "logo",
+   "file": "e5-10/ride-flow/ride.js",
+   "line": 30,
+   "src": "../assets/logo.png"
+  },
+  {
+   "alt": "4VELO",
+   "alt_kind": "named",
+   "class": "logo",
+   "file": "e5-10/ride-flow/today.js",
+   "line": 23,
+   "src": "../assets/logo.png"
+  },
+  {
+   "alt": "4VELO",
+   "alt_kind": "named",
+   "class": null,
+   "file": "e5-operations/ops.js",
+   "line": 39,
+   "src": "../e5-10/assets/logo.png"
+  },
+  {
+   "alt": "4VELO",
+   "alt_kind": "named",
+   "class": null,
+   "file": "e5-program-bridge/bridge.js",
+   "line": 160,
+   "src": "../e5-10/assets/logo.png"
+  },
+  {
+   "alt": "4VELO",
+   "alt_kind": "named",
+   "class": null,
+   "file": "e5-program-bridge/bridge.js",
+   "line": 168,
+   "src": "../e5-10/assets/logo.png"
+  }
+ ],
+ "schema": "DS04-T01/inventory.v1",
+ "svg": [
+  {
+   "aria_hidden": true,
+   "aria_label": null,
+   "context": ".map(([label,id,svg])=>button(label,id).replace('>'+label,'><svg aria-hidden=\"true\" viewBox=\"0 0 24 24\"><path ",
+   "file": "e5-10/activity-flow/today.js",
+   "line": 31,
+   "role": null,
+   "viewBox": "0 0 24 24"
+  },
+  {
+   "aria_hidden": true,
+   "aria_label": null,
+   "context": ",i)=>button(label,'pillar'+i,'tile','').replace('>'+label,'><svg aria-hidden=\"true\" viewBox=\"0 0 24 24\"><path ",
+   "file": "e5-10/activity-flow/today.js",
+   "line": 35,
+   "role": null,
+   "viewBox": "0 0 24 24"
+  },
+  {
+   "aria_hidden": true,
+   "aria_label": null,
+   "context": "today-body\">' + button('Rozpocznij jazdę','ride','primary','<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\"><path ",
+   "file": "e5-10/activity-flow/today.js",
+   "line": 37,
+   "role": null,
+   "viewBox": "0 0 24 24"
+  },
+  {
+   "aria_hidden": true,
+   "aria_label": null,
+   "context": ",i)=>button(label,'pillar'+i,'tile','').replace('>'+label,'><svg aria-hidden=\"true\" viewBox=\"0 0 24 24\"><path ",
+   "file": "e5-10/r1-f/today.js",
+   "line": 24,
+   "role": null,
+   "viewBox": "0 0 24 24"
+  },
+  {
+   "aria_hidden": true,
+   "aria_label": null,
+   "context": "today-body\">' + button('Rozpocznij jazdę','ride','primary','<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\"><path ",
+   "file": "e5-10/r1-f/today.js",
+   "line": 26,
+   "role": null,
+   "viewBox": "0 0 24 24"
+  },
+  {
+   "aria_hidden": true,
+   "aria_label": null,
+   "context": ".map(([label,id,svg])=>button(label,id).replace('>'+label,'><svg aria-hidden=\"true\" viewBox=\"0 0 24 24\"><path ",
+   "file": "e5-10/ride-flow/today.js",
+   "line": 30,
+   "role": null,
+   "viewBox": "0 0 24 24"
+  },
+  {
+   "aria_hidden": true,
+   "aria_label": null,
+   "context": ",i)=>button(label,'pillar'+i,'tile','').replace('>'+label,'><svg aria-hidden=\"true\" viewBox=\"0 0 24 24\"><path ",
+   "file": "e5-10/ride-flow/today.js",
+   "line": 34,
+   "role": null,
+   "viewBox": "0 0 24 24"
+  },
+  {
+   "aria_hidden": true,
+   "aria_label": null,
+   "context": "today-body\">' + button('Rozpocznij jazdę','ride','primary','<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\"><path ",
+   "file": "e5-10/ride-flow/today.js",
+   "line": 36,
+   "role": null,
+   "viewBox": "0 0 24 24"
+  },
+  {
+   "aria_hidden": true,
+   "aria_label": null,
+   "context": "4v2c0 3-2 4-5 4 M12 13v5 M8 21h8l-1-3H9z'",
+   "file": "e5-10/shared/navigation.js",
+   "line": 5,
+   "role": null,
+   "viewBox": "0 0 24 24"
+  }
+ ],
+ "svg_path_data_shared_by_files": {
+  "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 21a8 8 0 0 1 16 0": [
+   "e5-10/activity-flow/today.js",
+   "e5-10/ride-flow/today.js",
+   "e5-10/shared/navigation.js"
+  ],
+  "M12 22S5 15 5 9a7 7 0 0 1 14 0c0 6-7 13-7 13z M12 12a3 3 0 1": [
+   "e5-10/activity-flow/today.js",
+   "e5-10/r1-f/today.js",
+   "e5-10/ride-flow/today.js"
+  ],
+  "M12 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M6 20v-3a6 6 0 0 1 12 0v3": [
+   "e5-10/activity-flow/today.js",
+   "e5-10/ride-flow/today.js",
+   "e5-10/shared/navigation.js"
+  ],
+  "M2 11l10-8 10 8 M5 10v11h5v-6h4v6h5V10": [
+   "e5-10/activity-flow/today.js",
+   "e5-10/ride-flow/today.js",
+   "e5-10/shared/navigation.js"
+  ],
+  "M3 21h18 M4 17v-4h3v4z M10 17V9h3v8z M16 17V5h3v12z": [
+   "e5-10/activity-flow/today.js",
+   "e5-10/r1-f/today.js",
+   "e5-10/ride-flow/today.js"
+  ],
+  "M3 5l6-3 6 3 6-3v17l-6 3-6-3-6 3V5z M9 2v17 M15 5v17": [
+   "e5-10/activity-flow/today.js",
+   "e5-10/ride-flow/today.js",
+   "e5-10/shared/navigation.js"
+  ],
+  "M5 19a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M19 19a4 4 0 1 0 0-8 4 4 ": [
+   "e5-10/activity-flow/today.js",
+   "e5-10/ride-flow/today.js"
+  ],
+  "M5 2l16 10L5 22z": [
+   "e5-10/activity-flow/today.js",
+   "e5-10/r1-f/today.js",
+   "e5-10/ride-flow/today.js"
+  ],
+  "M7 3h10v5c0 3-2 5-5 5S7 11 7 8V3z M7 5H3v2c0 3 2 4 5 4 M17 5": [
+   "e5-10/activity-flow/today.js",
+   "e5-10/ride-flow/today.js",
+   "e5-10/shared/navigation.js"
+  ]
+ },
+ "svg_size_rules": [
+  {
+   "declarations": "position: absolute; width: 27px; height: 27px; left: 8%; top: 50%; transform: translateY(-50%); fill: var(--av-brown-674723); stroke: var(--av-graphite-42301c); stroke-width: 1;",
+   "file": "e5-10/r1-f/today.css",
+   "line": 21,
+   "selector": "#dashboard .today-body .primary svg"
+  },
+  {
+   "declarations": "width:28px;height:28px;margin:0 auto var(--av-space-p32rem);display:block;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round",
+   "file": "e5-10/shared/components.css",
+   "line": 46,
+   "selector": ".pillars svg"
+  },
+  {
+   "declarations": "fill:none;stroke:currentColor;stroke-linejoin:round;stroke-linecap:round;width:7cqi;height:7cqi;stroke-width:1.55",
+   "file": "e5-10/shared/navigation.css",
+   "line": 26,
+   "selector": ".dash-nav svg"
+  },
+  {
+   "declarations": "width:8cqi;height:8cqi",
+   "file": "e5-10/shared/navigation.css",
+   "line": 36,
+   "selector": ".dash-nav>button svg"
+  },
+  {
+   "declarations": "width:1.35rem;height:1.35rem;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round",
+   "file": "e5-program-bridge/bridge.css",
+   "line": 31,
+   "selector": ".athlete svg"
+  }
+ ],
+ "text_glyph_icons": [
+  {
+   "char": "×",
+   "codepoint": "U+00D7",
+   "context": "for(let n in cfg)size.add(new Option(n+' × '+cfg[n].h,n))",
+   "file": "e5-10/demo.js",
+   "line": 3,
+   "manual_review": {
+    "disposition": "zostaje",
+    "icon_status": "nie ikona",
+    "reviewed": "ręcznie",
+    "use": "separator wymiarów w panelu testera"
+   },
+   "name": "MULTIPLICATION SIGN"
+  },
+  {
+   "char": "←",
+   "codepoint": "U+2190",
+   "context": "<p>Treść przesuwaj w bok. Możesz też użyć przycisków lub klawiszy ← → i Esc.</p>",
+   "file": "e5-10/index.html",
+   "line": 69,
+   "manual_review": {
+    "disposition": "zostaje",
+    "icon_status": "nie ikona (tekst opisuje klawisz)",
+    "reviewed": "ręcznie",
+    "use": "klawisze w podpowiedzi panelu testera"
+   },
+   "name": "LEFTWARDS ARROW"
+  },
+  {
+   "char": "→",
+   "codepoint": "U+2192",
+   "context": "<p>Treść przesuwaj w bok. Możesz też użyć przycisków lub klawiszy ← → i Esc.</p>",
+   "file": "e5-10/index.html",
+   "line": 69,
+   "manual_review": {
+    "disposition": "zostaje",
+    "icon_status": "nie ikona (tekst opisuje klawisz)",
+    "reviewed": "ręcznie",
+    "use": "klawisze w podpowiedzi panelu testera"
+   },
+   "name": "RIGHTWARDS ARROW"
+  },
+  {
+   "char": "→",
+   "codepoint": "U+2192",
+   "context": "<title>4VELO · RIDE → historia</title>",
+   "file": "e5-10/ride-flow/index.html",
+   "line": 6,
+   "manual_review": {
+    "disposition": "zostaje",
+    "icon_status": "separator w tytule, nie ikona",
+    "reviewed": "ręcznie",
+    "use": "tytuł karty <title>"
+   },
+   "name": "RIGHTWARDS ARROW"
+  },
+  {
+   "char": "→",
+   "codepoint": "U+2192",
+   "context": "<p>${valid ? 'Organizacja → program → wersja' : 'Panel organizatora'}</p>",
+   "file": "e5-operations/ops.js",
+   "line": 48,
+   "manual_review": {
+    "disposition": "zostaje; do przeglądu w P05 jeśli czytnik czyta „strzałka w prawo”",
+    "icon_status": "znak w tekście ścieżki, tekst niesie znaczenie",
+    "reviewed": "ręcznie",
+    "use": "hierarchia Organizacja → program → wersja"
+   },
+   "name": "RIGHTWARDS ARROW"
+  },
+  {
+   "char": "✓",
+   "codepoint": "U+2713",
+   "context": "<div class=\"steps\">${steps.map(km=>`<span class=\"${total>=km?'done':''}\">${total>=km?'✓ ':''}${km}</span>`).join('')}</d",
+   "file": "e5-program-bridge/bridge.js",
+   "line": 79,
+   "manual_review": {
+    "disposition": "zastąpić ikoną z zestawu z aria-hidden (P05, T02)",
+    "icon_status": "ikona-znak; znaczenie niesie też klasa done i liczba, ale czytnik odczyta „check mark”",
+    "reviewed": "ręcznie",
+    "use": "znacznik osiągniętego etapu przed liczbą km"
+   },
+   "name": "CHECK MARK"
+  }
+ ]
+}

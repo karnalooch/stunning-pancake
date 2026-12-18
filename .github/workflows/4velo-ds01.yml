@@ -10,6 +10,8 @@ on:
       - 'docs/design/prototypes/e5-program-bridge/**'
       - 'docs/design/prototypes/e5-operations/ops.css'
       - 'docs/design/4velo/design-system/DS02-P03/scripts/**'
+      - 'docs/design/4velo/design-system/DS04-T01/inventory.json'
+      - 'docs/design/4velo/design-system/DS04-T01/scripts/**'
 permissions:
   contents: read
 concurrency:
@@ -26,6 +28,7 @@ jobs:
           sparse-checkout: |
             docs/design/prototypes
             docs/design/4velo/design-system/DS02-P03/scripts
+            docs/design/4velo/design-system/DS04-T01
       - name: Prepare isolated Playwright
         run: |
           python3 -m venv "$RUNNER_TEMP/venv"
@@ -64,6 +67,7 @@ jobs:
           check r1-f python e5-10/r1-f/tests/check.py
           check bridge python e5-program-bridge/tests/check.py
           check ride-flow python e5-10/ride-flow/tests/check.py
+          check icons-inventory python ../4velo/design-system/DS04-T01/scripts/inventory.py . --out evidence/ds04-inventory.json --check ../4velo/design-system/DS04-T01/inventory.json
           CHECK_TIMEOUT=300 check night python ../4velo/design-system/DS02-P03/scripts/night.py . evidence/night
           check focus-chromium node e5-10/shared/focus_tab_check.cjs chromium
           check focus-firefox node e5-10/shared/focus_tab_check.cjs firefox
