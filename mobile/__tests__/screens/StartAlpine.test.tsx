@@ -1,0 +1,155 @@
+import * as fs from 'fs';
+import * as path from 'path';
+import React from 'react';
+import TestRenderer, { act } from 'react-test-renderer';
+import { StartAlpine } from '../../src/screens/alpine/StartAlpine';
+
+jest.mock('react-native-safe-area-context', () => {
+  const { View } = jest.requireActual('react-native');
+  return { SafeAreaView: View };
+});
+jest.mock('../../src/theme/useAlpineFonts', () => ({ useAlpineFonts: () => ({ loaded: true, failed: false }) }));
+jest.mock('../../src/components/DevEnvironmentBanner', () => ({ DevEnvironmentBanner: () => null }));
+jest.mock('../../src/components/GpsRecoveryBanner', () => {
+  const { View } = jest.requireActual('react-native');
+  return {
+    GpsRecoveryBanner: ({ visible, onPress }: { visible: boolean; onPress: () => void }) =>
+      visible ? <View testID="gps-recovery" onPress={onPress} /> : null,
+  };
+});
+
+type Props = React.ComponentProps<typeof StartAlpine>;
+
+function mount(overrides: Partial<Props> = {}) {
+  const props: Props = {
+    isRecording: false,
+    onStartRide: jest.fn(),
+    onGoToRide: jest.fn(),
+    onOpenGpsWizard: jest.fn(),
+    onBackToToday: jest.fn(),
+    ...overrides,
+  };
+  let tree!: TestRenderer.ReactTestRenderer;
+  act(() => {
+    tree = TestRenderer.create(<StartAlpine {...props} />);
+  });
+  const byId = (id: string) => tree.root.findAll((n) => n.props?.testID === id && typeof n.props?.onPress === 'function' || (n.props?.testID === id && n.props?.accessibilityRole === 'radio'));
+  const has = (id: string) => tree.root.findAll((n) => n.props?.testID === id).length > 0;
+  const texts = () => tree.root.findAllByType('Text' as never).map((n) => String(n.props.children));
+  return { tree, props, byId, has, texts };
+}
+
+describe('StartAlpine', () => {
+  test('ready state: keeps every testID, sports without Indoor, static GPS note', () => {
+    const { has, texts, tree } = mount();
+    for (const id of [
+      'start-ride-primary',
+      'start-ride-gps-diagnostics',
+      'start-ride-sport-bike',
+      'start-ride-sport-run',
+      'start-ride-sport-walk',
+    ]) {
+      expect(has(id)).toBe(true);
+    }
+    expect(has('start-ride-go-live')).toBe(false);
+    const all = texts().join('|');
+    expect(all).toContain('Przygotowanie jazdy');
+    expect(all).toContain('Rozpocznij zapis');
+    expect(all).toContain('Pomiar GPS włączy się po starcie');
+    expect(all).not.toMatch(/Indoor|tętn/i);
+    const radios = tree.root.findAll((n) => n.props?.accessibilityRole === 'radio');
+    expect(new Set(radios.map((r) => r.props.testID)).size).toBe(3);
+    expect(radios.find((r) => r.props.testID === 'start-ride-sport-bike')!.props.accessibilityState.checked).toBe(true);
+  });
+
+  test('start passes the selected sport to onStartRide', async () => {
+    const { byId, props } = mount();
+    act(() => byId('start-ride-sport-run')[0]!.props.onPress());
+    await act(async () => {
+      byId('start-ride-primary')[0]!.props.onPress();
+    });
+    expect(props.onStartRide).toHaveBeenCalledTimes(1);
+    expect(props.onStartRide).toHaveBeenCalledWith('RUN');
+  });
+
+  test('two quick taps call onStartRide once and the button is busy (R-05)', async () => {
+    let resolve!: () => void;
+    const onStartRide = jest.fn(() => new Promise<void>((r) => (resolve = r)));
+    const { byId, texts } = mount({ onStartRide });
+    const press = byId('start-ride-primary')[0]!.props.onPress;
+    await act(async () => {
+      press();
+      press();
+    });
+    expect(onStartRide).toHaveBeenCalledTimes(1);
+    const button = byId('start-ride-primary').find((n) => n.props.accessibilityState)!;
+    expect(button.props.accessibilityState).toMatchObject({ disabled: true, busy: true });
+    expect(texts().join('|')).toContain('Uruchamianie');
+    await act(async () => {
+      resolve();
+    });
+    const after = byId('start-ride-primary').find((n) => n.props.accessibilityState)!;
+    expect(after.props.accessibilityState.busy).toBe(false);
+  });
+
+  test('a start can be retried after the previous one finished', async () => {
+    const onStartRide = jest.fn().mockResolvedValue(undefined);
+    const { byId } = mount({ onStartRide });
+    await act(async () => byId('start-ride-primary')[0]!.props.onPress());
+    await act(async () => byId('start-ride-primary')[0]!.props.onPress());
+    expect(onStartRide).toHaveBeenCalledTimes(2);
+  });
+
+  test('start error: Polish message, raw text only as detail, dismissable', () => {
+    const onDismiss = jest.fn();
+    const { has, texts, tree } = mount({
+      startRideError: 'Pending session recovery required',
+      onDismissStartRideError: onDismiss,
+    });
+    expect(has('start-ride-error')).toBe(true);
+    const all = texts();
+    expect(all).toContain('Nie udało się rozpocząć jazdy');
+    expect(all).toContain('Pending session recovery required');
+    const close = tree.root.find((n) => n.props?.accessibilityLabel === 'Zamknij' && typeof n.props.onPress === 'function');
+    act(() => close.props.onPress());
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
+
+  test('recording: go-live button instead of start, no sport list', () => {
+    const { byId, has } = mount({ isRecording: true });
+    expect(has('start-ride-go-live')).toBe(true);
+    expect(has('start-ride-primary')).toBe(false);
+    expect(has('start-ride-sport-bike')).toBe(false);
+    expect(has('start-ride-gps-diagnostics')).toBe(true);
+  });
+
+  test('wizard, back-to-Today and GPS recovery callbacks', () => {
+    const onGpsRecoveryPress = jest.fn();
+    const { byId, props, has } = mount({ gpsRecoveryVisible: true, onGpsRecoveryPress });
+    act(() => byId('start-ride-gps-diagnostics')[0]!.props.onPress());
+    act(() => byId('start-ride-back-today')[0]!.props.onPress());
+    expect(props.onOpenGpsWizard).toHaveBeenCalledTimes(1);
+    expect(props.onBackToToday).toHaveBeenCalledTimes(1);
+    expect(has('gps-recovery')).toBe(true);
+  });
+});
+
+describe('integration contract', () => {
+  const read = (p: string) => fs.readFileSync(path.join(__dirname, '../../src', p), 'utf8');
+
+  test('shell picks the view by presentation; legacy stays the default branch', () => {
+    const shell = read('bootstrap/NavigationShell.tsx');
+    expect(shell).toContain("presentation === 'alpine' ? (");
+    expect(shell).toContain('<StartAlpine');
+    expect(shell).toContain('<StartRideScreen');
+    const pres = read('presentation/usePresentation.ts');
+    expect(pres).toContain("DEFAULT_PRESENTATION: Presentation = 'legacy'");
+  });
+
+  test('new screen stays out of the recording path and has no raw colours or SVG', () => {
+    const src = read('screens/alpine/StartAlpine.tsx');
+    expect(src).not.toMatch(/GpsSyncManager|gpsSyncStorage|rideSessionService|useRideLifecycle|sessionDurability|mmkv/i);
+    expect(src).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+    expect(src).not.toMatch(/react-native-svg|\.svg/);
+  });
+});

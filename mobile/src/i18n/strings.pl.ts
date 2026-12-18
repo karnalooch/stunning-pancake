@@ -103,6 +103,17 @@ export const stringsPl = {
     openMarketplace: 'Marketplace',
     marketHint: 'Wymieniaj XP na vouchery partnerów i nagrody wyścigowe.',
   },
+  startAlpine: {
+    title: 'Przygotowanie jazdy',
+    kindLabel: 'Rodzaj jazdy',
+    gpsNote: 'Pomiar GPS włączy się po starcie. Telefon zapyta o zgodę na lokalizację.',
+    start: 'Rozpocznij zapis',
+    starting: 'Uruchamianie…',
+    backToToday: 'Wróć do Dzisiaj',
+    goToRide: 'Wróć do jazdy',
+    gpsWizard: 'Kreator GPS',
+    inProgress: 'Jazda trwa. Możesz do niej wrócić.',
+  },
   dashboard: {
     ready: 'Gotowy do jazdy?',
     currentRide: 'Trwa jazda',
