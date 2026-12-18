@@ -1,0 +1,120 @@
+import * as fs from 'fs';
+import * as path from 'path';
+import React from 'react';
+import TestRenderer, { act } from 'react-test-renderer';
+import { AlpineButton } from '../../src/presentation/alpine/AlpineButton';
+import { AlpineChip } from '../../src/presentation/alpine/AlpineChip';
+import { AlpineText } from '../../src/presentation/alpine/AlpineText';
+import { AlpineTile } from '../../src/presentation/alpine/AlpineTile';
+import { AlpineScreen } from '../../src/presentation/alpine/AlpineScreen';
+
+jest.mock('react-native-safe-area-context', () => {
+  const { View } = jest.requireActual('react-native');
+  return { SafeAreaView: View };
+});
+
+function render(el: React.ReactElement) {
+  let tree!: TestRenderer.ReactTestRenderer;
+  act(() => {
+    tree = TestRenderer.create(el);
+  });
+  return tree;
+}
+const flat = (style: unknown) => Object.assign({}, ...[style].flat(Infinity).filter(Boolean));
+const findButton = (tree: TestRenderer.ReactTestRenderer) =>
+  tree.root.find((n) => n.props?.accessibilityRole === 'button' && typeof n.props?.accessibilityState === 'object');
+
+describe('AlpineButton', () => {
+  test('exposes role, label and a touch target of at least 48 dp for every tone', () => {
+    for (const tone of ['primary', 'secondary', 'ride', 'rideEnd'] as const) {
+      const tree = render(<AlpineButton label="Start" tone={tone} onPress={jest.fn()} testID="b" />);
+      const b = findButton(tree);
+      expect(b.props.accessibilityLabel).toBe('Start');
+      const style = flat(typeof b.props.style === 'function' ? b.props.style({ pressed: false }) : b.props.style);
+      expect(style.minHeight).toBeGreaterThanOrEqual(48);
+    }
+  });
+
+  test('calls onPress and forwards press-in/out', () => {
+    const onPress = jest.fn();
+    const onPressIn = jest.fn();
+    const tree = render(<AlpineButton label="Go" onPress={onPress} onPressIn={onPressIn} />);
+    const b = findButton(tree);
+    act(() => {
+      b.props.onPressIn();
+      b.props.onPress();
+    });
+    expect(onPressIn).toHaveBeenCalledTimes(1);
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
+  test('disabled and busy are announced and inert', () => {
+    const disabled = findButton(render(<AlpineButton label="Go" disabled onPress={jest.fn()} />));
+    expect(disabled.props.accessibilityState).toMatchObject({ disabled: true });
+    expect(disabled.props.disabled).toBe(true);
+    const busy = findButton(render(<AlpineButton label="Go" busy onPress={jest.fn()} />));
+    expect(busy.props.accessibilityState).toMatchObject({ disabled: true, busy: true });
+    expect(flat(busy.props.style({ pressed: false })).opacity).toBe(0.8);
+  });
+
+  test('primary/secondary carry a decorative arrow, RIDE tones do not', () => {
+    const arrows = (tone: 'primary' | 'secondary' | 'ride' | 'rideEnd') =>
+      render(<AlpineButton label="Go" tone={tone} testID="b" onPress={jest.fn()} />).root.findAllByProps({ testID: 'b-arrow' });
+    expect(arrows('primary').length).toBeGreaterThan(0);
+    expect(arrows('secondary').length).toBeGreaterThan(0);
+    expect(arrows('ride').length).toBe(0);
+    expect(arrows('rideEnd').length).toBe(0);
+  });
+
+  test('text scales with the system font size', () => {
+    const tree = render(<AlpineButton label="Go" onPress={jest.fn()} />);
+    expect(tree.root.findByType('Text' as never).props.allowFontScaling).toBe(true);
+  });
+});
+
+describe('other primitives', () => {
+  test('AlpineText title is a header and scales', () => {
+    const tree = render(<AlpineText variant="title">Hi</AlpineText>);
+    const t = tree.root.findByType('Text' as never);
+    expect(t.props.accessibilityRole).toBe('header');
+    expect(t.props.allowFontScaling).toBe(true);
+  });
+
+  test('AlpineTile is a button only when pressable', () => {
+    const plain = render(<AlpineTile testID="t" />);
+    expect(plain.root.findAll((n) => n.props?.accessibilityRole === 'button').length).toBe(0);
+    const onPress = jest.fn();
+    const tree = render(<AlpineTile testID="t" accessibilityLabel="x" onPress={onPress} />);
+    const b = tree.root.find((n) => n.props?.accessibilityRole === 'button');
+    act(() => b.props.onPress());
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
+  test('AlpineChip renders its label for all states', () => {
+    for (const [paused, night] of [[false, false], [true, false], [false, true], [true, true]]) {
+      const tree = render(<AlpineChip label="Pauza" paused={paused} night={night} />);
+      expect(tree.root.findByType('Text' as never).props.children).toBe('Pauza');
+    }
+  });
+
+  test('AlpineScreen renders children', () => {
+    const tree = render(
+      <AlpineScreen testID="s">
+        <AlpineText>Body</AlpineText>
+      </AlpineScreen>,
+    );
+    expect(tree.root.findByProps({ testID: 's' })).toBeTruthy();
+  });
+});
+
+describe('source guards', () => {
+  const dir = path.join(__dirname, '../../src/presentation/alpine');
+  const files = fs.readdirSync(dir).filter((f) => (f.endsWith('.ts') || f.endsWith('.tsx')) && f !== 'icons.ts');
+  test.each(files)('%s has no raw colours, SVG or recording-path imports', (f) => {
+    const src = fs.readFileSync(path.join(dir, f), 'utf8');
+    expect(src).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+    expect(src).not.toMatch(/rgba?\(/);
+    expect(src).not.toMatch(/react-native-svg|\.svg/);
+    expect(src).not.toMatch(/GpsSyncManager|gpsSyncStorage|rideSessionService|useRideLifecycle|mmkv/i);
+  });
+});
