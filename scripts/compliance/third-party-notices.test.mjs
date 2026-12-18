@@ -645,7 +645,7 @@ test('CLI --check (pnpm): verified exceptions exit 0; other version / license / 
     for (const [label, pkgs] of Object.entries(bad)) {
       const r = withPkgs(pkgs);
       assert.equal(r.status, 1, `${name}: ${label}\n${r.stdout}${r.stderr}`);
-      assert.match(r.stdout + r.stderr, new RegExp(`${pkgs[0][0].replace(/[/@.]/g, '\\$&')}@${pkgs[0][1].replace(/\./g, '\\.')}`));
+      assert.ok((r.stdout + r.stderr).includes(`${pkgs[0][0]}@${pkgs[0][1]}`), `${pkgs[0][0]}@${pkgs[0][1]} not named in the refusal`);
     }
   }
 });
