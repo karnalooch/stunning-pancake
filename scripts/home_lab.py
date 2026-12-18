@@ -430,6 +430,16 @@ def apply_migrations() -> None:
         print(f"{label} applied by one-shot {service}")
 
 
+def is_docker_not_found(stderr: str, kinds: tuple[str, ...]) -> bool:
+    """True only for Docker's explicit "No such object/container/volume" answers.
+
+    Anything else (for example "no such file or directory" for a missing daemon socket)
+    proves nothing about the resource, so callers must refuse instead of assuming absence.
+    """
+    text = stderr.lower()
+    return any(f"no such {kind}" in text for kind in kinds)
+
+
 def database_container_state() -> dict | None:
     """Inspect the fixed-name `4velo_db` container.
 
@@ -449,7 +459,7 @@ def database_container_state() -> dict | None:
     except OSError as exc:
         raise SystemExit(f"Cannot inspect {DB_CONTAINER}: Docker CLI unavailable ({exc})") from exc
     if result.returncode != 0:
-        if "no such" in result.stderr.lower():
+        if is_docker_not_found(result.stderr, ("object", "container")):
             return None  # the container really does not exist: nothing to lose
         # Daemon down, permissions, ...: absence is NOT proven, so fail closed.
         raise SystemExit(
@@ -487,7 +497,7 @@ def pgdata_volume_populated(image: str) -> bool:
         capture_output=True,
     )
     if inspected.returncode != 0:
-        if "no such" in inspected.stderr.lower():
+        if is_docker_not_found(inspected.stderr, ("volume",)):
             return False
         raise SystemExit(f"Cannot inspect volume {volume}: {inspected.stderr.strip()}")
     if not image:
