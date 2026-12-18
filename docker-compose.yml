@@ -12,6 +12,12 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:?err_POSTGRES_DB_not_set}
       POSTGRES_USER: ${POSTGRES_USER:?err_POSTGRES_USER_not_set}
       POSTGRES_PASSWORD: ${DB_PASSWORD:?err_DB_PASSWORD_not_set}
+    labels:
+      # Fail-closed gate: Compose refuses ANY command on this file until the variable is
+      # set, so a plain `docker compose up` cannot recreate a pre-fix db container (whose
+      # data lives only in its container layer) as an empty database. Set it only after
+      # migrating (or for a fresh install / disposable data): HOME_LAB.md.
+      com.4velo.pgdata-layout: "${DB_PGDATA_MIGRATED:?DB_PGDATA_MIGRATED is not set. The db volume layout changed (pgdata_ha mounted at PGDATA). An EXISTING database must be migrated first or it is silently replaced by an empty one - see docs/en/operations/HOME_LAB.md section Migrating a pre-fix database. Fresh installs - set DB_PGDATA_MIGRATED=1 (see .env.example).}"
     ports:
       - "5432:5432"
     volumes:

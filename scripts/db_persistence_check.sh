@@ -1,99 +1,140 @@
 #!/usr/bin/env bash
-# DB persistence proof for the real docker-compose.yml `db` service (CI only; needs Docker).
-# Scenarios: down (no -v) + up, restart, up --force-recreate, and the documented
-# legacy-container migration. Fails if PGDATA is not on the mounted volume or data is lost.
+# DB persistence proof for the real docker-compose.yml + docker-compose.home.yml `db` service
+# (CI only; needs Docker). One Compose project (dbp) throughout, like a real home lab.
+# Proves: PGDATA is the mounted volume; down+up / restart / force-recreate keep data; a plain
+# Compose command without DB_PGDATA_MIGRATED is refused and leaves a legacy database intact;
+# the documented migration (docs/*/operations/HOME_LAB.md) keeps the source recoverable,
+# refuses a non-empty target volume, and the documented rollback restores the old stack.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 export POSTGRES_DB=persistdb POSTGRES_USER=persistuser DB_PASSWORD=ci-not-a-secret \
-  SECRET_KEY=ci-not-a-secret TELEMETRY_INGEST_JWT_SECRET=ci-not-a-secret
+  SECRET_KEY=ci-not-a-secret TELEMETRY_INGEST_JWT_SECRET=ci-not-a-secret ADMIN_PASSWORD=ci-not-a-secret
+unset DB_PGDATA_MIGRATED
 P=dbp
 FAILED=0
-dc() { docker compose -p "$P" -f docker-compose.yml "$@"; }
-wait_ready() {
+fail() { echo "FAIL: $*"; FAILED=1; }
+WORK=$(mktemp -d)
+
+OVERLAY=(-f docker-compose.home.yml)
+# New layout. DB_PGDATA_MIGRATED=1 plays the role of the acknowledgement in .env.home.
+dc()  { DB_PGDATA_MIGRATED=1 docker compose -p "$P" -f docker-compose.yml "${OVERLAY[@]}" "$@"; }
+# New compose file WITHOUT the acknowledgement (what a plain `docker compose up` after `git pull` does).
+dcn() { docker compose -p "$P" -f docker-compose.yml "${OVERLAY[@]}" "$@"; }
+
+# Pre-fix layout, generated from the current file so only the db layout differs.
+python3 - "$WORK/legacy-compose.yml" <<'PY'
+import re, sys
+s = open("docker-compose.yml", encoding="utf-8").read()
+n = re.sub(r"    labels:\n(?:      #.*\n)+      com\.4velo\.pgdata-layout:.*\n", "", s)
+assert n != s, "label block not found"
+a = n.replace("pgdata_ha:/home/postgres/pgdata/data", "pgdata:/var/lib/postgresql/data")
+assert a != n
+b = a.replace("\nvolumes:\n  pgdata_ha:\n", "\nvolumes:\n  pgdata:\n")
+assert b != a
+c = re.sub(r"image: timescale/timescaledb-ha:\S+", "image: timescale/timescaledb-ha:pg15-latest@sha256:a8e3322e1cf936828698cb4de2a9c4b59acae1b123909f023bb15f42270af95d", b)
+assert c != b
+open(sys.argv[1], "w", encoding="utf-8").write(c)
+PY
+lc() { docker compose -p "$P" --project-directory . -f "$WORK/legacy-compose.yml" "${OVERLAY[@]}" "$@"; }
+
+ready() { # <compose-fn>
   for _ in $(seq 1 90); do
-    dc exec -T db pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB" >/dev/null 2>&1 && return 0
+    "$1" exec -T db pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB" >/dev/null 2>&1 && return 0
     sleep 2
   done
-  echo "db never became ready"; dc logs db | tail -30; return 1
+  echo "db never became ready"; "$1" logs db | tail -30; return 1
 }
-q() { dc exec -T db psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "$1"; }
-fresh() { dc down -v >/dev/null 2>&1; docker rm -f 4velo_db 4velo_db_legacy >/dev/null 2>&1; docker volume rm -f "${P}_pgdata_ha" >/dev/null 2>&1; }
-verdict() { # name got
-  if [ "$2" = "survives" ]; then echo "RESULT[$1]=DATA_SURVIVED"; else echo "RESULT[$1]=DATA_LOST (got: '$2')"; FAILED=1; fi
+sql() { "$1" exec -T db psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "$2"; }
+fresh() {
+  dc down -v >/dev/null 2>&1; lc down -v >/dev/null 2>&1
+  docker rm -f 4velo_db 4velo_db_legacy >/dev/null 2>&1
+  docker volume rm -f "${P}_pgdata_ha" "${P}_pgdata" >/dev/null 2>&1
+  docker rmi -f 4velo-db-legacy-snapshot >/dev/null 2>&1
+  return 0
+}
+verdict() { # name got expected
+  if [ "$2" = "$3" ]; then echo "RESULT[$1]=DATA_SURVIVED"; else echo "RESULT[$1]=DATA_LOST (got: '$2')"; FAILED=1; fi
 }
 
+echo "=========== layout ==========="
 fresh
-dc up -d db && wait_ready || exit 1
+dc config -q || { echo "compose config invalid"; exit 1; }
+dc up -d db && ready dc || exit 1
 PGDATA_ENV=$(dc exec -T db printenv PGDATA)
-DATA_DIR=$(q 'SHOW data_directory')
+DATA_DIR=$(sql dc 'SHOW data_directory')
 echo "PGDATA env:     $PGDATA_ENV"
 echo "data_directory: $DATA_DIR"
 echo "image:          $(docker inspect -f '{{.Config.Image}} {{.Image}}' 4velo_db)"
-echo "mounts:";        docker inspect -f '{{range .Mounts}}  {{.Type}} name={{.Name}} dst={{.Destination}}{{println}}{{end}}' 4velo_db
-echo "anonymous volumes: $(docker inspect -f '{{range .Mounts}}{{if eq .Type "volume"}}{{if not .Name}}anon {{end}}{{end}}{{end}}' 4velo_db)"
+echo "mounts:"; docker inspect -f '{{range .Mounts}}  {{.Type}} name={{.Name}} dst={{.Destination}}{{println}}{{end}}' 4velo_db
 docker volume ls
-if ! docker inspect -f '{{range .Mounts}}{{.Destination}}{{"\n"}}{{end}}' 4velo_db | grep -Fxq "$DATA_DIR"; then
-  echo "FAIL: data_directory $DATA_DIR is not a mount destination"; FAILED=1
-fi
-if [ "$(docker inspect -f '{{len .Mounts}}' 4velo_db)" != "1" ]; then
-  echo "FAIL: expected exactly one mount (the named volume)"; FAILED=1
-fi
+docker inspect -f '{{range .Mounts}}{{.Destination}}{{"\n"}}{{end}}' 4velo_db | grep -Fxq "$DATA_DIR" || fail "data_directory $DATA_DIR is not a mount destination"
+[ "$(docker inspect -f '{{len .Mounts}}' 4velo_db)" = "1" ] || fail "expected exactly one mount (the named volume)"
 
 scenario() { # name, command run between write and read
   local name=$1; shift
   echo; echo "=========== $name ==========="
-  fresh; dc up -d db && wait_ready || { FAILED=1; return; }
-  q "CREATE TABLE persist_proof(v text); INSERT INTO persist_proof VALUES ('survives')" >/dev/null
+  fresh; dc up -d db && ready dc || { fail "$name: start"; return; }
+  sql dc "CREATE TABLE persist_proof(v text); INSERT INTO persist_proof VALUES ('survives')" >/dev/null
   "$@"
-  dc up -d db >/dev/null && wait_ready || { FAILED=1; return; }
-  verdict "$name" "$(q 'SELECT v FROM persist_proof' 2>&1)"
+  dc up -d db >/dev/null && ready dc || { fail "$name: restart"; return; }
+  verdict "$name" "$(sql dc 'SELECT v FROM persist_proof' 2>&1)" survives
 }
 scenario down-up        dc down
 scenario restart        dc restart db
 scenario force-recreate dc up -d --force-recreate db
 
-echo; echo "=========== legacy-migration (documented procedure) ==========="
+echo; echo "=========== B4: plain compose on a legacy database is refused ==========="
 fresh
-IMAGE=$(dc config --format json | jq -r .services.db.image)
-LEGACY=$(mktemp -d)
-cat > "$LEGACY/compose.yml" <<YML
-services:
-  db:
-    image: $IMAGE
-    container_name: 4velo_db
-    environment:
-      POSTGRES_DB: $POSTGRES_DB
-      POSTGRES_USER: $POSTGRES_USER
-      POSTGRES_PASSWORD: $DB_PASSWORD
-    volumes:
-      - pgdata:/var/lib/postgresql/data
-volumes:
-  pgdata:
-YML
-LC() { docker compose -p "${P}legacy" -f "$LEGACY/compose.yml" "$@"; }
-LC up -d db
-for _ in $(seq 1 90); do LC exec -T db pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB" >/dev/null 2>&1 && break; sleep 2; done
-LC exec -T db psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "CREATE TABLE persist_proof(v text); INSERT INTO persist_proof VALUES ('survives')" >/dev/null
-echo "legacy PGDATA: $(LC exec -T db printenv PGDATA)"
+lc up -d db && ready lc || { fail "legacy start"; exit 1; }
+sql lc "CREATE TABLE persist_proof(v text); INSERT INTO persist_proof VALUES ('survives')" >/dev/null
+OLD_ID=$(docker inspect -f '{{.Id}}' 4velo_db)
+echo "legacy PGDATA: $(lc exec -T db printenv PGDATA)"
+for cmd in "up -d db" "down" "ps" "up -d --force-recreate db"; do
+  out=$(dcn $cmd 2>&1); rc=$?
+  echo "dcn $cmd -> exit $rc"
+  [ "$rc" -ne 0 ] || fail "compose '$cmd' without DB_PGDATA_MIGRATED must fail"
+  echo "$out" | grep -q "HOME_LAB.md" || fail "'$cmd' refusal does not point to HOME_LAB.md: $out"
+done
+[ "$(docker inspect -f '{{.Id}} {{.State.Running}}' 4velo_db)" = "$OLD_ID true" ] || fail "legacy container was touched"
+verdict B4-legacy-data "$(sql lc 'SELECT v FROM persist_proof' 2>&1)" survives
 python3 -m pip install -q -r scripts/requirements-home-lab.txt
-if python3 -c "import sys; sys.path.insert(0,'scripts'); import home_lab; sys.exit(0 if home_lab.legacy_database_container() else 1)"; then
-  echo "guard: legacy container detected (expected)"
-else
-  echo "FAIL: guard did not detect the legacy container"; FAILED=1
-fi
-# --- documented migration procedure (docs/en/operations/HOME_LAB.md) ---
-docker stop 4velo_db
-docker commit 4velo_db 4velo-db-legacy-snapshot
-docker rename 4velo_db 4velo_db_legacy
-dc up --no-start db
-docker run --rm --user root -v "${P}_pgdata_ha:/dst" 4velo-db-legacy-snapshot \
-  sh -c 'cp -a /home/postgres/pgdata/data/. /dst/'
-dc up -d db && wait_ready || FAILED=1
-verdict legacy-migration "$(q 'SELECT v FROM persist_proof' 2>&1)"
-if python3 -c "import sys; sys.path.insert(0,'scripts'); import home_lab; sys.exit(1 if home_lab.legacy_database_container() else 0)"; then
-  echo "guard: fixed container accepted (expected)"
-else
-  echo "FAIL: guard still refuses the migrated container"; FAILED=1
-fi
-LC down -v >/dev/null 2>&1; fresh
+python3 -c "import sys; sys.path.insert(0,'scripts'); import home_lab; sys.exit(0 if home_lab.legacy_database_container() else 1)" \
+  && echo "home_lab guard: legacy container detected (expected)" || fail "guard did not detect the legacy container"
+
+echo; echo "=========== migration (exact documented procedure) ==========="
+SNAP=4velo-db-legacy-snapshot
+VOL="${P}_pgdata_ha"
+COPY_CMD='[ -z "$(ls -A /dst)" ] || { echo "target volume is not empty - refusing" >&2; exit 1; }; cp -a /home/postgres/pgdata/data/. /dst/'
+docker stop -t 60 4velo_db
+docker commit --change 'LABEL com.docker.compose.project=legacy-retreat' --change 'LABEL com.docker.compose.service=legacy-retreat' 4velo_db "$SNAP"
+docker create --name 4velo_db_legacy "$SNAP"
+[ "$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project"}}' 4velo_db_legacy)" = "legacy-retreat" ] || fail "retreat container still carries the project label"
+dc ps -a -q | grep -q "$(docker inspect -f '{{.Id}}' 4velo_db_legacy | cut -c1-12)" && fail "Compose can see the retreat container"
+docker volume create --label "com.docker.compose.project=$P" --label com.docker.compose.volume=pgdata_ha "$VOL"
+docker run --rm --user root --entrypoint sh -v "$VOL:/dst" "$SNAP" -c "$COPY_CMD" || fail "copy into the empty volume failed"
+echo "-- second copy into the now non-empty volume must be refused:"
+if docker run --rm --user root --entrypoint sh -v "$VOL:/dst" "$SNAP" -c "$COPY_CMD"; then fail "non-empty target volume was NOT refused"; else echo "refused (expected)"; fi
+dc up -d db && ready dc || fail "new stack did not start"
+verdict migration "$(sql dc 'SELECT v FROM persist_proof' 2>&1)" survives
+sql dc "INSERT INTO persist_proof VALUES ('post-migration')" >/dev/null
+NEW_ID=$(docker inspect -f '{{.Id}}' 4velo_db)
+[ "$NEW_ID" != "$OLD_ID" ] || fail "4velo_db was not recreated"
+docker inspect "$OLD_ID" >/dev/null 2>&1 && fail "original container still exists (expected: replaced by Compose)"
+echo "source survival: retreat container + snapshot image"
+docker inspect -f '{{.Name}} created-only={{.State.Status}}' 4velo_db_legacy || fail "retreat container is gone"
+docker image inspect "$SNAP" >/dev/null || fail "snapshot image is gone"
+python3 -c "import sys; sys.path.insert(0,'scripts'); import home_lab; sys.exit(1 if home_lab.legacy_database_container() else 0)" \
+  && echo "home_lab guard: migrated container accepted (expected)" || fail "guard still refuses the migrated container"
+
+echo; echo "=========== rollback (exact documented procedure) ==========="
+dc down
+docker volume inspect "$VOL" >/dev/null || fail "new volume must be kept by rollback"
+lc up --no-start db
+docker cp 4velo_db_legacy:/home/postgres/pgdata/data - | docker cp - 4velo_db:/home/postgres/pgdata/
+lc up -d db && ready lc || fail "old stack did not start after rollback"
+verdict rollback "$(sql lc 'SELECT v FROM persist_proof ORDER BY v' 2>&1)" survives
+echo "-- re-migration into the kept (non-empty) volume must be refused:"
+if docker run --rm --user root --entrypoint sh -v "$VOL:/dst" "$SNAP" -c "$COPY_CMD"; then fail "re-migration into non-empty volume was NOT refused"; else echo "refused (expected)"; fi
+
+lc down -v >/dev/null 2>&1; fresh
 [ "$FAILED" = 0 ] && echo "ALL PERSISTENCE CHECKS PASSED" || { echo "PERSISTENCE CHECKS FAILED"; exit 1; }

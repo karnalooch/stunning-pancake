@@ -439,10 +439,16 @@ def legacy_database_container() -> bool:
             text=True,
             capture_output=True,
         )
-    except OSError:
-        return False  # no Docker CLI: Compose cannot touch any container either
+    except OSError as exc:
+        raise SystemExit(f"Cannot inspect {DB_CONTAINER}: Docker CLI unavailable ({exc})") from exc
     if result.returncode != 0:
-        return False  # no such container: nothing to lose
+        if "no such" in result.stderr.lower():
+            return False  # the container really does not exist: nothing to lose
+        # Daemon down, permissions, ...: absence is NOT proven, so fail closed.
+        raise SystemExit(
+            f"Cannot determine whether {DB_CONTAINER} exists (docker inspect exit "
+            f"{result.returncode}): {result.stderr.strip() or 'no error output'}"
+        )
     try:
         mounts = json.loads(result.stdout.strip() or "[]") or []
     except json.JSONDecodeError:
@@ -450,15 +456,30 @@ def legacy_database_container() -> bool:
     return not any(m.get("Destination") == DB_DATA_PATH for m in mounts)
 
 
+def pgdata_migration_acknowledged() -> bool:
+    """`DB_PGDATA_MIGRATED` is required by docker-compose.yml (see HOME_LAB.md)."""
+    if os.environ.get("DB_PGDATA_MIGRATED"):
+        return True
+    return bool(home_env_value("DB_PGDATA_MIGRATED", ""))
+
+
 def guard_legacy_database() -> None:
+    """Refuse before Compose could recreate a pre-fix database container as an empty one."""
+    if pgdata_migration_acknowledged():
+        return
     if legacy_database_container():
         raise SystemExit(
             f"Refusing to continue: container {DB_CONTAINER} keeps its PostgreSQL data outside a "
             f"volume ({DB_DATA_PATH} is not a mount). Recreating it would start an EMPTY database. "
-            "Back up and move the data first: docs/en/operations/HOME_LAB.md, section "
-            "'Migrating a pre-fix database'. If the data is disposable, remove it explicitly "
-            f"with `docker rm -f {DB_CONTAINER}`."
+            "Back up and migrate first: docs/en/operations/HOME_LAB.md, section "
+            "'Migrating a pre-fix database'; set DB_PGDATA_MIGRATED=1 in .env.home only afterwards. "
+            f"If the data is disposable, remove it explicitly with `docker rm -f {DB_CONTAINER}`."
         )
+    raise SystemExit(
+        "DB_PGDATA_MIGRATED is not set in .env.home (required by docker-compose.yml). No legacy "
+        f"{DB_CONTAINER} container was found, so add `DB_PGDATA_MIGRATED=1`; see "
+        "docs/en/operations/HOME_LAB.md, section 'Migrating a pre-fix database'."
+    )
 
 
 def up(args: argparse.Namespace) -> None:

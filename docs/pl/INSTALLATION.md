@@ -158,6 +158,9 @@ python -c "import secrets; print('SECRET_KEY=' + secrets.token_urlsafe(50))" >> 
 
 ### Krok 3: Uruchomienie
 
+> **Ostrzeżenie o istniejącej bazie (#448).** `docker-compose.yml` wymaga teraz `DB_PGDATA_MIGRATED` i odmawia każdego polecenia Compose bez niej, bo zmienił się układ wolumenu Postgresa: baza utworzona starszym checkoutem żyje tylko w starym kontenerze `4velo_db`, a zwykłe `docker compose up -d`/`down` zastąpiłoby ją pustą. **Nie ustawiaj zmiennej, żeby ominąć błąd**, dopóki nie wykonasz migracji: [HOME_LAB.md, „Migracja bazy sprzed poprawki”](operations/HOME_LAB.md#migracja-bazy-sprzed-poprawki). Świeże instalacje dostają `DB_PGDATA_MIGRATED=1` z `.env.example`.
+
+
 ```bash
 # Development (wszystkie serwisy)
 docker compose up -d

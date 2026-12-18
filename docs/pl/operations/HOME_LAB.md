@@ -120,30 +120,46 @@ Skrypt celowo nie ma komendy odtwarzania nad aktywną bazą.
 
 Przed Issue #448 wolumen `db` był montowany w `/var/lib/postgresql/data`, a obraz `timescaledb-ha` trzyma PostgreSQL w `/home/postgres/pgdata/data`. Baza utworzona starszym checkoutem żyje więc tylko w warstwie zapisu kontenera `4velo_db` i **ginie po usunięciu lub odtworzeniu tego kontenera** (`down`, `up` po zmianie konfiguracji, `--force-recreate`; zwykły `restart` jest bezpieczny). Wolumen nazywa się teraz `pgdata_ha`, jest montowany dokładnie w PGDATA, a obraz jest przypięty tagiem i digestem.
 
-`home_lab.py up`, `down` i `cold-start-smoke` odmawiają pracy, gdy istnieje kontener `4velo_db` bez montowania w PGDATA, więc aktualizacja nigdy po cichu nie wystartuje pustej bazy. Goły `docker compose up` omija ten guard — nie uruchamiaj go przed migracją. Dane jednorazowe można porzucić jawnie: `docker rm -f 4velo_db`.
+**Bramka bezpieczeństwa.** `docker-compose.yml` wymaga teraz `DB_PGDATA_MIGRATED` (`${DB_PGDATA_MIGRATED:?...}`). Bez niej każde polecenie Compose na tym pliku (`up`, `down`, `ps`, `logs`, ...) kończy się kodem niezerowym i komunikatem z odnośnikiem tutaj, **zanim cokolwiek zostanie odtworzone**; `home_lab.py up/down/cold-start-smoke` też odmawiają. Świeże instalacje dostają `DB_PGDATA_MIGRATED=1` z `.env.example` / szablonu `home_lab.py init`. Istniejąca instalacja ustawia ją **dopiero po migracji poniżej (albo gdy dane są jednorazowe)**. W trakcie migracji używaj wyłącznie zwykłych poleceń `docker` (oraz `compose exec`); nie uruchamiaj `compose up`/`down` w nowym checkoucie przed krokiem 5.
 
-Niczego nie usuwaj przed powodzeniem kroku 4. Z katalogu głównego repo, gdy stary stos nadal istnieje:
+Polecenia używają nazwy projektu home-labu `4velo-home` i warstwowych plików; ręczny stos używa własnego `-p` i wolumenu `<projekt>_pgdata_ha`. Niczego nie usuwaj przed powodzeniem kroku 6.
 
-1. Najpierw kopia (logiczna, szyfrowana): `python scripts/home_lab.py backup`, potem `python scripts/home_lab.py verify-restore <artefakt>`. Działa przy działającym starym kontenerze.
-2. Zatrzymaj starą bazę czysto, zachowaj ją i zrób migawkę systemu plików (stary kontener jest tylko przemianowany, nie usuwany):
+1. **Najpierw kopia** (logiczna, szyfrowana): `DB_PGDATA_MIGRATED=1 python scripts/home_lab.py backup`, potem `python scripts/home_lab.py verify-restore <artefakt>` (`exec`/`pg_dump` nie odtwarzają kontenera).
+2. **Zatrzymaj starą bazę czysto:** `docker stop -t 60 4velo_db`.
+3. **Zrób migawkę w kontenerze odwrotu niewidocznym dla Compose.** `docker commit` kopiuje etykiety kontenera do obrazu, więc nadpisz etykiety projektu/usługi Compose; inaczej Compose uzna kontener odwrotu za usługę `db` i go usunie:
 
    ```sh
-   docker stop 4velo_db
-   docker commit 4velo_db 4velo-db-legacy-snapshot
-   docker rename 4velo_db 4velo_db_legacy
+   docker commit --change 'LABEL com.docker.compose.project=legacy-retreat' --change 'LABEL com.docker.compose.service=legacy-retreat' 4velo_db 4velo-db-legacy-snapshot
+   docker create --name 4velo_db_legacy 4velo-db-legacy-snapshot
    ```
 
-3. Utwórz nowy wolumen i skopiuj do niego klaster (projekt `4velo-home` dla home-labu; w innym przypadku własny `-p`), potem uruchom z nowym checkoutem:
+   **Obraz migawki zawiera całą bazę bez szyfrowania** (kopia z kroku 1 jest szyfrowana, ta nie). Trzymaj go tylko na tym komputerze, nigdy nie wypychaj i usuń w kroku 6.
+4. **Utwórz nowy wolumen i skopiuj do niego klaster, nadal bez żadnego `compose up`.** Polecenie odmawia, gdy wolumen nie jest pusty (dwa klastry nigdy się nie zmieszają):
+
+   ```sh
+   docker volume create --label com.docker.compose.project=4velo-home --label com.docker.compose.volume=pgdata_ha 4velo-home_pgdata_ha
+   docker run --rm --user root --entrypoint sh -v 4velo-home_pgdata_ha:/dst 4velo-db-legacy-snapshot -c '[ -z "$(ls -A /dst)" ] || { echo "target volume is not empty - refusing" >&2; exit 1; }; cp -a /home/postgres/pgdata/data/. /dst/'
+   ```
+
+5. **Potwierdź i uruchom nowy stos:** dodaj `DB_PGDATA_MIGRATED=1` do `.env.home` (lub `.env`) i uruchom `python scripts/home_lab.py up` (ręczny stos: `docker compose up -d`). Compose zastępuje zatrzymany stary `4velo_db` nowym kontenerem na wypełnionym wolumenie; stary kontener ma zniknąć, kontener odwrotu i migawka zostają.
+6. **Zweryfikuj, potem posprzątaj.** Sprawdź dane i `python scripts/home_lab.py check`. Dopiero wtedy usuń odwrót: `docker rm 4velo_db_legacy` i `docker rmi 4velo-db-legacy-snapshot`.
+
+### Wycofanie do stosu sprzed poprawki (do ukończenia kroku 6)
+
+Dane zapisane **po** kroku 5 zostają tylko w nowym wolumenie. Jeśli mają znaczenie, najpierw wykonaj `home_lab.py backup`; wycofanie wraca do stanu z kroku 2.
+
+1. W nowym checkoucie: `python scripts/home_lab.py down` (bez `-v`). **Zachowaj `4velo-home_pgdata_ha`**; jest nieszkodliwy, a ponowna próba kroku 4 odmówi, dopóki nie jest pusty. Usuń go (`docker volume rm 4velo-home_pgdata_ha`) tylko, gdy chcesz zacząć od zera.
+2. Przełącz się na commit sprzed poprawki (oraz usuń `DB_PGDATA_MIGRATED` z `.env.home`, jeśli chcesz mieć jednoznaczne stare pliki; stary checkout ją ignoruje).
+3. Utwórz kontener w starym układzie bez uruchamiania, potem skopiuj klaster z kontenera odwrotu:
 
    ```sh
    docker compose -p 4velo-home --env-file .env.home -f docker-compose.yml -f docker-compose.home.yml up --no-start db
-   docker run --rm --user root -v 4velo-home_pgdata_ha:/dst 4velo-db-legacy-snapshot sh -c 'cp -a /home/postgres/pgdata/data/. /dst/'
-   python scripts/home_lab.py up
+   docker cp 4velo_db_legacy:/home/postgres/pgdata/data - | docker cp - 4velo_db:/home/postgres/pgdata/
    ```
 
-4. Zweryfikuj dane i `python scripts/home_lab.py check`. Dopiero wtedy usuń `4velo_db_legacy` i obraz `4velo-db-legacy-snapshot`. Przy błędzie `docker rename 4velo_db_legacy 4velo_db` przywraca stary stan.
+4. Uruchom stary stos (`python scripts/home_lab.py up` ze starego checkoutu) i zweryfikuj. Kontener odwrotu i migawkę trzymaj, aż będziesz pewien; potem usuń jak w kroku 6.
 
-CI dowodzi tej procedury i trzech scenariuszy odtworzenia na prawdziwym `docker-compose.yml` w `.github/workflows/db-persistence.yml` (`scripts/db_persistence_check.sh`). Pin obrazu zmienia się tylko świadomie: tag i digest razem, a workflow musi przejść.
+CI dowodzi dokładnie tej sekwencji (jeden projekt Compose z nakładką home, odmowa niepustego wolumenu docelowego, ocalały kontener odwrotu, wycofanie oraz to, że zwykły Compose bez zmiennej zostawia starą bazę nietkniętą) w `.github/workflows/db-persistence.yml` (`scripts/db_persistence_check.sh`). Pin obrazu zmienia się tylko świadomie: tag i digest razem, a workflow musi przejść.
 
 ## Krytyczna ścieżka testowa
 
