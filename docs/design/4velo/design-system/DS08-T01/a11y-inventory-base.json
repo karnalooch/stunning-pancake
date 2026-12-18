@@ -1,0 +1,6207 @@
+{
+ "tool": "a11y_inventory.py",
+ "summary": {
+  "axe": "4.14.1",
+  "pairs_scenes": 28,
+  "pairs_with_axe_violations": 8,
+  "pages": 11,
+  "pages_with_axe_violations": 1,
+  "controls_total": 180,
+  "no_name": 0,
+  "tab_traps": 0,
+  "hscroll_at_200": 0,
+  "rows_with_ring_issues": 0,
+  "ring_issues": 0,
+  "ring_not_common": 23,
+  "ring_low_px": 8,
+  "rows_with_targets_below_44": 0
+ },
+ "rows": [
+  {
+   "scene": "cond-required",
+   "kind": "scena",
+   "config": "w390-t100",
+   "axe": [],
+   "controls": [
+    {
+     "key": "summary",
+     "role": "button",
+     "name": "Przeczytaj dokument · TEST-1",
+     "w": 314,
+     "h": 48,
+     "tw": 314,
+     "th": 48,
+     "disabled": false
+    },
+    {
+     "key": "input#accept-conditions",
+     "role": "checkbox",
+     "name": "Akceptuję testowe warunki konta · TEST-1",
+     "w": 22.4,
+     "h": 22.4,
+     "tw": 343.2,
+     "th": 57.6,
+     "disabled": false
+    },
+    {
+     "key": "button[accept]",
+     "role": "button",
+     "name": "Potwierdź warunki",
+     "w": 343.2,
+     "h": 54.6,
+     "tw": 343.2,
+     "th": 54.6,
+     "disabled": true
+    },
+    {
+     "key": "button[decline]",
+     "role": "button",
+     "name": "Nie akceptuję",
+     "w": 343.2,
+     "h": 48,
+     "tw": 343.2,
+     "th": 48,
+     "disabled": false
+    }
+   ],
+   "no_name": [],
+   "small_44": [],
+   "small_48": 0,
+   "not_in_tab": [],
+   "tab_order": [
+    {
+     "key": "summary",
+     "role": "button",
+     "name": "Przeczytaj dokument · TEST-1",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "rgb(255,253,250)",
+     "ratio": 11.06,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      37.984375,
+      256.28125,
+      314.03125,
+      48
+     ],
+     "width": 3,
+     "px_outer": 10.82,
+     "px_inner": 10.82
+    },
+    {
+     "key": "input#accept-conditions",
+     "role": "checkbox",
+     "name": "Akceptuję testowe warunki konta · TEST-1",
+     "fv": true,
+     "ring": true,
+     "outline": "auto 1px",
+     "offset": 2,
+     "color": "rgb(16, 16, 16)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      23.390625,
+      326.0625,
+      22.390625,
+      22.390625
+     ],
+     "width": 1,
+     "px_outer": 1.04,
+     "px_inner": 18.33
+    },
+    {
+     "key": "button[decline]",
+     "role": "button",
+     "name": "Nie akceptuję",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      23.390625,
+      487.265625,
+      343.21875,
+      48
+     ],
+     "width": 3,
+     "px_outer": 10.37,
+     "px_inner": 10.37
+    }
+   ],
+   "tab_trap": false,
+   "hscroll_at_200": null,
+   "ring_issues": [],
+   "ring_not_common": [
+    "input#accept-conditions"
+   ],
+   "ring_low_px": [
+    "input#accept-conditions"
+   ]
+  },
+  {
+   "scene": "cond-required",
+   "kind": "scena",
+   "config": "w320-t200",
+   "axe": [],
+   "controls": [
+    {
+     "key": "summary",
+     "role": "button",
+     "name": "Przeczytaj dokument · TEST-1",
+     "w": 225.3,
+     "h": 180.8,
+     "tw": 225.3,
+     "th": 180.8,
+     "disabled": false
+    },
+    {
+     "key": "input#accept-conditions",
+     "role": "checkbox",
+     "name": "Akceptuję testowe warunki konta · TEST-1",
+     "w": 44.8,
+     "h": 44.8,
+     "tw": 281.6,
+     "th": 201.5,
+     "disabled": false
+    },
+    {
+     "key": "button[accept]",
+     "role": "button",
+     "name": "Potwierdź warunki",
+     "w": 281.6,
+     "h": 112.3,
+     "tw": 281.6,
+     "th": 112.3,
+     "disabled": true
+    },
+    {
+     "key": "button[decline]",
+     "role": "button",
+     "name": "Nie akceptuję",
+     "w": 281.6,
+     "h": 54.4,
+     "tw": 281.6,
+     "th": 54.4,
+     "disabled": false
+    }
+   ],
+   "no_name": [],
+   "small_44": [],
+   "small_48": 0,
+   "not_in_tab": [],
+   "tab_order": [
+    {
+     "key": "summary",
+     "role": "button",
+     "name": "Przeczytaj dokument · TEST-1",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "rgb(255,253,250)",
+     "ratio": 11.06,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      47.375,
+      565.953125,
+      225.25,
+      180.75
+     ],
+     "width": 3,
+     "px_outer": 10.47,
+     "px_inner": 10.45
+    },
+    {
+     "key": "input#accept-conditions",
+     "role": "checkbox",
+     "name": "Akceptuję testowe warunki konta · TEST-1",
+     "fv": true,
+     "ring": true,
+     "outline": "auto 1px",
+     "offset": 2,
+     "color": "rgb(16, 16, 16)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      19.1875,
+      789.28125,
+      44.796875,
+      44.796875
+     ],
+     "width": 1,
+     "px_outer": 1.08,
+     "px_inner": 17.59
+    },
+    {
+     "key": "button[decline]",
+     "role": "button",
+     "name": "Nie akceptuję",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      19.1875,
+      736.296875,
+      281.625,
+      54.390625
+     ],
+     "width": 3,
+     "px_outer": 9.63,
+     "px_inner": 9.71
+    }
+   ],
+   "tab_trap": false,
+   "hscroll_at_200": false,
+   "ring_issues": [],
+   "ring_not_common": [
+    "input#accept-conditions"
+   ],
+   "ring_low_px": [
+    "input#accept-conditions"
+   ]
+  },
+  {
+   "scene": "cond-pending",
+   "kind": "scena",
+   "config": "w390-t100",
+   "axe": [],
+   "controls": [
+    {
+     "key": "summary",
+     "role": "button",
+     "name": "Przeczytaj dokument · TEST-1",
+     "w": 314,
+     "h": 48,
+     "tw": 314,
+     "th": 48,
+     "disabled": false
+    },
+    {
+     "key": "input#accept-conditions",
+     "role": "checkbox",
+     "name": "Akceptuję testowe warunki konta · TEST-1",
+     "w": 22.4,
+     "h": 22.4,
+     "tw": 343.2,
+     "th": 57.6,
+     "disabled": true
+    },
+    {
+     "key": "button[accept]",
+     "role": "button",
+     "name": "Potwierdź warunki",
+     "w": 343.2,
+     "h": 54.6,
+     "tw": 343.2,
+     "th": 54.6,
+     "disabled": true
+    },
+    {
+     "key": "button[decline]",
+     "role": "button",
+     "name": "Nie akceptuję",
+     "w": 343.2,
+     "h": 48,
+     "tw": 343.2,
+     "th": 48,
+     "disabled": true
+    }
+   ],
+   "no_name": [],
+   "small_44": [],
+   "small_48": 0,
+   "not_in_tab": [],
+   "tab_order": [
+    {
+     "key": "summary",
+     "role": "button",
+     "name": "Przeczytaj dokument · TEST-1",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "rgb(255,253,250)",
+     "ratio": 11.06,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      37.984375,
+      305.875,
+      314.03125,
+      48
+     ],
+     "width": 3,
+     "px_outer": 10.72,
+     "px_inner": 10.74
+    }
+   ],
+   "tab_trap": false,
+   "hscroll_at_200": null,
+   "ring_issues": [],
+   "ring_not_common": [],
+   "ring_low_px": []
+  },
+  {
+   "scene": "cond-pending",
+   "kind": "scena",
+   "config": "w320-t200",
+   "axe": [],
+   "controls": [
+    {
+     "key": "summary",
+     "role": "button",
+     "name": "Przeczytaj dokument · TEST-1",
+     "w": 225.3,
+     "h": 180.8,
+     "tw": 225.3,
+     "th": 180.8,
+     "disabled": false
+    },
+    {
+     "key": "input#accept-conditions",
+     "role": "checkbox",
+     "name": "Akceptuję testowe warunki konta · TEST-1",
+     "w": 44.8,
+     "h": 44.8,
+     "tw": 281.6,
+     "th": 201.5,
+     "disabled": true
+    },
+    {
+     "key": "button[accept]",
+     "role": "button",
+     "name": "Potwierdź warunki",
+     "w": 281.6,
+     "h": 112.3,
+     "tw": 281.6,
+     "th": 112.3,
+     "disabled": true
+    },
+    {
+     "key": "button[decline]",
+     "role": "button",
+     "name": "Nie akceptuję",
+     "w": 281.6,
+     "h": 54.4,
+     "tw": 281.6,
+     "th": 54.4,
+     "disabled": true
+    }
+   ],
+   "no_name": [],
+   "small_44": [],
+   "small_48": 0,
+   "not_in_tab": [],
+   "tab_order": [
+    {
+     "key": "summary",
+     "role": "button",
+     "name": "Przeczytaj dokument · TEST-1",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "rgb(255,253,250)",
+     "ratio": 11.06,
+     "inView": true,
+     "whole": false,
+     "rect": [
+      47.375,
+      663.515625,
+      225.25,
+      180.75
+     ],
+     "width": 3
+    }
+   ],
+   "tab_trap": false,
+   "hscroll_at_200": false,
+   "ring_issues": [],
+   "ring_not_common": [],
+   "ring_low_px": []
+  },
+  {
+   "scene": "login-pending",
+   "kind": "scena",
+   "config": "w390-t100",
+   "axe": [],
+   "controls": [
+    {
+     "key": "input#c-identity",
+     "role": "textbox",
+     "name": "Identyfikator konta",
+     "w": 343.2,
+     "h": 48,
+     "tw": 343.2,
+     "th": 48,
+     "disabled": true
+    },
+    {
+     "key": "input#c-password",
+     "role": "textbox",
+     "name": "Hasło",
+     "w": 343.2,
+     "h": 48,
+     "tw": 343.2,
+     "th": 48,
+     "disabled": true
+    },
+    {
+     "key": "button",
+     "role": "button",
+     "name": "Sprawdź logowanie",
+     "w": 343.2,
+     "h": 54.6,
+     "tw": 343.2,
+     "th": 54.6,
+     "disabled": true
+    },
+    {
+     "key": "button",
+     "role": "button",
+     "name": "Nie pamiętam hasła",
+     "w": 343.2,
+     "h": 48,
+     "tw": 343.2,
+     "th": 48,
+     "disabled": false
+    },
+    {
+     "key": "button[back]",
+     "role": "button",
+     "name": "Wróć do powitania",
+     "w": 343.2,
+     "h": 54.6,
+     "tw": 343.2,
+     "th": 54.6,
+     "disabled": false
+    }
+   ],
+   "no_name": [],
+   "small_44": [],
+   "small_48": 0,
+   "not_in_tab": [],
+   "tab_order": [
+    {
+     "key": "button",
+     "role": "button",
+     "name": "Nie pamiętam hasła",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      23.390625,
+      552.78125,
+      343.21875,
+      48
+     ],
+     "width": 3,
+     "px_outer": 10.02,
+     "px_inner": 10.2
+    },
+    {
+     "key": "button[back]",
+     "role": "button",
+     "name": "Wróć do powitania",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      23.390625,
+      610.375,
+      343.21875,
+      54.59375
+     ],
+     "width": 3,
+     "px_outer": 9.53,
+     "px_inner": 4.38
+    }
+   ],
+   "tab_trap": false,
+   "hscroll_at_200": null,
+   "ring_issues": [],
+   "ring_not_common": [],
+   "ring_low_px": []
+  },
+  {
+   "scene": "login-pending",
+   "kind": "scena",
+   "config": "w320-t200",
+   "axe": [],
+   "controls": [
+    {
+     "key": "input#c-identity",
+     "role": "textbox",
+     "name": "Identyfikator konta",
+     "w": 281.6,
+     "h": 86.8,
+     "tw": 281.6,
+     "th": 86.8,
+     "disabled": true
+    },
+    {
+     "key": "input#c-password",
+     "role": "textbox",
+     "name": "Hasło",
+     "w": 281.6,
+     "h": 86.8,
+     "tw": 281.6,
+     "th": 86.8,
+     "disabled": true
+    },
+    {
+     "key": "button",
+     "role": "button",
+     "name": "Sprawdź logowanie",
+     "w": 281.6,
+     "h": 112.3,
+     "tw": 281.6,
+     "th": 112.3,
+     "disabled": true
+    },
+    {
+     "key": "button",
+     "role": "button",
+     "name": "Nie pamiętam hasła",
+     "w": 281.6,
+     "h": 92.8,
+     "tw": 281.6,
+     "th": 92.8,
+     "disabled": false
+    },
+    {
+     "key": "button[back]",
+     "role": "button",
+     "name": "Wróć do powitania",
+     "w": 281.6,
+     "h": 112.3,
+     "tw": 281.6,
+     "th": 112.3,
+     "disabled": false
+    }
+   ],
+   "no_name": [],
+   "small_44": [],
+   "small_48": 0,
+   "not_in_tab": [],
+   "tab_order": [
+    {
+     "key": "button",
+     "role": "button",
+     "name": "Nie pamiętam hasła",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      19.1875,
+      566.171875,
+      281.625,
+      92.78125
+     ],
+     "width": 3,
+     "px_outer": 9.86,
+     "px_inner": 9.87
+    },
+    {
+     "key": "button[back]",
+     "role": "button",
+     "name": "Wróć do powitania",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      19.1875,
+      678.140625,
+      281.625,
+      112.3125
+     ],
+     "width": 3,
+     "px_outer": 9.19,
+     "px_inner": 4.37
+    }
+   ],
+   "tab_trap": false,
+   "hscroll_at_200": false,
+   "ring_issues": [],
+   "ring_not_common": [],
+   "ring_low_px": []
+  },
+  {
+   "scene": "login-error-brak",
+   "kind": "scena",
+   "config": "w390-t100",
+   "axe": [],
+   "controls": [
+    {
+     "key": "input#c-identity",
+     "role": "textbox",
+     "name": "Identyfikator konta",
+     "w": 343.2,
+     "h": 48,
+     "tw": 343.2,
+     "th": 48,
+     "disabled": false
+    },
+    {
+     "key": "input#c-password",
+     "role": "textbox",
+     "name": "Hasło",
+     "w": 343.2,
+     "h": 48,
+     "tw": 343.2,
+     "th": 48,
+     "disabled": false
+    },
+    {
+     "key": "button",
+     "role": "button",
+     "name": "Sprawdź logowanie",
+     "w": 343.2,
+     "h": 54.6,
+     "tw": 343.2,
+     "th": 54.6,
+     "disabled": false
+    },
+    {
+     "key": "button",
+     "role": "button",
+     "name": "Spróbuj ponownie",
+     "w": 315.2,
+     "h": 54.6,
+     "tw": 315.2,
+     "th": 54.6,
+     "disabled": false
+    },
+    {
+     "key": "button",
+     "role": "button",
+     "name": "Nie pamiętam hasła",
+     "w": 343.2,
+     "h": 48,
+     "tw": 343.2,
+     "th": 48,
+     "disabled": false
+    },
+    {
+     "key": "button[back]",
+     "role": "button",
+     "name": "Wróć do powitania",
+     "w": 343.2,
+     "h": 54.6,
+     "tw": 343.2,
+     "th": 54.6,
+     "disabled": false
+    }
+   ],
+   "no_name": [],
+   "small_44": [],
+   "small_48": 0,
+   "not_in_tab": [],
+   "tab_order": [
+    {
+     "key": "input#c-identity",
+     "role": "textbox",
+     "name": "Identyfikator konta",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      23.390625,
+      278.203125,
+      343.21875,
+      48
+     ],
+     "width": 3,
+     "px_outer": 10.82,
+     "px_inner": 10.82
+    },
+    {
+     "key": "input#c-password",
+     "role": "textbox",
+     "name": "Hasło",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      23.390625,
+      364.59375,
+      343.21875,
+      48
+     ],
+     "width": 3,
+     "px_outer": 10.64,
+     "px_inner": 10.64
+    },
+    {
+     "key": "button",
+     "role": "button",
+     "name": "Sprawdź logowanie",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      23.390625,
+      424.59375,
+      343.21875,
+      54.59375
+     ],
+     "width": 3,
+     "px_outer": 8.93,
+     "px_inner": 3.75
+    },
+    {
+     "key": "button",
+     "role": "button",
+     "name": "Spróbuj ponownie",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "rgb(255,250,244)",
+     "ratio": 10.82,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      38.390625,
+      564.96875,
+      315.21875,
+      54.59375
+     ],
+     "width": 3,
+     "px_outer": 10.28,
+     "px_inner": 4.43
+    },
+    {
+     "key": "button",
+     "role": "button",
+     "name": "Nie pamiętam hasła",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      23.390625,
+      640.5625,
+      343.21875,
+      48
+     ],
+     "width": 3,
+     "px_outer": 9.86,
+     "px_inner": 10.03
+    },
+    {
+     "key": "button[back]",
+     "role": "button",
+     "name": "Wróć do powitania",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      23.390625,
+      698.15625,
+      343.21875,
+      54.59375
+     ],
+     "width": 3,
+     "px_outer": 9.36,
+     "px_inner": 4.37
+    }
+   ],
+   "tab_trap": false,
+   "hscroll_at_200": null,
+   "ring_issues": [],
+   "ring_not_common": [],
+   "ring_low_px": []
+  },
+  {
+   "scene": "login-error-brak",
+   "kind": "scena",
+   "config": "w320-t200",
+   "axe": [],
+   "controls": [
+    {
+     "key": "input#c-identity",
+     "role": "textbox",
+     "name": "Identyfikator konta",
+     "w": 281.6,
+     "h": 86.8,
+     "tw": 281.6,
+     "th": 86.8,
+     "disabled": false
+    },
+    {
+     "key": "input#c-password",
+     "role": "textbox",
+     "name": "Hasło",
+     "w": 281.6,
+     "h": 86.8,
+     "tw": 281.6,
+     "th": 86.8,
+     "disabled": false
+    },
+    {
+     "key": "button",
+     "role": "button",
+     "name": "Sprawdź logowanie",
+     "w": 281.6,
+     "h": 112.3,
+     "tw": 281.6,
+     "th": 112.3,
+     "disabled": false
+    },
+    {
+     "key": "button",
+     "role": "button",
+     "name": "Spróbuj ponownie",
+     "w": 229.6,
+     "h": 156.5,
+     "tw": 229.6,
+     "th": 156.5,
+     "disabled": false
+    },
+    {
+     "key": "button",
+     "role": "button",
+     "name": "Nie pamiętam hasła",
+     "w": 281.6,
+     "h": 92.8,
+     "tw": 281.6,
+     "th": 92.8,
+     "disabled": false
+    },
+    {
+     "key": "button[back]",
+     "role": "button",
+     "name": "Wróć do powitania",
+     "w": 281.6,
+     "h": 112.3,
+     "tw": 281.6,
+     "th": 112.3,
+     "disabled": false
+    }
+   ],
+   "no_name": [],
+   "small_44": [],
+   "small_48": 0,
+   "not_in_tab": [],
+   "tab_order": [
+    {
+     "key": "input#c-identity",
+     "role": "textbox",
+     "name": "Identyfikator konta",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      19.1875,
+      511.140625,
+      281.625,
+      86.78125
+     ],
+     "width": 3,
+     "px_outer": 10.82,
+     "px_inner": 10.82
+    },
+    {
+     "key": "input#c-password",
+     "role": "textbox",
+     "name": "Hasło",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      19.1875,
+      674.703125,
+      281.625,
+      86.78125
+     ],
+     "width": 3,
+     "px_outer": 10.72,
+     "px_inner": 10.72
+    },
+    {
+     "key": "button",
+     "role": "button",
+     "name": "Sprawdź logowanie",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": false,
+     "rect": [
+      19.1875,
+      731.484375,
+      281.625,
+      112.3125
+     ],
+     "width": 3
+    },
+    {
+     "key": "button",
+     "role": "button",
+     "name": "Spróbuj ponownie",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "rgb(255,250,244)",
+     "ratio": 10.82,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      46.1875,
+      369.296875,
+      229.625,
+      156.46875
+     ],
+     "width": 3,
+     "px_outer": 10.28,
+     "px_inner": 4.43
+    },
+    {
+     "key": "button",
+     "role": "button",
+     "name": "Nie pamiętam hasła",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      19.1875,
+      566.765625,
+      281.625,
+      92.78125
+     ],
+     "width": 3,
+     "px_outer": 9.79,
+     "px_inner": 9.87
+    },
+    {
+     "key": "button[back]",
+     "role": "button",
+     "name": "Wróć do powitania",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      19.1875,
+      678.734375,
+      281.625,
+      112.3125
+     ],
+     "width": 3,
+     "px_outer": 9.19,
+     "px_inner": 4.37
+    }
+   ],
+   "tab_trap": false,
+   "hscroll_at_200": false,
+   "ring_issues": [],
+   "ring_not_common": [],
+   "ring_low_px": []
+  },
+  {
+   "scene": "login-error-odmowa",
+   "kind": "scena",
+   "config": "w390-t100",
+   "axe": [],
+   "controls": [
+    {
+     "key": "input#c-identity",
+     "role": "textbox",
+     "name": "Identyfikator konta",
+     "w": 343.2,
+     "h": 48,
+     "tw": 343.2,
+     "th": 48,
+     "disabled": false
+    },
+    {
+     "key": "input#c-password",
+     "role": "textbox",
+     "name": "Hasło",
+     "w": 343.2,
+     "h": 48,
+     "tw": 343.2,
+     "th": 48,
+     "disabled": false
+    },
+    {
+     "key": "button",
+     "role": "button",
+     "name": "Sprawdź logowanie",
+     "w": 343.2,
+     "h": 54.6,
+     "tw": 343.2,
+     "th": 54.6,
+     "disabled": false
+    },
+    {
+     "key": "button",
+     "role": "button",
+     "name": "Spróbuj ponownie",
+     "w": 315.2,
+     "h": 54.6,
+     "tw": 315.2,
+     "th": 54.6,
+     "disabled": false
+    },
+    {
+     "key": "button",
+     "role": "button",
+     "name": "Nie pamiętam hasła",
+     "w": 343.2,
+     "h": 48,
+     "tw": 343.2,
+     "th": 48,
+     "disabled": false
+    },
+    {
+     "key": "button[back]",
+     "role": "button",
+     "name": "Wróć do powitania",
+     "w": 343.2,
+     "h": 54.6,
+     "tw": 343.2,
+     "th": 54.6,
+     "disabled": false
+    }
+   ],
+   "no_name": [],
+   "small_44": [],
+   "small_48": 0,
+   "not_in_tab": [],
+   "tab_order": [
+    {
+     "key": "input#c-identity",
+     "role": "textbox",
+     "name": "Identyfikator konta",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      23.390625,
+      278.203125,
+      343.21875,
+      48
+     ],
+     "width": 3,
+     "px_outer": 10.82,
+     "px_inner": 10.82
+    },
+    {
+     "key": "input#c-password",
+     "role": "textbox",
+     "name": "Hasło",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      23.390625,
+      364.59375,
+      343.21875,
+      48
+     ],
+     "width": 3,
+     "px_outer": 10.64,
+     "px_inner": 10.64
+    },
+    {
+     "key": "button",
+     "role": "button",
+     "name": "Sprawdź logowanie",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      23.390625,
+      424.59375,
+      343.21875,
+      54.59375
+     ],
+     "width": 3,
+     "px_outer": 8.93,
+     "px_inner": 3.75
+    },
+    {
+     "key": "button",
+     "role": "button",
+     "name": "Spróbuj ponownie",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "rgb(255,250,244)",
+     "ratio": 10.82,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      38.390625,
+      564.96875,
+      315.21875,
+      54.59375
+     ],
+     "width": 3,
+     "px_outer": 10.28,
+     "px_inner": 4.43
+    },
+    {
+     "key": "button",
+     "role": "button",
+     "name": "Nie pamiętam hasła",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      23.390625,
+      640.5625,
+      343.21875,
+      48
+     ],
+     "width": 3,
+     "px_outer": 9.86,
+     "px_inner": 10.03
+    },
+    {
+     "key": "button[back]",
+     "role": "button",
+     "name": "Wróć do powitania",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      23.390625,
+      698.15625,
+      343.21875,
+      54.59375
+     ],
+     "width": 3,
+     "px_outer": 9.36,
+     "px_inner": 4.37
+    }
+   ],
+   "tab_trap": false,
+   "hscroll_at_200": null,
+   "ring_issues": [],
+   "ring_not_common": [],
+   "ring_low_px": []
+  },
+  {
+   "scene": "login-error-odmowa",
+   "kind": "scena",
+   "config": "w320-t200",
+   "axe": [],
+   "controls": [
+    {
+     "key": "input#c-identity",
+     "role": "textbox",
+     "name": "Identyfikator konta",
+     "w": 281.6,
+     "h": 86.8,
+     "tw": 281.6,
+     "th": 86.8,
+     "disabled": false
+    },
+    {
+     "key": "input#c-password",
+     "role": "textbox",
+     "name": "Hasło",
+     "w": 281.6,
+     "h": 86.8,
+     "tw": 281.6,
+     "th": 86.8,
+     "disabled": false
+    },
+    {
+     "key": "button",
+     "role": "button",
+     "name": "Sprawdź logowanie",
+     "w": 281.6,
+     "h": 112.3,
+     "tw": 281.6,
+     "th": 112.3,
+     "disabled": false
+    },
+    {
+     "key": "button",
+     "role": "button",
+     "name": "Spróbuj ponownie",
+     "w": 229.6,
+     "h": 156.5,
+     "tw": 229.6,
+     "th": 156.5,
+     "disabled": false
+    },
+    {
+     "key": "button",
+     "role": "button",
+     "name": "Nie pamiętam hasła",
+     "w": 281.6,
+     "h": 92.8,
+     "tw": 281.6,
+     "th": 92.8,
+     "disabled": false
+    },
+    {
+     "key": "button[back]",
+     "role": "button",
+     "name": "Wróć do powitania",
+     "w": 281.6,
+     "h": 112.3,
+     "tw": 281.6,
+     "th": 112.3,
+     "disabled": false
+    }
+   ],
+   "no_name": [],
+   "small_44": [],
+   "small_48": 0,
+   "not_in_tab": [],
+   "tab_order": [
+    {
+     "key": "input#c-identity",
+     "role": "textbox",
+     "name": "Identyfikator konta",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      19.1875,
+      511.140625,
+      281.625,
+      86.78125
+     ],
+     "width": 3,
+     "px_outer": 10.82,
+     "px_inner": 10.82
+    },
+    {
+     "key": "input#c-password",
+     "role": "textbox",
+     "name": "Hasło",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      19.1875,
+      674.703125,
+      281.625,
+      86.78125
+     ],
+     "width": 3,
+     "px_outer": 10.64,
+     "px_inner": 10.64
+    },
+    {
+     "key": "button",
+     "role": "button",
+     "name": "Sprawdź logowanie",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": false,
+     "rect": [
+      19.1875,
+      731.484375,
+      281.625,
+      112.3125
+     ],
+     "width": 3
+    },
+    {
+     "key": "button",
+     "role": "button",
+     "name": "Spróbuj ponownie",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "rgb(255,250,244)",
+     "ratio": 10.82,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      46.1875,
+      368.921875,
+      229.625,
+      156.46875
+     ],
+     "width": 3,
+     "px_outer": 10.28,
+     "px_inner": 4.43
+    },
+    {
+     "key": "button",
+     "role": "button",
+     "name": "Nie pamiętam hasła",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      19.1875,
+      566.390625,
+      281.625,
+      92.78125
+     ],
+     "width": 3,
+     "px_outer": 9.85,
+     "px_inner": 9.87
+    },
+    {
+     "key": "button[back]",
+     "role": "button",
+     "name": "Wróć do powitania",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      19.1875,
+      678.359375,
+      281.625,
+      112.3125
+     ],
+     "width": 3,
+     "px_outer": 9.21,
+     "px_inner": 4.37
+    }
+   ],
+   "tab_trap": false,
+   "hscroll_at_200": false,
+   "ring_issues": [],
+   "ring_not_common": [],
+   "ring_low_px": []
+  },
+  {
+   "scene": "reg-pending",
+   "kind": "scena",
+   "config": "w390-t100",
+   "axe": [],
+   "controls": [
+    {
+     "key": "input#reg-username",
+     "role": "textbox",
+     "name": "Nazwa użytkownika",
+     "w": 343.2,
+     "h": 48,
+     "tw": 343.2,
+     "th": 48,
+     "disabled": true
+    },
+    {
+     "key": "input#reg-email",
+     "role": "textbox",
+     "name": "Adres e-mail",
+     "w": 343.2,
+     "h": 48,
+     "tw": 343.2,
+     "th": 48,
+     "disabled": true
+    },
+    {
+     "key": "input#reg-password",
+     "role": "textbox",
+     "name": "Hasło",
+     "w": 343.2,
+     "h": 48,
+     "tw": 343.2,
+     "th": 48,
+     "disabled": true
+    },
+    {
+     "key": "input#reg-confirm",
+     "role": "textbox",
+     "name": "Powtórz hasło",
+     "w": 343.2,
+     "h": 48,
+     "tw": 343.2,
+     "th": 48,
+     "disabled": true
+    },
+    {
+     "key": "button",
+     "role": "button",
+     "name": "Sprawdź rejestrację",
+     "w": 343.2,
+     "h": 54.6,
+     "tw": 343.2,
+     "th": 54.6,
+     "disabled": true
+    },
+    {
+     "key": "button[back]",
+     "role": "button",
+     "name": "Wróć",
+     "w": 343.2,
+     "h": 54.6,
+     "tw": 343.2,
+     "th": 54.6,
+     "disabled": false
+    }
+   ],
+   "no_name": [],
+   "small_44": [],
+   "small_48": 0,
+   "not_in_tab": [],
+   "tab_order": [
+    {
+     "key": "button[back]",
+     "role": "button",
+     "name": "Wróć",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      23.390625,
+      780.75,
+      343.21875,
+      54.59375
+     ],
+     "width": 3,
+     "px_outer": 9.21,
+     "px_inner": 4.37
+    }
+   ],
+   "tab_trap": false,
+   "hscroll_at_200": null,
+   "ring_issues": [],
+   "ring_not_common": [],
+   "ring_low_px": []
+  },
+  {
+   "scene": "reg-pending",
+   "kind": "scena",
+   "config": "w320-t200",
+   "axe": [],
+   "controls": [
+    {
+     "key": "input#reg-username",
+     "role": "textbox",
+     "name": "Nazwa użytkownika",
+     "w": 281.6,
+     "h": 86.8,
+     "tw": 281.6,
+     "th": 86.8,
+     "disabled": true
+    },
+    {
+     "key": "input#reg-email",
+     "role": "textbox",
+     "name": "Adres e-mail",
+     "w": 281.6,
+     "h": 86.8,
+     "tw": 281.6,
+     "th": 86.8,
+     "disabled": true
+    },
+    {
+     "key": "input#reg-password",
+     "role": "textbox",
+     "name": "Hasło",
+     "w": 281.6,
+     "h": 86.8,
+     "tw": 281.6,
+     "th": 86.8,
+     "disabled": true
+    },
+    {
+     "key": "input#reg-confirm",
+     "role": "textbox",
+     "name": "Powtórz hasło",
+     "w": 281.6,
+     "h": 86.8,
+     "tw": 281.6,
+     "th": 86.8,
+     "disabled": true
+    },
+    {
+     "key": "button",
+     "role": "button",
+     "name": "Sprawdź rejestrację",
+     "w": 281.6,
+     "h": 112.3,
+     "tw": 281.6,
+     "th": 112.3,
+     "disabled": true
+    },
+    {
+     "key": "button[back]",
+     "role": "button",
+     "name": "Wróć",
+     "w": 281.6,
+     "h": 68.2,
+     "tw": 281.6,
+     "th": 68.2,
+     "disabled": false
+    }
+   ],
+   "no_name": [],
+   "small_44": [],
+   "small_48": 0,
+   "not_in_tab": [],
+   "tab_order": [
+    {
+     "key": "button[back]",
+     "role": "button",
+     "name": "Wróć",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      19.1875,
+      722.28125,
+      281.625,
+      68.15625
+     ],
+     "width": 3,
+     "px_outer": 9.19,
+     "px_inner": 4.37
+    }
+   ],
+   "tab_trap": false,
+   "hscroll_at_200": false,
+   "ring_issues": [],
+   "ring_not_common": [],
+   "ring_low_px": []
+  },
+  {
+   "scene": "ops-empty",
+   "kind": "scena",
+   "config": "w390-t100",
+   "axe": [],
+   "controls": [
+    {
+     "key": "select#ops-scope",
+     "role": "combobox",
+     "name": "Organizacja",
+     "w": 358,
+     "h": 48,
+     "tw": 358,
+     "th": 48,
+     "disabled": false
+    },
+    {
+     "key": "button[scope-a]",
+     "role": "button",
+     "name": "Przejdź do organizacji testowej A",
+     "w": 273.6,
+     "h": 48,
+     "tw": 273.6,
+     "th": 48,
+     "disabled": false
+    }
+   ],
+   "no_name": [],
+   "small_44": [],
+   "small_48": 0,
+   "not_in_tab": [],
+   "tab_order": [
+    {
+     "key": "select#ops-scope",
+     "role": "combobox",
+     "name": "Organizacja",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "rgb(249,242,231)",
+     "ratio": 10.09,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      16,
+      182.828125,
+      358,
+      48
+     ],
+     "width": 3,
+     "px_outer": 10.09,
+     "px_inner": 10.09
+    },
+    {
+     "key": "button[scope-a]",
+     "role": "button",
+     "name": "Przejdź do organizacji testowej A",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "rgb(255,252,246)",
+     "ratio": 10.96,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      30.59375,
+      661.578125,
+      273.625,
+      48
+     ],
+     "width": 3,
+     "px_outer": 10.96,
+     "px_inner": 8.76
+    }
+   ],
+   "tab_trap": false,
+   "hscroll_at_200": null,
+   "ring_issues": [],
+   "ring_not_common": [],
+   "ring_low_px": []
+  },
+  {
+   "scene": "ops-empty",
+   "kind": "scena",
+   "config": "w320-t200",
+   "axe": [],
+   "controls": [
+    {
+     "key": "select#ops-scope",
+     "role": "combobox",
+     "name": "Organizacja",
+     "w": 256,
+     "h": 71.8,
+     "tw": 256,
+     "th": 71.8,
+     "disabled": false
+    },
+    {
+     "key": "button[scope-a]",
+     "role": "button",
+     "name": "Przejdź do organizacji testowej A",
+     "w": 199.6,
+     "h": 253.5,
+     "tw": 199.6,
+     "th": 253.5,
+     "disabled": false
+    }
+   ],
+   "no_name": [],
+   "small_44": [],
+   "small_48": 0,
+   "not_in_tab": [],
+   "tab_order": [
+    {
+     "key": "select#ops-scope",
+     "role": "combobox",
+     "name": "Organizacja",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "rgb(249,242,231)",
+     "ratio": 10.09,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      32,
+      430.75,
+      256,
+      71.78125
+     ],
+     "width": 3,
+     "px_outer": 10.09,
+     "px_inner": 10.09
+    },
+    {
+     "key": "button[scope-a]",
+     "role": "button",
+     "name": "Przejdź do organizacji testowej A",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "rgb(255,252,246)",
+     "ratio": 10.96,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      60.1875,
+      530.078125,
+      199.625,
+      253.53125
+     ],
+     "width": 3,
+     "px_outer": 10.96,
+     "px_inner": 8.76
+    }
+   ],
+   "tab_trap": false,
+   "hscroll_at_200": false,
+   "ring_issues": [],
+   "ring_not_common": [],
+   "ring_low_px": []
+  },
+  {
+   "scene": "ops-denied",
+   "kind": "scena",
+   "config": "w390-t100",
+   "axe": [],
+   "controls": [
+    {
+     "key": "select#ops-scope",
+     "role": "combobox",
+     "name": "Organizacja",
+     "w": 358,
+     "h": 48,
+     "tw": 358,
+     "th": 48,
+     "disabled": false
+    },
+    {
+     "key": "button[choose-scope]",
+     "role": "button",
+     "name": "Wybierz inny zakres",
+     "w": 180,
+     "h": 48,
+     "tw": 180,
+     "th": 48,
+     "disabled": false
+    }
+   ],
+   "no_name": [],
+   "small_44": [],
+   "small_48": 0,
+   "not_in_tab": [],
+   "tab_order": [
+    {
+     "key": "select#ops-scope",
+     "role": "combobox",
+     "name": "Organizacja",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "rgb(249,242,231)",
+     "ratio": 10.09,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      16,
+      182.828125,
+      358,
+      48
+     ],
+     "width": 3,
+     "px_outer": 10.09,
+     "px_inner": 10.09
+    },
+    {
+     "key": "button[choose-scope]",
+     "role": "button",
+     "name": "Wybierz inny zakres",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "rgb(255,252,246)",
+     "ratio": 10.96,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      30.59375,
+      685.984375,
+      180.015625,
+      48
+     ],
+     "width": 3,
+     "px_outer": 10.96,
+     "px_inner": 8.76
+    }
+   ],
+   "tab_trap": false,
+   "hscroll_at_200": null,
+   "ring_issues": [],
+   "ring_not_common": [],
+   "ring_low_px": []
+  },
+  {
+   "scene": "ops-denied",
+   "kind": "scena",
+   "config": "w320-t200",
+   "axe": [],
+   "controls": [
+    {
+     "key": "select#ops-scope",
+     "role": "combobox",
+     "name": "Organizacja",
+     "w": 256,
+     "h": 71.8,
+     "tw": 256,
+     "th": 71.8,
+     "disabled": false
+    },
+    {
+     "key": "button[choose-scope]",
+     "role": "button",
+     "name": "Wybierz inny zakres",
+     "w": 199.6,
+     "h": 147.6,
+     "tw": 199.6,
+     "th": 147.6,
+     "disabled": false
+    }
+   ],
+   "no_name": [],
+   "small_44": [],
+   "small_48": 0,
+   "not_in_tab": [],
+   "tab_order": [
+    {
+     "key": "select#ops-scope",
+     "role": "combobox",
+     "name": "Organizacja",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "rgb(249,242,231)",
+     "ratio": 10.09,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      32,
+      430.75,
+      256,
+      71.78125
+     ],
+     "width": 3,
+     "px_outer": 10.09,
+     "px_inner": 10.09
+    },
+    {
+     "key": "button[choose-scope]",
+     "role": "button",
+     "name": "Wybierz inny zakres",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "rgb(255,252,246)",
+     "ratio": 10.96,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      60.1875,
+      636.40625,
+      199.625,
+      147.59375
+     ],
+     "width": 3,
+     "px_outer": 10.96,
+     "px_inner": 8.76
+    }
+   ],
+   "tab_trap": false,
+   "hscroll_at_200": false,
+   "ring_issues": [],
+   "ring_not_common": [],
+   "ring_low_px": []
+  },
+  {
+   "scene": "bridge-empty",
+   "kind": "scena",
+   "config": "w390-t100",
+   "axe": [
+    {
+     "id": "region",
+     "impact": "moderate",
+     "nodes": 1,
+     "target": [
+      ".switcher"
+     ]
+    }
+   ],
+   "controls": [
+    {
+     "key": "button[ops]",
+     "role": "button",
+     "name": "Organizator",
+     "w": 176.6,
+     "h": 48,
+     "tw": 176.6,
+     "th": 48,
+     "disabled": false
+    },
+    {
+     "key": "button[compete]",
+     "role": "button",
+     "name": "Zawodnik · COMPETE",
+     "w": 176.6,
+     "h": 48,
+     "tw": 176.6,
+     "th": 48,
+     "disabled": false
+    },
+    {
+     "key": "button[organization]",
+     "role": "button",
+     "name": "Zawodnik · Organizacja",
+     "w": 176.6,
+     "h": 48,
+     "tw": 176.6,
+     "th": 48,
+     "disabled": false
+    },
+    {
+     "key": "button[ops]",
+     "role": "button",
+     "name": "Wróć do widoku organizatora",
+     "w": 351,
+     "h": 48,
+     "tw": 351,
+     "th": 48,
+     "disabled": false
+    }
+   ],
+   "no_name": [],
+   "small_44": [],
+   "small_48": 0,
+   "not_in_tab": [],
+   "tab_order": [
+    {
+     "key": "button[ops]",
+     "role": "button",
+     "name": "Organizator",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "rgb(233,223,210)",
+     "ratio": 8.53,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      197.390625,
+      137.625,
+      176.609375,
+      48
+     ],
+     "width": 3,
+     "px_outer": 8.53,
+     "px_inner": 8.53
+    },
+    {
+     "key": "button[compete]",
+     "role": "button",
+     "name": "Zawodnik · COMPETE",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "rgb(233,223,210)",
+     "ratio": 8.53,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      16,
+      190.421875,
+      176.59375,
+      48
+     ],
+     "width": 3,
+     "px_outer": 8.05,
+     "px_inner": 8.23
+    },
+    {
+     "key": "button[organization]",
+     "role": "button",
+     "name": "Zawodnik · Organizacja",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "rgb(233,223,210)",
+     "ratio": 8.53,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      197.390625,
+      190.421875,
+      176.609375,
+      48
+     ],
+     "width": 3,
+     "px_outer": 7.47,
+     "px_inner": 8.23
+    },
+    {
+     "key": "button[ops]",
+     "role": "button",
+     "name": "Wróć do widoku organizatora",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      19.5,
+      524.265625,
+      351,
+      48
+     ],
+     "width": 3,
+     "px_outer": 8.84,
+     "px_inner": 3.75
+    }
+   ],
+   "tab_trap": false,
+   "hscroll_at_200": null,
+   "ring_issues": [],
+   "ring_not_common": [],
+   "ring_low_px": []
+  },
+  {
+   "scene": "bridge-empty",
+   "kind": "scena",
+   "config": "w320-t200",
+   "axe": [
+    {
+     "id": "region",
+     "impact": "moderate",
+     "nodes": 1,
+     "target": [
+      ".switcher"
+     ]
+    }
+   ],
+   "controls": [
+    {
+     "key": "button[ops]",
+     "role": "button",
+     "name": "Organizator",
+     "w": 123.2,
+     "h": 87.2,
+     "tw": 123.2,
+     "th": 87.2,
+     "disabled": false
+    },
+    {
+     "key": "button[compete]",
+     "role": "button",
+     "name": "Zawodnik · COMPETE",
+     "w": 123.2,
+     "h": 146.8,
+     "tw": 123.2,
+     "th": 146.8,
+     "disabled": false
+    },
+    {
+     "key": "button[organization]",
+     "role": "button",
+     "name": "Zawodnik · Organizacja",
+     "w": 123.2,
+     "h": 146.8,
+     "tw": 123.2,
+     "th": 146.8,
+     "disabled": false
+    },
+    {
+     "key": "button[ops]",
+     "role": "button",
+     "name": "Wróć do widoku organizatora",
+     "w": 288,
+     "h": 149.6,
+     "tw": 288,
+     "th": 149.6,
+     "disabled": false
+    }
+   ],
+   "no_name": [],
+   "small_44": [],
+   "small_48": 0,
+   "not_in_tab": [],
+   "tab_order": [
+    {
+     "key": "button[ops]",
+     "role": "button",
+     "name": "Organizator",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "rgb(233,223,210)",
+     "ratio": 8.53,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      164.796875,
+      328.03125,
+      123.203125,
+      87.1875
+     ],
+     "width": 3,
+     "px_outer": 8.53,
+     "px_inner": 8.53
+    },
+    {
+     "key": "button[compete]",
+     "role": "button",
+     "name": "Zawodnik · COMPETE",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "rgb(233,223,210)",
+     "ratio": 8.53,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      32,
+      430.625,
+      123.203125,
+      146.78125
+     ],
+     "width": 3,
+     "px_outer": 8.37,
+     "px_inner": 8.45
+    },
+    {
+     "key": "button[organization]",
+     "role": "button",
+     "name": "Zawodnik · Organizacja",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "rgb(233,223,210)",
+     "ratio": 8.53,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      164.796875,
+      430.625,
+      123.203125,
+      146.78125
+     ],
+     "width": 3,
+     "px_outer": 8.37,
+     "px_inner": 8.45
+    },
+    {
+     "key": "button[ops]",
+     "role": "button",
+     "name": "Wróć do widoku organizatora",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      16,
+      662.078125,
+      288,
+      149.59375
+     ],
+     "width": 3,
+     "px_outer": 8.23,
+     "px_inner": 3.72
+    }
+   ],
+   "tab_trap": false,
+   "hscroll_at_200": false,
+   "ring_issues": [],
+   "ring_not_common": [],
+   "ring_low_px": []
+  },
+  {
+   "scene": "bridge-denied",
+   "kind": "scena",
+   "config": "w390-t100",
+   "axe": [
+    {
+     "id": "region",
+     "impact": "moderate",
+     "nodes": 1,
+     "target": [
+      ".switcher"
+     ]
+    }
+   ],
+   "controls": [
+    {
+     "key": "button[ops]",
+     "role": "button",
+     "name": "Organizator",
+     "w": 176.6,
+     "h": 48,
+     "tw": 176.6,
+     "th": 48,
+     "disabled": false
+    },
+    {
+     "key": "button[compete]",
+     "role": "button",
+     "name": "Zawodnik · COMPETE",
+     "w": 176.6,
+     "h": 48,
+     "tw": 176.6,
+     "th": 48,
+     "disabled": false
+    },
+    {
+     "key": "button[organization]",
+     "role": "button",
+     "name": "Zawodnik · Organizacja",
+     "w": 176.6,
+     "h": 48,
+     "tw": 176.6,
+     "th": 48,
+     "disabled": false
+    },
+    {
+     "key": "button[ops]",
+     "role": "button",
+     "name": "Wróć do widoku organizatora",
+     "w": 351,
+     "h": 48,
+     "tw": 351,
+     "th": 48,
+     "disabled": false
+    }
+   ],
+   "no_name": [],
+   "small_44": [],
+   "small_48": 0,
+   "not_in_tab": [],
+   "tab_order": [
+    {
+     "key": "button[ops]",
+     "role": "button",
+     "name": "Organizator",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "rgb(233,223,210)",
+     "ratio": 8.53,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      197.390625,
+      137.625,
+      176.609375,
+      48
+     ],
+     "width": 3,
+     "px_outer": 8.53,
+     "px_inner": 8.53
+    },
+    {
+     "key": "button[compete]",
+     "role": "button",
+     "name": "Zawodnik · COMPETE",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "rgb(233,223,210)",
+     "ratio": 8.53,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      16,
+      190.421875,
+      176.59375,
+      48
+     ],
+     "width": 3,
+     "px_outer": 8.05,
+     "px_inner": 8.23
+    },
+    {
+     "key": "button[organization]",
+     "role": "button",
+     "name": "Zawodnik · Organizacja",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "rgb(233,223,210)",
+     "ratio": 8.53,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      197.390625,
+      190.421875,
+      176.609375,
+      48
+     ],
+     "width": 3,
+     "px_outer": 7.47,
+     "px_inner": 8.23
+    },
+    {
+     "key": "button[ops]",
+     "role": "button",
+     "name": "Wróć do widoku organizatora",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      19.5,
+      570.640625,
+      351,
+      48
+     ],
+     "width": 3,
+     "px_outer": 8.83,
+     "px_inner": 3.75
+    }
+   ],
+   "tab_trap": false,
+   "hscroll_at_200": null,
+   "ring_issues": [],
+   "ring_not_common": [],
+   "ring_low_px": []
+  },
+  {
+   "scene": "bridge-denied",
+   "kind": "scena",
+   "config": "w320-t200",
+   "axe": [
+    {
+     "id": "region",
+     "impact": "moderate",
+     "nodes": 1,
+     "target": [
+      ".switcher"
+     ]
+    }
+   ],
+   "controls": [
+    {
+     "key": "button[ops]",
+     "role": "button",
+     "name": "Organizator",
+     "w": 123.2,
+     "h": 87.2,
+     "tw": 123.2,
+     "th": 87.2,
+     "disabled": false
+    },
+    {
+     "key": "button[compete]",
+     "role": "button",
+     "name": "Zawodnik · COMPETE",
+     "w": 123.2,
+     "h": 146.8,
+     "tw": 123.2,
+     "th": 146.8,
+     "disabled": false
+    },
+    {
+     "key": "button[organization]",
+     "role": "button",
+     "name": "Zawodnik · Organizacja",
+     "w": 123.2,
+     "h": 146.8,
+     "tw": 123.2,
+     "th": 146.8,
+     "disabled": false
+    },
+    {
+     "key": "button[ops]",
+     "role": "button",
+     "name": "Wróć do widoku organizatora",
+     "w": 288,
+     "h": 149.6,
+     "tw": 288,
+     "th": 149.6,
+     "disabled": false
+    }
+   ],
+   "no_name": [],
+   "small_44": [],
+   "small_48": 0,
+   "not_in_tab": [],
+   "tab_order": [
+    {
+     "key": "button[ops]",
+     "role": "button",
+     "name": "Organizator",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "rgb(233,223,210)",
+     "ratio": 8.53,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      164.796875,
+      328.03125,
+      123.203125,
+      87.1875
+     ],
+     "width": 3,
+     "px_outer": 8.53,
+     "px_inner": 8.53
+    },
+    {
+     "key": "button[compete]",
+     "role": "button",
+     "name": "Zawodnik · COMPETE",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "rgb(233,223,210)",
+     "ratio": 8.53,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      32,
+      430.625,
+      123.203125,
+      146.78125
+     ],
+     "width": 3,
+     "px_outer": 8.37,
+     "px_inner": 8.45
+    },
+    {
+     "key": "button[organization]",
+     "role": "button",
+     "name": "Zawodnik · Organizacja",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "rgb(233,223,210)",
+     "ratio": 8.53,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      164.796875,
+      430.625,
+      123.203125,
+      146.78125
+     ],
+     "width": 3,
+     "px_outer": 8.37,
+     "px_inner": 8.45
+    },
+    {
+     "key": "button[ops]",
+     "role": "button",
+     "name": "Wróć do widoku organizatora",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      16,
+      662.203125,
+      288,
+      149.59375
+     ],
+     "width": 3,
+     "px_outer": 8.23,
+     "px_inner": 3.72
+    }
+   ],
+   "tab_trap": false,
+   "hscroll_at_200": false,
+   "ring_issues": [],
+   "ring_not_common": [],
+   "ring_low_px": []
+  },
+  {
+   "scene": "bridge-join-disabled",
+   "kind": "scena",
+   "config": "w390-t100",
+   "axe": [
+    {
+     "id": "region",
+     "impact": "moderate",
+     "nodes": 1,
+     "target": [
+      ".switcher"
+     ]
+    }
+   ],
+   "controls": [
+    {
+     "key": "button[ops]",
+     "role": "button",
+     "name": "Organizator",
+     "w": 176.6,
+     "h": 48,
+     "tw": 176.6,
+     "th": 48,
+     "disabled": false
+    },
+    {
+     "key": "button[compete]",
+     "role": "button",
+     "name": "Zawodnik · COMPETE",
+     "w": 176.6,
+     "h": 48,
+     "tw": 176.6,
+     "th": 48,
+     "disabled": false
+    },
+    {
+     "key": "button[organization]",
+     "role": "button",
+     "name": "Zawodnik · Organizacja",
+     "w": 176.6,
+     "h": 48,
+     "tw": 176.6,
+     "th": 48,
+     "disabled": false
+    },
+    {
+     "key": "input#join-check",
+     "role": "checkbox",
+     "name": "Chcę wziąć udział według zasad V2",
+     "w": 22.4,
+     "h": 22.4,
+     "tw": 321.8,
+     "th": 48,
+     "disabled": false
+    },
+    {
+     "key": "button[confirm]",
+     "role": "button",
+     "name": "Potwierdź udział",
+     "w": 321.8,
+     "h": 48,
+     "tw": 321.8,
+     "th": 48,
+     "disabled": true
+    },
+    {
+     "key": "button[details]",
+     "role": "button",
+     "name": "Nie teraz",
+     "w": 321.8,
+     "h": 48,
+     "tw": 321.8,
+     "th": 48,
+     "disabled": false
+    },
+    {
+     "key": "button[list]",
+     "role": "button",
+     "name": "Wróć do listy",
+     "w": 127.4,
+     "h": 48,
+     "tw": 127.4,
+     "th": 48,
+     "disabled": false
+    },
+    {
+     "key": "button[today]",
+     "role": "button",
+     "name": "Dzisiaj",
+     "w": 56.7,
+     "h": 57.3,
+     "tw": 56.7,
+     "th": 57.3,
+     "disabled": false
+    },
+    {
+     "key": "button[activities]",
+     "role": "button",
+     "name": "Aktywności",
+     "w": 69.2,
+     "h": 57.3,
+     "tw": 69.2,
+     "th": 57.3,
+     "disabled": false
+    },
+    {
+     "key": "button[pillars]",
+     "role": "button",
+     "name": "Filary",
+     "w": 56.8,
+     "h": 57.3,
+     "tw": 56.8,
+     "th": 57.3,
+     "disabled": false
+    },
+    {
+     "key": "button[teams]",
+     "role": "button",
+     "name": "Organizacje",
+     "w": 71.5,
+     "h": 57.3,
+     "tw": 71.5,
+     "th": 57.3,
+     "disabled": false
+    },
+    {
+     "key": "button[account]",
+     "role": "button",
+     "name": "Konto",
+     "w": 56.7,
+     "h": 57.3,
+     "tw": 56.7,
+     "th": 57.3,
+     "disabled": false
+    },
+    {
+     "key": "button[map]",
+     "role": "button",
+     "name": "Mapa",
+     "w": 59.2,
+     "h": 63.3,
+     "tw": 59.2,
+     "th": 63.3,
+     "disabled": false
+    }
+   ],
+   "no_name": [],
+   "small_44": [],
+   "small_48": 0,
+   "not_in_tab": [],
+   "tab_order": [
+    {
+     "key": "button[ops]",
+     "role": "button",
+     "name": "Organizator",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "rgb(233,223,210)",
+     "ratio": 8.53,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      197.390625,
+      137.625,
+      176.609375,
+      48
+     ],
+     "width": 3,
+     "px_outer": 8.53,
+     "px_inner": 8.53
+    },
+    {
+     "key": "button[compete]",
+     "role": "button",
+     "name": "Zawodnik · COMPETE",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "rgb(233,223,210)",
+     "ratio": 8.53,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      16,
+      190.421875,
+      176.59375,
+      48
+     ],
+     "width": 3,
+     "px_outer": 8.05,
+     "px_inner": 8.23
+    },
+    {
+     "key": "button[organization]",
+     "role": "button",
+     "name": "Zawodnik · Organizacja",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "rgb(233,223,210)",
+     "ratio": 8.53,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      197.390625,
+      190.421875,
+      176.609375,
+      48
+     ],
+     "width": 3,
+     "px_outer": 7.47,
+     "px_inner": 8.23
+    },
+    {
+     "key": "input#join-check",
+     "role": "checkbox",
+     "name": "Chcę wziąć udział według zasad V2",
+     "fv": true,
+     "ring": true,
+     "outline": "auto 1px",
+     "offset": 2,
+     "color": "rgb(16, 16, 16)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      44.484375,
+      670.296875,
+      22.390625,
+      22.390625
+     ],
+     "width": 1,
+     "px_outer": 16.43,
+     "px_inner": 16.43
+    },
+    {
+     "key": "button[details]",
+     "role": "button",
+     "name": "Nie teraz",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      34.09375,
+      780.703125,
+      321.8125,
+      48
+     ],
+     "width": 3,
+     "px_outer": 8.98,
+     "px_inner": 6.21
+    },
+    {
+     "key": "button[list]",
+     "role": "button",
+     "name": "Wróć do listy",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      19.5,
+      636.5,
+      127.4375,
+      48
+     ],
+     "width": 3,
+     "px_outer": 9.86,
+     "px_inner": 9.87
+    },
+    {
+     "key": "button[today]",
+     "role": "button",
+     "name": "Dzisiaj",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": -3,
+     "color": "rgb(23, 76, 115)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": false,
+     "rect": [
+      7.0625,
+      772.140625,
+      56.734375,
+      57.28125
+     ],
+     "width": 3
+    },
+    {
+     "key": "button[activities]",
+     "role": "button",
+     "name": "Aktywności",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": -3,
+     "color": "rgb(23, 76, 115)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      63.796875,
+      772.140625,
+      69.234375,
+      57.28125
+     ],
+     "width": 3,
+     "px_outer": 5.13,
+     "px_inner": 6.87
+    },
+    {
+     "key": "button[pillars]",
+     "role": "button",
+     "name": "Filary",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": -3,
+     "color": "rgb(23, 76, 115)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      133.03125,
+      772.140625,
+      56.75,
+      57.28125
+     ],
+     "width": 3,
+     "px_outer": 7.56,
+     "px_inner": 3.66
+    },
+    {
+     "key": "button[teams]",
+     "role": "button",
+     "name": "Organizacje",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": -3,
+     "color": "rgb(23, 76, 115)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      189.78125,
+      772.140625,
+      71.5,
+      57.28125
+     ],
+     "width": 3,
+     "px_outer": 5.07,
+     "px_inner": 6.87
+    },
+    {
+     "key": "button[account]",
+     "role": "button",
+     "name": "Konto",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": -3,
+     "color": "rgb(23, 76, 115)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      261.28125,
+      772.140625,
+      56.734375,
+      57.28125
+     ],
+     "width": 3,
+     "px_outer": 7.62,
+     "px_inner": 6.87
+    },
+    {
+     "key": "button[map]",
+     "role": "button",
+     "name": "Mapa",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": -3,
+     "color": "rgb(23, 76, 115)",
+     "backdrop": "rgb(247,236,221)",
+     "ratio": 7.76,
+     "inView": true,
+     "whole": false,
+     "rect": [
+      326.75,
+      769.140625,
+      59.1875,
+      63.28125
+     ],
+     "width": 3
+    }
+   ],
+   "tab_trap": false,
+   "hscroll_at_200": null,
+   "ring_issues": [],
+   "ring_not_common": [
+    "input#join-check",
+    "button[today]",
+    "button[activities]",
+    "button[pillars]",
+    "button[teams]",
+    "button[account]",
+    "button[map]"
+   ],
+   "ring_low_px": []
+  },
+  {
+   "scene": "bridge-join-disabled",
+   "kind": "scena",
+   "config": "w320-t200",
+   "axe": [
+    {
+     "id": "region",
+     "impact": "moderate",
+     "nodes": 1,
+     "target": [
+      ".switcher"
+     ]
+    }
+   ],
+   "controls": [
+    {
+     "key": "button[ops]",
+     "role": "button",
+     "name": "Organizator",
+     "w": 123.2,
+     "h": 87.2,
+     "tw": 123.2,
+     "th": 87.2,
+     "disabled": false
+    },
+    {
+     "key": "button[compete]",
+     "role": "button",
+     "name": "Zawodnik · COMPETE",
+     "w": 123.2,
+     "h": 146.8,
+     "tw": 123.2,
+     "th": 146.8,
+     "disabled": false
+    },
+    {
+     "key": "button[organization]",
+     "role": "button",
+     "name": "Zawodnik · Organizacja",
+     "w": 123.2,
+     "h": 146.8,
+     "tw": 123.2,
+     "th": 146.8,
+     "disabled": false
+    },
+    {
+     "key": "input#join-check",
+     "role": "checkbox",
+     "name": "Chcę wziąć udział według zasad V2",
+     "w": 44.8,
+     "h": 44.8,
+     "tw": 231.6,
+     "th": 307.1,
+     "disabled": false
+    },
+    {
+     "key": "button[confirm]",
+     "role": "button",
+     "name": "Potwierdź udział",
+     "w": 231.6,
+     "h": 114.3,
+     "tw": 231.6,
+     "th": 114.3,
+     "disabled": true
+    },
+    {
+     "key": "button[details]",
+     "role": "button",
+     "name": "Nie teraz",
+     "w": 231.6,
+     "h": 77,
+     "tw": 231.6,
+     "th": 77,
+     "disabled": false
+    },
+    {
+     "key": "button[list]",
+     "role": "button",
+     "name": "Wróć do listy",
+     "w": 254.9,
+     "h": 75,
+     "tw": 254.9,
+     "th": 75,
+     "disabled": false
+    },
+    {
+     "key": "button[today]",
+     "role": "button",
+     "name": "Dzisiaj",
+     "w": 95.4,
+     "h": 73.1,
+     "tw": 95.4,
+     "th": 73.1,
+     "disabled": false
+    },
+    {
+     "key": "button[activities]",
+     "role": "button",
+     "name": "Aktywności",
+     "w": 138.4,
+     "h": 73.1,
+     "tw": 138.4,
+     "th": 73.1,
+     "disabled": false
+    },
+    {
+     "key": "button[pillars]",
+     "role": "button",
+     "name": "Filary",
+     "w": 95.4,
+     "h": 73.1,
+     "tw": 95.4,
+     "th": 73.1,
+     "disabled": false
+    },
+    {
+     "key": "button[teams]",
+     "role": "button",
+     "name": "Organizacje",
+     "w": 138.4,
+     "h": 73.1,
+     "tw": 138.4,
+     "th": 73.1,
+     "disabled": false
+    },
+    {
+     "key": "button[account]",
+     "role": "button",
+     "name": "Konto",
+     "w": 233.8,
+     "h": 73.1,
+     "tw": 233.8,
+     "th": 73.1,
+     "disabled": false
+    },
+    {
+     "key": "button[map]",
+     "role": "button",
+     "name": "Mapa",
+     "w": 68.9,
+     "h": 225.3,
+     "tw": 68.9,
+     "th": 225.3,
+     "disabled": false
+    }
+   ],
+   "no_name": [],
+   "small_44": [],
+   "small_48": 0,
+   "not_in_tab": [],
+   "tab_order": [
+    {
+     "key": "button[ops]",
+     "role": "button",
+     "name": "Organizator",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "rgb(233,223,210)",
+     "ratio": 8.53,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      164.796875,
+      328.03125,
+      123.203125,
+      87.1875
+     ],
+     "width": 3,
+     "px_outer": 8.53,
+     "px_inner": 8.53
+    },
+    {
+     "key": "button[compete]",
+     "role": "button",
+     "name": "Zawodnik · COMPETE",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "rgb(233,223,210)",
+     "ratio": 8.53,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      32,
+      430.625,
+      123.203125,
+      146.78125
+     ],
+     "width": 3,
+     "px_outer": 8.37,
+     "px_inner": 8.45
+    },
+    {
+     "key": "button[organization]",
+     "role": "button",
+     "name": "Zawodnik · Organizacja",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "rgb(233,223,210)",
+     "ratio": 8.53,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      164.796875,
+      430.625,
+      123.203125,
+      146.78125
+     ],
+     "width": 3,
+     "px_outer": 8.37,
+     "px_inner": 8.45
+    },
+    {
+     "key": "input#join-check",
+     "role": "checkbox",
+     "name": "Chcę wziąć udział według zasad V2",
+     "fv": true,
+     "ring": true,
+     "outline": "auto 1px",
+     "offset": 2,
+     "color": "rgb(16, 16, 16)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      64.984375,
+      399.921875,
+      44.796875,
+      44.796875
+     ],
+     "width": 1,
+     "px_outer": 16.28,
+     "px_inner": 16.42
+    },
+    {
+     "key": "button[details]",
+     "role": "button",
+     "name": "Nie teraz",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      44.1875,
+      383.15625,
+      231.625,
+      76.96875
+     ],
+     "width": 3,
+     "px_outer": 9.06,
+     "px_inner": 6.21
+    },
+    {
+     "key": "button[list]",
+     "role": "button",
+     "name": "Wróć do listy",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      16,
+      663.9375,
+      254.875,
+      74.96875
+     ],
+     "width": 3,
+     "px_outer": 1.0,
+     "px_inner": 1.48
+    },
+    {
+     "key": "button[today]",
+     "role": "button",
+     "name": "Dzisiaj",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": -3,
+     "color": "rgb(23, 76, 115)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": false,
+     "rect": [
+      6.3125,
+      771.09375,
+      95.390625,
+      73.09375
+     ],
+     "width": 3
+    },
+    {
+     "key": "button[activities]",
+     "role": "button",
+     "name": "Aktywności",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": -3,
+     "color": "rgb(23, 76, 115)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": false,
+     "rect": [
+      101.703125,
+      771.09375,
+      138.359375,
+      73.09375
+     ],
+     "width": 3
+    },
+    {
+     "key": "button[pillars]",
+     "role": "button",
+     "name": "Filary",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": -3,
+     "color": "rgb(23, 76, 115)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": false,
+     "rect": [
+      6.3125,
+      671.1875,
+      95.390625,
+      73.09375
+     ],
+     "width": 3
+    },
+    {
+     "key": "button[teams]",
+     "role": "button",
+     "name": "Organizacje",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": -3,
+     "color": "rgb(23, 76, 115)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      101.703125,
+      671.1875,
+      138.359375,
+      73.09375
+     ],
+     "width": 3,
+     "px_outer": 5.12,
+     "px_inner": 7.31
+    },
+    {
+     "key": "button[account]",
+     "role": "button",
+     "name": "Konto",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": -3,
+     "color": "rgb(23, 76, 115)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": false,
+     "rect": [
+      6.3125,
+      744.28125,
+      233.75,
+      73.09375
+     ],
+     "width": 3
+    },
+    {
+     "key": "button[map]",
+     "role": "button",
+     "name": "Mapa",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": -3,
+     "color": "rgb(23, 76, 115)",
+     "backdrop": "rgb(247,236,221)",
+     "ratio": 7.76,
+     "inView": true,
+     "whole": false,
+     "rect": [
+      247.75,
+      595.09375,
+      68.9375,
+      225.28125
+     ],
+     "width": 3
+    }
+   ],
+   "tab_trap": false,
+   "hscroll_at_200": false,
+   "ring_issues": [],
+   "ring_not_common": [
+    "input#join-check",
+    "button[today]",
+    "button[activities]",
+    "button[pillars]",
+    "button[teams]",
+    "button[account]",
+    "button[map]"
+   ],
+   "ring_low_px": [
+    "button[list]"
+   ]
+  },
+  {
+   "scene": "ride-prep-day",
+   "kind": "scena",
+   "config": "w390-t100",
+   "axe": [],
+   "controls": [
+    {
+     "key": "select#ride-kind",
+     "role": "combobox",
+     "name": "Rodzaj jazdy",
+     "w": 300.3,
+     "h": 48,
+     "tw": 300.3,
+     "th": 48,
+     "disabled": false
+    },
+    {
+     "key": "button[start]",
+     "role": "button",
+     "name": "Rozpocznij zapis",
+     "w": 300.3,
+     "h": 54.6,
+     "tw": 300.3,
+     "th": 54.6,
+     "disabled": false
+    },
+    {
+     "key": "button[home]",
+     "role": "button",
+     "name": "Wróć do Dzisiaj",
+     "w": 300.3,
+     "h": 54.6,
+     "tw": 300.3,
+     "th": 54.6,
+     "disabled": false
+    }
+   ],
+   "no_name": [],
+   "small_44": [],
+   "small_48": 0,
+   "not_in_tab": [],
+   "tab_order": [
+    {
+     "key": "select#ride-kind",
+     "role": "combobox",
+     "name": "Rodzaj jazdy",
+     "fv": true,
+     "ring": true,
+     "outline": "auto 1px",
+     "offset": 0,
+     "color": "rgb(16, 16, 16)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      44.828125,
+      393.21875,
+      300.34375,
+      48
+     ],
+     "width": 1,
+     "px_outer": 1.0,
+     "px_inner": 1.02
+    },
+    {
+     "key": "button[start]",
+     "role": "button",
+     "name": "Rozpocznij zapis",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      44.828125,
+      549.1875,
+      300.34375,
+      54.59375
+     ],
+     "width": 3,
+     "px_outer": 8.69,
+     "px_inner": 3.75
+    },
+    {
+     "key": "button[home]",
+     "role": "button",
+     "name": "Wróć do Dzisiaj",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      44.828125,
+      623.78125,
+      300.34375,
+      54.59375
+     ],
+     "width": 3,
+     "px_outer": 8.98,
+     "px_inner": 4.37
+    }
+   ],
+   "tab_trap": false,
+   "hscroll_at_200": null,
+   "ring_issues": [],
+   "ring_not_common": [
+    "select#ride-kind"
+   ],
+   "ring_low_px": [
+    "select#ride-kind"
+   ]
+  },
+  {
+   "scene": "ride-prep-day",
+   "kind": "scena",
+   "config": "w320-t200",
+   "axe": [],
+   "controls": [
+    {
+     "key": "select#ride-kind",
+     "role": "combobox",
+     "name": "Rodzaj jazdy",
+     "w": 246.4,
+     "h": 71.8,
+     "tw": 246.4,
+     "th": 71.8,
+     "disabled": false
+    },
+    {
+     "key": "button[start]",
+     "role": "button",
+     "name": "Rozpocznij zapis",
+     "w": 246.4,
+     "h": 112.3,
+     "tw": 246.4,
+     "th": 112.3,
+     "disabled": false
+    },
+    {
+     "key": "button[home]",
+     "role": "button",
+     "name": "Wróć do Dzisiaj",
+     "w": 246.4,
+     "h": 112.3,
+     "tw": 246.4,
+     "th": 112.3,
+     "disabled": false
+    }
+   ],
+   "no_name": [],
+   "small_44": [],
+   "small_48": 0,
+   "not_in_tab": [],
+   "tab_order": [
+    {
+     "key": "select#ride-kind",
+     "role": "combobox",
+     "name": "Rodzaj jazdy",
+     "fv": true,
+     "ring": true,
+     "outline": "auto 1px",
+     "offset": 0,
+     "color": "rgb(16, 16, 16)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      36.78125,
+      558.59375,
+      246.4375,
+      71.78125
+     ],
+     "width": 1,
+     "px_outer": 1.0,
+     "px_inner": 1.02
+    },
+    {
+     "key": "button[start]",
+     "role": "button",
+     "name": "Rozpocznij zapis",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      36.78125,
+      537.0625,
+      246.4375,
+      112.3125
+     ],
+     "width": 3,
+     "px_outer": 8.45,
+     "px_inner": 3.72
+    },
+    {
+     "key": "button[home]",
+     "role": "button",
+     "name": "Wróć do Dzisiaj",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      36.78125,
+      677.375,
+      246.4375,
+      112.3125
+     ],
+     "width": 3,
+     "px_outer": 9.19,
+     "px_inner": 4.37
+    }
+   ],
+   "tab_trap": false,
+   "hscroll_at_200": false,
+   "ring_issues": [],
+   "ring_not_common": [
+    "select#ride-kind"
+   ],
+   "ring_low_px": [
+    "select#ride-kind"
+   ]
+  },
+  {
+   "scene": "ride-night",
+   "kind": "scena",
+   "config": "w390-t100",
+   "axe": [
+    {
+     "id": "definition-list",
+     "impact": "serious",
+     "nodes": 1,
+     "target": [
+      "dl"
+     ]
+    }
+   ],
+   "controls": [
+    {
+     "key": "button[pause]",
+     "role": "button",
+     "name": "Pauza",
+     "w": 173,
+     "h": 54,
+     "tw": 173,
+     "th": 54,
+     "disabled": false
+    },
+    {
+     "key": "button[end]",
+     "role": "button",
+     "name": "Zakończ",
+     "w": 173.1,
+     "h": 54,
+     "tw": 173.1,
+     "th": 54,
+     "disabled": false
+    }
+   ],
+   "no_name": [],
+   "small_44": [],
+   "small_48": 0,
+   "not_in_tab": [],
+   "tab_order": [
+    {
+     "key": "button[pause]",
+     "role": "button",
+     "name": "Pauza",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(142, 197, 236)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      17.546875,
+      736.234375,
+      173.046875,
+      54
+     ],
+     "width": 3,
+     "px_outer": 9.1,
+     "px_inner": 8.9
+    },
+    {
+     "key": "button[end]",
+     "role": "button",
+     "name": "Zakończ",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(142, 197, 236)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      199.390625,
+      736.234375,
+      173.0625,
+      54
+     ],
+     "width": 3,
+     "px_outer": 9.4,
+     "px_inner": 8.9
+    }
+   ],
+   "tab_trap": false,
+   "hscroll_at_200": null,
+   "ring_issues": [],
+   "ring_not_common": [],
+   "ring_low_px": []
+  },
+  {
+   "scene": "ride-night",
+   "kind": "scena",
+   "config": "w320-t200",
+   "axe": [
+    {
+     "id": "definition-list",
+     "impact": "serious",
+     "nodes": 1,
+     "target": [
+      "dl"
+     ]
+    }
+   ],
+   "controls": [
+    {
+     "key": "button[pause]",
+     "role": "button",
+     "name": "Pauza",
+     "w": 291.2,
+     "h": 83.6,
+     "tw": 291.2,
+     "th": 83.6,
+     "disabled": false
+    },
+    {
+     "key": "button[end]",
+     "role": "button",
+     "name": "Zakończ",
+     "w": 291.2,
+     "h": 83.6,
+     "tw": 291.2,
+     "th": 83.6,
+     "disabled": false
+    }
+   ],
+   "no_name": [],
+   "small_44": [],
+   "small_48": 0,
+   "not_in_tab": [],
+   "tab_order": [
+    {
+     "key": "button[pause]",
+     "role": "button",
+     "name": "Pauza",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(142, 197, 236)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      14.390625,
+      608.84375,
+      291.21875,
+      83.59375
+     ],
+     "width": 3,
+     "px_outer": 9.45,
+     "px_inner": 8.9
+    },
+    {
+     "key": "button[end]",
+     "role": "button",
+     "name": "Zakończ",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(142, 197, 236)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      14.390625,
+      710.03125,
+      291.21875,
+      83.59375
+     ],
+     "width": 3,
+     "px_outer": 9.55,
+     "px_inner": 8.9
+    }
+   ],
+   "tab_trap": false,
+   "hscroll_at_200": false,
+   "ring_issues": [],
+   "ring_not_common": [],
+   "ring_low_px": []
+  },
+  {
+   "scene": "ride-start-unknown",
+   "kind": "scena",
+   "config": "w390-t100",
+   "axe": [],
+   "controls": [
+    {
+     "key": "button[check-start]",
+     "role": "button",
+     "name": "Sprawdź stan",
+     "w": 300.3,
+     "h": 54.6,
+     "tw": 300.3,
+     "th": 54.6,
+     "disabled": false
+    },
+    {
+     "key": "button[home]",
+     "role": "button",
+     "name": "Wróć do Dzisiaj",
+     "w": 300.3,
+     "h": 54.6,
+     "tw": 300.3,
+     "th": 54.6,
+     "disabled": false
+    }
+   ],
+   "no_name": [],
+   "small_44": [],
+   "small_48": 0,
+   "not_in_tab": [],
+   "tab_order": [
+    {
+     "key": "button[check-start]",
+     "role": "button",
+     "name": "Sprawdź stan",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      44.828125,
+      501.59375,
+      300.34375,
+      54.59375
+     ],
+     "width": 3,
+     "px_outer": 8.82,
+     "px_inner": 3.75
+    },
+    {
+     "key": "button[home]",
+     "role": "button",
+     "name": "Wróć do Dzisiaj",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      44.828125,
+      576.1875,
+      300.34375,
+      54.59375
+     ],
+     "width": 3,
+     "px_outer": 9.62,
+     "px_inner": 4.38
+    }
+   ],
+   "tab_trap": false,
+   "hscroll_at_200": null,
+   "ring_issues": [],
+   "ring_not_common": [],
+   "ring_low_px": []
+  },
+  {
+   "scene": "ride-start-unknown",
+   "kind": "scena",
+   "config": "w320-t200",
+   "axe": [],
+   "controls": [
+    {
+     "key": "button[check-start]",
+     "role": "button",
+     "name": "Sprawdź stan",
+     "w": 246.4,
+     "h": 112.3,
+     "tw": 246.4,
+     "th": 112.3,
+     "disabled": false
+    },
+    {
+     "key": "button[home]",
+     "role": "button",
+     "name": "Wróć do Dzisiaj",
+     "w": 246.4,
+     "h": 112.3,
+     "tw": 246.4,
+     "th": 112.3,
+     "disabled": false
+    }
+   ],
+   "no_name": [],
+   "small_44": [],
+   "small_48": 0,
+   "not_in_tab": [],
+   "tab_order": [
+    {
+     "key": "button[check-start]",
+     "role": "button",
+     "name": "Sprawdź stan",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      36.78125,
+      536.90625,
+      246.4375,
+      112.3125
+     ],
+     "width": 3,
+     "px_outer": 8.46,
+     "px_inner": 3.72
+    },
+    {
+     "key": "button[home]",
+     "role": "button",
+     "name": "Wróć do Dzisiaj",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      36.78125,
+      677.21875,
+      246.4375,
+      112.3125
+     ],
+     "width": 3,
+     "px_outer": 9.21,
+     "px_inner": 4.37
+    }
+   ],
+   "tab_trap": false,
+   "hscroll_at_200": false,
+   "ring_issues": [],
+   "ring_not_common": [],
+   "ring_low_px": []
+  },
+  {
+   "scene": "page:e5-10",
+   "kind": "strona",
+   "config": "w390-t100",
+   "axe": [],
+   "controls": [
+    {
+     "key": "button",
+     "role": "button",
+     "name": "Poznaj 4VELO",
+     "w": 351,
+     "h": 58.5,
+     "tw": 351,
+     "th": 58.5,
+     "disabled": false
+    },
+    {
+     "key": "button",
+     "role": "button",
+     "name": "Pomiń wprowadzenie",
+     "w": 351,
+     "h": 48,
+     "tw": 351,
+     "th": 48,
+     "disabled": false
+    },
+    {
+     "key": "button",
+     "role": "button",
+     "name": "Pomoc i prawa osoby",
+     "w": 351,
+     "h": 48,
+     "tw": 351,
+     "th": 48,
+     "disabled": false
+    },
+    {
+     "key": "select#scenario",
+     "role": "combobox",
+     "name": "Scenariusz Pierwsze otwarcie Konto już zweryfikowane Przerwany przewodnik Przerwana operacja Zmiana zasad po przerwie",
+     "w": 330,
+     "h": 48,
+     "tw": 330,
+     "th": 60.7,
+     "disabled": false
+    },
+    {
+     "key": "button#pauseDemo",
+     "role": "button",
+     "name": "Przerwij próbę",
+     "w": 162,
+     "h": 48,
+     "tw": 162,
+     "th": 48,
+     "disabled": false
+    },
+    {
+     "key": "button#restart",
+     "role": "button",
+     "name": "Od początku",
+     "w": 162,
+     "h": 48,
+     "tw": 162,
+     "th": 48,
+     "disabled": false
+    },
+    {
+     "key": "select#size",
+     "role": "combobox",
+     "name": "Rozmiar320 × 640360 × 740390 × 844430 × 932454 × 964",
+     "w": 330,
+     "h": 48,
+     "tw": 330,
+     "th": 60.7,
+     "disabled": false
+    },
+    {
+     "key": "summary",
+     "role": "button",
+     "name": "Obsługa jedną ręką",
+     "w": 330,
+     "h": 47.2,
+     "tw": 330,
+     "th": 47.2,
+     "disabled": false
+    }
+   ],
+   "no_name": [],
+   "small_44": [],
+   "small_48": 1,
+   "not_in_tab": [],
+   "tab_order": [
+    {
+     "key": "button",
+     "role": "button",
+     "name": "Poznaj 4VELO",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      19.5,
+      661.234375,
+      351,
+      58.5
+     ],
+     "width": 3,
+     "px_outer": 8.08,
+     "px_inner": 3.67
+    },
+    {
+     "key": "button",
+     "role": "button",
+     "name": "Pomiń wprowadzenie",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      19.5,
+      731.125,
+      351,
+      48
+     ],
+     "width": 3,
+     "px_outer": 6.71,
+     "px_inner": 9.78
+    },
+    {
+     "key": "button",
+     "role": "button",
+     "name": "Pomoc i prawa osoby",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      19.5,
+      779.125,
+      351,
+      48
+     ],
+     "width": 3,
+     "px_outer": 9.71,
+     "px_inner": 9.71
+    },
+    {
+     "key": "select#scenario",
+     "role": "combobox",
+     "name": "Scenariusz Pierwsze otwarcie Konto już zweryfikowane Przerwany przewodnik Przerwana operacja Zmiana zasad po przerwie",
+     "fv": true,
+     "ring": true,
+     "outline": "auto 1px",
+     "offset": 0,
+     "color": "rgb(16, 16, 16)",
+     "backdrop": "rgb(255,252,246)",
+     "ratio": 18.58,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      30,
+      397.71875,
+      330,
+      48
+     ],
+     "width": 1,
+     "px_outer": 1.0,
+     "px_inner": 1.19
+    },
+    {
+     "key": "button#pauseDemo",
+     "role": "button",
+     "name": "Przerwij próbę",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": -3,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "rgb(255,252,246)",
+     "ratio": 10.96,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      30,
+      468.71875,
+      162,
+      48
+     ],
+     "width": 3,
+     "px_outer": 10.96,
+     "px_inner": 10.81
+    },
+    {
+     "key": "button#restart",
+     "role": "button",
+     "name": "Od początku",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": -3,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "rgb(255,252,246)",
+     "ratio": 10.96,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      198,
+      468.71875,
+      162,
+      48
+     ],
+     "width": 3,
+     "px_outer": 10.96,
+     "px_inner": 10.81
+    },
+    {
+     "key": "select#size",
+     "role": "combobox",
+     "name": "Rozmiar320 × 640360 × 740390 × 844430 × 932454 × 964",
+     "fv": true,
+     "ring": true,
+     "outline": "auto 1px",
+     "offset": 0,
+     "color": "rgb(16, 16, 16)",
+     "backdrop": "rgb(255,252,246)",
+     "ratio": 18.58,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      30,
+      558.90625,
+      330,
+      48
+     ],
+     "width": 1,
+     "px_outer": 1.0,
+     "px_inner": 1.19
+    },
+    {
+     "key": "summary",
+     "role": "button",
+     "name": "Obsługa jedną ręką",
+     "fv": true,
+     "ring": true,
+     "outline": "auto 1px",
+     "offset": 0,
+     "color": "rgb(16, 16, 16)",
+     "backdrop": "rgb(255,252,246)",
+     "ratio": 18.58,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      30,
+      725.59375,
+      330,
+      47.1875
+     ],
+     "width": 1,
+     "px_outer": 1.02,
+     "px_inner": 1.02
+    }
+   ],
+   "tab_trap": false,
+   "hscroll_at_200": null,
+   "ring_issues": [],
+   "ring_not_common": [
+    "select#scenario",
+    "button#pauseDemo",
+    "button#restart",
+    "select#size",
+    "summary"
+   ],
+   "ring_low_px": [
+    "select#scenario",
+    "select#size",
+    "summary"
+   ]
+  },
+  {
+   "scene": "page:r1",
+   "kind": "strona",
+   "config": "w390-t100",
+   "axe": [],
+   "controls": [
+    {
+     "key": "button[B]",
+     "role": "button",
+     "name": "Utwórz konto",
+     "w": 351,
+     "h": 54.6,
+     "tw": 351,
+     "th": 54.6,
+     "disabled": false
+    },
+    {
+     "key": "button[C]",
+     "role": "button",
+     "name": "Mam już konto",
+     "w": 351,
+     "h": 54.6,
+     "tw": 351,
+     "th": 54.6,
+     "disabled": false
+    },
+    {
+     "key": "button[tour]",
+     "role": "button",
+     "name": "Poznaj 4VELO",
+     "w": 351,
+     "h": 48,
+     "tw": 351,
+     "th": 48,
+     "disabled": false
+    },
+    {
+     "key": "button[help]",
+     "role": "button",
+     "name": "Pomoc",
+     "w": 175.5,
+     "h": 48,
+     "tw": 175.5,
+     "th": 48,
+     "disabled": false
+    },
+    {
+     "key": "button[rights]",
+     "role": "button",
+     "name": "Prawa osoby",
+     "w": 175.5,
+     "h": 48,
+     "tw": 175.5,
+     "th": 48,
+     "disabled": false
+    }
+   ],
+   "no_name": [],
+   "small_44": [],
+   "small_48": 0,
+   "not_in_tab": [],
+   "tab_order": [
+    {
+     "key": "button[B]",
+     "role": "button",
+     "name": "Utwórz konto",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      19.5,
+      599.8125,
+      351,
+      54.59375
+     ],
+     "width": 3,
+     "px_outer": 8.6,
+     "px_inner": 3.72
+    },
+    {
+     "key": "button[C]",
+     "role": "button",
+     "name": "Mam już konto",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      19.5,
+      666.40625,
+      351,
+      54.59375
+     ],
+     "width": 3,
+     "px_outer": 7.82,
+     "px_inner": 4.09
+    },
+    {
+     "key": "button[tour]",
+     "role": "button",
+     "name": "Poznaj 4VELO",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      19.5,
+      733,
+      351,
+      48
+     ],
+     "width": 3,
+     "px_outer": 8.92,
+     "px_inner": 9.78
+    },
+    {
+     "key": "button[help]",
+     "role": "button",
+     "name": "Pomoc",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      19.5,
+      786,
+      175.5,
+      48
+     ],
+     "width": 3,
+     "px_outer": 9.62,
+     "px_inner": 6.49
+    },
+    {
+     "key": "button[rights]",
+     "role": "button",
+     "name": "Prawa osoby",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      195,
+      786,
+      175.5,
+      48
+     ],
+     "width": 3,
+     "px_outer": 9.62,
+     "px_inner": 6.49
+    }
+   ],
+   "tab_trap": false,
+   "hscroll_at_200": null,
+   "ring_issues": [],
+   "ring_not_common": [],
+   "ring_low_px": []
+  },
+  {
+   "scene": "page:r1-b",
+   "kind": "strona",
+   "config": "w390-t100",
+   "axe": [],
+   "controls": [
+    {
+     "key": "button[B]",
+     "role": "button",
+     "name": "Utwórz konto",
+     "w": 351,
+     "h": 54.6,
+     "tw": 351,
+     "th": 54.6,
+     "disabled": false
+    },
+    {
+     "key": "button[C]",
+     "role": "button",
+     "name": "Mam już konto",
+     "w": 351,
+     "h": 54.6,
+     "tw": 351,
+     "th": 54.6,
+     "disabled": false
+    },
+    {
+     "key": "button[tour]",
+     "role": "button",
+     "name": "Poznaj 4VELO",
+     "w": 351,
+     "h": 48,
+     "tw": 351,
+     "th": 48,
+     "disabled": false
+    },
+    {
+     "key": "button[help]",
+     "role": "button",
+     "name": "Pomoc",
+     "w": 175.5,
+     "h": 48,
+     "tw": 175.5,
+     "th": 48,
+     "disabled": false
+    },
+    {
+     "key": "button[rights]",
+     "role": "button",
+     "name": "Prawa osoby",
+     "w": 175.5,
+     "h": 48,
+     "tw": 175.5,
+     "th": 48,
+     "disabled": false
+    }
+   ],
+   "no_name": [],
+   "small_44": [],
+   "small_48": 0,
+   "not_in_tab": [],
+   "tab_order": [
+    {
+     "key": "button[B]",
+     "role": "button",
+     "name": "Utwórz konto",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      19.5,
+      599.8125,
+      351,
+      54.59375
+     ],
+     "width": 3,
+     "px_outer": 8.6,
+     "px_inner": 3.72
+    },
+    {
+     "key": "button[C]",
+     "role": "button",
+     "name": "Mam już konto",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      19.5,
+      666.40625,
+      351,
+      54.59375
+     ],
+     "width": 3,
+     "px_outer": 7.82,
+     "px_inner": 4.09
+    },
+    {
+     "key": "button[tour]",
+     "role": "button",
+     "name": "Poznaj 4VELO",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      19.5,
+      733,
+      351,
+      48
+     ],
+     "width": 3,
+     "px_outer": 8.92,
+     "px_inner": 9.78
+    },
+    {
+     "key": "button[help]",
+     "role": "button",
+     "name": "Pomoc",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      19.5,
+      786,
+      175.5,
+      48
+     ],
+     "width": 3,
+     "px_outer": 9.62,
+     "px_inner": 6.49
+    },
+    {
+     "key": "button[rights]",
+     "role": "button",
+     "name": "Prawa osoby",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      195,
+      786,
+      175.5,
+      48
+     ],
+     "width": 3,
+     "px_outer": 9.62,
+     "px_inner": 6.49
+    }
+   ],
+   "tab_trap": false,
+   "hscroll_at_200": null,
+   "ring_issues": [],
+   "ring_not_common": [],
+   "ring_low_px": []
+  },
+  {
+   "scene": "page:r1-c",
+   "kind": "strona",
+   "config": "w390-t100",
+   "axe": [],
+   "controls": [
+    {
+     "key": "button[B]",
+     "role": "button",
+     "name": "Utwórz konto",
+     "w": 351,
+     "h": 54.6,
+     "tw": 351,
+     "th": 54.6,
+     "disabled": false
+    },
+    {
+     "key": "button[C]",
+     "role": "button",
+     "name": "Mam już konto",
+     "w": 351,
+     "h": 54.6,
+     "tw": 351,
+     "th": 54.6,
+     "disabled": false
+    },
+    {
+     "key": "button[tour]",
+     "role": "button",
+     "name": "Poznaj 4VELO",
+     "w": 351,
+     "h": 48,
+     "tw": 351,
+     "th": 48,
+     "disabled": false
+    },
+    {
+     "key": "button[help]",
+     "role": "button",
+     "name": "Pomoc",
+     "w": 175.5,
+     "h": 48,
+     "tw": 175.5,
+     "th": 48,
+     "disabled": false
+    },
+    {
+     "key": "button[rights]",
+     "role": "button",
+     "name": "Prawa osoby",
+     "w": 175.5,
+     "h": 48,
+     "tw": 175.5,
+     "th": 48,
+     "disabled": false
+    }
+   ],
+   "no_name": [],
+   "small_44": [],
+   "small_48": 0,
+   "not_in_tab": [],
+   "tab_order": [
+    {
+     "key": "button[B]",
+     "role": "button",
+     "name": "Utwórz konto",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      19.5,
+      599.8125,
+      351,
+      54.59375
+     ],
+     "width": 3,
+     "px_outer": 8.6,
+     "px_inner": 3.72
+    },
+    {
+     "key": "button[C]",
+     "role": "button",
+     "name": "Mam już konto",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      19.5,
+      666.40625,
+      351,
+      54.59375
+     ],
+     "width": 3,
+     "px_outer": 7.82,
+     "px_inner": 4.09
+    },
+    {
+     "key": "button[tour]",
+     "role": "button",
+     "name": "Poznaj 4VELO",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      19.5,
+      733,
+      351,
+      48
+     ],
+     "width": 3,
+     "px_outer": 8.92,
+     "px_inner": 9.78
+    },
+    {
+     "key": "button[help]",
+     "role": "button",
+     "name": "Pomoc",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      19.5,
+      786,
+      175.5,
+      48
+     ],
+     "width": 3,
+     "px_outer": 9.62,
+     "px_inner": 6.49
+    },
+    {
+     "key": "button[rights]",
+     "role": "button",
+     "name": "Prawa osoby",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      195,
+      786,
+      175.5,
+      48
+     ],
+     "width": 3,
+     "px_outer": 9.62,
+     "px_inner": 6.49
+    }
+   ],
+   "tab_trap": false,
+   "hscroll_at_200": null,
+   "ring_issues": [],
+   "ring_not_common": [],
+   "ring_low_px": []
+  },
+  {
+   "scene": "page:r1-d",
+   "kind": "strona",
+   "config": "w390-t100",
+   "axe": [],
+   "controls": [
+    {
+     "key": "button[B]",
+     "role": "button",
+     "name": "Utwórz konto",
+     "w": 351,
+     "h": 54.6,
+     "tw": 351,
+     "th": 54.6,
+     "disabled": false
+    },
+    {
+     "key": "button[C]",
+     "role": "button",
+     "name": "Mam już konto",
+     "w": 351,
+     "h": 54.6,
+     "tw": 351,
+     "th": 54.6,
+     "disabled": false
+    },
+    {
+     "key": "button[tour]",
+     "role": "button",
+     "name": "Poznaj 4VELO",
+     "w": 351,
+     "h": 48,
+     "tw": 351,
+     "th": 48,
+     "disabled": false
+    },
+    {
+     "key": "button[help]",
+     "role": "button",
+     "name": "Pomoc",
+     "w": 175.5,
+     "h": 48,
+     "tw": 175.5,
+     "th": 48,
+     "disabled": false
+    },
+    {
+     "key": "button[rights]",
+     "role": "button",
+     "name": "Prawa osoby",
+     "w": 175.5,
+     "h": 48,
+     "tw": 175.5,
+     "th": 48,
+     "disabled": false
+    }
+   ],
+   "no_name": [],
+   "small_44": [],
+   "small_48": 0,
+   "not_in_tab": [],
+   "tab_order": [
+    {
+     "key": "button[B]",
+     "role": "button",
+     "name": "Utwórz konto",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      19.5,
+      599.8125,
+      351,
+      54.59375
+     ],
+     "width": 3,
+     "px_outer": 8.6,
+     "px_inner": 3.72
+    },
+    {
+     "key": "button[C]",
+     "role": "button",
+     "name": "Mam już konto",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      19.5,
+      666.40625,
+      351,
+      54.59375
+     ],
+     "width": 3,
+     "px_outer": 7.82,
+     "px_inner": 4.09
+    },
+    {
+     "key": "button[tour]",
+     "role": "button",
+     "name": "Poznaj 4VELO",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      19.5,
+      733,
+      351,
+      48
+     ],
+     "width": 3,
+     "px_outer": 8.92,
+     "px_inner": 9.78
+    },
+    {
+     "key": "button[help]",
+     "role": "button",
+     "name": "Pomoc",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      19.5,
+      786,
+      175.5,
+      48
+     ],
+     "width": 3,
+     "px_outer": 9.62,
+     "px_inner": 6.49
+    },
+    {
+     "key": "button[rights]",
+     "role": "button",
+     "name": "Prawa osoby",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      195,
+      786,
+      175.5,
+      48
+     ],
+     "width": 3,
+     "px_outer": 9.62,
+     "px_inner": 6.49
+    }
+   ],
+   "tab_trap": false,
+   "hscroll_at_200": null,
+   "ring_issues": [],
+   "ring_not_common": [],
+   "ring_low_px": []
+  },
+  {
+   "scene": "page:r1-e",
+   "kind": "strona",
+   "config": "w390-t100",
+   "axe": [],
+   "controls": [
+    {
+     "key": "button[B]",
+     "role": "button",
+     "name": "Utwórz konto",
+     "w": 351,
+     "h": 54.6,
+     "tw": 351,
+     "th": 54.6,
+     "disabled": false
+    },
+    {
+     "key": "button[C]",
+     "role": "button",
+     "name": "Mam już konto",
+     "w": 351,
+     "h": 54.6,
+     "tw": 351,
+     "th": 54.6,
+     "disabled": false
+    },
+    {
+     "key": "button[tour]",
+     "role": "button",
+     "name": "Poznaj 4VELO",
+     "w": 351,
+     "h": 48,
+     "tw": 351,
+     "th": 48,
+     "disabled": false
+    },
+    {
+     "key": "button[help]",
+     "role": "button",
+     "name": "Pomoc",
+     "w": 175.5,
+     "h": 48,
+     "tw": 175.5,
+     "th": 48,
+     "disabled": false
+    },
+    {
+     "key": "button[rights]",
+     "role": "button",
+     "name": "Prawa osoby",
+     "w": 175.5,
+     "h": 48,
+     "tw": 175.5,
+     "th": 48,
+     "disabled": false
+    }
+   ],
+   "no_name": [],
+   "small_44": [],
+   "small_48": 0,
+   "not_in_tab": [],
+   "tab_order": [
+    {
+     "key": "button[B]",
+     "role": "button",
+     "name": "Utwórz konto",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      19.5,
+      599.8125,
+      351,
+      54.59375
+     ],
+     "width": 3,
+     "px_outer": 8.6,
+     "px_inner": 3.72
+    },
+    {
+     "key": "button[C]",
+     "role": "button",
+     "name": "Mam już konto",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      19.5,
+      666.40625,
+      351,
+      54.59375
+     ],
+     "width": 3,
+     "px_outer": 7.82,
+     "px_inner": 4.09
+    },
+    {
+     "key": "button[tour]",
+     "role": "button",
+     "name": "Poznaj 4VELO",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      19.5,
+      733,
+      351,
+      48
+     ],
+     "width": 3,
+     "px_outer": 8.92,
+     "px_inner": 9.78
+    },
+    {
+     "key": "button[help]",
+     "role": "button",
+     "name": "Pomoc",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      19.5,
+      786,
+      175.5,
+      48
+     ],
+     "width": 3,
+     "px_outer": 9.62,
+     "px_inner": 6.49
+    },
+    {
+     "key": "button[rights]",
+     "role": "button",
+     "name": "Prawa osoby",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      195,
+      786,
+      175.5,
+      48
+     ],
+     "width": 3,
+     "px_outer": 9.62,
+     "px_inner": 6.49
+    }
+   ],
+   "tab_trap": false,
+   "hscroll_at_200": null,
+   "ring_issues": [],
+   "ring_not_common": [],
+   "ring_low_px": []
+  },
+  {
+   "scene": "page:r1-f",
+   "kind": "strona",
+   "config": "w390-t100",
+   "axe": [],
+   "controls": [
+    {
+     "key": "button[B]",
+     "role": "button",
+     "name": "Utwórz konto",
+     "w": 351,
+     "h": 54.6,
+     "tw": 351,
+     "th": 54.6,
+     "disabled": false
+    },
+    {
+     "key": "button[C]",
+     "role": "button",
+     "name": "Mam już konto",
+     "w": 351,
+     "h": 54.6,
+     "tw": 351,
+     "th": 54.6,
+     "disabled": false
+    },
+    {
+     "key": "button[tour]",
+     "role": "button",
+     "name": "Poznaj 4VELO",
+     "w": 351,
+     "h": 48,
+     "tw": 351,
+     "th": 48,
+     "disabled": false
+    },
+    {
+     "key": "button[help]",
+     "role": "button",
+     "name": "Pomoc",
+     "w": 175.5,
+     "h": 48,
+     "tw": 175.5,
+     "th": 48,
+     "disabled": false
+    },
+    {
+     "key": "button[rights]",
+     "role": "button",
+     "name": "Prawa osoby",
+     "w": 175.5,
+     "h": 48,
+     "tw": 175.5,
+     "th": 48,
+     "disabled": false
+    }
+   ],
+   "no_name": [],
+   "small_44": [],
+   "small_48": 0,
+   "not_in_tab": [],
+   "tab_order": [
+    {
+     "key": "button[B]",
+     "role": "button",
+     "name": "Utwórz konto",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      19.5,
+      599.8125,
+      351,
+      54.59375
+     ],
+     "width": 3,
+     "px_outer": 8.6,
+     "px_inner": 3.72
+    },
+    {
+     "key": "button[C]",
+     "role": "button",
+     "name": "Mam już konto",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      19.5,
+      666.40625,
+      351,
+      54.59375
+     ],
+     "width": 3,
+     "px_outer": 7.82,
+     "px_inner": 4.09
+    },
+    {
+     "key": "button[tour]",
+     "role": "button",
+     "name": "Poznaj 4VELO",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      19.5,
+      733,
+      351,
+      48
+     ],
+     "width": 3,
+     "px_outer": 8.92,
+     "px_inner": 9.78
+    },
+    {
+     "key": "button[help]",
+     "role": "button",
+     "name": "Pomoc",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      19.5,
+      786,
+      175.5,
+      48
+     ],
+     "width": 3,
+     "px_outer": 9.62,
+     "px_inner": 6.49
+    },
+    {
+     "key": "button[rights]",
+     "role": "button",
+     "name": "Prawa osoby",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      195,
+      786,
+      175.5,
+      48
+     ],
+     "width": 3,
+     "px_outer": 9.62,
+     "px_inner": 6.49
+    }
+   ],
+   "tab_trap": false,
+   "hscroll_at_200": null,
+   "ring_issues": [],
+   "ring_not_common": [],
+   "ring_low_px": []
+  },
+  {
+   "scene": "page:ride-flow",
+   "kind": "strona",
+   "config": "w390-t100",
+   "axe": [],
+   "controls": [
+    {
+     "key": "button[B]",
+     "role": "button",
+     "name": "Utwórz konto",
+     "w": 351,
+     "h": 54.6,
+     "tw": 351,
+     "th": 54.6,
+     "disabled": false
+    },
+    {
+     "key": "button[C]",
+     "role": "button",
+     "name": "Mam już konto",
+     "w": 351,
+     "h": 54.6,
+     "tw": 351,
+     "th": 54.6,
+     "disabled": false
+    },
+    {
+     "key": "button[tour]",
+     "role": "button",
+     "name": "Poznaj 4VELO",
+     "w": 351,
+     "h": 48,
+     "tw": 351,
+     "th": 48,
+     "disabled": false
+    },
+    {
+     "key": "button[help]",
+     "role": "button",
+     "name": "Pomoc",
+     "w": 175.5,
+     "h": 48,
+     "tw": 175.5,
+     "th": 48,
+     "disabled": false
+    },
+    {
+     "key": "button[rights]",
+     "role": "button",
+     "name": "Prawa osoby",
+     "w": 175.5,
+     "h": 48,
+     "tw": 175.5,
+     "th": 48,
+     "disabled": false
+    }
+   ],
+   "no_name": [],
+   "small_44": [],
+   "small_48": 0,
+   "not_in_tab": [],
+   "tab_order": [
+    {
+     "key": "button[B]",
+     "role": "button",
+     "name": "Utwórz konto",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      19.5,
+      599.8125,
+      351,
+      54.59375
+     ],
+     "width": 3,
+     "px_outer": 8.6,
+     "px_inner": 3.72
+    },
+    {
+     "key": "button[C]",
+     "role": "button",
+     "name": "Mam już konto",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      19.5,
+      666.40625,
+      351,
+      54.59375
+     ],
+     "width": 3,
+     "px_outer": 7.82,
+     "px_inner": 4.09
+    },
+    {
+     "key": "button[tour]",
+     "role": "button",
+     "name": "Poznaj 4VELO",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      19.5,
+      733,
+      351,
+      48
+     ],
+     "width": 3,
+     "px_outer": 8.92,
+     "px_inner": 9.78
+    },
+    {
+     "key": "button[help]",
+     "role": "button",
+     "name": "Pomoc",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      19.5,
+      786,
+      175.5,
+      48
+     ],
+     "width": 3,
+     "px_outer": 9.62,
+     "px_inner": 6.49
+    },
+    {
+     "key": "button[rights]",
+     "role": "button",
+     "name": "Prawa osoby",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      195,
+      786,
+      175.5,
+      48
+     ],
+     "width": 3,
+     "px_outer": 9.62,
+     "px_inner": 6.49
+    }
+   ],
+   "tab_trap": false,
+   "hscroll_at_200": null,
+   "ring_issues": [],
+   "ring_not_common": [],
+   "ring_low_px": []
+  },
+  {
+   "scene": "page:activity-flow",
+   "kind": "strona",
+   "config": "w390-t100",
+   "axe": [],
+   "controls": [
+    {
+     "key": "button[B]",
+     "role": "button",
+     "name": "Utwórz konto",
+     "w": 351,
+     "h": 54.6,
+     "tw": 351,
+     "th": 54.6,
+     "disabled": false
+    },
+    {
+     "key": "button[C]",
+     "role": "button",
+     "name": "Mam już konto",
+     "w": 351,
+     "h": 54.6,
+     "tw": 351,
+     "th": 54.6,
+     "disabled": false
+    },
+    {
+     "key": "button[tour]",
+     "role": "button",
+     "name": "Poznaj 4VELO",
+     "w": 351,
+     "h": 48,
+     "tw": 351,
+     "th": 48,
+     "disabled": false
+    },
+    {
+     "key": "button[help]",
+     "role": "button",
+     "name": "Pomoc",
+     "w": 175.5,
+     "h": 48,
+     "tw": 175.5,
+     "th": 48,
+     "disabled": false
+    },
+    {
+     "key": "button[rights]",
+     "role": "button",
+     "name": "Prawa osoby",
+     "w": 175.5,
+     "h": 48,
+     "tw": 175.5,
+     "th": 48,
+     "disabled": false
+    }
+   ],
+   "no_name": [],
+   "small_44": [],
+   "small_48": 0,
+   "not_in_tab": [],
+   "tab_order": [
+    {
+     "key": "button[B]",
+     "role": "button",
+     "name": "Utwórz konto",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      19.5,
+      599.8125,
+      351,
+      54.59375
+     ],
+     "width": 3,
+     "px_outer": 8.6,
+     "px_inner": 3.72
+    },
+    {
+     "key": "button[C]",
+     "role": "button",
+     "name": "Mam już konto",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      19.5,
+      666.40625,
+      351,
+      54.59375
+     ],
+     "width": 3,
+     "px_outer": 7.82,
+     "px_inner": 4.09
+    },
+    {
+     "key": "button[tour]",
+     "role": "button",
+     "name": "Poznaj 4VELO",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      19.5,
+      733,
+      351,
+      48
+     ],
+     "width": 3,
+     "px_outer": 8.92,
+     "px_inner": 9.78
+    },
+    {
+     "key": "button[help]",
+     "role": "button",
+     "name": "Pomoc",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      19.5,
+      786,
+      175.5,
+      48
+     ],
+     "width": 3,
+     "px_outer": 9.62,
+     "px_inner": 6.49
+    },
+    {
+     "key": "button[rights]",
+     "role": "button",
+     "name": "Prawa osoby",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "gradient",
+     "ratio": null,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      195,
+      786,
+      175.5,
+      48
+     ],
+     "width": 3,
+     "px_outer": 9.62,
+     "px_inner": 6.49
+    }
+   ],
+   "tab_trap": false,
+   "hscroll_at_200": null,
+   "ring_issues": [],
+   "ring_not_common": [],
+   "ring_low_px": []
+  },
+  {
+   "scene": "page:e5-program-bridge",
+   "kind": "strona",
+   "config": "w390-t100",
+   "axe": [
+    {
+     "id": "region",
+     "impact": "moderate",
+     "nodes": 1,
+     "target": [
+      ".switcher"
+     ]
+    }
+   ],
+   "controls": [
+    {
+     "key": "button[ops]",
+     "role": "button",
+     "name": "Organizator",
+     "w": 176.6,
+     "h": 48,
+     "tw": 176.6,
+     "th": 48,
+     "disabled": false
+    },
+    {
+     "key": "button[compete]",
+     "role": "button",
+     "name": "Zawodnik · COMPETE",
+     "w": 176.6,
+     "h": 48,
+     "tw": 176.6,
+     "th": 48,
+     "disabled": false
+    },
+    {
+     "key": "button[organization]",
+     "role": "button",
+     "name": "Zawodnik · Organizacja",
+     "w": 176.6,
+     "h": 48,
+     "tw": 176.6,
+     "th": 48,
+     "disabled": false
+    },
+    {
+     "key": "button[review]",
+     "role": "button",
+     "name": "Sprawdź publikację",
+     "w": 175.9,
+     "h": 48,
+     "tw": 175.9,
+     "th": 48,
+     "disabled": false
+    }
+   ],
+   "no_name": [],
+   "small_44": [],
+   "small_48": 0,
+   "not_in_tab": [],
+   "tab_order": [
+    {
+     "key": "button[ops]",
+     "role": "button",
+     "name": "Organizator",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "rgb(233,223,210)",
+     "ratio": 8.53,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      197.390625,
+      137.625,
+      176.609375,
+      48
+     ],
+     "width": 3,
+     "px_outer": 8.53,
+     "px_inner": 8.53
+    },
+    {
+     "key": "button[compete]",
+     "role": "button",
+     "name": "Zawodnik · COMPETE",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "rgb(233,223,210)",
+     "ratio": 8.53,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      16,
+      190.421875,
+      176.59375,
+      48
+     ],
+     "width": 3,
+     "px_outer": 8.53,
+     "px_inner": 8.53
+    },
+    {
+     "key": "button[organization]",
+     "role": "button",
+     "name": "Zawodnik · Organizacja",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "rgb(233,223,210)",
+     "ratio": 8.53,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      197.390625,
+      190.421875,
+      176.609375,
+      48
+     ],
+     "width": 3,
+     "px_outer": 7.47,
+     "px_inner": 8.53
+    },
+    {
+     "key": "button[review]",
+     "role": "button",
+     "name": "Sprawdź publikację",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "rgb(255,252,246)",
+     "ratio": 10.96,
+     "inView": true,
+     "whole": false,
+     "rect": [
+      30.59375,
+      790.421875,
+      175.875,
+      48
+     ],
+     "width": 3
+    }
+   ],
+   "tab_trap": false,
+   "hscroll_at_200": null,
+   "ring_issues": [],
+   "ring_not_common": [],
+   "ring_low_px": []
+  },
+  {
+   "scene": "page:e5-operations",
+   "kind": "strona",
+   "config": "w390-t100",
+   "axe": [],
+   "controls": [
+    {
+     "key": "select#ops-scope",
+     "role": "combobox",
+     "name": "Organizacja",
+     "w": 358,
+     "h": 48,
+     "tw": 358,
+     "th": 48,
+     "disabled": false
+    },
+    {
+     "key": "button[draft]",
+     "role": "button",
+     "name": "Otwórz wersję roboczą",
+     "w": 201.3,
+     "h": 48,
+     "tw": 201.3,
+     "th": 48,
+     "disabled": false
+    }
+   ],
+   "no_name": [],
+   "small_44": [],
+   "small_48": 0,
+   "not_in_tab": [],
+   "tab_order": [
+    {
+     "key": "select#ops-scope",
+     "role": "combobox",
+     "name": "Organizacja",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "rgb(249,242,231)",
+     "ratio": 10.09,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      16,
+      182.828125,
+      358,
+      48
+     ],
+     "width": 3,
+     "px_outer": 10.09,
+     "px_inner": 10.09
+    },
+    {
+     "key": "button[draft]",
+     "role": "button",
+     "name": "Otwórz wersję roboczą",
+     "fv": true,
+     "ring": true,
+     "outline": "solid 3px",
+     "offset": 2,
+     "color": "rgb(7, 62, 97)",
+     "backdrop": "rgb(255,252,246)",
+     "ratio": 10.96,
+     "inView": true,
+     "whole": true,
+     "rect": [
+      30.59375,
+      653.421875,
+      201.265625,
+      48
+     ],
+     "width": 3,
+     "px_outer": 10.96,
+     "px_inner": 8.76
+    }
+   ],
+   "tab_trap": false,
+   "hscroll_at_200": null,
+   "ring_issues": [],
+   "ring_not_common": [],
+   "ring_low_px": []
+  }
+ ]
+}
