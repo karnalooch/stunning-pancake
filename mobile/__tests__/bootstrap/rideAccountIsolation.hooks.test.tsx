@@ -10,6 +10,9 @@ import { KILLED as _KILLED, resetWorld, world } from '../services/support/gpsWor
 
 void _KILLED;
 
+// Every launch() re-requires the app; on a cold transform cache the first one is slow.
+jest.setTimeout(30_000);
+
 jest.mock('../../src/services/gpsBackgroundProofLogging', () => ({
   isGpsBackgroundProofEnabled: () => false,
   logGpsBackgroundProof: () => undefined,
@@ -132,6 +135,8 @@ type Env = {
   svc: typeof import('../../src/services/rideSessionService');
   act: typeof import('react-test-renderer').act;
   unmount: () => void;
+  /** Banners and start errors the hook pushed to the screen. */
+  messages: string[];
 };
 
 const settle = async (env: Pick<Env, 'act'>, rounds = 40) => {
@@ -154,8 +159,13 @@ async function launch(): Promise<Env> {
   const svc = require('../../src/services/rideSessionService') as Env['svc'];
   /* eslint-enable @typescript-eslint/no-require-imports */
   const probe = {} as Probe;
+  const messages: string[] = [];
+  const options = {
+    onEdgeMessage: (m: { title: string } | null) => void (m && messages.push(m.title)),
+    onStartRideError: (m: string | null) => void (m && messages.push(m)),
+  };
   function Harness() {
-    const ride = useRideLifecycle();
+    const ride = useRideLifecycle(options);
     const auth = useAuthSession(ride.onUserSessionReady);
     probe.ride = ride;
     probe.auth = auth;
@@ -165,7 +175,7 @@ async function launch(): Promise<Env> {
   await TestRenderer.act(async () => {
     renderer = TestRenderer.create(React.createElement(Harness));
   });
-  const env: Env = { probe, gps, svc, act: TestRenderer.act, unmount: () => renderer.unmount() };
+  const env: Env = { probe, gps, svc, act: TestRenderer.act, unmount: () => renderer.unmount(), messages };
   await settle(env);
   return env;
 }
@@ -428,5 +438,515 @@ describe('ride screen does not wait for recovery (real hooks)', () => {
     expect(live(env)).toEqual(IDLE);
     stopBackground(env);
     env.unmount();
+  });
+});
+
+type Pt = { user_id: number | null; activity_id: number | null; seq: number };
+/** Every distinct point that is on the phone or already at the server. */
+function pointsOf(activity: number): Pt[] {
+  const w = world();
+  const out = new Map<number, Pt>();
+  const add = (p: Pt) => p.activity_id === activity && out.set(p.seq, p);
+  (JSON.parse(w.mem.get('gps_buffer') ?? '[]') as Pt[]).forEach(add);
+  (JSON.parse(w.mem.get('gps_outbox') ?? '[]') as { points: Pt[] }[]).forEach((e) => e.points.forEach(add));
+  for (const b of w.batches) {
+    if (b.activityId === activity) {
+      b.seqs.forEach((seq) => out.has(seq) || out.set(seq, { user_id: null, activity_id: activity, seq }));
+    }
+  }
+  return [...out.values()].sort((a, b) => a.seq - b.seq);
+}
+const seqsOf = (activity: number) => pointsOf(activity).map((p) => p.seq);
+const upTo = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
+
+function gate(): { wait: Promise<void>; open: () => void } {
+  let open!: () => void;
+  const wait = new Promise<void>((r) => {
+    open = r;
+  });
+  return { wait, open };
+}
+
+const expire = async (env: Env) => {
+  await env.act(async () => {
+    (globalThis as unknown as { __expired: () => void }).__expired();
+  });
+  await settle(env);
+};
+/** Press a button whose result arrives later. */
+async function press<T>(env: Env, action: () => Promise<T>): Promise<{ done: Promise<T> }> {
+  let done!: Promise<T>;
+  await env.act(async () => {
+    done = action();
+    for (let i = 0; i < 20; i += 1) await new Promise((r) => setImmediate(r));
+  });
+  return { done };
+}
+const start = async (env: Env) => {
+  await env.act(async () => {
+    expect(await env.probe.ride.handleStartRide('BIKE')).toBe(true);
+  });
+};
+const completionEffects = () =>
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  require('../../src/features/ride/controller/applyRideCompletionEffects')
+    .applyDurableRideCompletionEffects as jest.Mock;
+const T1 = 1_700_000_100_000;
+const T2 = 1_700_000_200_000;
+
+describe('review round 5: whoever awaited may only touch their own ride and screen (real hooks)', () => {
+  let env: Env;
+  beforeEach(async () => {
+    resetWorld();
+    (globalThis as unknown as { __phone?: Phone }).__phone = { access: null, apiToken: null };
+    (globalThis as unknown as { __profileGate?: unknown }).__profileGate = null;
+    env = await launch();
+    completionEffects().mockClear();
+  });
+  afterEach(() => {
+    stopBackground(env);
+    env.unmount();
+  });
+
+  async function aRides(n = 5): Promise<number> {
+    await login(env, 'a@x.pl');
+    await start(env);
+    await record(env, n);
+    return tracking()!.activityId!;
+  }
+  async function restart() {
+    stopBackground(env);
+    env.unmount();
+    env = await launch();
+  }
+
+  // ---- A ----
+  test('A: the session expires during a ride: recording goes on, the same account finds the ride active', async () => {
+    const ride = await aRides(5);
+    await expire(env);
+    expect(live(env)).toEqual(IDLE);
+    await record(env, 5, T1);
+    expect(seqsOf(ride)).toEqual(upTo(10));
+    expect(pointsOf(ride).every((p) => p.user_id === 1)).toBe(true);
+    expect(live(env)).toEqual(IDLE); // the screen stays closed while nobody is signed in
+    // Nothing leaves the phone meanwhile, and nobody can pause the ride.
+    await env.act(async () => {
+      await env.gps.runManualGpsRecovery();
+      expect(await env.svc.pauseRideSession(1)).toBe(false);
+    });
+    expect(world().batches).toEqual([]);
+    expect(tracking()).toMatchObject({ activityId: ride, isTracking: true });
+
+    await login(env, 'a@x.pl');
+    expect(env.probe.ride.isRecording).toBe(true);
+    expect(env.probe.ride.ridePaused).toBe(false);
+    await record(env, 2, T2);
+    await env.act(async () => {
+      await env.probe.ride.handleStopRide();
+    });
+    await settle(env);
+    expect(seqsOf(ride)).toEqual(upTo(12));
+    expect(world().finalized.has(ride)).toBe(true);
+  });
+
+  test('A: after an expiry ANOTHER account signing in does pause the ride', async () => {
+    const ride = await aRides(5);
+    await expire(env);
+    await login(env, 'b@x.pl');
+    await record(env, 3, T1);
+    expect(seqsOf(ride)).toEqual(upTo(5));
+    expect(tracking()).toMatchObject({ activityId: ride, userId: 1, isTracking: false, isPaused: true });
+    expect(world().locationStops).toBeGreaterThan(0);
+  });
+
+  test('A: signing in again to the same account without an expiry does not pause the ride', async () => {
+    const ride = await aRides(5);
+    const g = gate();
+    (globalThis as unknown as { __profileGate: Promise<void> }).__profileGate = g.wait;
+    await env.act(async () => {
+      env.probe.auth.auth.mode.set('login');
+      env.probe.auth.auth.email.set('a@x.pl');
+      env.probe.auth.auth.password.set('pw');
+    });
+    const logging = await press(env, () => env.probe.auth.handleAuth());
+    await record(env, 5, T1);
+    g.open();
+    await env.act(async () => {
+      await logging.done;
+    });
+    await settle(env);
+    expect(seqsOf(ride)).toEqual(upTo(10));
+    expect(env.probe.ride.isRecording).toBe(true);
+    expect(env.probe.ride.ridePaused).toBe(false);
+  });
+
+  test('A: a restart whose profile request fails (no coverage) does not pause the ride', async () => {
+    const ride = await aRides(5);
+    const failing = Promise.reject(new Error('no coverage'));
+    failing.catch(() => undefined);
+    (globalThis as unknown as { __profileGate: Promise<void> }).__profileGate = failing;
+    await restart();
+    (globalThis as unknown as { __profileGate: unknown }).__profileGate = null;
+    expect(env.probe.auth.auth.isAuthenticated.get()).toBe(false);
+    await record(env, 5, T1);
+    expect(seqsOf(ride)).toEqual(upTo(10));
+    await login(env, 'a@x.pl');
+    expect(env.probe.ride.isRecording).toBe(true);
+    expect(env.probe.ride.ridePaused).toBe(false);
+  });
+
+  // Mutation: the owner must be cleared as soon as new credentials are in use.
+  test('A: while new credentials are being checked the previous account owns nothing', async () => {
+    await login(env, 'a@x.pl');
+    world().mem.set('gps_buffer_schema', '2');
+    world().mem.set('gps_outbox', JSON.stringify([
+      { client_batch_id: 'legacy-b', points: [], created_at: 1, attempts: 0, state: 'pending', activity_id: 3001 },
+    ]));
+    world().serverOwners.set(3001, 2);
+    const g = gate();
+    (globalThis as unknown as { __profileGate: Promise<void> }).__profileGate = g.wait;
+    await env.act(async () => {
+      env.probe.auth.auth.mode.set('login');
+      env.probe.auth.auth.email.set('b@x.pl');
+      env.probe.auth.auth.password.set('pw');
+    });
+    const logging = await press(env, () => env.probe.auth.handleAuth());
+    expect(world().tokenUser).toBe(2);
+    expect(env.gps.getActiveGpsOwner()).toBeNull();
+    await env.act(async () => {
+      await env.gps.runManualGpsRecovery();
+    });
+    expect(world().gets).toEqual([]);
+    expect(JSON.parse(world().mem.get('gps_outbox')!)[0].owner_user_id ?? null).toBeNull();
+    g.open();
+    await env.act(async () => {
+      await logging.done;
+    });
+  });
+
+  test('A: the session expires while GPS is starting: the ride records, the closed screen stays closed', async () => {
+    await login(env, 'a@x.pl');
+    const g = gate();
+    world().nativeStartGate = g.wait;
+    const starting = await press(env, () => env.probe.ride.handleStartRide('BIKE'));
+    await expire(env);
+    world().nativeStartGate = null;
+    g.open();
+    await env.act(async () => {
+      expect(await starting.done).toBe(false);
+    });
+    expect(live(env)).toEqual(IDLE);
+    await record(env, 3);
+    expect(seqsOf(502)).toEqual(upTo(3));
+  });
+
+  // ---- B ----
+  test('B: the tail of STOP leaves the next ride of the same account alone', async () => {
+    const first = await aRides(4);
+    const g = gate();
+    const w = world();
+    let requested = false;
+    w.onFinalizeRequest = () => {
+      requested = true;
+      w.gate = g.wait; // points are delivered, only the confirmation is slow
+    };
+    const stopping = await press(env, () => env.probe.ride.handleStopRide());
+    expect(requested).toBe(true);
+    w.onFinalizeRequest = null;
+    w.gate = null;
+    w.nextSessionId = 503;
+    await start(env);
+    await record(env, 3, T1);
+    g.open();
+    await env.act(async () => {
+      await stopping.done;
+    });
+    await settle(env);
+    expect(w.finalized.has(first)).toBe(true);
+    expect(tracking()).toMatchObject({ activityId: 503, isTracking: true });
+    expect(env.probe.ride.isRecording).toBe(true);
+    await record(env, 2, T2);
+    expect(seqsOf(503)).toEqual(upTo(5));
+  });
+
+  test('B: the tail of STOP of account A leaves the ride of account B alone', async () => {
+    const rideA = await aRides(9);
+    const distanceA = JSON.parse(world().mem.get('current_stats')!).distanceM as number;
+    const g = gate();
+    world().gate = g.wait;
+    const stopping = await press(env, () => env.probe.ride.handleStopRide());
+    await logout(env);
+    await login(env, 'b@x.pl');
+    world().nextSessionId = 503;
+    await start(env);
+    await record(env, 3, T1);
+    world().gate = null;
+    g.open();
+    await env.act(async () => {
+      await stopping.done;
+    });
+    await settle(env, 80);
+
+    expect(tracking()).toMatchObject({ activityId: 503, userId: 2, isTracking: true });
+    expect(env.probe.ride.isRecording).toBe(true);
+    expect(env.probe.ride.liveDistanceKm).toBeGreaterThan(0);
+    await record(env, 2, T2);
+    const distanceB = JSON.parse(world().mem.get('current_stats')!).distanceM as number;
+    expect(distanceB).not.toBeCloseTo(distanceA, 0);
+    expect(seqsOf(503)).toEqual(upTo(5));
+    expect(JSON.parse(world().mem.get('pending_finalizations')!)).toEqual([
+      expect.objectContaining({ activity_id: rideA, owner_user_id: 1, distance_m: distanceA }),
+    ]);
+    await env.act(async () => {
+      await env.probe.ride.handleStopRide();
+    });
+    expect(world().finalized.get(503)?.distance).toBeCloseTo(distanceB, 6);
+    await logout(env);
+    await login(env, 'a@x.pl');
+    await settle(env, 80);
+    expect(world().finalized.get(rideA)?.distance).toBeCloseTo(distanceA, 6);
+    expect(queued()).toEqual([]);
+  });
+
+  // ---- C ----
+  test('C: a ride A started is created only after B signed in: nothing records, the ride is left to A', async () => {
+    await login(env, 'a@x.pl');
+    const g = gate();
+    world().onSessionCreate = () => g.wait;
+    const starting = await press(env, () => env.probe.ride.handleStartRide('BIKE'));
+    await logout(env);
+    await login(env, 'b@x.pl');
+    g.open();
+    world().onSessionCreate = null;
+    await env.act(async () => {
+      expect(await starting.done).toBe(false);
+    });
+    await settle(env);
+    expect(env.messages).toEqual([]); // A's failed start is not B's error
+    expect(world().locationStarts).toBe(0);
+    expect(tracking()?.isTracking ?? false).toBe(false);
+    expect(live(env)).toEqual(IDLE);
+    await record(env, 3);
+    expect(seqsOf(502)).toEqual([]);
+    expect(queued()).toEqual([expect.objectContaining({ activity_id: 502, owner_user_id: 1 })]);
+
+    // B's own ride is B's, and STOP silences the GPS.
+    world().nextSessionId = 503;
+    await start(env);
+    await record(env, 3, T1);
+    expect(pointsOf(503).map((p) => p.user_id)).toEqual([2, 2, 2]);
+    await env.act(async () => {
+      await env.probe.ride.handleStopRide();
+    });
+    expect(world().events.filter((e) => e.startsWith('gps:')).pop()).toBe('gps:off');
+  });
+
+  test.each(['permissionGate', 'nativeStartGate'] as const)(
+    'C: the account changes while start waits for the phone (%s): GPS does not keep running',
+    async (slow) => {
+      await login(env, 'a@x.pl');
+      const g = gate();
+      world()[slow] = g.wait;
+      const starting = await press(env, () => env.probe.ride.handleStartRide('BIKE'));
+      await logout(env);
+      await login(env, 'b@x.pl');
+      g.open();
+      world()[slow] = null;
+      await env.act(async () => {
+        expect(await starting.done).toBe(false);
+      });
+      await settle(env);
+      expect(world().events.filter((e) => e.startsWith('gps:')).pop() ?? 'gps:off').toBe('gps:off');
+      expect(tracking()?.isTracking ?? false).toBe(false);
+      expect(live(env)).toEqual(IDLE);
+      await record(env, 3);
+      expect(seqsOf(502)).toEqual([]);
+      await logout(env);
+      await login(env, 'a@x.pl');
+      // Still A's: either queued to be closed or waiting as a paused ride.
+      expect(queued().some((e) => e.activity_id === 502) || tracking()?.activityId === 502).toBe(true);
+    },
+  );
+
+  test('C: STOP always silences a working GPS, whoever the recorded ride belongs to', async () => {
+    const ride = await aRides(3);
+    await expire(env);
+    const stops = world().locationStops;
+    await env.act(async () => {
+      await env.svc.stopRideSession(2);
+    });
+    expect(world().locationStops).toBeGreaterThan(stops);
+    expect(tracking()).toMatchObject({ activityId: ride, userId: 1, isTracking: false, isPaused: true });
+    expect(queued()).toEqual([]);
+  });
+
+  // ---- D ----
+  test('D: after A finished a ride and signed out, B sees none of it - also after a restart', async () => {
+    await aRides(6);
+    await env.act(async () => {
+      await env.probe.ride.handleStopRide();
+    });
+    expect(env.probe.ride.rideFinishState?.kind).toBe('durable-success');
+    await logout(env);
+    await login(env, 'b@x.pl');
+    expect(live(env)).toEqual(IDLE);
+    expect(env.probe.ride.rideFinishState).toBeNull();
+    await restart();
+    await env.act(async () => env.svc.getRideGpsManager(null).startStatsUpdates());
+    expect(env.gps.getActiveGpsOwner()).toBe(2);
+    expect(live(env)).toEqual(IDLE);
+    // A start that fails takes the slot over for B, but not A's numbers in it.
+    world().locationDenied = true;
+    await env.act(async () => {
+      expect(await env.probe.ride.handleStartRide('BIKE')).toBe(false);
+      env.svc.getRideGpsManager(null).startStatsUpdates();
+    });
+    expect(live(env)).toEqual(IDLE);
+  });
+
+  test('D: STOP of A completes after B signed in: no summary, no completion effects for B', async () => {
+    await aRides(6);
+    const g = gate();
+    world().gate = g.wait;
+    const stopping = await press(env, () => env.probe.ride.handleStopRide());
+    await logout(env);
+    await login(env, 'b@x.pl');
+    world().gate = null;
+    g.open();
+    await env.act(async () => {
+      expect(await stopping.done).toEqual({ navigated: false });
+    });
+    await settle(env, 80);
+    expect(env.probe.ride.rideFinishState).toBeNull();
+    expect(completionEffects()).not.toHaveBeenCalled();
+    expect(live(env)).toEqual(IDLE);
+  });
+
+  test('D: pause of A completes after B signed in: the screen of B does not change', async () => {
+    await aRides(4);
+    const g = gate();
+    world().nativeStopGate = g.wait;
+    const pausing = await press(env, () => env.probe.ride.pause());
+    await logout(env);
+    await login(env, 'b@x.pl');
+    world().nativeStopGate = null;
+    g.open();
+    await env.act(async () => {
+      expect(await pausing.done).toBe(false);
+    });
+    expect(live(env)).toEqual(IDLE);
+  });
+
+  test('D: resume of A completes while B has a paused ride: B stays paused and GPS stays off', async () => {
+    await aRides(4);
+    await env.act(async () => {
+      await env.probe.ride.pause();
+    });
+    const g = gate();
+    world().hasStartedGate = g.wait;
+    const resuming = await press(env, () => env.probe.ride.resume());
+    world().hasStartedGate = null;
+    await logout(env);
+    await login(env, 'b@x.pl');
+    world().nextSessionId = 503;
+    await start(env);
+    await record(env, 3, T1);
+    await env.act(async () => {
+      expect(await env.probe.ride.pause()).toBe(true);
+    });
+    g.open();
+    await env.act(async () => {
+      expect(await resuming.done).toBe(false);
+    });
+    expect(env.messages).toEqual([]); // no "resume failed" banner for B
+    expect(env.probe.ride.ridePaused).toBe(true);
+    expect(tracking()).toMatchObject({ activityId: 503, userId: 2, isPaused: true });
+    expect(world().events.filter((e) => e.startsWith('gps:')).pop()).toBe('gps:off');
+  });
+
+  // ---- E ----
+  test('E: recovery and a start share one session create; a late failure of recovery does not revive the intent', async () => {
+    world().idPerStartTime = new Map();
+    await login(env, 'a@x.pl');
+    world().sessionCreateFails = true;
+    await env.act(async () => {
+      expect(await env.probe.ride.handleStartRide('BIKE')).toBe(false);
+    });
+    world().sessionCreateFails = false;
+    const g = gate();
+    const recoveryCall = world().sessionCreateAttempts + 1;
+    world().onSessionCreate = async (n) => {
+      if (n !== recoveryCall) return;
+      await g.wait;
+      throw new Error('timeout');
+    };
+    await restart(); // recovery now waits for the create
+    expect(world().sessionCreateAttempts).toBe(recoveryCall);
+    await start(env);
+    const first = tracking()!.activityId!;
+    await record(env, 3);
+    g.open();
+    await settle(env);
+    expect(world().mem.get('pending_sessions')).toBeUndefined();
+    await env.act(async () => {
+      await env.probe.ride.handleStopRide();
+    });
+    await settle(env);
+    await start(env);
+    expect(tracking()!.activityId).not.toBe(first);
+  });
+
+  // ---- mutations of the epoch checks in useRideLifecycle ----
+  test('a ride restored after the session expired is not put on the closed screen', async () => {
+    await aRides(3);
+    const g = gate();
+    world().hasStartedGate = g.wait;
+    await restart(); // restoring the ride waits for the native side
+    expect(env.gps.getActiveGpsOwner()).toBe(1);
+    await expire(env);
+    world().hasStartedGate = null;
+    g.open();
+    await settle(env);
+    expect(live(env)).toEqual(IDLE);
+    expect(tracking()).toMatchObject({ isTracking: true }); // still recording (blocker A)
+  });
+
+  test('a late recovery of A decides nothing on the screen of B', async () => {
+    const intent = (owner: number) => ({
+      type: 'BIKE', start_time: `2026-12-18T0${owner}:00:00.000Z`, created_at: owner, attempts: 0, owner_user_id: owner,
+    });
+    world().mem.set('pending_sessions', JSON.stringify([intent(1), intent(2)]));
+    const a = gate();
+    const b = gate();
+    world().onSessionCreate = (n) => (n === 1 ? a.wait : b.wait);
+    await login(env, 'a@x.pl');
+    await logout(env);
+    await login(env, 'b@x.pl');
+    expect(world().sessionCreateAttempts).toBe(2);
+    a.open();
+    await settle(env);
+    // B's own recovery has not answered yet; A's answer must not stand in for it.
+    expect(env.probe.ride.gpsRecoveryVisible).toBe(false);
+    b.open();
+    await settle(env);
+  });
+
+  test('a recovery that outlives a whole ride does not replace its summary', async () => {
+    world().mem.set('pending_sessions', JSON.stringify([
+      { type: 'BIKE', start_time: '2026-12-18T01:00:00.000Z', created_at: 1, attempts: 0, owner_user_id: 1 },
+    ]));
+    const g = gate();
+    world().onSessionCreate = (n) => (n === 1 ? g.wait : undefined);
+    await login(env, 'a@x.pl');
+    await start(env);
+    await record(env, 3);
+    world().finalizeFailures = 1000;
+    await env.act(async () => {
+      await env.probe.ride.handleStopRide();
+    });
+    expect(env.probe.ride.rideFinishState?.kind).toBe('pending-finalization');
+    g.open();
+    await settle(env, 80);
+    expect(env.probe.ride.rideFinishState?.kind).toBe('pending-finalization');
   });
 });

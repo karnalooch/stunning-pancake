@@ -51,6 +51,16 @@ export type World = {
   locationDenied: boolean;
   /** Session-create requests that reached the server. */
   sessionCreates: number;
+  /** Awaited by the n-th session-create request before it is answered; may throw. */
+  onSessionCreate: ((n: number) => Promise<void> | void) | null;
+  sessionCreateAttempts: number;
+  /** Like the backend: one activity id per request identity (start_time). */
+  idPerStartTime: Map<string, number> | null;
+  /** Slow native edges. Each call waits for the gate that is set when it is made. */
+  permissionGate: Promise<void> | null;
+  nativeStartGate: Promise<void> | null;
+  nativeStopGate: Promise<void> | null;
+  hasStartedGate: Promise<void> | null;
   /** Whose token the API client currently carries (null: whoever is signed in). */
   tokenUser: number | null;
 };
@@ -84,6 +94,13 @@ function fresh(): World {
     gate: null,
     locationDenied: false,
     sessionCreates: 0,
+    onSessionCreate: null,
+    sessionCreateAttempts: 0,
+    idPerStartTime: null,
+    permissionGate: null,
+    nativeStartGate: null,
+    nativeStopGate: null,
+    hasStartedGate: null,
     tokenUser: null,
   };
 }
@@ -145,15 +162,25 @@ export const factories = {
   }),
   location: () => ({
     Accuracy: { BestForNavigation: 6, High: 4, Balanced: 3 },
-    requestForegroundPermissionsAsync: async () => ({ status: world().locationDenied ? 'denied' : 'granted' }),
+    requestForegroundPermissionsAsync: async () => {
+      if (world().permissionGate) await world().permissionGate;
+      return { status: world().locationDenied ? 'denied' : 'granted' };
+    },
     requestBackgroundPermissionsAsync: async () => ({ status: 'granted' }),
     startLocationUpdatesAsync: async () => {
+      if (world().nativeStartGate) await world().nativeStartGate;
       world().locationStarts += 1;
+      world().events.push('gps:on');
     },
     stopLocationUpdatesAsync: async () => {
+      if (world().nativeStopGate) await world().nativeStopGate;
       world().locationStops += 1;
+      world().events.push('gps:off');
     },
-    hasStartedLocationUpdatesAsync: async () => false,
+    hasStartedLocationUpdatesAsync: async () => {
+      if (world().hasStartedGate) await world().hasStartedGate;
+      return false;
+    },
   }),
   taskManager: () => ({
     defineTask: (_n: string, fn: World['taskHandler']) => {
@@ -206,11 +233,19 @@ export const factories = {
         w.patches.push({ activityId: Number(m?.[1]), coords: body.route_path });
         return { data: {} };
       },
-      post: async (path: string, body: { distance?: number; end_time?: string }) => {
+      post: async (path: string, body: { distance?: number; end_time?: string; start_time?: string }) => {
         const w = world();
         if (/\/api\/activities\/sessions\/?$/.test(path)) {
+          w.sessionCreateAttempts += 1;
+          if (w.onSessionCreate) await w.onSessionCreate(w.sessionCreateAttempts);
           if (!w.online || w.sessionCreateFails) throw new Error('session create failed');
           w.sessionCreates += 1;
+          if (w.idPerStartTime) {
+            const key = body.start_time ?? '';
+            const id = w.idPerStartTime.get(key) ?? w.nextSessionId + w.idPerStartTime.size;
+            w.idPerStartTime.set(key, id);
+            return { data: { id } };
+          }
           return { data: { id: w.nextSessionId } };
         }
         const m = /sessions\/(\d+)\/finalize-durable/.exec(path);

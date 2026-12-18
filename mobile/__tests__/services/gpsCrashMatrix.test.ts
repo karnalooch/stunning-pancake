@@ -719,6 +719,33 @@ describe('review round 4: guarantees the earlier tests did not pin down', () => 
     expect(requests).toBe(1);
   });
 
+  // Mutation (e): launch recovery, STOP and the manual retry drain one queue.
+  test('two finalization drains at the same time finalize a ride once', async () => {
+    const mgr = new m.GpsSyncManager('dev', 1);
+    world().online = false;
+    await mgr.startTracking(1641);
+    await record(3);
+    await mgr.stopTracking();
+    world().online = true;
+    await m.processGpsOutbox();
+    const w = world();
+    let requests = 0;
+    w.onFinalizeRequest = () => {
+      requests += 1;
+    };
+    let open!: () => void;
+    w.gate = new Promise<void>((r) => {
+      open = r;
+    });
+    const both = Promise.all([m.retryPendingFinalization(), m.retryPendingFinalization()]);
+    for (let i = 0; i < 20; i += 1) await new Promise((r) => setImmediate(r));
+    open();
+    w.gate = null;
+    expect(await both).toEqual([true, true]);
+    expect(requests).toBe(1);
+    expect(w.finalizeCalls).toEqual([1641]);
+  });
+
   // Mutation (c): session creation is bound to the signed-in account.
   test('a ride session is never created for an account that is no longer signed in', async () => {
     const { createSessionWithDurability } = require('../../src/services/sessionDurability') as typeof import('../../src/services/sessionDurability');
