@@ -194,6 +194,16 @@ Telefon łączy się z labem przez **Tailscale Serve** (prywatne HTTPS wewnątrz
    **Nigdy nie publikowane:** `/admin/`, `/api/docs/`, `/api/schema/`, dokumentacja/OpenAPI/endpointy kolejki telemetrii, `/health/`, baza, Redis i panel (zostają na `127.0.0.1`). Media nie są publikowane (aplikacja nie potrzebuje ich do jazdy). Aby dodać ścieżkę, dopisz ją w `SERVE_ROUTES` w `scripts/home_lab.py` wraz z testem i trzymaj allowlistę minimalną.
 5. `serve-check` najpierw ponownie waliduje `DEBUG=0` i dokładne `ALLOWED_HOSTS` (jak `serve-on`), potem sprawdza: tylko porty 443/8443, tylko ścieżki z allowlisty z celami na loopbacku, Funnel wyłączony, każdy opublikowany port kontenera związany z loopbackiem oraz to, że ścieżki zakazane odpowiadają odmową na obu portach: `/`, `/admin/`, `/api/docs/`, `/api/schema/`, dokumentacja/kolejka telemetrii, `/health/` **oraz próby obejścia** `/api/auth/token/../../admin/`, `/api/auth/token/%2e%2e/%2e%2e/admin/`, `//admin/` (wysyłane ze ścieżką dokładnie jak zapisano; przekierowanie jest śledzone, a końcowy status nadal musi być odmową).
 
+5b. **WSL: serwer nie rozpoznaje własnej nazwy MagicDNS.** Jeśli `serve-check` kończy się `socket.gaierror` dla nazwy tego węzła, resolver dystrybucji jej nie zna. Obejście, wewnątrz dystrybucji (użyj wartości z `tailscale ip -4` i `tailscale status`; nigdy ich nie commituj):
+
+   ```sh
+   # 1. WSL nie może nadpisywać /etc/hosts
+   printf '[network]\ngenerateHosts=false\n' | sudo tee -a /etc/wsl.conf
+   # 2. przypisz własny adres Tailscale do własnej nazwy węzła
+   echo "<adres-tailscale> <nazwa-dns-wezla>" | sudo tee -a /etc/hosts
+   ```
+
+   Następnie zrestartuj dystrybucję z Windows przez `wsl --terminate <dystrybucja>` (**nigdy** `wsl --shutdown`; mogą działać inne dystrybucje i agenci) i uruchom `serve-check` ponownie. Jeśli `/etc/wsl.conf` ma już sekcję `[network]`, dopisz do niej linię `generateHosts=false` zamiast drugiej sekcji. Przy `generateHosts=false` plik `/etc/hosts` nie jest już odtwarzany, więc zostaw linię `127.0.0.1 localhost` i sprawdź wpis po zmianie adresu Tailscale.
 ## Tenant testowy, konto testowe i sprawdzenie jazdy w bazie (hasło nie jest zapisywane)
 
 Świeży serwer **nie ma żadnego tenanta**. Bez niego backend odrzuca każdą jazdę (`tenant_context_required`), a lista miast w onboardingu aplikacji jest pusta, więc konto musi należeć do aktywnego tenanta:
