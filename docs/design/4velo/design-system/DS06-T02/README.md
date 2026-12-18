@@ -25,3 +25,7 @@ RIDE (`ride-flow`, `activity-flow`): bez zmian w skryptach; stany RIDE poza P0x 
 ## Zrzuty i tryby
 
 Wzorce CI (DS05-T03) nie zmieniają się w T02 (zrzuty identyczne). Brak pomiaru na urządzeniu.
+
+## axe-core na scenach stanów (DS06-T02, narzędzie QA)
+
+[axe_states.py](scripts/axe_states.py), axe-core 4.14.1, 14 scen × (390 px; 320 px z tekstem 200 %) = 28 par, zegar zatrzymany, `reduce`. Wynik **przed (baza `2dc5625e`) i po (koniec DS-06/07) identyczny: 8 par z naruszeniami, 0 nowych, 0 naprawionych**: `region` (umiarkowane, 1 węzeł) w widokach mostu programu (`bridge-empty`, `bridge-denied`, `bridge-join-disabled`) i `definition-list` (poważne, 1 węzeł) w RIDE noc. Oba istniały przed etapem i są poza zakresem (most i RIDE: układ i dostępność = DS-05/DS-08; RIDE poza P0x). Stany pusty, ładowanie, błąd, brak uprawnień w OPERATIONS i logowaniu: 0 naruszeń. Pliki: [axe-before-2dc5625e.json](axe/axe-before-2dc5625e.json), [axe-after-final.json](axe/axe-after-final.json). Kontrast i TalkBack: DS-08; wynik axe nie jest deklaracją zgodności.
