@@ -1,7 +1,11 @@
 services:
   # Database: TimescaleDB + PostGIS (Constitution §24.3 — Time-Series Hypertables)
   db:
-    image: timescale/timescaledb-ha:pg15-latest
+    # Pinned tag + digest (the digest is authoritative). PGDATA of this image is
+    # /home/postgres/pgdata/data; the volume MUST be mounted exactly there, otherwise the
+    # cluster lives in the container layer and is lost on down/up or --force-recreate.
+    # Guarded by .github/workflows/db-persistence.yml. Legacy installs: HOME_LAB.md.
+    image: timescale/timescaledb-ha:pg15-ts2.10-latest@sha256:a8e3322e1cf936828698cb4de2a9c4b59acae1b123909f023bb15f42270af95d
     container_name: 4velo_db
     restart: always
     environment:
@@ -11,7 +15,7 @@ services:
     ports:
       - "5432:5432"
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      - pgdata_ha:/home/postgres/pgdata/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 5s
@@ -302,5 +306,5 @@ services:
       - redis
 
 volumes:
-  pgdata:
+  pgdata_ha:
   osrm_data:

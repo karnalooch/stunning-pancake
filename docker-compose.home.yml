@@ -21,7 +21,7 @@ services:
   # forcibly NOSUPERUSER/NOBYPASSRLS. The grants are idempotent and also cover
   # existing volumes; ALTER DEFAULT PRIVILEGES covers later Django migrations.
   db_runtime_role_init:
-    image: timescale/timescaledb-ha:pg15-latest
+    image: timescale/timescaledb-ha:pg15-ts2.10-latest@sha256:a8e3322e1cf936828698cb4de2a9c4b59acae1b123909f023bb15f42270af95d
     restart: "no"
     depends_on:
       db:

@@ -26,6 +26,9 @@ BASE_COMPOSE_FILE = ROOT / "docker-compose.yml"
 HOME_COMPOSE_FILE = ROOT / "docker-compose.home.yml"
 BOOTSTRAP_PROFILE = "bootstrap"
 RECOVERY_DATABASE = "4velo_restore_check"
+DB_CONTAINER = "4velo_db"
+# PGDATA of the pinned timescaledb-ha image; the named volume must be mounted exactly here.
+DB_DATA_PATH = "/home/postgres/pgdata/data"
 BACKUP_RETENTION_DAYS = 30
 BACKUP_SUFFIX = ".dump.enc"
 CORE_SERVICES = (
@@ -421,8 +424,46 @@ def apply_migrations() -> None:
         print(f"{label} applied by one-shot {service}")
 
 
+def legacy_database_container() -> bool:
+    """True when a pre-fix `4velo_db` container exists whose PGDATA is not on a volume.
+
+    Before the persistence fix the volume was mounted outside PGDATA, so the cluster lives
+    only in that container's writable layer. Removing/recreating the container (`down`,
+    `up` with changed config) would silently replace it with an empty database.
+    """
+    try:
+        result = subprocess.run(
+            ["docker", "inspect", "--format", "{{json .Mounts}}", DB_CONTAINER],
+            cwd=ROOT,
+            check=False,
+            text=True,
+            capture_output=True,
+        )
+    except OSError:
+        return False  # no Docker CLI: Compose cannot touch any container either
+    if result.returncode != 0:
+        return False  # no such container: nothing to lose
+    try:
+        mounts = json.loads(result.stdout.strip() or "[]") or []
+    except json.JSONDecodeError:
+        return True  # cannot prove the data is on a volume: fail closed
+    return not any(m.get("Destination") == DB_DATA_PATH for m in mounts)
+
+
+def guard_legacy_database() -> None:
+    if legacy_database_container():
+        raise SystemExit(
+            f"Refusing to continue: container {DB_CONTAINER} keeps its PostgreSQL data outside a "
+            f"volume ({DB_DATA_PATH} is not a mount). Recreating it would start an EMPTY database. "
+            "Back up and move the data first: docs/en/operations/HOME_LAB.md, section "
+            "'Migrating a pre-fix database'. If the data is disposable, remove it explicitly "
+            f"with `docker rm -f {DB_CONTAINER}`."
+        )
+
+
 def up(args: argparse.Namespace) -> None:
     require_environment()
+    guard_legacy_database()
     selected_profiles = profiles(args)
     run(compose_command("config", "--quiet", profiles=selected_profiles))
     apply_migrations()
@@ -542,6 +583,7 @@ def cold_start_smoke() -> Path:
     commit = checked_out_commit()
     configuration = validate_pilot_configuration()
     started_at = datetime.now(UTC)
+    guard_legacy_database()
 
     # Preserve persistent volumes, but remove stale containers/orphans so every
     # retry proves the same canonical startup path from a known process state.
@@ -1037,6 +1079,7 @@ def main() -> None:
         run(compose_command("ps"))
     elif args.action == "down":
         require_environment()
+        guard_legacy_database()
         run(compose_command("down"))
     elif args.action == "backup":
         backup()

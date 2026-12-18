@@ -78,7 +78,7 @@ python scripts/home_lab.py check
 python scripts/home_lab.py down
 ```
 
-`check` requires all core services to be running and verifies backend, telemetry, and GLOBAL_OWNER admin HTTP. `down` preserves the database volume. Avoid `docker compose down -v` unless deleting local data is intentional.
+`check` requires all core services to be running and verifies backend, telemetry, and GLOBAL_OWNER admin HTTP. `down` preserves the database volume (`pgdata_ha`). Avoid `docker compose down -v` unless deleting local data is intentional.
 
 ## T87 pilot operator gate
 
@@ -115,6 +115,35 @@ python scripts/home_lab.py verify-restore backups/home-lab/4velo-home-YYYYMMDD-H
 The artifact is an authenticated AES-256-GCM encrypted wrapper around custom `pg_dump` output without owners or ACLs. Plaintext is streamed directly into encryption and is not staged on disk. `verify-restore` authenticates/decrypts the artifact into a separate `4velo_restore_check` database, checks the migrations table, and removes the verification database. It never modifies the active home-lab database.
 
 The script intentionally has no command that restores over the active database.
+
+## Migrating a pre-fix database
+
+Before issue #448 the `db` volume was mounted at `/var/lib/postgresql/data`, but the `timescaledb-ha` image keeps PostgreSQL in `/home/postgres/pgdata/data`. A database created by an older checkout therefore lives only in the writable layer of the `4velo_db` container and is **lost when that container is removed or recreated** (`down`, `up` after a config change, `--force-recreate`; a plain `restart` is safe). The volume is now `pgdata_ha`, mounted exactly at PGDATA, and the image is pinned by tag and digest.
+
+`home_lab.py up`, `down` and `cold-start-smoke` refuse to run while a `4velo_db` container exists without a mount at PGDATA, so the upgrade can never silently start an empty database. A bare `docker compose up` bypasses this guard: do not run it before migrating. Disposable data can be dropped explicitly with `docker rm -f 4velo_db`.
+
+Do not delete anything until step 4 succeeds. From the repository root, with the old checkout's stack still present:
+
+1. Back up first (logical, encrypted): `python scripts/home_lab.py backup`, then `python scripts/home_lab.py verify-restore <artifact>`. This works while the old container runs.
+2. Stop the old database cleanly, keep it, and snapshot its filesystem (the old container is only renamed, never removed):
+
+   ```sh
+   docker stop 4velo_db
+   docker commit 4velo_db 4velo-db-legacy-snapshot
+   docker rename 4velo_db 4velo_db_legacy
+   ```
+
+3. Create the new volume and copy the cluster into it (project name `4velo-home` for the home lab; use your `-p` project otherwise), then start with the new checkout:
+
+   ```sh
+   docker compose -p 4velo-home --env-file .env.home -f docker-compose.yml -f docker-compose.home.yml up --no-start db
+   docker run --rm --user root -v 4velo-home_pgdata_ha:/dst 4velo-db-legacy-snapshot sh -c 'cp -a /home/postgres/pgdata/data/. /dst/'
+   python scripts/home_lab.py up
+   ```
+
+4. Verify your data and `python scripts/home_lab.py check`. Only then remove `4velo_db_legacy` and the `4velo-db-legacy-snapshot` image. If anything fails, `docker rename 4velo_db_legacy 4velo_db` restores the old state.
+
+CI proves this exact procedure and the three recreate scenarios against the real `docker-compose.yml` in `.github/workflows/db-persistence.yml` (`scripts/db_persistence_check.sh`). The image pin is changed only deliberately: update tag and digest together and let that workflow pass.
 
 ## Critical-path test
 

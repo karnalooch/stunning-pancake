@@ -78,7 +78,7 @@ python scripts/home_lab.py check
 python scripts/home_lab.py down
 ```
 
-`check` wymaga uruchomienia wszystkich usług rdzenia oraz sprawdza HTTP backendu, telemetrii i panelu GLOBAL_OWNER. `down` zatrzymuje kontenery, lecz zachowuje wolumen bazy. Nie używaj `docker compose down -v`, jeżeli nie chcesz usunąć lokalnych danych.
+`check` wymaga uruchomienia wszystkich usług rdzenia oraz sprawdza HTTP backendu, telemetrii i panelu GLOBAL_OWNER. `down` zatrzymuje kontenery, lecz zachowuje wolumen bazy (`pgdata_ha`). Nie używaj `docker compose down -v`, jeżeli nie chcesz usunąć lokalnych danych.
 
 ## T87 — brama operatora pilota
 
@@ -115,6 +115,35 @@ python scripts/home_lab.py verify-restore backups/home-lab/4velo-home-YYYYMMDD-H
 Artefakt jest uwierzytelnioną, zaszyfrowaną AES-256-GCM osłoną danych custom `pg_dump` bez właścicieli i ACL. Plaintext jest strumieniowany bezpośrednio do szyfrowania i nie jest zapisywany na dysku. `verify-restore` uwierzytelnia i odszyfrowuje artefakt do oddzielnej bazy `4velo_restore_check`, sprawdza tabelę migracji, a następnie usuwa bazę weryfikacyjną. Nigdy nie modyfikuje aktywnej bazy home-labu.
 
 Skrypt celowo nie ma komendy odtwarzania nad aktywną bazą.
+
+## Migracja bazy sprzed poprawki
+
+Przed Issue #448 wolumen `db` był montowany w `/var/lib/postgresql/data`, a obraz `timescaledb-ha` trzyma PostgreSQL w `/home/postgres/pgdata/data`. Baza utworzona starszym checkoutem żyje więc tylko w warstwie zapisu kontenera `4velo_db` i **ginie po usunięciu lub odtworzeniu tego kontenera** (`down`, `up` po zmianie konfiguracji, `--force-recreate`; zwykły `restart` jest bezpieczny). Wolumen nazywa się teraz `pgdata_ha`, jest montowany dokładnie w PGDATA, a obraz jest przypięty tagiem i digestem.
+
+`home_lab.py up`, `down` i `cold-start-smoke` odmawiają pracy, gdy istnieje kontener `4velo_db` bez montowania w PGDATA, więc aktualizacja nigdy po cichu nie wystartuje pustej bazy. Goły `docker compose up` omija ten guard — nie uruchamiaj go przed migracją. Dane jednorazowe można porzucić jawnie: `docker rm -f 4velo_db`.
+
+Niczego nie usuwaj przed powodzeniem kroku 4. Z katalogu głównego repo, gdy stary stos nadal istnieje:
+
+1. Najpierw kopia (logiczna, szyfrowana): `python scripts/home_lab.py backup`, potem `python scripts/home_lab.py verify-restore <artefakt>`. Działa przy działającym starym kontenerze.
+2. Zatrzymaj starą bazę czysto, zachowaj ją i zrób migawkę systemu plików (stary kontener jest tylko przemianowany, nie usuwany):
+
+   ```sh
+   docker stop 4velo_db
+   docker commit 4velo_db 4velo-db-legacy-snapshot
+   docker rename 4velo_db 4velo_db_legacy
+   ```
+
+3. Utwórz nowy wolumen i skopiuj do niego klaster (projekt `4velo-home` dla home-labu; w innym przypadku własny `-p`), potem uruchom z nowym checkoutem:
+
+   ```sh
+   docker compose -p 4velo-home --env-file .env.home -f docker-compose.yml -f docker-compose.home.yml up --no-start db
+   docker run --rm --user root -v 4velo-home_pgdata_ha:/dst 4velo-db-legacy-snapshot sh -c 'cp -a /home/postgres/pgdata/data/. /dst/'
+   python scripts/home_lab.py up
+   ```
+
+4. Zweryfikuj dane i `python scripts/home_lab.py check`. Dopiero wtedy usuń `4velo_db_legacy` i obraz `4velo-db-legacy-snapshot`. Przy błędzie `docker rename 4velo_db_legacy 4velo_db` przywraca stary stan.
+
+CI dowodzi tej procedury i trzech scenariuszy odtworzenia na prawdziwym `docker-compose.yml` w `.github/workflows/db-persistence.yml` (`scripts/db_persistence_check.sh`). Pin obrazu zmienia się tylko świadomie: tag i digest razem, a workflow musi przejść.
 
 ## Krytyczna ścieżka testowa
 

@@ -11,6 +11,12 @@ import home_lab
 from backup_crypto import decode_key
 
 
+def subprocess_completed(returncode, stdout=""):
+    import subprocess
+
+    return subprocess.CompletedProcess([], returncode, stdout=stdout, stderr="")
+
+
 class HomeLabTests(unittest.TestCase):
     def test_compose_command_is_pinned_to_local_project_env_and_layered_files(self):
         command = home_lab.compose_command("config", "--quiet", profiles=("routing", "simulation"))
@@ -26,6 +32,38 @@ class HomeLabTests(unittest.TestCase):
         self.assertEqual(
             command[-6:], ["--profile", "routing", "--profile", "simulation", "config", "--quiet"]
         )
+
+    def _inspect(self, returncode, stdout=""):
+        return subprocess_completed(returncode, stdout)
+
+    def test_legacy_database_guard_refuses_container_without_pgdata_mount(self):
+        legacy = '[{"Type":"volume","Destination":"/var/lib/postgresql/data"}]'
+        with patch.object(home_lab.subprocess, "run", return_value=self._inspect(0, legacy)):
+            self.assertTrue(home_lab.legacy_database_container())
+            with self.assertRaises(SystemExit) as raised:
+                home_lab.guard_legacy_database()
+        self.assertIn("EMPTY database", str(raised.exception))
+
+    def test_legacy_database_guard_fails_closed_on_unparseable_mounts(self):
+        with patch.object(home_lab.subprocess, "run", return_value=self._inspect(0, "not json")):
+            self.assertTrue(home_lab.legacy_database_container())
+
+    def test_legacy_database_guard_allows_fixed_or_absent_container(self):
+        fixed = '[{"Type":"volume","Destination":"%s"}]' % home_lab.DB_DATA_PATH
+        with patch.object(home_lab.subprocess, "run", return_value=self._inspect(0, fixed)):
+            self.assertFalse(home_lab.legacy_database_container())
+            home_lab.guard_legacy_database()
+        with patch.object(home_lab.subprocess, "run", return_value=self._inspect(1)):
+            self.assertFalse(home_lab.legacy_database_container())
+
+    def test_compose_mounts_volume_exactly_at_image_pgdata_with_pinned_digest(self):
+        base = home_lab.BASE_COMPOSE_FILE.read_text(encoding="utf-8")
+        self.assertIn(f"pgdata_ha:{home_lab.DB_DATA_PATH}", base)
+        self.assertNotIn("/var/lib/postgresql/data", base)
+        for path in (home_lab.BASE_COMPOSE_FILE, home_lab.HOME_COMPOSE_FILE):
+            for line in path.read_text(encoding="utf-8").splitlines():
+                if "timescale/timescaledb-ha" in line and "image:" in line:
+                    self.assertRegex(line, r":pg15-[\w.-]+@sha256:[0-9a-f]{64}$")
 
     def test_render_environment_replaces_all_secret_placeholders(self):
         rendered = home_lab.render_environment(home_lab.ENV_TEMPLATE.read_text())
