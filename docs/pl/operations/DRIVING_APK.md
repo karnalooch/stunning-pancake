@@ -42,7 +42,7 @@ Tworzy to `~/.4velo-driving-apk-keys/` (tryb 700) z parą transportową (`decryp
 DRIVING_APK_API_URL=... DRIVING_APK_TELEMETRY_URL=... python3 scripts/driving_apk_local.py check-endpoints
 ```
 
-Sprawdza, że adres backendu odpowiada na `/health/` jak backend, a adres telemetrii na `/api/telemetry/health`; nie wypisuje adresów (wymaga włączonego Serve). Wklej `decrypt-cert.pem` (publiczny certyfikat; **nigdy** `decrypt-key.pem`) do sekretu `DRIVING_APK_ENCRYPTION_CERT`. Klucze prywatne nie opuszczają serwera.
+Sprawdza, że adres backendu odpowiada na publiczne `/api/users/tenants/public/` listą JSON (kształt backendu; `/health/` celowo nie jest wystawiane przez Serve), a adres telemetrii na `/api/telemetry/health`, oraz że żaden z nich nie odpowiada jak druga usługa; nie wypisuje adresów (wymaga włączonego Serve). Wklej `decrypt-cert.pem` (publiczny certyfikat; **nigdy** `decrypt-key.pem`) do sekretu `DRIVING_APK_ENCRYPTION_CERT`. Klucze prywatne nie opuszczają serwera.
 
 ## Uruchomienie
 

@@ -42,7 +42,7 @@ This creates `~/.4velo-driving-apk-keys/` (mode 700) with a transport pair (`dec
 DRIVING_APK_API_URL=... DRIVING_APK_TELEMETRY_URL=... python3 scripts/driving_apk_local.py check-endpoints
 ```
 
-It verifies that the backend address answers `/health/` as the backend and the telemetry address answers `/api/telemetry/health`; it prints no address (needs Serve to be on). Paste `decrypt-cert.pem` (public certificate; **never** `decrypt-key.pem`) into the secret `DRIVING_APK_ENCRYPTION_CERT`. Private keys never leave the server.
+It verifies that the backend address answers the public `/api/users/tenants/public/` with a JSON list (the shape of the backend; `/health/` is deliberately not published by Serve) and the telemetry address answers `/api/telemetry/health`, and that neither answers like the other service; it prints no address (needs Serve to be on). Paste `decrypt-cert.pem` (public certificate; **never** `decrypt-key.pem`) into the secret `DRIVING_APK_ENCRYPTION_CERT`. Private keys never leave the server.
 
 ## Run
 
