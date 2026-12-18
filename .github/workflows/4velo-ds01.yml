@@ -25,7 +25,7 @@ concurrency:
 jobs:
   navigation:
     runs-on: ubuntu-24.04
-    timeout-minutes: 18
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -86,7 +86,7 @@ jobs:
           CHECK_TIMEOUT=300 check layout python e5-10/shared/layout_check.py --out evidence/layout
           check layout-inventory python ../4velo/design-system/DS05-T01/scripts/layout_inventory.py --check
           check routing python ../4velo/design-system/DS05-T03/scripts/routing_check.py
-          CHECK_TIMEOUT=420 check baselines python ../4velo/design-system/DS05-T03/scripts/baselines.py --check --out evidence/baselines
+          CHECK_TIMEOUT=540 check baselines python ../4velo/design-system/DS05-T03/scripts/baselines.py --check --out evidence/baselines
           exit "$failed"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()

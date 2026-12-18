@@ -63,7 +63,7 @@ def render(base, out, browser):
         p.add_style_tag(content="*,*::before,*::after{transition:none!important;animation:none!important;caret-color:transparent!important}")  # settled state only
         if j["zoom"] != 100: p.evaluate("z=>document.documentElement.style.fontSize=z+'%'", j["zoom"])
         if j["ins"]: p.add_style_tag(content=":root{--av-safe-top:%dpx;--av-safe-right:%dpx;--av-safe-bottom:%dpx;--av-safe-left:%dpx}" % tuple(j["ins"]))
-        p.wait_for_load_state("networkidle"); p.evaluate("document.fonts.ready"); p.wait_for_timeout(400)
+        p.wait_for_load_state("load"); p.evaluate("document.fonts.ready"); p.wait_for_timeout(120)
         p.evaluate("async()=>{await Promise.all([...document.images].map(i=>i.decode().catch(()=>0)));await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))}")  # decoded images, two settled frames
         jid = job_id(state, j); f = out / f"{jid}.png"
         if j["kind"] == "nav": p.locator(".dash-nav").first.screenshot(path=str(f))
