@@ -36,7 +36,11 @@ if not DEBUG and SECRET_KEY == _DEFAULT_UNSAFE:
         raise RuntimeError(
             "SECRET_KEY must be set in production. Set the SECRET_KEY environment variable."
         )
-from core.production_guards import parse_allowed_hosts, warn_insecure_allowed_hosts
+from core.production_guards import (
+    parse_allowed_hosts,
+    redirect_exempt_paths,
+    warn_insecure_allowed_hosts,
+)
 
 ALLOWED_HOSTS = parse_allowed_hosts(os.getenv("ALLOWED_HOSTS"))
 warn_insecure_allowed_hosts(ALLOWED_HOSTS, debug=DEBUG)
@@ -48,6 +52,8 @@ DEPARTMENTS_ENABLED = os.getenv("DEPARTMENTS_ENABLED", "1") == "1"
 # Railway terminates HTTPS at the load balancer — check X-Forwarded-Proto
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 SECURE_SSL_REDIRECT = not DEBUG
+# Home lab only (opt-in env): plain-HTTP loopback health probes must not be redirected.
+SECURE_REDIRECT_EXEMPT = redirect_exempt_paths(os.getenv("SECURE_REDIRECT_EXEMPT_HEALTH"))
 SECURE_HSTS_SECONDS = (
     604800 if not DEBUG else 0
 )  # 1 week (ramp up to 1 year after confirming stable HTTPS)

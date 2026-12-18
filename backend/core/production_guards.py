@@ -13,6 +13,17 @@ def parse_allowed_hosts(raw: str | None) -> list[str]:
     return hosts or ["*"]
 
 
+def redirect_exempt_paths(flag: str | None) -> list[str]:
+    """`SECURE_REDIRECT_EXEMPT` patterns (matched against the path without leading slash).
+
+    Opt-in for the home lab: the container healthcheck and `home_lab.py check` probe
+    `/health/` over plain HTTP on loopback, which `SECURE_SSL_REDIRECT` (DEBUG=0) would turn
+    into a 301 to an unreachable https URL. Only that one path is exempt, only when the
+    deployment sets `SECURE_REDIRECT_EXEMPT_HEALTH=1`; production does not.
+    """
+    return [r"^health/$"] if (flag or "").strip() == "1" else []
+
+
 def is_paas_runtime() -> bool:
     return bool(os.getenv("RAILWAY_SERVICE_NAME") or os.getenv("DYNO") or os.getenv("RENDER"))
 

@@ -4,12 +4,16 @@
 from __future__ import annotations
 
 import argparse
+import getpass
 import hashlib
 import json
 import os
+import re
 import secrets
+import shlex
 import subprocess
 import time
+import urllib.error
 import urllib.request
 from datetime import UTC, datetime
 from pathlib import Path
@@ -336,6 +340,8 @@ def validate_pilot_configuration() -> dict[str, object]:
         names = ",".join(sorted(mismatched))
         raise SystemExit(f"Pilot home-lab fail-closed invariant mismatch: {names}")
 
+    validate_allowed_hosts(values.get("ALLOWED_HOSTS", ""))
+
     if values["POSTGRES_USER"] == values["APP_DB_USER"]:
         raise SystemExit("POSTGRES_USER and APP_DB_USER must remain distinct pilot roles")
 
@@ -542,6 +548,7 @@ def guard_legacy_database() -> None:
 def up(args: argparse.Namespace) -> None:
     require_environment()
     guard_legacy_database()
+    validate_allowed_hosts(home_env_value("ALLOWED_HOSTS", ""))
     selected_profiles = profiles(args)
     run(compose_command("config", "--quiet", profiles=selected_profiles))
     apply_migrations()
@@ -1114,6 +1121,301 @@ def p3_recovery_drill() -> Path:
     return report_path
 
 
+# ---------------------------------------------------------------------------
+# Tailscale Serve hardening (private HTTPS inside the tailnet; Funnel is never used)
+# ---------------------------------------------------------------------------
+# Only the paths the mobile app needs are published; everything else (Django admin, API
+# docs/schema, telemetry docs/queue endpoints, health internals) gets no Serve handler and
+# therefore a 404. Targets are loopback only; the DB, Redis and the admin panel are never
+# published. Paths ending in "/" are subtree mounts, others are exact mounts.
+SERVE_PORTS = (443, 8443)
+SERVE_ROUTES: dict[int, tuple[str, tuple[str, ...]]] = {
+    443: (
+        "http://127.0.0.1:8000",
+        (
+            "/api/auth/token/",  # login, refresh, verify
+            "/api/users/profile/",
+            "/api/users/tenants/public/",
+            "/api/users/branding/",
+            "/api/users/preferences/",
+            "/api/core/notices/active/",  # app start
+            "/api/activities/sessions/",  # route create/sync, finalize, telemetry-token, detail
+            "/api/activities/privacy-zones/",
+        ),
+    ),
+    8443: (
+        "http://127.0.0.1:8001",
+        (
+            "/api/telemetry/ingest/batch",
+            "/ws/telemetry/ingest",
+            "/api/telemetry/health",
+        ),
+    ),
+}
+# Paths that must answer with a denial (no 2xx/3xx) on both Serve ports.
+SERVE_FORBIDDEN_PATHS = (
+    "/",
+    "/admin/",
+    "/admin/login/",
+    "/api/docs/",
+    "/api/schema/",
+    "/api/telemetry/docs",
+    "/api/telemetry/openapi.json",
+    "/api/telemetry/ingest/queue/stats",
+    "/health/",
+)
+TEST_ACCOUNT_PATTERN = re.compile(r"^[a-z0-9][a-z0-9_.-]{2,29}$")
+
+
+def tailscale_command() -> list[str]:
+    """`tailscale` CLI prefix; override with HOME_LAB_TAILSCALE (e.g. "sudo tailscale")."""
+    return shlex.split(os.environ.get("HOME_LAB_TAILSCALE", "tailscale"))
+
+
+def run_tailscale(*args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [*tailscale_command(), *args], cwd=ROOT, check=check, text=True, capture_output=True
+    )
+
+
+def validate_allowed_hosts(raw: str) -> list[str]:
+    """Home-lab ALLOWED_HOSTS: non-empty, exact names only, loopback for the health probes."""
+    hosts = [item.strip() for item in raw.split(",") if item.strip()]
+    if not hosts:
+        raise SystemExit("ALLOWED_HOSTS is empty in .env.home: refusing to start (see HOME_LAB.md)")
+    wildcard = [host for host in hosts if "*" in host or host.startswith(".")]
+    if wildcard:
+        raise SystemExit("ALLOWED_HOSTS must list exact host names, no '*' or leading-dot wildcards")
+    if "127.0.0.1" not in hosts:
+        raise SystemExit("ALLOWED_HOSTS must include 127.0.0.1 (container and CLI health probes)")
+    return hosts
+
+
+def serve_expected(dns_name: str) -> dict[str, dict[str, str]]:
+    """host:port -> {mount path: proxy target} that Serve must expose, nothing more."""
+    expected: dict[str, dict[str, str]] = {}
+    for port, (target, paths) in SERVE_ROUTES.items():
+        expected[f"{dns_name}:{port}"] = {path: f"{target}{path}" for path in paths}
+    return expected
+
+
+def serve_on_commands(prefix: list[str] | None = None) -> list[list[str]]:
+    """One `tailscale serve` call per mount; HTTPS only on 443/8443, never funnel."""
+    prefix = prefix if prefix is not None else tailscale_command()
+    commands = []
+    for port, (target, paths) in SERVE_ROUTES.items():
+        for path in paths:
+            commands.append(
+                [*prefix, "serve", "--bg", f"--https={port}", f"--set-path={path}", f"{target}{path}"]
+            )
+    return commands
+
+
+def serve_off_commands(prefix: list[str] | None = None) -> list[list[str]]:
+    prefix = prefix if prefix is not None else tailscale_command()
+    return [[*prefix, "serve", f"--https={port}", "off"] for port in SERVE_PORTS]
+
+
+def verify_serve_config(config: dict, dns_name: str, *, require_all: bool = True) -> list[str]:
+    """Violations of the Serve allowlist in `tailscale serve status --json` (host masked)."""
+    mask = "<node>"
+    expected = serve_expected(dns_name)
+    problems: list[str] = []
+    for port in (config.get("TCP") or {}):
+        if str(port) not in {str(item) for item in SERVE_PORTS}:
+            problems.append(f"Serve listens on unexpected port {port}")
+    funnel = config.get("AllowFunnel") or {}
+    for hostport, enabled in funnel.items():
+        if enabled:
+            problems.append(f"Funnel is enabled for {str(hostport).replace(dns_name, mask)}")
+    web = config.get("Web") or {}
+    for hostport, spec in web.items():
+        shown = str(hostport).replace(dns_name, mask)
+        if hostport not in expected:
+            problems.append(f"unexpected Serve listener {shown}")
+            continue
+        handlers = (spec or {}).get("Handlers") or {}
+        for path, handler in handlers.items():
+            want = expected[hostport].get(path)
+            if want is None:
+                problems.append(f"{shown}: unexpected published path {path}")
+                continue
+            if set(handler) != {"Proxy"} or handler.get("Proxy") != want:
+                problems.append(f"{shown}{path}: handler must be a Proxy to {want}")
+        if require_all:
+            for path in sorted(set(expected[hostport]) - set(handlers)):
+                problems.append(f"{shown}: missing published path {path}")
+    if require_all:
+        for hostport in expected:
+            if hostport not in web:
+                problems.append(f"{hostport.replace(dns_name, mask)}: Serve listener missing")
+    return problems
+
+
+def loopback_violations(rows: list[dict]) -> list[str]:
+    """Published container ports that are not bound to loopback."""
+    bad = []
+    for row in rows:
+        for publisher in row.get("Publishers") or []:
+            if publisher.get("PublishedPort") and publisher.get("URL") not in ("127.0.0.1", "::1"):
+                bad.append(
+                    f"{row.get('Service') or row.get('Name')}: port {publisher['PublishedPort']} "
+                    f"bound to {publisher.get('URL') or 'all interfaces'}"
+                )
+    return bad
+
+
+def probe_status(url: str) -> int:
+    """HTTP status of a GET without following redirects; raises URLError if unreachable."""
+
+    class NoRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, *_args, **_kwargs):
+            return None
+
+    opener = urllib.request.build_opener(NoRedirect)
+    try:
+        with opener.open(url, timeout=10) as response:
+            return response.status
+    except urllib.error.HTTPError as error:
+        return error.code
+
+
+def forbidden_path_problems(dns_name: str, probe=probe_status) -> list[str]:
+    problems = []
+    for port in SERVE_PORTS:
+        for path in SERVE_FORBIDDEN_PATHS:
+            try:
+                status = probe(f"https://{dns_name}:{port}{path}")
+            except (urllib.error.URLError, OSError) as exc:
+                problems.append(f"port {port} {path}: unreachable ({exc.__class__.__name__})")
+                continue
+            if status < 400:
+                problems.append(f"port {port} {path}: answered {status}, expected a denial")
+    return problems
+
+
+def tailscale_dns_name() -> str:
+    status = json.loads(run_tailscale("status", "--json").stdout)
+    name = str(((status.get("Self") or {}).get("DNSName")) or "").rstrip(".")
+    if not name:
+        raise SystemExit("Tailscale is not connected: no DNS name for this node")
+    return name
+
+
+def tailscale_serve_config() -> dict:
+    result = run_tailscale("serve", "status", "--json", check=False)
+    if result.returncode != 0:
+        raise SystemExit(f"tailscale serve status failed: {result.stderr.strip()}")
+    return json.loads(result.stdout or "{}")
+
+
+def validate_serve_environment(values: dict[str, str], dns_name: str) -> None:
+    if values.get("DEBUG") != "0":
+        raise SystemExit("Refusing Serve: set DEBUG=0 in .env.home first (HOME_LAB.md)")
+    hosts = validate_allowed_hosts(values.get("ALLOWED_HOSTS", ""))
+    if dns_name.lower() not in {host.lower() for host in hosts}:
+        raise SystemExit(
+            "Refusing Serve: ALLOWED_HOSTS must contain this node's exact Tailscale DNS name "
+            "(see `tailscale status`); add it to .env.home and run `up` again"
+        )
+
+
+def serve_on() -> None:
+    require_environment()
+    dns_name = tailscale_dns_name()
+    validate_serve_environment(read_home_environment(), dns_name)
+    foreign = verify_serve_config(tailscale_serve_config(), dns_name, require_all=False)
+    if foreign:
+        raise SystemExit(
+            "Existing Serve configuration is not the hardened allowlist; run `serve-off` first:\n  "
+            + "\n  ".join(foreign)
+        )
+    for command in serve_on_commands():
+        run(command)
+    serve_check()
+
+
+def serve_off() -> None:
+    for command in serve_off_commands():
+        run(command, check=False)
+    leftover = tailscale_serve_config()
+    if leftover.get("Web") or leftover.get("TCP"):
+        raise SystemExit("Serve still has handlers after `off`; inspect `tailscale serve status`")
+    print("Tailscale Serve is off on 443 and 8443")
+
+
+def serve_check() -> None:
+    require_environment()
+    dns_name = tailscale_dns_name()
+    problems = verify_serve_config(tailscale_serve_config(), dns_name)
+    rows = parse_compose_ps(run_capture(compose_command("ps", "--format", "json")))
+    problems += loopback_violations(rows)
+    problems += forbidden_path_problems(dns_name)
+    if problems:
+        raise SystemExit("Serve check FAILED:\n  " + "\n  ".join(problems))
+    print("Serve check PASS: allowlisted paths only, no Funnel, forbidden paths denied, loopback binds")
+
+
+def create_test_account(username: str) -> None:
+    """Create an ATHLETE account; the password is prompted, piped on stdin, never stored."""
+    require_environment()
+    if not TEST_ACCOUNT_PATTERN.fullmatch(username):
+        raise SystemExit("Username must be 3-30 chars of a-z, 0-9, '_', '.', '-'")
+    password = getpass.getpass("Test account password (not echoed, not stored): ")
+    if password != getpass.getpass("Repeat password: "):
+        raise SystemExit("Passwords differ")
+    code = (
+        "import os, sys\n"
+        "from django.contrib.auth import get_user_model\n"
+        "from django.contrib.auth.password_validation import validate_password\n"
+        "User = get_user_model()\n"
+        "name = os.environ['HOME_LAB_TEST_USER']\n"
+        "password = sys.stdin.readline().rstrip('\\n')\n"
+        "if User.objects.filter(username=name).exists(): raise SystemExit('account already exists')\n"
+        "validate_password(password)\n"
+        "User.objects.create_user(username=name, email=name + '@example.invalid',"
+        " password=password, role='ATHLETE')\n"
+        "print('created ' + name)\n"
+    )
+    command = compose_command(
+        "exec", "-T", "-e", f"HOME_LAB_TEST_USER={username}", "backend",
+        "python", "manage.py", "shell", "-c", code,
+    )
+    subprocess.run(command, cwd=ROOT, check=True, text=True, input=password + "\n")
+
+
+RIDE_SQL = """\
+SET default_transaction_read_only = on;
+SELECT a.id, a.type, a.start_time, a.end_time, round(a.distance::numeric, 1), a.is_verified,
+       (SELECT count(*) FROM gps_points g WHERE g.activity_id = a.id) AS gps_points,
+       coalesce((SELECT sum(r.persisted_count) FROM telemetry_ingest_receipts r
+                 WHERE r.activity_id = a.id), 0) AS acked_points
+FROM activities_activity a JOIN users_user u ON u.id = a.user_id
+WHERE u.username = :'uname' ORDER BY a.id DESC LIMIT 5;
+"""
+
+
+def verify_ride(username: str) -> None:
+    """Read-only check that a ride (activity + telemetry points) reached the database."""
+    require_environment()
+    if not TEST_ACCOUNT_PATTERN.fullmatch(username):
+        raise SystemExit("Invalid username")
+    values = read_home_environment()
+    command = compose_command(
+        "exec", "-T", "db", "psql", "-U", values["POSTGRES_USER"], "-d", values["POSTGRES_DB"],
+        "-v", "ON_ERROR_STOP=1", "-v", f"uname={username}", "-At", "-F", " | ",
+    )
+    result = subprocess.run(
+        command, cwd=ROOT, check=True, text=True, capture_output=True, input=RIDE_SQL
+    )
+    rows = [line for line in result.stdout.splitlines() if line.strip() and "|" in line]
+    print("id | type | start | end | distance_m | verified | gps_points | acked_points")
+    print("\n".join(rows) or "(no activities)")
+    if not any(int(row.split("|")[6].strip() or 0) > 0 for row in rows):
+        raise SystemExit("No ride with stored telemetry points found for this account")
+    print("Ride verification PASS: activity and telemetry points are in the database")
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="action", required=True)
@@ -1136,6 +1438,10 @@ def parse_args() -> argparse.Namespace:
     sub.add_parser("operator-gate")
     sub.add_parser("p3-recovery-drill")
     sub.add_parser("cold-start-smoke")
+    for name in ("serve-on", "serve-off", "serve-check"):
+        sub.add_parser(name)
+    for name in ("create-test-account", "verify-ride"):
+        sub.add_parser(name).add_argument("username")
     return parser.parse_args()
 
 
@@ -1174,6 +1480,16 @@ def main() -> None:
         p3_recovery_drill()
     elif args.action == "cold-start-smoke":
         cold_start_smoke()
+    elif args.action == "serve-on":
+        serve_on()
+    elif args.action == "serve-off":
+        serve_off()
+    elif args.action == "serve-check":
+        serve_check()
+    elif args.action == "create-test-account":
+        create_test_account(args.username)
+    elif args.action == "verify-ride":
+        verify_ride(args.username)
 
 
 if __name__ == "__main__":
