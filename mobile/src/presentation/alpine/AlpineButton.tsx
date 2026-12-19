@@ -30,7 +30,14 @@ export type AlpineButtonTone = 'primary' | 'secondary' | 'ride' | 'rideEnd';
 export interface AlpineButtonProps
   extends Pick<
     PressableProps,
-    'onPress' | 'onPressIn' | 'onPressOut' | 'testID' | 'accessibilityLabel' | 'accessibilityHint'
+    'onPress'
+    | 'onPressIn'
+    | 'onPressOut'
+    | 'testID'
+    | 'accessibilityLabel'
+    | 'accessibilityHint'
+    | 'accessibilityActions'
+    | 'onAccessibilityAction'
   > {
   label: string;
   tone?: AlpineButtonTone;
@@ -104,6 +111,8 @@ export const AlpineButton: React.FC<AlpineButtonProps> = ({
   testID,
   accessibilityLabel,
   accessibilityHint,
+  accessibilityActions,
+  onAccessibilityAction,
   style,
 }) => {
   const { width } = useWindowDimensions();
@@ -125,6 +134,8 @@ export const AlpineButton: React.FC<AlpineButtonProps> = ({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityHint={accessibilityHint}
+      accessibilityActions={accessibilityActions}
+      onAccessibilityAction={onAccessibilityAction}
       accessibilityState={{ disabled: inert, busy }}
       disabled={inert}
       onPress={onPress}

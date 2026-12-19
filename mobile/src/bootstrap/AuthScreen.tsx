@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import type { Observable } from '@legendapp/state';
+import { observer } from '@legendapp/state/react';
 import {
   ImageBackground,
   KeyboardAvoidingView,
@@ -87,7 +88,9 @@ function ActionButton({
   );
 }
 
-export function AuthScreen({
+// Reads `auth` itself, so it must observe it: the parent does not render again when
+// the mode or a field changes (dead buttons, text fields reset to empty).
+export const AuthScreen = observer(function AuthScreen({
   auth,
   colors: C,
   banner,
@@ -354,7 +357,7 @@ export function AuthScreen({
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
-}
+});
 
 const styles = StyleSheet.create({
   root: { flex: 1 },

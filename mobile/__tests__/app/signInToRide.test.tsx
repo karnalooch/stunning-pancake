@@ -1,0 +1,158 @@
+/**
+ * The whole way a new rider takes on a fresh install: welcome -> sign-in ->
+ * onboarding -> Today -> START -> ride screen. Screens, navigation, session and API
+ * client are the real ones; native modules, the server and the GPS recorder (covered
+ * by its own tests) are replaced.
+ */
+import React from 'react';
+import TestRenderer, { act } from 'react-test-renderer';
+import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios';
+
+jest.mock('react-native-unistyles', () => {
+  const { grandPrixTheme } = jest.requireActual('../../src/theme/grandPrix');
+  return {
+    StyleSheet: {
+      create: (s: unknown) => (typeof s === 'function' ? s(grandPrixTheme, {}) : s),
+      configure: () => undefined,
+    },
+    useUnistyles: () => ({ theme: grandPrixTheme }),
+    UnistylesRuntime: { setTheme: () => undefined },
+  };
+});
+jest.mock('react-native-safe-area-context', () =>
+  jest.requireActual('react-native-safe-area-context/jest/mock').default,
+);
+jest.mock('react-native-reanimated', () => {
+  const { View } = jest.requireActual('react-native');
+  return {
+    __esModule: true,
+    default: { View, createAnimatedComponent: (c: unknown) => c },
+    useSharedValue: (value: unknown) => ({ value }),
+    useAnimatedStyle: () => ({}),
+    useReducedMotion: () => true,
+    withTiming: (v: unknown) => v,
+    withRepeat: (v: unknown) => v,
+    withSequence: (v: unknown) => v,
+    withSpring: (v: unknown) => v,
+    cancelAnimation: () => undefined,
+    Easing: { linear: 0, ease: 0, inOut: () => 0, out: () => 0, quad: 0, cubic: 0 },
+    FadeIn: {},
+    FadeOut: {},
+    SlideInRight: {},
+  };
+});
+jest.mock('@maplibre/maplibre-react-native', () => ({
+  Map: 'Map', Camera: 'Camera', GeoJSONSource: 'GeoJSONSource', Layer: 'Layer', Marker: 'Marker',
+}));
+jest.mock('react-native-view-shot', () => ({ captureRef: async () => '' }));
+jest.mock('expo-updates', () => ({
+  useUpdates: () => ({ isDownloading: false, isUpdatePending: false }),
+}));
+jest.mock('expo-battery', () => ({
+  getBatteryLevelAsync: async () => 0.02,
+  addBatteryLevelListener: () => ({ remove: () => undefined }),
+}));
+jest.mock('expo-location', () => ({
+  getForegroundPermissionsAsync: async () => ({ status: 'undetermined' }),
+  requestForegroundPermissionsAsync: async () => ({ status: 'granted' }),
+  requestBackgroundPermissionsAsync: async () => ({ status: 'granted' }),
+}));
+jest.mock('@expo-google-fonts/press-start-2p', () => ({ useFonts: () => [true] }));
+jest.mock('@expo-google-fonts/silkscreen', () => ({}));
+jest.mock('@expo-google-fonts/vt323', () => ({}));
+jest.mock('../../src/theme/useAlpineFonts', () => ({ useAlpineFonts: () => undefined }));
+jest.mock('../../src/services/SoundService', () => ({
+  SoundService: { init: async () => undefined, cleanup: async () => undefined, play: async () => undefined },
+}));
+jest.mock('../../src/services/VoiceCueService', () => ({
+  VoiceCueService: { setLanguage: () => undefined, setEnabled: () => undefined, speak: async () => undefined },
+}));
+jest.mock('../../src/services/FirebaseService', () => ({
+  initFirebase: () => undefined,
+  firebaseCapture: () => undefined,
+}));
+jest.mock('../../src/services/PushNotificationService', () => ({
+  registerDevicePushToken: async () => undefined,
+}));
+jest.mock('../../src/services/apiBaseUrl', () => ({ API_BASE_URL: 'https://api.test' }));
+jest.mock('../../src/services/GpsSyncManager', () => ({
+  hasUnfinishedRideOf: async () => false,
+  isTrackingRecoveryPending: () => false,
+  recoverGpsDataOnLaunch: async () => ({
+    pendingBuffer: 0, outboxCount: 0, pendingSession: false, pendingFinalization: null,
+  }),
+  startGpsBackgroundSync: () => undefined,
+  setActiveGpsOwner: jest.requireActual('../../src/services/gpsOwner').setActiveGpsOwner,
+  lockGpsOwner: jest.requireActual('../../src/services/gpsOwner').lockGpsOwner,
+}));
+jest.mock('../../src/services/rideSessionService', () => ({
+  getRideGpsManager: () => ({ setUpdateCallback: () => undefined }),
+  restoreRideSessionIfNeeded: async () => null,
+  startRideSession: jest.fn(async () => 501),
+}));
+
+import { AppRoot } from '../../src/app/AppRoot';
+import { startRideSession } from '../../src/services/rideSessionService';
+
+const USER = { id: 7, username: 'rider', tenant_id: null };
+const CITY = { id: 'c1', name: 'Testowo' };
+
+async function server(config: InternalAxiosRequestConfig) {
+  const path = `${config.url}`;
+  const reply = (data: unknown) => ({ status: 200, statusText: '', data, headers: {}, config });
+  if (path.includes('/auth/token/')) return reply({ access: 'a', refresh: 'r' });
+  if (path.includes('/tenants/public/')) return reply([CITY]);
+  if (path.includes('/users/profile/')) return reply({ ok: true, data: USER });
+  if (['/departments/tree/', '/events/', '/notices/', '/sessions/'].some((p) => path.includes(p))) {
+    return reply([]);
+  }
+  throw new AxiosError('Network Error', AxiosError.ERR_NETWORK, config);
+}
+
+let tree: TestRenderer.ReactTestRenderer;
+const settle = () =>
+  act(async () => {
+    for (let i = 0; i < 40; i += 1) await new Promise((r) => setImmediate(r));
+  });
+const find = (testID: string) => tree.root.findAllByProps({ testID })[0];
+const press = async (testID: string) => {
+  const button = find(testID);
+  if (!button) throw new Error(`${testID} is not on the screen`);
+  expect(button.props.disabled ?? false).toBe(false);
+  await act(async () => void button.props.onPress());
+  await settle();
+};
+
+// Also after a failure: the app's timers would keep Jest running.
+afterEach(() => act(() => tree.unmount()));
+
+test('a new rider gets from the welcome screen to a running ride', async () => {
+  jest.spyOn(console, 'log').mockImplementation(() => undefined); // request log of __DEV__
+  // apiClient's own instance copies the defaults, so replace the adapter on both.
+  axios.defaults.adapter = server;
+  jest.requireActual<typeof import('../../src/services/apiClient')>(
+    '../../src/services/apiClient',
+  ).api.defaults.adapter = server;
+
+  await act(async () => {
+    tree = TestRenderer.create(<AppRoot />);
+  });
+  await settle();
+
+  await press('auth-welcome-login');
+  await act(async () => find('auth-email')!.props.onChangeText('rider'));
+  await act(async () => find('auth-password')!.props.onChangeText('secret'));
+  await press('auth-submit');
+
+  await press('onboarding-city-next');
+  await press('onboarding-department-skip');
+  await press('onboarding-finish-join');
+
+  await press('home-open-start-ride');
+  await press('start-ride-primary');
+  expect(startRideSession).toHaveBeenCalledWith(
+    expect.objectContaining({ type: 'BIKE', userId: USER.id }),
+  );
+  expect(find('active-ride-screen')).toBeDefined();
+  expect(find('ride-stop-button')).toBeDefined();
+});
