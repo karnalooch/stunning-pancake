@@ -15,6 +15,8 @@ export function applyDurableRideCompletionEffects(
   if (!isDurableRideSuccess(finishState)) return false;
 
   const { distanceKm, elapsedS } = finishState.summary;
+  // Only a gap was recorded: the ride is saved, but it earns nothing.
+  if (!(distanceKm > 0)) return false;
   const durationMinutes = elapsedS / 60;
 
   effects.recordRideComplete(distanceKm, durationMinutes);
