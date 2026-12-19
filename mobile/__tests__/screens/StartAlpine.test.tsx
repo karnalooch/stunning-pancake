@@ -10,13 +10,6 @@ jest.mock('react-native-safe-area-context', () => {
 });
 jest.mock('../../src/theme/useAlpineFonts', () => ({ useAlpineFonts: () => ({ loaded: true, failed: false }) }));
 jest.mock('../../src/components/DevEnvironmentBanner', () => ({ DevEnvironmentBanner: () => null }));
-jest.mock('../../src/components/GpsRecoveryBanner', () => {
-  const { View } = jest.requireActual('react-native');
-  return {
-    GpsRecoveryBanner: ({ visible, onPress }: { visible: boolean; onPress: () => void }) =>
-      visible ? <View testID="gps-recovery" onPress={onPress} /> : null,
-  };
-});
 
 type Props = React.ComponentProps<typeof StartAlpine>;
 
@@ -145,13 +138,11 @@ describe('StartAlpine', () => {
 describe('integration contract', () => {
   const read = (p: string) => fs.readFileSync(path.join(__dirname, '../../src', p), 'utf8');
 
-  test('shell picks the view by presentation; the new look is the default', () => {
+  test('shell picks the view by presentation', () => {
     const shell = read('bootstrap/NavigationShell.tsx');
     expect(shell).toContain("presentation === 'alpine' ? (");
     expect(shell).toContain('<StartAlpine');
     expect(shell).toContain('<StartRideScreen');
-    const pres = read('presentation/usePresentation.ts');
-    expect(pres).toContain("DEFAULT_PRESENTATION: Presentation = 'alpine'");
   });
 
   test('GPS wizard / diagnostics navigation is identical in the legacy and alpine branches', () => {

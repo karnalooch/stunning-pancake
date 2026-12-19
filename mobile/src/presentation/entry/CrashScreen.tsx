@@ -20,7 +20,10 @@ export function CrashScreen({ details }: { details: string }) {
       <EntryLogo width={column * 0.53} style={styles.logo} />
       <View style={styles.middle}>
         <EntryNotice error>
-          <EntryTitle style={styles.title}>{t.entry.crashTitle}</EntryTitle>
+          {/* "Something" still fits in one line at 360 dp. */}
+          <EntryTitle maxFontSizeMultiplier={1.7} style={styles.title}>
+            {t.entry.crashTitle}
+          </EntryTitle>
           <AlpineText style={styles.body}>{t.entry.crashBody}</AlpineText>
           <AlpineText selectable style={styles.details}>
             {`${t.entry.crashDetails} ${details}`}

@@ -22,6 +22,7 @@
  */
 
 import * as Haptics from 'expo-haptics';
+import { RiderPreferencesService } from './RiderPreferencesService';
 
 // ─── Types ──────────────────────────────────────────────────────────
 
@@ -106,6 +107,15 @@ const PATTERNS: Record<HapticPattern, HapticEvent[]> = {
     ],
 };
 
+/** The switch in Settings. A preference that cannot be read never disturbs the caller. */
+function hapticsOn(): boolean {
+    try {
+        return RiderPreferencesService.isHapticsEnabled();
+    } catch {
+        return true;
+    }
+}
+
 // ─── Haptic Service Implementation ──────────────────────────────────
 
 class HapticServiceImpl {
@@ -121,6 +131,7 @@ class HapticServiceImpl {
             console.warn(`[HapticService] Unknown pattern: "${pattern}"`);
             return;
         }
+        if (!hapticsOn()) return;
 
         for (const event of events) {
             const execute = () => {
@@ -149,6 +160,7 @@ class HapticServiceImpl {
      * isn't needed.
      */
     light(): void {
+        if (!hapticsOn()) return;
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => { });
     }
 
@@ -156,6 +168,7 @@ class HapticServiceImpl {
      * Convenience: trigger a single medium impact immediately.
      */
     medium(): void {
+        if (!hapticsOn()) return;
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => { });
     }
 
@@ -163,6 +176,7 @@ class HapticServiceImpl {
      * Convenience: trigger a single heavy impact immediately.
      */
     heavy(): void {
+        if (!hapticsOn()) return;
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy).catch(() => { });
     }
 
@@ -170,6 +184,7 @@ class HapticServiceImpl {
      * Convenience: trigger a notification feedback (success).
      */
     success(): void {
+        if (!hapticsOn()) return;
         Haptics.notificationAsync(
             Haptics.NotificationFeedbackType.Success,
         ).catch(() => { });
@@ -179,6 +194,7 @@ class HapticServiceImpl {
      * Convenience: trigger a notification feedback (warning).
      */
     warning(): void {
+        if (!hapticsOn()) return;
         Haptics.notificationAsync(
             Haptics.NotificationFeedbackType.Warning,
         ).catch(() => { });
@@ -188,6 +204,7 @@ class HapticServiceImpl {
      * Convenience: trigger a notification feedback (error).
      */
     errorNotify(): void {
+        if (!hapticsOn()) return;
         Haptics.notificationAsync(
             Haptics.NotificationFeedbackType.Error,
         ).catch(() => { });

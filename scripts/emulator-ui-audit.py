@@ -756,7 +756,7 @@ def main() -> int:
 
     tap_tab("you")
     settings_opened = False
-    if tap_testid("profile-settings-button") or tap_pattern(r"Ustawienia|settings", (980, 130)):
+    if tap_testid("profile-settings-button") or tap_testid("in-preparation-settings") or tap_pattern(r"Ustawienia|settings", (980, 130)):
         sleep(2)
         root = dump_ui()
         if root is not None and re.search(

@@ -121,13 +121,22 @@ export function EntryHero({
   );
 }
 
-export function EntryTitle({ children, style }: { children: string; style?: StyleProp<TextStyle> }) {
+export function EntryTitle({
+  children,
+  style,
+  maxFontSizeMultiplier,
+}: {
+  children: string;
+  style?: StyleProp<TextStyle>;
+  maxFontSizeMultiplier?: number;
+}) {
   const { column } = useEntryLayout();
   const { minPx, cqw, maxPx } = ALPINE_ENTRY.title;
   const size = Math.min(Math.max(minPx, column * cqw), maxPx);
   return (
     <AlpineText
       variant="title"
+      maxFontSizeMultiplier={maxFontSizeMultiplier}
       style={[
         { fontSize: size, lineHeight: size * 1.12, letterSpacing: size * ALPINE_TYPE.trackingDisplay },
         style,
@@ -353,11 +362,14 @@ export function EntryProgress({ text, testID }: { text: string; testID?: string 
 export function EntryNotice({
   children,
   error = false,
+  live = true,
   testID,
   style,
 }: {
   children: React.ReactNode;
   error?: boolean;
+  /** `false` when the message is already announced another way. */
+  live?: boolean;
   testID?: string;
   style?: StyleProp<ViewStyle>;
 }) {
@@ -365,7 +377,7 @@ export function EntryNotice({
     <View
       testID={testID}
       accessibilityRole={error ? 'alert' : undefined}
-      accessibilityLiveRegion={error ? 'assertive' : 'polite'}
+      accessibilityLiveRegion={!live ? 'none' : error ? 'assertive' : 'polite'}
       style={[styles.notice, error ? styles.noticeError : null, style]}
     >
       {children}

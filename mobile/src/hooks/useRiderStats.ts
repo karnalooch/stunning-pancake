@@ -71,6 +71,7 @@ export function useRiderStats() {
 
   return {
     ...stats,
+    items,
     streakDays: progression.streakDays,
     loading,
     offline,
