@@ -1048,7 +1048,7 @@ export class GpsSyncManager {
   private _deviceId: string;
   private _userId: number | null;
   private _statsCheckTimer: ReturnType<typeof setInterval> | null = null;
-  private _onUpdate: ((stats: TrackingStats) => void) | null = null;
+  private _onUpdate: ((stats: TrackingStats | null) => void) | null = null;
 
   constructor(deviceId: string, userId: number | null = null) {
     this._deviceId = deviceId;
@@ -1059,7 +1059,8 @@ export class GpsSyncManager {
     this._userId = userId;
   }
 
-  setUpdateCallback(cb: (stats: TrackingStats) => void): void {
+  /** The callback gets null when the store cannot be read. */
+  setUpdateCallback(cb: (stats: TrackingStats | null) => void): void {
     this._onUpdate = cb;
     this._emitStats();
   }
@@ -1075,10 +1076,21 @@ export class GpsSyncManager {
     this._emitStats();
   }
 
+  /** Never throws: it runs from a timer during the whole ride. */
   private _emitStats(): void {
     if (!this._onUpdate) return;
-    const storage = getGpsStorage();
-    if (!storage) return;
+    let stats: TrackingStats | null = null;
+    try {
+      const storage = getGpsStorage();
+      if (!storage) return;
+      stats = this._readStats(storage);
+    } catch (error) {
+      console.warn('[GPS] ride statistics unreadable', errorName(error));
+    }
+    this._onUpdate(stats);
+  }
+
+  private _readStats(storage: GpsStorageAdapter): TrackingStats {
 
     const currentStats = JSON.parse(
       storage.getString(GPS_STORAGE_KEYS.CURRENT_STATS) ||
@@ -1099,7 +1111,7 @@ export class GpsSyncManager {
     const owner = getActiveGpsOwner();
     const waiting = undeliveredOf(storage, owner);
 
-    this._onUpdate({
+    return {
       ...(foreignRide
         ? { distanceM: 0, elevationGainM: 0, speedMs: 0, paceSecPerKm: 0 }
         : currentStats),
@@ -1112,7 +1124,7 @@ export class GpsSyncManager {
       gpsActiveTimeS: foreignRide ? undefined : currentStats.gpsActiveTimeS,
       lastCoord: foreignRide ? null : (tracking?.lastCoord ?? null),
       headingDeg: null,
-    });
+    };
   }
 
   private _rideState(

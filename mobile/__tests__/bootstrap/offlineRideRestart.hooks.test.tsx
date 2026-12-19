@@ -1847,7 +1847,10 @@ describe('the phone storage fails for a moment', () => {
     expect(env.gps.getOpenRideState()).toBeNull();
     expect(env.ride).toMatchObject({ isRecording: false, rideStopping: false });
     expect(env.ride.rideFinishState?.kind).toBe('recovery-required');
-    expect(env.edge?.message).not.toContain('Jazda nadal trwa');
+    expect(env.edge).toMatchObject({
+      title: 'Trasa zapisana lokalnie',
+      message: 'Jazda jest zapisana w telefonie. Aplikacja będzie ponawiać wysyłanie.',
+    });
     expect(gps()).toBe('gps:off');
     await pass(3_000);
     expect(env.ride.liveDistanceKm).toBe(0); // the statistics of the ended ride do not come back
@@ -1874,7 +1877,8 @@ describe('the phone storage fails for a moment', () => {
     failWrite('pending_finalizations');
     await stop();
     expect(env.ride).toMatchObject({ isRecording: true, rideStopping: false });
-    expect(env.edge?.message).toContain('Jazda nadal trwa');
+    expect(env.edge?.message).toBe('Jazda nadal trwa. Przytrzymaj „Zakończ” jeszcze raz.');
+    expect(env.ride.rideFinishState).toBeNull();
     expect(gps()).toBe('gps:on');
     await rideFor(40);
     expect(deliveredSeqs(ride).length).toBeGreaterThan(5);
@@ -1894,6 +1898,40 @@ describe('the phone storage fails for a moment', () => {
     await pass(5_000);
     expect(env.ride.isRecording).toBe(false);
     expect(server.finalized.has(ride)).toBe(true);
+  });
+
+  test.each(['tracking_state', 'current_stats', 'gps_outbox'])(
+    'the statistics cannot read %s for a while: no "GPS OK", and the ride and its statistics go on',
+    async (key) => {
+      const ride = await aStarts();
+      await rideFor(20);
+      const before = env.ride.liveDistanceKm;
+      expect(env.ride).toMatchObject({ gpsSignal: true, gpsRecoveryVisible: false });
+      env.edges.length = 0;
+      failReads(key);
+      await env.act(async () => void (await jest.advanceTimersByTimeAsync(4_000)));
+      expect(env.ride).toMatchObject({ isRecording: true, gpsSignal: false, liveSpeed: 0, liveDistanceKm: before });
+      expect(env.edges).toEqual([]);
+      world().onRead = null;
+      await rideFor(20);
+      expect(env.ride).toMatchObject({ isRecording: true, gpsSignal: true });
+      expect(env.ride.liveDistanceKm).toBeGreaterThan(before);
+      await stop();
+      await pass(5_000);
+      expect(deliveredSeqs(ride)).toEqual(upTo(8));
+    },
+  );
+
+  test('the unsent banner stays when the store cannot be read', async () => {
+    await aStarts();
+    offline();
+    await networkEvent(false);
+    await rideFor(120);
+    expect(env.ride.gpsRecoveryVisible).toBe(true);
+    failReads('gps_outbox');
+    await env.act(async () => void (await jest.advanceTimersByTimeAsync(4_000)));
+    expect(env.ride.gpsRecoveryVisible).toBe(true);
+    world().onRead = null;
   });
 
   test('a pause that failed is said, and no longer once it worked', async () => {

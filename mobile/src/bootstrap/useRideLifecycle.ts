@@ -101,7 +101,14 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
 
   const wireGpsStatsCallback = useCallback((uid: number | null) => {
     const manager = getRideGpsManager(uid);
-    manager.setUpdateCallback((stats: TrackingStats) => {
+    manager.setUpdateCallback((stats: TrackingStats | null) => {
+      if (!stats) {
+        // Unreadable store: nothing is known now, so no speed and no "GPS OK".
+        // The distance and the unsent banner stay as last read.
+        setLiveSpeed(0);
+        setGpsSignal(false);
+        return;
+      }
       setLiveSpeed(stats.speedMs ?? 0);
       setLiveDistanceKm((stats.distanceM ?? 0) / 1000);
       setLiveElevationGainM(stats.elevationGainM ?? 0);
@@ -445,23 +452,19 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
         message: t.rideMessages.stopRetryBody,
         variant: 'error',
       });
-      // STOP may have switched these off before it failed. The statistics read
-      // the store that has just failed, so they come last.
+      // STOP may have switched these off before it failed.
       startGpsBackgroundSync();
       refreshGpsRecoveryFlag();
-      try {
-        getRideGpsManager(userId).startStatsUpdates();
-      } catch (e) {
-        console.warn('[GPS] ride statistics unreadable', errorName(e));
-      }
+      getRideGpsManager(userId).startStatsUpdates();
       return { navigated: false };
     }
 
     if (errorReason !== undefined) {
+      // The end of the ride was recorded before the failure.
       pushEdge({
-        title: t.rideMessages.stopError,
+        title: t.rideMessages.stopPending,
         message: t.rideMessages.stopErrorBody,
-        variant: 'error',
+        variant: 'offline',
       });
     } else if (stopResult) {
       if (stopResult.pendingUpload > 0 || !stopResult.finalized) {

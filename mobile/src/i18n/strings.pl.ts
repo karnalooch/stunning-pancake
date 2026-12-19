@@ -137,8 +137,7 @@ export const stringsPl = {
     waitingTitle: 'Jazda zapisana w telefonie',
     waitingBody: 'Czeka na wysłanie. Aplikacja wyśle ją sama, gdy będzie połączenie.',
     earlierTitle: 'Poprzednia jazda jest w telefonie',
-    errorTitle: 'Nie udało się zakończyć jazdy',
-    errorBody: 'Wysłanie jazdy nie jest potwierdzone. Uruchom aplikację ponownie i sprawdź stan jazdy.',
+    retryBody: 'Aplikacja będzie ponawiać wysyłanie.',
     distance: 'Dystans',
     time: 'Czas jazdy',
     avgSpeed: 'Śr. prędkość',
@@ -329,7 +328,7 @@ export const stringsPl = {
     stopDoneBody: 'Nagrywanie GPS zakończone.',
     stopError: 'Nie udało się zakończyć jazdy',
     stopRetryBody: 'Jazda nadal trwa. Przytrzymaj „Zakończ” jeszcze raz.',
-    stopErrorBody: 'Sprawdź baner odzyskiwania GPS i spróbuj ponownie.',
+    stopErrorBody: 'Jazda jest zapisana w telefonie. Aplikacja będzie ponawiać wysyłanie.',
     pauseError: 'Nie udało się wstrzymać jazdy',
     pauseErrorBody: 'Nagrywanie GPS nie przeszło bezpiecznie w stan pauzy.',
     locationOff:

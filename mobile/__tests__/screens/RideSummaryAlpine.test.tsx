@@ -74,7 +74,7 @@ test('confirmed by the server: sent, celebrated once, can be shared', () => {
 
 test.each([
   ['pending-finalization', PENDING, 'Jazda zapisana w telefonie'],
-  ['recovery-required', FAILED, 'Nie udało się zakończyć jazdy'],
+  ['recovery-required', FAILED, 'Jazda zapisana w telefonie'],
   ['recovery-required', AFTER_RESTART, 'Poprzednia jazda jest w telefonie'],
 ])('%s: not called sent, no celebration, no sharing', (kind, state, title) => {
   mount(state);
@@ -114,8 +114,31 @@ test('STOP failed: another ride of the account being sent does not make this one
   waiting.mockReturnValue(false);
   later();
   expect(find('ride-summary-recovery-required')).toBeDefined();
-  expect(text()).toContain('Nie udało się zakończyć jazdy');
   expect(text()).not.toContain('Jazda wysłana');
+});
+
+test.each([
+  ['pl', 'Jazda zapisana w telefonie', 'Aplikacja będzie ponawiać wysyłanie.'],
+  ['en', 'Ride saved on the phone', 'The app will keep trying to send it.'],
+] as const)('STOP failed after it was recorded (%s): saved, sent by the app, no advice to restart', (locale, title, body) => {
+  act(() => useI18n.getState().setLocale(locale));
+  mount(FAILED);
+  expect(text()).toContain(title);
+  expect(text()).toContain(body);
+  expect(text()).not.toMatch(/Uruchom|Restart|Nie udało się|could not/);
+});
+
+test('the store cannot be read while the summary is open: not called sent, asked again', () => {
+  waiting.mockReturnValue(true);
+  mount(PENDING);
+  waiting.mockImplementation(() => {
+    throw new Error('unreadable');
+  });
+  later();
+  expect(text()).not.toContain('Jazda wysłana');
+  waiting.mockReset().mockReturnValue(false);
+  later();
+  expect(text()).toContain('Jazda wysłana');
 });
 
 test('vibrations switched off in Settings stay off here too', () => {
