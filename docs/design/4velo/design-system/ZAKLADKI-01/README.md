@@ -160,6 +160,25 @@ Progi: napis 4,5:1, trójkąt 3:1, liczone w każdym punkcie gradientu. Wybrany 
 
 Kontrole: `python skrypty/start-kolor.py <axe.min.js>`, 24 stany (360 i 412 px, tekst 200%, Start wybrany i niewybrany), wynik w [kontrola.json](start-kolor/kontrola.json), podgląd [tekstu 200%](start-kolor/tekst200.png).
 
+## Przycisk Ustawienia w Dzisiaj: czeka na wybór Adama
+
+Ekran według `TodayAlpine.tsx` z `origin/main`. Zmienia się tylko przycisk w prawym górnym rogu.
+
+| Wariant | Na czym polega | Tekst 200% |
+|---|---|---|
+| [0. Tak jak teraz](ustawienia/0-tak-jak-teraz.png) | sam napis | przycisk spada pod logo |
+| [1. Sama zębatka](ustawienia/1-sama-zebatka.png) | okrągły, 48 dp | zostaje obok logo |
+| [2. Zębatka i napis](ustawienia/2-zebatka-i-napis.png) | jak 0 z ikoną; na 360 px mieści się dopiero z odstępem 12 zamiast 16 | przycisk spada pod logo |
+| [3. Suwaki](ustawienia/3-suwaki.png) | okrągły, 48 dp | zostaje obok logo |
+
+Ikony `ui-koronka` (15 niskich zębów i 5 ramion, jak koronka rowerowa) i `ui-suwaki` narysował od zera `skrypty/ustawienia.py`: siatka 24, obrys 1,5, PNG 24/48/72 px, kolor `#28221c` (`ink-button`). Kontrast na przycisku: co najmniej 13,38:1. Czytnik ekranu słyszy „Ustawienia” w każdym wariancie.
+
+**Rekomendacja: 1.** Nie konkuruje z „Rozpocznij jazdę” i nie zabiera wiersza przy dużym tekście. Cena: bez napisu trzeba znać znak zębatki.
+
+Na ekranach „W przygotowaniu” przycisk jest jedynym działaniem, więc napis „Ustawienia” powinien tam zostać, najwyżej z nową ikoną po lewej. Po wyborze ta sama ikona zastąpi `ui-settings` na ekranie Ty.
+
+Kontrole: `python skrypty/ustawienia.py <axe.min.js>`, 16 stanów (360 i 412 px, tekst 200%), wynik w [kontrola.json](ustawienia/kontrola.json), podgląd [tekstu 200%](ustawienia/tekst200.png).
+
 ## Wygląd
 
 - Tokeny, komponenty i ikony z e5-10; DS-03 do DS-08. Błąd, pusto i ładowanie według DS06-P02 do P04. Z `e5-operations` przejęto tylko zasadę pustego i utraconego zakresu: bez starych danych i z jednym wyjściem.

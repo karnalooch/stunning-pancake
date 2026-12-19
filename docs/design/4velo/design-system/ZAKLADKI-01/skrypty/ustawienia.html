@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="pl" data-av="app">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>4VELO · ZAKLADKI-01 · przycisk Ustawienia</title>
+<!-- Projekt, nie kod aplikacji. ?w=0..3[&obraz=1][&skala=200]. Ekran wedlug mobile/src/screens/alpine/TodayAlpine.tsx. Jazda zmyslona. -->
+<link rel="stylesheet" href="../../../../prototypes/e5-10/shared/tokens.css">
+<link rel="stylesheet" href="../../../../prototypes/e5-10/shared/components.css">
+<link rel="stylesheet" href="../../../../prototypes/e5-10/r1/style.css">
+<link rel="stylesheet" href="../../../../prototypes/e5-10/shared/states.css">
+<style>
+body{background:var(--av-bg-top)}
+main{width:100%;min-height:0;margin:0;box-shadow:none;border-radius:0;padding:0;text-align:left}
+.head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:12px 5.5%}
+.logo{width:151px;margin:0;display:block}
+img.i{width:24px;height:24px;flex:none;display:block}
+main .head .set{width:auto;min-height:48px;margin:0;padding:8px 16px;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+main .head .set:after{content:none}
+main .head .obok{padding:8px 12px;gap:6px} /* przy 16 px napis spada pod logo na 360 px */
+main .head .kolo{width:48px;height:48px;padding:0;border-radius:50%}
+.hero{position:relative;height:auto;min-height:238px;mask-image:none;padding:20px 5.5%;background:linear-gradient(#fffaf400,#fffaf4) bottom/100% 24px no-repeat,linear-gradient(90deg,#fffbf6 8%,#fffaf3f3 27%,#fffaf394 49%,#fffaf300 73%),url(../../../../prototypes/e5-10/assets/hero.png) center/cover}
+.hero h1{font-size:36px;line-height:1.04;max-width:158px;margin:0}
+.rule{width:41px;height:4px;border-radius:2px;background:var(--av-ochre-b57b34,#b0752e);margin:14px 0}
+.pad p,.hero p{margin:0;max-width:170px}
+.pad{padding:0 5.5% 22px}
+main .start{margin:-16px 0 0;padding-left:56px;padding-right:56px}.start .i{position:absolute;top:50%;margin-top:-12px;left:8%}
+h2{font-size:1.25rem;line-height:1.15;margin:28px 0 10px}
+main .tile{width:100%;text-align:center;font-weight:normal;padding:12px;line-height:1.35}.tile b{display:block}.tile small{display:block;margin:0;font:inherit;font-size:.94rem;letter-spacing:0;text-transform:none;color:inherit}
+.tabs{background:var(--av-bg-bottom);box-shadow:inset 0 1px 0 var(--av-line);padding:8px 2% 12px}
+.tabs>div{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;padding:2px;border:1px solid var(--av-edge-light);border-radius:var(--av-radius-1p25rem);background:var(--av-nav-rail-face);box-shadow:var(--av-nav-rail-shadow)}
+.tabs button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:4px 0;min-height:54px;font-size:.72rem;font-weight:normal;border-radius:var(--av-radius-p8rem)}
+.tabs [aria-current]{background:var(--av-nav-selected-face);box-shadow:var(--av-nav-selected-shadow);font-weight:bold}
+main .tabs .s{background:var(--av-nav-map-face);box-shadow:var(--av-nav-map-shadow);font-weight:bold}
+.op{margin:0;padding:10px 5%;max-width:none;font:bold 20px/1.2 var(--av-font-ui);color:var(--av-ivory-fff);background:var(--av-ink)}
+/* tekst 200%: aplikacja chowa obraz (narrow), belka ma dwa rzedy */
+[data-waski] .hero{min-height:0;background:none}[data-waski] .hero h1{max-width:none;font-size:47px}[data-waski] .hero p{max-width:none}[data-waski] main .start{margin-top:0}
+[data-waski] main .start{padding-left:40px;padding-right:40px}[data-waski] .start .i{left:8px}[data-waski] main .start:after{right:8px}
+[data-waski] .tabs>div{grid-template-columns:repeat(6,minmax(0,1fr))}[data-waski] .tabs button{grid-column:span 2;font-size:.69rem}[data-waski] .tabs button:nth-child(n+4){grid-column:span 3}
+</style>
+<body><main></main>
+<script>
+const q=new URLSearchParams(location.search),w=+(q.get('w')||0),D='../../../../prototypes/e5-10/assets/',R=document.documentElement
+if(q.get('skala')=='200'){R.style.fontSize='200%';R.dataset.waski=1}
+const ic=(n,f=D+'icons/day/')=>`<img class="i" alt="" src="${f}${n}.png" srcset="${f}${n}.png 1x,${f}${n}@2x.png 2x,${f}${n}@3x.png 3x">`
+const U='../ustawienia/',set=['<button class="secondary set">Ustawienia</button>',`<button class="secondary set kolo" aria-label="Ustawienia">${ic('ui-koronka',U)}</button>`,`<button class="secondary set obok">${ic('ui-koronka',U)}Ustawienia</button>`,`<button class="secondary set kolo" aria-label="Ustawienia">${ic('ui-suwaki',U)}</button>`][w]
+const N=['Tak jak teraz','Sama zębatka','Zębatka i napis','Suwaki'][w]
+document.querySelector('main').innerHTML=`${q.get('obraz')?`<p class="op">${w} · ${N}</p>`:''}<div class="head"><img class="logo" alt="4VELO" src="${D}logo.png">${set}</div>
+<div class="hero"><h1>Gotowy na jazdę?</h1><div class="rule"></div><p>Trenuj, odkrywaj i jedź razem z innymi.</p></div>
+<div class="pad"><button class="primary start">${ic('ui-play')}Rozpocznij jazdę</button><h2>Twoja aktywność</h2><button class="tile"><b>Rower</b>12,4 km · 00:41:10<small>12 grudnia 2026 10:15</small></button></div>
+<nav class="tabs" aria-label="Zakładki"><div>${[['Dzisiaj','nav-today'],['Odkrywaj','nav-map'],['Start','ui-play'],['Klub','nav-teams'],['Ty','nav-account']].map(([l,i])=>`<button class="${l=='Start'?'s':''}"${l=='Dzisiaj'?' aria-current="page"':''}>${ic(i)}${l}</button>`).join('')}</div></nav>`
+</script>
