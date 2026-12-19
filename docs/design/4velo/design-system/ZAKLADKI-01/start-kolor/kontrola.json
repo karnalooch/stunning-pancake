@@ -1,0 +1,265 @@
+{
+ "stanow": 24,
+ "axe": true,
+ "kontrasty": {
+  "0 belka napis": {
+   "kolor": "#28221c",
+   "tlo": [
+    "#ffeac6",
+    "#d69d54"
+   ],
+   "kontrast": [
+    13.35,
+    6.59
+   ],
+   "prog": 4.5
+  },
+  "0 belka trojkat": {
+   "kolor": "#28221c",
+   "tlo": [
+    "#ffeac6",
+    "#d69d54"
+   ],
+   "kontrast": [
+    13.35,
+    6.59
+   ],
+   "prog": 3
+  },
+  "0 belka obrys wybranego": {
+   "kolor": "#694019",
+   "tlo": [
+    "#ffeac6",
+    "#d69d54"
+   ],
+   "kontrast": [
+    7.59,
+    3.75
+   ],
+   "prog": 3
+  },
+  "0 przycisk napis": {
+   "kolor": "#28221c",
+   "tlo": [
+    "#fff9ee",
+    "#edd8bd",
+    "#d1af84"
+   ],
+   "kontrast": [
+    14.99,
+    11.34,
+    7.61
+   ],
+   "prog": 4.5
+  },
+  "0 przycisk trojkat": {
+   "kolor": "#28221c",
+   "tlo": [
+    "#fff9ee",
+    "#edd8bd",
+    "#d1af84"
+   ],
+   "kontrast": [
+    14.99,
+    11.34,
+    7.61
+   ],
+   "prog": 3
+  },
+  "1 belka napis": {
+   "kolor": "#28221c",
+   "tlo": [
+    "#ffeac6",
+    "#d69d54"
+   ],
+   "kontrast": [
+    13.35,
+    6.59
+   ],
+   "prog": 4.5
+  },
+  "1 belka trojkat": {
+   "kolor": "#445f26",
+   "tlo": [
+    "#ffeac6",
+    "#d69d54"
+   ],
+   "kontrast": [
+    6.12,
+    3.02
+   ],
+   "prog": 3
+  },
+  "1 belka obrys wybranego": {
+   "kolor": "#694019",
+   "tlo": [
+    "#ffeac6",
+    "#d69d54"
+   ],
+   "kontrast": [
+    7.59,
+    3.75
+   ],
+   "prog": 3
+  },
+  "1 przycisk napis": {
+   "kolor": "#28221c",
+   "tlo": [
+    "#fff9ee",
+    "#edd8bd",
+    "#d1af84"
+   ],
+   "kontrast": [
+    14.99,
+    11.34,
+    7.61
+   ],
+   "prog": 4.5
+  },
+  "1 przycisk trojkat": {
+   "kolor": "#445f26",
+   "tlo": [
+    "#fff9ee",
+    "#edd8bd",
+    "#d1af84"
+   ],
+   "kontrast": [
+    6.88,
+    5.2,
+    3.49
+   ],
+   "prog": 3
+  },
+  "2 belka napis": {
+   "kolor": "#fff5e6",
+   "tlo": [
+    "#576f34",
+    "#456127",
+    "#385324"
+   ],
+   "kontrast": [
+    5.21,
+    6.5,
+    8.0
+   ],
+   "prog": 4.5
+  },
+  "2 belka trojkat": {
+   "kolor": "#fff5e6",
+   "tlo": [
+    "#576f34",
+    "#456127",
+    "#385324"
+   ],
+   "kontrast": [
+    5.21,
+    6.5,
+    8.0
+   ],
+   "prog": 3
+  },
+  "2 belka obrys wybranego": {
+   "kolor": "#fff5e6",
+   "tlo": [
+    "#576f34",
+    "#456127",
+    "#385324"
+   ],
+   "kontrast": [
+    5.21,
+    6.5,
+    8.0
+   ],
+   "prog": 3
+  },
+  "2 przycisk napis": {
+   "kolor": "#fff5e6",
+   "tlo": [
+    "#576f34",
+    "#456127",
+    "#385324"
+   ],
+   "kontrast": [
+    5.21,
+    6.5,
+    8.0
+   ],
+   "prog": 4.5
+  },
+  "2 przycisk trojkat": {
+   "kolor": "#fff5e6",
+   "tlo": [
+    "#576f34",
+    "#456127",
+    "#385324"
+   ],
+   "kontrast": [
+    5.21,
+    6.5,
+    8.0
+   ],
+   "prog": 3
+  },
+  "3 belka napis": {
+   "kolor": "#3e5425",
+   "tlo": [
+    "#e6ecd8",
+    "#bccb94"
+   ],
+   "kontrast": [
+    6.94,
+    4.84
+   ],
+   "prog": 4.5
+  },
+  "3 belka trojkat": {
+   "kolor": "#3e5425",
+   "tlo": [
+    "#e6ecd8",
+    "#bccb94"
+   ],
+   "kontrast": [
+    6.94,
+    4.84
+   ],
+   "prog": 3
+  },
+  "3 belka obrys wybranego": {
+   "kolor": "#3e5425",
+   "tlo": [
+    "#e6ecd8",
+    "#bccb94"
+   ],
+   "kontrast": [
+    6.94,
+    4.84
+   ],
+   "prog": 3
+  },
+  "3 przycisk napis": {
+   "kolor": "#3e5425",
+   "tlo": [
+    "#e6ecd8",
+    "#bccb94"
+   ],
+   "kontrast": [
+    6.94,
+    4.84
+   ],
+   "prog": 4.5
+  },
+  "3 przycisk trojkat": {
+   "kolor": "#3e5425",
+   "tlo": [
+    "#e6ecd8",
+    "#bccb94"
+   ],
+   "kontrast": [
+    6.94,
+    4.84
+   ],
+   "prog": 3
+  }
+ },
+ "naruszenia": {}
+}

@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="pl" data-av="app">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>4VELO · ZAKLADKI-01 · po</title>
+<!-- Projekt, nie kod aplikacji. ?e=<ekran>[&skala=200]. Tokeny i komponenty z prototypu e5-10. Wszystkie dane zmyslone. -->
+<link rel="stylesheet" href="../../../../prototypes/e5-10/shared/tokens.css">
+<link rel="stylesheet" href="../../../../prototypes/e5-10/shared/components.css">
+<link rel="stylesheet" href="../../../../prototypes/e5-10/r1/style.css">
+<link rel="stylesheet" href="../../../../prototypes/e5-10/shared/states.css">
+<link rel="stylesheet" href="../../WEJSCIE-01/skrypty/telefon.css">
+<style>
+/* uklad; wyglad komponentow z components.css i tokenow */
+body{background:var(--av-bg-top)}
+main{width:100%;min-height:100vh;margin:0;box-shadow:none;border-radius:0;padding:24px 0 48px;text-align:left}
+.pad{padding:0 6% var(--av-space-1p35rem)}
+.pad p{max-width:none;margin:0}
+.top{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0 var(--av-space-1rem);min-height:56px}
+.top .logo{width:150px;margin:0}
+.top button{width:auto;display:inline-flex;align-items:center;gap:var(--av-space-6px);padding:0 var(--av-space-4px);margin:0 -4px}
+.top .set{border:1px solid var(--av-field-border);border-radius:var(--av-btn-a-radius);background:var(--av-field);padding:0 var(--av-space-14px) 0 var(--av-space-10px);margin:0;font-size:var(--av-fs-p94rem)}
+img.i{width:24px;height:24px;flex:none;display:block}
+h1{margin:var(--av-space-p4rem) 0 var(--av-space-p3rem)}
+h2{font-size:var(--av-fs-1p25rem);line-height:var(--av-lh-1p2);letter-spacing:var(--av-ls-np02em);margin:var(--av-space-1p35rem) 0 var(--av-space-p6rem)}
+.pad h1+:is(.tile,h2,.msg){margin-top:var(--av-space-1rem)!important}
+main :is(.tile,.msg) :is(b,dd,span){font-kerning:none;font-variant-numeric:tabular-nums}
+.pad .sub{margin-bottom:var(--av-space-1rem)}
+.q{color:var(--av-brown-594a39)}
+.stack{display:grid;gap:var(--av-space-12px)}
+:where([data-av=app]) .primary,:where([data-av=app]) .secondary{margin-bottom:0}
+main .tile{padding:var(--av-space-p8rem) var(--av-space-1rem);text-align:left;overflow-wrap:anywhere}
+main .tile b{display:block}
+.map{position:relative;border-radius:var(--av-tile-radius);overflow:hidden;box-shadow:var(--av-tile-shadow);border:var(--av-tile-border);margin:0 0 var(--av-space-12px)}
+.map img{display:block;width:100%;height:232px;object-fit:cover}
+.map small{position:absolute;right:0;bottom:0;margin:0;background:var(--av-bg-top);color:var(--av-ink);font:normal 12px/1.2 var(--av-font-ui);letter-spacing:0;text-transform:none;padding:4px 8px;border-radius:8px 0 0}
+.nums{display:flex!important;flex-wrap:wrap;gap:var(--av-space-p75rem) var(--av-space-1rem);margin:0}.nums>div{flex:1 0 auto}.nums dd{white-space:nowrap}
+.nums dd{margin:0;font-weight:bold;font-size:var(--av-fs-1p25rem);line-height:1.2}.nums div{display:flex;flex-direction:column-reverse;justify-content:flex-end}
+.nums dt{font-size:var(--av-fs-p86rem);color:var(--av-brown-594a39)}
+.row{display:flex!important;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--av-space-p3rem) var(--av-space-p75rem)}
+.go{display:grid!important;grid-template-columns:minmax(0,1fr) 24px;gap:0 var(--av-space-p75rem);align-items:center;width:100%;font-weight:normal}
+.chip{display:inline-block;padding:var(--av-space-p25rem) var(--av-space-p6rem);border-radius:var(--av-chip-radius);font-weight:bold;font-style:normal;font-size:var(--av-fs-p86rem);color:var(--av-chip-ink);background:var(--av-chip-face);line-height:1.25}
+.chip.w{color:var(--av-chip-paused-ink);background:var(--av-chip-paused-face)}.chip.x{color:var(--av-terra-6f270f);background:var(--av-sand-ffe0cc)}
+main .rank{list-style:none;margin:0;padding:var(--av-space-p25rem) 0}
+.rank li{display:grid;grid-template-columns:1.8rem minmax(0,1fr) auto;gap:var(--av-space-p5rem);padding:var(--av-space-p6rem) var(--av-space-1rem);border-top:1px solid var(--av-line)}.rank li:first-child{border-color:transparent}
+main .rank li span{font-size:var(--av-fs-1rem);font-weight:inherit;margin:0}main .rank li>:last-child{font-weight:bold;white-space:nowrap}
+.rank .me{box-shadow:inset 0 0 0 2px var(--av-check);border-radius:var(--av-radius-field);font-weight:bold}.rank .me,.rank .me+li{border-color:transparent}
+.who{display:grid!important;grid-template-columns:auto minmax(0,1fr);gap:var(--av-space-1rem);align-items:center}
+.who i{display:grid;place-items:center;width:3.5rem;height:3.5rem;border-radius:50%;font:bold var(--av-fs-1p25rem) var(--av-font-ui);border:2px solid var(--av-label);background:var(--av-bg-top)}
+.who b{font-size:var(--av-fs-1p25rem);letter-spacing:var(--av-ls-np02em)}
+.bar{height:8px;border-radius:4px;background:var(--av-line);margin:var(--av-space-p5rem) 0 var(--av-space-p75rem)}.bar i{display:block;height:100%;border-radius:4px;background:var(--av-label)}
+.msg{display:grid;grid-template-columns:24px minmax(0,1fr);gap:0 var(--av-space-p75rem);margin:var(--av-space-p4rem) 0 var(--av-space-1rem);overflow-wrap:anywhere}
+.msg b{display:block}.msg .secondary{grid-column:1/-1}
+.pad p.registration-status{margin:var(--av-space-p5rem) 0 var(--av-space-1rem)}
+main .set-l{padding:0}.set-l>*{display:flex;align-items:center;justify-content:space-between;gap:var(--av-space-p25rem) var(--av-space-p75rem);min-height:56px;padding:var(--av-space-p6rem) var(--av-space-1rem);border-top:1px solid var(--av-line);width:100%;text-align:left;font-weight:normal}
+.set-l>div{flex-wrap:wrap}.set-l>:first-child{border:0}.set-l>button{font-weight:bold}
+.set-l button,.set-l button:focus{border-radius:0}.set-l>:not(:first-child):is(button){border-top:1px solid var(--av-line)}
+main .set-l span{color:var(--av-brown-594a39)}
+.set-l .small{width:auto;min-width:48px;text-decoration:underline;text-underline-offset:3px;padding:0 var(--av-space-4px)}
+.pick{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(8.2rem,100%),1fr));gap:var(--av-space-10px)}
+.pick .tile{display:flex;align-items:center;justify-content:space-between;min-height:56px}.pick [aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--av-check),var(--av-tile-shadow)}
+.msg .code{font-size:var(--av-fs-1p35rem);letter-spacing:.06em;margin:var(--av-space-p4rem) 0}
+.act{margin:.8rem 0 .3rem}
+/* dolna belka: piec zakladek, wyglad z DS-01/DS04-D08, pas do krawedzi (DS05-D04) */
+.tabs{margin-top:auto;background:var(--av-bg-bottom);box-shadow:inset 0 1px 0 var(--av-line);padding:12px 2% 10px}
+.tabs>div{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;padding:2px;border:1px solid var(--av-edge-light);border-radius:var(--av-radius-1p25rem);background:var(--av-nav-rail-face);box-shadow:var(--av-nav-rail-shadow)}
+.tabs button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:4px 0;min-height:54px;font-size:.78rem;font-weight:normal;border-radius:var(--av-radius-p8rem)}
+.tabs .s{background:var(--av-nav-map-face);font-weight:bold}
+.tabs [aria-current]{background:var(--av-nav-selected-face);box-shadow:var(--av-nav-selected-shadow);font-weight:bold}
+/* tekst 200% na waskim ekranie */
+[data-waski] .tabs>div{grid-template-columns:repeat(6,minmax(0,1fr))}[data-waski] .tabs button{grid-column:span 2}[data-waski] .tabs button:nth-child(n+4){grid-column:span 3}[data-waski] .tabs button{font-size:.69rem}
+[data-waski] .rank li{grid-template-columns:1.6rem minmax(0,1fr)}[data-waski] .rank li>:last-child{grid-column:2}
+[data-waski] main :is(.primary,.secondary){padding-left:34px;padding-right:34px}[data-waski] main :is(.primary,.secondary):after{right:8px}
+[data-waski] .who{grid-template-columns:minmax(0,1fr)}
+</style>
+<body><main></main>
+<script src="../../WEJSCIE-01/skrypty/telefon.js"></script>
+<script>
+const q=new URLSearchParams(location.search),e=q.get('e')||'ty',A='../../../../prototypes/e5-10/assets/',I='icons/day/',W='../../WEJSCIE-01/ikony/',G='../grafiki/'
+const ic=(n,f=A+I)=>`<img class="i" alt="" src="${f}${n}.png" srcset="${f}${n}.png 1x,${f}${n}@2x.png 2x,${f}${n}@3x.png 3x">`
+const go=ic('ui-arrow-right')
+const logo=`<img class="logo" alt="4VELO" src="${A}logo.png">`
+const TABS=[['Dzisiaj','nav-today'],['Odkrywaj','nav-map'],['Start','ui-play'],['Klub','nav-teams'],['Ty','nav-account']]
+const tab=(n,b,x='')=>`<div class="pad"><div class="top">${logo}${x}</div><h1>${n}</h1>${b}</div><nav class="tabs" aria-label="Zakładki"><div>${TABS.map(([l,i])=>`<button class="${l=='Start'?'s':''}"${l==n?' aria-current="page"':''}>${ic(i)}${l}</button>`).join('')}</div></nav>`
+const sub=(h,b,s='')=>`<div class="pad"><div class="top"><button>${ic('ui-arrow-left')}Wróć</button>${logo}</div><h1>${h}</h1>${s?`<p class="sub q">${s}</p>`:''}${b}</div>`
+const load=t=>`<p class="registration-status" role="status" data-state="loading">${t}</p>`
+const retry='<button class="secondary">Spróbuj ponownie</button>'
+const err=(b,s='Spróbuj jeszcze raz za chwilę.',x=retry)=>`<div class="registration-status msg" role="alert" data-state="error">${ic('ui-alert',W)}<div><b>${b}</b>${s}</div>${x}</div>`
+const off=(s,x=retry)=>`<div class="registration-status msg" role="alert" data-state="error">${ic('ui-offline',W)}<div><b>Brak połączenia</b>${s}</div>${x}</div>`
+const cache=`<div class="registration-status msg" role="status">${ic('ui-offline',W)}<div><b>Brak połączenia</b>Widzisz ostatnio pobrane dane.</div></div>`
+const empty=(t,b='')=>`<p class="registration-status">${t}</p>${b?`<button class="primary">${b}</button>`:''}`
+const nums=l=>`<dl class="tile nums">${l.map(([v,t])=>`<div><dt>${t}</dt><dd>${v}</dd></div>`).join('')}</dl>`
+const map=(f,a)=>`<div class="map"><img alt="${a}" src="${G}${f}.png"><small>Źródło mapy</small></div>`
+// Odkrywaj
+const O=b=>tab('Odkrywaj','<p class="sub q">Miejsca i punkty partnerów w Twoim mieście.</p>'+b)
+const place=(n,c,d)=>`<div class="tile"><b>${n}</b><span class="q">${c}${d?'. '+d:''}</span></div>`
+const gifts=`<h2>Nagrody</h2><button class="tile go"><div><b>Wymień punkty na nagrody</b><span class="q">Punkty dostajesz za zaliczone kilometry.</span></div>${go}</button>`
+// Klub
+const R=[['przykład_01','412,6'],['przykład_02','286,3'],['przykład_03','154,9'],['Ty','107,1'],['przykład_04','96,4'],['przykład_05','82,0'],['przykład_06','75,5'],['przykład_07','61,2'],['przykład_08','48,7'],['przykład_09','30,1']]
+const rank=`<ol class="tile rank">${R.map(([n,k],i)=>`<li${n=='Ty'?' class="me"':''}><span>${i+1}.</span><span>${n}</span><span>${k} km</span></li>`).join('')}</ol>`
+const mine=`<h2>Twoje miejsce</h2>${nums([['4.','w rankingu'],['107,1 km','zaliczone']])}`
+const best=`<h2>Miasto z największą liczbą kilometrów</h2><div class="tile row"><div><b>Łódź</b><span class="q">Łącznie od początku</span></div><b>2 480,5 km</b></div>`
+const C=b=>tab('Klub','<p class="sub q">Łódź</p>'+b)
+const klub=mine+'<h2>Ranking miasta</h2>'+rank+best
+// Ty
+const set=`<button class="set">${ic('ui-settings',G)}Ustawienia</button>`
+const who=`<div class="tile who"><i aria-hidden="true">Z</i><div><b>zawodnik</b><span class="q">zawodnik@example.com</span><span class="q">Łódź</span></div></div>`
+const hist=`<div style="margin-top:.75rem"><button class="tile go"><div><b>Historia</b><span class="q">Wszystkie jazdy, biegi i marsze</span></div>${go}</button></div>`
+const lvl=(l,x,d)=>`<h2>Postęp</h2><div class="tile"><div class="row"><b>Poziom ${l}</b><span class="q">${x} / 500 XP</span></div><div class="bar" role="progressbar" aria-label="Postęp do następnego poziomu" aria-valuemin="0" aria-valuemax="500" aria-valuenow="${x}"><i style="width:${x/5}%"></i></div><div class="row"><span class="q">Dni z rzędu w aplikacji</span><b>${d}</b></div><span class="q">Liczone tylko w tym telefonie.</span></div>`
+const Y=b=>tab('Ty',b,set),res='<h2>Twoje wyniki</h2>'
+const st=nums([['131 km','dystans'],['6','aktywności'],['4','zaliczone']])
+// Historia
+const ok='<em class="chip">Zaliczona</em>',wt='<em class="chip w">Czeka</em>',no='<em class="chip x">Odrzucona</em>'
+const H=[['Rower','14.12.2026','32,4 km','1:24:10',ok],['Rower','12.12.2026','18,6 km','52:30',wt],['Bieg','10.12.2026','6,2 km','36:05',ok],['Rower','7.12.2026','41,0 km','1:48:20',ok],['Marsz','5.12.2026','4,8 km','58:00',no],['Rower','3.12.2026','27,5 km','1:12:40',ok]]
+const list=`<h2 style="margin-top:.3rem">Ostatnie 6 aktywności</h2>${nums([['130,5 km','razem'],['19,0 km/h','średnia prędkość']])}<h2>Wszystkie</h2><div class="stack">${H.map(([t,d,k,c,s])=>`<button class="tile go"><div><div class="row"><b>${t}</b>${s}</div><span class="q">${d}</span><b style="margin-top:.25rem">${k} · ${c}</b></div>${go}</button>`).join('')}</div>`
+// Szczegoly
+const det=(t,d,s,m,n)=>sub(t,`<div style="margin:0 0 1rem">${s}</div>${m}${nums(n)}`,d)
+const N1=[['32,4 km','dystans'],['1:24:10','czas'],['23,1 km/h','średnia']],N2=[['4,8 km','dystans'],['58:00','czas'],['5,0 km/h','średnia']]
+// Nagrody
+const pts=`<div class="tile row"><b>Twoje punkty</b><b style="font-size:1.35rem">1 071</b></div>`
+const offer=(n,s,k,l,x)=>`<div class="tile"><b>${n}</b><span class="q">${s}</span><span class="q">${k} punktów · zostało ${l}</span><div class="act">${x}</div></div>`
+const offers=`<h2>Do wymiany</h2><div class="stack">${offer('Kawa (przykład)','Przykładowa Kawiarnia','800','12','<button class="primary">Odbierz nagrodę</button>')}${offer('Przegląd roweru (przykład)','Przykładowy Serwis','1 500','3','<button class="secondary" disabled>Odbierz nagrodę</button><p class="av-reason">Brakuje 429 punktów.</p>')}</div>`
+const N=b=>sub('Nagrody',b,'10 punktów za każdy zaliczony kilometr.')
+// Ustawienia
+const chk=l=>`<label class="av-check-label"><div><b>${l}</b></div><input type="checkbox" class="av-check" checked></label>`
+const acc=(n,s)=>`<div><div><b>${n}</b><span>${s||'Nie połączono'}</span></div>${s?'':`<button class="small" aria-label="Połącz ${n}">Połącz</button>`}</div>`
+const U=(con,priv='')=>sub('Ustawienia',`<h2>Jazda</h2><div class="tile set-l">${chk('Komendy głosowe')}${chk('Wibracje')}<button>Sprawdź GPS${go}</button></div>
+<h2>Połączenia</h2>${con}${priv}
+<h2 id="jz">Język</h2><div class="pick" role="group" aria-labelledby="jz"><button class="tile" aria-pressed="true">Polski${ic('ui-check')}</button><button class="tile" aria-pressed="false" lang="en">English</button></div>
+<h2>Konto</h2><div class="tile set-l"><div><div><b>zawodnik</b><span>zawodnik@example.com</span></div><button class="small">Wyloguj</button></div></div>`)
+// GPS
+const cg=(n,d,s=1)=>`<div class="tile"><div class="row"><b>${n}</b><em class="chip${s?'':' x'}">${s?'W porządku':'Wymaga uwagi'}</em></div><span class="q">${d}</span></div>`
+const gps=(a,b='')=>sub('Sprawdź GPS',`<div class="stack" style="margin-top:1rem">${a}</div><div class="stack" style="margin-top:1.1rem">${b}<button class="secondary">Sprawdź ponownie</button></div>`)
+const g1=cg('Zgoda na lokalizację','Telefon pozwala 4VELO używać GPS.'),g3=cg('Zapis jazdy','Teraz nie trwa żadna jazda.')
+const g2=cg('Lokalizacja w tle','Zapis działa też przy zgaszonym ekranie.'),g4=cg('Punkty do wysłania','Wszystko wysłane.'),g5=cg('Wysyłanie trasy','Działa.')
+// Czwarty APK: tylko to, co dziala z serwerem domowym
+const st4=nums([['131 km','dystans'],['6','aktywności']]),start='Rozpocznij jazdę'
+const last=`<button class="tile go"><div><b>Rower</b><span class="q">14.12.2026, 10:15</span><b style="margin-top:.25rem">32,4 km · 1:24:10</b></div>${go}</button>`
+const O4=b=>tab('Odkrywaj','<h2>Twoja ostatnia trasa</h2>'+b)
+const C4=b=>tab('Klub',`<h2>Twoje miasto</h2><div class="tile"><b style="font-size:1.25rem">Łódź</b></div>${res}${b}<p class="registration-status">Ranking miasta jeszcze nie działa.</p>`)
+const list4=list.replace(/<em.*?<\/em>/g,'')
+const S={
+ odkrywaj:()=>O(map('mapa-miejsca','Mapa z trzema miejscami')+'<h2>Miejsca</h2><div class="stack">'+place('Przykładowa Kawiarnia','Kawiarnia','Stojak na rowery przed wejściem.')+place('Przykładowy Serwis','Serwis rowerowy')+place('Przykładowy Sklep','Sklep')+'</div>'+gifts),
+ 'odkrywaj-pusto':()=>O(empty('W Twoim mieście nie ma jeszcze żadnych miejsc.')+gifts),
+ 'odkrywaj-laduje':()=>O(load('Pobieranie miejsc…')+gifts),
+ 'odkrywaj-blad':()=>O(err('Nie udało się pobrać miejsc')+gifts),
+ 'odkrywaj-siec':()=>O(off('Miejsca i mapa wymagają internetu.')+gifts),
+ klub:()=>C(klub),
+ 'klub-wydarzenie':()=>C(`<h2>Trwa wydarzenie</h2><div class="tile"><b>Zimowe kilometry (przykład)</b><span class="q">do 31.12.2026</span></div><h2>Miasto na miasto</h2><div class="tile">${[['Łódź','1 240'],['Toruń','1 180']].map(([n,p])=>`<div class="row" style="padding:.3rem 0"><b>${n}</b><b>${p} pkt</b></div>`).join('')}<span class="q">Prowadzi Łódź, przewaga 60 pkt.</span></div>${mine}<h2>Ranking wydarzenia</h2>${rank}${best}`),
+ 'klub-pusto':()=>C(empty('W rankingu nie ma jeszcze nikogo. Otworzy go pierwsza zaliczona jazda.','Rozpocznij jazdę')),
+ 'klub-laduje':()=>C(load('Pobieranie rankingu…')),
+ 'klub-blad':()=>C(err('Nie udało się pobrać rankingu')),
+ 'klub-siec':()=>C(cache+klub),
+ ty:()=>Y(who+res+st+hist+lvl(5,128,4)),
+ 'ty-pusto':()=>Y(who+res+empty('Wyniki pojawią się po pierwszej jeździe.')+hist+lvl(1,0,1)),
+ 'ty-laduje':()=>Y(who+res+load('Pobieranie wyników…')+hist+lvl(5,128,4)),
+ 'ty-blad':()=>Y(who+res+err('Nie udało się pobrać wyników')+hist+lvl(5,128,4)),
+ 'ty-siec':()=>Y(cache+who+res+st+hist+lvl(5,128,4)),
+ historia:()=>sub('Historia',list),
+ 'historia-pusto':()=>sub('Historia',empty('Nie masz jeszcze żadnej aktywności.','Rozpocznij jazdę')),
+ 'historia-laduje':()=>sub('Historia',load('Pobieranie historii…')),
+ 'historia-blad':()=>sub('Historia',err('Nie udało się pobrać historii')),
+ 'historia-siec':()=>sub('Historia',cache+list),
+ szczegoly:()=>det('Rower','14.12.2026, 10:15',ok,map('mapa-trasa','Trasa jazdy na mapie'),N1),
+ 'szczegoly-odrzucona':()=>det('Marsz','5.12.2026, 16:40',no,'<p class="registration-status">Powód: dystans nie zgadza się z trasą.</p>'+map('mapa-trasa','Trasa marszu na mapie'),N2),
+ 'szczegoly-pusto':()=>det('Rower','14.12.2026, 10:15',ok,'<p class="registration-status">Ta aktywność nie ma zapisanej trasy.</p>',N1),
+ 'szczegoly-laduje':()=>sub('Aktywność',load('Pobieranie szczegółów…')),
+ 'szczegoly-blad':()=>sub('Aktywność',err('Nie udało się pobrać szczegółów')),
+ 'szczegoly-siec':()=>det('Rower','14.12.2026, 10:15',ok,off('Trasa pojawi się, gdy wróci internet.'),N1),
+ nagrody:()=>N(pts+offers),
+ 'nagrody-odebrana':()=>N(`<div class="registration-status msg" role="status">${ic('ui-check')}<div><b>Nagroda odebrana</b>Kawa (przykład), Przykładowa Kawiarnia<b class="code">PRZYKŁAD-01</b>Zapisz kod. Po wyjściu z tego ekranu nie pokażemy go ponownie.</div></div>`+pts.replace('1 071','271')),
+ 'nagrody-nieudana':()=>N(err('Nie udało się odebrać nagrody','Sprawdź, czy nagroda jest jeszcze dostępna.','')+pts+offers),
+ 'nagrody-pusto':()=>N(pts+'<h2>Do wymiany</h2>'+empty('Teraz nie ma żadnych nagród. Punkty zostają na koncie.')),
+ 'nagrody-laduje':()=>N(load('Pobieranie nagród…')),
+ 'nagrody-blad':()=>N(err('Nie udało się pobrać nagród')),
+ 'nagrody-siec':()=>N(off('Nagrody wymagają internetu.')),
+ ustawienia:()=>U(`<div class="tile set-l">${acc('Strava','Połączono, 14.12.2026')}${acc('Garmin')}<button>Synchronizuj teraz${go}</button></div>`,'<h2>Prywatność</h2><div class="tile row"><b>Strefy prywatności</b><b>1</b></div>'),
+ 'ustawienia-pusto':()=>U(`<div class="tile set-l">${acc('Strava')}${acc('Garmin')}</div>`),
+ 'ustawienia-laduje':()=>U(load('Sprawdzanie połączeń…')),
+ 'ustawienia-blad':()=>U(err('Nie udało się sprawdzić połączeń')),
+ 'ustawienia-siec':()=>U(off('Strava i Garmin wymagają internetu. Pozostałe ustawienia działają.')),
+ gps:()=>gps(g1+g2+g3+g4+g5),
+ 'apk-odkrywaj':()=>O4(map('mapa-trasa','Trasa ostatniej jazdy na mapie')+last+hist),
+ 'apk-odkrywaj-pusto':()=>O4(empty('Trasa pojawi się po pierwszej jeździe.',start)),
+ 'apk-odkrywaj-laduje':()=>O4(load('Pobieranie trasy…')+hist),
+ 'apk-odkrywaj-blad':()=>O4(err('Nie udało się pobrać trasy')+hist),
+ 'apk-odkrywaj-siec':()=>O4(off('Trasa pojawi się, gdy wróci internet.')+last+hist),
+ 'apk-klub':()=>C4(st4),
+ 'apk-klub-pusto':()=>C4(empty('Wyniki pojawią się po pierwszej jeździe.',start)),
+ 'apk-klub-laduje':()=>C4(load('Pobieranie wyników…')),
+ 'apk-klub-blad':()=>C4(err('Nie udało się pobrać wyników')),
+ 'apk-klub-siec':()=>C4(cache+st4),
+ 'apk-ty':()=>Y(who+res+st4+hist+lvl(5,128,4)),
+ 'apk-ty-pusto':()=>S['ty-pusto'](),
+ 'apk-ty-laduje':()=>S['ty-laduje'](),
+ 'apk-ty-blad':()=>S['ty-blad'](),
+ 'apk-ty-siec':()=>Y(cache+who+res+st4+hist+lvl(5,128,4)),
+ 'apk-historia':()=>sub('Historia',list4),
+ 'apk-historia-pusto':()=>S['historia-pusto'](),
+ 'apk-historia-laduje':()=>S['historia-laduje'](),
+ 'apk-historia-blad':()=>S['historia-blad'](),
+ 'apk-historia-siec':()=>sub('Historia',cache+list4),
+ 'apk-szczegoly':()=>sub('Rower',map('mapa-trasa','Trasa jazdy na mapie')+nums(N1),'14.12.2026, 10:15'),
+ 'apk-szczegoly-pusto':()=>sub('Rower',empty('Ta aktywność nie ma zapisanej trasy.')+nums(N1),'14.12.2026, 10:15'),
+ 'apk-szczegoly-laduje':()=>S['szczegoly-laduje'](),
+ 'apk-szczegoly-blad':()=>S['szczegoly-blad'](),
+ 'apk-szczegoly-siec':()=>sub('Rower',off('Trasa pojawi się, gdy wróci internet.')+nums(N1),'14.12.2026, 10:15'),
+ 'apk-ustawienia':()=>U('').replace('<h2>Połączenia</h2>',''),
+ 'gps-zgoda':()=>gps(cg('Zgoda na lokalizację','Bez niej nie zapiszemy trasy ani dystansu.',0)+cg('Lokalizacja w tle','Bez niej zapis może się przerwać przy zgaszonym ekranie.',0)+g3+g4+g5,'<button class="primary">Ustawienia telefonu</button>'),
+ 'gps-laduje':()=>sub('Sprawdź GPS',load('Sprawdzanie GPS…')),
+ 'gps-blad':()=>sub('Sprawdź GPS',err('Nie udało się sprawdzić GPS')),
+ 'gps-siec':()=>gps(cg('Punkty do wysłania','Czekają 24 punkty. Są zapisane w telefonie.',0)+g1+g2+g3+g5,'<button class="primary">Wyślij teraz</button>')
+}
+document.documentElement.dataset.e=e
+if(q.get('skala'))document.documentElement.style.fontSize=q.get('skala')+'%'
+if(innerWidth<20*parseFloat(getComputedStyle(document.documentElement).fontSize))document.documentElement.dataset.waski=1
+document.querySelector('main').innerHTML=S[e]()
+document.querySelectorAll('.primary:disabled,.secondary:disabled').forEach(b=>b.style.cssText='color:var(--av-disabled-ink);background:var(--av-disabled-face);border-color:var(--av-disabled-edge);box-shadow:none')
+telefon({dark:false})
+</script></body></html>
