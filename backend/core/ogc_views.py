@@ -12,7 +12,8 @@ Endpoints:
     GET /api/ogc/collections/{id}/items/{fid}/ → Single feature trajectory
 
 Activities follow the same read scope as the activity detail and GPX endpoints:
-a regular account reads only its own.
+a regular account reads only its own. Collections are the events of the caller's
+organisation.
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ import logging
 
 from django.utils import timezone
 from rest_framework.decorators import api_view, permission_classes
+from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -42,6 +44,37 @@ def ogc_conformance(request: Request) -> Response:
     return Response({"conformsTo": OGC_CONFORMANCE})
 
 
+def _visible_events(user):
+    """Published events of the caller's organisation; every organisation for GLOBAL_OWNER."""
+    from events.models import Event
+
+    events = Event.objects.filter(status__in=("PUBLISHED", "ACTIVE", "COMPLETED"))
+    if getattr(user, "role", None) == "GLOBAL_OWNER":
+        return events
+    tenant_id = getattr(user, "tenant_id", None)
+    if not tenant_id:
+        return events.none()
+    return events.filter(tenant_id=str(tenant_id))
+
+
+def _get_collection_event(user, collection_id: str):
+    """Resolve ``event-<id>`` inside the caller's scope, or ``None``."""
+    try:
+        return _visible_events(user).filter(pk=int(collection_id.removeprefix("event-"))).first()
+    except ValueError:
+        return None
+
+
+def _page_param(request: Request, name: str, default: int) -> int:
+    try:
+        value = int(request.query_params.get(name, default))
+    except ValueError:
+        value = -1
+    if value < 0:
+        raise ValidationError({name: "Must be a non-negative integer."})
+    return value
+
+
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def ogc_collections(request: Request) -> Response:
@@ -49,9 +82,11 @@ def ogc_collections(request: Request) -> Response:
     Lists available Moving Feature collections.
     Smart City partners use this to discover what data is available.
     """
-    from events.models import Event
-
-    events = Event.objects.filter(is_active=True).values("id", "title", "start_date", "end_date")
+    events = (
+        _visible_events(request.user)
+        .order_by("-start_date", "-id")
+        .values("id", "title", "start_date", "end_date")
+    )
     collections = [
         {
             "id": f"event-{e['id']}",
@@ -101,23 +136,23 @@ def ogc_collection_items(request: Request, collection_id: str) -> Response:
     Format: OGC GeoJSON MF-JSON (simplified)
     """
     from activities.pilot_activity_access import scoped_activity_queryset
-    from events.models import Event
 
-    limit = min(int(request.query_params.get("limit", 20)), 100)
-    offset = int(request.query_params.get("offset", 0))
+    limit = min(_page_param(request, "limit", 20), 100)
+    offset = _page_param(request, "offset", 0)
 
-    # Parse collection_id → event_id
-    try:
-        event_id = int(collection_id.replace("event-", ""))
-        event = Event.objects.get(pk=event_id)
-    except (ValueError, Event.DoesNotExist):
+    event = _get_collection_event(request.user, collection_id)
+    if event is None:
         return Response({"error": "Collection not found."}, status=404)
 
-    activities = scoped_activity_queryset(request.user).filter(
-        is_verified=True,
-        start_time__gte=event.start_date,
-        route_path__isnull=False,
-    )[offset : offset + limit]
+    activities = (
+        scoped_activity_queryset(request.user)
+        .filter(
+            is_verified=True,
+            start_time__gte=event.start_date,
+            route_path__isnull=False,
+        )
+        .order_by("start_time", "id")[offset : offset + limit]
+    )
 
     features = []
     for act in activities:
@@ -175,6 +210,9 @@ def ogc_single_item(request: Request, collection_id: str, feature_id: str) -> Re
     """
     from activities.models import Activity
     from activities.pilot_activity_access import scoped_activity_queryset
+
+    if _get_collection_event(request.user, collection_id) is None:
+        return Response({"error": "Collection not found."}, status=404)
 
     try:
         act = scoped_activity_queryset(request.user).get(pk=int(feature_id), is_verified=True)

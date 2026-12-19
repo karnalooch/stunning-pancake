@@ -71,6 +71,8 @@ Nagłówek: **active** (global FSM) + **in view** (`positions_returned` w bbox).
 
 Odczyty produkcyjne są obsługiwane wyłącznie przez uwierzytelnione Django SSE/HTTP/replay, gdzie dostępny jest kontekst user/rola/tenant i RBAC. Legacy bezpośrednie odczyty live/history z FastAPI oraz browserowy direct-WS zostały wycofane w T06.
 
+Dostęp do wszystkich endpointów mapy (live, stream, aggregate, replay, compare, audit): `GLOBAL_OWNER` albo `TENANT_ADMIN` / `TENANT_MODERATOR` z przypisanym tenantem. Pozostałe konta dostają `403`.
+
 Ruch na mapie: **ring buffer 3 punkty / device** + interpolacja po **polilinii** (`liveMapRing.ts`, `liveMapPolyline.ts`).
 
 ## API `telemetry/live`
@@ -84,7 +86,7 @@ Ruch na mapie: **ring buffer 3 punkty / device** + interpolacja po **polilinii**
 | `compact` | `1` przy `detail=standard` — mniejszy JSON (bez speed/course/ride_state) |
 | `refresh` | Niepuste → pomija Redis cache odpowiedzi |
 | `If-None-Match` | Nagłówek klienta — odpowiedź **304** gdy payload bez zmian (ETag z hash body) |
-| `tenant_id` / `tenant` | Filtr tenantu (GLOBAL_OWNER); wymuszony dla TENANT_ADMIN |
+| `tenant_id` / `tenant` | Filtr tenantu (GLOBAL_OWNER); wymuszony własny tenant dla TENANT_ADMIN / TENANT_MODERATOR |
 | `department_id` / `department` | Filtr działu (w scope tenantu) |
 
 ### Meta (enterprise)

@@ -223,6 +223,18 @@ class ActivitySerializer(serializers.ModelSerializer):
             return self._validate_replay(existing, validated_data)
 
 
+class ActivityUpdateSerializer(ActivitySerializer):
+    """PUT/PATCH contract: results of a ride are written by sync_path and finalization."""
+
+    class Meta(ActivitySerializer.Meta):
+        read_only_fields = (
+            *ActivitySerializer.Meta.read_only_fields,
+            "route_path",
+            "end_time",
+            "distance",
+        )
+
+
 class ActivityCreateSerializer(serializers.ModelSerializer):
     """
     Serializer for starting a new activity.
