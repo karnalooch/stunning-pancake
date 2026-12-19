@@ -250,6 +250,10 @@ export const stringsEn = {
     stopErrorBody: 'Check the GPS recovery banner and try again.',
     pauseError: 'Could not pause ride',
     pauseErrorBody: 'GPS recording could not enter a safe paused state.',
+    locationOff:
+      '4VELO cannot record your route without location access. Open phone Settings → Apps → 4VELO → Permissions → Location and choose “Allow all the time”. Then press START again.',
+    locationAlways:
+      '4VELO needs your location also when the screen is off. Open phone Settings → Apps → 4VELO → Permissions → Location and choose “Allow all the time”. Then press START again.',
     resumeError: 'Could not resume ride',
     resumeErrorBody: 'GPS recording is still paused. Try again.',
   },

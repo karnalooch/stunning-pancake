@@ -64,6 +64,7 @@ export type NavigationShellProps = {
   liveElevationGainM: number;
   liveElapsedS: number;
   liveCoord: [number, number] | null;
+  gpsSignal: boolean;
   gpsRecoveryVisible: boolean;
   gpsRecoveryBusy: boolean;
   rideFinishState: RideFinishState | null;
@@ -103,6 +104,7 @@ function MainTabs({
   liveElevationGainM,
   liveElapsedS,
   liveCoord,
+  gpsSignal,
   gpsRecoveryVisible,
   gpsRecoveryBusy,
   onGpsRecoveryPress,
@@ -235,6 +237,7 @@ function MainTabs({
       <Tab.Screen name="Tracking" options={{ tabBarButton: () => null }}>
         {() => (
           <ActiveRideHUDScreen
+            gpsSignal={gpsSignal}
             user={shellUser ?? undefined}
             isPaused={ridePaused}
             liveSpeed={liveSpeed}
@@ -270,6 +273,7 @@ export function NavigationShell(props: NavigationShellProps) {
     liveElevationGainM,
     liveElapsedS,
     liveCoord,
+    gpsSignal,
     gpsRecoveryVisible,
     gpsRecoveryBusy,
     rideFinishState,
@@ -361,6 +365,7 @@ export function NavigationShell(props: NavigationShellProps) {
                 liveElevationGainM={liveElevationGainM}
                 liveElapsedS={liveElapsedS}
                 liveCoord={liveCoord}
+                gpsSignal={gpsSignal}
                 gpsRecoveryVisible={gpsRecoveryVisible}
                 gpsRecoveryBusy={gpsRecoveryBusy}
                 onGpsRecoveryPress={onGpsRecoveryPress}

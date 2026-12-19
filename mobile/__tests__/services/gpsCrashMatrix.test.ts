@@ -769,6 +769,20 @@ describe('review round 4: guarantees the earlier tests did not pin down', () => 
     expect(seen[1]).toBe(2);
   });
 
+  test('the account changes while the phone asks about location: the ride waits for its owner, GPS stays off', async () => {
+    let answer!: () => void;
+    world().permissionGate = new Promise<void>((r) => (answer = r));
+    const starting = new m.GpsSyncManager('dev', 1).startTracking(1633);
+    const refused = expect(starting).rejects.toThrow(/account changed/);
+    m.setActiveGpsOwner(2);
+    answer();
+    await refused;
+    expect(world().locationStarts).toBe(0);
+    expect(JSON.parse(world().mem.get('pending_finalizations')!)).toEqual([
+      expect.objectContaining({ activity_id: 1633, owner_user_id: 1 }),
+    ]);
+  });
+
   // Note 2: B cannot start (no location permission) - A's paused ride must still be queued.
   test('a ride start that fails on permissions does not lose another account\'s paused ride', async () => {
     const mgrA = new m.GpsSyncManager('dev', 1);

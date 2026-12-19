@@ -25,7 +25,6 @@ import {
   findSamePendingSession,
   GPS_STORAGE_KEYS,
   GpsPoint,
-  isRecoveryPending,
   loadBuffer,
   loadOutbox,
   loadPendingFinalization,
@@ -45,13 +44,13 @@ import {
   pendingPointCount,
   pendingPointCountForActivity,
   pendingPointCountForOwner,
-  hasPendingWorkForOwner,
   removePendingFinalization,
   savePendingFinalization,
   savePendingSession,
   setRecoveryPending,
   TrackingState,
   type GpsStorageAdapter,
+  type OutboxEntry,
   type TrackingStats,
 } from './gpsSyncStorage';
 import { initializeGpsStorage } from './gpsEncryptedStorage';
@@ -77,7 +76,10 @@ import {
   processGpsOutbox,
   uploadBufferSnapshot,
 } from './gpsSyncUpload';
+import { hasGpsSignal, notePosition, resetGpsSignal } from './gpsSignal';
+import { LocationPermissionError, requireRideLocationPermissions } from './locationPermission';
 import { noteServerWait, serverWaitLeftMs } from './serverWait';
+import { settleUnrecordedIntent } from './sessionDurability';
 import { startSessionRetry } from '../bootstrap/sessionRetry';
 import {
   isGpsBackgroundProofEnabled,
@@ -85,6 +87,8 @@ import {
 } from './gpsBackgroundProofLogging';
 
 const BATCH_INTERVAL_MS = 30_000;
+/** A point of the running ride waits for the next batch; after three it is late. */
+const DELIVERY_OVERDUE_MS = 3 * BATCH_INTERVAL_MS;
 /** Delivery after STOP backs off to this; coverage or opening the app asks sooner. */
 const DELIVERY_RETRY_MAX_GAP_MS = 5 * 60_000;
 const DELIVERY_RETRY_MAX_WAIT_MS = 60 * 60_000;
@@ -283,6 +287,7 @@ async function startProducerForRide(
   resolution: PollingResolution,
 ): Promise<boolean> {
   if (!isRecordingRide(storage, activityId)) return false;
+  resetGpsSignal();
   await Location.startLocationUpdatesAsync(LOCATION_TASK_NAME, {
     ...RESOLUTION_CONFIG[resolution],
     foregroundService: {
@@ -405,7 +410,7 @@ export async function retryPendingSessionCreate(): Promise<number | null> {
   if (!storage) return null;
   const owner = getActiveGpsOwner();
   if (owner == null) return null;
-  const pending = loadPendingSession(storage, owner);
+  const pending = settleUnrecordedIntent(storage, owner);
   if (!pending) return null;
   const ctx = captureGpsDeliveryContext();
 
@@ -585,11 +590,10 @@ export async function recoverGpsDataOnLaunch(): Promise<RecoveryResult> {
   };
 }
 
+/** Does the signed-in account's data wait longer than the usual sending takes? */
 export function isTrackingRecoveryPending(): boolean {
   const storage = getGpsStorage();
-  if (!storage || !isRecoveryPending(storage)) return false;
-  // The device-level flag is shared; the banner is about the signed-in account's work.
-  return hasPendingWorkForOwner(storage, getActiveGpsOwner());
+  return storage != null && isDeliveryOverdue(storage, getActiveGpsOwner());
 }
 
 export function isRideTrackingActive(): boolean {
@@ -700,7 +704,7 @@ export async function runManualGpsRecovery(): Promise<boolean> {
 
   clearRecoveryFlagIfDone(storage);
   continueDelivery();
-  return !hasPendingWorkForOwner(storage, getActiveGpsOwner());
+  return !isDeliveryOverdue(storage, getActiveGpsOwner());
 }
 
 /**
@@ -725,26 +729,55 @@ export function subscribeGpsDelivered(cb: () => void): () => void {
   return () => _deliveredListeners.delete(cb);
 }
 
+type Undelivered = { buffered: GpsPoint[]; batches: OutboxEntry[] };
+
+/** Points of one account that the server has not confirmed. */
+function undeliveredOf(storage: GpsStorageAdapter, owner: number | null): Undelivered {
+  if (owner == null) return { buffered: [], batches: [] };
+  return {
+    buffered: loadBuffer(storage).filter((p) => p.user_id === owner),
+    batches: loadOutbox(storage).filter(
+      (e) => e.state !== 'acked' && ownerOfOutboxEntry(e) === owner,
+    ),
+  };
+}
+
 /**
  * Does this account have a stopped ride that is not delivered and finished?
  * Points of the ride being recorded (or paused) do not count: the background
  * sync sends those.
  */
-function hasUndeliveredRide(storage: GpsStorageAdapter, owner: number): boolean {
+function hasUndeliveredRide(
+  storage: GpsStorageAdapter,
+  owner: number,
+  { buffered, batches }: Undelivered = undeliveredOf(storage, owner),
+): boolean {
   if (loadPendingFinalizations(storage).some((e) => ownerOfFinalization(storage, e) === owner)) {
     return true;
   }
   const state = loadTrackingState(storage);
   const current = state?.isTracking || state?.isPaused ? state.activityId : undefined;
   return (
-    loadBuffer(storage).some((p) => p.user_id === owner && p.activity_id !== current) ||
-    loadOutbox(storage).some(
-      (e) =>
-        e.state !== 'acked' &&
-        ownerOfOutboxEntry(e) === owner &&
-        (e.activity_id ?? e.points[0]?.activity_id) !== current,
-    )
+    buffered.some((p) => p.activity_id !== current) ||
+    batches.some((e) => (e.activity_id ?? e.points[0]?.activity_id) !== current)
   );
+}
+
+/**
+ * Does anything of this account wait longer than it should? A stopped ride
+ * always does. While riding there is always a point or two waiting for the next
+ * batch; that is normal and not something to tell the rider.
+ */
+function isDeliveryOverdue(
+  storage: GpsStorageAdapter,
+  owner: number | null,
+  waiting: Undelivered = undeliveredOf(storage, owner),
+): boolean {
+  if (owner == null) return false;
+  if (hasUndeliveredRide(storage, owner, waiting)) return true;
+  const limitS = (Date.now() - DELIVERY_OVERDUE_MS) / 1000;
+  const late = (p: GpsPoint) => p.timestamp < limitS;
+  return waiting.buffered.some(late) || waiting.batches.some((e) => e.points.some(late));
 }
 
 /**
@@ -871,6 +904,7 @@ TaskManager.defineTask(LOCATION_TASK_NAME, async ({ data, error }) => {
     ensureBufferSchema(storage);
 
     for (const loc of locations) {
+      notePosition(loc);
       const currentStats = JSON.parse(
         storage.getString(GPS_STORAGE_KEYS.CURRENT_STATS) ||
           '{"distanceM":0,"elevationGainM":0,"gpsActiveTimeS":0}',
@@ -1025,11 +1059,16 @@ export class GpsSyncManager {
       ? 0
       : rideElapsedSeconds(tracking, wallStartMs, Date.now());
 
+    const owner = getActiveGpsOwner();
+    const waiting = undeliveredOf(storage, owner);
+
     this._onUpdate({
       ...(foreignRide
         ? { distanceM: 0, elevationGainM: 0, speedMs: 0, paceSecPerKm: 0 }
         : currentStats),
-      pendingPoints: pendingPointCountForOwner(storage, getActiveGpsOwner()),
+      pendingPoints: waiting.batches.reduce((n, e) => n + e.points.length, waiting.buffered.length),
+      deliveryOverdue: isDeliveryOverdue(storage, owner, waiting),
+      gpsSignal: foreignRide || !tracking?.isTracking ? undefined : hasGpsSignal(),
       ingestPaused: isGlobalIngestPaused(),
       lastAckAt: getLastAckAt(),
       rideWallClockS,
@@ -1079,27 +1118,24 @@ export class GpsSyncManager {
       queueUnrecordedRide(storage, activityId, owner);
       throw new Error('Signed-in account changed before the ride started');
     };
-    const refuse = async (message: string): Promise<never> => {
+    const refuse = async (error: LocationPermissionError): Promise<never> => {
       requireSameSession();
       queueUnrecordedRide(storage, activityId, owner);
       takeRideSlot(storage, this._rideState(activityId, owner, false, resolution));
       await retryPendingFinalization();
       continueDelivery();
-      throw new Error(message);
+      throw error;
     };
 
     requireSameSession();
-    const { status: foregroundStatus } = await Location.requestForegroundPermissionsAsync();
-    if (foregroundStatus !== 'granted') {
-      await refuse('Foreground location permission not granted');
+    // Asked before the ride was created too (startRideSession); the answer may
+    // have changed since.
+    try {
+      await requireRideLocationPermissions(requireSameSession);
+    } catch (error) {
+      if (error instanceof LocationPermissionError) await refuse(error);
+      throw error;
     }
-    requireSameSession();
-
-    const { status: backgroundStatus } = await Location.requestBackgroundPermissionsAsync();
-    if (backgroundStatus !== 'granted') {
-      await refuse('Background location permission not granted');
-    }
-    requireSameSession();
 
     // A second start of the same ride finished first: it is already recording.
     if (isRecordingRide(storage, activityId)) return;

@@ -23,6 +23,7 @@ import {
 } from '../services/GpsSyncManager';
 import { getGpsSessionEpoch, subscribeActiveGpsOwner } from '../services/gpsOwner';
 import { errorName } from '../services/appError';
+import { LocationPermissionError } from '../services/locationPermission';
 import { recordRideComplete } from '../game/progression';
 import { syncRideQuestProgress } from '../game/quests';
 import type { RideEdgeMessage } from '../services/apiRetry';
@@ -57,6 +58,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
   const [liveElevationGainM, setLiveElevationGainM] = useState(0);
   const [liveElapsedS, setLiveElapsedS] = useState(0);
   const [liveCoord, setLiveCoord] = useState<[number, number] | null>(null);
+  const [gpsSignal, setGpsSignal] = useState(false);
   const [gpsRecoveryVisible, setGpsRecoveryVisible] = useState(false);
   const [gpsRecoveryBusy, setGpsRecoveryBusy] = useState(false);
   const [rideFinishState, setRideFinishState] = useState<RideFinishState | null>(null);
@@ -94,9 +96,9 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
       setLiveElevationGainM(stats.elevationGainM ?? 0);
       setLiveElapsedS(stats.rideWallClockS ?? stats.gpsActiveTimeS ?? 0);
       setLiveCoord(stats.lastCoord ?? null);
-      if (stats.pendingPoints > 0) {
-        setGpsRecoveryVisible(true);
-      }
+      // Both follow the facts in both directions. Absent: the ride is paused.
+      if (stats.gpsSignal !== undefined) setGpsSignal(stats.gpsSignal);
+      setGpsRecoveryVisible(stats.deliveryOverdue ?? false);
     });
   }, []);
 
@@ -120,6 +122,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
     setLiveElevationGainM(0);
     setLiveElapsedS(0);
     setLiveCoord(null);
+    setGpsSignal(false);
   }, []);
 
   // Whatever the screen shows belongs to the account that was signed in. On
@@ -139,13 +142,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
     try {
       const result = await recoverGpsDataOnLaunch();
       if (!sameAccount()) return;
-      setGpsRecoveryVisible(
-        result.pendingBuffer > 0 ||
-          result.outboxCount > 0 ||
-          result.pendingSession ||
-          result.pendingFinalization ||
-          isTrackingRecoveryPending(),
-      );
+      refreshGpsRecoveryFlag();
       // A ride started or finished meanwhile shows its own state.
       if (!restored && sameRide()) {
         const recovered = classifyRideRecoveryAfterLaunch(result.pendingFinalization);
@@ -160,7 +157,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
     } catch (e) {
       console.warn('[GPS] account recovery failed', e);
     }
-  }, [captureView]);
+  }, [captureView, refreshGpsRecoveryFlag]);
 
   const onUserSessionReady = useCallback(
     async (uid: number | null) => {
@@ -237,26 +234,14 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
         if (!sameAccount()) return;
         const restored = await restoreRideSessionIfNeeded(null);
         if (!sameAccount()) return;
+        refreshGpsRecoveryFlag();
         if (!applyRestoredRideState(restored)) {
-          const recoveryWorkPending =
-            result.pendingBuffer > 0 ||
-            result.outboxCount > 0 ||
-            result.pendingSession ||
-            result.pendingFinalization ||
-            isTrackingRecoveryPending();
-          setGpsRecoveryVisible(recoveryWorkPending);
-
           const recoveredFinishState = classifyRideRecoveryAfterLaunch(
             result.pendingFinalization,
           );
           if (recoveredFinishState) {
             setRideFinishState(recoveredFinishState);
           }
-        } else {
-          // ACTIVE/PAUSED lifecycle restoration is normal product state, not a
-          // recovery warning. The stats callback can still surface pending
-          // points if durable delivery actually needs attention.
-          setGpsRecoveryVisible(result.pendingBuffer > 0 || result.outboxCount > 0);
         }
       } catch (e) {
         console.warn('[GPS] launch recovery failed', e);
@@ -264,7 +249,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
     })();
 
     startGpsBackgroundSync();
-  }, [applyRestoredRideState, captureView]);
+  }, [applyRestoredRideState, captureView, refreshGpsRecoveryFlag]);
 
   const handleGpsRecoveryPress = useCallback(async () => {
     const { sameAccount } = captureView();
@@ -316,7 +301,11 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
         return true;
       } catch (e: unknown) {
         if (!sameAccount()) return false;
-        const msg = e instanceof Error ? e.message : t.errors.startRide;
+        let msg = e instanceof Error ? e.message : t.errors.startRide;
+        if (e instanceof LocationPermissionError) {
+          msg =
+            e.missing === 'background' ? t.rideMessages.locationAlways : t.rideMessages.locationOff;
+        }
         options.onStartRideError?.(msg);
         refreshGpsRecoveryFlag();
         return false;
@@ -471,6 +460,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
     liveElevationGainM,
     liveElapsedS,
     liveCoord,
+    gpsSignal,
     gpsRecoveryVisible,
     gpsRecoveryBusy,
     rideFinishState,

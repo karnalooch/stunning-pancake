@@ -218,12 +218,15 @@ Ten proof jest jawny i exact-SHA. Rutynowy PR/main nie uruchamia go automatyczni
 |-----------|------|
 | **MMKV buffer** | Bufor punktów GPS (do 2000); overflow → `gps_buffer_overflow` |
 | **Outbox** | Partie telemetry po nieudanym uploadzie; retry co 30 s |
-| **pending_session** | POST sesji Django przy utracie sieci na starcie jazdy |
+| **START** | Najpierw zgoda na lokalizację („Zawsze zezwalaj”), dopiero potem tworzona jest jazda na serwerze. Odmowa nie zostawia jazdy, a komunikat mówi, co wybrać i gdzie. START nadal wymaga serwera |
+| **pending_session** | Zamiar STARTU zapisany przed POST-em. Ponowny START tego samego rodzaju używa go, więc dostaje tę samą jazdę, nawet jeśli zginęła tylko odpowiedź. Odzyskiwanie nie robi z niego jazdy, gdy nic do niej nie nagrano: usuwa go |
 | **NetInfo** | Po online: `flushGpsUploadQueues()` |
 | **AppState** | W tle odpina NetInfo; przy `active` — flush + subskrypcja, gdy działa wysyłka w tle |
 | **Po STOP** | STOP kończy wysyłkę w tle. Jeśli w kolejce zostały punkty lub domknięcie, aplikacja sama ponawia wysyłkę, a potem domyka jazdę, bez ponownego otwierania i bez przycisku odzyskiwania. Odstęp rośnie od 5 s do 5 min, powrót zasięgu lub otwarcie aplikacji przyspiesza próbę (nigdy częściej niż co 5 s), `Retry-After` jest respektowany. Tak samo po restarcie. Działa, gdy aplikacja jest uruchomiona, i tylko dla potwierdzonego konta, które nagrało jazdę |
 | **Pamięć podręczna offline** | Historia jazd i dane miasta (15 min) należą do jednego konta i są usuwane, gdy jego sesja się kończy |
 | **Launch recovery** | `recoverGpsDataOnLaunch()` — baner w HUD |
+| **Baner o niewysłanych punktach** | Tylko prawdziwa zaległość: zatrzymana jazda, która czeka, albo punkt trwającej jazdy starszy niż 90 s (trzy cykle wysyłki). Znika sam po wysłaniu |
+| **Napis GPS w HUD** | Czy telefon odbiera GPS teraz, niezależnie od wysyłki. „SZUKAM GPS” po 30 s bez nowszej pozycji o dokładności do 80 m. Na postoju aplikacja odczytuje ostatnią pozycję znaną telefonowi |
 | **Konto a jazda** | Wygaśnięcie sesji i ponowne logowanie tego samego konta zamykają wysyłkę i ekran jazdy, ale zapis na telefonie trwa. Wylogowanie lub zalogowanie innego konta wstrzymuje jazdę; czeka ona na właściciela |
 | **Restart bez zasięgu w trakcie jazdy** | Gdy nie da się sprawdzić konta (brak sieci, limit czasu, 429, 5xx), aplikacja otwiera ekran jazdy ostatnio zalogowanego konta z pauzą, wznowieniem i STOP. Zapamiętany jest tylko identyfikator konta, w bezpiecznym magazynie razem z tokenami; bez zgodności z właścicielem jazdy zostaje ekran logowania. Nic nie jest wysyłane, dopóki serwer nie potwierdzi konta; aplikacja sama ponawia próby (co 5 s do 60 s, z poszanowaniem `Retry-After`), a potem wysyła zaległości. Odmowa (400/401) kończy się ekranem logowania |
 

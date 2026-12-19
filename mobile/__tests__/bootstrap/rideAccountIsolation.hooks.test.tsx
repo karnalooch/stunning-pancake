@@ -779,6 +779,12 @@ describe('review round 5: whoever awaited may only touch their own ride and scre
       expect(seqsOf(502)).toEqual([]);
       await logout(env);
       await login(env, 'a@x.pl');
+      if (slow === 'permissionGate') {
+        // Asked before the ride is created: there is nothing to leave behind.
+        expect(world().sessionCreateAttempts).toBe(0);
+        expect(queued()).toEqual([]);
+        return;
+      }
       // Still A's: either queued to be closed or waiting as a paused ride.
       expect(queued().some((e) => e.activity_id === 502) || tracking()?.activityId === 502).toBe(true);
     },
@@ -880,6 +886,16 @@ describe('review round 5: whoever awaited may only touch their own ride and scre
     expect(world().events.filter((e) => e.startsWith('gps:')).pop()).toBe('gps:off');
   });
 
+  /** Recovery turns an intent into a ride only when something was recorded for it. */
+  const recordedWithoutId = (...owners: number[]) => {
+    world().mem.set('gps_ingest_pause_until', String(Date.now() + 600_000)); // they are not sent before that
+    world().mem.set('gps_buffer_schema', '2');
+    world().mem.set('gps_buffer', JSON.stringify(owners.map((user_id) => ({
+      device_id: 'dev', user_id, activity_id: null, lat: 52, lon: 21, altitude_m: 0, speed_ms: 3,
+      accuracy_m: 5, timestamp: 1_700_000_000 + user_id, seq: 1, idempotency_key: `na:${1_700_000_000 + user_id}:1`,
+    }))));
+  };
+
   // ---- E ----
   test('E: recovery and a start share one session create; a late failure of recovery does not revive the intent', async () => {
     world().idPerStartTime = new Map();
@@ -889,6 +905,7 @@ describe('review round 5: whoever awaited may only touch their own ride and scre
       expect(await env.probe.ride.handleStartRide('BIKE')).toBe(false);
     });
     world().sessionCreateFails = false;
+    recordedWithoutId(1);
     const g = gate();
     const recoveryCall = world().sessionCreateAttempts + 1;
     world().onSessionCreate = async (n) => {
@@ -932,6 +949,10 @@ describe('review round 5: whoever awaited may only touch their own ride and scre
       type: 'BIKE', start_time: `2026-12-18T0${owner}:00:00.000Z`, created_at: owner, attempts: 0, owner_user_id: owner,
     });
     world().mem.set('pending_sessions', JSON.stringify([intent(1), intent(2)]));
+    recordedWithoutId(1, 2);
+    world().mem.set('pending_finalizations', JSON.stringify([
+      { activity_id: 900, distance_m: 5, attempts: 0, owner_user_id: 2 },
+    ]));
     const a = gate();
     const b = gate();
     world().onSessionCreate = (n) => (n === 1 ? a.wait : b.wait);
@@ -942,15 +963,17 @@ describe('review round 5: whoever awaited may only touch their own ride and scre
     a.open();
     await settle(env);
     // B's own recovery has not answered yet; A's answer must not stand in for it.
-    expect(env.probe.ride.gpsRecoveryVisible).toBe(false);
+    expect(env.probe.ride.rideFinishState).toBeNull();
     b.open();
-    await settle(env);
+    await settle(env, 80);
+    expect(env.probe.ride.rideFinishState?.kind).toBe('recovery-required');
   });
 
   test('a recovery that outlives a whole ride does not replace its summary', async () => {
     world().mem.set('pending_sessions', JSON.stringify([
       { type: 'BIKE', start_time: '2026-12-18T01:00:00.000Z', created_at: 1, attempts: 0, owner_user_id: 1 },
     ]));
+    recordedWithoutId(1);
     const g = gate();
     world().onSessionCreate = (n) => (n === 1 ? g.wait : undefined);
     await login(env, 'a@x.pl');
