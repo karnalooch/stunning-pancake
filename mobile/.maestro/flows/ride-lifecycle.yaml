@@ -9,7 +9,7 @@ appId: com.sport.athlete
 - tapOn:
     id: "home-open-start-ride"
 - extendedWaitUntil:
-    visible: ".*(START JAZDY|START RIDE).*"
+    visible: ".*(START JAZDY|START RIDE|Rozpocznij zapis|Start recording).*"
     timeout: 12000
 - tapOn:
     id: "start-ride-primary"
