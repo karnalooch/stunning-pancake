@@ -67,6 +67,8 @@ Stop recordingu != zakończona aktywność.
 
 Django finalizuje Activity dopiero na podstawie trwałych danych/receiptów i odbudowuje kanoniczny `route_path`. Jeżeli pokrycie telemetrii nie jest jeszcze kompletne, stan pozostaje `pending-finalization` lub `recovery-required`; UI nie może udawać sukcesu.
 
+`sync_path`, który dotrze po ustawieniu `end_time`, nie zmienia zapisanej trasy: dostaje `200` i `path unchanged`, więc klient nie ponawia wysyłki.
+
 ## Awarie
 
 | Awaria | Zachowanie |
