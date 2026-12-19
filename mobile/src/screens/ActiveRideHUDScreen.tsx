@@ -46,6 +46,8 @@ interface Props {
   routeCoordinates?: [number, number][];
   navigationCueText?: string | null;
   navigationCueDistanceM?: number | null;
+  /** The phone receives GPS now. Points waiting to be sent have their own banner. */
+  gpsSignal: boolean;
   gpsRecoveryVisible?: boolean;
   gpsRecoveryBusy?: boolean;
   onGpsRecoveryPress?: () => void;
@@ -64,6 +66,7 @@ export const ActiveRideHUDScreen: React.FC<Props> = ({
   routeCoordinates = [],
   navigationCueText = null,
   navigationCueDistanceM = null,
+  gpsSignal,
   gpsRecoveryVisible = false,
   gpsRecoveryBusy = false,
   onGpsRecoveryPress,
@@ -74,7 +77,6 @@ export const ActiveRideHUDScreen: React.FC<Props> = ({
   const speedKmh = liveSpeed * 3.6;
   const cyclistState =
     speedKmh >= 35 ? 'attack' : speedKmh >= 15 ? 'cruise' : 'idle';
-  const gpsLocked = liveCoord != null && !gpsRecoveryVisible;
   const didMountRef = useRef(false);
 
   useEffect(() => {
@@ -109,14 +111,14 @@ export const ActiveRideHUDScreen: React.FC<Props> = ({
       heartRateBpm: null,
       elevationGainM: liveElevationGainM,
       headingDeg: null,
-      gpsPending: gpsRecoveryVisible,
+      gpsPending: !gpsSignal,
     };
   }, [
     liveSpeed,
     liveDistanceKm,
     liveElapsedS,
     liveElevationGainM,
-    gpsRecoveryVisible,
+    gpsSignal,
   ]);
 
   return (
@@ -130,7 +132,7 @@ export const ActiveRideHUDScreen: React.FC<Props> = ({
       </View>
       <SafeAreaView style={s.overlay} edges={['top', 'bottom']}>
         <View style={s.top}>
-          <RideStatusBar gpsLocked={gpsLocked} batteryPct={batteryPct} />
+          <RideStatusBar gpsLocked={gpsSignal} batteryPct={batteryPct} />
           <RideNavigationHint
             text={navigationCueText}
             distanceM={navigationCueDistanceM}

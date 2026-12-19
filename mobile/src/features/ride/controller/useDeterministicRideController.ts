@@ -65,6 +65,7 @@ export function useDeterministicRideController(
 
   return {
     ...state,
+    gpsSignal: state.liveCoord != null,
     gpsRecoveryVisible: false,
     gpsRecoveryBusy: false,
     pause,

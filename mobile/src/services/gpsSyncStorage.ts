@@ -109,6 +109,10 @@ export interface TrackingStats {
   speedMs: number;
   batteryPct: number;
   pendingPoints: number;
+  /** Something waits longer than the usual sending takes. */
+  deliveryOverdue?: boolean;
+  /** The phone receives GPS now. Absent while the ride is paused: GPS is off. */
+  gpsSignal?: boolean;
   /** Wall-clock ride seconds when tracking (honest UX, ADR 011). */
   rideWallClockS?: number;
   /** Sum of intervals between accepted GPS samples. */
@@ -518,19 +522,6 @@ export function pendingPointCountForOwner(
     0,
   );
   return buffered + queued;
-}
-
-/** Does this account still wait for anything: points, a ride to finalize, a session to create? */
-export function hasPendingWorkForOwner(
-  storage: GpsStorageAdapter,
-  owner: number | null,
-): boolean {
-  if (owner == null) return false;
-  return (
-    pendingPointCountForOwner(storage, owner) > 0 ||
-    loadPendingFinalizations(storage).some((e) => ownerOfFinalization(storage, e) === owner) ||
-    loadPendingSessions(storage).some((e) => e.owner_user_id === owner)
-  );
 }
 
 /** Activity ids of recorded data that has no owner at all (written by older versions). */

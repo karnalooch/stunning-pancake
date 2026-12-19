@@ -49,6 +49,10 @@ export type World = {
   gate: Promise<void> | null;
   /** The location permission prompt is answered "denied". */
   locationDenied: boolean;
+  /** "Only while using the app": the background permission is refused. */
+  backgroundDenied: boolean;
+  /** What the phone answers when asked for its last known position. */
+  lastKnown: (() => unknown) | null;
   /** Session-create requests that reached the server. */
   sessionCreates: number;
   /** Awaited by the n-th session-create request before it is answered; may throw. */
@@ -93,6 +97,8 @@ function fresh(): World {
     locationStops: 0,
     gate: null,
     locationDenied: false,
+    backgroundDenied: false,
+    lastKnown: null,
     sessionCreates: 0,
     onSessionCreate: null,
     sessionCreateAttempts: 0,
@@ -166,7 +172,10 @@ export const factories = {
       if (world().permissionGate) await world().permissionGate;
       return { status: world().locationDenied ? 'denied' : 'granted' };
     },
-    requestBackgroundPermissionsAsync: async () => ({ status: 'granted' }),
+    requestBackgroundPermissionsAsync: async () => ({
+      status: world().backgroundDenied ? 'denied' : 'granted',
+    }),
+    getLastKnownPositionAsync: async () => world().lastKnown?.() ?? null,
     startLocationUpdatesAsync: async () => {
       if (world().nativeStartGate) await world().nativeStartGate;
       world().locationStarts += 1;
