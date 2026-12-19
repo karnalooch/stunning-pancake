@@ -11,6 +11,8 @@
 - A phone storage failure during STOP no longer leaves the buttons blocked or says that an ended ride goes on; a recorded ride is sent without a restart. A failed pause or resume is said on the ride screen (#489).
 - After Android kills the app during a ride, recording goes on in the same ride and the screen opens instead of staying white. While standing, the speed drops to 0, and "GPS OK" is not shown when the phone moves but recording gets nothing (#493).
 - "Check GPS" also reads battery saving and the notification permission, opens the right settings or says where to look, and lists what the app cannot read. The start screen warns calmly when the phone may interrupt the recording. The notification during a ride is in the language of the app (#503).
+- "Check GPS" and Start warn when the phone gives only an approximate location: the route would be inaccurate or not recorded at all (#516).
+- "Check GPS" shows how to stop the phone from putting the app to sleep, only for the brand in hand: Xiaomi (also Redmi and POCO) or Samsung (#511).
 - "End" says from the start that it has to be held and shows the progress of the hold; at 200 % text the speed stays visible (#424).
 - Sending unsent rides says "uploaded" only when something waited and all of it arrived; otherwise it says that nothing waits, or that the data is safe on the phone. The message does not stay after sign-out; it appears right above the button, is scrolled into view and read aloud.
 - The GPS check says what really waits: nothing, how many points are on the phone, the end of a ride, or until when sending is paused.
@@ -24,6 +26,9 @@
 - Only cycling for now: Start no longer asks for the kind of ride and every new ride is a bike ride. Earlier runs and walks stay in the history under their names (#498).
 - The voice no longer warns about unsent points during the usual sending at the end of a ride. It warns only when the button to send them is on the screen, and says that the data is safe (#501).
 - Discover, Club, You and the other parts without a new design show one "Coming later" screen; links to them have a way back to Today.
+
+### Server
+- The server stores the altitude of a point when the phone knew it; 0 from older phones means "not known". The data export has it too. Run the telemetry migration (`python schema_bootstrap.py`, part of `home_lab.py up`) before the new version starts (#523).
 
 ## v0.3.11-dev (2026-12-19) — Nowy wygląd wejścia (WEJSCIE-01, #470)
 

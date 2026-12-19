@@ -9,6 +9,7 @@ from pydantic import ValidationError
 sys.path.insert(0, os.path.dirname(__file__))
 os.environ.setdefault("DATABASE_URL", "postgresql://test:test@localhost:5432/test")
 
+from ingest_service import packet_to_row
 from schemas import MAX_INGEST_BATCH_POINTS, BatchPacket, GpsPacket
 
 
@@ -111,3 +112,24 @@ def test_batch_accepts_mobile_contract_and_enforces_bound():
     many = [packet(seq=index + 1) for index in range(MAX_INGEST_BATCH_POINTS + 1)]
     with pytest.raises(ValidationError):
         BatchPacket(client_batch_id="batch-too-large", packets=many)
+
+
+@pytest.mark.parametrize(
+    ("sent", "stored"),
+    [
+        (123.4, 123.4),
+        (-3.5, -3.5),
+        (None, None),
+        (0, None),  # phones up to APK 0.3.11: "not known"
+        (-0.0, None),
+        (float("nan"), None),
+        (float("inf"), None),
+    ],
+)
+def test_only_a_known_altitude_is_stored(sent, stored):
+    assert packet_to_row(packet(altitude_m=sent))[9] == stored
+
+
+def test_packet_without_altitude_is_accepted():
+    data = packet().model_dump(exclude={"altitude_m"})
+    assert packet_to_row(GpsPacket(**data))[9] is None

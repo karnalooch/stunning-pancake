@@ -95,7 +95,7 @@ Separating this plane from Django isolates a high-rate workload. It does **not**
 | Data | Role |
 |---|---|
 | mobile encrypted GPS buffer/outbox | Retryable producer copy; retained until delete-safe ACK |
-| `gps_points` | Canonical public persisted telemetry coordinates |
+| `gps_points` | Canonical public persisted telemetry coordinates, with the altitude when the phone knew it |
 | `telemetry_ingest_receipts` | Immutable batch ACK/coverage proof |
 | `Activity` | Domain lifecycle record |
 | `Activity.route_path` | Derived canonical route rebuilt/reconciled from durable telemetry during finalization |
