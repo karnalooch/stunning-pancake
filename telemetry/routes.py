@@ -30,7 +30,6 @@ from ingest_queue import (
     stream_depth,
 )
 from ingest_service import (
-    filter_privacy_packets,
     get_ingest_redis,
     is_duplicate_batch,
     maybe_broadcast,
@@ -82,68 +81,6 @@ async def ingest_packet(packet: GpsPacket) -> dict:
         "inserted": result["inserted"],
         "queued": result["queued"],
         "ingest_mode": result["ingest_mode"],
-        "acked": True,
-    }
-
-
-@router.post("/api/telemetry/ingest/batch", status_code=202)
-async def ingest_batch(batch: BatchPacket) -> dict:
-    packet_activity_ids = {
-        packet.activity_id for packet in batch.packets if packet.activity_id is not None
-    }
-    scoped_activity_id = batch.activity_id
-    if scoped_activity_id is None and len(packet_activity_ids) == 1:
-        scoped_activity_id = next(iter(packet_activity_ids))
-    enforce_current_ingest_scope(
-        activity_id=scoped_activity_id,
-        user_ids=[packet.user_id for packet in batch.packets],
-    )
-
-    n = len(batch.packets)
-    guard = await check_ingest_allowed(await get_ingest_redis(), max(1, n))
-
-    if await is_duplicate_batch(batch.client_batch_id):
-        return {
-            "status": "accepted",
-            "inserted": 0,
-            "deduped": True,
-            "client_batch_id": batch.client_batch_id,
-            "acked": True,
-        }
-
-    rows, dropped, activity_id, max_seq = filter_privacy_packets(batch.packets)
-    result = {"inserted": 0, "queued": False, "ingest_mode": "direct"}
-    if rows:
-        result = await persist_ingest_rows(
-            rows,
-            client_batch_id=batch.client_batch_id,
-            activity_id=activity_id,
-            guard=guard,
-        )
-        last = batch.packets[-1]
-        await maybe_broadcast(
-            {
-                "type": "position_update",
-                "device_id": last.device_id,
-                "user_id": last.user_id,
-                "lat": last.lat,
-                "lon": last.lon,
-                "speed_ms": last.speed_ms,
-                "activity_id": last.activity_id,
-                "batch_size": len(rows),
-            }
-        )
-
-    return {
-        "status": "accepted",
-        "inserted": result["inserted"],
-        "queued": result["queued"],
-        "ingest_mode": result["ingest_mode"],
-        "dropped_privacy": dropped,
-        "client_batch_id": batch.client_batch_id,
-        "point_count": len(rows),
-        "max_seq": max_seq,
-        "activity_id": activity_id,
         "acked": True,
     }
 

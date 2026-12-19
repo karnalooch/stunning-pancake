@@ -63,6 +63,8 @@ class LiveMapRequest:
     department_id: int | None = None
     department_ids: frozenset[int] | None = None
     compact: bool = False
+    # Counts from before the scope filter are returned to the platform owner only.
+    platform_owner: bool = False
 
 
 def _normalize_activity_filter(raw: str | None) -> str | None:
@@ -198,6 +200,7 @@ def parse_live_map_query_params(
         department_id=department_id,
         department_ids=department_ids,
         compact=compact,
+        platform_owner=getattr(user, "role", None) == "GLOBAL_OWNER",
     )
 
 
@@ -248,7 +251,12 @@ def poll_after_ms_hint(
 
 
 def build_live_map_payload(req: LiveMapRequest) -> dict[str, Any]:
-    """Fetch Redis positions and return {positions, meta} for admin clients."""
+    """Fetch Redis positions and return {positions, meta} for admin clients.
+
+    With an active tenant/department scope every counter in ``meta`` covers that
+    scope only; counters that cannot be scoped are ``None``.
+    """
+    from activities.live_map_rbac import position_matches_scope
     from activities.services import TelemetryService
     from activities.telemetry_shard import live_map_read_policy
 
@@ -285,22 +293,41 @@ def build_live_map_payload(req: LiveMapRequest) -> dict[str, Any]:
     city_counts: dict[str, int] = {}
     city_bike_counts: dict[str, int] = {}
     city_run_counts: dict[str, int] = {}
-    city_trend: dict[str, int] = {}
+    city_trend: dict[str, int] | None = {}
     flagged_device_ids: list[str] = []
     ride_states_by_device: dict[str, str] = {}
+    scope_active = bool(req.tenant_id or req.department_id is not None or req.department_ids)
     try:
         from activities import simulator_state as sim_state
         from activities.ride_fsm import fsm_summary, normalize_ride_state
 
         rides_map = sim_state.get_live_rides()
+        if scope_active:
+            rides_map = {
+                uid: ride
+                for uid, ride in rides_map.items()
+                if position_matches_scope(
+                    req.tenant_id,
+                    req.department_id,
+                    ride.get("tenant_id"),
+                    ride.get("primary_department_id"),
+                    department_ids=req.department_ids,
+                )
+            }
         fsm = fsm_summary(rides_map)
         ride_on_map = fsm["ride_on_map"]
         ride_warming = fsm["ride_warming"]
-        city_counts = sim_state.get_live_city_counts()
-        activity_by_city = sim_state.get_live_city_activity_counts()
+        if scope_active:
+            activity_by_city = sim_state.count_rides_by_city(rides_map)
+            city_counts = {slug: v["total"] for slug, v in activity_by_city.items()}
+            # The previous snapshot exists for the whole platform only.
+            city_trend = None
+        else:
+            city_counts = sim_state.get_live_city_counts()
+            activity_by_city = sim_state.get_live_city_activity_counts()
+            city_trend = sim_state.get_live_city_trend()
         city_bike_counts = {slug: int(v.get("bike", 0)) for slug, v in activity_by_city.items()}
         city_run_counts = {slug: int(v.get("run", 0)) for slug, v in activity_by_city.items()}
-        city_trend = sim_state.get_live_city_trend()
         flagged_device_ids = sim_state.get_flagged_live_device_ids()
         ride_states_by_device = {
             str(uid): normalize_ride_state(ride) for uid, ride in rides_map.items()
@@ -313,11 +340,8 @@ def build_live_map_payload(req: LiveMapRequest) -> dict[str, Any]:
     viewport_bike = 0
     viewport_run = 0
     detail = req.detail
-    scope_active = bool(req.tenant_id or req.department_id is not None or req.department_ids)
     viewport_total_before_filter = 0
     viewport_filtered_out = 0
-
-    from activities.live_map_rbac import position_matches_scope
 
     for pos in positions:
         if not isinstance(pos, dict):
@@ -403,9 +427,19 @@ def build_live_map_payload(req: LiveMapRequest) -> dict[str, Any]:
         flagged_device_ids = [str(p["deviceId"]) for p in enriched_data if p.get("flagged")]
 
     viewport_returned = len(enriched_data)
-    active_riding = ride_on_map or (
-        telemetry_meta.get("active_riding") or telemetry_meta.get("redis_active", 0)
-    )
+    if scope_active:
+        active_riding = ride_on_map or viewport_returned
+        telemetry_meta = {
+            **telemetry_meta,
+            "returned": viewport_returned,
+            "redis_active": active_riding,
+            "active_riding": active_riding,
+            "telemetry_positions": None,
+        }
+    else:
+        active_riding = ride_on_map or (
+            telemetry_meta.get("active_riding") or telemetry_meta.get("redis_active", 0)
+        )
 
     poll_hint = poll_after_ms_hint(
         req.zoom_param,
@@ -510,9 +544,11 @@ def build_live_map_payload(req: LiveMapRequest) -> dict[str, Any]:
             "filters": active_filters,
             "filters_applied": filters_applied,
             "viewport_total_before_filter": (
-                viewport_total_before_filter if scope_active else None
+                viewport_total_before_filter if scope_active and req.platform_owner else None
             ),
-            "viewport_filtered_out": viewport_filtered_out if scope_active else None,
+            "viewport_filtered_out": (
+                viewport_filtered_out if scope_active and req.platform_owner else None
+            ),
             "render_mode": render_mode,
             "aggregate_url": aggregate_url,
             "ingest_engaged": read_policy.ingest_engaged,

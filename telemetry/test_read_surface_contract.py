@@ -8,9 +8,12 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_raw_read_surface_is_not_registered():
-    from routes import router
+    import durable_routes
+    import routes
 
-    paths = {route.path for route in router.routes}
+    paths = {
+        route.path for router in (durable_routes.router, routes.router) for route in router.routes
+    }
 
     assert "/api/telemetry/live" not in paths
     assert "/api/telemetry/history/{device_id}" not in paths
