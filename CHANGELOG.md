@@ -24,6 +24,9 @@
 - The voice no longer warns about unsent points during the usual sending at the end of a ride. It warns only when the button to send them is on the screen, and says that the data is safe (#501).
 - Discover, Club, You and the other parts without a new design show one "Coming later" screen; links to them have a way back to Today.
 
+### Backend
+- The GPX file of a ride has the recorded time of every point for 30 days after the ride, so training services can take it as a completed ride. Pauses, gaps and privacy zones split the track instead of being joined by a line (#517).
+
 ## v0.3.11-dev (2026-12-19) — Nowy wygląd wejścia (WEJSCIE-01, #470)
 
 ### Mobile platform

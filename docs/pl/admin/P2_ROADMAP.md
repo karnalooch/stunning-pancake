@@ -64,8 +64,8 @@ Pełna lista use-case’ów GPX (żeby nic nie umknęło): **§2.3**.
 
 | Element | Spec |
 |---------|------|
-| Endpoint | `GET /api/activities/{id}/gpx/` |
-| Źródło | Generacja z `route_path` (`gpxpy` / GeoDjango → GPX 1.1) |
+| Endpoint | `GET /api/activities/sessions/{id}/gpx/` |
+| Źródło | `gps_points` z czasem (do 30 dni), potem sama `route_path`; [kontrakt](../../security/T72_DATA_LIFECYCLE_CONTRACT.md) |
 | RBAC | Właściciel aktywności + admin GO / tenant scope |
 | Admin UI | Opcjonalnie „Pobierz GPX” przy debugu jazdy (sim + real) |
 | Test | Jedna jazda bike z LineString → plik z `<trkpt lat lon>` |

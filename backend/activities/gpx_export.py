@@ -1,12 +1,67 @@
-"""On-demand GPX 1.1 export from PostGIS route_path (P2 F1)."""
+"""On-demand GPX 1.1 export of a ride.
+
+With the recorded time of every point (from ``gps_points``, kept for 30 days) training
+services accept the file as a completed ride. Without it only the route is left.
+"""
 
 from __future__ import annotations
 
 import xml.etree.ElementTree as ET
+from bisect import bisect_left
+from collections.abc import Iterable, Sequence
+from datetime import UTC, datetime
+from typing import NamedTuple
 from xml.dom import minidom
 
 from django.contrib.gis.geos import LineString
+from django.db import connection, transaction
 from django.utils import timezone
+
+GPX_NS = "http://www.topografix.com/GPX/1/1"
+GPX_TYPES = {"BIKE": "cycling", "RUN": "running", "WALK": "walking"}
+
+# The phone calls a longer silence a break in recording (gapBreakS, gpsQualityFilter.ts).
+# Its own mark of a break is not stored, so the silence is what can be seen here.
+GAP_BREAK_S = 90
+
+
+class TimedPoint(NamedTuple):
+    seq: int | None
+    time: datetime
+    lon: float
+    lat: float
+
+
+def _utc(moment: datetime) -> str:
+    return moment.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
+
+
+def _build(
+    segments: Iterable[Iterable[tuple[float, float, datetime | None]]],
+    *,
+    track_name: str,
+    activity_type: str,
+    created: str,
+    simulated: bool = False,
+) -> ET.Element:
+    root = ET.Element("gpx", attrib={"version": "1.1", "creator": "4VELO", "xmlns": GPX_NS})
+    meta = ET.SubElement(root, "metadata")
+    ET.SubElement(meta, "name").text = track_name
+    ET.SubElement(meta, "time").text = created
+    if simulated:
+        ext = ET.SubElement(meta, "extensions")
+        ET.SubElement(ext, "simulated").text = "true"
+
+    trk = ET.SubElement(root, "trk")
+    ET.SubElement(trk, "name").text = track_name
+    ET.SubElement(trk, "type").text = activity_type
+    for segment in segments:
+        seg = ET.SubElement(trk, "trkseg")
+        for lon, lat, moment in segment:
+            pt = ET.SubElement(seg, "trkpt", attrib={"lat": f"{lat:.6f}", "lon": f"{lon:.6f}"})
+            if moment is not None:
+                ET.SubElement(pt, "time").text = _utc(moment)
+    return root
 
 
 def linestring_to_gpx(
@@ -16,28 +71,129 @@ def linestring_to_gpx(
     activity_type: str = "other",
     simulated: bool = False,
 ) -> str:
-    """Build GPX 1.1 XML from a WGS84 LineString (x=lon, y=lat)."""
+    """Build GPX 1.1 XML from a WGS84 LineString (x=lon, y=lat). The points have no time."""
     if route_path is None or route_path.num_coords < 2:
         raise ValueError("route_path must contain at least two coordinates")
 
-    gpx_ns = "http://www.topografix.com/GPX/1/1"
-    ET.register_namespace("", gpx_ns)
-
-    root = ET.Element("gpx", attrib={"version": "1.1", "creator": "4VELO", "xmlns": gpx_ns})
-    meta = ET.SubElement(root, "metadata")
-    ET.SubElement(meta, "name").text = track_name
-    ET.SubElement(meta, "time").text = timezone.now().strftime("%Y-%m-%dT%H:%M:%SZ")
-    if simulated:
-        ext = ET.SubElement(meta, "extensions")
-        ET.SubElement(ext, "simulated").text = "true"
-
-    trk = ET.SubElement(root, "trk")
-    ET.SubElement(trk, "name").text = track_name
-    ET.SubElement(trk, "type").text = activity_type
-
-    seg = ET.SubElement(trk, "trkseg")
-    for lon, lat, *_ in route_path.coords:
-        pt = ET.SubElement(seg, "trkpt", attrib={"lat": f"{lat:.6f}", "lon": f"{lon:.6f}"})
-
+    root = _build(
+        [[(lon, lat, None) for lon, lat, *_ in route_path.coords]],
+        track_name=track_name,
+        activity_type=activity_type,
+        created=timezone.now().strftime("%Y-%m-%dT%H:%M:%SZ"),
+        simulated=simulated,
+    )
     rough = ET.tostring(root, encoding="unicode")
     return minidom.parseString(rough).toprettyxml(indent="  ", encoding=None).strip()
+
+
+def timed_segments_to_gpx(
+    segments: Sequence[Sequence[TimedPoint]], *, track_name: str, activity_type: str
+) -> bytes:
+    """GPX 1.1 of a completed ride, in UTF-8 and declared so."""
+    root = _build(
+        [[(p.lon, p.lat, p.time) for p in segment] for segment in segments],
+        track_name=track_name,
+        activity_type=activity_type,
+        created=_utc(segments[0][0].time),
+    )
+    return ET.tostring(root, encoding="UTF-8", xml_declaration=True)
+
+
+def _millis(point: TimedPoint) -> int:
+    return round(point.time.timestamp() * 1000)
+
+
+def _rising(rows: Sequence[TimedPoint], indexes: Sequence[int]) -> list[int]:
+    """The longest part of ``indexes`` whose times strictly rise.
+
+    One wrong time (a changed phone clock) costs one point, not the rest of the ride.
+    """
+    tails: list[int] = []  # last time of the best run of each length
+    ends: list[int] = []
+    previous: dict[int, int | None] = {}
+    for index in indexes:
+        moment = _millis(rows[index])
+        place = bisect_left(tails, moment)
+        previous[index] = ends[place - 1] if place else None
+        tails[place : place + 1] = [moment]
+        ends[place : place + 1] = [index]
+    result: list[int] = []
+    current = ends[-1] if ends else None
+    while current is not None:
+        result.append(current)
+        current = previous[current]
+    return result[::-1]
+
+
+def split_segments(
+    rows: Sequence[TimedPoint], public: Sequence[bool], start_time: datetime
+) -> list[list[TimedPoint]]:
+    """Public points from the start of the ride on, split where the line would be made up.
+
+    A new segment begins after a hidden point, after points missing from the stored
+    sequence (dropped for privacy on arrival) and after a silence of ``GAP_BREAK_S``.
+    A segment of one point draws nothing and can break an import, so it is left out.
+    """
+    kept = _rising(rows, [i for i, p in enumerate(rows) if public[i] and p.time >= start_time])
+    segments: list[list[TimedPoint]] = []
+    before: int | None = None
+    for index in kept:
+        point = rows[index]
+        joined = False
+        if before is not None:
+            last = rows[before]
+            joined = (
+                all(public[before:index])
+                and (point.time - last.time).total_seconds() <= GAP_BREAK_S
+                and (
+                    point.seq is None or last.seq is None or point.seq - last.seq == index - before
+                )
+            )
+        if joined:
+            segments[-1].append(point)
+        else:
+            segments.append([point])
+        before = index
+    return [segment for segment in segments if len(segment) > 1]
+
+
+def load_timed_points(activity) -> list[TimedPoint]:
+    """Stored points of this ride of its owner. Raises ``DatabaseError`` when unavailable."""
+    with transaction.atomic(), connection.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT seq, time, lon, lat
+            FROM gps_points
+            WHERE activity_id = %s AND user_id = %s
+            ORDER BY seq ASC NULLS LAST, time ASC
+            """,
+            [activity.id, activity.user_id],
+        )
+        return [TimedPoint(*row) for row in cursor.fetchall()]
+
+
+def _place(lon: float, lat: float) -> tuple[float, float]:
+    return round(lon, 7), round(lat, 7)
+
+
+def timed_track(activity) -> list[list[TimedPoint]] | None:
+    """Segments of the ride with recorded times, or None when the times are gone.
+
+    Nothing outside the route shown in the app gets in: a point has to be on
+    ``route_path``, which was masked when the ride ended, and outside the privacy zones
+    of today. A route only partly covered by stored points is not passed off as whole.
+    """
+    from .services import PrivacyService
+
+    rows = load_timed_points(activity)
+    route = [_place(*coord[:2]) for coord in activity.route_path.coords]
+    stored = {_place(p.lon, p.lat) for p in rows}
+    if route[0] not in stored or route[-1] not in stored:
+        return None
+
+    shown = set(route)
+    outside = PrivacyService.visible_points(activity.user, [(p.lon, p.lat) for p in rows])
+    public = [
+        visible and _place(p.lon, p.lat) in shown for p, visible in zip(rows, outside, strict=True)
+    ]
+    return split_segments(rows, public, activity.start_time)

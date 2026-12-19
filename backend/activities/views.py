@@ -1,8 +1,9 @@
 import json
+import logging
 import time
 from datetime import UTC, datetime, timedelta
 
-from django.db import transaction
+from django.db import DatabaseError, transaction
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, permissions, serializers, status, views, viewsets
@@ -25,6 +26,8 @@ from .serializers import (
 )
 from .social import SocialSharingService
 from .wearables import GarminService, StravaService, _resolve_oauth_state
+
+logger = logging.getLogger(__name__)
 
 
 class StravaAuthView(views.APIView):
@@ -428,32 +431,73 @@ class ActivityDetailView(generics.RetrieveAPIView):
 
 class ActivityGpxExportView(ActivityDetailView):
     """
-    P2 F1: on-demand GPX download from route_path.
-    Same RBAC scope as ActivityDetailView.
+    On-demand GPX download (P2 F1, #517). Same RBAC scope as ActivityDetailView.
+
+    Points carry their recorded time while the server still has it. ``?timed=1`` asks for
+    nothing less: the client gets a reason code instead of a bare route, which training
+    services do not accept as a ride.
     """
 
+    @staticmethod
+    def _refused(code, detail, status_code):
+        return Response({"code": code, "detail": detail}, status=status_code)
+
     def get(self, request, *args, **kwargs):
-        activity = self.get_object()
-        if not activity.route_path or activity.route_path.num_coords < 2:
-            return Response(
-                {"detail": "Activity has no exportable route."},
-                status=status.HTTP_404_NOT_FOUND,
-            )
-
-        from .gpx_export import linestring_to_gpx
-
-        type_map = {"BIKE": "cycling", "RUN": "running", "WALK": "walking"}
-        gpx_type = type_map.get(activity.type, "other")
-        gpx_body = linestring_to_gpx(
-            activity.route_path,
-            track_name=f"Activity {activity.pk}",
-            activity_type=gpx_type,
-        )
-
         from django.http import HttpResponse
 
-        response = HttpResponse(gpx_body, content_type="application/gpx+xml")
-        response["Content-Disposition"] = f'attachment; filename="activity-{activity.pk}.gpx"'
+        from .gpx_export import GPX_TYPES, linestring_to_gpx, timed_segments_to_gpx, timed_track
+
+        activity = self.get_object()
+        timed_only = request.query_params.get("timed") == "1"
+        if timed_only and not activity.end_time:
+            return self._refused(
+                "ride_not_finished", "The ride is not finished yet.", status.HTTP_409_CONFLICT
+            )
+        if not activity.route_path or activity.route_path.num_coords < 2:
+            return self._refused(
+                "no_route", "Activity has no exportable route.", status.HTTP_404_NOT_FOUND
+            )
+
+        segments = None
+        if activity.end_time:
+            try:
+                segments = timed_track(activity)
+            except DatabaseError as exc:
+                logger.warning(
+                    "gpx.points_unavailable activity_id=%s error_type=%s",
+                    activity.pk,
+                    type(exc).__name__,
+                )
+                if timed_only:
+                    return self._refused(
+                        "point_times_unavailable",
+                        "Point times cannot be read now.",
+                        status.HTTP_503_SERVICE_UNAVAILABLE,
+                    )
+
+        if segments is None and timed_only:
+            return self._refused(
+                "point_times_gone", "Point times are no longer stored.", status.HTTP_410_GONE
+            )
+        if segments == []:  # all of it is private today: the stored route must not stand in
+            return self._refused(
+                "no_route", "Activity has no exportable route.", status.HTTP_404_NOT_FOUND
+            )
+
+        gpx_type = GPX_TYPES.get(activity.type, "other")
+        day = activity.start_time.astimezone(UTC).strftime("%Y-%m-%d")
+        if segments:
+            body = timed_segments_to_gpx(
+                segments, track_name=f"4VELO {day}", activity_type=gpx_type
+            )
+        else:
+            body = linestring_to_gpx(
+                activity.route_path, track_name=f"4VELO {day}", activity_type=gpx_type
+            )
+
+        response = HttpResponse(body, content_type="application/gpx+xml")
+        response["Content-Disposition"] = f'attachment; filename="4velo-{day}.gpx"'
+        response["Cache-Control"] = "private, no-store"
         return response
 
 

@@ -328,6 +328,24 @@ class PrivacyService:
         return base_radius
 
     @classmethod
+    def visible_points(cls, user, coords) -> list[bool]:
+        """For each (lon, lat): is it outside every privacy zone of ``user``?"""
+        zones = list(PrivacyZone.objects.filter(user=user).select_related(None))
+        if not zones:
+            return [True] * len(coords)
+        return cls._outside(zones, coords)
+
+    @classmethod
+    def _outside(cls, zones, coords) -> list[bool]:
+        # Precompute effective radii and projected centres once
+        areas = [(z.center.transform(3857, clone=True), cls.get_effective_radius(z)) for z in zones]
+        visibility: list[bool] = []  # True = public
+        for point in coords:
+            p_merc = Point(point[0], point[1], srid=4326).transform(3857, clone=True)
+            visibility.append(all(p_merc.distance(centre) > radius for centre, radius in areas))
+        return visibility
+
+    @classmethod
     def mask_track(cls, user, route_path) -> "LineString | None":
         """
         Removes GPS points within privacy zones and bridges the gaps
@@ -355,23 +373,8 @@ class PrivacyService:
         if not zones:
             return route_path
 
-        # Precompute effective radii once
-        effective_radii = {z.pk: cls.get_effective_radius(z) for z in zones}
-
-        # Tag each point as public/private
-        visibility: list[bool] = []  # True = public
-        for point in route_path.coords:
-            p = Point(point[0], point[1], srid=4326)
-            p_merc = p.transform(3857, clone=True)
-            is_private = False
-            for zone in zones:
-                zone_merc = zone.center.transform(3857, clone=True)
-                if p_merc.distance(zone_merc) <= effective_radii[zone.pk]:
-                    is_private = True
-                    break
-            visibility.append(not is_private)
-
         coords = list(route_path.coords)
+        visibility = cls._outside(zones, coords)
         masked_points: list[tuple] = []
         i = 0
 

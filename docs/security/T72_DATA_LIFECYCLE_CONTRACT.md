@@ -38,6 +38,15 @@ The RODO ZIP contains:
 
 T63 establishes the canonical derived ride route during durable finalization before `end_time` is set. A pending activity may have provisional route state, so T72 does not label or export that provisional path as canonical GPX. Raw retained telemetry is exported separately so the archive does not silently confuse retained GPS with the derived canonical route.
 
+## GPX of one ride
+
+`GET /api/activities/sessions/{id}/gpx/` builds the file on request and stores nothing. Access is the same as for the activity detail.
+
+- While the ride's `gps_points` exist, every point has its recorded UTC time, so training services accept the file as a completed ride. After the 30-day purge the times are gone for good and are never made up: the endpoint then returns the bare `route_path`, or `410 point_times_gone` when the client asks for `?timed=1`.
+- A point gets in only if it is on the masked `route_path` **and** outside the owner's privacy zones of today. A hidden place, points missing from the sequence and a silence longer than 90 s start a new `trkseg`, so no line is drawn across them. A shorter pause cannot be told apart, because the phone's own mark of a break is not stored.
+- The file carries position and time only: no account, device, accuracy or elevation. Elevation is sent by the phone but not stored in `gps_points`.
+- Refusals with `?timed=1`: `404 no_route`, `409 ride_not_finished`, `410 point_times_gone`, `503 point_times_unavailable`.
+
 ## Enforcement
 
 `users.tasks.enforce_data_retention` runs daily through Celery Beat on the default queue. It removes expired export objects/rows and raw GPS/receipt rows older than 30 days. Failed export-object deletion keeps its DB tracking row so a later run can retry instead of orphaning a private archive.
