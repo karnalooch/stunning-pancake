@@ -9,17 +9,34 @@
  */
 
 import * as Location from 'expo-location';
-import { DEFAULT_GPS_FILTER_PROFILE } from './gpsQualityFilter';
+import { DEFAULT_GPS_FILTER_PROFILE, haversineM } from './gpsQualityFilter';
 
 /** Without a newer position for this long the signal counts as lost. */
 const SIGNAL_MAX_AGE_MS = 30_000;
 /** A rider who moves is heard from more often than this. */
 const ASK_AFTER_MS = 10_000;
 
-type Position = { coords: { accuracy: number | null }; timestamp: number };
+/**
+ * A phone this far from where recording last heard of it has moved without
+ * recording: more than the largest distance between two points and the error.
+ */
+const UNHEARD_MOVE_M = 150;
+
+type Position = {
+  coords: {
+    accuracy: number | null;
+    speed?: number | null;
+    latitude: number;
+    longitude: number;
+  };
+  timestamp: number;
+};
 
 let newestPosition = 0;
 let seenAt: number | null = null;
+let speedMs = 0;
+/** Where recording last got a position; until then, where the phone was first. */
+let heardAt: Position['coords'] | null = null;
 /** How much the phone clock is ahead of the GPS time (behind: negative). */
 let clockAheadMs = 0;
 let asking = false;
@@ -28,9 +45,17 @@ let asking = false;
 export function resetGpsSignal(): void {
   newestPosition = 0;
   seenAt = null;
+  speedMs = 0;
+  heardAt = null;
 }
 
-export function notePosition(position: Position): void {
+/** A position that reached the recording. */
+export function noteRecordedPosition(position: Position): void {
+  heardAt = position.coords;
+  notePosition(position);
+}
+
+function notePosition(position: Position): void {
   if ((position.coords.accuracy ?? 0) > DEFAULT_GPS_FILTER_PROFILE.maxAccuracyM) return;
   if (position.timestamp <= newestPosition) return;
   const first = newestPosition === 0;
@@ -39,6 +64,7 @@ export function notePosition(position: Position): void {
   // The phone may open with a position it remembers from long ago.
   if (first && Date.now() - position.timestamp > SIGNAL_MAX_AGE_MS) return;
   seenAt = Date.now();
+  speedMs = Math.max(0, position.coords.speed ?? 0);
 }
 
 /**
@@ -48,6 +74,11 @@ export function notePosition(position: Position): void {
  */
 export function gpsNow(): number {
   return Date.now() - clockAheadMs;
+}
+
+/** The speed the phone reports now; 0 when there is no signal. */
+export function currentSpeedMs(): number {
+  return hasGpsSignal() ? speedMs : 0;
 }
 
 export function hasGpsSignal(): boolean {
@@ -62,13 +93,20 @@ export function hasGpsSignal(): boolean {
  * Positions are reported only after some metres of movement, so a rider at the
  * lights is silent. The phone still knows its position: reading it switches
  * nothing on and costs no battery.
+ *
+ * But a phone that keeps moving while recording hears nothing is no proof that
+ * GPS works for the ride (#493).
  */
 async function askPhone(): Promise<void> {
   if (asking) return;
   asking = true;
   try {
     const known = await Location.getLastKnownPositionAsync();
-    if (known) notePosition(known);
+    if (!known) return;
+    heardAt ??= known.coords;
+    const { latitude, longitude } = known.coords;
+    if (haversineM(heardAt.latitude, heardAt.longitude, latitude, longitude) > UNHEARD_MOVE_M) return;
+    notePosition(known);
   } catch {
     // Location is switched off or not allowed: no signal.
   } finally {

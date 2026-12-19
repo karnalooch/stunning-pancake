@@ -3,7 +3,7 @@
  * Expo Location + Task Manager with MMKV buffer; upload logic in gpsSyncUpload.ts.
  */
 
-import { AppState, type AppStateStatus } from 'react-native';
+import { AppState, Platform, type AppStateStatus } from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
 import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
@@ -77,7 +77,13 @@ import {
   processGpsOutbox,
   uploadBufferSnapshot,
 } from './gpsSyncUpload';
-import { gpsNow, hasGpsSignal, notePosition, resetGpsSignal } from './gpsSignal';
+import {
+  currentSpeedMs,
+  gpsNow,
+  hasGpsSignal,
+  noteRecordedPosition,
+  resetGpsSignal,
+} from './gpsSignal';
 import { LocationPermissionError, requireRideLocationPermissions } from './locationPermission';
 import { noteServerWait, serverWaitLeftMs } from './serverWait';
 import { settleUnrecordedIntent } from './sessionDurability';
@@ -296,9 +302,11 @@ async function startProducerForRide(
   storage: GpsStorageAdapter,
   activityId: number,
   resolution: PollingResolution,
+  alreadyRegistered = false,
 ): Promise<boolean> {
   if (!isRecordingRide(storage, activityId)) return false;
   resetGpsSignal();
+  if (!alreadyRegistered) _taskStartedHere = true;
   await Location.startLocationUpdatesAsync(LOCATION_TASK_NAME, {
     ...RESOLUTION_CONFIG[resolution],
     foregroundService: {
@@ -640,6 +648,22 @@ export function getOpenRideState(): 'active' | 'paused' | 'unknown' | null {
   }
 }
 
+let _restartSubscription: { remove: () => void } | null = null;
+
+function restartTaskAtNextOpening(owner: number): void {
+  _restartSubscription?.remove();
+  _restartSubscription = AppState.addEventListener('change', (next: AppStateStatus) => {
+    if (next !== 'active') return;
+    _restartSubscription?.remove();
+    _restartSubscription = null;
+    // The account may have changed meanwhile.
+    if (!isActiveGpsOwner(owner)) return;
+    resumeTrackingAfterRelaunch(owner).catch((error) =>
+      firebaseCapture(error, 'GPS_LOCATION_RESTART_FAILED'),
+    );
+  });
+}
+
 /** Restart Expo location task after app kill if MMKV still marks an active ride. */
 export async function resumeTrackingAfterRelaunch(
   owner: number | null = getActiveGpsOwner(),
@@ -659,14 +683,21 @@ export async function resumeTrackingAfterRelaunch(
     started = false;
   }
 
+  // A task that Android brought back after a kill is registered, but without its
+  // foreground service: that may start only while the app is on the screen.
+  // Starting it again updates the same task, it does not add a second one.
+  const resolution =
+    (state.resolution as PollingResolution) ?? PollingResolution.BALANCED;
   let restarted = false;
-  if (!started) {
-    const resolution =
-      (state.resolution as PollingResolution) ?? PollingResolution.BALANCED;
-    if (!(await startProducerForRide(storage, state.activityId, resolution))) return false;
+  try {
+    if (!(await startProducerForRide(storage, state.activityId, resolution, started))) return false;
     restarted = true;
-  } else if (!isRecordingRide(storage, state.activityId)) {
-    return false;
+  } catch (error) {
+    if (!started) throw error;
+    // The app has already left the screen; the registered task keeps recording.
+    firebaseCapture(error, 'GPS_LOCATION_RESTART_FAILED');
+    if (!isRecordingRide(storage, state.activityId)) return false;
+    restartTaskAtNextOpening(owner);
   }
 
   startGpsBackgroundSync();
@@ -914,7 +945,33 @@ export function stopGpsBackgroundSync(): void {
   _deliveryRetry = null;
 }
 
-TaskManager.defineTask(LOCATION_TASK_NAME, async ({ data, error }) => {
+/** Was the task started by this very process, and not brought back by Android? */
+let _taskStartedHere = false;
+let _keepsAppOpen = false;
+
+/**
+ * Android may start the app in the background only to hand over a position. Two
+ * seconds after the last event is finished expo-task-manager then closes that
+ * app, also when the rider has opened it meanwhile: the screen stays white, or
+ * it works but never receives a position again (#493). One event that is never
+ * finished prevents it. Later events are finished as usual.
+ */
+TaskManager.defineTask(LOCATION_TASK_NAME, async (event) => {
+  const keepOpen = Platform.OS === 'android' && !_taskStartedHere && !_keepsAppOpen;
+  if (!keepOpen) return recordLocations(event);
+  _keepsAppOpen = true;
+  try {
+    await recordLocations(event);
+  } catch (error) {
+    firebaseCapture(error, 'BACKGROUND_LOCATION_TASK_ERROR');
+  }
+  return new Promise<void>(() => undefined);
+});
+
+async function recordLocations({
+  data,
+  error,
+}: Pick<TaskManager.TaskManagerTaskBody, 'data' | 'error'>): Promise<void> {
   if (error) {
     firebaseCapture(error, 'BACKGROUND_LOCATION_TASK_ERROR');
     return;
@@ -941,7 +998,7 @@ TaskManager.defineTask(LOCATION_TASK_NAME, async ({ data, error }) => {
     ensureBufferSchema(storage);
 
     for (const loc of locations) {
-      notePosition(loc);
+      noteRecordedPosition(loc);
       const currentStats = JSON.parse(
         storage.getString(GPS_STORAGE_KEYS.CURRENT_STATS) ||
           '{"distanceM":0,"elevationGainM":0,"gpsActiveTimeS":0}',
@@ -1027,7 +1084,7 @@ TaskManager.defineTask(LOCATION_TASK_NAME, async ({ data, error }) => {
       });
     }
   }
-});
+}
 
 function calculateDistance(p1: [number, number], p2: [number, number]): number {
   const R = 6371e3;
@@ -1110,11 +1167,13 @@ export class GpsSyncManager {
 
     const owner = getActiveGpsOwner();
     const waiting = undeliveredOf(storage, owner);
+    // The stored speed is the one of the last recorded point, however old it is.
+    const speedMs = foreignRide || !tracking?.isTracking ? 0 : currentSpeedMs();
 
     return {
-      ...(foreignRide
-        ? { distanceM: 0, elevationGainM: 0, speedMs: 0, paceSecPerKm: 0 }
-        : currentStats),
+      ...(foreignRide ? { distanceM: 0, elevationGainM: 0 } : currentStats),
+      speedMs,
+      paceSecPerKm: speedMs > 0.5 ? 1000 / speedMs : 0,
       pendingPoints: waiting.batches.reduce((n, e) => n + e.points.length, waiting.buffered.length),
       deliveryOverdue: isDeliveryOverdue(storage, owner, waiting),
       gpsSignal: foreignRide || !tracking?.isTracking ? undefined : hasGpsSignal(),

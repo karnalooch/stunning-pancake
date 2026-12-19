@@ -42,7 +42,7 @@ export function createGpsFilterState(): GpsFilterState {
   };
 }
 
-function haversineM(
+export function haversineM(
   lat1: number,
   lon1: number,
   lat2: number,
