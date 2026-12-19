@@ -103,7 +103,7 @@ const isCleartextPluginEntry = (
 ): entry is [string, { android: { usesCleartextTraffic?: boolean } }] =>
   Array.isArray(entry) &&
   entry[0] === 'expo-build-properties' &&
-  typeof entry[1]?.android === 'object';
+  (entry[1]?.android as { usesCleartextTraffic?: unknown } | undefined)?.usesCleartextTraffic !== undefined;
 
 const findCleartextPluginEntries = (
   plugins: PluginEntry[],
@@ -203,6 +203,18 @@ describe('app.config.js resolved Android cleartext plugin', () => {
     const entries = findAnyBuildPropertiesEntries(resolved.plugins ?? []);
     expect(entries).toHaveLength(1);
   });
+
+  test.each(['development', 'preview', 'production', 'pilot-local', 'mystery-profile', null])(
+    '%s: the app needs at least Android 10 and sets nothing about the target version',
+    (profile) => {
+      const resolved = resolveWithProfile(profile) as { plugins?: PluginEntry[] };
+      const entries = findAnyBuildPropertiesEntries(resolved.plugins ?? []);
+      expect(entries).toHaveLength(1);
+      const android = entries[0]![1].android as Record<string, unknown>;
+      expect(android.minSdkVersion).toBe(29);
+      expect(android).not.toHaveProperty('targetSdkVersion');
+    },
+  );
 
   test('pilot-local exposes no iOS keys to expo-build-properties', () => {
     const resolved = resolveWithProfile('pilot-local') as { plugins?: PluginEntry[] };
