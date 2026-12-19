@@ -34,7 +34,7 @@ import {
   type RideFinishState,
   type RideSummaryPayload,
 } from '../features/ride/model/RideFinishState';
-import type { OfflineRideResult } from '../features/ride/controller/RideController';
+import type { OfflineRideResult, RideStopResult } from '../features/ride/controller/RideController';
 import { applyDurableRideCompletionEffects } from '../features/ride/controller/applyRideCompletionEffects';
 import { runE2eGpsRecoveryHarnessIfEnabled } from './e2eGpsRecoveryHarness';
 import { e2eConfig } from './e2eConfig';
@@ -50,6 +50,8 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
   const userIdRef = useRef<number | null>(null);
   /** Advances whenever the screen starts or stops showing a ride. */
   const rideViewRef = useRef(0);
+  /** The STOP being carried out, if any, and whether the screen still shows its ride. */
+  const stoppingRef = useRef<{ sameRide: () => boolean; done: Promise<RideStopResult> } | null>(null);
 
   const [isRecording, setIsRecording] = useState(false);
   const [ridePaused, setRidePaused] = useState(false);
@@ -375,7 +377,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
     }
   }, [isRecording, pushEdge, ridePaused, t]);
 
-  const handleStopRide = useCallback(async () => {
+  const stopRideOnce = useCallback(async (): Promise<RideStopResult> => {
     const userId = userIdRef.current;
     const distanceKm = liveDistanceKm;
     const elapsedS = liveElapsedS;
@@ -438,7 +440,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
       return { navigated: false };
     }
 
-    return { navigated: true, target: 'Today' as const };
+    return { navigated: true, target: 'Today' };
   }, [
     captureView,
     clearLiveRide,
@@ -449,6 +451,25 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
     refreshGpsRecoveryFlag,
     t,
   ]);
+
+  /**
+   * STOP can wait for the network, and a screen reader can press it twice at
+   * once. A second press on the same ride gets the result of the first; it ends
+   * nothing and earns nothing again. The next ride, another account and a STOP
+   * after a failed one are new.
+   */
+  const handleStopRide = useCallback((): Promise<RideStopResult> => {
+    if (stoppingRef.current?.sameRide()) return stoppingRef.current.done;
+    const done = stopRideOnce();
+    // After the call: STOP itself marks the beginning of a new view.
+    const stopping = { sameRide: captureView().sameRide, done };
+    stoppingRef.current = stopping;
+    const release = () => {
+      if (stoppingRef.current === stopping) stoppingRef.current = null;
+    };
+    done.then(release, release);
+    return done;
+  }, [captureView, stopRideOnce]);
 
   return {
     isRecording,

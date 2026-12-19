@@ -886,6 +886,52 @@ describe('review round 5: whoever awaited may only touch their own ride and scre
     expect(world().events.filter((e) => e.startsWith('gps:')).pop()).toBe('gps:off');
   });
 
+  // ---- STOP ends a ride at most once (#473) ----
+  test('two quick STOPs: one end, one message, one set of rewards', async () => {
+    await aRides(6);
+    const g = gate();
+    world().gate = g.wait;
+    const first = await press(env, () => env.probe.ride.handleStopRide());
+    const second = await press(env, () => env.probe.ride.handleStopRide());
+    world().gate = null;
+    g.open();
+    await env.act(async () => {
+      expect(await Promise.all([first.done, second.done])).toEqual([{ navigated: false }, { navigated: false }]);
+    });
+    await settle(env, 80);
+    expect(env.probe.ride.rideFinishState?.kind).toBe('durable-success');
+    expect(completionEffects()).toHaveBeenCalledTimes(1);
+    expect(env.messages).toHaveLength(1);
+    expect(world().finalizeCalls).toEqual([502]);
+  });
+
+  test('a STOP that failed does not block the next one', async () => {
+    await aRides(6);
+    const stop = jest.spyOn(env.gps.GpsSyncManager.prototype, 'stopTracking').mockRejectedValueOnce(new Error('storage'));
+    await env.act(async () => void (await env.probe.ride.handleStopRide()));
+    expect(env.probe.ride.rideFinishState?.kind).toBe('recovery-required');
+    await env.act(async () => void (await env.probe.ride.handleStopRide()));
+    expect(stop).toHaveBeenCalledTimes(2);
+    expect(world().finalized.has(502)).toBe(true);
+  });
+
+  test('STOP of the next ride is not taken for the one still being sent', async () => {
+    await aRides(6);
+    const g = gate();
+    world().gate = g.wait;
+    const first = await press(env, () => env.probe.ride.handleStopRide());
+    world().nextSessionId = 503;
+    await start(env);
+    await record(env, 3, T1);
+    const second = await press(env, () => env.probe.ride.handleStopRide());
+    expect(tracking()).toMatchObject({ activityId: 503, isTracking: false });
+    world().gate = null;
+    g.open();
+    await env.act(async () => void (await Promise.all([first.done, second.done])));
+    await settle(env, 80);
+    expect([...world().finalized.keys()].sort()).toEqual([502, 503]);
+  });
+
   /** Recovery turns an intent into a ride only when something was recorded for it. */
   const recordedWithoutId = (...owners: number[]) => {
     world().mem.set('gps_ingest_pause_until', String(Date.now() + 600_000)); // they are not sent before that
