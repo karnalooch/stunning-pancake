@@ -297,6 +297,23 @@ test('the summary shows a message (sharing failed) in the new look and leads to 
   expect(oldLook()).toEqual([]);
 });
 
+test('after a gap the summary leads to the GPS check and Back returns to it (#511)', async () => {
+  const props = await open(null);
+  const ended: Partial<Props> = {
+    rideFinishState: {
+      kind: 'durable-success',
+      summary: { distanceKm: 12.4, unrecordedKm: 0.7, elapsedS: 1800, elevationGainM: 90 },
+    },
+  };
+  await act(async () => tree.update(<NavigationShell {...props} {...ended} />));
+  await settle();
+  await press('ride-summary-check-gps');
+  expect(has('gps-screen')).toBe(true);
+  await pressBack();
+  expect(has('gps-screen')).toBe(false);
+  expect(has('ride-summary-gap-hint')).toBe(true);
+});
+
 describe('sharing from the summary', () => {
   const FAILED = 'Nie udało się przygotować udostępnienia';
   const ended: Partial<Props> = {
