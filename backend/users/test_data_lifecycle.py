@@ -11,7 +11,12 @@ from django.utils import timezone
 
 from activities.gpx_storage import read_gpx, store_export
 from activities.models import Activity
-from users.data_lifecycle import RAW_GPS_RETENTION_DAYS, purge_expired_raw_gps
+from users.data_lifecycle import (
+    RAW_GPS_RETENTION_DAYS,
+    delete_user_telemetry,
+    purge_expired_raw_gps,
+    retained_gps_rows_for_user,
+)
 from users.export_models import UserDataExport
 from users.export_tasks import export_user_data_task
 from users.models import Tenant
@@ -155,8 +160,11 @@ def test_raw_gps_retention_deletes_only_rows_older_than_30_days():
                     user_id INTEGER,
                     lat DOUBLE PRECISION NOT NULL,
                     lon DOUBLE PRECISION NOT NULL,
+                    speed_ms DOUBLE PRECISION DEFAULT 0,
+                    accuracy_m DOUBLE PRECISION DEFAULT 5,
                     activity_id INTEGER,
-                    seq BIGINT
+                    seq BIGINT,
+                    altitude_m DOUBLE PRECISION
                 )
                 """
             )
@@ -177,12 +185,14 @@ def test_raw_gps_retention_deletes_only_rows_older_than_30_days():
             )
             cursor.executemany(
                 """
-                INSERT INTO gps_points (time, device_id, user_id, lat, lon, activity_id, seq)
-                VALUES (%s, %s, %s, %s, %s, %s, %s)
+                INSERT INTO gps_points (time, device_id, user_id, lat, lon, activity_id, seq,
+                                        altitude_m)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
                 """,
                 [
-                    (old, "old", 1, 52.0, 22.0, 10, 1),
-                    (fresh, "fresh", 1, 52.1, 22.1, 11, 1),
+                    (old, "old", 1, 52.0, 22.0, 10, 1, 99.0),
+                    (fresh, "fresh", 1, 52.1, 22.1, 11, 1, 123.4),
+                    (fresh, "unknown", 1, 52.1, 22.1, 11, 2, None),
                 ],
             )
             cursor.executemany(
@@ -207,8 +217,13 @@ def test_raw_gps_retention_deletes_only_rows_older_than_30_days():
             receipt_ids = [row[0] for row in cursor.fetchall()]
 
         assert deleted == {"gps_points": 1, "telemetry_ingest_receipts": 1}
-        assert gps_devices == ["fresh"]
+        assert gps_devices == ["fresh", "unknown"]
         assert receipt_ids == ["fresh-batch"]
+
+        # The altitude follows the point: exported with it, deleted with it.
+        assert [row["altitude_m"] for row in retained_gps_rows_for_user(1)] == [123.4, None]
+        assert delete_user_telemetry(1)["gps_points"] == 2
+        assert retained_gps_rows_for_user(1) == []
     finally:
         with connection.cursor() as cursor:
             cursor.execute("DROP TABLE IF EXISTS telemetry_ingest_receipts")

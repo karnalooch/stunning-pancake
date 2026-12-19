@@ -30,8 +30,9 @@ INGEST_BATCH_SIZE = max(1, _int("TELEMETRY_INGEST_BATCH_SIZE", 100))
 INGEST_FLUSH_MS = max(10, _int("TELEMETRY_INGEST_FLUSH_MS", 50))
 
 INSERT_SQL = (
-    "INSERT INTO gps_points (time, device_id, user_id, lat, lon, speed_ms, accuracy_m, activity_id, seq) "
-    "VALUES (to_timestamp($1), $2, $3, $4, $5, $6, $7, $8, $9) "
+    "INSERT INTO gps_points (time, device_id, user_id, lat, lon, speed_ms, accuracy_m, activity_id, seq, "
+    "altitude_m) "
+    "VALUES (to_timestamp($1), $2, $3, $4, $5, $6, $7, $8, $9, $10) "
     "ON CONFLICT (activity_id, time, seq) WHERE activity_id IS NOT NULL AND seq IS NOT NULL "
     "DO NOTHING"
 )

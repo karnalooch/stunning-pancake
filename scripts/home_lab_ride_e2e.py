@@ -2,7 +2,7 @@
 """CI: real-stack ride through the home-lab CLI commands (no mocks).
 
 tenant -> test account (tenant_id set) -> login -> create ride -> telemetry token -> ingest a
-few points -> durable finalize -> `verify-ride` PASS; then a newer empty ride must make
+few points -> upgrade of the points table from before the altitude -> durable finalize -> `verify-ride` PASS; then a newer empty ride must make
 `verify-ride` fail. Requests mimic Tailscale Serve (TLS-terminating proxy headers). The
 password is random, piped on stdin and never written anywhere. Host names are fictional.
 """
@@ -20,6 +20,8 @@ import urllib.error
 import urllib.request
 import uuid
 from datetime import UTC, datetime
+
+import home_lab
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 HOME_LAB = [sys.executable, os.path.join(HERE, "home_lab.py")]
@@ -72,6 +74,46 @@ def jwt_user_id(token: str | None) -> int | None:
         return int(json.loads(base64.urlsafe_b64decode(payload))["user_id"])
     except (AttributeError, IndexError, KeyError, ValueError):
         return None
+
+
+def points_sql(sql: str) -> str:
+    """Run SQL as the owner of the tables in the database of the Home Lab."""
+    values = home_lab.read_home_environment()
+    return subprocess.run(
+        home_lab.compose_command(
+            "exec", "-T", "db", "psql", "-U", values["POSTGRES_USER"], "-d", values["POSTGRES_DB"],
+            "-v", "ON_ERROR_STOP=1", "-qAtc", sql,
+        ),
+        text=True, capture_output=True, check=True,
+    ).stdout.strip()
+
+
+def check_altitude(activity_id: int) -> None:
+    """The altitude is stored, and TimescaleDB gets the column without losing points."""
+    where = f"FROM gps_points WHERE activity_id = {int(activity_id)}"
+    altitudes = f"SELECT string_agg(coalesce(altitude_m::text, '-'), ' ' ORDER BY seq) {where}"
+    stored = points_sql(altitudes)
+    check("altitude stored, 0 and no value stay unknown", stored == "120.5 - - 121 122", stored)
+    hypertable = points_sql(
+        "SELECT count(*) FROM timescaledb_information.hypertables WHERE hypertable_name = 'gps_points'"
+    )
+    check("gps_points is a hypertable", hypertable == "1", hypertable)
+
+    points_sql("ALTER TABLE gps_points DROP COLUMN altitude_m")
+    digest = f"SELECT count(*), md5(string_agg(p::text, '|' ORDER BY seq)) FROM (SELECT * {where}) p"
+    before = points_sql(digest)
+    migrated = subprocess.run(
+        home_lab.compose_command(
+            "run", "--rm", "telemetry_migrate", profiles=(home_lab.BOOTSTRAP_PROFILE,)
+        ),
+        text=True, capture_output=True, check=False,
+    )
+    check("telemetry migration on a table with points", migrated.returncode == 0, migrated.stderr[-200:])
+    columns = "time, device_id, user_id, lat, lon, speed_ms, accuracy_m, activity_id, seq"
+    after = points_sql(digest.replace("SELECT * ", f"SELECT {columns} "))
+    check("points unchanged by the migration", before.startswith("5|") and before == after, after)
+    empty = points_sql(altitudes)
+    check("old points have no altitude", empty == "- - - - -", empty)
 
 
 def main() -> int:
@@ -131,8 +173,9 @@ def main() -> int:
             "device_id": "ci-device", "user_id": user_id, "lat": 52.0 + i * 0.0005,
             "lon": 21.0 + i * 0.0005, "speed_ms": 5.0, "accuracy_m": 5.0,
             "activity_id": activity_id, "timestamp": now + i, "seq": i + 1,
+            "altitude_m": altitude,
         }
-        for i in range(5)
+        for i, altitude in enumerate((120.5, 0, None, 121, 122))
     ]
     code, ack = call(
         "POST",
@@ -143,6 +186,7 @@ def main() -> int:
         proxied=False,
     )
     check("telemetry batch acknowledged", code in (201, 202), f"{code} {ack}")
+    check_altitude(activity_id)
     code, done = call(
         "POST", f"{BACKEND}/api/activities/sessions/{activity_id}/finalize-durable/",
         {"distance": 220.0}, access,
