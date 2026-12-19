@@ -104,6 +104,13 @@ describe('Today', () => {
     expect(refresh).toHaveBeenCalledTimes(1);
   });
 
+  test('a retry shows loading at once, with nothing to press twice', () => {
+    mockStats = { ...mockStats, latest: null, error: true, loading: true };
+    const { text, has } = today();
+    expect(text()).toContain('Ładowanie');
+    expect(has('home-stats-retry')).toBe(false);
+  });
+
   test('without coverage the saved ride stays', () => {
     mockStats = { ...mockStats, offline: true };
     const { has } = today();

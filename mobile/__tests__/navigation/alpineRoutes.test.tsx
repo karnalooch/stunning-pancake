@@ -67,6 +67,7 @@ jest.mock('../../src/services/HapticService', () => ({ HapticService: { trigger:
 jest.mock('../../src/services/GpsSyncManager', () => ({
   getGpsSyncStatus: () => ({ pendingPoints: 3, ingestPaused: false, pauseUntil: 0 }),
   isRideTrackingActive: () => false,
+  isTrackingRecoveryPending: () => true,
 }));
 jest.mock('expo-location', () => ({
   getForegroundPermissionsAsync: async () => ({ status: 'granted' }),
@@ -226,6 +227,19 @@ test('a ride in progress: Today leads back to it', async () => {
   expect(has('home-open-start-ride')).toBe(false);
   await press('home-go-to-ride');
   expect(has('active-ride-screen')).toBe(true);
+});
+
+test.each(['tab-today', 'tab-start-ride'])('unsent ride data: %s offers to send it', async (tab) => {
+  const props = await open(null, { gpsRecoveryVisible: true });
+  await press(tab);
+  await press('gps-recovery');
+  expect(props.onGpsRecoveryPress).toHaveBeenCalledTimes(1);
+});
+
+test('nothing unsent: no such message', async () => {
+  await open(null);
+  await press('tab-start-ride');
+  expect(has('gps-recovery')).toBe(false);
 });
 
 test('the old look, with the build flag only, keeps its own screens', async () => {

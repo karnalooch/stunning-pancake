@@ -1,13 +1,13 @@
 /** Pieces shared by the ALPINE IVORY screens behind the sign-in. */
-import React from 'react';
-import { Image, StyleSheet, View } from 'react-native';
+import React, { useContext, useEffect, useRef } from 'react';
+import { AccessibilityInfo, Image, StyleSheet, View } from 'react-native';
 import { useI18n } from '../../i18n/useI18n';
 import type { RideEdgeMessage } from '../../services/apiRetry';
 import { ALPINE_DAY } from '../../theme/alpineIvory';
 import { ALPINE_TITLE_MAX_SCALE, ALPINE_TODAY } from '../../theme/alpineIvoryParts';
 import { EntryBackRow, EntryLink, EntryNotice, EntryProgress } from '../entry/parts';
 import { AlpineButton } from './AlpineButton';
-import { AlpineScreen } from './AlpineScreen';
+import { AlpineRevealContext, AlpineScreen } from './AlpineScreen';
 import { AlpineText } from './AlpineText';
 import { AlpineTile } from './AlpineTile';
 import { getAlpineIcon } from './icons';
@@ -44,7 +44,45 @@ export function SubScreen({
   );
 }
 
-/** Result of sending, saving or sharing a ride, until the rider closes it. */
+let announced: RideEdgeMessage | null = null;
+
+/**
+ * Keep it mounted inside the screen, also without a message.
+ * A message that comes while the screen is open: read aloud once (the same message is
+ * also on the screens underneath) and scrolled into view, also with enlarged text.
+ */
+export function NewMessage({
+  message,
+  children,
+}: {
+  message: RideEdgeMessage | null | undefined;
+  children: React.ReactNode;
+}) {
+  const ref = useRef<View>(null);
+  const seen = useRef(message);
+  const reveal = useContext(AlpineRevealContext);
+  useEffect(() => {
+    if (!message || seen.current === message) return;
+    seen.current = message;
+    reveal(ref.current);
+    if (announced === message) return;
+    announced = message;
+    AccessibilityInfo.announceForAccessibility(
+      [...new Set([message.title, message.message])].filter(Boolean).join('. '),
+    );
+  }, [message, reveal]);
+  if (!message) return null;
+  return (
+    <View ref={ref} collapsable={false}>
+      {children}
+    </View>
+  );
+}
+
+/**
+ * Result of sending, saving or sharing a ride, until the rider closes it. Stands right
+ * above the button that sends, so the answer comes where the rider has just pressed.
+ */
 export function EdgeNotice({
   message,
   onDismiss,
@@ -55,13 +93,16 @@ export function EdgeNotice({
   testID?: string;
 }) {
   const { t } = useI18n();
-  if (!message) return null;
   return (
-    <EntryNotice testID={testID} error={message.variant === 'error'} style={styles.notice}>
-      <AlpineText variant="label">{message.title}</AlpineText>
-      {message.message && message.message !== message.title ? <AlpineText>{message.message}</AlpineText> : null}
-      {onDismiss ? <EntryLink bold label={t.common.close} onPress={onDismiss} style={styles.start} /> : null}
-    </EntryNotice>
+    <NewMessage message={message}>
+      {message ? (
+        <EntryNotice testID={testID} live={false} error={message.variant === 'error'} style={styles.notice}>
+          <AlpineText variant="label">{message.title}</AlpineText>
+          {message.message && message.message !== message.title ? <AlpineText>{message.message}</AlpineText> : null}
+          {onDismiss ? <EntryLink bold label={t.common.close} onPress={onDismiss} style={styles.start} /> : null}
+        </EntryNotice>
+      ) : null}
+    </NewMessage>
   );
 }
 

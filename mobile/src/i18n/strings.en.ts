@@ -152,9 +152,11 @@ export const stringsEn = {
     working: 'Working',
     notWorking: 'Not working',
     noRide: 'No ride',
-    unsent: 'Unsent points',
     sending: 'Sending to the server',
-    pausedUntil: 'Paused until',
+    pausedUntil: 'Sending paused until',
+    waitingPoints: 'Points waiting on the phone',
+    waitingEnd: 'The end of a ride waits on the phone',
+    nothingWaits: 'Nothing is waiting',
     refresh: 'Check again',
   },
   dashboard: {

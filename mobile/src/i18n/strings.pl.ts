@@ -153,9 +153,11 @@ export const stringsPl = {
     working: 'Działa',
     notWorking: 'Nie działa',
     noRide: 'Brak jazdy',
-    unsent: 'Niewysłane punkty',
     sending: 'Wysyłanie na serwer',
-    pausedUntil: 'Wstrzymane do',
+    pausedUntil: 'Wysyłanie wstrzymane do',
+    waitingPoints: 'Punkty czekające w telefonie',
+    waitingEnd: 'Koniec jazdy czeka w telefonie',
+    nothingWaits: 'Nic nie czeka',
     refresh: 'Sprawdź ponownie',
   },
   dashboard: {
