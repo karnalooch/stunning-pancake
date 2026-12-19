@@ -75,7 +75,17 @@ let currentAccess: string | null = null;
 /** Access tokens issued to the current session. Memory only, never logged. */
 const sessionAccessTokens = new Set<string>();
 
-subscribeActiveGpsOwner((next, previous) => {
+/**
+ * Renewed refresh token that could not be written to the keystore, which still
+ * holds one of `replaces` (used up at the server). Memory only, never logged.
+ * Used by the session that renewed it, or, after that session was suspended and
+ * restored, when the keystore gives back exactly a token it replaced: the same
+ * sign-in of the same account. A sign-out drops it.
+ */
+let unsaved: { session: number; replaces: string[]; refresh: string } | null = null;
+
+subscribeActiveGpsOwner((next, previous, change) => {
+  if (change === 'signed-out') unsaved = null;
   if (next != null && previous == null) return;
   credentialSession += 1;
   sessionAccessTokens.clear();
@@ -127,6 +137,7 @@ async function endSession(): Promise<RefreshOutcome> {
   // Everything takes effect before the await; afterwards the next account may be
   // signed in (the storage queues its tokens behind this removal).
   const cleared = authTokenStorage.clearTokens();
+  unsaved = null;
   setAuthToken(null);
   onSessionExpired?.();
   await cleared.catch((err) => firebaseCapture(err, 'AUTH_TOKEN_CLEAR_FAILED'));
@@ -137,14 +148,17 @@ async function refreshAccessToken(session: number): Promise<RefreshOutcome> {
   const superseded = () => credentialSession !== session;
   if (isRefreshPaused(session)) return { kind: 'unavailable' };
 
-  let refresh: string | null;
-  try {
-    refresh = await authTokenStorage.getRefreshToken();
-  } catch (err) {
-    firebaseCapture(err, 'AUTH_TOKEN_READ_FAILED');
-    return superseded() ? { kind: 'superseded' } : { kind: 'unavailable' };
+  let refresh = unsaved?.session === session ? unsaved.refresh : null;
+  if (!refresh) {
+    try {
+      refresh = await authTokenStorage.getRefreshToken();
+    } catch (err) {
+      firebaseCapture(err, 'AUTH_TOKEN_READ_FAILED');
+      return superseded() ? { kind: 'superseded' } : { kind: 'unavailable' };
+    }
+    if (superseded()) return { kind: 'superseded' };
+    if (refresh && unsaved?.replaces.includes(refresh)) refresh = unsaved.refresh;
   }
-  if (superseded()) return { kind: 'superseded' };
   if (!refresh) return endSession();
 
   let data: Partial<TokenRefreshResponse> | undefined;
@@ -180,7 +194,11 @@ async function refreshAccessToken(session: number): Promise<RefreshOutcome> {
   try {
     // Queued before any later sign-in or sign-out writes, so it cannot overwrite them.
     await authTokenStorage.replaceTokens(access, nextRefresh);
+    if (!superseded()) unsaved = null;
   } catch (err) {
+    if (!superseded()) {
+      unsaved = { session, replaces: [...(unsaved?.replaces ?? []), refresh], refresh: nextRefresh };
+    }
     firebaseCapture(err, 'AUTH_TOKEN_STORE_FAILED');
   }
   return superseded() ? { kind: 'superseded' } : { kind: 'access', access };

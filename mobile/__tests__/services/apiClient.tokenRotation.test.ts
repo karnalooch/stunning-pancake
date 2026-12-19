@@ -17,6 +17,8 @@ import {
   clearSession,
   loadSessionProfile,
   persistSession,
+  restoreSessionFromStorage,
+  suspendSession,
 } from '../../src/services/authSession';
 import { authTokenStorage } from '../../src/services/authTokenStorage';
 import { lockGpsOwner, setActiveGpsOwner } from '../../src/services/gpsOwner';
@@ -284,6 +286,122 @@ describe('2. only a refusal by the refresh endpoint ends the session', () => {
     expect(server.requests).toHaveLength(2);
     expect(server.refreshes).toHaveLength(1);
     expect(expired).not.toHaveBeenCalled();
+  });
+});
+
+describe('the renewed pair cannot be written to the keystore (#460)', () => {
+  /** A keystore that can be told to refuse writes after `allowed` more of them. */
+  function breakKeystore() {
+    const keystore = new Map<string, string>();
+    const store = jest.mocked(SecureStore);
+    let left = Infinity;
+    const write = async (apply: () => void) => {
+      if (left <= 0) throw new Error('keystore unavailable');
+      left -= 1;
+      apply();
+    };
+    store.isAvailableAsync.mockResolvedValue(true);
+    store.getItemAsync.mockImplementation(async (k) => keystore.get(k) ?? null);
+    store.setItemAsync.mockImplementation((k, v) => write(() => keystore.set(k, v)));
+    store.deleteItemAsync.mockImplementation((k) => write(() => keystore.delete(k)));
+    authTokenStorage.__resetForTests({ memoryFallback: false });
+    return { keystore, fail: (allowed = 0) => (left = allowed), repair: () => (left = Infinity) };
+  }
+  afterEach(() => {
+    const store = jest.mocked(SecureStore);
+    store.isAvailableAsync.mockResolvedValue(false);
+    store.getItemAsync.mockResolvedValue(null);
+    store.setItemAsync.mockResolvedValue(undefined);
+    store.deleteItemAsync.mockResolvedValue(undefined);
+  });
+
+  test.each([
+    ['nothing', 0],
+    ['only the refresh token', 1],
+  ])('%s was written: the next refreshes use the newest token, a later write catches up', async (_n, allowed) => {
+    const phone = breakKeystore();
+    await signIn(1);
+    phone.fail(allowed);
+    for (let i = 0; i < 3; i += 1) {
+      expireAccess();
+      await expect(api.get('/x/')).resolves.toMatchObject({ data: { id: 1 } });
+    }
+    phone.repair();
+    expireAccess();
+    await api.get('/x/');
+    expect(expired).not.toHaveBeenCalled();
+    expect(server.validRefresh.has((await stored()).refresh!)).toBe(true);
+    expect(new Set(server.refreshes).size).toBe(4); // no token was presented twice
+  });
+
+  test('also after the session was suspended and restored from the keystore', async () => {
+    const phone = breakKeystore();
+    await signIn(1);
+    phone.fail(1);
+    expireAccess();
+    await api.get('/x/'); // refresh token written, access token not
+    phone.fail();
+    expireAccess();
+    await api.get('/x/');
+    suspendSession(); // no coverage; behind the login screen
+    expect(await restoreSessionFromStorage()).not.toBeNull();
+    expireAccess();
+    await expect(loadSessionProfile()).resolves.toMatchObject({ id: 1 });
+    expect(expired).not.toHaveBeenCalled();
+  });
+
+  test('the unsaved token of A is never used for B, also when B renews', async () => {
+    const phone = breakKeystore();
+    await signIn(1);
+    phone.fail();
+    expireAccess();
+    await api.get('/x/');
+    phone.repair();
+    await clearSession();
+    const b = await signIn(2);
+    expireAccess();
+    server.refreshes = [];
+    await expect(api.get('/x/')).resolves.toMatchObject({ data: { id: 2 } });
+    expect(server.refreshes).toEqual([b.refresh]);
+  });
+
+  test('after a sign-out it is gone, even if the keystore still holds the old tokens', async () => {
+    const phone = breakKeystore();
+    await signIn(1);
+    phone.fail();
+    expireAccess();
+    await api.get('/x/');
+    await clearSession().catch(() => undefined); // the removal fails as well
+    server.refreshes = [];
+    await restoreSessionFromStorage();
+    await expect(api.get('/x/')).rejects.toThrow();
+    expect(server.refreshes.every((t) => !server.validRefresh.has(t))).toBe(true);
+    expect(expired).toHaveBeenCalledTimes(1);
+  });
+
+  test('B signs in while the write of A is failing: the pair of A is not kept', async () => {
+    const phone = breakKeystore();
+    await signIn(1);
+    const g = gate();
+    let writing = false;
+    jest.mocked(SecureStore).setItemAsync.mockImplementationOnce(async () => {
+      writing = true;
+      await g.wait;
+      throw new Error('keystore unavailable');
+    });
+    expireAccess();
+    const settled = expect(api.get('/x/')).rejects.toThrow();
+    for (let i = 0; i < 50 && !writing; i += 1) await flush();
+    const signingOut = clearSession();
+    g.open();
+    await settled;
+    await signingOut;
+    const b = await signIn(2);
+    expect([...phone.keystore.values()].sort()).toEqual([b.access, b.refresh].sort());
+    server.refreshes = [];
+    expireAccess();
+    await expect(api.get('/x/')).resolves.toMatchObject({ data: { id: 2 } });
+    expect(server.refreshes).toEqual([b.refresh]);
   });
 });
 
