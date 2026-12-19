@@ -8,6 +8,10 @@ BBox-limited, cached GeoJSON heatmaps — safe at 300k+ users / millions of
 activities. All access is tenant-scoped: the tenant scope is never taken from
 a client query parameter; it is derived from ``request.user`` for tenant roles
 and from an explicit, validated tenant id only for ``GLOBAL_OWNER``.
+
+Cells are aggregated for every role: a cell is returned only when enough
+distinct people rode through it. The response carries ranges instead of exact
+numbers, and weights are derived from those ranges.
 """
 
 from __future__ import annotations
@@ -26,8 +30,10 @@ from rest_framework.response import Response
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_CELL_DEG = 0.002
-HEATMAP_CACHE_PREFIX = "{heatmap}:tile:"
+METRES_PER_DEGREE = 111_000.0
+HEATMAP_CACHE_PREFIX = "{heatmap}:cells:v2:"
+# Lower bounds of the returned ranges, as multiples of the minimum number of people.
+PEOPLE_RANGE_STEPS = (1, 2, 4, 10, 20)
 HEATMAP_GLOBAL_SCOPE = "global"
 
 
@@ -43,7 +49,11 @@ def _bbox_diagonal_km(lon_min: float, lat_min: float, lon_max: float, lat_max: f
 
 
 def _cache_key(bbox_raw: str, activity_type: str, zoom: int, scope: str) -> str:
-    digest = hashlib.sha256(f"{bbox_raw}|{activity_type}|{zoom}|{scope}".encode()).hexdigest()[:24]
+    from activities import scale_config
+
+    rules = f"{scale_config.HEATMAP_MIN_USERS}|{scale_config.HEATMAP_MIN_CELL_M}"
+    raw = f"{rules}|{bbox_raw}|{activity_type}|{zoom}|{scope}"
+    digest = hashlib.sha256(raw.encode()).hexdigest()[:24]
     return f"{HEATMAP_CACHE_PREFIX}{digest}"
 
 
@@ -68,12 +78,21 @@ def _set_cached(key: str, payload: dict, ttl: int) -> None:
         pass
 
 
-def _cell_key(lat: float, lon: float, cell_size: float) -> tuple[int, int]:
-    return (int(lat / cell_size), int(lon / cell_size))
+def _lon_step(row: int, lat_step: float) -> float:
+    """Longitude step that keeps the cell side on the narrower edge of the row."""
+    edge = max(abs(row * lat_step), abs((row + 1) * lat_step))
+    return lat_step / max(math.cos(math.radians(min(edge, 89.0))), 0.01)
 
 
-def _cell_to_centroid(row: int, col: int, cell_size: float) -> tuple[float, float]:
-    return (row * cell_size + cell_size / 2, col * cell_size + cell_size / 2)
+def _cell_key(lat: float, lon: float, lat_step: float) -> tuple[int, int]:
+    row = math.floor(lat / lat_step)
+    return row, math.floor(lon / _lon_step(row, lat_step))
+
+
+def _cell_bounds(row: int, col: int, lat_step: float) -> tuple[float, float, float, float]:
+    """Return ``(west, south, east, north)`` of a cell on the fixed grid."""
+    lon_step = _lon_step(row, lat_step)
+    return (col * lon_step, row * lat_step, (col + 1) * lon_step, (row + 1) * lat_step)
 
 
 def _scoped_heatmap_activities(scope, *, activity_type=None):
@@ -93,7 +112,7 @@ def _scoped_heatmap_activities(scope, *, activity_type=None):
         qs = qs.filter(type=activity_type.upper())
     if scope != HEATMAP_GLOBAL_SCOPE:
         qs = qs.filter(tenant_id=scope)
-    return qs.only("route_path", "tenant_id", "type").order_by("-created_at")
+    return qs.only("route_path", "tenant_id", "type", "user_id").order_by("-created_at")
 
 
 def _resolve_heatmap_scope(request) -> tuple[str | None, Response | None]:
@@ -174,6 +193,97 @@ def _resolve_department_for_analytics(request):
     return department, None
 
 
+def _people_range(count: int, minimum: int) -> int:
+    """Index of the range ``count`` falls into, or ``-1`` below the minimum."""
+    return sum(count >= minimum * step for step in PEOPLE_RANGE_STEPS) - 1
+
+
+def _people_range_label(index: int, minimum: int) -> str:
+    low = minimum * PEOPLE_RANGE_STEPS[index]
+    if index + 1 == len(PEOPLE_RANGE_STEPS):
+        return f"{low}+"
+    return f"{low}-{minimum * PEOPLE_RANGE_STEPS[index + 1] - 1}"
+
+
+def _with_edge_cells(bbox, lat_step: float) -> tuple[float, float, float, float]:
+    """Widen ``bbox`` by one cell, so cells cut by its edge are still counted whole."""
+    lon_min, lat_min, lon_max, lat_max = bbox
+    lon_step = max(
+        _lon_step(math.floor(lat_min / lat_step) - 1, lat_step),
+        _lon_step(math.floor(lat_max / lat_step) + 1, lat_step),
+    )
+    return (lon_min - lon_step, lat_min - lat_step, lon_max + lon_step, lat_max + lat_step)
+
+
+def _heatmap_payload(tracks, bbox, *, activity_type: str, scope: str) -> dict:
+    """Aggregate ``(user_id, coords)`` tracks into cells that overlap ``bbox``.
+
+    The grid is fixed and cells are always counted whole, so neither the zoom nor
+    the edge of the viewport can narrow an area below one cell.
+    """
+    from activities import scale_config
+
+    lat_step = scale_config.HEATMAP_MIN_CELL_M / METRES_PER_DEGREE
+    lon_min, lat_min, lon_max, lat_max = bbox
+    wide_west, wide_south, wide_east, wide_north = _with_edge_cells(bbox, lat_step)
+
+    people: dict[tuple[int, int], set] = defaultdict(set)
+    for user_id, coords in tracks:
+        for coord in coords:
+            lon, lat = coord[0], coord[1]
+            if wide_west <= lon <= wide_east and wide_south <= lat <= wide_north:
+                people[_cell_key(lat, lon, lat_step)].add(user_id)
+
+    minimum = scale_config.HEATMAP_MIN_USERS
+    cells = {}
+    for key, users in people.items():
+        range_index = _people_range(len(users), minimum)
+        if range_index < 0:
+            continue
+        west, south, east, north = _cell_bounds(*key, lat_step)
+        if west <= lon_max and east >= lon_min and south <= lat_max and north >= lat_min:
+            cells[key] = range_index
+
+    top_range = max(cells.values(), default=0)
+    features = []
+    for key, range_index in cells.items():
+        west, south, east, north = _cell_bounds(*key, lat_step)
+        features.append(
+            {
+                "type": "Feature",
+                "geometry": {
+                    "type": "Polygon",
+                    "coordinates": [
+                        [
+                            [west, south],
+                            [east, south],
+                            [east, north],
+                            [west, north],
+                            [west, south],
+                        ]
+                    ],
+                },
+                "properties": {
+                    "weight": round((range_index + 1) / (top_range + 1), 2),
+                    "people": _people_range_label(range_index, minimum),
+                    "activityType": activity_type or "ALL",
+                },
+            }
+        )
+
+    return {
+        "type": "FeatureCollection",
+        "features": features,
+        "meta": {
+            "totalCells": len(features),
+            "cellSizeM": scale_config.HEATMAP_MIN_CELL_M,
+            "minUsers": minimum,
+            "sampleCap": scale_config.HEATMAP_MAX_ACTIVITIES_SAMPLE,
+            "scope": scope,
+        },
+    }
+
+
 def _build_heatmap_features(
     lon_min: float,
     lat_min: float,
@@ -185,85 +295,22 @@ def _build_heatmap_features(
 ) -> dict:
     from django.contrib.gis.geos import Polygon
 
-    from activities.scale_config import HEATMAP_MAX_ACTIVITIES_SAMPLE
+    from activities import scale_config
 
-    cell_size = max(0.0001, DEFAULT_CELL_DEG / (2 ** max(0, zoom - 12)))
-    bbox_poly = Polygon.from_bbox((lon_min, lat_min, lon_max, lat_max))
+    bbox = (lon_min, lat_min, lon_max, lat_max)
+    lat_step = scale_config.HEATMAP_MIN_CELL_M / METRES_PER_DEGREE
+    bbox_poly = Polygon.from_bbox(_with_edge_cells(bbox, lat_step))
     bbox_poly.srid = 4326
 
-    qs = _scoped_heatmap_activities(scope, activity_type=activity_type).filter(
+    activities = _scoped_heatmap_activities(scope, activity_type=activity_type).filter(
         route_path__bboverlaps=bbox_poly
+    )[: scale_config.HEATMAP_MAX_ACTIVITIES_SAMPLE]
+    tracks = (
+        (activity.user_id, activity.route_path.coords[::5])
+        for activity in activities.iterator(chunk_size=200)
+        if activity.route_path
     )
-    max_sample = HEATMAP_MAX_ACTIVITIES_SAMPLE
-
-    grid: dict[tuple[int, int], int] = defaultdict(int)
-    seen = 0
-    for activity in qs.iterator(chunk_size=200):
-        if seen >= max_sample:
-            break
-        if not activity.route_path:
-            continue
-        seen += 1
-        coords = activity.route_path.coords
-        for coord in coords[::5]:
-            lon, lat = coord[0], coord[1]
-            if lon_min <= lon <= lon_max and lat_min <= lat <= lat_max:
-                grid[_cell_key(lat, lon, cell_size)] += 1
-
-    if not grid:
-        return {
-            "type": "FeatureCollection",
-            "features": [],
-            "meta": {
-                "totalCells": 0,
-                "maxCount": 0,
-                "cellSizeDeg": cell_size,
-                "sampled": seen,
-                "scope": scope,
-            },
-        }
-
-    max_count = max(grid.values())
-    features = []
-    for (row, col), count in grid.items():
-        lat_c, lon_c = _cell_to_centroid(row, col, cell_size)
-        weight = round(count / max_count, 4)
-        half = cell_size / 2
-        features.append(
-            {
-                "type": "Feature",
-                "geometry": {
-                    "type": "Polygon",
-                    "coordinates": [
-                        [
-                            [lon_c - half, lat_c - half],
-                            [lon_c + half, lat_c - half],
-                            [lon_c + half, lat_c + half],
-                            [lon_c - half, lat_c + half],
-                            [lon_c - half, lat_c - half],
-                        ]
-                    ],
-                },
-                "properties": {
-                    "weight": weight,
-                    "count": count,
-                    "activityType": activity_type or "ALL",
-                },
-            }
-        )
-
-    return {
-        "type": "FeatureCollection",
-        "features": features,
-        "meta": {
-            "totalCells": len(features),
-            "maxCount": max_count,
-            "cellSizeDeg": cell_size,
-            "sampled": seen,
-            "sampleCap": max_sample,
-            "scope": scope,
-        },
-    }
+    return _heatmap_payload(tracks, bbox, activity_type=activity_type, scope=scope)
 
 
 @api_view(["GET"])
@@ -320,7 +367,11 @@ def heatmap_view(request: Request) -> Response:
         return error
 
     cache_key = _cache_key(bbox_raw, activity_type, zoom, scope)
-    if request.query_params.get("refresh") != "1":
+    refresh = (
+        request.query_params.get("refresh") == "1"
+        and getattr(request.user, "role", None) == "GLOBAL_OWNER"
+    )
+    if not refresh:
         cached = _get_cached(cache_key)
         if cached:
             cached = dict(cached)
