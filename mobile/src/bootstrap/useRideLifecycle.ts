@@ -89,7 +89,12 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
   }, []);
 
   const refreshGpsRecoveryFlag = useCallback(() => {
-    setGpsRecoveryVisible(isTrackingRecoveryPending());
+    try {
+      setGpsRecoveryVisible(isTrackingRecoveryPending());
+    } catch (e) {
+      // Unreadable store: the banner stays as it is, the caller goes on.
+      console.warn('[GPS] recovery state unreadable', errorName(e));
+    }
   }, []);
 
   useEffect(() => subscribeGpsDelivered(refreshGpsRecoveryFlag), [refreshGpsRecoveryFlag]);
@@ -337,6 +342,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
     if (ridePaused) return true;
 
     const { sameRide } = captureView();
+    pushEdge(null); // what the previous attempt said is no longer true
     try {
       const ok = await pauseRideSession(userIdRef.current);
       if (!sameRide()) return false;
@@ -354,6 +360,12 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
     } catch (e) {
       console.warn('[GPS] pause ride failed', e);
       if (!sameRide()) return false;
+      // It failed after the pause was recorded: the ride is paused.
+      if (getOpenRideState() === 'paused') {
+        setRidePaused(true);
+        setLiveSpeed(0);
+        return true;
+      }
       pushEdge({
         title: t.rideMessages.pauseError,
         message: t.rideMessages.pauseErrorBody,
@@ -368,6 +380,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
     if (!ridePaused) return true;
 
     const { sameRide } = captureView();
+    pushEdge(null);
     try {
       const ok = await resumeRideSession(userIdRef.current);
       if (!sameRide()) return false;
@@ -427,15 +440,20 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
       setRideStopping(false);
       if (openRide !== 'unknown') setRidePaused(openRide === 'paused');
       setRideFinishState(null);
-      // STOP may have switched these off before it failed.
-      getRideGpsManager(userId).startStatsUpdates();
-      startGpsBackgroundSync();
-      refreshGpsRecoveryFlag();
       pushEdge({
         title: t.rideMessages.stopError,
         message: t.rideMessages.stopRetryBody,
         variant: 'error',
       });
+      // STOP may have switched these off before it failed. The statistics read
+      // the store that has just failed, so they come last.
+      startGpsBackgroundSync();
+      refreshGpsRecoveryFlag();
+      try {
+        getRideGpsManager(userId).startStatsUpdates();
+      } catch (e) {
+        console.warn('[GPS] ride statistics unreadable', errorName(e));
+      }
       return { navigated: false };
     }
 

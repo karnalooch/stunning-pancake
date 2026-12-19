@@ -302,13 +302,22 @@ function MainTabs({
             onStop: () => void handleStopRide(),
             ...gpsRecoveryProps,
           };
+          const said = rideEdgeMessage?.title;
+          const failedAction =
+            said === t.rideMessages.stopError
+              ? 'stop'
+              : said === t.rideMessages.pauseError
+                ? 'pause'
+                : said === t.rideMessages.resumeError
+                  ? 'resume'
+                  : null;
           // One at a time: two mounted ride screens would speak every cue twice (#424 R-07).
           return presentation === 'alpine' ? (
             <RideAlpine
               {...rideProps}
               isRecording={isRecording}
               isStopping={rideStopping}
-              stopFailed={rideEdgeMessage?.title === t.rideMessages.stopError}
+              failedAction={failedAction}
               night={rt?.themeName === 'grandPrixNight'}
               onBackToToday={() => navRef.current?.navigate('MainTabs', { screen: 'Today' })}
             />

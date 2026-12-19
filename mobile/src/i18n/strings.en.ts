@@ -455,6 +455,8 @@ export const stringsEn = {
       alpineEndHint: 'Hold to end the ride',
       alpineEnding: 'Ending the ride…',
       alpineEndFailed: 'The ride could not be ended. Try again.',
+      alpinePauseFailed: 'The ride could not be paused. Try again.',
+      alpineResumeFailed: 'The ride could not be resumed. Try again.',
       alpineEndReaderHint: 'Double-tap to end the ride.',
     },
     paused: {

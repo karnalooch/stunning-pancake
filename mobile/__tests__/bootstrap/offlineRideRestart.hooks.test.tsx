@@ -259,6 +259,8 @@ type Env = {
   messages: string[];
   /** The same messages with their text. */
   edges: { title: string; message: string; variant: string }[];
+  /** The message that is on the screen now. */
+  edge: { title: string; message: string } | null;
   /** Whether a ride was on the screen at each render. */
   shown: boolean[];
   /** What a recording rider was told at each render. */
@@ -320,6 +322,7 @@ async function launch(): Promise<void> {
   /* eslint-enable @typescript-eslint/no-require-imports */
   const options = {
     onEdgeMessage: (m: Env['edges'][number] | null) => {
+      next.edge = m;
       if (!m) return;
       messages.push(m.title);
       edges.push(m);
@@ -1823,5 +1826,106 @@ describe('"Wyślij niewysłane jazdy" says what really happened', () => {
     expect(env.gps.getGpsSyncStatus().pendingPoints).toBe(0);
     expectSafeOnPhone(await send());
     expect(server.finalized.has(ride)).toBe(false);
+  });
+});
+
+describe('the phone storage fails for a moment', () => {
+  /** One write of this key fails. */
+  const failWrite = (key: string) => void (world().crashKey = key);
+  const failReads = (key: string) =>
+    void (world().onRead = (k) => {
+      if (k === key) throw new Error('unreadable');
+    });
+  const stop = () => press(() => env.ride.handleStopRide());
+  const gps = () => world().events.filter((e) => e.startsWith('gps:')).pop();
+
+  test('STOP recorded, the state of the ride not: the ride is over and nobody says that it goes on', async () => {
+    await aRides();
+    failWrite('tracking_state');
+    await stop();
+    expect(tracking()).toMatchObject({ isTracking: true }); // the write that failed
+    expect(env.gps.getOpenRideState()).toBeNull();
+    expect(env.ride).toMatchObject({ isRecording: false, rideStopping: false });
+    expect(env.ride.rideFinishState?.kind).toBe('recovery-required');
+    expect(env.edge?.message).not.toContain('Jazda nadal trwa');
+    expect(gps()).toBe('gps:off');
+    await pass(3_000);
+    expect(env.ride.liveDistanceKm).toBe(0); // the statistics of the ended ride do not come back
+  });
+
+  test.each([
+    ['before the state of the ride was saved', 'tracking_state'],
+    ['while the points were being sent', 'gps_outbox'],
+  ])('STOP recorded, then a failure %s: sent and finished without a button or a restart', async (_name, key) => {
+    const ride = await aRides();
+    failWrite(key);
+    await stop();
+    expect(world().crashKey).toBeNull(); // it did fail
+    expect(env.ride.rideFinishState?.kind).toBe('recovery-required');
+    expect(server.finalized.has(ride)).toBe(false);
+    await pass(10_000);
+    expect(deliveredSeqs(ride)).toEqual(upTo(5));
+    expect(server.finalized.has(ride)).toBe(true);
+    expect(tracking()).toMatchObject({ isTracking: false });
+  });
+
+  test('STOP not recorded: the ride goes on and is recorded', async () => {
+    const ride = await aRides();
+    failWrite('pending_finalizations');
+    await stop();
+    expect(env.ride).toMatchObject({ isRecording: true, rideStopping: false });
+    expect(env.edge?.message).toContain('Jazda nadal trwa');
+    expect(gps()).toBe('gps:on');
+    await rideFor(40);
+    expect(deliveredSeqs(ride).length).toBeGreaterThan(5);
+  });
+
+  test('the store cannot be read: the buttons work again and the message is there', async () => {
+    const ride = await aRides();
+    failReads('tracking_state');
+    await env.act(async () => {
+      await expect(env.ride.handleStopRide()).resolves.toEqual({ navigated: false });
+    });
+    expect(env.gps.getOpenRideState()).toBe('unknown');
+    expect(env.ride).toMatchObject({ isRecording: true, rideStopping: false });
+    expect(env.edge?.title).toBe('Nie udało się zakończyć jazdy');
+    world().onRead = null;
+    await stop();
+    await pass(5_000);
+    expect(env.ride.isRecording).toBe(false);
+    expect(server.finalized.has(ride)).toBe(true);
+  });
+
+  test('a pause that failed is said, and no longer once it worked', async () => {
+    await aRides();
+    failWrite('tracking_state');
+    await press(() => env.ride.pause());
+    expect(env.ride.ridePaused).toBe(false);
+    expect(env.edge?.title).toBe('Nie udało się wstrzymać jazdy');
+    await press(() => env.ride.pause());
+    expect(env.ride.ridePaused).toBe(true);
+    expect(env.edge).toBeNull();
+
+    failWrite('tracking_state');
+    await press(() => env.ride.resume());
+    expect(env.ride.ridePaused).toBe(true);
+    expect(env.edge?.title).toBe('Nie udało się wznowić jazdy');
+    await press(() => env.ride.resume());
+    expect(env.ride.ridePaused).toBe(false);
+    expect(env.edge).toBeNull();
+  });
+
+  test.each([
+    ['its statistics not', () => failWrite('current_stats')],
+    ['the waiting points cannot be read', () => failReads('gps_outbox')],
+  ])('a pause recorded, %s: paused, GPS off, no word about a failure', async (_name, fail) => {
+    await aRides();
+    fail();
+    await press(() => env.ride.pause());
+    world().onRead = null;
+    expect(tracking()).toMatchObject({ isPaused: true });
+    expect(env.ride.ridePaused).toBe(true);
+    expect(gps()).toBe('gps:off');
+    expect(env.edge).toBeNull();
   });
 });

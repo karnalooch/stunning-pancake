@@ -24,6 +24,8 @@ export type World = {
   /** Kill on the (skip+1)-th write/delete of one specific key. */
   crashKey: string | null;
   crashKeySkip: number;
+  /** Called before every read of the store; may throw. */
+  onRead: ((key: string) => void) | null;
   online: boolean;
   sessionCreateFails: boolean;
   nextSessionId: number;
@@ -76,6 +78,7 @@ function fresh(): World {
     crashAtOp: null,
     crashKey: null,
     crashKeySkip: 0,
+    onRead: null,
     online: true,
     sessionCreateFails: false,
     nextSessionId: 502,
@@ -143,7 +146,10 @@ function tick(key: string): void {
 }
 
 const storage = {
-  getString: (k: string) => world().mem.get(k) ?? undefined,
+  getString: (k: string) => {
+    world().onRead?.(k);
+    return world().mem.get(k) ?? undefined;
+  },
   set: (k: string, v: string) => {
     tick(k);
     world().mem.set(k, v);

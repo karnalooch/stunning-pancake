@@ -456,6 +456,8 @@ export const stringsPl = {
       alpineEndHint: 'Przytrzymaj, aby zakończyć jazdę',
       alpineEnding: 'Kończę jazdę…',
       alpineEndFailed: 'Nie udało się zakończyć jazdy. Spróbuj ponownie.',
+      alpinePauseFailed: 'Nie udało się wstrzymać jazdy. Spróbuj ponownie.',
+      alpineResumeFailed: 'Nie udało się wznowić jazdy. Spróbuj ponownie.',
       alpineEndReaderHint: 'Stuknij dwukrotnie, aby zakończyć jazdę.',
     },
     paused: {

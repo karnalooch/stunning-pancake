@@ -99,6 +99,8 @@ jest.mock('../../src/services/rideSessionService', () => ({
   }),
   restoreRideSessionIfNeeded: async () => null,
   startRideSession: jest.fn(async () => 501),
+  pauseRideSession: jest.fn(async () => true),
+  resumeRideSession: jest.fn(async () => true),
   stopRideSession: jest.fn(async () => ({ finalized: false, pendingUpload: 3 })),
 }));
 
@@ -123,7 +125,7 @@ import { RideSummaryAlpine } from '../../src/screens/alpine/RideSummaryAlpine';
 import { StartAlpine } from '../../src/screens/alpine/StartAlpine';
 import { clearSession } from '../../src/services/authSession';
 import { createAppMmkv } from '../../src/services/mmkvStorage';
-import { startRideSession, stopRideSession } from '../../src/services/rideSessionService';
+import { pauseRideSession, resumeRideSession, startRideSession, stopRideSession } from '../../src/services/rideSessionService';
 import { DELIVERY_CHECK_MS } from '../../src/features/ride/useRideDelivered';
 import { AlpineTabBar } from '../../src/navigation/AlpineTabBar';
 import { ProductTabBar } from '../../src/navigation/ProductTabBar';
@@ -236,6 +238,19 @@ test.each(['alpine', 'legacy'] as const)('a new rider gets from the welcome scre
       .map((n) => n.props.children)
       .join('|');
   if (alpine) {
+    // A failed pause and resume are said on this screen; the next success clears them.
+    mockOpenRide = 'active';
+    const actions = () => tree.root.findAllByType(AlpineRideActions)[0]!.props;
+    jest.mocked(pauseRideSession).mockRejectedValueOnce(new Error('storage'));
+    await act(async () => actions().onPause());
+    expect([find('ride-pause-failed') != null, actions().isPaused]).toEqual([true, false]);
+    await act(async () => actions().onPause());
+    expect([find('ride-pause-failed') != null, actions().isPaused]).toEqual([false, true]);
+    jest.mocked(resumeRideSession).mockResolvedValueOnce(false);
+    await act(async () => actions().onResume());
+    expect([find('ride-resume-failed') != null, actions().isPaused]).toEqual([true, true]);
+    await act(async () => actions().onResume());
+    expect([find('ride-resume-failed') != null, actions().isPaused]).toEqual([false, false]);
     // The first STOP waits, then fails: the ride goes on and the same screen can end it.
     let fail: (e: Error) => void = () => undefined;
     jest.mocked(stopRideSession).mockImplementationOnce(() => new Promise((_ok, reject) => (fail = reject)));

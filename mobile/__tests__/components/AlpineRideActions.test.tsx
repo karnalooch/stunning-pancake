@@ -84,6 +84,22 @@ describe('AlpineRideActions TalkBack and short taps', () => {
     expect(onStop).not.toHaveBeenCalled();
   });
 
+  test('a too-short press shows the hold hint also after a failed action', () => {
+    jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    const { tree, byId } = mount({ failed: 'pause' });
+    const has = (id: string) => tree.root.findAll((node) => node.props?.testID === id).length > 0;
+    expect(has('ride-pause-failed')).toBe(true);
+    act(() => {
+      byId('ride-stop-button').props.onPressIn();
+      byId('ride-stop-button').props.onPressOut();
+    });
+    expect([has('ride-stop-hold-hint'), has('ride-pause-failed')]).toEqual([true, false]);
+    act(() => {
+      jest.advanceTimersByTime(6000);
+    });
+    expect([has('ride-stop-hold-hint'), has('ride-pause-failed')]).toEqual([false, true]);
+  });
+
   test('without a screen reader a plain onPress never stops the ride', async () => {
     jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(false);
     const { onStop, byId } = mount();

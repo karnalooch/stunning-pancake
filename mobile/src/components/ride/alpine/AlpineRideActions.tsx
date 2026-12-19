@@ -7,6 +7,8 @@ import { ALPINE_NOTICE } from '../../../theme/alpineIvoryParts';
 import { HapticService } from '../../../services/HapticService';
 import { SoundService } from '../../../services/SoundService';
 
+export type RideAction = 'stop' | 'pause' | 'resume';
+
 /**
  * ALPINE IVORY ride actions (424 PR-09): Pause / Resume / End.
  *
@@ -15,14 +17,14 @@ import { SoundService } from '../../../services/SoundService';
  * timer is cleared on unmount, same haptics and sounds, same testIDs and the
  * same props. Only the look differs: how to end a ride is always written under
  * the buttons, in one place that also says that the ride is being ended or that
- * ending it failed. Used by `RideAlpine`.
+ * the last action failed. Used by `RideAlpine`.
  */
 interface AlpineRideActionsProps {
   isPaused: boolean;
   /** The ride is being ended: nothing can be pressed until the result. */
   stopping?: boolean;
-  /** The last attempt to end the ride failed; the ride goes on. */
-  stopFailed?: boolean;
+  /** The last action failed; the ride is as it was before it. */
+  failed?: RideAction | null;
   onPause?: () => void;
   onResume?: () => void;
   onStop: () => void;
@@ -41,7 +43,7 @@ const END_ACTION = 'endRide';
 export const AlpineRideActions: React.FC<AlpineRideActionsProps> = ({
   isPaused,
   stopping = false,
-  stopFailed = false,
+  failed = null,
   onPause,
   onResume,
   onStop,
@@ -171,6 +173,11 @@ export const AlpineRideActions: React.FC<AlpineRideActionsProps> = ({
   };
 
   const ink = night ? ALPINE_NIGHT_RIDE.ink : ALPINE_DAY.ink;
+  const failedText: Record<RideAction, string> = {
+    stop: t.ride.actions.alpineEndFailed,
+    pause: t.ride.actions.alpinePauseFailed,
+    resume: t.ride.actions.alpineResumeFailed,
+  };
   return (
     <View style={styles.row}>
       {isPaused ? (
@@ -231,15 +238,16 @@ export const AlpineRideActions: React.FC<AlpineRideActionsProps> = ({
           if (event.nativeEvent.actionName === END_ACTION && !stopping) stopNow();
         }}
       />
-      {stopping || stopFailed ? (
+      {stopping || (failed && !holdHint) ? (
         <Text
-          testID={stopping ? 'ride-ending' : 'ride-stop-failed'}
+          key={stopping ? 'ending' : failed}
+          testID={stopping ? 'ride-ending' : `ride-${failed}-failed`}
           accessibilityRole={stopping ? undefined : 'alert'}
           accessibilityLiveRegion={stopping ? 'none' : 'assertive'}
           allowFontScaling
           style={[styles.hint, styles.strong, { color: ink, borderLeftColor: ink }]}
         >
-          {stopping ? t.ride.actions.alpineEnding : t.ride.actions.alpineEndFailed}
+          {stopping || !failed ? t.ride.actions.alpineEnding : failedText[failed]}
         </Text>
       ) : (
         // The button itself tells a screen reader how to end the ride.

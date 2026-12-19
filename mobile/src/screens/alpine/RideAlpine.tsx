@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { AccessibilityInfo, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AlpineRideActions } from '../../components/ride/alpine/AlpineRideActions';
+import { AlpineRideActions, type RideAction } from '../../components/ride/alpine/AlpineRideActions';
 import { RideMetricGrid } from '../../components/ride/alpine/RideMetricGrid';
 import { useBatteryPct } from '../../hooks/useBatteryPct';
 import { useI18n } from '../../i18n/useI18n';
@@ -41,8 +41,8 @@ interface RideAlpineProps {
   isPaused?: boolean;
   /** STOP was pressed and has no result yet; without a server that takes about 30 s. */
   isStopping?: boolean;
-  /** The last STOP failed and the ride goes on. */
-  stopFailed?: boolean;
+  /** The last action failed and the ride is as it was before it. */
+  failedAction?: RideAction | null;
   onPause?: () => void;
   onResume?: () => void;
   onStop?: () => void;
@@ -68,7 +68,7 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
   isRecording,
   isPaused = false,
   isStopping = false,
-  stopFailed = false,
+  failedAction = null,
   onPause,
   onResume,
   onStop,
@@ -275,7 +275,7 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
         <AlpineRideActions
           isPaused={isPaused}
           stopping={isStopping}
-          stopFailed={stopFailed}
+          failed={failedAction}
           night={night}
           onPause={onPause}
           onResume={onResume}

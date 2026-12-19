@@ -9,6 +9,7 @@ import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 import { API_PATHS_FULL, mobileActivityPaths } from '@4velo/api-client';
 import { api } from './apiClient';
+import { errorName } from './appError';
 import { firebaseCapture } from './FirebaseService';
 import {
   acceptGpsPoint,
@@ -265,10 +266,20 @@ function isRecordingRide(storage: GpsStorageAdapter, activityId: number): boolea
   return Boolean(state?.isTracking && !state.isPaused && state.activityId === activityId);
 }
 
-/** Stop the native producer, unless the slot holds a ride that is recording. */
+/**
+ * Stop the native producer, unless the slot holds a ride that is recording. One
+ * with a recorded STOP is not, even if its tracking flag could not be cleared.
+ */
 async function stopProducerIfIdle(storage: GpsStorageAdapter, errorCode: string): Promise<void> {
   const state = loadTrackingState(storage);
-  if (state?.activityId && state.isTracking && !state.isPaused) return;
+  if (
+    state?.activityId &&
+    state.isTracking &&
+    !state.isPaused &&
+    !loadPendingFinalization(storage, state.activityId)
+  ) {
+    return;
+  }
   try {
     await Location.stopLocationUpdatesAsync(LOCATION_TASK_NAME);
   } catch (error) {
@@ -610,16 +621,23 @@ export function isRideTrackingActive(): boolean {
 }
 
 /**
- * Read-only: is there a ride that was not ended, e.g. after a STOP that failed?
+ * Is there a ride that was not ended, e.g. after a STOP that failed? A recorded
+ * STOP ends it, whatever the tracking flag says (see normalizeStopIntent).
  * 'unknown' when the store cannot be read: then nobody knows that it was ended.
+ * Never throws.
  */
 export function getOpenRideState(): 'active' | 'paused' | 'unknown' | null {
-  const storage = getGpsStorage();
-  if (!storage) return 'unknown';
-  const state = loadTrackingState(storage);
-  if (!state?.activityId) return null;
-  if (state.isPaused) return 'paused';
-  return state.isTracking ? 'active' : null;
+  try {
+    const storage = getGpsStorage();
+    if (!storage) return 'unknown';
+    const state = loadTrackingState(storage);
+    if (!state?.activityId || !(state.isTracking || state.isPaused)) return null;
+    if (loadPendingFinalization(storage, state.activityId)) return null;
+    return state.isPaused ? 'paused' : 'active';
+  } catch (error) {
+    console.warn('[GPS] ride state unreadable', errorName(error));
+    return 'unknown';
+  }
 }
 
 /** Restart Expo location task after app kill if MMKV still marks an active ride. */
@@ -1241,14 +1259,19 @@ export class GpsSyncManager {
     // callback will observe isTracking=false/isPaused=true and cannot append.
     storage.set(GPS_STORAGE_KEYS.TRACKING_STATE, JSON.stringify(pausedState));
 
-    const currentStats = JSON.parse(
-      storage.getString(GPS_STORAGE_KEYS.CURRENT_STATS) ||
-        '{"distanceM":0,"elevationGainM":0,"speedMs":0,"paceSecPerKm":0}',
-    );
-    storage.set(
-      GPS_STORAGE_KEYS.CURRENT_STATS,
-      JSON.stringify({ ...currentStats, speedMs: 0, paceSecPerKm: 0 }),
-    );
+    try {
+      const currentStats = JSON.parse(
+        storage.getString(GPS_STORAGE_KEYS.CURRENT_STATS) ||
+          '{"distanceM":0,"elevationGainM":0,"speedMs":0,"paceSecPerKm":0}',
+      );
+      storage.set(
+        GPS_STORAGE_KEYS.CURRENT_STATS,
+        JSON.stringify({ ...currentStats, speedMs: 0, paceSecPerKm: 0 }),
+      );
+    } catch (error) {
+      // Only what the screen shows. The pause is recorded, so GPS must go off.
+      console.warn('[GPS] pause statistics not saved', errorName(error));
+    }
 
     await stopProducerIfIdle(storage, 'GPS_LOCATION_PAUSE_STOP_FAILED');
 
@@ -1325,6 +1348,35 @@ export class GpsSyncManager {
   }
 
   async stopTracking(): Promise<{ finalized: boolean; pendingUpload: number }> {
+    try {
+      return await this._stopTracking();
+    } catch (error) {
+      await this._afterFailedStop();
+      throw error;
+    }
+  }
+
+  /**
+   * STOP failed. If it was recorded first, the ride is over: turn off what the
+   * failure left running and keep sending, without a restart of the app. If it
+   * was not, the ride goes on and stays as it is.
+   */
+  private async _afterFailedStop(): Promise<void> {
+    try {
+      const storage = getGpsStorage();
+      if (!storage) return;
+      // Another ride may have been started while STOP was still sending.
+      const idle = getOpenRideState() === null;
+      if (idle) this._stopBackgroundWork();
+      // Its first step completes the STOP in the store (normalizeStopIntent).
+      continueDelivery();
+      if (idle) await stopProducerIfIdle(storage, 'GPS_LOCATION_STOP_FAILED');
+    } catch (error) {
+      console.warn('[GPS] failed STOP not continued', errorName(error));
+    }
+  }
+
+  private async _stopTracking(): Promise<{ finalized: boolean; pendingUpload: number }> {
     const stopRequestedAt = new Date().toISOString();
     const storage = getGpsStorage() ?? (await initializeGpsStorage());
     if (!storage) {
