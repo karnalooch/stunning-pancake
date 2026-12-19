@@ -229,9 +229,7 @@ export const RideSummaryScreen: React.FC<RideSummaryScreenProps> = ({
                     : s.statusLabelRecovery
                 }
               >
-                {finishState.kind === 'pending-finalization'
-                  ? t.rideMessages.stopPending
-                  : t.rideMessages.stopError}
+                {t.rideMessages.stopPending}
               </Text>
               <Text style={s.statusTitle}>
                 {finishState.kind === 'pending-finalization'

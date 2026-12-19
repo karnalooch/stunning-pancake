@@ -101,7 +101,7 @@ test.each([
   act(() => find(stopId)!.props.onAccessibilityAction({ nativeEvent: { actionName: 'endRide' } }));
   expect(onStop).not.toHaveBeenCalled();
 
-  update({ ...props, isStopping: false, stopFailed: true });
+  update({ ...props, isStopping: false, failedAction: 'stop' });
   expect(blocked()).toEqual([false, false]);
   expect(find('ride-stop-failed')!.props).toMatchObject({
     accessibilityRole: 'alert',
@@ -110,6 +110,25 @@ test.each([
   act(() => find(stopId)!.props.onAccessibilityAction({ nativeEvent: { actionName: 'endRide' } }));
   expect(onStop).toHaveBeenCalledTimes(1);
   announce.mockRestore();
+});
+
+test.each([
+  ['pl', 'pause', 'Nie udało się wstrzymać jazdy. Spróbuj ponownie.'],
+  ['en', 'pause', 'The ride could not be paused. Try again.'],
+  ['pl', 'resume', 'Nie udało się wznowić jazdy. Spróbuj ponownie.'],
+  ['en', 'resume', 'The ride could not be resumed. Try again.'],
+] as const)('%s: a failed %s is written under the buttons and read out', (locale, failedAction, message) => {
+  act(() => useI18n.getState().setLocale(locale));
+  const isPaused = failedAction === 'resume';
+  mount({ isPaused });
+  update({ isPaused, failedAction });
+  expect(find(`ride-${failedAction}-failed`)!.props).toMatchObject({
+    accessibilityRole: 'alert',
+    accessibilityLiveRegion: 'assertive',
+    children: message,
+  });
+  update({ isPaused: !isPaused });
+  expect(screenText()).not.toContain(message);
 });
 
 test('a large text does not push the speed off the screen: the unsent message comes after it', () => {

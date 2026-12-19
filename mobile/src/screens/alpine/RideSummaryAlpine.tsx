@@ -61,7 +61,8 @@ export const RideSummaryAlpine: React.FC<RideSummaryAlpineProps> = ({
         ? [text.earlierTitle, text.waitingBody]
         : finishState.kind === 'pending-finalization'
           ? [text.waitingTitle, text.waitingBody]
-          : [text.errorTitle, text.errorBody];
+          : // STOP failed after it was recorded; otherwise the ride is still on the ride screen.
+            [text.waitingTitle, text.retryBody];
   const average = summary ? averageSpeedKmh(summary.distanceKm, summary.elapsedS) : null;
 
   return (

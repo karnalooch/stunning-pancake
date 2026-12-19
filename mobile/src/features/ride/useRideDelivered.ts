@@ -21,7 +21,13 @@ export function useRideDelivered(finishState: RideFinishState, userId: number | 
     if (finishState.kind === 'recovery-required' && finishState.summary) return undefined;
     let seenWaiting = false;
     const check = () => {
-      if (hasRideWaitingToBeSent(userId)) {
+      let waiting: boolean;
+      try {
+        waiting = hasRideWaitingToBeSent(userId);
+      } catch {
+        return; // unreadable store: not known, asked again later
+      }
+      if (waiting) {
         seenWaiting = true;
       } else if (seenWaiting) {
         clearInterval(timer);

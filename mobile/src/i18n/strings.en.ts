@@ -137,8 +137,7 @@ export const stringsEn = {
     waitingTitle: 'Ride saved on the phone',
     waitingBody: 'Waiting to be sent. The app will send it by itself when there is a connection.',
     earlierTitle: 'The previous ride is on the phone',
-    errorTitle: 'The ride could not be ended',
-    errorBody: 'It is not confirmed that the ride was sent. Restart the app and check the ride.',
+    retryBody: 'The app will keep trying to send it.',
     distance: 'Distance',
     time: 'Ride time',
     avgSpeed: 'Avg. speed',
@@ -328,7 +327,7 @@ export const stringsEn = {
     stopDoneBody: 'GPS recording ended.',
     stopError: 'Could not finish ride',
     stopRetryBody: 'The ride is still on. Hold “End” again.',
-    stopErrorBody: 'Check the GPS recovery banner and try again.',
+    stopErrorBody: 'The ride is saved on this phone. The app will keep trying to send it.',
     pauseError: 'Could not pause ride',
     pauseErrorBody: 'GPS recording could not enter a safe paused state.',
     locationOff:
@@ -455,6 +454,8 @@ export const stringsEn = {
       alpineEndHint: 'Hold to end the ride',
       alpineEnding: 'Ending the ride…',
       alpineEndFailed: 'The ride could not be ended. Try again.',
+      alpinePauseFailed: 'The ride could not be paused. Try again.',
+      alpineResumeFailed: 'The ride could not be resumed. Try again.',
       alpineEndReaderHint: 'Double-tap to end the ride.',
     },
     paused: {

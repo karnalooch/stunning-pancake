@@ -89,14 +89,26 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
   }, []);
 
   const refreshGpsRecoveryFlag = useCallback(() => {
-    setGpsRecoveryVisible(isTrackingRecoveryPending());
+    try {
+      setGpsRecoveryVisible(isTrackingRecoveryPending());
+    } catch (e) {
+      // Unreadable store: the banner stays as it is, the caller goes on.
+      console.warn('[GPS] recovery state unreadable', errorName(e));
+    }
   }, []);
 
   useEffect(() => subscribeGpsDelivered(refreshGpsRecoveryFlag), [refreshGpsRecoveryFlag]);
 
   const wireGpsStatsCallback = useCallback((uid: number | null) => {
     const manager = getRideGpsManager(uid);
-    manager.setUpdateCallback((stats: TrackingStats) => {
+    manager.setUpdateCallback((stats: TrackingStats | null) => {
+      if (!stats) {
+        // Unreadable store: nothing is known now, so no speed and no "GPS OK".
+        // The distance and the unsent banner stay as last read.
+        setLiveSpeed(0);
+        setGpsSignal(false);
+        return;
+      }
       setLiveSpeed(stats.speedMs ?? 0);
       setLiveDistanceKm((stats.distanceM ?? 0) / 1000);
       setLiveElevationGainM(stats.elevationGainM ?? 0);
@@ -337,6 +349,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
     if (ridePaused) return true;
 
     const { sameRide } = captureView();
+    pushEdge(null); // what the previous attempt said is no longer true
     try {
       const ok = await pauseRideSession(userIdRef.current);
       if (!sameRide()) return false;
@@ -354,6 +367,12 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
     } catch (e) {
       console.warn('[GPS] pause ride failed', e);
       if (!sameRide()) return false;
+      // It failed after the pause was recorded: the ride is paused.
+      if (getOpenRideState() === 'paused') {
+        setRidePaused(true);
+        setLiveSpeed(0);
+        return true;
+      }
       pushEdge({
         title: t.rideMessages.pauseError,
         message: t.rideMessages.pauseErrorBody,
@@ -368,6 +387,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
     if (!ridePaused) return true;
 
     const { sameRide } = captureView();
+    pushEdge(null);
     try {
       const ok = await resumeRideSession(userIdRef.current);
       if (!sameRide()) return false;
@@ -427,23 +447,24 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
       setRideStopping(false);
       if (openRide !== 'unknown') setRidePaused(openRide === 'paused');
       setRideFinishState(null);
-      // STOP may have switched these off before it failed.
-      getRideGpsManager(userId).startStatsUpdates();
-      startGpsBackgroundSync();
-      refreshGpsRecoveryFlag();
       pushEdge({
         title: t.rideMessages.stopError,
         message: t.rideMessages.stopRetryBody,
         variant: 'error',
       });
+      // STOP may have switched these off before it failed.
+      startGpsBackgroundSync();
+      refreshGpsRecoveryFlag();
+      getRideGpsManager(userId).startStatsUpdates();
       return { navigated: false };
     }
 
     if (errorReason !== undefined) {
+      // The end of the ride was recorded before the failure.
       pushEdge({
-        title: t.rideMessages.stopError,
+        title: t.rideMessages.stopPending,
         message: t.rideMessages.stopErrorBody,
-        variant: 'error',
+        variant: 'offline',
       });
     } else if (stopResult) {
       if (stopResult.pendingUpload > 0 || !stopResult.finalized) {

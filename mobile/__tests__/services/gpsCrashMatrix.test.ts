@@ -762,10 +762,10 @@ describe('review round 4: guarantees the earlier tests did not pin down', () => 
     seedOtherAccount();
     const seen: number[] = [];
     const mgr = new m.GpsSyncManager('dev', 1);
-    mgr.setUpdateCallback((s) => seen.push(s.pendingPoints));
+    mgr.setUpdateCallback((s) => seen.push(s!.pendingPoints));
     expect(seen).toEqual([0]);
     m.setActiveGpsOwner(2);
-    mgr.setUpdateCallback((s) => seen.push(s.pendingPoints));
+    mgr.setUpdateCallback((s) => seen.push(s!.pendingPoints));
     expect(seen[1]).toBe(2);
   });
 
