@@ -69,6 +69,12 @@ export const ALPINE_ICONS: Record<AlpineIconTheme, Record<AlpineIconName, ImageS
  */
 export const ALPINE_LOGO: ImageSourcePropType = require('../../../assets/ui/alpine/logo.png');
 
+/**
+ * Chainring for Settings, ZAKLADKI-01 (a93e4536, variant 1): 15 teeth, 5 arms, the same
+ * grid, line and sizes as the icons above. Day only, like every screen that shows it.
+ */
+export const ALPINE_SETTINGS_ICON: ImageSourcePropType = require('../../../assets/ui/alpine/ui-koronka.png');
+
 /** Cyclist illustration of the entry screens (provenance: `auth_welcome_hero_v1` in ASSET_GOVERNANCE_V1). */
 export const ALPINE_HERO: ImageSourcePropType = require('../../../assets/ui/alpine/hero.png');
 
