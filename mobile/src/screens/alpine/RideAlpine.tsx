@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { AccessibilityInfo, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AlpineRideActions, type RideAction } from '../../components/ride/alpine/AlpineRideActions';
+import { RideField } from '../../components/ride/alpine/RideField';
 import { RideMetricGrid } from '../../components/ride/alpine/RideMetricGrid';
 import { useBatteryPct } from '../../hooks/useBatteryPct';
 import { useI18n } from '../../i18n/useI18n';
@@ -11,7 +12,7 @@ import { AlpineScreen } from '../../presentation/alpine/AlpineScreen';
 import { AlpineText } from '../../presentation/alpine/AlpineText';
 import { UnsentNotice } from '../../presentation/alpine/AppParts';
 import { averageSpeedKmh } from '../../presentation/alpine/rideFormat';
-import { alpineColumnWidth, alpineGradient, alpineShadow } from '../../presentation/alpine/styleHelpers';
+import { alpineColumnWidth, alpineGradient } from '../../presentation/alpine/styleHelpers';
 import { RiderPreferencesService } from '../../services/RiderPreferencesService';
 import { VoiceCueService } from '../../services/VoiceCueService';
 import {
@@ -23,7 +24,6 @@ import {
 } from '../../theme/alpineIvory';
 import {
   ALPINE_MAX_WIDTH,
-  ALPINE_RIDE_SPEED_DAY,
   ALPINE_RULE,
   ALPINE_TITLE_MAX_SCALE,
 } from '../../theme/alpineIvoryParts';
@@ -199,58 +199,27 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
             {gpsText ? `${gpsText} · ${batteryText}` : batteryText}
           </AlpineText>
 
-          <View
+          <RideField
             testID="ride-speed"
-            accessible
+            main
+            label={text.speed}
+            value={speed}
+            unit="km/h"
+            note={speedNote}
             accessibilityLabel={[`${text.speed}: ${speed === NO_VALUE ? text.noReading : `${speed} km/h`}`, speedNote]
               .filter(Boolean)
               .join('. ')}
-            style={[
-              styles.speed,
-              { minHeight: Math.min(Math.max(140, column * 0.48), 208) },
-              night
-                ? {
-                    backgroundColor: ALPINE_NIGHT_RIDE.speedFace,
-                    borderColor: ALPINE_NIGHT_RIDE.speedBorder,
-                    ...alpineShadow([ALPINE_NIGHT_RIDE.speedShadow]),
-                  }
-                : {
-                    borderColor: ALPINE_DAY.edgeLight,
-                    ...alpineGradient(ALPINE_RIDE_SPEED_DAY.face),
-                    ...alpineShadow([ALPINE_RIDE_SPEED_DAY.shadow]),
-                  },
-            ]}
-          >
-            <AlpineText color={ink}>{text.speed}</AlpineText>
-            <AlpineText
-              color={ink}
-              // Already 3 to 6 times the body text; more would push the number out of the panel.
-              maxFontSizeMultiplier={1.15}
-              style={{
-                fontFamily: ALPINE_FONT_FAMILY.bold,
-                fontSize: speedSize,
-                lineHeight: speedSize * 1.05,
-                letterSpacing: speedSize * -0.06,
-                fontVariant: ['tabular-nums'],
-              }}
-            >
-              {speed}
-              <AlpineText color={ink} maxFontSizeMultiplier={1.5} style={styles.speedUnit}>
-                {' km/h'}
-              </AlpineText>
-            </AlpineText>
-            {speedNote ? (
-              <AlpineText color={ink} style={styles.speedNote}>
-                {speedNote}
-              </AlpineText>
-            ) : null}
-          </View>
+            size={speedSize}
+            night={night}
+            style={[styles.speed, { minHeight: Math.min(Math.max(140, column * 0.48), 208) }]}
+          />
 
           {/* Under the speed: with a large text it would push the speed off the screen. */}
           <UnsentNotice visible={unsentOnScreen} busy={gpsRecoveryBusy} onPress={onGpsRecoveryPress} />
 
           <View testID="active-ride-metrics">
             <RideMetricGrid
+              fields
               night={night}
               metrics={[
                 {
@@ -319,17 +288,5 @@ const styles = StyleSheet.create({
   },
   facts: { marginTop: 8 },
   noRide: { marginTop: 12, marginBottom: 20 },
-  speed: {
-    marginTop: 12.8,
-    marginBottom: 18.4,
-    paddingTop: 18.4,
-    paddingHorizontal: 8,
-    paddingBottom: 10.4,
-    borderWidth: 2,
-    borderRadius: ALPINE_RIDE_SPEED_DAY.radius,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  speedUnit: { fontFamily: ALPINE_FONT_FAMILY.regular, fontSize: 17.12, letterSpacing: 0 },
-  speedNote: { textAlign: 'center' },
+  speed: { marginTop: 12.8, marginBottom: 18.4 },
 });

@@ -24,6 +24,7 @@ jest.mock('../../src/services/RiderPreferencesService', () => ({
 }));
 
 import { STOP_HOLD_MS } from '../../src/components/ride/alpine/AlpineRideActions';
+import { RideField } from '../../src/components/ride/alpine/RideField';
 import { useI18n } from '../../src/i18n/useI18n';
 import { VoiceCueService } from '../../src/services/VoiceCueService';
 import { RideAlpine } from '../../src/screens/alpine/RideAlpine';
@@ -240,6 +241,32 @@ test.each([
   update({ gpsRecoveryVisible: true });
   expect(warnings()).toEqual([expect.stringMatching(safe)]);
   expect(warnings()[0]).not.toMatch(touch);
+});
+
+test.each([false, true])('every field looks like the speed field (night: %s, #502)', (night) => {
+  mount({ night });
+  const ids = ['ride-speed', 'ride-metric-distance', 'ride-metric-time', 'ride-metric-average', 'ride-metric-heart-rate'];
+  const look = (id: string) => {
+    const field = tree.root.findAllByType(RideField).find((f) => f.props.testID === id)!;
+    const box = StyleSheet.flatten(field.findAll((n) => (n.type as unknown) === 'View')[0]!.props.style);
+    const [label, value] = field.findAll((n) => (n.type as unknown) === 'Text');
+    const { fontSize, letterSpacing, fontFamily, color } = StyleSheet.flatten(value!.props.style);
+    return {
+      face: (box as Record<string, unknown>).experimental_backgroundImage ?? box.backgroundColor,
+      box: [box.borderColor, box.borderWidth, box.borderRadius, box.alignItems],
+      shadow: box.boxShadow,
+      label: StyleSheet.flatten(label!.props.style),
+      value: [fontFamily, color, (letterSpacing! / fontSize!).toFixed(2)],
+    };
+  };
+  for (const id of ids) expect(look(id)).toEqual(look('ride-speed'));
+});
+
+test('a ride over 10 hours and over 100 km', () => {
+  mount({ liveDistanceKm: 312.46, liveElapsedS: 12 * 3600 + 34 * 60 + 56 });
+  expect(clock()).toBe('12:34:56');
+  expect(label('ride-metric-time')).toBe('Czas jazdy: 12 h 34 min');
+  expect(label('ride-metric-distance')).toBe('Dystans: 312,5 km');
 });
 
 test('without a ride there is nothing to pause or end, only a way back', () => {

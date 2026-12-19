@@ -1,0 +1,98 @@
+import React from 'react';
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { AlpineText } from '../../../presentation/alpine/AlpineText';
+import { alpineGradient, alpineShadow } from '../../../presentation/alpine/styleHelpers';
+import { ALPINE_DAY, ALPINE_FONT_FAMILY, ALPINE_NIGHT_RIDE } from '../../../theme/alpineIvory';
+import { ALPINE_RIDE_SPEED_DAY } from '../../../theme/alpineIvoryParts';
+
+interface RideFieldProps {
+  label: string;
+  value: string;
+  unit?: string;
+  note?: string | null;
+  /** Read aloud in place of all the texts above. */
+  accessibilityLabel: string;
+  /** Font size of the number; the unit and the limit of enlarging follow it. */
+  size: number;
+  /** The one leading field of the screen: more room around, a larger unit. */
+  main?: boolean;
+  night?: boolean;
+  testID?: string;
+  style?: StyleProp<ViewStyle>;
+}
+
+/** One field of the ride screen (#502). Every field looks like this; only the size differs. */
+export function RideField({
+  label,
+  value,
+  unit,
+  note,
+  accessibilityLabel,
+  size,
+  main = false,
+  night = false,
+  testID,
+  style,
+}: RideFieldProps) {
+  const ink = night ? ALPINE_NIGHT_RIDE.ink : ALPINE_DAY.ink;
+  return (
+    <View
+      testID={testID}
+      accessible
+      accessibilityLabel={accessibilityLabel}
+      style={[styles.field, main ? styles.main : null, night ? styles.night : styles.day, style]}
+    >
+      <AlpineText color={ink} style={styles.centred}>
+        {label}
+      </AlpineText>
+      <AlpineText
+        color={ink}
+        // The main number is already 3 to 6 times the body text; more would push it out of the panel.
+        maxFontSizeMultiplier={main ? 1.15 : undefined}
+        style={[styles.value, { fontSize: size, lineHeight: size * (main ? 1.05 : 1.2), letterSpacing: size * -0.06 }]}
+      >
+        {value}
+        {unit ? (
+          <AlpineText
+            color={ink}
+            maxFontSizeMultiplier={main ? 1.5 : undefined}
+            style={[styles.unit, main ? styles.mainUnit : null]}
+          >
+            {` ${unit}`}
+          </AlpineText>
+        ) : null}
+      </AlpineText>
+      {note ? (
+        <AlpineText variant={main ? 'body' : 'caption'} color={ink} style={styles.centred}>
+          {note}
+        </AlpineText>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  field: {
+    paddingVertical: 10.4,
+    paddingHorizontal: 8,
+    borderWidth: 2,
+    borderRadius: ALPINE_RIDE_SPEED_DAY.radius,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  main: { paddingTop: 18.4 },
+  day: {
+    borderColor: ALPINE_DAY.edgeLight,
+    ...alpineGradient(ALPINE_RIDE_SPEED_DAY.face),
+    ...alpineShadow([ALPINE_RIDE_SPEED_DAY.shadow]),
+  },
+  night: {
+    backgroundColor: ALPINE_NIGHT_RIDE.speedFace,
+    borderColor: ALPINE_NIGHT_RIDE.speedBorder,
+    ...alpineShadow([ALPINE_NIGHT_RIDE.speedShadow]),
+  },
+  value: { fontFamily: ALPINE_FONT_FAMILY.bold, fontVariant: ['tabular-nums'], textAlign: 'center' },
+  unit: { fontFamily: ALPINE_FONT_FAMILY.regular, fontSize: 14, letterSpacing: 0 },
+  mainUnit: { fontSize: 17.12 },
+  centred: { textAlign: 'center' },
+});
