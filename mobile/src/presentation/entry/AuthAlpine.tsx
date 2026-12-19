@@ -3,6 +3,7 @@ import { observer } from '@legendapp/state/react';
 import { StyleSheet, View } from 'react-native';
 import type { AuthScreenProps } from '../../bootstrap/AuthScreen';
 import type { AuthBanner } from '../../bootstrap/authBanner';
+import { isSocialLoginEnabled } from '../../bootstrap/socialLogin';
 import type { MobileCatalog } from '../../i18n/useI18n';
 import { useI18n } from '../../i18n/useI18n';
 import { ALPINE_DAY } from '../../theme/alpineIvory';
@@ -188,26 +189,30 @@ const AuthForm = observer(function AuthForm({
           onPress={() => onModeChange(isRegister ? 'login' : 'register')}
           disabled={submitting}
         />
-        <View style={styles.or}>
-          <View style={styles.orLine} />
-          <AlpineText style={styles.orText}>{t.auth.orSocial}</AlpineText>
-          <View style={styles.orLine} />
-        </View>
-        <View style={twoColumns ? styles.socialRow : styles.socialColumn}>
-          {(['google', 'facebook'] as const).map((provider) => (
-            <View key={provider} style={twoColumns ? styles.socialHalf : null}>
-              <AlpineButton
-                label={t.auth[provider]}
-                tone="secondary"
-                arrow={false}
-                onPress={() => onSocialLogin(provider)}
-                disabled={submitting}
-                testID={`auth-social-${provider}`}
-                style={styles.socialButton}
-              />
+        {isSocialLoginEnabled() ? (
+          <>
+            <View style={styles.or}>
+              <View style={styles.orLine} />
+              <AlpineText style={styles.orText}>{t.auth.orSocial}</AlpineText>
+              <View style={styles.orLine} />
             </View>
-          ))}
-        </View>
+            <View style={twoColumns ? styles.socialRow : styles.socialColumn}>
+              {(['google', 'facebook'] as const).map((provider) => (
+                <View key={provider} style={twoColumns ? styles.socialHalf : null}>
+                  <AlpineButton
+                    label={t.auth[provider]}
+                    tone="secondary"
+                    arrow={false}
+                    onPress={() => onSocialLogin(provider)}
+                    disabled={submitting}
+                    testID={`auth-social-${provider}`}
+                    style={styles.socialButton}
+                  />
+                </View>
+              ))}
+            </View>
+          </>
+        ) : null}
       </View>
     </EntryScreen>
   );

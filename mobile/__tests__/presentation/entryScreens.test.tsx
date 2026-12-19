@@ -94,6 +94,7 @@ function authScreen(mode: AuthMode, options: { submitting?: boolean; banner?: Au
 
 beforeEach(() => {
   jest.clearAllMocks();
+  delete process.env.EXPO_PUBLIC_SOCIAL_LOGIN;
   usePresentation.setState({ presentation: 'alpine' });
   useI18n.getState().setLocale('pl');
   jest.mocked(AuthService.getPublicTenants).mockResolvedValue([
@@ -153,7 +154,26 @@ describe('welcome, sign-in, registration', () => {
     expect(order()).toEqual(['auth-username', 'auth-email', 'auth-password', 'auth-confirm-password']);
   });
 
+  describe.each(['legacy', 'alpine'] as const)('Google and Facebook (%s look)', (look) => {
+    const offered = () =>
+      ['auth-social-google', 'auth-social-facebook'].filter((id) => find(id)).length +
+      (text().includes('Lub kontynuuj przez') ? 1 : 0);
+
+    test.each([
+      ['login', undefined, 0], ['register', undefined, 0],
+      ['login', 'false', 0], ['register', 'false', 0],
+      ['login', 'true', 3], ['register', 'true', 3],
+    ] as const)('%s with the build flag %s', async (mode, flag, count) => {
+      usePresentation.setState({ presentation: look });
+      if (flag) process.env.EXPO_PUBLIC_SOCIAL_LOGIN = flag;
+      await render(authScreen(mode).element);
+      expect(offered()).toBe(count);
+      expect(find('auth-submit')).toBeDefined();
+    });
+  });
+
   test('social sign-in and the switch between forms still work', async () => {
+    process.env.EXPO_PUBLIC_SOCIAL_LOGIN = 'true';
     const { element, handlers } = authScreen('login');
     await render(element);
     await press('auth-social-google');
@@ -164,6 +184,7 @@ describe('welcome, sign-in, registration', () => {
   });
 
   test('while connecting the form says so and is locked', async () => {
+    process.env.EXPO_PUBLIC_SOCIAL_LOGIN = 'true';
     await render(authScreen('login', { submitting: true }).element);
     expect(text()).toContain('Łączenie…');
     for (const id of ['auth-submit', 'auth-switch-mode', 'auth-social-google', 'auth-social-facebook']) {

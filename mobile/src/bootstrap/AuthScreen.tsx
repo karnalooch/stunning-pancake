@@ -19,6 +19,7 @@ import { EdgeStateBanner } from '../components/ui/EdgeStateBanner';
 import { useI18n } from '../i18n/useI18n';
 import { APP_BRAND_NAME } from '../theme/brand';
 import { AuthAlpine } from '../presentation/entry/AuthAlpine';
+import { isSocialLoginEnabled } from './socialLogin';
 import { usePresentation } from '../presentation/usePresentation';
 import type { AuthBanner } from './authBanner';
 import type { AuthMode } from './useAuthSession';
@@ -331,29 +332,33 @@ const AuthLegacy = observer(function AuthLegacy({
               </Text>
             </Pressable>
 
-            <View style={styles.socialBlock}>
-              <Text style={[styles.socialLabel, { color: C.secondary }]}>{t.auth.orSocial}</Text>
-              <View style={styles.socialRow}>
-                <View style={styles.socialButtonWrap}>
-                  <ActionButton
-                    label={t.auth.google}
-                    onPress={() => onSocialLogin('google')}
-                    colors={C}
-                    variant="secondary"
-                    disabled={submitting}
-                  />
-                </View>
-                <View style={styles.socialButtonWrap}>
-                  <ActionButton
-                    label={t.auth.facebook}
-                    onPress={() => onSocialLogin('facebook')}
-                    colors={C}
-                    variant="secondary"
-                    disabled={submitting}
-                  />
+            {isSocialLoginEnabled() ? (
+              <View style={styles.socialBlock}>
+                <Text style={[styles.socialLabel, { color: C.secondary }]}>{t.auth.orSocial}</Text>
+                <View style={styles.socialRow}>
+                  <View style={styles.socialButtonWrap}>
+                    <ActionButton
+                      label={t.auth.google}
+                      onPress={() => onSocialLogin('google')}
+                      testID="auth-social-google"
+                      colors={C}
+                      variant="secondary"
+                      disabled={submitting}
+                    />
+                  </View>
+                  <View style={styles.socialButtonWrap}>
+                    <ActionButton
+                      label={t.auth.facebook}
+                      onPress={() => onSocialLogin('facebook')}
+                      testID="auth-social-facebook"
+                      colors={C}
+                      variant="secondary"
+                      disabled={submitting}
+                    />
+                  </View>
                 </View>
               </View>
-            </View>
+            ) : null}
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
