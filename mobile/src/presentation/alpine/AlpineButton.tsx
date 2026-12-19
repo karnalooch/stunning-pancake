@@ -5,6 +5,7 @@ import {
   Pressable,
   StyleSheet,
   Text,
+  View,
   useWindowDimensions,
   type PressableProps,
   type StyleProp,
@@ -182,21 +183,25 @@ export const AlpineButton: React.FC<AlpineButtonProps> = ({
         {label}
       </Text>
       {leadingIcon ? (
-        <Image
-          accessible={false}
-          importantForAccessibility="no"
-          source={getAlpineIcon(night ? 'night' : 'day', leadingIcon)}
-          style={[styles.arrow, styles.leading]}
-        />
+        <View pointerEvents="none" style={[styles.side, styles.leading]}>
+          <Image
+            accessible={false}
+            importantForAccessibility="no"
+            source={getAlpineIcon(night ? 'night' : 'day', leadingIcon)}
+            style={styles.icon}
+          />
+        </View>
       ) : null}
       {arrowSide ? (
-        <Image
-          testID={testID ? `${testID}-arrow` : undefined}
-          accessible={false}
-          importantForAccessibility="no"
-          source={getAlpineIcon(night ? 'night' : 'day', arrowSide === 'left' ? 'ui-arrow-left' : 'ui-arrow-right')}
-          style={[styles.arrow, arrowSide === 'left' ? styles.arrowLeft : styles.arrowRight]}
-        />
+        <View pointerEvents="none" style={[styles.side, arrowSide === 'left' ? styles.arrowLeft : styles.arrowRight]}>
+          <Image
+            testID={testID ? `${testID}-arrow` : undefined}
+            accessible={false}
+            importantForAccessibility="no"
+            source={getAlpineIcon(night ? 'night' : 'day', arrowSide === 'left' ? 'ui-arrow-left' : 'ui-arrow-right')}
+            style={styles.icon}
+          />
+        </View>
       ) : null}
     </Pressable>
   );
@@ -216,10 +221,12 @@ const styles = StyleSheet.create({
     borderColor: ALPINE_DAY.disabledEdge,
   },
   progress: { position: 'absolute', left: 0, top: 0, bottom: 0, opacity: 0.28 },
-  /** `right: calc(7% - 7.5px)` = 7% inset shifted 7.5 px outwards. */
-  arrow: { position: 'absolute', top: '50%', width: 24, height: 24, marginTop: -12 },
+  /** The whole height of the button; Android counts `top: 50%` without the padding, which put the icon too high. */
+  side: { position: 'absolute', top: 0, bottom: 0, justifyContent: 'center' },
+  icon: { width: 24, height: 24 },
   leading: { left: '8%' },
   withLeading: { paddingHorizontal: 56 },
+  /** `right: calc(7% - 7.5px)` = 7% inset shifted 7.5 px outwards. */
   arrowRight: { right: '7%', transform: [{ translateX: 7.5 }] },
   arrowLeft: { left: '7%', transform: [{ translateX: -7.5 }] },
   label: {

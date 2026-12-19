@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
-import { Share, View } from 'react-native';
+import { Share, StatusBar, View } from 'react-native';
 import type { NavigationContainerRef } from '@react-navigation/native';
-import { NavigationContainer } from '@react-navigation/native';
+import { NavigationContainer, useIsFocused } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -50,6 +50,7 @@ import { useFrameBudgetMonitor } from '../hooks/useFrameBudgetMonitor';
 import { useMotionDegradeMonitor } from '../hooks/useMotionDegrade';
 import type { ActivitySportType } from '../services/api';
 import { ActivityService } from '../services/api';
+import { newestFirst } from '../utils/activityFormat';
 import { captureRef } from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
 import { trackEngagement } from '../services/EngagementAnalytics';
@@ -109,6 +110,11 @@ function leave(navigation: RootScreenProps<keyof RootStackParamList>['navigation
   else navigation.replace('MainTabs', { screen: 'Today' });
 }
 
+/** Only the ride screen has night colours; the screen stays mounted behind the others. */
+function LightStatusBar() {
+  return useIsFocused() ? <StatusBar barStyle="light-content" /> : null;
+}
+
 function MainTabs({
   user,
   openOnRide,
@@ -143,6 +149,7 @@ function MainTabs({
 
   const presentation = usePresentation((state) => state.presentation);
   const { rt } = useUnistyles();
+  const night = rt?.themeName === 'grandPrixNight';
   const { t } = useI18n();
   const openSettings = () => navRef.current?.navigate('Settings');
 
@@ -313,14 +320,17 @@ function MainTabs({
                   : null;
           // One at a time: two mounted ride screens would speak every cue twice (#424 R-07).
           return presentation === 'alpine' ? (
-            <RideAlpine
-              {...rideProps}
-              isRecording={isRecording}
-              isStopping={rideStopping}
-              failedAction={failedAction}
-              night={rt?.themeName === 'grandPrixNight'}
-              onBackToToday={() => navRef.current?.navigate('MainTabs', { screen: 'Today' })}
-            />
+            <>
+              {night ? <LightStatusBar /> : null}
+              <RideAlpine
+                {...rideProps}
+                isRecording={isRecording}
+                isStopping={rideStopping}
+                failedAction={failedAction}
+                night={night}
+                onBackToToday={() => navRef.current?.navigate('MainTabs', { screen: 'Today' })}
+              />
+            </>
           ) : (
             <ActiveRideHUDScreen
               {...rideProps}
@@ -389,16 +399,22 @@ export function NavigationShell(props: NavigationShellProps) {
     if (rideFinishState && stopMessage) clearRideEdgeMessage();
   }, [clearRideEdgeMessage, rideFinishState, stopMessage]);
 
+  // Says only how sharing went, so it ends with the summary: nothing to fix on Today.
+  const isShareMessage =
+    rideEdgeMessage != null &&
+    [mt.errors.shareNoActivity, mt.errors.shareFailed].some((title) => title === rideEdgeMessage.title);
+  const sayOnSummary = (title: string, variant: RideEdgeMessage['variant']) => {
+    if (navRef.current?.getCurrentRoute()?.name !== 'RideSummary') return;
+    setRideEdgeMessage({ title, message: title, variant });
+  };
+
   const handleShareSummary = async () => {
+    if (isShareMessage) clearRideEdgeMessage();
     try {
       const history = await ActivityService.getHistory();
-      const latest = history[0];
+      const latest = newestFirst(history)[0];
       if (!latest?.id) {
-        setRideEdgeMessage({
-          title: mt.errors.shareNoActivity,
-          message: mt.errors.shareNoActivity,
-          variant: 'warning',
-        });
+        sayOnSummary(mt.errors.shareNoActivity, 'warning');
         return;
       }
       const shareData = await ActivityService.getShareData(latest.id);
@@ -427,16 +443,13 @@ export function NavigationShell(props: NavigationShellProps) {
       await Share.share({ title: '4VELO Ride', message });
       trackEngagement('ride_summary_share', { activity_id: latest.id, fallback: true });
     } catch {
-      setRideEdgeMessage({
-        title: mt.errors.shareFailed,
-        message: mt.errors.shareFailed,
-        variant: 'error',
-      });
+      sayOnSummary(mt.errors.shareFailed, 'error');
     }
   };
 
   return (
     <>
+      {presentation === 'alpine' ? <StatusBar barStyle="dark-content" /> : null}
       <NavigationContainer ref={navRef} linking={mobileLinking}>
         <Stack.Navigator screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
           <Stack.Screen name="MainTabs">
@@ -641,6 +654,11 @@ export function NavigationShell(props: NavigationShellProps) {
           </Stack.Screen>
           <Stack.Screen
             name="RideSummary"
+            listeners={{
+              beforeRemove: () => {
+                if (isShareMessage) clearRideEdgeMessage();
+              },
+            }}
             options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
           >
             {({ navigation, route }: RootScreenProps<'RideSummary'>) => {
@@ -655,7 +673,8 @@ export function NavigationShell(props: NavigationShellProps) {
                 },
               };
               return (
-                <View ref={shareCardRef} style={{ flex: 1 }}>
+                // Not collapsable: Android would leave this view out and there would be nothing to photograph.
+                <View ref={shareCardRef} collapsable={false} style={{ flex: 1 }}>
                   {presentation === 'alpine' ? (
                     <RideSummaryAlpine
                       {...summaryProps}

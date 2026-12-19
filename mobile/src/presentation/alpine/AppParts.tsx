@@ -60,7 +60,7 @@ export function NewMessage({
 }) {
   const ref = useRef<View>(null);
   const seen = useRef(message);
-  const reveal = useContext(AlpineRevealContext);
+  const { reveal } = useContext(AlpineRevealContext);
   useEffect(() => {
     if (!message || seen.current === message) return;
     seen.current = message;

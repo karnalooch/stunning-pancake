@@ -1,5 +1,5 @@
 /** Building blocks of the entry screens (WEJSCIE-01, #470): layout and look only, no app logic. */
-import React, { useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import {
   Animated,
   Easing,
@@ -21,7 +21,7 @@ import { useMotionPolicy } from '../../hooks/useMotionPolicy';
 import { APP_BRAND_NAME } from '../../theme/brand';
 import { ALPINE_DAY, ALPINE_FONT_FAMILY, ALPINE_RADIUS, ALPINE_TYPE } from '../../theme/alpineIvory';
 import { ALPINE_ENTRY, ALPINE_NOTICE } from '../../theme/alpineIvoryParts';
-import { AlpineScreen } from '../alpine/AlpineScreen';
+import { AlpineRevealContext, AlpineScreen } from '../alpine/AlpineScreen';
 import { AlpineText } from '../alpine/AlpineText';
 import { AlpineTile } from '../alpine/AlpineTile';
 import { ALPINE_HERO, ALPINE_LOGO, ALPINE_STATUS_ICONS, getAlpineIcon } from '../alpine/icons';
@@ -274,10 +274,16 @@ export interface EntryFieldProps extends TextInputProps {
   trailing?: React.ReactNode;
 }
 
+/** The button that ends the form; kept in view together with the field being filled. */
+export const EntrySubmitContext = createContext<React.RefObject<View | null> | null>(null);
+
 export function EntryField({ label, error, trailing, style, onFocus, onBlur, ...input }: EntryFieldProps) {
   const [focused, setFocused] = useState(false);
+  const ref = useRef<View>(null);
+  const submit = useContext(EntrySubmitContext);
+  const { follow, release } = useContext(AlpineRevealContext);
   return (
-    <View>
+    <View ref={ref} collapsable={false}>
       {/* The input carries the same name; reading it twice would only slow the rider down. */}
       <AlpineText variant="label" style={styles.fieldLabel} importantForAccessibility="no">
         {label}
@@ -295,10 +301,12 @@ export function EntryField({ label, error, trailing, style, onFocus, onBlur, ...
           {...input}
           onFocus={(event) => {
             setFocused(true);
+            if (ref.current && submit?.current) follow(ref.current, submit.current);
             onFocus?.(event);
           }}
           onBlur={(event) => {
             setFocused(false);
+            if (ref.current) release(ref.current);
             onBlur?.(event);
           }}
           style={[styles.input, style]}

@@ -91,6 +91,18 @@ describe('history', () => {
     expect(find('training-log-retry') !== undefined).toBe('error' in state);
   });
 
+  test('starts with the newest ride; one without a date goes last', async () => {
+    const at = (id: number, start_time: string | null) => ({ ...RIDE, id, start_time });
+    const items = [at(1, '2026-06-01T08:00:00Z'), at(2, null), at(3, '2026-07-03T08:00:00Z'), at(4, '2026-07-01T08:00:00Z')];
+    mockStats = { ...mockStats, items };
+    await show(<HistoryAlpine onBack={noop} onOpenActivity={noop} />);
+    const ids = tree.root
+      .findAll((n) => typeof n.type === 'string' && /^training-activity-/.test(n.props.testID ?? ''))
+      .map((n) => Number(n.props.testID.split('-').pop()));
+    expect(ids).toEqual([3, 4, 1, 2]);
+    expect(items.map((i) => i.id)).toEqual([1, 2, 3, 4]);
+  });
+
   test('a retry shows loading at once, with nothing to press twice', async () => {
     mockStats = { ...mockStats, items: [], error: true, loading: true };
     await show(<HistoryAlpine onBack={noop} onOpenActivity={noop} />);

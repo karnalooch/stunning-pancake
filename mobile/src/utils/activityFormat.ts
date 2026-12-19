@@ -31,3 +31,9 @@ export function formatActivityDate(value: string | null | undefined, locale: Loc
     minute: '2-digit',
   });
 }
+
+/** The server gives rides in no fixed order. A ride without a readable date goes last. */
+export function newestFirst<T extends { start_time?: string | null }>(items: readonly T[]): T[] {
+  const time = (item: T) => Date.parse(item.start_time ?? '') || 0;
+  return [...items].sort((a, b) => time(b) - time(a));
+}

@@ -3,7 +3,7 @@
  * and all public links. No old screen may appear and none may be a dead end.
  */
 import React from 'react';
-import { Linking } from 'react-native';
+import { Linking, StatusBar } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 
 /** Each old screen is replaced by a marker, so showing one is visible at once. */
@@ -43,7 +43,13 @@ let mockThemeName = 'grandPrix';
 jest.mock('react-native-unistyles', () => ({
   useUnistyles: () => ({ theme: { colors: {} }, rt: { themeName: mockThemeName } }),
 }));
-jest.mock('react-native-view-shot', () => ({ captureRef: async () => '' }));
+const mockCapture = jest.fn();
+jest.mock('react-native-view-shot', () => ({ captureRef: (view: unknown) => mockCapture(view) }));
+const mockShareFile = jest.fn();
+jest.mock('expo-sharing', () => ({
+  isAvailableAsync: async () => true,
+  shareAsync: (uri: string) => mockShareFile(uri),
+}));
 jest.mock('../../src/theme/useAlpineFonts', () => ({ useAlpineFonts: () => undefined }));
 jest.mock('../../src/components/DevEnvironmentBanner', () => ({ DevEnvironmentBanner: () => null }));
 jest.mock('../../src/components/RideMapView', () => ({ RideMapView: () => null }));
@@ -51,6 +57,7 @@ jest.mock('../../src/hooks/useMotionPolicy', () => ({ useMotionPolicy: () => ({ 
 jest.mock('../../src/hooks/usePlatformNotices', () => ({
   usePlatformNotices: () => ({ notice: null, dismiss: () => undefined }),
 }));
+const mockShareData = jest.fn(async (_id: number) => ({ type: 'BIKE', distance_km: 12.4, avg_speed: 16, date: 'x' }));
 const mockRide = {
   id: 7, type: 'BIKE', distance: 12400, duration: 2730, start_time: '2026-07-01T08:00:00Z', is_verified: true,
 };
@@ -63,11 +70,11 @@ jest.mock('../../src/hooks/useRiderStats', () => {
   };
 });
 jest.mock('../../src/services/api', () => ({
-  ActivityService: { getDetail: async () => ({ ...mockRide, route_coords: [] }), getHistory: async () => [mockRide] },
+  ActivityService: { getDetail: async () => ({ ...mockRide, route_coords: [] }), getHistory: async () => [{ ...mockRide, id: 3, start_time: '2026-06-01T08:00:00Z' }, mockRide], getShareData: (id: number) => mockShareData(id) },
 }));
 jest.mock('../../src/services/OfflineCacheService', () => ({ OfflineCacheService: { getHistory: () => null } }));
 jest.mock('../../src/services/SoundService', () => ({ SoundService: { play: async () => undefined } }));
-jest.mock('../../src/services/HapticService', () => ({ HapticService: { trigger: () => undefined, success: () => undefined, heavy: () => undefined } }));
+jest.mock('../../src/services/HapticService', () => ({ HapticService: { trigger: () => undefined, medium: () => undefined, success: () => undefined, heavy: () => undefined } }));
 jest.mock('../../src/services/GpsSyncManager', () => ({
   getGpsSyncStatus: () => ({ pendingPoints: 3, ingestPaused: false, pauseUntil: 0 }),
   isRideTrackingActive: () => false,
@@ -288,6 +295,80 @@ test('the summary shows a message (sharing failed) in the new look and leads to 
   expect(props.setRideFinishState).toHaveBeenCalledWith(null);
   expect(has('ride-summary-screen')).toBe(false);
   expect(oldLook()).toEqual([]);
+});
+
+describe('sharing from the summary', () => {
+  const FAILED = 'Nie udało się przygotować udostępnienia';
+  const ended: Partial<Props> = {
+    rideFinishState: { kind: 'durable-success', summary: { distanceKm: 12.4, elapsedS: 1800, elevationGainM: 90 } },
+  };
+  const summary = async () => {
+    const props = await open(null);
+    await act(async () => tree.update(<NavigationShell {...props} {...ended} />));
+    await settle();
+    return props;
+  };
+  beforeEach(() => {
+    mockCapture.mockReset().mockResolvedValue('file:///ride.png');
+    mockShareFile.mockReset();
+  });
+
+  test('photographs a view Android keeps, of the newest ride', async () => {
+    const props = await summary();
+    await press('ride-summary-share');
+    // A collapsable view does not exist on Android: "No view found with reactTag".
+    expect(mockCapture.mock.calls[0][0].props.collapsable).toBe(false);
+    expect(mockShareData).toHaveBeenLastCalledWith(7);
+    expect(mockShareFile).toHaveBeenCalledWith('file:///ride.png');
+    expect(props.setRideEdgeMessage).not.toHaveBeenCalled();
+  });
+
+  test('a failure is said on the summary and ends with it', async () => {
+    mockCapture.mockRejectedValue(new Error('x'));
+    const props = await summary();
+    await press('ride-summary-share');
+    const said = { title: FAILED, message: FAILED, variant: 'error' as const };
+    expect(props.setRideEdgeMessage).toHaveBeenCalledWith(said);
+    await act(async () => tree.update(<NavigationShell {...props} {...ended} rideEdgeMessage={said} />));
+    expect(props.clearRideEdgeMessage).not.toHaveBeenCalled();
+    await press('ride-summary-back-home');
+    expect(props.clearRideEdgeMessage).toHaveBeenCalledTimes(1);
+  });
+
+  test('a failure after leaving the summary is not said on Today', async () => {
+    let fail!: (e: Error) => void;
+    mockCapture.mockReturnValue(new Promise((_ok, reject) => (fail = reject)));
+    const props = await summary();
+    await press('ride-summary-share');
+    await press('ride-summary-back-home');
+    await act(async () => fail(new Error('x')));
+    expect(props.setRideEdgeMessage).not.toHaveBeenCalled();
+  });
+
+  test('another message stays for Today', async () => {
+    const props = await summary();
+    const other = { title: 'Inny', message: 'x', variant: 'warning' as const };
+    await act(async () => tree.update(<NavigationShell {...props} {...ended} rideEdgeMessage={other} />));
+    await press('ride-summary-back-home');
+    expect(props.clearRideEdgeMessage).not.toHaveBeenCalled();
+  });
+});
+
+test('status bar: dark on the light screens, light only on the night ride screen', async () => {
+  const icons = () => tree.root.findAllByType(StatusBar).map((bar) => bar.props.barStyle);
+  await open(null, { isRecording: true });
+  expect(icons()).toEqual(['dark-content']);
+  act(() => tree.unmount());
+  mockThemeName = 'grandPrixNight';
+  await open(null);
+  await press('tab-start-ride');
+  expect(icons()).toEqual(['dark-content']);
+  act(() => tree.unmount());
+  await open(RIDE_LINK);
+  expect(icons().sort()).toEqual(['dark-content', 'light-content']);
+  await press('ride-none-back');
+  mockThemeName = 'grandPrix';
+  expect(icons()).toEqual(['dark-content']);
 });
 
 test.each(['tab-today', 'tab-start-ride'])('unsent ride data: %s offers to send it', async (tab) => {

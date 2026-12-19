@@ -99,6 +99,7 @@ const AppContent = observer(function AppContent({
     auth,
     BYPASS_AUTH,
     handleAuth,
+    changeAuthMode,
     handleLogout,
     handleOnboardingFinish,
     openSocialLogin,
@@ -143,10 +144,7 @@ const AppContent = observer(function AppContent({
         banner={banner}
         onDismissBanner={clearAuthBanner}
         onSubmit={() => void handleAuth()}
-        onModeChange={(mode) => {
-          clearAuthBanner();
-          auth.mode.set(mode);
-        }}
+        onModeChange={changeAuthMode}
         onSocialLogin={(provider) => void openSocialLogin(provider)}
       />
     );

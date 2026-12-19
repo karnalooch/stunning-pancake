@@ -66,6 +66,12 @@ describe('AlpineButton', () => {
     expect(arrows('rideEnd').length).toBe(0);
   });
 
+  test('the arrow is centred over the whole height, without percentages', () => {
+    const tree = render(<AlpineButton label="Go" testID="b" onPress={jest.fn()} />);
+    const side = flat(tree.root.findAllByProps({ testID: 'b-arrow' })[0]!.parent!.props.style);
+    expect(side).toMatchObject({ position: 'absolute', top: 0, bottom: 0, justifyContent: 'center' });
+  });
+
   test('text scales with the system font size', () => {
     const tree = render(<AlpineButton label="Go" onPress={jest.fn()} />);
     expect(tree.root.findByType('Text' as never).props.allowFontScaling).toBe(true);

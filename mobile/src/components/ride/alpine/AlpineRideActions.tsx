@@ -281,6 +281,8 @@ const styles = StyleSheet.create({
     width: 'auto',
     flexGrow: 1,
     flexBasis: 112,
+    // Room for the whole word at 200 % text on a 360 px screen.
+    paddingHorizontal: 12,
   },
   strong: { fontFamily: ALPINE_FONT_FAMILY.bold },
   hint: {

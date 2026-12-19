@@ -5,6 +5,7 @@
  * reads, exactly as on a phone.
  */
 import React from 'react';
+import { BackHandler } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 
 jest.mock('react-native-unistyles', () => {
@@ -179,6 +180,36 @@ describe('alpine look: messages of a failed attempt', () => {
     await type('auth-password', 'secret');
     await press('auth-submit');
   };
+
+  test('nothing typed in one form is carried to the other', async () => {
+    const FIELDS = ['auth-username', 'auth-email', 'auth-password', 'auth-confirm-password'];
+    const values = () => FIELDS.filter(has).map((id) => byId(id).props.value);
+    await press('auth-welcome-register');
+    for (const id of FIELDS) await type(id, 'typed');
+    expect(values()).toEqual(Array(4).fill('typed'));
+    await press('auth-switch-mode');
+    expect(values()).toEqual(['', '']);
+    await type('auth-password', 'secret');
+    await press('auth-switch-mode');
+    expect(values()).toEqual(Array(4).fill(''));
+  });
+
+  test.each(['login', 'register'])('Back of the phone: %s leads to the welcome screen, which leaves the app', async (mode) => {
+    const handlers = new Set<() => boolean | null | undefined>();
+    const spy = jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_event, handler) => {
+      handlers.add(handler);
+      return { remove: () => void handlers.delete(handler) };
+    });
+    await press(`auth-welcome-${mode}`);
+    await type('auth-password', 'secret');
+    expect(handlers.size).toBe(1);
+    await act(async () => expect([...handlers][0]!()).toBe(true));
+    expect(has('auth-welcome-login')).toBe(true);
+    expect(handlers.size).toBe(0); // nobody stops the phone from closing the app
+    await press('auth-welcome-login');
+    expect(byId('auth-password').props.value).toBe('');
+    spy.mockRestore();
+  });
 
   test('wrong credentials: what to check, not the text of the server', async () => {
     jest.mocked(loginAndLoadProfile).mockRejectedValue(new AuthAppError('No active account found'));
