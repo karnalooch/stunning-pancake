@@ -11,7 +11,6 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Animated, { FadeIn, SlideInRight } from 'react-native-reanimated';
 import * as Location from 'expo-location';
 import { useUnistyles } from 'react-native-unistyles';
 
@@ -358,8 +357,7 @@ export const OnboardingScreen: React.FC<OnboardingProps> = ({ user, onFinish }) 
           showsVerticalScrollIndicator={false}
         >
           {step === 0 ? (
-            <Animated.View
-              entering={FadeIn}
+            <View
               style={[styles.panel, { backgroundColor: C.parchment, borderColor: C.goldAmber }]}
             >
               <Text style={[styles.eyebrow, { color: C.secondary }]}>{t.onboarding.city.eyebrow}</Text>
@@ -430,12 +428,11 @@ export const OnboardingScreen: React.FC<OnboardingProps> = ({ user, onFinish }) 
                 disabled={!selectedTenantId || tenantState !== 'ready' || isSubmitting}
                 testID="onboarding-city-next"
               />
-            </Animated.View>
+            </View>
           ) : null}
 
           {step === 1 ? (
-            <Animated.View
-              entering={SlideInRight}
+            <View
               style={[styles.panel, { backgroundColor: C.parchment, borderColor: C.goldAmber }]}
             >
               <Text style={[styles.eyebrow, { color: C.secondary }]}>
@@ -490,12 +487,11 @@ export const OnboardingScreen: React.FC<OnboardingProps> = ({ user, onFinish }) 
                   testID="onboarding-department-skip"
                 />
               </View>
-            </Animated.View>
+            </View>
           ) : null}
 
           {step === 2 ? (
-            <Animated.View
-              entering={SlideInRight}
+            <View
               style={[styles.panel, { backgroundColor: C.parchment, borderColor: C.goldAmber }]}
             >
               <View style={styles.readyHero}>
@@ -547,7 +543,7 @@ export const OnboardingScreen: React.FC<OnboardingProps> = ({ user, onFinish }) 
                 disabled={isSubmitting}
                 testID="onboarding-finish-join"
               />
-            </Animated.View>
+            </View>
           ) : null}
         </ScrollView>
       </View>

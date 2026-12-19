@@ -66,7 +66,7 @@ export function OnboardingAlpine(props: OnboardingAlpineProps) {
       {props.step === 0 ? <CityStep {...props} /> : null}
       {props.step === 1 ? <TeamStep {...props} /> : null}
       {props.step === 2 ? (
-        <FinishStep {...props} onDeniedShown={() => scroll.current?.scrollToEnd({ animated: true })} />
+        <FinishStep {...props} onDeniedShown={() => scroll.current?.scrollToEnd({ animated: false })} />
       ) : null}
     </EntryScreen>
   );
