@@ -17,6 +17,7 @@ import { OfflineCacheService } from '../../services/OfflineCacheService';
 import { ALPINE_RADIUS } from '../../theme/alpineIvory';
 import { activityTypeLabel, formatActivityDate, formatDecimal, formatKm } from '../../utils/activityFormat';
 import { averageSpeedKmh, formatDurationSeconds, routeViewport } from '../../utils/activityMetrics';
+import { GpxExport } from './GpxExport';
 
 type Loaded =
   | { state: 'loading' | 'error' }
@@ -110,6 +111,7 @@ export function ActivityAlpine({ activityId, onBack }: { activityId: number; onB
       ) : (
         <AlpineText>{loaded.state === 'ready' ? copy.noRouteData : copy.routeUnavailableOffline}</AlpineText>
       )}
+      {route.length >= 2 ? <GpxExport ride={ride} /> : null}
     </SubScreen>
   );
 }

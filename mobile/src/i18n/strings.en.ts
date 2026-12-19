@@ -174,6 +174,21 @@ export const stringsEn = {
     account: 'Account',
     signedInAs: 'Signed in as',
   },
+  gpxAlpine: {
+    export: 'Export GPX',
+    working: 'Preparing the file…',
+    warningTitle: 'The file shows your exact route',
+    warning: 'It also has the times of the ride. Everyone you send it to will see them.',
+    confirm: 'Share the file',
+    cancel: 'Cancel',
+    failures: {
+      offline: 'Exporting needs the internet. Connect and try again.',
+      unfinished: 'This ride has not been fully sent yet. Send it and try again.',
+      noRoute: 'This ride has no route to export.',
+      timesGone: 'This ride can no longer be exported. The server keeps the times of the points for 30 days.',
+      failed: 'The file could not be prepared. Try again in a moment.',
+    },
+  },
   gpsAlpine: {
     error: 'GPS could not be checked.',
     permissionTitle: 'This phone will not record a whole ride',

@@ -4,6 +4,7 @@ const WEIGHT_KEY = 'rider_weight_kg';
 const MAX_HR_KEY = 'rider_max_hr';
 const HAPTICS_KEY = 'haptics_enabled';
 const VOICE_CUES_KEY = 'voice_cues_enabled';
+const GPX_WARNING_KEY = 'gpx_warning_seen';
 
 const DEFAULTS = {
   weightKg: 72,
@@ -41,6 +42,15 @@ export const RiderPreferencesService = {
 
   setHapticsEnabled(enabled: boolean): void {
     getAppStorage().set(HAPTICS_KEY, enabled ? 'true' : 'false');
+  },
+
+  /** The rider has read that a GPX file shows the exact route. */
+  isGpxWarningSeen(): boolean {
+    return getAppStorage().getString(GPX_WARNING_KEY) === 'true';
+  },
+
+  setGpxWarningSeen(): void {
+    getAppStorage().set(GPX_WARNING_KEY, 'true');
   },
 
   isVoiceCuesEnabled(): boolean {
