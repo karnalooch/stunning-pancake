@@ -14,6 +14,10 @@ module.exports = {
   moduleFileExtensions: ['ts', 'tsx', 'js', 'jsx', 'json'],
   testMatch: ['**/__tests__/**/*.test.[jt]s?(x)'],
   moduleNameMapper: {
+    // One React, as in the app bundle: under pnpm's isolated linker
+    // @legendapp/state/react would otherwise load its own copy and its hooks fail.
+    '^react$': '<rootDir>/node_modules/react',
+    '^react/(.*)$': '<rootDir>/node_modules/react/$1',
     '^expo-secure-store$': '<rootDir>/__tests__/__mocks__/expo-secure-store.js',
     '^react-native-mmkv$': '<rootDir>/__tests__/__mocks__/react-native-mmkv.js',
     '^@4velo/api-client$': '<rootDir>/../packages/api-client/src/index.ts',
