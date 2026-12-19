@@ -66,6 +66,15 @@ describe('gpsLocalExport', () => {
     expect(geo.geometry.coordinates[1]?.[0]).toBeCloseTo(21.0128, 4);
   });
 
+  test('a point without a known altitude has none in the files', () => {
+    const points = samplePoints().map((p, i) => (i === 0 ? { ...p, altitude_m: null } : p));
+    expect(buildGpx11(points).match(/<ele>.*<\/ele>/g)).toEqual(['<ele>112.0</ele>']);
+    const geo = JSON.parse(buildGeoJsonLineString(points)) as {
+      geometry: { coordinates: number[][] };
+    };
+    expect(geo.geometry.coordinates.map((c) => c.length)).toEqual([2, 3]);
+  });
+
   test('automatic local snapshot persistence is disabled for DS-014', async () => {
     await expect(saveLocalRideSnapshot(99, samplePoints())).resolves.toBeNull();
   });
