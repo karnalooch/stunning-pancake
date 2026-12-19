@@ -1,6 +1,10 @@
 """Distances around a zone are metres on the ground, at every latitude."""
 
+import importlib.util
+import sys
 from datetime import timedelta
+from pathlib import Path
+from types import SimpleNamespace
 from unittest import skipUnless
 from unittest.mock import patch
 
@@ -23,6 +27,17 @@ REAL_GEOS = LineString.__module__.startswith("django.")
 RADIUS = 200
 LATITUDES = (52.0, 65.0, -40.0)  # made-up places
 BEARINGS = (0, 90, 180, 270)
+TELEMETRY_PRIVACY = Path(__file__).resolve().parents[2] / "telemetry" / "privacy.py"
+
+
+def load_telemetry_privacy():
+    """The telemetry module itself, without the settings of that service."""
+    spec = importlib.util.spec_from_file_location("telemetry_privacy", TELEMETRY_PRIVACY)
+    module = importlib.util.module_from_spec(spec)
+    config = SimpleNamespace(REDIS_URL="", ZONE_UPDATE_CHANNEL="")
+    with patch.dict(sys.modules, {"config": config}):
+        spec.loader.exec_module(module)
+    return module
 
 
 @skipUnless(REAL_GEOS, "needs real GEOS/PostGIS geometry")
@@ -62,9 +77,35 @@ class DistanceAccuracyTest(TestCase):
             centre = (21.0, latitude)
             zone = self.add_zone(centre)
             for bearing in BEARINGS:
-                for share, kept in ((0.5, False), (0.8, False), (0.98, False), (1.02, True)):
+                for share, kept in (
+                    (0.5, False),
+                    (0.8, False),
+                    (0.9, False),
+                    (0.98, False),
+                    (1.02, True),
+                    (1.1, True),
+                ):
                     with self.subTest(latitude=latitude, bearing=bearing, share=share):
                         self.assertIs(self.is_kept(centre, share * RADIUS, bearing), kept)
+            zone.delete()
+
+    @skipUnless(TELEMETRY_PRIVACY.exists(), "telemetry is not next to the backend")
+    def test_telemetry_gives_the_same_answer(self):
+        telemetry = load_telemetry_privacy()
+        for latitude in LATITUDES:
+            centre = (21.0, latitude)
+            zone = self.add_zone(centre)
+            telemetry.load_zones_from_rows(
+                [{"user_id": 1, "lon": 21.0, "lat": latitude, "radius": RADIUS, "id": zone.pk}]
+            )
+            for bearing in range(0, 360, 30):
+                for share in (0.9, 0.99, 0.995, 0.999, 1.001, 1.005, 1.01, 1.1):
+                    lon, lat = self.at(centre, share * RADIUS, bearing)
+                    with self.subTest(latitude=latitude, bearing=bearing, share=share):
+                        self.assertIs(
+                            self.is_kept(centre, share * RADIUS, bearing),
+                            not telemetry.is_in_privacy_zone(1, lat, lon),
+                        )
             zone.delete()
 
     def test_larger_radius_among_neighbours_is_in_metres_too(self):
