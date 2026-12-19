@@ -20,6 +20,8 @@ type Position = { coords: { accuracy: number | null }; timestamp: number };
 
 let newestPosition = 0;
 let seenAt: number | null = null;
+/** How much the phone clock is ahead of the GPS time (behind: negative). */
+let clockAheadMs = 0;
 let asking = false;
 
 /** Recording (re)starts: what was seen before it says nothing. */
@@ -33,13 +35,25 @@ export function notePosition(position: Position): void {
   if (position.timestamp <= newestPosition) return;
   const first = newestPosition === 0;
   newestPosition = position.timestamp;
+  clockAheadMs = Date.now() - position.timestamp;
   // The phone may open with a position it remembers from long ago.
   if (first && Date.now() - position.timestamp > SIGNAL_MAX_AGE_MS) return;
   seenAt = Date.now();
 }
 
+/**
+ * The present moment in GPS time, the time recorded points carry. Only with it can
+ * the age of a point be told on a phone whose clock is wrong. Without any position
+ * yet it is the phone clock.
+ */
+export function gpsNow(): number {
+  return Date.now() - clockAheadMs;
+}
+
 export function hasGpsSignal(): boolean {
-  const age = seenAt == null ? Infinity : Date.now() - seenAt;
+  let age = seenAt == null ? Infinity : Date.now() - seenAt;
+  // The phone clock was turned back: nobody knows how long ago that was.
+  if (age < 0) age = Infinity;
   if (age > ASK_AFTER_MS) void askPhone();
   return age <= SIGNAL_MAX_AGE_MS;
 }

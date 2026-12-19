@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  Animated,
   Image,
   Pressable,
   StyleSheet,
@@ -46,8 +47,8 @@ export interface AlpineButtonProps
   disabled?: boolean;
   /** Disabled because a request is in flight: keeps the label, dims to `--av-btn-disabled-busy-opacity`. */
   busy?: boolean;
-  /** Replaces the visible label (e.g. a hold indicator) without changing the accessible name. */
-  displayLabel?: string;
+  /** 0 to 1: how far a hold has got, drawn as a fill from the left under the label. */
+  progress?: Animated.Value;
   /** Decorative arrow icon (prototype `.primary:after`); default `right` for primary/secondary, none for RIDE tones. */
   arrow?: 'left' | 'right' | false;
   /** Decorative icon at the left edge (prototype Today: `.primary .av-icon`). */
@@ -105,7 +106,7 @@ export const AlpineButton: React.FC<AlpineButtonProps> = ({
   night = false,
   disabled = false,
   busy = false,
-  displayLabel,
+  progress,
   arrow,
   leadingIcon,
   onPress,
@@ -158,6 +159,19 @@ export const AlpineButton: React.FC<AlpineButtonProps> = ({
         style,
       ]}
     >
+      {progress ? (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.progress,
+            {
+              backgroundColor: ink,
+              borderRadius: isRide ? ALPINE_RADIUS.btnCompact : ALPINE_RADIUS.btnA,
+              width: progress.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }),
+            },
+          ]}
+        />
+      ) : null}
       <Text
         allowFontScaling
         style={[
@@ -165,7 +179,7 @@ export const AlpineButton: React.FC<AlpineButtonProps> = ({
           { fontSize, lineHeight: fontSize * ALPINE_BUTTON.lineHeight, color: inert && !busy ? ALPINE_DAY.disabledInk : ink },
         ]}
       >
-        {displayLabel ?? label}
+        {label}
       </Text>
       {leadingIcon ? (
         <Image
@@ -201,6 +215,7 @@ const styles = StyleSheet.create({
     backgroundColor: ALPINE_DAY.disabledFace,
     borderColor: ALPINE_DAY.disabledEdge,
   },
+  progress: { position: 'absolute', left: 0, top: 0, bottom: 0, opacity: 0.28 },
   /** `right: calc(7% - 7.5px)` = 7% inset shifted 7.5 px outwards. */
   arrow: { position: 'absolute', top: '50%', width: 24, height: 24, marginTop: -12 },
   leading: { left: '8%' },

@@ -61,8 +61,8 @@ test('the check itself sees an old screen, also through another file', () => {
   expect(oldReachedFrom(file, "export * from '../../bootstrap/NavigationShell';").length).toBeGreaterThan(1);
 });
 
-/** Ride and summary belong to another change; the gallery is not in production builds. */
-const LEFT = ['ActiveRideHUDScreen', 'RideSummaryScreen', 'VisionGalleryScreen'];
+/** The gallery is not in production builds. */
+const LEFT = ['VisionGalleryScreen'];
 
 /** Old screens the navigation shows without asking for the look first. */
 function shownInNewLook(code: string): string[] {

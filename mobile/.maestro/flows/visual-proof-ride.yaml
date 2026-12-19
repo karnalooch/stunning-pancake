@@ -26,21 +26,22 @@ appId: com.sport.athlete
 - tapOn:
     id: "start-ride-primary"
 - extendedWaitUntil:
-    visible: ".*(PAUZA|PAUSE|SZUKAM GPS|SEARCHING GPS).*"
+    visible: ".*(PAUZA|PAUSE|SZUKAM GPS|SEARCHING GPS|Zapis trwa|Recording).*"
     timeout: 20000
 - takeScreenshot: 03_active_ride
 
 - tapOn:
     id: "ride-pause-button"
 - extendedWaitUntil:
-    visible: ".*(WZNÓW|RESUME|ZATRZYMAJ JAZDĘ|STOP RIDE).*"
+    visible: ".*(WZNÓW|RESUME|ZATRZYMAJ JAZDĘ|STOP RIDE|Wznów|Resume).*"
     timeout: 12000
 - takeScreenshot: 04_paused
 
-- tapOn:
+# Ending a ride takes a hold of about a second; a tap only shows a hint.
+- longPressOn:
     id: "ride-paused-stop"
 - extendedWaitUntil:
-    visible: ".*(Jazda ukończona|Ride complete|UDOSTĘPNIJ|SHARE).*"
+    visible: ".*(Jazda ukończona|Ride complete|UDOSTĘPNIJ|SHARE|Podsumowanie jazdy|Ride summary).*"
     timeout: 25000
 - takeScreenshot: 05_summary
 

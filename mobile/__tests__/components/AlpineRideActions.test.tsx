@@ -4,6 +4,7 @@ import React from 'react';
 import { AccessibilityInfo } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import { AlpineRideActions } from '../../src/components/ride/alpine/AlpineRideActions';
+import { AlpineButton } from '../../src/presentation/alpine/AlpineButton';
 
 jest.useFakeTimers();
 
@@ -18,6 +19,7 @@ jest.mock('../../src/i18n/useI18n', () => ({
           alpinePause: 'Pause',
           alpineHoldHint: 'Hold End longer',
           alpineEndAction: 'End ride',
+          alpineEndHint: 'Hold to end the ride',
           alpineEndReaderHint: 'Double-tap to end',
         },
       },
@@ -64,13 +66,16 @@ describe('AlpineRideActions TalkBack and short taps', () => {
     const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
     const { tree, onStop, byId } = mount();
     const stop = byId('ride-stop-button');
+    // How to end is written before the first touch and stays in the same place.
+    const before = tree.root.findAll((n) => n.props?.testID === 'ride-stop-hint' && typeof n.props.children === 'string');
+    expect(before[0]!.props.children).toBe('Hold to end the ride');
     act(() => {
       stop.props.onPressIn();
       jest.advanceTimersByTime(200);
       stop.props.onPressOut();
     });
     const hint = tree.root.findAll((n) => n.props?.testID === 'ride-stop-hold-hint' && typeof n.props.children === 'string');
-    expect(hint[0]!.props.children).toBe('Hold End longer');
+    expect(hint[0]!.props.children).toBe('Hold to end the ride');
     expect(announce).toHaveBeenCalledWith('Hold End longer');
     act(() => {
       jest.advanceTimersByTime(6000);
@@ -114,7 +119,13 @@ describe('AlpineRideActions TalkBack and short taps', () => {
     const { stringsEn } = require('../../src/i18n/strings.en');
     expect(stringsPl.ride.actions.alpineHoldHint).toBe('Przytrzymaj „Zakończ” przez około sekundę, aby zakończyć jazdę.');
     expect(stringsEn.ride.actions.alpineHoldHint).toBe('Press and hold “End” for about a second to finish the ride.');
+    for (const { actions } of [stringsPl.ride, stringsEn.ride]) {
+      // The accessible name starts with the visible word (voice control), the hint says something else.
+      expect(actions.alpineEndAction.startsWith(actions.alpineEnd)).toBe(true);
+      expect(actions.alpineEndHint).not.toBe(actions.alpineEndAction);
+    }
     expect(stringsPl.ride.actions.alpineEndAction).toBe('Zakończ jazdę');
+    expect(stringsPl.ride.actions.alpineEndHint).toBe('Przytrzymaj, aby zakończyć jazdę');
   });
 });
 
@@ -185,13 +196,25 @@ describe('AlpineRideActions (hold-to-stop carried over from RideActionBar)', () 
     expect(onStop).not.toHaveBeenCalled();
   });
 
-  test('stop is announced with the hold instruction; label shows an indicator while armed', () => {
+  test('the name starts with the visible word and the hold shows its progress', () => {
     const { tree, byId } = mount();
     const stop = byId('ride-stop-button');
-    expect(stop.props.accessibilityLabel).toBe('Hold to stop');
+    expect(stop.props.accessibilityLabel).toBe('End ride');
+    expect(stop.props.accessibilityHint).toBe('Hold to end the ride');
+    const progress = () => tree.root.findAllByType(AlpineButton)[1]!.props.progress;
+    expect(progress()).toBeUndefined();
     act(() => stop.props.onPressIn());
+    const shown = progress();
+    act(() => {
+      jest.advanceTimersByTime(450);
+    });
+    expect(shown.__getValue()).toBeGreaterThan(0.3);
+    expect(shown.__getValue()).toBeLessThan(0.7);
     const texts = tree.root.findAllByType('Text' as never).map((n) => n.props.children);
-    expect(texts).toContain('…');
+    expect(texts).toContain('End');
+    act(() => stop.props.onPressOut());
+    expect(progress()).toBeUndefined();
+    expect(shown.__getValue()).toBe(0);
   });
 
   test('pause and resume keep their testIDs and callbacks', () => {
