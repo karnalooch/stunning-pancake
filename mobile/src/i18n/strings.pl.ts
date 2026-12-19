@@ -140,10 +140,9 @@ export const stringsPl = {
     waitingOne: 'Czeka 1 punkt',
     waitingFew: 'Czekają {n} punkty',
     waitingMany: 'Czeka {n} punktów',
-    waitingEnd: 'Jazda czeka na wysłanie',
+    waitingEnd: 'Jazda czeka',
     batteryLow: 'Słaba bateria',
     clock: 'Godzina',
-    noSensors: 'Brak czujników',
     noSensorsSpoken: 'Bluetooth: brak czujników',
   },
   rideSummaryAlpine: {

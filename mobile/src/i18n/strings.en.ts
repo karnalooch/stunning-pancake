@@ -140,10 +140,9 @@ export const stringsEn = {
     waitingOne: '1 point waiting',
     waitingFew: '{n} points waiting',
     waitingMany: '{n} points waiting',
-    waitingEnd: 'Ride waiting to be sent',
+    waitingEnd: 'Ride waiting',
     batteryLow: 'Low battery',
     clock: 'Time',
-    noSensors: 'No sensors',
     noSensorsSpoken: 'Bluetooth: no sensors',
   },
   rideSummaryAlpine: {

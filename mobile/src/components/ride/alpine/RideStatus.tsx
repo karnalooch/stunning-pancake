@@ -4,15 +4,24 @@ import { useBatteryPct } from '../../../hooks/useBatteryPct';
 import { useGpsQuality } from '../../../hooks/useGpsQuality';
 import { useWhileShown } from '../../../hooks/useWhileShown';
 import { useI18n } from '../../../i18n/useI18n';
-import { AlpineChip } from '../../../presentation/alpine/AlpineChip';
 import { AlpineText } from '../../../presentation/alpine/AlpineText';
-import { ALPINE_STATUS_ICONS, getAlpineIcon } from '../../../presentation/alpine/icons';
+import { RIDE_STATUS_ICONS } from '../../../presentation/alpine/icons';
 import { ALPINE_DAY, ALPINE_DAY_COMPONENT, ALPINE_FONT_FAMILY, ALPINE_NIGHT_RIDE, ALPINE_RADIUS } from '../../../theme/alpineIvory';
 import { RIDE_FIELD_FACE } from './RideField';
-import { rideStatusItems, type RideStatusId } from './rideStatusItems';
+import {
+  leadingProblem,
+  rideStatusItems,
+  type RideProblem,
+  type RideStatusEntry,
+  type RideStatusId,
+} from './rideStatusItems';
 
-/** With the text enlarged this much the whole bar would push the numbers off the screen. */
-const SPLIT_FROM_SCALE = 1.3;
+/** Further enlarging would take the room of the numbers; the icons grow together with the text. */
+const MAX_SCALE = 1.4;
+/** The longest words have to fit a 320 px phone in one line. */
+const WORDS_MAX_SCALE = 1.3;
+const ICON = 22;
+const LINE = 26;
 
 /** After a start or a resume the phone needs a moment to find GPS; that is no fault yet. */
 const SEARCH_MS = 30_000;
@@ -46,12 +55,11 @@ function useClock(shown: boolean): string {
 }
 
 /**
- * The bar in place of a title (#502): recording, GPS, sending, battery, hour, sensors.
- * Quiet while everything works. A screen reader hears only a change for the worse and
- * back, not every new percent or minute.
- *
- * It stands above the numbers (`children`). With a large text only the recording and what
- * needs attention stays there; the quiet rest goes under the numbers.
+ * The bar in place of a title (#502): one low row of icons, battery and hour. Words come
+ * only with a problem, one at a time, in the place of the quiet icons. The height never
+ * changes, so nothing below moves. What does not fit next to the words wraps to a line
+ * that is cut off; a screen reader gets everything, and hears only a change for the worse
+ * and back, not every new percent or minute.
  */
 export function RideStatus({
   isPaused,
@@ -61,7 +69,6 @@ export function RideStatus({
   unsentPoints,
   shown,
   night,
-  children,
 }: {
   isPaused: boolean;
   isStopping: boolean;
@@ -70,7 +77,6 @@ export function RideStatus({
   unsentPoints: number;
   shown: boolean;
   night: boolean;
-  children?: React.ReactNode;
 }) {
   const { t } = useI18n();
   const { fontScale = 1 } = useWindowDimensions();
@@ -82,85 +88,116 @@ export function RideStatus({
   const gps = gpsSignal ? (quality ?? 'on') : missing ? 'none' : 'searching';
   const items = rideStatusItems({ isPaused, isStopping, gps, unsent, unsentPoints, batteryPct, clock }, t);
 
-  const before = useRef<Map<RideStatusId, boolean> | null>(null);
+  const before = useRef<Map<RideStatusId, RideProblem | null> | null>(null);
   useEffect(() => {
     const known = before.current;
     before.current = new Map(known ?? []);
-    for (const { id, label, problem, silent } of items) {
-      before.current.set(id, problem !== undefined);
+    for (const { id, spoken, problem, silent } of items) {
+      const now = problem?.kind ?? null;
+      before.current.set(id, now);
       const was = known?.get(id);
-      if (was === undefined || was === (problem !== undefined)) continue;
+      if (was === undefined || was === now) continue;
+      if (was === 'gpsSearching' && !now) continue; // found, as expected
       if (silent === 'always' || (silent === 'problem' && problem)) continue;
-      AccessibilityInfo.announceForAccessibility(label);
+      AccessibilityInfo.announceForAccessibility(spoken);
     }
   });
 
+  const scale = Math.min(fontScale, MAX_SCALE);
   const ink = night ? ALPINE_NIGHT_RIDE.ink : ALPINE_DAY.ink;
   const alarm = night ? ALPINE_NIGHT_RIDE.chip : ALPINE_DAY_COMPONENT.chip;
-  const bar = (part: typeof items, testID: string) => (
-    <View
-      testID={testID}
-      accessible
-      accessibilityLabel={part.map(({ label, spoken }) => spoken ?? label).join('. ')}
-      style={[styles.bar, night ? RIDE_FIELD_FACE.night : RIDE_FIELD_FACE.day]}
-    >
-      {part.map(({ id, label, problem, icon, chip }) =>
-        chip ? (
-          <AlpineChip key={id} testID="ride-state-chip" label={label} paused={!measuring} night={night} />
-        ) : (
-          <View
-            key={id}
-            testID={`ride-status-${id}`}
-            style={[
-              styles.item,
-              problem ? [styles.problem, { backgroundColor: alarm.pausedFace, borderColor: alarm.pausedInk }] : null,
-            ]}
-          >
-            {problem ? (
-              <Image source={ALPINE_STATUS_ICONS[problem]} style={[styles.icon, { tintColor: alarm.pausedInk }]} />
-            ) : icon ? (
-              <Image source={getAlpineIcon(night ? 'night' : 'day', icon)} style={styles.icon} />
-            ) : null}
-            <AlpineText
-              variant="caption"
-              color={problem ? alarm.pausedInk : ink}
-              style={[styles.text, problem ? styles.problemText : null]}
-            >
-              {label}
-            </AlpineText>
-          </View>
-        ),
-      )}
+  const line = { height: LINE * scale };
+
+  const icon = ({ icon: name, problem, calm, dim }: RideStatusEntry) =>
+    name ? (
+      <Image
+        accessible={false}
+        source={RIDE_STATUS_ICONS[name]}
+        style={[
+          { width: ICON * scale, height: ICON * scale, tintColor: problem && !calm ? alarm.pausedInk : ink },
+          dim ? styles.dim : null,
+        ]}
+      />
+    ) : null;
+  const small = (item: RideStatusEntry) => (
+    <View key={item.id} testID={`ride-status-${item.id}`} style={[styles.item, line]}>
+      {icon(item)}
+      {item.text ? (
+        <AlpineText
+          variant="caption"
+          maxFontSizeMultiplier={MAX_SCALE}
+          color={item.problem ? alarm.pausedInk : ink}
+          style={styles.value}
+        >
+          {item.text}
+        </AlpineText>
+      ) : null}
     </View>
   );
-  const split = fontScale >= SPLIT_FROM_SCALE;
-  const first = split ? items.filter(({ chip, problem }) => chip || problem) : items;
-  const rest = items.filter((item) => !first.includes(item));
+
+  const alarmed = { backgroundColor: alarm.pausedFace, borderColor: alarm.pausedInk };
+  const lead = leadingProblem(items);
+  const rest = items.filter((item) => item !== lead);
+  // Recording stays first whatever happens; battery and hour keep their right edge.
+  const left = rest.filter(({ id, text }) => id === 'recording' || (!lead && !text));
+  const right = rest.filter((item) => !left.includes(item) && (item.text || item.problem));
   return (
-    <>
-      {bar(first, 'ride-status')}
-      {children}
-      {rest.length > 0 ? <View style={styles.rest}>{bar(rest, 'ride-status-more')}</View> : null}
-    </>
+    <View
+      testID="ride-status"
+      accessible
+      accessibilityLabel={items.map(({ spoken }) => spoken).join('. ')}
+      style={[styles.bar, night ? RIDE_FIELD_FACE.night : RIDE_FIELD_FACE.day]}
+    >
+      {left.map(small)}
+      {lead ? (
+        <View
+          testID="ride-status-problem"
+          style={[styles.item, styles.problem, line, lead.calm ? styles.calm : alarmed]}
+        >
+          {icon(lead)}
+          <AlpineText
+            variant="caption"
+            numberOfLines={1}
+            maxFontSizeMultiplier={WORDS_MAX_SCALE}
+            color={lead.calm ? ink : alarm.pausedInk}
+            style={styles.words}
+          >
+            {lead.problem!.words}
+          </AlpineText>
+        </View>
+      ) : null}
+      <View testID="ride-status-right" style={[styles.right, line]}>
+        {/* Holds the first line, so an item that does not fit goes away whole, not in half. */}
+        <View style={[styles.holder, line]} />
+        {right.map(small)}
+      </View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   bar: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
     alignItems: 'center',
-    columnGap: 12,
-    rowGap: 6,
-    paddingVertical: 8,
-    paddingHorizontal: 10,
+    gap: 8,
+    paddingVertical: 5,
+    paddingHorizontal: 8,
     borderWidth: 2,
     borderRadius: ALPINE_RADIUS.card,
   },
-  rest: { marginTop: 12 },
-  item: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 28, maxWidth: '100%' },
-  problem: { borderWidth: 2, borderRadius: 8, paddingHorizontal: 6 },
-  text: { flexShrink: 1, fontVariant: ['tabular-nums'] },
-  problemText: { fontFamily: ALPINE_FONT_FAMILY.bold },
-  icon: { width: 20, height: 20 },
+  right: {
+    flex: 1,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'flex-end',
+    columnGap: 10,
+    overflow: 'hidden',
+  },
+  holder: { width: 0, marginRight: -10 },
+  item: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  problem: { flexShrink: 1, borderWidth: 1.5, borderRadius: 8, paddingHorizontal: 4 },
+  calm: { borderColor: 'transparent' },
+  words: { flexShrink: 1, fontFamily: ALPINE_FONT_FAMILY.bold },
+  value: { fontVariant: ['tabular-nums'] },
+  dim: { opacity: 0.5 },
 });

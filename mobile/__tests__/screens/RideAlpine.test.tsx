@@ -1,6 +1,6 @@
 /** New ride screen with its pause (#424 PR-10): true facts only, the same cues and testIDs as the old one. */
 import React from 'react';
-import { AccessibilityInfo, AppState, StyleSheet } from 'react-native';
+import { AccessibilityInfo, AppState, StyleSheet, Text } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 
 let mockWindow = { width: 390, height: 844, scale: 3, fontScale: 1 };
@@ -50,6 +50,7 @@ const mount = (props: Partial<Props> = {}) => {
 };
 const update = (props: Partial<Props>) => act(() => tree.update(<RideAlpine {...RIDING} {...props} />));
 const find = (testID: string) => tree.root.findAllByProps({ testID })[0];
+const problem = () => find('ride-status-problem')!.findAllByType(Text)[0]!.props.children as string;
 const label = (testID: string) => find(testID)!.props.accessibilityLabel as string;
 
 type Json = { props: Record<string, unknown>; children: (Json | string)[] | null };
@@ -65,15 +66,17 @@ beforeEach(() => {
 });
 afterEach(() => act(() => tree.unmount()));
 
-test('riding: measured numbers, the chip and both actions', () => {
+test('riding: measured numbers, a bar without words and both actions', () => {
   mount();
   expect(label('ride-speed')).toBe('Prędkość: 31,4 km/h');
   expect(label('ride-metric-distance')).toBe('Dystans: 19,6 km');
   expect(clock()).toBe('00:42:18');
   expect(label('ride-metric-time')).toBe('Czas jazdy: 42 min');
   expect(label('ride-metric-average')).toBe('Śr. prędkość: 27,8 km/h');
-  expect(find('ride-state-chip')!.props.label).toBe('Zapis trwa');
-  expect(label('ride-status')).toContain('GPS dobry. Wysyłka działa. Bateria 82%');
+  expect(find('ride-status-problem')).toBeUndefined(); // icons only
+  expect(label('ride-status')).toBe(
+    `Zapis trwa. GPS dobry. Wysyłka działa. Bluetooth: brak czujników. Bateria 82%. Godzina ${new Date().toTimeString().slice(0, 5)}`,
+  );
   expect(screenText()).not.toMatch(/(^|\|)Jazda(\||$)/); // no title, the bar is in its place
   expect(find('ride-pause-button')).toBeDefined();
   expect(find('ride-stop-button')).toBeDefined();
@@ -96,7 +99,7 @@ test.each([
   mount(props);
   expect(screenText()).not.toContain(ending);
   update({ ...props, isStopping: true });
-  expect(find('ride-state-chip')!.props.label).toBe(ending);
+  expect(problem()).toBe(ending);
   expect(find('ride-ending')!.props.children).toBe(ending); // next to the buttons too
   expect(screenText()).not.toContain('31,4'); // no longer measured
   expect(announce.mock.calls).toEqual([[ending]]);
@@ -167,7 +170,7 @@ test('pause: measurement on hold, resume and end at hand, one spoken cue', () =>
   // Nothing is measured during a pause, so there is nothing to search for either.
   update({ onResume, isPaused: true, gpsSignal: false });
   expect(find('ride-paused-screen')).toBeDefined();
-  expect(find('ride-state-chip')!.props.label).toBe('Pauza');
+  expect(problem()).toBe('Pauza');
   expect(label('ride-speed')).toBe('Prędkość: Brak pomiaru. Pauza. Pomiar wstrzymany.');
   expect(label('ride-status')).not.toContain('GPS');
   expect(jest.mocked(VoiceCueService.speak).mock.calls).toEqual([['Jazda wstrzymana']]);
@@ -277,7 +280,7 @@ test('without a ride there is nothing to pause or end, only a way back', () => {
   const onBackToToday = jest.fn();
   mount({ isRecording: false, onBackToToday });
   expect(screenText()).toContain('Żadna jazda teraz nie trwa.');
-  expect([find('ride-state-chip'), find('ride-stop-button'), find('ride-speed')]).toEqual([undefined, undefined, undefined]);
+  expect([find('ride-status'), find('ride-stop-button'), find('ride-speed')]).toEqual([undefined, undefined, undefined]);
   act(() => find('ride-none-back')!.props.onPress());
   expect(onBackToToday).toHaveBeenCalledTimes(1);
 });
@@ -326,12 +329,25 @@ test('a low phone gives up room around the numbers, a tall one makes them larger
   mount();
 });
 
+test('a speed of 100 and more in a large text is drawn smaller, so its unit stays in the line', () => {
+  const size = (kmh: number, fontScale: number) => {
+    mockWindow = { width: 320, height: 712, scale: 2, fontScale };
+    mount({ liveSpeed: kmh / 3.6 });
+    const value = tree.root.findAllByType(RideField).find((n) => n.props.testID === 'ride-speed')!.props.size as number;
+    act(() => tree.unmount());
+    return value;
+  };
+  expect(size(100.5, 1)).toBe(size(27.4, 1));
+  expect(size(100.5, 2)).toBeLessThan(size(27.4, 2));
+  mount();
+});
+
 test('a pause in a large text is said once on the screen, and still in full by a screen reader', () => {
   mockWindow = { ...mockWindow, fontScale: 2 };
   mount({ isPaused: true });
   expect(screenText()).not.toContain('Pomiar wstrzymany');
   expect(label('ride-speed')).toContain('Pauza. Pomiar wstrzymany.');
-  expect(find('ride-state-chip')!.props.label).toBe('Pauza');
+  expect(problem()).toBe('Pauza');
 });
 
 describe('the ride time counts every second by itself (#499)', () => {
@@ -442,6 +458,6 @@ test('English', () => {
   mount();
   expect(label('ride-speed')).toBe('Speed: 31.4 km/h');
   expect(label('ride-status')).toBe(
-    `Recording. Good GPS. Sending works. Battery 82%. Time ${new Date().toTimeString().slice(0, 5)}. Bluetooth: no sensors`,
+    `Recording. Good GPS. Sending works. Bluetooth: no sensors. Battery 82%. Time ${new Date().toTimeString().slice(0, 5)}`,
   );
 });

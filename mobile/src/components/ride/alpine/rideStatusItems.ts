@@ -1,11 +1,12 @@
 import type { GpsQuality } from '../../../hooks/useGpsQuality';
 import type { useI18n } from '../../../i18n/useI18n';
-import type { ALPINE_STATUS_ICONS, AlpineIconName } from '../../../presentation/alpine/icons';
+import type { RideStatusIconName } from '../../../presentation/alpine/icons';
 
 type Strings = ReturnType<typeof useI18n.getState>['t'];
 
 /** Android calls the battery low from this level. */
 const LOW_BATTERY_PCT = 15;
+const HALF_BATTERY_PCT = 50;
 
 /** What the status bar can tell. */
 export interface RideFacts {
@@ -19,14 +20,33 @@ export interface RideFacts {
   clock: string;
 }
 
+/**
+ * Only one of these is written in words at a time, the first that is true: nothing is
+ * recorded, then what spoils the rest of the ride, then what can wait (points are safe).
+ */
+export const RIDE_PROBLEM_ORDER = [
+  'ending',
+  'paused',
+  'gpsNone',
+  'batteryLow',
+  'gpsWeak',
+  'waiting',
+  'gpsSearching',
+] as const;
+export type RideProblem = (typeof RIDE_PROBLEM_ORDER)[number];
+
 export interface RideStatusItem {
-  label: string;
-  /** For a screen reader, when the label alone would not be clear. */
-  spoken?: string;
-  /** Needs attention: stands out by shape, icon and wording, not by colour alone. */
-  problem?: keyof typeof ALPINE_STATUS_ICONS;
-  icon?: AlpineIconName;
-  chip?: boolean;
+  /** The full name for a screen reader: an icon alone says nothing to it. */
+  spoken: string;
+  icon?: RideStatusIconName;
+  /** A value next to the icon, also when all is well. */
+  text?: string;
+  /** Needs attention: another shape of the icon, and these words when it comes first. */
+  problem?: { kind: RideProblem; words: string };
+  /** Words without an alarm: it takes a moment after every start. */
+  calm?: boolean;
+  /** Stands back: there is nothing connected. */
+  dim?: boolean;
   /** A change of the problem is read aloud, unless the screen says it another way. */
   silent?: 'always' | 'problem';
 }
@@ -41,38 +61,53 @@ function waiting(points: number, t: Strings): string {
 }
 
 const ITEMS = {
-  recording: ({ isPaused, isStopping }, t) => ({
-    label: isStopping ? t.ride.actions.alpineEnding : isPaused ? t.rideAlpine.paused : t.rideAlpine.recording,
-    chip: true,
-    silent: 'always',
-  }),
+  recording: ({ isPaused, isStopping }, t) => {
+    const silent = 'always';
+    if (isStopping) {
+      const words = t.ride.actions.alpineEnding;
+      return { spoken: words, icon: 'ride-ending', problem: { kind: 'ending', words }, silent };
+    }
+    if (isPaused) {
+      const words = t.rideAlpine.paused;
+      return { spoken: words, icon: 'ride-paused', problem: { kind: 'paused', words }, silent };
+    }
+    return { spoken: t.rideAlpine.recording, icon: 'ride-recording', silent };
+  },
   gps: ({ gps, isPaused, isStopping }, t) => {
     const copy = t.rideStatusAlpine;
     if (isPaused || isStopping) return null; // nothing is measured
-    if (gps === 'none') return { label: copy.gpsNone, problem: 'alert' };
-    if (gps === 'weak') return { label: copy.gpsWeak, problem: 'alert' };
-    return { label: gps === 'good' ? copy.gpsGood : gps === 'on' ? t.rideAlpine.gpsOk : t.rideAlpine.gpsSearching };
+    if (gps === 'none') {
+      return { spoken: copy.gpsNone, icon: 'gps-none', problem: { kind: 'gpsNone', words: copy.gpsNone } };
+    }
+    if (gps === 'weak') {
+      return { spoken: copy.gpsWeak, icon: 'gps-weak', problem: { kind: 'gpsWeak', words: copy.gpsWeak } };
+    }
+    if (gps === 'searching') {
+      const words = t.rideAlpine.gpsSearching;
+      return { spoken: words, icon: 'gps-searching', problem: { kind: 'gpsSearching', words }, calm: true, silent: 'problem' };
+    }
+    return { spoken: gps === 'good' ? copy.gpsGood : t.rideAlpine.gpsOk, icon: 'gps-good' };
   },
-  sending: ({ unsent, unsentPoints, isStopping }, t) =>
-    isStopping
-      ? { label: t.appAlpine.sending }
-      : unsent
-        ? { label: waiting(unsentPoints, t), problem: 'offline', silent: 'problem' }
-        : { label: t.rideStatusAlpine.sendingOk },
-  battery: ({ batteryPct }, t) => {
-    if (batteryPct == null) return { label: `${t.rideAlpine.battery} —` };
-    const level = `${Math.round(batteryPct)}%`;
-    return Math.round(batteryPct) <= LOW_BATTERY_PCT
-      ? { label: `${t.rideStatusAlpine.batteryLow} ${level}`, problem: 'alert' }
-      : { label: `${t.rideAlpine.battery} ${level}` };
+  sending: ({ unsent, unsentPoints, isStopping }, t) => {
+    if (isStopping) return { spoken: t.appAlpine.sending, icon: 'send-busy' };
+    if (!unsent) return { spoken: t.rideStatusAlpine.sendingOk, icon: 'send-ok' };
+    const words = waiting(unsentPoints, t);
+    return { spoken: words, icon: 'send-waiting', problem: { kind: 'waiting', words }, silent: 'problem' };
   },
-  clock: ({ clock }, t) => ({ label: clock, spoken: `${t.rideStatusAlpine.clock} ${clock}` }),
   // The app has no support for sensors yet, so nothing can be connected.
-  bluetooth: (_facts, t) => ({
-    label: t.rideStatusAlpine.noSensors,
-    spoken: t.rideStatusAlpine.noSensorsSpoken,
-    icon: 'ui-bluetooth',
-  }),
+  bluetooth: (_facts, t) => ({ spoken: t.rideStatusAlpine.noSensorsSpoken, icon: 'bluetooth-none', dim: true }),
+  battery: ({ batteryPct }, t) => {
+    const { battery } = t.rideAlpine;
+    if (batteryPct == null) return { spoken: `${battery} —`, icon: 'battery-unknown', text: '—' };
+    const pct = Math.round(batteryPct);
+    const text = `${pct}%`;
+    if (pct <= LOW_BATTERY_PCT) {
+      const words = `${t.rideStatusAlpine.batteryLow} ${text}`;
+      return { spoken: words, icon: 'battery-low', text, problem: { kind: 'batteryLow', words } };
+    }
+    return { spoken: `${battery} ${text}`, icon: pct <= HALF_BATTERY_PCT ? 'battery-half' : 'battery-full', text };
+  },
+  clock: ({ clock }, t) => ({ spoken: `${t.rideStatusAlpine.clock} ${clock}`, text: clock }),
 } satisfies Record<string, Build>;
 
 export type RideStatusId = keyof typeof ITEMS;
@@ -82,18 +117,29 @@ export const RIDE_STATUS_ORDER: readonly RideStatusId[] = [
   'recording',
   'gps',
   'sending',
+  'bluetooth',
   'battery',
   'clock',
-  'bluetooth',
 ];
+
+export type RideStatusEntry = RideStatusItem & { id: RideStatusId };
 
 export function rideStatusItems(
   facts: RideFacts,
   t: Strings,
   order: readonly RideStatusId[] = RIDE_STATUS_ORDER,
-): (RideStatusItem & { id: RideStatusId })[] {
+): RideStatusEntry[] {
   return order.flatMap((id) => {
     const item = (ITEMS[id] as Build)(facts, t);
     return item ? [{ id, ...item }] : [];
   });
+}
+
+/** The problem that gets the words. */
+export function leadingProblem(items: readonly RideStatusEntry[]): RideStatusEntry | undefined {
+  for (const kind of RIDE_PROBLEM_ORDER) {
+    const found = items.find(({ problem }) => problem?.kind === kind);
+    if (found) return found;
+  }
+  return undefined;
 }

@@ -26,7 +26,6 @@ export const ALPINE_ICON_NAMES = [
   'ui-check',
   'ui-arrow-left',
   'ui-arrow-right',
-  'ui-bluetooth',
 ] as const;
 
 export type AlpineIconName = (typeof ALPINE_ICON_NAMES)[number];
@@ -46,7 +45,6 @@ export const ALPINE_ICONS: Record<AlpineIconTheme, Record<AlpineIconName, ImageS
     'ui-check': require('../../../assets/ui/alpine/day/ui-check.png'),
     'ui-arrow-left': require('../../../assets/ui/alpine/day/ui-arrow-left.png'),
     'ui-arrow-right': require('../../../assets/ui/alpine/day/ui-arrow-right.png'),
-    'ui-bluetooth': require('../../../assets/ui/alpine/day/ui-bluetooth.png'),
   },
   night: {
     'nav-today': require('../../../assets/ui/alpine/night/nav-today.png'),
@@ -61,7 +59,6 @@ export const ALPINE_ICONS: Record<AlpineIconTheme, Record<AlpineIconName, ImageS
     'ui-check': require('../../../assets/ui/alpine/night/ui-check.png'),
     'ui-arrow-left': require('../../../assets/ui/alpine/night/ui-arrow-left.png'),
     'ui-arrow-right': require('../../../assets/ui/alpine/night/ui-arrow-right.png'),
-    'ui-bluetooth': require('../../../assets/ui/alpine/night/ui-bluetooth.png'),
   },
 };
 
@@ -80,6 +77,26 @@ export const ALPINE_STATUS_ICONS = {
   alert: require('../../../assets/ui/alpine/status/ui-alert.png') as ImageSourcePropType,
   offline: require('../../../assets/ui/alpine/status/ui-offline.png') as ImageSourcePropType,
 } as const;
+
+/** Status bar of the ride screen (#502). Style B, one file for day and night: always tinted. */
+export const RIDE_STATUS_ICONS = {
+  'ride-recording': require('../../../assets/ui/alpine/status/ride-recording.png') as ImageSourcePropType,
+  'ride-paused': require('../../../assets/ui/alpine/status/ride-paused.png') as ImageSourcePropType,
+  'ride-ending': require('../../../assets/ui/alpine/status/ride-ending.png') as ImageSourcePropType,
+  'gps-good': require('../../../assets/ui/alpine/status/gps-good.png') as ImageSourcePropType,
+  'gps-searching': require('../../../assets/ui/alpine/status/gps-searching.png') as ImageSourcePropType,
+  'gps-weak': require('../../../assets/ui/alpine/status/gps-weak.png') as ImageSourcePropType,
+  'gps-none': require('../../../assets/ui/alpine/status/gps-none.png') as ImageSourcePropType,
+  'send-ok': require('../../../assets/ui/alpine/status/send-ok.png') as ImageSourcePropType,
+  'send-waiting': require('../../../assets/ui/alpine/status/send-waiting.png') as ImageSourcePropType,
+  'send-busy': require('../../../assets/ui/alpine/status/send-busy.png') as ImageSourcePropType,
+  'bluetooth-none': require('../../../assets/ui/alpine/status/bluetooth-none.png') as ImageSourcePropType,
+  'battery-full': require('../../../assets/ui/alpine/status/battery-full.png') as ImageSourcePropType,
+  'battery-half': require('../../../assets/ui/alpine/status/battery-half.png') as ImageSourcePropType,
+  'battery-low': require('../../../assets/ui/alpine/status/battery-low.png') as ImageSourcePropType,
+  'battery-unknown': require('../../../assets/ui/alpine/status/battery-unknown.png') as ImageSourcePropType,
+} as const;
+export type RideStatusIconName = keyof typeof RIDE_STATUS_ICONS;
 
 /** Plan #424 section 3.2 mapping (decision P1 = A): the five existing tabs. */
 export const ALPINE_TAB_ICON_NAMES = {

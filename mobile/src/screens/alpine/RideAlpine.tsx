@@ -158,6 +158,7 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
   const searching = measuring && !gpsSignal;
   const speed =
     !measuring || searching || liveCoord == null ? NO_VALUE : formatDecimal(Math.max(0, liveSpeed) * 3.6, locale);
+  // Written in the bar above; a second time here it would move the fields.
   const speedNote = isStopping ? null : isPaused ? text.pausedNote : searching ? text.waitingForGps : null;
 
   return (
@@ -183,56 +184,55 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
             unsentPoints={unsentPoints}
             shown={visible}
             night={night}
-          >
-            <RideField
-              testID="ride-speed"
-              main
+          />
+
+          <RideField
+            testID="ride-speed"
+            main
+            compact={compact}
+            label={text.speed}
+            value={speed}
+            unit="km/h"
+            accessibilityLabel={[`${text.speed}: ${speed === NO_VALUE ? text.noReading : `${speed} km/h`}`, speedNote]
+              .filter(Boolean)
+              .join('. ')}
+            // A fifth character next to an enlarged unit would push the unit to another line.
+            size={fontScale > 1 && speed.length > 4 ? speedSize * 0.84 : speedSize}
+            night={night}
+            style={[
+              styles.speed,
+              compact ? styles.speedCompact : { minHeight: Math.min(Math.max(140, column * 0.48), 208) },
+            ]}
+          />
+
+          <View testID="active-ride-metrics" style={styles.metrics}>
+            <RideMetricGrid
+              fields
               compact={compact}
-              label={text.speed}
-              value={speed}
-              unit="km/h"
-              // The bar above says "Pauza"; repeated in a large text it would hide the distance.
-              note={isPaused && compact && fontScale > 1 ? null : speedNote}
-              accessibilityLabel={[`${text.speed}: ${speed === NO_VALUE ? text.noReading : `${speed} km/h`}`, speedNote]
-                .filter(Boolean)
-                .join('. ')}
-              size={speedSize}
+              numbers={numbers}
               night={night}
-              style={[
-                styles.speed,
-                compact ? styles.speedCompact : { minHeight: Math.min(Math.max(140, column * 0.48), 208) },
+              metrics={[
+                {
+                  label: text.distance,
+                  value: measured ? formatDecimal(liveDistanceKm, locale) : NO_VALUE,
+                  unit: 'km',
+                  testID: 'ride-metric-distance',
+                },
+                {
+                  label: text.time,
+                  value: '',
+                  clock: { elapsedS: liveElapsedS, running: measuring, visible },
+                  testID: 'ride-metric-time',
+                },
+                {
+                  label: text.avgSpeed,
+                  value: average == null ? NO_VALUE : formatDecimal(average, locale),
+                  unit: 'km/h',
+                  testID: 'ride-metric-average',
+                },
               ]}
             />
-
-            <View testID="active-ride-metrics" style={styles.metrics}>
-              <RideMetricGrid
-                fields
-                compact={compact}
-                numbers={numbers}
-                night={night}
-                metrics={[
-                  {
-                    label: text.distance,
-                    value: measured ? formatDecimal(liveDistanceKm, locale) : NO_VALUE,
-                    unit: 'km',
-                    testID: 'ride-metric-distance',
-                  },
-                  {
-                    label: text.time,
-                    value: '',
-                    clock: { elapsedS: liveElapsedS, running: measuring, visible },
-                    testID: 'ride-metric-time',
-                  },
-                  {
-                    label: text.avgSpeed,
-                    value: average == null ? NO_VALUE : formatDecimal(average, locale),
-                    unit: 'km/h',
-                    testID: 'ride-metric-average',
-                  },
-                ]}
-              />
-            </View>
-          </RideStatus>
+          </View>
 
           {/* The status bar says it first; the numbers stay where they are. */}
           {unsentOnScreen ? (

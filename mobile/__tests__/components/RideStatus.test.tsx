@@ -1,6 +1,6 @@
 /** Status bar of the ride screen (#502): quiet while all works, one change for the worse is said once. */
 import React from 'react';
-import { AccessibilityInfo, AppState, StyleSheet } from 'react-native';
+import { AccessibilityInfo, AppState, Image, StyleSheet, Text } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 
 let mockFontScale = 1;
@@ -23,9 +23,16 @@ jest.mock('expo-battery', () => ({
 }));
 
 import { RideStatus } from '../../src/components/ride/alpine/RideStatus';
-import { RIDE_STATUS_ORDER, rideStatusItems, type RideFacts } from '../../src/components/ride/alpine/rideStatusItems';
+import {
+  RIDE_PROBLEM_ORDER,
+  RIDE_STATUS_ORDER,
+  leadingProblem,
+  rideStatusItems,
+  type RideFacts,
+} from '../../src/components/ride/alpine/rideStatusItems';
 import { gpsQuality } from '../../src/hooks/useGpsQuality';
 import { useI18n } from '../../src/i18n/useI18n';
+import { RIDE_STATUS_ICONS } from '../../src/presentation/alpine/icons';
 
 type Props = React.ComponentProps<typeof RideStatus>;
 const RIDING: Props = {
@@ -54,8 +61,13 @@ const update = async (props: Partial<Props>) => {
 };
 const spoken = () => tree.root.findAllByProps({ testID: 'ride-status' })[0]!.props.accessibilityLabel as string;
 const item = (id: string) => tree.root.findAll((n) => typeof n.type === 'string' && n.props.testID === `ride-status-${id}`)[0];
-const stands = (id: string) => StyleSheet.flatten(item(id)!.props.style).borderWidth === 2;
-const icons = (id: string) => item(id)!.findAllByType('Image' as never).length;
+/** The words on the screen; null when the bar shows icons only. */
+const problem = () => {
+  const box = item('problem');
+  return box ? (box.findAllByType(Text).map((n) => n.props.children).join('|') as string) : null;
+};
+const icon = (id: string) => item(id)?.findAllByType(Image)[0]?.props.source as unknown;
+const ICONS = RIDE_STATUS_ICONS;
 const said = () => announce.mock.calls.map(([text]) => text as string);
 
 beforeEach(() => {
@@ -82,33 +94,19 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
-test('all works: every item in the fixed order, nothing stands out, nothing is announced', async () => {
+test('all works: icons without words, full names for a screen reader, nothing is announced', async () => {
   await show();
-  expect(spoken()).toBe('Zapis trwa. GPS dobry. Wysyłka działa. Bateria 82%. Godzina 09:05. Bluetooth: brak czujników');
-  expect(['gps', 'sending', 'battery', 'clock', 'bluetooth'].map(stands)).toEqual([false, false, false, false, false]);
-  expect(icons('bluetooth')).toBe(1);
+  expect(spoken()).toBe('Zapis trwa. GPS dobry. Wysyłka działa. Bluetooth: brak czujników. Bateria 82%. Godzina 09:05');
+  expect(problem()).toBeNull();
+  expect(tree.root.findAllByType(Text).map((n) => n.props.children)).toEqual(['82%', '09:05']);
+  expect(['recording', 'gps', 'sending', 'bluetooth', 'battery'].map(icon)).toEqual([
+    ICONS['ride-recording'], ICONS['gps-good'], ICONS['send-ok'], ICONS['bluetooth-none'], ICONS['battery-full'],
+  ]);
+  // Crossed out and faint: it cannot pass for a working connection.
+  expect(StyleSheet.flatten(item('bluetooth')!.findAllByType(Image)[0]!.props.style).opacity).toBeLessThan(1);
   await pass(120_000);
   expect(spoken()).toContain('Godzina 09:07');
   expect(said()).toEqual([]);
-});
-
-test('a large text: only the recording and problems stay above the numbers, nothing is lost', async () => {
-  mockFontScale = 2;
-  mockLevel.mockResolvedValue(0.1);
-  await show({ children: 'liczby' });
-  const more = () => tree.root.findAllByProps({ testID: 'ride-status-more' })[0]!.props.accessibilityLabel as string;
-  expect(spoken()).toBe('Zapis trwa. Słaba bateria 10%');
-  expect(more()).toBe('GPS dobry. Wysyłka działa. Godzina 09:05. Bluetooth: brak czujników');
-  const parts = tree.toJSON() as unknown as (string | { props: { testID?: string } })[];
-  expect(parts.map((part) => (typeof part === 'string' ? part : (part.props.testID ?? 'reszta')))).toEqual([
-    'ride-status',
-    'liczby',
-    'reszta',
-  ]);
-  mockFontScale = 1;
-  await update({ children: 'liczby' });
-  expect(spoken()).toContain('Wysyłka działa');
-  expect(tree.root.findAllByProps({ testID: 'ride-status-more' })).toEqual([]);
 });
 
 test('the order of the items comes from one list', () => {
@@ -120,18 +118,74 @@ test('the order of the items comes from one list', () => {
   expect(rideStatusItems(facts, t, ['clock', 'gps']).map(({ id }) => id)).toEqual(['clock', 'gps']);
 });
 
-test('GPS gets worse and better: a word, an icon and a frame, each change said once', async () => {
+test('several problems: only the first has words, the others keep their icon with another shape', async () => {
+  mockAccuracy = 24;
+  mockLevel.mockResolvedValue(0.1);
+  await show({ unsent: true, unsentPoints: 128 });
+  expect(problem()).toBe('Słaba bateria 10%');
+  expect([icon('gps'), icon('sending')]).toEqual([ICONS['gps-weak'], ICONS['send-waiting']]);
+  expect(icon('recording')).toBe(ICONS['ride-recording']);
+  expect(spoken()).toContain('Słaby GPS. Czeka 128 punktów. Bluetooth: brak czujników. Słaba bateria 10%');
+  await update({ isPaused: true, unsent: true, unsentPoints: 128 });
+  expect(problem()).toBe('Pauza');
+  await update({ isStopping: true });
+  expect(problem()).toBe('Kończę jazdę…');
+});
+
+test('the order of the problems comes from one list', () => {
+  const { t } = useI18n.getState();
+  const bad: RideFacts = {
+    isPaused: true, isStopping: true, gps: 'none', unsent: true, unsentPoints: 2, batteryPct: 5, clock: '10:00',
+  };
+  const lead = (facts: Partial<RideFacts>) => leadingProblem(rideStatusItems({ ...bad, ...facts }, t))?.problem?.kind;
+  const riding = { isStopping: false, isPaused: false };
+  const fine = { ...riding, batteryPct: 80 };
+  expect([
+    lead({}),
+    lead({ isStopping: false }),
+    lead(riding),
+    lead({ ...riding, gps: 'weak' }),
+    lead({ ...fine, gps: 'weak' }),
+    lead({ ...fine, gps: 'searching' }),
+    lead({ ...fine, gps: 'searching', unsent: false }),
+  ]).toEqual(RIDE_PROBLEM_ORDER);
+  expect(lead({ ...fine, gps: 'good', unsent: false })).toBeUndefined();
+});
+
+test.each([1, 2])('words do not move the fields below: the same height at text x%s', async (fontScale) => {
+  mockFontScale = fontScale;
+  // The bar has no height of its own: its padding and the tallest child make it.
+  const heights = () =>
+    (['recording', 'problem', 'right'] as const).flatMap((id) => {
+      const box = item(id);
+      return box ? [StyleSheet.flatten(box.props.style).height] : [];
+    });
+  await show();
+  const quiet = new Set(heights());
+  expect(quiet.size).toBe(1);
+  mockAccuracy = 24;
+  mockLevel.mockResolvedValue(0.1);
+  for (const props of [{ gpsSignal: false }, { isPaused: true }, { unsent: true }, { isStopping: true }]) {
+    await update(props);
+    await pass(60_000);
+    expect(problem()).not.toBeNull();
+    expect(new Set(heights())).toEqual(quiet);
+    for (const text of tree.root.findAllByType(Text)) expect(text.props.maxFontSizeMultiplier).toBeLessThanOrEqual(1.4);
+  }
+});
+
+test('GPS gets worse and better: words and another shape, each change said once', async () => {
   await show();
   mockAccuracy = 24;
   await pass(5_000);
   expect(spoken()).toContain('Słaby GPS');
-  expect([stands('gps'), icons('gps')]).toEqual([true, 1]);
+  expect([problem(), icon('problem')]).toEqual(['Słaby GPS', ICONS['gps-weak']]);
   mockAccuracy = 15; // between the limits: no flicker
   await pass(20_000);
   expect(spoken()).toContain('Słaby GPS');
   mockAccuracy = 8;
   await pass(5_000);
-  expect([stands('gps'), icons('gps')]).toEqual([false, 0]);
+  expect([problem(), icon('gps')]).toEqual([null, ICONS['gps-good']]);
   await update({ gpsSignal: false });
   expect(spoken()).toContain('Brak GPS');
   await update({ gpsSignal: true });
@@ -152,10 +206,10 @@ test.each([
 test('after the start GPS is looked for; only after half a minute it is missing', async () => {
   await show({ gpsSignal: false });
   expect(spoken()).toContain('Szukam GPS');
-  expect(stands('gps')).toBe(false);
+  expect([problem(), icon('problem')]).toEqual(['Szukam GPS', ICONS['gps-searching']]);
   await pass(30_000);
   expect(spoken()).toContain('Brak GPS');
-  expect(stands('gps')).toBe(true);
+  expect([problem(), icon('problem')]).toEqual(['Brak GPS', ICONS['gps-none']]);
   expect(said()).toEqual(['Brak GPS']);
 });
 
@@ -170,12 +224,12 @@ test('a pause and the end of the ride say nothing about GPS', async () => {
   expect(spoken()).toMatch(/^Pauza\. Wysyłka działa/);
   await pass(60_000);
   await update({ isStopping: true, gpsSignal: false });
-  expect(spoken()).toMatch(/^Kończę jazdę…\. Wysyłanie…\. Bateria/);
+  expect(spoken()).toMatch(/^Kończę jazdę…\. Wysyłanie…\. Bluetooth/);
   expect(said()).toEqual([]);
 });
 
 test.each([
-  ['pl', 0, 'Jazda czeka na wysłanie'],
+  ['pl', 0, 'Jazda czeka'],
   ['pl', 1, 'Czeka 1 punkt'],
   ['pl', 3, 'Czekają 3 punkty'],
   ['pl', 12, 'Czeka 12 punktów'],
@@ -188,7 +242,7 @@ test.each([
   expect(spoken()).not.toContain(text); // points on their way are no problem
   await update({ unsent: true, unsentPoints });
   expect(spoken()).toContain(text);
-  expect([stands('sending'), icons('sending')]).toEqual([true, 1]);
+  expect([problem(), icon('problem')]).toEqual([text, ICONS['send-waiting']]);
   expect(said()).toEqual([]); // the message with the button is read aloud by itself
   await update({ unsentPoints: 0 });
   expect(said()).toEqual([locale === 'pl' ? 'Wysyłka działa' : 'Sending works']);
@@ -212,7 +266,7 @@ describe('battery (Android reports only "low" and "fine again")', () => {
     await act(async () => toState('active'));
     await pass(0);
     expect(spoken()).toContain('Słaba bateria 10%');
-    expect(stands('battery')).toBe(true);
+    expect([problem(), icon('problem')]).toEqual(['Słaba bateria 10%', ICONS['battery-low']]);
     expect(said()).toEqual(['Słaba bateria 10%']);
   });
 
