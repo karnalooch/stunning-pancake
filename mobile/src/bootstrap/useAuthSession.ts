@@ -417,6 +417,16 @@ export function useAuthSession(
     }
   };
 
+  /** Each form starts empty: what was typed in one, above all a password, is not carried to the other. */
+  const changeAuthMode = (mode: AuthMode) => {
+    setBanner(null);
+    auth.email.set('');
+    auth.username.set('');
+    auth.password.set('');
+    auth.confirmPassword.set('');
+    auth.mode.set(mode);
+  };
+
   const handleLogout = async () => {
     // Everything on screen changes before the await; after it the app may
     // already belong to the next account.
@@ -438,6 +448,7 @@ export function useAuthSession(
     auth,
     BYPASS_AUTH,
     handleAuth,
+    changeAuthMode,
     handleLogout,
     handleOnboardingFinish,
     openSocialLogin,

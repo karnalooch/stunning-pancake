@@ -6,7 +6,7 @@ import { AlpineText } from '../../presentation/alpine/AlpineText';
 import { AlpineTile } from '../../presentation/alpine/AlpineTile';
 import { ErrorNotice, LoadingNotice, OfflineNotice, Row, Rows, SubScreen } from '../../presentation/alpine/AppParts';
 import type { ActivityItem } from '../../services/api';
-import { activityTypeLabel, formatActivityDate, formatKm } from '../../utils/activityFormat';
+import { activityTypeLabel, formatActivityDate, formatKm, newestFirst } from '../../utils/activityFormat';
 import { formatDurationSeconds } from '../../utils/activityMetrics';
 
 /** Saved rides: the same history and phone copy as Today. */
@@ -20,7 +20,7 @@ export function HistoryAlpine({
   const { t, locale } = useI18n();
   const stats = useRiderStats();
   const fixture = getVisionActivityHistoryFixture(isVisionFixtures()) as unknown as ActivityItem[] | null;
-  const items = fixture ?? stats.items;
+  const items = newestFirst(fixture ?? stats.items);
   const { loading, offline, error } = fixture ? { loading: false, offline: false, error: false } : stats;
   return (
     <SubScreen testID="history-screen" title={t.appAlpine.history} onBack={onBack}>

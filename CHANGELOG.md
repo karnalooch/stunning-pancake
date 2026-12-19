@@ -13,6 +13,9 @@
 - Sending unsent rides says "uploaded" only when something waited and all of it arrived; otherwise it says that nothing waits, or that the data is safe on the phone. The message does not stay after sign-out; it appears right above the button, is scrolled into view and read aloud.
 - The GPS check says what really waits: nothing, how many points are on the phone, the end of a ride, or until when sending is paused.
 - The haptics switch in Settings now also silences the buttons and tabs; before it changed nothing there.
+- Sharing a ride from the summary works again and its error does not move to Today; the ride history starts with the newest ride (#495).
+- Back of the phone leads from sign-in and registration to the welcome screen; nothing typed in one form is carried to the other. With the keyboard open the button that ends the form stays in view (#495).
+- Start: the logo has its right size and the buttons no longer touch. Arrows are centred, the status bar is readable, and "End" and "Resume" are not split at 200 % text (#495).
 - Discover, Club, You and the other parts without a new design show one "Coming later" screen; links to them have a way back to Today.
 
 ## v0.3.11-dev (2026-12-19) — Nowy wygląd wejścia (WEJSCIE-01, #470)

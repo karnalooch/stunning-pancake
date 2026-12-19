@@ -89,6 +89,7 @@ export const StartAlpine: React.FC<StartAlpineProps> = ({
   const { t, locale } = useI18n();
   const { width } = useWindowDimensions();
   const column = alpineColumnWidth(width);
+  const logoWidth = column * 0.59 * 0.9;
   const [selectedSport, setSelectedSport] = useState<ActivitySportType>('BIKE');
   const [isStarting, setIsStarting] = useState(false);
   const [logoFailed, setLogoFailed] = useState(false);
@@ -127,7 +128,8 @@ export const StartAlpine: React.FC<StartAlpineProps> = ({
             source={ALPINE_LOGO}
             resizeMode="contain"
             onError={() => setLogoFailed(true)}
-            style={{ width: column * 0.59 * 0.9, aspectRatio: 524 / 120 }}
+            // Both sizes given: with `aspectRatio` alone Android takes the height of the file.
+            style={{ width: logoWidth, height: (logoWidth * 120) / 524 }}
           />
         )}
       </View>
@@ -167,11 +169,7 @@ export const StartAlpine: React.FC<StartAlpineProps> = ({
 
       <UnsentNotice visible={gpsRecoveryVisible} busy={gpsRecoveryBusy} onPress={onGpsRecoveryPress} />
 
-      {isRecording ? (
-        <View style={styles.actions}>
-          <AlpineButton label={text.goToRide} onPress={onGoToRide} testID="start-ride-go-live" />
-        </View>
-      ) : (
+      {isRecording ? null : (
         <>
           <AlpineText variant="label" style={styles.kindLabel}>
             {text.kindLabel}
@@ -206,32 +204,36 @@ export const StartAlpine: React.FC<StartAlpineProps> = ({
             })}
           </View>
           <Notice message={text.gpsNote} closeLabel={t.common.close} />
-          <View style={styles.actions}>
-            <AlpineButton
-              label={isStarting ? text.starting : text.start}
-              busy={isStarting}
-              onPress={() => void handleStartRide()}
-              testID="start-ride-primary"
-            />
-          </View>
         </>
       )}
 
-      <AlpineButton
-        label={text.gpsWizard}
-        tone="secondary"
-        onPress={onOpenGpsWizard}
-        testID="start-ride-gps-diagnostics"
-      />
-      {onBackToToday ? (
+      <View style={styles.actions}>
+        {isRecording ? (
+          <AlpineButton label={text.goToRide} onPress={onGoToRide} testID="start-ride-go-live" />
+        ) : (
+          <AlpineButton
+            label={isStarting ? text.starting : text.start}
+            busy={isStarting}
+            onPress={() => void handleStartRide()}
+            testID="start-ride-primary"
+          />
+        )}
         <AlpineButton
-          label={text.backToToday}
+          label={text.gpsWizard}
           tone="secondary"
-          arrow="left"
-          onPress={onBackToToday}
-          testID="start-ride-back-today"
+          onPress={onOpenGpsWizard}
+          testID="start-ride-gps-diagnostics"
         />
-      ) : null}
+        {onBackToToday ? (
+          <AlpineButton
+            label={text.backToToday}
+            tone="secondary"
+            arrow="left"
+            onPress={onBackToToday}
+            testID="start-ride-back-today"
+          />
+        ) : null}
+      </View>
     </AlpineScreen>
   );
 };
@@ -275,5 +277,5 @@ const styles = StyleSheet.create({
     color: ALPINE_DAY.ink,
     textDecorationLine: 'underline',
   },
-  actions: { marginTop: 12 },
+  actions: { marginTop: 12, gap: 12 },
 });

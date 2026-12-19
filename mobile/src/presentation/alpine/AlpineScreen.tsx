@@ -1,13 +1,24 @@
-import React, { createContext, useCallback, useImperativeHandle, useRef } from 'react';
+import React, { createContext, useImperativeHandle, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ALPINE_DAY, ALPINE_DAY_COMPONENT } from '../../theme/alpineIvory';
 import { ALPINE_SCREEN_PADDING } from '../../theme/alpineIvoryParts';
 import { alpineColumnWidth, alpineGradient } from './styleHelpers';
 
-type Reveal = (view: View | null) => void;
-/** Scrolls the screen just enough to show the whole view. */
-export const AlpineRevealContext = createContext<Reveal>(() => undefined);
+interface AlpineReveal {
+  /** Scrolls the screen just enough to show the whole view; a taller one from its beginning. */
+  reveal: (view: View | null) => void;
+  /**
+   * Keeps everything from `first` to `last` in view, also when the keyboard takes a part
+   * of the screen. Only `first` when there is no room for all of it.
+   */
+  follow: (first: View, last: View) => void;
+  release: (first: View) => void;
+}
+const ignore = () => undefined;
+export const AlpineRevealContext = createContext<AlpineReveal>({ reveal: ignore, follow: ignore, release: ignore });
+/** In React Native since 0.63, missing in its types. */
+type ScrollInner = { getInnerViewRef?: () => View | null };
 const REVEAL_MARGIN = 12;
 
 export interface AlpineScreenProps {
@@ -28,36 +39,58 @@ export const AlpineScreen: React.FC<AlpineScreenProps> = ({ children, testID, sc
   const padding = alpineColumnWidth(width) * ALPINE_SCREEN_PADDING;
   const scroller = useRef<ScrollView>(null);
   const frame = useRef<View>(null);
-  const offset = useRef(0);
+  const following = useRef<[View, View] | null>(null);
   useImperativeHandle(scrollRef, () => scroller.current as ScrollView);
-  const reveal = useCallback<Reveal>((view) => {
-    view?.measureInWindow((_x, top, _w, height) => {
-      frame.current?.measureInWindow((_fx, frameTop, _fw, frameHeight) => {
-        if (!height || !frameHeight) return;
-        const above = top - frameTop - REVEAL_MARGIN;
-        const below = top + height + REVEAL_MARGIN - (frameTop + frameHeight);
-        // A view taller than the screen is shown from its beginning.
-        const by = above < 0 ? above : Math.min(Math.max(below, 0), above);
-        if (by) scroller.current?.scrollTo({ y: Math.max(0, offset.current + by), animated: false });
+  const [actions] = useState(() => {
+    /** From the top of `first` to the bottom of `last`; only `first` when there is no room for both. */
+    const show = (first: View, last: View) => {
+      const page = (scroller.current as unknown as ScrollInner | null)?.getInnerViewRef?.();
+      first.measureInWindow((_x, top) => {
+        last.measureInWindow((_lx, lastTop, _lw, lastHeight) => {
+          frame.current?.measureInWindow((_fx, frameTop, _fw, frameHeight) => {
+            page?.measureInWindow((_px, pageTop) => {
+              if (!lastHeight || !frameHeight) return;
+              const above = top - frameTop - REVEAL_MARGIN;
+              const below = lastTop + lastHeight + REVEAL_MARGIN - (frameTop + frameHeight);
+              if (below > above && first !== last) return show(first, first);
+              const by = above < 0 ? above : Math.min(Math.max(below, 0), above);
+              if (by) scroller.current?.scrollTo({ y: Math.max(0, frameTop - pageTop + by), animated: false });
+            });
+          });
+        });
       });
-    });
-  }, []);
+    };
+    const showFollowed = () => {
+      if (following.current) show(...following.current);
+    };
+    return {
+      showFollowed,
+      context: {
+        reveal: (view) => {
+          if (view) show(view, view);
+        },
+        follow: (first, last) => {
+          following.current = [first, last];
+          showFollowed();
+        },
+        release: (first) => {
+          if (following.current?.[0] === first) following.current = null;
+        },
+      } satisfies AlpineReveal,
+    };
+  });
   const content = [styles.content, { paddingHorizontal: padding }, contentStyle];
   return (
     <SafeAreaView testID={testID} style={styles.root} edges={['top', 'bottom']}>
       {scroll ? (
-        <View ref={frame} collapsable={false} style={styles.scroll}>
+        <View ref={frame} collapsable={false} onLayout={actions.showFollowed} style={styles.scroll}>
           <ScrollView
             ref={scroller}
             style={styles.scroll}
             contentContainerStyle={[styles.scrollContent, content]}
             keyboardShouldPersistTaps="handled"
-            scrollEventThrottle={32}
-            onScroll={(event) => {
-              offset.current = event.nativeEvent.contentOffset.y;
-            }}
           >
-            <AlpineRevealContext.Provider value={reveal}>{children}</AlpineRevealContext.Provider>
+            <AlpineRevealContext.Provider value={actions.context}>{children}</AlpineRevealContext.Provider>
           </ScrollView>
         </View>
       ) : (
