@@ -206,7 +206,9 @@ Do not force proof with an empty commit or by broadening a trigger. If an exact-
 | **Outbox** | Telemetry batches after failed upload; retry every 30 s |
 | **pending_session** | Django session POST on network loss at ride start |
 | **NetInfo** | On online: `flushGpsUploadQueues()` |
-| **AppState** | Unsubscribes NetInfo in background; on `active` — flush + subscription |
+| **AppState** | Unsubscribes NetInfo in background; on `active` — flush + subscription while the background sync runs |
+| **After STOP** | STOP ends the background sync. If points or the finalization are still queued, the app repeats the delivery by itself and then finishes the ride; no reopening and no recovery button. The gap grows from 5 s to 5 min, coverage coming back or opening the app asks sooner (never closer than 5 s), `Retry-After` is respected. The same happens after a restart. It works while the app is running and only for the confirmed account that recorded the ride |
+| **Offline cache** | Ride history and city data (15 min) belong to one account and are removed when its session ends |
 | **Launch recovery** | `recoverGpsDataOnLaunch()` — HUD banner |
 | **Account and ride** | Session expiry and signing in again to the same account close delivery and the ride screen, but recording on the phone continues. Signing out or signing in to another account pauses the ride; it waits for its owner |
 | **Restart without coverage during a ride** | When the account cannot be checked (no network, timeout, 429, 5xx), the app opens the ride screen of the last signed-in account with pause, resume and STOP. Only the account id is remembered, in the secure store with the tokens; without a match with the ride's owner the login screen stays. Nothing is sent until the server confirms the account; the app retries by itself (5 s up to 60 s, `Retry-After` respected) and then delivers what is pending. A refusal (400/401) ends in the login screen |
