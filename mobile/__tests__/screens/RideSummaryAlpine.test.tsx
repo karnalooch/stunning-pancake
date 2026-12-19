@@ -72,6 +72,18 @@ test('confirmed by the server: sent, celebrated once, can be shared', () => {
   expect(waiting).not.toHaveBeenCalled();
 });
 
+test('a part without a recording is shown apart, never inside the distance (#497)', () => {
+  mount({ ...PENDING, summary: { ...summary, unrecordedKm: 0.712 } });
+  expect(find('ride-summary-distance')!.props.accessibilityLabel).toBe('Dystans: 19,6 km');
+  expect(text()).toContain('ok. 0,7 km bez zapisu');
+  expect(text()).toContain('Tego odcinka nie ma w dystansie.');
+  act(() => useI18n.getState().setLocale('en'));
+  expect(text()).toContain('about 0.7 km not recorded');
+  act(() => tree.unmount());
+  mount({ ...PENDING, summary: { ...summary, unrecordedKm: 0 } });
+  expect(find('ride-summary-gap')).toBeUndefined();
+});
+
 test.each([
   ['pending-finalization', PENDING, 'Jazda zapisana w telefonie'],
   ['recovery-required', FAILED, 'Jazda zapisana w telefonie'],

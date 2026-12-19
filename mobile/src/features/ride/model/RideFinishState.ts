@@ -1,5 +1,7 @@
 export type RideSummaryPayload = {
   distanceKm: number;
+  /** The way through gaps in the recording, not included in `distanceKm`. */
+  unrecordedKm?: number;
   elapsedS: number;
   elevationGainM: number;
 };

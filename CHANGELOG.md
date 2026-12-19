@@ -10,6 +10,7 @@
 - Ending a ride says "Ending the ride…" at once and blocks the buttons until the result. If it fails, the ride stays on the screen and can be ended again; its summary never says "sent" because another ride was sent (#424).
 - A phone storage failure during STOP no longer leaves the buttons blocked or says that an ended ride goes on; a recorded ride is sent without a restart. A failed pause or resume is said on the ride screen (#489).
 - After Android kills the app during a ride, recording goes on in the same ride and the screen opens instead of staying white. While standing, the speed drops to 0, and "GPS OK" is not shown when the phone moves but recording gets nothing (#493).
+- A part of the ride the phone did not record is shown apart, e.g. "about 0.7 km not recorded", in the summary, the history and the saved ride; it is no longer added to the distance. Standing still and a pause are not gaps. The gap mark sent with the points no longer stays on after the first gap (#497).
 - "End" says from the start that it has to be held and shows the progress of the hold; at 200 % text the speed stays visible (#424).
 - Sending unsent rides says "uploaded" only when something waited and all of it arrived; otherwise it says that nothing waits, or that the data is safe on the phone. The message does not stay after sign-out; it appears right above the button, is scrolled into view and read aloud.
 - The GPS check says what really waits: nothing, how many points are on the phone, the end of a ride, or until when sending is paused.

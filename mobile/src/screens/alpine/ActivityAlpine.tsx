@@ -14,8 +14,9 @@ import {
 } from '../../presentation/alpine/AppParts';
 import { ActivityService, type ActivityDetail, type ActivityItem } from '../../services/api';
 import { OfflineCacheService } from '../../services/OfflineCacheService';
+import { getRideGapM } from '../../services/rideGaps';
 import { ALPINE_RADIUS } from '../../theme/alpineIvory';
-import { activityTypeLabel, formatActivityDate, formatDecimal, formatKm } from '../../utils/activityFormat';
+import { activityTypeLabel, formatActivityDate, formatDecimal, formatKm, formatRideGap } from '../../utils/activityFormat';
 import { averageSpeedKmh, formatDurationSeconds, routeViewport } from '../../utils/activityMetrics';
 
 type Loaded =
@@ -83,6 +84,8 @@ export function ActivityAlpine({ activityId, onBack }: { activityId: number; onB
   const { ride } = loaded;
   const route = loaded.state === 'ready' ? (loaded.ride.route_coords ?? []) : [];
   const viewport = routeViewport(route);
+  const hasMap = route.length >= 2 && viewport.center != null;
+  const gap = formatRideGap(getRideGapM(ride.id), locale, t);
   const speed = averageSpeedKmh(ride.distance, ride.duration);
   return (
     <SubScreen testID="activity-screen" title={activityTypeLabel(ride.type, t)} onBack={onBack}>
@@ -90,6 +93,13 @@ export function ActivityAlpine({ activityId, onBack }: { activityId: number; onB
       {loaded.state === 'cached' ? <OfflineNotice /> : null}
       <Rows>
         <Row testID="activity-detail-distance" label={copy.stats.distance} value={formatKm(ride.distance, locale, 2)} />
+        {gap ? (
+          <Row
+            testID="activity-detail-gap"
+            label={gap}
+            detail={hasMap ? `${t.rideGap.notCounted} ${t.rideGap.onMap}` : t.rideGap.notCounted}
+          />
+        ) : null}
         <Row testID="activity-detail-duration" label={copy.stats.time} value={formatDurationSeconds(ride.duration)} />
         <Row
           testID="activity-detail-avg-speed"
@@ -98,7 +108,7 @@ export function ActivityAlpine({ activityId, onBack }: { activityId: number; onB
         />
       </Rows>
       <SectionTitle>{copy.route}</SectionTitle>
-      {route.length >= 2 && viewport.center ? (
+      {hasMap && viewport.center ? (
         <View style={styles.map} testID="activity-detail-route-map">
           <RideMapView
             userCoordinate={viewport.center}

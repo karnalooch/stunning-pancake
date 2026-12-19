@@ -1185,6 +1185,22 @@ describe('8. STOP while the server does not answer (#463)', () => {
     expect(server.finalizeAt).toHaveLength(1);
   });
 
+  test('a gap before a restart is in the summary apart and not in the distance sent (#497)', async () => {
+    await aStarts();
+    await rideFor(20);
+    await restart();
+    await pass(240_000);
+    fixes += 32; // about 0.7 km further
+    await rideFor(10);
+    await pass(5_000); // the screen shows the last position
+    server.down = 'offline';
+    await stop();
+    const { distanceKm, unrecordedKm } = env.ride.rideFinishState!.summary!;
+    expect(unrecordedKm).toBeCloseTo(0.734, 2);
+    expect(distanceKm).toBeCloseTo(4 * 0.0222, 2);
+    expect(queued()[0]!.distance_m).toBeCloseTo(distanceKm * 1000, 3);
+  });
+
   test('the points went through, only finishing failed: it is finished alone, once', async () => {
     const ride = await aRides();
     server.finalizeFailure = { status: 503, data: {} };

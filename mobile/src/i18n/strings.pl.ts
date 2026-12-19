@@ -130,6 +130,11 @@ export const stringsPl = {
     bpm: 'ud./min',
     noReading: 'Brak pomiaru',
   },
+  rideGap: {
+    length: 'ok. {km} bez zapisu',
+    notCounted: 'Telefon nie zapisał części trasy. Tego odcinka nie ma w dystansie.',
+    onMap: 'Na mapie łączy go prosta linia.',
+  },
   rideSummaryAlpine: {
     title: 'Podsumowanie jazdy',
     sentTitle: 'Jazda wysłana',

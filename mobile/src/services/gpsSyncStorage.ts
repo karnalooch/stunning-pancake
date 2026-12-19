@@ -104,6 +104,8 @@ export interface TrackingState {
 
 export interface TrackingStats {
   distanceM: number;
+  /** Straight line through the gaps in the recording; not a part of `distanceM`. */
+  unrecordedM?: number;
   paceSecPerKm: number;
   elevationGainM: number;
   speedMs: number;

@@ -130,6 +130,11 @@ export const stringsEn = {
     bpm: 'bpm',
     noReading: 'No reading',
   },
+  rideGap: {
+    length: 'about {km} not recorded',
+    notCounted: 'The phone did not record a part of the route. It is not included in the distance.',
+    onMap: 'On the map a straight line joins it.',
+  },
   rideSummaryAlpine: {
     title: 'Ride summary',
     sentTitle: 'Ride sent',
