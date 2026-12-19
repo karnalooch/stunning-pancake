@@ -56,6 +56,11 @@ export class GpsAppError extends AppError {
   }
 }
 
+/** For the console: a whole error may carry a request, a token or a position. */
+export function errorName(err: unknown): string {
+  return err instanceof Error ? err.name : 'unknown';
+}
+
 export function toAppError(err: unknown, fallback = 'Unknown error'): AppError {
   if (err instanceof AppError) return err;
   if (err instanceof Error) return new AppError(err.message);

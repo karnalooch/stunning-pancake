@@ -1,7 +1,8 @@
 /**
- * Finishes signing in on its own once the server can be reached again.
+ * Repeats something on its own until the server can be reached again: signing
+ * in (useAuthSession) and delivery after STOP (GpsSyncManager).
  *
- * One attempt at a time, on a timer that backs off to one per minute. Coverage
+ * One attempt at a time, on a timer that backs off to one per `maxGapMs`. Coverage
  * coming back or the app returning to the foreground only brings the next
  * attempt forward, never closer than MIN_GAP_MS to the previous one and never
  * before the server's Retry-After, so a flapping network cannot cause a loop.
@@ -9,6 +10,7 @@
 
 import { AppState } from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
+import { errorName } from '../services/appError';
 
 export const MIN_GAP_MS = 5_000;
 const MAX_GAP_MS = 60_000;
@@ -17,7 +19,11 @@ const MAX_GAP_MS = 60_000;
 export type SessionRetryAttempt = () => Promise<number | null>;
 
 /** Returns a function that ends the retries. */
-export function startSessionRetry(attempt: SessionRetryAttempt, firstWaitMs = 0): () => void {
+export function startSessionRetry(
+  attempt: SessionRetryAttempt,
+  firstWaitMs = 0,
+  { label = '[AUTH] session retry', maxGapMs = MAX_GAP_MS } = {},
+): () => void {
   let stopped = false;
   let running = false;
   let wakeWhenDone = false;
@@ -41,7 +47,7 @@ export function startSessionRetry(attempt: SessionRetryAttempt, firstWaitMs = 0)
     try {
       wait = await attempt();
     } catch (e) {
-      console.warn('[AUTH] session retry failed', e instanceof Error ? e.name : 'unknown');
+      console.warn(`${label} failed`, errorName(e));
       wait = 0;
     }
     running = false;
@@ -52,7 +58,7 @@ export function startSessionRetry(attempt: SessionRetryAttempt, firstWaitMs = 0)
     }
     lastEnd = Date.now();
     serverWait = wait;
-    gap = wakeWhenDone ? MIN_GAP_MS : Math.min(gap * 2, MAX_GAP_MS);
+    gap = wakeWhenDone ? MIN_GAP_MS : Math.min(gap * 2, maxGapMs);
     wakeWhenDone = false;
     schedule(Math.max(gap, serverWait));
   };

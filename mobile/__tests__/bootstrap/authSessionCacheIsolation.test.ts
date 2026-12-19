@@ -10,11 +10,11 @@ describe('auth session ride-cache isolation', () => {
   test('clears cached ride history whenever the user session is discarded', () => {
     expect(source).toContain("import { OfflineCacheService } from '../services/OfflineCacheService'");
 
-    const clears = source.match(/OfflineCacheService\.clearHistory\(\)/g) ?? [];
+    const clears = source.match(/OfflineCacheService\.clear\(\)/g) ?? [];
     expect(clears.length).toBeGreaterThanOrEqual(3);
 
     const logoutStart = source.indexOf('const handleLogout');
-    const logoutClear = source.indexOf('OfflineCacheService.clearHistory()', logoutStart);
+    const logoutClear = source.indexOf('OfflineCacheService.clear()', logoutStart);
     const logoutUserReset = source.indexOf('auth.user.set(null)', logoutStart);
 
     expect(logoutStart).toBeGreaterThanOrEqual(0);

@@ -90,9 +90,10 @@ export const GlobalLeaderboardScreen: React.FC = () => {
 
     setLoadError(false);
     setLoading(true);
+    const owner = OfflineCacheService.currentOwner();
     ActivityService.getCityHubSummary()
       .then((summary) => {
-        OfflineCacheService.setCityHub(summary);
+        OfflineCacheService.setCityHub(summary, owner);
         setEntries(summary.leaderboard ?? []);
         setUsingCached(false);
         setLoadError(false);

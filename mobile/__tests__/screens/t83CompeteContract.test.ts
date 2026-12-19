@@ -44,7 +44,7 @@ describe('Product UX v2 Club truth contract', () => {
     const club = read('screens/CityHubScreen.tsx');
 
     expect(club).toContain('OfflineCacheService.getCityHub()');
-    expect(club).toContain('OfflineCacheService.setCityHub(summary)');
+    expect(club).toContain('OfflineCacheService.setCityHub(summary, owner)');
     expect(club).toContain('usingCached');
     expect(club).toContain('club-cached-state');
     expect(club).toContain('t.compete.cachedOfflineTitle');

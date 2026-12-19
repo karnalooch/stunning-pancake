@@ -70,18 +70,24 @@ import { finalizeActivityWithRetry } from './gpsFinalization';
 import {
   flushGpsUploadQueues,
   getGpsStorage,
+  getGpsSyncStatus,
   getLastAckAt,
   isGlobalIngestPaused,
   MAX_RETRIES,
   processGpsOutbox,
   uploadBufferSnapshot,
 } from './gpsSyncUpload';
+import { noteServerWait, serverWaitLeftMs } from './serverWait';
+import { startSessionRetry } from '../bootstrap/sessionRetry';
 import {
   isGpsBackgroundProofEnabled,
   logGpsBackgroundProof,
 } from './gpsBackgroundProofLogging';
 
 const BATCH_INTERVAL_MS = 30_000;
+/** Delivery after STOP backs off to this; coverage or opening the app asks sooner. */
+const DELIVERY_RETRY_MAX_GAP_MS = 5 * 60_000;
+const DELIVERY_RETRY_MAX_WAIT_MS = 60 * 60_000;
 const LOCATION_TASK_NAME = 'BACKGROUND_LOCATION_TASK';
 
 const _filterStateByActivity = new Map<number, GpsFilterState>();
@@ -180,7 +186,7 @@ async function syncRoutePath(
   const pathHash = routePathHash(merged);
   for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
     // Owner + session epoch are re-checked right before every request.
-    if (!isGpsDeliveryContextCurrent(ctx)) return;
+    if (!isGpsDeliveryContextCurrent(ctx) || serverWaitLeftMs() > 0) return;
     try {
       await api.patch(mobileActivityPaths.sessionSyncPath(activityId), {
         route_path: merged,
@@ -188,11 +194,12 @@ async function syncRoutePath(
       });
       return;
     } catch (err) {
+      noteServerWait(err);
       if (attempt >= MAX_RETRIES) {
         firebaseCapture(err, 'GPS_SYNC_PATH_FAILED');
         return;
       }
-      if (!isGpsDeliveryContextCurrent(ctx)) return;
+      if (!isGpsDeliveryContextCurrent(ctx) || serverWaitLeftMs() > 0) return;
       await new Promise((r) => setTimeout(r, Math.min(2 ** attempt * 1_000, 30_000)));
     }
   }
@@ -203,11 +210,19 @@ async function finalizeActivity(
   distanceM: number,
   endTime: string | undefined,
   ctx: GpsDeliveryContext | null,
+  maxRetries: number,
 ): Promise<boolean> {
-  return finalizeActivityWithRetry(activityId, distanceM, MAX_RETRIES, {
+  return finalizeActivityWithRetry(activityId, distanceM, maxRetries, {
     endTime,
-    canProceed: () => isGpsDeliveryContextCurrent(ctx),
-    postFinalize: (id, body) => api.post(mobileActivityPaths.sessionFinalize(id), body),
+    canProceed: () => isGpsDeliveryContextCurrent(ctx) && serverWaitLeftMs() === 0,
+    postFinalize: async (id, body) => {
+      try {
+        return await api.post(mobileActivityPaths.sessionFinalize(id), body);
+      } catch (error) {
+        noteServerWait(error);
+        throw error;
+      }
+    },
     capture: firebaseCapture,
   });
 }
@@ -454,13 +469,14 @@ export async function retryPendingSessionCreate(): Promise<number | null> {
 // a queue the previous drain is still editing.
 let finalizationDrain: Promise<unknown> = Promise.resolve();
 
-export function retryPendingFinalization(): Promise<boolean> {
-  const run = finalizationDrain.then(drainPendingFinalizations, drainPendingFinalizations);
+export function retryPendingFinalization(maxRetries = MAX_RETRIES): Promise<boolean> {
+  const drain = () => drainPendingFinalizations(maxRetries);
+  const run = finalizationDrain.then(drain, drain);
   finalizationDrain = run.catch(() => undefined);
   return run;
 }
 
-async function drainPendingFinalizations(): Promise<boolean> {
+async function drainPendingFinalizations(maxRetries: number): Promise<boolean> {
   const storage = await initializeGpsStorage();
   if (!storage) return false;
 
@@ -481,6 +497,7 @@ async function drainPendingFinalizations(): Promise<boolean> {
       pending.distance_m,
       pending.end_time,
       finalizeCtx,
+      maxRetries,
     );
     if (!finalized) {
       // Account changed while finalizing: nothing was confirmed, keep the record as is.
@@ -548,6 +565,7 @@ export async function recoverGpsDataOnLaunch(): Promise<RecoveryResult> {
   // An ACTIVE/PAUSED ride is normal lifecycle state. Recovery means durable
   // work is actually pending, not merely that the Ride UI should be restored.
   setRecoveryPending(storage, recoveryPending);
+  continueDelivery();
 
   if (__DEV__ && (pendingPointCount(storage) > 0 || pendingFinalization)) {
     console.log(
@@ -680,17 +698,96 @@ export async function runManualGpsRecovery(): Promise<boolean> {
   const storage = getGpsStorage();
   if (!storage) return false;
 
-  const stillPendingForMe = hasPendingWorkForOwner(storage, getActiveGpsOwner());
+  clearRecoveryFlagIfDone(storage);
+  continueDelivery();
+  return !hasPendingWorkForOwner(storage, getActiveGpsOwner());
+}
+
+/**
+ * The shared flag drops only when nobody on this device waits for anything;
+ * another account's pending data keeps its own banner alive.
+ */
+function clearRecoveryFlagIfDone(storage: GpsStorageAdapter): void {
   const stillPendingAnywhere =
     loadPendingSessions(storage).length > 0 ||
     loadPendingFinalizations(storage).length > 0 ||
     loadBuffer(storage).length > 0 ||
     loadOutbox(storage).some((e) => e.state !== 'acked');
-
-  // The shared flag drops only when nobody on this device waits for anything;
-  // another account's pending data keeps its own banner alive.
   if (!stillPendingAnywhere) clearTrackingRecoveryPending();
-  return !stillPendingForMe;
+}
+
+let _deliveryRetry: { epoch: number; stop: () => void } | null = null;
+const _deliveredListeners = new Set<() => void>();
+
+/** Called when delivery that had to be repeated is complete for the account. */
+export function subscribeGpsDelivered(cb: () => void): () => void {
+  _deliveredListeners.add(cb);
+  return () => _deliveredListeners.delete(cb);
+}
+
+/**
+ * Does this account have a stopped ride that is not delivered and finished?
+ * Points of the ride being recorded (or paused) do not count: the background
+ * sync sends those.
+ */
+function hasUndeliveredRide(storage: GpsStorageAdapter, owner: number): boolean {
+  if (loadPendingFinalizations(storage).some((e) => ownerOfFinalization(storage, e) === owner)) {
+    return true;
+  }
+  const state = loadTrackingState(storage);
+  const current = state?.isTracking || state?.isPaused ? state.activityId : undefined;
+  return (
+    loadBuffer(storage).some((p) => p.user_id === owner && p.activity_id !== current) ||
+    loadOutbox(storage).some(
+      (e) =>
+        e.state !== 'acked' &&
+        ownerOfOutboxEntry(e) === owner &&
+        (e.activity_id ?? e.points[0]?.activity_id) !== current,
+    )
+  );
+}
+
+/**
+ * Keep delivering stopped rides of the signed-in account until they are sent
+ * and finished, without the app being reopened. STOP ends the background sync,
+ * so without this a server error at that moment left the ride waiting for the
+ * rider. One request per ride and step in each attempt; the gaps between the
+ * attempts and the server's Retry-After are kept by startSessionRetry. Ends
+ * with the session it was started in: nothing is sent for the next account.
+ */
+function continueDelivery(): void {
+  const storage = getGpsStorage();
+  const ctx = captureGpsDeliveryContext();
+  if (!storage || !ctx || !hasUndeliveredRide(storage, ctx.owner)) return;
+  if (_deliveryRetry?.epoch === ctx.epoch) return;
+  _deliveryRetry?.stop();
+
+  const serverWait = () =>
+    Math.min(
+      Math.max(serverWaitLeftMs(), getGpsSyncStatus().pauseUntil - Date.now(), 0),
+      DELIVERY_RETRY_MAX_WAIT_MS,
+    );
+  const retry = {
+    epoch: ctx.epoch,
+    stop: startSessionRetry(
+      async () => {
+        if (isGpsDeliveryContextCurrent(ctx)) {
+          await flushGpsUploadQueues(MAX_RETRIES);
+          await retryPendingFinalization(1);
+        }
+        if (isGpsDeliveryContextCurrent(ctx)) {
+          if (hasUndeliveredRide(storage, ctx.owner)) return serverWait();
+          clearRecoveryFlagIfDone(storage);
+          _deliveredListeners.forEach((cb) => cb());
+        }
+        if (_deliveryRetry === retry) _deliveryRetry = null;
+        return null;
+      },
+      serverWait(),
+      { label: '[GPS] delivery retry', maxGapMs: DELIVERY_RETRY_MAX_GAP_MS },
+    ),
+  };
+  _deliveryRetry = retry;
 }
 
 export { createSessionWithDurability } from './sessionDurability';
@@ -719,7 +816,8 @@ function ensureAppStateNetInfoLifecycle(): void {
   _appStateSubscription = AppState.addEventListener('change', (next: AppStateStatus) => {
     if (next === 'background' || next === 'inactive') {
       unsubscribeNetInfoReconnect();
-    } else if (next === 'active') {
+    } else if (next === 'active' && _syncInterval) {
+      // After STOP there is nothing to resume; continueDelivery has its own wake-up.
       subscribeNetInfoReconnect();
       void flushGpsUploadQueues();
     }
@@ -742,6 +840,8 @@ export function stopGpsBackgroundSync(): void {
     _syncInterval = null;
   }
   unsubscribeNetInfoReconnect();
+  _deliveryRetry?.stop();
+  _deliveryRetry = null;
 }
 
 TaskManager.defineTask(LOCATION_TASK_NAME, async ({ data, error }) => {
@@ -984,6 +1084,7 @@ export class GpsSyncManager {
       queueUnrecordedRide(storage, activityId, owner);
       takeRideSlot(storage, this._rideState(activityId, owner, false, resolution));
       await retryPendingFinalization();
+      continueDelivery();
       throw new Error(message);
     };
 
@@ -1024,6 +1125,7 @@ export class GpsSyncManager {
         );
       }
       await retryPendingFinalization();
+      continueDelivery();
       throw error;
     }
     if (!started) throw new Error('Ride was stopped or suspended before GPS started');
@@ -1255,6 +1357,8 @@ export class GpsSyncManager {
       storage,
       pendingPointCount(storage) > 0 || loadPendingFinalizations(storage).length > 0,
     );
+    // Also for what STOP above could not deliver, whichever ride it belongs to.
+    continueDelivery();
     return { finalized: activityId != null && !queued, pendingUpload };
   }
 

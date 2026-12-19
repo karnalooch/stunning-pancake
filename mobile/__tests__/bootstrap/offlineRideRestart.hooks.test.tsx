@@ -71,7 +71,7 @@ jest.mock('../../src/services/socialAuth', () => ({
     parseCallbackUrl: () => (globalThis as unknown as { __phone461: Phone }).__phone461.oauth,
   },
 }));
-jest.mock('../../src/services/OfflineCacheService', () => ({ OfflineCacheService: { clearHistory: () => undefined } }));
+jest.mock('../../src/services/OfflineCacheService', () => ({ OfflineCacheService: { clear: () => undefined } }));
 jest.mock('../../src/services/PushNotificationService', () => ({ registerDevicePushToken: async () => undefined }));
 jest.mock('../../src/bootstrap/storage', () => ({
   isOnboardingCompleteForUser: () => true,

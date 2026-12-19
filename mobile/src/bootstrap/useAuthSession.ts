@@ -22,7 +22,7 @@ import { AuthService } from '../services/api';
 import { OfflineCacheService } from '../services/OfflineCacheService';
 import { registerDevicePushToken } from '../services/PushNotificationService';
 import { setOnSessionExpired } from '../services/apiClient';
-import { isTemporaryNetworkError, type NetworkAppError } from '../services/appError';
+import { errorName, isTemporaryNetworkError, type NetworkAppError } from '../services/appError';
 import { startSessionRetry } from './sessionRetry';
 import { getActiveGpsOwner, getGpsSessionEpoch, lockGpsOwner } from '../services/gpsOwner';
 import {
@@ -45,7 +45,10 @@ const BYPASS_AUTH = isVisionFixtures() || e2eConfig.autoLogin;
 /** With an unfinished ride on the phone, do not hold the splash longer than this. */
 const RIDE_PATIENCE_MS = 4_000;
 
-const serverWaitMs = (e: NetworkAppError) => Number(e.context?.retryAfterMs) || 0;
+const MAX_SERVER_WAIT_MS = 5 * 60_000;
+
+const serverWaitMs = (e: NetworkAppError) =>
+  Math.min(Number(e.context?.retryAfterMs) || 0, MAX_SERVER_WAIT_MS);
 
 export type AuthMode = 'welcome' | 'login' | 'register';
 
@@ -105,7 +108,7 @@ export function useAuthSession(
     // Delivery and the ride screen are closed until somebody signs in. This is
     // not a sign-out (the rider did not ask for it): recording goes on.
     lockGpsOwner();
-    OfflineCacheService.clearHistory();
+    OfflineCacheService.clear();
     auth.user.set(null);
     auth.isOfflineRide.set(false);
     auth.isAuthenticated.set(false);
@@ -166,7 +169,7 @@ export function useAuthSession(
         try {
           await applyUserSession(user);
         } catch (e) {
-          console.warn('[AUTH] ride restore after sign-in failed', e);
+          console.warn('[AUTH] ride restore after sign-in failed', errorName(e));
         }
         return null;
       }, firstWaitMs);
@@ -238,7 +241,7 @@ export function useAuthSession(
           const temporary = isTemporaryNetworkError(e);
           const wait = temporary ? serverWaitMs(e) : 0;
           if (temporary && (await showOfflineRide(epoch, wait)) !== 'no-ride') return;
-          OfflineCacheService.clearHistory();
+          OfflineCacheService.clear();
           suspendSession();
           if (temporary) finishSignInLater(getGpsSessionEpoch(), wait);
         } finally {
@@ -413,7 +416,7 @@ export function useAuthSession(
     // Everything on screen changes before the await; after it the app may
     // already belong to the next account.
     const cleared = clearSession();
-    OfflineCacheService.clearHistory();
+    OfflineCacheService.clear();
     auth.user.set(null);
     auth.isOfflineRide.set(false);
     auth.isAuthenticated.set(false);
