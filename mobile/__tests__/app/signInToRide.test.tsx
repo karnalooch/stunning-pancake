@@ -92,6 +92,7 @@ jest.mock('../../src/services/rideSessionService', () => ({
 }));
 
 import { AppRoot } from '../../src/app/AppRoot';
+import { usePresentation } from '../../src/presentation/usePresentation';
 import { startRideSession } from '../../src/services/rideSessionService';
 
 const USER = { id: 7, username: 'rider', tenant_id: null };
@@ -126,7 +127,9 @@ const press = async (testID: string) => {
 // Also after a failure: the app's timers would keep Jest running.
 afterEach(() => act(() => tree.unmount()));
 
-test('a new rider gets from the welcome screen to a running ride', async () => {
+test.each(['legacy', 'alpine'] as const)('a new rider gets from the welcome screen to a running ride (%s look)', async (look) => {
+  jest.mocked(startRideSession).mockClear();
+  usePresentation.setState({ presentation: look });
   jest.spyOn(console, 'log').mockImplementation(() => undefined); // request log of __DEV__
   // apiClient's own instance copies the defaults, so replace the adapter on both.
   axios.defaults.adapter = server;
