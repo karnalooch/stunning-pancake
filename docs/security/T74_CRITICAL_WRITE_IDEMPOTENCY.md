@@ -29,7 +29,7 @@ These constraints are the final race boundary; application-side `exists()` check
 
 ## Mobile durability boundary
 
-`createSessionWithDurability()` now stores the pending session **before** sending the create request. If the process dies after the database commit but before the response is observed, recovery retries the same `start_time`, so the server resolves the retry to the same Activity.
+`createSessionWithDurability()` now stores the pending session **before** sending the create request. If the response is lost after the database commit, the rider's next START of the same kind retries the same `start_time`, so the server resolves the retry to the same Activity. Recovery (launch, sign-in, manual) retries the intent only when points were recorded for it; otherwise it drops the intent, because replaying a START the rider saw fail would only create an empty ride (#477). An activity that had already been committed then stays empty on the server; closing a ride without points is #443.
 
 Voucher redemption sends an `Idempotency-Key` on the request. The optional key argument on `RewardsService.redeemVoucher` allows a caller/retry layer to retain the same user-intent identity across an explicit retry.
 
