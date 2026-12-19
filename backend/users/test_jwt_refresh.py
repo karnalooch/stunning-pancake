@@ -8,10 +8,12 @@ import logging
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from threading import Barrier
+from unittest import skipUnless
 
 import pytest
 from django.core.cache import cache
 from django.db import connection, connections
+from django.test import TransactionTestCase
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
@@ -200,25 +202,39 @@ def test_new_tokens_are_neither_stored_nor_logged(login, caplog):
         assert secret.rsplit(".", 1)[1] not in caplog.text
 
 
-@pytest.mark.django_db(transaction=True)
-@pytest.mark.skipif(
-    connection.vendor != "postgresql", reason="needs real concurrent transactions (CI)"
-)
-def test_parallel_requests_get_one_successor(user):
-    token = str(RefreshToken.for_user(user))
-    workers = 8
-    barrier = Barrier(workers)
+@skipUnless(connection.vendor == "postgresql", "needs real concurrent transactions")
+class ParallelRefreshTests(TransactionTestCase):
+    """A Django test case, because run_pytest.py always uses SQLite.
 
-    def one(_):
-        try:
-            barrier.wait()
-            response = refresh(token)
-            return response.status_code, response.data.get("refresh"), response.data.get("access")
-        finally:
-            connections.close_all()
+    The full suite (``manage.py test``) runs it on PostgreSQL in CI.
+    """
 
-    with ThreadPoolExecutor(workers) as pool:
-        answers = set(pool.map(one, range(workers)))
-    assert len(answers) == 1
-    assert answers.pop()[0] == 200
-    assert OutstandingToken.objects.filter(user=user).count() == 2
+    def setUp(self):
+        cache.clear()
+
+    def test_parallel_requests_get_one_successor(self):
+        user = User.objects.create_user(
+            username="rider", email="rider@test.com", password="pass12345", role="ATHLETE"
+        )
+        token = str(RefreshToken.for_user(user))
+        workers = 8
+        barrier = Barrier(workers, timeout=30)
+
+        def one(_):
+            try:
+                barrier.wait()
+                response = refresh(token)
+                return (
+                    response.status_code,
+                    response.data.get("refresh"),
+                    response.data.get("access"),
+                )
+            finally:
+                connections.close_all()
+
+        with ThreadPoolExecutor(workers) as pool:
+            answers = set(pool.map(one, range(workers)))
+        # No assertEqual on the answers: a failure would print the tokens.
+        self.assertEqual(len(answers), 1)
+        self.assertEqual(answers.pop()[0], 200)
+        self.assertEqual(OutstandingToken.objects.filter(user=user).count(), 2)
