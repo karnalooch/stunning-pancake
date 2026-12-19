@@ -55,9 +55,10 @@ const press = async (testID: string) => {
   await settle();
 };
 const noop = () => undefined;
+const NO_VERDICT = /weryfik|odrzuc|oczekuje|zalicz|Za szybko/i;
 
 beforeEach(() => {
-  mockStats = { items: [RIDE], loading: false, offline: false, error: false, refresh: jest.fn() };
+  mockStats = { items: [{ ...RIDE, rejection_reason: 'Za szybko' }], loading: false, offline: false, error: false, refresh: jest.fn() };
   mockCached = null;
   mockGetDetail.mockReset();
   mockBackground.mockReset().mockResolvedValue({ status: 'granted' });
@@ -69,6 +70,7 @@ describe('history', () => {
     const onOpenActivity = jest.fn();
     await show(<HistoryAlpine onBack={noop} onOpenActivity={onOpenActivity} />);
     expect(text()).toContain('Rower · 12,4 km');
+    expect(text()).not.toMatch(NO_VERDICT);
     await press('training-activity-7');
     expect(onOpenActivity).toHaveBeenCalledWith(7);
   });
@@ -86,15 +88,15 @@ describe('history', () => {
 });
 
 describe('one ride', () => {
-  test('real numbers, map and the reason of a refusal', async () => {
+  test('a ride refused by the server: distance, time and map, no word about verification', async () => {
     mockGetDetail.mockResolvedValue({
       ...RIDE, rejection_reason: 'Za szybko', route_coords: [[21, 52], [21.01, 52.01]],
     });
     await show(<ActivityAlpine activityId={7} onBack={noop} />);
     expect(text()).toContain('12,40 km');
+    expect(text()).toContain('01:00:00');
     expect(text()).toContain('12,4 km/h');
-    expect(text()).toContain('Odrzucono');
-    expect(text()).toContain('Za szybko');
+    expect(text()).not.toMatch(NO_VERDICT);
     expect(find('activity-detail-route-map')).toBeDefined();
   });
 

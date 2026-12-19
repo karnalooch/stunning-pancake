@@ -33,7 +33,10 @@ async function loadRide(id: number): Promise<Loaded> {
   }
 }
 
-/** One saved ride: the same data as `ActivityDetailScreen`. */
+/**
+ * One saved ride: the same data as `ActivityDetailScreen`, without its verification: the
+ * home server cannot verify rides, so a refusal there says nothing about the ride.
+ */
 export function ActivityAlpine({ activityId, onBack }: { activityId: number; onBack: () => void }) {
   const { t, locale } = useI18n();
   const copy = t.activityDetail;
@@ -81,7 +84,6 @@ export function ActivityAlpine({ activityId, onBack }: { activityId: number; onB
   const route = loaded.state === 'ready' ? (loaded.ride.route_coords ?? []) : [];
   const viewport = routeViewport(route);
   const speed = averageSpeedKmh(ride.distance, ride.duration);
-  const status = ride.is_verified ? copy.verified : ride.rejection_reason ? copy.rejected : copy.pending;
   return (
     <SubScreen testID="activity-screen" title={activityTypeLabel(ride.type, t)} onBack={onBack}>
       <AlpineText style={styles.date}>{formatActivityDate(ride.start_time, locale)}</AlpineText>
@@ -94,7 +96,6 @@ export function ActivityAlpine({ activityId, onBack }: { activityId: number; onB
           label={copy.stats.avgSpeed}
           value={speed == null ? '—' : `${formatDecimal(speed, locale)} km/h`}
         />
-        <Row label={copy.verification} value={status} detail={ride.rejection_reason || undefined} />
       </Rows>
       <SectionTitle>{copy.route}</SectionTitle>
       {route.length >= 2 && viewport.center ? (
