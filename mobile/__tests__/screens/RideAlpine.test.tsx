@@ -1,6 +1,6 @@
 /** New ride screen with its pause (#424 PR-10): true facts only, the same cues and testIDs as the old one. */
 import React from 'react';
-import { AccessibilityInfo, StyleSheet } from 'react-native';
+import { AccessibilityInfo, AppState, StyleSheet } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 
 let mockWindow = { width: 390, height: 844, scale: 3, fontScale: 1 };
@@ -52,6 +52,7 @@ const label = (testID: string) => find(testID)!.props.accessibilityLabel as stri
 type Json = { props: Record<string, unknown>; children: (Json | string)[] | null };
 const words = (node: Json | string): string =>
   typeof node === 'string' ? node : (node.children ?? []).map(words).join('|');
+const clock = () => /\d\d:\d\d:\d\d/.exec(screenText())?.[0];
 const screenText = () => words(tree.toJSON() as unknown as Json);
 
 beforeEach(() => {
@@ -65,7 +66,8 @@ test('riding: measured numbers, the chip and both actions', () => {
   mount();
   expect(label('ride-speed')).toBe('Prędkość: 31,4 km/h');
   expect(label('ride-metric-distance')).toBe('Dystans: 19,6 km');
-  expect(label('ride-metric-time')).toBe('Czas jazdy: 00:42:18');
+  expect(clock()).toBe('00:42:18');
+  expect(label('ride-metric-time')).toBe('Czas jazdy: 42 min');
   expect(label('ride-metric-average')).toBe('Śr. prędkość: 27,8 km/h');
   expect(find('ride-state-chip')!.props.label).toBe('Zapis trwa');
   expect(screenText()).toContain('GPS działa · Bateria 82%');
@@ -144,7 +146,7 @@ test('before the first reading there are dashes, not zeros', () => {
   expect(label('ride-speed')).toBe('Prędkość: Brak pomiaru. Szukam GPS');
   expect(label('ride-metric-distance')).toBe('Dystans: — km');
   expect(label('ride-metric-average')).toBe('Śr. prędkość: — km/h');
-  expect(label('ride-metric-time')).toBe('Czas jazdy: 00:00:03');
+  expect(clock()).toBe('00:00:03');
   expect(screenText()).not.toContain('0,0');
 });
 
@@ -203,6 +205,43 @@ test('points waiting to be sent: their own banner, spoken when it appears', () =
   expect(find('gps-recovery')!.props.busy).toBe(true);
 });
 
+const warnings = () => jest.mocked(VoiceCueService.speak).mock.calls.map(([said]) => said);
+
+test.each([
+  ['with a network', false],
+  ['slowly or without a network', true],
+])('ending the ride %s: the usual sending is no alarm (#501)', (_how, stillWaiting) => {
+  mount();
+  update({ isStopping: true });
+  update({ isStopping: true, gpsRecoveryVisible: true });
+  expect(find('gps-recovery')).toBeUndefined();
+  // What happened on the phone: the summary covers the screen, which has no ride and no button.
+  update({ isRecording: false, gpsRecoveryVisible: true });
+  update({ isRecording: false, gpsRecoveryVisible: stillWaiting });
+  expect(find('gps-recovery')).toBeUndefined();
+  expect(warnings()).toEqual([]);
+});
+
+test('a STOP that failed while points wait: the warning comes together with the button', () => {
+  mount();
+  update({ isStopping: true, gpsRecoveryVisible: true });
+  expect(warnings()).toEqual([]);
+  update({ isStopping: false, failedAction: 'stop', gpsRecoveryVisible: true });
+  expect(find('gps-recovery')).toBeDefined();
+  expect(warnings()).toHaveLength(1);
+});
+
+test.each([
+  ['pl', /bezpieczne w telefonie/, /dotknij/i],
+  ['en', /safe on the phone/, /tap/i],
+] as const)('%s: the warning says that the data is safe and does not ask to tap a phone in a pocket', (locale, safe, touch) => {
+  act(() => useI18n.getState().setLocale(locale));
+  mount();
+  update({ gpsRecoveryVisible: true });
+  expect(warnings()).toEqual([expect.stringMatching(safe)]);
+  expect(warnings()[0]).not.toMatch(touch);
+});
+
 test('without a ride there is nothing to pause or end, only a way back', () => {
   const onBackToToday = jest.fn();
   mount({ isRecording: false, onBackToToday });
@@ -235,6 +274,109 @@ test('text enlarged to 200 %: the numbers go one under another, the actions stay
   const scroll = tree.root.findAll((n) => n.props.contentContainerStyle)[0]!;
   expect(scroll.findAllByProps({ testID: 'ride-speed' }).length).toBeGreaterThan(0);
   expect(scroll.findAllByProps({ testID: 'ride-stop-button' })).toHaveLength(0);
+});
+
+describe('the ride time counts every second by itself (#499)', () => {
+  let toState: (state: string) => void;
+  beforeEach(() => {
+    jest.useFakeTimers();
+    jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, listener) => {
+      toState = listener as never;
+      return { remove: () => undefined } as never;
+    });
+  });
+  afterEach(() => {
+    jest.restoreAllMocks();
+    jest.useRealTimers();
+  });
+  const pass = (ms: number) => act(() => jest.advanceTimersByTime(ms));
+  const time = (seconds: number) => `00:${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
+  /** Lets `seconds` pass and returns what was on the screen after each of them. */
+  const watch = (seconds: number, recorded?: (second: number) => Partial<Props> | null) => {
+    const seen: string[] = [];
+    for (let i = 1; i <= seconds; i += 1) {
+      pass(1000);
+      const next = recorded?.(i);
+      if (next) update(next);
+      seen.push(clock()!);
+    }
+    return seen;
+  };
+  const run = (from: number, count: number) => Array.from({ length: count }, (_, i) => time(from + 1 + i));
+
+  test('consecutive seconds, also when the recorded time comes every 2 s and a little late', () => {
+    mount({ liveElapsedS: 100 });
+    expect(watch(20, (i) => (i % 2 ? null : { liveElapsedS: 100 + i }))).toEqual(run(100, 20));
+    // The recorded time is cut to whole seconds, so it may step by 1 or by 3.
+    expect(watch(6, (i) => (i % 2 ? null : { liveElapsedS: 120 + i + (i === 4 ? 1 : 0) }))).toEqual(run(120, 6));
+  });
+
+  test('only the time field is drawn again, and a screen reader gets a new text once a minute', () => {
+    mount({ liveElapsedS: 100 });
+    const average = find('ride-metric-average')!.props;
+    const labels = new Set<string>();
+    for (let i = 0; i < 30; i += 1) {
+      pass(1000);
+      labels.add(label('ride-metric-time'));
+    }
+    expect([...labels]).toEqual(['Czas jazdy: 1 min', 'Czas jazdy: 2 min']);
+    expect(find('ride-metric-average')!.props).toBe(average);
+    expect(find('ride-metric-time')!.props.accessibilityLiveRegion).toBeUndefined();
+  });
+
+  test('a pause stops it, without going back; it goes on after resume', () => {
+    mount({ liveElapsedS: 100 });
+    expect(watch(1)).toEqual([time(101)]);
+    update({ liveElapsedS: 100, isPaused: true });
+    expect(new Set(watch(30))).toEqual(new Set([time(101)]));
+    expect(label('ride-metric-time')).toBe('Czas jazdy: 00:01:41'); // it stands, so it is read in full
+    update({ liveElapsedS: 102, isPaused: true });
+    expect(clock()).toBe(time(102));
+    update({ liveElapsedS: 102 });
+    expect(watch(5, (i) => (i % 2 ? null : { liveElapsedS: 102 + i }))).toEqual(run(102, 5));
+  });
+
+  test('out of sight it does not count; back on the screen it shows the right time at once', () => {
+    mount({ liveElapsedS: 100 });
+    update({ liveElapsedS: 100, visible: false });
+    expect(jest.getTimerCount()).toBe(0);
+    expect(new Set(watch(40))).toEqual(new Set([time(100)]));
+    update({ liveElapsedS: 100, visible: true });
+    expect(clock()).toBe(time(140));
+  });
+
+  test('return from the background, where the monotonic clock may have slept: the recorded time wins', () => {
+    mount({ liveElapsedS: 100 });
+    act(() => toState('background'));
+    expect(jest.getTimerCount()).toBe(0);
+    jest.setSystemTime(Date.now() + 600_000); // the phone slept: only its wall clock went on
+    act(() => toState('active'));
+    update({ liveElapsedS: 701 });
+    expect(clock()).toBe(time(701));
+    expect(watch(4, (i) => (i % 2 ? null : { liveElapsedS: 701 + i }))).toEqual(run(701, 4));
+  });
+
+  test('a restored ride: from zero to its time, and on', () => {
+    mount({ liveElapsedS: 0 });
+    pass(2000);
+    update({ liveElapsedS: 1234 });
+    expect(clock()).toBe(time(1234));
+    expect(watch(3)).toEqual(run(1234, 3));
+  });
+
+  test.each([
+    ['ahead', 3_600],
+    ['back', -60],
+    ['back before the start of the ride', -3_600],
+  ])('the phone clock set %s during the ride: still one second at a time', (_how, shift) => {
+    mount({ liveElapsedS: 100 });
+    expect(watch(4, (i) => (i % 2 ? null : { liveElapsedS: 100 + i }))).toEqual(run(100, 4));
+    jest.setSystemTime(Date.now() + shift * 1000);
+    const recorded = (i: number) => Math.max(0, 104 + i + shift);
+    expect(watch(10, (i) => (i % 2 ? null : { liveElapsedS: recorded(i) }))).toEqual(run(104, 10));
+    update({ liveElapsedS: recorded(10), isPaused: true });
+    expect(clock()).toBe(time(114));
+  });
 });
 
 test('English', () => {

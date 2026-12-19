@@ -30,6 +30,7 @@ jest.mock('../../src/services/SoundService', () => ({ SoundService: { play: jest
 
 import { useI18n } from '../../src/i18n/useI18n';
 import { AlpineTabBar } from '../../src/navigation/AlpineTabBar';
+import { ALPINE_START } from '../../src/theme/alpineIvoryParts';
 import { TodayAlpine } from '../../src/screens/alpine/TodayAlpine';
 
 const RIDE = { id: 7, type: 'BIKE', distance: 12400, duration: 2730, start_time: '2026-07-01T08:00:00Z' };
@@ -182,6 +183,17 @@ describe('tab bar', () => {
     expect(tabs.map((n) => n.props.accessibilityLabel)).toEqual(['Dzisiaj', 'Odkrywaj', 'Start', 'Klub', 'Ty']);
     expect(tabs.map((n) => n.props.accessibilityState.selected)).toEqual([false, true, false, false, false]);
     for (const tab of tabs) expect(StyleSheet.flatten(tab.props.style).minHeight).toBeGreaterThanOrEqual(48);
+  });
+
+  test('Start is olive, with a dark label and triangle, and outlined when open', () => {
+    const start = (index: number) =>
+      bar(index).tree.root.findAll((n) => typeof n.type === 'string' && n.props.testID === 'tab-start-ride')[0]!;
+    const tab = start(0);
+    expect(StyleSheet.flatten(tab.findByType('Text' as never).props.style).color).toBe(ALPINE_START.ink);
+    expect(StyleSheet.flatten(tab.findByType('Image' as never).props.style).tintColor).toBe(ALPINE_START.ink);
+    expect(StyleSheet.flatten(tab.props.style).borderColor).toBe('transparent');
+    const open = routes.findIndex((route) => route.name === 'StartRide');
+    expect(StyleSheet.flatten(start(open).props.style).borderColor).toBe(ALPINE_START.ink);
   });
 
   test('switches the tab once, and not when it is open or the press was prevented', () => {

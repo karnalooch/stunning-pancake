@@ -91,6 +91,14 @@ describe('history', () => {
     expect(find('training-log-retry') !== undefined).toBe('error' in state);
   });
 
+  test('earlier activities of another kind stay, under their own names (#498)', async () => {
+    const items = [{ ...RIDE, id: 8, type: 'RUN' }, { ...RIDE, id: 9, type: 'WALK' }];
+    mockStats = { ...mockStats, items };
+    await show(<HistoryAlpine onBack={noop} onOpenActivity={noop} />);
+    expect(text()).toContain('Bieg · 12,4 km');
+    expect(text()).toContain('Marsz · 12,4 km');
+  });
+
   test('starts with the newest ride; one without a date goes last', async () => {
     const at = (id: number, start_time: string | null) => ({ ...RIDE, id, start_time });
     const items = [at(1, '2026-06-01T08:00:00Z'), at(2, null), at(3, '2026-07-03T08:00:00Z'), at(4, '2026-07-01T08:00:00Z')];
