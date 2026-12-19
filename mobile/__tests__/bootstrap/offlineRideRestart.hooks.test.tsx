@@ -1144,6 +1144,12 @@ describe('8. STOP while the server does not answer (#463)', () => {
     ['503', { status: 503, data: '<html>' }],
     ['timeout', 'timeout'],
   ])('a long outage (%s): fewer and fewer requests, one per attempt however many batches wait', async (_n, failure) => {
+    // The same jitter in every run. Not a constant: batch ids are made of it too.
+    let seed = 463;
+    jest.spyOn(Math, 'random').mockImplementation(() => {
+      seed = (seed * 16_807) % 2_147_483_647;
+      return seed / 2_147_483_647;
+    });
     const ride = await aRides();
     server.ingestFailure = failure;
     for (let i = 0; i < 6; i += 1) {
