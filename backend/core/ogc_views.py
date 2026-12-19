@@ -29,6 +29,9 @@ from rest_framework.response import Response
 
 logger = logging.getLogger(__name__)
 
+# Far beyond any real page, and safely inside the database integer range.
+MAX_OFFSET = 2**31 - 1
+
 # OGC conformance URIs
 OGC_CONFORMANCE = [
     "http://www.opengis.net/spec/ogcapi-movingfeatures-1/1.0/conf/core",
@@ -139,6 +142,8 @@ def ogc_collection_items(request: Request, collection_id: str) -> Response:
 
     limit = min(_page_param(request, "limit", 20), 100)
     offset = _page_param(request, "offset", 0)
+    if offset > MAX_OFFSET:
+        raise ValidationError({"offset": f"Must not exceed {MAX_OFFSET}."})
 
     event = _get_collection_event(request.user, collection_id)
     if event is None:

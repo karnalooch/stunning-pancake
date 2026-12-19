@@ -1,5 +1,7 @@
 """One role scope for every live map endpoint."""
 
+import json
+from itertools import count
 from unittest.mock import MagicMock, patch
 
 from django.contrib.auth import get_user_model
@@ -42,8 +44,19 @@ class LiveMapAccessTest(TestCase):
             {"deviceId": "b", "lat": 52.1, "lng": 21.1, "tenantId": str(self.org_b.id)},
             {"deviceId": "unassigned", "lat": 52.1, "lng": 21.1},
         ]
+        pool_meta = {"capped": True, "returned": 3, "redis_active": 4, "telemetry_positions": 30}
+        ride_a = {"ride_state": "ACTIVE", "tenant_id": str(self.org_a.id), "act_type": "RUN"}
+        ride_b = {"ride_state": "ACTIVE", "tenant_id": str(self.org_b.id), "act_type": "BIKE"}
+        rides = {
+            1: {**ride_a, "city_slug": "warszawa"},
+            2: {**ride_b, "city_slug": "warszawa"},
+            3: {**ride_b, "city_slug": "krakow"},
+            4: {**ride_b, "city_slug": "krakow", "ride_state": "ROUTING"},
+        }
         for target, value in (
-            ("activities.services.TelemetryService.get_live_positions", (positions, {})),
+            ("activities.services.TelemetryService.get_live_positions", (positions, pool_meta)),
+            ("activities.simulator_state.get_live_rides", rides),
+            ("activities.simulator_state.maybe_advance_live_simulation_from_poll", None),
             ("activities.services.TelemetryService.scan_all_live_positions", positions),
             ("activities.simulator_state.get_flagged_live_device_ids", ["a", "b"]),
             # Replay SQL needs TimescaleDB, which the test database does not have.
@@ -106,6 +119,75 @@ class LiveMapAccessTest(TestCase):
         self._login("GLOBAL_OWNER", None)
         self.assertEqual(self._live()[0], {"a", "b", "unassigned"})
         self.assertEqual(self._live(f"&tenant_id={self.org_b.id}")[0], {"b"})
+
+    def _assert_organisation_counters(self, meta):
+        for key in ("returned", "positions_returned", "redis_active", "active_riding"):
+            self.assertEqual(meta[key], 1, key)
+        self.assertEqual(meta["ride_on_map"], 1)
+        self.assertEqual(meta["ride_warming"], 0)
+        self.assertEqual({c: n for c, n in meta["city_counts"].items() if n}, {"warszawa": 1})
+        self.assertEqual({c: n for c, n in meta["city_run_counts"].items() if n}, {"warszawa": 1})
+        self.assertFalse(any(meta["city_bike_counts"].values()))
+        for key in (
+            "city_trend",
+            "telemetry_positions",
+            "viewport_total_before_filter",
+            "viewport_filtered_out",
+            "viewport_total_estimate",
+        ):
+            self.assertIsNone(meta[key], key)
+
+    def test_live_counters_follow_the_organisation_scope(self):
+        for role in ("TENANT_ADMIN", "TENANT_MODERATOR"):
+            with self.subTest(role=role):
+                self._login(role, self.org_a)
+                self._assert_organisation_counters(self._live()[1])
+
+    def test_platform_owner_keeps_platform_counters(self):
+        self._login("GLOBAL_OWNER", None)
+        meta = self._live()[1]
+        self.assertEqual((meta["ride_on_map"], meta["ride_warming"]), (3, 1))
+        self.assertEqual(meta["viewport_total_estimate"], 30)
+        self.assertEqual(sum(meta["city_counts"].values()), 3)
+
+        narrowed = self._live(f"&tenant_id={self.org_b.id}")[1]
+        self.assertEqual(narrowed["viewport_total_before_filter"], 3)
+        self.assertEqual(narrowed["viewport_filtered_out"], 2)
+        self.assertEqual((narrowed["ride_on_map"], narrowed["ride_warming"]), (2, 1))
+
+    def _open_stream(self):
+        clock = patch("activities.views.time", monotonic=MagicMock(side_effect=count(0, 60)))
+        clock.start()
+        self.addCleanup(clock.stop)
+        response = self.client.get(f"{BASE}stream/?{VIEW}")
+        self.assertEqual(response.status_code, 200)
+        return iter(response.streaming_content)
+
+    @staticmethod
+    def _event(chunk):
+        return json.loads(chunk.decode().removeprefix("data: "))
+
+    def test_stream_counters_follow_the_organisation_scope(self):
+        self._login("TENANT_ADMIN", self.org_a)
+        self._assert_organisation_counters(self._event(next(self._open_stream()))["meta"])
+
+    def test_open_stream_ends_after_access_changes(self):
+        for change in ({"role": "ATHLETE"}, {"tenant": None}, {"is_active": False}):
+            with self.subTest(change=change):
+                user = self._login("TENANT_ADMIN", self.org_a)
+                stream = self._open_stream()
+                next(stream)
+                next(stream)
+                User.objects.filter(pk=user.pk).update(**change)
+                self.assertIsNone(next(stream, None))
+                user.delete()
+
+    def test_open_stream_follows_an_organisation_change(self):
+        user = self._login("TENANT_ADMIN", self.org_a)
+        stream = self._open_stream()
+        self.assertEqual([p["deviceId"] for p in self._event(next(stream))["positions"]], ["a"])
+        User.objects.filter(pk=user.pk).update(tenant=self.org_b)
+        self.assertEqual([p["deviceId"] for p in self._event(next(stream))["positions"]], ["b"])
 
     def test_foreign_department_filter_is_ignored(self):
         foreign = Department.objects.create(name="Dept B", tenant=self.org_b)

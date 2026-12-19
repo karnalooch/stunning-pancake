@@ -75,11 +75,15 @@ On-map motion: **3-point ring buffer / device** + polyline interpolation (`liveM
 | `ingest_engaged` | ADR 011 — throttling active |
 | `capped` | GEORADIUS returned more than viewport limit |
 | `city_counts` | City hubs (summary / region) |
+| `city_trend` | Change per city; `null` with an active tenant/dept scope |
+| `active_riding`, `ride_on_map`, `ride_warming`, `viewport_total_estimate` | Riders within the active tenant/dept scope; platform-wide only without a scope (GLOBAL_OWNER) |
 | `filters_applied` | Active tenant/dept/activity/city filters |
-| `viewport_filtered_out` | Positions dropped by tenant/dept RBAC |
+| `viewport_total_before_filter`, `viewport_filtered_out` | Positions before the scope filter / dropped by it; GLOBAL_OWNER only, otherwise `null` |
 | `render_mode` | `points` \| `clusters` \| `aggregate` (scale LOD) |
 | `aggregate_url` | H3/hexbin URL when `render_mode=aggregate` |
 | `timescale_available` | Warm path (server replay) available |
+
+The SSE stream re-reads the account every 5 s: it follows the current scope and ends once the account has no live map access. The panel then falls back to HTTP and reconnects.
 
 ### Replay (warm path)
 

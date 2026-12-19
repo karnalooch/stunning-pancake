@@ -36,6 +36,12 @@ class LiveMapAccess(IsAuthenticated):
         return super().has_permission(request, view) and has_live_map_access(request.user)
 
 
+class OperatorAccess(LiveMapAccess):
+    """The same role scope for operator lists and summaries outside the live map."""
+
+    message = "Requires a platform owner or an organisation operator role."
+
+
 def _parse_tenant_id(raw: Any) -> str | None:
     if raw is None:
         return None
