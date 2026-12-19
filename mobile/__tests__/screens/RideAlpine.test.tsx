@@ -92,7 +92,7 @@ test.each([
   expect(screenText()).not.toContain(ending);
   update({ ...props, isStopping: true });
   expect(find('ride-state-chip')!.props.label).toBe(ending);
-  expect(label('ride-speed')).toContain(ending);
+  expect(find('ride-ending')!.props.children).toBe(ending); // next to the buttons too
   expect(screenText()).not.toContain('31,4'); // no longer measured
   expect(announce.mock.calls).toEqual([[ending]]);
   const blocked = () => [first, stopId].map((id) => find(id)!.props.busy);
@@ -101,14 +101,23 @@ test.each([
   act(() => find(stopId)!.props.onAccessibilityAction({ nativeEvent: { actionName: 'endRide' } }));
   expect(onStop).not.toHaveBeenCalled();
 
-  const stopErrorMessage = { title: 'STOP', message: 'again', variant: 'error' as const };
-  update({ ...props, isStopping: false, stopErrorMessage });
+  update({ ...props, isStopping: false, stopFailed: true });
   expect(blocked()).toEqual([false, false]);
-  expect(find('ride-stop-error')).toBeDefined();
-  expect(screenText()).toContain('again');
+  expect(find('ride-stop-failed')!.props).toMatchObject({
+    accessibilityRole: 'alert',
+    children: locale === 'pl' ? 'Nie udało się zakończyć jazdy. Spróbuj ponownie.' : 'The ride could not be ended. Try again.',
+  });
   act(() => find(stopId)!.props.onAccessibilityAction({ nativeEvent: { actionName: 'endRide' } }));
   expect(onStop).toHaveBeenCalledTimes(1);
   announce.mockRestore();
+});
+
+test('a large text does not push the speed off the screen: the unsent message comes after it', () => {
+  mount({ gpsRecoveryVisible: true });
+  const order = tree.root
+    .findAll((n) => ['ride-speed', 'gps-recovery', 'active-ride-metrics'].includes(n.props.testID as string))
+    .map((n) => n.props.testID as string);
+  expect([...new Set(order)]).toEqual(['ride-speed', 'gps-recovery', 'active-ride-metrics']);
 });
 
 test('before the first reading there are dashes, not zeros', () => {

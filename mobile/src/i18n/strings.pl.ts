@@ -119,7 +119,6 @@ export const stringsPl = {
     recording: 'Zapis trwa',
     paused: 'Pauza',
     pausedNote: 'Pauza. Pomiar wstrzymany.',
-    ending: 'Kończę jazdę…',
     gpsOk: 'GPS działa',
     gpsSearching: 'Szukam GPS',
     battery: 'Bateria',
@@ -450,6 +449,9 @@ export const stringsPl = {
       alpineEnd: 'Zakończ',
       alpineHoldHint: 'Przytrzymaj „Zakończ” przez około sekundę, aby zakończyć jazdę.',
       alpineEndAction: 'Zakończ jazdę',
+      alpineEndHint: 'Przytrzymaj, aby zakończyć jazdę',
+      alpineEnding: 'Kończę jazdę…',
+      alpineEndFailed: 'Nie udało się zakończyć jazdy. Spróbuj ponownie.',
       alpineEndReaderHint: 'Stuknij dwukrotnie, aby zakończyć jazdę.',
     },
     paused: {

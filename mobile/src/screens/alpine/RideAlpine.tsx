@@ -9,10 +9,9 @@ import { AlpineButton } from '../../presentation/alpine/AlpineButton';
 import { AlpineChip } from '../../presentation/alpine/AlpineChip';
 import { AlpineScreen } from '../../presentation/alpine/AlpineScreen';
 import { AlpineText } from '../../presentation/alpine/AlpineText';
-import { EdgeNotice, UnsentNotice } from '../../presentation/alpine/AppParts';
+import { UnsentNotice } from '../../presentation/alpine/AppParts';
 import { averageSpeedKmh, rideClock } from '../../presentation/alpine/rideFormat';
 import { alpineColumnWidth, alpineGradient, alpineShadow } from '../../presentation/alpine/styleHelpers';
-import type { RideEdgeMessage } from '../../services/apiRetry';
 import { RiderPreferencesService } from '../../services/RiderPreferencesService';
 import { VoiceCueService } from '../../services/VoiceCueService';
 import {
@@ -43,8 +42,7 @@ interface RideAlpineProps {
   /** STOP was pressed and has no result yet; without a server that takes about 30 s. */
   isStopping?: boolean;
   /** The last STOP failed and the ride goes on. */
-  stopErrorMessage?: RideEdgeMessage | null;
-  onDismissStopError?: () => void;
+  stopFailed?: boolean;
   onPause?: () => void;
   onResume?: () => void;
   onStop?: () => void;
@@ -70,8 +68,7 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
   isRecording,
   isPaused = false,
   isStopping = false,
-  stopErrorMessage,
-  onDismissStopError,
+  stopFailed = false,
   onPause,
   onResume,
   onStop,
@@ -115,9 +112,10 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
   }, [isPaused, t.ride.paused.title]);
 
   const text = t.rideAlpine;
+  const ending = t.ride.actions.alpineEnding;
   useEffect(() => {
-    if (isStopping) AccessibilityInfo.announceForAccessibility(text.ending);
-  }, [isStopping, text.ending]);
+    if (isStopping) AccessibilityInfo.announceForAccessibility(ending);
+  }, [isStopping, ending]);
 
   if (!isRecording && !isPaused) {
     return (
@@ -150,13 +148,7 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
   const searching = measuring && !gpsSignal;
   const speed =
     !measuring || searching || liveCoord == null ? NO_VALUE : formatDecimal(Math.max(0, liveSpeed) * 3.6, locale);
-  const speedNote = isStopping
-    ? text.ending
-    : isPaused
-      ? text.pausedNote
-      : searching
-        ? text.gpsSearching
-        : null;
+  const speedNote = isStopping ? null : isPaused ? text.pausedNote : searching ? text.gpsSearching : null;
   const gpsText = !measuring ? null : gpsSignal ? text.gpsOk : text.gpsSearching;
   const batteryText = `${text.battery} ${batteryPct == null ? NO_VALUE : `${Math.round(batteryPct)}%`}`;
 
@@ -193,7 +185,7 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
             </View>
             <AlpineChip
               testID="ride-state-chip"
-              label={isStopping ? text.ending : isPaused ? text.paused : text.recording}
+              label={isStopping ? ending : isPaused ? text.paused : text.recording}
               paused={!measuring}
               night={night}
             />
@@ -201,15 +193,6 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
           <AlpineText testID="ride-gps-battery" variant="caption" color={ink} style={styles.facts}>
             {gpsText ? `${gpsText} · ${batteryText}` : batteryText}
           </AlpineText>
-
-          <EdgeNotice
-            testID="ride-stop-error"
-            message={isStopping ? null : stopErrorMessage}
-            onDismiss={onDismissStopError}
-          />
-          <View style={gpsRecoveryVisible ? styles.unsent : null}>
-            <UnsentNotice visible={gpsRecoveryVisible} busy={gpsRecoveryBusy} onPress={onGpsRecoveryPress} />
-          </View>
 
           <View
             testID="ride-speed"
@@ -258,6 +241,9 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
             ) : null}
           </View>
 
+          {/* Under the speed: with a large text it would push the speed off the screen. */}
+          <UnsentNotice visible={gpsRecoveryVisible} busy={gpsRecoveryBusy} onPress={onGpsRecoveryPress} />
+
           <View testID="active-ride-metrics">
             <RideMetricGrid
               night={night}
@@ -289,6 +275,7 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
         <AlpineRideActions
           isPaused={isPaused}
           stopping={isStopping}
+          stopFailed={stopFailed}
           night={night}
           onPause={onPause}
           onResume={onResume}
@@ -322,7 +309,6 @@ const styles = StyleSheet.create({
   },
   facts: { marginTop: 8 },
   noRide: { marginTop: 12, marginBottom: 20 },
-  unsent: { marginTop: 12 },
   speed: {
     marginTop: 12.8,
     marginBottom: 18.4,

@@ -308,8 +308,7 @@ function MainTabs({
               {...rideProps}
               isRecording={isRecording}
               isStopping={rideStopping}
-              stopErrorMessage={rideEdgeMessage?.title === t.rideMessages.stopError ? rideEdgeMessage : null}
-              onDismissStopError={clearRideEdgeMessage}
+              stopFailed={rideEdgeMessage?.title === t.rideMessages.stopError}
               night={rt?.themeName === 'grandPrixNight'}
               onBackToToday={() => navRef.current?.navigate('MainTabs', { screen: 'Today' })}
             />
