@@ -92,3 +92,33 @@ export const ALPINE_ENTRY = {
     locations: [0, 0.1, 0.85, 1],
   },
 } as const;
+
+/** Today (#479), from e5-10 `r1-f/today.css`. */
+export const ALPINE_TODAY = {
+  heroHeight: 238,
+  /** Left to right, so the text keeps its contrast over the picture. */
+  heroShade: { colors: ['#fffbf6', '#fffaf3f3', '#fffaf394', '#fffaf300'], locations: [0.08, 0.27, 0.49, 0.73] },
+  heroFade: { colors: ['#fffaf400', '#fffaf4'] },
+  /** `h2`: 1.25rem / 1.15. */
+  heading: { fontSize: 20, lineHeight: 23 },
+} as const;
+
+/** Tab bar (#479), from e5-10 `tokens.css` (`--av-nav-*`) and `navigation.css`. */
+export const ALPINE_NAV = {
+  /** `--av-nav-label-size` at the 390 px reference width. */
+  fontSize: 11.5,
+  railFace: { colors: ['#fffaf3', '#e9daca'] },
+  railShadow: [{ x: 0, y: 4, blur: 3, color: '#5534164d' }],
+  selectedFace: { colors: ['#f9e7c4', '#bd996a'] },
+  selectedShadow: [
+    { inset: true, x: 0, y: 1, blur: 1, color: '#fff9e6' },
+    { x: 0, y: 1, blur: 1, color: '#83552844' },
+  ],
+  /** `--av-nav-map-*`: the prototype's one highlighted button. */
+  startFace: { colors: ['#ffeac6', '#d69d54'] },
+  startShadow: [
+    { x: 0, y: 3, blur: 0, color: '#976431' },
+    { x: 0, y: 5, blur: 3, color: '#55341640' },
+  ],
+  startSelectedEdge: '#694019',
+} as const;

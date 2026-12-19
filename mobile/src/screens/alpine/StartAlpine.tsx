@@ -1,11 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { DevEnvironmentBanner } from '../../components/DevEnvironmentBanner';
-import { GpsRecoveryBanner } from '../../components/GpsRecoveryBanner';
 import { useI18n } from '../../i18n/useI18n';
 import { AlpineButton } from '../../presentation/alpine/AlpineButton';
 import { AlpineText } from '../../presentation/alpine/AlpineText';
 import { AlpineScreen } from '../../presentation/alpine/AlpineScreen';
+import { UnsentNotice } from '../../presentation/alpine/AppParts';
 import { ALPINE_LOGO, getAlpineIcon } from '../../presentation/alpine/icons';
 import { alpineColumnWidth } from '../../presentation/alpine/styleHelpers';
 import type { ActivitySportType } from '../../services/api';
@@ -163,11 +163,7 @@ export const StartAlpine: React.FC<StartAlpineProps> = ({
         />
       ) : null}
 
-      <GpsRecoveryBanner
-        visible={gpsRecoveryVisible}
-        busy={gpsRecoveryBusy}
-        onPress={() => onGpsRecoveryPress?.()}
-      />
+      <UnsentNotice visible={gpsRecoveryVisible} busy={gpsRecoveryBusy} onPress={onGpsRecoveryPress} />
 
       {isRecording ? (
         <View style={styles.actions}>

@@ -1,0 +1,211 @@
+/** Pieces shared by the ALPINE IVORY screens behind the sign-in (#479). */
+import React from 'react';
+import { Image, StyleSheet, View } from 'react-native';
+import { useI18n } from '../../i18n/useI18n';
+import type { RideEdgeMessage } from '../../services/apiRetry';
+import { ALPINE_DAY } from '../../theme/alpineIvory';
+import { ALPINE_TODAY } from '../../theme/alpineIvoryParts';
+import { EntryBackRow, EntryLink, EntryNotice, EntryProgress } from '../entry/parts';
+import { AlpineButton } from './AlpineButton';
+import { AlpineScreen } from './AlpineScreen';
+import { AlpineText } from './AlpineText';
+import { AlpineTile } from './AlpineTile';
+import { getAlpineIcon } from './icons';
+
+export function SectionTitle({ children }: { children: string }) {
+  return (
+    <AlpineText variant="label" accessibilityRole="header" style={styles.section}>
+      {children}
+    </AlpineText>
+  );
+}
+
+/** Screen opened from another one: way back, title, content. */
+export function SubScreen({
+  title,
+  onBack,
+  testID,
+  children,
+}: {
+  title: string;
+  onBack: () => void;
+  testID: string;
+  children: React.ReactNode;
+}) {
+  const { t } = useI18n();
+  return (
+    <AlpineScreen testID={testID} contentStyle={styles.sub}>
+      <EntryBackRow label={t.auth.backToWelcome} onPress={onBack} />
+      <AlpineText variant="title" style={styles.title}>
+        {title}
+      </AlpineText>
+      {children}
+    </AlpineScreen>
+  );
+}
+
+/** Result of sending, saving or sharing a ride, until the rider closes it. */
+export function EdgeNotice({
+  message,
+  onDismiss,
+  testID,
+}: {
+  message: RideEdgeMessage | null | undefined;
+  onDismiss?: () => void;
+  testID?: string;
+}) {
+  const { t } = useI18n();
+  if (!message) return null;
+  return (
+    <EntryNotice testID={testID} error={message.variant === 'error'} style={styles.notice}>
+      <AlpineText variant="label">{message.title}</AlpineText>
+      {message.message && message.message !== message.title ? <AlpineText>{message.message}</AlpineText> : null}
+      {onDismiss ? <EntryLink bold label={t.common.close} onPress={onDismiss} style={styles.start} /> : null}
+    </EntryNotice>
+  );
+}
+
+/** Ride data still on the phone: the one way to send it, in the new look. */
+export function UnsentNotice({
+  visible = false,
+  busy = false,
+  onPress,
+}: {
+  visible?: boolean;
+  busy?: boolean;
+  onPress?: () => void;
+}) {
+  const { t } = useI18n();
+  if (!visible) return null;
+  return (
+    <EntryNotice style={styles.notice}>
+      <AlpineText variant="label">{t.appAlpine.unsentTitle}</AlpineText>
+      <AlpineText style={styles.noticeBody}>{t.appAlpine.unsentBody}</AlpineText>
+      <AlpineButton
+        testID="gps-recovery"
+        tone="secondary"
+        arrow={false}
+        label={busy ? t.appAlpine.sending : t.appAlpine.send}
+        busy={busy}
+        onPress={() => onPress?.()}
+      />
+    </EntryNotice>
+  );
+}
+
+export function LoadingNotice() {
+  const { t } = useI18n();
+  return (
+    <EntryNotice style={styles.notice}>
+      <EntryProgress text={t.common.loading} />
+    </EntryNotice>
+  );
+}
+
+/** Data kept on the phone, shown without coverage (DS-06). */
+export function OfflineNotice({ testID }: { testID?: string }) {
+  const { t } = useI18n();
+  return (
+    <EntryNotice testID={testID} style={styles.notice}>
+      <AlpineText variant="label">{t.entry.offlineTitle}</AlpineText>
+      <AlpineText>{t.appAlpine.cached}</AlpineText>
+    </EntryNotice>
+  );
+}
+
+export function ErrorNotice({
+  title,
+  body,
+  onRetry,
+  testID,
+  retryTestID,
+}: {
+  title: string;
+  body?: string;
+  onRetry: () => void;
+  testID?: string;
+  retryTestID?: string;
+}) {
+  const { t } = useI18n();
+  return (
+    <EntryNotice error testID={testID} style={styles.notice}>
+      <AlpineText variant="label">{title}</AlpineText>
+      {body ? <AlpineText style={styles.noticeBody}>{body}</AlpineText> : null}
+      <AlpineButton label={t.common.retry} tone="secondary" arrow={false} onPress={onRetry} testID={retryTestID} />
+    </EntryNotice>
+  );
+}
+
+/** One row of a list: opens something (arrow), changes something (value) or only informs. */
+export function Row({
+  label,
+  value,
+  detail,
+  onPress,
+  checked,
+  testID,
+}: {
+  label: string;
+  value?: string;
+  detail?: string;
+  onPress?: () => void;
+  /** Makes the row a switch. */
+  checked?: boolean;
+  testID?: string;
+}) {
+  const isSwitch = checked !== undefined;
+  const spoken = [label, value, detail].filter(Boolean).join(', ');
+  const tile = (
+    <AlpineTile
+      testID={testID}
+      onPress={onPress}
+      accessibilityRole={isSwitch ? 'switch' : undefined}
+      accessibilityState={isSwitch ? { checked } : undefined}
+      accessibilityLabel={isSwitch ? label : spoken}
+      style={styles.row}
+    >
+      <View style={styles.rowText}>
+        <AlpineText variant="label" color={ALPINE_DAY.inkButton}>
+          {label}
+        </AlpineText>
+        {detail ? <AlpineText variant="caption">{detail}</AlpineText> : null}
+      </View>
+      {value ? <AlpineText color={ALPINE_DAY.inkButton}>{value}</AlpineText> : null}
+      {onPress && !isSwitch && !value ? (
+        <Image accessible={false} source={getAlpineIcon('day', 'ui-arrow-right')} style={styles.icon} />
+      ) : null}
+    </AlpineTile>
+  );
+  if (onPress) return tile;
+  // A row that only informs is read as one sentence.
+  return (
+    <View accessible accessibilityLabel={spoken}>
+      {tile}
+    </View>
+  );
+}
+
+export function Rows({ children }: { children: React.ReactNode }) {
+  return <View style={styles.rows}>{children}</View>;
+}
+
+const styles = StyleSheet.create({
+  sub: { paddingTop: 0 },
+  title: { marginBottom: 12 },
+  section: { ...ALPINE_TODAY.heading, marginTop: 14.4, marginBottom: 7.2 },
+  notice: { marginBottom: 12 },
+  noticeBody: { marginBottom: 9.6 },
+  start: { alignSelf: 'flex-start', paddingHorizontal: 0 },
+  rows: { gap: 10, marginBottom: 12 },
+  row: {
+    minHeight: 56,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    columnGap: 12,
+    paddingHorizontal: 13.6,
+  },
+  rowText: { flexShrink: 1, flexGrow: 1, minWidth: '50%' },
+  icon: { width: 24, height: 24 },
+});

@@ -1,0 +1,96 @@
+import React, { useState } from 'react';
+import { StyleSheet } from 'react-native';
+import * as Haptics from 'expo-haptics';
+import { useI18n } from '../../i18n/useI18n';
+import { AlpineButton } from '../../presentation/alpine/AlpineButton';
+import { AlpineText } from '../../presentation/alpine/AlpineText';
+import { EdgeNotice, Row, Rows, SectionTitle, SubScreen } from '../../presentation/alpine/AppParts';
+import type { RideEdgeMessage } from '../../services/apiRetry';
+import { RiderPreferencesService } from '../../services/RiderPreferencesService';
+
+interface SettingsAlpineProps {
+  username?: string;
+  onBack: () => void;
+  onOpenHistory: () => void;
+  onOpenGps: () => void;
+  gpsRecoveryBusy?: boolean;
+  onSendUnsent: () => void;
+  rideEdgeMessage?: RideEdgeMessage | null;
+  onDismissRideEdgeMessage?: () => void;
+  onLogout: () => void;
+}
+
+/**
+ * Settings in the new look: what is needed to record, send and view a ride, and
+ * what changes the app on this phone. The rest of the old Settings waits for a design.
+ */
+export function SettingsAlpine(props: SettingsAlpineProps) {
+  const { t, locale, toggleLocale } = useI18n();
+  const copy = t.appAlpine;
+  const [haptics, setHaptics] = useState(RiderPreferencesService.isHapticsEnabled());
+  const [voiceCues, setVoiceCues] = useState(RiderPreferencesService.isVoiceCuesEnabled());
+  const onOff = (on: boolean) => (on ? t.settings.on : t.settings.off);
+
+  return (
+    <SubScreen testID="settings-screen" title={t.settings.title} onBack={props.onBack}>
+      <EdgeNotice message={props.rideEdgeMessage} onDismiss={props.onDismissRideEdgeMessage} />
+
+      <SectionTitle>{copy.rides}</SectionTitle>
+      <Rows>
+        <Row testID="settings-history" label={copy.history} detail={copy.historyHint} onPress={props.onOpenHistory} />
+        <Row testID="settings-gps" label={copy.gps} detail={copy.gpsHint} onPress={props.onOpenGps} />
+        <AlpineButton
+          testID="settings-send-unsent"
+          tone="secondary"
+          arrow={false}
+          label={props.gpsRecoveryBusy ? copy.sending : copy.sendUnsent}
+          busy={props.gpsRecoveryBusy}
+          onPress={props.onSendUnsent}
+        />
+      </Rows>
+
+      <SectionTitle>{copy.app}</SectionTitle>
+      <Rows>
+        <Row
+          testID="settings-voice-cues"
+          label={t.settings.voiceCues}
+          value={onOff(voiceCues)}
+          checked={voiceCues}
+          onPress={() => {
+            RiderPreferencesService.setVoiceCuesEnabled(!voiceCues);
+            setVoiceCues(!voiceCues);
+          }}
+        />
+        <Row
+          testID="settings-haptics"
+          label={t.settings.haptics}
+          value={onOff(haptics)}
+          checked={haptics}
+          onPress={() => {
+            RiderPreferencesService.setHapticsEnabled(!haptics);
+            setHaptics(!haptics);
+            if (!haptics) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+          }}
+        />
+        <Row
+          testID="settings-language"
+          label={t.common.language}
+          value={locale === 'pl' ? t.common.polish : t.common.english}
+          onPress={toggleLocale}
+        />
+      </Rows>
+
+      <SectionTitle>{copy.account}</SectionTitle>
+      {props.username ? <AlpineText style={styles.user}>{`${copy.signedInAs} ${props.username}`}</AlpineText> : null}
+      <AlpineButton
+        testID="profile-logout-button"
+        tone="secondary"
+        arrow={false}
+        label={t.common.logout}
+        onPress={props.onLogout}
+      />
+    </SubScreen>
+  );
+}
+
+const styles = StyleSheet.create({ user: { marginBottom: 9.6 } });

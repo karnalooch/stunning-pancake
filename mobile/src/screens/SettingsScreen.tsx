@@ -8,7 +8,6 @@ import { PrimaryButton } from '../components/product/PrimaryButton';
 import { ProductCard } from '../components/product/ProductCard';
 import { useI18n } from '../i18n/useI18n';
 import { useImmersiveTheme } from '../hooks/useImmersiveTheme';
-import { usePresentation } from '../presentation/usePresentation';
 import { PrivacyService, WearableService } from '../services/api';
 import { RiderPreferencesService } from '../services/RiderPreferencesService';
 import { getSemanticColors } from '../theme/semantic';
@@ -129,8 +128,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ embedded = false
   const s = stylesheet;
   const { t, locale, toggleLocale } = useI18n();
   const { enabled: immersiveEnabled, toggle: toggleImmersive } = useImmersiveTheme();
-  const presentation = usePresentation((state) => state.presentation);
-  const setPresentation = usePresentation((state) => state.setPresentation);
   const [section, setSection] = useState<SettingsSection>('general');
   const [wearables, setWearables] = useState<{
     strava: { connected: boolean; last_sync?: string };
@@ -187,19 +184,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ embedded = false
           <Text style={s.label}>{t.settings.immersive}</Text>
           <Text style={[s.value, s.valueActive]}>
             {immersiveEnabled ? t.settings.on : t.settings.off}
-          </Text>
-        </View>
-      </ProductCard>
-      <ProductCard
-        variant="interactive"
-        onPress={() => setPresentation(presentation === 'alpine' ? 'legacy' : 'alpine')}
-        accessibilityLabel={t.settings.newLook}
-        testID="settings-new-look"
-      >
-        <View style={s.row}>
-          <Text style={s.label}>{t.settings.newLook}</Text>
-          <Text style={[s.value, s.valueActive]}>
-            {presentation === 'alpine' ? t.settings.on : t.settings.off}
           </Text>
         </View>
       </ProductCard>

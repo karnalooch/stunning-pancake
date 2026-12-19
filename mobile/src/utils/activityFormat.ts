@@ -1,0 +1,33 @@
+import type { useI18n } from '../i18n/useI18n';
+
+type Strings = ReturnType<typeof useI18n.getState>['t'];
+type Locale = ReturnType<typeof useI18n.getState>['locale'];
+
+/** `12,4` in Polish, `12.4` in English. */
+export function formatDecimal(value: number, locale: Locale, digits = 1): string {
+  const text = value.toFixed(digits);
+  return locale === 'pl' ? text.replace('.', ',') : text;
+}
+
+export function formatKm(meters: number | null | undefined, locale: Locale, digits = 1): string {
+  return `${formatDecimal(Math.max(0, meters ?? 0) / 1000, locale, digits)} km`;
+}
+
+export function activityTypeLabel(type: string, t: Strings): string {
+  if (type === 'BIKE') return t.training.bike;
+  if (type === 'RUN') return t.training.run;
+  if (type === 'WALK') return t.training.walk;
+  return type;
+}
+
+export function formatActivityDate(value: string | null | undefined, locale: Locale): string {
+  const date = new Date(value ?? '');
+  if (Number.isNaN(date.getTime())) return '—';
+  return date.toLocaleString(locale === 'pl' ? 'pl-PL' : 'en-GB', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
