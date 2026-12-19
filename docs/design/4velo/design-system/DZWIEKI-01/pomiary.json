@@ -1,0 +1,419 @@
+{
+ "A-drewno-i-kamien": {
+  "start": {
+   "ms": 480,
+   "szczyt_dBTP": -8.5,
+   "glosnosc_LUFS": -20.5,
+   "ponizej_500Hz_proc": 0.1,
+   "pasmo_glowne_Hz": 1240,
+   "glosnik_strata_dB": 0.1,
+   "kieszen_strata_dB": 1.6,
+   "pierwsza_probka": 0.0,
+   "ostatnia_probka": 0.0,
+   "ostatnie_5ms_dBFS": -80.8,
+   "skladowa_stala": -2e-05
+  },
+  "pauza": {
+   "ms": 480,
+   "szczyt_dBTP": -7.3,
+   "glosnosc_LUFS": -20.5,
+   "ponizej_500Hz_proc": 0.2,
+   "pasmo_glowne_Hz": 620,
+   "glosnik_strata_dB": 0.3,
+   "kieszen_strata_dB": 1.1,
+   "pierwsza_probka": 0.0,
+   "ostatnia_probka": 0.0,
+   "ostatnie_5ms_dBFS": -90.3,
+   "skladowa_stala": -2e-05
+  },
+  "wznow": {
+   "ms": 340,
+   "szczyt_dBTP": -7.2,
+   "glosnosc_LUFS": -20.5,
+   "ponizej_500Hz_proc": 0.0,
+   "pasmo_glowne_Hz": 1110,
+   "glosnik_strata_dB": 0.1,
+   "kieszen_strata_dB": 1.3,
+   "pierwsza_probka": 0.0,
+   "ostatnia_probka": 0.0,
+   "ostatnie_5ms_dBFS": -78.3,
+   "skladowa_stala": -0.0
+  },
+  "koniec": {
+   "ms": 1350,
+   "szczyt_dBTP": -7.7,
+   "glosnosc_LUFS": -20.5,
+   "ponizej_500Hz_proc": 0.1,
+   "pasmo_glowne_Hz": 620,
+   "glosnik_strata_dB": 0.5,
+   "kieszen_strata_dB": 1.0,
+   "pierwsza_probka": 0.0,
+   "ostatnia_probka": 0.0,
+   "ostatnie_5ms_dBFS": -180.0,
+   "skladowa_stala": -2e-05
+  },
+  "gps-brak": {
+   "ms": 500,
+   "szczyt_dBTP": -5.0,
+   "glosnosc_LUFS": -20.5,
+   "ponizej_500Hz_proc": 0.1,
+   "pasmo_glowne_Hz": 700,
+   "glosnik_strata_dB": 0.3,
+   "kieszen_strata_dB": 0.6,
+   "pierwsza_probka": 0.0,
+   "ostatnia_probka": 0.0,
+   "ostatnie_5ms_dBFS": -180.0,
+   "skladowa_stala": -1e-05
+  },
+  "gps-wrocil": {
+   "ms": 500,
+   "szczyt_dBTP": -6.7,
+   "glosnosc_LUFS": -20.5,
+   "ponizej_500Hz_proc": 0.0,
+   "pasmo_glowne_Hz": 1050,
+   "glosnik_strata_dB": 0.1,
+   "kieszen_strata_dB": 1.2,
+   "pierwsza_probka": 0.0,
+   "ostatnia_probka": 0.0,
+   "ostatnie_5ms_dBFS": -84.3,
+   "skladowa_stala": -0.0
+  },
+  "blad": {
+   "ms": 340,
+   "szczyt_dBTP": -3.7,
+   "glosnosc_LUFS": -20.5,
+   "ponizej_500Hz_proc": 2.9,
+   "pasmo_glowne_Hz": 540,
+   "glosnik_strata_dB": 1.6,
+   "kieszen_strata_dB": 1.8,
+   "pierwsza_probka": 0.0,
+   "ostatnia_probka": 0.0,
+   "ostatnie_5ms_dBFS": -90.3,
+   "skladowa_stala": -0.00023
+  },
+  "zakladka": {
+   "ms": 60,
+   "szczyt_dBTP": -16.3,
+   "glosnosc_LUFS": -38.5,
+   "ponizej_500Hz_proc": 0.0,
+   "pasmo_glowne_Hz": 1110,
+   "glosnik_strata_dB": 0.0,
+   "kieszen_strata_dB": 1.3,
+   "pierwsza_probka": 0.0,
+   "ostatnia_probka": 0.0,
+   "ostatnie_5ms_dBFS": -72.2,
+   "skladowa_stala": -1e-05
+  },
+  "rozpoznanie_w_kieszeni_proc": {
+   "dzwiek +0 dB wzgledem szumu": {
+    "start": 100,
+    "pauza": 100,
+    "wznow": 100
+   },
+   "dzwiek -6 dB wzgledem szumu": {
+    "start": 100,
+    "pauza": 100,
+    "wznow": 100
+   },
+   "dzwiek -12 dB wzgledem szumu": {
+    "start": 100,
+    "pauza": 100,
+    "wznow": 100
+   },
+   "dzwiek -18 dB wzgledem szumu": {
+    "start": 86,
+    "pauza": 98,
+    "wznow": 88
+   }
+  }
+ },
+ "B-miekki-dzwonek": {
+  "start": {
+   "ms": 500,
+   "szczyt_dBTP": -9.5,
+   "glosnosc_LUFS": -20.5,
+   "ponizej_500Hz_proc": 0.0,
+   "pasmo_glowne_Hz": 1240,
+   "glosnik_strata_dB": 0.1,
+   "kieszen_strata_dB": 1.3,
+   "pierwsza_probka": 0.0,
+   "ostatnia_probka": 0.0,
+   "ostatnie_5ms_dBFS": -76.3,
+   "skladowa_stala": -0.0
+  },
+  "pauza": {
+   "ms": 500,
+   "szczyt_dBTP": -10.0,
+   "glosnosc_LUFS": -20.5,
+   "ponizej_500Hz_proc": 0.0,
+   "pasmo_glowne_Hz": 620,
+   "glosnik_strata_dB": 0.4,
+   "kieszen_strata_dB": 0.9,
+   "pierwsza_probka": 0.0,
+   "ostatnia_probka": 0.0,
+   "ostatnie_5ms_dBFS": -80.8,
+   "skladowa_stala": -0.0
+  },
+  "wznow": {
+   "ms": 420,
+   "szczyt_dBTP": -8.5,
+   "glosnosc_LUFS": -20.5,
+   "ponizej_500Hz_proc": 0.0,
+   "pasmo_glowne_Hz": 1180,
+   "glosnik_strata_dB": 0.0,
+   "kieszen_strata_dB": 1.3,
+   "pierwsza_probka": 0.0,
+   "ostatnia_probka": 0.0,
+   "ostatnie_5ms_dBFS": -76.3,
+   "skladowa_stala": -0.0
+  },
+  "koniec": {
+   "ms": 1500,
+   "szczyt_dBTP": -7.5,
+   "glosnosc_LUFS": -20.5,
+   "ponizej_500Hz_proc": 0.0,
+   "pasmo_glowne_Hz": 620,
+   "glosnik_strata_dB": 0.4,
+   "kieszen_strata_dB": 0.8,
+   "pierwsza_probka": 0.0,
+   "ostatnia_probka": 0.0,
+   "ostatnie_5ms_dBFS": -180.0,
+   "skladowa_stala": -0.0
+  },
+  "gps-brak": {
+   "ms": 500,
+   "szczyt_dBTP": -6.6,
+   "glosnosc_LUFS": -20.5,
+   "ponizej_500Hz_proc": 0.0,
+   "pasmo_glowne_Hz": 740,
+   "glosnik_strata_dB": 0.2,
+   "kieszen_strata_dB": 0.5,
+   "pierwsza_probka": 0.0,
+   "ostatnia_probka": 0.0,
+   "ostatnie_5ms_dBFS": -180.0,
+   "skladowa_stala": -0.0
+  },
+  "gps-wrocil": {
+   "ms": 500,
+   "szczyt_dBTP": -7.7,
+   "glosnosc_LUFS": -20.5,
+   "ponizej_500Hz_proc": 0.0,
+   "pasmo_glowne_Hz": 1110,
+   "glosnik_strata_dB": 0.0,
+   "kieszen_strata_dB": 1.2,
+   "pierwsza_probka": 0.0,
+   "ostatnia_probka": 0.0,
+   "ostatnie_5ms_dBFS": -80.8,
+   "skladowa_stala": -0.0
+  },
+  "blad": {
+   "ms": 420,
+   "szczyt_dBTP": -7.4,
+   "glosnosc_LUFS": -20.5,
+   "ponizej_500Hz_proc": 0.3,
+   "pasmo_glowne_Hz": 550,
+   "glosnik_strata_dB": 1.3,
+   "kieszen_strata_dB": 1.4,
+   "pierwsza_probka": 0.0,
+   "ostatnia_probka": 0.0,
+   "ostatnie_5ms_dBFS": -180.0,
+   "skladowa_stala": -0.0
+  },
+  "zakladka": {
+   "ms": 80,
+   "szczyt_dBTP": -19.8,
+   "glosnosc_LUFS": -38.5,
+   "ponizej_500Hz_proc": 0.0,
+   "pasmo_glowne_Hz": 1180,
+   "glosnik_strata_dB": 0.0,
+   "kieszen_strata_dB": 1.5,
+   "pierwsza_probka": 0.0,
+   "ostatnia_probka": 0.0,
+   "ostatnie_5ms_dBFS": -78.3,
+   "skladowa_stala": -0.0
+  },
+  "rozpoznanie_w_kieszeni_proc": {
+   "dzwiek +0 dB wzgledem szumu": {
+    "start": 100,
+    "pauza": 100,
+    "wznow": 100
+   },
+   "dzwiek -6 dB wzgledem szumu": {
+    "start": 100,
+    "pauza": 100,
+    "wznow": 100
+   },
+   "dzwiek -12 dB wzgledem szumu": {
+    "start": 100,
+    "pauza": 100,
+    "wznow": 100
+   },
+   "dzwiek -18 dB wzgledem szumu": {
+    "start": 80,
+    "pauza": 96,
+    "wznow": 100
+   }
+  }
+ },
+ "C-mechanizm-roweru": {
+  "start": {
+   "ms": 480,
+   "szczyt_dBTP": -4.4,
+   "glosnosc_LUFS": -20.5,
+   "ponizej_500Hz_proc": 0.0,
+   "pasmo_glowne_Hz": 1000,
+   "glosnik_strata_dB": 0.0,
+   "kieszen_strata_dB": 2.1,
+   "pierwsza_probka": 0.0,
+   "ostatnia_probka": 0.0,
+   "ostatnie_5ms_dBFS": -90.3,
+   "skladowa_stala": -5e-05
+  },
+  "pauza": {
+   "ms": 500,
+   "szczyt_dBTP": -5.0,
+   "glosnosc_LUFS": -20.5,
+   "ponizej_500Hz_proc": 0.2,
+   "pasmo_glowne_Hz": 600,
+   "glosnik_strata_dB": 0.4,
+   "kieszen_strata_dB": 1.5,
+   "pierwsza_probka": 0.0,
+   "ostatnia_probka": 0.0,
+   "ostatnie_5ms_dBFS": -90.3,
+   "skladowa_stala": -6e-05
+  },
+  "wznow": {
+   "ms": 320,
+   "szczyt_dBTP": -2.8,
+   "glosnosc_LUFS": -20.5,
+   "ponizej_500Hz_proc": 0.1,
+   "pasmo_glowne_Hz": 1500,
+   "glosnik_strata_dB": 0.1,
+   "kieszen_strata_dB": 2.1,
+   "pierwsza_probka": 0.0,
+   "ostatnia_probka": 0.0,
+   "ostatnie_5ms_dBFS": -84.3,
+   "skladowa_stala": -2e-05
+  },
+  "koniec": {
+   "ms": 1400,
+   "szczyt_dBTP": -3.8,
+   "glosnosc_LUFS": -20.5,
+   "ponizej_500Hz_proc": 0.1,
+   "pasmo_glowne_Hz": 960,
+   "glosnik_strata_dB": 0.1,
+   "kieszen_strata_dB": 1.1,
+   "pierwsza_probka": 0.0,
+   "ostatnia_probka": 0.0,
+   "ostatnie_5ms_dBFS": -180.0,
+   "skladowa_stala": -2e-05
+  },
+  "gps-brak": {
+   "ms": 500,
+   "szczyt_dBTP": -2.0,
+   "glosnosc_LUFS": -20.5,
+   "ponizej_500Hz_proc": 0.1,
+   "pasmo_glowne_Hz": 950,
+   "glosnik_strata_dB": 0.0,
+   "kieszen_strata_dB": 1.4,
+   "pierwsza_probka": 0.0,
+   "ostatnia_probka": 0.0,
+   "ostatnie_5ms_dBFS": -180.0,
+   "skladowa_stala": -0.00012
+  },
+  "gps-wrocil": {
+   "ms": 500,
+   "szczyt_dBTP": -3.1,
+   "glosnosc_LUFS": -20.5,
+   "ponizej_500Hz_proc": 0.0,
+   "pasmo_glowne_Hz": 950,
+   "glosnik_strata_dB": 0.0,
+   "kieszen_strata_dB": 1.8,
+   "pierwsza_probka": 0.0,
+   "ostatnia_probka": 0.0,
+   "ostatnie_5ms_dBFS": -90.3,
+   "skladowa_stala": -5e-05
+  },
+  "blad": {
+   "ms": 340,
+   "szczyt_dBTP": -2.4,
+   "glosnosc_LUFS": -20.5,
+   "ponizej_500Hz_proc": 2.3,
+   "pasmo_glowne_Hz": 540,
+   "glosnik_strata_dB": 1.2,
+   "kieszen_strata_dB": 1.5,
+   "pierwsza_probka": 0.0,
+   "ostatnia_probka": 0.0,
+   "ostatnie_5ms_dBFS": -90.3,
+   "skladowa_stala": -0.00022
+  },
+  "zakladka": {
+   "ms": 50,
+   "szczyt_dBTP": -16.6,
+   "glosnosc_LUFS": -38.5,
+   "ponizej_500Hz_proc": 0.0,
+   "pasmo_glowne_Hz": 1330,
+   "glosnik_strata_dB": 0.0,
+   "kieszen_strata_dB": 3.2,
+   "pierwsza_probka": 0.0,
+   "ostatnia_probka": 0.0,
+   "ostatnie_5ms_dBFS": -59.9,
+   "skladowa_stala": 1e-05
+  },
+  "rozpoznanie_w_kieszeni_proc": {
+   "dzwiek +0 dB wzgledem szumu": {
+    "start": 100,
+    "pauza": 100,
+    "wznow": 100
+   },
+   "dzwiek -6 dB wzgledem szumu": {
+    "start": 100,
+    "pauza": 100,
+    "wznow": 100
+   },
+   "dzwiek -12 dB wzgledem szumu": {
+    "start": 100,
+    "pauza": 100,
+    "wznow": 100
+   },
+   "dzwiek -18 dB wzgledem szumu": {
+    "start": 80,
+    "pauza": 90,
+    "wznow": 98
+   }
+  }
+ },
+ "obecne": {
+  "ui_click": {
+   "ms": 45,
+   "szczyt_dBTP": -15.5,
+   "glosnosc_LUFS": -28.9,
+   "ponizej_500Hz_proc": 0.1,
+   "pasmo_glowne_Hz": 760,
+   "glosnik_strata_dB": 0.2,
+   "kieszen_strata_dB": 0.4,
+   "pierwsza_probka": 0.0,
+   "ostatnia_probka": 0.000640888698995941,
+   "ostatnie_5ms_dBFS": -17.0,
+   "skladowa_stala": -0.00013
+  },
+  "ui_confirm": {
+   "ms": 130,
+   "szczyt_dBTP": -12.6,
+   "glosnosc_LUFS": -25.5,
+   "ponizej_500Hz_proc": 1.3,
+   "pasmo_glowne_Hz": 520,
+   "glosnik_strata_dB": 2.0,
+   "kieszen_strata_dB": 2.2,
+   "pierwsza_probka": 0.0,
+   "ostatnia_probka": -0.00015259254737998596,
+   "ostatnie_5ms_dBFS": -29.0,
+   "skladowa_stala": -5e-05
+  }
+ },
+ "zasady": {
+  "cel_LUFS": -20.5,
+  "najwyzszy_szczyt_dBTP": -1.5,
+  "zakladka_ciszej_dB": 18
+ }
+}

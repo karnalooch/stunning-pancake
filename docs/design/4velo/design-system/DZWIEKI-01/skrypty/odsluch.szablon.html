@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="pl">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>4VELO · nowe dźwięki do odsłuchu</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:480px;padding:20px 16px 48px;background:#fffaf4;color:#171d21;font:17px/1.4 "Instrument Sans",system-ui,sans-serif;overflow-wrap:anywhere}
+h1{font-size:30px;line-height:1.1;letter-spacing:-.03em;margin:0 0 8px}h2{font-size:24px;line-height:1.2;margin:0}h2 b{color:#854811}
+p{margin:6px 0 12px}section{margin:28px 0 0;padding:18px 14px;border-radius:18px;background:linear-gradient(#fffdf8,#f1e2ce);box-shadow:0 3px 4px #58361850}
+section>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
+button{width:100%;min-height:64px;padding:8px 10px;border:2px solid #876e55;border-radius:16px;background:#fffdfa;color:#28221c;font:bold 17px/1.2 inherit;font-family:inherit;font-size:17px;font-weight:bold;cursor:pointer;touch-action:manipulation}
+.cala{min-height:72px;font-size:20px;color:#fff5e6;background:linear-gradient(#576f34,#456127 47%,#385324);border-color:#fffdf9;box-shadow:0 2px 1px #30412b}
+.cicho,.wib{font-weight:normal}.gra{outline:4px solid #854811;outline-offset:2px}
+button:focus-visible{outline:3px solid #073e61;outline-offset:2px}
+.nic{display:grid;place-items:center;min-height:64px;padding:8px;border:2px dashed #876e55;border-radius:16px;text-align:center;font-size:16px}
+#stan{position:sticky;top:0;z-index:1;margin:0 -16px;padding:10px 16px;background:#171d21;color:#fff;font-weight:bold}
+</style>
+<body>
+<h1>Nowe dźwięki 4VELO</h1>
+<p>Włącz dźwięk multimediów w telefonie. Zacznij od „Cała jazda” w każdym zestawie, potem włóż telefon do kieszeni i posłuchaj jeszcze raz.</p>
+<p id="stan" role="status">Dotknij przycisku.</p>
+<noscript><p><b>Dźwięki tu nie działają. Otwórz ten plik w Chrome.</b></p></noscript>
+{{SEKCJE}}
+<section><h2>Zmiana zakładki</h2><p>Polecam ciszę i krótkie drgnięcie. Wersja z cichym dźwiękiem jest w każdym zestawie.</p><button class="wib" data-w="12">Sama wibracja, bez dźwięku</button></section>
+<section><h2>Jak jest teraz</h2><p>Do porównania. Głos telefonu („Jazda wstrzymana”) nie jest tu nagrany.</p><button class="cala" data-j="-,ui_click,ui_confirm,ui_confirm">Cała jazda teraz</button>
+<div><span class="nic">Start: cisza</span><button data-g="ui_click">Pauza</button><button data-g="ui_confirm">Wznów</button><button data-g="ui_confirm">Koniec</button><span class="nic">GPS: cisza</span><span class="nic">Błąd: cisza</span><button data-g="ui_click">Zmiana zakładki</button></div></section>
+<section><h2>Co wybierasz?</h2><p><b>1.</b> Który zestaw: A, B czy C?<br><b>2.</b> Zakładki: sama wibracja czy cichy dźwięk?</p></section>
+<script>
+const D={{DZWIEKI}},stan=document.getElementById('stan'),bufory={},EV=['Start','Pauza','Wznów','Koniec']
+let ctx,wyj,gra=[],zegary=[],nr=0
+const buf=async id=>bufory[id]??=await ctx.decodeAudioData(Uint8Array.from(atob(D[id]),c=>c.charCodeAt(0)).buffer)
+function stop(){nr++;zegary.forEach(clearTimeout);zegary=[]
+ for(const[s,g]of gra){try{g.gain.setValueAtTime(1,ctx.currentTime);g.gain.linearRampToValueAtTime(0,ctx.currentTime+.015);s.stop(ctx.currentTime+.02)}catch{}}
+ gra=[];document.querySelectorAll('.gra').forEach(b=>b.classList.remove('gra'))}
+function pusc(b,t){const s=ctx.createBufferSource(),g=ctx.createGain();s.buffer=b;s.connect(g).connect(wyj);s.start(t);gra.push([s,g])}
+document.addEventListener('click',async e=>{
+ const b=e.target.closest('button');if(!b)return
+ const bylo=b.classList.contains('gra');if(ctx)stop()
+ if(b.dataset.w){const ok=navigator.vibrate&&navigator.vibrate(+b.dataset.w);stan.textContent=ok?'Krótka wibracja, bez dźwięku.':'Ta przeglądarka nie wibruje.';return}
+ if(bylo&&b.dataset.j){stan.textContent='Zatrzymane.';return}
+ try{
+  if(!ctx){ctx=new(window.AudioContext||window.webkitAudioContext)();wyj=ctx.createGain();wyj.connect(ctx.destination)}
+  const moj=++nr;await ctx.resume()
+  const kroki=b.dataset.j?b.dataset.j.split(','):[b.dataset.g],bs=await Promise.all(kroki.map(k=>k=='-'?null:buf(k)));if(moj!=nr)return
+  const t0=ctx.currentTime+.06;b.classList.add('gra');let t=0
+  kroki.forEach((k,i)=>{const czas=t;if(bs[i])pusc(bs[i],t0+t);zegary.push(setTimeout(()=>stan.textContent=kroki.length>1?`${i+1} z 4: ${EV[i]}${bs[i]?'':' (cisza)'}`:b.textContent,czas*1000+60));t+=(bs[i]?bs[i].duration:.5)+(kroki.length>1&&i<3?1.5:0)})
+  zegary.push(setTimeout(()=>{b.classList.remove('gra');if(kroki.length>1)stan.textContent='Koniec odsłuchu.'},t*1000+120))
+ }catch(x){stan.textContent='Nie udało się zagrać. Otwórz plik w Chrome.'}
+})
+</script>
+</body></html>
