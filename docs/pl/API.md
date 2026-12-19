@@ -230,7 +230,7 @@ Authorization: Bearer <token>
 
 | Endpoint | Metoda | Opis | Wymagana rola |
 |----------|--------|------|---------------|
-| `/heatmap/` | GET | Heatmap aktywności | Authenticated |
+| `/heatmap/` | GET | Heatmap aktywności: komórki od 200 m z co najmniej 5 różnymi osobami, liczba osób i waga w przedziałach; `refresh=1` tylko GLOBAL_OWNER | Authenticated |
 | `/analytics/` | GET | Podsumowanie analityki | Premium users |
 | `/ai/insights/` | GET | Spostrzeżenia AI | GLOBAL_OWNER; TENANT_ADMIN / TENANT_MODERATOR (własna organizacja) |
 | `/activity-detail/<id>/` | GET | Szczegóły aktywności | Authenticated |
