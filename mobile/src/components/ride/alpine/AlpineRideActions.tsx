@@ -17,6 +17,8 @@ import { SoundService } from '../../../services/SoundService';
  */
 interface AlpineRideActionsProps {
   isPaused: boolean;
+  /** The ride is being ended: nothing can be pressed until the result. */
+  stopping?: boolean;
   onPause?: () => void;
   onResume?: () => void;
   onStop: () => void;
@@ -34,6 +36,7 @@ const END_ACTION = 'endRide';
 
 export const AlpineRideActions: React.FC<AlpineRideActionsProps> = ({
   isPaused,
+  stopping = false,
   onPause,
   onResume,
   onStop,
@@ -160,6 +163,7 @@ export const AlpineRideActions: React.FC<AlpineRideActionsProps> = ({
           tone="ride"
           night={night}
           style={styles.item}
+          busy={stopping}
           label={t.ride.actions.alpineResume}
           testID={resumeTestID}
           onPress={() => {
@@ -173,6 +177,7 @@ export const AlpineRideActions: React.FC<AlpineRideActionsProps> = ({
           tone="ride"
           night={night}
           style={styles.item}
+          busy={stopping}
           label={t.ride.actions.alpinePause}
           testID={pauseTestID}
           onPress={() => {
@@ -186,6 +191,7 @@ export const AlpineRideActions: React.FC<AlpineRideActionsProps> = ({
         tone="rideEnd"
         night={night}
         style={[styles.item, stopArmed ? styles.armed : null]}
+        busy={stopping}
         label={t.ride.actions.alpineEnd}
         displayLabel={stopArmed ? '…' : undefined}
         accessibilityLabel={screenReader ? t.ride.actions.alpineEnd : t.ride.actions.stopConfirm}
@@ -206,7 +212,8 @@ export const AlpineRideActions: React.FC<AlpineRideActionsProps> = ({
         }
         accessibilityActions={[{ name: END_ACTION, label: t.ride.actions.alpineEndAction }]}
         onAccessibilityAction={(event) => {
-          if (event.nativeEvent.actionName === END_ACTION) stopNow();
+          // Unlike a press, this action also reaches a blocked button.
+          if (event.nativeEvent.actionName === END_ACTION && !stopping) stopNow();
         }}
       />
       {holdHint ? (

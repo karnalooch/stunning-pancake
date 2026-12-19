@@ -909,10 +909,77 @@ describe('review round 5: whoever awaited may only touch their own ride and scre
     await aRides(6);
     const stop = jest.spyOn(env.gps.GpsSyncManager.prototype, 'stopTracking').mockRejectedValueOnce(new Error('storage'));
     await env.act(async () => void (await env.probe.ride.handleStopRide()));
-    expect(env.probe.ride.rideFinishState?.kind).toBe('recovery-required');
     await env.act(async () => void (await env.probe.ride.handleStopRide()));
     expect(stop).toHaveBeenCalledTimes(2);
     expect(world().finalized.has(502)).toBe(true);
+    expect(env.probe.ride.rideFinishState?.kind).toBe('durable-success');
+    expect(env.probe.ride.isRecording).toBe(false);
+  });
+
+  // ---- a STOP that failed leaves the ride on the screen (PR #482 review) ----
+  test.each([
+    ['riding', 6, false],
+    ['paused', 6, true],
+    ['before the first metres', 0, false],
+  ])('STOP failed before it was recorded (%s): the ride stays on the screen', async (_name, points, paused) => {
+    await aRides(points);
+    if (paused) await env.act(async () => void (await env.probe.ride.pause()));
+    const before = live(env);
+    jest.spyOn(env.gps.GpsSyncManager.prototype, 'stopTracking').mockRejectedValueOnce(new Error('storage'));
+    let result: unknown;
+    await env.act(async () => {
+      result = await env.probe.ride.handleStopRide();
+    });
+    expect(result).toEqual({ navigated: false });
+    expect(tracking()).toMatchObject({ activityId: 502, isTracking: !paused, isPaused: paused });
+    expect(live(env)).toEqual(before);
+    expect(env.probe.ride).toMatchObject({ isRecording: true, ridePaused: paused, rideStopping: false });
+    expect(env.probe.ride.rideFinishState).toBeNull(); // no summary of a ride that goes on
+    expect(env.messages).toHaveLength(1);
+    expect(completionEffects()).not.toHaveBeenCalled();
+    // The same screen still works: the ride can be ended now.
+    await env.act(async () => void (await env.probe.ride.handleStopRide()));
+    expect(env.probe.ride.isRecording).toBe(false);
+    expect(tracking()?.isTracking).toBe(false);
+  });
+
+  test('STOP failed after the ride was closed on the phone: nothing is recorded, so no ride on the screen', async () => {
+    await aRides(6);
+    const stop = env.gps.GpsSyncManager.prototype.stopTracking;
+    jest.spyOn(env.gps.GpsSyncManager.prototype, 'stopTracking').mockImplementationOnce(async function (
+      this: InstanceType<typeof env.gps.GpsSyncManager>,
+    ) {
+      await stop.call(this);
+      throw new Error('late');
+    });
+    await env.act(async () => void (await env.probe.ride.handleStopRide()));
+    expect(env.probe.ride.isRecording).toBe(false);
+    expect(env.probe.ride.rideFinishState?.kind).toBe('recovery-required');
+  });
+
+  test('the screen knows that the ride is being ended, from the press to the result', async () => {
+    await aRides(6);
+    expect(env.probe.ride.rideStopping).toBe(false);
+    const g = gate();
+    world().gate = g.wait;
+    const stopping = await press(env, () => env.probe.ride.handleStopRide());
+    expect(env.probe.ride).toMatchObject({ isRecording: true, rideStopping: true });
+    world().gate = null;
+    g.open();
+    await env.act(async () => void (await stopping.done));
+    expect(env.probe.ride).toMatchObject({ isRecording: false, rideStopping: false });
+  });
+
+  test('the ending of A does not block the buttons of B', async () => {
+    await aRides(6);
+    const g = gate();
+    world().gate = g.wait;
+    const stopping = await press(env, () => env.probe.ride.handleStopRide());
+    await logout(env);
+    expect(env.probe.ride.rideStopping).toBe(false);
+    world().gate = null;
+    g.open();
+    await env.act(async () => void (await stopping.done));
   });
 
   test('STOP of the next ride is not taken for the one still being sent', async () => {

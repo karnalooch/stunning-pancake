@@ -609,6 +609,19 @@ export function isRideTrackingActive(): boolean {
   return Boolean(state?.isTracking && state.activityId);
 }
 
+/**
+ * Read-only: is there a ride that was not ended, e.g. after a STOP that failed?
+ * 'unknown' when the store cannot be read: then nobody knows that it was ended.
+ */
+export function getOpenRideState(): 'active' | 'paused' | 'unknown' | null {
+  const storage = getGpsStorage();
+  if (!storage) return 'unknown';
+  const state = loadTrackingState(storage);
+  if (!state?.activityId) return null;
+  if (state.isPaused) return 'paused';
+  return state.isTracking ? 'active' : null;
+}
+
 /** Restart Expo location task after app kill if MMKV still marks an active ride. */
 export async function resumeTrackingAfterRelaunch(
   owner: number | null = getActiveGpsOwner(),

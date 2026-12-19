@@ -105,6 +105,17 @@ test.each([
   expect(waiting).toHaveBeenCalledTimes(asked);
 });
 
+test('STOP failed: another ride of the account being sent does not make this one sent', () => {
+  waiting.mockReturnValue(true);
+  mount(FAILED);
+  later();
+  waiting.mockReturnValue(false);
+  later();
+  expect(find('ride-summary-recovery-required')).toBeDefined();
+  expect(text()).toContain('Nie udało się zakończyć jazdy');
+  expect(text()).not.toContain('Jazda wysłana');
+});
+
 test('a ride found after a restart shows no made-up 0,0 km', () => {
   mount(AFTER_RESTART);
   expect(find('ride-summary-metrics')).toBeUndefined();

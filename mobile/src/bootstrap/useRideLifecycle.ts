@@ -10,6 +10,7 @@ import {
 } from '../services/rideSessionService';
 import type { ActivitySportType } from '../services/api';
 import {
+  getOpenRideState,
   hasUnfinishedRideOf,
   isTrackingRecoveryPending,
   recoverGpsDataOnLaunch,
@@ -55,6 +56,8 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
 
   const [isRecording, setIsRecording] = useState(false);
   const [ridePaused, setRidePaused] = useState(false);
+  /** From pressing STOP until its result; it can wait for the network. */
+  const [rideStopping, setRideStopping] = useState(false);
   const [liveSpeed, setLiveSpeed] = useState(0);
   const [liveDistanceKm, setLiveDistanceKm] = useState(0);
   const [liveElevationGainM, setLiveElevationGainM] = useState(0);
@@ -119,6 +122,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
     rideViewRef.current += 1;
     setIsRecording(false);
     setRidePaused(false);
+    setRideStopping(false);
     setLiveSpeed(0);
     setLiveDistanceKm(0);
     setLiveElevationGainM(0);
@@ -298,6 +302,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
         rideViewRef.current += 1;
         setIsRecording(true);
         setRidePaused(false);
+        setRideStopping(false);
         refreshGpsRecoveryFlag();
         options.onStartRideSuccess?.();
         return true;
@@ -391,6 +396,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
     // A pause/resume still waiting must not touch the view of a stopped ride.
     rideViewRef.current += 1;
     const { sameAccount, sameRide } = captureView();
+    setRideStopping(true);
 
     try {
       stopResult = await stopRideSession(userId);
@@ -402,6 +408,25 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
     // The ride is safe in its owner's queue; its summary, messages and game
     // rewards are not the next account's.
     if (!sameAccount()) return { navigated: false };
+
+    // STOP failed before it ended the ride: it goes on, so it stays on the
+    // screen, where it can be ended again, and there is nothing to sum up yet.
+    const openRide = errorReason !== undefined && sameRide() ? getOpenRideState() : null;
+    if (openRide) {
+      setRideStopping(false);
+      if (openRide !== 'unknown') setRidePaused(openRide === 'paused');
+      setRideFinishState(null);
+      // STOP may have switched these off before it failed.
+      getRideGpsManager(userId).startStatsUpdates();
+      startGpsBackgroundSync();
+      refreshGpsRecoveryFlag();
+      pushEdge({
+        title: t.rideMessages.stopError,
+        message: t.rideMessages.stopRetryBody,
+        variant: 'error',
+      });
+      return { navigated: false };
+    }
 
     if (errorReason !== undefined) {
       pushEdge({
@@ -474,6 +499,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
   return {
     isRecording,
     ridePaused,
+    rideStopping,
     pause,
     resume,
     liveSpeed,

@@ -27,6 +27,8 @@ export type RideControllerOptions = {
 export interface RideController {
   isRecording: boolean;
   ridePaused: boolean;
+  /** STOP was pressed and has no result yet. */
+  rideStopping: boolean;
   pause: () => Promise<boolean>;
   resume: () => Promise<boolean>;
   liveSpeed: number;

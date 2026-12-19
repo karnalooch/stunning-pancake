@@ -85,13 +85,18 @@ jest.mock('../../src/services/GpsSyncManager', () => ({
   startGpsBackgroundSync: () => undefined,
   subscribeGpsDelivered: () => () => undefined,
   hasRideWaitingToBeSent: () => mockWaiting,
+  getOpenRideState: () => mockOpenRide,
   setActiveGpsOwner: jest.requireActual('../../src/services/gpsOwner').setActiveGpsOwner,
   lockGpsOwner: jest.requireActual('../../src/services/gpsOwner').lockGpsOwner,
 }));
 let mockWaiting = false;
+let mockOpenRide: 'active' | null = null;
 let mockStats: (stats: object) => void = () => undefined;
 jest.mock('../../src/services/rideSessionService', () => ({
-  getRideGpsManager: () => ({ setUpdateCallback: (cb: typeof mockStats) => (mockStats = cb) }),
+  getRideGpsManager: () => ({
+    setUpdateCallback: (cb: typeof mockStats) => (mockStats = cb),
+    startStatsUpdates: () => undefined,
+  }),
   restoreRideSessionIfNeeded: async () => null,
   startRideSession: jest.fn(async () => 501),
   stopRideSession: jest.fn(async () => ({ finalized: false, pendingUpload: 3 })),
@@ -225,6 +230,28 @@ test.each(['alpine', 'legacy'] as const)('a new rider gets from the welcome scre
   act(() =>
     mockStats({ speedMs: 8, distanceM: 12400, rideWallClockS: 1800, lastCoord: [21, 52], gpsSignal: true }),
   );
+  const words = () =>
+    tree.root
+      .findAll((n) => (n.type as unknown) === 'Text' && typeof n.props.children === 'string')
+      .map((n) => n.props.children)
+      .join('|');
+  if (alpine) {
+    // The first STOP waits, then fails: the ride goes on and the same screen can end it.
+    let fail: (e: Error) => void = () => undefined;
+    jest.mocked(stopRideSession).mockImplementationOnce(() => new Promise((_ok, reject) => (fail = reject)));
+    mockOpenRide = 'active';
+    await act(async () => tree.root.findAllByType(AlpineRideActions)[0]!.props.onStop());
+    expect(words()).toContain('Kończę jazdę…');
+    expect(find('ride-stop-button')!.props.busy).toBe(true);
+    await act(async () => fail(new Error('storage')));
+    await settle();
+    expect(words()).not.toContain('Kończę jazdę…');
+    expect(words()).toContain('Nie udało się zakończyć jazdy');
+    expect(words()).not.toContain('Żadna jazda teraz nie trwa');
+    expect([shown(RideSummaryAlpine), find('ride-stop-button')!.props.busy]).toEqual([false, false]);
+    mockOpenRide = null;
+    jest.mocked(stopRideSession).mockClear();
+  }
   mockWaiting = true;
   await act(async () => {
     tree.root.findAllByType(alpine ? AlpineRideActions : RideActionBar)[0]!.props.onStop();
@@ -244,11 +271,6 @@ test.each(['alpine', 'legacy'] as const)('a new rider gets from the welcome scre
   mockWaiting = false;
   await act(async () => void (await new Promise((r) => setTimeout(r, DELIVERY_CHECK_MS + 200))));
   expect(find('ride-summary-delivered-later')).toBeDefined();
-  const words = () =>
-    tree.root
-      .findAll((n) => (n.type as unknown) === 'Text' && typeof n.props.children === 'string')
-      .map((n) => n.props.children)
-      .join('|');
   expect(words()).toContain('Jazda wysłana');
   expect(lookOnScreen()).toBe('alpine');
   expect(words()).not.toMatch(/Czeka na wysłanie|czekają na wysłanie/);

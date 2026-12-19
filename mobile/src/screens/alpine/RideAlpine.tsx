@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AlpineRideActions } from '../../components/ride/alpine/AlpineRideActions';
 import { RideMetricGrid } from '../../components/ride/alpine/RideMetricGrid';
@@ -9,9 +9,10 @@ import { AlpineButton } from '../../presentation/alpine/AlpineButton';
 import { AlpineChip } from '../../presentation/alpine/AlpineChip';
 import { AlpineScreen } from '../../presentation/alpine/AlpineScreen';
 import { AlpineText } from '../../presentation/alpine/AlpineText';
-import { UnsentNotice } from '../../presentation/alpine/AppParts';
+import { EdgeNotice, UnsentNotice } from '../../presentation/alpine/AppParts';
 import { averageSpeedKmh, rideClock } from '../../presentation/alpine/rideFormat';
 import { alpineColumnWidth, alpineGradient, alpineShadow } from '../../presentation/alpine/styleHelpers';
+import type { RideEdgeMessage } from '../../services/apiRetry';
 import { RiderPreferencesService } from '../../services/RiderPreferencesService';
 import { VoiceCueService } from '../../services/VoiceCueService';
 import {
@@ -39,6 +40,11 @@ import { formatDecimal } from '../../utils/activityFormat';
 interface RideAlpineProps {
   isRecording: boolean;
   isPaused?: boolean;
+  /** STOP was pressed and has no result yet; without a server that takes about 30 s. */
+  isStopping?: boolean;
+  /** The last STOP failed and the ride goes on. */
+  stopErrorMessage?: RideEdgeMessage | null;
+  onDismissStopError?: () => void;
   onPause?: () => void;
   onResume?: () => void;
   onStop?: () => void;
@@ -63,6 +69,9 @@ const NO_VALUE = '—';
 export const RideAlpine: React.FC<RideAlpineProps> = ({
   isRecording,
   isPaused = false,
+  isStopping = false,
+  stopErrorMessage,
+  onDismissStopError,
   onPause,
   onResume,
   onStop,
@@ -106,6 +115,10 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
   }, [isPaused, t.ride.paused.title]);
 
   const text = t.rideAlpine;
+  useEffect(() => {
+    if (isStopping) AccessibilityInfo.announceForAccessibility(text.ending);
+  }, [isStopping, text.ending]);
+
   if (!isRecording && !isPaused) {
     return (
       <AlpineScreen testID="ride-none">
@@ -133,11 +146,18 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
   // After a restart the distance is known before the first new reading.
   const measured = liveCoord != null || liveDistanceKm > 0;
   const average = measured ? averageSpeedKmh(liveDistanceKm, liveElapsedS) : null;
-  const searching = !isPaused && !gpsSignal;
+  const measuring = !isPaused && !isStopping;
+  const searching = measuring && !gpsSignal;
   const speed =
-    isPaused || searching || liveCoord == null ? NO_VALUE : formatDecimal(Math.max(0, liveSpeed) * 3.6, locale);
-  const speedNote = isPaused ? text.pausedNote : searching ? text.gpsSearching : null;
-  const gpsText = isPaused ? null : gpsSignal ? text.gpsOk : text.gpsSearching;
+    !measuring || searching || liveCoord == null ? NO_VALUE : formatDecimal(Math.max(0, liveSpeed) * 3.6, locale);
+  const speedNote = isStopping
+    ? text.ending
+    : isPaused
+      ? text.pausedNote
+      : searching
+        ? text.gpsSearching
+        : null;
+  const gpsText = !measuring ? null : gpsSignal ? text.gpsOk : text.gpsSearching;
   const batteryText = `${text.battery} ${batteryPct == null ? NO_VALUE : `${Math.round(batteryPct)}%`}`;
 
   return (
@@ -173,8 +193,8 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
             </View>
             <AlpineChip
               testID="ride-state-chip"
-              label={isPaused ? text.paused : text.recording}
-              paused={isPaused}
+              label={isStopping ? text.ending : isPaused ? text.paused : text.recording}
+              paused={!measuring}
               night={night}
             />
           </View>
@@ -182,6 +202,11 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
             {gpsText ? `${gpsText} · ${batteryText}` : batteryText}
           </AlpineText>
 
+          <EdgeNotice
+            testID="ride-stop-error"
+            message={isStopping ? null : stopErrorMessage}
+            onDismiss={onDismissStopError}
+          />
           <View style={gpsRecoveryVisible ? styles.unsent : null}>
             <UnsentNotice visible={gpsRecoveryVisible} busy={gpsRecoveryBusy} onPress={onGpsRecoveryPress} />
           </View>
@@ -263,6 +288,7 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
         </ScrollView>
         <AlpineRideActions
           isPaused={isPaused}
+          stopping={isStopping}
           night={night}
           onPause={onPause}
           onResume={onResume}

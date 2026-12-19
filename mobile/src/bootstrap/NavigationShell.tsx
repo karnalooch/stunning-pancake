@@ -67,6 +67,7 @@ export type NavigationShellProps = {
   openOnRide: boolean;
   isRecording: boolean;
   ridePaused: boolean;
+  rideStopping: boolean;
   onPauseRide: () => Promise<boolean>;
   onResumeRide: () => Promise<boolean>;
   liveSpeed: number;
@@ -113,6 +114,7 @@ function MainTabs({
   openOnRide,
   isRecording,
   ridePaused,
+  rideStopping,
   onPauseRide,
   onResumeRide,
   liveSpeed,
@@ -305,6 +307,9 @@ function MainTabs({
             <RideAlpine
               {...rideProps}
               isRecording={isRecording}
+              isStopping={rideStopping}
+              stopErrorMessage={rideEdgeMessage?.title === t.rideMessages.stopError ? rideEdgeMessage : null}
+              onDismissStopError={clearRideEdgeMessage}
               night={rt?.themeName === 'grandPrixNight'}
               onBackToToday={() => navRef.current?.navigate('MainTabs', { screen: 'Today' })}
             />
@@ -327,6 +332,7 @@ export function NavigationShell(props: NavigationShellProps) {
     openOnRide,
     isRecording,
     ridePaused,
+    rideStopping,
     onPauseRide,
     onResumeRide,
     liveSpeed,
@@ -432,6 +438,7 @@ export function NavigationShell(props: NavigationShellProps) {
                 openOnRide={openOnRide}
                 isRecording={isRecording}
                 ridePaused={ridePaused}
+                rideStopping={rideStopping}
                 onPauseRide={onPauseRide}
                 onResumeRide={onResumeRide}
                 liveSpeed={liveSpeed}

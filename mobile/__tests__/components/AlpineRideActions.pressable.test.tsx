@@ -144,6 +144,26 @@ describe('AlpineRideActions on a real Pressable: one press stops at most once', 
     }
   });
 
+  test('blocked while the ride is being ended, under the finger too; after an error it works again', async () => {
+    for (const reader of [false, true]) {
+      const onStop = jest.fn();
+      const tree = mount(reader, onStop);
+      await settle();
+      const show = (stopping: boolean) =>
+        act(() => tree.update(<AlpineRideActions isPaused={false} stopping={stopping} onPause={jest.fn()} onStop={onStop} />));
+      onStop.mockImplementationOnce(() => show(true));
+      await press(tree, 3000);
+      expect(onStop).toHaveBeenCalledTimes(1);
+      act(() => host(tree).props.onClick(touchEvent()));
+      expect(onStop).toHaveBeenCalledTimes(1);
+      show(false);
+      // For a screen reader one activation is enough: it must not be taken for the old hold.
+      if (reader) act(() => host(tree).props.onClick(touchEvent()));
+      else await press(tree, 1000);
+      expect(onStop).toHaveBeenCalledTimes(2);
+    }
+  });
+
   test('screen-reader activations are separate presses: each stops once and can be retried', async () => {
     const onStop = jest.fn();
     const tree = mount(true, onStop);

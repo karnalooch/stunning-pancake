@@ -1,6 +1,6 @@
 /** New ride screen with its pause (#424 PR-10): true facts only, the same cues and testIDs as the old one. */
 import React from 'react';
-import { StyleSheet } from 'react-native';
+import { AccessibilityInfo, StyleSheet } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 
 let mockWindow = { width: 390, height: 844, scale: 3, fontScale: 1 };
@@ -78,6 +78,37 @@ test.each([{}, { isPaused: true }, { gpsSignal: false }])('nothing is made up: %
   mount(props);
   expect(label('ride-metric-heart-rate')).toBe('Tętno: Brak pomiaru');
   expect(screenText()).not.toMatch(/Indoor|Przetworzono|podczas postoju|w ruchu/i);
+});
+
+test.each([
+  ['pl', false, 'Kończę jazdę…', 'ride-pause-button', 'ride-stop-button'],
+  ['en', true, 'Ending the ride…', 'ride-paused-resume', 'ride-paused-stop'],
+] as const)('ending the ride (%s, paused: %s): said at once, read out, buttons blocked until the result', (locale, isPaused, ending, first, stopId) => {
+  act(() => useI18n.getState().setLocale(locale));
+  const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
+  const onStop = jest.fn();
+  const props = { isPaused, onStop };
+  mount(props);
+  expect(screenText()).not.toContain(ending);
+  update({ ...props, isStopping: true });
+  expect(find('ride-state-chip')!.props.label).toBe(ending);
+  expect(label('ride-speed')).toContain(ending);
+  expect(screenText()).not.toContain('31,4'); // no longer measured
+  expect(announce.mock.calls).toEqual([[ending]]);
+  const blocked = () => [first, stopId].map((id) => find(id)!.props.busy);
+  expect(blocked()).toEqual([true, true]);
+  // TalkBack's "End ride" action does not go through the blocked press.
+  act(() => find(stopId)!.props.onAccessibilityAction({ nativeEvent: { actionName: 'endRide' } }));
+  expect(onStop).not.toHaveBeenCalled();
+
+  const stopErrorMessage = { title: 'STOP', message: 'again', variant: 'error' as const };
+  update({ ...props, isStopping: false, stopErrorMessage });
+  expect(blocked()).toEqual([false, false]);
+  expect(find('ride-stop-error')).toBeDefined();
+  expect(screenText()).toContain('again');
+  act(() => find(stopId)!.props.onAccessibilityAction({ nativeEvent: { actionName: 'endRide' } }));
+  expect(onStop).toHaveBeenCalledTimes(1);
+  announce.mockRestore();
 });
 
 test('before the first reading there are dashes, not zeros', () => {
