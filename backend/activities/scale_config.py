@@ -20,6 +20,11 @@ def _int(name: str, default: int) -> int:
         return default
 
 
+def _int_at_least(name: str, floor: int) -> int:
+    """A protective setting: an environment value can only raise ``floor``."""
+    return max(floor, _int(name, floor))
+
+
 def _int_env_or(name: str, computed: int) -> int:
     """Use env var when set; otherwise adaptive `computed` default."""
     val = os.getenv(name)
@@ -244,6 +249,9 @@ STATS_CACHE_TTL = _int("SCALE_STATS_CACHE_TTL", 120)
 HEATMAP_MAX_BBOX_KM = _int("SCALE_HEATMAP_MAX_BBOX_KM", 120)
 HEATMAP_MAX_ACTIVITIES_SAMPLE = _int("SCALE_HEATMAP_MAX_ACTIVITIES", 1500)
 HEATMAP_MIN_ZOOM = _int("SCALE_HEATMAP_MIN_ZOOM", 7)
+# Aggregation: distinct people per cell and cell side (metres). Can only be raised.
+HEATMAP_MIN_USERS = _int_at_least("SCALE_HEATMAP_MIN_USERS", 5)
+HEATMAP_MIN_CELL_M = _int_at_least("SCALE_HEATMAP_MIN_CELL_M", 200)
 HEATMAP_CACHE_TTL = _int("SCALE_HEATMAP_CACHE_TTL", 300)
 
 # Wipe chunks (rows per DELETE batch; keep low on celery-worker to avoid OOM)

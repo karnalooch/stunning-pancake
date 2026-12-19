@@ -1,7 +1,6 @@
 """P3 durable telemetry batch endpoint used by the pilot.
 
-This route shadows the legacy batch handler when registered first. It keeps the
-existing request/response contract while adding a PostgreSQL receipt for every
+The only handler of the batch path. It writes a PostgreSQL receipt for every
 ACKed activity-bound client batch, including batches containing only
 privacy-dropped points.
 """
@@ -230,25 +229,21 @@ async def ingest_batch_durable(batch: BatchPacket) -> dict:
             batch.client_batch_id,
         )
 
-    if len(rows) > 0:
-        last_public_seq = rows[-1][8]
-        last_public = next(
-            (p for p in reversed(batch.packets) if p.seq == last_public_seq),
-            None,
+    if rows:
+        # Broadcast the stored row itself: rows hold only points outside privacy zones.
+        _ts, device_id, user_id, lat, lon, speed_ms, _accuracy, row_activity_id, _seq = rows[-1]
+        await maybe_broadcast(
+            {
+                "type": "position_update",
+                "device_id": device_id,
+                "user_id": user_id,
+                "lat": lat,
+                "lon": lon,
+                "speed_ms": speed_ms,
+                "activity_id": row_activity_id,
+                "batch_size": len(rows),
+            }
         )
-        if last_public is not None:
-            await maybe_broadcast(
-                {
-                    "type": "position_update",
-                    "device_id": last_public.device_id,
-                    "user_id": last_public.user_id,
-                    "lat": last_public.lat,
-                    "lon": last_public.lon,
-                    "speed_ms": last_public.speed_ms,
-                    "activity_id": last_public.activity_id,
-                    "batch_size": len(rows),
-                }
-            )
 
     return {
         "status": "accepted",

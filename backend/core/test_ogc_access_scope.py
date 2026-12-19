@@ -20,6 +20,31 @@ User = get_user_model()
 REAL_GEOS = LineString.__module__.startswith("django.")
 
 
+@override_settings(SECURE_SSL_REDIRECT=False)
+class OgcPageParameterTest(TestCase):
+    def test_out_of_range_offset_is_rejected(self):
+        now = timezone.now()
+        org = Tenant.objects.create(name="Org A")
+        event = Event.objects.create(
+            title="event",
+            slug="event",
+            status="ACTIVE",
+            start_date=now - timedelta(days=1),
+            end_date=now + timedelta(days=1),
+            tenant_id=str(org.id),
+        )
+        client = APIClient()
+        client.force_authenticate(
+            User.objects.create_user(username="rider", password="testpass123", tenant=org)
+        )
+        url = f"/api/ogc/collections/event-{event.id}/items/"
+        for value in (2**63 - 1, 2**63, 10**30):
+            with self.subTest(value=value):
+                self.assertEqual(client.get(url, {"offset": value}).status_code, 400)
+                self.assertEqual(client.get(url, {"limit": value}).status_code, 200)
+        self.assertEqual(client.get(url, {"offset": 1000}).status_code, 200)
+
+
 @skipUnless(REAL_GEOS, "needs real GEOS/PostGIS geometry")
 @override_settings(SECURE_SSL_REDIRECT=False)
 class OgcActivityScopeTest(TestCase):

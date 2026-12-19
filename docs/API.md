@@ -248,7 +248,7 @@ Authorization: Bearer <token>
 | `/pois/` | POST | Utworzenie POI | TENANT_ADMIN, SPONSOR |
 | `/vouchers/redeem/<code>/` | POST | Redeem vouchera | Authenticated |
 | `/telemetry/live/` | GET | Live telemetry (HTTP) | Global Owner; Tenant Admin / Moderator z tenantem |
-| `/telemetry/anomalies/` | GET | Lista anomalii | Authenticated |
+| `/telemetry/anomalies/` | GET | Lista anomalii | GLOBAL_OWNER; TENANT_ADMIN / TENANT_MODERATOR (własna organizacja) |
 | `/telemetry/config/` | GET | Konfiguracja telemetrii | Authenticated |
 | `/telemetry/config/` | POST | Aktualizacja konfiguracji | Authenticated |
 
@@ -283,9 +283,9 @@ Authorization: Bearer <token>
 
 | Endpoint | Metoda | Opis | Wymagana rola |
 |----------|--------|------|---------------|
-| `/heatmap/` | GET | Heatmap aktywności | Authenticated |
+| `/heatmap/` | GET | Heatmap aktywności: komórki od 200 m z co najmniej 5 różnymi osobami, liczba osób i waga w przedziałach; `refresh=1` tylko GLOBAL_OWNER | Authenticated |
 | `/analytics/` | GET | Podsumowanie analityki | Premium users |
-| `/ai/insights/` | GET | Spostrzeżenia AI | Authenticated |
+| `/ai/insights/` | GET | Spostrzeżenia AI | GLOBAL_OWNER; TENANT_ADMIN / TENANT_MODERATOR (własna organizacja) |
 | `/activity-detail/<id>/` | GET | Szczegóły aktywności | Authenticated |
 
 ### Export

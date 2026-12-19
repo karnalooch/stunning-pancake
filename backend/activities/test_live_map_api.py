@@ -116,6 +116,7 @@ class LiveMapScopeFilterTest(SimpleTestCase):
             tenant_id="tenant-a",
             department_id=None,
             department_ids=None,
+            platform_owner=True,
         )
         with patch(
             "activities.services.TelemetryService.get_live_positions",

@@ -1020,10 +1020,16 @@ def get_live_city_activity_counts() -> dict[str, dict[str, int]]:
             except (json.JSONDecodeError, TypeError, ValueError):
                 pass
 
-    from activities.ride_fsm import telemetry_eligible
+    return count_rides_by_city(get_live_rides())
 
-    counts = {slug: {"bike": 0, "run": 0, "total": 0} for slug in empty}
-    for ride in get_live_rides().values():
+
+def count_rides_by_city(rides: dict[int, dict]) -> dict[str, dict[str, int]]:
+    """Per-city bike/run/total counts of the given rides that are on the map."""
+    from activities.ride_fsm import telemetry_eligible
+    from simulate_active_cities import CITIES
+
+    counts = {c["slug"]: {"bike": 0, "run": 0, "total": 0} for c in CITIES}
+    for ride in rides.values():
         if not telemetry_eligible(ride):
             continue
         slug = ride.get("city_slug") or ""
