@@ -19,6 +19,38 @@ export function averageSpeedKmh(
   return (distance / 1000) / (duration / 3600);
 }
 
+/** A tile of the map at zoom 0, in points. */
+const MAP_WORLD = 512;
+const FIT_MARGIN = 28;
+const FIT_MAX_ZOOM = 16;
+
+/** Centre and zoom that show the whole route on a map of the given size (Web Mercator). */
+export function fitRoute(
+  route: [number, number][],
+  width: number,
+  height: number,
+): { center: [number, number]; zoom: number } {
+  const xs = route.map(([lon]) => (lon + 180) / 360);
+  const ys = route.map(([, lat]) => 0.5 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / (2 * Math.PI));
+  const range = (values: number[]) =>
+    values.reduce(([min, max], value) => [Math.min(min, value), Math.max(max, value)], [Infinity, -Infinity]);
+  const [left, right] = range(xs) as [number, number];
+  const [top, bottom] = range(ys) as [number, number];
+  const scale = Math.min(
+    (width - 2 * FIT_MARGIN) / (right - left),
+    (height - 2 * FIT_MARGIN) / (bottom - top),
+  );
+  const midY = (top + bottom) / 2;
+  return {
+    center: [
+      ((left + right) / 2) * 360 - 180,
+      (Math.atan(Math.sinh(2 * Math.PI * (0.5 - midY))) * 180) / Math.PI,
+    ],
+    // Standing in one place divides by zero: the closest view then.
+    zoom: Math.min(FIT_MAX_ZOOM, Math.max(0, Math.log2(scale / MAP_WORLD))),
+  };
+}
+
 export function routeViewport(route: [number, number][]): {
   center: [number, number] | null;
   zoom: number;

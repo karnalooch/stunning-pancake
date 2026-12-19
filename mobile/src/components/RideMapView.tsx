@@ -12,6 +12,8 @@ import {
   DEFAULT_RIDE_MAP_ZOOM,
   RIDE_ROUTE_CASING_COLOR,
   RIDE_ROUTE_COLOR,
+  RIDE_ROUTE_END_COLOR,
+  RIDE_ROUTE_START_COLOR,
   resolveRideMapStyle,
 } from '../map/mapStyle';
 import { APPROVED_ASSETS } from '../assets/approvedAssets';
@@ -25,6 +27,8 @@ export interface RideMapViewProps {
   routeCoordinates?: [number, number][];
   /** Hide the rider marker for historical route inspection. */
   showRiderMarker?: boolean;
+  /** A dot where the saved route begins and where it ends. */
+  showRouteEnds?: boolean;
 }
 
 const FALLBACK_CENTER: [number, number] = [21.01, 52.23];
@@ -35,6 +39,7 @@ export const RideMapView: React.FC<RideMapViewProps> = ({
   cyclistState = 'cruise',
   routeCoordinates = [],
   showRiderMarker = true,
+  showRouteEnds = false,
 }) => {
   const cameraRef = useRef<CameraRef>(null);
   const center = userCoordinate ?? FALLBACK_CENTER;
@@ -58,6 +63,22 @@ export const RideMapView: React.FC<RideMapViewProps> = ({
       ],
     } as unknown as GeoJSON.FeatureCollection;
   }, [routeCoordinates]);
+
+  const endsGeoJson = useMemo(() => {
+    if (!showRouteEnds || routeCoordinates.length < 2) return null;
+    const dot = (coordinates: [number, number], color: string) => ({
+      type: 'Feature',
+      properties: { color },
+      geometry: { type: 'Point', coordinates },
+    });
+    return {
+      type: 'FeatureCollection',
+      features: [
+        dot(routeCoordinates[0]!, RIDE_ROUTE_START_COLOR),
+        dot(routeCoordinates[routeCoordinates.length - 1]!, RIDE_ROUTE_END_COLOR),
+      ],
+    } as unknown as GeoJSON.FeatureCollection;
+  }, [routeCoordinates, showRouteEnds]);
 
   useEffect(() => {
     cameraRef.current?.easeTo?.({
@@ -103,6 +124,21 @@ export const RideMapView: React.FC<RideMapViewProps> = ({
                 lineColor: RIDE_ROUTE_COLOR,
                 lineWidth: 4.5,
                 lineOpacity: 1,
+              }}
+            />
+          </GeoJSONSource>
+        ) : null}
+        {endsGeoJson ? (
+          <GeoJSONSource id="ride-route-ends" data={endsGeoJson}>
+            <Layer
+              id="ride-route-ends-dots"
+              type="circle"
+              source="ride-route-ends"
+              style={{
+                circleColor: ['get', 'color'],
+                circleRadius: 6,
+                circleStrokeColor: RIDE_ROUTE_CASING_COLOR,
+                circleStrokeWidth: 2,
               }}
             />
           </GeoJSONSource>
