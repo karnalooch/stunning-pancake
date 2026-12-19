@@ -10,6 +10,7 @@ import {
 } from '../services/rideSessionService';
 import type { ActivitySportType } from '../services/api';
 import {
+  getOpenRideState,
   getGpsSyncStatus,
   hasUnfinishedRideOf,
   isTrackingRecoveryPending,
@@ -35,7 +36,7 @@ import {
   type RideFinishState,
   type RideSummaryPayload,
 } from '../features/ride/model/RideFinishState';
-import type { OfflineRideResult } from '../features/ride/controller/RideController';
+import type { OfflineRideResult, RideStopResult } from '../features/ride/controller/RideController';
 import { applyDurableRideCompletionEffects } from '../features/ride/controller/applyRideCompletionEffects';
 import { runE2eGpsRecoveryHarnessIfEnabled } from './e2eGpsRecoveryHarness';
 import { e2eConfig } from './e2eConfig';
@@ -51,9 +52,13 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
   const userIdRef = useRef<number | null>(null);
   /** Advances whenever the screen starts or stops showing a ride. */
   const rideViewRef = useRef(0);
+  /** The STOP being carried out, if any, and whether the screen still shows its ride. */
+  const stoppingRef = useRef<{ sameRide: () => boolean; done: Promise<RideStopResult> } | null>(null);
 
   const [isRecording, setIsRecording] = useState(false);
   const [ridePaused, setRidePaused] = useState(false);
+  /** From pressing STOP until its result; it can wait for the network. */
+  const [rideStopping, setRideStopping] = useState(false);
   const [liveSpeed, setLiveSpeed] = useState(0);
   const [liveDistanceKm, setLiveDistanceKm] = useState(0);
   const [liveElevationGainM, setLiveElevationGainM] = useState(0);
@@ -118,6 +123,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
     rideViewRef.current += 1;
     setIsRecording(false);
     setRidePaused(false);
+    setRideStopping(false);
     setLiveSpeed(0);
     setLiveDistanceKm(0);
     setLiveElevationGainM(0);
@@ -136,7 +142,14 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
     setRideFinishState(null);
   }, [clearLiveRide]);
 
-  useEffect(() => subscribeActiveGpsOwner(() => resetRideView()), [resetRideView]);
+  useEffect(
+    () =>
+      subscribeActiveGpsOwner(() => {
+        resetRideView();
+        pushEdge(null); // the message was for that account too
+      }),
+    [pushEdge, resetRideView],
+  );
 
   const recoverForAccount = useCallback(async (restored: boolean) => {
     const { sameAccount, sameRide } = captureView();
@@ -300,6 +313,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
         rideViewRef.current += 1;
         setIsRecording(true);
         setRidePaused(false);
+        setRideStopping(false);
         refreshGpsRecoveryFlag();
         options.onStartRideSuccess?.();
         return true;
@@ -379,7 +393,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
     }
   }, [isRecording, pushEdge, ridePaused, t]);
 
-  const handleStopRide = useCallback(async () => {
+  const stopRideOnce = useCallback(async (): Promise<RideStopResult> => {
     const userId = userIdRef.current;
     const distanceKm = liveDistanceKm;
     const elapsedS = liveElapsedS;
@@ -393,6 +407,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
     // A pause/resume still waiting must not touch the view of a stopped ride.
     rideViewRef.current += 1;
     const { sameAccount, sameRide } = captureView();
+    setRideStopping(true);
 
     try {
       stopResult = await stopRideSession(userId);
@@ -404,6 +419,25 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
     // The ride is safe in its owner's queue; its summary, messages and game
     // rewards are not the next account's.
     if (!sameAccount()) return { navigated: false };
+
+    // STOP failed before it ended the ride: it goes on, so it stays on the
+    // screen, where it can be ended again, and there is nothing to sum up yet.
+    const openRide = errorReason !== undefined && sameRide() ? getOpenRideState() : null;
+    if (openRide) {
+      setRideStopping(false);
+      if (openRide !== 'unknown') setRidePaused(openRide === 'paused');
+      setRideFinishState(null);
+      // STOP may have switched these off before it failed.
+      getRideGpsManager(userId).startStatsUpdates();
+      startGpsBackgroundSync();
+      refreshGpsRecoveryFlag();
+      pushEdge({
+        title: t.rideMessages.stopError,
+        message: t.rideMessages.stopRetryBody,
+        variant: 'error',
+      });
+      return { navigated: false };
+    }
 
     if (errorReason !== undefined) {
       pushEdge({
@@ -442,7 +476,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
       return { navigated: false };
     }
 
-    return { navigated: true, target: 'Today' as const };
+    return { navigated: true, target: 'Today' };
   }, [
     captureView,
     clearLiveRide,
@@ -454,9 +488,29 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
     t,
   ]);
 
+  /**
+   * STOP can wait for the network, and a screen reader can press it twice at
+   * once. A second press on the same ride gets the result of the first; it ends
+   * nothing and earns nothing again. The next ride, another account and a STOP
+   * after a failed one are new.
+   */
+  const handleStopRide = useCallback((): Promise<RideStopResult> => {
+    if (stoppingRef.current?.sameRide()) return stoppingRef.current.done;
+    const done = stopRideOnce();
+    // After the call: STOP itself marks the beginning of a new view.
+    const stopping = { sameRide: captureView().sameRide, done };
+    stoppingRef.current = stopping;
+    const release = () => {
+      if (stoppingRef.current === stopping) stoppingRef.current = null;
+    };
+    done.then(release, release);
+    return done;
+  }, [captureView, stopRideOnce]);
+
   return {
     isRecording,
     ridePaused,
+    rideStopping,
     pause,
     resume,
     liveSpeed,

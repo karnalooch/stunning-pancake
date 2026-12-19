@@ -147,6 +147,8 @@ const fresh = () => ({
   rideByStart: new Map<string, number>(),
   /** The ride is created, but the answer never arrives. */
   createReplyLost: false,
+  /** Awaited by a ride create before it is answered. */
+  createGate: null as Promise<void> | null,
   owners: new Map<number, number>(),
   points: new Map<number, number[]>(),
   finalized: new Map<number, { end_time: string; distance: number }>(),
@@ -205,6 +207,7 @@ async function answer(path: string, token: string, body: any): Promise<Failure> 
     const id = server.rideByStart.get(start) ?? server.nextRide++;
     server.rideByStart.set(start, id);
     server.owners.set(id, user);
+    if (server.createGate) await server.createGate;
     if (server.createReplyLost) return 'timeout';
     return { status: 201, data: { id } };
   }
@@ -433,10 +436,10 @@ const fix = (coords: Record<string, number> = {}, at = Date.now()) =>
     });
   });
 /** Riding for so many seconds, with a position every five. */
-async function rideFor(seconds: number) {
+async function rideFor(seconds: number, clockAheadMs = 0) {
   for (let s = 0; s < seconds; s += 5) {
     await pass(5_000);
-    await fix();
+    await fix({}, Date.now() - clockAheadMs);
   }
 }
 /** A is signed in and has just started; no position yet. */
@@ -1158,6 +1161,8 @@ describe('8. STOP while the server does not answer (#463)', () => {
     expect(env.ride.gpsRecoveryVisible).toBe(true);
     await pass(90_000);
     expect(server.finalized.has(ride)).toBe(false);
+    expect(env.gps.hasRideWaitingToBeSent(1)).toBe(true); // what the open summary asks about (#476)
+    expect(env.gps.hasRideWaitingToBeSent(2)).toBe(false);
 
     await back();
     await pass(300_000);
@@ -1169,6 +1174,7 @@ describe('8. STOP while the server does not answer (#463)', () => {
     expect(queued()).toEqual([]);
     expect(JSON.parse(world().mem.get('gps_outbox') ?? '[]')).toEqual([]);
     expect(env.ride.gpsRecoveryVisible).toBe(false);
+    expect(env.gps.hasRideWaitingToBeSent(1)).toBe(false);
 
     const asked = server.requests.length;
     await pass(1_200_000);
@@ -1363,6 +1369,8 @@ describe('8. STOP while the server does not answer (#463)', () => {
     offline();
     await restart();
     await press(() => env.ride.handleStopRide());
+    // Known to wait also while the account is not confirmed: the summary is open then too.
+    expect(env.gps.hasRideWaitingToBeSent(1)).toBe(true);
     server.ingestFailure = { status: 503, data: {} };
     server.profileFailure = { status: 503, data: {} };
     await coverage();
@@ -1548,6 +1556,31 @@ describe('9. what the ride screen says during a ride (#477)', () => {
     expect(said('banner')).toEqual([false]);
   });
 
+  test('points that were not even put in a batch count too (the account is not confirmed)', async () => {
+    await aStarts();
+    await pass(31_000);
+    offline();
+    await restart();
+    await rideFor(60);
+    expect(env.ride.gpsRecoveryVisible).toBe(false);
+    await rideFor(60);
+    expect(world().mem.get('gps_outbox') ?? '[]').toBe('[]');
+    expect(env.ride.gpsRecoveryVisible).toBe(true);
+  });
+
+  test('after a pause the signal is looked for again', async () => {
+    await aStarts();
+    await rideFor(30);
+    await press(() => env.ride.pause());
+    await pass(4_000);
+    await press(() => env.ride.resume());
+    await pass(2_000);
+    expect(env.ride.gpsSignal).toBe(false);
+    await fix();
+    await pass(2_000);
+    expect(env.ride.gpsSignal).toBe(true);
+  });
+
   test('a stopped ride that still waits is shown during the next one', async () => {
     await aStarts();
     await rideFor(20);
@@ -1571,6 +1604,34 @@ describe('9. what the ride screen says during a ride (#477)', () => {
     await fix();
     await pass(2_000);
     expect(env.ride.gpsSignal).toBe(true);
+  });
+
+  test('the phone clock is turned back during a ride: no signal until a new position comes', async () => {
+    await aStarts();
+    await rideFor(30);
+    expect(env.ride.gpsSignal).toBe(true);
+    const back = 600_000;
+    jest.setSystemTime(Date.now() - back);
+    await pass(2_000);
+    expect(env.ride.gpsSignal).toBe(false);
+    await fix({}, Date.now() + back); // GPS time does not go back
+    await pass(2_000);
+    expect(env.ride.gpsSignal).toBe(true);
+  });
+
+  test.each([
+    ['ahead', 300_000],
+    ['behind', -300_000],
+  ])('a phone clock 5 minutes %s: no banner on a normal ride, a banner when points really wait', async (_n, clock) => {
+    await aStarts();
+    env.hud.length = 0;
+    await rideFor(200, clock);
+    expect(said('banner')).toEqual([false]);
+    offline();
+    await rideFor(60, clock);
+    expect(env.ride.gpsRecoveryVisible).toBe(false);
+    await rideFor(90, clock);
+    expect(env.ride.gpsRecoveryVisible).toBe(true);
   });
 
   test('standing at the lights: no new positions are reported, but GPS works and is OK', async () => {
@@ -1670,6 +1731,7 @@ describe('10. a ride that does not start (#477)', () => {
     server.createReplyLost = true;
     await start('BIKE', false);
     server.createReplyLost = false;
+    await pass(5_000);
     await start('BIKE', true);
     expect(created()).toEqual([501]);
     expect(tracking()).toMatchObject({ activityId: 501, isTracking: true });
@@ -1678,8 +1740,16 @@ describe('10. a ride that does not start (#477)', () => {
   test('recovery running during a START does not take away its identity', async () => {
     await login('a@x.pl');
     server.createReplyLost = true;
-    await press(() => Promise.all([env.ride.handleStartRide('BIKE'), env.gps.recoverGpsDataOnLaunch()]));
-    server.createReplyLost = false;
+    const g = gate();
+    server.createGate = g.wait;
+    let starting!: Promise<boolean>;
+    await press(async () => void (starting = env.ride.handleStartRide('BIKE')));
+    await settle();
+    await press(() => env.gps.recoverGpsDataOnLaunch());
+    g.open();
+    await press(async () => expect(await starting).toBe(false));
+    Object.assign(server, { createReplyLost: false, createGate: null });
+    await pass(5_000);
     await start('BIKE', true);
     expect(created()).toEqual([501]);
   });
@@ -1704,7 +1774,7 @@ describe('"Wyślij niewysłane jazdy" says what really happened', () => {
   };
   const expectSafeOnPhone = (edge: Env['edges'][number]) => {
     expect(edge.title).toBe('Część danych GPS nadal czeka');
-    expect(edge.message).toBe('Dane jazdy są bezpieczne w telefonie. Wyślą się same, gdy wróci połączenie.');
+    expect(edge.message).toBe('Dane jazdy są bezpieczne w telefonie. Aplikacja będzie ponawiać wysyłanie.');
     expect(edge.variant).toBe('warning');
   };
 

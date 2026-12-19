@@ -27,18 +27,22 @@ jest.mock('../../src/screens/PerformanceTrendsScreen', () => mockOld('Performanc
 jest.mock('../../src/screens/GlobalLeaderboardScreen', () => mockOld('GlobalLeaderboardScreen'));
 jest.mock('../../src/screens/MarketplaceScreen', () => mockOld('MarketplaceScreen'));
 jest.mock('../../src/components/navigation/StackScreenHeader', () => mockOld('StackScreenHeader'));
-// The ride screen and the summary belong to another change.
-jest.mock('../../src/screens/ActiveRideHUDScreen', () => {
-  const { View } = jest.requireActual('react-native');
-  return { ActiveRideHUDScreen: () => <View testID="active-ride-screen" /> };
-});
-jest.mock('../../src/screens/RideSummaryScreen', () => ({ RideSummaryScreen: () => null }));
+jest.mock('../../src/screens/ActiveRideHUDScreen', () => mockOld('ActiveRideHUDScreen'));
+jest.mock('../../src/screens/RideSummaryScreen', () => mockOld('RideSummaryScreen'));
 jest.mock('../../src/screens/VisionGalleryScreen', () => ({ VisionGalleryScreen: () => null }));
-jest.mock('../../src/components/ui/EdgeStateBanner', () => ({ EdgeStateBanner: () => null }));
+jest.mock('../../src/components/ui/EdgeStateBanner', () => mockOld('EdgeStateBanner'));
+jest.mock('../../src/hooks/useBatteryPct', () => ({ useBatteryPct: () => null }));
+jest.mock('../../src/services/VoiceCueService', () => ({
+  VoiceCueService: { setLanguage: () => undefined, setEnabled: () => undefined, speak: async () => undefined },
+}));
 
 jest.mock('react-native-safe-area-context', () =>
   jest.requireActual('react-native-safe-area-context/jest/mock').default,
 );
+let mockThemeName = 'grandPrix';
+jest.mock('react-native-unistyles', () => ({
+  useUnistyles: () => ({ theme: { colors: {} }, rt: { themeName: mockThemeName } }),
+}));
 jest.mock('react-native-view-shot', () => ({ captureRef: async () => '' }));
 jest.mock('../../src/theme/useAlpineFonts', () => ({ useAlpineFonts: () => undefined }));
 jest.mock('../../src/components/DevEnvironmentBanner', () => ({ DevEnvironmentBanner: () => null }));
@@ -63,10 +67,11 @@ jest.mock('../../src/services/api', () => ({
 }));
 jest.mock('../../src/services/OfflineCacheService', () => ({ OfflineCacheService: { getHistory: () => null } }));
 jest.mock('../../src/services/SoundService', () => ({ SoundService: { play: async () => undefined } }));
-jest.mock('../../src/services/HapticService', () => ({ HapticService: { trigger: () => undefined } }));
+jest.mock('../../src/services/HapticService', () => ({ HapticService: { trigger: () => undefined, success: () => undefined, heavy: () => undefined } }));
 jest.mock('../../src/services/GpsSyncManager', () => ({
   getGpsSyncStatus: () => ({ pendingPoints: 3, ingestPaused: false, pauseUntil: 0 }),
   isRideTrackingActive: () => false,
+  hasRideWaitingToBeSent: () => true,
   isTrackingRecoveryPending: () => true,
 }));
 jest.mock('expo-location', () => ({
@@ -78,6 +83,7 @@ jest.mock('expo-location', () => ({
 import { NavigationShell } from '../../src/bootstrap/NavigationShell';
 import { ROUTE_PATHS } from '../../src/navigation/routeContract';
 import { usePresentation } from '../../src/presentation/usePresentation';
+import { RideAlpine } from '../../src/screens/alpine/RideAlpine';
 
 type Props = React.ComponentProps<typeof NavigationShell>;
 
@@ -99,6 +105,7 @@ async function open(url: string | null, overrides: Partial<Props> = {}) {
     liveElevationGainM: 0,
     liveElapsedS: 0,
     liveCoord: null,
+    gpsSignal: false,
     gpsRecoveryVisible: false,
     gpsRecoveryBusy: false,
     rideFinishState: null,
@@ -217,9 +224,42 @@ test.each(TAB_LINKS)('link %s opens its tab in the new look', async (route) => {
 });
 
 test('no public link is left out of this test', () => {
-  const covered: string[] = [...STACK_LINKS, ...TAB_LINKS];
-  // Ride screen: another change. Vision Gallery: not in production builds.
-  expect(Object.keys(ROUTE_PATHS).filter((r) => !covered.includes(r))).toEqual(['tracking', 'visionGallery']);
+  const covered: string[] = [...STACK_LINKS, ...TAB_LINKS, 'tracking'];
+  // Vision Gallery: not in production builds.
+  expect(Object.keys(ROUTE_PATHS).filter((r) => !covered.includes(r))).toEqual(['visionGallery']);
+});
+
+const RIDE_LINK = `fourvelo://${ROUTE_PATHS.tracking}`;
+
+test('link to the ride without a ride: it says so and leads back, nothing to pause or end', async () => {
+  await open(RIDE_LINK);
+  expect(has('ride-none')).toBe(true);
+  expect([has('ride-pause-button'), has('ride-stop-button')]).toEqual([false, false]);
+  expect(has('tab-today')).toBe(true);
+  await press('ride-none-back');
+  expect(has('today-screen')).toBe(true);
+  expect(oldLook()).toEqual([]);
+});
+
+test.each([
+  ['riding', false, 'ride-pause-button'],
+  ['paused', true, 'ride-paused-resume'],
+])('link to the ride while %s: the new ride screen without the bottom bar', async (_n, ridePaused, button) => {
+  await open(RIDE_LINK, { isRecording: true, ridePaused });
+  expect(has('active-ride-screen')).toBe(true);
+  expect(has(button)).toBe(true);
+  expect(has('tab-today')).toBe(false);
+  expect(oldLook()).toEqual([]);
+});
+
+test.each([
+  ['grandPrix', false],
+  ['grandPrixNight', true],
+])('the ride screen follows the day and night of the app (%s)', async (theme, night) => {
+  mockThemeName = theme;
+  await open(RIDE_LINK, { isRecording: true });
+  mockThemeName = 'grandPrix';
+  expect(tree.root.findByType(RideAlpine).props.night).toBe(night);
 });
 
 test('a ride in progress: Today leads back to it', async () => {
@@ -227,6 +267,27 @@ test('a ride in progress: Today leads back to it', async () => {
   expect(has('home-open-start-ride')).toBe(false);
   await press('home-go-to-ride');
   expect(has('active-ride-screen')).toBe(true);
+  expect(oldLook()).toEqual([]);
+});
+
+test('the summary shows a message (sharing failed) in the new look and leads to Today', async () => {
+  const props = await open(null);
+  const ended: Partial<Props> = {
+    rideFinishState: {
+      kind: 'durable-success',
+      summary: { distanceKm: 12.4, elapsedS: 1800, elevationGainM: 90 },
+    },
+    rideEdgeMessage: { title: 'Nie udało się przygotować udostępnienia', message: 'x', variant: 'error' },
+  };
+  await act(async () => tree.update(<NavigationShell {...props} {...ended} />));
+  await settle();
+  expect(has('ride-summary-durable-success')).toBe(true);
+  expect(has('ride-summary-message')).toBe(true);
+  expect(oldLook()).toEqual([]);
+  await press('ride-summary-back-home');
+  expect(props.setRideFinishState).toHaveBeenCalledWith(null);
+  expect(has('ride-summary-screen')).toBe(false);
+  expect(oldLook()).toEqual([]);
 });
 
 test.each(['tab-today', 'tab-start-ride'])('unsent ride data: %s offers to send it', async (tab) => {
