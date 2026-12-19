@@ -24,6 +24,7 @@ for(const[n,r]of c)if(r.height<47.9||r.width<47.9)o.push('dotyk '+Math.round(r.w
 c.forEach(([a,x],i)=>c.slice(i+1).forEach(([b,y])=>{if(x.left<y.right-1&&y.left<x.right-1&&x.top<y.bottom-1&&y.top<x.bottom-1)o.push('nachodzi '+t(a)+' / '+t(b))}))
 const L=[];for(const n of m.querySelectorAll('*'))for(const x of n.childNodes)if(x.nodeType==3&&x.data.trim()){const g=document.createRange();g.selectNodeContents(x);for(const r of g.getClientRects())L.push([x.data.trim().slice(0,24),r,x])}
 L.forEach(([a,x,p],i)=>L.slice(i+1).forEach(([b,y,s])=>{if(p!=s&&Math.min(x.right,y.right)-Math.max(x.left,y.left)>1&&Math.min(x.bottom,y.bottom)-Math.max(x.top,y.top)>6)o.push('tekst na tekscie '+a+' / '+b)}))
+for(const n of m.querySelectorAll('.tabs button')){const g=document.createRange();g.selectNodeContents(n.lastChild);if(g.getClientRects().length>1)o.push('zlamana etykieta '+t(n))}
 for(const i of m.querySelectorAll('img'))if(!i.naturalWidth)o.push('brak obrazu '+i.src);return o}"""
 rep = {}
 with sync_playwright() as pw:

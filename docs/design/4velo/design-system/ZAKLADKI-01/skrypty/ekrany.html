@@ -21,6 +21,8 @@ main{width:100%;min-height:100vh;margin:0;box-shadow:none;border-radius:0;paddin
 img.i{width:24px;height:24px;flex:none;display:block}
 h1{margin:var(--av-space-p4rem) 0 var(--av-space-p3rem)}
 h2{font-size:var(--av-fs-1p25rem);line-height:var(--av-lh-1p2);letter-spacing:var(--av-ls-np02em);margin:var(--av-space-1p35rem) 0 var(--av-space-p6rem)}
+.pad h1+:is(.tile,h2,.msg){margin-top:var(--av-space-1rem)!important}
+main :is(.tile,.msg) :is(b,dd,span){font-kerning:none;font-variant-numeric:tabular-nums}
 .pad .sub{margin-bottom:var(--av-space-1rem)}
 .q{color:var(--av-brown-594a39)}
 .stack{display:grid;gap:var(--av-space-12px)}
@@ -30,8 +32,8 @@ main .tile b{display:block}
 .map{position:relative;border-radius:var(--av-tile-radius);overflow:hidden;box-shadow:var(--av-tile-shadow);border:var(--av-tile-border);margin:0 0 var(--av-space-12px)}
 .map img{display:block;width:100%;height:232px;object-fit:cover}
 .map small{position:absolute;right:0;bottom:0;margin:0;background:var(--av-bg-top);color:var(--av-ink);font:normal 12px/1.2 var(--av-font-ui);letter-spacing:0;text-transform:none;padding:4px 8px;border-radius:8px 0 0}
-.nums{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(5.4rem,100%),1fr));gap:var(--av-space-p75rem) var(--av-space-p5rem);margin:0}
-.nums dd{margin:0;font-weight:bold;font-size:var(--av-fs-1p25rem);letter-spacing:var(--av-ls-np02em);line-height:1.2}.nums div{display:flex;flex-direction:column-reverse;justify-content:flex-end}
+.nums{display:flex!important;flex-wrap:wrap;gap:var(--av-space-p75rem) var(--av-space-1rem);margin:0}.nums>div{flex:1 0 auto}.nums dd{white-space:nowrap}
+.nums dd{margin:0;font-weight:bold;font-size:var(--av-fs-1p25rem);line-height:1.2}.nums div{display:flex;flex-direction:column-reverse;justify-content:flex-end}
 .nums dt{font-size:var(--av-fs-p86rem);color:var(--av-brown-594a39)}
 .row{display:flex!important;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--av-space-p3rem) var(--av-space-p75rem)}
 .go{display:grid!important;grid-template-columns:minmax(0,1fr) 24px;gap:0 var(--av-space-p75rem);align-items:center;width:100%;font-weight:normal}
@@ -64,7 +66,7 @@ main .set-l span{color:var(--av-brown-594a39)}
 .tabs .s{background:var(--av-nav-map-face);font-weight:bold}
 .tabs [aria-current]{background:var(--av-nav-selected-face);box-shadow:var(--av-nav-selected-shadow);font-weight:bold}
 /* tekst 200% na waskim ekranie */
-[data-waski] .tabs>div{grid-template-columns:repeat(6,minmax(0,1fr))}[data-waski] .tabs button{grid-column:span 2}[data-waski] .tabs button:nth-child(n+4){grid-column:span 3}
+[data-waski] .tabs>div{grid-template-columns:repeat(6,minmax(0,1fr))}[data-waski] .tabs button{grid-column:span 2}[data-waski] .tabs button:nth-child(n+4){grid-column:span 3}[data-waski] .tabs button{font-size:.69rem}
 [data-waski] .rank li{grid-template-columns:1.6rem minmax(0,1fr)}[data-waski] .rank li>:last-child{grid-column:2}
 [data-waski] main :is(.primary,.secondary){padding-left:34px;padding-right:34px}[data-waski] main :is(.primary,.secondary):after{right:8px}
 [data-waski] .who{grid-template-columns:minmax(0,1fr)}
@@ -95,7 +97,7 @@ const gifts=`<h2>Nagrody</h2><button class="tile go"><div><b>Wymień punkty na n
 const R=[['przykład_01','412,6'],['przykład_02','286,3'],['przykład_03','154,9'],['Ty','107,1'],['przykład_04','96,4'],['przykład_05','82,0'],['przykład_06','75,5'],['przykład_07','61,2'],['przykład_08','48,7'],['przykład_09','30,1']]
 const rank=`<ol class="tile rank">${R.map(([n,k],i)=>`<li${n=='Ty'?' class="me"':''}><span>${i+1}.</span><span>${n}</span><span>${k} km</span></li>`).join('')}</ol>`
 const mine=`<h2>Twoje miejsce</h2>${nums([['4.','w rankingu'],['107,1 km','zaliczone']])}`
-const best=`<h2>Miasto z największą liczbą kilometrów</h2><div class="tile row"><div><b>Łódź</b><span class="q">Wszystkie zaliczone aktywności</span></div><b>2 480,5 km</b></div>`
+const best=`<h2>Miasto z największą liczbą kilometrów</h2><div class="tile row"><div><b>Łódź</b><span class="q">Łącznie od początku</span></div><b>2 480,5 km</b></div>`
 const C=b=>tab('Klub','<p class="sub q">Łódź</p>'+b)
 const klub=mine+'<h2>Ranking miasta</h2>'+rank+best
 // Ty
@@ -113,7 +115,7 @@ const list=`<h2 style="margin-top:.3rem">Ostatnie 6 aktywności</h2>${nums([['13
 const det=(t,d,s,m,n)=>sub(t,`<div style="margin:0 0 1rem">${s}</div>${m}${nums(n)}`,d)
 const N1=[['32,4 km','dystans'],['1:24:10','czas'],['23,1 km/h','średnia']],N2=[['4,8 km','dystans'],['58:00','czas'],['5,0 km/h','średnia']]
 // Nagrody
-const pts=`<div class="tile row"><b>Twoje punkty</b><b style="font-size:1.35rem">1 071</b></div>`
+const pts=`<div class="tile row"><b>Twoje punkty</b><b style="font-size:1.35rem">1 071</b></div>`
 const offer=(n,s,k,l,x)=>`<div class="tile"><b>${n}</b><span class="q">${s}</span><span class="q">${k} punktów · zostało ${l}</span><div class="act">${x}</div></div>`
 const offers=`<h2>Do wymiany</h2><div class="stack">${offer('Kawa (przykład)','Przykładowa Kawiarnia','800','12','<button class="primary">Odbierz nagrodę</button>')}${offer('Przegląd roweru (przykład)','Przykładowy Serwis','1 500','3','<button class="secondary" disabled>Odbierz nagrodę</button><p class="av-reason">Brakuje 429 punktów.</p>')}</div>`
 const N=b=>sub('Nagrody',b,'10 punktów za każdy zaliczony kilometr.')
@@ -159,7 +161,7 @@ const S={
  'szczegoly-blad':()=>sub('Aktywność',err('Nie udało się pobrać szczegółów')),
  'szczegoly-siec':()=>det('Rower','14.12.2026, 10:15',ok,off('Trasa pojawi się, gdy wróci internet.'),N1),
  nagrody:()=>N(pts+offers),
- 'nagrody-odebrana':()=>N(`<div class="registration-status msg" role="status">${ic('ui-check')}<div><b>Nagroda odebrana</b>Kawa (przykład), Przykładowa Kawiarnia<b class="code">PRZYKŁAD-01</b>Zapisz kod. Po wyjściu z tego ekranu nie pokażemy go ponownie.</div></div>`+pts.replace('1 071','271')),
+ 'nagrody-odebrana':()=>N(`<div class="registration-status msg" role="status">${ic('ui-check')}<div><b>Nagroda odebrana</b>Kawa (przykład), Przykładowa Kawiarnia<b class="code">PRZYKŁAD-01</b>Zapisz kod. Po wyjściu z tego ekranu nie pokażemy go ponownie.</div></div>`+pts.replace('1 071','271')),
  'nagrody-nieudana':()=>N(err('Nie udało się odebrać nagrody','Sprawdź, czy nagroda jest jeszcze dostępna.','')+pts+offers),
  'nagrody-pusto':()=>N(pts+'<h2>Do wymiany</h2>'+empty('Teraz nie ma żadnych nagród. Punkty zostają na koncie.')),
  'nagrody-laduje':()=>N(load('Pobieranie nagród…')),
@@ -171,7 +173,7 @@ const S={
  'ustawienia-blad':()=>U(err('Nie udało się sprawdzić połączeń')),
  'ustawienia-siec':()=>U(off('Strava i Garmin wymagają internetu. Pozostałe ustawienia działają.')),
  gps:()=>gps(g1+g2+g3+g4+g5),
- 'gps-zgoda':()=>gps(cg('Zgoda na lokalizację','Bez niej nie zapiszemy trasy ani dystansu.',0)+cg('Lokalizacja w tle','Bez niej zapis może się przerwać przy zgaszonym ekranie.',0)+g3+g4+g5,'<button class="primary">Otwórz ustawienia telefonu</button>'),
+ 'gps-zgoda':()=>gps(cg('Zgoda na lokalizację','Bez niej nie zapiszemy trasy ani dystansu.',0)+cg('Lokalizacja w tle','Bez niej zapis może się przerwać przy zgaszonym ekranie.',0)+g3+g4+g5,'<button class="primary">Ustawienia telefonu</button>'),
  'gps-laduje':()=>sub('Sprawdź GPS',load('Sprawdzanie GPS…')),
  'gps-blad':()=>sub('Sprawdź GPS',err('Nie udało się sprawdzić GPS')),
  'gps-siec':()=>gps(cg('Punkty do wysłania','Czekają 24 punkty. Są zapisane w telefonie.',0)+g1+g2+g3+g5,'<button class="primary">Wyślij teraz</button>')
