@@ -1,49 +1,15 @@
 /**
- * Presentation switch (#424 PR-05).
+ * Which look the app has: ALPINE IVORY, always (#479).
  *
- * Selects between the legacy UI and the new ALPINE IVORY presentation.
- * Default is `alpine` (#470): the entry screens, Start, the ride with its pause and
- * the ride summary. The other screens have one look until their version is wired.
- * A look chosen in Settings is stored on the phone and wins over the default. Pure
- * presentation preference: it never touches ride recording or session state.
+ * The old screens stay in the code until the first good ride in the new look and can
+ * be reached only by a build made with `EXPO_PUBLIC_OLD_LOOK=true`. A look chosen
+ * earlier in Settings and stored on the phone (`presentation-mode`) is no longer read.
+ * The variable is named in full because Metro writes its value into the bundle.
  */
 import { create } from 'zustand';
-import { createAppMmkv, type AppMmkvStorage } from '../services/mmkvStorage';
 
 export type Presentation = 'legacy' | 'alpine';
 
-export const PRESENTATION_STORAGE_KEY = 'presentation-mode';
-export const DEFAULT_PRESENTATION: Presentation = 'alpine';
-
-let storage: AppMmkvStorage | null = null;
-try {
-  storage = createAppMmkv();
-} catch {
-  storage = null;
-}
-
-function readPresentation(): Presentation {
-  try {
-    const stored = storage?.getString(PRESENTATION_STORAGE_KEY);
-    return stored === 'alpine' || stored === 'legacy' ? stored : DEFAULT_PRESENTATION;
-  } catch {
-    return DEFAULT_PRESENTATION;
-  }
-}
-
-interface PresentationState {
-  presentation: Presentation;
-  setPresentation: (presentation: Presentation) => void;
-}
-
-export const usePresentation = create<PresentationState>((set) => ({
-  presentation: readPresentation(),
-  setPresentation: (presentation) => {
-    try {
-      storage?.set(PRESENTATION_STORAGE_KEY, presentation);
-    } catch {
-      /* preference is best-effort; keep the in-memory value */
-    }
-    set({ presentation });
-  },
+export const usePresentation = create<{ presentation: Presentation }>(() => ({
+  presentation: process.env.EXPO_PUBLIC_OLD_LOOK === 'true' ? 'legacy' : 'alpine',
 }));

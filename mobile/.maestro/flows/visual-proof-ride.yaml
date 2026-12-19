@@ -12,7 +12,7 @@ appId: com.sport.athlete
     file: complete-onboarding.yaml
 
 - extendedWaitUntil:
-    visible: ".*(START JAZDY|START RIDE).*"
+    visible: ".*(START JAZDY|START RIDE|Rozpocznij jazdę|Start a ride).*"
     timeout: 60000
 - takeScreenshot: 01_today
 
@@ -49,6 +49,6 @@ appId: com.sport.athlete
 - tapOn:
     id: "ride-summary-back-home"
 - extendedWaitUntil:
-    visible: ".*(START JAZDY|START RIDE).*"
+    visible: ".*(START JAZDY|START RIDE|Rozpocznij jazdę|Start a ride).*"
     timeout: 15000
 - takeScreenshot: 06_today_after_summary

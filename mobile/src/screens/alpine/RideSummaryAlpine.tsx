@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
-import React, { useEffect, useState } from 'react';
-import { Image, StyleSheet, View, useWindowDimensions } from 'react-native';
+import React, { useEffect } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { RideMetricGrid } from '../../components/ride/alpine/RideMetricGrid';
 import { isDurableRideSuccess, type RideFinishState } from '../../features/ride/model/RideFinishState';
 import { useRideDelivered } from '../../features/ride/useRideDelivered';
@@ -9,11 +9,13 @@ import { AlpineButton } from '../../presentation/alpine/AlpineButton';
 import { AlpineScreen } from '../../presentation/alpine/AlpineScreen';
 import { AlpineText } from '../../presentation/alpine/AlpineText';
 import { AlpineTile } from '../../presentation/alpine/AlpineTile';
-import { ALPINE_LOGO } from '../../presentation/alpine/icons';
-import { averageSpeedKmh, rideClock, rideDecimal } from '../../presentation/alpine/rideFormat';
-import { alpineColumnWidth } from '../../presentation/alpine/styleHelpers';
-import { APP_BRAND_NAME } from '../../theme/brand';
+import { EdgeNotice } from '../../presentation/alpine/AppParts';
+import { averageSpeedKmh, rideClock } from '../../presentation/alpine/rideFormat';
+import { EntryLogo } from '../../presentation/entry/parts';
+import type { RideEdgeMessage } from '../../services/apiRetry';
+import { ALPINE_TITLE_MAX_SCALE } from '../../theme/alpineIvoryParts';
 import { useAlpineFonts } from '../../theme/useAlpineFonts';
+import { formatDecimal } from '../../utils/activityFormat';
 
 /**
  * ALPINE IVORY ride summary (#424 PR-11): same `RideFinishState`, sharing and way
@@ -25,6 +27,9 @@ interface RideSummaryAlpineProps {
   userId: number | null;
   onShare?: () => void;
   onBackToHub?: () => void;
+  /** E.g. sharing did not work. */
+  rideEdgeMessage?: RideEdgeMessage | null;
+  onDismissRideEdgeMessage?: () => void;
 }
 
 export const RideSummaryAlpine: React.FC<RideSummaryAlpineProps> = ({
@@ -32,11 +37,11 @@ export const RideSummaryAlpine: React.FC<RideSummaryAlpineProps> = ({
   userId,
   onShare,
   onBackToHub,
+  rideEdgeMessage,
+  onDismissRideEdgeMessage,
 }) => {
   useAlpineFonts();
   const { t, locale } = useI18n();
-  const { width } = useWindowDimensions();
-  const [logoFailed, setLogoFailed] = useState(false);
   const durableSuccess = isDurableRideSuccess(finishState);
   const deliveredLater = useRideDelivered(finishState, userId);
 
@@ -62,21 +67,13 @@ export const RideSummaryAlpine: React.FC<RideSummaryAlpineProps> = ({
   return (
     <AlpineScreen testID="ride-summary-screen">
       <View style={styles.header}>
-        {logoFailed ? (
-          <AlpineText variant="label">{APP_BRAND_NAME}</AlpineText>
-        ) : (
-          <Image
-            accessibilityLabel={APP_BRAND_NAME}
-            source={ALPINE_LOGO}
-            resizeMode="contain"
-            onError={() => setLogoFailed(true)}
-            style={{ width: alpineColumnWidth(width) * 0.59 * 0.9, aspectRatio: 524 / 120 }}
-          />
-        )}
+        <EntryLogo width={150} />
       </View>
-      <AlpineText variant="title" style={styles.title}>
+      <AlpineText variant="title" maxFontSizeMultiplier={ALPINE_TITLE_MAX_SCALE} style={styles.title}>
         {text.title}
       </AlpineText>
+
+      <EdgeNotice testID="ride-summary-message" message={rideEdgeMessage} onDismiss={onDismissRideEdgeMessage} />
 
       <AlpineTile
         testID={deliveredLater ? 'ride-summary-delivered-later' : `ride-summary-${finishState.kind}`}
@@ -94,14 +91,14 @@ export const RideSummaryAlpine: React.FC<RideSummaryAlpineProps> = ({
             metrics={[
               {
                 label: text.distance,
-                value: rideDecimal(summary.distanceKm, locale),
+                value: formatDecimal(summary.distanceKm, locale),
                 unit: 'km',
                 testID: 'ride-summary-distance',
               },
               { label: text.time, value: rideClock(summary.elapsedS), testID: 'ride-summary-time' },
               {
                 label: text.avgSpeed,
-                value: average == null ? '—' : rideDecimal(average, locale),
+                value: average == null ? '—' : formatDecimal(average, locale),
                 unit: 'km/h',
                 testID: 'ride-summary-average',
               },

@@ -3,7 +3,7 @@ appId: com.sport.athlete
 # Critical Ride lifecycle smoke. Every transition is mandatory.
 - launchApp
 - extendedWaitUntil:
-    visible: ".*(START JAZDY|START RIDE).*"
+    visible: ".*(START JAZDY|START RIDE|Rozpocznij jazdę|Start a ride).*"
     timeout: 60000
 
 - tapOn:
@@ -46,5 +46,5 @@ appId: com.sport.athlete
     # POWRÓT / Wróć do Dzisiaj
     id: "ride-summary-back-home"
 - extendedWaitUntil:
-    visible: ".*(START JAZDY|START RIDE).*"
+    visible: ".*(START JAZDY|START RIDE|Rozpocznij jazdę|Start a ride).*"
     timeout: 15000

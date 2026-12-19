@@ -1,9 +1,4 @@
-/** Ride numbers as both ride screens write them: decimal comma in Polish, time as 00:00:00. */
-export function rideDecimal(value: number, locale: string): string {
-  const text = value.toFixed(1);
-  return locale === 'pl' ? text.replace('.', ',') : text;
-}
-
+/** Ride time as both ride screens write it: 00:00:00. */
 export function rideClock(seconds: number): string {
   const total = Math.max(0, Math.floor(seconds));
   const two = (n: number) => String(n).padStart(2, '0');

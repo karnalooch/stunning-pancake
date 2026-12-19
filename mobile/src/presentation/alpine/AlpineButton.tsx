@@ -18,7 +18,7 @@ import {
   ALPINE_RADIUS,
 } from '../../theme/alpineIvory';
 import { ALPINE_BUTTON, ALPINE_NIGHT_ACTION_SHADOW, ALPINE_PAD, ALPINE_RIDE_ACTION_DAY } from '../../theme/alpineIvoryParts';
-import { getAlpineIcon } from './icons';
+import { getAlpineIcon, type AlpineIconName } from './icons';
 import { alpineColumnWidth, alpineGradient, alpineShadow } from './styleHelpers';
 
 /**
@@ -50,6 +50,8 @@ export interface AlpineButtonProps
   displayLabel?: string;
   /** Decorative arrow icon (prototype `.primary:after`); default `right` for primary/secondary, none for RIDE tones. */
   arrow?: 'left' | 'right' | false;
+  /** Decorative icon at the left edge (prototype Today: `.primary .av-icon`). */
+  leadingIcon?: AlpineIconName;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -105,6 +107,7 @@ export const AlpineButton: React.FC<AlpineButtonProps> = ({
   busy = false,
   displayLabel,
   arrow,
+  leadingIcon,
   onPress,
   onPressIn,
   onPressOut,
@@ -150,6 +153,7 @@ export const AlpineButton: React.FC<AlpineButtonProps> = ({
         },
         inert && !busy ? styles.disabled : box,
         busy ? { opacity: ALPINE_BUSY_OPACITY } : null,
+        leadingIcon ? styles.withLeading : null,
         pressed && !inert ? { filter: [{ brightness: ALPINE_BUTTON.pressedBrightness }] } : null,
         style,
       ]}
@@ -163,6 +167,14 @@ export const AlpineButton: React.FC<AlpineButtonProps> = ({
       >
         {displayLabel ?? label}
       </Text>
+      {leadingIcon ? (
+        <Image
+          accessible={false}
+          importantForAccessibility="no"
+          source={getAlpineIcon(night ? 'night' : 'day', leadingIcon)}
+          style={[styles.arrow, styles.leading]}
+        />
+      ) : null}
       {arrowSide ? (
         <Image
           testID={testID ? `${testID}-arrow` : undefined}
@@ -191,6 +203,8 @@ const styles = StyleSheet.create({
   },
   /** `right: calc(7% - 7.5px)` = 7% inset shifted 7.5 px outwards. */
   arrow: { position: 'absolute', top: '50%', width: 24, height: 24, marginTop: -12 },
+  leading: { left: '8%' },
+  withLeading: { paddingHorizontal: 56 },
   arrowRight: { right: '7%', transform: [{ translateX: 7.5 }] },
   arrowLeft: { left: '7%', transform: [{ translateX: -7.5 }] },
   label: {

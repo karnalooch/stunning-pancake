@@ -6,12 +6,12 @@ import type { AlpineGradient, AlpineShadow } from '../../theme/alpineIvory';
  * CSS `linear-gradient` string for `experimental_backgroundImage`
  * (React Native 0.83; no gradient dependency is added).
  */
-export function alpineGradient(gradient: AlpineGradient): ViewStyle {
+export function alpineGradient(gradient: AlpineGradient, angle?: `${number}deg`): ViewStyle {
   const stops = gradient.colors.map((color, index) => {
     const at = gradient.locations?.[index];
     return at === undefined ? color : `${color} ${Math.round(at * 100)}%`;
   });
-  return { experimental_backgroundImage: `linear-gradient(${stops.join(', ')})` };
+  return { experimental_backgroundImage: `linear-gradient(${[...(angle ? [angle] : []), ...stops].join(', ')})` };
 }
 
 /** Normalised CSS shadow layers → React Native `boxShadow`. */

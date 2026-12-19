@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Mobile platform
+- The app always has the ALPINE IVORY look (#479). The choice of the look is gone from Settings and one stored earlier on a phone is ignored; only a build with `EXPO_PUBLIC_OLD_LOOK=true` brings the old screens back.
+- New Today, tab bar, Settings, ride history, saved ride and GPS check. Settings opens from a button on Today and holds what a rider needs: history, GPS and permissions, sending unsent rides, voice cues, haptics, language and sign-out.
+- New ride screen, pause and ride summary (#424). Nothing is made up: no speed without GPS, no heart rate. An open summary stops saying "waiting" once the app has sent the ride itself (#476).
+- Pressing STOP twice at once ends a ride only once (#473). A wrong phone clock no longer brings a false "unsent points" banner or a false "GPS OK" (#477).
+- Discover, Club, You and the other parts without a new design show one "Coming later" screen; links to them have a way back to Today.
+
 ## v0.3.11-dev (2026-12-19) — Nowy wygląd wejścia (WEJSCIE-01, #470)
 
 ### Mobile platform

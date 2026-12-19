@@ -7,7 +7,7 @@ import type { ImageSourcePropType } from 'react-native';
  * (design/423-first-run bfe41e24). 24 px grid at 1x / 48 px at 2x / 72 px at 3x;
  * each `require` resolves the @2x/@3x files automatically through Metro.
  *
- * NOT WIRED: no screen imports this module yet. Icons are decorative: the
+ * Icons are decorative: the
  * accessible name belongs to the control that hosts them. No SVG, by design.
  */
 

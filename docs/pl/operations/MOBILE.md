@@ -102,6 +102,7 @@ Przed runtime acceptance lub sesją Maestro uruchom ścisły preflight ponownie,
 | `EXPO_PUBLIC_API_URL` | Django REST API (prod/staging) |
 | `EXPO_PUBLIC_TELEMETRY_URL` | FastAPI telemetry (domyślnie Railway) |
 | `EXPO_PUBLIC_SOCIAL_LOGIN` | `true` pokazuje Google i Facebook na ekranach logowania i rejestracji. Domyślnie wyłączone (brak zmiennej lub inna wartość). Odczytywane podczas builda, więc zmiana wymaga nowego builda. Włącz tylko wtedy, gdy serwer ma `GOOGLE_CLIENT_ID` i `FACEBOOK_APP_ID`; bez nich adres logowania odpowiada HTTP 501. |
+| `EXPO_PUBLIC_OLD_LOOK` | `true` przywraca stary wygląd aplikacji. Domyślnie wyłączone (brak zmiennej lub inna wartość): aplikacja zawsze ma nowy wygląd, także gdy w telefonie zapisano wcześniej stary. Odczytywane podczas builda. Zmienna zniknie razem ze starymi ekranami po pierwszej udanej jeździe w nowym wyglądzie. |
 
 Profile zdalne pobierają te wartości z wybranego EAS Environment (`development` / `preview` / `production`); lokalny development może używać ignorowanego przez Git `.env`. Tylko `pilot-local` celowo trzyma endpointy localhost w `eas.json`. **Nie** dokumentuj wartości URL prod w tabelach — użyj nazw zmiennych.
 
@@ -227,7 +228,7 @@ Ten proof jest jawny i exact-SHA. Rutynowy PR/main nie uruchamia go automatyczni
 | **Launch recovery** | `recoverGpsDataOnLaunch()` — baner w HUD |
 | **Baner o niewysłanych punktach** | Tylko prawdziwa zaległość: zatrzymana jazda, która czeka, albo punkt trwającej jazdy starszy niż 90 s (trzy cykle wysyłki). Znika sam po wysłaniu |
 | **Napis GPS w HUD** | Czy telefon odbiera GPS teraz, niezależnie od wysyłki. „SZUKAM GPS” po 30 s bez nowszej pozycji o dokładności do 80 m. Na postoju aplikacja odczytuje ostatnią pozycję znaną telefonowi |
-| **Wygląd jazdy** | Nowy ekran jazdy, pauza i podsumowanie są domyślne; stary wygląd zostaje za przełącznikiem w Ustawieniach. Nowy ekran nie ma mapy ani dolnego paska podczas jazdy, a w nocy (20–6) używa ciemnych barw. Czego telefon nie mierzy, to „—”: prędkość bez sygnału GPS i w pauzie oraz tętno („Brak pomiaru”). „Zakończ” trzeba przytrzymać ok. 1 s |
+| **Wygląd jazdy** | Ekran jazdy, pauza i podsumowanie mają zawsze nowy wygląd (stary tylko w buildzie z `EXPO_PUBLIC_OLD_LOOK`). Link do jazdy otwarty, gdy żadna nie trwa, mówi to i prowadzi na „Dzisiaj”. Ekran jazdy nie ma mapy ani dolnego paska podczas jazdy, a w nocy (20–6) używa ciemnych barw. Czego telefon nie mierzy, to „—”: prędkość bez sygnału GPS i w pauzie oraz tętno („Brak pomiaru”). „Zakończ” trzeba przytrzymać ok. 1 s |
 | **Podsumowanie jazdy** | „Jazda wysłana” tylko po potwierdzeniu z serwera. Nowe podsumowanie samo przestaje pokazywać oczekiwanie, gdy aplikacja dośle i domknie jazdę; nagrody za taką jazdę nie są naliczane. Jazda znaleziona po restarcie jest pokazana bez dystansu, bo telefon go wtedy nie podaje |
 | **Dwa STOP naraz** | Drugi STOP tej samej jazdy, zanim pierwszy się skończy, dostaje wynik pierwszego: jazda i nagrody liczą się raz. Po błędzie STOP można nacisnąć ponownie |
 | **Konto a jazda** | Wygaśnięcie sesji i ponowne logowanie tego samego konta zamykają wysyłkę i ekran jazdy, ale zapis na telefonie trwa. Wylogowanie lub zalogowanie innego konta wstrzymuje jazdę; czeka ona na właściciela |

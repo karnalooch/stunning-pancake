@@ -101,6 +101,7 @@ Before any runtime acceptance or Maestro session, run the strict preflight again
 | `EXPO_PUBLIC_API_URL` | Django REST API (prod/staging) |
 | `EXPO_PUBLIC_TELEMETRY_URL` | FastAPI telemetry (Railway default) |
 | `EXPO_PUBLIC_SOCIAL_LOGIN` | `true` shows Google and Facebook on the sign-in and registration screens. Off by default (unset or any other value). Read at build time, so a change needs a new build. Turn it on only when the server has `GOOGLE_CLIENT_ID` and `FACEBOOK_APP_ID`; without them its login address answers HTTP 501. |
+| `EXPO_PUBLIC_OLD_LOOK` | `true` brings the old look of the app back. Off by default (unset or any other value): the app always has the new look, also when the old one was stored on the phone earlier. Read at build time. The variable goes away together with the old screens after the first good ride in the new look. |
 
 Remote profiles read these from their selected EAS Environment (`development` / `preview` / `production`); local development may use a gitignored `.env`. `pilot-local` is the only profile that intentionally pins localhost endpoints in `eas.json`. **Do not** document production URL values in tables — use variable names only.
 
@@ -214,7 +215,7 @@ Do not force proof with an empty commit or by broadening a trigger. If an exact-
 | **Launch recovery** | `recoverGpsDataOnLaunch()` — HUD banner |
 | **Unsent points banner** | Only a real backlog: a stopped ride that waits, or a point of the running ride older than 90 s (three sending cycles). It goes away by itself once sent |
 | **GPS label in the HUD** | Whether the phone receives GPS now, regardless of sending. “Searching” after 30 s without a newer position accurate to 80 m. While standing still the app reads the last position known to the phone |
-| **Ride look** | The new ride screen, pause and summary are the default; the old look stays behind the switch in Settings. The new screen has no map and no bottom bar during a ride, and uses dark colours at night (20–6). What the phone does not measure is “—”: speed without a GPS signal or during a pause, and heart rate (“No reading”). “End” has to be held for about 1 s |
+| **Ride look** | The ride screen, pause and summary always have the new look (the old one only in a build with `EXPO_PUBLIC_OLD_LOOK`). A link to the ride opened without one says so and leads to Today. The ride screen has no map and no bottom bar during a ride, and uses dark colours at night (20–6). What the phone does not measure is “—”: speed without a GPS signal or during a pause, and heart rate (“No reading”). “End” has to be held for about 1 s |
 | **Ride summary** | “Ride sent” only after the server confirmed it. The new summary stops showing “waiting” by itself once the app has sent and finished the ride; no rewards are granted for such a ride. A ride found after a restart is shown without a distance, because it is not available then |
 | **Two STOPs at once** | A second STOP of the same ride before the first one ends gets the result of the first: the ride and the rewards count once. After an error STOP can be pressed again |
 | **Account and ride** | Session expiry and signing in again to the same account close delivery and the ride screen, but recording on the phone continues. Signing out or signing in to another account pauses the ride; it waits for its owner |

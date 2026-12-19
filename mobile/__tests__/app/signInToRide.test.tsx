@@ -5,6 +5,7 @@
  * by its own tests) are replaced.
  */
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios';
 
@@ -96,6 +97,15 @@ jest.mock('../../src/services/rideSessionService', () => ({
   stopRideSession: jest.fn(async () => ({ finalized: false, pendingUpload: 3 })),
 }));
 
+// A phone updated from a version with the look switch, set to the old look.
+jest.mock('../../src/presentation/usePresentation', () => {
+  jest
+    .requireActual('../../src/services/mmkvStorage')
+    .createAppMmkv()
+    .set('presentation-mode', 'legacy');
+  return jest.requireActual('../../src/presentation/usePresentation');
+});
+
 import { AppRoot } from '../../src/app/AppRoot';
 import { AlpineRideActions } from '../../src/components/ride/alpine/AlpineRideActions';
 import { RideActionBar } from '../../src/components/ride/RideActionBar';
@@ -110,8 +120,11 @@ import { clearSession } from '../../src/services/authSession';
 import { createAppMmkv } from '../../src/services/mmkvStorage';
 import { startRideSession, stopRideSession } from '../../src/services/rideSessionService';
 import { DELIVERY_CHECK_MS } from '../../src/features/ride/useRideDelivered';
+import { AlpineTabBar } from '../../src/navigation/AlpineTabBar';
 import { ProductTabBar } from '../../src/navigation/ProductTabBar';
+import { ALPINE_FONT_FAMILY } from '../../src/theme/alpineIvory';
 
+const NEW_FONTS: string[] = Object.values(ALPINE_FONT_FAMILY);
 const USER = { id: 7, username: 'rider', tenant_id: null };
 const CITY = { id: 'c1', name: 'Testowo' };
 
@@ -133,6 +146,15 @@ const settle = () =>
     for (let i = 0; i < 40; i += 1) await new Promise((r) => setImmediate(r));
   });
 const find = (testID: string) => tree.root.findAllByProps({ testID })[0];
+/** Which look the texts on the screen have: the new one uses its own font for all of them. */
+const lookOnScreen = () => {
+  const fonts = new Set(
+    tree.root
+      .findAll((n) => (n.type as unknown) === 'Text')
+      .map((n) => (NEW_FONTS.includes(`${StyleSheet.flatten(n.props.style)?.fontFamily}`) ? 'alpine' : 'legacy')),
+  );
+  return [...fonts].join('+');
+};
 const press = async (testID: string) => {
   const button = find(testID);
   if (!button) throw new Error(`${testID} is not on the screen`);
@@ -149,10 +171,16 @@ afterEach(async () => {
   createAppMmkv().clearAll();
 });
 
-test.each(['legacy', 'alpine'] as const)('a new rider gets from the welcome screen through a ride to its summary (%s look)', async (look) => {
+// The first case changes nothing: the stored old look must not win.
+test.each(['alpine', 'legacy'] as const)('a new rider gets from the welcome screen through a ride to its summary (%s look)', async (look) => {
   jest.mocked(startRideSession).mockClear();
   jest.mocked(stopRideSession).mockClear();
-  usePresentation.setState({ presentation: look });
+  if (look === 'legacy') usePresentation.setState({ presentation: look });
+  const seen: string[] = [];
+  const step = async (testID: string) => {
+    seen.push(lookOnScreen());
+    await press(testID);
+  };
   jest.spyOn(console, 'log').mockImplementation(() => undefined); // request log of __DEV__
   // apiClient's own instance copies the defaults, so replace the adapter on both.
   axios.defaults.adapter = server;
@@ -165,20 +193,22 @@ test.each(['legacy', 'alpine'] as const)('a new rider gets from the welcome scre
   });
   await settle();
 
-  await press('auth-welcome-login');
+  await step('auth-welcome-login');
   await act(async () => find('auth-email')!.props.onChangeText('rider'));
   await act(async () => find('auth-password')!.props.onChangeText('secret'));
-  await press('auth-submit');
+  await step('auth-submit');
 
-  await press('onboarding-city-next');
-  await press('onboarding-department-skip');
-  await press('onboarding-finish-join');
+  await step('onboarding-city-next');
+  await step('onboarding-department-skip');
+  await step('onboarding-finish-join');
 
-  await press('home-open-start-ride');
+  await step('home-open-start-ride');
   const shown = (type: React.ElementType) => tree.root.findAllByType(type).length > 0;
   expect(shown(StartAlpine)).toBe(look === 'alpine');
   expect(shown(StartRideScreen)).toBe(look === 'legacy');
-  await press('start-ride-primary');
+  await step('start-ride-primary');
+  // Welcome, sign-in, three onboarding steps, Today, Start.
+  expect(seen).toEqual(Array(7).fill(look));
   expect(startRideSession).toHaveBeenCalledWith(
     expect.objectContaining({ type: 'BIKE', userId: USER.id }),
   );
@@ -188,7 +218,8 @@ test.each(['legacy', 'alpine'] as const)('a new rider gets from the welcome scre
   const alpine = look === 'alpine';
   expect([shown(RideAlpine), shown(AlpineRideActions)]).toEqual([alpine, alpine]);
   expect([shown(ActiveRideHUDScreen), shown(RideActionBar)]).toEqual([!alpine, !alpine]);
-  expect(shown(ProductTabBar)).toBe(!alpine);
+  expect([shown(AlpineTabBar), shown(ProductTabBar)]).toEqual([false, !alpine]);
+  if (alpine) expect(lookOnScreen()).toBe('alpine');
 
   // Ride, then STOP without coverage.
   act(() =>
@@ -219,11 +250,12 @@ test.each(['legacy', 'alpine'] as const)('a new rider gets from the welcome scre
       .map((n) => n.props.children)
       .join('|');
   expect(words()).toContain('Jazda wysłana');
+  expect(lookOnScreen()).toBe('alpine');
   expect(words()).not.toMatch(/Czeka na wysłanie|czekają na wysłanie/);
 
   await press('ride-summary-back-home');
   // Back to the same tabs: a second ride screen would speak every cue twice on the next ride.
   expect([shown(RideSummaryAlpine), tabSets()]).toEqual([false, 1]);
-  expect(shown(ProductTabBar)).toBe(true);
+  expect([shown(AlpineTabBar), shown(ProductTabBar)]).toEqual([true, false]);
   expect(words()).not.toContain('czekają na wysłanie');
 });

@@ -1,14 +1,16 @@
 import React, { useEffect, useRef } from 'react';
 import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AlpineRecoveryBanner } from '../../components/ride/alpine/AlpineRecoveryBanner';
 import { AlpineRideActions } from '../../components/ride/alpine/AlpineRideActions';
 import { RideMetricGrid } from '../../components/ride/alpine/RideMetricGrid';
 import { useBatteryPct } from '../../hooks/useBatteryPct';
 import { useI18n } from '../../i18n/useI18n';
+import { AlpineButton } from '../../presentation/alpine/AlpineButton';
 import { AlpineChip } from '../../presentation/alpine/AlpineChip';
+import { AlpineScreen } from '../../presentation/alpine/AlpineScreen';
 import { AlpineText } from '../../presentation/alpine/AlpineText';
-import { averageSpeedKmh, rideClock, rideDecimal } from '../../presentation/alpine/rideFormat';
+import { UnsentNotice } from '../../presentation/alpine/AppParts';
+import { averageSpeedKmh, rideClock } from '../../presentation/alpine/rideFormat';
 import { alpineColumnWidth, alpineGradient, alpineShadow } from '../../presentation/alpine/styleHelpers';
 import { RiderPreferencesService } from '../../services/RiderPreferencesService';
 import { VoiceCueService } from '../../services/VoiceCueService';
@@ -19,8 +21,14 @@ import {
   ALPINE_NIGHT_RIDE,
   ALPINE_TYPE,
 } from '../../theme/alpineIvory';
-import { ALPINE_MAX_WIDTH, ALPINE_RIDE_SPEED_DAY, ALPINE_RULE } from '../../theme/alpineIvoryParts';
+import {
+  ALPINE_MAX_WIDTH,
+  ALPINE_RIDE_SPEED_DAY,
+  ALPINE_RULE,
+  ALPINE_TITLE_MAX_SCALE,
+} from '../../theme/alpineIvoryParts';
 import { useAlpineFonts } from '../../theme/useAlpineFonts';
+import { formatDecimal } from '../../utils/activityFormat';
 
 /**
  * ALPINE IVORY ride screen with its pause (#424 PR-10): a plain readable counter,
@@ -46,6 +54,8 @@ interface RideAlpineProps {
   onGpsRecoveryPress?: () => void;
   /** Night palette (the app's own day/night, not a separate setting). */
   night?: boolean;
+  /** The way out when the screen is opened without a ride (link, old notification). */
+  onBackToToday?: () => void;
 }
 
 const NO_VALUE = '—';
@@ -65,6 +75,7 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
   gpsRecoveryBusy = false,
   onGpsRecoveryPress,
   night = false,
+  onBackToToday,
 }) => {
   useAlpineFonts();
   const { t, locale } = useI18n();
@@ -95,6 +106,24 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
   }, [isPaused, t.ride.paused.title]);
 
   const text = t.rideAlpine;
+  if (!isRecording && !isPaused) {
+    return (
+      <AlpineScreen testID="ride-none">
+        <AlpineText variant="title" maxFontSizeMultiplier={ALPINE_TITLE_MAX_SCALE}>
+          {text.title}
+        </AlpineText>
+        <AlpineText style={styles.noRide}>{text.noRide}</AlpineText>
+        <AlpineButton
+          label={t.startAlpine.backToToday}
+          arrow="left"
+          tone="secondary"
+          onPress={onBackToToday}
+          testID="ride-none-back"
+        />
+      </AlpineScreen>
+    );
+  }
+
   const column = alpineColumnWidth(width);
   const ink = night ? ALPINE_NIGHT_RIDE.ink : ALPINE_DAY.ink;
   const titleSize = Math.min(Math.max(27.2, column * 0.08), 33.6);
@@ -106,7 +135,7 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
   const average = measured ? averageSpeedKmh(liveDistanceKm, liveElapsedS) : null;
   const searching = !isPaused && !gpsSignal;
   const speed =
-    isPaused || searching || liveCoord == null ? NO_VALUE : rideDecimal(Math.max(0, liveSpeed) * 3.6, locale);
+    isPaused || searching || liveCoord == null ? NO_VALUE : formatDecimal(Math.max(0, liveSpeed) * 3.6, locale);
   const speedNote = isPaused ? text.pausedNote : searching ? text.gpsSearching : null;
   const gpsText = isPaused ? null : gpsSignal ? text.gpsOk : text.gpsSearching;
   const batteryText = `${text.battery} ${batteryPct == null ? NO_VALUE : `${Math.round(batteryPct)}%`}`;
@@ -142,25 +171,20 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
               </AlpineText>
               <View style={styles.rule} />
             </View>
-            {isPaused || isRecording ? (
-              <AlpineChip
-                testID="ride-state-chip"
-                label={isPaused ? text.paused : text.recording}
-                paused={isPaused}
-                night={night}
-              />
-            ) : null}
+            <AlpineChip
+              testID="ride-state-chip"
+              label={isPaused ? text.paused : text.recording}
+              paused={isPaused}
+              night={night}
+            />
           </View>
           <AlpineText testID="ride-gps-battery" variant="caption" color={ink} style={styles.facts}>
             {gpsText ? `${gpsText} · ${batteryText}` : batteryText}
           </AlpineText>
 
-          <AlpineRecoveryBanner
-            visible={gpsRecoveryVisible}
-            busy={gpsRecoveryBusy}
-            night={night}
-            onPress={() => onGpsRecoveryPress?.()}
-          />
+          <View style={gpsRecoveryVisible ? styles.unsent : null}>
+            <UnsentNotice visible={gpsRecoveryVisible} busy={gpsRecoveryBusy} onPress={onGpsRecoveryPress} />
+          </View>
 
           <View
             testID="ride-speed"
@@ -215,14 +239,14 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
               metrics={[
                 {
                   label: text.distance,
-                  value: measured ? rideDecimal(liveDistanceKm, locale) : NO_VALUE,
+                  value: measured ? formatDecimal(liveDistanceKm, locale) : NO_VALUE,
                   unit: 'km',
                   testID: 'ride-metric-distance',
                 },
                 { label: text.time, value: rideClock(liveElapsedS), testID: 'ride-metric-time' },
                 {
                   label: text.avgSpeed,
-                  value: average == null ? NO_VALUE : rideDecimal(average, locale),
+                  value: average == null ? NO_VALUE : formatDecimal(average, locale),
                   unit: 'km/h',
                   testID: 'ride-metric-average',
                 },
@@ -271,6 +295,8 @@ const styles = StyleSheet.create({
     marginTop: 6.4,
   },
   facts: { marginTop: 8 },
+  noRide: { marginTop: 12, marginBottom: 20 },
+  unsent: { marginTop: 12 },
   speed: {
     marginTop: 12.8,
     marginBottom: 18.4,

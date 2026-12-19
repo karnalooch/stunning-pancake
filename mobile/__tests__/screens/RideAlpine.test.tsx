@@ -133,20 +133,24 @@ test('"Zakończ" ends the ride after the hold, not at a touch', () => {
 test('points waiting to be sent: their own banner, spoken when it appears', () => {
   const onGpsRecoveryPress = jest.fn();
   mount({ onGpsRecoveryPress });
-  expect(find('ride-gps-recovery')).toBeUndefined();
+  expect(find('gps-recovery')).toBeUndefined();
   update({ onGpsRecoveryPress, gpsRecoveryVisible: true });
   // The GPS itself works: the banner must not turn that into a search.
   expect(screenText()).toContain('GPS działa');
   expect(VoiceCueService.speak).toHaveBeenCalledTimes(1);
-  act(() => find('ride-gps-recovery')!.props.onPress());
+  act(() => find('gps-recovery')!.props.onPress());
   expect(onGpsRecoveryPress).toHaveBeenCalledTimes(1);
   update({ onGpsRecoveryPress, gpsRecoveryVisible: true, gpsRecoveryBusy: true });
-  expect(find('ride-gps-recovery')!.props.disabled).toBe(true);
+  expect(find('gps-recovery')!.props.busy).toBe(true);
 });
 
-test('the chip says "Zapis trwa" only while a ride is recorded', () => {
-  mount({ isRecording: false });
-  expect(find('ride-state-chip')).toBeUndefined();
+test('without a ride there is nothing to pause or end, only a way back', () => {
+  const onBackToToday = jest.fn();
+  mount({ isRecording: false, onBackToToday });
+  expect(screenText()).toContain('Żadna jazda teraz nie trwa.');
+  expect([find('ride-state-chip'), find('ride-stop-button'), find('ride-speed')]).toEqual([undefined, undefined, undefined]);
+  act(() => find('ride-none-back')!.props.onPress());
+  expect(onBackToToday).toHaveBeenCalledTimes(1);
 });
 
 test('night uses the night colours, day the day ones', () => {
