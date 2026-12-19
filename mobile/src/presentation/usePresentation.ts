@@ -2,8 +2,10 @@
  * Presentation switch (#424 PR-05).
  *
  * Selects between the legacy UI and the new ALPINE IVORY presentation.
- * Default is `legacy`; nothing consumes `alpine` yet. Pure presentation
- * preference: it never touches ride recording or session state.
+ * Default is `alpine` (#470): the entry screens and Start. The other screens, the
+ * ride screen among them, have one look until their ALPINE IVORY version is wired.
+ * A look chosen in Settings is stored on the phone and wins over the default. Pure
+ * presentation preference: it never touches ride recording or session state.
  */
 import { create } from 'zustand';
 import { createAppMmkv, type AppMmkvStorage } from '../services/mmkvStorage';
@@ -11,7 +13,7 @@ import { createAppMmkv, type AppMmkvStorage } from '../services/mmkvStorage';
 export type Presentation = 'legacy' | 'alpine';
 
 export const PRESENTATION_STORAGE_KEY = 'presentation-mode';
-export const DEFAULT_PRESENTATION: Presentation = 'legacy';
+export const DEFAULT_PRESENTATION: Presentation = 'alpine';
 
 let storage: AppMmkvStorage | null = null;
 try {
@@ -22,7 +24,8 @@ try {
 
 function readPresentation(): Presentation {
   try {
-    return storage?.getString(PRESENTATION_STORAGE_KEY) === 'alpine' ? 'alpine' : DEFAULT_PRESENTATION;
+    const stored = storage?.getString(PRESENTATION_STORAGE_KEY);
+    return stored === 'alpine' || stored === 'legacy' ? stored : DEFAULT_PRESENTATION;
   } catch {
     return DEFAULT_PRESENTATION;
   }

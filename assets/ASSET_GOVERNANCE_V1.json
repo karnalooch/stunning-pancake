@@ -370,14 +370,24 @@
       "category": "hero_scene",
       "priority": "P0",
       "sourceStrategy": "original_generated_and_curated",
-      "status": "planned",
+      "status": "verify_provenance",
       "replaceWithoutApproval": false,
       "acceptance": [
         "large cycling scene with canonical rider identity",
         "no embedded text or fake sponsor marks",
         "safe composition for Welcome headline and primary CTA",
         "Grand Prix Modern atmosphere without arcade chrome"
-      ]
+      ],
+      "provenance": {
+        "sourceType": "original_generated_and_curated",
+        "sourceReference": "mobile/assets/ui/alpine/hero.png",
+        "origin": "Wygenerowane przez AI na prośbę właściciela (potwierdzone przez właściciela 2026-12-19).",
+        "generatorTool": "do uzupełnienia przed publicznym wydaniem",
+        "rightsStatus": "do uzupełnienia przed publicznym wydaniem",
+        "sha256": "55259711649db344b92ede7bb33c5a1b7ddb1207aa5891fe65f7704eb503ff05",
+        "addedToRepository": "2026-12-15"
+      },
+      "dimensions": "908x606"
     },
     {
       "id": "onboarding_city_scene_v1",
@@ -449,7 +459,7 @@
       "temporaryApprovedFallback": [
         "home_hero_day_v1"
       ],
-      "rule": "Welcome requires a real cycling hero. Home hero may be reused only as an explicit bridge until the dedicated asset is approved."
+      "rule": "Welcome requires a real cycling hero. The new look (#470) uses auth_welcome_hero_v1; its provenance must be completed before a public release. Home hero remains only in the old look, as an explicit bridge until that look is removed."
     },
     "onboarding_city": {
       "status": "planned",

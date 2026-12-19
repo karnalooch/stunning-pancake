@@ -166,7 +166,7 @@ export default ({ config }) => {
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#f8faf0"
+      "backgroundColor": "#fffaf4"
     },
     "ios": {
       "supportsTablet": true,
@@ -184,7 +184,8 @@ export default ({ config }) => {
       "googleServicesFile": enableAndroidGoogleServices ? "./google-services.json" : undefined,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#f8faf0"
+        "backgroundImage": "./assets/adaptive-icon-background.png",
+        "backgroundColor": "#fffaf4"
       },
       "predictiveBackGestureEnabled": false,
       "permissions": [
@@ -228,7 +229,16 @@ export default ({ config }) => {
           "configureAndroidBackup": true
         }
       ],
-      "expo-font",
+      [
+        "expo-font",
+        {
+          // In the build, so the first frame (loading, crash) already has the typeface.
+          "fonts": [
+            "./assets/fonts/InstrumentSans-Regular.ttf",
+            "./assets/fonts/InstrumentSans-Bold.ttf"
+          ]
+        }
+      ],
       "@maplibre/maplibre-react-native",
       ...(isPilotLocalBuild() ? [
         [

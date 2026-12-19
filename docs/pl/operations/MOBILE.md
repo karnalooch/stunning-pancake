@@ -101,6 +101,7 @@ Przed runtime acceptance lub sesją Maestro uruchom ścisły preflight ponownie,
 |---------|-----|
 | `EXPO_PUBLIC_API_URL` | Django REST API (prod/staging) |
 | `EXPO_PUBLIC_TELEMETRY_URL` | FastAPI telemetry (domyślnie Railway) |
+| `EXPO_PUBLIC_SOCIAL_LOGIN` | `true` pokazuje Google i Facebook na ekranach logowania i rejestracji. Domyślnie wyłączone (brak zmiennej lub inna wartość). Odczytywane podczas builda, więc zmiana wymaga nowego builda. Włącz tylko wtedy, gdy serwer ma `GOOGLE_CLIENT_ID` i `FACEBOOK_APP_ID`; bez nich adres logowania odpowiada HTTP 501. |
 
 Profile zdalne pobierają te wartości z wybranego EAS Environment (`development` / `preview` / `production`); lokalny development może używać ignorowanego przez Git `.env`. Tylko `pilot-local` celowo trzyma endpointy localhost w `eas.json`. **Nie** dokumentuj wartości URL prod w tabelach — użyj nazw zmiennych.
 

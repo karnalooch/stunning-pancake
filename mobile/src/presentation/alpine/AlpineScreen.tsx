@@ -11,13 +11,14 @@ export interface AlpineScreenProps {
   /** Wraps the content in a ScrollView (default). `false` gives a fixed column. */
   scroll?: boolean;
   contentStyle?: StyleProp<ViewStyle>;
+  scrollRef?: React.Ref<ScrollView>;
 }
 
 /**
  * Day screen: `--av-screen-face` background, 5.5 % side padding, content column
  * capped at the prototype width (454). Safe-area on top and bottom.
  */
-export const AlpineScreen: React.FC<AlpineScreenProps> = ({ children, testID, scroll = true, contentStyle }) => {
+export const AlpineScreen: React.FC<AlpineScreenProps> = ({ children, testID, scroll = true, contentStyle, scrollRef }) => {
   const { width } = useWindowDimensions();
   const padding = alpineColumnWidth(width) * ALPINE_SCREEN_PADDING;
   const content = [styles.content, { paddingHorizontal: padding }, contentStyle];
@@ -25,6 +26,7 @@ export const AlpineScreen: React.FC<AlpineScreenProps> = ({ children, testID, sc
     <SafeAreaView testID={testID} style={styles.root} edges={['top', 'bottom']}>
       {scroll ? (
         <ScrollView
+          ref={scrollRef}
           style={styles.scroll}
           contentContainerStyle={[styles.scrollContent, content]}
           keyboardShouldPersistTaps="handled"

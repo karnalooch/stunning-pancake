@@ -1,0 +1,236 @@
+import React, { useState } from 'react';
+import { observer } from '@legendapp/state/react';
+import { StyleSheet, View } from 'react-native';
+import type { AuthScreenProps } from '../../bootstrap/AuthScreen';
+import type { AuthBanner } from '../../bootstrap/authBanner';
+import { isSocialLoginEnabled } from '../../bootstrap/socialLogin';
+import type { MobileCatalog } from '../../i18n/useI18n';
+import { useI18n } from '../../i18n/useI18n';
+import { ALPINE_DAY } from '../../theme/alpineIvory';
+import { AlpineButton } from '../alpine/AlpineButton';
+import { AlpineText } from '../alpine/AlpineText';
+import {
+  EntryBackRow,
+  EntryField,
+  EntryHeading,
+  EntryHero,
+  EntryLink,
+  EntryLogo,
+  EntryMessage,
+  EntryNotice,
+  EntryProgress,
+  EntryScreen,
+  useEntryLayout,
+} from './parts';
+
+type AuthAlpineProps = Omit<AuthScreenProps, 'colors'>;
+
+/** What the rider reads; the server's own text only when we have nothing better. */
+function bannerText(banner: AuthBanner, isRegister: boolean, t: MobileCatalog) {
+  if (banner.reason === 'offline') return { title: t.entry.offlineTitle, body: t.entry.offlineBody };
+  if (banner.reason === 'refused' && !isRegister) return { title: banner.title, body: t.entry.signInRefused };
+  return { title: banner.title, body: banner.message === banner.title ? undefined : banner.message };
+}
+
+// Reads `auth` itself, so it must observe it (#467): the parent does not render again
+// when the mode or a field changes.
+export const AuthAlpine = observer(function AuthAlpine(props: AuthAlpineProps) {
+  return props.auth.mode.get() === 'welcome' ? <Welcome onModeChange={props.onModeChange} /> : <AuthForm {...props} />;
+});
+
+function Welcome({ onModeChange }: Pick<AuthAlpineProps, 'onModeChange'>) {
+  const { t } = useI18n();
+  const { column, side, height } = useEntryLayout();
+  return (
+    <EntryScreen contentStyle={styles.welcome}>
+      <EntryLogo width={column * 0.53} style={styles.welcomeLogo} />
+      <EntryHero
+        testID="auth-welcome-hero-alpine"
+        width={column}
+        height={Math.min(column * 0.67, height * 0.31)}
+        focusY={0.5}
+        label={t.entry.heroAlt}
+      />
+      <View style={[styles.welcomeText, { paddingHorizontal: side }]}>
+        <EntryHeading
+          centered
+          eyebrow={t.auth.welcomeEyebrow}
+          title={t.auth.welcomeTitle}
+          body={t.auth.welcomeBody}
+        />
+      </View>
+      <View style={styles.welcomeActions}>
+        <AlpineButton
+          label={t.entry.createAccount}
+          onPress={() => onModeChange('register')}
+          testID="auth-welcome-register"
+        />
+        <AlpineButton
+          label={t.entry.haveAccount}
+          tone="secondary"
+          onPress={() => onModeChange('login')}
+          testID="auth-welcome-login"
+        />
+      </View>
+    </EntryScreen>
+  );
+}
+
+const AuthForm = observer(function AuthForm({
+  auth,
+  banner,
+  onDismissBanner,
+  onSubmit,
+  onModeChange,
+  onSocialLogin,
+}: AuthAlpineProps) {
+  const { t } = useI18n();
+  const { twoColumns } = useEntryLayout();
+  const [passwordVisible, setPasswordVisible] = useState(false);
+  const isRegister = auth.mode.get() === 'register';
+  const submitting = auth.isSubmitting.get();
+  // Shown at the field it is about, not over the form.
+  const mismatch = isRegister && banner?.title === t.authErrors.passwordMismatch ? banner.title : null;
+  const text = banner && !mismatch ? bannerText(banner, isRegister, t) : null;
+  const submit = () => {
+    if (!submitting) onSubmit();
+  };
+
+  return (
+    <EntryScreen>
+      <EntryBackRow label={t.auth.backToWelcome} onPress={() => onModeChange('welcome')} />
+      {text && banner?.variant === 'success' ? (
+        <EntryNotice style={styles.success}>
+          <AlpineText variant="label">{text.title}</AlpineText>
+        </EntryNotice>
+      ) : text ? (
+        <EntryMessage
+          testID="auth-message"
+          title={text.title}
+          body={text.body}
+          icon={banner?.reason === 'offline' ? 'offline' : 'alert'}
+          dismissLabel={t.entry.dismiss}
+          onDismiss={onDismissBanner}
+        />
+      ) : null}
+      <EntryHeading
+        eyebrow={t.auth.brandTagline}
+        title={isRegister ? t.auth.registerTitle : t.auth.loginTitle}
+        body={isRegister ? t.auth.registerSubtitle : t.auth.loginSubtitle}
+      />
+      <View style={styles.form}>
+        {isRegister ? (
+          <EntryField
+            testID="auth-username"
+            label={t.auth.username}
+            value={auth.username.get()}
+            onChangeText={(value) => auth.username.set(value)}
+            autoCapitalize="none"
+            autoCorrect={false}
+            returnKeyType="next"
+          />
+        ) : null}
+        <EntryField
+          testID="auth-email"
+          label={isRegister ? t.auth.email : t.auth.identifier}
+          value={auth.email.get()}
+          onChangeText={(value) => auth.email.set(value)}
+          autoCapitalize="none"
+          autoCorrect={false}
+          keyboardType={isRegister ? 'email-address' : 'default'}
+          returnKeyType="next"
+        />
+        <EntryField
+          testID="auth-password"
+          label={t.auth.password}
+          value={auth.password.get()}
+          onChangeText={(value) => auth.password.set(value)}
+          secureTextEntry={!passwordVisible}
+          autoCapitalize="none"
+          returnKeyType={isRegister ? 'next' : 'done'}
+          onSubmitEditing={isRegister ? undefined : submit}
+          trailing={
+            <EntryLink
+              bold
+              label={passwordVisible ? t.auth.hidePassword : t.auth.showPassword}
+              accessibilityLabel={passwordVisible ? t.entry.hidePassword : t.entry.showPassword}
+              onPress={() => setPasswordVisible((visible) => !visible)}
+              style={styles.passwordToggle}
+            />
+          }
+        />
+        {isRegister ? (
+          <EntryField
+            testID="auth-confirm-password"
+            label={t.auth.confirmPassword}
+            error={mismatch}
+            value={auth.confirmPassword.get()}
+            onChangeText={(value) => auth.confirmPassword.set(value)}
+            secureTextEntry={!passwordVisible}
+            autoCapitalize="none"
+            returnKeyType="done"
+            onSubmitEditing={submit}
+          />
+        ) : null}
+        {submitting ? (
+          <EntryNotice>
+            <EntryProgress text={t.auth.connecting} />
+          </EntryNotice>
+        ) : null}
+        <AlpineButton
+          label={isRegister ? t.entry.createAccount : t.entry.signIn}
+          onPress={onSubmit}
+          disabled={submitting}
+          testID="auth-submit"
+        />
+        <EntryLink
+          testID="auth-switch-mode"
+          label={isRegister ? t.auth.toggleLogin : t.auth.toggleRegister}
+          onPress={() => onModeChange(isRegister ? 'login' : 'register')}
+          disabled={submitting}
+        />
+        {isSocialLoginEnabled() ? (
+          <>
+            <View style={styles.or}>
+              <View style={styles.orLine} />
+              <AlpineText style={styles.orText}>{t.auth.orSocial}</AlpineText>
+              <View style={styles.orLine} />
+            </View>
+            <View style={twoColumns ? styles.socialRow : styles.socialColumn}>
+              {(['google', 'facebook'] as const).map((provider) => (
+                <View key={provider} style={twoColumns ? styles.socialHalf : null}>
+                  <AlpineButton
+                    label={t.auth[provider]}
+                    tone="secondary"
+                    arrow={false}
+                    onPress={() => onSocialLogin(provider)}
+                    disabled={submitting}
+                    testID={`auth-social-${provider}`}
+                    style={styles.socialButton}
+                  />
+                </View>
+              ))}
+            </View>
+          </>
+        ) : null}
+      </View>
+    </EntryScreen>
+  );
+});
+
+const styles = StyleSheet.create({
+  welcome: { paddingHorizontal: 0 },
+  welcomeLogo: { alignSelf: 'center', marginVertical: 24 },
+  welcomeText: { flexGrow: 1, justifyContent: 'center', paddingVertical: 14 },
+  welcomeActions: { width: '90%', alignSelf: 'center', gap: 12 },
+  form: { gap: 12 },
+  success: { marginBottom: 16 },
+  passwordToggle: { paddingHorizontal: 12 },
+  or: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 4 },
+  orLine: { flex: 1, minWidth: 12, height: 1, backgroundColor: ALPINE_DAY.line },
+  orText: { flexShrink: 1, textAlign: 'center' },
+  socialRow: { flexDirection: 'row', gap: 12 },
+  socialColumn: { gap: 12 },
+  socialHalf: { flex: 1 },
+  socialButton: { paddingHorizontal: 12 },
+});

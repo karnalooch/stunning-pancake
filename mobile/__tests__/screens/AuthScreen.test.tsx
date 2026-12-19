@@ -85,7 +85,11 @@ jest.mock('react-native-reanimated', () => {
   };
 });
 
+import { usePresentation } from '../../src/presentation/usePresentation';
 import { AuthScreen } from '../../src/bootstrap/AuthScreen';
+
+// The old look; the new one has entryScreens.test.tsx.
+beforeEach(() => usePresentation.setState({ presentation: 'legacy' }));
 
 describe('AuthScreen', () => {
   test('renders login affordances', () => {

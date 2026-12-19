@@ -21,6 +21,7 @@ export function alpineShadow(layers: readonly AlpineShadow[]): ViewStyle {
     offsetY: layer.y,
     blurRadius: layer.blur,
     color: layer.color,
+    ...(layer.spread ? { spreadDistance: layer.spread } : {}),
     ...(layer.inset ? { inset: true } : {}),
   }));
   return { boxShadow };
