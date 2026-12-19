@@ -2,7 +2,18 @@
 
 19 grudnia 2026 · design/zakladki-01 → design/423-first-run · #423
 
-Status: **propozycja, czeka na decyzję Adama.** Bez zmian kodu aplikacji, MASTER STATE i zatwierdzonych decyzji.
+Status: **zaakceptowane przez Adama 19 grudnia 2026, na rekomendację Doradcy.** Bez zmian kodu aplikacji i MASTER STATE. Kod tych zakładek rusza dopiero po pierwszej jeździe, na osobne zlecenie.
+
+## Decyzje Adama (19 grudnia 2026)
+
+1. Wygląd z planszy jest przyjęty.
+2. Z ekranów znikają Kluby, Segmenty, Ranking globalny, Garaż, masa i tętno. Wrócą, gdy będą działać.
+3. Nagrody są ukryte do pierwszej prawdziwej nagrody, razem z wejściem z Odkrywaj.
+4. **Warunek:** w aplikacji zostaje tylko to, co działa z serwerem domowym. Reszta jest ukryta, tak jak Google i Facebook przy logowaniu.
+
+Plansza pokazuje pełny, docelowy wygląd i nie była przerysowana. Co z niej wejdzie do czwartego APK, mówi rozdział „Czwarty APK”.
+
+## Pliki
 
 - **Plansza dla Adama:** [HTML](ZAKLADKI-01_plansza.html) (jeden plik, działa bez internetu) i [PNG](ZAKLADKI-01_plansza.png).
 - Wszystkie stany „po”: [360 px](przeglad-360.png), [412 px](przeglad-412.png), [360 px z tekstem 200%](przeglad-360-tekst200.png).
@@ -52,6 +63,67 @@ Dane już przychodzą, ale aplikacja ich dziś nie pokazuje: moje miejsce (`my_r
 - „10 punktów za kilometr” to stała serwera `POINTS_PER_KM`. API jej nie zwraca.
 - Strefy prywatności pokazujemy tylko wtedy, gdy ktoś je ma, bo w aplikacji nie można ich dodać.
 
+## Czwarty APK: co działa z serwerem domowym
+
+Sprawdzone 19 grudnia 2026 w kodzie `origin/main` (`a0901ac7`), tylko odczyt. Nie sprawdzano działającego serwera, jego bazy ani telefonu. Telefon dosięga tylko ścieżek z listy `SERVE_ROUTES` w `scripts/home_lab.py`; każda inna zwraca 404. `check-endpoints` sprawdza tylko dwa adresy (lista miast i stan telemetrii), więc jego PASS nie mówi nic o tych zakładkach.
+
+| Element | Stan | Czego brakuje albo skąd działa | Czwarty APK |
+|---|---|---|---|
+| Historia | działa | `activities/sessions/` jest wystawione | pokazać |
+| Szczegóły i trasa na mapie | działa | `sessions/<id>/detail/` jest wystawione. Podkład mapy idzie z internetu, z OpenFreeMap, bez klucza | pokazać |
+| Stan „Zaliczona / Czeka / Odrzucona” i liczba zaliczonych | nie działa | patrz „Zaliczanie jazd” niżej; jazda zostaje na „Czeka” | ukryć |
+| Mapa w Odkrywaj | działa | podkład jak wyżej, ale bez miejsc ekran jej nie pokazuje | pokazać z własną trasą |
+| Miejsca w Odkrywaj | działa po dodaniu | ścieżka `activities/pois/` w Serve i wpisane miejsca. Świeża baza ma ich zero; dodaje je tylko zestaw demo, domyślnie wyłączony, albo administrator | ukryć |
+| Nagrody | działa po dodaniu | ścieżka `rewards/`, prawdziwa nagroda i zaliczanie jazd (punkty są tylko za zaliczone) | ukryć (decyzja 3) |
+| Ranking miasta i moje miejsce | działa po dodaniu | ścieżka `events/city-hub/` i zaliczanie jazd | ukryć |
+| Wydarzenie | działa po dodaniu | ścieżka `events/city-hub/` i wydarzenie w stanie `ACTIVE`; świeża baza nie ma żadnego | ukryć |
+| Pojedynek miast | działa po dodaniu | to samo, wydarzenie typu `INTER_TENANT`, drugie miasto z ludźmi i zaliczanie jazd | ukryć |
+| Miasto z największą liczbą km | nie działa | poza ścieżką i zaliczaniem: baza pokazuje użytkownikowi tylko jazdy jego miasta, więc zawsze wygra jego własne. Wymaga zmiany serwera | ukryć |
+| Strava | działa po dodaniu | ścieżki `activities/wearables/`, aplikacja zarejestrowana w Strava, `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET`, `STRAVA_REDIRECT_URI` i przekazanie ich do kontenera (dziś Compose tego nie robi) | ukryć |
+| Garmin | nie działa | to samo z `GARMIN_*`. Bez klucza serwer po powrocie z Garmin zapisuje udawane połączenie. Adresów Garmin z kodu nie sprawdzono | ukryć |
+| „Synchronizuj teraz” | nie działa | bez połączonego konta nie ma czego pobrać, a błąd jest niewidoczny | ukryć |
+| Strefy prywatności | działa częściowo | ścieżka jest wystawiona, a serwer wycina punkty ze stref. Strefy nie da się dodać w aplikacji ani w panelu, więc liczba to zawsze 0 | ukryć do czasu dodawania |
+| Konto, miasto, wylogowanie | działa | `users/profile/` jest wystawione | pokazać |
+| Dystans i liczba aktywności w Ty | działa | liczone w telefonie z historii | pokazać |
+| Poziom, XP, dni z rzędu | działa bez serwera | liczone tylko w telefonie, giną po odinstalowaniu | pokazać z podpisem z planszy |
+| Komendy głosowe, język, Sprawdź GPS | działa | telefon; wysyłanie punktów idzie przez wystawioną telemetrię | pokazać |
+| Wibracje | nie działa | wybór się zapisuje, ale `HapticService` go nie czyta | naprawić w tym samym PR albo ukryć |
+
+### Zaliczanie jazd
+
+To najważniejsza przeszkoda: bez niej ranking, wydarzenia, pojedynek i punkty pozostaną puste nawet po wystawieniu ścieżek.
+
+1. Serwer zalicza jazdę automatycznie tylko po odpowiedzi BRoutera. Serwer domowy domyślnie go nie uruchamia (`up --routing`). Po włączeniu jego port wychodzi poza komputer, a wtedy `serve-check` zgłosi błąd; trzeba go najpierw ograniczyć w `docker-compose.home.yml`.
+2. `process_activity_async` nie używa prawdziwego czasu punktów, tylko zakłada jeden punkt na sekundę. Telefon zapisuje punkt co około 10 metrów, a serwer jeszcze upraszcza trasę. Próba na 20 zmyślonych jazdach rowerem (12–28 km/h) z użyciem `fast_rejection_gate`: odrzucone 20 z 20. Z prawdziwym czasem nadal odrzucone 11 z 20, więc próg też wymaga przejrzenia. Prawdziwej jazdy nie sprawdzono.
+3. Obejście na teraz: administrator może zaliczyć jazdę ręcznie w panelu na komputerze z serwerem.
+
+### Zakładki, które zostałyby puste
+
+Pięć zakładek zostaje. Obie propozycje używają tylko danych, które już działają. Nie ma ich na planszy, więc wygląd składa się z jej gotowych części, a **Adam musi je potwierdzić**.
+
+- **Odkrywaj → „Twoja ostatnia trasa”:** mapa ostatniej jazdy, jej data i dystans, przejście do szczegółów i do Historii. Bez jazd: „Trasa pojawi się po pierwszej jeździe” i „Rozpocznij jazdę”. Źródło: `sessions/` i `sessions/<id>/detail/`.
+- **Klub → „Twoje miasto”:** nazwa miasta z konta oraz Twoje kilometry i liczba aktywności, z dopiskiem „Ranking miasta jeszcze nie działa”. Źródło: `users/profile/` i historia.
+
+**Ty** nie jest pusta: konto, wyniki bez „zaliczone”, Historia, postęp i Ustawienia.
+
+### Podział na małe PR-y
+
+Punkt wyjścia to #481 (Dzisiaj, pasek, Historia, Szczegóły, Ustawienia, GPS; zakładki Odkrywaj, Klub i Ty jako „W przygotowaniu”) i #482 (jazda). Oba są dziś szkicami. Każdy PR poniżej ma własne Issue, testy stanów i rusza po pierwszej jeździe.
+
+| PR | Zakres | Zależy od |
+|---|---|---|
+| 1. Ty | konto, dystans i liczba aktywności, Historia, postęp, „Ustawienia” u góry | #481 |
+| 2. Porządek w Historii, Szczegółach i Ustawieniach | podsumowanie ostatnich jazd, bez stanu jazdy (#481 pokazuje „Weryfikacja”), działające wibracje | #481 |
+| 3. Odkrywaj | „Twoja ostatnia trasa” | #481, zgoda Adama |
+| 4. Klub | „Twoje miasto” | #481, zgoda Adama |
+| 5. Sprzątanie | usunięcie starych ekranów: Kluby, Segmenty, Ranking globalny, Trendy, Garaż, druga mapa; stare linki prowadzą do zakładek | 1–4 |
+
+PR-y 1–4 są niezależne od siebie i wystarczą na czwarty APK. Serwera nie zmieniają.
+
+Później, gdy Adam zechce ranking: (6) serwer: zaliczanie z prawdziwym czasem punktów i sprawdzonym progiem; (7) serwer domowy: BRouter tylko na `127.0.0.1`, ścieżka `events/city-hub/` z testem; (8) aplikacja: ranking w Klubie. Miejsca, Nagrody, Strava i strefy prywatności to osobne zlecenia, każde dopiero z prawdziwą treścią lub kluczami.
+
+Przy okazji, poza tymi zakładkami: rejestracja (`users/register/`), ekipy (`users/departments/`) i dołączanie do wydarzeń (`events/`) przy pierwszym wejściu też nie są wystawione. Na serwerze domowym konto zakłada się poleceniem, więc warunek 4 warto sprawdzić również tam.
+
 ## Wygląd
 
 - Tokeny, komponenty i ikony z e5-10; DS-03 do DS-08. Błąd, pusto i ładowanie według DS06-P02 do P04. Z `e5-operations` przejęto tylko zasadę pustego i utraconego zakresu: bez starych danych i z jednym wyjściem.
@@ -61,16 +133,11 @@ Dane już przychodzą, ale aplikacja ich dziś nie pokazuje: moje miejsce (`my_r
 ## Domysły i rzeczy niesprawdzone
 
 - **Odtworzone z kodu, nie z telefonu:** wszystkie „przed”. Czcionki zastępcze (Arial i Courier zamiast Roboto i Silkscreen).
-- **Domysł:** treść i liczba prawdziwych miejsc, nagród i wydarzeń. Nie zaglądano do bazy.
+- **Domysł:** treść prawdziwych miejsc, nagród i wydarzeń oraz to, co jest teraz w bazie serwera domowego. Nie zaglądano do niej.
 - **Domysł:** „pkt” jako jednostka pojedynku miast (dziś „VP”).
 - **Domysł:** „Weryfikacja %” nie mówi użytkownikowi nic ponad stan „Zaliczona”, „Czeka”, „Odrzucona”.
 - **Orientacyjne:** mapa i napis o jej źródle, paski telefonu.
 - **Niesprawdzone:** telefon, TalkBack, tryb nocny, orientacja pozioma, wersja angielska.
-
-## Pytania do Adama
-
-1. Czy usuwamy z pierwszej wersji rzeczy puste albo powtórzone (Kluby, Segmenty, Ranking globalny, Garaż, masa i tętno)? Rekomendacja: tak.
-2. Czy pokazujemy Nagrody, zanim będzie pierwsza prawdziwa nagroda? Rekomendacja: nie.
 
 ## Kontrole
 
