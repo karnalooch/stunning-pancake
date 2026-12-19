@@ -135,7 +135,7 @@ function TeamStep(props: OnboardingAlpineProps) {
           onSelect={(key) => props.onSelectDepartment(Number(key))}
         />
       ) : (
-        <EntryNotice error={props.departmentState === 'error'} style={styles.state}>
+        <EntryNotice error={props.departmentState === 'error'} style={styles.teamState}>
           {props.departmentState === 'loading' ? (
             <EntryProgress text={t.common.loading} />
           ) : (
@@ -231,6 +231,7 @@ function FinishStep(props: OnboardingAlpineProps & { onDeniedShown: () => void }
 
 const styles = StyleSheet.create({
   state: { marginVertical: 16 },
+  teamState: { marginTop: 4, marginBottom: 16 },
   retry: { marginTop: 9.6 },
   actions: { gap: 12 },
   hero: { marginTop: -9.6, marginBottom: 8 },

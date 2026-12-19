@@ -1,5 +1,5 @@
 /** Building blocks of the entry screens (WEJSCIE-01, #470): layout and look only, no app logic. */
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Animated,
   Easing,
@@ -29,6 +29,7 @@ import { alpineColumnWidth, alpineGradient, alpineShadow } from '../alpine/style
 
 const LOGO_RATIO = 524 / 120;
 const HERO_RATIO = 908 / 606;
+const CHOICE_GAP = 10;
 
 export function useEntryLayout() {
   const { width, height, fontScale } = useWindowDimensions();
@@ -314,7 +315,7 @@ export function EntryField({ label, error, trailing, style, onFocus, onBlur, ...
 function LoadingRing() {
   const { fontScale } = useWindowDimensions();
   const { allowSpriteAnim } = useMotionPolicy();
-  const turn = useRef(new Animated.Value(0)).current;
+  const [turn] = useState(() => new Animated.Value(0));
   useEffect(() => {
     if (!allowSpriteAnim) return undefined;
     const loop = Animated.loop(
@@ -421,7 +422,9 @@ export function EntryChoices({
   onSelect: (key: string) => void;
   grid?: boolean;
 }) {
-  const { twoColumns } = useEntryLayout();
+  const { column, side, twoColumns } = useEntryLayout();
+  // A lone city fills the row, a pair shares it.
+  const width = grid && twoColumns && items.length > 1 ? Math.floor((column - 2 * side - CHOICE_GAP) / 2) : '100%';
   return (
     <View style={[styles.choices, grid ? styles.choicesGrid : null]}>
       {items.map((item) => {
@@ -434,8 +437,7 @@ export function EntryChoices({
             accessibilityState={{ selected }}
             style={[
               styles.choice,
-              // A lone city fills the row, a pair shares it.
-              grid ? (twoColumns && items.length > 1 ? styles.choiceHalf : styles.choiceFull) : null,
+              { width },
               selected ? styles.choiceSelected : null,
             ]}
           >
@@ -540,8 +542,8 @@ const styles = StyleSheet.create({
   messageText: { flex: 1, paddingVertical: 7.2 },
   dismiss: { alignSelf: 'flex-start' },
   dismissBelow: { alignSelf: 'flex-start', alignItems: 'flex-start', paddingHorizontal: 0 },
-  choices: { gap: 10, marginTop: 12, marginBottom: 16 },
-  choicesGrid: { flexDirection: 'row', flexWrap: 'wrap' },
+  choices: { gap: CHOICE_GAP, marginBottom: 16 },
+  choicesGrid: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 12 },
   choice: {
     minHeight: 56,
     flexDirection: 'row',
@@ -550,8 +552,6 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingHorizontal: 13.6,
   },
-  choiceHalf: { flexGrow: 0, flexBasis: '48%', maxWidth: '48.5%', minWidth: '48.5%' },
-  choiceFull: { width: '100%' },
   choiceSelected: alpineShadow([ALPINE_ENTRY.pickRing, { x: 0, y: 2, blur: 3, color: '#55341655' }]),
   choiceLabel: { flexShrink: 1 },
 });
