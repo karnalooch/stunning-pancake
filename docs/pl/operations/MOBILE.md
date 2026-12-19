@@ -219,7 +219,9 @@ Ten proof jest jawny i exact-SHA. Rutynowy PR/main nie uruchamia go automatyczni
 | **Outbox** | Partie telemetry po nieudanym uploadzie; retry co 30 s |
 | **pending_session** | POST sesji Django przy utracie sieci na starcie jazdy |
 | **NetInfo** | Po online: `flushGpsUploadQueues()` |
-| **AppState** | W tle odpina NetInfo; przy `active` — flush + subskrypcja |
+| **AppState** | W tle odpina NetInfo; przy `active` — flush + subskrypcja, gdy działa wysyłka w tle |
+| **Po STOP** | STOP kończy wysyłkę w tle. Jeśli w kolejce zostały punkty lub domknięcie, aplikacja sama ponawia wysyłkę, a potem domyka jazdę, bez ponownego otwierania i bez przycisku odzyskiwania. Odstęp rośnie od 5 s do 5 min, powrót zasięgu lub otwarcie aplikacji przyspiesza próbę (nigdy częściej niż co 5 s), `Retry-After` jest respektowany. Tak samo po restarcie. Działa, gdy aplikacja jest uruchomiona, i tylko dla potwierdzonego konta, które nagrało jazdę |
+| **Pamięć podręczna offline** | Historia jazd i dane miasta (15 min) należą do jednego konta i są usuwane, gdy jego sesja się kończy |
 | **Launch recovery** | `recoverGpsDataOnLaunch()` — baner w HUD |
 | **Konto a jazda** | Wygaśnięcie sesji i ponowne logowanie tego samego konta zamykają wysyłkę i ekran jazdy, ale zapis na telefonie trwa. Wylogowanie lub zalogowanie innego konta wstrzymuje jazdę; czeka ona na właściciela |
 | **Restart bez zasięgu w trakcie jazdy** | Gdy nie da się sprawdzić konta (brak sieci, limit czasu, 429, 5xx), aplikacja otwiera ekran jazdy ostatnio zalogowanego konta z pauzą, wznowieniem i STOP. Zapamiętany jest tylko identyfikator konta, w bezpiecznym magazynie razem z tokenami; bez zgodności z właścicielem jazdy zostaje ekran logowania. Nic nie jest wysyłane, dopóki serwer nie potwierdzi konta; aplikacja sama ponawia próby (co 5 s do 60 s, z poszanowaniem `Retry-After`), a potem wysyła zaległości. Odmowa (400/401) kończy się ekranem logowania |

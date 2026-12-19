@@ -45,7 +45,7 @@ describe('T82 History + Activity Detail data contract', () => {
     expect(history).toContain('t.training.loadError');
     expect(history).toContain('training-log-retry');
     expect(history).toContain('OfflineCacheService.getHistory()');
-    expect(history).toContain('OfflineCacheService.setHistory(list)');
+    expect(history).toContain('OfflineCacheService.setHistory(list, owner)');
     expect(history).toContain('<ProductCard');
     expect(history).toContain('<Metric');
     expect(history).not.toContain('OrnateFrame');

@@ -82,6 +82,7 @@ jest.mock('../../src/services/GpsSyncManager', () => ({
     pendingBuffer: 0, outboxCount: 0, pendingSession: false, pendingFinalization: null,
   }),
   startGpsBackgroundSync: () => undefined,
+  subscribeGpsDelivered: () => () => undefined,
   setActiveGpsOwner: jest.requireActual('../../src/services/gpsOwner').setActiveGpsOwner,
   lockGpsOwner: jest.requireActual('../../src/services/gpsOwner').lockGpsOwner,
 }));

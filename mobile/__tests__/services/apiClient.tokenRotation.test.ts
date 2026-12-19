@@ -365,6 +365,74 @@ describe('the renewed pair cannot be written to the keystore (#460)', () => {
     expect(server.refreshes).toEqual([b.refresh]);
   });
 
+  test('A is suspended, not signed out, and B signs in: B never uses a token of A', async () => {
+    const phone = breakKeystore();
+    await signIn(1);
+    phone.fail();
+    expireAccess();
+    await api.get('/x/'); // the renewed token of A is only in memory
+    suspendSession();
+    phone.repair();
+    const b = await signIn(2);
+    server.refreshes = [];
+    server.requests = [];
+    for (let i = 0; i < 3; i += 1) {
+      expireAccess();
+      await expect(api.get('/x/')).resolves.toMatchObject({ data: { id: 2 } });
+    }
+    phone.fail(); // also when B has an unsaved token of its own, suspended and restored
+    expireAccess();
+    await api.get('/x/');
+    suspendSession();
+    expect(await restoreSessionFromStorage()).not.toBeNull();
+    expireAccess();
+    await expect(loadSessionProfile()).resolves.toMatchObject({ id: 2 });
+
+    expect(server.refreshes[0]).toBe(b.refresh);
+    expect(server.refreshes).toHaveLength(5);
+    expect(server.refreshes.every((t) => t.startsWith('r:2:'))).toBe(true);
+    expect(server.requests.every((r) => r.token.startsWith('a:2:'))).toBe(true);
+    expect(expired).not.toHaveBeenCalled();
+  });
+
+  test('after the keystore is repaired every further refresh uses the newest token', async () => {
+    const phone = breakKeystore();
+    await signIn(1);
+    phone.fail();
+    expireAccess();
+    await api.get('/x/');
+    phone.repair();
+    const newest = () => [...server.validRefresh].at(-1);
+    for (let i = 0; i < 4; i += 1) {
+      const expected = newest();
+      expireAccess();
+      await expect(api.get('/x/')).resolves.toMatchObject({ data: { id: 1 } });
+      expect(server.refreshes.at(-1)).toBe(expected);
+      expect((await stored()).refresh).toBe(newest());
+    }
+    expect(new Set(server.refreshes).size).toBe(5);
+    expect(expired).not.toHaveBeenCalled();
+  });
+
+  test('several writes fail in a row, then the session is suspended and restored', async () => {
+    const phone = breakKeystore();
+    const first = await signIn(1);
+    phone.fail();
+    for (let i = 0; i < 3; i += 1) {
+      expireAccess();
+      await api.get('/x/');
+    }
+    expect((await stored()).refresh).toBe(first.refresh); // used up three refreshes ago
+    const newest = [...server.validRefresh].at(-1);
+    suspendSession();
+    expect(await restoreSessionFromStorage()).not.toBeNull();
+    expireAccess();
+    await expect(loadSessionProfile()).resolves.toMatchObject({ id: 1 });
+    expect(server.refreshes.at(-1)).toBe(newest);
+    expect(server.refreshes).toHaveLength(4);
+    expect(expired).not.toHaveBeenCalled();
+  });
+
   test('after a sign-out it is gone, even if the keystore still holds the old tokens', async () => {
     const phone = breakKeystore();
     await signIn(1);

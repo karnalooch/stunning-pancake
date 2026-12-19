@@ -116,10 +116,11 @@ export const TrainingLogScreen: React.FC<TrainingLogScreenProps> = ({ onBack, on
 
     setLoading(true);
     setLoadError(false);
+    const owner = OfflineCacheService.currentOwner();
     try {
       const data = await ActivityService.getHistory();
       const list = Array.isArray(data) ? data : [];
-      OfflineCacheService.setHistory(list);
+      OfflineCacheService.setHistory(list, owner);
       setItems(list);
       setOffline(false);
     } catch (error) {

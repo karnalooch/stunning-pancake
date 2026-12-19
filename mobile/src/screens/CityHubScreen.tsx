@@ -224,10 +224,11 @@ export const CityHubScreen: React.FC<{
     if (fixturesEnabled) return;
 
     let active = true;
+    const owner = OfflineCacheService.currentOwner();
     void withRetry(() => ActivityService.getCityHubSummary())
       .then((summary) => {
         if (!active) return;
-        OfflineCacheService.setCityHub(summary);
+        OfflineCacheService.setCityHub(summary, owner);
         setCityHubLive(summary);
         setLoadError(false);
         setUsingCached(false);
@@ -247,9 +248,10 @@ export const CityHubScreen: React.FC<{
   const retryCityHub = useCallback(async () => {
     setLoading(cityHubLive === null);
     setLoadError(false);
+    const owner = OfflineCacheService.currentOwner();
     try {
       const summary = await withRetry(() => ActivityService.getCityHubSummary());
-      OfflineCacheService.setCityHub(summary);
+      OfflineCacheService.setCityHub(summary, owner);
       setCityHubLive(summary);
       setUsingCached(false);
     } catch {

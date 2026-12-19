@@ -15,12 +15,14 @@ import {
   recoverGpsDataOnLaunch,
   runManualGpsRecovery,
   startGpsBackgroundSync,
+  subscribeGpsDelivered,
   setActiveGpsOwner,
   setOfflineGpsOwner,
   lockGpsOwner,
   type TrackingStats,
 } from '../services/GpsSyncManager';
 import { getGpsSessionEpoch, subscribeActiveGpsOwner } from '../services/gpsOwner';
+import { errorName } from '../services/appError';
 import { recordRideComplete } from '../game/progression';
 import { syncRideQuestProgress } from '../game/quests';
 import type { RideEdgeMessage } from '../services/apiRetry';
@@ -81,6 +83,8 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
   const refreshGpsRecoveryFlag = useCallback(() => {
     setGpsRecoveryVisible(isTrackingRecoveryPending());
   }, []);
+
+  useEffect(() => subscribeGpsDelivered(refreshGpsRecoveryFlag), [refreshGpsRecoveryFlag]);
 
   const wireGpsStatsCallback = useCallback((uid: number | null) => {
     const manager = getRideGpsManager(uid);
@@ -202,7 +206,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
       } catch (e) {
         // Only the native GPS start of an active ride can fail here. The ride is
         // still this account's and unfinished: pause and STOP must be available.
-        console.warn('[GPS] offline ride restore failed', e);
+        console.warn('[GPS] offline ride restore failed', errorName(e));
         restored = 'active';
       }
       if (!sameAccount()) return 'superseded';

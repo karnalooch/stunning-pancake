@@ -4,6 +4,8 @@ export interface IngestAckResult {
   droppedPrivacy?: number;
   queued?: boolean;
   deduped?: boolean;
+  /** The server answered and will not take this very batch; others may pass. */
+  refused?: boolean;
 }
 
 export function parseIngestAck(

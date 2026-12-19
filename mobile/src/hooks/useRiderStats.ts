@@ -13,10 +13,11 @@ type RiderHistoryLoad = {
 };
 
 async function loadRiderHistory(): Promise<RiderHistoryLoad> {
+  const owner = OfflineCacheService.currentOwner();
   try {
     const data = await withRetry(() => ActivityService.getHistory());
     const items = Array.isArray(data) ? data : [];
-    OfflineCacheService.setHistory(items);
+    OfflineCacheService.setHistory(items, owner);
     return { items, offline: false, error: false };
   } catch {
     const cached = OfflineCacheService.getHistory();

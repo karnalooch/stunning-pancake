@@ -9,6 +9,7 @@ import { AuthAppError, NetworkAppError, telemetryContext, toAppError } from './a
 import { firebaseCapture } from './FirebaseService';
 import { subscribeActiveGpsOwner } from './gpsOwner';
 import { isMmkvFallbackActive } from './mmkvSupport';
+import { noteServerWait } from './serverWait';
 import { API_BASE_URL } from './apiBaseUrl';
 
 const BASE_URL = API_BASE_URL;
@@ -124,12 +125,11 @@ function isRefreshPaused(session: number): boolean {
 
 function retryAfterMs(error: AxiosError): number {
   const seconds = Number(error.response?.headers?.['retry-after']);
-  if (!Number.isFinite(seconds) || seconds <= 0) return 0;
-  return Math.min(seconds * 1000, MAX_REFRESH_PAUSE_MS);
+  return Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : 0;
 }
 
 function noteRetryAfter(session: number, error: AxiosError): void {
-  const wait = retryAfterMs(error);
+  const wait = Math.min(retryAfterMs(error), MAX_REFRESH_PAUSE_MS);
   if (wait > 0) refreshPause = { session, until: Date.now() + wait };
 }
 
@@ -349,6 +349,7 @@ export async function getTelemetryIngestToken(
       activityId: body.activity_id,
     };
   } catch (err) {
+    noteServerWait(err);
     if (__DEV__) {
       console.warn(
         `[API] telemetry-token(${activityId}) failed:`,
