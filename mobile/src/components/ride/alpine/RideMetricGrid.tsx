@@ -1,8 +1,10 @@
 import React from 'react';
-import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
 import { AlpineText } from '../../../presentation/alpine/AlpineText';
+import { rideClock, rideMinutes } from '../../../presentation/alpine/rideFormat';
 import { alpineColumnWidth } from '../../../presentation/alpine/styleHelpers';
 import { ALPINE_DAY, ALPINE_FONT_FAMILY, ALPINE_NIGHT_RIDE, ALPINE_TYPE } from '../../../theme/alpineIvory';
+import { useRideSeconds } from './useRideSeconds';
 
 export interface RideMetric {
   label: string;
@@ -11,10 +13,58 @@ export interface RideMetric {
   /** What the missing value means, e.g. "Brak pomiaru". */
   note?: string;
   testID?: string;
+  /** The running ride time; `value` is then not used. */
+  clock?: { elapsedS: number; running: boolean; visible: boolean };
 }
 
 /** Below this much room the numbers no longer fit side by side (17.5rem). */
 const TWO_COLUMNS_MIN_WIDTH = 280;
+
+type CellProps = { metric: RideMetric; spoken?: string; size: number; ink: string; style: StyleProp<ViewStyle> };
+
+function MetricCell({ metric: { label, value, unit, note, testID }, spoken, size, ink, style }: CellProps) {
+  return (
+    <View
+      testID={testID}
+      accessible
+      accessibilityLabel={`${label}: ${spoken ?? note ?? [value, unit].filter(Boolean).join(' ')}`}
+      style={style}
+    >
+      <AlpineText color={ink}>{label}</AlpineText>
+      <AlpineText
+        color={ink}
+        style={{
+          fontFamily: ALPINE_FONT_FAMILY.bold,
+          fontSize: size,
+          lineHeight: size * 1.2,
+          letterSpacing: size * ALPINE_TYPE.trackingDisplay,
+          fontVariant: ['tabular-nums'],
+        }}
+      >
+        {value}
+        {unit ? <AlpineText color={ink} style={styles.unit}>{` ${unit}`}</AlpineText> : null}
+      </AlpineText>
+      {note ? (
+        <AlpineText variant="caption" color={ink}>
+          {note}
+        </AlpineText>
+      ) : null}
+    </View>
+  );
+}
+
+/** The only part that redraws every second; a screen reader gets a new text once a minute. */
+function ClockCell({ clock, ...cell }: CellProps & { clock: NonNullable<RideMetric['clock']> }) {
+  const seconds = useRideSeconds(clock.elapsedS, clock.running, clock.visible);
+  const value = rideClock(seconds);
+  return (
+    <MetricCell
+      {...cell}
+      metric={{ ...cell.metric, value }}
+      spoken={clock.running ? rideMinutes(seconds) : value}
+    />
+  );
+}
 
 /** `.ride-grid`: two columns of label + number; one column when the text is enlarged. */
 export const RideMetricGrid: React.FC<{ metrics: RideMetric[]; night?: boolean }> = ({
@@ -31,35 +81,19 @@ export const RideMetricGrid: React.FC<{ metrics: RideMetric[]; night?: boolean }
 
   return (
     <View style={styles.grid}>
-      {metrics.map(({ label, value, unit, note, testID }) => (
-        <View
-          key={label}
-          testID={testID}
-          accessible
-          accessibilityLabel={`${label}: ${note ?? [value, unit].filter(Boolean).join(' ')}`}
-          style={[styles.cell, { borderTopColor: line, flexBasis: oneColumn ? '100%' : '45%' }]}
-        >
-          <AlpineText color={ink}>{label}</AlpineText>
-          <AlpineText
-            color={ink}
-            style={{
-              fontFamily: ALPINE_FONT_FAMILY.bold,
-              fontSize: size,
-              lineHeight: size * 1.2,
-              letterSpacing: size * ALPINE_TYPE.trackingDisplay,
-              fontVariant: ['tabular-nums'],
-            }}
-          >
-            {value}
-            {unit ? <AlpineText color={ink} style={styles.unit}>{` ${unit}`}</AlpineText> : null}
-          </AlpineText>
-          {note ? (
-            <AlpineText variant="caption" color={ink}>
-              {note}
-            </AlpineText>
-          ) : null}
-        </View>
-      ))}
+      {metrics.map((metric) => {
+        const cell: CellProps = {
+          metric,
+          size,
+          ink,
+          style: [styles.cell, { borderTopColor: line, flexBasis: oneColumn ? '100%' : '45%' }],
+        };
+        return metric.clock ? (
+          <ClockCell key={metric.label} clock={metric.clock} {...cell} />
+        ) : (
+          <MetricCell key={metric.label} {...cell} />
+        );
+      })}
     </View>
   );
 };

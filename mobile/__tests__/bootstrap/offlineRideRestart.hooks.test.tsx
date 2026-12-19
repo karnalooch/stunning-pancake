@@ -265,6 +265,8 @@ type Env = {
   shown: boolean[];
   /** What a recording rider was told at each render. */
   hud: { banner: boolean; gps: boolean }[];
+  /** When the unsent flag was up: the ride open on the screen, or already ended. */
+  flagged: ('ride' | 'ended')[];
 };
 let env: Env;
 
@@ -308,6 +310,7 @@ async function launch(): Promise<void> {
   const edges: Env['edges'] = [];
   const shown: boolean[] = [];
   const hud: Env['hud'] = [];
+  const flagged: Env['flagged'] = [];
   const next = {
     gps: require('../../src/services/GpsSyncManager'),
     svc: require('../../src/services/rideSessionService'),
@@ -316,6 +319,7 @@ async function launch(): Promise<void> {
     edges,
     shown,
     hud,
+    flagged,
     foreground: () => [...appState].forEach((cb) => cb('active')),
     openUrl: () => urls.forEach((cb) => cb({ url: 'velo://oauth' })),
   } as unknown as Env;
@@ -336,6 +340,7 @@ async function launch(): Promise<void> {
     next.auth = auth;
     shown.push(ride.isRecording);
     if (ride.isRecording) hud.push({ banner: ride.gpsRecoveryVisible, gps: ride.gpsSignal });
+    if (ride.gpsRecoveryVisible) flagged.push(ride.isRecording && !ride.rideStopping ? 'ride' : 'ended');
     return null;
   }
   let renderer!: import('react-test-renderer').ReactTestRenderer;
@@ -1582,6 +1587,46 @@ describe('9. what the ride screen says during a ride (#477)', () => {
     await fix();
     await pass(2_000);
     expect(env.ride.gpsSignal).toBe(true);
+  });
+
+  // An ended ride is undelivered until the server has it. The flag then comes up together with
+  // the end of the ride, on a ride screen that has no button any more: the false alarm of #501.
+  test.each<[string, () => () => Promise<void>, ('ride' | 'ended')[], boolean]>([
+    ['with a network', () => async () => undefined, [], false],
+    [
+      'with slow sending',
+      () => {
+        let release!: () => void;
+        server.ingestGate = new Promise<void>((resolve) => (release = resolve));
+        return async () => release();
+      },
+      [],
+      false,
+    ],
+    [
+      'whose end the server takes at the second attempt',
+      () => {
+        server.finalizeFailure = { status: 503, data: {}, headers: { 'retry-after': '40' } };
+        return async () => void (server.finalizeFailure = null);
+      },
+      ['ended'],
+      false,
+    ],
+    ['without a network', () => (offline(), async () => undefined), ['ended'], true],
+  ])('ending a ride %s: unsent points are never reported for the open ride', async (_how, begin, flagged, waits) => {
+    await aStarts();
+    await rideFor(30);
+    const release = begin();
+    env.flagged.length = 0;
+    let ended!: Promise<unknown>;
+    await press(async () => void (ended = env.ride.handleStopRide()));
+    await pass(12_000);
+    await release();
+    await pass(90_000);
+    await press(() => ended);
+    expect([...new Set(env.flagged)]).toEqual(flagged);
+    expect(env.ride.isRecording).toBe(false);
+    expect(env.ride.gpsRecoveryVisible).toBe(waits);
   });
 
   test('a stopped ride that still waits is shown during the next one', async () => {

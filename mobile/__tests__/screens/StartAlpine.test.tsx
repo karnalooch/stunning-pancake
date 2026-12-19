@@ -36,14 +36,11 @@ function mount(overrides: Partial<Props> = {}) {
 }
 
 describe('StartAlpine', () => {
-  test('ready state: keeps every testID, sports without Indoor, static GPS note', () => {
+  test('ready state: keeps every testID, no choice of a sport (#498), static GPS note', () => {
     const { has, texts, tree } = mount();
     for (const id of [
       'start-ride-primary',
       'start-ride-gps-diagnostics',
-      'start-ride-sport-bike',
-      'start-ride-sport-run',
-      'start-ride-sport-walk',
     ]) {
       expect(has(id)).toBe(true);
     }
@@ -53,9 +50,8 @@ describe('StartAlpine', () => {
     expect(all).toContain('Rozpocznij zapis');
     expect(all).toContain('Pomiar GPS włączy się po starcie');
     expect(all).not.toMatch(/Indoor|tętn/i);
-    const radios = tree.root.findAll((n) => n.props?.accessibilityRole === 'radio');
-    expect(new Set(radios.map((r) => r.props.testID)).size).toBe(3);
-    expect(radios.find((r) => r.props.testID === 'start-ride-sport-bike')!.props.accessibilityState.checked).toBe(true);
+    expect(all).not.toMatch(/rodzaj|rower|bieg|walking/i);
+    expect(tree.root.findAll((n) => ['radio', 'radiogroup'].includes(n.props?.accessibilityRole as string))).toEqual([]);
   });
 
   test.each([
@@ -80,14 +76,13 @@ describe('StartAlpine', () => {
     mockRisk = null;
   });
 
-  test('start passes the selected sport to onStartRide', async () => {
+  test('every new ride is a bike ride', async () => {
     const { byId, props } = mount();
-    act(() => byId('start-ride-sport-run')[0]!.props.onPress());
     await act(async () => {
       byId('start-ride-primary')[0]!.props.onPress();
     });
     expect(props.onStartRide).toHaveBeenCalledTimes(1);
-    expect(props.onStartRide).toHaveBeenCalledWith('RUN');
+    expect(props.onStartRide).toHaveBeenCalledWith('BIKE');
   });
 
   test('two quick taps call onStartRide once and the button is busy (R-05)', async () => {
@@ -141,11 +136,10 @@ describe('StartAlpine', () => {
     }
   });
 
-  test('recording: go-live button instead of start, no sport list', () => {
+  test('recording: go-live button instead of start', () => {
     const { byId, has } = mount({ isRecording: true });
     expect(has('start-ride-go-live')).toBe(true);
     expect(has('start-ride-primary')).toBe(false);
-    expect(has('start-ride-sport-bike')).toBe(false);
     expect(has('start-ride-gps-diagnostics')).toBe(true);
   });
 

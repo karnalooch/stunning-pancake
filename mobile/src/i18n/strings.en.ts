@@ -104,7 +104,6 @@ export const stringsEn = {
   },
   startAlpine: {
     title: 'Ride preparation',
-    kindLabel: 'Ride type',
     gpsNote: 'GPS measurement starts when you begin. The phone will ask for location permission.',
     start: 'Start recording',
     starting: 'Starting…',
@@ -118,6 +117,7 @@ export const stringsEn = {
   },
   rideAlpine: {
     noRide: 'No ride is in progress.',
+    unsentVoice: 'Part of the ride is waiting to be sent. The data is safe on the phone. You can keep riding and send it later.',
     title: 'Ride',
     recording: 'Recording',
     paused: 'Paused',
