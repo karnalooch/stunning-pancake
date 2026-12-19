@@ -76,7 +76,7 @@ import {
   processGpsOutbox,
   uploadBufferSnapshot,
 } from './gpsSyncUpload';
-import { hasGpsSignal, notePosition, resetGpsSignal } from './gpsSignal';
+import { gpsNow, hasGpsSignal, notePosition, resetGpsSignal } from './gpsSignal';
 import { LocationPermissionError, requireRideLocationPermissions } from './locationPermission';
 import { noteServerWait, serverWaitLeftMs } from './serverWait';
 import { settleUnrecordedIntent } from './sessionDurability';
@@ -596,11 +596,30 @@ export function isTrackingRecoveryPending(): boolean {
   return storage != null && isDeliveryOverdue(storage, getActiveGpsOwner());
 }
 
+/** Read-only: does a stopped ride of this account still wait to be sent or finished? */
+export function hasRideWaitingToBeSent(owner: number): boolean {
+  const storage = getGpsStorage();
+  return storage == null || hasUndeliveredRide(storage, owner);
+}
+
 export function isRideTrackingActive(): boolean {
   const storage = getGpsStorage();
   if (!storage) return false;
   const state = loadTrackingState(storage);
   return Boolean(state?.isTracking && state.activityId);
+}
+
+/**
+ * Read-only: is there a ride that was not ended, e.g. after a STOP that failed?
+ * 'unknown' when the store cannot be read: then nobody knows that it was ended.
+ */
+export function getOpenRideState(): 'active' | 'paused' | 'unknown' | null {
+  const storage = getGpsStorage();
+  if (!storage) return 'unknown';
+  const state = loadTrackingState(storage);
+  if (!state?.activityId) return null;
+  if (state.isPaused) return 'paused';
+  return state.isTracking ? 'active' : null;
 }
 
 /** Restart Expo location task after app kill if MMKV still marks an active ride. */
@@ -775,7 +794,7 @@ function isDeliveryOverdue(
 ): boolean {
   if (owner == null) return false;
   if (hasUndeliveredRide(storage, owner, waiting)) return true;
-  const limitS = (Date.now() - DELIVERY_OVERDUE_MS) / 1000;
+  const limitS = (gpsNow() - DELIVERY_OVERDUE_MS) / 1000;
   const late = (p: GpsPoint) => p.timestamp < limitS;
   return waiting.buffered.some(late) || waiting.batches.some((e) => e.points.some(late));
 }

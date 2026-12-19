@@ -16,38 +16,40 @@ appId: com.sport.athlete
 - tapOn:
     id: "start-ride-primary"
 - extendedWaitUntil:
-    visible: ".*(PAUZA|PAUSE|SZUKAM GPS|SEARCHING GPS).*"
+    visible: ".*(PAUZA|PAUSE|SZUKAM GPS|SEARCHING GPS|Zapis trwa|Recording).*"
     timeout: 20000
 - takeScreenshot: 02_active_ride_hud
 
 - tapOn:
-    text: ".*(PAUZA|PAUSE).*"
+    id: "ride-pause-button"
 - extendedWaitUntil:
-    visible: ".*(WZNÓW|RESUME).*"
+    visible: ".*(WZNÓW|RESUME|Wznów|Resume).*"
     timeout: 12000
 - takeScreenshot: 03_ride_paused
 
 - tapOn:
-    text: ".*(WZNÓW|RESUME).*"
+    id: "ride-paused-resume"
 - extendedWaitUntil:
-    visible: ".*(PAUZA|PAUSE|SZUKAM GPS|SEARCHING GPS).*"
+    visible: ".*(PAUZA|PAUSE|SZUKAM GPS|SEARCHING GPS|Zapis trwa|Recording).*"
     timeout: 12000
 - takeScreenshot: 03b_ride_resumed
 
 - tapOn:
-    text: ".*(PAUZA|PAUSE).*"
+    id: "ride-pause-button"
 - extendedWaitUntil:
-    visible: ".*(ZATRZYMAJ JAZDĘ|STOP RIDE).*"
+    visible: ".*(ZATRZYMAJ JAZDĘ|STOP RIDE|Zakończ|End).*"
     timeout: 12000
-- tapOn:
-    text: ".*(ZATRZYMAJ JAZDĘ|STOP RIDE).*"
+# Ending a ride takes a hold of about a second; a tap only shows a hint.
+- longPressOn:
+    id: "ride-paused-stop"
 - extendedWaitUntil:
-    visible: ".*(Jazda ukończona|Ride complete|UDOSTĘPNIJ|SHARE).*"
+    visible: ".*(Jazda ukończona|Ride complete|UDOSTĘPNIJ|SHARE|Podsumowanie jazdy|Ride summary).*"
     timeout: 25000
 - takeScreenshot: 03c_ride_summary
 
 - tapOn:
-    text: ".*(POWRÓT|BACK TO HUB).*"
+    # POWRÓT / Wróć do Dzisiaj
+    id: "ride-summary-back-home"
 - extendedWaitUntil:
     visible: ".*(START JAZDY|START RIDE|Rozpocznij jazdę|Start a ride).*"
     timeout: 15000

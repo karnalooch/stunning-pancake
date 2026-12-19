@@ -5,6 +5,10 @@
 ### Mobile platform
 - The app always has the ALPINE IVORY look (#479). The choice of the look is gone from Settings and one stored earlier on a phone is ignored; only a build with `EXPO_PUBLIC_OLD_LOOK=true` brings the old screens back.
 - New Today, tab bar, Settings, ride history, saved ride and GPS check. Settings opens from a button on Today and holds what a rider needs: history, GPS and permissions, sending unsent rides, voice cues, haptics, language and sign-out.
+- New ride screen, pause and ride summary (#424). Nothing is made up: no speed without GPS, no heart rate. An open summary stops saying "waiting" once the app has sent the ride itself (#476).
+- Pressing STOP twice at once ends a ride only once (#473). A wrong phone clock no longer brings a false "unsent points" banner or a false "GPS OK" (#477).
+- Ending a ride says "Ending the ride…" at once and blocks the buttons until the result. If it fails, the ride stays on the screen and can be ended again; its summary never says "sent" because another ride was sent (#424).
+- "End" says from the start that it has to be held and shows the progress of the hold; at 200 % text the speed stays visible (#424).
 - Sending unsent rides says "uploaded" only when something waited and all of it arrived; otherwise it says that nothing waits, or that the data is safe on the phone. The message does not stay after sign-out; it appears right above the button, is scrolled into view and read aloud.
 - The GPS check says what really waits: nothing, how many points are on the phone, the end of a ride, or until when sending is paused.
 - The haptics switch in Settings now also silences the buttons and tabs; before it changed nothing there.

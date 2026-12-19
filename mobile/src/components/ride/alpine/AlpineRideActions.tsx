@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, StyleSheet, Text, View } from 'react-native';
 import { useI18n } from '../../../i18n/useI18n';
 import { AlpineButton } from '../../../presentation/alpine/AlpineButton';
 import { ALPINE_DAY, ALPINE_FONT_FAMILY, ALPINE_NIGHT_RIDE } from '../../../theme/alpineIvory';
@@ -13,10 +13,16 @@ import { SoundService } from '../../../services/SoundService';
  * Behaviour is carried over 1:1 from `RideActionBar`: stopping requires holding
  * the end button for 900 ms (decision P5 = A), releasing early cancels, the
  * timer is cleared on unmount, same haptics and sounds, same testIDs and the
- * same props. Only the look differs. NOT WIRED yet (PR-10).
+ * same props. Only the look differs: how to end a ride is always written under
+ * the buttons, in one place that also says that the ride is being ended or that
+ * ending it failed. Used by `RideAlpine`.
  */
 interface AlpineRideActionsProps {
   isPaused: boolean;
+  /** The ride is being ended: nothing can be pressed until the result. */
+  stopping?: boolean;
+  /** The last attempt to end the ride failed; the ride goes on. */
+  stopFailed?: boolean;
   onPause?: () => void;
   onResume?: () => void;
   onStop: () => void;
@@ -34,6 +40,8 @@ const END_ACTION = 'endRide';
 
 export const AlpineRideActions: React.FC<AlpineRideActionsProps> = ({
   isPaused,
+  stopping = false,
+  stopFailed = false,
   onPause,
   onResume,
   onStop,
@@ -45,6 +53,7 @@ export const AlpineRideActions: React.FC<AlpineRideActionsProps> = ({
   const { t } = useI18n();
   const stopTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [stopArmed, setStopArmed] = useState(false);
+  const [holdProgress] = useState(() => new Animated.Value(0));
   const [holdHint, setHoldHint] = useState(false);
   const [screenReader, setScreenReader] = useState(false);
   const hintTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -105,6 +114,8 @@ export const AlpineRideActions: React.FC<AlpineRideActionsProps> = ({
   };
 
   const clearStopTimer = () => {
+    holdProgress.stopAnimation();
+    holdProgress.setValue(0);
     if (stopTimer.current) {
       clearTimeout(stopTimer.current);
       stopTimer.current = null;
@@ -139,6 +150,12 @@ export const AlpineRideActions: React.FC<AlpineRideActionsProps> = ({
     clearStopTimer();
     hideHoldHint();
     setStopArmed(true);
+    Animated.timing(holdProgress, {
+      toValue: 1,
+      duration: STOP_HOLD_MS,
+      easing: Easing.linear,
+      useNativeDriver: false, // width
+    }).start();
     HapticService.trigger('button_press');
     gestureStopped.current = false;
     if (gestureTimer.current) {
@@ -153,6 +170,7 @@ export const AlpineRideActions: React.FC<AlpineRideActionsProps> = ({
     }, STOP_HOLD_MS);
   };
 
+  const ink = night ? ALPINE_NIGHT_RIDE.ink : ALPINE_DAY.ink;
   return (
     <View style={styles.row}>
       {isPaused ? (
@@ -160,6 +178,7 @@ export const AlpineRideActions: React.FC<AlpineRideActionsProps> = ({
           tone="ride"
           night={night}
           style={styles.item}
+          busy={stopping}
           label={t.ride.actions.alpineResume}
           testID={resumeTestID}
           onPress={() => {
@@ -173,6 +192,7 @@ export const AlpineRideActions: React.FC<AlpineRideActionsProps> = ({
           tone="ride"
           night={night}
           style={styles.item}
+          busy={stopping}
           label={t.ride.actions.alpinePause}
           testID={pauseTestID}
           onPress={() => {
@@ -185,11 +205,12 @@ export const AlpineRideActions: React.FC<AlpineRideActionsProps> = ({
       <AlpineButton
         tone="rideEnd"
         night={night}
-        style={[styles.item, stopArmed ? styles.armed : null]}
+        style={styles.item}
+        busy={stopping}
         label={t.ride.actions.alpineEnd}
-        displayLabel={stopArmed ? '…' : undefined}
-        accessibilityLabel={screenReader ? t.ride.actions.alpineEnd : t.ride.actions.stopConfirm}
-        accessibilityHint={screenReader ? t.ride.actions.alpineEndReaderHint : t.ride.actions.stopConfirm}
+        progress={stopArmed ? holdProgress : undefined}
+        accessibilityLabel={t.ride.actions.alpineEndAction}
+        accessibilityHint={screenReader ? t.ride.actions.alpineEndReaderHint : t.ride.actions.alpineEndHint}
         testID={stopTestID}
         onPressIn={startStopHold}
         onPressOut={releaseStop}
@@ -206,20 +227,36 @@ export const AlpineRideActions: React.FC<AlpineRideActionsProps> = ({
         }
         accessibilityActions={[{ name: END_ACTION, label: t.ride.actions.alpineEndAction }]}
         onAccessibilityAction={(event) => {
-          if (event.nativeEvent.actionName === END_ACTION) stopNow();
+          // Unlike a press, this action also reaches a blocked button.
+          if (event.nativeEvent.actionName === END_ACTION && !stopping) stopNow();
         }}
       />
-      {holdHint ? (
+      {stopping || stopFailed ? (
         <Text
-          testID="ride-stop-hold-hint"
-          accessibilityRole="alert"
-          accessibilityLiveRegion="polite"
+          testID={stopping ? 'ride-ending' : 'ride-stop-failed'}
+          accessibilityRole={stopping ? undefined : 'alert'}
+          accessibilityLiveRegion={stopping ? 'none' : 'assertive'}
           allowFontScaling
-          style={[styles.hint, { color: night ? ALPINE_NIGHT_RIDE.ink : ALPINE_DAY.ink }]}
+          style={[styles.hint, styles.strong, { color: ink, borderLeftColor: ink }]}
         >
-          {t.ride.actions.alpineHoldHint}
+          {stopping ? t.ride.actions.alpineEnding : t.ride.actions.alpineEndFailed}
         </Text>
-      ) : null}
+      ) : (
+        // The button itself tells a screen reader how to end the ride.
+        <Text
+          testID={holdHint ? 'ride-stop-hold-hint' : 'ride-stop-hint'}
+          accessible={false}
+          importantForAccessibility="no"
+          allowFontScaling
+          style={[
+            styles.hint,
+            holdHint ? styles.strong : null,
+            { color: ink, borderLeftColor: holdHint ? ink : 'transparent' },
+          ]}
+        >
+          {t.ride.actions.alpineEndHint}
+        </Text>
+      )}
     </View>
   );
 };
@@ -237,14 +274,13 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     flexBasis: 112,
   },
-  armed: { opacity: 0.72 },
+  strong: { fontFamily: ALPINE_FONT_FAMILY.bold },
   hint: {
     flexBasis: '100%',
     fontFamily: ALPINE_FONT_FAMILY.regular,
     fontSize: 16,
     lineHeight: 16 * 1.35,
     borderLeftWidth: ALPINE_NOTICE.borderLeftWidth,
-    borderLeftColor: ALPINE_DAY.label,
-    padding: ALPINE_NOTICE.padding,
+    paddingHorizontal: ALPINE_NOTICE.padding,
   },
 });
