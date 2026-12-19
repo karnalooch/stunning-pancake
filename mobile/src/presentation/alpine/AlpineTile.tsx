@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, StyleSheet, View, type AccessibilityRole, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, View, type AccessibilityRole, type AccessibilityState, type StyleProp, type ViewStyle } from 'react-native';
 import { ALPINE_DAY, ALPINE_DAY_COMPONENT, ALPINE_RADIUS } from '../../theme/alpineIvory';
 import { ALPINE_PAD } from '../../theme/alpineIvoryParts';
 import { alpineGradient, alpineShadow } from './styleHelpers';
@@ -10,6 +10,7 @@ export interface AlpineTileProps {
   onPress?: () => void;
   accessibilityLabel?: string;
   accessibilityRole?: AccessibilityRole;
+  accessibilityState?: AccessibilityState;
   testID?: string;
   style?: StyleProp<ViewStyle>;
 }
@@ -31,6 +32,7 @@ export const AlpineTile: React.FC<AlpineTileProps> = ({
   onPress,
   accessibilityLabel,
   accessibilityRole,
+  accessibilityState,
   testID,
   style,
 }) => {
@@ -40,6 +42,7 @@ export const AlpineTile: React.FC<AlpineTileProps> = ({
         testID={testID}
         accessibilityRole={accessibilityRole ?? 'button'}
         accessibilityLabel={accessibilityLabel}
+        accessibilityState={accessibilityState}
         onPress={onPress}
         style={[styles.tile, style]}
       >

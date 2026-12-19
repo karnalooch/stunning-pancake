@@ -17,12 +17,12 @@ appId: com.sport.athlete
     text: "DALEJ"
     optional: true
 - extendedWaitUntil:
-    visible: ".*(DOŁĄCZ|Gotowy do startu).*"
+    visible: ".*(WCHODZĘ DO 4VELO|ENTER 4VELO|Gotowy do startu|Gotowy do jazdy).*"
     timeout: 15000
     optional: true
 
 - tapOn:
-    text: "DOŁĄCZ"
+    id: "onboarding-finish-join"
     optional: true
 - extendedWaitUntil:
     visible: ".*(JAZDA|TRWA JAZD|KREATOR|DO JAZDY).*"

@@ -2,6 +2,7 @@
 import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import { stringsEn } from '../../src/i18n/strings.en';
+import { usePresentation } from '../../src/presentation/usePresentation';
 import { OnboardingScreen } from '../../src/screens/OnboardingScreen';
 
 jest.mock('react-native-unistyles', () => ({
@@ -206,6 +207,8 @@ const renderOnboarding = async (onFinish = jest.fn()) => {
 };
 
 beforeEach(() => {
+  // The old look; the new one has entryScreens.test.tsx.
+  usePresentation.setState({ presentation: 'legacy' });
   const api = apiMocks();
   api.AuthService.getPublicTenants
     .mockReset()

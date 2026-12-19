@@ -11,7 +11,6 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Animated, { FadeIn, SlideInRight } from 'react-native-reanimated';
 import * as Location from 'expo-location';
 import { useUnistyles } from 'react-native-unistyles';
 
@@ -22,6 +21,8 @@ import { DepartmentIcon } from '../components/ui/DepartmentIcon';
 import { useImmersiveTheme } from '../hooks/useImmersiveTheme';
 import { APP_BRAND_NAME } from '../theme/brand';
 import { useI18n } from '../i18n/useI18n';
+import { OnboardingAlpine } from '../presentation/entry/OnboardingAlpine';
+import { usePresentation } from '../presentation/usePresentation';
 import {
   AuthService,
   DepartmentService,
@@ -138,6 +139,7 @@ export const OnboardingScreen: React.FC<OnboardingProps> = ({ user, onFinish }) 
   const { theme } = useUnistyles();
   const C = theme.colors as ThemeColorMap;
   const { enabled: immersiveEnabled } = useImmersiveTheme();
+  const alpine = usePresentation((state) => state.presentation) === 'alpine';
 
   const [step, setStep] = useState<OnboardingStep>(0);
   const [tenants, setTenants] = useState<PublicTenantOption[]>([]);
@@ -148,6 +150,7 @@ export const OnboardingScreen: React.FC<OnboardingProps> = ({ user, onFinish }) 
   const [selectedTenantId, setSelectedTenantId] = useState('');
   const [selectedDepartmentId, setSelectedDepartmentId] = useState<number | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [locationDenied, setLocationDenied] = useState(false);
 
   const flatDepartments = useMemo(() => flattenDepartments(departments), [departments]);
   const visibleTenants = useMemo(
@@ -259,6 +262,7 @@ export const OnboardingScreen: React.FC<OnboardingProps> = ({ user, onFinish }) 
   };
 
   const requestPermissionsAndFinish = async () => {
+    setLocationDenied(false);
     try {
       const existing = await Location.getForegroundPermissionsAsync();
       if (existing.status === 'granted') {
@@ -274,6 +278,11 @@ export const OnboardingScreen: React.FC<OnboardingProps> = ({ user, onFinish }) 
         return;
       }
 
+      if (alpine) {
+        setLocationDenied(true);
+        return;
+      }
+
       Alert.alert(t.onboarding.finish.gpsPermissionTitle, t.onboarding.finish.gpsPermissionBody, [
         {
           text: t.onboarding.finish.continueWithoutGps,
@@ -285,6 +294,40 @@ export const OnboardingScreen: React.FC<OnboardingProps> = ({ user, onFinish }) 
       await finishOnboarding();
     }
   };
+
+  if (alpine) {
+    return (
+      <OnboardingAlpine
+        step={step}
+        isSubmitting={isSubmitting}
+        tenantState={tenantState}
+        tenants={visibleTenants}
+        tenantQuery={tenantQuery}
+        onTenantQuery={setTenantQuery}
+        selectedTenantId={selectedTenantId}
+        onSelectTenant={setSelectedTenantId}
+        onRetryTenants={() => void loadTenants()}
+        canLeaveCity={Boolean(selectedTenantId) && tenantState === 'ready' && !isSubmitting}
+        onCityNext={() => void advanceFromCity()}
+        departmentState={departmentState}
+        departments={flatDepartments}
+        selectedDepartmentId={selectedDepartmentId}
+        onSelectDepartment={setSelectedDepartmentId}
+        canLeaveTeam={isJoinableDepartmentId(selectedDepartmentId)}
+        onTeamNext={advanceFromTeam}
+        onTeamSkip={skipTeam}
+        summary={{
+          user: user?.username,
+          city: selectedTenant?.name,
+          team: selectedDepartment?.name,
+        }}
+        onFinish={() => void requestPermissionsAndFinish()}
+        locationDenied={locationDenied}
+        onContinueWithoutGps={() => void finishOnboarding()}
+        onCloseLocationDenied={() => setLocationDenied(false)}
+      />
+    );
+  }
 
   return (
     <SafeAreaView style={[styles.root, { backgroundColor: C.hudBackground }]}>
@@ -314,8 +357,7 @@ export const OnboardingScreen: React.FC<OnboardingProps> = ({ user, onFinish }) 
           showsVerticalScrollIndicator={false}
         >
           {step === 0 ? (
-            <Animated.View
-              entering={FadeIn}
+            <View
               style={[styles.panel, { backgroundColor: C.parchment, borderColor: C.goldAmber }]}
             >
               <Text style={[styles.eyebrow, { color: C.secondary }]}>{t.onboarding.city.eyebrow}</Text>
@@ -386,12 +428,11 @@ export const OnboardingScreen: React.FC<OnboardingProps> = ({ user, onFinish }) 
                 disabled={!selectedTenantId || tenantState !== 'ready' || isSubmitting}
                 testID="onboarding-city-next"
               />
-            </Animated.View>
+            </View>
           ) : null}
 
           {step === 1 ? (
-            <Animated.View
-              entering={SlideInRight}
+            <View
               style={[styles.panel, { backgroundColor: C.parchment, borderColor: C.goldAmber }]}
             >
               <Text style={[styles.eyebrow, { color: C.secondary }]}>
@@ -446,12 +487,11 @@ export const OnboardingScreen: React.FC<OnboardingProps> = ({ user, onFinish }) 
                   testID="onboarding-department-skip"
                 />
               </View>
-            </Animated.View>
+            </View>
           ) : null}
 
           {step === 2 ? (
-            <Animated.View
-              entering={SlideInRight}
+            <View
               style={[styles.panel, { backgroundColor: C.parchment, borderColor: C.goldAmber }]}
             >
               <View style={styles.readyHero}>
@@ -503,7 +543,7 @@ export const OnboardingScreen: React.FC<OnboardingProps> = ({ user, onFinish }) 
                 disabled={isSubmitting}
                 testID="onboarding-finish-join"
               />
-            </Animated.View>
+            </View>
           ) : null}
         </ScrollView>
       </View>

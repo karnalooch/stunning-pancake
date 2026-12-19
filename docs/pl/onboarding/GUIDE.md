@@ -43,7 +43,7 @@ Opcjonalnie: symulator obciążeniowy — [operations/SIMULATOR.md](../operation
 
 ## 2. Onboarding Użytkownika (Wizard Flow)
 Aplikacja mobilna prowadzi użytkownika przez 7-krokowy proces incepcji:
-1. **Splash**: Animacja 60 FPS (HD-2D).
+1. **Splash**: logo 4VELO na kości słoniowej, potem to samo logo z tekstem „Ładowanie…” (albo „Pobieranie aktualizacji…”).
 2. **Permissions**: GPS (Always), Motion, Bluetooth.
 3. **Integrations**: Strava/Garmin OAuth.
 4. **Biometrics**: Wzrost, waga, płeć (Auto-sync lub Manual).
