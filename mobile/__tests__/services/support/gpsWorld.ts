@@ -46,6 +46,8 @@ export type World = {
   events: string[];
   taskHandler: ((arg: { data?: unknown; error?: unknown }) => Promise<void>) | null;
   locationStarts: number;
+  /** What the phone shows during the ride: title and text. */
+  notification: string[];
   locationStops: number;
   /** Android keeps the registration of the task when the process dies. */
   taskRegistered: boolean;
@@ -101,6 +103,7 @@ function fresh(): World {
     events: [],
     taskHandler: null,
     locationStarts: 0,
+    notification: [],
     locationStops: 0,
     taskRegistered: false,
     locationStartFails: false,
@@ -188,7 +191,12 @@ export const factories = {
       status: world().backgroundDenied ? 'denied' : 'granted',
     }),
     getLastKnownPositionAsync: async () => world().lastKnown?.() ?? null,
-    startLocationUpdatesAsync: async () => {
+    startLocationUpdatesAsync: async (
+      _task: string,
+      options?: { foregroundService?: { notificationTitle?: string; notificationBody?: string } },
+    ) => {
+      const shown = options?.foregroundService;
+      world().notification = [shown?.notificationTitle ?? '', shown?.notificationBody ?? ''];
       if (world().nativeStartGate) await world().nativeStartGate;
       if (world().locationStartFails) throw new Error('app in the background');
       world().locationStarts += 1;

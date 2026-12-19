@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { DevEnvironmentBanner } from '../../components/DevEnvironmentBanner';
+import { useRideRisk } from '../../hooks/useRideRisk';
 import { useI18n } from '../../i18n/useI18n';
 import { AlpineButton } from '../../presentation/alpine/AlpineButton';
 import { AlpineText } from '../../presentation/alpine/AlpineText';
@@ -116,6 +117,7 @@ export const StartAlpine: React.FC<StartAlpineProps> = ({
   };
 
   const text = t.startAlpine;
+  const risk = useRideRisk();
 
   return (
     <AlpineScreen testID="start-ride-screen">
@@ -203,6 +205,14 @@ export const StartAlpine: React.FC<StartAlpineProps> = ({
               );
             })}
           </View>
+          {risk ? (
+            <Notice
+              testID="start-ride-risk"
+              title={text.riskTitle}
+              message={risk === 'location' ? text.riskLocation : text.riskBattery}
+              closeLabel={t.common.close}
+            />
+          ) : null}
           <Notice message={text.gpsNote} closeLabel={t.common.close} />
         </>
       )}
