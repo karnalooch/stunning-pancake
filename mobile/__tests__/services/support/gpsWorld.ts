@@ -47,6 +47,10 @@ export type World = {
   taskHandler: ((arg: { data?: unknown; error?: unknown }) => Promise<void>) | null;
   locationStarts: number;
   locationStops: number;
+  /** Android keeps the registration of the task when the process dies. */
+  taskRegistered: boolean;
+  /** Starting location updates is refused (the app is not on the screen). */
+  locationStartFails: boolean;
   /** While set, every telemetry/finalize request waits for it (a slow network). */
   gate: Promise<void> | null;
   /** The location permission prompt is answered "denied". */
@@ -98,6 +102,8 @@ function fresh(): World {
     taskHandler: null,
     locationStarts: 0,
     locationStops: 0,
+    taskRegistered: false,
+    locationStartFails: false,
     gate: null,
     locationDenied: false,
     backgroundDenied: false,
@@ -184,17 +190,20 @@ export const factories = {
     getLastKnownPositionAsync: async () => world().lastKnown?.() ?? null,
     startLocationUpdatesAsync: async () => {
       if (world().nativeStartGate) await world().nativeStartGate;
+      if (world().locationStartFails) throw new Error('app in the background');
       world().locationStarts += 1;
+      world().taskRegistered = true;
       world().events.push('gps:on');
     },
     stopLocationUpdatesAsync: async () => {
       if (world().nativeStopGate) await world().nativeStopGate;
       world().locationStops += 1;
+      world().taskRegistered = false;
       world().events.push('gps:off');
     },
     hasStartedLocationUpdatesAsync: async () => {
       if (world().hasStartedGate) await world().hasStartedGate;
-      return false;
+      return world().taskRegistered;
     },
   }),
   taskManager: () => ({

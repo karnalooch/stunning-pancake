@@ -1646,6 +1646,44 @@ describe('9. what the ride screen says during a ride (#477)', () => {
     expect(said('gps')).toEqual([true]);
   });
 
+  test('standing: the speed is the one the phone reports now, not the last one while moving (#493)', async () => {
+    await aStarts();
+    await rideFor(30);
+    expect(env.ride.liveSpeed).toBeGreaterThan(0);
+    world().lastKnown = () => ({ coords: { accuracy: 8, speed: 0 }, timestamp: Date.now() - 1_000 });
+    await pass(14_000);
+    expect([env.ride.liveSpeed, env.ride.gpsSignal]).toEqual([0, true]);
+    await fix();
+    await pass(2_000);
+    expect(env.ride.liveSpeed).toBeGreaterThan(0);
+  });
+
+  test('after a restart the speed from before it is not shown (#493)', async () => {
+    await aStarts();
+    await rideFor(30);
+    await restart();
+    await pass(2_000);
+    expect(env.ride.isRecording).toBe(true);
+    expect([env.ride.liveSpeed, env.ride.gpsSignal]).toEqual([0, false]);
+  });
+
+  test('the phone moves but recording gets nothing: no "GPS OK" (#493)', async () => {
+    await aStarts();
+    await rideFor(30);
+    await restart();
+    const from = Date.now(); // 5 m/s
+    world().lastKnown = () => ({
+      coords: { accuracy: 8, speed: 5, latitude: 52.5 + ((Date.now() - from) / 1000) * 0.000045, longitude: 21 },
+      timestamp: Date.now(),
+    });
+    await pass(120_000);
+    expect(env.ride.gpsSignal).toBe(false);
+    world().lastKnown = null;
+    await fix();
+    await pass(2_000);
+    expect(env.ride.gpsSignal).toBe(true);
+  });
+
   test.each<[string, () => void]>([
     ['positions too inaccurate to record', () => undefined],
     ['an inaccurate last known position', () => {
