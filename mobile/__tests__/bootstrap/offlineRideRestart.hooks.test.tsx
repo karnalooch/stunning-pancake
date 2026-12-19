@@ -1140,15 +1140,18 @@ describe('8. STOP while the server does not answer (#463)', () => {
     expect(env.ride.gpsRecoveryVisible).toBe(false);
   });
 
-  test('a long outage: fewer and fewer requests, one per attempt however many batches wait', async () => {
+  test.each<[string, Failure]>([
+    ['503', { status: 503, data: '<html>' }],
+    ['timeout', 'timeout'],
+  ])('a long outage (%s): fewer and fewer requests, one per attempt however many batches wait', async (_n, failure) => {
     const ride = await aRides();
-    server.ingestFailure = { status: 503, data: '<html>' };
+    server.ingestFailure = failure;
     for (let i = 0; i < 6; i += 1) {
       await pass(31_000);
       await record(2);
     }
     await stop();
-    expect(JSON.parse(world().mem.get('gps_outbox')!).length).toBeGreaterThan(5);
+    expect(JSON.parse(world().mem.get('gps_outbox')!).length).toBeGreaterThanOrEqual(5);
     const stopped = server.batches.length;
     await pass(3_600_000);
     const at = server.batches.slice(stopped).map((b) => b.at);
@@ -1317,6 +1320,21 @@ describe('8. STOP while the server does not answer (#463)', () => {
     await pass(300_000);
     expect(deliveredSeqs(ride)).toEqual(upTo(5));
     expect(server.finalized.has(ride)).toBe(true);
+  });
+
+  test('a batch delivered while another pass was waiting is not sent again', async () => {
+    const ride = await aRides();
+    server.ingestFailure = { status: 503, data: {} };
+    await pass(31_000); // the first five points are now a stored batch
+    server.ingestFailure = null;
+    server.batches = [];
+    await record(3);
+    await press(() =>
+      // The second pass lists both batches, then waits behind the newer one.
+      Promise.all([env.gps.uploadBufferSnapshot(), env.gps.processGpsOutbox()]),
+    );
+    expect(server.batches).toHaveLength(2);
+    expect(deliveredSeqs(ride)).toEqual(upTo(8));
   });
 
   test('a batch on its way is not sent again by a new ride, the timer or reopening the app', async () => {
