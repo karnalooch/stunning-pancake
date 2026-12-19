@@ -9,7 +9,7 @@ import { shareRideGpx, type GpxFailure } from '../../services/gpxExport';
 
 type Step = 'idle' | 'warning' | 'working' | GpxFailure;
 
-/** "Eksportuj GPX" of one saved ride (#517). Before the first file it says what it shows. */
+/** "Eksportuj GPX" of one saved ride (issue 517). Before the first file it says what it shows. */
 export function GpxExport({ ride }: { ride: { id: number; start_time: string } }) {
   const { t } = useI18n();
   const copy = t.gpxAlpine;
