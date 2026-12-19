@@ -330,7 +330,7 @@ class PrivacyService:
     @classmethod
     def mask_track(cls, user, route_path) -> "LineString | None":
         """
-        Removes GPS points within privacy zones and bridges the gaps
+        Removes GPS points within privacy zones (metres on the ground) and bridges the gaps
         with linear interpolation to obscure zone boundaries.
 
         Algorithm:
