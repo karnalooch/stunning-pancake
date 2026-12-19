@@ -6,7 +6,7 @@ import { VT323_400Regular } from '@expo-google-fonts/vt323';
 import { observer } from '@legendapp/state/react';
 import { useUnistyles } from 'react-native-unistyles';
 
-import { SplashScreen } from '../components/SplashScreen';
+import { LoadingScreen } from '../presentation/entry/LoadingScreen';
 import { useAlpineFonts } from '../theme/useAlpineFonts';
 import { OnboardingScreen } from '../screens/OnboardingScreen';
 import { useAuthSession } from '../bootstrap/useAuthSession';
@@ -122,17 +122,11 @@ const AppContent = observer(function AppContent({
   }, []);
 
   if (isDownloading || !fontsLoaded) {
-    return (
-      <SplashScreen
-        mode={isDownloading ? 'deploy' : 'boot'}
-        message={isDownloading ? 'POBIERANIE AKTUALIZACJI…' : undefined}
-        subMessage={isDownloading ? 'EAS Update · bezpieczny deploy OTA' : undefined}
-      />
-    );
+    return <LoadingScreen updating={isDownloading} />;
   }
 
   if (auth.isLoading.get()) {
-    return <SplashScreen mode="boot" />;
+    return <LoadingScreen />;
   }
 
   const isAuth = auth.isAuthenticated.get() || BYPASS_AUTH;

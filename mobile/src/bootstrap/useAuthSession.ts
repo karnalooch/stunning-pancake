@@ -33,7 +33,7 @@ import {
 } from './storage';
 import { e2eConfig, isE2eAutoLoginEnabled, shouldSkipOnboardingForE2e } from './e2eConfig';
 import { isVisionFixtures } from './visionFixtures';
-import type { RideEdgeMessage } from '../services/apiRetry';
+import { authFailureReason, type AuthBanner } from './authBanner';
 import { useI18n } from '../i18n/useI18n';
 import { buildRegistrationPayload } from './authRegistration';
 
@@ -67,11 +67,11 @@ export function useAuthSession(
     password: '',
     confirmPassword: '',
     user: null as UserProfile | null,
-    banner: null as RideEdgeMessage | null,
+    banner: null as AuthBanner | null,
   });
 
   const setBanner = useCallback(
-    (banner: RideEdgeMessage | null) => auth.banner.set(banner),
+    (banner: AuthBanner | null) => auth.banner.set(banner),
     [auth],
   );
 
@@ -403,7 +403,12 @@ export function useAuthSession(
       // Somebody else is signed in by now: this attempt's failure is not theirs.
       if (superseded && getActiveGpsOwner() != null) return;
       const msg = e instanceof Error && !superseded ? e.message : t.authErrors.operationFailed;
-      setBanner({ title: t.authErrors.operationFailed, message: msg, variant: 'error' });
+      setBanner({
+        title: t.authErrors.operationFailed,
+        message: msg,
+        variant: 'error',
+        reason: authFailureReason(e),
+      });
     } finally {
       auth.isSubmitting.set(false);
     }

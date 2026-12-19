@@ -69,6 +69,15 @@ export const ALPINE_ICONS: Record<AlpineIconTheme, Record<AlpineIconName, ImageS
  */
 export const ALPINE_LOGO: ImageSourcePropType = require('../../../assets/ui/alpine/logo.png');
 
+/** Cyclist illustration of the entry screens (provenance: `auth_welcome_hero_v1` in ASSET_GOVERNANCE_V1). */
+export const ALPINE_HERO: ImageSourcePropType = require('../../../assets/ui/alpine/hero.png');
+
+/** Message icons from WEJSCIE-01, drawn in the error colour (day only). */
+export const ALPINE_STATUS_ICONS = {
+  alert: require('../../../assets/ui/alpine/status/ui-alert.png') as ImageSourcePropType,
+  offline: require('../../../assets/ui/alpine/status/ui-offline.png') as ImageSourcePropType,
+} as const;
+
 /** Plan #424 section 3.2 mapping (decision P1 = A): the five existing tabs. */
 export const ALPINE_TAB_ICON_NAMES = {
   Today: 'nav-today',

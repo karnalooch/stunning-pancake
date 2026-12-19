@@ -61,3 +61,34 @@ export const ALPINE_RULE = { color: '#ad752f', width: 47, height: 4, radius: 2 }
 
 /** Night RIDE action button shadow: `0 3px 4px var(--av-shade-55341655)`. */
 export const ALPINE_NIGHT_ACTION_SHADOW = { x: 0, y: 3, blur: 4, color: '#55341655' } as const;
+
+/**
+ * Values of the entry screens (WEJSCIE-01, #470) that the tokens above do not carry.
+ * Source: `docs/design/4velo/design-system/WEJSCIE-01` (design branch, commit 56e8809f)
+ * and the e5-10 `components.css` / `r1/style.css` it loads. rem → dp at 1rem = 16.
+ */
+export const ALPINE_ENTRY = {
+  /** `.pad`: 6 % side padding. */
+  sidePadding: 0.06,
+  /** `h1`: clamp(1.75rem, 8.6cqw, 2.5rem). */
+  title: { minPx: 28, cqw: 0.086, maxPx: 40 },
+  /** `small`: .8rem, tracking .14em. */
+  eyebrow: { fontSize: 12.8, letterSpacing: 1.792 },
+  /** `.av-field--input`: .65rem .8rem. */
+  fieldPad: { vertical: 10.4, horizontal: 12.8 },
+  /** `[aria-invalid=true]`: 1px inner ring. */
+  fieldInvalidRing: { inset: true, x: 0, y: 0, blur: 0, spread: 1, color: '#8e2921' },
+  /** One focus ring: 3px, 2px gap. */
+  focusRing: { width: 3, offset: 2 },
+  /** Chosen tile: 2px inner ring in `--av-check`. */
+  pickRing: { inset: true, x: 0, y: 0, blur: 0, spread: 2, color: '#784718' },
+  /** `.sum dt`: `--av-brown-594a39`. */
+  summaryLabel: '#594a39',
+  /** Logo on the loading screen; equal to the widest logo the system splash can show. */
+  splashLogoWidth: 200,
+  /** Illustration fades into the page: transparent → 10 % … 85 % → transparent. */
+  heroFade: {
+    colors: ['#fffaf4', '#fffaf400', '#fffaf400', '#fffaf4'],
+    locations: [0, 0.1, 0.85, 1],
+  },
+} as const;

@@ -1,6 +1,6 @@
 {
   "name": "@4velo/mobile",
-  "version": "0.3.10-dev",
+  "version": "0.3.11-dev",
   "main": "index",
   "scripts": {
     "start": "expo start --dev-client",

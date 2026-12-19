@@ -37,6 +37,7 @@ on:
       - "mobile/assets/icon.png"
       - "mobile/assets/splash-icon.png"
       - "mobile/assets/adaptive-icon.png"
+      - "mobile/assets/adaptive-icon-background.png"
       - "package.json"
       - "pnpm-lock.yaml"
       - "pnpm-workspace.yaml"

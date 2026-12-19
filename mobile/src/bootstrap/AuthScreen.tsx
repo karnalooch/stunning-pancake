@@ -16,9 +16,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { SceneBackground } from '../components/scene/SceneBackground';
 import { APPROVED_ASSETS } from '../assets/approvedAssets';
 import { EdgeStateBanner } from '../components/ui/EdgeStateBanner';
-import type { RideEdgeMessage } from '../services/apiRetry';
 import { useI18n } from '../i18n/useI18n';
 import { APP_BRAND_NAME } from '../theme/brand';
+import { AuthAlpine } from '../presentation/entry/AuthAlpine';
+import { usePresentation } from '../presentation/usePresentation';
+import type { AuthBanner } from './authBanner';
 import type { AuthMode } from './useAuthSession';
 
 type AuthState = {
@@ -30,10 +32,10 @@ type AuthState = {
   isSubmitting: boolean;
 };
 
-type Props = {
+export type AuthScreenProps = {
   auth: Observable<AuthState>;
   colors: Record<string, string>;
-  banner?: RideEdgeMessage | null;
+  banner?: AuthBanner | null;
   onDismissBanner?: () => void;
   onSubmit: () => void;
   onModeChange: (mode: AuthMode) => void;
@@ -90,7 +92,7 @@ function ActionButton({
 
 // Reads `auth` itself, so it must observe it: the parent does not render again when
 // the mode or a field changes (dead buttons, text fields reset to empty).
-export const AuthScreen = observer(function AuthScreen({
+const AuthLegacy = observer(function AuthLegacy({
   auth,
   colors: C,
   banner,
@@ -98,7 +100,7 @@ export const AuthScreen = observer(function AuthScreen({
   onSubmit,
   onModeChange,
   onSocialLogin,
-}: Props) {
+}: AuthScreenProps) {
   const { t } = useI18n();
   const mode = auth.mode.get();
   const submitting = auth.isSubmitting.get();
@@ -358,6 +360,12 @@ export const AuthScreen = observer(function AuthScreen({
     </SafeAreaView>
   );
 });
+
+/** Same state, fields and actions in both looks; the presentation switch picks one. */
+export function AuthScreen(props: AuthScreenProps) {
+  const presentation = usePresentation((state) => state.presentation);
+  return presentation === 'alpine' ? <AuthAlpine {...props} /> : <AuthLegacy {...props} />;
+}
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
