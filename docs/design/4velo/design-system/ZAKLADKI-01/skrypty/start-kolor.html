@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="pl" data-av="app">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>4VELO · ZAKLADKI-01 · kolor przycisku Start</title>
+<!-- Projekt, nie kod aplikacji. ?w=0..3[&e=belka][&obraz=1][&skala=200]. Ekran wedlug mobile/src/screens/alpine/StartAlpine.tsx, belka wedlug AlpineTabBar.tsx. -->
+<link rel="stylesheet" href="../../../../prototypes/e5-10/shared/tokens.css">
+<link rel="stylesheet" href="../../../../prototypes/e5-10/shared/components.css">
+<link rel="stylesheet" href="../../../../prototypes/e5-10/r1/style.css">
+<link rel="stylesheet" href="../../../../prototypes/e5-10/shared/states.css">
+<style>
+/* 0: obecny wyglad. Warianty zmieniaja tylko te zmienne i pliki ikon. */
+:root{--s-belka:var(--av-nav-map-face);--s-belka-cien:var(--av-nav-map-shadow);--s-btn:var(--av-btn-a-face);--s-btn-cien:var(--av-btn-a-shadow);--s-ink:var(--av-ink-button);--s-obrys:var(--av-brown-694019);--s-odstep:-2px}
+[data-w="2"]{--s-belka:linear-gradient(var(--av-olive-576f34),var(--av-olive-456127) 47%,var(--av-olive-385324));--s-btn:var(--s-belka);--s-belka-cien:0 3px 0 var(--av-olive-30412b),0 5px 3px var(--av-shade-55341640);--s-btn-cien:0 2px 1px var(--av-olive-30412b),0 6px 7px var(--av-shade-54371744);--s-ink:#fff5e6;--s-obrys:#fff5e6;--s-odstep:-4px}
+[data-w="3"]{--start-jasny-dol:#bccb94;--s-belka:linear-gradient(var(--av-sand-e6ecd8),var(--start-jasny-dol));--s-btn:var(--s-belka);--s-belka-cien:0 3px 0 var(--av-olive-576f34),0 5px 3px var(--av-shade-55341640);--s-btn-cien:0 2px 1px var(--av-olive-576f34),0 6px 7px var(--av-shade-54371744);--s-ink:var(--av-olive-3e5425);--s-obrys:var(--av-olive-3e5425)}
+body{background:var(--av-bg-top)}
+main{width:100%;min-height:0;margin:0;box-shadow:none;border-radius:0;padding:0;text-align:left}
+.pad{padding:18px 5% var(--av-space-1p35rem)}
+.logo{width:53%;margin:0 0 12px;display:block}
+h1{margin:0 0 var(--av-space-p6rem)}
+.lab{font-weight:bold;margin:.65rem 0 .25rem;color:var(--av-label)}
+.kinds{display:grid;gap:8px;margin-bottom:8px}
+.kinds button{display:flex;align-items:center;justify-content:space-between;min-height:48px;text-align:left;font-weight:normal;border:1px solid var(--av-field-border);border-radius:var(--av-radius-field);background:var(--av-field);padding:7px 10px}
+.kinds [aria-checked=true]{border:2px solid var(--av-check);font-weight:bold}
+.pad .note{max-width:none;margin:11px 0 24px;padding:10px;border-left:3px solid var(--av-label);background:var(--av-bg-top)}
+img.i{width:24px;height:24px;flex:none;display:block}
+main .start{background:var(--s-btn);box-shadow:var(--s-btn-cien);color:var(--s-ink)}
+main .start.z{padding-left:56px;padding-right:56px}
+main :is(.start,.l):after{content:none}
+.l .i{position:absolute;top:50%;margin-top:-12px;left:calc(7% - 7.5px)}
+.start .i{position:absolute;top:50%;margin-top:-12px;left:8%}.start .i.a{left:auto;right:calc(7% - 7.5px)}
+.pad>:last-child{margin-bottom:0}
+.tabs{background:var(--av-bg-bottom);box-shadow:inset 0 1px 0 var(--av-line);padding:8px 2% 12px}
+.tabs>div{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;padding:2px;border:1px solid var(--av-edge-light);border-radius:var(--av-radius-1p25rem);background:var(--av-nav-rail-face);box-shadow:var(--av-nav-rail-shadow)}
+.tabs button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:4px 0;min-height:54px;font-size:.72rem;font-weight:normal;border-radius:var(--av-radius-p8rem)}
+.tabs [aria-current]{background:var(--av-nav-selected-face);box-shadow:var(--av-nav-selected-shadow);font-weight:bold}
+main .tabs .s{background:var(--s-belka);box-shadow:var(--s-belka-cien);color:var(--s-ink);font-weight:bold}
+main .tabs .s[aria-current]{outline:2px solid var(--s-obrys);outline-offset:var(--s-odstep)}
+.op{margin:0;padding:10px 5%;max-width:none;font:bold 20px/1.2 var(--av-font-ui);color:var(--av-ivory-fff);background:var(--av-ink)}.op.m{font-size:16px;font-weight:normal}
+[data-waski] h1{font-size:calc(1.3*8.6vw)} /* ALPINE_TITLE_MAX_SCALE = 1,3 */
+[data-waski] .tabs>div{grid-template-columns:repeat(6,minmax(0,1fr))}[data-waski] .tabs button{grid-column:span 2;font-size:.69rem}[data-waski] .tabs button:nth-child(n+4){grid-column:span 3}
+[data-waski] main :is(.primary,.secondary){padding-left:40px;padding-right:40px}[data-waski] :is(.start,.l) .i{left:8px}[data-waski] .start .i.a{left:auto;right:8px}
+</style>
+<body><main></main>
+<script>
+const q=new URLSearchParams(location.search),w=q.get('w')||'0',D='../../../../prototypes/e5-10/assets/',R=document.documentElement
+R.dataset.w=w
+if(q.get('skala')=='200'){R.style.fontSize='200%';R.dataset.waski=1}
+const ic=(n,f=D+'icons/day/',k='')=>`<img class="i ${k}" alt="" src="${f}${n}.png" srcset="${f}${n}.png 1x,${f}${n}@2x.png 2x,${f}${n}@3x.png 3x">`
+/* 2: gotowy jasny zestaw (night); 1 i 3: ten sam PNG w innym kolorze */
+const s=(n,k)=>w=='2'?ic(n,D+'icons/night/',k):w=='3'?ic(n+'-3e5425','../grafiki/',k):w=='1'&&n=='ui-play'?ic(n+'-445f26','../grafiki/',k):ic(n,undefined,k)
+const bar=on=>`<nav class="tabs" aria-label="Zakładki, wybrane: ${on}"><div>${[['Dzisiaj','nav-today'],['Odkrywaj','nav-map'],['Start','ui-play'],['Klub','nav-teams'],['Ty','nav-account']].map(([l,i])=>`<button class="${l=='Start'?'s':''}"${l==on?' aria-current="page"':''}>${l=='Start'?s(i):ic(i)}${l}</button>`).join('')}</div></nav>`
+const ekran=`<div class="pad"><img class="logo" alt="4VELO" src="${D}logo.png"><h1>Przygotowanie jazdy</h1><p class="lab">Rodzaj jazdy</p><div class="kinds" role="radiogroup" aria-label="Rodzaj jazdy"><button role="radio" aria-checked="true">Rower${ic('ui-check')}</button><button role="radio" aria-checked="false">Bieg</button><button role="radio" aria-checked="false">Nordic walking</button></div><p class="note">Pomiar GPS włączy się po starcie. Telefon zapyta o zgodę na lokalizację.</p><button class="primary start ${w=='0'?'':'z'}">${w=='0'?'':s('ui-play')}Rozpocznij zapis${s('ui-arrow-right','a')}</button><button class="secondary">Kreator GPS</button><button class="secondary l">${ic("ui-arrow-left")}Wróć do Dzisiaj</button></div>`
+const N=['Obecny złoty','Oliwkowy trójkąt','Ciemny oliwkowy przycisk','Jasny oliwkowy przycisk'][w]
+document.querySelector('main').innerHTML=q.get('e')=='belka'?bar('Dzisiaj'):q.get('obraz')?`<p class="op">${w} · ${N}</p>${ekran}${bar('Start')}<p class="op m">Belka, gdy jesteś na innym ekranie:</p>${bar('Dzisiaj')}`:ekran+bar('Start')
+</script>
