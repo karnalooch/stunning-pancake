@@ -43,7 +43,7 @@ T63 establishes the canonical derived ride route during durable finalization bef
 `GET /api/activities/sessions/{id}/gpx/` builds the file on request and stores nothing. Access is the same as for the activity detail.
 
 - While the ride's `gps_points` exist, every point has its recorded UTC time, so training services accept the file as a completed ride. After the 30-day purge the times are gone for good and are never made up: the endpoint then returns the bare `route_path`, or `410 point_times_gone` when the client asks for `?timed=1`.
-- A point gets in only if it is on the masked `route_path` **and** outside the owner's privacy zones of today. A hidden place, points missing from the sequence and a silence longer than 90 s start a new `trkseg`, so no line is drawn across them. A shorter pause cannot be told apart, because the phone's own mark of a break is not stored.
+- A point gets in only if it is on the masked `route_path` **and** outside the owner's privacy zones of today. A hidden place, points missing from the sequence and a silence longer than 90 s start a new `trkseg`, so no line is drawn across them. A point that masking added to bridge a gap is never exported with a time. The bare `route_path` is cut by the zones of today in the same way. A shorter pause cannot be told apart, because the phone's own mark of a break is not stored.
 - The file carries position and time only: no account, device, accuracy or elevation. Elevation is sent by the phone but not stored in `gps_points`.
 - Refusals with `?timed=1`: `404 no_route`, `409 ride_not_finished`, `410 point_times_gone`, `503 point_times_unavailable`.
 

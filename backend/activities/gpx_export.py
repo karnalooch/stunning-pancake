@@ -10,6 +10,7 @@ import xml.etree.ElementTree as ET
 from bisect import bisect_left
 from collections.abc import Iterable, Sequence
 from datetime import UTC, datetime
+from itertools import groupby
 from typing import NamedTuple
 from xml.dom import minidom
 
@@ -70,13 +71,20 @@ def linestring_to_gpx(
     track_name: str = "4VELO Activity",
     activity_type: str = "other",
     simulated: bool = False,
+    segments: Sequence[Sequence[tuple[float, float]]] | None = None,
 ) -> str:
-    """Build GPX 1.1 XML from a WGS84 LineString (x=lon, y=lat). The points have no time."""
+    """Build GPX 1.1 XML from a WGS84 LineString (x=lon, y=lat). The points have no time.
+
+    ``segments`` are the parts of the route to write instead of the whole of it.
+    """
     if route_path is None or route_path.num_coords < 2:
         raise ValueError("route_path must contain at least two coordinates")
 
     root = _build(
-        [[(lon, lat, None) for lon, lat, *_ in route_path.coords]],
+        [
+            [(lon, lat, None) for lon, lat, *_ in part]
+            for part in ([route_path.coords] if segments is None else segments)
+        ],
         track_name=track_name,
         activity_type=activity_type,
         created=timezone.now().strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -174,6 +182,17 @@ def load_timed_points(activity) -> list[TimedPoint]:
 
 def _place(lon: float, lat: float) -> tuple[float, float]:
     return round(lon, 7), round(lat, 7)
+
+
+def public_route(activity) -> list[list[tuple[float, float]]]:
+    """The stored route without what is private today, cut where something was hidden."""
+    from .services import PrivacyService
+
+    coords = [(coord[0], coord[1]) for coord in activity.route_path.coords]
+    visible = PrivacyService.visible_points(activity.user, coords)
+    parts = groupby(zip(coords, visible, strict=True), key=lambda pair: pair[1])
+    runs = [[coord for coord, _ in part] for shown, part in parts if shown]
+    return [run for run in runs if len(run) > 1]
 
 
 def timed_track(activity) -> list[list[TimedPoint]] | None:

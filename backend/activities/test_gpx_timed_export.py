@@ -20,6 +20,7 @@ from activities.gpx_export import (
     timed_segments_to_gpx,
 )
 from activities.models import Activity, PrivacyZone
+from activities.services import PrivacyService
 from activities.views import ActivityGpxExportView
 from users.models import Tenant
 
@@ -201,10 +202,22 @@ class GpxAnswersTest(_ExportCase):
         hidden = patch(
             "activities.services.PrivacyService.visible_points", return_value=[False] * 3
         )
-        with self.stored(ride(0, 2, 4)), hidden:
-            for query in ("?timed=1", ""):
+        # Also when the times are gone and only the stored route is left.
+        for rows, query in ((ride(0, 2, 4), "?timed=1"), (ride(0, 2, 4), ""), ([], "")):
+            with self.stored(rows), hidden:
                 response = self.get(activity, query)
-                self.assertEqual((response.status_code, response.data["code"]), (404, "no_route"))
+            self.assertEqual((response.status_code, response.data["code"]), (404, "no_route"))
+
+    def test_route_without_times_is_cut_by_the_zones_of_today_too(self):
+        activity = self.make([(21 + i / 1000, 52.0) for i in range(5)])
+        visible = patch(
+            "activities.services.PrivacyService.visible_points",
+            return_value=[True, True, False, True, True],
+        )
+        with self.stored([]), visible:
+            text = self.get(activity, "").content.decode()
+        self.assertEqual((text.count("<trkseg>"), text.count("<trkpt")), (2, 4))
+        self.assertNotIn('lon="21.002000"', text)
 
     def test_stored_points_cannot_be_read_now(self):
         activity = self.make(self.ROUTE)
@@ -256,19 +269,79 @@ class GpxFromStoredPointsTest(_ExportCase):
                     [p.time, activity.pk, (user or self.user).pk, p.lat, p.lon, p.seq],
                 )
 
-    def test_a_zone_added_after_the_ride_is_cut_out_and_splits_it(self):
-        rows = [
-            TimedPoint(i + 1, START + timedelta(seconds=2 * i), 21 + i / 100, 52.0)
-            for i in range(7)
-        ]
-        activity = self.make([(p.lon, p.lat) for p in rows])
-        self.store(activity, rows)
-        self.assertEqual(self.get(activity).content.count(b"<trkseg>"), 1)
+    # Point 3 lies off the line, so it is not the middle that masking puts in its place.
+    ROWS = [
+        TimedPoint(
+            i + 1,
+            START + timedelta(seconds=2 * i),
+            round(21 + i / 100, 2),
+            52.0005 if i == 3 else 52.0,
+        )
+        for i in range(7)
+    ]
+    # Zone in the middle, at the start and at the end: how the exported points are grouped.
+    ZONES = {
+        21.03: [[0, 1, 2], [4, 5, 6]],
+        21.0: [[1, 2, 3, 4, 5, 6]],
+        21.06: [[0, 1, 2, 3, 4, 5]],
+    }
 
-        PrivacyZone.objects.create(user=self.user, center=Point(21.03, 52.0, srid=4326), radius=300)
-        text = self.get(activity).content.decode()
-        self.assertEqual((text.count("<trkseg>"), text.count("<trkpt")), (2, 6))
-        self.assertNotIn('lon="21.030000"', text)
+    def zone(self, lon, radius=300):
+        return PrivacyZone.objects.create(
+            user=self.user, center=Point(lon, 52.0, srid=4326), radius=radius
+        )
+
+    def exported(self, activity, query="?timed=1"):
+        """Numbers of the exported points and their times, by segment."""
+        root = ET.fromstring(self.get(activity, query).content)
+        places, times = [], []
+        for segment in root.iterfind(".//g:trkseg", NS):
+            points = segment.findall("g:trkpt", NS)
+            places.append([round((float(p.get("lon")) - 21) * 100, 4) for p in points])
+            times.append([p.findtext("g:time", None, NS) for p in points])
+        return places, times
+
+    def recorded(self, places):
+        return [[f"2026-12-19T08:00:{2 * i:02}.000Z" for i in part] for part in places]
+
+    def test_a_zone_added_after_the_ride(self):
+        activity = self.make([(p.lon, p.lat) for p in self.ROWS])
+        self.store(activity, self.ROWS)
+        whole = [[0, 1, 2, 3, 4, 5, 6]]
+        self.assertEqual(self.exported(activity), (whole, self.recorded(whole)))
+        for lon, places in self.ZONES.items():
+            with self.subTest(zone=lon):
+                zone = self.zone(lon)
+                self.assertEqual(self.exported(activity), (places, self.recorded(places)))
+                zone.delete()
+
+    def test_a_zone_from_before_the_ride_also_when_it_is_deleted_later(self):
+        """The route was masked at its end; a point added to bridge the gap is not exported."""
+        for lon, places in self.ZONES.items():
+            with self.subTest(zone=lon):
+                zone = self.zone(lon)
+                path = LineString([(p.lon, p.lat) for p in self.ROWS], srid=4326)
+                activity = self.make(PrivacyService.mask_track(self.user, path).coords)
+                self.store(activity, self.ROWS)
+                self.assertEqual(self.exported(activity), (places, self.recorded(places)))
+                zone.delete()
+                self.assertEqual(self.exported(activity), (places, self.recorded(places)))
+
+    def test_route_without_times_gets_the_zones_of_today(self):
+        activity = self.make([(p.lon, p.lat) for p in self.ROWS])
+        for lon, places in self.ZONES.items():
+            with self.subTest(zone=lon):
+                zone = self.zone(lon)
+                self.assertEqual(self.exported(activity, "")[0], places)
+                zone.delete()
+
+    def test_whole_ride_in_a_zone(self):
+        activity = self.make([(p.lon, p.lat) for p in self.ROWS])
+        self.store(activity, self.ROWS)
+        self.zone(21.03, radius=20_000)
+        for query in ("?timed=1", ""):
+            response = self.get(activity, query)
+            self.assertEqual((response.status_code, response.data["code"]), (404, "no_route"))
 
     def test_only_points_of_the_owner_of_the_ride(self):
         rows = ride(0, 2, 4)

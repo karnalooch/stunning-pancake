@@ -445,7 +445,13 @@ class ActivityGpxExportView(ActivityDetailView):
     def get(self, request, *args, **kwargs):
         from django.http import HttpResponse
 
-        from .gpx_export import GPX_TYPES, linestring_to_gpx, timed_segments_to_gpx, timed_track
+        from .gpx_export import (
+            GPX_TYPES,
+            linestring_to_gpx,
+            public_route,
+            timed_segments_to_gpx,
+            timed_track,
+        )
 
         activity = self.get_object()
         timed_only = request.query_params.get("timed") == "1"
@@ -479,7 +485,10 @@ class ActivityGpxExportView(ActivityDetailView):
             return self._refused(
                 "point_times_gone", "Point times are no longer stored.", status.HTTP_410_GONE
             )
-        if segments == []:  # all of it is private today: the stored route must not stand in
+        route = public_route(activity) if segments is None else None
+        if (
+            segments == [] or route == []
+        ):  # all of it is private today: the stored route must not stand in
             return self._refused(
                 "no_route", "Activity has no exportable route.", status.HTTP_404_NOT_FOUND
             )
@@ -492,7 +501,10 @@ class ActivityGpxExportView(ActivityDetailView):
             )
         else:
             body = linestring_to_gpx(
-                activity.route_path, track_name=f"4VELO {day}", activity_type=gpx_type
+                activity.route_path,
+                track_name=f"4VELO {day}",
+                activity_type=gpx_type,
+                segments=route,
             )
 
         response = HttpResponse(body, content_type="application/gpx+xml")
