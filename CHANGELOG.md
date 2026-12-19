@@ -11,6 +11,7 @@
 - A phone storage failure during STOP no longer leaves the buttons blocked or says that an ended ride goes on; a recorded ride is sent without a restart. A failed pause or resume is said on the ride screen (#489).
 - After Android kills the app during a ride, recording goes on in the same ride and the screen opens instead of staying white. While standing, the speed drops to 0, and "GPS OK" is not shown when the phone moves but recording gets nothing (#493).
 - A part of the ride the phone did not record is shown apart, e.g. "about 0.7 km not recorded", in the summary, the history and the saved ride; it is no longer added to the distance. Standing still and a pause are not gaps. The gap mark sent with the points no longer stays on after the first gap (#497).
+- "Check GPS" also reads battery saving and the notification permission, opens the right settings or says where to look, and lists what the app cannot read. The start screen warns calmly when the phone may interrupt the recording. The notification during a ride is in the language of the app (#503).
 - "End" says from the start that it has to be held and shows the progress of the hold; at 200 % text the speed stays visible (#424).
 - Sending unsent rides says "uploaded" only when something waited and all of it arrived; otherwise it says that nothing waits, or that the data is safe on the phone. The message does not stay after sign-out; it appears right above the button, is scrolled into view and read aloud.
 - The GPS check says what really waits: nothing, how many points are on the phone, the end of a ride, or until when sending is paused.
@@ -18,6 +19,10 @@
 - Sharing a ride from the summary works again and its error does not move to Today; the ride history starts with the newest ride (#495).
 - Back of the phone leads from sign-in and registration to the welcome screen; nothing typed in one form is carried to the other. With the keyboard open the button that ends the form stays in view (#495).
 - Start: the logo has its right size and the buttons no longer touch. Arrows are centred, the status bar is readable, and "End" and "Resume" are not split at 200 % text (#495).
+- The buttons that lead to a ride (Start in the tab bar, "Start recording", "Start a ride") are light olive with a dark triangle and label (#424).
+- The ride time counts every second, evenly, also after a pause, a return from the background or a change of the phone clock (#499).
+- Only cycling for now: Start no longer asks for the kind of ride and every new ride is a bike ride. Earlier runs and walks stay in the history under their names (#498).
+- The voice no longer warns about unsent points during the usual sending at the end of a ride. It warns only when the button to send them is on the screen, and says that the data is safe (#501).
 - Discover, Club, You and the other parts without a new design show one "Coming later" screen; links to them have a way back to Today.
 
 ## v0.3.11-dev (2026-12-19) — Nowy wygląd wejścia (WEJSCIE-01, #470)

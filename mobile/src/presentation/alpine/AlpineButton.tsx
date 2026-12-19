@@ -19,15 +19,16 @@ import {
   ALPINE_NIGHT_RIDE,
   ALPINE_RADIUS,
 } from '../../theme/alpineIvory';
-import { ALPINE_BUTTON, ALPINE_NIGHT_ACTION_SHADOW, ALPINE_PAD, ALPINE_RIDE_ACTION_DAY } from '../../theme/alpineIvoryParts';
+import { ALPINE_BUTTON, ALPINE_NIGHT_ACTION_SHADOW, ALPINE_PAD, ALPINE_RIDE_ACTION_DAY, ALPINE_START } from '../../theme/alpineIvoryParts';
 import { getAlpineIcon, type AlpineIconName } from './icons';
 import { alpineColumnWidth, alpineGradient, alpineShadow } from './styleHelpers';
 
 /**
  * `primary` / `secondary`: buttons A and secondary (pill, 48 radius).
+ * `start`: leads to a ride (Today, Start); the only olive one.
  * `ride` / `rideEnd`: RIDE actions (compact radius 16); `rideEnd` is the stop action.
  */
-export type AlpineButtonTone = 'primary' | 'secondary' | 'ride' | 'rideEnd';
+export type AlpineButtonTone = 'primary' | 'secondary' | 'start' | 'ride' | 'rideEnd';
 
 export interface AlpineButtonProps
   extends Pick<
@@ -64,6 +65,11 @@ function toneStyle(tone: AlpineButtonTone, night: boolean): { box: ViewStyle; in
       return {
         ink: ALPINE_DAY.inkButton,
         box: { ...alpineGradient(day.btnSecondaryFace), ...alpineShadow(day.btnSecondaryShadow) },
+      };
+    case 'start':
+      return {
+        ink: ALPINE_START.ink,
+        box: { ...alpineGradient(ALPINE_START.face), ...alpineShadow(ALPINE_START.buttonShadow) },
       };
     case 'ride':
       return night
@@ -126,6 +132,7 @@ export const AlpineButton: React.FC<AlpineButtonProps> = ({
   const inert = disabled || busy;
   const arrowSide = arrow === undefined ? (isRide ? false : 'right') : arrow;
   const { box, ink } = toneStyle(tone, night);
+  const iconStyle = [styles.icon, tone === 'start' && (!inert || busy) ? { tintColor: ink } : null];
   const minHeight = isRide
     ? ALPINE_BUTTON.rideMinHeight
     : Math.max(ALPINE_BUTTON.minHeight, column * ALPINE_BUTTON.cqwMinHeight);
@@ -156,7 +163,7 @@ export const AlpineButton: React.FC<AlpineButtonProps> = ({
         inert && !busy ? styles.disabled : box,
         busy ? { opacity: ALPINE_BUSY_OPACITY } : null,
         leadingIcon ? styles.withLeading : null,
-        pressed && !inert ? { filter: [{ brightness: ALPINE_BUTTON.pressedBrightness }] } : null,
+        pressed && !inert ? { filter: [{ brightness: (tone === 'start' ? ALPINE_START : ALPINE_BUTTON).pressedBrightness }] } : null,
         style,
       ]}
     >
@@ -188,7 +195,7 @@ export const AlpineButton: React.FC<AlpineButtonProps> = ({
             accessible={false}
             importantForAccessibility="no"
             source={getAlpineIcon(night ? 'night' : 'day', leadingIcon)}
-            style={styles.icon}
+            style={iconStyle}
           />
         </View>
       ) : null}
@@ -199,7 +206,7 @@ export const AlpineButton: React.FC<AlpineButtonProps> = ({
             accessible={false}
             importantForAccessibility="no"
             source={getAlpineIcon(night ? 'night' : 'day', arrowSide === 'left' ? 'ui-arrow-left' : 'ui-arrow-right')}
-            style={styles.icon}
+            style={iconStyle}
           />
         </View>
       ) : null}

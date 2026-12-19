@@ -1,28 +1,75 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { AppState, Linking, StyleSheet } from 'react-native';
+import { AppState, Platform, StyleSheet, View } from 'react-native';
 import * as Location from 'expo-location';
 import { useI18n } from '../../i18n/useI18n';
 import { AlpineButton } from '../../presentation/alpine/AlpineButton';
 import { AlpineText } from '../../presentation/alpine/AlpineText';
-import { EdgeNotice, ErrorNotice, LoadingNotice, Row, Rows, SubScreen } from '../../presentation/alpine/AppParts';
+import { EdgeNotice, ErrorNotice, LoadingNotice, Row, Rows, SectionTitle, SubScreen } from '../../presentation/alpine/AppParts';
 import { EntryNotice } from '../../presentation/entry/parts';
 import type { RideEdgeMessage } from '../../services/apiRetry';
 import { getGpsSyncStatus, isRideTrackingActive, isTrackingRecoveryPending } from '../../services/GpsSyncManager';
+import {
+  checkBattery,
+  checkNotifications,
+  openAppSettings,
+  openNotificationSettings,
+} from '../../services/phoneRideChecks';
 
 async function readChecks() {
-  const [foreground, background, running] = await Promise.all([
+  const [foreground, background, running, battery, notifications] = await Promise.all([
     Location.getForegroundPermissionsAsync(),
     Location.getBackgroundPermissionsAsync(),
     Location.hasStartedLocationUpdatesAsync('BACKGROUND_LOCATION_TASK'),
+    checkBattery(),
+    checkNotifications(),
   ]);
   return {
     foreground: foreground.status === 'granted',
     background: background.status === 'granted',
     running,
+    battery,
+    notifications,
     riding: isRideTrackingActive(),
     sync: getGpsSyncStatus(),
     overdue: isTrackingRecoveryPending(),
   };
+}
+
+/** A setting that is not as a ride needs it, with the way to change it. */
+function Problem({
+  id,
+  title,
+  body,
+  where,
+  error = false,
+  open,
+}: {
+  id: string;
+  title: string;
+  body: string;
+  /** Where to look for it when the phone does not open its settings. */
+  where: string;
+  error?: boolean;
+  open: () => Promise<boolean>;
+}) {
+  const copy = useI18n().t.gpsAlpine;
+  const [cannotOpen, setCannotOpen] = useState(false);
+  return (
+    <EntryNotice error={error} testID={id} style={styles.notice}>
+      <AlpineText variant="label">{title}</AlpineText>
+      <AlpineText style={styles.noticeBody}>{body}</AlpineText>
+      {cannotOpen ? (
+        <AlpineText testID={`${id}-where`} style={styles.noticeBody}>{`${copy.cannotOpen} ${where}`}</AlpineText>
+      ) : null}
+      <AlpineButton
+        testID={`${id}-open`}
+        label={copy.openPhoneSettings}
+        tone="secondary"
+        arrow={false}
+        onPress={() => void open().then((opened) => setCannotOpen(!opened))}
+      />
+    </EntryNotice>
+  );
 }
 
 /** GPS and permissions: the checks of `GpsDiagnosticsScreen` in plain words. */
@@ -41,6 +88,7 @@ export function GpsAlpine({
 }) {
   const { t, locale } = useI18n();
   const copy = t.gpsAlpine;
+  const android = Platform.OS === 'android';
   const [checks, setChecks] = useState<Awaited<ReturnType<typeof readChecks>> | 'loading' | 'error'>('loading');
   const refresh = useCallback(() => readChecks().then(setChecks, () => setChecks('error')), []);
 
@@ -80,21 +128,48 @@ export function GpsAlpine({
       ) : (
         <>
           {checks.foreground && checks.background ? null : (
-            <EntryNotice error style={styles.notice}>
-              <AlpineText variant="label">{copy.permissionTitle}</AlpineText>
-              <AlpineText style={styles.noticeBody}>{copy.permissionBody}</AlpineText>
-              <AlpineButton
-                testID="gps-open-phone-settings"
-                label={copy.openPhoneSettings}
-                tone="secondary"
-                arrow={false}
-                onPress={() => void Linking.openSettings()}
-              />
-            </EntryNotice>
+            <Problem
+              id="gps-location"
+              error
+              title={copy.permissionTitle}
+              body={copy.permissionBody}
+              where={copy.whereLocation}
+              open={openAppSettings}
+            />
           )}
+          {checks.battery === 'bad' ? (
+            <Problem
+              id="gps-battery"
+              title={copy.batteryTitle}
+              body={copy.batteryBody}
+              where={copy.whereBattery}
+              open={openAppSettings}
+            />
+          ) : null}
+          {checks.notifications === 'bad' ? (
+            <Problem
+              id="gps-notifications"
+              title={copy.notificationsTitle}
+              body={copy.notificationsBody}
+              where={copy.whereNotifications}
+              open={openNotificationSettings}
+            />
+          ) : null}
           <Rows>
             <Row label={copy.foreground} value={checks.foreground ? copy.allowed : copy.notAllowed} />
             <Row label={copy.background} value={checks.background ? copy.allowed : copy.notAllowed} />
+            {android ? (
+              <Row
+                testID="gps-battery-row"
+                label={copy.battery}
+                value={{ ok: copy.batteryOk, bad: copy.batteryBad, unknown: copy.unknown }[checks.battery]}
+              />
+            ) : null}
+            <Row
+              testID="gps-notifications-row"
+              label={copy.notifications}
+              value={{ ok: copy.notificationsOk, bad: copy.notAllowed, unknown: copy.unknown }[checks.notifications]}
+            />
             <Row
               label={copy.recording}
               value={checks.running ? copy.working : checks.riding ? copy.notWorking : copy.noRide}
@@ -103,6 +178,14 @@ export function GpsAlpine({
           </Rows>
         </>
       )}
+      {android ? (
+        <View testID="gps-tips" style={styles.tips}>
+          <SectionTitle>{copy.tipsTitle}</SectionTitle>
+          <AlpineText>{copy.tipsNote}</AlpineText>
+          <AlpineText>{copy.tipAutostart}</AlpineText>
+          <AlpineText>{copy.tipLockScreen}</AlpineText>
+        </View>
+      ) : null}
       <Rows>
         <AlpineButton testID="gps-refresh" label={copy.refresh} arrow={false} onPress={() => void refresh()} />
       </Rows>
@@ -124,4 +207,5 @@ export function GpsAlpine({
 const styles = StyleSheet.create({
   notice: { marginBottom: 12 },
   noticeBody: { marginBottom: 9.6 },
+  tips: { gap: 8, marginBottom: 16 },
 });
