@@ -1,0 +1,235 @@
+/**
+ * Every way into the app's screens in the new look: the five tabs, the list in Settings
+ * and all public links. No old screen may appear and none may be a dead end.
+ */
+import React from 'react';
+import { Linking } from 'react-native';
+import TestRenderer, { act } from 'react-test-renderer';
+
+/** Each old screen is replaced by a marker, so showing one is visible at once. */
+function mockOld(name: string) {
+  const { View } = jest.requireActual('react-native');
+  return { [name]: () => <View testID={`old-look-${name}`} /> };
+}
+jest.mock('../../src/navigation/ProductTabBar', () => mockOld('ProductTabBar'));
+jest.mock('../../src/screens/RideDashboardScreen', () => mockOld('RideDashboardScreen'));
+jest.mock('../../src/screens/StartRideScreen', () => mockOld('StartRideScreen'));
+jest.mock('../../src/screens/CityHubScreen', () => mockOld('CityHubScreen'));
+jest.mock('../../src/screens/AthleteProfileScreen', () => mockOld('AthleteProfileScreen'));
+jest.mock('../../src/screens/TrainingLogScreen', () => mockOld('TrainingLogScreen'));
+jest.mock('../../src/screens/SettingsScreen', () => mockOld('SettingsScreen'));
+jest.mock('../../src/screens/GpsDiagnosticsScreen', () => mockOld('GpsDiagnosticsScreen'));
+jest.mock('../../src/screens/ClubsDirectoryScreen', () => mockOld('ClubsDirectoryScreen'));
+jest.mock('../../src/screens/SegmentsScreen', () => mockOld('SegmentsScreen'));
+jest.mock('../../src/screens/ExploreMapScreen', () => mockOld('ExploreMapScreen'));
+jest.mock('../../src/screens/ActivityDetailScreen', () => mockOld('ActivityDetailScreen'));
+jest.mock('../../src/screens/PerformanceTrendsScreen', () => mockOld('PerformanceTrendsScreen'));
+jest.mock('../../src/screens/GlobalLeaderboardScreen', () => mockOld('GlobalLeaderboardScreen'));
+jest.mock('../../src/screens/MarketplaceScreen', () => mockOld('MarketplaceScreen'));
+jest.mock('../../src/components/navigation/StackScreenHeader', () => mockOld('StackScreenHeader'));
+// The ride screen and the summary belong to another change.
+jest.mock('../../src/screens/ActiveRideHUDScreen', () => {
+  const { View } = jest.requireActual('react-native');
+  return { ActiveRideHUDScreen: () => <View testID="active-ride-screen" /> };
+});
+jest.mock('../../src/screens/RideSummaryScreen', () => ({ RideSummaryScreen: () => null }));
+jest.mock('../../src/screens/VisionGalleryScreen', () => ({ VisionGalleryScreen: () => null }));
+jest.mock('../../src/components/ui/EdgeStateBanner', () => ({ EdgeStateBanner: () => null }));
+
+jest.mock('react-native-safe-area-context', () =>
+  jest.requireActual('react-native-safe-area-context/jest/mock').default,
+);
+jest.mock('react-native-view-shot', () => ({ captureRef: async () => '' }));
+jest.mock('../../src/theme/useAlpineFonts', () => ({ useAlpineFonts: () => undefined }));
+jest.mock('../../src/components/DevEnvironmentBanner', () => ({ DevEnvironmentBanner: () => null }));
+jest.mock('../../src/components/RideMapView', () => ({ RideMapView: () => null }));
+jest.mock('../../src/hooks/useMotionPolicy', () => ({ useMotionPolicy: () => ({ allowSpriteAnim: false }) }));
+jest.mock('../../src/hooks/usePlatformNotices', () => ({
+  usePlatformNotices: () => ({ notice: null, dismiss: () => undefined }),
+}));
+const mockRide = {
+  id: 7, type: 'BIKE', distance: 12400, duration: 2730, start_time: '2026-07-01T08:00:00Z', is_verified: true,
+};
+jest.mock('../../src/hooks/useRiderStats', () => {
+  const refresh = async () => undefined;
+  return {
+    useRiderStats: () => ({
+      items: [mockRide], latest: mockRide, loading: false, offline: false, error: false, refresh,
+    }),
+  };
+});
+jest.mock('../../src/services/api', () => ({
+  ActivityService: { getDetail: async () => ({ ...mockRide, route_coords: [] }), getHistory: async () => [mockRide] },
+}));
+jest.mock('../../src/services/OfflineCacheService', () => ({ OfflineCacheService: { getHistory: () => null } }));
+jest.mock('../../src/services/SoundService', () => ({ SoundService: { play: async () => undefined } }));
+jest.mock('../../src/services/HapticService', () => ({ HapticService: { trigger: () => undefined } }));
+jest.mock('../../src/services/GpsSyncManager', () => ({
+  getGpsSyncStatus: () => ({ pendingPoints: 3, ingestPaused: false, pauseUntil: 0 }),
+  isRideTrackingActive: () => false,
+}));
+jest.mock('expo-location', () => ({
+  getForegroundPermissionsAsync: async () => ({ status: 'granted' }),
+  getBackgroundPermissionsAsync: async () => ({ status: 'denied' }),
+  hasStartedLocationUpdatesAsync: async () => false,
+}));
+
+import { NavigationShell } from '../../src/bootstrap/NavigationShell';
+import { ROUTE_PATHS } from '../../src/navigation/routeContract';
+import { usePresentation } from '../../src/presentation/usePresentation';
+
+type Props = React.ComponentProps<typeof NavigationShell>;
+
+let tree: TestRenderer.ReactTestRenderer;
+const settle = () =>
+  act(async () => {
+    for (let i = 0; i < 20; i += 1) await new Promise((r) => setImmediate(r));
+  });
+
+async function open(url: string | null, overrides: Partial<Props> = {}) {
+  jest.spyOn(Linking, 'getInitialURL').mockResolvedValue(url);
+  const props = {
+    user: { id: 1, username: 'rider', tenant_id: null },
+    openOnRide: false,
+    isRecording: false,
+    ridePaused: false,
+    liveSpeed: 5,
+    liveDistanceKm: 1.25,
+    liveElevationGainM: 0,
+    liveElapsedS: 0,
+    liveCoord: null,
+    gpsRecoveryVisible: false,
+    gpsRecoveryBusy: false,
+    rideFinishState: null,
+    startRideError: null,
+    rideEdgeMessage: null,
+    onLogout: jest.fn(),
+    onGpsRecoveryPress: jest.fn(),
+    clearStartRideError: jest.fn(),
+    clearRideEdgeMessage: jest.fn(),
+    setRideEdgeMessage: jest.fn(),
+    setRideFinishState: jest.fn(),
+    onPauseRide: jest.fn(),
+    onResumeRide: jest.fn(),
+    onStartRide: jest.fn(async () => true),
+    onStopRide: jest.fn(),
+    ...overrides,
+  } as Props;
+  await act(async () => {
+    tree = TestRenderer.create(<NavigationShell {...props} />);
+  });
+  await settle();
+  return props;
+}
+
+const has = (testID: string) => tree.root.findAllByProps({ testID }).length > 0;
+/** The control in front: earlier screens stay mounted underneath. */
+const last = (match: (props: Record<string, unknown>) => boolean) => {
+  const found = tree.root.findAll((n) => typeof n.props.onPress === 'function' && match(n.props));
+  if (!found.length) throw new Error('not on the screen');
+  return found[found.length - 1]!;
+};
+async function press(match: string | ((props: Record<string, unknown>) => boolean)) {
+  const target = last(typeof match === 'string' ? (p) => p.testID === match : match);
+  await act(async () => void target.props.onPress());
+  await settle();
+}
+const pressBack = () => press((p) => p.accessibilityLabel === 'Wróć');
+const oldLook = () => [
+  ...new Set(
+    tree.root
+      .findAll((n) => typeof n.props.testID === 'string' && n.props.testID.startsWith('old-look-'))
+      .map((n) => n.props.testID as string),
+  ),
+];
+
+afterEach(() => {
+  act(() => tree.unmount());
+  usePresentation.setState({ presentation: 'alpine' });
+});
+
+test('Today and all five tabs', async () => {
+  await open(null);
+  expect(has('today-screen')).toBe(true);
+  for (const tab of ['discover', 'club', 'you']) {
+    await press(`tab-${tab}`);
+    expect(last((p) => p.testID === `tab-${tab}`).props.accessibilityState).toEqual({ selected: true });
+    expect(has('in-preparation')).toBe(true);
+  }
+  await press('tab-start-ride');
+  expect(has('start-ride-screen')).toBe(true);
+  await press('tab-today');
+  expect(oldLook()).toEqual([]);
+});
+
+test('everything needed for rides is in Settings, one tap from Today', async () => {
+  const props = await open(null);
+  await press('home-settings');
+  expect(has('settings-screen')).toBe(true);
+
+  await press('settings-history');
+  await press('training-activity-7');
+  expect(has('activity-detail-distance')).toBe(true);
+  await pressBack();
+  await pressBack();
+
+  await press('settings-gps');
+  expect(has('gps-open-phone-settings')).toBe(true);
+  await press('gps-send-unsent');
+  expect(props.onGpsRecoveryPress).toHaveBeenCalledTimes(1);
+  await pressBack();
+
+  await press('settings-send-unsent');
+  expect(props.onGpsRecoveryPress).toHaveBeenCalledTimes(2);
+  await press('profile-logout-button');
+  expect(props.onLogout).toHaveBeenCalledTimes(1);
+  expect(oldLook()).toEqual([]);
+});
+
+test('a screen in preparation leads to Settings', async () => {
+  await open(null);
+  await press('tab-you');
+  await press('in-preparation-settings');
+  expect(has('settings-screen')).toBe(true);
+});
+
+const STACK_LINKS = [
+  'settings', 'trainingLog', 'gpsDiagnostics', 'clubs', 'segments', 'exploreMap',
+  'marketplace', 'activityDetail', 'performanceTrends', 'globalLeaderboard',
+] as const;
+const TAB_LINKS = ['today', 'discover', 'startRide', 'club', 'you'] as const;
+
+test.each(STACK_LINKS)('link %s: new look and a way back to Today', async (route) => {
+  await open(`fourvelo://${ROUTE_PATHS[route].replace(':activityId', '7')}`);
+  expect(has('today-screen')).toBe(false); // the link did open its own screen
+  expect(oldLook()).toEqual([]);
+  await pressBack();
+  expect(has('today-screen')).toBe(true);
+  expect(oldLook()).toEqual([]);
+});
+
+test.each(TAB_LINKS)('link %s opens its tab in the new look', async (route) => {
+  await open(`fourvelo://${ROUTE_PATHS[route]}`);
+  const tab = { today: 'today', discover: 'discover', startRide: 'start-ride', club: 'club', you: 'you' }[route];
+  expect(last((p) => p.testID === `tab-${tab}`).props.accessibilityState).toEqual({ selected: true });
+  expect(oldLook()).toEqual([]);
+});
+
+test('no public link is left out of this test', () => {
+  const covered: string[] = [...STACK_LINKS, ...TAB_LINKS];
+  // Ride screen: another change. Vision Gallery: not in production builds.
+  expect(Object.keys(ROUTE_PATHS).filter((r) => !covered.includes(r))).toEqual(['tracking', 'visionGallery']);
+});
+
+test('a ride in progress: Today leads back to it', async () => {
+  await open(null, { isRecording: true });
+  expect(has('home-open-start-ride')).toBe(false);
+  await press('home-go-to-ride');
+  expect(has('active-ride-screen')).toBe(true);
+});
+
+test('the old look, with the build flag only, keeps its own screens', async () => {
+  usePresentation.setState({ presentation: 'legacy' });
+  await open(null);
+  expect(oldLook()).toEqual(expect.arrayContaining(['old-look-RideDashboardScreen', 'old-look-ProductTabBar']));
+});

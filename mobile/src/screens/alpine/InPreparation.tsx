@@ -6,7 +6,7 @@ import { AlpineScreen } from '../../presentation/alpine/AlpineScreen';
 import { AlpineText } from '../../presentation/alpine/AlpineText';
 import { EntryBackRow, EntryLogo } from '../../presentation/entry/parts';
 import { ALPINE_DAY } from '../../theme/alpineIvory';
-import { ALPINE_ENTRY } from '../../theme/alpineIvoryParts';
+import { ALPINE_ENTRY, ALPINE_TITLE_MAX_SCALE } from '../../theme/alpineIvoryParts';
 
 /**
  * The one screen for every part of the app that has no ALPINE IVORY design yet.
@@ -36,7 +36,9 @@ export function InPreparation({
       <AlpineText variant="label" color={ALPINE_DAY.label} style={styles.name}>
         {name}
       </AlpineText>
-      <AlpineText variant="title">{t.appAlpine.preparationTitle}</AlpineText>
+      <AlpineText variant="title" maxFontSizeMultiplier={ALPINE_TITLE_MAX_SCALE}>
+        {t.appAlpine.preparationTitle}
+      </AlpineText>
       <AlpineText style={styles.body}>{t.appAlpine.preparationBody}</AlpineText>
       <AlpineButton
         label={t.settings.title}

@@ -93,6 +93,12 @@ export const ALPINE_ENTRY = {
   },
 } as const;
 
+/**
+ * One-word screen titles (36 px at 360 dp) grow up to this factor, so that a long word is
+ * not split; they stay larger than the body text at 200 %.
+ */
+export const ALPINE_TITLE_MAX_SCALE = 1.3;
+
 /** Today (#479), from e5-10 `r1-f/today.css`. */
 export const ALPINE_TODAY = {
   heroHeight: 238,

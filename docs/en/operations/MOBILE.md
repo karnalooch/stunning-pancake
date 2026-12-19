@@ -101,6 +101,7 @@ Before any runtime acceptance or Maestro session, run the strict preflight again
 | `EXPO_PUBLIC_API_URL` | Django REST API (prod/staging) |
 | `EXPO_PUBLIC_TELEMETRY_URL` | FastAPI telemetry (Railway default) |
 | `EXPO_PUBLIC_SOCIAL_LOGIN` | `true` shows Google and Facebook on the sign-in and registration screens. Off by default (unset or any other value). Read at build time, so a change needs a new build. Turn it on only when the server has `GOOGLE_CLIENT_ID` and `FACEBOOK_APP_ID`; without them its login address answers HTTP 501. |
+| `EXPO_PUBLIC_OLD_LOOK` | `true` brings the old look of the app back. Off by default (unset or any other value): the app always has the new look, also when the old one was stored on the phone earlier. Read at build time. The variable goes away together with the old screens after the first good ride in the new look. |
 
 Remote profiles read these from their selected EAS Environment (`development` / `preview` / `production`); local development may use a gitignored `.env`. `pilot-local` is the only profile that intentionally pins localhost endpoints in `eas.json`. **Do not** document production URL values in tables — use variable names only.
 

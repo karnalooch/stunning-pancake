@@ -124,7 +124,7 @@ export function TodayAlpine(props: TodayAlpineProps) {
             </View>
           )}
           <View style={[styles.heroText, side]}>
-            <AlpineText variant="title" style={narrow ? null : styles.heroTitle}>
+            <AlpineText variant="title" style={narrow ? null : { maxWidth: column * 0.44 }}>
               {copy.todayTitle}
             </AlpineText>
             <View style={styles.rule} />
@@ -135,7 +135,12 @@ export function TodayAlpine(props: TodayAlpineProps) {
 
       <View style={side}>
         {props.isRecording ? (
-          <AlpineButton label={t.startAlpine.goToRide} onPress={props.onGoToRide} testID="home-go-to-ride" />
+          <AlpineButton
+            label={t.startAlpine.goToRide}
+            arrow={narrow ? false : undefined}
+            onPress={props.onGoToRide}
+            testID="home-go-to-ride"
+          />
         ) : (
           <AlpineButton
             label={copy.startRide}
@@ -249,7 +254,6 @@ const styles = StyleSheet.create({
   heroImage: { width: '100%', height: '100%' },
   heroFade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 24 },
   heroText: { paddingVertical: 20 },
-  heroTitle: { maxWidth: 252 },
   heroBody: { marginTop: 13.6 },
   heroBodyWidth: { maxWidth: 160 },
   rule: {

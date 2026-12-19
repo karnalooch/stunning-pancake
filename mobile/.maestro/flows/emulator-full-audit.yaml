@@ -3,7 +3,7 @@ appId: com.sport.athlete
 # Critical Ride flow is mandatory; secondary gallery screens below may remain optional.
 - launchApp
 - extendedWaitUntil:
-    visible: ".*(START JAZDY|START RIDE).*"
+    visible: ".*(START JAZDY|START RIDE|Rozpocznij jazdę|Start a ride).*"
     timeout: 60000
 - takeScreenshot: 01_ride_dashboard
 
@@ -49,7 +49,7 @@ appId: com.sport.athlete
 - tapOn:
     text: ".*(POWRÓT|BACK TO HUB).*"
 - extendedWaitUntil:
-    visible: ".*(START JAZDY|START RIDE|KREATOR GPS).*"
+    visible: ".*(START JAZDY|START RIDE|Rozpocznij jazdę|Start a ride).*"
     timeout: 15000
 
 - tapOn:
@@ -67,120 +67,43 @@ appId: com.sport.athlete
 - tapOn:
     id: "tab-club"
 - extendedWaitUntil:
-    visible: ".*(RYWALIZACJA|Ranking|Wojny|Kluby).*"
+    visible: ".*(W przygotowaniu|Coming later).*"
     timeout: 15000
-- takeScreenshot: 05_compete_hub
-- scroll
-- takeScreenshot: 06_compete_scrolled
-- tapOn:
-    text: "Kluby"
-    optional: true
-- extendedWaitUntil:
-    visible: ".*(Kluby|drużyn).*"
-    timeout: 10000
-    optional: true
-- takeScreenshot: 07_clubs
-- pressKey: back
-
-- tapOn:
-    id: "tab-club"
-- scroll
-- tapOn:
-    text: "Segmenty"
-    optional: true
-- extendedWaitUntil:
-    visible: ".*(Segmenty|KOM).*"
-    timeout: 10000
-    optional: true
-- takeScreenshot: 08_segments
-- pressKey: back
+- takeScreenshot: 05_club
 
 - tapOn:
     id: "tab-discover"
 - extendedWaitUntil:
-    visible: ".*(ODKRYWAJ|Mapa|Marketplace).*"
+    visible: ".*(W przygotowaniu|Coming later).*"
     timeout: 15000
-- takeScreenshot: 09_explore_hub
-- tapOn:
-    text: "Mapa"
-    optional: true
-- extendedWaitUntil:
-    visible: ".*(Mapa|POI|Punkty).*"
-    timeout: 15000
-    optional: true
-- takeScreenshot: 10_explore_map
-- pressKey: back
-
-- tapOn:
-    id: "tab-discover"
-- tapOn:
-    text: "Marketplace"
-    optional: true
-- extendedWaitUntil:
-    visible: ".*(Marketplace|Oferty).*"
-    timeout: 15000
-    optional: true
-- takeScreenshot: 11_marketplace
-- pressKey: back
+- takeScreenshot: 06_discover
 
 - tapOn:
     id: "tab-you"
 - extendedWaitUntil:
-    visible: ".*(PROFIL|WOJOWNIK|Dystans).*"
+    visible: ".*(W przygotowaniu|Coming later).*"
     timeout: 15000
-- takeScreenshot: 12_profile
-- scroll
-- takeScreenshot: 13_profile_scrolled
-- tapOn:
-    text: "TRENDY"
-    optional: true
-- extendedWaitUntil:
-    visible: ".*(Trendy|Wydolno).*"
-    timeout: 10000
-    optional: true
-- takeScreenshot: 14_trends
-- pressKey: back
+- takeScreenshot: 07_you
 
+# What a rider needs besides riding: one list, opened from Today.
 - tapOn:
-    id: "tab-you"
-- scroll
+    id: "tab-today"
 - tapOn:
-    text: "RANKING"
-    optional: true
+    id: "home-settings"
 - extendedWaitUntil:
-    visible: ".*(Ranking|global).*"
+    visible: ".*(Historia jazd|Ride history).*"
     timeout: 10000
-    optional: true
-- takeScreenshot: 15_leaderboard
+- takeScreenshot: 08_settings
+- tapOn:
+    id: "settings-history"
+- extendedWaitUntil:
+    visible:
+      id: "history-screen"
+    timeout: 10000
+- takeScreenshot: 09_history
 - pressKey: back
-
-- tapOn:
-    id: "tab-you"
-- scroll
-- tapOn:
-    text: "DZIENNIK"
-    optional: true
-- extendedWaitUntil:
-    visible: ".*(Dziennik|trening).*"
-    timeout: 10000
-    optional: true
-- takeScreenshot: 16_training_log
-- pressKey: back
-
-- tapOn:
-    id: "tab-you"
-- tapOn:
-    point: "92%,8%"
-    optional: true
-- extendedWaitUntil:
-    visible: ".*(Ustawienia|Ogólne|Sensory).*"
-    timeout: 10000
-    optional: true
-- takeScreenshot: 17_settings
-- scroll
-- takeScreenshot: 18_settings_scrolled
 - pressKey: back
 
 - tapOn:
     id: "tab-today"
-- takeScreenshot: 19_final_today
+- takeScreenshot: 10_final_today

@@ -1,10 +1,10 @@
-/** Pieces shared by the ALPINE IVORY screens behind the sign-in (#479). */
+/** Pieces shared by the ALPINE IVORY screens behind the sign-in. */
 import React from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import { useI18n } from '../../i18n/useI18n';
 import type { RideEdgeMessage } from '../../services/apiRetry';
 import { ALPINE_DAY } from '../../theme/alpineIvory';
-import { ALPINE_TODAY } from '../../theme/alpineIvoryParts';
+import { ALPINE_TITLE_MAX_SCALE, ALPINE_TODAY } from '../../theme/alpineIvoryParts';
 import { EntryBackRow, EntryLink, EntryNotice, EntryProgress } from '../entry/parts';
 import { AlpineButton } from './AlpineButton';
 import { AlpineScreen } from './AlpineScreen';
@@ -36,7 +36,7 @@ export function SubScreen({
   return (
     <AlpineScreen testID={testID} contentStyle={styles.sub}>
       <EntryBackRow label={t.auth.backToWelcome} onPress={onBack} />
-      <AlpineText variant="title" style={styles.title}>
+      <AlpineText variant="title" maxFontSizeMultiplier={ALPINE_TITLE_MAX_SCALE} style={styles.title}>
         {title}
       </AlpineText>
       {children}
@@ -162,7 +162,7 @@ export function Row({
       accessibilityRole={isSwitch ? 'switch' : undefined}
       accessibilityState={isSwitch ? { checked } : undefined}
       accessibilityLabel={isSwitch ? label : spoken}
-      style={styles.row}
+      style={[styles.row, value ? styles.rowWrap : null]}
     >
       <View style={styles.rowText}>
         <AlpineText variant="label" color={ALPINE_DAY.inkButton}>
@@ -200,12 +200,12 @@ const styles = StyleSheet.create({
   row: {
     minHeight: 56,
     flexDirection: 'row',
-    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     columnGap: 12,
     paddingHorizontal: 13.6,
   },
+  rowWrap: { flexWrap: 'wrap', alignContent: 'center' },
   rowText: { flexShrink: 1, flexGrow: 1, minWidth: '50%' },
   icon: { width: 24, height: 24 },
 });
