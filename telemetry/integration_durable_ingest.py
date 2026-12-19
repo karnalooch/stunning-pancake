@@ -22,7 +22,7 @@ from schema import assert_schema_ready, bootstrap_schema
 
 JWT_SECRET = os.environ.get("TELEMETRY_INGEST_JWT_SECRET") or os.environ["SECRET_KEY"]
 USER_ID = 930_001
-ACTIVITY_IDS = (920_001, 920_002, 920_003, 920_004)
+ACTIVITY_IDS = (920_001, 920_002, 920_003, 920_004, 920_005, 920_006)
 _CREATED_BATCH_IDS: set[str] = set()
 
 app = FastAPI()
@@ -55,6 +55,7 @@ def _payload(
     batch_id: str,
     coordinates: list[tuple[float, float]],
     user_id: int = USER_ID,
+    altitudes: list[float | None] | None = None,
 ) -> dict:
     packets = []
     for seq, (lat, lon) in enumerate(coordinates, start=1):
@@ -71,6 +72,8 @@ def _payload(
                 "seq": seq,
             }
         )
+        if altitudes is not None:
+            packets[-1]["altitude_m"] = altitudes[seq - 1]
     return {
         "client_batch_id": batch_id,
         "point_count": len(packets),
@@ -338,3 +341,81 @@ async def test_missing_receipt_storage_fails_closed_without_false_ack():
         async with pool.acquire() as conn:
             await bootstrap_schema(conn)
             await assert_schema_ready(conn)
+
+
+async def _altitudes(conn, activity_id: int) -> list[float | None]:
+    rows = await conn.fetch(
+        "SELECT altitude_m FROM gps_points WHERE activity_id = $1 ORDER BY seq", activity_id
+    )
+    return [row["altitude_m"] for row in rows]
+
+
+@pytest.mark.asyncio
+async def test_altitude_is_stored_and_zero_of_older_phones_means_not_known():
+    activity_id = ACTIVITY_IDS[4]
+    batch_id = _batch_id("altitude")
+    zones[USER_ID] = [{"lat": 52.1800, "lon": 22.3100, "radius": 50.0, "id": "t523-zone"}]
+    payload = _payload(
+        activity_id=activity_id,
+        batch_id=batch_id,
+        coordinates=[
+            (52.1670, 22.2900),
+            (52.1672, 22.2902),
+            (52.1800, 22.3100),
+            (52.1674, 22.2904),
+        ],
+        altitudes=[153.2, 0, 999.0, None],
+    )
+
+    first = await _post(payload, token_activity_id=activity_id)
+    assert first.status_code == 202, first.text
+    assert first.json()["dropped_privacy"] == 1
+
+    # The same batch again: no new points. The same id with another altitude: refused,
+    # also 0 replaced by null, which are the same only in the table.
+    retry = await _post(payload, token_activity_id=activity_id)
+    assert retry.status_code == 202, retry.text
+    assert retry.json()["deduped"] is True
+    payload["packets"][1]["altitude_m"] = None
+    changed = await _post(payload, token_activity_id=activity_id)
+    assert changed.status_code == 409
+
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        # The altitude of the point in the privacy zone is nowhere.
+        assert await _altitudes(conn, activity_id) == [153.2, None, None]
+
+
+@pytest.mark.asyncio
+async def test_table_with_points_is_upgraded_and_the_previous_server_still_works():
+    activity_id = ACTIVITY_IDS[5]
+    # The statement of the server before the altitude, also used after a rollback.
+    previous_insert = (
+        "INSERT INTO gps_points "
+        "(time, device_id, user_id, lat, lon, speed_ms, accuracy_m, activity_id, seq) "
+        "VALUES (to_timestamp($1), 'old', $2, 52.1, 22.2, 7.5, 3.0, $3, $4) "
+        "ON CONFLICT (activity_id, time, seq) WHERE activity_id IS NOT NULL AND seq IS NOT NULL "
+        "DO NOTHING"
+    )
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        await conn.execute("ALTER TABLE gps_points DROP COLUMN altitude_m")
+        try:
+            await conn.execute(previous_insert, 1_800_000_000.0, USER_ID, activity_id, 1)
+            before = await conn.fetch(
+                "SELECT * FROM gps_points WHERE activity_id = $1", activity_id
+            )
+            # Without the migration the new server does not start.
+            with pytest.raises(RuntimeError, match="schema_bootstrap.py"):
+                await assert_schema_ready(conn)
+        finally:
+            await bootstrap_schema(conn)
+        await bootstrap_schema(conn)
+        await assert_schema_ready(conn)
+
+        after = await conn.fetch("SELECT * FROM gps_points WHERE activity_id = $1", activity_id)
+        assert [dict(row) for row in after] == [{**dict(row), "altitude_m": None} for row in before]
+
+        # Rollback: the previous server writes to the new table; the column may stay.
+        await conn.execute(previous_insert, 1_800_000_001.0, USER_ID, activity_id, 2)
+        assert await _altitudes(conn, activity_id) == [None, None]

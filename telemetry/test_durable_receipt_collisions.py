@@ -353,3 +353,23 @@ async def test_db_conflict_race_fingerprintless_receipt_fails_closed(monkeypatch
         )
 
     conn.executemany.assert_not_awaited()
+
+
+@pytest.mark.parametrize(
+    ("altitude_m", "fingerprint"),
+    [
+        (123.4, "c4c17f32622532aeb68be92e03322781e190d50326d67ea6a2a569a1985bed3c"),
+        (0, "6ebe0c97012660a44cae8b56f6a316cd7c824c63c74874a37c5bb3e5ea1be6cb"),
+        (None, "a5ecfd3110d785d8706a1c5099a0051fdb90cc85f2219dab9dcbd06273dcb426"),
+    ],
+)
+def test_fingerprint_of_a_batch_is_the_same_as_before_the_altitude_was_stored(
+    altitude_m, fingerprint
+):
+    """A batch accepted by the previous server and sent again must still be recognised."""
+    value = batch("frozen", [GpsPacket(**{**packet(1).model_dump(), "altitude_m": altitude_m})])
+
+    identity = durable_routes._activity_batch_identity(value, 42)
+
+    assert identity is not None
+    assert identity["payload_fingerprint"] == fingerprint

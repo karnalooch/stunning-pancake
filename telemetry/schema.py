@@ -18,10 +18,13 @@ SCHEMA_DDL = (
         speed_ms    DOUBLE PRECISION DEFAULT 0,
         accuracy_m  DOUBLE PRECISION DEFAULT 5,
         activity_id INTEGER,
-        seq         BIGINT
+        seq         BIGINT,
+        altitude_m  DOUBLE PRECISION
     );
     """,
     "ALTER TABLE gps_points ADD COLUMN IF NOT EXISTS seq BIGINT;",
+    # Nullable and without a default, so existing rows are not rewritten. NULL: not known.
+    "ALTER TABLE gps_points ADD COLUMN IF NOT EXISTS altitude_m DOUBLE PRECISION;",
     """
     CREATE UNIQUE INDEX IF NOT EXISTS gps_points_activity_time_seq_uidx
     ON gps_points (activity_id, time, seq)
@@ -60,7 +63,8 @@ REQUIRED_INDEXES = frozenset(
 
 _READINESS_QUERIES = (
     """
-    SELECT time, device_id, user_id, lat, lon, speed_ms, accuracy_m, activity_id, seq
+    SELECT time, device_id, user_id, lat, lon, speed_ms, accuracy_m, activity_id, seq,
+           altitude_m
     FROM gps_points
     LIMIT 0;
     """,
