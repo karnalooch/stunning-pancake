@@ -57,6 +57,15 @@ export function checkPreciseLocation(): Promise<PhoneCheck> {
     .then(precisionOf, () => 'unknown');
 }
 
+/** Brands whose own settings can stop a recording and for which we know the steps. */
+export function phoneBrand(): 'xiaomi' | 'samsung' | null {
+  if (Platform.OS !== 'android') return null;
+  const { Manufacturer, Brand } = Platform.constants;
+  const name = `${Manufacturer} ${Brand}`.toLowerCase();
+  if (/xiaomi|redmi|poco/.test(name)) return 'xiaomi';
+  return name.includes('samsung') ? 'samsung' : null;
+}
+
 /** The page of 4VELO in the phone settings: location and battery are there. */
 export async function openAppSettings(): Promise<boolean> {
   try {

@@ -313,6 +313,14 @@ jobs:
           sha256sum "$DEBUG_APK"
           ls -lh "$DEBUG_APK"
 
+      - name: Built APK needs at least Android 10
+        run: |
+          set -euo pipefail
+          BT="$(python scripts/driving_apk_verify.py build-tools | head -n 1)"
+          "$BT/aapt2" dump xmltree --file AndroidManifest.xml \
+            mobile/android/app/build/outputs/apk/debug/app-debug.apk > "$RUNNER_TEMP/apk-manifest.txt"
+          python scripts/driving_apk_verify.py apk-min-sdk "$RUNNER_TEMP/apk-manifest.txt"
+
       # Gumball-dispatched/manual/nightly/tag proof can build release packaging.
       # Pull requests never reach this heavyweight job automatically.
       - name: Harden Gradle release memory

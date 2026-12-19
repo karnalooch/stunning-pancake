@@ -220,3 +220,20 @@ def test_installed_logging_factory_scrubs_rendered_message_and_extras():
     ):
         assert canary not in output
     assert REDACTED in output
+
+
+def test_redact_text_removes_altitude():
+    redacted = redact_text("altitude_m=153.27 altitude: -3.51 {'altitude_m': 88.42} speed_ms=7.5")
+
+    for canary in ("153.27", "3.51", "88.42"):
+        assert canary not in redacted
+    assert redacted.count(REDACTED) == 3
+    assert "speed_ms=7.5" in redacted
+
+
+def test_redact_value_scrubs_altitude_keys():
+    point = {"altitude_m": 153.27, "altitude": 88.42, "speed_ms": 7.5}
+
+    assert redact_value({"points": [point]}) == {
+        "points": [{"altitude_m": REDACTED, "altitude": REDACTED, "speed_ms": 7.5}]
+    }

@@ -217,7 +217,10 @@ export const stringsPl = {
     whereNotifications: 'Otwórz ustawienia telefonu, znajdź aplikację 4VELO, a w niej powiadomienia.',
     tipsTitle: 'Sprawdź sam w telefonie',
     tipsNote: 'Tych ustawień aplikacja nie umie odczytać.',
-    tipAutostart: 'Xiaomi, Redmi i POCO: pozwól 4VELO na Autostart. Bez niego telefon może nie wznowić przerwanego zapisu.',
+    tipsVary: 'Nazwy w Twoim telefonie mogą się trochę różnić.',
+    xiaomiAutostart: 'Autostart: w ustawieniach telefonu otwórz „Aplikacje”, „Uprawnienia”, „Autostart w tle” i włącz go dla 4VELO. Bez niego telefon może nie wznowić przerwanego zapisu.',
+    xiaomiBattery: 'Bateria: w ustawieniach aplikacji 4VELO znajdź oszczędzanie baterii i wybierz brak ograniczeń.',
+    samsungSleep: 'Usypianie: w ustawieniach telefonu otwórz „Bateria” i limity użycia w tle. Dodaj 4VELO do aplikacji, które nigdy nie są usypiane, i usuń z listy uśpionych.',
     tipLockScreen: 'Ekran blokady: pozwól telefonowi pokazywać na nim powiadomienia 4VELO, także ciche.',
   },
   /** What the phone shows during a ride, also on the lock screen. */
