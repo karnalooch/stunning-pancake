@@ -282,6 +282,7 @@ test('the summary shows a message (sharing failed) in the new look and leads to 
   await settle();
   expect(has('ride-summary-durable-success')).toBe(true);
   expect(has('ride-summary-message')).toBe(true);
+  expect(oldLook()).toEqual([]);
   await press('ride-summary-back-home');
   expect(props.setRideFinishState).toHaveBeenCalledWith(null);
   expect(has('ride-summary-screen')).toBe(false);
