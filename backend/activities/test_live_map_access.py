@@ -8,6 +8,7 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.test import APIClient
 
 from activities.live_map_rbac import resolve_live_map_scope
+from activities.telemetry_shard import TelemetryShardRouter
 from users.departments import Department
 from users.models import Tenant
 
@@ -33,6 +34,9 @@ class LiveMapAccessTest(TestCase):
         self.org_a = Tenant.objects.create(name="Org A")
         self.org_b = Tenant.objects.create(name="Org B")
         self.client = APIClient()
+        # The router keeps its Redis clients for the whole process; do not hand
+        # the ones opened here to later tests that patch get_redis.
+        self.addCleanup(TelemetryShardRouter.reset)
         positions = [
             {"deviceId": "a", "lat": 52.1, "lng": 21.1, "tenantId": str(self.org_a.id)},
             {"deviceId": "b", "lat": 52.1, "lng": 21.1, "tenantId": str(self.org_b.id)},
@@ -40,6 +44,7 @@ class LiveMapAccessTest(TestCase):
         ]
         for target, value in (
             ("activities.services.TelemetryService.get_live_positions", (positions, {})),
+            ("activities.services.TelemetryService.scan_all_live_positions", positions),
             ("activities.simulator_state.get_flagged_live_device_ids", ["a", "b"]),
             # Replay SQL needs TimescaleDB, which the test database does not have.
             ("activities.live_map_timescale.timescale_replay_available", False),
