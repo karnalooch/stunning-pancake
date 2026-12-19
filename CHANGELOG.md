@@ -12,6 +12,7 @@
 - After Android kills the app during a ride, recording goes on in the same ride and the screen opens instead of staying white. While standing, the speed drops to 0, and "GPS OK" is not shown when the phone moves but recording gets nothing (#493).
 - "Check GPS" also reads battery saving and the notification permission, opens the right settings or says where to look, and lists what the app cannot read. The start screen warns calmly when the phone may interrupt the recording. The notification during a ride is in the language of the app (#503).
 - "Check GPS" and Start warn when the phone gives only an approximate location: the route would be inaccurate or not recorded at all (#516).
+- "Check GPS" shows how to stop the phone from putting the app to sleep, only for the brand in hand: Xiaomi (also Redmi and POCO) or Samsung (#511).
 - "End" says from the start that it has to be held and shows the progress of the hold; at 200 % text the speed stays visible (#424).
 - Sending unsent rides says "uploaded" only when something waited and all of it arrived; otherwise it says that nothing waits, or that the data is safe on the phone. The message does not stay after sign-out; it appears right above the button, is scrolled into view and read aloud.
 - The GPS check says what really waits: nothing, how many points are on the phone, the end of a ride, or until when sending is paused.
@@ -21,6 +22,7 @@
 - Start: the logo has its right size and the buttons no longer touch. Arrows are centred, the status bar is readable, and "End" and "Resume" are not split at 200 % text (#495).
 - The buttons that lead to a ride (Start in the tab bar, "Start recording", "Start a ride") are light olive with a dark triangle and label (#424).
 - The ride time counts every second, evenly, also after a pause, a return from the background or a change of the phone clock (#499).
+- A point without a known altitude is sent without one; before it was sent as 0, like sea level (#523).
 - Only cycling for now: Start no longer asks for the kind of ride and every new ride is a bike ride. Earlier runs and walks stay in the history under their names (#498).
 - The voice no longer warns about unsent points during the usual sending at the end of a ride. It warns only when the button to send them is on the screen, and says that the data is safe (#501).
 - Settings opens from a round button with a chainring, the same on every screen that leads there. It stays next to the logo also at 200 % text (#530).

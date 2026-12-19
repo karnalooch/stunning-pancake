@@ -13,6 +13,7 @@ import {
   checkNotifications,
   openAppSettings,
   openNotificationSettings,
+  phoneBrand,
   precisionOf,
 } from '../../services/phoneRideChecks';
 
@@ -201,8 +202,13 @@ export function GpsAlpine({
         <View testID="gps-tips" style={styles.tips}>
           <SectionTitle>{copy.tipsTitle}</SectionTitle>
           <AlpineText>{copy.tipsNote}</AlpineText>
-          <AlpineText>{copy.tipAutostart}</AlpineText>
+          {{ xiaomi: [copy.xiaomiAutostart, copy.xiaomiBattery], samsung: [copy.samsungSleep], other: [] }[
+            phoneBrand() ?? 'other'
+          ].map((step) => (
+            <AlpineText key={step}>{step}</AlpineText>
+          ))}
           <AlpineText>{copy.tipLockScreen}</AlpineText>
+          <AlpineText>{copy.tipsVary}</AlpineText>
         </View>
       ) : null}
       <Rows>
