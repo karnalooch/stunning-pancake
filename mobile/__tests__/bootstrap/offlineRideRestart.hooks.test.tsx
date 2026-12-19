@@ -128,6 +128,13 @@ const fresh = () => ({
   down: null as Failure | null,
   refreshFailure: null as Failure | null,
   profileFailure: null as Failure | null,
+  ingestFailure: null as Failure | null,
+  finalizeFailure: null as Failure | null,
+  /** Awaited by telemetry batches before they are answered. */
+  ingestGate: null as Promise<void> | null,
+  /** Every telemetry batch that reached the server: its id and the (fake) time. */
+  batches: [] as { id: string; ride: number; at: number }[],
+  finalizeAt: [] as number[],
   /** Awaited by profile requests before they are answered. */
   profileGate: null as Promise<void> | null,
   loginGate: null as Promise<void> | null,
@@ -162,6 +169,10 @@ async function answer(path: string, token: string, body: any): Promise<Failure> 
   }
   if (path.includes('telemetry.test')) {
     const ride = Number(token.split(':')[1]);
+    server.batches.push({ id: body.client_batch_id, ride, at: Date.now() });
+    const failure = server.ingestFailure;
+    if (server.ingestGate) await server.ingestGate;
+    if (failure) return failure;
     const seqs = server.points.get(ride) ?? [];
     seqs.push(...body.packets.map((p: { seq: number }) => p.seq));
     server.points.set(ride, seqs);
@@ -190,7 +201,11 @@ async function answer(path: string, token: string, body: any): Promise<Failure> 
   if (path.includes('telemetry-token')) {
     return { status: 200, data: { token: `t:${ride}`, expires_at: '', audience: 'telemetry', activity_id: ride } };
   }
-  if (path.includes('finalize')) server.finalized.set(ride, body);
+  if (path.includes('finalize')) {
+    server.finalizeAt.push(Date.now());
+    if (server.finalizeFailure) return server.finalizeFailure;
+    server.finalized.set(ride, body);
+  }
   return { status: 200, data: { id: ride } };
 }
 
@@ -1051,5 +1066,58 @@ describe('7. the account changes while the offline start is waiting', () => {
     await settle();
     expect([signedIn(), env.ride.isRecording]).toEqual([false, false]);
     expect(tracking()).toMatchObject({ userId: 1, isPaused: true });
+  });
+});
+
+describe('8. STOP while the server does not answer (#463)', () => {
+  const unavailable: [string, () => void][] = [
+    ['503', () => void (server.ingestFailure = { status: 503, data: '<html>' })],
+    ['timeout', () => void (server.ingestFailure = 'timeout')],
+    ['no network', () => offline()],
+  ];
+  const back = async () => {
+    server.ingestFailure = null;
+    server.finalizeFailure = null;
+    if (!phone().connected) await coverage();
+  };
+  /** STOP keeps trying for a while on its own; time has to pass for it to return. */
+  async function stop() {
+    let done = false;
+    const pressed = env.act(async () => {
+      const stopping = env.ride.handleStopRide().then(() => void (done = true));
+      for (let i = 0; i < 400 && !done; i += 1) {
+        await jest.advanceTimersByTimeAsync(1000);
+        await tick(3);
+      }
+      await stopping;
+    });
+    await pressed;
+    await settle();
+  }
+
+  test.each(unavailable)('%s: the ride is sent and finished without any action', async (_n, fail) => {
+    const ride = await aRides();
+    fail();
+    await stop();
+    const queuedStop = queued()[0]!;
+    expect(env.ride.rideFinishState?.kind).toBe('pending-finalization');
+    expect(env.ride.gpsRecoveryVisible).toBe(true);
+    await pass(90_000);
+    expect(server.finalized.has(ride)).toBe(false);
+
+    await back();
+    await pass(300_000);
+    expect(deliveredSeqs(ride)).toEqual(upTo(5));
+    expect(server.finalized.get(ride)).toEqual({
+      end_time: queuedStop.end_time,
+      distance: queuedStop.distance_m,
+    });
+    expect(queued()).toEqual([]);
+    expect(JSON.parse(world().mem.get('gps_outbox') ?? '[]')).toEqual([]);
+    expect(env.ride.gpsRecoveryVisible).toBe(false);
+
+    const asked = server.requests.length;
+    await pass(1_200_000);
+    expect(server.requests.length).toBe(asked); // nothing left: no more requests
   });
 });
