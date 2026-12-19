@@ -8,7 +8,7 @@ appId: com.sport.athlete
 # Vision-fixture builds bypass auth but a clean app state may still show onboarding.
 - runFlow:
     when:
-      visible: ".*(DALEJ|Wybierz miasto|Gotowy do startu).*"
+      visible: ".*(DALEJ|Wybierz miasto|Gotowy do startu|Gotowy do jazdy).*"
     file: complete-onboarding.yaml
 
 - extendedWaitUntil:
@@ -19,7 +19,7 @@ appId: com.sport.athlete
 - tapOn:
     id: "home-open-start-ride"
 - extendedWaitUntil:
-    visible: ".*(START JAZDY|START RIDE).*"
+    visible: ".*(START JAZDY|START RIDE|Rozpocznij zapis|Start recording).*"
     timeout: 12000
 - takeScreenshot: 02_start_ride
 

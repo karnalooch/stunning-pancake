@@ -38,7 +38,7 @@ The platform uses containerization to ensure consistency between environments.
 
 ## 2. User Onboarding (Wizard Flow)
 The mobile application guides the user through a 7-step inception process:
-1. **Splash**: 60 FPS animation (HD-2D).
+1. **Splash**: 4VELO logo on ivory, then the same logo with "Loading…" (or "Downloading update…").
 2. **Permissions**: GPS (Always), Motion, Bluetooth.
 3. **Integrations**: Strava/Garmin OAuth.
 4. **Biometrics**: Height, weight, gender (Auto-sync or Manual).

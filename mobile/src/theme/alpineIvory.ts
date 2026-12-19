@@ -31,6 +31,7 @@ export interface AlpineShadow {
   readonly x: number;
   readonly y: number;
   readonly blur: number;
+  readonly spread?: number;
   readonly color: string;
 }
 

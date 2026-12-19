@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+## v0.3.11-dev (2026-12-19) — Nowy wygląd wejścia (WEJSCIE-01, #470)
+
+### Mobile platform
+- New launcher icon (adaptive, variant A "Czwórka"), system splash with the 4VELO logo on ivory, and Instrument Sans embedded in the build.
+- One loading screen (boot and update download) and a translated crash screen replace "Cyklo-Quest" and "CRITICAL ERROR".
+- Welcome, sign-in, registration and onboarding have the ALPINE IVORY look behind the existing presentation switch; the sign-in, session and onboarding logic is unchanged.
+- ALPINE IVORY is the default look: entry screens and Start. A look chosen in Settings stays in force; the ride screen keeps the old look until the first ride with the new one.
+- Google and Facebook sign-in is hidden unless the build sets `EXPO_PUBLIC_SOCIAL_LOGIN=true`.
+- Onboarding no longer goes blank on a phone with system animations switched off: the panels of the old look have no entrance animation.
+- Moved the numeric app/runtime boundary to `0.3.11` because `mobile/app.config.js` changed (runtime boundary guard).
+
 ## v0.3.10-dev (2026-12-18) — Driving APK hardening
 
 ### Mobile platform

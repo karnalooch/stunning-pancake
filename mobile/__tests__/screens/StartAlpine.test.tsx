@@ -145,13 +145,13 @@ describe('StartAlpine', () => {
 describe('integration contract', () => {
   const read = (p: string) => fs.readFileSync(path.join(__dirname, '../../src', p), 'utf8');
 
-  test('shell picks the view by presentation; legacy stays the default branch', () => {
+  test('shell picks the view by presentation; the new look is the default', () => {
     const shell = read('bootstrap/NavigationShell.tsx');
     expect(shell).toContain("presentation === 'alpine' ? (");
     expect(shell).toContain('<StartAlpine');
     expect(shell).toContain('<StartRideScreen');
     const pres = read('presentation/usePresentation.ts');
-    expect(pres).toContain("DEFAULT_PRESENTATION: Presentation = 'legacy'");
+    expect(pres).toContain("DEFAULT_PRESENTATION: Presentation = 'alpine'");
   });
 
   test('GPS wizard / diagnostics navigation is identical in the legacy and alpine branches', () => {
@@ -162,6 +162,14 @@ describe('integration contract', () => {
     const wizard = "onOpenGpsWizard={() => navRef.current?.navigate('GpsDiagnostics')}";
     expect(alpine).toContain(wizard);
     expect(legacy).toContain(wizard);
+  });
+
+  test('the unwired ride buttons are reachable from no screen', () => {
+    const src = path.join(__dirname, '../../src');
+    const users = (fs.readdirSync(src, { recursive: true }) as string[])
+      .filter((file) => /\.tsx?$/.test(file) && path.basename(file) !== 'AlpineRideActions.tsx')
+      .filter((file) => /['"/]AlpineRideActions['"]/.test(fs.readFileSync(path.join(src, file), 'utf8')));
+    expect(users).toEqual([]);
   });
 
   test('new screen stays out of the recording path and has no raw colours or SVG', () => {

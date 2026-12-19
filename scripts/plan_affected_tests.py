@@ -217,6 +217,7 @@ MOBILE_NATIVE_EXACT = {
     "mobile/assets/icon.png",
     "mobile/assets/splash-icon.png",
     "mobile/assets/adaptive-icon.png",
+    "mobile/assets/adaptive-icon-background.png",
     "scripts/validate_mobile_native_provenance.py",
     "scripts/test_mobile_native_provenance.py",
     "scripts/test_mobile_native_smoke_workflow.py",

@@ -93,6 +93,13 @@ jest.mock('../../src/services/rideSessionService', () => ({
 }));
 
 import { AppRoot } from '../../src/app/AppRoot';
+import { AlpineRideActions } from '../../src/components/ride/alpine/AlpineRideActions';
+import { RideActionBar } from '../../src/components/ride/RideActionBar';
+import { usePresentation } from '../../src/presentation/usePresentation';
+import { StartRideScreen } from '../../src/screens/StartRideScreen';
+import { StartAlpine } from '../../src/screens/alpine/StartAlpine';
+import { clearSession } from '../../src/services/authSession';
+import { createAppMmkv } from '../../src/services/mmkvStorage';
 import { startRideSession } from '../../src/services/rideSessionService';
 
 const USER = { id: 7, username: 'rider', tenant_id: null };
@@ -125,9 +132,16 @@ const press = async (testID: string) => {
 };
 
 // Also after a failure: the app's timers would keep Jest running.
-afterEach(() => act(() => tree.unmount()));
+afterEach(async () => {
+  act(() => tree.unmount());
+  // The next look starts on a fresh install too.
+  await clearSession();
+  createAppMmkv().clearAll();
+});
 
-test('a new rider gets from the welcome screen to a running ride', async () => {
+test.each(['legacy', 'alpine'] as const)('a new rider gets from the welcome screen to a running ride (%s look)', async (look) => {
+  jest.mocked(startRideSession).mockClear();
+  usePresentation.setState({ presentation: look });
   jest.spyOn(console, 'log').mockImplementation(() => undefined); // request log of __DEV__
   // apiClient's own instance copies the defaults, so replace the adapter on both.
   axios.defaults.adapter = server;
@@ -150,10 +164,16 @@ test('a new rider gets from the welcome screen to a running ride', async () => {
   await press('onboarding-finish-join');
 
   await press('home-open-start-ride');
+  const shown = (type: React.ElementType) => tree.root.findAllByType(type).length > 0;
+  expect(shown(StartAlpine)).toBe(look === 'alpine');
+  expect(shown(StartRideScreen)).toBe(look === 'legacy');
   await press('start-ride-primary');
   expect(startRideSession).toHaveBeenCalledWith(
     expect.objectContaining({ type: 'BIKE', userId: USER.id }),
   );
   expect(find('active-ride-screen')).toBeDefined();
   expect(find('ride-stop-button')).toBeDefined();
+  // The new ride buttons are not wired yet: both looks lead to the ride screen with the old ones.
+  expect(shown(RideActionBar)).toBe(true);
+  expect(shown(AlpineRideActions)).toBe(false);
 });
