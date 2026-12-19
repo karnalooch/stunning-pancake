@@ -1,6 +1,6 @@
 /** History, one ride, GPS checks and the settings list in the new look. */
 import React from 'react';
-import { AccessibilityInfo, Linking } from 'react-native';
+import { AccessibilityInfo, AppState, Linking, Platform } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 
 jest.mock('react-native-safe-area-context', () =>
@@ -24,6 +24,14 @@ jest.mock('../../src/services/GpsSyncManager', () => ({
 let mockGaps: Record<number, number> = {};
 jest.mock('../../src/services/rideGaps', () => ({ getRideGapM: (id: number) => mockGaps[id] ?? 0 }));
 const mockBackground = jest.fn();
+const mockBatterySaving = jest.fn();
+jest.mock('expo-battery', () => ({ isBatteryOptimizationEnabledAsync: () => mockBatterySaving() }));
+const mockNotifications = jest.fn();
+jest.mock('expo-notifications', () => ({ getPermissionsAsync: () => mockNotifications() }));
+jest.mock('expo-constants', () => ({
+  __esModule: true,
+  default: { expoConfig: { android: { package: 'com.example.app' } } },
+}));
 jest.mock('expo-location', () => ({
   getForegroundPermissionsAsync: async () => ({ status: 'granted' }),
   getBackgroundPermissionsAsync: () => mockBackground(),
@@ -70,6 +78,8 @@ beforeEach(() => {
   Object.assign(mockSync, { pendingPoints: 0, ingestPaused: false, pauseUntil: 0 });
   mockGetDetail.mockReset();
   mockBackground.mockReset().mockResolvedValue({ status: 'granted' });
+  mockBatterySaving.mockReset().mockResolvedValue(false);
+  mockNotifications.mockReset().mockResolvedValue({ status: 'granted' });
 });
 afterEach(() => act(() => tree.unmount()));
 
@@ -104,6 +114,14 @@ describe('history', () => {
     await show(<HistoryAlpine onBack={noop} onOpenActivity={noop} />);
     expect(text().includes('Jeszcze bez przejazdów')).toBe(saysEmpty);
     expect(find('training-log-retry') !== undefined).toBe('error' in state);
+  });
+
+  test('earlier activities of another kind stay, under their own names (#498)', async () => {
+    const items = [{ ...RIDE, id: 8, type: 'RUN' }, { ...RIDE, id: 9, type: 'WALK' }];
+    mockStats = { ...mockStats, items };
+    await show(<HistoryAlpine onBack={noop} onOpenActivity={noop} />);
+    expect(text()).toContain('Bieg · 12,4 km');
+    expect(text()).toContain('Marsz · 12,4 km');
   });
 
   test('starts with the newest ride; one without a date goes last', async () => {
@@ -194,11 +212,11 @@ describe('GPS', () => {
     const open = jest.spyOn(Linking, 'openSettings').mockResolvedValue(undefined);
     await show(<GpsAlpine onBack={noop} onSendUnsent={noop} />);
     expect(text()).toContain('Telefon nie zapisze całej jazdy');
-    await press('gps-open-phone-settings');
+    await press('gps-location-open');
     expect(open).toHaveBeenCalledTimes(1);
     mockBackground.mockResolvedValue({ status: 'granted' });
     await press('gps-refresh');
-    expect(find('gps-open-phone-settings')).toBeUndefined();
+    expect(find('gps-location')).toBeUndefined();
   });
 
   test('a failed check is not shown as a good one', async () => {
@@ -233,6 +251,114 @@ describe('GPS', () => {
     await act(async () => tree.update(screen(false)));
     await settle();
     expect(find('gps-sending')!.props.detail).toBe('Nic nie czeka');
+  });
+});
+
+describe('phone settings that can interrupt a ride', () => {
+  const os = Platform.OS;
+  const problems = () => ['gps-location', 'gps-battery', 'gps-notifications'].filter((id) => find(id));
+  const value = (id: string) => find(id)!.props.value;
+  const screen = <GpsAlpine onBack={noop} onSendUnsent={noop} />;
+  beforeEach(() => {
+    Platform.OS = 'android';
+    jest.clearAllMocks();
+  });
+  afterEach(() => {
+    Platform.OS = os;
+    jest.restoreAllMocks();
+  });
+
+  test('all is well: no problem is shown, the advice says that the app cannot check it', async () => {
+    await show(screen);
+    expect(problems()).toEqual([]);
+    expect([value('gps-battery-row'), value('gps-notifications-row')]).toEqual(['Wyłączone dla 4VELO', 'Dozwolone']);
+    expect(text()).toContain('Tych ustawień aplikacja nie umie odczytać.');
+    expect(text()).toMatch(/Autostart.*Ekran blokady/);
+  });
+
+  test('battery saving: only this problem, and the way to the page of the app', async () => {
+    mockBatterySaving.mockResolvedValue(true);
+    const open = jest.spyOn(Linking, 'openSettings').mockResolvedValue(undefined);
+    await show(screen);
+    expect(problems()).toEqual(['gps-battery']);
+    expect(value('gps-battery-row')).toBe('Włączone dla 4VELO');
+    await press('gps-battery-open');
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(find('gps-battery-where')).toBeUndefined();
+  });
+
+  test.each(['denied', 'undetermined'])('notifications %s: only this problem, and the way to their page', async (status) => {
+    mockNotifications.mockResolvedValue({ status });
+    const open = jest.spyOn(Linking, 'sendIntent').mockResolvedValue(undefined);
+    await show(screen);
+    expect(problems()).toEqual(['gps-notifications']);
+    await press('gps-notifications-open');
+    expect(open).toHaveBeenCalledWith('android.settings.APP_NOTIFICATION_SETTINGS', [
+      { key: 'android.provider.extra.APP_PACKAGE', value: 'com.example.app' },
+    ]);
+  });
+
+  test('the phone has no page for notifications: the page of the app opens instead', async () => {
+    mockNotifications.mockResolvedValue({ status: 'denied' });
+    jest.spyOn(Linking, 'sendIntent').mockRejectedValue(new Error('x'));
+    const open = jest.spyOn(Linking, 'openSettings').mockResolvedValue(undefined);
+    await show(screen);
+    await press('gps-notifications-open');
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(find('gps-notifications-where')).toBeUndefined();
+  });
+
+  test('settings that do not open: says where to look', async () => {
+    mockBackground.mockResolvedValue({ status: 'denied' });
+    mockBatterySaving.mockResolvedValue(true);
+    mockNotifications.mockResolvedValue({ status: 'denied' });
+    jest.spyOn(Linking, 'sendIntent').mockRejectedValue(new Error('x'));
+    jest.spyOn(Linking, 'openSettings').mockRejectedValue(new Error('x'));
+    await show(screen);
+    expect(problems()).toHaveLength(3);
+    for (const [id, where] of [
+      ['gps-location', 'zgodę na lokalizację'],
+      ['gps-battery', 'baterię'],
+      ['gps-notifications', 'powiadomienia'],
+    ] as const) {
+      await press(`${id}-open`);
+      expect(find(`${id}-where`)!.props.children).toMatch(new RegExp(`Nie udało się otworzyć.*${where}`));
+    }
+  });
+
+  test('the phone does not answer: neither good nor bad, and the rest is shown', async () => {
+    mockBatterySaving.mockRejectedValue(new Error('x'));
+    mockNotifications.mockRejectedValue(new Error('x'));
+    await show(screen);
+    expect(problems()).toEqual([]);
+    expect([value('gps-battery-row'), value('gps-notifications-row')]).toEqual([
+      'Nie udało się sprawdzić',
+      'Nie udało się sprawdzić',
+    ]);
+    expect(text()).toContain('Dozwolona');
+  });
+
+  test('back from the settings: the problem goes away by itself', async () => {
+    const listeners: ((s: string) => void)[] = [];
+    jest.spyOn(AppState, 'addEventListener').mockImplementation(((_: string, cb: (s: string) => void) => {
+      listeners.push(cb);
+      return { remove: noop };
+    }) as never);
+    mockBatterySaving.mockResolvedValue(true);
+    await show(screen);
+    expect(problems()).toEqual(['gps-battery']);
+    mockBatterySaving.mockResolvedValue(false);
+    await act(async () => listeners.forEach((cb) => cb('active')));
+    await settle();
+    expect(problems()).toEqual([]);
+  });
+
+  test('iOS has no such battery setting: no row and no advice about it', async () => {
+    Platform.OS = 'ios';
+    await show(screen);
+    expect(find('gps-battery-row')).toBeUndefined();
+    expect(find('gps-tips')).toBeUndefined();
+    expect(mockBatterySaving).not.toHaveBeenCalled();
   });
 });
 

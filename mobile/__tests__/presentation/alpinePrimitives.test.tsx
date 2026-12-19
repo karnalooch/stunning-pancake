@@ -7,6 +7,8 @@ import { AlpineChip } from '../../src/presentation/alpine/AlpineChip';
 import { AlpineText } from '../../src/presentation/alpine/AlpineText';
 import { AlpineTile } from '../../src/presentation/alpine/AlpineTile';
 import { AlpineScreen } from '../../src/presentation/alpine/AlpineScreen';
+import { ALPINE_DAY } from '../../src/theme/alpineIvory';
+import { ALPINE_START } from '../../src/theme/alpineIvoryParts';
 
 jest.mock('react-native-safe-area-context', () => {
   const { View } = jest.requireActual('react-native');
@@ -26,7 +28,7 @@ const findButton = (tree: TestRenderer.ReactTestRenderer) =>
 
 describe('AlpineButton', () => {
   test('exposes role, label and a touch target of at least 48 dp for every tone', () => {
-    for (const tone of ['primary', 'secondary', 'ride', 'rideEnd'] as const) {
+    for (const tone of ['primary', 'secondary', 'start', 'ride', 'rideEnd'] as const) {
       const tree = render(<AlpineButton label="Start" tone={tone} onPress={jest.fn()} testID="b" />);
       const b = findButton(tree);
       expect(b.props.accessibilityLabel).toBe('Start');
@@ -70,6 +72,36 @@ describe('AlpineButton', () => {
     const tree = render(<AlpineButton label="Go" testID="b" onPress={jest.fn()} />);
     const side = flat(tree.root.findAllByProps({ testID: 'b-arrow' })[0]!.parent!.props.style);
     expect(side).toMatchObject({ position: 'absolute', top: 0, bottom: 0, justifyContent: 'center' });
+  });
+
+  test('start: olive label and icons, also while busy; grey when disabled', () => {
+    const colours = (props: { busy?: boolean; disabled?: boolean }) => {
+      const root = render(<AlpineButton label="Go" tone="start" leadingIcon="ui-play" onPress={jest.fn()} {...props} />).root;
+      return [
+        flat(root.findByType('Text' as never).props.style).color,
+        ...root.findAllByType('Image' as never).map((icon) => flat(icon.props.style).tintColor),
+      ];
+    };
+    const { ink } = ALPINE_START;
+    expect(colours({})).toEqual([ink, ink, ink]);
+    expect(colours({ busy: true })).toEqual([ink, ink, ink]);
+    expect(colours({ disabled: true })).toEqual([ALPINE_DAY.disabledInk, undefined, undefined]);
+  });
+
+  test('start: the label keeps 4.5:1 on the whole gradient, also pressed', () => {
+    const channels = (hex: string) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255);
+    const luminance = (hex: string, brightness: number) => {
+      const [r, g, b] = channels(hex)
+        .map((c) => c * brightness)
+        .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)) as [number, number, number];
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    for (const face of ALPINE_START.face.colors) {
+      for (const brightness of [1, ALPINE_START.pressedBrightness]) {
+        const contrast = (luminance(face, brightness) + 0.05) / (luminance(ALPINE_START.ink, brightness) + 0.05);
+        expect(contrast).toBeGreaterThanOrEqual(4.5);
+      }
+    }
   });
 
   test('text scales with the system font size', () => {

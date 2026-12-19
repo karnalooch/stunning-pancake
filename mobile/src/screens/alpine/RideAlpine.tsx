@@ -10,7 +10,7 @@ import { AlpineChip } from '../../presentation/alpine/AlpineChip';
 import { AlpineScreen } from '../../presentation/alpine/AlpineScreen';
 import { AlpineText } from '../../presentation/alpine/AlpineText';
 import { UnsentNotice } from '../../presentation/alpine/AppParts';
-import { averageSpeedKmh, rideClock } from '../../presentation/alpine/rideFormat';
+import { averageSpeedKmh } from '../../presentation/alpine/rideFormat';
 import { alpineColumnWidth, alpineGradient, alpineShadow } from '../../presentation/alpine/styleHelpers';
 import { RiderPreferencesService } from '../../services/RiderPreferencesService';
 import { VoiceCueService } from '../../services/VoiceCueService';
@@ -56,6 +56,8 @@ interface RideAlpineProps {
   gpsRecoveryVisible?: boolean;
   gpsRecoveryBusy?: boolean;
   onGpsRecoveryPress?: () => void;
+  /** Another tab may cover the ride, which stays mounted behind it. */
+  visible?: boolean;
   /** Night palette (the app's own day/night, not a separate setting). */
   night?: boolean;
   /** The way out when the screen is opened without a ride (link, old notification). */
@@ -80,6 +82,7 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
   gpsRecoveryVisible = false,
   gpsRecoveryBusy = false,
   onGpsRecoveryPress,
+  visible = true,
   night = false,
   onBackToToday,
 }) => {
@@ -89,7 +92,9 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
   const batteryPct = useBatteryPct(true);
   const didMountRef = useRef(false);
 
-  // The three effects below are those of ActiveRideHUDScreen, unchanged.
+  // An ended ride waits for the server during its usual sending: no alarm, and no button here.
+  const unsentOnScreen = gpsRecoveryVisible && (isRecording || isPaused) && !isStopping;
+
   useEffect(() => {
     VoiceCueService.setLanguage(locale === 'pl' ? 'pl-PL' : 'en-US');
     VoiceCueService.setEnabled(RiderPreferencesService.isVoiceCuesEnabled());
@@ -100,10 +105,10 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
       didMountRef.current = true;
       return;
     }
-    if (gpsRecoveryVisible) {
-      void VoiceCueService.speak(t.gps.recovery);
+    if (unsentOnScreen) {
+      void VoiceCueService.speak(t.rideAlpine.unsentVoice);
     }
-  }, [gpsRecoveryVisible, t.gps.recovery]);
+  }, [unsentOnScreen, t.rideAlpine.unsentVoice]);
 
   useEffect(() => {
     if (isPaused) {
@@ -242,7 +247,7 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
           </View>
 
           {/* Under the speed: with a large text it would push the speed off the screen. */}
-          <UnsentNotice visible={gpsRecoveryVisible} busy={gpsRecoveryBusy} onPress={onGpsRecoveryPress} />
+          <UnsentNotice visible={unsentOnScreen} busy={gpsRecoveryBusy} onPress={onGpsRecoveryPress} />
 
           <View testID="active-ride-metrics">
             <RideMetricGrid
@@ -254,7 +259,12 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
                   unit: 'km',
                   testID: 'ride-metric-distance',
                 },
-                { label: text.time, value: rideClock(liveElapsedS), testID: 'ride-metric-time' },
+                {
+                  label: text.time,
+                  value: '',
+                  clock: { elapsedS: liveElapsedS, running: measuring, visible },
+                  testID: 'ride-metric-time',
+                },
                 {
                   label: text.avgSpeed,
                   value: average == null ? NO_VALUE : formatDecimal(average, locale),
