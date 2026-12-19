@@ -93,6 +93,8 @@ jest.mock('../../src/services/rideSessionService', () => ({
 
 import { AppRoot } from '../../src/app/AppRoot';
 import { usePresentation } from '../../src/presentation/usePresentation';
+import { clearSession } from '../../src/services/authSession';
+import { createAppMmkv } from '../../src/services/mmkvStorage';
 import { startRideSession } from '../../src/services/rideSessionService';
 
 const USER = { id: 7, username: 'rider', tenant_id: null };
@@ -125,7 +127,12 @@ const press = async (testID: string) => {
 };
 
 // Also after a failure: the app's timers would keep Jest running.
-afterEach(() => act(() => tree.unmount()));
+afterEach(async () => {
+  act(() => tree.unmount());
+  // The next look starts on a fresh install too.
+  await clearSession();
+  createAppMmkv().clearAll();
+});
 
 test.each(['legacy', 'alpine'] as const)('a new rider gets from the welcome screen to a running ride (%s look)', async (look) => {
   jest.mocked(startRideSession).mockClear();
