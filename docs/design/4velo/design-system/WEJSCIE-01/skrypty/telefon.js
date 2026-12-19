@@ -6,6 +6,7 @@ function telefon({dark,kbd,focus,sys}){
  const add=(c,h)=>{const d=document.createElement('div');d.className='tf '+c;d.setAttribute('aria-hidden','true');d.innerHTML=h;document.body.append(d)}
  add('tf-st','<span>9:41</span><span>LTE 84%</span>')
  if(kbd){
+  if(dark)set('--b','#222d33')
   root.dataset.kbd=1
   const r=(s,a='',b='')=>'<div>'+a+[...s].map(x=>'<span>'+x+'</span>').join('')+b+'</div>'
   add('tf-k',r('1234567890')+r('qwertyuiop')+r('asdfghjkl')+r('zxcvbnm','<span class="w">⇧</span>','<span class="w">⌫</span>')+'<div><span class="w">?123</span><span>,</span><span class="sp">polski</span><span>.</span><span class="w">Dalej</span></div>')
