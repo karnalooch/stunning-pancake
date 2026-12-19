@@ -25,6 +25,9 @@
 - The voice no longer warns about unsent points during the usual sending at the end of a ride. It warns only when the button to send them is on the screen, and says that the data is safe (#501).
 - Discover, Club, You and the other parts without a new design show one "Coming later" screen; links to them have a way back to Today.
 
+### Server
+- The server stores the altitude of a point when the phone knew it; 0 from older phones means "not known". The data export has it too. Run the telemetry migration (`python schema_bootstrap.py`, part of `home_lab.py up`) before the new version starts (#523).
+
 ## v0.3.11-dev (2026-12-19) — Nowy wygląd wejścia (WEJSCIE-01, #470)
 
 ### Mobile platform
