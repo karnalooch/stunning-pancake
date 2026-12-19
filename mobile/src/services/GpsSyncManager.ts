@@ -596,6 +596,12 @@ export function isTrackingRecoveryPending(): boolean {
   return storage != null && isDeliveryOverdue(storage, getActiveGpsOwner());
 }
 
+/** Read-only: does a stopped ride of this account still wait to be sent or finished? */
+export function hasRideWaitingToBeSent(owner: number): boolean {
+  const storage = getGpsStorage();
+  return storage == null || hasUndeliveredRide(storage, owner);
+}
+
 export function isRideTrackingActive(): boolean {
   const storage = getGpsStorage();
   if (!storage) return false;

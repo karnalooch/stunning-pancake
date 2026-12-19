@@ -83,24 +83,34 @@ jest.mock('../../src/services/GpsSyncManager', () => ({
   }),
   startGpsBackgroundSync: () => undefined,
   subscribeGpsDelivered: () => () => undefined,
+  hasRideWaitingToBeSent: () => mockWaiting,
   setActiveGpsOwner: jest.requireActual('../../src/services/gpsOwner').setActiveGpsOwner,
   lockGpsOwner: jest.requireActual('../../src/services/gpsOwner').lockGpsOwner,
 }));
+let mockWaiting = false;
+let mockStats: (stats: object) => void = () => undefined;
 jest.mock('../../src/services/rideSessionService', () => ({
-  getRideGpsManager: () => ({ setUpdateCallback: () => undefined }),
+  getRideGpsManager: () => ({ setUpdateCallback: (cb: typeof mockStats) => (mockStats = cb) }),
   restoreRideSessionIfNeeded: async () => null,
   startRideSession: jest.fn(async () => 501),
+  stopRideSession: jest.fn(async () => ({ finalized: false, pendingUpload: 3 })),
 }));
 
 import { AppRoot } from '../../src/app/AppRoot';
 import { AlpineRideActions } from '../../src/components/ride/alpine/AlpineRideActions';
 import { RideActionBar } from '../../src/components/ride/RideActionBar';
 import { usePresentation } from '../../src/presentation/usePresentation';
+import { ActiveRideHUDScreen } from '../../src/screens/ActiveRideHUDScreen';
+import { RideSummaryScreen } from '../../src/screens/RideSummaryScreen';
 import { StartRideScreen } from '../../src/screens/StartRideScreen';
+import { RideAlpine } from '../../src/screens/alpine/RideAlpine';
+import { RideSummaryAlpine } from '../../src/screens/alpine/RideSummaryAlpine';
 import { StartAlpine } from '../../src/screens/alpine/StartAlpine';
 import { clearSession } from '../../src/services/authSession';
 import { createAppMmkv } from '../../src/services/mmkvStorage';
-import { startRideSession } from '../../src/services/rideSessionService';
+import { startRideSession, stopRideSession } from '../../src/services/rideSessionService';
+import { DELIVERY_CHECK_MS } from '../../src/features/ride/useRideDelivered';
+import { ProductTabBar } from '../../src/navigation/ProductTabBar';
 
 const USER = { id: 7, username: 'rider', tenant_id: null };
 const CITY = { id: 'c1', name: 'Testowo' };
@@ -139,8 +149,9 @@ afterEach(async () => {
   createAppMmkv().clearAll();
 });
 
-test.each(['legacy', 'alpine'] as const)('a new rider gets from the welcome screen to a running ride (%s look)', async (look) => {
+test.each(['legacy', 'alpine'] as const)('a new rider gets from the welcome screen through a ride to its summary (%s look)', async (look) => {
   jest.mocked(startRideSession).mockClear();
+  jest.mocked(stopRideSession).mockClear();
   usePresentation.setState({ presentation: look });
   jest.spyOn(console, 'log').mockImplementation(() => undefined); // request log of __DEV__
   // apiClient's own instance copies the defaults, so replace the adapter on both.
@@ -173,7 +184,46 @@ test.each(['legacy', 'alpine'] as const)('a new rider gets from the welcome scre
   );
   expect(find('active-ride-screen')).toBeDefined();
   expect(find('ride-stop-button')).toBeDefined();
-  // The new ride buttons are not wired yet: both looks lead to the ride screen with the old ones.
-  expect(shown(RideActionBar)).toBe(true);
-  expect(shown(AlpineRideActions)).toBe(false);
+  // One ride screen at a time, each with its own buttons; the new one has no bottom bar.
+  const alpine = look === 'alpine';
+  expect([shown(RideAlpine), shown(AlpineRideActions)]).toEqual([alpine, alpine]);
+  expect([shown(ActiveRideHUDScreen), shown(RideActionBar)]).toEqual([!alpine, !alpine]);
+  expect(shown(ProductTabBar)).toBe(!alpine);
+
+  // Ride, then STOP without coverage.
+  act(() =>
+    mockStats({ speedMs: 8, distanceM: 12400, rideWallClockS: 1800, lastCoord: [21, 52], gpsSignal: true }),
+  );
+  mockWaiting = true;
+  await act(async () => {
+    tree.root.findAllByType(alpine ? AlpineRideActions : RideActionBar)[0]!.props.onStop();
+  });
+  await settle();
+  expect(stopRideSession).toHaveBeenCalledTimes(1);
+  expect([shown(RideSummaryAlpine), shown(RideSummaryScreen)]).toEqual([alpine, !alpine]);
+  expect(find('ride-summary-pending-finalization')).toBeDefined();
+  const tabSets = () => tree.root.findAllByType(alpine ? RideAlpine : ActiveRideHUDScreen).length;
+  if (!alpine) {
+    await press('ride-summary-back-home');
+    expect([shown(RideSummaryScreen), tabSets()]).toEqual([false, 1]);
+    return;
+  }
+
+  // The app sends the ride itself: the open summary stops waiting, also the message from STOP (#476).
+  mockWaiting = false;
+  await act(async () => void (await new Promise((r) => setTimeout(r, DELIVERY_CHECK_MS + 200))));
+  expect(find('ride-summary-delivered-later')).toBeDefined();
+  const words = () =>
+    tree.root
+      .findAll((n) => (n.type as unknown) === 'Text' && typeof n.props.children === 'string')
+      .map((n) => n.props.children)
+      .join('|');
+  expect(words()).toContain('Jazda wysłana');
+  expect(words()).not.toMatch(/Czeka na wysłanie|czekają na wysłanie/);
+
+  await press('ride-summary-back-home');
+  // Back to the same tabs: a second ride screen would speak every cue twice on the next ride.
+  expect([shown(RideSummaryAlpine), tabSets()]).toEqual([false, 1]);
+  expect(shown(ProductTabBar)).toBe(true);
+  expect(words()).not.toContain('czekają na wysłanie');
 });

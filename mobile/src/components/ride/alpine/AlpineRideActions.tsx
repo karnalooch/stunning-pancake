@@ -13,7 +13,7 @@ import { SoundService } from '../../../services/SoundService';
  * Behaviour is carried over 1:1 from `RideActionBar`: stopping requires holding
  * the end button for 900 ms (decision P5 = A), releasing early cancels, the
  * timer is cleared on unmount, same haptics and sounds, same testIDs and the
- * same props. Only the look differs. NOT WIRED yet (PR-10).
+ * same props. Only the look differs. Used by `RideAlpine`.
  */
 interface AlpineRideActionsProps {
   isPaused: boolean;

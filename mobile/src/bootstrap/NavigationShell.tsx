@@ -5,11 +5,14 @@ import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { useUnistyles } from 'react-native-unistyles';
 import type { UserProfile } from '@4velo/api-client';
 import { ProductTabBar } from '../navigation/ProductTabBar';
 import type { MainTabParamList, RootStackParamList } from '../navigation/types';
 import { RideDashboardScreen } from '../screens/RideDashboardScreen';
 import { StartRideScreen } from '../screens/StartRideScreen';
+import { RideAlpine } from '../screens/alpine/RideAlpine';
+import { RideSummaryAlpine } from '../screens/alpine/RideSummaryAlpine';
 import { StartAlpine } from '../screens/alpine/StartAlpine';
 import { usePresentation } from '../presentation/usePresentation';
 import { CityHubScreen } from '../screens/CityHubScreen';
@@ -124,6 +127,7 @@ function MainTabs({
   } | null;
 
   const presentation = usePresentation((state) => state.presentation);
+  const { rt } = useUnistyles();
 
   const gpsRecoveryProps = {
     gpsRecoveryVisible,
@@ -149,7 +153,11 @@ function MainTabs({
   return (
     <Tab.Navigator
       initialRouteName={openOnRide ? 'Tracking' : 'Today'}
-      tabBar={(props) => <ProductTabBar {...props} />}
+      tabBar={(props) => {
+        // The new ride screen has no bottom bar (#424 R-N4). Without a ride it stays: it is the way out.
+        const onRide = props.state.routes[props.state.index]?.name === 'Tracking';
+        return presentation === 'alpine' && isRecording && onRide ? null : <ProductTabBar {...props} />;
+      }}
       screenOptions={{ headerShown: false }}
     >
       <Tab.Screen name="Today">
@@ -235,26 +243,30 @@ function MainTabs({
         )}
       </Tab.Screen>
       <Tab.Screen name="Tracking" options={{ tabBarButton: () => null }}>
-        {() => (
-          <ActiveRideHUDScreen
-            gpsSignal={gpsSignal}
-            user={shellUser ?? undefined}
-            isPaused={ridePaused}
-            liveSpeed={liveSpeed}
-            liveDistanceKm={liveDistanceKm}
-            liveElevationGainM={liveElevationGainM}
-            liveElapsedS={liveElapsedS}
-            liveCoord={liveCoord}
-            onPause={() => {
-              void onPauseRide();
-            }}
-            onResume={() => {
-              void onResumeRide();
-            }}
-            onStop={() => void handleStopRide()}
-            {...gpsRecoveryProps}
-          />
-        )}
+        {() => {
+          const rideProps = {
+            gpsSignal,
+            isPaused: ridePaused,
+            liveSpeed,
+            liveDistanceKm,
+            liveElapsedS,
+            liveCoord,
+            onPause: () => void onPauseRide(),
+            onResume: () => void onResumeRide(),
+            onStop: () => void handleStopRide(),
+            ...gpsRecoveryProps,
+          };
+          // One at a time: two mounted ride screens would speak every cue twice (#424 R-07).
+          return presentation === 'alpine' ? (
+            <RideAlpine {...rideProps} isRecording={isRecording} night={rt?.themeName === 'grandPrixNight'} />
+          ) : (
+            <ActiveRideHUDScreen
+              {...rideProps}
+              user={shellUser ?? undefined}
+              liveElevationGainM={liveElevationGainM}
+            />
+          );
+        }}
       </Tab.Screen>
     </Tab.Navigator>
   );
@@ -289,7 +301,8 @@ export function NavigationShell(props: NavigationShellProps) {
     onLogout,
   } = props;
 
-  const shellUser = user as { username?: string; tenant_id?: string | null } | null;
+  const shellUser = user as { id?: unknown; username?: string; tenant_id?: string | null } | null;
+  const presentation = usePresentation((state) => state.presentation);
   const navRef = useRef<NavigationContainerRef<RootStackParamList>>(null);
   const shareCardRef = useRef<View>(null);
   const { t: mt } = useI18n();
@@ -300,6 +313,18 @@ export function NavigationShell(props: NavigationShellProps) {
     if (!rideFinishState) return;
     navRef.current?.navigate('RideSummary', rideFinishState);
   }, [rideFinishState]);
+
+  // The new summary says itself what STOP found and keeps it up to date. It takes
+  // over the message from STOP, which would go on saying "waiting" after sending.
+  const stopMessage =
+    presentation === 'alpine' &&
+    rideEdgeMessage != null &&
+    [mt.rideMessages.stopPending, mt.rideMessages.stopSaved, mt.rideMessages.stopError].some(
+      (title) => title === rideEdgeMessage.title,
+    );
+  useEffect(() => {
+    if (rideFinishState && stopMessage) clearRideEdgeMessage();
+  }, [clearRideEdgeMessage, rideFinishState, stopMessage]);
 
   const handleShareSummary = async () => {
     try {
@@ -471,29 +496,40 @@ export function NavigationShell(props: NavigationShellProps) {
             name="RideSummary"
             options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
           >
-            {({ navigation, route }: RootScreenProps<'RideSummary'>) => (
-              <View ref={shareCardRef} style={{ flex: 1 }}>
-                <RideSummaryScreen
-                  finishState={route.params}
-                  username={shellUser?.username ?? 'RIDER'}
-                  onShare={() => void handleShareSummary()}
-                  onBackToHub={() => {
-                    setRideFinishState(null);
-                    navigation.navigate('MainTabs', { screen: 'Today' });
-                  }}
-                />
-                {rideEdgeMessage ? (
-                  <View style={{ position: 'absolute', top: 56, left: 0, right: 0, zIndex: 20 }}>
-                    <EdgeStateBanner
-                      title={rideEdgeMessage.title}
-                      message={rideEdgeMessage.message}
-                      variant={rideEdgeMessage.variant}
-                      onDismiss={clearRideEdgeMessage}
+            {({ navigation, route }: RootScreenProps<'RideSummary'>) => {
+              const summaryProps = {
+                finishState: route.params,
+                onShare: () => void handleShareSummary(),
+                onBackToHub: () => {
+                  setRideFinishState(null);
+                  // Back to the same tabs. navigate() would put a second set on top, with a
+                  // second ride screen that speaks every cue again on the next ride.
+                  navigation.popTo('MainTabs', { screen: 'Today' });
+                },
+              };
+              return (
+                <View ref={shareCardRef} style={{ flex: 1 }}>
+                  {presentation === 'alpine' ? (
+                    <RideSummaryAlpine
+                      {...summaryProps}
+                      userId={typeof shellUser?.id === 'number' ? shellUser.id : null}
                     />
-                  </View>
-                ) : null}
-              </View>
-            )}
+                  ) : (
+                    <RideSummaryScreen {...summaryProps} username={shellUser?.username ?? 'RIDER'} />
+                  )}
+                  {rideEdgeMessage && !stopMessage ? (
+                    <View style={{ position: 'absolute', top: 56, left: 0, right: 0, zIndex: 20 }}>
+                      <EdgeStateBanner
+                        title={rideEdgeMessage.title}
+                        message={rideEdgeMessage.message}
+                        variant={rideEdgeMessage.variant}
+                        onDismiss={clearRideEdgeMessage}
+                      />
+                    </View>
+                  ) : null}
+                </View>
+              );
+            }}
           </Stack.Screen>
           {(isVisionFixtures() || __DEV__) && (
             <Stack.Screen name="VisionGallery">

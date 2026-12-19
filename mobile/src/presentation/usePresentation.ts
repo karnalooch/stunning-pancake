@@ -2,8 +2,8 @@
  * Presentation switch (#424 PR-05).
  *
  * Selects between the legacy UI and the new ALPINE IVORY presentation.
- * Default is `alpine` (#470): the entry screens and Start. The other screens, the
- * ride screen among them, have one look until their ALPINE IVORY version is wired.
+ * Default is `alpine` (#470): the entry screens, Start, the ride with its pause and
+ * the ride summary. The other screens have one look until their version is wired.
  * A look chosen in Settings is stored on the phone and wins over the default. Pure
  * presentation preference: it never touches ride recording or session state.
  */

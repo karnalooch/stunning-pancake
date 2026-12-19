@@ -164,12 +164,12 @@ describe('integration contract', () => {
     expect(legacy).toContain(wizard);
   });
 
-  test('the unwired ride buttons are reachable from no screen', () => {
+  test('the new ride buttons belong to the new ride screen alone', () => {
     const src = path.join(__dirname, '../../src');
     const users = (fs.readdirSync(src, { recursive: true }) as string[])
       .filter((file) => /\.tsx?$/.test(file) && path.basename(file) !== 'AlpineRideActions.tsx')
       .filter((file) => /['"/]AlpineRideActions['"]/.test(fs.readFileSync(path.join(src, file), 'utf8')));
-    expect(users).toEqual([]);
+    expect(users.map((file) => path.basename(file))).toEqual(['RideAlpine.tsx']);
   });
 
   test('new screen stays out of the recording path and has no raw colours or SVG', () => {

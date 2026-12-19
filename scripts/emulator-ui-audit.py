@@ -237,11 +237,16 @@ def capture(step_id: str, title: str, notes: list[str] | None = None, status: st
     print(f"[{status}] {step_id}: {title} ({kind})")
 
 
-def tap_pattern(pattern: str, fallback: tuple[int, int] | None = None) -> bool:
+def tap_pattern(
+    pattern: str, fallback: tuple[int, int] | None = None, hold_ms: int = 0
+) -> bool:
     root = dump_ui()
     pt = find_bounds(root, pattern)
     if pt:
-        tap(*pt)
+        if hold_ms:
+            swipe(*pt, *pt, hold_ms)
+        else:
+            tap(*pt)
         sleep()
         return True
     if fallback:
@@ -641,7 +646,8 @@ def main() -> int:
         write_report()
         return 2
 
-    if not tap_pattern(r"ride-paused-stop|ZATRZYMAJ JAZDĘ|STOP RIDE", None):
+    # Ending a ride takes a hold of 900 ms; a tap only shows a hint.
+    if not tap_pattern(r"ride-paused-stop|ZATRZYMAJ JAZDĘ|STOP RIDE", None, hold_ms=1500):
         steps.append(
             Step(
                 id="03d_ride_summary",

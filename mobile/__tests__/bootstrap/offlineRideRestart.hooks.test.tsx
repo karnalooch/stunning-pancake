@@ -1153,6 +1153,8 @@ describe('8. STOP while the server does not answer (#463)', () => {
     expect(env.ride.gpsRecoveryVisible).toBe(true);
     await pass(90_000);
     expect(server.finalized.has(ride)).toBe(false);
+    expect(env.gps.hasRideWaitingToBeSent(1)).toBe(true); // what the open summary asks about (#476)
+    expect(env.gps.hasRideWaitingToBeSent(2)).toBe(false);
 
     await back();
     await pass(300_000);
@@ -1164,6 +1166,7 @@ describe('8. STOP while the server does not answer (#463)', () => {
     expect(queued()).toEqual([]);
     expect(JSON.parse(world().mem.get('gps_outbox') ?? '[]')).toEqual([]);
     expect(env.ride.gpsRecoveryVisible).toBe(false);
+    expect(env.gps.hasRideWaitingToBeSent(1)).toBe(false);
 
     const asked = server.requests.length;
     await pass(1_200_000);
@@ -1358,6 +1361,8 @@ describe('8. STOP while the server does not answer (#463)', () => {
     offline();
     await restart();
     await press(() => env.ride.handleStopRide());
+    // Known to wait also while the account is not confirmed: the summary is open then too.
+    expect(env.gps.hasRideWaitingToBeSent(1)).toBe(true);
     server.ingestFailure = { status: 503, data: {} };
     server.profileFailure = { status: 503, data: {} };
     await coverage();

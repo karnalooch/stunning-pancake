@@ -1,0 +1,123 @@
+/** New ride summary (#424 PR-11): "sent" only when it is; a ride sent later stops waiting (#476). */
+import React from 'react';
+import TestRenderer, { act } from 'react-test-renderer';
+import * as Haptics from 'expo-haptics';
+
+jest.mock('react-native-safe-area-context', () => {
+  const { View } = jest.requireActual('react-native');
+  return { SafeAreaView: View };
+});
+jest.mock('expo-haptics', () => ({
+  notificationAsync: jest.fn(async () => undefined),
+  impactAsync: jest.fn(async () => undefined),
+  NotificationFeedbackType: { Success: 'success' },
+  ImpactFeedbackStyle: { Medium: 'medium', Heavy: 'heavy' },
+}));
+jest.mock('../../src/theme/useAlpineFonts', () => ({ useAlpineFonts: () => undefined }));
+jest.mock('../../src/services/GpsSyncManager', () => ({ hasRideWaitingToBeSent: jest.fn(() => false) }));
+
+import type { RideFinishState } from '../../src/features/ride/model/RideFinishState';
+import { DELIVERY_CHECK_MS } from '../../src/features/ride/useRideDelivered';
+import { useI18n } from '../../src/i18n/useI18n';
+import { hasRideWaitingToBeSent } from '../../src/services/GpsSyncManager';
+import { RideSummaryAlpine } from '../../src/screens/alpine/RideSummaryAlpine';
+
+const summary = { distanceKm: 19.6, elapsedS: 2538, elevationGainM: 145.4 };
+const PENDING: RideFinishState = { kind: 'pending-finalization', summary, pendingUpload: 3 };
+const FAILED: RideFinishState = { kind: 'recovery-required', summary, reason: 'Durable storage unavailable' };
+const AFTER_RESTART: RideFinishState = {
+  kind: 'recovery-required',
+  reason: 'pending-finalization-after-relaunch',
+};
+
+const waiting = jest.mocked(hasRideWaitingToBeSent);
+let tree: TestRenderer.ReactTestRenderer;
+const mount = (finishState: RideFinishState, props: Partial<React.ComponentProps<typeof RideSummaryAlpine>> = {}) =>
+  act(() => {
+    tree = TestRenderer.create(<RideSummaryAlpine finishState={finishState} userId={7} {...props} />);
+  });
+const find = (testID: string) => tree.root.findAllByProps({ testID })[0];
+const text = () => JSON.stringify(tree.toJSON());
+const later = () => act(() => jest.advanceTimersByTime(DELIVERY_CHECK_MS));
+
+beforeEach(() => {
+  jest.useFakeTimers();
+  jest.clearAllMocks();
+  waiting.mockReturnValue(false);
+  act(() => useI18n.getState().setLocale('pl'));
+});
+afterEach(() => {
+  act(() => tree.unmount());
+  jest.useRealTimers();
+});
+
+test('confirmed by the server: sent, celebrated once, can be shared', () => {
+  const onShare = jest.fn();
+  const onBackToHub = jest.fn();
+  mount({ kind: 'durable-success', summary }, { onShare, onBackToHub });
+  expect(find('ride-summary-durable-success')).toBeDefined();
+  expect(text()).toContain('Jazda wysłana');
+  expect(Haptics.notificationAsync).toHaveBeenCalledTimes(1);
+  expect(find('ride-summary-distance')!.props.accessibilityLabel).toBe('Dystans: 19,6 km');
+  expect(find('ride-summary-time')!.props.accessibilityLabel).toBe('Czas jazdy: 00:42:18');
+  expect(find('ride-summary-average')!.props.accessibilityLabel).toBe('Śr. prędkość: 27,8 km/h');
+  expect(find('ride-summary-elevation')!.props.accessibilityLabel).toBe('Przewyższenie: 145 m');
+  act(() => find('ride-summary-share')!.props.onPress());
+  act(() => find('ride-summary-back-home')!.props.onPress());
+  expect(onShare).toHaveBeenCalledTimes(1);
+  expect(onBackToHub).toHaveBeenCalledTimes(1);
+  later();
+  expect(waiting).not.toHaveBeenCalled();
+});
+
+test.each([
+  ['pending-finalization', PENDING, 'Jazda zapisana w telefonie'],
+  ['recovery-required', FAILED, 'Nie udało się zakończyć jazdy'],
+  ['recovery-required', AFTER_RESTART, 'Poprzednia jazda jest w telefonie'],
+])('%s: not called sent, no celebration, no sharing', (kind, state, title) => {
+  mount(state);
+  later();
+  expect(find(`ride-summary-${kind}`)).toBeDefined();
+  expect(text()).toContain(title);
+  expect(text()).not.toMatch(/Jazda wysłana|Serwer potwierdził|Przyjęto|Przetworzono/);
+  expect(Haptics.notificationAsync).not.toHaveBeenCalled();
+  expect(find('ride-summary-share')).toBeUndefined();
+});
+
+test.each([
+  ['after STOP without coverage', PENDING],
+  ['found after a restart', AFTER_RESTART],
+])('sent by the app itself while the summary is open (%s): it stops waiting', (_name, state) => {
+  waiting.mockReturnValue(true);
+  mount(state);
+  later();
+  expect(text()).toContain('Czeka na wysłanie');
+  waiting.mockReturnValue(false);
+  later();
+  expect(waiting).toHaveBeenLastCalledWith(7);
+  expect(find('ride-summary-delivered-later')).toBeDefined();
+  expect(text()).toContain('Jazda wysłana');
+  expect(text()).not.toContain('Czeka na wysłanie');
+  // Rewards are not granted for it, so it is not celebrated either.
+  expect(Haptics.notificationAsync).not.toHaveBeenCalled();
+  const asked = waiting.mock.calls.length;
+  later();
+  expect(waiting).toHaveBeenCalledTimes(asked);
+});
+
+test('a ride found after a restart shows no made-up 0,0 km', () => {
+  mount(AFTER_RESTART);
+  expect(find('ride-summary-metrics')).toBeUndefined();
+  expect(text()).not.toContain('0,0');
+});
+
+test('the next ride on an open summary starts from its own state', () => {
+  waiting.mockReturnValue(true);
+  mount(PENDING);
+  waiting.mockReturnValue(false);
+  later();
+  expect(text()).toContain('Jazda wysłana');
+  waiting.mockReturnValue(true);
+  act(() => tree.update(<RideSummaryAlpine finishState={{ ...PENDING }} userId={7} />));
+  expect(text()).toContain('Czeka na wysłanie');
+});

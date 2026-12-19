@@ -1,0 +1,34 @@
+import { useEffect, useState } from 'react';
+import { hasRideWaitingToBeSent } from '../../services/GpsSyncManager';
+import type { RideFinishState } from './model/RideFinishState';
+
+/** The app sends on its own in the background; the open summary looks this often. */
+export const DELIVERY_CHECK_MS = 3000;
+
+/**
+ * Has the ride of an open summary been sent and finished since it was shown?
+ *
+ * Only reads the queue. True only after it was SEEN waiting and then gone: a ride
+ * that could not even be queued must never be shown as sent.
+ */
+export function useRideDelivered(finishState: RideFinishState, userId: number | null): boolean {
+  const [delivered, setDelivered] = useState<RideFinishState | null>(null);
+
+  useEffect(() => {
+    if (finishState.kind === 'durable-success' || userId == null) return undefined;
+    let seenWaiting = false;
+    const check = () => {
+      if (hasRideWaitingToBeSent(userId)) {
+        seenWaiting = true;
+      } else if (seenWaiting) {
+        clearInterval(timer);
+        setDelivered(finishState);
+      }
+    };
+    const timer = setInterval(check, DELIVERY_CHECK_MS);
+    check();
+    return () => clearInterval(timer);
+  }, [finishState, userId]);
+
+  return delivered === finishState;
+}
