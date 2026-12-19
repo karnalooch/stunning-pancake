@@ -173,8 +173,9 @@ export const stringsEn = {
   },
   tabsAlpine: {
     results: 'Your results',
-    distance: 'Distance',
-    activities: 'Activities',
+    distance: 'distance',
+    activities: 'activities',
+    resultsLoading: 'Loading results…',
     resultsEmpty: 'Results will appear after your first ride.',
     resultsError: 'Results could not be loaded',
     resultsOffline: 'Results will appear when you are online again.',

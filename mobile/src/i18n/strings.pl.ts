@@ -174,8 +174,9 @@ export const stringsPl = {
   },
   tabsAlpine: {
     results: 'Twoje wyniki',
-    distance: 'Dystans',
-    activities: 'Aktywności',
+    distance: 'dystans',
+    activities: 'aktywności',
+    resultsLoading: 'Pobieranie wyników…',
     resultsEmpty: 'Wyniki pojawią się po pierwszej jeździe.',
     resultsError: 'Nie udało się pobrać wyników',
     resultsOffline: 'Wyniki pojawią się, gdy wróci internet.',

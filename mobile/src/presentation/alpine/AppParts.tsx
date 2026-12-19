@@ -184,11 +184,11 @@ export function UnsentNotice({
   );
 }
 
-export function LoadingNotice() {
+export function LoadingNotice({ text }: { text?: string }) {
   const { t } = useI18n();
   return (
     <EntryNotice style={styles.notice}>
-      <EntryProgress text={t.common.loading} />
+      <EntryProgress text={text ?? t.common.loading} />
     </EntryNotice>
   );
 }

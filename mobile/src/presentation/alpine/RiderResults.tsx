@@ -20,7 +20,9 @@ export function RiderResults({
 }) {
   const { t, locale } = useI18n();
   const copy = t.tabsAlpine;
-  const { items, loading, error, noConnection, refresh } = stats;
+  const { loading, error, noConnection, refresh } = stats;
+  // A ride still going on is not a result yet.
+  const items = stats.items.filter((item) => item.end_time);
   const metres = items.reduce((sum, item) => sum + Math.max(0, item.distance ?? 0), 0);
   return (
     <>
@@ -31,7 +33,7 @@ export function RiderResults({
           <Figure label={copy.activities} value={String(items.length)} />
         </AlpineTile>
       ) : loading ? (
-        <LoadingNotice />
+        <LoadingNotice text={copy.resultsLoading} />
       ) : error ? (
         <ErrorNotice
           testID="rider-results-error"
