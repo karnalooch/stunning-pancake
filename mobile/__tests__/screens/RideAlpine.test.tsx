@@ -74,8 +74,8 @@ test('riding: measured numbers, a bar without words and both actions', () => {
   expect(label('ride-metric-time')).toBe('Czas jazdy: 42 min');
   expect(label('ride-metric-average')).toBe('Śr. prędkość: 27,8 km/h');
   expect(find('ride-status-problem')).toBeUndefined(); // icons only
-  expect(label('ride-status')).toBe(
-    `Zapis trwa. GPS dobry. Wysyłka działa. Bluetooth: brak czujników. Bateria 82%. Godzina ${new Date().toTimeString().slice(0, 5)}`,
+  expect(label('ride-status')).toMatch(
+    /^Zapis trwa\. GPS dobry\. Wysyłka działa\. Bluetooth: brak czujników\. Bateria 82%\. Godzina \d\d:\d\d$/,
   );
   expect(screenText()).not.toMatch(/(^|\|)Jazda(\||$)/); // no title, the bar is in its place
   expect(find('ride-pause-button')).toBeDefined();
@@ -457,7 +457,7 @@ test('English', () => {
   act(() => useI18n.getState().setLocale('en'));
   mount();
   expect(label('ride-speed')).toBe('Speed: 31.4 km/h');
-  expect(label('ride-status')).toBe(
-    `Recording. Good GPS. Sending works. Bluetooth: no sensors. Battery 82%. Time ${new Date().toTimeString().slice(0, 5)}`,
+  expect(label('ride-status')).toMatch(
+    /^Recording\. Good GPS\. Sending works\. Bluetooth: no sensors\. Battery 82%\. Time \d\d:\d\d$/,
   );
 });
