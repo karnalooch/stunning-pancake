@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Image, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Image, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useBatteryPct } from '../../../hooks/useBatteryPct';
 import { useGpsQuality } from '../../../hooks/useGpsQuality';
 import { useWhileShown } from '../../../hooks/useWhileShown';
@@ -10,6 +10,9 @@ import { ALPINE_STATUS_ICONS, getAlpineIcon } from '../../../presentation/alpine
 import { ALPINE_DAY, ALPINE_DAY_COMPONENT, ALPINE_FONT_FAMILY, ALPINE_NIGHT_RIDE, ALPINE_RADIUS } from '../../../theme/alpineIvory';
 import { RIDE_FIELD_FACE } from './RideField';
 import { rideStatusItems, type RideStatusId } from './rideStatusItems';
+
+/** With the text enlarged this much the whole bar would push the numbers off the screen. */
+const SPLIT_FROM_SCALE = 1.3;
 
 /** After a start or a resume the phone needs a moment to find GPS; that is no fault yet. */
 const SEARCH_MS = 30_000;
@@ -46,6 +49,9 @@ function useClock(shown: boolean): string {
  * The bar in place of a title (#502): recording, GPS, sending, battery, hour, sensors.
  * Quiet while everything works. A screen reader hears only a change for the worse and
  * back, not every new percent or minute.
+ *
+ * It stands above the numbers (`children`). With a large text only the recording and what
+ * needs attention stays there; the quiet rest goes under the numbers.
  */
 export function RideStatus({
   isPaused,
@@ -55,6 +61,7 @@ export function RideStatus({
   unsentPoints,
   shown,
   night,
+  children,
 }: {
   isPaused: boolean;
   isStopping: boolean;
@@ -63,8 +70,10 @@ export function RideStatus({
   unsentPoints: number;
   shown: boolean;
   night: boolean;
+  children?: React.ReactNode;
 }) {
   const { t } = useI18n();
+  const { fontScale = 1 } = useWindowDimensions();
   const measuring = !isPaused && !isStopping;
   const missing = useGpsMissing(measuring, gpsSignal);
   const quality = useGpsQuality(shown && measuring);
@@ -88,14 +97,14 @@ export function RideStatus({
 
   const ink = night ? ALPINE_NIGHT_RIDE.ink : ALPINE_DAY.ink;
   const alarm = night ? ALPINE_NIGHT_RIDE.chip : ALPINE_DAY_COMPONENT.chip;
-  return (
+  const bar = (part: typeof items, testID: string) => (
     <View
-      testID="ride-status"
+      testID={testID}
       accessible
-      accessibilityLabel={items.map(({ label, spoken }) => spoken ?? label).join('. ')}
+      accessibilityLabel={part.map(({ label, spoken }) => spoken ?? label).join('. ')}
       style={[styles.bar, night ? RIDE_FIELD_FACE.night : RIDE_FIELD_FACE.day]}
     >
-      {items.map(({ id, label, problem, icon, chip }) =>
+      {part.map(({ id, label, problem, icon, chip }) =>
         chip ? (
           <AlpineChip key={id} testID="ride-state-chip" label={label} paused={!measuring} night={night} />
         ) : (
@@ -124,6 +133,16 @@ export function RideStatus({
       )}
     </View>
   );
+  const split = fontScale >= SPLIT_FROM_SCALE;
+  const first = split ? items.filter(({ chip, problem }) => chip || problem) : items;
+  const rest = items.filter((item) => !first.includes(item));
+  return (
+    <>
+      {bar(first, 'ride-status')}
+      {children}
+      {rest.length > 0 ? <View style={styles.rest}>{bar(rest, 'ride-status-more')}</View> : null}
+    </>
+  );
 }
 
 const styles = StyleSheet.create({
@@ -138,6 +157,7 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderRadius: ALPINE_RADIUS.card,
   },
+  rest: { marginTop: 12 },
   item: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 28, maxWidth: '100%' },
   problem: { borderWidth: 2, borderRadius: 8, paddingHorizontal: 6 },
   text: { flexShrink: 1, fontVariant: ['tabular-nums'] },

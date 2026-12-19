@@ -136,12 +136,12 @@ test.each([
   expect(screenText()).not.toContain(message);
 });
 
-test('a large text does not push the speed off the screen: the unsent message comes after it', () => {
+test('the unsent message does not push the numbers off the screen: it comes after them', () => {
   mount({ gpsRecoveryVisible: true });
   const order = tree.root
     .findAll((n) => ['ride-speed', 'gps-recovery', 'active-ride-metrics'].includes(n.props.testID as string))
     .map((n) => n.props.testID as string);
-  expect([...new Set(order)]).toEqual(['ride-speed', 'gps-recovery', 'active-ride-metrics']);
+  expect([...new Set(order)]).toEqual(['ride-speed', 'active-ride-metrics', 'gps-recovery']);
 });
 
 test('before the first reading there are dashes, not zeros', () => {
@@ -305,6 +305,33 @@ test('text enlarged to 200 %: the numbers go one under another, the actions stay
   const scroll = tree.root.findAll((n) => n.props.contentContainerStyle)[0]!;
   expect(scroll.findAllByProps({ testID: 'ride-speed' }).length).toBeGreaterThan(0);
   expect(scroll.findAllByProps({ testID: 'ride-stop-button' })).toHaveLength(0);
+});
+
+test('a low phone gives up room around the numbers, a tall one makes them larger', () => {
+  const look = (height: number) => {
+    mockWindow = { width: 360, height, scale: 2, fontScale: 1 };
+    mount();
+    const field = tree.root.findAllByType(RideField).find((f) => f.props.testID === 'ride-speed')!;
+    const { minHeight, flexGrow } = StyleSheet.flatten(field.props.style);
+    const { size, compact } = field.props;
+    act(() => tree.unmount());
+    return { size, compact, minHeight, flexGrow };
+  };
+  const [low, usual, tall] = [look(640), look(740), look(800)];
+  expect([low!.compact, usual!.compact, tall!.compact]).toEqual([true, false, false]);
+  expect(low!.minHeight).toBeLessThan(usual!.minHeight as number);
+  expect(low!.size).toBe(usual!.size);
+  expect(tall!.size).toBeGreaterThan(usual!.size);
+  expect(tall!.flexGrow).toBeGreaterThan(0); // fills the screen instead of leaving a hole
+  mount();
+});
+
+test('a pause in a large text is said once on the screen, and still in full by a screen reader', () => {
+  mockWindow = { ...mockWindow, fontScale: 2 };
+  mount({ isPaused: true });
+  expect(screenText()).not.toContain('Pomiar wstrzymany');
+  expect(label('ride-speed')).toContain('Pauza. Pomiar wstrzymany.');
+  expect(find('ride-state-chip')!.props.label).toBe('Pauza');
 });
 
 describe('the ride time counts every second by itself (#499)', () => {

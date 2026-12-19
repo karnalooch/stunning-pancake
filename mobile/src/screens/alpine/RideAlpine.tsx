@@ -64,6 +64,11 @@ interface RideAlpineProps {
 }
 
 const NO_VALUE = '—';
+/** Below this height, or with a large text, every field gives up some room around its number. */
+const COMPACT_BELOW_HEIGHT = 700;
+/** From this height the numbers grow together with their fields. */
+const ROOMY_FROM_HEIGHT = 780;
+const ROOMY_NUMBERS = 1.2;
 
 export const RideAlpine: React.FC<RideAlpineProps> = ({
   isRecording,
@@ -88,7 +93,7 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
 }) => {
   useAlpineFonts();
   const { t, locale } = useI18n();
-  const { width } = useWindowDimensions();
+  const { width, height, fontScale = 1 } = useWindowDimensions();
   const didMountRef = useRef(false);
 
   // An ended ride waits for the server during its usual sending: no alarm, and no button here.
@@ -139,9 +144,12 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
     );
   }
 
+  // The button to send the points needs the room too.
+  const compact = unsentOnScreen || height / fontScale < COMPACT_BELOW_HEIGHT;
+  const numbers = !unsentOnScreen && height / fontScale >= ROOMY_FROM_HEIGHT ? ROOMY_NUMBERS : 1;
   const column = alpineColumnWidth(width);
   const { minRem, cqw, maxRem } = ALPINE_TYPE.rideSpeed;
-  const speedSize = Math.min(Math.max(minRem * 16, (column * cqw) / 100), maxRem * 16);
+  const speedSize = Math.min(Math.max(minRem * 16, (column * cqw) / 100), maxRem * 16) * numbers;
 
   // After a restart the distance is known before the first new reading.
   const measured = liveCoord != null || liveDistanceKm > 0;
@@ -175,52 +183,63 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
             unsentPoints={unsentPoints}
             shown={visible}
             night={night}
-          />
-
-          <RideField
-            testID="ride-speed"
-            main
-            label={text.speed}
-            value={speed}
-            unit="km/h"
-            note={speedNote}
-            accessibilityLabel={[`${text.speed}: ${speed === NO_VALUE ? text.noReading : `${speed} km/h`}`, speedNote]
-              .filter(Boolean)
-              .join('. ')}
-            size={speedSize}
-            night={night}
-            style={[styles.speed, { minHeight: Math.min(Math.max(140, column * 0.48), 208) }]}
-          />
-
-          {/* Under the speed: with a large text it would push the speed off the screen. */}
-          <UnsentNotice visible={unsentOnScreen} busy={gpsRecoveryBusy} onPress={onGpsRecoveryPress} />
-
-          <View testID="active-ride-metrics">
-            <RideMetricGrid
-              fields
+          >
+            <RideField
+              testID="ride-speed"
+              main
+              compact={compact}
+              label={text.speed}
+              value={speed}
+              unit="km/h"
+              // The bar above says "Pauza"; repeated in a large text it would hide the distance.
+              note={isPaused && compact && fontScale > 1 ? null : speedNote}
+              accessibilityLabel={[`${text.speed}: ${speed === NO_VALUE ? text.noReading : `${speed} km/h`}`, speedNote]
+                .filter(Boolean)
+                .join('. ')}
+              size={speedSize}
               night={night}
-              metrics={[
-                {
-                  label: text.distance,
-                  value: measured ? formatDecimal(liveDistanceKm, locale) : NO_VALUE,
-                  unit: 'km',
-                  testID: 'ride-metric-distance',
-                },
-                {
-                  label: text.time,
-                  value: '',
-                  clock: { elapsedS: liveElapsedS, running: measuring, visible },
-                  testID: 'ride-metric-time',
-                },
-                {
-                  label: text.avgSpeed,
-                  value: average == null ? NO_VALUE : formatDecimal(average, locale),
-                  unit: 'km/h',
-                  testID: 'ride-metric-average',
-                },
+              style={[
+                styles.speed,
+                compact ? styles.speedCompact : { minHeight: Math.min(Math.max(140, column * 0.48), 208) },
               ]}
             />
-          </View>
+
+            <View testID="active-ride-metrics" style={styles.metrics}>
+              <RideMetricGrid
+                fields
+                compact={compact}
+                numbers={numbers}
+                night={night}
+                metrics={[
+                  {
+                    label: text.distance,
+                    value: measured ? formatDecimal(liveDistanceKm, locale) : NO_VALUE,
+                    unit: 'km',
+                    testID: 'ride-metric-distance',
+                  },
+                  {
+                    label: text.time,
+                    value: '',
+                    clock: { elapsedS: liveElapsedS, running: measuring, visible },
+                    testID: 'ride-metric-time',
+                  },
+                  {
+                    label: text.avgSpeed,
+                    value: average == null ? NO_VALUE : formatDecimal(average, locale),
+                    unit: 'km/h',
+                    testID: 'ride-metric-average',
+                  },
+                ]}
+              />
+            </View>
+          </RideStatus>
+
+          {/* The status bar says it first; the numbers stay where they are. */}
+          {unsentOnScreen ? (
+            <View style={styles.unsent}>
+              <UnsentNotice visible busy={gpsRecoveryBusy} onPress={onGpsRecoveryPress} />
+            </View>
+          ) : null}
         </ScrollView>
         <AlpineRideActions
           isPaused={isPaused}
@@ -244,5 +263,8 @@ const styles = StyleSheet.create({
   scroll: { flex: 1 },
   content: { flexGrow: 1, paddingTop: 18.4, paddingBottom: 8 },
   noRide: { marginTop: 12, marginBottom: 20 },
-  speed: { marginTop: 12.8, marginBottom: 18.4 },
+  speed: { marginTop: 9.6, marginBottom: 9.6, flexGrow: 3 },
+  speedCompact: { minHeight: 116 },
+  metrics: { flexGrow: 2 },
+  unsent: { marginTop: 12 },
 });

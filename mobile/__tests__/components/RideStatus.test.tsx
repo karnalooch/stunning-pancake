@@ -3,6 +3,11 @@ import React from 'react';
 import { AccessibilityInfo, AppState, StyleSheet } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 
+let mockFontScale = 1;
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
+  __esModule: true,
+  default: () => ({ width: 360, height: 800, scale: 2, fontScale: mockFontScale }),
+}));
 let mockAccuracy: number | null = 6;
 const mockLevel = jest.fn(async () => 0.82);
 let mockLevelEvent: (event: { batteryLevel: number }) => void = () => undefined;
@@ -55,6 +60,7 @@ const said = () => announce.mock.calls.map(([text]) => text as string);
 
 beforeEach(() => {
   jest.useFakeTimers({ now: new Date(2026, 11, 19, 9, 5, 0) });
+  mockFontScale = 1;
   mockAccuracy = 6;
   mockLevel.mockReset().mockResolvedValue(0.82);
   act(() => useI18n.getState().setLocale('pl'));
@@ -84,6 +90,25 @@ test('all works: every item in the fixed order, nothing stands out, nothing is a
   await pass(120_000);
   expect(spoken()).toContain('Godzina 09:07');
   expect(said()).toEqual([]);
+});
+
+test('a large text: only the recording and problems stay above the numbers, nothing is lost', async () => {
+  mockFontScale = 2;
+  mockLevel.mockResolvedValue(0.1);
+  await show({ children: 'liczby' });
+  const more = () => tree.root.findAllByProps({ testID: 'ride-status-more' })[0]!.props.accessibilityLabel as string;
+  expect(spoken()).toBe('Zapis trwa. Słaba bateria 10%');
+  expect(more()).toBe('GPS dobry. Wysyłka działa. Godzina 09:05. Bluetooth: brak czujników');
+  const parts = tree.toJSON() as unknown as (string | { props: { testID?: string } })[];
+  expect(parts.map((part) => (typeof part === 'string' ? part : (part.props.testID ?? 'reszta')))).toEqual([
+    'ride-status',
+    'liczby',
+    'reszta',
+  ]);
+  mockFontScale = 1;
+  await update({ children: 'liczby' });
+  expect(spoken()).toContain('Wysyłka działa');
+  expect(tree.root.findAllByProps({ testID: 'ride-status-more' })).toEqual([]);
 });
 
 test('the order of the items comes from one list', () => {

@@ -27,15 +27,16 @@ type CellProps = {
   size: number;
   /** A field of the ride screen; without it a plain cell under a line (the summary). */
   field: boolean;
+  compact: boolean;
   night: boolean;
   style: StyleProp<ViewStyle>;
 };
 
-function MetricCell({ metric, spoken, size, field, night, style }: CellProps) {
+function MetricCell({ metric, spoken, size, field, compact, night, style }: CellProps) {
   const { label, value, unit, note, testID } = metric;
   const accessibilityLabel = `${label}: ${spoken ?? note ?? [value, unit].filter(Boolean).join(' ')}`;
   if (field) {
-    return <RideField {...{ label, value, unit, note, testID, accessibilityLabel, size, night, style }} />;
+    return <RideField {...{ label, value, unit, note, testID, accessibilityLabel, size, compact, night, style }} />;
   }
   const ink = night ? ALPINE_NIGHT_RIDE.ink : ALPINE_DAY.ink;
   return (
@@ -82,16 +83,25 @@ function ClockCell({ clock, ...cell }: CellProps & { clock: NonNullable<RideMetr
 }
 
 /** `.ride-grid`: two columns of label + number; one column when the text is enlarged. */
-export const RideMetricGrid: React.FC<{ metrics: RideMetric[]; fields?: boolean; night?: boolean }> = ({
+export const RideMetricGrid: React.FC<{
+  metrics: RideMetric[];
+  fields?: boolean;
+  compact?: boolean;
+  /** Enlarges the numbers on a tall phone. */
+  numbers?: number;
+  night?: boolean;
+}> = ({
   metrics,
   fields = false,
+  compact = false,
+  numbers = 1,
   night = false,
 }) => {
   const { width, fontScale = 1 } = useWindowDimensions();
   const column = alpineColumnWidth(width);
   const oneColumn = column / fontScale < TWO_COLUMNS_MIN_WIDTH;
   const { minRem, cqw, maxRem } = ALPINE_TYPE.rideMetric;
-  const size = Math.min(Math.max(minRem * 16, (column * cqw) / 100), maxRem * 16);
+  const size = Math.min(Math.max(minRem * 16, (column * cqw) / 100), maxRem * 16) * numbers;
 
   return (
     <View style={[styles.grid, fields ? styles.fields : null]}>
@@ -100,6 +110,7 @@ export const RideMetricGrid: React.FC<{ metrics: RideMetric[]; fields?: boolean;
           metric,
           size,
           field: fields,
+          compact,
           night,
           style: { flexGrow: 1, flexBasis: oneColumn ? '100%' : '45%' },
         };
@@ -115,7 +126,8 @@ export const RideMetricGrid: React.FC<{ metrics: RideMetric[]; fields?: boolean;
 
 const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 9.6, rowGap: 4.8 },
-  fields: { rowGap: 9.6 },
+  // Fills the height it gets: on a tall phone the fields grow instead of leaving a hole.
+  fields: { rowGap: 9.6, flexGrow: 1, alignContent: 'stretch' },
   cell: { borderTopWidth: 1, paddingTop: 8.8, paddingBottom: 10.4, paddingHorizontal: 4.8 },
   unit: { fontFamily: ALPINE_FONT_FAMILY.regular, fontSize: 14, letterSpacing: 0 },
 });

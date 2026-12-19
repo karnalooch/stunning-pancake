@@ -30,6 +30,8 @@ interface RideFieldProps {
   size: number;
   /** The one leading field of the screen: more room around, a larger unit. */
   main?: boolean;
+  /** Little height: less room around the number, the same number. */
+  compact?: boolean;
   night?: boolean;
   testID?: string;
   style?: StyleProp<ViewStyle>;
@@ -44,6 +46,7 @@ export function RideField({
   accessibilityLabel,
   size,
   main = false,
+  compact = false,
   night = false,
   testID,
   style,
@@ -54,22 +57,22 @@ export function RideField({
       testID={testID}
       accessible
       accessibilityLabel={accessibilityLabel}
-      style={[styles.field, main ? styles.main : null, night ? RIDE_FIELD_FACE.night : RIDE_FIELD_FACE.day, style]}
+      style={[styles.field, main ? styles.main : null, compact ? styles.compact : null, night ? RIDE_FIELD_FACE.night : RIDE_FIELD_FACE.day, style]}
     >
       <AlpineText color={ink} style={styles.centred}>
         {label}
       </AlpineText>
       <AlpineText
         color={ink}
-        // The main number is already 3 to 6 times the body text; more would push it out of the panel.
-        maxFontSizeMultiplier={main ? 1.15 : undefined}
+        // The numbers are already 2 to 6 times the body text; more would push them off the screen.
+        maxFontSizeMultiplier={main ? 1.15 : 1.5}
         style={[styles.value, { fontSize: size, lineHeight: size * (main ? 1.05 : 1.2), letterSpacing: size * -0.06 }]}
       >
         {value}
         {unit ? (
           <AlpineText
             color={ink}
-            maxFontSizeMultiplier={main ? 1.5 : undefined}
+            maxFontSizeMultiplier={1.5}
             style={[styles.unit, main ? styles.mainUnit : null]}
           >
             {` ${unit}`}
@@ -95,6 +98,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   main: { paddingTop: 18.4 },
+  compact: { paddingTop: 5, paddingBottom: 5 },
   value: { fontFamily: ALPINE_FONT_FAMILY.bold, fontVariant: ['tabular-nums'], textAlign: 'center' },
   unit: { fontFamily: ALPINE_FONT_FAMILY.regular, fontSize: 14, letterSpacing: 0 },
   mainUnit: { fontSize: 17.12 },
