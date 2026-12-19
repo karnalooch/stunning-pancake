@@ -55,8 +55,23 @@ test.each<[string, () => void, typeof risk]>([
   ['battery saving', () => mockSaving.mockResolvedValue(true), 'battery'],
   ['location refused', () => mockForeground.mockResolvedValue({ status: 'denied' }), 'location'],
   ['location only while the app is open', () => mockBackground.mockResolvedValue({ status: 'denied' }), 'location'],
+  ['only an approximate location', () => {
+    mockForeground.mockResolvedValue({ status: 'granted', android: { accuracy: 'coarse' } });
+    mockSaving.mockResolvedValue(true);
+  }, 'approximate'],
+  ['the same on iOS', () => {
+    Platform.OS = 'ios';
+    mockForeground.mockResolvedValue({ status: 'granted', ios: { scope: 'always', accuracy: 'reduced' } });
+  }, 'approximate'],
+  ['approximate and refused in the background', () => {
+    mockForeground.mockResolvedValue({ status: 'granted', android: { accuracy: 'coarse' } });
+    mockBackground.mockResolvedValue({ status: 'denied' });
+  }, 'location'],
+  ['a precise location', () => {
+    mockForeground.mockResolvedValue({ status: 'granted', android: { accuracy: 'fine' } });
+  }, null],
   ['the phone has not asked yet', () => {
-    mockForeground.mockResolvedValue({ status: 'undetermined' });
+    mockForeground.mockResolvedValue({ status: 'undetermined', android: { accuracy: 'none' } });
     mockBackground.mockResolvedValue({ status: 'undetermined' });
   }, null],
   ['nothing can be read', () => {

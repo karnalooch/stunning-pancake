@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import math
 from typing import Any
 
 from fastapi import HTTPException
@@ -66,6 +67,17 @@ async def get_ingest_redis():
     return _ingest_redis
 
 
+def known_altitude(value: float | None) -> float | None:
+    """Altitude to store, or None when the phone did not know it.
+
+    Phones up to APK 0.3.11 send exactly 0 for "not known", so 0 is never stored
+    as sea level. A bad value must not reject the point or its batch.
+    """
+    if not value or not math.isfinite(value):
+        return None
+    return value
+
+
 def packet_to_row(p: GpsPacket) -> tuple:
     seq = p.seq
     if seq is None and p.activity_id is not None:
@@ -80,6 +92,7 @@ def packet_to_row(p: GpsPacket) -> tuple:
         p.accuracy_m,
         p.activity_id,
         seq,
+        known_altitude(p.altitude_m),
     )
 
 

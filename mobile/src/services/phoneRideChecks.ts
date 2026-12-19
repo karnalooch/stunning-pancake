@@ -40,6 +40,32 @@ export function checkLocationNotRefused(): Promise<PhoneCheck> {
   });
 }
 
+/**
+ * May 4VELO know the exact place? The phone can allow only an approximate one
+ * (Android 12, iOS 14 and newer) and still call the location allowed.
+ */
+export function precisionOf(answer: Location.LocationPermissionResponse): PhoneCheck {
+  if (answer.status !== 'granted') return 'unknown';
+  const accuracy = answer.android?.accuracy ?? answer.ios?.accuracy;
+  if (accuracy === 'fine' || accuracy === 'full') return 'ok';
+  return accuracy === 'coarse' || accuracy === 'reduced' ? 'bad' : 'unknown';
+}
+
+export function checkPreciseLocation(): Promise<PhoneCheck> {
+  return Promise.resolve()
+    .then(() => Location.getForegroundPermissionsAsync())
+    .then(precisionOf, () => 'unknown');
+}
+
+/** Brands whose own settings can stop a recording and for which we know the steps. */
+export function phoneBrand(): 'xiaomi' | 'samsung' | null {
+  if (Platform.OS !== 'android') return null;
+  const { Manufacturer, Brand } = Platform.constants;
+  const name = `${Manufacturer} ${Brand}`.toLowerCase();
+  if (/xiaomi|redmi|poco/.test(name)) return 'xiaomi';
+  return name.includes('samsung') ? 'samsung' : null;
+}
+
 /** The page of 4VELO in the phone settings: location and battery are there. */
 export async function openAppSettings(): Promise<boolean> {
   try {
