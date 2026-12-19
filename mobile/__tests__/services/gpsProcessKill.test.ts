@@ -167,6 +167,19 @@ describe('the process is killed during a ride and Android brings it back (#493)'
     expect(world().locationStarts).toBe(2);
   });
 
+  test.each([
+    ['pl', '4VELO: jazda trwa', 'Zapis trasy'],
+    ['en', '4VELO: ride in progress', 'Route recording'],
+  ] as const)('the notification of the ride is in the language of the app (%s)', async (locale, title, body) => {
+    startProcess(false);
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { useI18n } = require('../../src/i18n/useI18n') as typeof import('../../src/i18n/useI18n');
+    useI18n.getState().setLocale(locale);
+    await new m.GpsSyncManager('dev', 1).startTracking(901);
+    expect(world().notification[0]).toBe(title);
+    expect(world().notification[1]).toContain(body);
+  });
+
   test('a paused ride stays paused: no task is started and nothing is recorded', async () => {
     const before = startProcess(false);
     const mgr = new m.GpsSyncManager('dev', 1);

@@ -19,7 +19,7 @@
 
 ### Do I need to keep the app open?
 
-No. After starting a session you can lock the screen — GPS runs in background. On Android you'll see a "Tracking Active" notification.
+No. After starting a session you can lock the screen — GPS runs in background. On Android you'll see a "4VELO: ride in progress" notification.
 
 ---
 

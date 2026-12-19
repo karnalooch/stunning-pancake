@@ -31,7 +31,7 @@ Owner decision:
 |---------|-------|------|
 | Tracking | [GpsSyncManager.ts](../../../mobile/src/services/GpsSyncManager.ts) | `expo-location` + `expo-task-manager`, task `BACKGROUND_LOCATION_TASK` |
 | Profiles | `RESOLUTION_CONFIG` | `HYPERSCALE` / `BALANCED` / `POWER_SAVE` (`distanceInterval`, `deferredUpdatesInterval`, `accuracy`) |
-| Foreground service | `startLocationUpdatesAsync(...)` | "4VELO — Tracking Active" notification |
+| Foreground service | `startLocationUpdatesAsync(...)` | “4VELO: ride in progress” notification |
 | Permissions | [app.config.js](../../../mobile/app.config.js) | `ACCESS_BACKGROUND_LOCATION`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_LOCATION`, iOS `UIBackgroundModes: location, fetch` |
 | Persistence | MMKV buffer + outbox | [DATA_RESILIENCE.md](../../DATA_RESILIENCE.md) |
 | Recovery | `recoverGpsDataOnLaunch()` | Banner after relaunch |
