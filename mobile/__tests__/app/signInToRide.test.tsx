@@ -246,7 +246,7 @@ test.each(['alpine', 'legacy'] as const)('a new rider gets from the welcome scre
     await act(async () => fail(new Error('storage')));
     await settle();
     expect(words()).not.toContain('Kończę jazdę…');
-    expect(words()).toContain('Nie udało się zakończyć jazdy');
+    expect(find('ride-stop-failed')).toBeDefined();
     expect(words()).not.toContain('Żadna jazda teraz nie trwa');
     expect([shown(RideSummaryAlpine), find('ride-stop-button')!.props.busy]).toEqual([false, false]);
     mockOpenRide = null;

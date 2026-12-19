@@ -1774,7 +1774,7 @@ describe('"Wyślij niewysłane jazdy" says what really happened', () => {
   };
   const expectSafeOnPhone = (edge: Env['edges'][number]) => {
     expect(edge.title).toBe('Część danych GPS nadal czeka');
-    expect(edge.message).toBe('Dane jazdy są bezpieczne w telefonie. Wyślą się same, gdy wróci połączenie.');
+    expect(edge.message).toBe('Dane jazdy są bezpieczne w telefonie. Aplikacja będzie ponawiać wysyłanie.');
     expect(edge.variant).toBe('warning');
   };
 

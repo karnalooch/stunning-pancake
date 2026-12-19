@@ -138,6 +138,8 @@ type Env = {
   unmount: () => void;
   /** Banners and start errors the hook pushed to the screen. */
   messages: string[];
+  /** The banner that is on the screen now. */
+  banner: { title: string | null };
 };
 
 const settle = async (env: Pick<Env, 'act'>, rounds = 40) => {
@@ -161,8 +163,12 @@ async function launch(): Promise<Env> {
   /* eslint-enable @typescript-eslint/no-require-imports */
   const probe = {} as Probe;
   const messages: string[] = [];
+  const banner: Env['banner'] = { title: null };
   const options = {
-    onEdgeMessage: (m: { title: string } | null) => void (m && messages.push(m.title)),
+    onEdgeMessage: (m: { title: string } | null) => {
+      banner.title = m?.title ?? null;
+      if (m) messages.push(m.title);
+    },
     onStartRideError: (m: string | null) => void (m && messages.push(m)),
   };
   function Harness() {
@@ -176,7 +182,7 @@ async function launch(): Promise<Env> {
   await TestRenderer.act(async () => {
     renderer = TestRenderer.create(React.createElement(Harness));
   });
-  const env: Env = { probe, gps, svc, act: TestRenderer.act, unmount: () => renderer.unmount(), messages };
+  const env: Env = { probe, gps, svc, act: TestRenderer.act, unmount: () => renderer.unmount(), messages, banner };
   await settle(env);
   return env;
 }
@@ -968,6 +974,19 @@ describe('review round 5: whoever awaited may only touch their own ride and scre
     g.open();
     await env.act(async () => void (await stopping.done));
     expect(env.probe.ride).toMatchObject({ isRecording: false, rideStopping: false });
+  });
+
+  test.each([
+    ['the session expires', () => expire(env)],
+    ['sign-out', () => logout(env)],
+  ])('the message about a ride goes away with its account: %s', async (_name, leave) => {
+    await aRides(6);
+    await env.act(async () => void (await env.probe.ride.handleStopRide()));
+    expect(env.banner.title).not.toBeNull();
+    await leave();
+    expect(env.banner.title).toBeNull();
+    await login(env, 'b@x.pl');
+    expect(env.banner.title).toBeNull();
   });
 
   test('the ending of A does not block the buttons of B', async () => {

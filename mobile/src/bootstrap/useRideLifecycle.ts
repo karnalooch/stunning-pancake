@@ -142,7 +142,14 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
     setRideFinishState(null);
   }, [clearLiveRide]);
 
-  useEffect(() => subscribeActiveGpsOwner(() => resetRideView()), [resetRideView]);
+  useEffect(
+    () =>
+      subscribeActiveGpsOwner(() => {
+        resetRideView();
+        pushEdge(null); // the message was for that account too
+      }),
+    [pushEdge, resetRideView],
+  );
 
   const recoverForAccount = useCallback(async (restored: boolean) => {
     const { sameAccount, sameRide } = captureView();
