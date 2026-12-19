@@ -35,6 +35,8 @@
 
 Production reads are served only through the authenticated Django SSE/HTTP/replay surface so user/role/tenant RBAC is available. Legacy direct FastAPI live/history reads and the browser direct-WS lane are retired under T06.
 
+Access to every live map endpoint (live, stream, aggregate, replay, compare, audit): `GLOBAL_OWNER`, or `TENANT_ADMIN` / `TENANT_MODERATOR` with an assigned tenant. Other accounts get `403`.
+
 On-map motion: **3-point ring buffer / device** + polyline interpolation (`liveMapRing.ts`, `liveMapPolyline.ts`).
 
 ## Zoom LOD (render vs API)
@@ -58,7 +60,7 @@ On-map motion: **3-point ring buffer / device** + polyline interpolation (`liveM
 | `detail` | `summary` \| `standard` \| `full` |
 | `limit` | Position cap (0 for summary) |
 | `refresh` | Non-empty → bypass Redis response cache |
-| `tenant_id` / `tenant` | Tenant filter (GLOBAL_OWNER); forced for TENANT_ADMIN |
+| `tenant_id` / `tenant` | Tenant filter (GLOBAL_OWNER); forced to the own tenant for TENANT_ADMIN / TENANT_MODERATOR |
 | `department_id` / `department` | Department filter (within tenant scope) |
 
 ### Meta (enterprise)

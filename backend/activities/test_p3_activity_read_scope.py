@@ -3,9 +3,10 @@
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.utils import timezone
-from rest_framework.test import APIClient
+from rest_framework.test import APIClient, APIRequestFactory, force_authenticate
 
 from activities.models import Activity
+from activities.views import ActivityDetailView
 from users.models import Tenant
 
 User = get_user_model()
@@ -78,6 +79,17 @@ class ActivityReadIsolationTest(TestCase):
         self.assertEqual(self.detail(self.activity_a).status_code, 404)
         self.assertEqual(self.detail(self.activity_b).status_code, 404)
         self.assertEqual(self.gpx(self.activity_b).status_code, 404)
+
+    def test_base_detail_view_has_the_same_scope(self):
+        def status_for(user, activity):
+            request = APIRequestFactory().get("/")
+            force_authenticate(request, user)
+            return ActivityDetailView.as_view()(request, pk=activity.pk).status_code
+
+        self.assertEqual(status_for(self.mod_without_tenant, self.activity_a), 404)
+        self.assertEqual(status_for(self.admin_a, self.activity_b), 404)
+        self.assertEqual(status_for(self.admin_a, self.activity_a), 200)
+        self.assertEqual(status_for(self.owner, self.activity_b), 200)
 
     def test_regular_rider_is_owner_only_even_inside_same_platform(self):
         self.client.force_authenticate(self.rider_a)
