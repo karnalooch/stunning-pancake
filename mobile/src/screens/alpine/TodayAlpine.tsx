@@ -13,6 +13,7 @@ import { useI18n } from '../../i18n/useI18n';
 import { AlpineButton } from '../../presentation/alpine/AlpineButton';
 import { AlpineScreen } from '../../presentation/alpine/AlpineScreen';
 import { AlpineText } from '../../presentation/alpine/AlpineText';
+import { SettingsButton } from '../../presentation/alpine/SettingsButton';
 import { AlpineTile } from '../../presentation/alpine/AlpineTile';
 import {
   EdgeNotice,
@@ -20,7 +21,6 @@ import {
   LoadingNotice,
   OfflineNotice,
   SectionTitle,
-  SettingsButton,
   UnsentNotice,
 } from '../../presentation/alpine/AppParts';
 import { ALPINE_HERO } from '../../presentation/alpine/icons';
@@ -232,7 +232,6 @@ const styles = StyleSheet.create({
   page: { paddingHorizontal: 0, paddingTop: 0 },
   header: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,

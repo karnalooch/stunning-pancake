@@ -52,7 +52,7 @@ Najważniejsza zasada: **proces nie jest domeną**.
 | Dane | Rola |
 |---|---|
 | zaszyfrowany mobile buffer/outbox | lokalna kopia retry do trwałego ACK |
-| `gps_points` | kanoniczne publiczne punkty GPS |
+| `gps_points` | kanoniczne publiczne punkty GPS, z wysokością, gdy telefon ją znał |
 | `telemetry_ingest_receipts` | trwały dowód przyjęcia i pokrycia batcha |
 | `Activity` | rekord lifecycle domeny |
 | `Activity.route_path` | dane pochodne odbudowane/rekonsyliowane przy finalizacji |

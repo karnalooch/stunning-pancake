@@ -10,6 +10,7 @@ import { AlpineButton } from './AlpineButton';
 import { AlpineRevealContext, AlpineScreen } from './AlpineScreen';
 import { AlpineText } from './AlpineText';
 import { AlpineTile } from './AlpineTile';
+import { SettingsButton } from './SettingsButton';
 import { getAlpineIcon } from './icons';
 
 export function SectionTitle({ children }: { children: string }) {
@@ -41,30 +42,6 @@ export function SubScreen({
       </AlpineText>
       {children}
     </AlpineScreen>
-  );
-}
-
-/** The way to Settings. One look for every screen, so that a new one is a change in one place. */
-export function SettingsButton({
-  onPress,
-  testID,
-  wide = false,
-}: {
-  onPress: () => void;
-  testID: string;
-  /** Under a text, as the only action of the screen. */
-  wide?: boolean;
-}) {
-  const { t } = useI18n();
-  return (
-    <AlpineButton
-      label={t.settings.title}
-      tone="secondary"
-      arrow={wide ? undefined : false}
-      onPress={onPress}
-      testID={testID}
-      style={wide ? null : styles.settings}
-    />
   );
 }
 
@@ -291,10 +268,8 @@ export function Rows({ children }: { children: React.ReactNode }) {
 
 const styles = StyleSheet.create({
   sub: { paddingTop: 0 },
-  settings: { width: 'auto', minHeight: 48, paddingHorizontal: 16 },
   header: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,
