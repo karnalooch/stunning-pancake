@@ -3,13 +3,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { summarizeRiderHistory } from '../home/riderStatsSummary';
 import { ActivityService, type ActivityItem } from '../services/api';
 import { OfflineCacheService } from '../services/OfflineCacheService';
-import { withRetry } from '../services/apiRetry';
+import { isOfflineTransportError, withRetry } from '../services/apiRetry';
 import { useGameProgress } from './useGameProgress';
 
 type RiderHistoryLoad = {
   items: ActivityItem[];
   offline: boolean;
   error: boolean;
+  /** The error is a missing connection, not an answer of the server. */
+  noConnection: boolean;
 };
 
 async function loadRiderHistory(): Promise<RiderHistoryLoad> {
@@ -18,15 +20,15 @@ async function loadRiderHistory(): Promise<RiderHistoryLoad> {
     const data = await withRetry(() => ActivityService.getHistory());
     const items = Array.isArray(data) ? data : [];
     OfflineCacheService.setHistory(items, owner);
-    return { items, offline: false, error: false };
-  } catch {
+    return { items, offline: false, error: false, noConnection: false };
+  } catch (cause) {
     const cached = OfflineCacheService.getHistory();
 
     if (Array.isArray(cached)) {
-      return { items: cached, offline: true, error: false };
+      return { items: cached, offline: true, error: false, noConnection: false };
     }
 
-    return { items: [], offline: false, error: true };
+    return { items: [], offline: false, error: true, noConnection: isOfflineTransportError(cause) };
   }
 }
 
@@ -39,6 +41,7 @@ export function useRiderStats() {
   const [loading, setLoading] = useState(true);
   const [offline, setOffline] = useState(false);
   const [error, setError] = useState(false);
+  const [noConnection, setNoConnection] = useState(false);
   const requestSequence = useRef(0);
 
   const refresh = useCallback(async () => {
@@ -51,6 +54,7 @@ export function useRiderStats() {
     setItems(result.items);
     setOffline(result.offline);
     setError(result.error);
+    setNoConnection(result.noConnection);
     setLoading(false);
   }, []);
 
@@ -63,6 +67,7 @@ export function useRiderStats() {
       setItems(result.items);
       setOffline(result.offline);
       setError(result.error);
+      setNoConnection(result.noConnection);
       setLoading(false);
     });
   }, []);
@@ -76,6 +81,7 @@ export function useRiderStats() {
     loading,
     offline,
     error,
+    noConnection,
     refresh,
   };
 }

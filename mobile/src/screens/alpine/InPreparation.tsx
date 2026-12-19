@@ -1,9 +1,9 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useI18n } from '../../i18n/useI18n';
-import { AlpineButton } from '../../presentation/alpine/AlpineButton';
 import { AlpineScreen } from '../../presentation/alpine/AlpineScreen';
 import { AlpineText } from '../../presentation/alpine/AlpineText';
+import { SettingsButton } from '../../presentation/alpine/AppParts';
 import { EntryBackRow, EntryLogo } from '../../presentation/entry/parts';
 import { ALPINE_DAY } from '../../theme/alpineIvory';
 import { ALPINE_ENTRY, ALPINE_TITLE_MAX_SCALE } from '../../theme/alpineIvoryParts';
@@ -40,12 +40,7 @@ export function InPreparation({
         {t.appAlpine.preparationTitle}
       </AlpineText>
       <AlpineText style={styles.body}>{t.appAlpine.preparationBody}</AlpineText>
-      <AlpineButton
-        label={t.settings.title}
-        tone="secondary"
-        onPress={onOpenSettings}
-        testID="in-preparation-settings"
-      />
+      <SettingsButton wide onPress={onOpenSettings} testID="in-preparation-settings" />
     </AlpineScreen>
   );
 }

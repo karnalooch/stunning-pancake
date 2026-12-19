@@ -5,7 +5,7 @@ import { useI18n } from '../../i18n/useI18n';
 import type { RideEdgeMessage } from '../../services/apiRetry';
 import { ALPINE_DAY } from '../../theme/alpineIvory';
 import { ALPINE_TITLE_MAX_SCALE, ALPINE_TODAY } from '../../theme/alpineIvoryParts';
-import { EntryBackRow, EntryLink, EntryNotice, EntryProgress } from '../entry/parts';
+import { EntryBackRow, EntryLink, EntryLogo, EntryNotice, EntryProgress } from '../entry/parts';
 import { AlpineButton } from './AlpineButton';
 import { AlpineRevealContext, AlpineScreen } from './AlpineScreen';
 import { AlpineText } from './AlpineText';
@@ -36,6 +36,56 @@ export function SubScreen({
   return (
     <AlpineScreen testID={testID} contentStyle={styles.sub}>
       <EntryBackRow label={t.auth.backToWelcome} onPress={onBack} />
+      <AlpineText variant="title" maxFontSizeMultiplier={ALPINE_TITLE_MAX_SCALE} style={styles.title}>
+        {title}
+      </AlpineText>
+      {children}
+    </AlpineScreen>
+  );
+}
+
+/** The way to Settings. One look for every screen, so that a new one is a change in one place. */
+export function SettingsButton({
+  onPress,
+  testID,
+  wide = false,
+}: {
+  onPress: () => void;
+  testID: string;
+  /** Under a text, as the only action of the screen. */
+  wide?: boolean;
+}) {
+  const { t } = useI18n();
+  return (
+    <AlpineButton
+      label={t.settings.title}
+      tone="secondary"
+      arrow={wide ? undefined : false}
+      onPress={onPress}
+      testID={testID}
+      style={wide ? null : styles.settings}
+    />
+  );
+}
+
+/** A tab: logo, its name, content. */
+export function TabScreen({
+  title,
+  onOpenSettings,
+  testID,
+  children,
+}: {
+  title: string;
+  onOpenSettings?: () => void;
+  testID: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <AlpineScreen testID={testID} contentStyle={styles.sub}>
+      <View style={styles.header}>
+        <EntryLogo width={150} />
+        {onOpenSettings ? <SettingsButton onPress={onOpenSettings} testID={`${testID}-settings`} /> : null}
+      </View>
       <AlpineText variant="title" maxFontSizeMultiplier={ALPINE_TITLE_MAX_SCALE} style={styles.title}>
         {title}
       </AlpineText>
@@ -226,12 +276,31 @@ export function Row({
   );
 }
 
+export function HistoryRow({ onPress, testID }: { onPress: () => void; testID: string }) {
+  const { t } = useI18n();
+  return (
+    <Rows>
+      <Row testID={testID} label={t.appAlpine.history} detail={t.appAlpine.historyHint} onPress={onPress} />
+    </Rows>
+  );
+}
+
 export function Rows({ children }: { children: React.ReactNode }) {
   return <View style={styles.rows}>{children}</View>;
 }
 
 const styles = StyleSheet.create({
   sub: { paddingTop: 0 },
+  settings: { width: 'auto', minHeight: 48, paddingHorizontal: 16 },
+  header: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    minHeight: 72,
+    paddingVertical: 12,
+  },
   title: { marginBottom: 12 },
   section: { ...ALPINE_TODAY.heading, marginTop: 14.4, marginBottom: 7.2 },
   notice: { marginBottom: 12 },

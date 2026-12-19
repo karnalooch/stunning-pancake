@@ -1,6 +1,5 @@
-import React, { useCallback, useRef } from 'react';
+import React from 'react';
 import { Image, StyleSheet, View } from 'react-native';
-import { useFocusEffect } from '@react-navigation/native';
 import {
   getVisionActivityHistoryFixture,
   getVisionHomePreviewState,
@@ -8,6 +7,7 @@ import {
 } from '../../bootstrap/visionFixtures';
 import { DevEnvironmentBanner } from '../../components/DevEnvironmentBanner';
 import { usePlatformNotices } from '../../hooks/usePlatformNotices';
+import { useRefreshOnFocus } from '../../hooks/useRefreshOnFocus';
 import { useRiderStats } from '../../hooks/useRiderStats';
 import { useI18n } from '../../i18n/useI18n';
 import { AlpineButton } from '../../presentation/alpine/AlpineButton';
@@ -20,6 +20,7 @@ import {
   LoadingNotice,
   OfflineNotice,
   SectionTitle,
+  SettingsButton,
   UnsentNotice,
 } from '../../presentation/alpine/AppParts';
 import { ALPINE_HERO } from '../../presentation/alpine/icons';
@@ -78,26 +79,13 @@ export function TodayAlpine(props: TodayAlpineProps) {
   const { latest, loading, offline, error, refresh } = useLastRide();
   const side = { paddingHorizontal: column * ALPINE_SCREEN_PADDING };
 
-  const focusedBefore = useRef(false);
-  useFocusEffect(
-    useCallback(() => {
-      if (focusedBefore.current) void refresh();
-      focusedBefore.current = true;
-    }, [refresh]),
-  );
+  useRefreshOnFocus(refresh);
 
   return (
     <AlpineScreen testID="today-screen" contentStyle={styles.page}>
       <View style={[styles.header, side]}>
         <EntryLogo width={column * 0.42} />
-        <AlpineButton
-          label={t.settings.title}
-          tone="secondary"
-          arrow={false}
-          onPress={props.onOpenSettings}
-          testID="home-settings"
-          style={styles.settings}
-        />
+        <SettingsButton onPress={props.onOpenSettings} testID="home-settings" />
       </View>
 
       {props.isRecording ? (
@@ -250,7 +238,6 @@ const styles = StyleSheet.create({
     gap: 12,
     paddingVertical: 12,
   },
-  settings: { width: 'auto', minHeight: 48, paddingHorizontal: 16 },
   hero: { minHeight: ALPINE_TODAY.heroHeight, overflow: 'hidden' },
   heroImage: { width: '100%', height: '100%' },
   heroFade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 24 },
