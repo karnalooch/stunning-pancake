@@ -47,7 +47,10 @@ def login(user):
 
 
 def refresh(token):
-    return APIClient().post(reverse("token_refresh"), {"refresh": token}, format="json")
+    # secure: the full suite runs without DEBUG, where plain HTTP is redirected.
+    return APIClient().post(
+        reverse("token_refresh"), {"refresh": token}, format="json", secure=True
+    )
 
 
 def jti(token):
