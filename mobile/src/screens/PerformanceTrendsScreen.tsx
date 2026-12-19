@@ -63,10 +63,11 @@ export const PerformanceTrendsScreen: React.FC = () => {
 
     setLoadError(false);
     setLoading(true);
+    const owner = OfflineCacheService.currentOwner();
     ActivityService.getHistory()
       .then((rows) => {
         const list = Array.isArray(rows) ? rows : [];
-        OfflineCacheService.setHistory(list);
+        OfflineCacheService.setHistory(list, owner);
         setHistory(list);
         setUsingCached(false);
         setLoadError(false);

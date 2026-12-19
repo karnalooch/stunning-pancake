@@ -40,6 +40,7 @@ import { claimUnownedGpsData } from './gpsLegacyOwnership';
 import {
   captureGpsDeliveryContext,
   getActiveGpsOwner,
+  getGpsSessionEpoch,
   isActiveGpsOwner,
   isGpsDeliveryContextCurrent,
   type GpsDeliveryContext,
@@ -47,12 +48,15 @@ import {
 
 import { TELEMETRY_URL } from './gpsTelemetryUrl';
 import { measureAsync } from './performanceBudget';
+import { serverWaitLeftMs } from './serverWait';
 
 export { TELEMETRY_URL, parseIngestAck, __setGpsStorageForTests, getGpsStorage };
 export type { IngestAckResult };
 
 export const MAX_RETRIES = 5;
 export const MAX_UPLOAD_BATCH_POINTS = 500;
+/** Answers about the batch itself (conflict, too large, invalid), not about the server. */
+const BATCH_REFUSED = new Set([400, 409, 413, 422]);
 
 let _ingestPauseUntil = 0;
 let _lastAckAt: number | null = null;
@@ -124,6 +128,7 @@ async function postTelemetryBatch(
   // dedicated token here keeps a single code path for both modes.
   let ingestToken: string | undefined;
   if (activityId != null) {
+    if (serverWaitLeftMs() > 0) return notAcked;
     const issued = await getTelemetryIngestToken(activityId);
     if (!issued) {
       if (__DEV__) {
@@ -178,6 +183,7 @@ async function uploadPointsWithRetryInner(
     }
     return { acked: false, inserted: 0 };
   } catch (err) {
+    let refused = false;
     if (axios.isAxiosError(err)) {
       const status = err.response?.status;
       const headers = err.response?.headers as Record<string, unknown> | undefined;
@@ -185,6 +191,7 @@ async function uploadPointsWithRetryInner(
         applyGlobalIngestPause(headers);
         return { acked: false, inserted: 0 };
       }
+      refused = status != null && BATCH_REFUSED.has(status);
     }
     if (!isGpsDeliveryContextCurrent(ctx)) return { acked: false, inserted: 0 };
     if (attempt < MAX_RETRIES) {
@@ -193,8 +200,9 @@ async function uploadPointsWithRetryInner(
       await new Promise((resolve) => setTimeout(resolve, delay));
       return uploadPointsWithRetryInner(points, clientBatchId, ctx, attempt + 1);
     }
-    firebaseCapture(err, 'GPS_UPLOAD_FAILED');
-    return { acked: false, inserted: 0 };
+    // The message only: the request in the axios error holds the points.
+    firebaseCapture(new Error(err instanceof Error ? err.message : 'unknown'), 'GPS_UPLOAD_FAILED');
+    return { acked: false, inserted: 0, refused };
   }
 }
 
@@ -222,30 +230,67 @@ export async function uploadPointsWithRetry(
   return uploadPointsWithRetryInner(points, clientBatchId, ctx, attempt);
 }
 
-async function flushOutboxEntry(entry: OutboxEntry): Promise<boolean> {
-  const storage = getGpsStorage();
-  if (!storage) return false;
-  if (entry.state === 'acked') {
-    removeOutboxEntry(storage, entry.client_batch_id);
-    return true;
-  }
-  if (isGlobalIngestPaused()) return false;
+type Delivery = { epoch: number; done: Promise<IngestAckResult> };
+/** Batches being sent right now, by client_batch_id. */
+const _inFlight = new Map<string, Delivery>();
 
-  updateOutboxEntry(storage, entry.client_batch_id, { state: 'syncing' });
-  const ack = await uploadPointsWithRetry(entry.points, entry.client_batch_id);
+const undelivered = (): IngestAckResult => ({ acked: false, inserted: 0 });
+
+async function sendStoredBatch(entry: OutboxEntry, firstAttempt: number): Promise<IngestAckResult> {
+  const storage = getGpsStorage();
+  if (!storage) return undelivered();
+  const id = entry.client_batch_id;
+  updateOutboxEntry(storage, id, { state: 'syncing' });
+  const ack = await uploadPointsWithRetry(entry.points, id, firstAttempt);
   if (ack.acked) {
-    updateOutboxEntry(storage, entry.client_batch_id, { state: 'acked' });
-    removeOutboxEntry(storage, entry.client_batch_id);
-    return true;
+    updateOutboxEntry(storage, id, { state: 'acked' });
+    removeOutboxEntry(storage, id);
+  } else {
+    updateOutboxEntry(storage, id, { state: 'pending', attempts: entry.attempts + 1 });
   }
-  updateOutboxEntry(storage, entry.client_batch_id, {
-    state: 'pending',
-    attempts: entry.attempts + 1,
-  });
-  return false;
+  return ack;
 }
 
-export async function processGpsOutbox(): Promise<void> {
+/**
+ * Deliver one batch that is already stored in the outbox. The background timer,
+ * STOP, launch recovery and a new ride may all reach the same batch at once:
+ * whoever comes second takes the result of the request already running instead
+ * of sending it again. The outbox entry is settled before that request counts
+ * as finished, so a later caller finds either the request or its outcome.
+ */
+async function deliverBatch(entry: OutboxEntry, firstAttempt: number): Promise<IngestAckResult> {
+  const storage = getGpsStorage();
+  if (!storage) return undelivered();
+  const id = entry.client_batch_id;
+  for (let running = _inFlight.get(id); running; running = _inFlight.get(id)) {
+    const result = await running.done;
+    // A request of a session that is over stops half way and decides nothing.
+    if (result.acked || running.epoch === getGpsSessionEpoch()) return result;
+  }
+  // The list this entry came from may be older than its delivery.
+  const stored = loadOutbox(storage).find((e) => e.client_batch_id === id);
+  if (!stored) return { acked: true, inserted: 0 };
+  if (stored.state === 'acked') {
+    removeOutboxEntry(storage, id);
+    return { acked: true, inserted: 0 };
+  }
+  if (isGlobalIngestPaused()) return undelivered();
+
+  const delivery: Delivery = {
+    epoch: getGpsSessionEpoch(),
+    done: sendStoredBatch(stored, firstAttempt).finally(() => _inFlight.delete(id)),
+  };
+  _inFlight.set(id, delivery);
+  return delivery.done;
+}
+
+/**
+ * Send every stored batch of the signed-in account. When a batch gets no
+ * answer, the rest of its ride waits for the next pass: after a long ride
+ * without coverage that is hundreds of batches, and each would ask the same
+ * silent server. A batch the server refused does not hold the others back.
+ */
+export async function processGpsOutbox(firstAttempt = 1): Promise<void> {
   await measureAsync('outboxFlushMs', async () => {
     const storage = await initializeGpsStorage();
     if (!storage) return;
@@ -260,14 +305,18 @@ export async function processGpsOutbox(): Promise<void> {
     // a batch acked and removing it must not leave it counted as undelivered.
     // Only the signed-in account's batches leave the device; others wait.
     const pending = loadOutbox(storage).filter((e) => isActiveGpsOwner(ownerOfOutboxEntry(e)));
+    const unanswered = new Set<number | null>();
     for (const entry of pending) {
-      await flushOutboxEntry(entry);
+      const ride = entry.activity_id ?? entry.points[0]?.activity_id ?? null;
+      if (unanswered.has(ride) && entry.state !== 'acked') continue;
+      const ack = await deliverBatch(entry, firstAttempt);
+      if (!ack.acked && !ack.refused) unanswered.add(ride);
     }
   });
 }
 
 /** Upload one single-activity batch from the buffer. Returns true when it was acked. */
-async function uploadNextBufferBatch(): Promise<boolean> {
+async function uploadNextBufferBatch(firstAttempt: number): Promise<boolean> {
   const storage = await initializeGpsStorage();
   if (!storage) return false;
   ensureBufferSchema(storage);
@@ -292,7 +341,7 @@ async function uploadNextBufferBatch(): Promise<boolean> {
     -1,
   );
 
-  appendToOutbox(storage, {
+  const entry: OutboxEntry = {
     client_batch_id: clientBatchId,
     points: [...points],
     created_at: Date.now(),
@@ -302,19 +351,11 @@ async function uploadNextBufferBatch(): Promise<boolean> {
     activity_id: activityId,
     point_count: points.length,
     max_seq: maxSeq >= 0 ? maxSeq : undefined,
-  });
+  };
+  appendToOutbox(storage, entry);
   removePointsFromBuffer(storage, points);
 
-  const ack = await uploadPointsWithRetry([...points], clientBatchId);
-  if (ack.acked) {
-    removeOutboxEntry(storage, clientBatchId);
-    return true;
-  }
-
-  updateOutboxEntry(storage, clientBatchId, {
-    state: 'pending',
-    attempts: 1,
-  });
+  if ((await deliverBatch(entry, firstAttempt)).acked) return true;
   if (__DEV__) {
     console.warn(
       `[GPS] batch retained in outbox (${points.length} pts), pending=${pendingPointCount(storage)}`,
@@ -327,15 +368,15 @@ async function uploadNextBufferBatch(): Promise<boolean> {
  * Drain the buffer batch by batch (each batch holds one activity). Stops at the
  * first batch that is not acked so a failing network is not hammered.
  */
-export async function uploadBufferSnapshot(): Promise<void> {
+export async function uploadBufferSnapshot(firstAttempt = 1): Promise<void> {
   const storage = await initializeGpsStorage();
   if (!storage) return;
   while (loadBuffer(storage).length > 0) {
-    if (!(await uploadNextBufferBatch())) return;
+    if (!(await uploadNextBufferBatch(firstAttempt))) return;
   }
 }
 
-export async function flushGpsUploadQueues(): Promise<void> {
-  await processGpsOutbox();
-  await uploadBufferSnapshot();
+export async function flushGpsUploadQueues(firstAttempt = 1): Promise<void> {
+  await processGpsOutbox(firstAttempt);
+  await uploadBufferSnapshot(firstAttempt);
 }

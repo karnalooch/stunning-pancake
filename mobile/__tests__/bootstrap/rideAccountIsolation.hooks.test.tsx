@@ -94,7 +94,7 @@ jest.mock('../../src/services/api', () => {
 });
 jest.mock('../../src/services/BrandingService', () => ({ BrandingService: { fetch: jest.fn() } }));
 jest.mock('../../src/services/socialAuth', () => ({ SocialAuthService: { parseCallbackUrl: () => null } }));
-jest.mock('../../src/services/OfflineCacheService', () => ({ OfflineCacheService: { clearHistory: jest.fn() } }));
+jest.mock('../../src/services/OfflineCacheService', () => ({ OfflineCacheService: { clear: jest.fn() } }));
 jest.mock('../../src/services/PushNotificationService', () => ({
   registerDevicePushToken: () => Promise.resolve(),
 }));

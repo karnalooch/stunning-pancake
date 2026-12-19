@@ -15,6 +15,7 @@ import {
   isGpsDeliveryContextCurrent,
 } from './gpsOwner';
 import { assignOwnerToActivity, listUnownedActivityIds } from './gpsSyncStorage';
+import { noteServerWait, serverWaitLeftMs } from './serverWait';
 
 const NEGATIVE_TTL_MS = 5 * 60_000;
 /** owner:activity -> when the server last said "not yours". Memory only. */
@@ -32,7 +33,7 @@ export async function claimUnownedGpsData(): Promise<void> {
 
   for (const activityId of listUnownedActivityIds(storage)) {
     // The previous question awaited: ask on only for the account that started asking.
-    if (!isGpsDeliveryContextCurrent(ctx)) return;
+    if (!isGpsDeliveryContextCurrent(ctx) || serverWaitLeftMs() > 0) return;
     const key = `${ctx.owner}:${activityId}`;
     const refused = _notMine.get(key);
     if (refused != null && Date.now() - refused < NEGATIVE_TTL_MS) continue;
@@ -40,6 +41,7 @@ export async function claimUnownedGpsData(): Promise<void> {
     try {
       await api.get(`${API_PATHS_FULL.activitiesSessions}${activityId}/`);
     } catch (error) {
+      noteServerWait(error);
       // 404/403: the server says this ride is not the signed-in account's.
       // Anything else (offline, 5xx): unknown, ask again next time. Either way: held.
       const status = httpStatus(error);
