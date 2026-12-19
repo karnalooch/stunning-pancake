@@ -92,7 +92,11 @@ jest.mock('../../src/services/rideSessionService', () => ({
 }));
 
 import { AppRoot } from '../../src/app/AppRoot';
+import { AlpineRideActions } from '../../src/components/ride/alpine/AlpineRideActions';
+import { RideActionBar } from '../../src/components/ride/RideActionBar';
 import { usePresentation } from '../../src/presentation/usePresentation';
+import { StartRideScreen } from '../../src/screens/StartRideScreen';
+import { StartAlpine } from '../../src/screens/alpine/StartAlpine';
 import { clearSession } from '../../src/services/authSession';
 import { createAppMmkv } from '../../src/services/mmkvStorage';
 import { startRideSession } from '../../src/services/rideSessionService';
@@ -159,10 +163,16 @@ test.each(['legacy', 'alpine'] as const)('a new rider gets from the welcome scre
   await press('onboarding-finish-join');
 
   await press('home-open-start-ride');
+  const shown = (type: React.ElementType) => tree.root.findAllByType(type).length > 0;
+  expect(shown(StartAlpine)).toBe(look === 'alpine');
+  expect(shown(StartRideScreen)).toBe(look === 'legacy');
   await press('start-ride-primary');
   expect(startRideSession).toHaveBeenCalledWith(
     expect.objectContaining({ type: 'BIKE', userId: USER.id }),
   );
   expect(find('active-ride-screen')).toBeDefined();
   expect(find('ride-stop-button')).toBeDefined();
+  // The new ride buttons are not wired yet: both looks lead to the ride screen with the old ones.
+  expect(shown(RideActionBar)).toBe(true);
+  expect(shown(AlpineRideActions)).toBe(false);
 });

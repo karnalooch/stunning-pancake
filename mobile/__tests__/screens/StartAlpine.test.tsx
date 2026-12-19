@@ -164,6 +164,14 @@ describe('integration contract', () => {
     expect(legacy).toContain(wizard);
   });
 
+  test('the unwired ride buttons are reachable from no screen', () => {
+    const src = path.join(__dirname, '../../src');
+    const users = (fs.readdirSync(src, { recursive: true }) as string[])
+      .filter((file) => /\.tsx?$/.test(file) && path.basename(file) !== 'AlpineRideActions.tsx')
+      .filter((file) => /['"/]AlpineRideActions['"]/.test(fs.readFileSync(path.join(src, file), 'utf8')));
+    expect(users).toEqual([]);
+  });
+
   test('new screen stays out of the recording path and has no raw colours or SVG', () => {
     const src = read('screens/alpine/StartAlpine.tsx');
     expect(src).not.toMatch(/GpsSyncManager|gpsSyncStorage|rideSessionService|useRideLifecycle|sessionDurability|mmkv/i);
