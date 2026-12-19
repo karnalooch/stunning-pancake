@@ -11,12 +11,12 @@ function load() {
 }
 
 describe('usePresentation (#424 PR-05)', () => {
-  test('defaults to legacy when nothing is stored', () => {
+  test('defaults to the new look when nothing is stored (fresh install, or an update of a phone that never used the switch)', () => {
     load().__resetMMKVMock();
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { usePresentation, DEFAULT_PRESENTATION } = require('../../src/presentation/usePresentation');
-    expect(DEFAULT_PRESENTATION).toBe('legacy');
-    expect(usePresentation.getState().presentation).toBe('legacy');
+    expect(DEFAULT_PRESENTATION).toBe('alpine');
+    expect(usePresentation.getState().presentation).toBe('alpine');
   });
 
   test('writes the choice to MMKV', () => {
@@ -32,24 +32,24 @@ describe('usePresentation (#424 PR-05)', () => {
     expect(createAppMmkv().getString(KEY)).toBe('legacy');
   });
 
-  test('restores a stored alpine choice on load', () => {
+  test.each(['alpine', 'legacy'])('a stored %s choice wins over the default', (stored) => {
     load().__resetMMKVMock();
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { createAppMmkv } = require('../../src/services/mmkvStorage');
-    createAppMmkv().set(KEY, 'alpine');
+    createAppMmkv().set(KEY, stored);
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { usePresentation } = require('../../src/presentation/usePresentation');
-    expect(usePresentation.getState().presentation).toBe('alpine');
+    expect(usePresentation.getState().presentation).toBe(stored);
   });
 
-  test('unknown stored value falls back to legacy', () => {
+  test('unknown stored value falls back to the default', () => {
     load().__resetMMKVMock();
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { createAppMmkv } = require('../../src/services/mmkvStorage');
     createAppMmkv().set(KEY, 'garbage');
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { usePresentation } = require('../../src/presentation/usePresentation');
-    expect(usePresentation.getState().presentation).toBe('legacy');
+    expect(usePresentation.getState().presentation).toBe('alpine');
   });
 
   test('settings exposes the switch row and the module stays out of the recording path', () => {
