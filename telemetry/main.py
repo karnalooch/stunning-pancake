@@ -47,8 +47,7 @@ app.add_middleware(
 )
 app.add_middleware(IngestJwtMiddleware)
 
-# P3 durable batch handler must be registered before the legacy telemetry
-# router so the pilot path receives transactional DB receipts for every ACK.
+# The batch endpoint lives only in the durable router: every ACK has a DB receipt.
 app.include_router(durable_router)
 app.include_router(router)
 

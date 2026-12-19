@@ -101,11 +101,15 @@ Ruch na mapie: **ring buffer 3 punkty / device** + interpolacja po **polilinii**
 | `ingest_engaged` | ADR 011 — throttling aktywny |
 | `capped` | GEORADIUS zwrócił więcej niż limit viewport |
 | `city_counts` | Huby miast (summary / region) |
+| `city_trend` | Zmiana per miasto; `null` przy aktywnym zakresie tenant/dept |
+| `active_riding`, `ride_on_map`, `ride_warming`, `viewport_total_estimate` | Jadący w aktywnym zakresie tenant/dept; cała platforma tylko bez zakresu (GLOBAL_OWNER) |
 | `filters_applied` | Aktywne filtry tenant/dept/activity/city |
-| `viewport_filtered_out` | Pozycje odrzucone przez RBAC tenant/dept |
+| `viewport_total_before_filter`, `viewport_filtered_out` | Pozycje przed filtrem zakresu / odrzucone przez filtr; tylko GLOBAL_OWNER, inaczej `null` |
 | `render_mode` | `points` \| `clusters` \| `aggregate` (LOD przy skali) |
 | `aggregate_url` | URL H3/hexbin gdy `render_mode=aggregate` |
 | `timescale_available` | Warm path (replay serwerowy) dostępny |
+
+Strumień SSE co 5 s ponownie odczytuje konto: stosuje jego aktualny zakres i kończy się, gdy konto nie ma już dostępu do mapy. Panel przechodzi wtedy na HTTP i łączy się ponownie.
 
 ### Replay (warm path)
 

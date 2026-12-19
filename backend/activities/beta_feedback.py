@@ -4,6 +4,8 @@ from rest_framework import generics, permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from .live_map_rbac import has_live_map_access
+
 
 class BetaFeedback(models.Model):
     """Feedback submitted by beta testers during RC v0.2 testing."""
@@ -78,8 +80,7 @@ class BetaFeedbackListView(generics.ListAPIView):
     permission_classes = (permissions.IsAuthenticated,)
 
     def get(self, request):
-        role = getattr(request.user, "role", None)
-        if role not in ("GLOBAL_OWNER", "TENANT_ADMIN", "TENANT_MODERATOR"):
+        if not has_live_map_access(request.user):
             return Response({"error": "Unauthorized"}, status=status.HTTP_403_FORBIDDEN)
 
         qs = BetaFeedback.objects.select_related("user").order_by("-created_at")
@@ -112,8 +113,7 @@ class BetaFeedbackResolveView(APIView):
     permission_classes = (permissions.IsAuthenticated,)
 
     def post(self, request, feedback_id):
-        role = getattr(request.user, "role", None)
-        if role not in ("GLOBAL_OWNER", "TENANT_ADMIN", "TENANT_MODERATOR"):
+        if not has_live_map_access(request.user):
             return Response({"error": "Unauthorized"}, status=status.HTTP_403_FORBIDDEN)
 
         try:

@@ -12,7 +12,7 @@ from rest_framework.response import Response
 
 from core.redis_cluster import get_redis
 
-from .live_map_rbac import LiveMapAccess
+from .live_map_rbac import LiveMapAccess, OperatorAccess, has_live_map_access
 from .models import POI, Activity, PrivacyZone, Voucher
 from .serializers import (
     ActivityCreateSerializer,
@@ -892,12 +892,18 @@ class TelemetryLiveStreamView(views.APIView):
     """
     SSE stream of live map snapshots (200–500 ms cadence at street zoom).
     Same auth and query params as TelemetryLiveView; not available for detail=summary.
+
+    The account is read again every ACCESS_RECHECK_SECONDS: the stream follows its
+    current scope and ends once it has no live map access.
     """
+
+    ACCESS_RECHECK_SECONDS = 5
 
     permission_classes = (LiveMapAccess,)
     renderer_classes = (EventStreamRenderer,)
 
     def get(self, request):
+        from django.contrib.auth import get_user_model
         from django.http import StreamingHttpResponse
 
         from activities.live_map_api import (
@@ -909,9 +915,12 @@ class TelemetryLiveStreamView(views.APIView):
 
         from . import simulator_state as sim
 
-        req = parse_live_map_query_params(
-            request.query_params, user=request.user, default_skip_cache=True
-        )
+        def scoped_request(user):
+            return parse_live_map_query_params(
+                request.query_params, user=user, default_skip_cache=True
+            )
+
+        req = scoped_request(request.user)
         if req.detail == "summary":
             return Response(
                 {"detail": "Live stream unavailable at country summary zoom."},
@@ -929,10 +938,22 @@ class TelemetryLiveStreamView(views.APIView):
         )
 
         def event_stream():
+            current = req
+            checked_at = time.monotonic()
             try:
                 while True:
+                    if time.monotonic() - checked_at >= self.ACCESS_RECHECK_SECONDS:
+                        user = (
+                            get_user_model()
+                            .objects.filter(pk=request.user.pk, is_active=True)
+                            .first()
+                        )
+                        if user is None or not has_live_map_access(user):
+                            return
+                        current = scoped_request(user)
+                        checked_at = time.monotonic()
                     sim.maybe_advance_live_simulation_from_poll()
-                    payload = build_live_map_payload(req)
+                    payload = build_live_map_payload(current)
                     payload["meta"]["transport"] = "sse"
                     yield f"data: {json.dumps(payload, separators=(',', ':'))}\n\n"
                     time.sleep(interval_s)
@@ -948,22 +969,15 @@ class TelemetryLiveStreamView(views.APIView):
 class AnomalyListView(generics.GenericAPIView):
     """
     View for fetching recent anti-cheat anomalies.
-    Authorized for Admin roles (handled by generic permissions or RoleGuard in frontend).
+    GLOBAL_OWNER reads the platform, organisation operators their own organisation.
     """
 
-    permission_classes = (permissions.IsAuthenticated,)
+    permission_classes = (OperatorAccess,)
 
     def get(self, request):
         from .services import AntiCheatEngine
 
-        # Ideally, we filter by request.user.tenant_id if user is a Tenant Admin
-        tenant_id = (
-            request.user.tenant_id
-            if hasattr(request.user, "tenant_id")
-            and getattr(request.user, "role", "") != "GLOBAL_OWNER"
-            else None
-        )
-
+        tenant_id = None if request.user.role == "GLOBAL_OWNER" else request.user.tenant_id
         anomalies = AntiCheatEngine.get_recent_anomalies(tenant_id=tenant_id, limit=50)
         return Response(anomalies)
 
@@ -1093,10 +1107,11 @@ class POIViewSet(viewsets.ModelViewSet):
 class AIInsightsView(generics.GenericAPIView):
     """
     Auto-generated AI insights from analytics data.
-    Returns platform health metrics, pending reviews, and anomaly counts.
+    Returns health metrics, pending reviews, and anomaly counts: platform-wide for
+    GLOBAL_OWNER, own organisation for organisation operators.
     """
 
-    permission_classes = (permissions.IsAuthenticated,)
+    permission_classes = (OperatorAccess,)
 
     def get(self, request):
         return Response(generate_insights(request.user))
