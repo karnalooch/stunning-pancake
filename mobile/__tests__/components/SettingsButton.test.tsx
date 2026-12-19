@@ -1,5 +1,5 @@
 import React from 'react';
-import { Image, Pressable, StyleSheet, Text } from 'react-native';
+import { Image, StyleSheet, Text } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 
 import { useI18n } from '../../src/i18n/useI18n';
@@ -21,7 +21,7 @@ test.each([
 ] as const)('%s: a screen reader hears "%s", the touch area has 48 dp', (locale, name) => {
   act(() => useI18n.getState().setLocale(locale));
   const onPress = jest.fn();
-  const button = draw(<SettingsButton onPress={onPress} testID="x" />).findByType(Pressable);
+  const button = draw(<SettingsButton onPress={onPress} testID="x" />).findAll((n) => typeof n.props.style === 'function')[0]!;
   expect([button.props.accessibilityRole, button.props.accessibilityLabel]).toEqual(['button', name]);
   expect(StyleSheet.flatten(button.props.style({ pressed: false }))).toMatchObject({ width: 48, height: 48, borderRadius: 24 });
   expect(button.findByType(Image).props).toMatchObject({ source: ALPINE_SETTINGS_ICON, accessible: false });
