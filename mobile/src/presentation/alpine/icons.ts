@@ -26,6 +26,7 @@ export const ALPINE_ICON_NAMES = [
   'ui-check',
   'ui-arrow-left',
   'ui-arrow-right',
+  'ui-bluetooth',
 ] as const;
 
 export type AlpineIconName = (typeof ALPINE_ICON_NAMES)[number];
@@ -45,6 +46,7 @@ export const ALPINE_ICONS: Record<AlpineIconTheme, Record<AlpineIconName, ImageS
     'ui-check': require('../../../assets/ui/alpine/day/ui-check.png'),
     'ui-arrow-left': require('../../../assets/ui/alpine/day/ui-arrow-left.png'),
     'ui-arrow-right': require('../../../assets/ui/alpine/day/ui-arrow-right.png'),
+    'ui-bluetooth': require('../../../assets/ui/alpine/day/ui-bluetooth.png'),
   },
   night: {
     'nav-today': require('../../../assets/ui/alpine/night/nav-today.png'),
@@ -59,6 +61,7 @@ export const ALPINE_ICONS: Record<AlpineIconTheme, Record<AlpineIconName, ImageS
     'ui-check': require('../../../assets/ui/alpine/night/ui-check.png'),
     'ui-arrow-left': require('../../../assets/ui/alpine/night/ui-arrow-left.png'),
     'ui-arrow-right': require('../../../assets/ui/alpine/night/ui-arrow-right.png'),
+    'ui-bluetooth': require('../../../assets/ui/alpine/night/ui-bluetooth.png'),
   },
 };
 

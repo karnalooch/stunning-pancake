@@ -35,8 +35,8 @@ function walk(dir: string, out: string[] = []): string[] {
 }
 
 describe('ALPINE icons (PNG, style B)', () => {
-  it('has 12 names', () => {
-    expect(ALPINE_ICON_NAMES).toHaveLength(12);
+  it('has 13 names', () => {
+    expect(ALPINE_ICON_NAMES).toHaveLength(13);
   });
 
   for (const theme of ['day', 'night'] as const) {

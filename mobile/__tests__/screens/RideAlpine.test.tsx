@@ -14,6 +14,8 @@ jest.mock('react-native-safe-area-context', () => {
 });
 jest.mock('../../src/theme/useAlpineFonts', () => ({ useAlpineFonts: () => undefined }));
 jest.mock('../../src/hooks/useBatteryPct', () => ({ useBatteryPct: () => 81.6 }));
+jest.mock('../../src/hooks/useWhileShown', () => ({ useWhileShown: () => undefined }));
+jest.mock('../../src/hooks/useGpsQuality', () => ({ useGpsQuality: () => 'good' }));
 jest.mock('../../src/services/SoundService', () => ({ SoundService: { play: async () => undefined } }));
 jest.mock('../../src/services/HapticService', () => ({ HapticService: { trigger: () => undefined } }));
 jest.mock('../../src/services/VoiceCueService', () => ({
@@ -71,7 +73,8 @@ test('riding: measured numbers, the chip and both actions', () => {
   expect(label('ride-metric-time')).toBe('Czas jazdy: 42 min');
   expect(label('ride-metric-average')).toBe('Śr. prędkość: 27,8 km/h');
   expect(find('ride-state-chip')!.props.label).toBe('Zapis trwa');
-  expect(screenText()).toContain('GPS działa · Bateria 82%');
+  expect(label('ride-status')).toContain('GPS dobry. Wysyłka działa. Bateria 82%');
+  expect(screenText()).not.toMatch(/(^|\|)Jazda(\||$)/); // no title, the bar is in its place
   expect(find('ride-pause-button')).toBeDefined();
   expect(find('ride-stop-button')).toBeDefined();
   expect(find('ride-paused-screen')).toBeUndefined();
@@ -79,8 +82,7 @@ test('riding: measured numbers, the chip and both actions', () => {
 
 test.each([{}, { isPaused: true }, { gpsSignal: false }])('nothing is made up: %j', (props) => {
   mount(props);
-  expect(label('ride-metric-heart-rate')).toBe('Tętno: Brak pomiaru');
-  expect(screenText()).not.toMatch(/Indoor|Przetworzono|podczas postoju|w ruchu/i);
+  expect(screenText()).not.toMatch(/Indoor|Tętno|Przetworzono|podczas postoju|w ruchu/i);
 });
 
 test.each([
@@ -155,7 +157,7 @@ test('signal lost while riding: the old speed is not shown as the current one', 
   mount({ gpsSignal: false });
   expect(label('ride-speed')).toBe('Prędkość: Brak pomiaru. Szukam GPS');
   expect(label('ride-metric-distance')).toBe('Dystans: 19,6 km');
-  expect(screenText()).toContain('Szukam GPS · Bateria');
+  expect(label('ride-status')).toContain('Szukam GPS');
 });
 
 test('pause: measurement on hold, resume and end at hand, one spoken cue', () => {
@@ -167,7 +169,7 @@ test('pause: measurement on hold, resume and end at hand, one spoken cue', () =>
   expect(find('ride-paused-screen')).toBeDefined();
   expect(find('ride-state-chip')!.props.label).toBe('Pauza');
   expect(label('ride-speed')).toBe('Prędkość: Brak pomiaru. Pauza. Pomiar wstrzymany.');
-  expect(screenText()).not.toContain('Szukam GPS');
+  expect(label('ride-status')).not.toContain('GPS');
   expect(jest.mocked(VoiceCueService.speak).mock.calls).toEqual([['Jazda wstrzymana']]);
   act(() => find('ride-paused-resume')!.props.onPress());
   expect(onResume).toHaveBeenCalledTimes(1);
@@ -194,11 +196,13 @@ test('"Zakończ" ends the ride after the hold, not at a touch', () => {
 
 test('points waiting to be sent: their own banner, spoken when it appears', () => {
   const onGpsRecoveryPress = jest.fn();
-  mount({ onGpsRecoveryPress });
+  mount({ onGpsRecoveryPress, unsentPoints: 4 });
   expect(find('gps-recovery')).toBeUndefined();
-  update({ onGpsRecoveryPress, gpsRecoveryVisible: true });
+  expect(label('ride-status')).toContain('Wysyłka działa');
+  update({ onGpsRecoveryPress, gpsRecoveryVisible: true, unsentPoints: 128 });
+  expect(label('ride-status')).toContain('Czeka 128 punktów'); // the same as the voice and the button
   // The GPS itself works: the banner must not turn that into a search.
-  expect(screenText()).toContain('GPS działa');
+  expect(label('ride-status')).toContain('GPS dobry');
   expect(VoiceCueService.speak).toHaveBeenCalledTimes(1);
   act(() => find('gps-recovery')!.props.onPress());
   expect(onGpsRecoveryPress).toHaveBeenCalledTimes(1);
@@ -245,7 +249,7 @@ test.each([
 
 test.each([false, true])('every field looks like the speed field (night: %s, #502)', (night) => {
   mount({ night });
-  const ids = ['ride-speed', 'ride-metric-distance', 'ride-metric-time', 'ride-metric-average', 'ride-metric-heart-rate'];
+  const ids = ['ride-speed', 'ride-metric-distance', 'ride-metric-time', 'ride-metric-average'];
   const look = (id: string) => {
     const field = tree.root.findAllByType(RideField).find((f) => f.props.testID === id)!;
     const box = StyleSheet.flatten(field.findAll((n) => (n.type as unknown) === 'View')[0]!.props.style);
@@ -280,7 +284,7 @@ test('without a ride there is nothing to pause or end, only a way back', () => {
 
 test('night uses the night colours, day the day ones', () => {
   const inkOf = () =>
-    StyleSheet.flatten(tree.root.findAll((n) => (n.type as unknown) === 'Text' && n.props.accessibilityRole === 'header')[0]!.props.style).color;
+    StyleSheet.flatten(find('ride-metric-distance')!.findAll((n) => (n.type as unknown) === 'Text')[0]!.props.style).color;
   const background = () => StyleSheet.flatten(find('active-ride-screen')!.props.style).backgroundColor;
   mount({ night: true });
   expect(inkOf()).toBe(ALPINE_NIGHT_RIDE.ink);
@@ -410,5 +414,7 @@ test('English', () => {
   act(() => useI18n.getState().setLocale('en'));
   mount();
   expect(label('ride-speed')).toBe('Speed: 31.4 km/h');
-  expect(label('ride-metric-heart-rate')).toBe('Heart rate: No reading');
+  expect(label('ride-status')).toBe(
+    `Recording. Good GPS. Sending works. Battery 82%. Time ${new Date().toTimeString().slice(0, 5)}. Bluetooth: no sensors`,
+  );
 });

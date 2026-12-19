@@ -5,6 +5,20 @@ import { alpineGradient, alpineShadow } from '../../../presentation/alpine/style
 import { ALPINE_DAY, ALPINE_FONT_FAMILY, ALPINE_NIGHT_RIDE } from '../../../theme/alpineIvory';
 import { ALPINE_RIDE_SPEED_DAY } from '../../../theme/alpineIvoryParts';
 
+/** Background, edge and shadow of every panel on the ride screen. */
+export const RIDE_FIELD_FACE = StyleSheet.create({
+  day: {
+    borderColor: ALPINE_DAY.edgeLight,
+    ...alpineGradient(ALPINE_RIDE_SPEED_DAY.face),
+    ...alpineShadow([ALPINE_RIDE_SPEED_DAY.shadow]),
+  },
+  night: {
+    backgroundColor: ALPINE_NIGHT_RIDE.speedFace,
+    borderColor: ALPINE_NIGHT_RIDE.speedBorder,
+    ...alpineShadow([ALPINE_NIGHT_RIDE.speedShadow]),
+  },
+});
+
 interface RideFieldProps {
   label: string;
   value: string;
@@ -40,7 +54,7 @@ export function RideField({
       testID={testID}
       accessible
       accessibilityLabel={accessibilityLabel}
-      style={[styles.field, main ? styles.main : null, night ? styles.night : styles.day, style]}
+      style={[styles.field, main ? styles.main : null, night ? RIDE_FIELD_FACE.night : RIDE_FIELD_FACE.day, style]}
     >
       <AlpineText color={ink} style={styles.centred}>
         {label}
@@ -81,16 +95,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   main: { paddingTop: 18.4 },
-  day: {
-    borderColor: ALPINE_DAY.edgeLight,
-    ...alpineGradient(ALPINE_RIDE_SPEED_DAY.face),
-    ...alpineShadow([ALPINE_RIDE_SPEED_DAY.shadow]),
-  },
-  night: {
-    backgroundColor: ALPINE_NIGHT_RIDE.speedFace,
-    borderColor: ALPINE_NIGHT_RIDE.speedBorder,
-    ...alpineShadow([ALPINE_NIGHT_RIDE.speedShadow]),
-  },
   value: { fontFamily: ALPINE_FONT_FAMILY.bold, fontVariant: ['tabular-nums'], textAlign: 'center' },
   unit: { fontFamily: ALPINE_FONT_FAMILY.regular, fontSize: 14, letterSpacing: 0 },
   mainUnit: { fontSize: 17.12 },
