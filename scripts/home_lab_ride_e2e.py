@@ -88,12 +88,27 @@ def points_sql(sql: str) -> str:
     ).stdout.strip()
 
 
-def check_altitude(activity_id: int) -> None:
+def backend_value(expression: str) -> str:
+    """Value of an expression on users.data_lifecycle, in the running backend and its database role."""
+    result = subprocess.run(
+        home_lab.compose_command(
+            "exec", "-T", "backend", "python", "manage.py", "shell", "-c",
+            f"from users import data_lifecycle as d; print({expression})",
+        ),
+        text=True, capture_output=True, check=False,
+    )
+    return (result.stdout.strip().splitlines() or [result.stderr[-200:]])[-1]
+
+
+def check_altitude(activity_id: int, user_id: int) -> None:
     """The altitude is stored, and TimescaleDB gets the column without losing points."""
     where = f"FROM gps_points WHERE activity_id = {int(activity_id)}"
     altitudes = f"SELECT string_agg(coalesce(altitude_m::text, '-'), ' ' ORDER BY seq) {where}"
     stored = points_sql(altitudes)
     check("altitude stored, 0 and no value stay unknown", stored == "120.5 - - 121 122", stored)
+    rows = f"d.retained_gps_rows_for_user({int(user_id)})"
+    exported = backend_value(f"[r['altitude_m'] for r in {rows}]")
+    check("altitude in the data export", exported == "[120.5, None, None, 121.0, 122.0]", exported)
     hypertable = points_sql(
         "SELECT count(*) FROM timescaledb_information.hypertables WHERE hypertable_name = 'gps_points'"
     )
@@ -186,7 +201,7 @@ def main() -> int:
         proxied=False,
     )
     check("telemetry batch acknowledged", code in (201, 202), f"{code} {ack}")
-    check_altitude(activity_id)
+    check_altitude(activity_id, user_id)
     code, done = call(
         "POST", f"{BACKEND}/api/activities/sessions/{activity_id}/finalize-durable/",
         {"distance": 220.0}, access,
@@ -202,6 +217,11 @@ def main() -> int:
     bad = cli("verify-ride", USER)
     print(bad.stdout.strip())
     check("verify-ride FAILS when the latest ride is empty/unfinalized", bad.returncode != 0)
+
+    # Last: the points, and the altitude in them, go away with the account.
+    backend_value(f"d.delete_user_telemetry({int(user_id)})")
+    left = points_sql(f"SELECT count(*) FROM gps_points WHERE user_id = {int(user_id)}")
+    check("account deletion removes the points", left == "0", left)
 
     print("ALL RIDE E2E CHECKS PASSED" if not FAILURES else f"FAILED: {', '.join(FAILURES)}")
     return 1 if FAILURES else 0
