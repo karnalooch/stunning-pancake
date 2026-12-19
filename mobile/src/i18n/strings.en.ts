@@ -216,7 +216,10 @@ export const stringsEn = {
     whereNotifications: 'Open the phone settings, find the 4VELO app and its notifications.',
     tipsTitle: 'Check on the phone yourself',
     tipsNote: 'The app cannot read these settings.',
-    tipAutostart: 'Xiaomi, Redmi and POCO: allow 4VELO to autostart. Without it the phone may not bring back an interrupted recording.',
+    tipsVary: 'The names on your phone may differ a little.',
+    xiaomiAutostart: 'Autostart: in the phone settings open “Apps”, “Permissions”, “Background autostart” and turn it on for 4VELO. Without it the phone may not bring back an interrupted recording.',
+    xiaomiBattery: 'Battery: in the settings of the 4VELO app find battery saving and choose no restrictions.',
+    samsungSleep: 'Sleeping apps: in the phone settings open “Battery” and the background usage limits. Add 4VELO to the apps that never sleep and remove it from the sleeping ones.',
     tipLockScreen: 'Lock screen: let the phone show 4VELO notifications on it, silent ones too.',
   },
   /** What the phone shows during a ride, also on the lock screen. */
