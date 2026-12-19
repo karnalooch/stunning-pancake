@@ -37,7 +37,8 @@ export interface GpsPoint {
   activity_id: number | null;
   lat: number;
   lon: number;
-  altitude_m: number;
+  /** `null`: not known. Points buffered by older versions have 0 then. */
+  altitude_m: number | null;
   speed_ms: number;
   accuracy_m: number;
   timestamp: number;

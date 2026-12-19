@@ -19,7 +19,14 @@ from ingest_queue import (  # noqa: E402
 
 def test_parse_row_normalizes_tuple():
     row = _parse_row([1.0, "dev", 7, 52.0, 21.0, 3.0, 5.0, 99, 3])
-    assert row == (1.0, "dev", 7, 52.0, 21.0, 3.0, 5.0, 99, 3)
+    assert row == (1.0, "dev", 7, 52.0, 21.0, 3.0, 5.0, 99, 3, None)
+
+
+def test_parse_row_keeps_altitude_and_accepts_rows_queued_before_it():
+    queued = [1.0, "dev", 7, 52.0, 21.0, 3.0, 5.0, 99, 3]
+    assert _parse_row([*queued, 123.4])[9] == 123.4
+    assert _parse_row([*queued, None])[9] is None
+    assert len(_parse_row(queued)) == len(_parse_row([*queued, 123.4])) == 10
 
 
 def test_sort_rows_by_activity_time_seq():

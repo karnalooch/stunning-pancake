@@ -94,7 +94,8 @@ def retained_gps_rows_for_user(user_id: int) -> list[dict[str, object]]:
     with connection.cursor() as cursor:
         cursor.execute(
             """
-            SELECT time, device_id, activity_id, seq, lat, lon, speed_ms, accuracy_m
+            SELECT time, device_id, activity_id, seq, lat, lon, speed_ms, accuracy_m,
+                   altitude_m
             FROM gps_points
             WHERE user_id = %s AND time >= %s
             ORDER BY time ASC, activity_id ASC NULLS LAST, seq ASC NULLS LAST
@@ -113,6 +114,7 @@ def retained_gps_rows_for_user(user_id: int) -> list[dict[str, object]]:
             "lon": row[5],
             "speed_ms": row[6],
             "accuracy_m": row[7],
+            "altitude_m": row[8],
         }
         for row in rows
     ]

@@ -1034,7 +1034,8 @@ async function recordLocations({
           activity_id: activityId,
           lat: loc.coords.latitude,
           lon: loc.coords.longitude,
-          altitude_m: loc.coords.altitude ?? 0,
+          // Android gives exactly 0 when it does not know the altitude.
+          altitude_m: loc.coords.altitude || null,
           speed_ms: loc.coords.speed ?? 0,
           accuracy_m: loc.coords.accuracy ?? 5,
           timestamp: loc.timestamp / 1000,
