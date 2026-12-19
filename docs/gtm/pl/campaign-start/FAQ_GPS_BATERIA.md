@@ -19,7 +19,7 @@
 
 ### Czy muszę trzymać aplikację otwartą?
 
-Nie. Po starcie sesji możesz zablokować ekran — GPS działa w tle. Na Androidzie widoczna jest notyfikacja „Tracking Active”.
+Nie. Po starcie sesji możesz zablokować ekran — GPS działa w tle. Na Androidzie widoczna jest notyfikacja „4VELO: jazda trwa”.
 
 ---
 

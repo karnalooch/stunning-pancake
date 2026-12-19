@@ -8,6 +8,7 @@ import NetInfo from '@react-native-community/netinfo';
 import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 import { API_PATHS_FULL, mobileActivityPaths } from '@4velo/api-client';
+import { useI18n } from '../i18n/useI18n';
 import { api } from './apiClient';
 import { errorName } from './appError';
 import { firebaseCapture } from './FirebaseService';
@@ -309,11 +310,12 @@ async function startProducerForRide(
   if (!isRecordingRide(storage, activityId)) return false;
   resetGpsSignal();
   if (!alreadyRegistered) _taskStartedHere = true;
+  const notification = useI18n.getState().t.rideNotification;
   await Location.startLocationUpdatesAsync(LOCATION_TASK_NAME, {
     ...RESOLUTION_CONFIG[resolution],
     foregroundService: {
-      notificationTitle: '4VELO — Tracking Active',
-      notificationBody: `Your route is being recorded (${resolution.toLowerCase()})`,
+      notificationTitle: notification.title,
+      notificationBody: notification.body,
       notificationColor: '#00FFFF',
     },
   });
