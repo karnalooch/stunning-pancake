@@ -433,10 +433,17 @@ class ActivityGpxExportView(ActivityDetailView):
     """
     On-demand GPX download (P2 F1, #517). Same RBAC scope as ActivityDetailView.
 
-    Points carry their recorded time while the server still has it. ``?timed=1`` asks for
-    nothing less: the client gets a reason code instead of a bare route, which training
-    services do not accept as a ride.
+    For the owner of the ride points carry their recorded time while the server still has
+    it; everybody else gets the bare route. ``?timed=1`` asks for nothing less than times:
+    the client gets a reason code instead of a bare route, which training services do not
+    accept as a ride.
     """
+
+    @staticmethod
+    def _is_owner(request, activity):
+        """The rider's own session, not an administrator acting on the rider's account."""
+        impersonated = hasattr(request.auth, "get") and request.auth.get("impersonated", False)
+        return activity.user_id == request.user.pk and not impersonated
 
     @staticmethod
     def _refused(code, detail, status_code):
@@ -455,6 +462,13 @@ class ActivityGpxExportView(ActivityDetailView):
 
         activity = self.get_object()
         timed_only = request.query_params.get("timed") == "1"
+        owner = self._is_owner(request, activity)
+        if timed_only and not owner:
+            return self._refused(
+                "times_only_for_owner",
+                "Only the rider can get the times of the points.",
+                status.HTTP_403_FORBIDDEN,
+            )
         if timed_only and not activity.end_time:
             return self._refused(
                 "ride_not_finished", "The ride is not finished yet.", status.HTTP_409_CONFLICT
@@ -465,7 +479,7 @@ class ActivityGpxExportView(ActivityDetailView):
             )
 
         segments = None
-        if activity.end_time:
+        if owner and activity.end_time:
             try:
                 segments = timed_track(activity)
             except DatabaseError as exc:

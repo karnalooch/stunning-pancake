@@ -1,5 +1,6 @@
 """GPX of a completed ride with recorded times (#517)."""
 
+import math
 import xml.etree.ElementTree as ET
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
@@ -15,12 +16,15 @@ from rest_framework.test import APIClient
 from activities.gpx_export import (
     GAP_BREAK_S,
     GPX_NS,
+    Receipt,
     TimedPoint,
+    all_points_stored,
     split_segments,
     timed_segments_to_gpx,
 )
 from activities.models import Activity, PrivacyZone
 from activities.services import PrivacyService
+from activities.tasks import process_activity_async
 from activities.views import ActivityGpxExportView
 from users.models import Tenant
 
@@ -74,6 +78,37 @@ class SplitSegmentsTest(SimpleTestCase):
     def test_a_single_point_is_not_a_segment(self):
         self.assertEqual(split(ride(0, 2, 4, 6, 8), hidden=[1, 3]), [])
         self.assertEqual(split(ride()), [])
+
+
+class AllPointsStoredTest(SimpleTestCase):
+    def check(self, seqs, *receipts):
+        return all_points_stored(
+            [TimedPoint(s, START, 21.0, 52.0) for s in seqs], [Receipt(*r) for r in receipts]
+        )
+
+    def test_every_confirmed_point_is_there(self):
+        self.assertTrue(self.check(range(1, 11), (4, 4, 4), (6, 6, 10)))
+
+    def test_batches_sent_again_repeat_or_overlap(self):
+        self.assertTrue(self.check(range(1, 11), (10, 10, 10), (10, 10, 10)))
+        self.assertTrue(self.check(range(1, 18), (6, 6, 6), (11, 11, 17), (11, 11, 11)))
+
+    def test_points_left_out_on_arrival_are_not_missing(self):
+        self.assertTrue(self.check([1, 2, 5, 6], (6, 4, 6)))
+        self.assertTrue(self.check([], (6, 0, 6)))
+        # Sent twice, and the second time nothing was left out.
+        self.assertTrue(self.check(range(1, 7), (6, 4, 6), (6, 6, 6)))
+
+    def test_points_gone_from_any_part_of_the_ride(self):
+        for seqs in (range(3, 11), range(1, 9), [1, 2, 3, 7, 8, 9, 10], []):
+            with self.subTest(seqs=list(seqs)):
+                self.assertFalse(self.check(seqs, (4, 4, 4), (6, 6, 10)))
+
+    def test_without_complete_receipts_nothing_is_proven(self):
+        self.assertFalse(self.check(range(1, 11)))
+        self.assertFalse(self.check(range(1, 11), (6, 6, 10)))
+        self.assertFalse(self.check(range(1, 11), (4, 4, 4)))
+        self.assertFalse(self.check(range(1, 11), (3, 3, 3), (6, 6, 10)))
 
 
 class TimedGpxFormatTest(SimpleTestCase):
@@ -168,8 +203,11 @@ class GpxAnswersTest(_ExportCase):
         self.addCleanup(patcher.stop)
 
     def stored(self, rows=None, **kwargs):
-        target = "activities.gpx_export.load_timed_points"
-        return patch(target, return_value=rows, **kwargs)
+        """What is left in the database of a ride whose three points were confirmed."""
+        receipts = patch("activities.gpx_export.load_receipts", return_value=[Receipt(3, 3, 3)])
+        receipts.start()
+        self.addCleanup(receipts.stop)
+        return patch("activities.gpx_export.load_timed_points", return_value=rows, **kwargs)
 
     def test_finished_ride(self):
         activity = self.make(self.ROUTE)
@@ -187,12 +225,30 @@ class GpxAnswersTest(_ExportCase):
         for private in ("gpx-rider", "example.com", "GPX org"):
             self.assertNotIn(private, text)
 
-    def test_a_point_that_the_app_does_not_show_is_not_exported(self):
-        activity = self.make([self.ROUTE[0], self.ROUTE[1], (21.003, 52.0), (21.004, 52.0)])
-        with self.stored(ride(0, 2, 4, 6, 8)):  # 21.002 is stored, but not on the route
+    def test_the_stored_route_may_differ_from_the_recorded_points(self):
+        activity = self.make([(21.0001, 52.0), (21.0019, 52.0)])  # smoothed and simplified
+        with self.stored(ride(0, 2, 4)):
             text = self.get(activity).content.decode()
-        self.assertNotIn('lon="21.002000"', text)
-        self.assertEqual(text.count("<trkseg>"), 2)
+        self.assertEqual((text.count("<trkpt"), text.count("<trkseg>")), (3, 1))
+
+    def test_only_the_rider_gets_the_times(self):
+        activity = self.make(self.ROUTE)
+        sessions = [(self.user, {"impersonated": True, "impersonator_id": 1})]
+        for role in ("TENANT_MODERATOR", "TENANT_ADMIN", "GLOBAL_OWNER"):
+            staff = User.objects.create_user(
+                username=role, password="x", tenant=self.tenant, role=role
+            )
+            sessions.append((staff, None))
+        for user, token in sessions:
+            with self.subTest(user=user.username), self.stored(ride(0, 2, 4)) as load:
+                self.client.force_authenticate(user, token)
+                timed = self.get(activity)
+                self.assertEqual(
+                    (timed.status_code, timed.data["code"]), (403, "times_only_for_owner")
+                )
+                points = ET.fromstring(self.get(activity, "").content).findall(".//g:trkpt", NS)
+                self.assertEqual([len(list(p)) for p in points], [0, 0, 0])
+                load.assert_not_called()
 
     def test_old_ride_without_stored_times(self):
         activity = self.make(self.ROUTE)
@@ -268,14 +324,27 @@ class GpxFromStoredPointsTest(_ExportCase):
                 "CREATE TABLE IF NOT EXISTS gps_points (time timestamptz, activity_id bigint,"
                 " user_id bigint, lat float8, lon float8, seq bigint, altitude_m float8)"
             )
+            cursor.execute(
+                "CREATE TABLE IF NOT EXISTS telemetry_ingest_receipts (client_batch_id text,"
+                " activity_id bigint, user_id bigint, point_count int, persisted_count int,"
+                " dropped_privacy int, max_seq bigint, payload_fingerprint text)"
+            )
 
-    def store(self, activity, rows, user=None):
+    def store(self, activity, rows, user=None, receipts=None):
+        owner = (user or self.user).pk
+        last = max(p.seq for p in rows)
         with connection.cursor() as cursor:
+            for count, persisted, max_seq in receipts or [(last, len(rows), last)]:
+                cursor.execute(
+                    "INSERT INTO telemetry_ingest_receipts (activity_id, user_id, point_count,"
+                    " persisted_count, dropped_privacy, max_seq) VALUES (%s, %s, %s, %s, %s, %s)",
+                    [activity.pk, owner, count, persisted, count - persisted, max_seq],
+                )
             for p in rows:
                 cursor.execute(
                     "INSERT INTO gps_points (time, activity_id, user_id, lat, lon, seq,"
                     " altitude_m) VALUES (%s, %s, %s, %s, %s, %s, %s)",
-                    [p.time, activity.pk, (user or self.user).pk, p.lat, p.lon, p.seq, p.altitude],
+                    [p.time, activity.pk, owner, p.lat, p.lon, p.seq, p.altitude],
                 )
 
     # Point 3 lies off the line, so it is not the middle that masking puts in its place.
@@ -335,16 +404,68 @@ class GpxFromStoredPointsTest(_ExportCase):
                 zone.delete()
 
     def test_a_zone_from_before_the_ride_also_when_it_is_deleted_later(self):
-        """The route was masked at its end; a point added to bridge the gap is not exported."""
+        """Points left out on arrival are not stored, and the gap is not joined by a line."""
         for lon, places in self.ZONES.items():
             with self.subTest(zone=lon):
                 zone = self.zone(lon)
                 path = LineString([(p.lon, p.lat) for p in self.ROWS], srid=4326)
                 activity = self.make(PrivacyService.mask_track(self.user, path).coords)
-                self.store(activity, self.ROWS)
+                kept = [p for i, p in enumerate(self.ROWS) if any(i in part for part in places)]
+                self.store(activity, kept, receipts=[(7, 6, 7)])
                 self.assertEqual(self.exported(activity), (places, self.recorded(places)))
                 zone.delete()
                 self.assertEqual(self.exported(activity), (places, self.recorded(places)))
+
+    LONG = [
+        TimedPoint(
+            i + 1,
+            START + timedelta(seconds=2 * i),
+            21 + i * 0.0001,  # about 7 m every 2 s, gently winding
+            52 + 0.001 * math.sin(i / 60),
+            100.0,
+        )
+        for i in range(1800)
+    ]
+
+    def assert_whole(self, activity):
+        segments = ET.fromstring(self.get(activity).content).findall(".//g:trkseg", NS)
+        self.assertEqual([len(segment) for segment in segments], [1800])
+
+    def test_a_long_ride_is_exported_whole(self):
+        activity = self.make([(p.lon, p.lat) for p in self.LONG], end_time=self.LONG[-1].time)
+        activity.refresh_from_db()
+        self.assertLess(activity.route_path.num_coords, 1000)  # save() did simplify it
+        # Points sent again in other batches, as after an abrupt cut-off.
+        self.store(activity, self.LONG, receipts=[(1000,) * 3, (1000,) * 3, (1300, 1300, 1800)])
+        self.assert_whole(activity)
+
+    def test_a_ride_after_processing_is_exported_whole(self):
+        activity = self.make([(p.lon, p.lat) for p in self.LONG], end_time=self.LONG[-1].time)
+        self.store(activity, self.LONG)
+        activity.refresh_from_db()
+        before = activity.route_path.coords
+        passed = {"passed": True, "reason": "", "details": {}}
+        calm = {"is_suspicious": False, "reason": "", "anomaly_ratio": 0.0, "flagged_indices": []}
+        with (
+            patch("core.redis_cluster.get_redis") as redis,
+            patch("activities.signal_processing.fast_rejection_gate", return_value=passed),
+            patch("activities.signal_processing.analyze_anomalies", return_value=calm),
+            patch("activities.ml_anomaly.is_ml_anomaly", return_value=False),
+            patch(
+                "activities.services.BRouterService.validate_track",
+                return_value={"success": False, "error": "off"},
+            ),
+        ):
+            redis.return_value.get.return_value = None
+            self.assertEqual(process_activity_async(activity.pk)["status"], "done")
+        activity.refresh_from_db()
+        self.assertNotEqual(activity.route_path.coords, before)  # the route was smoothed
+        self.assert_whole(activity)
+
+    def test_points_deleted_after_30_days(self):
+        activity = self.make([(p.lon, p.lat) for p in self.ROWS])
+        self.store(activity, self.ROWS[3:], receipts=[(7, 7, 7)])
+        self.assertEqual(self.get(activity).status_code, 410)
 
     def test_route_without_times_gets_the_zones_of_today(self):
         activity = self.make([(p.lon, p.lat) for p in self.ROWS])

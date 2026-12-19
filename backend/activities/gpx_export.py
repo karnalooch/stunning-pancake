@@ -7,7 +7,7 @@ services accept the file as a completed ride. Without it only the route is left.
 from __future__ import annotations
 
 import xml.etree.ElementTree as ET
-from bisect import bisect_left
+from bisect import bisect_left, bisect_right
 from collections.abc import Iterable, Sequence
 from datetime import UTC, datetime
 from itertools import groupby
@@ -27,11 +27,19 @@ GAP_BREAK_S = 90
 
 
 class TimedPoint(NamedTuple):
-    seq: int | None
+    seq: int
     time: datetime
     lon: float
     lat: float
     altitude: float | None = None  # not known
+
+
+class Receipt(NamedTuple):
+    """Confirmed batch of points: their numbers are ``max_seq - point_count + 1 .. max_seq``."""
+
+    point_count: int
+    persisted_count: int
+    max_seq: int
 
 
 def _utc(moment: datetime) -> str:
@@ -156,9 +164,7 @@ def split_segments(
             joined = (
                 all(public[before:index])
                 and (point.time - last.time).total_seconds() <= GAP_BREAK_S
-                and (
-                    point.seq is None or last.seq is None or point.seq - last.seq == index - before
-                )
+                and point.seq - last.seq == index - before
             )
         if joined:
             segments[-1].append(point)
@@ -175,16 +181,43 @@ def load_timed_points(activity) -> list[TimedPoint]:
             """
             SELECT seq, time, lon, lat, altitude_m
             FROM gps_points
-            WHERE activity_id = %s AND user_id = %s
-            ORDER BY seq ASC NULLS LAST, time ASC
+            WHERE activity_id = %s AND user_id = %s AND seq IS NOT NULL
+            ORDER BY seq ASC, time ASC
             """,
             [activity.id, activity.user_id],
         )
         return [TimedPoint(*row) for row in cursor.fetchall()]
 
 
-def _place(lon: float, lat: float) -> tuple[float, float]:
-    return round(lon, 7), round(lat, 7)
+def load_receipts(activity) -> list[Receipt]:
+    """Confirmed batches of this ride. Raises ``DatabaseError`` when unavailable."""
+    with transaction.atomic(), connection.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT point_count, persisted_count, max_seq
+            FROM telemetry_ingest_receipts
+            WHERE activity_id = %s AND user_id = %s
+            """,
+            [activity.id, activity.user_id],
+        )
+        return [Receipt(*row) for row in cursor.fetchall()]
+
+
+def all_points_stored(rows: Sequence[TimedPoint], receipts: Iterable[Receipt]) -> bool:
+    """Is every point that was confirmed as stored still there?
+
+    The batches have to cover the numbers from 1 on without a gap, and each has to find as
+    many points in its own range as it stored. They are not added up, because a phone may
+    send the same points again in another batch, so batches repeat and overlap.
+    """
+    numbers = sorted({p.seq for p in rows})
+    covered = 0
+    for first, batch in sorted((r.max_seq - r.point_count + 1, r) for r in receipts):
+        stored = bisect_right(numbers, batch.max_seq) - bisect_left(numbers, first)
+        if first > covered + 1 or stored < batch.persisted_count:
+            return False
+        covered = max(covered, batch.max_seq)
+    return covered > 0 and (not numbers or numbers[-1] <= covered)
 
 
 def public_route(activity) -> list[list[tuple[float, float]]]:
@@ -199,23 +232,16 @@ def public_route(activity) -> list[list[tuple[float, float]]]:
 
 
 def timed_track(activity) -> list[list[TimedPoint]] | None:
-    """Segments of the ride with recorded times, or None when the times are gone.
+    """Segments of the ride with recorded times, or None when some of the times are gone.
 
-    Nothing outside the route shown in the app gets in: a point has to be on
-    ``route_path``, which was masked when the ride ended, and outside the privacy zones
-    of today. A route only partly covered by stored points is not passed off as whole.
+    Only for the owner of the ride. A point gets in when it is outside the owner's privacy
+    zones of today. ``route_path`` is not consulted: it is simplified when saved and may be
+    smoothed later, so its points are not the recorded ones.
     """
     from .services import PrivacyService
 
     rows = load_timed_points(activity)
-    route = [_place(*coord[:2]) for coord in activity.route_path.coords]
-    stored = {_place(p.lon, p.lat) for p in rows}
-    if route[0] not in stored or route[-1] not in stored:
+    if not all_points_stored(rows, load_receipts(activity)):
         return None
-
-    shown = set(route)
-    outside = PrivacyService.visible_points(activity.user, [(p.lon, p.lat) for p in rows])
-    public = [
-        visible and _place(p.lon, p.lat) in shown for p, visible in zip(rows, outside, strict=True)
-    ]
+    public = PrivacyService.visible_points(activity.user, [(p.lon, p.lat) for p in rows])
     return split_segments(rows, public, activity.start_time)
