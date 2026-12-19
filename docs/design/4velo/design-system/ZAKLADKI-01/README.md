@@ -139,6 +139,27 @@ Później, gdy Adam zechce ranking: (6) serwer: zaliczanie z prawdziwym czasem p
 
 Przy okazji, poza tymi zakładkami: rejestracja (`users/register/`), ekipy (`users/departments/`) i dołączanie do wydarzeń (`events/`) przy pierwszym wejściu też nie są wystawione. Na serwerze domowym konto zakłada się poleceniem, więc warunek 4 warto sprawdzić również tam.
 
+## Kolor przycisku Start: czeka na wybór Adama
+
+Ikona zostaje trójkątem. Zmienia się tylko kolor przycisku Start w belce i dużego „Rozpocznij zapis”. Ekran i belka według `StartAlpine.tsx` i `AlpineTabBar.tsx` z `origin/main`. Na dużym przycisku dziś jest sama strzałka; trójkąt w wariantach 1–3 jest nowy, taki jak na „Rozpocznij jazdę” w Dzisiaj.
+
+| Wariant | Kolory | Najniższy kontrast: napis | Najniższy kontrast: trójkąt |
+|---|---|---|---|
+| [0. Obecny złoty](start-kolor/0-obecny-zloty.png) | bez zmian | 6,59 | 6,59 |
+| [1. Oliwkowy trójkąt](start-kolor/1-oliwkowy-trojkat.png) | trójkąt **`#445f26` (nowy, `start-trojkat`)**; `cooperate` `#456127` miał 2,94 i nie przeszedł | 6,59 | 3,02 |
+| [2. Ciemny oliwkowy](start-kolor/2-ciemny-oliwkowy.png) | tło `#576f34` → `#456127` → `#385324`, krawędź `#30412b`, napis i ikony `#fff5e6`; wszystkie odcienie już istnieją | 5,21 | 5,21 |
+| [3. Jasny oliwkowy](start-kolor/3-jasny-oliwkowy.png) | tło `#e6ecd8` → **`#bccb94` (nowy, `start-jasny-dol`)**, krawędź `#576f34`, napis i ikony `#3e5425` | 4,84 | 4,84 |
+
+Progi: napis 4,5:1, trójkąt 3:1, liczone w każdym punkcie gradientu. Wybrany Start ma obrys (najmniej 3,75:1). W wariancie 2 obrys jest jasny i odsunięty 2 px do środka, bo na samej krawędzi zlałby się z belką.
+
+**Czy oliwkowy się myli?** `cooperate` barwił tylko filar „współpraca” w prototypie; w aplikacji nie jest używany. Jasne `chip.face` i `chip.ink` to plakietki stanu jazdy („GPS działa”) i „Zaliczona”, więc wariant 3 wygląda jak duża plakietka i może się mylić. Wariant 2 jest od nich wyraźnie ciemniejszy. Propozycja: osobne tokeny `start.*`, a pełny ciemny oliwkowy tylko dla „rozpocznij jazdę”, także na przycisku w Dzisiaj. Jeśli kiedyś wrócą filary, „współpraca” dostanie inny kolor.
+
+**Rekomendacja: 2.** W wariancie 1 różnicę ledwo widać, bo trójkąt to cienki kontur i ma kontrast tuż nad progiem.
+
+**Wersji nocnej nie ma:** zatwierdzony projekt ma noc tylko w czasie jazdy, nie na Start ani w belce.
+
+Kontrole: `python skrypty/start-kolor.py <axe.min.js>`, 24 stany (360 i 412 px, tekst 200%, Start wybrany i niewybrany), wynik w [kontrola.json](start-kolor/kontrola.json), podgląd [tekstu 200%](start-kolor/tekst200.png).
+
 ## Wygląd
 
 - Tokeny, komponenty i ikony z e5-10; DS-03 do DS-08. Błąd, pusto i ładowanie według DS06-P02 do P04. Z `e5-operations` przejęto tylko zasadę pustego i utraconego zakresu: bez starych danych i z jednym wyjściem.
