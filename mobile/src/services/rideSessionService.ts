@@ -6,6 +6,8 @@ import { createAppMmkv, type AppMmkvStorage } from './mmkvStorage';
 import { ActivityService, type ActivitySportType } from './api';
 import { initializeGpsStorage } from './gpsEncryptedStorage';
 import { getGpsSessionEpoch } from './gpsOwner';
+import { requireRideLocationPermissions } from './locationPermission';
+import { forgetOtherUnrecordedIntent } from './sessionDurability';
 import {
   GpsSyncManager,
   PollingResolution,
@@ -49,12 +51,20 @@ export async function startRideSession(options: {
   userId: number | null;
 }): Promise<number> {
   const epoch = getGpsSessionEpoch();
-  const activityId = await ActivityService.createSession({
+  // Before anything is created: a refusal must not leave an empty ride behind.
+  await requireRideLocationPermissions(() => {
+    if (getGpsSessionEpoch() !== epoch) {
+      throw new Error('Signed-in account changed before the ride started');
+    }
+  });
+  const request = {
     type: options.type ?? 'BIKE',
     start_time: new Date().toISOString(),
     event_id: options.event_id,
     owner_user_id: options.userId,
-  });
+  };
+  await forgetOtherUnrecordedIntent(request);
+  const activityId = await ActivityService.createSession(request);
   if (getGpsSessionEpoch() !== epoch) {
     // The account changed while the session was being created. The ride exists
     // on the server and stays queued for the account that started it; nothing

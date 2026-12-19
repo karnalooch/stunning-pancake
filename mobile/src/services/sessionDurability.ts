@@ -6,17 +6,65 @@ import { API_PATHS_FULL } from '@4velo/api-client';
 import { api } from './apiClient';
 import {
   clearPendingSession,
+  loadBuffer,
+  loadOutbox,
   loadPendingSession,
+  loadTrackingState,
+  ownerOfOutboxEntry,
   PendingSessionPayload,
   savePendingSession,
+  type GpsStorageAdapter,
 } from './gpsSyncStorage';
 import { initializeGpsStorage } from './gpsEncryptedStorage';
 import { captureGpsDeliveryContext, isActiveGpsOwner } from './gpsOwner';
 import { NetworkAppError } from './appError';
 
-export async function createSessionWithDurability(
-  payload: Omit<PendingSessionPayload, 'created_at' | 'attempts'>,
-): Promise<number> {
+type SessionRequest = Omit<PendingSessionPayload, 'created_at' | 'attempts'>;
+
+const sameRide = (a: SessionRequest, b: SessionRequest) =>
+  a.type === b.type && (a.event_id ?? null) === (b.event_id ?? null);
+
+/** Start times of the creates waiting for an answer right now. */
+const creating = new Set<string>();
+
+/**
+ * A START that failed leaves its intent, so that pressing START again gets the
+ * same ride even if the server had already created it. Nothing else may turn
+ * the intent into a ride: the rider was told it did not start, and an empty
+ * ride cannot be closed. It is dropped unless something was recorded for it.
+ * Returns the intent that does have something recorded.
+ */
+export function settleUnrecordedIntent(
+  storage: GpsStorageAdapter,
+  owner: number,
+): PendingSessionPayload | null {
+  const intent = loadPendingSession(storage, owner);
+  if (!intent) return null;
+  const state = loadTrackingState(storage);
+  const recorded =
+    loadBuffer(storage).some((p) => p.activity_id == null && p.user_id === owner) ||
+    loadOutbox(storage).some(
+      (e) =>
+        e.state !== 'acked' &&
+        (e.activity_id ?? e.points[0]?.activity_id) == null &&
+        ownerOfOutboxEntry(e) === owner,
+    ) ||
+    (state?.isTracking && state.activityId == null && state.userId === owner);
+  if (recorded) return intent;
+  if (!creating.has(intent.start_time)) clearPendingSession(storage, owner);
+  return null;
+}
+
+/** The rider starts something else than the START that failed before. */
+export async function forgetOtherUnrecordedIntent(request: SessionRequest): Promise<void> {
+  const storage = await initializeGpsStorage();
+  const owner = request.owner_user_id ?? null;
+  if (!storage || owner == null) return;
+  const intent = loadPendingSession(storage, owner);
+  if (intent && !sameRide(intent, request)) settleUnrecordedIntent(storage, owner);
+}
+
+export async function createSessionWithDurability(payload: SessionRequest): Promise<number> {
   const storage = await initializeGpsStorage();
   if (!storage) {
     throw new Error('Durable encrypted GPS storage unavailable');
@@ -37,10 +85,7 @@ export async function createSessionWithDurability(
   const existingPending = loadPendingSession(storage, owner);
   let pending: PendingSessionPayload;
   if (existingPending) {
-    const sameIntent =
-      existingPending.type === payload.type &&
-      (existingPending.event_id ?? null) === (payload.event_id ?? null);
-    if (!sameIntent) {
+    if (!sameRide(existingPending, payload)) {
       throw new Error('Pending session recovery required before starting a different ride');
     }
     // Never overwrite the original request identity after an ambiguous failure.
@@ -65,6 +110,7 @@ export async function createSessionWithDurability(
   };
   if (pending.event_id != null) body.event_id = pending.event_id;
 
+  creating.add(pending.start_time);
   try {
     const res = await api.post<{ id: number }>(API_PATHS_FULL.activitiesSessions, body);
     const id = res.data?.id;
@@ -75,7 +121,9 @@ export async function createSessionWithDurability(
     if (!stored || stored.start_time === pending.start_time) clearPendingSession(storage, owner);
     return id;
   } catch (err) {
-    // Keep the pre-request intent for launch/manual recovery.
+    // Keep the pre-request intent for the next START.
     throw err;
+  } finally {
+    creating.delete(pending.start_time);
   }
 }

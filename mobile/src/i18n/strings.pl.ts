@@ -294,6 +294,10 @@ export const stringsPl = {
     stopErrorBody: 'Sprawdź baner odzyskiwania GPS i spróbuj ponownie.',
     pauseError: 'Nie udało się wstrzymać jazdy',
     pauseErrorBody: 'Nagrywanie GPS nie przeszło bezpiecznie w stan pauzy.',
+    locationOff:
+      '4VELO nie może zapisać trasy bez dostępu do lokalizacji. Otwórz Ustawienia telefonu → Aplikacje → 4VELO → Uprawnienia → Lokalizacja i wybierz „Zawsze zezwalaj”. Potem naciśnij START jeszcze raz.',
+    locationAlways:
+      '4VELO potrzebuje lokalizacji także przy wygaszonym ekranie. Otwórz Ustawienia telefonu → Aplikacje → 4VELO → Uprawnienia → Lokalizacja i wybierz „Zawsze zezwalaj”. Potem naciśnij START jeszcze raz.',
     resumeError: 'Nie udało się wznowić jazdy',
     resumeErrorBody: 'Nagrywanie GPS nadal jest wstrzymane. Spróbuj ponownie.',
   },

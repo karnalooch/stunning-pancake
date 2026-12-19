@@ -682,6 +682,12 @@ describe('review blockers', () => {
       createSessionWithDurability({ type: 'BIKE', start_time: '2026-12-18T10:00:00Z', owner_user_id: 1 } as never),
     ).rejects.toThrow();
     mockNet.sessionCreateFails = false;
+    // Only an intent with something recorded for it is turned into a ride by recovery.
+    mockMem.set('gps_buffer_schema', '2');
+    mockMem.set('gps_buffer', JSON.stringify([{
+      device_id: 'dev', user_id: 1, activity_id: null, lat: 52, lon: 21, altitude_m: 0, speed_ms: 3,
+      accuracy_m: 5, timestamp: 1_700_000_000, seq: 1, idempotency_key: 'na:1700000000:1',
+    }]));
 
     m.stopGpsBackgroundSync();
     m = load();

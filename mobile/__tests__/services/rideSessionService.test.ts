@@ -18,6 +18,11 @@ jest.mock('react-native-mmkv', () => ({
   })),
 }));
 
+const mockPermissions = jest.fn();
+jest.mock('../../src/services/locationPermission', () => ({
+  requireRideLocationPermissions: () => mockPermissions(),
+}));
+
 jest.mock('../../src/services/api', () => ({
   ActivityService: {
     createSession: (...args: unknown[]) => mockCreateSession(...args),
@@ -57,6 +62,13 @@ describe('rideSessionService', () => {
       }),
     );
     expect(mockStartTracking).toHaveBeenCalledWith(99, 'balanced');
+  });
+
+  test('without the location permissions no session is created', async () => {
+    mockPermissions.mockRejectedValueOnce(new Error('refused'));
+    await expect(startRideSession({ userId: 7 })).rejects.toThrow('refused');
+    expect(mockCreateSession).not.toHaveBeenCalled();
+    expect(mockStartTracking).not.toHaveBeenCalled();
   });
 
   test('stopRideSession delegates to GpsSyncManager and returns upload state', async () => {

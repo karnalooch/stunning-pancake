@@ -34,6 +34,8 @@ export interface RideController {
   liveElevationGainM: number;
   liveElapsedS: number;
   liveCoord: [number, number] | null;
+  /** The phone receives GPS now; not whether the points were sent. */
+  gpsSignal: boolean;
   gpsRecoveryVisible: boolean;
   gpsRecoveryBusy: boolean;
   rideFinishState: RideFinishState | null;
