@@ -191,7 +191,7 @@ test('everything needed for rides is in Settings, one tap from Today', async () 
   await pressBack();
 
   await press('settings-gps');
-  expect(has('gps-open-phone-settings')).toBe(true);
+  expect(has('gps-notifications-row')).toBe(true);
   await press('gps-send-unsent');
   expect(props.onGpsRecoveryPress).toHaveBeenCalledTimes(1);
   await pressBack();
