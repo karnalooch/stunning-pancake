@@ -120,12 +120,11 @@ const offer=(n,s,k,l,x)=>`<div class="tile"><b>${n}</b><span class="q">${s}</spa
 const offers=`<h2>Do wymiany</h2><div class="stack">${offer('Kawa (przykład)','Przykładowa Kawiarnia','800','12','<button class="primary">Odbierz nagrodę</button>')}${offer('Przegląd roweru (przykład)','Przykładowy Serwis','1 500','3','<button class="secondary" disabled>Odbierz nagrodę</button><p class="av-reason">Brakuje 429 punktów.</p>')}</div>`
 const N=b=>sub('Nagrody',b,'10 punktów za każdy zaliczony kilometr.')
 // Ustawienia
-const chk=(l,d='')=>`<label class="av-check-label"><div><b>${l}</b>${d?`<span>${d}</span>`:''}</div><input type="checkbox" class="av-check" checked></label>`
+const chk=l=>`<label class="av-check-label"><div><b>${l}</b></div><input type="checkbox" class="av-check" checked></label>`
 const acc=(n,s)=>`<div><div><b>${n}</b><span>${s||'Nie połączono'}</span></div>${s?'':`<button class="small" aria-label="Połącz ${n}">Połącz</button>`}</div>`
 const U=(con,priv='')=>sub('Ustawienia',`<h2>Jazda</h2><div class="tile set-l">${chk('Komendy głosowe')}${chk('Wibracje')}<button>Sprawdź GPS${go}</button></div>
 <h2>Połączenia</h2>${con}${priv}
 <h2 id="jz">Język</h2><div class="pick" role="group" aria-labelledby="jz"><button class="tile" aria-pressed="true">Polski${ic('ui-check')}</button><button class="tile" aria-pressed="false" lang="en">English</button></div>
-<h2>Wygląd</h2><div class="tile set-l">${chk('Nowy wygląd (test)','Wyłącz, żeby wrócić do starego.')}</div>
 <h2>Konto</h2><div class="tile set-l"><div><div><b>zawodnik</b><span>zawodnik@example.com</span></div><button class="small">Wyloguj</button></div></div>`)
 // GPS
 const cg=(n,d,s=1)=>`<div class="tile"><div class="row"><b>${n}</b><em class="chip${s?'':' x'}">${s?'W porządku':'Wymaga uwagi'}</em></div><span class="q">${d}</span></div>`

@@ -24,7 +24,7 @@ Wszystkie nazwy, liczby i mapy są zmyślone. Mapy narysował skrypt, nie pokazu
 | `TrainingLogScreen` | Ty | historia z serwera lub pamięci telefonu | „Historia” |
 | `PerformanceTrendsScreen` | Ty | 3 liczby z ostatnich 8 pozycji tej samej historii | połączyć z Historią |
 | `ActivityDetailScreen` | historia | dystans, czas, trasa, stan, powód odrzucenia; średnia liczona w aplikacji | nowy wygląd |
-| `SettingsScreen` | Ty (na dole), Dzisiaj | przełączniki z telefonu; Strava, Garmin i liczba stref z serwera | jedna lista |
+| `SettingsScreen` | Ty (na dole), Dzisiaj | przełączniki z telefonu; Strava, Garmin i liczba stref z serwera | jedna lista, bez przełącznika „Nowy wygląd (test)”: decyzją Adama starego wyglądu nie ma |
 | `GpsDiagnosticsScreen` | Start | 5 kontroli z telefonu | po polsku, drugie wejście z Ustawień |
 
 Poza planszą: Dzisiaj, Start, jazda, pauza i podsumowanie (#424), wejście do aplikacji (WEJSCIE-01), `VisionGalleryScreen` (tylko dla programistów).
