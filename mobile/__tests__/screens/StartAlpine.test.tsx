@@ -11,7 +11,7 @@ jest.mock('react-native-safe-area-context', () => {
 jest.mock('../../src/theme/useAlpineFonts', () => ({ useAlpineFonts: () => ({ loaded: true, failed: false }) }));
 jest.mock('../../src/components/DevEnvironmentBanner', () => ({ DevEnvironmentBanner: () => null }));
 
-let mockRisk: 'location' | 'battery' | null = null;
+let mockRisk: 'location' | 'approximate' | 'battery' | null = null;
 jest.mock('../../src/hooks/useRideRisk', () => ({ useRideRisk: () => mockRisk }));
 
 type Props = React.ComponentProps<typeof StartAlpine>;
@@ -57,6 +57,7 @@ describe('StartAlpine', () => {
   test.each([
     ['battery', 'oszczędza baterię'],
     ['location', 'nie pozwala 4VELO na stałą lokalizację'],
+    ['approximate', 'Trasa będzie niedokładna|Dokładna lokalizacja jest wyłączona'],
   ] as const)('a phone setting threatens the recording (%s): a calm note that does not block the start', async (risk, says) => {
     mockRisk = risk;
     const { byId, props, texts, tree } = mount();

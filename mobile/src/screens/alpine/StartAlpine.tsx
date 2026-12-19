@@ -174,8 +174,10 @@ export const StartAlpine: React.FC<StartAlpineProps> = ({
           {risk ? (
             <Notice
               testID="start-ride-risk"
-              title={text.riskTitle}
-              message={risk === 'location' ? text.riskLocation : text.riskBattery}
+              title={risk === 'approximate' ? text.riskApproximateTitle : text.riskTitle}
+              message={
+                { location: text.riskLocation, approximate: text.riskApproximate, battery: text.riskBattery }[risk]
+              }
               closeLabel={t.common.close}
             />
           ) : null}

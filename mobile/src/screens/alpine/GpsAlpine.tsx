@@ -13,6 +13,7 @@ import {
   checkNotifications,
   openAppSettings,
   openNotificationSettings,
+  precisionOf,
 } from '../../services/phoneRideChecks';
 
 async function readChecks() {
@@ -26,6 +27,7 @@ async function readChecks() {
   return {
     foreground: foreground.status === 'granted',
     background: background.status === 'granted',
+    precise: precisionOf(foreground),
     running,
     battery,
     notifications,
@@ -137,6 +139,16 @@ export function GpsAlpine({
               open={openAppSettings}
             />
           )}
+          {checks.precise === 'bad' ? (
+            <Problem
+              id="gps-precise"
+              error
+              title={copy.preciseTitle}
+              body={copy.preciseBody}
+              where={copy.whereLocation}
+              open={openAppSettings}
+            />
+          ) : null}
           {checks.battery === 'bad' ? (
             <Problem
               id="gps-battery"
@@ -157,6 +169,13 @@ export function GpsAlpine({
           ) : null}
           <Rows>
             <Row label={copy.foreground} value={checks.foreground ? copy.allowed : copy.notAllowed} />
+            {checks.foreground ? (
+              <Row
+                testID="gps-precise-row"
+                label={copy.precise}
+                value={{ ok: copy.preciseOk, bad: copy.preciseBad, unknown: copy.unknown }[checks.precise]}
+              />
+            ) : null}
             <Row label={copy.background} value={checks.background ? copy.allowed : copy.notAllowed} />
             {android ? (
               <Row
