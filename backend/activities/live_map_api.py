@@ -399,6 +399,9 @@ def build_live_map_payload(req: LiveMapRequest) -> dict[str, Any]:
                 row["flagged"] = True
             enriched_data.append(row)
 
+    if scope_active:
+        flagged_device_ids = [str(p["deviceId"]) for p in enriched_data if p.get("flagged")]
+
     viewport_returned = len(enriched_data)
     active_riding = ride_on_map or (
         telemetry_meta.get("active_riding") or telemetry_meta.get("redis_active", 0)

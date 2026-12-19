@@ -12,11 +12,13 @@ from rest_framework.response import Response
 
 from core.redis_cluster import get_redis
 
+from .live_map_rbac import LiveMapAccess
 from .models import POI, Activity, PrivacyZone, Voucher
 from .serializers import (
     ActivityCreateSerializer,
     ActivityDetailSerializer,
     ActivitySerializer,
+    ActivityUpdateSerializer,
     POISerializer,
     PrivacyZoneSerializer,
     RiderActivityDetailSerializer,
@@ -198,6 +200,11 @@ class ActivityViewSet(viewsets.ModelViewSet):
 
     serializer_class = ActivitySerializer
     permission_classes = (permissions.IsAuthenticated,)
+
+    def get_serializer_class(self):
+        if self.action in ("update", "partial_update"):
+            return ActivityUpdateSerializer
+        return super().get_serializer_class()
 
     def get_queryset(self):
         return Activity.objects.filter(user=self.request.user)
@@ -390,47 +397,6 @@ class ActivityViewSet(viewsets.ModelViewSet):
             status=status.HTTP_200_OK,
         )
 
-    @action(detail=True, methods=["post"], url_path="finalize")
-    def finalize(self, request, pk=None):
-        """Idempotent session end — sets end_time/distance and triggers verification."""
-        from django.utils import timezone
-        from django.utils.dateparse import parse_datetime
-
-        activity = self.get_object()
-        if activity.end_time:
-            serializer = ActivitySerializer(activity)
-            payload = dict(serializer.data)
-            payload["post_ride_telemetry"] = {
-                "backfill_endpoint": "/api/telemetry/ingest/backfill",
-                "backfill_window_min": 30,
-                "max_points": 5000,
-            }
-            return Response(payload, status=status.HTTP_200_OK)
-
-        end_raw = request.data.get("end_time")
-        end_time = parse_datetime(end_raw) if end_raw else timezone.now()
-        if end_time and timezone.is_naive(end_time):
-            end_time = timezone.make_aware(end_time, timezone.get_current_timezone())
-
-        distance = request.data.get("distance")
-        if distance is not None:
-            activity.distance = float(distance)
-
-        activity.end_time = end_time or timezone.now()
-        if activity.start_time and activity.end_time:
-            activity.duration = activity.end_time - activity.start_time
-
-        activity.save()
-        serializer = ActivitySerializer(activity)
-        payload = dict(serializer.data)
-        payload["post_ride_telemetry"] = {
-            "backfill_endpoint": "/api/telemetry/ingest/backfill",
-            "backfill_window_min": 30,
-            "max_points": 5000,
-            "note": "Late outbox drains may merge via telemetry backfill after finalize.",
-        }
-        return Response(payload, status=status.HTTP_200_OK)
-
     @action(detail=True, methods=["get"])
     def share_data(self, request, pk=None):
         activity = self.get_object()
@@ -441,7 +407,7 @@ class ActivityViewSet(viewsets.ModelViewSet):
 class ActivityDetailView(generics.RetrieveAPIView):
     """
     Detailed view of a single activity with user info and route coordinates.
-    Admin/moderator roles can view any activity; regular users see only their own.
+    Platform owner: any activity; organisation roles: their organisation; others: own.
     """
 
     queryset = Activity.objects.select_related("user").all()
@@ -455,15 +421,9 @@ class ActivityDetailView(generics.RetrieveAPIView):
         return RiderActivityDetailSerializer
 
     def get_queryset(self):
-        user = self.request.user
-        # Admin and moderator roles can view any activity
-        if user.role in ("GLOBAL_OWNER", "TENANT_ADMIN", "TENANT_MODERATOR"):
-            qs = Activity.objects.select_related("user").all()
-            # Tenant-scoped roles only see their tenant's activities
-            if user.role in ("TENANT_ADMIN", "TENANT_MODERATOR") and user.tenant_id:
-                qs = qs.filter(tenant_id=user.tenant_id)
-            return qs
-        return Activity.objects.filter(user=user).select_related("user")
+        from .pilot_activity_access import scoped_activity_queryset
+
+        return scoped_activity_queryset(self.request.user)
 
 
 class ActivityGpxExportView(ActivityDetailView):
@@ -544,7 +504,7 @@ class TelemetryLiveView(generics.GenericAPIView):
     Authorized for Admin and Moderator roles.
     """
 
-    permission_classes = (permissions.IsAuthenticated,)
+    permission_classes = (LiveMapAccess,)
 
     def get(self, request):
         import logging
@@ -644,7 +604,7 @@ class TelemetryLiveView(generics.GenericAPIView):
 class TelemetryLiveReplayView(generics.GenericAPIView):
     """Server replay from Timescale warm path (30d retention)."""
 
-    permission_classes = (permissions.IsAuthenticated,)
+    permission_classes = (LiveMapAccess,)
 
     def get(self, request):
         from activities.live_map_replay import build_replay_payload, parse_replay_query_params
@@ -664,7 +624,7 @@ class TelemetryLiveReplayView(generics.GenericAPIView):
 class TelemetryLiveReplayCompareView(generics.GenericAPIView):
     """Replay + compare vs baseline window (default 24h offset)."""
 
-    permission_classes = (permissions.IsAuthenticated,)
+    permission_classes = (LiveMapAccess,)
 
     def get(self, request):
         from activities.live_map_replay import build_compare_payload, parse_replay_query_params
@@ -684,7 +644,7 @@ class TelemetryLiveReplayCompareView(generics.GenericAPIView):
 class TelemetryLiveAggregateView(generics.GenericAPIView):
     """H3 / hexbin aggregate for high-density live map viewports."""
 
-    permission_classes = (permissions.IsAuthenticated,)
+    permission_classes = (LiveMapAccess,)
 
     def get(self, request):
         from activities.sim_integration_mode import sim_prod_local_writes
@@ -722,7 +682,7 @@ class TelemetryLiveAggregateView(generics.GenericAPIView):
 class TelemetryLiveAuditView(generics.GenericAPIView):
     """Fire-and-forget live map view audit (rate limited 1/30s per session+bbox)."""
 
-    permission_classes = (permissions.IsAuthenticated,)
+    permission_classes = (LiveMapAccess,)
 
     def post(self, request):
         from activities.sim_lab_proxy import try_forward_sim_lab_activities
@@ -934,7 +894,7 @@ class TelemetryLiveStreamView(views.APIView):
     Same auth and query params as TelemetryLiveView; not available for detail=summary.
     """
 
-    permission_classes = (permissions.IsAuthenticated,)
+    permission_classes = (LiveMapAccess,)
     renderer_classes = (EventStreamRenderer,)
 
     def get(self, request):

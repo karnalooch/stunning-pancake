@@ -247,7 +247,7 @@ Authorization: Bearer <token>
 | `/pois/` | GET | Lista punktów POI | Authenticated |
 | `/pois/` | POST | Utworzenie POI | TENANT_ADMIN, SPONSOR |
 | `/vouchers/redeem/<code>/` | POST | Redeem vouchera | Authenticated |
-| `/telemetry/live/` | GET | Live telemetry (WebSocket) | Authenticated |
+| `/telemetry/live/` | GET | Live telemetry (HTTP) | Global Owner; Tenant Admin / Moderator z tenantem |
 | `/telemetry/anomalies/` | GET | Lista anomalii | Authenticated |
 | `/telemetry/config/` | GET | Konfiguracja telemetrii | Authenticated |
 | `/telemetry/config/` | POST | Aktualizacja konfiguracji | Authenticated |

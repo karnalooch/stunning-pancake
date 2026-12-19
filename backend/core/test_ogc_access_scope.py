@@ -1,4 +1,4 @@
-"""Read scope of the OGC Moving Features endpoints: own activities only."""
+"""Read scope of the OGC Moving Features endpoints."""
 
 from datetime import timedelta
 from unittest import skipUnless
@@ -30,17 +30,24 @@ class OgcActivityScopeTest(TestCase):
         self.rider = self._user("rider", self.org_a)
         self.colleague = self._user("colleague", self.org_a)
         self.outsider = self._user("outsider", self.org_b)
-        self.event = Event.objects.create(
-            title="Event",
-            slug="event",
-            start_date=self.now - timedelta(days=1),
-            end_date=self.now + timedelta(days=1),
-            tenant_id=str(self.org_a.id),
-        )
+        self.event_a = self._event("event-a", self.org_a)
+        self.event_b = self._event("event-b", self.org_b)
+        self.event_draft = self._event("event-draft", self.org_a, status="DRAFT")
+        self.event_unassigned = self._event("event-unassigned", None)
         self.own = self._activity(self.rider)
         self.same_org = self._activity(self.colleague)
         self.other_org = self._activity(self.outsider)
         self.client = APIClient()
+
+    def _event(self, slug, tenant, status="ACTIVE"):
+        return Event.objects.create(
+            title=slug,
+            slug=slug,
+            status=status,
+            start_date=self.now - timedelta(days=1),
+            end_date=self.now + timedelta(days=1),
+            tenant_id=str(tenant.id) if tenant else None,
+        )
 
     def _user(self, username, tenant, role="ATHLETE"):
         return User.objects.create_user(
@@ -58,48 +65,91 @@ class OgcActivityScopeTest(TestCase):
             route_path=LineString([(21.0, 52.0), (21.01, 52.01)], srid=4326),
         )
 
-    def _items(self, user, **params):
+    def _page(self, user, event=None, **params):
         self.client.force_authenticate(user)
-        response = self.client.get(f"/api/ogc/collections/event-{self.event.id}/items/", params)
-        self.assertEqual(response.status_code, 200)
-        return {feature["id"] for feature in response.data["features"]}
+        event = event or self.event_a
+        return self.client.get(f"/api/ogc/collections/event-{event.id}/items/", params)
 
-    def _item_status(self, user, activity):
+    def _items(self, user, event=None, **params):
+        response = self._page(user, event, **params)
+        self.assertEqual(response.status_code, 200)
+        return [feature["id"] for feature in response.data["features"]]
+
+    def _item_status(self, user, activity, event=None):
         self.client.force_authenticate(user)
+        event = event or self.event_a
         return self.client.get(
-            f"/api/ogc/collections/event-{self.event.id}/items/{activity.id}/"
+            f"/api/ogc/collections/event-{event.id}/items/{activity.id}/"
         ).status_code
 
-    def test_rider_lists_only_own_activities(self):
-        self.assertEqual(self._items(self.rider), {str(self.own.id)})
-        self.assertEqual(self._items(self.outsider), {str(self.other_org.id)})
+    def _collections(self, user):
+        self.client.force_authenticate(user)
+        response = self.client.get("/api/ogc/collections/")
+        self.assertEqual(response.status_code, 200)
+        return [collection["id"] for collection in response.data["collections"]]
 
-    def test_pages_are_counted_inside_own_scope(self):
-        self.assertEqual(self._items(self.outsider, limit=1), {str(self.other_org.id)})
-        self.assertEqual(self._items(self.outsider, limit=1, offset=1), set())
+    def test_rider_lists_only_own_activities(self):
+        self.assertEqual(self._items(self.rider), [str(self.own.id)])
+        self.assertEqual(self._items(self.outsider, self.event_b), [str(self.other_org.id)])
 
     def test_rider_reads_only_own_item(self):
         self.assertEqual(self._item_status(self.rider, self.own), 200)
         self.assertEqual(self._item_status(self.rider, self.same_org), 404)
         self.assertEqual(self._item_status(self.rider, self.other_org), 404)
 
-    def test_sponsor_has_no_wider_scope_than_a_rider(self):
+    def test_sponsor_has_the_same_scope_as_a_rider(self):
         sponsor = self._user("sponsor", self.org_a, role="SPONSOR")
-        self.assertEqual(self._items(sponsor), set())
+        self.assertEqual(self._items(sponsor), [])
         self.assertEqual(self._item_status(sponsor, self.same_org), 404)
 
-    def test_tenant_admin_stays_inside_own_organisation(self):
+    def test_tenant_admin_reads_own_organisation(self):
         admin = self._user("admin", self.org_a, role="TENANT_ADMIN")
-        self.assertEqual(self._items(admin), {str(self.own.id), str(self.same_org.id)})
+        self.assertEqual(self._items(admin), [str(self.own.id), str(self.same_org.id)])
         self.assertEqual(self._item_status(admin, self.same_org), 200)
         self.assertEqual(self._item_status(admin, self.other_org), 404)
-
-    def test_tenant_role_without_organisation_reads_nothing(self):
-        admin = self._user("unassigned", None, role="TENANT_ADMIN")
-        self.assertEqual(self._items(admin), set())
-        self.assertEqual(self._item_status(admin, self.own), 404)
 
     def test_global_owner_keeps_platform_scope(self):
         owner = self._user("owner", None, role="GLOBAL_OWNER")
         self.assertEqual(len(self._items(owner)), 3)
         self.assertEqual(self._item_status(owner, self.other_org), 200)
+
+    def test_collections_are_published_events_of_own_organisation(self):
+        expected_a = [f"event-{self.event_a.id}"]
+        admin = self._user("admin", self.org_a, role="TENANT_ADMIN")
+        owner = self._user("owner", None, role="GLOBAL_OWNER")
+        self.assertEqual(self._collections(self.rider), expected_a)
+        self.assertEqual(self._collections(admin), expected_a)
+        self.assertEqual(self._collections(self.outsider), [f"event-{self.event_b.id}"])
+        self.assertEqual(
+            self._collections(owner),
+            [f"event-{e.id}" for e in (self.event_unassigned, self.event_b, self.event_a)],
+        )
+
+    def test_collection_outside_scope_is_not_found(self):
+        for event in (self.event_b, self.event_draft, self.event_unassigned):
+            with self.subTest(event=event.slug):
+                self.assertEqual(self._page(self.rider, event).status_code, 404)
+                self.assertEqual(self._item_status(self.rider, self.own, event), 404)
+
+    def test_account_without_organisation_has_no_collections(self):
+        for role in ("TENANT_ADMIN", "ATHLETE"):
+            with self.subTest(role=role):
+                user = self._user(f"unassigned-{role}", None, role=role)
+                self.assertEqual(self._collections(user), [])
+                self.assertEqual(self._page(user).status_code, 404)
+                self.assertEqual(self._item_status(user, self.own), 404)
+
+    def test_pages_follow_one_stable_order(self):
+        earlier = self._activity(self.rider)
+        Activity.objects.filter(pk=earlier.pk).update(start_time=self.now - timedelta(hours=3))
+        later = self._activity(self.rider)
+        expected = [str(a.id) for a in (earlier, self.own, later)]
+
+        self.assertEqual(self._items(self.rider), expected)
+        pages = [self._items(self.rider, limit=1, offset=i) for i in range(4)]
+        self.assertEqual(pages, [[expected[0]], [expected[1]], [expected[2]], []])
+
+    def test_invalid_page_parameters_are_rejected(self):
+        for params in ({"limit": -1}, {"offset": -1}, {"limit": "x"}, {"offset": ""}):
+            with self.subTest(params=params):
+                self.assertEqual(self._page(self.rider, **params).status_code, 400)

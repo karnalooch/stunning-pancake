@@ -47,11 +47,8 @@ class SyncPathIdempotentTest(TestCase):
         self.assertEqual(r2.status_code, 200)
         self.assertTrue(r2.data.get("deduped"))
 
-    def test_finalize_is_idempotent(self):
+    def test_finalize_durable_is_the_only_finish_endpoint(self):
         url = f"/api/activities/sessions/{self.activity.id}/finalize/"
-        r1 = self.client.post(url, {"distance": 1200}, format="json")
-        self.assertIn(r1.status_code, (200, 201))
-        r2 = self.client.post(url, {"distance": 1200}, format="json")
-        self.assertEqual(r2.status_code, 200)
+        self.assertEqual(self.client.post(url, {"distance": 1200}, format="json").status_code, 404)
         self.activity.refresh_from_db()
-        self.assertIsNotNone(self.activity.end_time)
+        self.assertIsNone(self.activity.end_time)
