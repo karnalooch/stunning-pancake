@@ -111,6 +111,26 @@ export const ALPINE_TODAY = {
   heading: { fontSize: 20, lineHeight: 23 },
 } as const;
 
+/**
+ * The way to start a ride: Start in the tab bar, "Rozpocznij zapis" and "Rozpocznij jazdę".
+ * ZAKLADKI-01 `start-kolor`, variant 3 (design/zakladki-01, 22ac2282), chosen by the owner.
+ */
+export const ALPINE_START = {
+  face: { colors: ['#e6ecd8', '#bccb94'] },
+  /** Label, icons and the outline of the selected tab. */
+  ink: '#3e5425',
+  /** A little lighter than `ALPINE_BUTTON.pressedBrightness`: the label keeps 4.5:1. */
+  pressedBrightness: 0.94,
+  buttonShadow: [
+    { x: 0, y: 2, blur: 1, color: '#576f34' },
+    { x: 0, y: 6, blur: 7, color: '#54371744' },
+  ],
+  tabShadow: [
+    { x: 0, y: 3, blur: 0, color: '#576f34' },
+    { x: 0, y: 5, blur: 3, color: '#55341640' },
+  ],
+} as const;
+
 /** Tab bar (#479), from e5-10 `tokens.css` (`--av-nav-*`) and `navigation.css`. */
 export const ALPINE_NAV = {
   /** `--av-nav-label-size` at the 390 px reference width. */
@@ -122,11 +142,4 @@ export const ALPINE_NAV = {
     { inset: true, x: 0, y: 1, blur: 1, color: '#fff9e6' },
     { x: 0, y: 1, blur: 1, color: '#83552844' },
   ],
-  /** `--av-nav-map-*`: the prototype's one highlighted button. */
-  startFace: { colors: ['#ffeac6', '#d69d54'] },
-  startShadow: [
-    { x: 0, y: 3, blur: 0, color: '#976431' },
-    { x: 0, y: 5, blur: 3, color: '#55341640' },
-  ],
-  startSelectedEdge: '#694019',
 } as const;

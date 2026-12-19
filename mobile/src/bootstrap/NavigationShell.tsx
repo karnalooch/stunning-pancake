@@ -115,6 +115,10 @@ function LightStatusBar() {
   return useIsFocused() ? <StatusBar barStyle="light-content" /> : null;
 }
 
+function RideTab(props: React.ComponentProps<typeof RideAlpine>) {
+  return <RideAlpine {...props} visible={useIsFocused()} />;
+}
+
 function MainTabs({
   user,
   openOnRide,
@@ -322,7 +326,7 @@ function MainTabs({
           return presentation === 'alpine' ? (
             <>
               {night ? <LightStatusBar /> : null}
-              <RideAlpine
+              <RideTab
                 {...rideProps}
                 isRecording={isRecording}
                 isStopping={rideStopping}

@@ -104,7 +104,6 @@ export const stringsPl = {
   },
   startAlpine: {
     title: 'Przygotowanie jazdy',
-    kindLabel: 'Rodzaj jazdy',
     gpsNote: 'Pomiar GPS włączy się po starcie. Telefon zapyta o zgodę na lokalizację.',
     start: 'Rozpocznij zapis',
     starting: 'Uruchamianie…',
@@ -115,6 +114,7 @@ export const stringsPl = {
   },
   rideAlpine: {
     noRide: 'Żadna jazda teraz nie trwa.',
+    unsentVoice: 'Część jazdy czeka na wysłanie. Dane są bezpieczne w telefonie. Możesz jechać dalej i wysłać je później.',
     title: 'Jazda',
     recording: 'Zapis trwa',
     paused: 'Pauza',

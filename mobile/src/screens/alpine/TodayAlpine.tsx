@@ -144,6 +144,7 @@ export function TodayAlpine(props: TodayAlpineProps) {
         ) : (
           <AlpineButton
             label={copy.startRide}
+            tone="start"
             leadingIcon="ui-play"
             onPress={props.onOpenStartRide}
             testID="home-open-start-ride"

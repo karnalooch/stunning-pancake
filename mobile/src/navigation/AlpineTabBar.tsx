@@ -8,14 +8,14 @@ import { alpineColumnWidth, alpineGradient, alpineShadow } from '../presentation
 import { HapticService } from '../services/HapticService';
 import { SoundService } from '../services/SoundService';
 import { ALPINE_DAY, ALPINE_FONT_FAMILY } from '../theme/alpineIvory';
-import { ALPINE_NAV } from '../theme/alpineIvoryParts';
+import { ALPINE_NAV, ALPINE_START } from '../theme/alpineIvoryParts';
 
 type TabName = keyof typeof ALPINE_TAB_ICON_NAMES;
 
 /**
  * Tab bar of the new look (#479; prototype e5-10 `shared/navigation.css`). Same five
- * tabs, order, names and testIDs as `ProductTabBar`. Start has the look of the
- * prototype's one highlighted button.
+ * tabs, order, names and testIDs as `ProductTabBar`. Start is olive, as
+ * the other buttons that lead to a ride (`ALPINE_START`).
  */
 export function AlpineTabBar({ state, navigation, insets }: BottomTabBarProps) {
   const { t } = useI18n();
@@ -62,16 +62,16 @@ export function AlpineTabBar({ state, navigation, insets }: BottomTabBarProps) {
                 start ? styles.start : null,
                 focused && !start ? styles.selected : null,
                 focused && start ? styles.startSelected : null,
-                pressed ? styles.pressed : null,
+                pressed ? (start ? styles.startPressed : styles.pressed) : null,
               ]}
             >
               <Image
                 accessible={false}
                 importantForAccessibility="no"
                 source={getAlpineIcon('day', ALPINE_TAB_ICON_NAMES[name])}
-                style={styles.icon}
+                style={[styles.icon, start ? styles.startIcon : null]}
               />
-              <AlpineText color={ALPINE_DAY.inkButton} style={[styles.label, start || focused ? styles.bold : null]}>
+              <AlpineText color={start ? ALPINE_START.ink : ALPINE_DAY.inkButton} style={[styles.label, start || focused ? styles.bold : null]}>
                 {label}
               </AlpineText>
             </Pressable>
@@ -112,8 +112,11 @@ const styles = StyleSheet.create({
     borderRadius: 16,
   },
   selected: { ...alpineGradient(ALPINE_NAV.selectedFace), ...alpineShadow(ALPINE_NAV.selectedShadow) },
-  start: { ...alpineGradient(ALPINE_NAV.startFace), ...alpineShadow(ALPINE_NAV.startShadow) },
-  startSelected: { borderColor: ALPINE_NAV.startSelectedEdge },
+  start: { ...alpineGradient(ALPINE_START.face), ...alpineShadow(ALPINE_START.tabShadow) },
+  startSelected: { borderColor: ALPINE_START.ink },
+  startIcon: { tintColor: ALPINE_START.ink },
+  /** Darker as the big buttons: see-through, the olive label would be too pale. */
+  startPressed: { filter: [{ brightness: ALPINE_START.pressedBrightness }] },
   pressed: { opacity: 0.7 },
   icon: { width: 24, height: 24 },
   label: { fontSize: ALPINE_NAV.fontSize, lineHeight: ALPINE_NAV.fontSize * 1.2, textAlign: 'center' },

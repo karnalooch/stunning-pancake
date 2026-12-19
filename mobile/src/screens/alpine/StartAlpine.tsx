@@ -6,15 +6,14 @@ import { AlpineButton } from '../../presentation/alpine/AlpineButton';
 import { AlpineText } from '../../presentation/alpine/AlpineText';
 import { AlpineScreen } from '../../presentation/alpine/AlpineScreen';
 import { NewMessage, UnsentNotice } from '../../presentation/alpine/AppParts';
-import { ALPINE_LOGO, getAlpineIcon } from '../../presentation/alpine/icons';
+import { ALPINE_LOGO } from '../../presentation/alpine/icons';
 import { alpineColumnWidth } from '../../presentation/alpine/styleHelpers';
 import type { ActivitySportType } from '../../services/api';
 import type { RideEdgeMessage } from '../../services/apiRetry';
-import { ALPINE_DAY, ALPINE_FONT_FAMILY, ALPINE_RADIUS } from '../../theme/alpineIvory';
+import { ALPINE_DAY, ALPINE_FONT_FAMILY } from '../../theme/alpineIvory';
 import { ALPINE_NOTICE, ALPINE_TITLE_MAX_SCALE } from '../../theme/alpineIvoryParts';
 import { APP_BRAND_NAME } from '../../theme/brand';
 import { useAlpineFonts } from '../../theme/useAlpineFonts';
-import { ACTIVITY_SPORT_OPTIONS } from '../../types/activitySport';
 
 /**
  * ALPINE IVORY Start (ride preparation), issue 424 PR-08.
@@ -23,7 +22,7 @@ import { ACTIVITY_SPORT_OPTIONS } from '../../types/activitySport';
  * Kept: the double-start guard (`isStarting` plus a synchronous ref so two
  * taps in one frame cannot both start), GPS recovery banner, GPS wizard link,
  * go-live button while recording, start error and ride-edge messages and every
- * testID. No "Indoor" (decision P4 = A). The measurement note is static text:
+ * testID. Every ride is a bike ride: the choice of another sport is hidden (issue 498). The measurement note is static text:
  * location permission is only requested at start, and there is no heart-rate
  * sensor (plan section 2).
  */
@@ -86,11 +85,10 @@ export const StartAlpine: React.FC<StartAlpineProps> = ({
   onDismissRideEdgeMessage,
 }) => {
   useAlpineFonts();
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const { width } = useWindowDimensions();
   const column = alpineColumnWidth(width);
   const logoWidth = column * 0.59 * 0.9;
-  const [selectedSport, setSelectedSport] = useState<ActivitySportType>('BIKE');
   const [isStarting, setIsStarting] = useState(false);
   const [logoFailed, setLogoFailed] = useState(false);
   const startingRef = useRef(false);
@@ -108,7 +106,7 @@ export const StartAlpine: React.FC<StartAlpineProps> = ({
     startingRef.current = true;
     setIsStarting(true);
     try {
-      await onStartRide(selectedSport);
+      await onStartRide('BIKE');
     } finally {
       startingRef.current = false;
       if (mountedRef.current) setIsStarting(false);
@@ -169,43 +167,7 @@ export const StartAlpine: React.FC<StartAlpineProps> = ({
 
       <UnsentNotice visible={gpsRecoveryVisible} busy={gpsRecoveryBusy} onPress={onGpsRecoveryPress} />
 
-      {isRecording ? null : (
-        <>
-          <AlpineText variant="label" style={styles.kindLabel}>
-            {text.kindLabel}
-          </AlpineText>
-          <View accessibilityRole="radiogroup" accessibilityLabel={text.kindLabel} style={styles.kinds}>
-            {ACTIVITY_SPORT_OPTIONS.map((option) => {
-              const selected = selectedSport === option.type;
-              const label = locale === 'pl' ? option.labelPl : option.labelEn;
-              return (
-                <Pressable
-                  key={option.type}
-                  testID={`start-ride-sport-${option.type.toLowerCase()}`}
-                  accessibilityRole="radio"
-                  accessibilityLabel={label}
-                  accessibilityState={{ checked: selected }}
-                  onPress={() => setSelectedSport(option.type)}
-                  style={[styles.kind, selected ? styles.kindSelected : null]}
-                >
-                  <Text allowFontScaling style={[styles.kindText, selected ? styles.kindTextSelected : null]}>
-                    {label}
-                  </Text>
-                  {selected ? (
-                    <Image
-                      accessible={false}
-                      importantForAccessibility="no"
-                      source={getAlpineIcon('day', 'ui-check')}
-                      style={styles.check}
-                    />
-                  ) : null}
-                </Pressable>
-              );
-            })}
-          </View>
-          <Notice message={text.gpsNote} closeLabel={t.common.close} />
-        </>
-      )}
+      {isRecording ? null : <Notice message={text.gpsNote} closeLabel={t.common.close} />}
 
       <View style={styles.actions}>
         {isRecording ? (
@@ -213,6 +175,8 @@ export const StartAlpine: React.FC<StartAlpineProps> = ({
         ) : (
           <AlpineButton
             label={isStarting ? text.starting : text.start}
+            tone="start"
+            leadingIcon="ui-play"
             busy={isStarting}
             onPress={() => void handleStartRide()}
             testID="start-ride-primary"
@@ -242,24 +206,6 @@ const styles = StyleSheet.create({
   header: { paddingTop: 18, paddingBottom: 12 },
   title: { marginBottom: 11.2 },
   lead: { marginBottom: 16 },
-  kindLabel: { marginTop: 10.4, marginBottom: 4 },
-  kinds: { gap: 8, marginBottom: 8 },
-  kind: {
-    minHeight: 48,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderWidth: 1,
-    borderColor: ALPINE_DAY.fieldBorder,
-    borderRadius: ALPINE_RADIUS.field,
-    backgroundColor: ALPINE_DAY.field,
-    paddingVertical: 7.2,
-    paddingHorizontal: 10.4,
-  },
-  kindSelected: { borderWidth: 2, borderColor: ALPINE_DAY.check },
-  kindText: { fontFamily: ALPINE_FONT_FAMILY.regular, fontSize: 16, color: ALPINE_DAY.ink },
-  kindTextSelected: { fontFamily: ALPINE_FONT_FAMILY.bold },
-  check: { width: 24, height: 24 },
   notice: {
     marginTop: 11.2,
     marginBottom: 12,
