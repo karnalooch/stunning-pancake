@@ -31,6 +31,7 @@ class TimedPoint(NamedTuple):
     time: datetime
     lon: float
     lat: float
+    altitude: float | None = None  # not known
 
 
 def _utc(moment: datetime) -> str:
@@ -38,7 +39,7 @@ def _utc(moment: datetime) -> str:
 
 
 def _build(
-    segments: Iterable[Iterable[tuple[float, float, datetime | None]]],
+    segments: Iterable[Iterable[tuple[float, float, datetime | None, float | None]]],
     *,
     track_name: str,
     activity_type: str,
@@ -58,8 +59,10 @@ def _build(
     ET.SubElement(trk, "type").text = activity_type
     for segment in segments:
         seg = ET.SubElement(trk, "trkseg")
-        for lon, lat, moment in segment:
+        for lon, lat, moment, altitude in segment:
             pt = ET.SubElement(seg, "trkpt", attrib={"lat": f"{lat:.6f}", "lon": f"{lon:.6f}"})
+            if altitude is not None:  # the schema wants it before the time
+                ET.SubElement(pt, "ele").text = f"{altitude:.1f}"
             if moment is not None:
                 ET.SubElement(pt, "time").text = _utc(moment)
     return root
@@ -82,7 +85,7 @@ def linestring_to_gpx(
 
     root = _build(
         [
-            [(lon, lat, None) for lon, lat, *_ in part]
+            [(lon, lat, None, None) for lon, lat, *_ in part]
             for part in ([route_path.coords] if segments is None else segments)
         ],
         track_name=track_name,
@@ -99,7 +102,7 @@ def timed_segments_to_gpx(
 ) -> bytes:
     """GPX 1.1 of a completed ride, in UTF-8 and declared so."""
     root = _build(
-        [[(p.lon, p.lat, p.time) for p in segment] for segment in segments],
+        [[(p.lon, p.lat, p.time, p.altitude) for p in segment] for segment in segments],
         track_name=track_name,
         activity_type=activity_type,
         created=_utc(segments[0][0].time),
@@ -170,7 +173,7 @@ def load_timed_points(activity) -> list[TimedPoint]:
     with transaction.atomic(), connection.cursor() as cursor:
         cursor.execute(
             """
-            SELECT seq, time, lon, lat
+            SELECT seq, time, lon, lat, altitude_m
             FROM gps_points
             WHERE activity_id = %s AND user_id = %s
             ORDER BY seq ASC NULLS LAST, time ASC

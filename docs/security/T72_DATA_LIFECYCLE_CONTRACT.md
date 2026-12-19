@@ -4,7 +4,7 @@ Status: implementation contract for takeover tranche T72 / DS-018, DS-019 and DS
 
 ## Retention classes
 
-- Raw privacy-filtered telemetry in `gps_points`: **30 days** from point time.
+- Raw privacy-filtered telemetry in `gps_points`, including the altitude: **30 days** from point time.
 - Durable ingest receipts: **30 days** from `acked_at`; after that they are no longer needed to prove a ride that has already passed durable finalization.
 - Finalized `Activity.route_path`: retained with the activity as the derived canonical route. It is not raw telemetry and is deleted with the owning activity/account.
 - Materialized activity GPX archives referenced by `Activity.gpx_storage_key`: retained with the activity lifecycle and physically removed when the owning account is deleted.
@@ -32,7 +32,7 @@ The RODO ZIP contains:
 
 - `profile.json`;
 - `manifest.json` describing source/retention semantics;
-- `raw_gps.json` containing privacy-filtered `gps_points` still inside the 30-day retention window;
+- `raw_gps.json` containing privacy-filtered `gps_points` still inside the 30-day retention window, with `altitude_m` (`null` when not known);
 - one metadata JSON file for every activity (no 200-activity truncation);
 - GPX only for finalized activities (`end_time` set) that have a canonical `Activity.route_path`.
 
@@ -43,8 +43,8 @@ T63 establishes the canonical derived ride route during durable finalization bef
 `GET /api/activities/sessions/{id}/gpx/` builds the file on request and stores nothing. Access is the same as for the activity detail.
 
 - While the ride's `gps_points` exist, every point has its recorded UTC time, so training services accept the file as a completed ride. After the 30-day purge the times are gone for good and are never made up: the endpoint then returns the bare `route_path`, or `410 point_times_gone` when the client asks for `?timed=1`.
-- A point gets in only if it is on the masked `route_path` **and** outside the owner's privacy zones of today. A hidden place, points missing from the sequence and a silence longer than 90 s start a new `trkseg`, so no line is drawn across them. A point that masking added to bridge a gap is never exported with a time. The bare `route_path` is cut by the zones of today in the same way. A shorter pause cannot be told apart, because the phone's own mark of a break is not stored.
-- The file carries position and time only: no account, device, accuracy or elevation. Elevation is sent by the phone but not stored in `gps_points`.
+- A point gets in only if it is on the masked `route_path` **and** outside the owner's privacy zones of today. A hidden place, points missing from the sequence and a silence longer than 90 s start a new `trkseg`, so no line is drawn across them. A point that masking added to bridge a gap is never exported with a time or an altitude. The bare `route_path` is cut by the zones of today in the same way. A shorter pause cannot be told apart, because the phone's own mark of a break is not stored.
+- The file carries position, time and `altitude_m`: no account, device or accuracy. A point without a known altitude has no `ele`, and the bare `route_path` has none at all. The altitude passes the same filter as its point, so nothing is left of a hidden one.
 - Refusals with `?timed=1`: `404 no_route`, `409 ride_not_finished`, `410 point_times_gone`, `503 point_times_unavailable`.
 
 ## Enforcement

@@ -99,8 +99,17 @@ class TimedGpxFormatTest(SimpleTestCase):
             [p.findtext("g:time", None, NS) for p in points],
             [f"2026-12-19T08:00:0{s}Z" for s in ("0.000", "2.500", "4.000", "6.000")],
         )
-        # Nothing but position and time: no elevation made up, no device, no accuracy.
+        # Nothing but position and time: no altitude made up, no device, no accuracy.
         self.assertEqual({child.tag.split("}")[1] for p in points for child in p}, {"time"})
+
+    def test_altitude_only_where_the_phone_knew_it(self):
+        rows = ride(0, 2, 4)
+        rows = [rows[0]._replace(altitude=112.34), rows[1], rows[2]._replace(altitude=-1.5)]
+        body = timed_segments_to_gpx([rows], track_name="x", activity_type="cycling")
+        points = ET.fromstring(body).findall(".//g:trkpt", NS)
+        self.assertEqual([p.findtext("g:ele", None, NS) for p in points], ["112.3", None, "-1.5"])
+        # GPX 1.1 fixes the order, and an import may refuse another one.
+        self.assertEqual([child.tag.split("}")[1] for child in points[0]], ["ele", "time"])
 
 
 class _ExportCase(TestCase):
@@ -257,16 +266,16 @@ class GpxFromStoredPointsTest(_ExportCase):
         with connection.cursor() as cursor:
             cursor.execute(
                 "CREATE TABLE IF NOT EXISTS gps_points (time timestamptz, activity_id bigint,"
-                " user_id bigint, lat float8, lon float8, seq bigint)"
+                " user_id bigint, lat float8, lon float8, seq bigint, altitude_m float8)"
             )
 
     def store(self, activity, rows, user=None):
         with connection.cursor() as cursor:
             for p in rows:
                 cursor.execute(
-                    "INSERT INTO gps_points (time, activity_id, user_id, lat, lon, seq)"
-                    " VALUES (%s, %s, %s, %s, %s, %s)",
-                    [p.time, activity.pk, (user or self.user).pk, p.lat, p.lon, p.seq],
+                    "INSERT INTO gps_points (time, activity_id, user_id, lat, lon, seq,"
+                    " altitude_m) VALUES (%s, %s, %s, %s, %s, %s, %s)",
+                    [p.time, activity.pk, (user or self.user).pk, p.lat, p.lon, p.seq, p.altitude],
                 )
 
     # Point 3 lies off the line, so it is not the middle that masking puts in its place.
@@ -276,6 +285,7 @@ class GpxFromStoredPointsTest(_ExportCase):
             START + timedelta(seconds=2 * i),
             round(21 + i / 100, 2),
             52.0005 if i == 3 else 52.0,
+            None if i == 1 else 100.0 + i,
         )
         for i in range(7)
     ]
@@ -292,17 +302,26 @@ class GpxFromStoredPointsTest(_ExportCase):
         )
 
     def exported(self, activity, query="?timed=1"):
-        """Numbers of the exported points and their times, by segment."""
+        """Numbers of the exported points, their times and altitudes, by segment."""
         root = ET.fromstring(self.get(activity, query).content)
-        places, times = [], []
+        places, details = [], []
         for segment in root.iterfind(".//g:trkseg", NS):
             points = segment.findall("g:trkpt", NS)
             places.append([round((float(p.get("lon")) - 21) * 100, 4) for p in points])
-            times.append([p.findtext("g:time", None, NS) for p in points])
-        return places, times
+            details.append(
+                [(p.findtext("g:time", None, NS), p.findtext("g:ele", None, NS)) for p in points]
+            )
+        return places, details
 
     def recorded(self, places):
-        return [[f"2026-12-19T08:00:{2 * i:02}.000Z" for i in part] for part in places]
+        """Every point keeps its own time and altitude; point 1 had no altitude."""
+        return [
+            [
+                (f"2026-12-19T08:00:{2 * i:02}.000Z", None if i == 1 else f"{100 + i}.0")
+                for i in part
+            ]
+            for part in places
+        ]
 
     def test_a_zone_added_after_the_ride(self):
         activity = self.make([(p.lon, p.lat) for p in self.ROWS])
