@@ -428,10 +428,10 @@ const fix = (coords: Record<string, number> = {}, at = Date.now()) =>
     });
   });
 /** Riding for so many seconds, with a position every five. */
-async function rideFor(seconds: number) {
+async function rideFor(seconds: number, clockAheadMs = 0) {
   for (let s = 0; s < seconds; s += 5) {
     await pass(5_000);
-    await fix();
+    await fix({}, Date.now() - clockAheadMs);
   }
 }
 /** A is signed in and has just started; no position yet. */
@@ -1596,6 +1596,34 @@ describe('9. what the ride screen says during a ride (#477)', () => {
     await fix();
     await pass(2_000);
     expect(env.ride.gpsSignal).toBe(true);
+  });
+
+  test('the phone clock is turned back during a ride: no signal until a new position comes', async () => {
+    await aStarts();
+    await rideFor(30);
+    expect(env.ride.gpsSignal).toBe(true);
+    const back = 600_000;
+    jest.setSystemTime(Date.now() - back);
+    await pass(2_000);
+    expect(env.ride.gpsSignal).toBe(false);
+    await fix({}, Date.now() + back); // GPS time does not go back
+    await pass(2_000);
+    expect(env.ride.gpsSignal).toBe(true);
+  });
+
+  test.each([
+    ['ahead', 300_000],
+    ['behind', -300_000],
+  ])('a phone clock 5 minutes %s: no banner on a normal ride, a banner when points really wait', async (_n, clock) => {
+    await aStarts();
+    env.hud.length = 0;
+    await rideFor(200, clock);
+    expect(said('banner')).toEqual([false]);
+    offline();
+    await rideFor(60, clock);
+    expect(env.ride.gpsRecoveryVisible).toBe(false);
+    await rideFor(90, clock);
+    expect(env.ride.gpsRecoveryVisible).toBe(true);
   });
 
   test('standing at the lights: no new positions are reported, but GPS works and is OK', async () => {

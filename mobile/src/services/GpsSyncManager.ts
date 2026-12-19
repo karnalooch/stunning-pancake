@@ -76,7 +76,7 @@ import {
   processGpsOutbox,
   uploadBufferSnapshot,
 } from './gpsSyncUpload';
-import { hasGpsSignal, notePosition, resetGpsSignal } from './gpsSignal';
+import { gpsNow, hasGpsSignal, notePosition, resetGpsSignal } from './gpsSignal';
 import { LocationPermissionError, requireRideLocationPermissions } from './locationPermission';
 import { noteServerWait, serverWaitLeftMs } from './serverWait';
 import { settleUnrecordedIntent } from './sessionDurability';
@@ -781,7 +781,7 @@ function isDeliveryOverdue(
 ): boolean {
   if (owner == null) return false;
   if (hasUndeliveredRide(storage, owner, waiting)) return true;
-  const limitS = (Date.now() - DELIVERY_OVERDUE_MS) / 1000;
+  const limitS = (gpsNow() - DELIVERY_OVERDUE_MS) / 1000;
   const late = (p: GpsPoint) => p.timestamp < limitS;
   return waiting.buffered.some(late) || waiting.batches.some((e) => e.points.some(late));
 }
