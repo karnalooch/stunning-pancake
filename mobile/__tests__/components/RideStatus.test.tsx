@@ -4,9 +4,10 @@ import { AccessibilityInfo, AppState, Image, StyleSheet, Text } from 'react-nati
 import TestRenderer, { act } from 'react-test-renderer';
 
 let mockFontScale = 1;
+let mockWidth = 360;
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   __esModule: true,
-  default: () => ({ width: 360, height: 800, scale: 2, fontScale: mockFontScale }),
+  default: () => ({ width: mockWidth, height: 800, scale: 2, fontScale: mockFontScale }),
 }));
 let mockAccuracy: number | null = 6;
 const mockLevel = jest.fn(async () => 0.82);
@@ -73,6 +74,7 @@ const said = () => announce.mock.calls.map(([text]) => text as string);
 beforeEach(() => {
   jest.useFakeTimers({ now: new Date(2026, 11, 19, 9, 5, 0) });
   mockFontScale = 1;
+  mockWidth = 360;
   mockAccuracy = 6;
   mockLevel.mockReset().mockResolvedValue(0.82);
   act(() => useI18n.getState().setLocale('pl'));
@@ -130,6 +132,43 @@ test('several problems: only the first has words, the others keep their icon wit
   expect(problem()).toBe('Pauza');
   await update({ isStopping: true });
   expect(problem()).toBe('Kończę jazdę…');
+});
+
+/** What stands next to the words: the first stays the longest when there is too little room. */
+const beside = () =>
+  item('right')!
+    .findAll((n) => typeof n.type === 'string' && /^ride-status-/.test(n.props.testID ?? ''))
+    .map((n) => [n.props.testID.slice('ride-status-'.length), ...n.findAllByType(Text).map((x) => x.props.children)])
+    .filter(([id]) => id !== 'right');
+
+test('the battery level keeps its number next to another problem and goes away after the rest', async () => {
+  mockLevel.mockResolvedValue(0.1);
+  await show({ gpsSignal: false, unsent: true, unsentPoints: 128 });
+  await pass(30_000);
+  expect(problem()).toBe('Brak GPS');
+  expect(beside()).toEqual([['battery', '10%'], ['sending'], ['clock', '09:05']]);
+  expect(icon('battery')).toBe(ICONS['battery-low']);
+});
+
+test('a warning about GPS next to a low battery stays the longest', async () => {
+  mockAccuracy = 24;
+  mockLevel.mockResolvedValue(0.1);
+  await show({ unsent: true, unsentPoints: 128 });
+  expect(problem()).toBe('Słaba bateria 10%'); // the level is in the words
+  expect(beside()).toEqual([['gps'], ['sending'], ['clock', '09:05']]);
+});
+
+test.each([
+  ['pl', 9999, 'Czeka 9999 pkt', 'Czeka 9999 punktów'],
+  ['en', 9999, '9999 pts waiting', '9999 points waiting'],
+  ['pl', 0, 'Jazda czeka', 'Jazda czeka'],
+] as const)('%s, a narrow screen and a large text: short words, the full ones for a screen reader (%s)', async (locale, unsentPoints, short, full) => {
+  mockWidth = 320;
+  mockFontScale = 2;
+  act(() => useI18n.getState().setLocale(locale));
+  await show({ unsent: true, unsentPoints });
+  expect(problem()).toBe(short);
+  expect(spoken()).toContain(full);
 });
 
 test('the order of the problems comes from one list', () => {
@@ -276,6 +315,7 @@ describe('battery (Android reports only "low" and "fine again")', () => {
     expect(spoken()).toContain('Słaba bateria 14%');
     await act(async () => mockLevelEvent({ batteryLevel: -1 }));
     expect(spoken()).toContain('Bateria —');
+    expect(item('battery')!.findAllByType(Text).map((n) => n.props.children)).toEqual(['—']); // no made-up number
   });
 
   test('a screen that is not shown reads nothing', async () => {

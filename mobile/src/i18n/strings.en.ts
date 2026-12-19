@@ -141,6 +141,8 @@ export const stringsEn = {
     waitingFew: '{n} points waiting',
     waitingMany: '{n} points waiting',
     waitingEnd: 'Ride waiting',
+    waitingShort: '{n} pts waiting',
+    gpsSearchingShort: 'Finding GPS',
     batteryLow: 'Low battery',
     clock: 'Time',
     noSensorsSpoken: 'Bluetooth: no sensors',

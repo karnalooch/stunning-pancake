@@ -42,7 +42,7 @@ export interface RideStatusItem {
   /** A value next to the icon, also when all is well. */
   text?: string;
   /** Needs attention: another shape of the icon, and these words when it comes first. */
-  problem?: { kind: RideProblem; words: string };
+  problem?: { kind: RideProblem; words: string; /** For a narrow screen. */ short?: string };
   /** Words without an alarm: it takes a moment after every start. */
   calm?: boolean;
   /** Stands back: there is nothing connected. */
@@ -84,7 +84,7 @@ const ITEMS = {
     }
     if (gps === 'searching') {
       const words = t.rideAlpine.gpsSearching;
-      return { spoken: words, icon: 'gps-searching', problem: { kind: 'gpsSearching', words }, calm: true, silent: 'problem' };
+      return { spoken: words, icon: 'gps-searching', problem: { kind: 'gpsSearching', words, short: copy.gpsSearchingShort }, calm: true, silent: 'problem' };
     }
     return { spoken: gps === 'good' ? copy.gpsGood : t.rideAlpine.gpsOk, icon: 'gps-good' };
   },
@@ -92,7 +92,8 @@ const ITEMS = {
     if (isStopping) return { spoken: t.appAlpine.sending, icon: 'send-busy' };
     if (!unsent) return { spoken: t.rideStatusAlpine.sendingOk, icon: 'send-ok' };
     const words = waiting(unsentPoints, t);
-    return { spoken: words, icon: 'send-waiting', problem: { kind: 'waiting', words }, silent: 'problem' };
+    const short = unsentPoints < 1 ? words : t.rideStatusAlpine.waitingShort.replace('{n}', String(unsentPoints));
+    return { spoken: words, icon: 'send-waiting', problem: { kind: 'waiting', words, short }, silent: 'problem' };
   },
   // The app has no support for sensors yet, so nothing can be connected.
   bluetooth: (_facts, t) => ({ spoken: t.rideStatusAlpine.noSensorsSpoken, icon: 'bluetooth-none', dim: true }),

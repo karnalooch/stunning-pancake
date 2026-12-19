@@ -20,8 +20,16 @@ import {
 const MAX_SCALE = 1.4;
 /** The longest words have to fit a 320 px phone in one line. */
 const WORDS_MAX_SCALE = 1.3;
+/** Below this width, counted in unscaled text, the words give some room to the battery level. */
+const TIGHT_BELOW = 340;
+const TIGHT_WORDS_MAX_SCALE = 1.15;
 const ICON = 22;
 const LINE = 26;
+
+/** Next to the words, the first stays the longest: a warning about GPS, then the battery. */
+const STAYS: readonly RideStatusId[] = ['battery', 'gps', 'sending', 'clock'];
+const stays = ({ id, problem, calm }: RideStatusEntry) =>
+  id === 'gps' && problem && !calm ? -1 : STAYS.indexOf(id);
 
 /** After a start or a resume the phone needs a moment to find GPS; that is no fault yet. */
 const SEARCH_MS = 30_000;
@@ -79,7 +87,7 @@ export function RideStatus({
   night: boolean;
 }) {
   const { t } = useI18n();
-  const { fontScale = 1 } = useWindowDimensions();
+  const { fontScale = 1, width } = useWindowDimensions();
   const measuring = !isPaused && !isStopping;
   const missing = useGpsMissing(measuring, gpsSignal);
   const quality = useGpsQuality(shown && measuring);
@@ -140,13 +148,17 @@ export function RideStatus({
   const rest = items.filter((item) => item !== lead);
   // Recording stays first whatever happens; battery and hour keep their right edge.
   const left = rest.filter(({ id, text }) => id === 'recording' || (!lead && !text));
-  const right = rest.filter((item) => !left.includes(item) && (item.text || item.problem));
+  // What does not fit goes away from the end, so the battery level stays longer than the rest.
+  const right = rest
+    .filter((item) => !left.includes(item) && (item.text || item.problem))
+    .sort((a, b) => stays(a) - stays(b));
+  const tight = width / scale < TIGHT_BELOW;
   return (
     <View
       testID="ride-status"
       accessible
       accessibilityLabel={items.map(({ spoken }) => spoken).join('. ')}
-      style={[styles.bar, night ? RIDE_FIELD_FACE.night : RIDE_FIELD_FACE.day]}
+      style={[styles.bar, tight ? styles.barTight : null, night ? RIDE_FIELD_FACE.night : RIDE_FIELD_FACE.day]}
     >
       {left.map(small)}
       {lead ? (
@@ -154,15 +166,15 @@ export function RideStatus({
           testID="ride-status-problem"
           style={[styles.item, styles.problem, line, lead.calm ? styles.calm : alarmed]}
         >
-          {icon(lead)}
+          {tight ? null : icon(lead)}
           <AlpineText
             variant="caption"
             numberOfLines={1}
-            maxFontSizeMultiplier={WORDS_MAX_SCALE}
+            maxFontSizeMultiplier={tight ? TIGHT_WORDS_MAX_SCALE : WORDS_MAX_SCALE}
             color={lead.calm ? ink : alarm.pausedInk}
             style={styles.words}
           >
-            {lead.problem!.words}
+            {(tight && lead.problem!.short) || lead.problem!.words}
           </AlpineText>
         </View>
       ) : null}
@@ -185,6 +197,7 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderRadius: ALPINE_RADIUS.card,
   },
+  barTight: { gap: 6, paddingHorizontal: 6 },
   right: {
     flex: 1,
     flexDirection: 'row',

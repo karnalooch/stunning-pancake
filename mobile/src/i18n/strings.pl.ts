@@ -141,6 +141,8 @@ export const stringsPl = {
     waitingFew: 'Czekają {n} punkty',
     waitingMany: 'Czeka {n} punktów',
     waitingEnd: 'Jazda czeka',
+    waitingShort: 'Czeka {n} pkt',
+    gpsSearchingShort: 'Szukam GPS',
     batteryLow: 'Słaba bateria',
     clock: 'Godzina',
     noSensorsSpoken: 'Bluetooth: brak czujników',
