@@ -150,7 +150,7 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
   const searching = measuring && !gpsSignal;
   const speed =
     !measuring || searching || liveCoord == null ? NO_VALUE : formatDecimal(Math.max(0, liveSpeed) * 3.6, locale);
-  const speedNote = isStopping ? null : isPaused ? text.pausedNote : searching ? text.gpsSearching : null;
+  const speedNote = isStopping ? null : isPaused ? text.pausedNote : searching ? text.waitingForGps : null;
 
   return (
     <View

@@ -146,7 +146,7 @@ test('a large text does not push the speed off the screen: the unsent message co
 
 test('before the first reading there are dashes, not zeros', () => {
   mount({ gpsSignal: false, liveCoord: null, liveSpeed: 0, liveDistanceKm: 0, liveElapsedS: 3 });
-  expect(label('ride-speed')).toBe('Prędkość: Brak pomiaru. Szukam GPS');
+  expect(label('ride-speed')).toBe('Prędkość: Brak pomiaru. Czekam na GPS');
   expect(label('ride-metric-distance')).toBe('Dystans: — km');
   expect(label('ride-metric-average')).toBe('Śr. prędkość: — km/h');
   expect(clock()).toBe('00:00:03');
@@ -155,7 +155,7 @@ test('before the first reading there are dashes, not zeros', () => {
 
 test('signal lost while riding: the old speed is not shown as the current one', () => {
   mount({ gpsSignal: false });
-  expect(label('ride-speed')).toBe('Prędkość: Brak pomiaru. Szukam GPS');
+  expect(label('ride-speed')).toBe('Prędkość: Brak pomiaru. Czekam na GPS');
   expect(label('ride-metric-distance')).toBe('Dystans: 19,6 km');
   expect(label('ride-status')).toContain('Szukam GPS');
 });

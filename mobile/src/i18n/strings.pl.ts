@@ -121,6 +121,7 @@ export const stringsPl = {
     pausedNote: 'Pauza. Pomiar wstrzymany.',
     gpsOk: 'GPS działa',
     gpsSearching: 'Szukam GPS',
+    waitingForGps: 'Czekam na GPS',
     battery: 'Bateria',
     speed: 'Prędkość',
     distance: 'Dystans',

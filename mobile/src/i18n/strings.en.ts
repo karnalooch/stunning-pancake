@@ -121,6 +121,7 @@ export const stringsEn = {
     pausedNote: 'Paused. Measurement is on hold.',
     gpsOk: 'GPS works',
     gpsSearching: 'Searching for GPS',
+    waitingForGps: 'Waiting for GPS',
     battery: 'Battery',
     speed: 'Speed',
     distance: 'Distance',
