@@ -40,6 +40,7 @@ flowchart LR
 
 - zaszyfrowany mobile buffer/outbox = ostatnia retryable copy przed trwałym ACK;
 - `gps_points` = trwałe publiczne punkty GPS;
+- `gps_points.altitude_m` = wysokość punktu; dzieli jego los, więc punkt odrzucony w strefie prywatności nie zostawia też wysokości. `NULL` to „nieznana”: punkty sprzed dodania kolumny, punkty bez wysokości oraz wartość `0`, którą telefony do APK 0.3.11 wysyłają, gdy jej nie znają. Odcisk paczki liczy się nadal z tego, co wysłał telefon, więc paczka przyjęta przed dodaniem kolumny jest rozpoznawana przy ponowieniu;
 - `telemetry_ingest_receipts` = trwały dowód przyjęcia/pokrycia batcha;
 - `Activity` = prawda lifecycle domeny;
 - `Activity.route_path` = dane pochodne odbudowane/rekonsyliowane z trwałej telemetrii;

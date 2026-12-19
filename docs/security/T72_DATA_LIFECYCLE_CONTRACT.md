@@ -4,7 +4,7 @@ Status: implementation contract for takeover tranche T72 / DS-018, DS-019 and DS
 
 ## Retention classes
 
-- Raw privacy-filtered telemetry in `gps_points`: **30 days** from point time.
+- Raw privacy-filtered telemetry in `gps_points`, including the altitude: **30 days** from point time.
 - Durable ingest receipts: **30 days** from `acked_at`; after that they are no longer needed to prove a ride that has already passed durable finalization.
 - Finalized `Activity.route_path`: retained with the activity as the derived canonical route. It is not raw telemetry and is deleted with the owning activity/account.
 - Materialized activity GPX archives referenced by `Activity.gpx_storage_key`: retained with the activity lifecycle and physically removed when the owning account is deleted.
@@ -32,7 +32,7 @@ The RODO ZIP contains:
 
 - `profile.json`;
 - `manifest.json` describing source/retention semantics;
-- `raw_gps.json` containing privacy-filtered `gps_points` still inside the 30-day retention window;
+- `raw_gps.json` containing privacy-filtered `gps_points` still inside the 30-day retention window, with `altitude_m` (`null` when not known);
 - one metadata JSON file for every activity (no 200-activity truncation);
 - GPX only for finalized activities (`end_time` set) that have a canonical `Activity.route_path`.
 
