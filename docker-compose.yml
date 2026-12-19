@@ -129,6 +129,7 @@ services:
     environment:
       DEBUG: ${DEBUG:-0}
       SECRET_KEY: ${SECRET_KEY:?err_SECRET_KEY_not_set}
+      JWT_REFRESH_REUSE_GRACE_SECONDS: ${JWT_REFRESH_REUSE_GRACE_SECONDS:-60}
       DATABASE_URL: postgres://${POSTGRES_USER}:${DB_PASSWORD}@db:5432/${POSTGRES_DB}
       REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
       EVENT_BURST_MODE: ${EVENT_BURST_MODE:-auto}
