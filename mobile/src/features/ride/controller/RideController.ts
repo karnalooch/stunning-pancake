@@ -14,6 +14,9 @@ export type RideStopResult = {
   target?: 'Today';
 };
 
+/** 'superseded': somebody signed in or out meanwhile; the session is theirs. */
+export type OfflineRideResult = 'shown' | 'no-ride' | 'superseded';
+
 export type RideControllerOptions = {
   onStartRideError?: (message: string | null) => void;
   onStartRideSuccess?: () => void;
@@ -36,6 +39,7 @@ export interface RideController {
   rideFinishState: RideFinishState | null;
   setRideFinishState: (value: RideFinishState | null) => void;
   onUserSessionReady: (userId: number | null) => Promise<void>;
+  onOfflineAccount: (userId: number) => Promise<OfflineRideResult>;
   handleGpsRecoveryPress: () => Promise<void>;
   handleStartRide: (activityType?: ActivitySportType, eventId?: number) => Promise<boolean>;
   handleStopRide: () => Promise<RideStopResult | void>;

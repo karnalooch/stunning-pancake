@@ -78,7 +78,7 @@ python scripts/home_lab.py check
 python scripts/home_lab.py down
 ```
 
-`check` requires all core services to be running and verifies backend, telemetry, and GLOBAL_OWNER admin HTTP. `down` preserves the database volume. Avoid `docker compose down -v` unless deleting local data is intentional.
+`check` requires all core services to be running and verifies backend, telemetry, and GLOBAL_OWNER admin HTTP. `down` preserves the database volume (`pgdata_ha`). Avoid `docker compose down -v` unless deleting local data is intentional.
 
 ## T87 pilot operator gate
 
@@ -115,6 +115,110 @@ python scripts/home_lab.py verify-restore backups/home-lab/4velo-home-YYYYMMDD-H
 The artifact is an authenticated AES-256-GCM encrypted wrapper around custom `pg_dump` output without owners or ACLs. Plaintext is streamed directly into encryption and is not staged on disk. `verify-restore` authenticates/decrypts the artifact into a separate `4velo_restore_check` database, checks the migrations table, and removes the verification database. It never modifies the active home-lab database.
 
 The script intentionally has no command that restores over the active database.
+
+## Migrating a pre-fix database
+
+Before issue #448 the `db` volume was mounted at `/var/lib/postgresql/data`, but the `timescaledb-ha` image keeps PostgreSQL in `/home/postgres/pgdata/data`. A database created by an older checkout therefore lives only in the writable layer of the `4velo_db` container and is **lost when that container is removed or recreated** (`down`, `up` after a config change, `--force-recreate`; a plain `restart` is safe). The volume is now `pgdata_ha`, mounted exactly at PGDATA, and the image is pinned by tag and digest.
+
+**Safety gate.** `docker-compose.yml` now requires `DB_PGDATA_MIGRATED` (`${DB_PGDATA_MIGRATED:?...}`). Without it every Compose command on that file (`up`, `down`, `ps`, `logs`, ...) exits non-zero with a message pointing here, **before anything is recreated**; `home_lab.py up/down/cold-start-smoke` refuse as well. Fresh installs get `DB_PGDATA_MIGRATED=1` from `.env.example` / the `home_lab.py init` template. **The variable alone proves nothing**, so `home_lab.py` additionally inspects `4velo_db` on every `up`/`down`/`migrate`/`cold-start-smoke` (and the T76 restart): a pre-fix container is passed through only when the variable is set **and** the project's `pgdata_ha` volume already holds a PostgreSQL cluster (`PG_VERSION`), i.e. after step 4. A new checkout plus `init` on a machine that still has the old `4velo_db` is therefore refused. If you have an existing `4velo_db`, never copy `DB_PGDATA_MIGRATED` from `.env.example`/`.env.home.example`; set it only as step 5 says (or when the data is disposable). Never run `docker compose -p 4velo-home down` **without** the `-f` files: without a Compose file there is no gate and it removes the old container. While you migrate, use plain `docker` commands (and `compose exec`) only; do not run `compose up`/`down` in the new checkout before step 5.
+
+Commands use the home-lab project name `4velo-home` and the layered files; a manual stack uses its own `-p` name and volume `<project>_pgdata_ha`. Do not delete anything until step 6 succeeds. Not covered by CI: Docker Desktop, Podman and real 4VELO data (hypertables, PostGIS, roles).
+
+1. **Backup first** (logical, encrypted). Bash: `DB_PGDATA_MIGRATED=1 python scripts/home_lab.py backup`; PowerShell: `$env:DB_PGDATA_MIGRATED = "1"; python scripts/home_lab.py backup; Remove-Item Env:DB_PGDATA_MIGRATED`. Then `python scripts/home_lab.py verify-restore <artifact>` (`exec`/`pg_dump` do not recreate the container).
+2. **Stop the old database cleanly:** `docker stop -t 60 4velo_db`.
+3. **Snapshot it into a retreat container that Compose cannot see.** `docker commit` copies container labels into the image, so overwrite the Compose project/service labels; otherwise Compose would treat the retreat container as the `db` service and remove it:
+
+   ```sh
+   docker commit --change 'LABEL com.docker.compose.project=legacy-retreat' --change 'LABEL com.docker.compose.service=legacy-retreat' 4velo_db 4velo-db-legacy-snapshot
+   docker create --name 4velo_db_legacy 4velo-db-legacy-snapshot
+   ```
+
+   **The snapshot image contains the whole database unencrypted** (the step 1 backup is encrypted, this is not). Keep it on this machine, never push it, and delete it in step 6.
+4. **Create the new volume and copy the cluster into it, still without any `compose up`.** The command refuses a volume that is not empty (so two clusters are never mixed):
+
+   ```sh
+   docker volume create --label com.docker.compose.project=4velo-home --label com.docker.compose.volume=pgdata_ha 4velo-home_pgdata_ha
+   docker run --rm --user root --entrypoint sh -v 4velo-home_pgdata_ha:/dst 4velo-db-legacy-snapshot -c '[ -z "$(ls -A /dst)" ] || { echo "target volume is not empty - refusing" >&2; exit 1; }; cp -a /home/postgres/pgdata/data/. /dst/'
+   ```
+
+   **If step 4 fails or is interrupted:** the new volume is incomplete. Remove **only that volume**, `docker volume rm 4velo-home_pgdata_ha`, and repeat step 4 from the `docker volume create`. Never remove `4velo_db_legacy`, the `4velo-db-legacy-snapshot` image or the stopped `4velo_db` container: they are your only copy of the data.
+
+5. **Acknowledge and start the new stack:** add `DB_PGDATA_MIGRATED=1` to `.env.home` (or your `.env`) and run `python scripts/home_lab.py up` (manual stack: `docker compose up -d`). Compose replaces the stopped old `4velo_db` with a new container on the populated volume; the old container is expected to disappear, the retreat container and snapshot stay.
+6. **Verify, then clean up.** Check your data and `python scripts/home_lab.py check`. Only then remove the retreat: `docker rm 4velo_db_legacy` and `docker rmi 4velo-db-legacy-snapshot`.
+
+### Rollback to the pre-fix stack (until step 6 is done)
+
+Data written **after** step 5 stays only in the new volume. If it matters, take a `home_lab.py backup` first; the rollback returns to the state of step 2.
+
+1. In the new checkout: `python scripts/home_lab.py down` (without `-v`). **Keep `4velo-home_pgdata_ha`**; it is harmless, and a later retry of step 4 refuses it while it is non-empty. Remove it (`docker volume rm 4velo-home_pgdata_ha`) only when you want to retry from scratch.
+2. Check out the pre-fix commit and **remove `DB_PGDATA_MIGRATED` from `.env.home` (mandatory)**: left in place it would later let a new checkout treat the rolled-back, old-layout database as acknowledged. Returning to the new stack afterwards always means the **full migration again (steps 2-5) into a clean, empty `4velo-home_pgdata_ha`**; never just set the variable again.
+3. Create the old-layout container without starting it, then copy the cluster back from the retreat container:
+
+   ```sh
+   docker compose -p 4velo-home --env-file .env.home -f docker-compose.yml -f docker-compose.home.yml up --no-start db
+   docker cp 4velo_db_legacy:/home/postgres/pgdata/data - | docker cp - 4velo_db:/home/postgres/pgdata/
+   ```
+
+4. Start the old stack (`python scripts/home_lab.py up` from the old checkout) and verify. Keep the retreat container and snapshot until you are sure; then remove them as in step 6.
+
+CI exercises this sequence on a Linux runner with Docker Engine (one Compose project with the home overlay, a refused non-empty target volume, the surviving retreat container, the rollback, the guard refusing a legacy container with a missing or empty volume, and plain Compose without the variable leaving a legacy database untouched) in `.github/workflows/db-persistence.yml` (`scripts/db_persistence_check.sh`). The image pin is changed only deliberately: update tag and digest together and let that workflow pass.
+
+## Private HTTPS with Tailscale Serve (hardened)
+
+The phone reaches the lab through **Tailscale Serve** (private HTTPS inside the tailnet). **Funnel (public internet) is never used.** Nothing in this repo contains your tailnet host name; the commands read it from `tailscale status` at runtime.
+
+1. **Hardened environment in `.env.home`** (the lab itself stays `DEBUG=1` until you do this):
+   - `DEBUG=0`.
+   - `ALLOWED_HOSTS=localhost,127.0.0.1,backend,<exact node DNS name from tailscale status>`: exact names only, **no `*` and no leading-dot wildcards**; `127.0.0.1` is required for the health probes. The backend container receives this value and Compose/`home_lab.py` refuse to start when it is empty or wildcarded, and the backend itself refuses to boot with `*` or a leading-dot wildcard even if you ran `docker compose up` by hand (it checks this whenever `SECURE_REDIRECT_EXEMPT_HEALTH=1`, i.e. only in the home lab).
+   - Then `python scripts/home_lab.py up` (or `cold-start-smoke`).
+2. **Behind Serve** the TLS is terminated by Tailscale, which forwards `X-Forwarded-Proto: https` and the original `Host`. Django (`SECURE_PROXY_SSL_HEADER`) therefore sees HTTPS: no redirect loop, secure cookies work. Plain-HTTP loopback probes (container healthcheck, `home_lab.py check`) hit `/health/`, which is exempt from the https redirect through `SECURE_REDIRECT_EXEMPT_HEALTH=1` set **only in `docker-compose.home.yml`**; production and the normal dev compose are unchanged.
+3. **Enable / check / disable.** `serve-on` refuses unless `DEBUG=0` and `ALLOWED_HOSTS` contains this node's exact DNS name, and refuses an existing Serve configuration that is not the allowlist (run `serve-off` first):
+
+   ```sh
+   python scripts/home_lab.py serve-on
+   python scripts/home_lab.py serve-check
+   python scripts/home_lab.py serve-off
+   ```
+
+   If the `tailscale` CLI needs elevated rights in your distro, set `HOME_LAB_TAILSCALE="sudo tailscale"` (or run `tailscale set --operator=$USER` once).
+4. **Published paths only.** Every Serve mount is a **prefix** mount, with or without a trailing slash: each path below also exposes everything under it, so the list contains only prefixes whose whole subtree is app traffic (a test asserts no other telemetry route shares a published prefix). Port **443** to the backend `127.0.0.1:8000`, port **8443** to telemetry `127.0.0.1:8001`; no other ports). Everything else has no Serve handler and returns 404:
+
+   | Port | Path | Used for |
+   |---|---|---|
+   | 443 | `/api/auth/token/` | login, token refresh, verify |
+   | 443 | `/api/users/profile/`, `/api/users/tenants/public/`, `/api/users/branding/`, `/api/users/preferences/`, `/api/core/notices/active/` | app start |
+   | 443 | `/api/activities/sessions/` | create/sync route, finalize, telemetry token, detail |
+   | 443 | `/api/activities/privacy-zones/` | privacy zones |
+   | 8443 | `/api/telemetry/ingest/batch`, `/ws/telemetry/ingest`, `/api/telemetry/health` | telemetry |
+
+   **Never published:** `/admin/`, `/api/docs/`, `/api/schema/`, telemetry docs/OpenAPI/queue endpoints, `/health/`, the database, Redis and the admin panel (these stay bound to `127.0.0.1`). Media is not published (the mobile app does not need it for a ride). To publish one more path, add it to `SERVE_ROUTES` in `scripts/home_lab.py` together with a test, and keep the allowlist minimal.
+5. `serve-check` first re-validates `DEBUG=0` and the exact `ALLOWED_HOSTS` (like `serve-on`), then verifies: only ports 443/8443, only allowlisted paths with loopback proxy targets, Funnel off, every published container port bound to loopback, and that the forbidden paths answer with a denial on both ports: `/`, `/admin/`, `/api/docs/`, `/api/schema/`, telemetry docs/queue, `/health/` **and the bypass attempts** `/api/auth/token/../../admin/`, `/api/auth/token/%2e%2e/%2e%2e/admin/`, `//admin/` (sent with the path exactly as written; a redirect is followed and the final status must still be a denial).
+
+5b. **WSL: the server cannot resolve its own MagicDNS name.** If `serve-check` stops with `socket.gaierror` for this node's own name, the distro's resolver does not know it. Workaround, inside the distro (use the values shown by `tailscale ip -4` and `tailscale status`; never commit them):
+
+   ```sh
+   # 1. keep WSL from regenerating /etc/hosts
+   printf '[network]\ngenerateHosts=false\n' | sudo tee -a /etc/wsl.conf
+   # 2. map this node's own Tailscale address to its own name
+   echo "<tailscale-ip> <node-dns-name>" | sudo tee -a /etc/hosts
+   ```
+
+   Then restart the distro from Windows with `wsl --terminate <distro>` (**never** `wsl --shutdown`; other distros and workers may be running) and run `serve-check` again. If `/etc/wsl.conf` already has a `[network]` section, add the `generateHosts=false` line to it instead of a second section. With `generateHosts=false`, `/etc/hosts` is no longer regenerated, so keep the `127.0.0.1 localhost` line and re-check the entry if the Tailscale address changes.
+## Test tenant, test account and ride verification (no password is stored)
+
+A fresh server has **no tenant**. Without one the backend rejects every ride (`tenant_context_required`) and the app's onboarding city list is empty, so the account must belong to an active tenant:
+
+```sh
+python scripts/home_lab.py create-tenant "Test City"                        # idempotent, no demo data
+python scripts/home_lab.py create-test-account rider.one --tenant "Test City"   # prompts for the password twice
+python scripts/home_lab.py verify-ride rider.one                              # after a ride from the phone
+```
+
+`create-tenant` only creates one active tenant row (re-running reports the existing one; it adds no demo data and no extra permissions). `create-test-account` **requires `--tenant`**, refuses an unknown or inactive tenant with a clear message, and sets `tenant_id` on the new `ATHLETE` account. The password is read with a hidden prompt and passed to Django on stdin only: it never appears in a command line, an environment file, the repo or a log; keep it in your password manager. It is checked by Django's password validators. `verify-ride` runs one **read-only** SQL query (`default_transaction_read_only = on`), lists the account's latest activities and judges **only the newest one**: it must have an `end_time` (finalized), `gps_points > 0` and `gps_points` equal to the acknowledged points. Older rides are only listed, never accepted instead of the newest; any failure exits non-zero.
+
+In CI the real stack runs this whole chain (`scripts/home_lab_ride_e2e.py`): tenant, account with `tenant_id`, login, ride, telemetry batch, durable finalize, `verify-ride` PASS, and a newer empty ride making `verify-ride` fail.
+
+Items that only a live run can confirm (not covered by CI): the installed `tailscale` CLI accepts `serve --set-path` on this version; the path-bypass attempts also fail when run by hand (`curl --path-as-is -k -o /dev/null -w '%{http_code}\n' https://<node>/api/auth/token/../../admin/`, the same with `/api/auth/token/%2e%2e/%2e%2e/admin/` and `//admin/`, on both ports: expect 404/403, never 200); Serve forwards the original `Host` and `X-Forwarded-Proto: https`; the app logs in and finishes a route through the allowlisted paths only (if a screen needs another path, extend the allowlist deliberately); the WebSocket telemetry path works through Serve; the tenant selection of the new account in the app.
 
 ## Critical-path test
 

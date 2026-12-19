@@ -78,6 +78,8 @@ A laptop FAIL at `stress-50k` does not automatically mean production FAIL — se
 
 ### Smoke (local)
 
+> **Existing database warning (#448).** `docker-compose.yml` now requires `DB_PGDATA_MIGRATED` and refuses every Compose command without it, because the Postgres volume layout changed: a database created by an older checkout lives only in the old `4velo_db` container and a plain `docker compose up -d`/`down` would replace it with an empty one. **Do not set the variable to get past the error** until you have migrated: [HOME_LAB.md, "Migrating a pre-fix database"](HOME_LAB.md#migrating-a-pre-fix-database). Fresh installs get `DB_PGDATA_MIGRATED=1` from `.env.example`.
+
 ```powershell
 docker compose up -d db redis backend telemetry
 .\scripts\load\run-suite.ps1 -Suite smoke

@@ -172,14 +172,14 @@ services:
       - backend
 
   db:
-    image: timescale/timescaledb-ha:pg15-latest
+    image: timescale/timescaledb-ha:pg15-ts2.10-latest@sha256:a8e3322e1cf936828698cb4de2a9c4b59acae1b123909f023bb15f42270af95d
     restart: always
     environment:
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${DB_PASSWORD}
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      - pgdata_ha:/home/postgres/pgdata/data
 
   redis:
     image: redis:7-alpine
@@ -188,7 +188,7 @@ services:
       - redis_data:/data
 
 volumes:
-  pgdata:
+  pgdata_ha:
   redis_data:
   static_data:
 ```

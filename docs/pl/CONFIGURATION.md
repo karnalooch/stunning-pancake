@@ -46,6 +46,7 @@ Sekcje specjalne w `.env.example`:
 | Ustawienie | Wartość | Opis |
 |------------|---------|------|
 | `SECRET_KEY` | Env var | Klucz kryptograficzny dla sesji i JWT |
+| `JWT_REFRESH_REUSE_GRACE_SECONDS` | `60` (0–60) | Jak długo bezpośrednio poprzedni token odświeżania dostaje ponownie tę samą odpowiedź, gdy pierwsza zginęła w sieci; `0` wyłącza |
 | `DEBUG` | `0` lub `1` | Tryb debugowania (wyłączony na produkcji) |
 | `ALLOWED_HOSTS` | `*` lub lista | Dozwolone hosty dla requestów |
 | `SECURE_SSL_REDIRECT` | `not DEBUG` | Wymuszenie HTTPS |
@@ -148,6 +149,7 @@ SIMPLE_JWT = {
     'ALGORITHM': 'HS256',
     'SIGNING_KEY': SECRET_KEY,
     'AUTH_HEADER_TYPES': ('Bearer',),
+    'TOKEN_REFRESH_SERIALIZER': 'users.jwt_refresh.TokenRefreshSerializer',
 }
 ```
 

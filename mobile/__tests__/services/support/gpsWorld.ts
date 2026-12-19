@@ -1,0 +1,305 @@
+/* eslint-env jest */
+/**
+ * Fake device + server for GPS durability tests.
+ *
+ * Real GpsSyncManager / gpsSyncStorage / gpsSyncUpload / gpsFinalization logic
+ * runs against an in-memory MMKV-like store. Only native edges (Location,
+ * TaskManager, NetInfo, axios, api client, auth) are faked. All state lives on
+ * globalThis so it survives jest.resetModules(), which the tests use to emulate
+ * a process restart (memory is lost, the store is not).
+ */
+
+export type Batch = {
+  activityId: number | null;
+  pointActivityIds: (number | null)[];
+  seqs: number[];
+  clientBatchId: string;
+};
+
+export type World = {
+  mem: Map<string, string>;
+  /** Number of storage writes/deletes so far; the process is "killed" at crashAtOp. */
+  ops: number;
+  crashAtOp: number | null;
+  /** Kill on the (skip+1)-th write/delete of one specific key. */
+  crashKey: string | null;
+  crashKeySkip: number;
+  online: boolean;
+  sessionCreateFails: boolean;
+  nextSessionId: number;
+  /** Ingest requests that throw before one succeeds. */
+  ingestFailures: number;
+  finalizeFailures: number;
+  patchFailures: number;
+  onIngestRequest: (() => void) | null;
+  onFinalizeRequest: (() => void) | null;
+  onPatchRequest: (() => void) | null;
+  /** activity id -> owning account, as the server sees it. */
+  serverOwners: Map<number, number>;
+  batches: Batch[];
+  finalized: Map<number, { distance: number; endTime?: string }>;
+  finalizeCalls: number[];
+  patches: { activityId: number; coords: [number, number][] }[];
+  gets: number[];
+  events: string[];
+  taskHandler: ((arg: { data?: unknown; error?: unknown }) => Promise<void>) | null;
+  locationStarts: number;
+  locationStops: number;
+  /** While set, every telemetry/finalize request waits for it (a slow network). */
+  gate: Promise<void> | null;
+  /** The location permission prompt is answered "denied". */
+  locationDenied: boolean;
+  /** Session-create requests that reached the server. */
+  sessionCreates: number;
+  /** Awaited by the n-th session-create request before it is answered; may throw. */
+  onSessionCreate: ((n: number) => Promise<void> | void) | null;
+  sessionCreateAttempts: number;
+  /** Like the backend: one activity id per request identity (start_time). */
+  idPerStartTime: Map<string, number> | null;
+  /** Slow native edges. Each call waits for the gate that is set when it is made. */
+  permissionGate: Promise<void> | null;
+  nativeStartGate: Promise<void> | null;
+  nativeStopGate: Promise<void> | null;
+  hasStartedGate: Promise<void> | null;
+  /** Whose token the API client currently carries (null: whoever is signed in). */
+  tokenUser: number | null;
+};
+
+function fresh(): World {
+  return {
+    mem: new Map(),
+    ops: 0,
+    crashAtOp: null,
+    crashKey: null,
+    crashKeySkip: 0,
+    online: true,
+    sessionCreateFails: false,
+    nextSessionId: 502,
+    ingestFailures: 0,
+    finalizeFailures: 0,
+    patchFailures: 0,
+    onIngestRequest: null,
+    onFinalizeRequest: null,
+    onPatchRequest: null,
+    serverOwners: new Map(),
+    batches: [],
+    finalized: new Map(),
+    finalizeCalls: [],
+    patches: [],
+    gets: [],
+    events: [],
+    taskHandler: null,
+    locationStarts: 0,
+    locationStops: 0,
+    gate: null,
+    locationDenied: false,
+    sessionCreates: 0,
+    onSessionCreate: null,
+    sessionCreateAttempts: 0,
+    idPerStartTime: null,
+    permissionGate: null,
+    nativeStartGate: null,
+    nativeStopGate: null,
+    hasStartedGate: null,
+    tokenUser: null,
+  };
+}
+
+export function world(): World {
+  const g = globalThis as unknown as { __gpsWorld?: World };
+  if (!g.__gpsWorld) g.__gpsWorld = fresh();
+  return g.__gpsWorld;
+}
+
+export function resetWorld(): World {
+  const g = globalThis as unknown as { __gpsWorld?: World };
+  g.__gpsWorld = fresh();
+  return g.__gpsWorld;
+}
+
+export const KILLED = 'PROCESS_KILLED';
+
+function tick(key: string): void {
+  const w = world();
+  w.ops += 1;
+  if (w.crashAtOp !== null && w.ops === w.crashAtOp) {
+    w.crashAtOp = null;
+    throw new Error(KILLED);
+  }
+  if (w.crashKey === key) {
+    if (w.crashKeySkip > 0) {
+      w.crashKeySkip -= 1;
+    } else {
+      w.crashKey = null;
+      throw new Error(KILLED);
+    }
+  }
+}
+
+const storage = {
+  getString: (k: string) => world().mem.get(k) ?? undefined,
+  set: (k: string, v: string) => {
+    tick(k);
+    world().mem.set(k, v);
+  },
+  delete: (k: string) => {
+    tick(k);
+    world().mem.delete(k);
+  },
+};
+
+function httpError(status: number): Error {
+  const e = new Error(`HTTP ${status}`) as Error & { response?: unknown };
+  e.response = { status };
+  return e;
+}
+
+export const factories = {
+  encryptedStorage: () => ({
+    initializeGpsStorage: async () => storage,
+    getGpsStorage: () => storage,
+    __setGpsStorageForTests: () => undefined,
+  }),
+  location: () => ({
+    Accuracy: { BestForNavigation: 6, High: 4, Balanced: 3 },
+    requestForegroundPermissionsAsync: async () => {
+      if (world().permissionGate) await world().permissionGate;
+      return { status: world().locationDenied ? 'denied' : 'granted' };
+    },
+    requestBackgroundPermissionsAsync: async () => ({ status: 'granted' }),
+    startLocationUpdatesAsync: async () => {
+      if (world().nativeStartGate) await world().nativeStartGate;
+      world().locationStarts += 1;
+      world().events.push('gps:on');
+    },
+    stopLocationUpdatesAsync: async () => {
+      if (world().nativeStopGate) await world().nativeStopGate;
+      world().locationStops += 1;
+      world().events.push('gps:off');
+    },
+    hasStartedLocationUpdatesAsync: async () => {
+      if (world().hasStartedGate) await world().hasStartedGate;
+      return false;
+    },
+  }),
+  taskManager: () => ({
+    defineTask: (_n: string, fn: World['taskHandler']) => {
+      world().taskHandler = fn;
+    },
+  }),
+  netInfo: () => ({
+    __esModule: true,
+    default: { addEventListener: () => () => undefined, fetch: async () => ({ isConnected: true }) },
+  }),
+  finalization: () => {
+    const actual = jest.requireActual('../../../src/services/gpsFinalization');
+    return {
+      finalizeActivityWithRetry: (
+        id: number,
+        dist: number,
+        max: number,
+        deps: Record<string, unknown>,
+      ) => actual.finalizeActivityWithRetry(id, dist, max, { ...deps, sleep: deps.sleep ?? (async () => undefined) }),
+    };
+  },
+  apiClient: () => ({
+    getTelemetryIngestToken: async (activityId: number) =>
+      world().online
+        ? { token: `t${activityId}`, expires_at: '', audience: 'telemetry', activity_id: activityId }
+        : null,
+    api: {
+      get: async (path: string) => {
+        const m = /sessions\/(\d+)\/?$/.exec(path);
+        const id = Number(m?.[1]);
+        const w = world();
+        w.gets.push(id);
+        w.events.push(`get:${id}`);
+        if (!w.online) throw new Error('offline');
+        // The real endpoint is scoped to the caller: someone else's ride is a 404.
+        // The caller is whoever is signed in right now.
+        const { getActiveGpsOwner } = jest.requireActual('../../../src/services/gpsOwner');
+        const caller = w.tokenUser !== null ? w.tokenUser : getActiveGpsOwner();
+        if (w.serverOwners.get(id) !== caller) throw httpError(404);
+        return { data: { id } };
+      },
+      patch: async (path: string, body: { route_path: [number, number][] }) => {
+        const w = world();
+        w.onPatchRequest?.();
+        if (w.patchFailures > 0) {
+          w.patchFailures -= 1;
+          throw new Error('patch failed');
+        }
+        const m = /sessions\/(\d+)\//.exec(path);
+        w.patches.push({ activityId: Number(m?.[1]), coords: body.route_path });
+        return { data: {} };
+      },
+      post: async (path: string, body: { distance?: number; end_time?: string; start_time?: string }) => {
+        const w = world();
+        if (/\/api\/activities\/sessions\/?$/.test(path)) {
+          w.sessionCreateAttempts += 1;
+          if (w.onSessionCreate) await w.onSessionCreate(w.sessionCreateAttempts);
+          if (!w.online || w.sessionCreateFails) throw new Error('session create failed');
+          w.sessionCreates += 1;
+          if (w.idPerStartTime) {
+            const key = body.start_time ?? '';
+            const id = w.idPerStartTime.get(key) ?? w.nextSessionId + w.idPerStartTime.size;
+            w.idPerStartTime.set(key, id);
+            return { data: { id } };
+          }
+          return { data: { id: w.nextSessionId } };
+        }
+        const m = /sessions\/(\d+)\/finalize-durable/.exec(path);
+        if (!m) throw new Error(`unexpected post ${path}`);
+        w.onFinalizeRequest?.();
+        if (w.gate) await w.gate;
+        if (!w.online) throw new Error('offline');
+        if (w.finalizeFailures > 0) {
+          w.finalizeFailures -= 1;
+          throw new Error('finalize failed');
+        }
+        const id = Number(m[1]);
+        w.finalizeCalls.push(id);
+        w.events.push(`finalize:${id}`);
+        const seqs = w.batches
+          .filter((b) => b.activityId === id)
+          .flatMap((b) => b.seqs)
+          .sort((a, b) => a - b);
+        if (seqs.length === 0 || seqs.some((s, i) => s !== i + 1)) throw httpError(409);
+        if (!w.finalized.has(id)) w.finalized.set(id, { distance: body.distance ?? 0, endTime: body.end_time });
+        return { data: { id } };
+      },
+    },
+  }),
+  axios: () => ({
+    __esModule: true,
+    default: {
+      isAxiosError: () => false,
+      post: async (
+        _url: string,
+        body: { packets: Record<string, unknown>[]; client_batch_id: string; activity_id: number | null },
+      ) => {
+        const w = world();
+        w.onIngestRequest?.();
+        if (w.gate) await w.gate;
+        if (w.ingestFailures > 0) {
+          w.ingestFailures -= 1;
+          throw new Error('ingest failed');
+        }
+        w.events.push(`ingest:${body.activity_id}`);
+        // The server dedupes by client_batch_id.
+        if (!w.batches.some((b) => b.clientBatchId === body.client_batch_id)) {
+          w.batches.push({
+            activityId: body.activity_id,
+            pointActivityIds: body.packets.map((p) => p.activity_id as number | null),
+            seqs: body.packets.map((p) => p.seq as number),
+            clientBatchId: body.client_batch_id,
+          });
+        }
+        return {
+          status: 202,
+          data: { client_batch_id: body.client_batch_id, acked: true, inserted: body.packets.length },
+        };
+      },
+    },
+  }),
+};

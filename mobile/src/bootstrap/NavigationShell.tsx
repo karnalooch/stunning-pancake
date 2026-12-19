@@ -53,6 +53,8 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 
 export type NavigationShellProps = {
   user: (UserProfile & { username?: string; tenant_id?: string | null }) | Record<string, unknown>;
+  /** Restarted without coverage during a ride: open on pause/STOP, not on Today. */
+  openOnRide: boolean;
   isRecording: boolean;
   ridePaused: boolean;
   onPauseRide: () => Promise<boolean>;
@@ -91,6 +93,7 @@ type RootScreenProps<T extends keyof RootStackParamList> = NativeStackScreenProp
 
 function MainTabs({
   user,
+  openOnRide,
   isRecording,
   ridePaused,
   onPauseRide,
@@ -143,7 +146,7 @@ function MainTabs({
 
   return (
     <Tab.Navigator
-      initialRouteName="Today"
+      initialRouteName={openOnRide ? 'Tracking' : 'Today'}
       tabBar={(props) => <ProductTabBar {...props} />}
       screenOptions={{ headerShown: false }}
     >
@@ -257,6 +260,7 @@ function MainTabs({
 export function NavigationShell(props: NavigationShellProps) {
   const {
     user,
+    openOnRide,
     isRecording,
     ridePaused,
     onPauseRide,
@@ -347,6 +351,7 @@ export function NavigationShell(props: NavigationShellProps) {
             {() => (
               <MainTabs
                 user={user}
+                openOnRide={openOnRide}
                 isRecording={isRecording}
                 ridePaused={ridePaused}
                 onPauseRide={onPauseRide}

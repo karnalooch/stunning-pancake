@@ -61,9 +61,14 @@ Content-Type: application/json
 }
 ```**Odpowiedź:**```json
 {
-  "access": "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9..."
+  "access": "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9...",
+  "refresh": "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9..."
 }
-```### Weryfikacja tokena```
+```
+
+Tokeny odświeżania są rotowane: odpowiedź zawiera nowy `refresh`, a użyty trafia na czarną listę, więc klient musi zapisać nowy. Jeśli odpowiedź zginie w sieci, ponowienie z bezpośrednio poprzednim tokenem zwraca tę samą parę przez najwyżej 60 s (`JWT_REFRESH_REUSE_GRACE_SECONDS`), o ile nowy token nie został jeszcze użyty ani unieważniony. Kody 400 i 401 oznaczają odrzucenie tokena; błąd sieci, 429 i 5xx nie kończą sesji i pozwalają ponowić próbę później.
+
+### Weryfikacja tokena```
 POST /api/auth/token/verify/
 Content-Type: application/json
 

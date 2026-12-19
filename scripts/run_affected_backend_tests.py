@@ -30,6 +30,7 @@ P1_CRITICAL = (
     "rewards/test_pools.py",
     "users/test_export.py",
     "users/test_jwt_mfa.py",
+    "users/test_jwt_refresh.py",
     "core/test_oauth_state.py",
     "test_openapi_schema.py",
     "activities/test_live_map_webhooks.py",

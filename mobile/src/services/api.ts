@@ -142,7 +142,12 @@ export interface POI {
 
 
 export const ActivityService = {
-  createSession: (body: { type: ActivitySportType | string; start_time: string; event_id?: number }) =>
+  createSession: (body: {
+    type: ActivitySportType | string;
+    start_time: string;
+    event_id?: number;
+    owner_user_id?: number | null;
+  }) =>
     createSessionWithDurability(body),
   syncPath: (activityId: number, route_path: [number, number][], path_hash?: string) =>
     api

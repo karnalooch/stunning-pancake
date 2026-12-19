@@ -1,0 +1,79 @@
+# Driving APK (tylko test Adama)
+| | |
+|--|--|
+| **Status** | Active |
+| **Owner role** | Platform maintainer |
+| **Last reviewed** | 2026-12-18 |
+| **Audience** | Operator |
+| **lang** | pl |
+| **translation** | [English](../../en/operations/DRIVING_APK.md) |
+| **translation_status** | reviewed |
+| **translation_reviewed** | 2026-12-18 |
+| **canonical_path** | docs/pl/operations/DRIVING_APK.md |
+
+---
+
+Ręczny workflow GitHub Actions `.github/workflows/driving-apk.yml` buduje **release APK do jazdy testowej** z prywatnym backendem HTTPS (np. [Tailscale Serve](./HOME_LAB.md) na komputerze testowym). Nigdy nie startuje na push, pull request ani harmonogramie, nie używa EAS i nie zmienia profili `pilot-local`, preview i production. Tylko dane testowe. Workflow nie ma pól wejściowych, ma tylko `contents: read`, retencja 3 dni.
+
+## Jednorazowa konfiguracja (sekrety repozytorium)
+
+| Sekret | Zawartość | Reguła (sprawdzana przed budowaniem; brak sekretu przerywa run) |
+|---|---|---|
+| `DRIVING_APK_API_URL` | origin backendu, np. `https://<host>.<tailnet>.ts.net` | dokładnie postać kanoniczna `https://<nazwa-małymi>[:port]` (bez kropki na końcu i ukośnika, bez wielkich liter, spacji i nowej linii: wszystko, co walidator by przepisał, jest odrzucane); `https`, jednoznaczna ASCII nazwa DNS; bez IP w dowolnym zapisie (`127.2`, `2130706433`, `0x7f.1`), bez `%`-escape, bez nie-ASCII/punycode, bez `localhost` / `.local` / `.internal` / `.lan` / `.home`, bez poświadczeń, ścieżki, query |
+| `DRIVING_APK_TELEMETRY_URL` | origin telemetrii, np. `https://<host>.<tailnet>.ts.net:8443` | te same reguły. Telemetria jest wymagana: punkty i finalizacja przejazdu idą przez nią |
+| `DRIVING_APK_ENCRYPTION_CERT` | **publiczny** certyfikat (PEM) klucza transportowego | RSA >= 3072, nieprzeterminowany; klucz prywatny jest odrzucany |
+
+Komunikaty błędów nigdy nie ujawniają adresu. Te same reguły niejednoznaczności egzekwują `scripts/driving_apk_inputs.py`, `scripts/driving_apk_verify.py` i `mobile/app.config.js` (po normalizacji WHATWG, tak jak host widzi klient).
+
+Klucze generuj **na serwerze testowym (4velo-home), nigdy w GitHubie**:
+
+```bash
+sudo apt install -y openssl
+# Android build-tools DOKŁADNIE 36.0.0 (wersja używana przez Gradle; apksigner 37 ma inny układ wyjścia)
+sdkmanager "build-tools;36.0.0" && export ANDROID_HOME="$HOME/Android/Sdk"
+python3 scripts/driving_apk_local.py init-keys
+```
+
+Tworzy to `~/.4velo-driving-apk-keys/` (tryb 700) z parą transportową (`decrypt-key`) i parą podpisu właściciela (`signing-key`); wypisuje tylko odciski. `--keys` i `--out` wewnątrz repozytorium są odrzucane.
+
+**Przed ustawieniem lub zmianą sekretów** sprawdź na serwerze, że adresy nie są zamienione (żadna kontrola w buildzie nie wykryje zamiany wartości dwóch sekretów, bo oczekiwanie buildu pochodzi z tych samych sekretów):
+
+```bash
+DRIVING_APK_API_URL=... DRIVING_APK_TELEMETRY_URL=... python3 scripts/driving_apk_local.py check-endpoints
+```
+
+Sprawdza, że adres backendu odpowiada na publiczne `/api/users/tenants/public/` listą JSON (kształt backendu; `/health/` celowo nie jest wystawiane przez Serve), a adres telemetrii na `/api/telemetry/health`, oraz że żaden z nich nie odpowiada jak druga usługa; nie wypisuje adresów (wymaga włączonego Serve). Wklej `decrypt-cert.pem` (publiczny certyfikat; **nigdy** `decrypt-key.pem`) do sekretu `DRIVING_APK_ENCRYPTION_CERT`. Klucze prywatne nie opuszczają serwera.
+
+## Uruchomienie
+
+GitHub -> Actions -> *Driving APK (Adam test only, encrypted)* -> Run workflow. Workflow działa **tylko z `main`** (inaczej kończy się błędem w pierwszym kroku) i wymaga Android build-tools 36.0.0 na runnerze (sprawdzane przed startem budowania). Build:
+
+1. waliduje trzy sekrety przed instalacją czegokolwiek;
+2. sprawdza wygenerowany projekt i **zbudowany APK**: scalony manifest bez cleartext / `networkSecurityConfig`; pakiet Hermes faktycznie kieruje adres backendu do klienta API, a adres telemetrii do klienta telemetrii (niezgodność przerywa build. Każdy klient czyta adres z jednej wspólnej wartości (`apiBaseUrl.ts`, `gpsTelemetryUrl.ts`; wymusza to `scripts/driving_apk_sources.py`), którą opisują sondy `API_ENDPOINT_ROLE_PROBE` / `TELEMETRY_ENDPOINT_ROLE_PROBE`. Zamiany **wartości dwóch sekretów** nie wykryje żadna kontrola w buildzie; użyj `check-endpoints` powyżej);
+3. szyfruje APK przez `openssl cms` do publicznego certyfikatu. Jawny APK nigdy nie jest artefaktem (krok kończy się błędem, gdy taki istnieje).
+
+Wynik: artefakt `4velo-ADAM-TEST-ONLY-ENCRYPTED-<pełny SHA>` (3 dni): `*.apk.cms`, `SHA256SUMS`, `manifest.json` (bez adresów). Podsumowanie runu pokazuje **SHA-256 jawnego APK**.
+
+## Podpis końcowy (na 4velo-home)
+
+Pobierz artefakt na serwer i uruchom:
+
+```bash
+python3 scripts/driving_apk_local.py sign 4velo-ADAM-TEST-ONLY-<sha12>.apk.cms --sha256 <SHA-256 jawnego APK z podsumowania runu> --out ~/apk-out
+```
+
+Skrypt deszyfruje, porównuje SHA-256 z podsumowaniem runu, usuwa podpis pośredni, robi `zipalign`, podpisuje kluczem właściciela (nigdy w GitHubie) i sprawdza, że wynik jest podpisany nim, a **nie** kluczem debug (v2/v3 zweryfikowane). Pozostały plik `.idsig` jest usuwany. Wynik: `4velo-ADAM-<sha12>.apk`. Na telefon przenieś go samodzielnie (np. przez tailnet).
+
+Autentyczność opiera się na SHA-256 z publicznego podsumowania runu i zaufaniu do Actions repozytorium; sam artefakt jest czytelny tylko z kluczem prywatnym serwera.
+
+## Czy nazwa hosta jest widoczna?
+
+Repozytorium i Actions są publiczne. Sekrety są maskowane w logach (dokładna wartość i pochodne formy hosta). Nie do uniknięcia: nazwa hosta jest wbudowana w APK (który w artefakcie jest zaszyfrowany), a przy HTTPS Tailscale nazwa `*.ts.net` jest publiczna w logach Certificate Transparency. Dostępność pozostaje prywatna (tylko tailnet). Wybierz neutralną nazwę maszyny.
+
+## Aktualizacje nad istniejącą instalacją
+
+Klucz właściciela jest stały, więc nowszy APK instaluje się **nad** starym i zachowuje niewysłane przejazdy (nie odinstalowuj wcześniej). Wszystkie buildy mają ten sam `versionCode`; instalacja nad starą **nie była testowana na urządzeniu (NOT RUN)**. Zrób kopię `signing-key`: po jej utracie trzeba przeinstalować aplikację.
+
+## Co ma APK
+
+`TELEMETRY_WS_INGEST=false`, Firebase wyłączony, `VISION_FIXTURES` wyłączone, brak zmiennych E2E/auto-login, cleartext Androida wyłączony, Expo OTA wyłączone. Działają też zabezpieczenia release z `EAS_BUILD_PROFILE=production` w `mobile/app.config.js`. Nie udostępniaj ani nie publikuj APK; nie jest do Play Store.

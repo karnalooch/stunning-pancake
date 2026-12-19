@@ -2,20 +2,29 @@ import { useCallback, useEffect } from 'react';
 import { Linking } from 'react-native';
 import { useObservable } from '@legendapp/state/react';
 import type { UserProfile } from '@4velo/api-client';
+import type { OfflineRideResult } from '../features/ride/controller/RideController';
 import { BrandingService } from '../services/BrandingService';
 import { initFirebase } from '../services/FirebaseService';
 import { SocialAuthService } from '../services/socialAuth';
 import {
   clearSession,
+  discardSession,
   loadProfileAfterOAuth,
+  loadRememberedAccount,
+  loadSessionProfile,
   loginAndLoadProfile,
   registerAndLogin,
   restoreSessionFromStorage,
+  SessionSupersededError,
+  suspendSession,
 } from '../services/authSession';
 import { AuthService } from '../services/api';
 import { OfflineCacheService } from '../services/OfflineCacheService';
 import { registerDevicePushToken } from '../services/PushNotificationService';
 import { setOnSessionExpired } from '../services/apiClient';
+import { isTemporaryNetworkError, type NetworkAppError } from '../services/appError';
+import { startSessionRetry } from './sessionRetry';
+import { getActiveGpsOwner, getGpsSessionEpoch, lockGpsOwner } from '../services/gpsOwner';
 import {
   isOnboardingCompleteForUser,
   isOnboardingCompleteGlobal,
@@ -33,14 +42,24 @@ import { buildRegistrationPayload } from './authRegistration';
 // `e2eConfig.autoLogin` and `isVisionFixtures()` both read the baked `extra`.
 const BYPASS_AUTH = isVisionFixtures() || e2eConfig.autoLogin;
 
+/** With an unfinished ride on the phone, do not hold the splash longer than this. */
+const RIDE_PATIENCE_MS = 4_000;
+
+const serverWaitMs = (e: NetworkAppError) => Number(e.context?.retryAfterMs) || 0;
+
 export type AuthMode = 'welcome' | 'login' | 'register';
 
-export function useAuthSession(onUserReady: (userId: number | null) => Promise<void>) {
+export function useAuthSession(
+  onUserReady: (userId: number | null) => Promise<void>,
+  onOfflineAccount?: (userId: number) => Promise<OfflineRideResult>,
+) {
   const { t } = useI18n();
   const auth = useObservable({
     isAuthenticated: false,
     isOnboarded: false,
     isLoading: true,
+    /** Signed in from memory, without the server, to control an unfinished ride. */
+    isOfflineRide: false,
     isSubmitting: false,
     mode: 'welcome' as AuthMode,
     email: '',
@@ -59,6 +78,7 @@ export function useAuthSession(onUserReady: (userId: number | null) => Promise<v
   const applyUserSession = useCallback(
     async (user: UserProfile) => {
       auth.user.set(user);
+      auth.isOfflineRide.set(false);
       auth.isAuthenticated.set(true);
       const onboarded =
         isOnboardingCompleteForUser(user.id) ||
@@ -68,7 +88,11 @@ export function useAuthSession(onUserReady: (userId: number | null) => Promise<v
       }
       auth.isOnboarded.set(onboarded);
       const userId = user?.id != null ? Number(user.id) : null;
-      await onUserReady(userId);
+      const ready = onUserReady(userId);
+      const epoch = getGpsSessionEpoch();
+      await ready;
+      // Signed out or replaced while the ride state was being restored.
+      if (getGpsSessionEpoch() !== epoch) return;
       if (user.tenant_id) {
         BrandingService.fetch(user.tenant_id);
       }
@@ -78,8 +102,12 @@ export function useAuthSession(onUserReady: (userId: number | null) => Promise<v
   );
 
   const handleSessionExpired = useCallback(() => {
+    // Delivery and the ride screen are closed until somebody signs in. This is
+    // not a sign-out (the rider did not ask for it): recording goes on.
+    lockGpsOwner();
     OfflineCacheService.clearHistory();
     auth.user.set(null);
+    auth.isOfflineRide.set(false);
     auth.isAuthenticated.set(false);
     auth.email.set('');
     auth.password.set('');
@@ -89,6 +117,87 @@ export function useAuthSession(onUserReady: (userId: number | null) => Promise<v
   useEffect(() => {
     initFirebase();
     setOnSessionExpired(handleSessionExpired);
+    let unmounted = false;
+    let stopRetry: (() => void) | null = null;
+
+    /**
+     * The stored session could not be checked: keep asking until the server
+     * answers. `startEpoch` is the session the attempts belong to; any sign-in,
+     * sign-out or expiry since then ends them. The offline owner keeps using the
+     * credentials; behind the login screen they are restored for each attempt.
+     */
+    const finishSignInLater = (startEpoch: number, firstWaitMs: number) => {
+      if (unmounted) return;
+      let epoch = startEpoch;
+      const suspendAgain = () => {
+        suspendSession();
+        epoch = getGpsSessionEpoch();
+      };
+      stopRetry?.();
+      stopRetry = startSessionRetry(async () => {
+        if (getGpsSessionEpoch() !== epoch) return null;
+        // Somebody is signing in by hand: that decides, not the stored session.
+        if (auth.isSubmitting.get()) return 0;
+        const offline = getActiveGpsOwner() != null;
+        if (!offline) {
+          const restored = await restoreSessionFromStorage();
+          if (restored == null) return null;
+          epoch = restored;
+        }
+        let user: UserProfile;
+        try {
+          user = await loadSessionProfile(epoch);
+        } catch (e) {
+          if (e instanceof SessionSupersededError || getGpsSessionEpoch() !== epoch) return null;
+          const temporary = isTemporaryNetworkError(e);
+          if (!offline) suspendAgain();
+          if (temporary) return serverWaitMs(e);
+          if (offline) {
+            suspendSession();
+            handleSessionExpired();
+          }
+          return null;
+        }
+        if (getGpsSessionEpoch() !== epoch) return null;
+        if (!offline && auth.isSubmitting.get()) {
+          suspendAgain();
+          return 0;
+        }
+        try {
+          await applyUserSession(user);
+        } catch (e) {
+          console.warn('[AUTH] ride restore after sign-in failed', e);
+        }
+        return null;
+      }, firstWaitMs);
+    };
+
+    /** Show the unfinished ride of the account the stored tokens belong to. */
+    const showOfflineRide = async (
+      epoch: number,
+      firstWaitMs: number,
+    ): Promise<OfflineRideResult> => {
+      if (!onOfflineAccount) return 'no-ride';
+      let account: number | null;
+      let result: OfflineRideResult;
+      try {
+        account = await loadRememberedAccount(epoch);
+        if (getGpsSessionEpoch() !== epoch) return 'superseded';
+        if (account == null) return 'no-ride';
+        result = await onOfflineAccount(account);
+      } catch (e) {
+        return e instanceof SessionSupersededError ? 'superseded' : 'no-ride';
+      }
+      if (result !== 'shown') return result;
+      if (getActiveGpsOwner() !== account) return 'superseded';
+      // Only the id is known; the rest of the profile comes with the server.
+      auth.user.set({ id: account } as UserProfile);
+      auth.isOnboarded.set(true);
+      auth.isOfflineRide.set(true);
+      auth.isAuthenticated.set(true);
+      finishSignInLater(getGpsSessionEpoch(), firstWaitMs);
+      return 'shown';
+    };
 
     void (async () => {
       if (BYPASS_AUTH) {
@@ -99,18 +208,41 @@ export function useAuthSession(onUserReady: (userId: number | null) => Promise<v
         auth.isLoading.set(false);
         return;
       }
-      const token = await restoreSessionFromStorage();
-      if (token) {
+      const epoch = await restoreSessionFromStorage();
+      if (epoch != null) {
+        let userId: number | null = null;
+        let patience: ReturnType<typeof setTimeout> | undefined;
         try {
-          const user = await AuthService.getProfile();
+          const profile = loadSessionProfile(epoch);
+          // May be abandoned below; its outcome is then nobody's.
+          profile.catch(() => undefined);
+          const slow = new Promise<null>((resolve) => {
+            patience = setTimeout(() => resolve(null), RIDE_PATIENCE_MS);
+          });
+          let user = await Promise.race([profile, slow]);
+          if (!user) {
+            if ((await showOfflineRide(epoch, 0)) !== 'no-ride') return;
+            user = await profile;
+          }
+          userId = user.id != null ? Number(user.id) : null;
           if (shouldSkipOnboardingForE2e()) {
             setOnboardingCompleteForUser(user.id);
           }
           await applyUserSession(user);
-        } catch {
-          await clearSession();
+        } catch (e) {
+          // A newer sign-in owns the session now: nothing of it may be cleared.
+          const owner = getActiveGpsOwner();
+          const superseded =
+            e instanceof SessionSupersededError || (owner != null && owner !== userId);
+          if (superseded) return;
+          const temporary = isTemporaryNetworkError(e);
+          const wait = temporary ? serverWaitMs(e) : 0;
+          if (temporary && (await showOfflineRide(epoch, wait)) !== 'no-ride') return;
           OfflineCacheService.clearHistory();
+          suspendSession();
+          if (temporary) finishSignInLater(getGpsSessionEpoch(), wait);
         } finally {
+          clearTimeout(patience);
           auth.isLoading.set(false);
         }
         return;
@@ -119,8 +251,12 @@ export function useAuthSession(onUserReady: (userId: number | null) => Promise<v
       auth.isLoading.set(false);
     })();
 
-    return () => setOnSessionExpired(null);
-  }, [applyUserSession, auth, handleSessionExpired]);
+    return () => {
+      unmounted = true;
+      stopRetry?.();
+      setOnSessionExpired(null);
+    };
+  }, [applyUserSession, auth, handleSessionExpired, onOfflineAccount]);
 
   const completeOAuthLogin = useCallback(
     async (access: string, refresh: string) => {
@@ -139,7 +275,15 @@ export function useAuthSession(onUserReady: (userId: number | null) => Promise<v
       try {
         await completeOAuthLogin(tokens.access, tokens.refresh);
       } catch (e: unknown) {
-        const msg = e instanceof Error ? e.message : t.authErrors.oauthFailed;
+        const superseded = e instanceof SessionSupersededError;
+        if (superseded && getActiveGpsOwner() != null) return;
+        if (!superseded && auth.isAuthenticated.get() && getActiveGpsOwner() == null) {
+          // The new credentials replaced the signed-in account's but could not
+          // be verified: do not leave the previous account's screens open.
+          handleSessionExpired();
+          await discardSession();
+        }
+        const msg = e instanceof Error && !superseded ? e.message : t.authErrors.oauthFailed;
         setBanner({ title: t.authErrors.oauthFailed, message: msg, variant: 'error' });
       } finally {
         auth.isSubmitting.set(false);
@@ -149,7 +293,7 @@ export function useAuthSession(onUserReady: (userId: number | null) => Promise<v
     void Linking.getInitialURL().then(handleOAuthUrl);
     const sub = Linking.addEventListener('url', ({ url }) => void handleOAuthUrl(url));
     return () => sub.remove();
-  }, [auth, completeOAuthLogin, setBanner, t]);
+  }, [auth, completeOAuthLogin, handleSessionExpired, setBanner, t]);
 
   const openSocialLogin = async (provider: 'google' | 'facebook') => {
     const url =
@@ -176,6 +320,7 @@ export function useAuthSession(onUserReady: (userId: number | null) => Promise<v
   };
 
   const handleOnboardingFinish = async (options?: { refreshProfile?: boolean }) => {
+    const epoch = getGpsSessionEpoch();
     const userId = auth.user.get()?.id;
     if (userId != null) {
       setOnboardingCompleteForUser(userId);
@@ -187,10 +332,12 @@ export function useAuthSession(onUserReady: (userId: number | null) => Promise<v
     if (options?.refreshProfile !== false) {
       try {
         const profile = await AuthService.getProfile();
-        auth.user.set(profile);
+        if (getGpsSessionEpoch() === epoch) auth.user.set(profile);
       } catch {
         // Ignore refresh errors and still complete onboarding locally.
       }
+      // Another account (or nobody) is signed in now: its onboarding is its own.
+      if (getGpsSessionEpoch() !== epoch) return;
     }
     auth.isOnboarded.set(true);
   };
@@ -252,7 +399,10 @@ export function useAuthSession(onUserReady: (userId: number | null) => Promise<v
         });
       }
     } catch (e: unknown) {
-      const msg = e instanceof Error ? e.message : t.authErrors.operationFailed;
+      const superseded = e instanceof SessionSupersededError;
+      // Somebody else is signed in by now: this attempt's failure is not theirs.
+      if (superseded && getActiveGpsOwner() != null) return;
+      const msg = e instanceof Error && !superseded ? e.message : t.authErrors.operationFailed;
       setBanner({ title: t.authErrors.operationFailed, message: msg, variant: 'error' });
     } finally {
       auth.isSubmitting.set(false);
@@ -260,9 +410,12 @@ export function useAuthSession(onUserReady: (userId: number | null) => Promise<v
   };
 
   const handleLogout = async () => {
-    await clearSession();
+    // Everything on screen changes before the await; after it the app may
+    // already belong to the next account.
+    const cleared = clearSession();
     OfflineCacheService.clearHistory();
     auth.user.set(null);
+    auth.isOfflineRide.set(false);
     auth.isAuthenticated.set(false);
     auth.email.set('');
     auth.username.set('');
@@ -270,6 +423,7 @@ export function useAuthSession(onUserReady: (userId: number | null) => Promise<v
     auth.confirmPassword.set('');
     auth.mode.set('welcome');
     setBanner(null);
+    await cleared;
   };
 
   return {

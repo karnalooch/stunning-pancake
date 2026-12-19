@@ -776,6 +776,12 @@
       "canonical": "docs/en/operations/HOME_LAB.md",
       "en": "docs/en/operations/HOME_LAB.md",
       "pl": "docs/pl/operations/HOME_LAB.md"
+    },
+    {
+      "mode": "paired",
+      "canonical": "docs/en/operations/DRIVING_APK.md",
+      "en": "docs/en/operations/DRIVING_APK.md",
+      "pl": "docs/pl/operations/DRIVING_APK.md"
     }
   ]
 }

@@ -4,12 +4,19 @@
 from __future__ import annotations
 
 import argparse
+import getpass
 import hashlib
+import http.client
 import json
 import os
+import re
 import secrets
+import shlex
 import subprocess
+import sys
 import time
+import urllib.error
+import urllib.parse
 import urllib.request
 from datetime import UTC, datetime
 from pathlib import Path
@@ -26,6 +33,9 @@ BASE_COMPOSE_FILE = ROOT / "docker-compose.yml"
 HOME_COMPOSE_FILE = ROOT / "docker-compose.home.yml"
 BOOTSTRAP_PROFILE = "bootstrap"
 RECOVERY_DATABASE = "4velo_restore_check"
+DB_CONTAINER = "4velo_db"
+# PGDATA of the pinned timescaledb-ha image; the named volume must be mounted exactly here.
+DB_DATA_PATH = "/home/postgres/pgdata/data"
 BACKUP_RETENTION_DAYS = 30
 BACKUP_SUFFIX = ".dump.enc"
 CORE_SERVICES = (
@@ -333,6 +343,8 @@ def validate_pilot_configuration() -> dict[str, object]:
         names = ",".join(sorted(mismatched))
         raise SystemExit(f"Pilot home-lab fail-closed invariant mismatch: {names}")
 
+    validate_allowed_hosts(values.get("ALLOWED_HOSTS", ""))
+
     if values["POSTGRES_USER"] == values["APP_DB_USER"]:
         raise SystemExit("POSTGRES_USER and APP_DB_USER must remain distinct pilot roles")
 
@@ -421,8 +433,135 @@ def apply_migrations() -> None:
         print(f"{label} applied by one-shot {service}")
 
 
+def is_docker_not_found(stderr: str, kinds: tuple[str, ...]) -> bool:
+    """True only for Docker's explicit "No such object/container/volume" answers.
+
+    Anything else (for example "no such file or directory" for a missing daemon socket)
+    proves nothing about the resource, so callers must refuse instead of assuming absence.
+    """
+    text = stderr.lower()
+    return any(f"no such {kind}" in text for kind in kinds)
+
+
+def database_container_state() -> dict | None:
+    """Inspect the fixed-name `4velo_db` container.
+
+    Returns None when it does not exist, else {"legacy": bool, "image": str}. `legacy` means
+    its PGDATA is not on a mount: before the persistence fix the cluster lives only in that
+    container's writable layer, so removing/recreating it (`down`, `up` with changed config)
+    would silently replace it with an empty database.
+    """
+    try:
+        result = subprocess.run(
+            ["docker", "inspect", "--format", "{{json .}}", DB_CONTAINER],
+            cwd=ROOT,
+            check=False,
+            text=True,
+            capture_output=True,
+        )
+    except OSError as exc:
+        raise SystemExit(f"Cannot inspect {DB_CONTAINER}: Docker CLI unavailable ({exc})") from exc
+    if result.returncode != 0:
+        if is_docker_not_found(result.stderr, ("object", "container")):
+            return None  # the container really does not exist: nothing to lose
+        # Daemon down, permissions, ...: absence is NOT proven, so fail closed.
+        raise SystemExit(
+            f"Cannot determine whether {DB_CONTAINER} exists (docker inspect exit "
+            f"{result.returncode}): {result.stderr.strip() or 'no error output'}"
+        )
+    try:
+        document = json.loads(result.stdout)
+        mounts = document.get("Mounts") or []
+        image = str(document.get("Image") or "")
+    except (json.JSONDecodeError, AttributeError):
+        return {"legacy": True, "image": ""}  # cannot prove the data is on a volume: fail closed
+    return {
+        "legacy": not any(m.get("Destination") == DB_DATA_PATH for m in mounts),
+        "image": image,
+    }
+
+
+def legacy_database_container() -> bool:
+    state = database_container_state()
+    return bool(state and state["legacy"])
+
+
+def pgdata_volume_populated(image: str) -> bool:
+    """True only when `<project>_pgdata_ha` exists and holds a PostgreSQL cluster (PG_VERSION).
+
+    Any inability to check (no image, Docker error) raises: the caller must then refuse.
+    """
+    volume = f"{PROJECT}_pgdata_ha"
+    inspected = subprocess.run(
+        ["docker", "volume", "inspect", volume],
+        cwd=ROOT,
+        check=False,
+        text=True,
+        capture_output=True,
+    )
+    if inspected.returncode != 0:
+        if is_docker_not_found(inspected.stderr, ("volume",)):
+            return False
+        raise SystemExit(f"Cannot inspect volume {volume}: {inspected.stderr.strip()}")
+    if not image:
+        raise SystemExit(f"Cannot check volume {volume}: no image reference to probe it with")
+    probe = subprocess.run(
+        [
+            "docker", "run", "--rm", "--user", "root", "--entrypoint", "sh",
+            "-v", f"{volume}:/dst:ro", image, "-c", "test -f /dst/PG_VERSION",
+        ],
+        cwd=ROOT,
+        check=False,
+        text=True,
+        capture_output=True,
+    )
+    if probe.returncode == 0:
+        return True
+    if probe.returncode == 1:
+        return False  # volume exists but holds no cluster (empty or foreign)
+    raise SystemExit(f"Cannot check volume {volume} (exit {probe.returncode}): {probe.stderr.strip()}")
+
+
+def pgdata_migration_acknowledged() -> bool:
+    """`DB_PGDATA_MIGRATED` is required by docker-compose.yml (see HOME_LAB.md)."""
+    if os.environ.get("DB_PGDATA_MIGRATED"):
+        return True
+    return bool(home_env_value("DB_PGDATA_MIGRATED", ""))
+
+
+def guard_legacy_database() -> None:
+    """Refuse before Compose could recreate a pre-fix database container as an empty one.
+
+    The container is ALWAYS inspected: the variable alone proves nothing (a fresh `.env.home`
+    always contains it). A pre-fix container is only passed through when the variable is set
+    AND `<project>_pgdata_ha` already holds a cluster, i.e. after a real migration (step 5).
+    """
+    acknowledged = pgdata_migration_acknowledged()
+    state = database_container_state()
+    if state is not None and state["legacy"]:
+        if acknowledged and pgdata_volume_populated(state["image"]):
+            return
+        raise SystemExit(
+            f"Refusing to continue: container {DB_CONTAINER} keeps its PostgreSQL data outside a "
+            f"volume ({DB_DATA_PATH} is not a mount) and volume {PROJECT}_pgdata_ha does not hold "
+            "a migrated cluster. Recreating the container would start an EMPTY database. "
+            "Back up and migrate first: docs/en/operations/HOME_LAB.md, section "
+            "'Migrating a pre-fix database' (DB_PGDATA_MIGRATED=1 alone is not enough). "
+            f"If the data is disposable, remove it explicitly with `docker rm -f {DB_CONTAINER}`."
+        )
+    if acknowledged:
+        return
+    raise SystemExit(
+        "DB_PGDATA_MIGRATED is not set in .env.home (required by docker-compose.yml). No legacy "
+        f"{DB_CONTAINER} container was found, so add `DB_PGDATA_MIGRATED=1`; see "
+        "docs/en/operations/HOME_LAB.md, section 'Migrating a pre-fix database'."
+    )
+
+
 def up(args: argparse.Namespace) -> None:
     require_environment()
+    guard_legacy_database()
+    validate_allowed_hosts(home_env_value("ALLOWED_HOSTS", ""))
     selected_profiles = profiles(args)
     run(compose_command("config", "--quiet", profiles=selected_profiles))
     apply_migrations()
@@ -542,6 +681,7 @@ def cold_start_smoke() -> Path:
     commit = checked_out_commit()
     configuration = validate_pilot_configuration()
     started_at = datetime.now(UTC)
+    guard_legacy_database()
 
     # Preserve persistent volumes, but remove stale containers/orphans so every
     # retry proves the same canonical startup path from a known process state.
@@ -994,6 +1134,399 @@ def p3_recovery_drill() -> Path:
     return report_path
 
 
+# ---------------------------------------------------------------------------
+# Tailscale Serve hardening (private HTTPS inside the tailnet; Funnel is never used)
+# ---------------------------------------------------------------------------
+# Only the paths the mobile app needs are published; everything else (Django admin, API
+# docs/schema, telemetry docs/queue endpoints, health internals) gets no Serve handler and
+# therefore a 404. Targets are loopback only; the DB, Redis and the admin panel are never
+# published. Every Serve mount is a PREFIX mount (with or without a trailing "/"): each path
+# below also exposes everything under it. The list therefore only contains prefixes whose
+# whole subtree is app traffic; tests assert no other telemetry route shares a prefix.
+SERVE_PORTS = (443, 8443)
+SERVE_ROUTES: dict[int, tuple[str, tuple[str, ...]]] = {
+    443: (
+        "http://127.0.0.1:8000",
+        (
+            "/api/auth/token/",  # login, refresh, verify
+            "/api/users/profile/",
+            "/api/users/tenants/public/",
+            "/api/users/branding/",
+            "/api/users/preferences/",
+            "/api/core/notices/active/",  # app start
+            "/api/activities/sessions/",  # route create/sync, finalize, telemetry-token, detail
+            "/api/activities/privacy-zones/",
+        ),
+    ),
+    8443: (
+        "http://127.0.0.1:8001",
+        (
+            "/api/telemetry/ingest/batch",
+            "/ws/telemetry/ingest",
+            "/api/telemetry/health",
+        ),
+    ),
+}
+# Paths that must answer with a denial (no 2xx/3xx) on both Serve ports.
+SERVE_FORBIDDEN_PATHS = (
+    "/",
+    "/admin/",
+    "/admin/login/",
+    "/api/docs/",
+    "/api/schema/",
+    "/api/telemetry/docs",
+    "/api/telemetry/openapi.json",
+    "/api/telemetry/ingest/queue/stats",
+    "/health/",
+    # Path-traversal / normalisation attempts from inside an allowlisted prefix.
+    "/api/auth/token/../../admin/",
+    "/api/auth/token/%2e%2e/%2e%2e/admin/",
+    "/api/auth/token/..%2f..%2fadmin/",
+    "//admin/",
+    "/api/telemetry/health/../docs",
+    "/api/telemetry/health/%2e%2e/%2e%2e/api/telemetry/ingest/queue/stats",
+)
+TEST_ACCOUNT_PATTERN = re.compile(r"^[a-z0-9][a-z0-9_.-]{2,29}$")
+
+
+def tailscale_command() -> list[str]:
+    """`tailscale` CLI prefix; override with HOME_LAB_TAILSCALE (e.g. "sudo tailscale")."""
+    return shlex.split(os.environ.get("HOME_LAB_TAILSCALE", "tailscale"))
+
+
+def run_tailscale(*args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [*tailscale_command(), *args], cwd=ROOT, check=check, text=True, capture_output=True
+    )
+
+
+def validate_allowed_hosts(raw: str) -> list[str]:
+    """Home-lab ALLOWED_HOSTS: non-empty, exact names only, loopback for the health probes."""
+    hosts = [item.strip() for item in raw.split(",") if item.strip()]
+    if not hosts:
+        raise SystemExit("ALLOWED_HOSTS is empty in .env.home: refusing to start (see HOME_LAB.md)")
+    wildcard = [host for host in hosts if "*" in host or host.startswith(".")]
+    if wildcard:
+        raise SystemExit("ALLOWED_HOSTS must list exact host names, no '*' or leading-dot wildcards")
+    if "127.0.0.1" not in hosts:
+        raise SystemExit("ALLOWED_HOSTS must include 127.0.0.1 (container and CLI health probes)")
+    return hosts
+
+
+def serve_expected(dns_name: str) -> dict[str, dict[str, str]]:
+    """host:port -> {mount path: proxy target} that Serve must expose, nothing more."""
+    expected: dict[str, dict[str, str]] = {}
+    for port, (target, paths) in SERVE_ROUTES.items():
+        expected[f"{dns_name}:{port}"] = {path: f"{target}{path}" for path in paths}
+    return expected
+
+
+def serve_on_commands(prefix: list[str] | None = None) -> list[list[str]]:
+    """One `tailscale serve` call per mount; HTTPS only on 443/8443, never funnel."""
+    prefix = prefix if prefix is not None else tailscale_command()
+    commands = []
+    for port, (target, paths) in SERVE_ROUTES.items():
+        for path in paths:
+            commands.append(
+                [*prefix, "serve", "--bg", f"--https={port}", f"--set-path={path}", f"{target}{path}"]
+            )
+    return commands
+
+
+def serve_off_commands(prefix: list[str] | None = None) -> list[list[str]]:
+    prefix = prefix if prefix is not None else tailscale_command()
+    return [[*prefix, "serve", f"--https={port}", "off"] for port in SERVE_PORTS]
+
+
+def verify_serve_config(config: dict, dns_name: str, *, require_all: bool = True) -> list[str]:
+    """Violations of the Serve allowlist in `tailscale serve status --json` (host masked)."""
+    mask = "<node>"
+    expected = serve_expected(dns_name)
+    problems: list[str] = []
+    for port in (config.get("TCP") or {}):
+        if str(port) not in {str(item) for item in SERVE_PORTS}:
+            problems.append(f"Serve listens on unexpected port {port}")
+    funnel = config.get("AllowFunnel") or {}
+    for hostport, enabled in funnel.items():
+        if enabled:
+            problems.append(f"Funnel is enabled for {str(hostport).replace(dns_name, mask)}")
+    web = config.get("Web") or {}
+    for hostport, spec in web.items():
+        shown = str(hostport).replace(dns_name, mask)
+        if hostport not in expected:
+            problems.append(f"unexpected Serve listener {shown}")
+            continue
+        handlers = (spec or {}).get("Handlers") or {}
+        for path, handler in handlers.items():
+            want = expected[hostport].get(path)
+            if want is None:
+                problems.append(f"{shown}: unexpected published path {path}")
+                continue
+            if set(handler) != {"Proxy"} or handler.get("Proxy") != want:
+                problems.append(f"{shown}{path}: handler must be a Proxy to {want}")
+        if require_all:
+            for path in sorted(set(expected[hostport]) - set(handlers)):
+                problems.append(f"{shown}: missing published path {path}")
+    if require_all:
+        for hostport in expected:
+            if hostport not in web:
+                problems.append(f"{hostport.replace(dns_name, mask)}: Serve listener missing")
+    return problems
+
+
+def loopback_violations(rows: list[dict]) -> list[str]:
+    """Published container ports that are not bound to loopback."""
+    bad = []
+    for row in rows:
+        for publisher in row.get("Publishers") or []:
+            if publisher.get("PublishedPort") and publisher.get("URL") not in ("127.0.0.1", "::1"):
+                bad.append(
+                    f"{row.get('Service') or row.get('Name')}: port {publisher['PublishedPort']} "
+                    f"bound to {publisher.get('URL') or 'all interfaces'}"
+                )
+    return bad
+
+
+def probe_status(url: str) -> int:
+    """Final HTTP status of a GET sent with the path EXACTLY as given (like curl --path-as-is).
+
+    Same-host redirects (e.g. a proxy cleaning `..`) are followed up to 3 hops so the verdict is
+    about where the request really ends up. Raises OSError if unreachable.
+    """
+    parts = urllib.parse.urlsplit(url)
+    host, port = parts.hostname or "", parts.port or 443
+    target = parts.path + (f"?{parts.query}" if parts.query else "")
+    for _hop in range(4):
+        connection = http.client.HTTPSConnection(host, port, timeout=10)
+        try:
+            connection.request("GET", target)
+            response = connection.getresponse()
+            response.read()
+            location = response.getheader("Location") or ""
+            status = response.status
+        finally:
+            connection.close()
+        if 300 <= status < 400 and location:
+            redirected = urllib.parse.urlsplit(location)
+            if redirected.hostname not in (None, host):
+                return status  # off-host redirect: report it, never follow
+            target = redirected.path + (f"?{redirected.query}" if redirected.query else "")
+            continue
+        return status
+    return 599  # redirect loop counts as a failure
+
+
+def forbidden_path_problems(dns_name: str, probe=probe_status) -> list[str]:
+    problems = []
+    for port in SERVE_PORTS:
+        for path in SERVE_FORBIDDEN_PATHS:
+            try:
+                status = probe(f"https://{dns_name}:{port}{path}")
+            except (urllib.error.URLError, http.client.HTTPException, OSError) as exc:
+                problems.append(f"port {port} {path}: unreachable ({exc.__class__.__name__})")
+                continue
+            if status < 400:
+                problems.append(f"port {port} {path}: answered {status}, expected a denial")
+    return problems
+
+
+def tailscale_dns_name() -> str:
+    status = json.loads(run_tailscale("status", "--json").stdout)
+    name = str(((status.get("Self") or {}).get("DNSName")) or "").rstrip(".")
+    if not name:
+        raise SystemExit("Tailscale is not connected: no DNS name for this node")
+    return name
+
+
+def tailscale_serve_config() -> dict:
+    result = run_tailscale("serve", "status", "--json", check=False)
+    if result.returncode != 0:
+        raise SystemExit(f"tailscale serve status failed: {result.stderr.strip()}")
+    return json.loads(result.stdout or "{}")
+
+
+def validate_serve_environment(values: dict[str, str], dns_name: str) -> None:
+    if values.get("DEBUG") != "0":
+        raise SystemExit("Refusing Serve: set DEBUG=0 in .env.home first (HOME_LAB.md)")
+    hosts = validate_allowed_hosts(values.get("ALLOWED_HOSTS", ""))
+    if dns_name.lower() not in {host.lower() for host in hosts}:
+        raise SystemExit(
+            "Refusing Serve: ALLOWED_HOSTS must contain this node's exact Tailscale DNS name "
+            "(see `tailscale status`); add it to .env.home and run `up` again"
+        )
+
+
+def serve_on() -> None:
+    require_environment()
+    dns_name = tailscale_dns_name()
+    validate_serve_environment(read_home_environment(), dns_name)
+    foreign = verify_serve_config(tailscale_serve_config(), dns_name, require_all=False)
+    if foreign:
+        raise SystemExit(
+            "Existing Serve configuration is not the hardened allowlist; run `serve-off` first:\n  "
+            + "\n  ".join(foreign)
+        )
+    for command in serve_on_commands():
+        run(command)
+    serve_check()
+
+
+def serve_off() -> None:
+    for command in serve_off_commands():
+        run(command, check=False)
+    leftover = tailscale_serve_config()
+    if leftover.get("Web") or leftover.get("TCP"):
+        raise SystemExit("Serve still has handlers after `off`; inspect `tailscale serve status`")
+    print("Tailscale Serve is off on 443 and 8443")
+
+
+def serve_check() -> None:
+    require_environment()
+    dns_name = tailscale_dns_name()
+    validate_serve_environment(read_home_environment(), dns_name)  # DEBUG=0 + exact ALLOWED_HOSTS
+    problems = verify_serve_config(tailscale_serve_config(), dns_name)
+    rows = parse_compose_ps(run_capture(compose_command("ps", "--format", "json")))
+    problems += loopback_violations(rows)
+    problems += forbidden_path_problems(dns_name)
+    if problems:
+        raise SystemExit("Serve check FAILED:\n  " + "\n  ".join(problems))
+    print("Serve check PASS: allowlisted paths only, no Funnel, forbidden paths denied, loopback binds")
+
+
+def _backend_shell(code: str, *, env: dict[str, str], stdin: str | None = None) -> None:
+    command = compose_command("exec", "-T")
+    for name, value in env.items():
+        command += ["-e", f"{name}={value}"]
+    command += ["backend", "python", "manage.py", "shell", "-c", code]
+    subprocess.run(command, cwd=ROOT, check=True, text=True, input=stdin)
+
+
+TENANT_NAME_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 ._-]{1,99}$")
+
+
+def create_tenant(name: str) -> None:
+    """Idempotently create an ACTIVE test tenant (no demo data, no extra permissions)."""
+    require_environment()
+    if not TENANT_NAME_PATTERN.fullmatch(name):
+        raise SystemExit("Tenant name must be 2-100 chars of letters, digits, space, '.', '_', '-'")
+    code = (
+        "import os\n"
+        "from users.models import Tenant\n"
+        "name = os.environ['HOME_LAB_TENANT']\n"
+        "tenant = Tenant.objects.filter(name=name).order_by('created_at').first()\n"
+        "if tenant is None:\n"
+        "    tenant = Tenant.objects.create(name=name, is_active=True)\n"
+        "    print('created tenant ' + str(tenant.id))\n"
+        "elif not tenant.is_active:\n"
+        "    raise SystemExit('tenant exists but is inactive: ' + str(tenant.id))\n"
+        "else:\n"
+        "    print('tenant already exists ' + str(tenant.id))\n"
+    )
+    _backend_shell(code, env={"HOME_LAB_TENANT": name})
+
+
+def create_test_account(username: str, tenant: str, *, password_stdin: bool = False) -> None:
+    """Create an ATHLETE account in an existing ACTIVE tenant; the password is never stored.
+
+    Without a tenant the backend rejects every ride (`tenant_context_required`) and the app's
+    onboarding city list stays empty, so the tenant is mandatory and must already exist.
+    """
+    require_environment()
+    if not TEST_ACCOUNT_PATTERN.fullmatch(username):
+        raise SystemExit("Username must be 3-30 chars of a-z, 0-9, '_', '.', '-'")
+    if not TENANT_NAME_PATTERN.fullmatch(tenant or ""):
+        raise SystemExit("A tenant is required: create one with `create-tenant` and pass --tenant")
+    if password_stdin:
+        password = sys.stdin.readline().rstrip("\r\n")
+    else:
+        password = getpass.getpass("Test account password (not echoed, not stored): ")
+        if password != getpass.getpass("Repeat password: "):
+            raise SystemExit("Passwords differ")
+    code = (
+        "import os, sys\n"
+        "from django.contrib.auth import get_user_model\n"
+        "from django.contrib.auth.password_validation import validate_password\n"
+        "from users.models import Tenant\n"
+        "User = get_user_model()\n"
+        "name = os.environ['HOME_LAB_TEST_USER']\n"
+        "tenant = Tenant.objects.filter(name=os.environ['HOME_LAB_TEST_TENANT'], is_active=True)"
+        ".order_by('created_at').first()\n"
+        "if tenant is None:\n"
+        "    raise SystemExit('active tenant not found: create it with create-tenant first')\n"
+        "password = sys.stdin.readline().rstrip('\\n')\n"
+        "if User.objects.filter(username=name).exists(): raise SystemExit('account already exists')\n"
+        "validate_password(password)\n"
+        "user = User.objects.create_user(username=name, email=name + '@example.invalid',"
+        " password=password, role='ATHLETE', tenant=tenant)\n"
+        "assert user.tenant_id == tenant.id\n"
+        "print('created ' + name + ' in tenant ' + str(tenant.id))\n"
+    )
+    _backend_shell(
+        code,
+        env={"HOME_LAB_TEST_USER": username, "HOME_LAB_TEST_TENANT": tenant},
+        stdin=password + "\n",
+    )
+
+
+RIDE_SQL = """\
+SET default_transaction_read_only = on;
+SELECT a.id, a.type, a.start_time, coalesce(a.end_time::text, ''), round(a.distance::numeric, 1),
+       a.is_verified,
+       (SELECT count(*) FROM gps_points g WHERE g.activity_id = a.id) AS gps_points,
+       coalesce((SELECT sum(r.persisted_count) FROM telemetry_ingest_receipts r
+                 WHERE r.activity_id = a.id), 0) AS acked_points
+FROM activities_activity a JOIN users_user u ON u.id = a.user_id
+WHERE u.username = :'uname' ORDER BY a.id DESC LIMIT 5;
+"""
+
+
+def evaluate_latest_ride(rows: list[list[str]]) -> list[str]:
+    """Reasons the NEWEST ride (rows[0], id DESC) is not a verified one; [] means PASS.
+
+    Older rides never rescue a bad newest ride: they are only listed.
+    """
+    if not rows:
+        return ["no activity found for this account"]
+    ride = rows[0]
+    problems = []
+    if not ride[3].strip():
+        problems.append("latest ride has no end_time (not finalized)")
+    gps_points = int(ride[6] or 0)
+    acked_points = int(ride[7] or 0)
+    if gps_points <= 0:
+        problems.append("latest ride has no stored GPS points")
+    if gps_points != acked_points:
+        problems.append(f"stored points ({gps_points}) != acknowledged points ({acked_points})")
+    return problems
+
+
+def verify_ride(username: str) -> None:
+    """Read-only check that the latest ride (activity + telemetry points) reached the database."""
+    require_environment()
+    if not TEST_ACCOUNT_PATTERN.fullmatch(username):
+        raise SystemExit("Invalid username")
+    values = read_home_environment()
+    command = compose_command(
+        "exec", "-T", "db", "psql", "-U", values["POSTGRES_USER"], "-d", values["POSTGRES_DB"],
+        "-v", "ON_ERROR_STOP=1", "-v", f"uname={username}", "-At", "-F", "|",
+    )
+    result = subprocess.run(
+        command, cwd=ROOT, check=True, text=True, capture_output=True, input=RIDE_SQL
+    )
+    rows = [
+        [cell.strip() for cell in line.split("|")]
+        for line in result.stdout.splitlines()
+        if line.count("|") >= 7
+    ]
+    print("id | type | start | end | distance_m | verified | gps_points | acked_points")
+    for index, row in enumerate(rows):
+        print(("-> LATEST: " if index == 0 else "   older:  ") + " | ".join(row))
+    problems = evaluate_latest_ride(rows)
+    if problems:
+        raise SystemExit("Ride verification FAILED: " + "; ".join(problems))
+    print("Ride verification PASS: the latest ride is finalized and all points are stored")
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="action", required=True)
@@ -1016,6 +1549,16 @@ def parse_args() -> argparse.Namespace:
     sub.add_parser("operator-gate")
     sub.add_parser("p3-recovery-drill")
     sub.add_parser("cold-start-smoke")
+    for name in ("serve-on", "serve-off", "serve-check"):
+        sub.add_parser(name)
+    sub.add_parser("create-tenant").add_argument("name")
+    account = sub.add_parser("create-test-account")
+    account.add_argument("username")
+    account.add_argument("--tenant", required=True, help="existing ACTIVE tenant (create-tenant)")
+    account.add_argument(
+        "--password-stdin", action="store_true", help="read the password from stdin (CI)"
+    )
+    sub.add_parser("verify-ride").add_argument("username")
     return parser.parse_args()
 
 
@@ -1029,6 +1572,8 @@ def main() -> None:
         require_environment()
         run(compose_command("config", "--quiet", profiles=profiles(args)))
     elif args.action == "migrate":
+        require_environment()
+        guard_legacy_database()
         apply_migrations()
     elif args.action == "check":
         check_health()
@@ -1037,6 +1582,7 @@ def main() -> None:
         run(compose_command("ps"))
     elif args.action == "down":
         require_environment()
+        guard_legacy_database()
         run(compose_command("down"))
     elif args.action == "backup":
         backup()
@@ -1051,6 +1597,18 @@ def main() -> None:
         p3_recovery_drill()
     elif args.action == "cold-start-smoke":
         cold_start_smoke()
+    elif args.action == "serve-on":
+        serve_on()
+    elif args.action == "serve-off":
+        serve_off()
+    elif args.action == "serve-check":
+        serve_check()
+    elif args.action == "create-tenant":
+        create_tenant(args.name)
+    elif args.action == "create-test-account":
+        create_test_account(args.username, args.tenant, password_stdin=args.password_stdin)
+    elif args.action == "verify-ride":
+        verify_ride(args.username)
 
 
 if __name__ == "__main__":

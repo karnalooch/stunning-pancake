@@ -208,6 +208,8 @@ Do not force proof with an empty commit or by broadening a trigger. If an exact-
 | **NetInfo** | On online: `flushGpsUploadQueues()` |
 | **AppState** | Unsubscribes NetInfo in background; on `active` — flush + subscription |
 | **Launch recovery** | `recoverGpsDataOnLaunch()` — HUD banner |
+| **Account and ride** | Session expiry and signing in again to the same account close delivery and the ride screen, but recording on the phone continues. Signing out or signing in to another account pauses the ride; it waits for its owner |
+| **Restart without coverage during a ride** | When the account cannot be checked (no network, timeout, 429, 5xx), the app opens the ride screen of the last signed-in account with pause, resume and STOP. Only the account id is remembered, in the secure store with the tokens; without a match with the ride's owner the login screen stays. Nothing is sent until the server confirms the account; the app retries by itself (5 s up to 60 s, `Retry-After` respected) and then delivers what is pending. A refusal (400/401) ends in the login screen |
 
 MMKV diagram and keys: [DATA_RESILIENCE.md](../../DATA_RESILIENCE.md).
 

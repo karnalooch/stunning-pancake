@@ -4,9 +4,12 @@
 
 import { createAppMmkv, type AppMmkvStorage } from './mmkvStorage';
 import { ActivityService, type ActivitySportType } from './api';
+import { initializeGpsStorage } from './gpsEncryptedStorage';
+import { getGpsSessionEpoch } from './gpsOwner';
 import {
   GpsSyncManager,
   PollingResolution,
+  queueUnrecordedRide,
   restoreRideTrackingAfterRelaunch,
 } from './GpsSyncManager';
 
@@ -45,11 +48,21 @@ export async function startRideSession(options: {
   event_id?: number;
   userId: number | null;
 }): Promise<number> {
+  const epoch = getGpsSessionEpoch();
   const activityId = await ActivityService.createSession({
     type: options.type ?? 'BIKE',
     start_time: new Date().toISOString(),
     event_id: options.event_id,
+    owner_user_id: options.userId,
   });
+  if (getGpsSessionEpoch() !== epoch) {
+    // The account changed while the session was being created. The ride exists
+    // on the server and stays queued for the account that started it; nothing
+    // starts recording, and the shared manager keeps the new account.
+    const storage = await initializeGpsStorage();
+    if (storage) queueUnrecordedRide(storage, activityId, options.userId);
+    throw new Error('Signed-in account changed before the ride started');
+  }
   const manager = getRideGpsManager(options.userId);
   await manager.startTracking(activityId, PollingResolution.BALANCED);
   return activityId;
@@ -75,7 +88,7 @@ export async function restoreRideSessionIfNeeded(
   userId: number | null,
 ): Promise<'active' | 'paused' | null> {
   const manager = getRideGpsManager(userId);
-  const restored = await restoreRideTrackingAfterRelaunch();
+  const restored = await restoreRideTrackingAfterRelaunch(userId);
   if (restored) manager.startStatsUpdates();
   return restored;
 }

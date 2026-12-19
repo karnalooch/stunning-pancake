@@ -11,6 +11,8 @@ import {
   savePendingSession,
 } from './gpsSyncStorage';
 import { initializeGpsStorage } from './gpsEncryptedStorage';
+import { captureGpsDeliveryContext, isActiveGpsOwner } from './gpsOwner';
+import { NetworkAppError } from './appError';
 
 export async function createSessionWithDurability(
   payload: Omit<PendingSessionPayload, 'created_at' | 'attempts'>,
@@ -20,7 +22,19 @@ export async function createSessionWithDurability(
     throw new Error('Durable encrypted GPS storage unavailable');
   }
 
-  const existingPending = loadPendingSession(storage);
+  const owner = payload.owner_user_id ?? null;
+  // The session is created with the signed-in account's credentials, so only
+  // for that account.
+  if (owner != null && !isActiveGpsOwner(owner)) {
+    throw new Error('Signed-in account changed before the ride session was created');
+  }
+  // Signed in offline only: the server has not confirmed the account yet.
+  if (owner != null && !captureGpsDeliveryContext()) {
+    throw new NetworkAppError('Brak połączenia z serwerem. Sprawdź internet i spróbuj ponownie.');
+  }
+  // One unresolved intent per account: another account's intent neither blocks
+  // nor is overwritten by this start.
+  const existingPending = loadPendingSession(storage, owner);
   let pending: PendingSessionPayload;
   if (existingPending) {
     const sameIntent =
@@ -35,6 +49,7 @@ export async function createSessionWithDurability(
   } else {
     pending = {
       ...payload,
+      owner_user_id: owner,
       created_at: Date.now(),
       attempts: 0,
     };
@@ -54,7 +69,10 @@ export async function createSessionWithDurability(
     const res = await api.post<{ id: number }>(API_PATHS_FULL.activitiesSessions, body);
     const id = res.data?.id;
     if (!id) throw new Error('Session create returned no id');
-    clearPendingSession(storage);
+    // Launch recovery may have resolved this intent while we waited and a newer
+    // one may be stored by now: only this request's own intent is cleared.
+    const stored = loadPendingSession(storage, owner);
+    if (!stored || stored.start_time === pending.start_time) clearPendingSession(storage, owner);
     return id;
   } catch (err) {
     // Keep the pre-request intent for launch/manual recovery.

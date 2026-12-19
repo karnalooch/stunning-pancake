@@ -1,0 +1,181 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+import driving_apk_verify as v
+
+FIXTURES = Path(__file__).parent / "fixtures" / "driving_apk"
+API = "https://api.example.com"
+TEL = "https://tel.example.com:8443"
+GOOD = {
+    "updates": {"enabled": False},
+    "extra": {"EXPO_PUBLIC_API_URL": API, "EXPO_PUBLIC_TELEMETRY_URL": TEL},
+}
+GRADLE = """
+    buildTypes {
+        debug {
+            signingConfig signingConfigs.debug
+        }
+        release {
+            signingConfig signingConfigs.debug
+            minifyEnabled true
+        }
+    }
+"""
+
+
+class DrivingApkVerifyTests(unittest.TestCase):
+    def test_good_config_passes(self):
+        self.assertEqual(v.check_expo_public(GOOD, API, TEL), [])
+
+    def test_endpoint_mismatch_fixtures_e2e_and_ota_fail(self):
+        cases = {
+            "api": {
+                **GOOD,
+                "extra": {**GOOD["extra"], "EXPO_PUBLIC_API_URL": "https://x.example.com"},
+            },
+            "tel": {
+                **GOOD,
+                "extra": {**GOOD["extra"], "EXPO_PUBLIC_TELEMETRY_URL": "http://localhost:8001"},
+            },
+            "fixtures": {**GOOD, "extra": {**GOOD["extra"], "EXPO_PUBLIC_VISION_FIXTURES": "true"}},
+            "autologin": {**GOOD, "extra": {**GOOD["extra"], "EXPO_PUBLIC_E2E_AUTO_LOGIN": "true"}},
+            "ota": {**GOOD, "updates": {"enabled": True}},
+        }
+        for name, cfg in cases.items():
+            with self.subTest(name=name):
+                self.assertTrue(v.check_expo_public(cfg, API, TEL))
+
+    def test_fixtures_explicitly_false_is_allowed(self):
+        cfg = {**GOOD, "extra": {**GOOD["extra"], "EXPO_PUBLIC_VISION_FIXTURES": "false"}}
+        self.assertEqual(v.check_expo_public(cfg, API, TEL), [])
+
+    def test_ambiguous_or_local_hosts_are_refused_in_the_resolved_config_too(self):
+        for bad in (
+            "https://127.2",
+            "https://%31%32%37.0.0.2",
+            "https://localhost",
+            "https://10.1.2.3",
+        ):
+            for role in ("api", "telemetry"):
+                with self.subTest(bad=bad, role=role):
+                    api, tel = (bad, TEL) if role == "api" else (API, bad)
+                    cfg = {
+                        **GOOD,
+                        "extra": {"EXPO_PUBLIC_API_URL": api, "EXPO_PUBLIC_TELEMETRY_URL": tel},
+                    }
+                    errors = v.check_expo_public(cfg, api, tel)
+                    self.assertTrue(errors)
+                    for error in errors:
+                        self.assertNotIn("127", error)
+                        self.assertNotIn("%31", error)
+
+    def test_merged_apk_manifest_dump_must_not_allow_cleartext(self):
+        ok = (
+            'E: manifest\n  A: package="com.sport.athlete" (Raw: "com.sport.athlete")\n'
+            "    E: application\n"
+            "      A: http://schemas.android.com/apk/res/android:allowBackup(0x01010280)=false\n"
+        )
+        self.assertEqual(v.check_apk_manifest_dump(ok), [])
+        for extra in (
+            "      A: http://schemas.android.com/apk/res/android:usesCleartextTraffic(0x010104ec)=true\n",
+            "      A: http://schemas.android.com/apk/res/android:usesCleartextTraffic(0x010104ec)=(type 0x12)0xffffffff\n",
+            "      A: http://schemas.android.com/apk/res/android:networkSecurityConfig(0x01010527)=@0x7f150002\n",
+            "      A: http://schemas.android.com/apk/res/android:cleartextTrafficPermitted(0x01010600)=true\n",
+        ):
+            with self.subTest(extra=extra):
+                self.assertTrue(v.check_apk_manifest_dump(ok + extra))
+        self.assertEqual(
+            v.check_apk_manifest_dump(
+                ok
+                + "      A: http://schemas.android.com/apk/res/android:usesCleartextTraffic(0x010104ec)=false\n"
+            ),
+            [],
+        )
+        self.assertTrue(v.check_apk_manifest_dump("E: manifest\n"))
+
+    def test_manifest_cleartext_and_network_config(self):
+        self.assertEqual(v.check_manifest('<application android:allowBackup="false">'), [])
+        self.assertEqual(v.check_manifest('<application android:usesCleartextTraffic="false">'), [])
+        self.assertTrue(v.check_manifest('<application android:usesCleartextTraffic="true">'))
+        self.assertTrue(v.check_manifest('<application android:networkSecurityConfig="@xml/n">'))
+
+    def test_release_signing_must_stay_on_template_debug_key(self):
+        self.assertEqual(v.check_release_signing(GRADLE), [])
+        self.assertTrue(
+            v.check_release_signing(
+                GRADLE.replace(
+                    "release {\n            signingConfig signingConfigs.debug",
+                    "release {\n            signingConfig signingConfigs.upload",
+                )
+            )
+        )
+
+    def test_signer_fingerprint_is_pinned_and_format_tolerant(self):
+        colon = ":".join(v.EXPECTED_SIGNER_SHA256[i : i + 2] for i in range(0, 64, 2))
+        self.assertEqual(v.check_signer(colon), [])
+        self.assertEqual(v.check_signer(v.EXPECTED_SIGNER_SHA256.lower()), [])
+        self.assertTrue(v.check_signer("00" * 32))
+
+    def test_keytool_output_with_tab_indent_is_parsed(self):
+        # Real `keytool -list -v` output: the fingerprint lines start with TAB + space.
+        text = (FIXTURES / "keytool_list_v.txt").read_text(encoding="utf-8")
+        self.assertIn("\t SHA256:", text)
+        fp = v.parse_keytool_sha256(text)
+        self.assertEqual(fp, "15E5F4BCFC0F789735A97C886984C4B8D2097606DE2025DF9C78893AB7658EFE")
+        self.assertEqual(v.parse_keytool_sha256(text.replace("\n", "\r\n")), fp)
+        self.assertTrue(v.check_signer(fp))  # not the pinned debug key
+        debug = ":".join(v.EXPECTED_SIGNER_SHA256[i : i + 2] for i in range(0, 64, 2))
+        self.assertEqual(
+            v.check_signer(v.parse_keytool_sha256(text.replace(fp_colon(fp), debug))), []
+        )
+
+    def test_keytool_parse_fails_closed(self):
+        for bad in ("", "SHA1: 00:11\n", "SHA256: nothex\n"):
+            with self.assertRaises(ValueError):
+                v.parse_keytool_sha256(bad)
+
+    def test_apksigner_36_layout_parsed_and_37_layout_rejected(self):
+        ok = (FIXTURES / "apksigner36_print_certs.txt").read_text(encoding="utf-8")
+        self.assertEqual(
+            v.parse_apksigner_sha256(ok),
+            "15E5F4BCFC0F789735A97C886984C4B8D2097606DE2025DF9C78893AB7658EFE",
+        )
+        # build-tools 37 prints V2/V3 signer blocks: fail closed instead of an empty digest.
+        other = (FIXTURES / "apksigner37_print_certs.txt").read_text(encoding="utf-8")
+        with self.assertRaises(ValueError):
+            v.parse_apksigner_sha256(other)
+        with self.assertRaises(ValueError):
+            v.parse_apksigner_sha256(ok + ok.replace("#1", "#2"))
+        with self.assertRaises(ValueError):
+            v.parse_apksigner_sha256("")
+
+    def test_pinned_build_tools_are_required_before_any_build(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            with self.assertRaises(ValueError):
+                v.find_build_tools(str(home))
+            with self.assertRaises(ValueError):
+                v.find_build_tools(None)
+            newer = home / "build-tools" / "37.0.0"
+            newer.mkdir(parents=True)
+            for name in v.BUILD_TOOLS_BINARIES:
+                (newer / name).write_text("")
+            with self.assertRaises(ValueError):  # only 37 present: still an error
+                v.find_build_tools(str(home))
+            pinned = home / "build-tools" / v.BUILD_TOOLS_VERSION
+            pinned.mkdir()
+            for name in v.BUILD_TOOLS_BINARIES[:-1]:
+                (pinned / name).write_text("")
+            with self.assertRaises(ValueError):
+                v.find_build_tools(str(home))
+            (pinned / v.BUILD_TOOLS_BINARIES[-1]).write_text("")
+            self.assertEqual(v.find_build_tools(str(home)), pinned)
+
+
+def fp_colon(fp: str) -> str:
+    return ":".join(fp[i : i + 2] for i in range(0, 64, 2))
+
+
+if __name__ == "__main__":
+    unittest.main()

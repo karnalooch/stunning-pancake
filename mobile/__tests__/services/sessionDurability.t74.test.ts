@@ -48,7 +48,7 @@ describe('T74 durable session create intent', () => {
       throw new Error('expected both persistence and network calls to be recorded');
     }
     expect(saveOrder).toBeLessThan(postOrder);
-    expect(mockClearPendingSession).toHaveBeenCalledWith(storage);
+    expect(mockClearPendingSession).toHaveBeenCalledWith(storage, null);
   });
 
   test('reuses the unresolved original start_time instead of overwriting it', async () => {

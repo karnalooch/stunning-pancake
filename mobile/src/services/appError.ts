@@ -32,6 +32,16 @@ export class NetworkAppError extends AppError {
   }
 }
 
+/**
+ * The server could not be asked or did not decide (no network, timeout, 429,
+ * 5xx), as opposed to a refusal: asking again later may succeed.
+ */
+export function isTemporaryNetworkError(err: unknown): err is NetworkAppError {
+  if (!(err instanceof NetworkAppError)) return false;
+  const status = err.context?.status;
+  return typeof status !== 'number' || status === 408 || status === 429 || status >= 500;
+}
+
 export class AuthAppError extends AppError {
   constructor(message: string, context?: Record<string, unknown>) {
     super(message, 'AUTH', context);
