@@ -33,6 +33,7 @@
 | Node.js / pnpm | Node.js 24.21.0 LTS + pnpm 12.4.2 (root monorepo toolchain) |
 | EAS CLI | Use the repository-pinned `eas-cli@24.7.0` through `pnpm --dir mobile ...` scripts; no global install required. |
 | Expo account | Access to the EAS project |
+| Android phone | Android 10 or newer (`minSdkVersion` 29 in `mobile/app.config.js`). The app does not install on an older one. CI checks it in the built APK |
 | Env | Only **public** `EXPO_PUBLIC_*` prefixes (no repo secrets) |
 
 ---

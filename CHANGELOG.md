@@ -23,6 +23,12 @@
 - The voice no longer warns about unsent points during the usual sending at the end of a ride. It warns only when the button to send them is on the screen, and says that the data is safe (#501).
 - Discover, Club, You and the other parts without a new design show one "Coming later" screen; links to them have a way back to Today.
 
+## v0.3.12-dev (2026-12-19) — Android 10 jako minimum (#513)
+
+### Mobile platform
+- The app needs Android 10 or newer (`minSdkVersion` 29, before 24). CI checks it in the built APK.
+- Moved the numeric app/runtime boundary to `0.3.12` because `mobile/app.config.js` changed (runtime boundary guard).
+
 ## v0.3.11-dev (2026-12-19) — Nowy wygląd wejścia (WEJSCIE-01, #470)
 
 ### Mobile platform
