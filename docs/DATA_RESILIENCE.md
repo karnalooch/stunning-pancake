@@ -144,6 +144,8 @@ durable-success
 
 If required telemetry is not yet durable, the client/domain must represent a pending/recovery state rather than impersonating success.
 
+A `sync_path` that arrives after `end_time` is set does not change the stored route: it gets `200` with `path unchanged`, so the client stops retrying.
+
 The Ride UI contract therefore distinguishes:
 
 - `durable-success`;

@@ -186,9 +186,11 @@ export const stringsPl = {
     working: 'Działa',
     notWorking: 'Nie działa',
     noRide: 'Brak jazdy',
-    unsent: 'Niewysłane punkty',
     sending: 'Wysyłanie na serwer',
-    pausedUntil: 'Wstrzymane do',
+    pausedUntil: 'Wysyłanie wstrzymane do',
+    waitingPoints: 'Punkty czekające w telefonie',
+    waitingEnd: 'Koniec jazdy czeka w telefonie',
+    nothingWaits: 'Nic nie czeka',
     refresh: 'Sprawdź ponownie',
   },
   dashboard: {
@@ -315,7 +317,9 @@ export const stringsPl = {
   },
   rideMessages: {
     gpsRecovered: 'Punkty GPS wysłane',
+    gpsNothingToSend: 'Nic nie czeka na wysłanie',
     gpsRecoverFail: 'Część danych GPS nadal czeka',
+    gpsRecoverFailBody: 'Dane jazdy są bezpieczne w telefonie. Wyślą się same, gdy wróci połączenie.',
     gpsRecoverError: 'Błąd wysyłki GPS',
     stopPending: 'Trasa zapisana lokalnie',
     stopPendingBody: 'Punkty GPS czekają na wysłanie. Użyj banera odzyskiwania online.',

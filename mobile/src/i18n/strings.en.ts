@@ -185,9 +185,11 @@ export const stringsEn = {
     working: 'Working',
     notWorking: 'Not working',
     noRide: 'No ride',
-    unsent: 'Unsent points',
     sending: 'Sending to the server',
-    pausedUntil: 'Paused until',
+    pausedUntil: 'Sending paused until',
+    waitingPoints: 'Points waiting on the phone',
+    waitingEnd: 'The end of a ride waits on the phone',
+    nothingWaits: 'Nothing is waiting',
     refresh: 'Check again',
   },
   dashboard: {
@@ -314,7 +316,9 @@ export const stringsEn = {
   },
   rideMessages: {
     gpsRecovered: 'GPS points uploaded',
+    gpsNothingToSend: 'Nothing is waiting to be sent',
     gpsRecoverFail: 'Some GPS data is still pending',
+    gpsRecoverFailBody: 'The ride data is safe on this phone. It will be sent when the connection is back.',
     gpsRecoverError: 'GPS upload failed',
     stopPending: 'Route saved locally',
     stopPendingBody: 'GPS points waiting for upload. Use the recovery banner when online.',

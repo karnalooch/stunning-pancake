@@ -1,4 +1,3 @@
-import * as Haptics from 'expo-haptics';
 import React, { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { RideMetricGrid } from '../../components/ride/alpine/RideMetricGrid';
@@ -13,7 +12,8 @@ import { EdgeNotice } from '../../presentation/alpine/AppParts';
 import { averageSpeedKmh, rideClock } from '../../presentation/alpine/rideFormat';
 import { EntryLogo } from '../../presentation/entry/parts';
 import type { RideEdgeMessage } from '../../services/apiRetry';
-import { ALPINE_TITLE_MAX_SCALE } from '../../theme/alpineIvoryParts';
+import { HapticService } from '../../services/HapticService';
+import { ALPINE_LONG_TITLE_MAX_SCALE } from '../../theme/alpineIvoryParts';
 import { useAlpineFonts } from '../../theme/useAlpineFonts';
 import { formatDecimal } from '../../utils/activityFormat';
 
@@ -47,7 +47,7 @@ export const RideSummaryAlpine: React.FC<RideSummaryAlpineProps> = ({
 
   useEffect(() => {
     if (!durableSuccess) return;
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    HapticService.success();
   }, [durableSuccess]);
 
   const text = t.rideSummaryAlpine;
@@ -69,7 +69,7 @@ export const RideSummaryAlpine: React.FC<RideSummaryAlpineProps> = ({
       <View style={styles.header}>
         <EntryLogo width={150} />
       </View>
-      <AlpineText variant="title" maxFontSizeMultiplier={ALPINE_TITLE_MAX_SCALE} style={styles.title}>
+      <AlpineText variant="title" maxFontSizeMultiplier={ALPINE_LONG_TITLE_MAX_SCALE} style={styles.title}>
         {text.title}
       </AlpineText>
 
@@ -121,7 +121,7 @@ export const RideSummaryAlpine: React.FC<RideSummaryAlpineProps> = ({
             arrow={false}
             testID="ride-summary-share"
             onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+              HapticService.medium();
               onShare?.();
             }}
           />
@@ -130,7 +130,7 @@ export const RideSummaryAlpine: React.FC<RideSummaryAlpineProps> = ({
           label={text.back}
           testID="ride-summary-back-home"
           onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy).catch(() => {});
+            HapticService.heavy();
             onBackToHub?.();
           }}
         />

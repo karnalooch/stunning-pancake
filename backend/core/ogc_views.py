@@ -10,6 +10,9 @@ Endpoints:
     GET /api/ogc/collections/                → Feature collections (events/activities)
     GET /api/ogc/collections/{id}/items/     → Paginated moving features
     GET /api/ogc/collections/{id}/items/{fid}/ → Single feature trajectory
+
+Activities follow the same read scope as the activity detail and GPX endpoints:
+a regular account reads only its own.
 """
 
 from __future__ import annotations
@@ -97,7 +100,7 @@ def ogc_collection_items(request: Request, collection_id: str) -> Response:
 
     Format: OGC GeoJSON MF-JSON (simplified)
     """
-    from activities.models import Activity
+    from activities.pilot_activity_access import scoped_activity_queryset
     from events.models import Event
 
     limit = min(int(request.query_params.get("limit", 20)), 100)
@@ -110,11 +113,11 @@ def ogc_collection_items(request: Request, collection_id: str) -> Response:
     except (ValueError, Event.DoesNotExist):
         return Response({"error": "Collection not found."}, status=404)
 
-    activities = Activity.objects.filter(
+    activities = scoped_activity_queryset(request.user).filter(
         is_verified=True,
         start_time__gte=event.start_date,
         route_path__isnull=False,
-    ).select_related("user")[offset : offset + limit]
+    )[offset : offset + limit]
 
     features = []
     for act in activities:
@@ -171,9 +174,10 @@ def ogc_single_item(request: Request, collection_id: str, feature_id: str) -> Re
         feature_id: Activity primary key as string.
     """
     from activities.models import Activity
+    from activities.pilot_activity_access import scoped_activity_queryset
 
     try:
-        act = Activity.objects.select_related("user").get(pk=int(feature_id), is_verified=True)
+        act = scoped_activity_queryset(request.user).get(pk=int(feature_id), is_verified=True)
     except (ValueError, Activity.DoesNotExist):
         return Response({"error": "Feature not found."}, status=404)
 

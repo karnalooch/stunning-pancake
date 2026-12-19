@@ -25,7 +25,7 @@ export function HistoryAlpine({
   return (
     <SubScreen testID="history-screen" title={t.appAlpine.history} onBack={onBack}>
       {offline ? <OfflineNotice /> : null}
-      {error ? (
+      {error && !loading ? (
         <ErrorNotice
           title={t.training.loadError}
           body={t.training.loadErrorHint}

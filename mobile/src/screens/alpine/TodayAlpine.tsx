@@ -175,7 +175,7 @@ export function TodayAlpine(props: TodayAlpineProps) {
         </View>
 
         <SectionTitle>{copy.activity}</SectionTitle>
-        {error ? (
+        {error && !loading ? (
           <ErrorNotice
             testID="home-stats-error"
             retryTestID="home-stats-retry"

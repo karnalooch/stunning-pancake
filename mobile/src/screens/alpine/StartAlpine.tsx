@@ -5,13 +5,13 @@ import { useI18n } from '../../i18n/useI18n';
 import { AlpineButton } from '../../presentation/alpine/AlpineButton';
 import { AlpineText } from '../../presentation/alpine/AlpineText';
 import { AlpineScreen } from '../../presentation/alpine/AlpineScreen';
-import { UnsentNotice } from '../../presentation/alpine/AppParts';
+import { NewMessage, UnsentNotice } from '../../presentation/alpine/AppParts';
 import { ALPINE_LOGO, getAlpineIcon } from '../../presentation/alpine/icons';
 import { alpineColumnWidth } from '../../presentation/alpine/styleHelpers';
 import type { ActivitySportType } from '../../services/api';
 import type { RideEdgeMessage } from '../../services/apiRetry';
 import { ALPINE_DAY, ALPINE_FONT_FAMILY, ALPINE_RADIUS } from '../../theme/alpineIvory';
-import { ALPINE_NOTICE } from '../../theme/alpineIvoryParts';
+import { ALPINE_NOTICE, ALPINE_TITLE_MAX_SCALE } from '../../theme/alpineIvoryParts';
 import { APP_BRAND_NAME } from '../../theme/brand';
 import { useAlpineFonts } from '../../theme/useAlpineFonts';
 import { ACTIVITY_SPORT_OPTIONS } from '../../types/activitySport';
@@ -132,24 +132,26 @@ export const StartAlpine: React.FC<StartAlpineProps> = ({
         )}
       </View>
 
-      <AlpineText variant="title" style={styles.title}>
+      <AlpineText variant="title" maxFontSizeMultiplier={ALPINE_TITLE_MAX_SCALE} style={styles.title}>
         {text.title}
       </AlpineText>
       {isRecording ? <AlpineText style={styles.lead}>{text.inProgress}</AlpineText> : null}
 
       <DevEnvironmentBanner />
 
-      {rideEdgeMessage ? (
-        <Notice
-          testID="start-ride-edge-message"
-          alert={rideEdgeMessage.variant !== 'success'}
-          tone={rideEdgeMessage.variant === 'error' ? 'error' : 'neutral'}
-          title={rideEdgeMessage.title}
-          message={rideEdgeMessage.message}
-          onDismiss={onDismissRideEdgeMessage}
-          closeLabel={t.common.close}
-        />
-      ) : null}
+      <NewMessage message={rideEdgeMessage}>
+        {rideEdgeMessage ? (
+          <Notice
+            testID="start-ride-edge-message"
+            alert={rideEdgeMessage.variant !== 'success'}
+            tone={rideEdgeMessage.variant === 'error' ? 'error' : 'neutral'}
+            title={rideEdgeMessage.title}
+            message={rideEdgeMessage.message}
+            onDismiss={onDismissRideEdgeMessage}
+            closeLabel={t.common.close}
+          />
+        ) : null}
+      </NewMessage>
 
       {startRideError ? (
         <Notice

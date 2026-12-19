@@ -2,6 +2,8 @@ import json
 import time
 from datetime import UTC, datetime, timedelta
 
+from django.db import transaction
+from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, permissions, serializers, status, views, viewsets
 from rest_framework.decorators import action
@@ -360,18 +362,29 @@ class ActivityViewSet(viewsets.ModelViewSet):
             except Exception:
                 pass
 
-        merged = merge_linestrings(activity.route_path, incoming)
-        server_hash = path_hash_for_coords(list(merged.coords))
-        if activity.route_path and server_hash == path_hash_for_coords(
-            list(activity.route_path.coords)
-        ):
-            return Response(
-                {"status": "path unchanged", "deduped": True},
-                status=status.HTTP_200_OK,
+        with transaction.atomic():
+            # Finalization locks the same row, so end_time is decisive here.
+            activity = get_object_or_404(
+                self.get_queryset().select_for_update(),
+                pk=activity.pk,
             )
+            if activity.end_time:
+                # A finished ride keeps the route finalization stored. Success,
+                # not an error: the client must not keep retrying.
+                return Response({"status": "path unchanged"}, status=status.HTTP_200_OK)
 
-        activity.route_path = merged
-        activity.save(update_fields=["route_path"])
+            merged = merge_linestrings(activity.route_path, incoming)
+            server_hash = path_hash_for_coords(list(merged.coords))
+            if activity.route_path and server_hash == path_hash_for_coords(
+                list(activity.route_path.coords)
+            ):
+                return Response(
+                    {"status": "path unchanged", "deduped": True},
+                    status=status.HTTP_200_OK,
+                )
+
+            activity.route_path = merged
+            activity.save(update_fields=["route_path"])
         return Response(
             {"status": "path updated", "coords": merged.num_coords},
             status=status.HTTP_200_OK,

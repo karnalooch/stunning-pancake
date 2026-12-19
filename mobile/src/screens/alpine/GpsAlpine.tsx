@@ -7,7 +7,7 @@ import { AlpineText } from '../../presentation/alpine/AlpineText';
 import { EdgeNotice, ErrorNotice, LoadingNotice, Row, Rows, SubScreen } from '../../presentation/alpine/AppParts';
 import { EntryNotice } from '../../presentation/entry/parts';
 import type { RideEdgeMessage } from '../../services/apiRetry';
-import { getGpsSyncStatus, isRideTrackingActive } from '../../services/GpsSyncManager';
+import { getGpsSyncStatus, isRideTrackingActive, isTrackingRecoveryPending } from '../../services/GpsSyncManager';
 
 async function readChecks() {
   const [foreground, background, running] = await Promise.all([
@@ -21,6 +21,7 @@ async function readChecks() {
     running,
     riding: isRideTrackingActive(),
     sync: getGpsSyncStatus(),
+    overdue: isTrackingRecoveryPending(),
   };
 }
 
@@ -56,9 +57,22 @@ export function GpsAlpine({
     return () => subscription.remove();
   }, [refresh]);
 
+  const known = typeof checks === 'string' ? null : checks;
+  const paused = known?.sync.ingestPaused
+    ? `${copy.pausedUntil} ${new Date(known.sync.pauseUntil).toLocaleTimeString(locale === 'pl' ? 'pl-PL' : 'en-GB', {
+        hour: '2-digit',
+        minute: '2-digit',
+      })}`
+    : null;
+  // With no points left the end of a ride can still wait.
+  const waiting = known?.sync.pendingPoints
+    ? `${copy.waitingPoints}: ${known.sync.pendingPoints}`
+    : known?.overdue
+      ? copy.waitingEnd
+      : copy.nothingWaits;
+
   return (
     <SubScreen testID="gps-screen" title={t.appAlpine.gps} onBack={onBack}>
-      <EdgeNotice message={rideEdgeMessage} onDismiss={onDismissRideEdgeMessage} />
       {checks === 'loading' ? (
         <LoadingNotice />
       ) : checks === 'error' ? (
@@ -85,23 +99,15 @@ export function GpsAlpine({
               label={copy.recording}
               value={checks.running ? copy.working : checks.riding ? copy.notWorking : copy.noRide}
             />
-            <Row testID="gps-unsent" label={copy.unsent} value={String(checks.sync.pendingPoints)} />
-            <Row
-              label={copy.sending}
-              value={
-                checks.sync.ingestPaused
-                  ? `${copy.pausedUntil} ${new Date(checks.sync.pauseUntil).toLocaleTimeString(
-                      locale === 'pl' ? 'pl-PL' : 'en-GB',
-                      { hour: '2-digit', minute: '2-digit' },
-                    )}`
-                  : copy.working
-              }
-            />
+            <Row testID="gps-sending" label={copy.sending} detail={[paused, waiting].filter(Boolean).join('. ')} />
           </Rows>
         </>
       )}
       <Rows>
         <AlpineButton testID="gps-refresh" label={copy.refresh} arrow={false} onPress={() => void refresh()} />
+      </Rows>
+      <EdgeNotice message={rideEdgeMessage} onDismiss={onDismissRideEdgeMessage} />
+      <Rows>
         <AlpineButton
           testID="gps-send-unsent"
           tone="secondary"

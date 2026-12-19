@@ -257,6 +257,8 @@ type Env = {
   foreground: () => void;
   openUrl: () => void;
   messages: string[];
+  /** The same messages with their text. */
+  edges: { title: string; message: string; variant: string }[];
   /** Whether a ride was on the screen at each render. */
   shown: boolean[];
   /** What a recording rider was told at each render. */
@@ -301,6 +303,7 @@ async function launch(): Promise<void> {
   const { useRideLifecycle } = require('../../src/bootstrap/useRideLifecycle');
   const { useAuthSession } = require('../../src/bootstrap/useAuthSession');
   const messages: string[] = [];
+  const edges: Env['edges'] = [];
   const shown: boolean[] = [];
   const hud: Env['hud'] = [];
   const next = {
@@ -308,6 +311,7 @@ async function launch(): Promise<void> {
     svc: require('../../src/services/rideSessionService'),
     act: TestRenderer.act,
     messages,
+    edges,
     shown,
     hud,
     foreground: () => [...appState].forEach((cb) => cb('active')),
@@ -315,7 +319,11 @@ async function launch(): Promise<void> {
   } as unknown as Env;
   /* eslint-enable @typescript-eslint/no-require-imports */
   const options = {
-    onEdgeMessage: (m: { title: string } | null) => void (m && messages.push(m.title)),
+    onEdgeMessage: (m: Env['edges'][number] | null) => {
+      if (!m) return;
+      messages.push(m.title);
+      edges.push(m);
+    },
     onStartRideError: (m: string | null) => void (m && messages.push(m)),
   };
   function Harness() {
@@ -1744,5 +1752,76 @@ describe('10. a ride that does not start (#477)', () => {
     await pass(5_000);
     await start('BIKE', true);
     expect(created()).toEqual([501]);
+  });
+});
+
+describe('"Wyślij niewysłane jazdy" says what really happened', () => {
+  const SENT = 'Punkty GPS wysłane';
+  const NOTHING = 'Nic nie czeka na wysłanie';
+  /** The attempts have pauses between them, so time passes until the answer. */
+  const finish = async (action: () => Promise<unknown>) => {
+    let done = false;
+    await env.act(async () => void action().finally(() => (done = true)));
+    for (let i = 0; i < 60 && !done; i += 1) await pass(1_000);
+    expect(done).toBe(true);
+  };
+  const send = async () => {
+    env.edges.length = 0;
+    await finish(() => env.ride.handleGpsRecoveryPress());
+    expect(env.ride.gpsRecoveryBusy).toBe(false);
+    expect(env.edges).toHaveLength(1);
+    return env.edges[0]!;
+  };
+  const expectSafeOnPhone = (edge: Env['edges'][number]) => {
+    expect(edge.title).toBe('Część danych GPS nadal czeka');
+    expect(edge.message).toBe('Dane jazdy są bezpieczne w telefonie. Wyślą się same, gdy wróci połączenie.');
+    expect(edge.variant).toBe('warning');
+  };
+
+  test('a ride in progress, no network for 40 s: the points wait on the phone', async () => {
+    const ride = await aStarts();
+    await rideFor(20);
+    offline();
+    await networkEvent(false);
+    await rideFor(40);
+    const before = deliveredSeqs(ride).length;
+    expect(env.gps.getGpsSyncStatus().pendingPoints).toBeGreaterThan(0);
+    expect(env.ride.gpsRecoveryVisible).toBe(false); // too fresh for the banner
+    expectSafeOnPhone(await send());
+    expect(deliveredSeqs(ride)).toHaveLength(before);
+
+    server.down = null; // coverage is back, the app has not noticed yet
+    expect(await send()).toMatchObject({ title: SENT, variant: 'success' });
+    expect(env.gps.getGpsSyncStatus().pendingPoints).toBe(0);
+    expect(deliveredSeqs(ride)).toEqual(upTo(12));
+  });
+
+  test('a restart without coverage during a ride: nothing can be sent yet', async () => {
+    const ride = await aStarts();
+    offline();
+    await networkEvent(false);
+    await rideFor(20);
+    await restart();
+    expect(env.ride.isRecording).toBe(true);
+    expectSafeOnPhone(await send());
+    expect(deliveredSeqs(ride)).toEqual([]);
+  });
+
+  test.each([['without coverage', offline], ['with coverage', () => undefined]])(
+    'nothing waits (%s): no word about sending',
+    async (_n, network) => {
+      await login('a@x.pl');
+      network();
+      expect(await send()).toMatchObject({ title: NOTHING, message: NOTHING, variant: 'success' });
+    },
+  );
+
+  test('all points sent, but the end of the ride not: still waiting', async () => {
+    const ride = await aRides();
+    server.finalizeFailure = { status: 503, data: {} };
+    await finish(() => env.ride.handleStopRide());
+    expect(env.gps.getGpsSyncStatus().pendingPoints).toBe(0);
+    expectSafeOnPhone(await send());
+    expect(server.finalized.has(ride)).toBe(false);
   });
 });

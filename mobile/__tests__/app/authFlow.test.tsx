@@ -51,16 +51,33 @@ jest.mock('../../src/services/authSession', () => ({
   restoreSessionFromStorage: async () => null,
   loginAndLoadProfile: jest.fn(),
   registerAndLogin: jest.fn(),
+  clearSession: async () => undefined,
 }));
 jest.mock('../../src/features/ride/controller/useProductionRideController', () => {
   const ride = { onUserSessionReady: async () => undefined, onOfflineAccount: async () => 'no-ride' };
-  return { useProductionRideController: () => ride };
+  return {
+    useProductionRideController: (options: unknown) => {
+      mockRideOptions = options as typeof mockRideOptions;
+      return ride;
+    },
+  };
 });
 jest.mock('../../src/features/ride/controller/useDeterministicRideController', () => ({}));
-jest.mock('../../src/screens/OnboardingScreen', () => ({ OnboardingScreen: () => 'ONBOARDING' }));
-jest.mock('../../src/app/navigation/LegacyNavigationBridge', () => ({
-  LegacyNavigationBridge: () => 'SHELL',
+let mockFinishOnboarding: (options: { refreshProfile: boolean }) => void;
+jest.mock('../../src/screens/OnboardingScreen', () => ({
+  OnboardingScreen: ({ onFinish }: { onFinish: typeof mockFinishOnboarding }) => {
+    mockFinishOnboarding = onFinish;
+    return 'ONBOARDING';
+  },
 }));
+jest.mock('../../src/app/navigation/LegacyNavigationBridge', () => ({
+  LegacyNavigationBridge: (props: typeof mockShell) => {
+    mockShell = props;
+    return 'SHELL';
+  },
+}));
+let mockRideOptions: { onEdgeMessage: (message: unknown) => void };
+let mockShell: { rideEdgeMessage: { title: string } | null; onLogout: () => void };
 
 import { AppRoot } from '../../src/app/AppRoot';
 import { usePresentation } from '../../src/presentation/usePresentation';
@@ -197,4 +214,27 @@ describe('alpine look: messages of a failed attempt', () => {
     expect(byId('auth-confirm-password').props.error).toBe('Hasła nie są zgodne');
     expect(registerAndLogin).not.toHaveBeenCalled();
   });
+});
+
+test('a ride message does not outlive the sign-out', async () => {
+  usePresentation.setState({ presentation: 'alpine' });
+  await act(async () => {
+    tree = TestRenderer.create(<AppRoot />);
+  });
+  const signIn = async (id: number) => {
+    jest.mocked(loginAndLoadProfile).mockResolvedValue({ id, username: `u${id}`, tenant_id: null } as never);
+    await press('auth-welcome-login');
+    await type('auth-email', `u${id}`);
+    await type('auth-password', 'secret');
+    await press('auth-submit');
+    await act(async () => mockFinishOnboarding({ refreshProfile: false }));
+    expect(screen()).toContain('SHELL');
+  };
+  await signIn(1);
+  await act(async () => mockRideOptions.onEdgeMessage({ title: 'Punkty GPS wysłane', message: '', variant: 'success' }));
+  expect(mockShell.rideEdgeMessage?.title).toBe('Punkty GPS wysłane');
+  await act(async () => mockShell.onLogout());
+  await signIn(2);
+  expect(mockShell.rideEdgeMessage).toBeNull();
+  act(() => tree.unmount());
 });

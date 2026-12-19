@@ -171,10 +171,10 @@ function MainTabs({
     <Tab.Navigator
       initialRouteName={openOnRide ? 'Tracking' : 'Today'}
       tabBar={(props) => {
-        if (presentation !== 'alpine') return <ProductTabBar {...props} />;
         // The new ride screen has no bottom bar (#424 R-N4). Without a ride it stays: it is a way out.
         const onRide = props.state.routes[props.state.index]?.name === 'Tracking';
-        return isRecording && onRide ? null : <AlpineTabBar {...props} />;
+        const alpineBar = isRecording && onRide ? null : <AlpineTabBar {...props} />;
+        return presentation === 'alpine' ? alpineBar : <ProductTabBar {...props} />;
       }}
       screenOptions={{ headerShown: false }}
     >

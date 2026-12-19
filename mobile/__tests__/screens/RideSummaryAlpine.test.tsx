@@ -20,6 +20,7 @@ import type { RideFinishState } from '../../src/features/ride/model/RideFinishSt
 import { DELIVERY_CHECK_MS } from '../../src/features/ride/useRideDelivered';
 import { useI18n } from '../../src/i18n/useI18n';
 import { hasRideWaitingToBeSent } from '../../src/services/GpsSyncManager';
+import { RiderPreferencesService } from '../../src/services/RiderPreferencesService';
 import { RideSummaryAlpine } from '../../src/screens/alpine/RideSummaryAlpine';
 
 const summary = { distanceKm: 19.6, elapsedS: 2538, elevationGainM: 145.4 };
@@ -31,6 +32,7 @@ const AFTER_RESTART: RideFinishState = {
 };
 
 const waiting = jest.mocked(hasRideWaitingToBeSent);
+const haptics = jest.spyOn(RiderPreferencesService, 'isHapticsEnabled');
 let tree: TestRenderer.ReactTestRenderer;
 const mount = (finishState: RideFinishState, props: Partial<React.ComponentProps<typeof RideSummaryAlpine>> = {}) =>
   act(() => {
@@ -114,6 +116,18 @@ test('STOP failed: another ride of the account being sent does not make this one
   expect(find('ride-summary-recovery-required')).toBeDefined();
   expect(text()).toContain('Nie udało się zakończyć jazdy');
   expect(text()).not.toContain('Jazda wysłana');
+});
+
+test('vibrations switched off in Settings stay off here too', () => {
+  haptics.mockReturnValueOnce(false);
+  mount({ kind: 'durable-success', summary });
+  expect(Haptics.notificationAsync).not.toHaveBeenCalled();
+});
+
+test('a large text does not split the long title in the middle of a word', () => {
+  mount(PENDING);
+  const title = tree.root.findAll((n) => n.props.children === 'Podsumowanie jazdy' && n.props.maxFontSizeMultiplier)[0];
+  expect(title!.props.maxFontSizeMultiplier).toBeLessThanOrEqual(1.2);
 });
 
 test('a ride found after a restart shows no made-up 0,0 km', () => {

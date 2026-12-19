@@ -53,7 +53,7 @@ export const AlpineRideActions: React.FC<AlpineRideActionsProps> = ({
   const { t } = useI18n();
   const stopTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [stopArmed, setStopArmed] = useState(false);
-  const holdProgress = useRef(new Animated.Value(0)).current;
+  const [holdProgress] = useState(() => new Animated.Value(0));
   const [holdHint, setHoldHint] = useState(false);
   const [screenReader, setScreenReader] = useState(false);
   const hintTimer = useRef<ReturnType<typeof setTimeout> | null>(null);

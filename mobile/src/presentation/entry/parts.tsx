@@ -362,11 +362,14 @@ export function EntryProgress({ text, testID }: { text: string; testID?: string 
 export function EntryNotice({
   children,
   error = false,
+  live = true,
   testID,
   style,
 }: {
   children: React.ReactNode;
   error?: boolean;
+  /** `false` when the message is already announced another way. */
+  live?: boolean;
   testID?: string;
   style?: StyleProp<ViewStyle>;
 }) {
@@ -374,7 +377,7 @@ export function EntryNotice({
     <View
       testID={testID}
       accessibilityRole={error ? 'alert' : undefined}
-      accessibilityLiveRegion={error ? 'assertive' : 'polite'}
+      accessibilityLiveRegion={!live ? 'none' : error ? 'assertive' : 'polite'}
       style={[styles.notice, error ? styles.noticeError : null, style]}
     >
       {children}

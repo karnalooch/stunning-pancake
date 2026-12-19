@@ -11,6 +11,7 @@ import {
 import type { ActivitySportType } from '../services/api';
 import {
   getOpenRideState,
+  getGpsSyncStatus,
   hasUnfinishedRideOf,
   isTrackingRecoveryPending,
   recoverGpsDataOnLaunch,
@@ -261,19 +262,22 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
     const { sameAccount } = captureView();
     setGpsRecoveryBusy(true);
     try {
-      const ok = await runManualGpsRecovery();
+      // `runManualGpsRecovery` tells only whether anything waits too long.
+      const waiting = () => getGpsSyncStatus().pendingPoints > 0 || isTrackingRecoveryPending();
+      const hadData = waiting();
+      const ok = (await runManualGpsRecovery()) && !waiting();
       if (!sameAccount()) return;
       if (ok) {
         setGpsRecoveryVisible(false);
         pushEdge({
-          title: t.rideMessages.gpsRecovered,
-          message: t.rideMessages.gpsRecovered,
+          title: hadData ? t.rideMessages.gpsRecovered : t.rideMessages.gpsNothingToSend,
+          message: hadData ? t.rideMessages.gpsRecovered : t.rideMessages.gpsNothingToSend,
           variant: 'success',
         });
       } else {
         pushEdge({
           title: t.rideMessages.gpsRecoverFail,
-          message: t.rideMessages.gpsRecoverFail,
+          message: waiting() ? t.rideMessages.gpsRecoverFailBody : t.rideMessages.gpsRecoverFail,
           variant: 'warning',
         });
         refreshGpsRecoveryFlag();

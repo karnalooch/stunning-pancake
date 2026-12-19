@@ -98,6 +98,8 @@ export const ALPINE_ENTRY = {
  * not split; they stay larger than the body text at 200 %.
  */
 export const ALPINE_TITLE_MAX_SCALE = 1.3;
+/** The same for a title with a 12-letter word ("Podsumowanie"), which at 1.3 is as wide as the screen. */
+export const ALPINE_LONG_TITLE_MAX_SCALE = 1.2;
 
 /** Today (#479), from e5-10 `r1-f/today.css`. */
 export const ALPINE_TODAY = {

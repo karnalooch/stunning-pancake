@@ -33,12 +33,13 @@ export function SettingsAlpine(props: SettingsAlpineProps) {
 
   return (
     <SubScreen testID="settings-screen" title={t.settings.title} onBack={props.onBack}>
-      <EdgeNotice message={props.rideEdgeMessage} onDismiss={props.onDismissRideEdgeMessage} />
-
       <SectionTitle>{copy.rides}</SectionTitle>
       <Rows>
         <Row testID="settings-history" label={copy.history} detail={copy.historyHint} onPress={props.onOpenHistory} />
         <Row testID="settings-gps" label={copy.gps} detail={copy.gpsHint} onPress={props.onOpenGps} />
+      </Rows>
+      <EdgeNotice message={props.rideEdgeMessage} onDismiss={props.onDismissRideEdgeMessage} />
+      <Rows>
         <AlpineButton
           testID="settings-send-unsent"
           tone="secondary"
