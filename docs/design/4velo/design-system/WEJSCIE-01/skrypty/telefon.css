@@ -1,0 +1,19 @@
+/* Rama telefonu do makiet: pasek stanu 24 dp, pasek przyciskow 48 dp, klawiatura i okna systemowe. Wyglad systemu orientacyjny, nie nalezy do 4VELO. */
+:root{--kbd:268px}
+.tf{position:fixed;left:0;right:0;z-index:50;font:500 13px/1 "Segoe UI",Roboto,sans-serif;box-sizing:border-box}
+.tf-st{top:0;height:24px;padding:6px 14px;display:flex;justify-content:space-between;color:var(--c);background:var(--t)}
+.tf-nav{bottom:0;height:48px;display:flex;justify-content:center;gap:76px;align-items:center;background:var(--b)}
+.tf-nav i{width:15px;height:15px;border-radius:3px;background:var(--c)}
+.tf-nav i+i{border-radius:50%;background:none;border:4px solid var(--c);width:19px;height:19px;box-sizing:border-box}
+.tf-nav i+i+i{width:0;height:0;border:solid transparent;border-width:8px 13px 8px 0;border-right-color:var(--c);border-radius:0}
+.tf-k{bottom:48px;height:var(--kbd);background:#e6e8ec;padding:8px 4px;display:grid;gap:8px}
+.tf-k div{display:flex;gap:5px;justify-content:center}
+.tf-k span{flex:1 1 0;max-width:10%;background:#fff;border-radius:5px;display:grid;place-items:center;font:400 19px/1 "Segoe UI",Roboto,sans-serif;color:#202124;box-shadow:0 1px 1px #0003}
+.tf-k .w{max-width:15%;flex:1.5;background:#cdd1d8;font-size:14px}.tf-k .sp{max-width:none;flex:5}
+.tf-s{top:0;bottom:0;background:#0009;display:flex;align-items:flex-end;padding:0 14px 64px}
+.tf-d{width:100%;box-sizing:border-box;background:#f3f3f6;color:#1b1b1f;border-radius:26px;padding:22px 20px 14px;text-align:center;font:400 17px/1.35 "Segoe UI",Roboto,sans-serif}
+.tf-d b{display:block;margin:0 0 14px;font-weight:600}.tf-d u{display:block;text-decoration:none;background:#dfe3ee;border-radius:14px;padding:14px;margin-top:6px;font-weight:600;font-size:15px}
+.tf-d em{display:flex;justify-content:space-around;font-style:normal;font-size:14px;margin:0 0 12px}.tf-d em span{border:1px solid #9aa;border-radius:12px;padding:12px 18px}.tf-d em span:first-child{border:2px solid #2f4f9e}
+.tf-set{top:0;bottom:0;background:#f7f7fa;color:#1b1b1f;padding:52px 22px;font:400 16px/1.4 "Segoe UI",Roboto,sans-serif;text-align:left}
+.tf-set h2{font-size:24px;line-height:1.25;margin:0 0 20px;font-weight:600}.tf-set p{display:flex;gap:14px;align-items:center;margin:0;padding:15px 0;max-width:none}
+.tf-set p:before{content:'';width:18px;height:18px;border:2px solid #5a5f6b;border-radius:50%;flex:none;box-sizing:border-box}.tf-set p.on:before{border:6px solid #2f4f9e}
