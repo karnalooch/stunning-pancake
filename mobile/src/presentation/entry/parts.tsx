@@ -121,13 +121,22 @@ export function EntryHero({
   );
 }
 
-export function EntryTitle({ children, style }: { children: string; style?: StyleProp<TextStyle> }) {
+export function EntryTitle({
+  children,
+  style,
+  maxFontSizeMultiplier,
+}: {
+  children: string;
+  style?: StyleProp<TextStyle>;
+  maxFontSizeMultiplier?: number;
+}) {
   const { column } = useEntryLayout();
   const { minPx, cqw, maxPx } = ALPINE_ENTRY.title;
   const size = Math.min(Math.max(minPx, column * cqw), maxPx);
   return (
     <AlpineText
       variant="title"
+      maxFontSizeMultiplier={maxFontSizeMultiplier}
       style={[
         { fontSize: size, lineHeight: size * 1.12, letterSpacing: size * ALPINE_TYPE.trackingDisplay },
         style,

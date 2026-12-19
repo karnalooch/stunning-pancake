@@ -42,7 +42,7 @@ jest.mock('../../src/services/PushNotificationService', () => ({
   registerDevicePushToken: async () => undefined,
 }));
 jest.mock('../../src/services/OfflineCacheService', () => ({
-  OfflineCacheService: { clearHistory: () => undefined },
+  OfflineCacheService: { clear: () => undefined },
 }));
 jest.mock('../../src/services/apiClient', () => ({ setOnSessionExpired: () => undefined }));
 jest.mock('../../src/services/api', () => ({ AuthService: {} }));
