@@ -135,6 +135,7 @@ const fresh = () => ({
   /** Every telemetry batch that reached the server: its id and the (fake) time. */
   batches: [] as { id: string; ride: number; at: number }[],
   finalizeAt: [] as number[],
+  tokenFailure: null as Failure | null,
   /** Awaited by profile requests before they are answered. */
   profileGate: null as Promise<void> | null,
   loginGate: null as Promise<void> | null,
@@ -199,6 +200,7 @@ async function answer(path: string, token: string, body: any): Promise<Failure> 
   }
   if (server.owners.get(ride) !== user) return { status: 404, data: {} };
   if (path.includes('telemetry-token')) {
+    if (server.tokenFailure) return server.tokenFailure;
     return { status: 200, data: { token: `t:${ride}`, expires_at: '', audience: 'telemetry', activity_id: ride } };
   }
   if (path.includes('finalize')) {
@@ -1078,6 +1080,7 @@ describe('8. STOP while the server does not answer (#463)', () => {
   const back = async () => {
     server.ingestFailure = null;
     server.finalizeFailure = null;
+    server.tokenFailure = null;
     if (!phone().connected) await coverage();
   };
   /** STOP keeps trying for a while on its own; time has to pass for it to return. */
@@ -1119,5 +1122,221 @@ describe('8. STOP while the server does not answer (#463)', () => {
     const asked = server.requests.length;
     await pass(1_200_000);
     expect(server.requests.length).toBe(asked); // nothing left: no more requests
+    expect(server.finalizeAt).toHaveLength(1);
+  });
+
+  test('the points went through, only finishing failed: it is finished alone, once', async () => {
+    const ride = await aRides();
+    server.finalizeFailure = { status: 503, data: {} };
+    await stop();
+    expect(deliveredSeqs(ride)).toEqual(upTo(5));
+    expect(queued()).toHaveLength(1);
+    await back();
+    const before = server.finalizeAt.length;
+    await pass(300_000);
+    expect(server.finalized.has(ride)).toBe(true);
+    expect(server.finalizeAt).toHaveLength(before + 1);
+    expect(deliveredSeqs(ride)).toEqual(upTo(5));
+    expect(env.ride.gpsRecoveryVisible).toBe(false);
+  });
+
+  test('a long outage: fewer and fewer requests, one per attempt however many batches wait', async () => {
+    const ride = await aRides();
+    server.ingestFailure = { status: 503, data: '<html>' };
+    for (let i = 0; i < 6; i += 1) {
+      await pass(31_000);
+      await record(2);
+    }
+    await stop();
+    expect(JSON.parse(world().mem.get('gps_outbox')!).length).toBeGreaterThan(5);
+    const stopped = server.batches.length;
+    await pass(3_600_000);
+    const at = server.batches.slice(stopped).map((b) => b.at);
+    const gaps = at.slice(1).map((t, i) => t - at[i]!);
+    expect(Math.min(...gaps)).toBeGreaterThanOrEqual(5_000);
+    expect(gaps.at(-1)).toBeGreaterThanOrEqual(300_000);
+    expect(at.length).toBeLessThan(20);
+    expect(at.length).toBeGreaterThan(10); // but it does not give up
+    expect(requestsTo('finalize')).toEqual([]);
+
+    await back();
+    await pass(310_000);
+    expect(deliveredSeqs(ride)).toEqual(upTo(17));
+    expect(server.finalized.has(ride)).toBe(true);
+  });
+
+  test.each<[string, (reply: Reply) => void, () => number]>([
+    ['telemetry', (r) => void (server.ingestFailure = r), () => server.batches.length],
+    ['the telemetry token', (r) => void (server.tokenFailure = r), () => requestsTo('telemetry-token').length],
+    ['finishing', (r) => void (server.finalizeFailure = r), () => server.finalizeAt.length],
+  ])('Retry-After of %s holds whatever wakes the app', async (_n, fail, asked) => {
+    const ride = await aRides();
+    fail({ status: 503, data: {}, headers: { 'retry-after': '900' } });
+    await stop();
+    expect(asked()).toBe(1);
+    await back();
+    for (let i = 0; i < 8; i += 1) {
+      await networkEvent(false);
+      await networkEvent(true);
+      await env.act(async () => env.foreground());
+      await pass(100_000);
+    }
+    await press(() => env.ride.handleGpsRecoveryPress());
+    expect(asked()).toBe(1);
+    expect(server.finalized.has(ride)).toBe(false);
+    await pass(130_000);
+    expect(deliveredSeqs(ride)).toEqual(upTo(5));
+    expect(server.finalized.has(ride)).toBe(true);
+  });
+
+  test('a flapping network and reopening the app do not bring the attempts closer than 5 s', async () => {
+    await aRides();
+    server.ingestFailure = { status: 503, data: {} };
+    await stop();
+    const stopped = server.batches.length;
+    for (let i = 0; i < 100; i += 1) {
+      await networkEvent(false);
+      await networkEvent(true);
+      await env.act(async () => env.foreground());
+      await pass(200);
+    }
+    expect(server.batches.length - stopped).toBeLessThanOrEqual(4);
+    expect(server.batches.length - stopped).toBeGreaterThanOrEqual(2);
+  });
+
+  test('coverage coming back asks at once, not after the long gap', async () => {
+    const ride = await aRides();
+    offline();
+    await stop();
+    await pass(3_600_000);
+    expect(phone().connected).toBe(false);
+    await networkEvent(false);
+    await coverage();
+    await pass(6_000);
+    expect(server.finalized.has(ride)).toBe(true);
+  });
+
+  test('a new ride starts meanwhile: the first is finished, the second keeps recording', async () => {
+    const first = await aRides();
+    server.ingestFailure = { status: 503, data: {} };
+    await stop();
+    await press(async () => expect(await env.ride.handleStartRide('BIKE')).toBe(true));
+    const second = tracking()!.activityId!;
+    await record(4);
+    await pass(60_000);
+    await back();
+    await pass(300_000);
+    expect(server.finalized.has(first)).toBe(true);
+    expect(server.finalized.has(second)).toBe(false);
+    expect(tracking()).toMatchObject({ activityId: second, isTracking: true });
+    expect(env.ride.isRecording).toBe(true);
+    await stop();
+    expect(server.finalized.has(second)).toBe(true);
+    expect([deliveredSeqs(first), deliveredSeqs(second)]).toEqual([upTo(5), upTo(4)]);
+    expect(server.finalizeAt).toHaveLength(2);
+  });
+
+  test('B signs in meanwhile: nothing of A is sent until A is back, then without any action', async () => {
+    const ride = await aRides();
+    server.ingestFailure = { status: 503, data: {} };
+    await stop();
+    await logout();
+    await login('b@x.pl');
+    expect(shownUser()).toBe(2);
+    await back();
+    const sent = server.batches.length;
+    await pass(1_200_000);
+    expect(server.batches).toHaveLength(sent);
+    expect(requestsTo(`/${ride}/`).filter((r) => r.user === 2)).toEqual([]);
+    expect(env.ride.gpsRecoveryVisible).toBe(false);
+    expect(queued()).toEqual([expect.objectContaining({ activity_id: ride, owner_user_id: 1 })]);
+
+    await logout();
+    server.ingestFailure = { status: 503, data: {} }; // also the delivery at sign-in fails
+    await login('a@x.pl');
+    await back();
+    await pass(300_000);
+    expect(deliveredSeqs(ride)).toEqual(upTo(5));
+    expect(server.finalized.has(ride)).toBe(true);
+    expect(requestsTo(`/${ride}/`).every((r) => r.user === 1)).toBe(true);
+  });
+
+  test('B signs in while a repeated request of A waits for its answer', async () => {
+    const ride = await aRides();
+    server.ingestFailure = { status: 503, data: {} };
+    await stop();
+    await back();
+    const g = gate();
+    server.ingestGate = g.wait;
+    const sent = server.batches.length;
+    await pass(12_000);
+    expect(server.batches).toHaveLength(sent + 1);
+    await logout();
+    await login('b@x.pl');
+    server.ingestGate = null;
+    g.open();
+    await pass(1_200_000);
+    expect(requestsTo(`/${ride}/`).filter((r) => r.user === 2)).toEqual([]);
+    expect(server.finalized.has(ride)).toBe(false);
+    await logout();
+    await login('a@x.pl');
+    await pass(30_000);
+    expect(server.finalized.has(ride)).toBe(true);
+    expect(deliveredSeqs(ride)).toEqual(upTo(5));
+  });
+
+  test('the app is closed after STOP: opened again, it finishes the ride on its own', async () => {
+    const ride = await aRides();
+    server.ingestFailure = { status: 503, data: {} };
+    await stop();
+    await restart();
+    await pass(60_000);
+    expect(server.finalized.has(ride)).toBe(false);
+    await back();
+    await pass(300_000);
+    expect(deliveredSeqs(ride)).toEqual(upTo(5));
+    expect(server.finalized.has(ride)).toBe(true);
+  });
+
+  test('STOP without a confirmed account: sent only after the server confirms it', async () => {
+    const ride = await aRides();
+    offline();
+    await restart();
+    await press(() => env.ride.handleStopRide());
+    server.ingestFailure = { status: 503, data: {} };
+    server.profileFailure = { status: 503, data: {} };
+    await coverage();
+    const asked = server.requests.length;
+    await pass(120_000);
+    expect(server.requests.slice(asked).every((r) => r.path.includes('/users/profile/'))).toBe(true);
+    server.profileFailure = null;
+    await pass(65_000);
+    expect(shownUser()).toBe(1);
+    expect(server.finalized.has(ride)).toBe(false);
+    await back();
+    await pass(300_000);
+    expect(deliveredSeqs(ride)).toEqual(upTo(5));
+    expect(server.finalized.has(ride)).toBe(true);
+  });
+
+  test('a batch on its way is not sent again by a new ride, the timer or reopening the app', async () => {
+    const first = await aRides();
+    const g = gate();
+    server.ingestGate = g.wait;
+    const stopping = env.ride.handleStopRide();
+    await settle();
+    expect(server.batches).toHaveLength(1);
+    await press(async () => expect(await env.ride.handleStartRide('BIKE')).toBe(true));
+    await pass(65_000);
+    await env.act(async () => env.foreground());
+    await pass(1_000);
+    server.ingestGate = null;
+    g.open();
+    await env.act(async () => void (await stopping));
+    await pass(65_000);
+    expect(server.batches.filter((b) => b.ride === first)).toHaveLength(1);
+    expect(deliveredSeqs(first)).toEqual(upTo(5));
+    expect(server.finalized.has(first)).toBe(true);
+    expect(server.finalizeAt).toHaveLength(1);
   });
 });
