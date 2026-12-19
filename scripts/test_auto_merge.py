@@ -84,6 +84,7 @@ class AutoMergePolicyTests(unittest.TestCase):
             "mobile/assets/icon.png",
             "mobile/android/app/src/main/AndroidManifest.xml",
             "mobile/plugins/withSomething.js",
+            "mobile/modules/ride-notification/android/build.gradle",
             "pnpm-lock.yaml",
         )
         for path in native_paths:

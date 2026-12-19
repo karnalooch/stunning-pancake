@@ -130,6 +130,7 @@ export const stringsPl = {
     bpm: 'ud./min',
     noReading: 'Brak pomiaru',
   },
+  rideNumbers: { noPositionsSince: 'Brak nowych pozycji od {time}' },
   rideSummaryAlpine: {
     title: 'Podsumowanie jazdy',
     sentTitle: 'Jazda wysłana',

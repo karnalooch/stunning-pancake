@@ -130,6 +130,7 @@ export const stringsEn = {
     bpm: 'bpm',
     noReading: 'No reading',
   },
+  rideNumbers: { noPositionsSince: 'No new positions since {time}' },
   rideSummaryAlpine: {
     title: 'Ride summary',
     sentTitle: 'Ride sent',

@@ -139,6 +139,7 @@ def _native_path_changes(base_sha: str, head_sha: str) -> tuple[str, ...]:
         head_sha,
         "--",
         "mobile/plugins",
+        "mobile/modules",
         "mobile/android",
         "mobile/ios",
     )

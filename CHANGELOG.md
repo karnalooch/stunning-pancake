@@ -23,6 +23,12 @@
 - The voice no longer warns about unsent points during the usual sending at the end of a ride. It warns only when the button to send them is on the screen, and says that the data is safe (#501).
 - Discover, Club, You and the other parts without a new design show one "Coming later" screen; links to them have a way back to Today.
 
+## v0.3.12-dev (2026-12-19) — Liczby na ekranie blokady (#510)
+
+### Mobile platform
+- Android: the ride time, distance and speed are in the notification on the lock screen, in the one that was there before. The speed becomes "—" after 15 s without a new position; after a minute it says since when there is none. It disappears during a pause, as before (#510).
+- Moved the numeric app/runtime boundary to `0.3.12` because the app has its first own native module (`mobile/modules/ride-notification`); the CI guards now watch that directory (#510).
+
 ## v0.3.11-dev (2026-12-19) — Nowy wygląd wejścia (WEJSCIE-01, #470)
 
 ### Mobile platform
