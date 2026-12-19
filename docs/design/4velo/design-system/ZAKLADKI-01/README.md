@@ -99,12 +99,27 @@ To najważniejsza przeszkoda: bez niej ranking, wydarzenia, pojedynek i punkty p
 
 ### Zakładki, które zostałyby puste
 
-Pięć zakładek zostaje. Obie propozycje używają tylko danych, które już działają. Nie ma ich na planszy, więc wygląd składa się z jej gotowych części, a **Adam musi je potwierdzić**.
+Pięć zakładek zostaje. Obie propozycje używają tylko danych, które już działają. Nie ma ich na planszy. Są złożone z jej gotowych części i **czekają na zgodę Adama** (obrazy niżej).
 
 - **Odkrywaj → „Twoja ostatnia trasa”:** mapa ostatniej jazdy, jej data i dystans, przejście do szczegółów i do Historii. Bez jazd: „Trasa pojawi się po pierwszej jeździe” i „Rozpocznij jazdę”. Źródło: `sessions/` i `sessions/<id>/detail/`.
 - **Klub → „Twoje miasto”:** nazwa miasta z konta oraz Twoje kilometry i liczba aktywności, z dopiskiem „Ranking miasta jeszcze nie działa”. Źródło: `users/profile/` i historia.
 
 **Ty** nie jest pusta: konto, wyniki bez „zaliczone”, Historia, postęp i Ustawienia.
+
+### Obrazy ekranów
+
+**Te ekrany czekają na zgodę Adama.** Każdy stan to osobny obraz szerokości 720 px w [apk4/](apk4/), ponumerowany w kolejności oglądania. Wersja z tekstem 200% ma końcówkę `-tekst200`.
+
+| Ekran | Obrazy | Czym różni się od planszy |
+|---|---|---|
+| Odkrywaj, „Twoja ostatnia trasa” | `01`–`05` | nowy |
+| Klub, „Twoje miasto” | `06`–`10` | nowy, z dopiskiem, że ranking jeszcze nie działa |
+| Ty | `11`–`15` | bez „zaliczone” |
+| Historia | `16`–`20` | bez stanu zaliczenia |
+| Szczegóły | `21`–`25` | bez stanu zaliczenia |
+| Ustawienia | `26` | bez Stravy, Garmina, synchronizacji i stref prywatności; jeden stan, bo nic nie pobiera |
+
+Kolejność stanów: zwykły, pusty, ładowanie, błąd, brak internetu. Wszystko naraz: [360 px](przeglad-apk4-360.png), [412 px](przeglad-apk4-412.png), [360 px, tekst 200%](przeglad-apk4-360-tekst200.png), [412 px, tekst 200%](przeglad-apk4-412-tekst200.png). Dane pobrane wcześniej widać bez internetu tylko przez 15 minut, potem zostaje sam komunikat. „Wibracje” są na obrazie Ustawień przy założeniu, że PR 2 je naprawi.
 
 ### Podział na małe PR-y
 
@@ -141,4 +156,4 @@ Przy okazji, poza tymi zakładkami: rejestracja (`users/register/`), ekipy (`use
 
 ## Kontrole
 
-`python skrypty/zrzuty.py <axe.min.js>` sprawdza 132 stany: przewijanie w bok, ucięte i nachodzące elementy, tekst na tekście, złamane etykiety belki, dotyk co najmniej 48 px, wczytanie obrazów, a przy 360 px także axe WCAG 2.1 A/AA z kontrastem. Dotyczy to ekranów „po”. Wynik: [kontrola.json](kontrola.json). `python skrypty/plansza.py` składa planszę, sprawdza, że jest na niej każdy zrzut, i potwierdza brak żądań sieciowych oraz SVG. `python skrypty/grafiki.py` rysuje ikonę i mapy.
+`python skrypty/zrzuty.py <axe.min.js>` sprawdza 236 stanów (132 z planszy i 104 czwartego APK, te także przy 412 px z tekstem 200%): przewijanie w bok, ucięte i nachodzące elementy, tekst na tekście, złamane etykiety belki, dotyk co najmniej 48 px, wczytanie obrazów, a przy 360 px także axe WCAG 2.1 A/AA z kontrastem. Dotyczy to ekranów „po”. Wynik: [kontrola.json](kontrola.json). `python skrypty/plansza.py` składa planszę, sprawdza, że jest na niej każdy zrzut, i potwierdza brak żądań sieciowych oraz SVG. `python skrypty/grafiki.py` rysuje ikonę i mapy.

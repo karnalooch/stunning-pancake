@@ -1,5 +1,5 @@
 """ZAKLADKI-01: zrzuty ekranow i kontrole. Uzycie: python zrzuty.py [axe.min.js]  (Playwright + Chromium, lokalnie, jedna przegladarka)
-Zapisuje ekrany/{po,przed}-*.png (360 dp, 2x), przeglad-*.png i kontrola.json. Kod 1 = naruszenie."""
+Zapisuje ekrany/{po,przed}-*.png (360 dp, 2x), apk4/NN-*.png (czwarty APK), przeglad-*.png i kontrola.json. Kod 1 = naruszenie."""
 import io, json, re, sys
 from functools import partial
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
@@ -15,6 +15,7 @@ srv = ThreadingHTTPServer(("127.0.0.1", 0), partial(Q, directory=str(ROOT))); Th
 BASE = f"http://127.0.0.1:{srv.server_port}/{HERE.relative_to(ROOT).as_posix()}/"
 keys = lambda f: re.findall(r"^ '?([a-z][a-z-]*)'?:\(\)=>", (HERE/f).read_text(encoding="utf-8").split("const S={")[1], re.M)
 PO, PRZED = keys("ekrany.html"), keys("przed.html")
+APK = [k for k in PO if k.startswith("apk-")]; PO = [k for k in PO if k not in APK]; (D/"apk4").mkdir(exist_ok=True)
 JS = """()=>{const w=innerWidth,o=[],m=document.querySelector('main');if(document.documentElement.scrollWidth>w)o.push('poziome przewijanie '+document.documentElement.scrollWidth)
 for(const n of m.querySelectorAll('*')){const r=n.getBoundingClientRect();if(!r.width)continue
  if(r.left<-.5||r.right>w+.5)o.push('poza ekranem '+n.tagName+'.'+n.className)
@@ -49,6 +50,11 @@ with sync_playwright() as pw:
         G["412"].append((k, shot("ekrany.html", f"e={k}", 412, 915, f"{k} 412")))
         big = shot("ekrany.html", f"e={k}&skala=200", 360, 800, f"{k} 360 tekst 200%"); G["360-tekst200"].append((k, big))
         if "-" not in k: big.save(OUT/f"po-{k}-tekst200.png", optimize=True)
+    for n, k in enumerate(APK, 1):   # osobne obrazy 720 px, w kolejnosci ogladania
+        for w, h in ((360, 800), (412, 915)):
+            for s, t in (("", ""), ("&skala=200", "-tekst200")):
+                im = shot("ekrany.html", f"e={k}{s}", w, h, f"{k} {w}{t}"); G.setdefault(f"apk4-{w}{t}", []).append((k, im))
+                if w == 360: im.save(D/"apk4"/f"{n:02}-{k[4:]}{t}.png", optimize=True)
     for k in PRZED: shot("przed.html", f"e={k}", 360, 800, k, False).save(OUT/f"przed-{k}.png", optimize=True)
     b.close()
 for g, l in G.items():
@@ -60,6 +66,6 @@ for g, l in G.items():
     s.quantize(256).save(D/f"przeglad-{g}.png", optimize=True)
 bad = {k: v for k, v in rep.items() if v}
 (D/"kontrola.json").write_text(json.dumps(dict(stanow=len(rep), axe=bool(AXE), naruszenia=bad), ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
-print(len(PO), "ekranow po,", len(PRZED), "przed;", len(rep), "stanow, z naruszeniami:", len(bad))
+print(len(PO), "ekranow po,", len(APK), "czwarty APK,", len(PRZED), "przed;", len(rep), "stanow, z naruszeniami:", len(bad))
 for k, v in bad.items(): print(k, *v[:6], sep="\n   ")
 sys.exit(bool(bad))

@@ -131,6 +131,12 @@ const cg=(n,d,s=1)=>`<div class="tile"><div class="row"><b>${n}</b><em class="ch
 const gps=(a,b='')=>sub('Sprawdź GPS',`<div class="stack" style="margin-top:1rem">${a}</div><div class="stack" style="margin-top:1.1rem">${b}<button class="secondary">Sprawdź ponownie</button></div>`)
 const g1=cg('Zgoda na lokalizację','Telefon pozwala 4VELO używać GPS.'),g3=cg('Zapis jazdy','Teraz nie trwa żadna jazda.')
 const g2=cg('Lokalizacja w tle','Zapis działa też przy zgaszonym ekranie.'),g4=cg('Punkty do wysłania','Wszystko wysłane.'),g5=cg('Wysyłanie trasy','Działa.')
+// Czwarty APK: tylko to, co dziala z serwerem domowym
+const st4=nums([['131 km','dystans'],['6','aktywności']]),start='Rozpocznij jazdę'
+const last=`<button class="tile go"><div><b>Rower</b><span class="q">14.12.2026, 10:15</span><b style="margin-top:.25rem">32,4 km · 1:24:10</b></div>${go}</button>`
+const O4=b=>tab('Odkrywaj','<h2>Twoja ostatnia trasa</h2>'+b)
+const C4=b=>tab('Klub',`<h2>Twoje miasto</h2><div class="tile"><b style="font-size:1.25rem">Łódź</b></div>${res}${b}<p class="registration-status">Ranking miasta jeszcze nie działa.</p>`)
+const list4=list.replace(/<em.*?<\/em>/g,'')
 const S={
  odkrywaj:()=>O(map('mapa-miejsca','Mapa z trzema miejscami')+'<h2>Miejsca</h2><div class="stack">'+place('Przykładowa Kawiarnia','Kawiarnia','Stojak na rowery przed wejściem.')+place('Przykładowy Serwis','Serwis rowerowy')+place('Przykładowy Sklep','Sklep')+'</div>'+gifts),
  'odkrywaj-pusto':()=>O(empty('W Twoim mieście nie ma jeszcze żadnych miejsc.')+gifts),
@@ -172,6 +178,32 @@ const S={
  'ustawienia-blad':()=>U(err('Nie udało się sprawdzić połączeń')),
  'ustawienia-siec':()=>U(off('Strava i Garmin wymagają internetu. Pozostałe ustawienia działają.')),
  gps:()=>gps(g1+g2+g3+g4+g5),
+ 'apk-odkrywaj':()=>O4(map('mapa-trasa','Trasa ostatniej jazdy na mapie')+last+hist),
+ 'apk-odkrywaj-pusto':()=>O4(empty('Trasa pojawi się po pierwszej jeździe.',start)),
+ 'apk-odkrywaj-laduje':()=>O4(load('Pobieranie trasy…')+hist),
+ 'apk-odkrywaj-blad':()=>O4(err('Nie udało się pobrać trasy')+hist),
+ 'apk-odkrywaj-siec':()=>O4(off('Trasa pojawi się, gdy wróci internet.')+last+hist),
+ 'apk-klub':()=>C4(st4),
+ 'apk-klub-pusto':()=>C4(empty('Wyniki pojawią się po pierwszej jeździe.',start)),
+ 'apk-klub-laduje':()=>C4(load('Pobieranie wyników…')),
+ 'apk-klub-blad':()=>C4(err('Nie udało się pobrać wyników')),
+ 'apk-klub-siec':()=>C4(cache+st4),
+ 'apk-ty':()=>Y(who+res+st4+hist+lvl(5,128,4)),
+ 'apk-ty-pusto':()=>S['ty-pusto'](),
+ 'apk-ty-laduje':()=>S['ty-laduje'](),
+ 'apk-ty-blad':()=>S['ty-blad'](),
+ 'apk-ty-siec':()=>Y(cache+who+res+st4+hist+lvl(5,128,4)),
+ 'apk-historia':()=>sub('Historia',list4),
+ 'apk-historia-pusto':()=>S['historia-pusto'](),
+ 'apk-historia-laduje':()=>S['historia-laduje'](),
+ 'apk-historia-blad':()=>S['historia-blad'](),
+ 'apk-historia-siec':()=>sub('Historia',cache+list4),
+ 'apk-szczegoly':()=>sub('Rower',map('mapa-trasa','Trasa jazdy na mapie')+nums(N1),'14.12.2026, 10:15'),
+ 'apk-szczegoly-pusto':()=>sub('Rower',empty('Ta aktywność nie ma zapisanej trasy.')+nums(N1),'14.12.2026, 10:15'),
+ 'apk-szczegoly-laduje':()=>S['szczegoly-laduje'](),
+ 'apk-szczegoly-blad':()=>S['szczegoly-blad'](),
+ 'apk-szczegoly-siec':()=>sub('Rower',off('Trasa pojawi się, gdy wróci internet.')+nums(N1),'14.12.2026, 10:15'),
+ 'apk-ustawienia':()=>U('').replace('<h2>Połączenia</h2>',''),
  'gps-zgoda':()=>gps(cg('Zgoda na lokalizację','Bez niej nie zapiszemy trasy ani dystansu.',0)+cg('Lokalizacja w tle','Bez niej zapis może się przerwać przy zgaszonym ekranie.',0)+g3+g4+g5,'<button class="primary">Ustawienia telefonu</button>'),
  'gps-laduje':()=>sub('Sprawdź GPS',load('Sprawdzanie GPS…')),
  'gps-blad':()=>sub('Sprawdź GPS',err('Nie udało się sprawdzić GPS')),
