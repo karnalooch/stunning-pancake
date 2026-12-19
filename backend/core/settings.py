@@ -196,7 +196,14 @@ SIMPLE_JWT = {
     "AUTH_HEADER_TYPES": ("Bearer",),
     "USER_ID_FIELD": "id",
     "USER_ID_CLAIM": "user_id",
+    "TOKEN_REFRESH_SERIALIZER": "users.jwt_refresh.TokenRefreshSerializer",
 }
+# How long the immediately previous refresh token gets the same answer again when
+# the first one was lost on the way. Short on purpose: within it a stolen previous
+# token works too. 0 switches it off; more than 60 s is never accepted.
+JWT_REFRESH_REUSE_GRACE_SECONDS = min(
+    max(int(os.getenv("JWT_REFRESH_REUSE_GRACE_SECONDS", "60")), 0), 60
+)
 
 ALLAUTH_SITE_ID = 1
 AUTHENTICATION_BACKENDS = [
