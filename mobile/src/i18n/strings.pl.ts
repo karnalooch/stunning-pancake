@@ -282,7 +282,9 @@ export const stringsPl = {
   },
   rideMessages: {
     gpsRecovered: 'Punkty GPS wysłane',
+    gpsNothingToSend: 'Nic nie czeka na wysłanie',
     gpsRecoverFail: 'Część danych GPS nadal czeka',
+    gpsRecoverFailBody: 'Dane jazdy są bezpieczne w telefonie. Wyślą się same, gdy wróci połączenie.',
     gpsRecoverError: 'Błąd wysyłki GPS',
     stopPending: 'Trasa zapisana lokalnie',
     stopPendingBody: 'Punkty GPS czekają na wysłanie. Użyj banera odzyskiwania online.',

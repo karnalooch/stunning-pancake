@@ -281,7 +281,9 @@ export const stringsEn = {
   },
   rideMessages: {
     gpsRecovered: 'GPS points uploaded',
+    gpsNothingToSend: 'Nothing is waiting to be sent',
     gpsRecoverFail: 'Some GPS data is still pending',
+    gpsRecoverFailBody: 'The ride data is safe on this phone. It will be sent when the connection is back.',
     gpsRecoverError: 'GPS upload failed',
     stopPending: 'Route saved locally',
     stopPendingBody: 'GPS points waiting for upload. Use the recovery banner when online.',
