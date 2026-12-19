@@ -166,7 +166,11 @@ const AppContent = observer(function AppContent({
       rideEdgeMessage={presentation.rideEdgeMessage}
       clearRideEdgeMessage={() => presentation.setRideEdgeMessage(null)}
       setRideEdgeMessage={presentation.setRideEdgeMessage}
-      onLogout={() => void handleLogout()}
+      onLogout={() => {
+        // The message belongs to the account that is signing out.
+        presentation.setRideEdgeMessage(null);
+        void handleLogout();
+      }}
     />
   );
 });

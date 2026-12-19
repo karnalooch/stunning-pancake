@@ -6,11 +6,18 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { UserProfile } from '@4velo/api-client';
+import { AlpineTabBar } from '../navigation/AlpineTabBar';
 import { ProductTabBar } from '../navigation/ProductTabBar';
 import type { MainTabParamList, RootStackParamList } from '../navigation/types';
 import { RideDashboardScreen } from '../screens/RideDashboardScreen';
 import { StartRideScreen } from '../screens/StartRideScreen';
+import { ActivityAlpine } from '../screens/alpine/ActivityAlpine';
+import { GpsAlpine } from '../screens/alpine/GpsAlpine';
+import { HistoryAlpine } from '../screens/alpine/HistoryAlpine';
+import { InPreparation } from '../screens/alpine/InPreparation';
+import { SettingsAlpine } from '../screens/alpine/SettingsAlpine';
 import { StartAlpine } from '../screens/alpine/StartAlpine';
+import { TodayAlpine } from '../screens/alpine/TodayAlpine';
 import { usePresentation } from '../presentation/usePresentation';
 import { CityHubScreen } from '../screens/CityHubScreen';
 import { AthleteProfileScreen } from '../screens/AthleteProfileScreen';
@@ -92,6 +99,12 @@ type RootScreenProps<T extends keyof RootStackParamList> = NativeStackScreenProp
   T
 >;
 
+/** A screen opened by a link has nothing to go back to: its way out is Today. */
+function leave(navigation: RootScreenProps<keyof RootStackParamList>['navigation']) {
+  if (navigation.canGoBack()) navigation.goBack();
+  else navigation.replace('MainTabs', { screen: 'Today' });
+}
+
 function MainTabs({
   user,
   openOnRide,
@@ -124,6 +137,8 @@ function MainTabs({
   } | null;
 
   const presentation = usePresentation((state) => state.presentation);
+  const { t } = useI18n();
+  const openSettings = () => navRef.current?.navigate('Settings');
 
   const gpsRecoveryProps = {
     gpsRecoveryVisible,
@@ -149,38 +164,58 @@ function MainTabs({
   return (
     <Tab.Navigator
       initialRouteName={openOnRide ? 'Tracking' : 'Today'}
-      tabBar={(props) => <ProductTabBar {...props} />}
+      tabBar={(props) => (presentation === 'alpine' ? <AlpineTabBar {...props} /> : <ProductTabBar {...props} />)}
       screenOptions={{ headerShown: false }}
     >
       <Tab.Screen name="Today">
-        {() => (
-          <RideDashboardScreen
-            user={
-              shellUser
-                ? {
-                    username: shellUser.username ?? 'RIDER',
-                    tenant_id: shellUser.tenant_id ?? undefined,
-                    tenant_name: shellUser.tenant_name ?? undefined,
-                  }
-                : null
-            }
-            isRecording={isRecording}
-            liveSpeed={liveSpeed * 3.6}
-            liveDistance={liveDistanceKm}
-            onOpenStartRide={() => navRef.current?.navigate('MainTabs', { screen: 'StartRide' })}
-            onGoToRide={() => navRef.current?.navigate('MainTabs', { screen: 'Tracking' })}
-            onOpenSettings={() => navRef.current?.navigate('Settings')}
-            rideEdgeMessage={rideEdgeMessage}
-            onDismissRideEdgeMessage={clearRideEdgeMessage}
-          />
-        )}
+        {() =>
+          presentation === 'alpine' ? (
+            <TodayAlpine
+              tenantId={shellUser?.tenant_id ?? null}
+              isRecording={isRecording}
+              liveSpeed={liveSpeed * 3.6}
+              liveDistance={liveDistanceKm}
+              onOpenStartRide={() => navRef.current?.navigate('MainTabs', { screen: 'StartRide' })}
+              onGoToRide={() => navRef.current?.navigate('MainTabs', { screen: 'Tracking' })}
+              onOpenSettings={openSettings}
+              onOpenHistory={() => navRef.current?.navigate('TrainingLog')}
+              rideEdgeMessage={rideEdgeMessage}
+              onDismissRideEdgeMessage={clearRideEdgeMessage}
+              {...gpsRecoveryProps}
+            />
+          ) : (
+            <RideDashboardScreen
+              user={
+                shellUser
+                  ? {
+                      username: shellUser.username ?? 'RIDER',
+                      tenant_id: shellUser.tenant_id ?? undefined,
+                      tenant_name: shellUser.tenant_name ?? undefined,
+                    }
+                  : null
+              }
+              isRecording={isRecording}
+              liveSpeed={liveSpeed * 3.6}
+              liveDistance={liveDistanceKm}
+              onOpenStartRide={() => navRef.current?.navigate('MainTabs', { screen: 'StartRide' })}
+              onGoToRide={() => navRef.current?.navigate('MainTabs', { screen: 'Tracking' })}
+              onOpenSettings={() => navRef.current?.navigate('Settings')}
+              rideEdgeMessage={rideEdgeMessage}
+              onDismissRideEdgeMessage={clearRideEdgeMessage}
+            />
+          )
+        }
       </Tab.Screen>
       <Tab.Screen name="Discover">
-        {() => (
-          <ExploreMapScreen
-            onOpenMarketplace={() => navRef.current?.navigate('Marketplace')}
-          />
-        )}
+        {() =>
+          presentation === 'alpine' ? (
+            <InPreparation name={t.tabs.discover} onOpenSettings={openSettings} />
+          ) : (
+            <ExploreMapScreen
+              onOpenMarketplace={() => navRef.current?.navigate('Marketplace')}
+            />
+          )
+        }
       </Tab.Screen>
       <Tab.Screen name="StartRide">
         {() =>
@@ -213,26 +248,34 @@ function MainTabs({
         }
       </Tab.Screen>
       <Tab.Screen name="Club">
-        {() => (
-          <CityHubScreen
-            user={shellUser ? { username: shellUser.username ?? 'RIDER' } : null}
-            onOpenStartRide={() => navRef.current?.navigate('MainTabs', { screen: 'StartRide' })}
-            onOpenLeaderboard={() => navRef.current?.navigate('GlobalLeaderboard')}
-            onOpenClubs={() => navRef.current?.navigate('Clubs')}
-            onOpenSegments={() => navRef.current?.navigate('Segments')}
-          />
-        )}
+        {() =>
+          presentation === 'alpine' ? (
+            <InPreparation name={t.tabs.club} onOpenSettings={openSettings} />
+          ) : (
+            <CityHubScreen
+              user={shellUser ? { username: shellUser.username ?? 'RIDER' } : null}
+              onOpenStartRide={() => navRef.current?.navigate('MainTabs', { screen: 'StartRide' })}
+              onOpenLeaderboard={() => navRef.current?.navigate('GlobalLeaderboard')}
+              onOpenClubs={() => navRef.current?.navigate('Clubs')}
+              onOpenSegments={() => navRef.current?.navigate('Segments')}
+            />
+          )
+        }
       </Tab.Screen>
       <Tab.Screen name="You">
-        {() => (
-          <AthleteProfileScreen
-            user={shellUser ? { username: shellUser.username } : undefined}
-            onLogout={onLogout}
-            onTraining={() => navRef.current?.navigate('TrainingLog')}
-            onSettings={() => navRef.current?.navigate('Settings')}
-            onTrends={() => navRef.current?.navigate('PerformanceTrends')}
-          />
-        )}
+        {() =>
+          presentation === 'alpine' ? (
+            <InPreparation name={t.tabs.you} onOpenSettings={openSettings} />
+          ) : (
+            <AthleteProfileScreen
+              user={shellUser ? { username: shellUser.username } : undefined}
+              onLogout={onLogout}
+              onTraining={() => navRef.current?.navigate('TrainingLog')}
+              onSettings={() => navRef.current?.navigate('Settings')}
+              onTrends={() => navRef.current?.navigate('PerformanceTrends')}
+            />
+          )
+        }
       </Tab.Screen>
       <Tab.Screen name="Tracking" options={{ tabBarButton: () => null }}>
         {() => (
@@ -293,6 +336,7 @@ export function NavigationShell(props: NavigationShellProps) {
   const navRef = useRef<NavigationContainerRef<RootStackParamList>>(null);
   const shareCardRef = useRef<View>(null);
   const { t: mt } = useI18n();
+  const presentation = usePresentation((state) => state.presentation);
   useFrameBudgetMonitor(isRecording && !ridePaused);
   useMotionDegradeMonitor(isRecording && !ridePaused);
 
@@ -384,88 +428,171 @@ export function NavigationShell(props: NavigationShellProps) {
             name="Settings"
             options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
           >
-            {({ navigation }: RootScreenProps<'Settings'>) => (
-              <View style={{ flex: 1 }}>
-                <StackScreenHeader title={mt.settings.title} onBack={() => navigation.goBack()} />
-                <SettingsScreen embedded />
-              </View>
-            )}
+            {({ navigation }: RootScreenProps<'Settings'>) =>
+              presentation === 'alpine' ? (
+                <SettingsAlpine
+                  username={shellUser?.username}
+                  onBack={() => leave(navigation)}
+                  onOpenHistory={() => navigation.navigate('TrainingLog')}
+                  onOpenGps={() => navigation.navigate('GpsDiagnostics')}
+                  gpsRecoveryBusy={gpsRecoveryBusy}
+                  onSendUnsent={onGpsRecoveryPress}
+                  rideEdgeMessage={rideEdgeMessage}
+                  onDismissRideEdgeMessage={clearRideEdgeMessage}
+                  onLogout={onLogout}
+                />
+              ) : (
+                <View style={{ flex: 1 }}>
+                  <StackScreenHeader title={mt.settings.title} onBack={() => navigation.goBack()} />
+                  <SettingsScreen embedded />
+                </View>
+              )
+            }
           </Stack.Screen>
           <Stack.Screen name="TrainingLog">
-            {({ navigation }: RootScreenProps<'TrainingLog'>) => (
-              <View style={{ flex: 1 }}>
-                <TrainingLogScreen
-                  onBack={() => navigation.goBack()}
+            {({ navigation }: RootScreenProps<'TrainingLog'>) =>
+              presentation === 'alpine' ? (
+                <HistoryAlpine
+                  onBack={() => leave(navigation)}
                   onOpenActivity={(id) => navigation.navigate('ActivityDetail', { activityId: id })}
                 />
-              </View>
-            )}
+              ) : (
+                <View style={{ flex: 1 }}>
+                  <TrainingLogScreen
+                    onBack={() => navigation.goBack()}
+                    onOpenActivity={(id) => navigation.navigate('ActivityDetail', { activityId: id })}
+                  />
+                </View>
+              )
+            }
           </Stack.Screen>
           <Stack.Screen
             name="GpsDiagnostics"
             options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
           >
-            {({ navigation }: RootScreenProps<'GpsDiagnostics'>) => (
-              <GpsDiagnosticsScreen onClose={() => navigation.goBack()} />
-            )}
+            {({ navigation }: RootScreenProps<'GpsDiagnostics'>) =>
+              presentation === 'alpine' ? (
+                <GpsAlpine
+                  onBack={() => leave(navigation)}
+                  gpsRecoveryBusy={gpsRecoveryBusy}
+                  onSendUnsent={onGpsRecoveryPress}
+                  rideEdgeMessage={rideEdgeMessage}
+                  onDismissRideEdgeMessage={clearRideEdgeMessage}
+                />
+              ) : (
+                <GpsDiagnosticsScreen onClose={() => navigation.goBack()} />
+              )
+            }
           </Stack.Screen>
           <Stack.Screen name="Clubs">
-            {({ navigation }: RootScreenProps<'Clubs'>) => (
-              <View style={{ flex: 1 }}>
-                <StackScreenHeader title={mt.clubs.title} onBack={() => navigation.goBack()} />
-                <ClubsDirectoryScreen />
-              </View>
-            )}
+            {({ navigation }: RootScreenProps<'Clubs'>) =>
+              presentation === 'alpine' ? (
+                <InPreparation
+                  name={mt.clubs.title}
+                  onBack={() => leave(navigation)}
+                  onOpenSettings={() => navigation.navigate('Settings')}
+                />
+              ) : (
+                <View style={{ flex: 1 }}>
+                  <StackScreenHeader title={mt.clubs.title} onBack={() => navigation.goBack()} />
+                  <ClubsDirectoryScreen />
+                </View>
+              )
+            }
           </Stack.Screen>
           <Stack.Screen name="Segments">
-            {({ navigation }: RootScreenProps<'Segments'>) => (
-              <View style={{ flex: 1 }}>
-                <StackScreenHeader title={mt.segments.title} onBack={() => navigation.goBack()} />
-                <SegmentsScreen />
-              </View>
-            )}
+            {({ navigation }: RootScreenProps<'Segments'>) =>
+              presentation === 'alpine' ? (
+                <InPreparation
+                  name={mt.segments.title}
+                  onBack={() => leave(navigation)}
+                  onOpenSettings={() => navigation.navigate('Settings')}
+                />
+              ) : (
+                <View style={{ flex: 1 }}>
+                  <StackScreenHeader title={mt.segments.title} onBack={() => navigation.goBack()} />
+                  <SegmentsScreen />
+                </View>
+              )
+            }
           </Stack.Screen>
           <Stack.Screen name="ExploreMap">
-            {({ navigation }: RootScreenProps<'ExploreMap'>) => (
-              <View style={{ flex: 1 }}>
-                <StackScreenHeader title={mt.explore.map} onBack={() => navigation.goBack()} />
-                <ExploreMapScreen />
-              </View>
-            )}
+            {({ navigation }: RootScreenProps<'ExploreMap'>) =>
+              presentation === 'alpine' ? (
+                <InPreparation
+                  name={mt.explore.map}
+                  onBack={() => leave(navigation)}
+                  onOpenSettings={() => navigation.navigate('Settings')}
+                />
+              ) : (
+                <View style={{ flex: 1 }}>
+                  <StackScreenHeader title={mt.explore.map} onBack={() => navigation.goBack()} />
+                  <ExploreMapScreen />
+                </View>
+              )
+            }
           </Stack.Screen>
           <Stack.Screen name="Marketplace">
-            {({ navigation }: RootScreenProps<'Marketplace'>) => (
-              <View style={{ flex: 1 }}>
-                <StackScreenHeader title={mt.marketplace.title} onBack={() => navigation.goBack()} />
-                <MarketplaceScreen />
-              </View>
-            )}
+            {({ navigation }: RootScreenProps<'Marketplace'>) =>
+              presentation === 'alpine' ? (
+                <InPreparation
+                  name={mt.marketplace.title}
+                  onBack={() => leave(navigation)}
+                  onOpenSettings={() => navigation.navigate('Settings')}
+                />
+              ) : (
+                <View style={{ flex: 1 }}>
+                  <StackScreenHeader title={mt.marketplace.title} onBack={() => navigation.goBack()} />
+                  <MarketplaceScreen />
+                </View>
+              )
+            }
           </Stack.Screen>
           <Stack.Screen name="ActivityDetail">
-            {({ navigation, route }: RootScreenProps<'ActivityDetail'>) => (
-              <View style={{ flex: 1 }}>
-                <ActivityDetailScreen
-                  activityId={route.params.activityId}
-                  onBack={() => navigation.goBack()}
-                />
-              </View>
-            )}
+            {({ navigation, route }: RootScreenProps<'ActivityDetail'>) =>
+              presentation === 'alpine' ? (
+                <ActivityAlpine activityId={route.params.activityId} onBack={() => leave(navigation)} />
+              ) : (
+                <View style={{ flex: 1 }}>
+                  <ActivityDetailScreen
+                    activityId={route.params.activityId}
+                    onBack={() => navigation.goBack()}
+                  />
+                </View>
+              )
+            }
           </Stack.Screen>
           <Stack.Screen name="PerformanceTrends">
-            {({ navigation }: RootScreenProps<'PerformanceTrends'>) => (
-              <View style={{ flex: 1 }}>
-                <StackScreenHeader title={mt.settings.trends} onBack={() => navigation.goBack()} />
-                <PerformanceTrendsScreen />
-              </View>
-            )}
+            {({ navigation }: RootScreenProps<'PerformanceTrends'>) =>
+              presentation === 'alpine' ? (
+                <InPreparation
+                  name={mt.settings.trends}
+                  onBack={() => leave(navigation)}
+                  onOpenSettings={() => navigation.navigate('Settings')}
+                />
+              ) : (
+                <View style={{ flex: 1 }}>
+                  <StackScreenHeader title={mt.settings.trends} onBack={() => navigation.goBack()} />
+                  <PerformanceTrendsScreen />
+                </View>
+              )
+            }
           </Stack.Screen>
           <Stack.Screen name="GlobalLeaderboard">
-            {({ navigation }: RootScreenProps<'GlobalLeaderboard'>) => (
-              <View style={{ flex: 1 }}>
-                <StackScreenHeader title={mt.settings.globalLb} onBack={() => navigation.goBack()} />
-                <GlobalLeaderboardScreen />
-              </View>
-            )}
+            {({ navigation }: RootScreenProps<'GlobalLeaderboard'>) =>
+              presentation === 'alpine' ? (
+                <InPreparation
+                  name={mt.settings.globalLb}
+                  onBack={() => leave(navigation)}
+                  onOpenSettings={() => navigation.navigate('Settings')}
+                />
+              ) : (
+                <View style={{ flex: 1 }}>
+                  <StackScreenHeader title={mt.settings.globalLb} onBack={() => navigation.goBack()} />
+                  <GlobalLeaderboardScreen />
+                </View>
+              )
+            }
           </Stack.Screen>
           <Stack.Screen
             name="RideSummary"
