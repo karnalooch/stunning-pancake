@@ -246,6 +246,8 @@ afterEach(() => {
 
 describe.each(released)('$name and the present code', ({ name, commit }) => {
   const before = { name, source: releasedSource(commit) };
+  /** The fifth APK knows neither the ride time (#617) nor the time of a gap (#565); later ones do. */
+  const knowsTimes = !name.startsWith('0.3.14');
 
   test('the released code is another one', () => {
     launch(before.source);
@@ -290,7 +292,7 @@ describe.each(released)('$name and the present code', ({ name, commit }) => {
     }
   });
 
-  // Released code counts only the length of a gap (#565). Better no time than one without its gaps.
+  // The fifth APK counts only the length of a gap (#565). Better no time than one without its gaps.
   test('the time of two gaps is the whole one or unknown', async () => {
     const gap = async () => { wait(600); metres += 2000; await restored('active')(); await go(2); };
     const phases = [() => go(3), gap, gap, () => finish()];
@@ -302,7 +304,7 @@ describe.each(released)('$name and the present code', ({ name, commit }) => {
     expect(time).toBeGreaterThan(1200);
     // Who records the first gap, who the second one.
     for (const versions of [[present, before, present], [before, present, before]]) {
-      expect(await seconds(versions)).toEqual([length, undefined]);
+      expect(await seconds(versions)).toEqual([length, knowsTimes ? time : undefined]);
     }
   });
 
@@ -341,7 +343,7 @@ describe.each(released)('$name and the present code', ({ name, commit }) => {
     launch(before.source);
     await restored(null)();
     await deliver();
-    expect(result().rides).toEqual([{ id: RIDE, distance: 20, endTime: end }]);
+    expect(result().rides).toEqual([{ id: RIDE, distance: 20, endTime: end, rideSeconds: knowsTimes ? 6 : undefined }]);
   });
 
   test('a START that failed without the network blocks nothing and makes no ride', async () => {

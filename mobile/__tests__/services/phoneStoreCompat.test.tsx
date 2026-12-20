@@ -18,6 +18,8 @@ let keystore = new Map<string, string>();
 let random = 0;
 let posted: { report_id: string }[] = [];
 let answer: (body: { report_id: string }) => unknown;
+/** Closes the screen; one left open by a failed test keeps Jest from ending. */
+let close = () => {};
 
 /** Like MMKV: what was written with another key cannot be read and is gone. */
 function createMMKV({ id = 'mmkv.default', encryptionKey }: { id?: string; encryptionKey?: string } = {}) {
@@ -105,6 +107,10 @@ async function draw(fromVersion: Use) {
   await act(async () => {
     tree = create(<ThemeProvider><Screen /></ThemeProvider>);
   });
+  close = () => {
+    close = () => {};
+    act(() => tree.unmount());
+  };
   const now = () => ({
     locale: useI18n.getState().locale,
     start: typeof useI18n.getState().t.startAlpine,
@@ -118,7 +124,7 @@ async function draw(fromVersion: Use) {
       got.theme.setThemeMode('grandPrixNight');
       got.notices.dismiss(1);
     }),
-    close: () => act(() => tree.unmount()),
+    close,
     React,
   };
 }
@@ -131,7 +137,10 @@ beforeEach(() => {
   answer = (body) => ({ data: { status: 'received', report_id: body.report_id } });
   jest.spyOn(console, 'warn').mockImplementation(() => undefined);
 });
-afterEach(() => jest.restoreAllMocks());
+afterEach(() => {
+  close();
+  jest.restoreAllMocks();
+});
 
 const present = { name: 'present', source: PRESENT };
 
