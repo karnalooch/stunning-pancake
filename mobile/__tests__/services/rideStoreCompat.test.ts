@@ -271,6 +271,22 @@ describe.each(released)('$name and the present code', ({ name, commit }) => {
     }
   });
 
+  // Released code counts only the length of a gap (#565). Better no time than one without its gaps.
+  test('the time of two gaps is the whole one or unknown', async () => {
+    const gap = async () => { wait(600); metres += 2000; await restored('active')(); await go(2); };
+    const phases = [() => go(3), gap, gap, () => finish()];
+    const seconds = async (versions: Versions) => {
+      const { unrecordedM } = await ride(phases, versions);
+      return [unrecordedM, stored('current_stats').unrecordedS];
+    };
+    const [length, time] = await seconds([present]);
+    expect(time).toBeGreaterThan(1200);
+    // Who records the first gap, who the second one.
+    for (const versions of [[present, before, present], [before, present, before]]) {
+      expect(await seconds(versions)).toEqual([length, undefined]);
+    }
+  });
+
   // Released code does not know the note about a first position that may be too old (#561).
   test.each([1, 2])('a first position that waits for a decision, %i points after the change', async (points) => {
     for (const versions of [[present, before], [present, before, present]]) {
