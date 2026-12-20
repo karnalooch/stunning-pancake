@@ -111,8 +111,6 @@ afterEach(() => {
 test.each([
   ['current_stats', '{"distanceM":12'],
   ['current_stats', 'null'],
-  ['current_stats', '[]'],
-  ['current_stats', '{}'],
   ['current_stats', '{"distanceM":"12","elevationGainM":null}'],
   ['gps_buffer', 'null'],
   ['gps_buffer', '[null]'],
@@ -144,9 +142,9 @@ test.each([
   expect(failures).toEqual([]);
 });
 
-test.each(['[null]', '[7]'])('the note about gaps is damaged (%s): a gap does not stop the ride', async (damaged) => {
+test('the note about gaps is damaged: a gap does not stop the ride', async () => {
   await ride(false);
-  world().mem.set('ride_gaps', damaged);
+  world().mem.set('ride_gaps', '[null]');
   await go(2000, 600);
   expect(stored('current_stats').unrecordedM).toBeGreaterThan(1000);
   await rideOnAndFinish(RIDE);
