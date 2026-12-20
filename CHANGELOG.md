@@ -50,6 +50,7 @@
 - A damaged record on the phone (distance so far, waiting points, sending queue, numbering, gaps) no longer stops the recording, "End" or the next ride; what cannot be read counts as missing, so a damaged distance is counted from zero again while the points stay (#561).
 - Settings, "About the app", has "Font licences": the authors of the four fonts in the app and the full text of their licence, also offline (#529).
 - CI runs the code of the released APK and the present one in turn on the same ride store, so that a patch and its withdrawal keep a ride that is recording, paused or not sent yet (#560).
+- The same check covers the rest of the phone memory: the sign-in, feedback reports that wait and drafts, the language, the look and closed notices, and the names of the GPS store and its key (#560).
 - When waiting points are lost with a damaged record, the rest of the ride still gets to the server and can be finished: points not sent yet are numbered anew, without a gap. Damaged numbering never gives a number twice (#577).
 
 ### Server
