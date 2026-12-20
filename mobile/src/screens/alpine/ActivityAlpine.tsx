@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
-import { RideMapView } from '../../components/RideMapView';
+import { StyleSheet } from 'react-native';
+import { RouteMap } from '../../components/ride/alpine/RouteMap';
 import { useI18n } from '../../i18n/useI18n';
 import { AlpineText } from '../../presentation/alpine/AlpineText';
 import {
@@ -14,9 +14,8 @@ import {
 } from '../../presentation/alpine/AppParts';
 import { ActivityService, type ActivityDetail, type ActivityItem } from '../../services/api';
 import { OfflineCacheService } from '../../services/OfflineCacheService';
-import { ALPINE_RADIUS } from '../../theme/alpineIvory';
 import { activityTypeLabel, formatActivityDate, formatDecimal, formatKm } from '../../utils/activityFormat';
-import { averageSpeedKmh, formatDurationSeconds, routeViewport } from '../../utils/activityMetrics';
+import { averageSpeedKmh, formatDurationSeconds } from '../../utils/activityMetrics';
 import { GpxExport } from './GpxExport';
 
 type Loaded =
@@ -83,7 +82,6 @@ export function ActivityAlpine({ activityId, onBack }: { activityId: number; onB
 
   const { ride } = loaded;
   const route = loaded.state === 'ready' ? (loaded.ride.route_coords ?? []) : [];
-  const viewport = routeViewport(route);
   const speed = averageSpeedKmh(ride.distance, ride.duration);
   return (
     <SubScreen testID="activity-screen" title={activityTypeLabel(ride.type, t)} onBack={onBack}>
@@ -99,15 +97,8 @@ export function ActivityAlpine({ activityId, onBack }: { activityId: number; onB
         />
       </Rows>
       <SectionTitle>{copy.route}</SectionTitle>
-      {route.length >= 2 && viewport.center ? (
-        <View style={styles.map} testID="activity-detail-route-map">
-          <RideMapView
-            userCoordinate={viewport.center}
-            zoomLevel={viewport.zoom}
-            routeCoordinates={route}
-            showRiderMarker={false}
-          />
-        </View>
+      {route.length >= 2 ? (
+        <RouteMap testID="activity-detail-route-map" route={route} height={280} />
       ) : (
         <AlpineText>{loaded.state === 'ready' ? copy.noRouteData : copy.routeUnavailableOffline}</AlpineText>
       )}
@@ -118,5 +109,4 @@ export function ActivityAlpine({ activityId, onBack }: { activityId: number; onB
 
 const styles = StyleSheet.create({
   date: { marginBottom: 12 },
-  map: { height: 280, borderRadius: ALPINE_RADIUS.tile, overflow: 'hidden' },
 });

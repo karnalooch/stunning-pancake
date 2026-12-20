@@ -101,14 +101,20 @@ export const ALPINE_TITLE_MAX_SCALE = 1.3;
 /** The same for a title with a 12-letter word ("Podsumowanie"), which at 1.3 is as wide as the screen. */
 export const ALPINE_LONG_TITLE_MAX_SCALE = 1.2;
 
+/**
+ * Line height of titles. Android cuts what does not fit in the line: with Instrument Sans
+ * the tails of p, y, g, j need 1.15 and the accents of capitals 1.18 of the font size.
+ */
+export const ALPINE_TITLE_LINE_HEIGHT = 1.2;
+
 /** Today (#479), from e5-10 `r1-f/today.css`. */
 export const ALPINE_TODAY = {
   heroHeight: 238,
   /** Left to right, so the text keeps its contrast over the picture. */
   heroShade: { colors: ['#fffbf6', '#fffaf3f3', '#fffaf394', '#fffaf300'], locations: [0.08, 0.27, 0.49, 0.73] },
   heroFade: { colors: ['#fffaf400', '#fffaf4'] },
-  /** `h2`: 1.25rem / 1.15. */
-  heading: { fontSize: 20, lineHeight: 23 },
+  /** `h2`: 1.25rem. */
+  heading: { fontSize: 20, lineHeight: 20 * ALPINE_TITLE_LINE_HEIGHT },
 } as const;
 
 /**

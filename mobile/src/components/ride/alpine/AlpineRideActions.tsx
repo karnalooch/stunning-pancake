@@ -186,10 +186,7 @@ export const AlpineRideActions: React.FC<AlpineRideActionsProps> = ({
           busy={stopping}
           label={t.ride.actions.alpineResume}
           testID={resumeTestID}
-          onPress={() => {
-            HapticService.trigger('ride_resume');
-            onResume?.();
-          }}
+          onPress={() => onResume?.()}
         />
       ) : (
         <AlpineButton
@@ -199,10 +196,7 @@ export const AlpineRideActions: React.FC<AlpineRideActionsProps> = ({
           busy={stopping}
           label={t.ride.actions.alpinePause}
           testID={pauseTestID}
-          onPress={() => {
-            HapticService.trigger('ride_pause');
-            onPause?.();
-          }}
+          onPress={() => onPause?.()}
         />
       )}
       <AlpineButton

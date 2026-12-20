@@ -1,4 +1,4 @@
-import React, { createContext, useImperativeHandle, useRef, useState } from 'react';
+import React, { createContext, useContext, useImperativeHandle, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ALPINE_DAY, ALPINE_DAY_COMPONENT } from '../../theme/alpineIvory';
@@ -17,6 +17,8 @@ interface AlpineReveal {
 }
 const ignore = () => undefined;
 export const AlpineRevealContext = createContext<AlpineReveal>({ reveal: ignore, follow: ignore, release: ignore });
+/** The screen stands above the tab bar, which keeps clear of the bottom edge by itself. */
+export const AboveTabBarContext = createContext(false);
 /** In React Native since 0.63, missing in its types. */
 type ScrollInner = { getInnerViewRef?: () => View | null };
 const REVEAL_MARGIN = 12;
@@ -32,10 +34,11 @@ export interface AlpineScreenProps {
 
 /**
  * Day screen: `--av-screen-face` background, 5.5 % side padding, content column
- * capped at the prototype width (454). Safe-area on top and bottom.
+ * capped at the prototype width (454). Safe-area on top and, without a tab bar, on the bottom.
  */
 export const AlpineScreen: React.FC<AlpineScreenProps> = ({ children, testID, scroll = true, contentStyle, scrollRef }) => {
   const { width } = useWindowDimensions();
+  const aboveTabBar = useContext(AboveTabBarContext);
   const padding = alpineColumnWidth(width) * ALPINE_SCREEN_PADDING;
   const scroller = useRef<ScrollView>(null);
   const frame = useRef<View>(null);
@@ -81,7 +84,7 @@ export const AlpineScreen: React.FC<AlpineScreenProps> = ({ children, testID, sc
   });
   const content = [styles.content, { paddingHorizontal: padding }, contentStyle];
   return (
-    <SafeAreaView testID={testID} style={styles.root} edges={['top', 'bottom']}>
+    <SafeAreaView testID={testID} style={styles.root} edges={aboveTabBar ? ['top'] : ['top', 'bottom']}>
       {scroll ? (
         <View ref={frame} collapsable={false} onLayout={actions.showFollowed} style={styles.scroll}>
           <ScrollView
