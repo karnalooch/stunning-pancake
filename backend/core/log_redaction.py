@@ -44,6 +44,11 @@ _SENSITIVE_KEYS = frozenset(
         "deviceid",
         "ip",
         "ip_address",
+        # Sent by the update library of the mobile app: the installation and its last crash.
+        "eas_client_id",
+        "expo_fatal_error",
+        "expo_recent_failed_update_ids",
+        "expo_extra_params",
     }
 )
 _LOCATION_KEYS = frozenset(
@@ -178,6 +183,18 @@ def redact_sentry_event(
     del hint
     redacted = redact_value(event)
     return redacted if isinstance(redacted, dict) else {}
+
+
+def redact_sentry_transaction(
+    event: dict[str, Any],
+    hint: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Sentry ``before_send_transaction`` hook: only the request carries personal data."""
+
+    del hint
+    if "request" in event:
+        event["request"] = redact_value(event["request"])
+    return event
 
 
 def _redact_custom_fields(record: logging.LogRecord) -> logging.LogRecord:

@@ -247,10 +247,12 @@ async def websocket_ingest(
             activity_id: int | None = None
             max_seq: int | None = None
             user_ids: list[int | None] = []
+            activity_ids: set[int | None] = set()
             for p in pending_buffer[-n:]:
                 try:
                     pkt = GpsPacket.model_validate(p)
                     user_ids.append(pkt.user_id)
+                    activity_ids.add(pkt.activity_id)
                     activity_id = pkt.activity_id or activity_id
                     if is_in_privacy_zone(pkt.user_id, pkt.lat, pkt.lon):
                         continue
@@ -260,12 +262,17 @@ async def websocket_ingest(
                 except Exception:
                     continue
 
-            scope_ok, scope_reason = validate_ingest_claim_scope(
-                ws_claims,
-                activity_id=activity_id,
-                user_ids=user_ids,
-                require_scope=audience_required() if jwt_enforced() else False,
-            )
+            # One message may carry many points: each of them has to fit the token.
+            scope_ok, scope_reason = True, None
+            for packet_activity_id in activity_ids or {None}:
+                scope_ok, scope_reason = validate_ingest_claim_scope(
+                    ws_claims,
+                    activity_id=packet_activity_id,
+                    user_ids=user_ids,
+                    require_scope=audience_required() if jwt_enforced() else False,
+                )
+                if not scope_ok:
+                    break
             if jwt_enforced() and not scope_ok:
                 detail = (
                     "Telemetry token activity mismatch"

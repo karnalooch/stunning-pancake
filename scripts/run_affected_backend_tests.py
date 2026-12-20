@@ -34,6 +34,7 @@ P1_CRITICAL = (
     "core/test_oauth_state.py",
     "core/test_log_redaction.py",
     "core/test_error_logging.py",
+    "core/test_mobile_updates.py",
     "test_openapi_schema.py",
     "activities/test_live_map_webhooks.py",
     "users/test_department_tenant_scope.py",

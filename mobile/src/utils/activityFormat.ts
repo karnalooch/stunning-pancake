@@ -1,4 +1,5 @@
 import type { useI18n } from '../i18n/useI18n';
+import { formatDurationSeconds } from './activityMetrics';
 
 type Strings = ReturnType<typeof useI18n.getState>['t'];
 type Locale = ReturnType<typeof useI18n.getState>['locale'];
@@ -11,6 +12,15 @@ export function formatDecimal(value: number, locale: Locale, digits = 1): string
 
 export function formatKm(meters: number | null | undefined, locale: Locale, digits = 1): string {
   return `${formatDecimal(Math.max(0, meters ?? 0) / 1000, locale, digits)} km`;
+}
+
+/** `01:02:00`; with `(może z pauzami)` when the server does not know the pauses of the ride. */
+export function formatRideTime(
+  ride: { duration: number | null; duration_without_pauses?: boolean },
+  t: Strings,
+): string {
+  const time = formatDurationSeconds(ride.duration);
+  return ride.duration == null || ride.duration_without_pauses ? time : `${time} ${t.rideTime.withPauses}`;
 }
 
 /** `ok. 0,7 km bez zapisu`; null when nothing is known to be missing. */

@@ -24,7 +24,11 @@ jest.mock('../../src/services/GpsSyncManager', () => ({
 jest.mock('../../src/services/gpsEncryptedStorage', () => ({ initializeGpsStorage: async () => ({}) }));
 jest.mock('../../src/services/gpsSyncUpload', () => ({ isGpsUploadInFlight: () => false }));
 let mockGaps: Record<number, number> = {};
-jest.mock('../../src/services/rideGaps', () => ({ getRideGapM: (id: number) => mockGaps[id] ?? 0 }));
+let mockGapS: number | undefined;
+jest.mock('../../src/services/rideGaps', () => ({
+  getRideGapM: (id: number) => mockGaps[id] ?? 0,
+  getRideGap: (id: number) => ({ metres: mockGaps[id] ?? 0, seconds: mockGapS }),
+}));
 const mockBackground = jest.fn();
 const mockForeground = jest.fn();
 const mockBatterySaving = jest.fn();
@@ -48,6 +52,7 @@ import { NetworkAppError } from '../../src/services/appError';
 import { ActivityAlpine } from '../../src/screens/alpine/ActivityAlpine';
 import { GpsAlpine } from '../../src/screens/alpine/GpsAlpine';
 import { HistoryAlpine } from '../../src/screens/alpine/HistoryAlpine';
+import { RideSummaryAlpine } from '../../src/screens/alpine/RideSummaryAlpine';
 import { SettingsAlpine } from '../../src/screens/alpine/SettingsAlpine';
 import { useI18n } from '../../src/i18n/useI18n';
 import { RiderPreferencesService } from '../../src/services/RiderPreferencesService';
@@ -83,6 +88,7 @@ beforeEach(() => {
   mockCached = null;
   mockOverdue = false;
   mockGaps = {};
+  mockGapS = undefined;
   Object.assign(mockSync, { pendingPoints: 0, ingestPaused: false, pauseUntil: 0 });
   mockGetDetail.mockReset();
   mockBackground.mockReset().mockResolvedValue({ status: 'granted' });
@@ -167,6 +173,51 @@ describe('history', () => {
   });
 });
 
+describe('the time and the average of a ride with a pause (#617)', () => {
+  // 10 km in 40 minutes, 10 of them not recorded, and 20 minutes of a pause.
+  const ride = { ...RIDE, distance: 10_000, route_coords: [[21, 52], [21.01, 52.01]] };
+  const label = (start: RegExp) =>
+    tree.root.findAll((n) => start.test(n.props.accessibilityLabel ?? ''))[0]!.props.accessibilityLabel as string;
+  beforeEach(() => {
+    mockGaps = { 7: 3000 };
+    mockGapS = 600;
+  });
+
+  test('the same in the summary, the saved ride and the history', async () => {
+    const saved = { ...ride, duration: 2400, duration_without_pauses: true };
+    const summary = { distanceKm: 10, unrecordedKm: 3, unrecordedS: 600, elapsedS: 2400, elevationGainM: 0 };
+    await show(<RideSummaryAlpine finishState={{ kind: 'pending-finalization', summary, pendingUpload: 1 }} userId={7} />);
+    expect(label(/^Czas jazdy/)).toMatch(/00:40:00$/);
+    expect(label(/^Śr\. prędkość/)).toMatch(/ 20,0 km\/h$/);
+    expect(text()).toContain('Średnia nie liczy czasu tej przerwy.');
+    act(() => tree.unmount());
+
+    mockGetDetail.mockResolvedValue(saved);
+    await show(<ActivityAlpine activityId={7} onBack={noop} />);
+    expect(label(/^Czas/)).toBe('Czas, 00:40:00');
+    expect(label(/^Śr\. prędkość/)).toBe('Śr. prędkość, 20,0 km/h');
+    expect(text()).toContain('Średnia nie liczy czasu tej przerwy.');
+    act(() => tree.unmount());
+
+    mockStats = { ...mockStats, items: [saved] };
+    await show(<HistoryAlpine onBack={noop} onOpenActivity={noop} />);
+    expect(text()).toContain(' · 00:40:00 · ok. 3,0 km');
+  });
+
+  test.each([undefined, false])('pauses not known (%p): says so, and the average is only the lowest one', async (flag) => {
+    const old = { ...ride, duration: 3600, duration_without_pauses: flag };
+    mockGetDetail.mockResolvedValue(old);
+    await show(<ActivityAlpine activityId={7} onBack={noop} />);
+    expect(label(/^Czas/)).toBe('Czas, 01:00:00, Może zawierać pauzy.');
+    expect(label(/^Śr\. prędkość/)).toBe('Śr. prędkość, co najmniej 12,0 km/h');
+    act(() => tree.unmount());
+    mockStats = { ...mockStats, items: [old, { ...old, id: 8, duration: null }] };
+    await show(<HistoryAlpine onBack={noop} onOpenActivity={noop} />);
+    expect(text()).toContain(' · 01:00:00 (może z pauzami) · ok. 3,0 km');
+    expect(text()).toMatch(/ · —(\||$)/);
+  });
+});
+
 describe('one ride', () => {
   test('a ride refused by the server: distance, time and map, no word about verification', async () => {
     mockGetDetail.mockResolvedValue({
@@ -187,15 +238,26 @@ describe('one ride', () => {
     await show(<ActivityAlpine activityId={7} onBack={noop} />);
     expect(text()).toContain('12,40 km');
     expect(text()).toContain('ok. 0,7 km bez zapisu');
-    expect(text()).toContain('nie ma w dystansie. Na mapie łączy go prosta linia.');
+    const average = () =>
+      tree.root.findAll((n) => /^Śr\. prędkość/.test(n.props.accessibilityLabel ?? ''))[0]!.props.accessibilityLabel as string;
+    expect(average()).toMatch(/, nieznana, bo telefon nie zapisał części jazdy$/);
+    expect(text()).not.toContain('km/h');
+    expect(text()).toContain('nie ma w dystansie. Dlatego nie liczymy średniej prędkości. Na mapie łączy go prosta linia.');
     act(() => tree.unmount());
     mockGetDetail.mockResolvedValue({ ...RIDE, route_coords: [] });
     await show(<ActivityAlpine activityId={7} onBack={noop} />);
     expect(text()).not.toContain('Na mapie');
     act(() => tree.unmount());
+    // 12.4 km in an hour with 24 minutes not recorded.
+    mockGapS = 1440;
+    await show(<ActivityAlpine activityId={7} onBack={noop} />);
+    expect(average()).toMatch(/20,7 km\/h$/);
+    expect(text()).not.toContain('Dlatego nie liczymy');
+    act(() => tree.unmount());
     mockGaps = {};
     await show(<ActivityAlpine activityId={7} onBack={noop} />);
     expect(find('activity-detail-gap')).toBeUndefined();
+    expect(average()).toMatch(/\d km\/h$/);
   });
 
   test('without coverage shows the copy from the phone and says the route is missing', async () => {
@@ -435,7 +497,7 @@ describe('phone settings that can interrupt a ride', () => {
 
 describe('settings', () => {
   const settings = (
-    <SettingsAlpine username="rider" onBack={noop} onOpenHistory={noop} onOpenGps={noop} onSendUnsent={noop} onLogout={noop} />
+    <SettingsAlpine username="rider" onBack={noop} onOpenHistory={noop} onOpenGps={noop} onSendUnsent={noop} onOpenFontLicences={noop} onLogout={noop} />
   );
 
   test('switches tell their state and are stored', async () => {

@@ -1,0 +1,335 @@
+/* eslint-env jest */
+/**
+ * A patch over the internet changes the code under a ride that is on the phone, and a
+ * withdrawn patch changes it back (#560). Each version has to take over what the other one
+ * left: a ride that is recording, paused or ended, and everything not sent yet.
+ *
+ * The released code is taken out of git (released-code.json). Both versions are real and
+ * work on the same store and the same server; only the phone and the server are fakes.
+ */
+import { released } from '../../released-code.json';
+import { releasedSource } from './support/releasedCode';
+import { KILLED, resetWorld, withoutGaps, world } from './support/gpsWorld';
+
+jest.mock('@react-native-community/netinfo', () => require('./support/gpsWorld').factories.netInfo());
+jest.mock('expo-location', () => require('./support/gpsWorld').factories.location());
+jest.mock('expo-task-manager', () => require('./support/gpsWorld').factories.taskManager());
+jest.mock('axios', () => require('./support/gpsWorld').factories.axios());
+
+jest.setTimeout(180_000);
+
+type Manager = typeof import('../../src/services/GpsSyncManager');
+const RIDE = 901;
+const NEXT = 902;
+const START = 1_900_000_000_000;
+const PRESENT = `${__dirname}/../../src`;
+
+let born = START;
+let m: Manager;
+let mgr: InstanceType<Manager['GpsSyncManager']>;
+let metres = 0;
+let ridden: number[] = [];
+let running = PRESENT;
+/** Rides that released code ended or sent: it knows nothing about the ride time (#617). */
+const withReleased = new Set<number>();
+const wait = (seconds: number) => jest.setSystemTime(Date.now() + seconds * 1000);
+
+/** The process ends, if there was one, and the app starts with the given code. */
+function launch(source: string): void {
+  m?.stopGpsBackgroundSync();
+  jest.resetModules();
+  born = Date.now();
+  running = source;
+  const { factories } = jest.requireActual<typeof import('./support/gpsWorld')>('./support/gpsWorld');
+  const fakes: Record<string, () => unknown> = {
+    gpsBackgroundProofLogging: () => ({ isGpsBackgroundProofEnabled: () => false, logGpsBackgroundProof: () => undefined }),
+    FirebaseService: () => ({ firebaseCapture: () => undefined, setAnalyticsEvent: () => undefined }),
+    gpsLocalExport: () => ({ saveLocalRideSnapshot: async () => null }),
+    gpsWsIngest: () => ({ WS_INGEST_ENABLED: false, postTelemetryBatchViaWs: async () => null }),
+    gpsTelemetryUrl: () => ({ TELEMETRY_URL: 'http://telemetry.test' }),
+    gpsEncryptedStorage: factories.encryptedStorage,
+    apiClient: factories.apiClient,
+  };
+  for (const [name, fake] of Object.entries(fakes)) jest.doMock(`${source}/services/${name}`, fake);
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  m = require(`${source}/services/GpsSyncManager`);
+  m.setActiveGpsOwner(1);
+  mgr = new m.GpsSyncManager('dev', 1);
+}
+
+async function go(points: number, seconds = 2): Promise<void> {
+  for (let i = 0; i < points; i += 1) {
+    wait(seconds);
+    metres += 10;
+    const timestamp = Date.now();
+    const coords = { latitude: 52 + metres / 111_195, longitude: 21, altitude: 100, speed: 5, accuracy: 5 };
+    await world().taskHandler!({ data: { locations: [{ coords, timestamp }] } });
+    ridden.push(timestamp / 1000);
+  }
+}
+/** One pass of sending without waiting between attempts. */
+async function send(): Promise<void> {
+  await m.processGpsOutbox(5);
+  await m.uploadBufferSnapshot(5);
+}
+/** The server is there, but takes no batch: they stay in the queue. */
+async function sendInVain(): Promise<void> {
+  Object.assign(world(), { online: true, ingestFailures: 99 });
+  await send();
+  Object.assign(world(), { online: false, ingestFailures: 0 });
+}
+const stored = (key: string) => JSON.parse(world().mem.get(key) ?? 'null');
+const restored = (state: 'active' | 'paused' | null) => async () =>
+  expect(await m.restoreRideTrackingAfterRelaunch()).toBe(state);
+async function stop(id = RIDE): Promise<void> {
+  wait(1);
+  if (running !== PRESENT) withReleased.add(id);
+  await mgr.stopTracking();
+}
+async function finish(id = RIDE): Promise<void> {
+  await stop(id);
+  await deliver(id);
+}
+async function deliver(id = RIDE): Promise<void> {
+  world().online = true;
+  await m.recoverGpsDataOnLaunch();
+  expect(world().finalized.has(id)).toBe(true);
+}
+
+type Phase = () => Promise<unknown>;
+/** The code may change between any two phases. */
+const RIDES: Record<string, Phase[]> = {
+  'recording, nothing sent': [
+    () => go(3),
+    async () => { await restored('active')(); await go(3); },
+    async () => { await restored('active')(); await go(2); await finish(); },
+  ],
+  'recording, a part sent': [
+    async () => { world().online = true; await go(3); await send(); await go(2); },
+    async () => { await restored('active')(); await go(3); await send(); },
+    async () => { await restored('active')(); await go(2); await finish(); },
+  ],
+  'recording, batches that could not be sent': [
+    async () => { await go(3); await sendInVain(); await go(2); },
+    async () => { await restored('active')(); await go(2); await sendInVain(); },
+    async () => { await restored('active')(); await go(2); await finish(); },
+  ],
+  'paused': [
+    async () => { await go(3); await mgr.pauseTracking(); wait(60); },
+    async () => {
+      await restored('paused')();
+      expect(await mgr.resumeTracking()).toBe(true);
+      await go(3);
+      await mgr.pauseTracking();
+      wait(60);
+    },
+    async () => { await restored('paused')(); await finish(); },
+  ],
+  'a gap in the recording': [
+    () => go(3),
+    async () => { wait(600); metres += 2000; await restored('active')(); await go(3); },
+    async () => { await restored('active')(); await go(2); await finish(); },
+  ],
+  'ended, not sent': [
+    async () => { await go(4); await stop(); wait(60); },
+    async () => { await restored(null)(); expect(m.hasRideWaitingToBeSent(1)).toBe(true); },
+    async () => { await restored(null)(); await deliver(); },
+  ],
+  'ended, not sent, and the next ride': [
+    async () => { await go(4); await stop(); wait(60); },
+    async () => { await mgr.startTracking(NEXT); await go(3); },
+    async () => { await restored('active')(); await go(2); await finish(NEXT); await deliver(RIDE); },
+  ],
+};
+
+type Versions = { name: string; source: string }[];
+
+/** A phone without rides and without the network. */
+function begin(): void {
+  resetWorld();
+  Object.assign(world(), { online: false, tokenUser: 1 });
+  for (const id of [RIDE, NEXT]) world().serverOwners.set(id, 1);
+  jest.setSystemTime(START);
+  metres = 0;
+  ridden = [];
+  withReleased.clear();
+}
+
+/** Phase by phase with the versions in turn; what the server and the phone have in the end. */
+async function ride(phases: Phase[], versions: Versions) {
+  begin();
+  for (const [i, phase] of phases.entries()) {
+    launch(versions[i % versions.length]!.source);
+    if (i === 0) await mgr.startTracking(RIDE);
+    const sentBefore = new Set(world().finalized.keys());
+    await phase();
+    if (running !== PRESENT) {
+      for (const id of world().finalized.keys()) if (!sentBefore.has(id)) withReleased.add(id);
+    }
+  }
+  return result();
+}
+
+function result() {
+  const { batches, finalized } = world();
+  const times = batches.flatMap((b) => b.times ?? []).sort((a, b) => a - b);
+  // Every position once, and numbers the server accepts.
+  expect(times).toEqual(ridden);
+  for (const id of finalized.keys()) {
+    const seqs = batches.filter((b) => b.activityId === id).flatMap((b) => b.seqs);
+    expect(withoutGaps(seqs.sort((a, b) => a - b))).toBe(true);
+  }
+  // Nothing is left behind on the phone, also nothing the other version would not see.
+  expect(m.getOpenRideState()).toBeNull();
+  for (const key of ['gps_buffer', 'gps_outbox', 'pending_finalizations', 'pending_sessions']) {
+    expect([key, stored(key) ?? []]).toEqual([key, []]);
+  }
+  expect(m.hasRideWaitingToBeSent(1)).toBe(false);
+  return {
+    rides: [...finalized].map(([id, end]) => ({ id, ...end, distance: Math.round(end.distance) })).sort((a, b) => a.id - b.id),
+    unrecordedM: Math.round(stored('current_stats')?.unrecordedM ?? 0),
+  };
+}
+
+const present = { name: 'present', source: PRESENT };
+
+beforeEach(() => {
+  // Only the date is a fake: timers and promises run as usual.
+  jest.useFakeTimers({
+    now: START,
+    doNotFake: [
+      'hrtime', 'nextTick', 'performance', 'queueMicrotask', 'requestAnimationFrame', 'cancelAnimationFrame',
+      'requestIdleCallback', 'cancelIdleCallback', 'setImmediate', 'clearImmediate', 'setInterval', 'clearInterval',
+      'setTimeout', 'clearTimeout',
+    ],
+  });
+  jest.spyOn(performance, 'now').mockImplementation(() => Date.now() - born);
+  jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+});
+afterEach(() => {
+  m.stopGpsBackgroundSync();
+  jest.restoreAllMocks();
+  jest.useRealTimers();
+});
+
+describe.each(released)('$name and the present code', ({ name, commit }) => {
+  const before = { name, source: releasedSource(commit) };
+
+  test('the released code is another one', () => {
+    launch(before.source);
+    const old = m;
+    launch(PRESENT);
+    expect(m).not.toBe(old);
+    expect(before.source).toContain(commit);
+  });
+
+  test.each(Object.entries(RIDES))('%s', async (_what, phases) => {
+    const expected = await ride(phases, [present]);
+    expect(expected.rides.length).toBeGreaterThan(0);
+    for (const { rideSeconds } of expected.rides) expect(rideSeconds).toEqual(expect.any(Number));
+    for (const versions of [[before, present], [present, before]]) {
+      const got = await ride(phases, versions);
+      // The ride time may be missing only where released code ended or sent the ride, and is never another one.
+      const missing = got.rides.filter((r) => r.rideSeconds === undefined).map((r) => r.id);
+      expect([versions[0]!.name, missing.filter((id) => !withReleased.has(id))]).toEqual([versions[0]!.name, []]);
+      const rides = expected.rides.map((r) => (missing.includes(r.id) ? { ...r, rideSeconds: undefined } : r));
+      expect([versions[0]!.name, got]).toEqual([versions[0]!.name, { ...expected, rides }]);
+    }
+  });
+
+  // Released code does not know the note about a first position that may be too old (#561).
+  test.each([1, 2])('a first position that waits for a decision, %i points after the change', async (points) => {
+    for (const versions of [[present, before], [present, before, present]]) {
+      begin();
+      launch(present.source);
+      await mgr.startTracking(RIDE);
+      wait(2);
+      const coords = { latitude: 52, longitude: 21, altitude: 100, speed: 5, accuracy: 5 };
+      await world().taskHandler!({ data: { locations: [{ coords, timestamp: Date.now() - 60_000 }] } });
+      expect(stored('tracking_state').heldPosition).toBeDefined();
+      for (const { source } of versions.slice(1)) {
+        launch(source);
+        await restored('active')();
+        await go(points);
+      }
+      await finish();
+      // It may be left out; all the others are there once.
+      const times = world().batches.flatMap((b) => b.times ?? []).filter((t) => t * 1000 > START);
+      expect(times.sort((a, b) => a - b)).toEqual(ridden);
+      expect(m.getOpenRideState()).toBeNull();
+    }
+  });
+
+  test.each(['recording', 'paused'])('a %s ride ended from the crash screen is sent by the released code', async (state) => {
+    begin();
+    launch(present.source);
+    await mgr.startTracking(RIDE);
+    await go(3);
+    if (state === 'paused') await mgr.pauseTracking();
+    const end = new Date().toISOString();
+    await m.endOpenRideOnPhone();
+    wait(60);
+    launch(before.source);
+    await restored(null)();
+    await deliver();
+    expect(result().rides).toEqual([{ id: RIDE, distance: 20, endTime: end }]);
+  });
+
+  test('a START that failed without the network blocks nothing and makes no ride', async () => {
+    for (const [first, second] of [[before, present], [present, before]] as const) {
+      begin();
+      world().idPerStartTime = new Map();
+      launch(first.source);
+      const start_time = new Date().toISOString();
+      await expect(m.createSessionWithDurability({ type: 'SOLO', start_time, owner_user_id: 1 })).rejects.toThrow();
+      expect(stored('pending_sessions')).toHaveLength(1);
+      wait(60);
+      launch(second.source);
+      world().online = true;
+      await m.recoverGpsDataOnLaunch();
+      expect([first.name, world().sessionCreates, stored('pending_sessions') ?? []]).toEqual([first.name, 0, []]);
+      const next = new Date().toISOString();
+      await m.createSessionWithDurability({ type: 'SOLO', start_time: next, owner_user_id: 1 });
+      expect([...world().idPerStartTime!.keys()]).toEqual([next]);
+    }
+  });
+
+  // Android may end the app at any moment, so also between two writes to the store.
+  test.each<[string, () => Promise<unknown>, () => Promise<unknown>]>([
+    ['a position', () => go(1), async () => { await restored('active')(); await go(2); await finish(); }],
+    ['a pause', () => mgr.pauseTracking(), async () => {
+      if ((await m.restoreRideTrackingAfterRelaunch()) === 'paused') await mgr.resumeTracking();
+      await go(2);
+      await finish();
+    }],
+    ['the end', () => mgr.stopTracking(), async () => {
+      if (await m.restoreRideTrackingAfterRelaunch()) await finish();
+      else await deliver();
+    }],
+  ])('the app ends during %s, at every write to the store', async (_what, act, takeOver) => {
+    for (const [first, second] of [[before, present], [present, before]] as const) {
+      for (let write = 1, killed = true; killed; write += 1) {
+        killed = false;
+        begin();
+        launch(first.source);
+        await mgr.startTracking(RIDE);
+        await go(2);
+        world().crashAtOp = world().ops + write;
+        await act().catch((error: Error) => {
+          if (error.message !== KILLED) throw error;
+        });
+        killed = world().crashAtOp === null;
+        world().crashAtOp = null;
+        launch(second.source);
+        await takeOver();
+        // The position at that very moment may be lost, no other one.
+        const times = world().batches.flatMap((b) => b.times ?? []).sort((a, b) => a - b);
+        const missing = ridden.filter((t) => !times.includes(t));
+        expect([first.name, write, missing.length <= (killed ? 1 : 0)]).toEqual([first.name, write, true]);
+        expect(new Set(times).size).toBe(times.length);
+        expect(world().finalized.has(RIDE)).toBe(true);
+        expect(m.getOpenRideState()).toBeNull();
+      }
+    }
+  });
+});

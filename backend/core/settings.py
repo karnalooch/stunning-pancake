@@ -454,5 +454,14 @@ FEEDBACK_GITHUB_ENABLED = os.getenv("FEEDBACK_GITHUB_ENABLED", "false").lower() 
 FEEDBACK_GITHUB_REPO = os.getenv("FEEDBACK_GITHUB_REPO", "").strip()
 FEEDBACK_GITHUB_TOKEN = os.getenv("FEEDBACK_GITHUB_TOKEN", "").strip()
 
+# Fixes of the mobile app handed out to phones (#560). Off by default. They are signed
+# elsewhere; the server has only the public certificate. See core.mobile_updates.
+MOBILE_UPDATES_ENABLED = os.getenv("MOBILE_UPDATES_ENABLED", "false").lower() == "true"
+MOBILE_UPDATES_DIR = os.getenv("MOBILE_UPDATES_DIR", "").strip()
+MOBILE_UPDATES_CERTIFICATE = os.getenv("MOBILE_UPDATES_CERTIFICATE", "").strip()
+MOBILE_UPDATES_CHANNELS = [
+    c.strip() for c in os.getenv("MOBILE_UPDATES_CHANNELS", "proby").split(",") if c.strip()
+]
+
 # Register drf-spectacular extensions (SafeGeoFeatureModelSerializerExtension).
 import core.openapi_extensions  # noqa: E402, F401
