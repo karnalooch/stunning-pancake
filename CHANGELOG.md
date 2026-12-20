@@ -59,6 +59,7 @@
 - The line of the route on the map follows the recorded ride more closely, also when a long ride is shown whole; its joins and ends are round (#636).
 
 ### Server
+- A password reset link works only while the account keeps the address it was sent to. In the main compose file the optional services (BRouter, OSRM, Traccar) and the panels on 3002 and 3003 are open only on this computer (#671).
 - A WebSocket connection to telemetry ends together with the ride token it was opened with; points without an acknowledgement are sent again. The backfill of a ride takes only points with the number of that ride (#671).
 - Rows on the Users screen of the panel can be selected again for the bulk actions (#632).
 - The Users screen of the panel says in plain words why the server refused a change of an account, in the window where it was made; a refusal that comes after the window was closed shows as a notification (#630).
