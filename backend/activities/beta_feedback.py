@@ -85,7 +85,11 @@ class BetaFeedback(models.Model):
         blank=True,
         default="",
         db_default="",
-        choices=[("PENDING", "Waits for sending"), ("SENT", "Sent")],
+        choices=[
+            ("PENDING", "Waits for sending"),
+            ("SENT", "Sent"),
+            ("REFUSED", "Refused by GitHub"),
+        ],
     )
     # Random name of the report on GitHub; says nothing about the account.
     github_ref = models.CharField(max_length=32, blank=True, default="", db_default="")
