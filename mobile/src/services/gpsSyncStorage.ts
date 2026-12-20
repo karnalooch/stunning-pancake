@@ -3,6 +3,7 @@
  */
 
 import type { LocationObject } from 'expo-location';
+import type { ElevationState } from './rideElevation';
 
 export const GPS_BUFFER_SCHEMA_VERSION = 2;
 
@@ -220,7 +221,11 @@ export type CountedPoint = Pick<GpsPoint, 'lat' | 'lon' | 'accuracy_m' | 'timest
 export type StoredStats = Pick<
   TrackingStats,
   'distanceM' | 'elevationGainM' | 'speedMs' | 'paceSecPerKm' | 'batteryPct' | 'pendingPoints' | 'unrecordedM' | 'unrecordedS' | 'gpsActiveTimeS'
-> & { countedTo?: CountedPoint };
+> & {
+  countedTo?: CountedPoint;
+  /** Where the counting of the climb stands. Absent after an older version of the app. */
+  elevation?: ElevationState;
+};
 
 /**
  * What cannot be read counts from zero again, so the ride keeps a too short distance; its
