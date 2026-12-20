@@ -11,6 +11,7 @@ import { OnboardingScreen } from '../screens/OnboardingScreen';
 import { useAuthSession } from '../bootstrap/useAuthSession';
 import { AuthScreen } from '../bootstrap/AuthScreen';
 import { settleSharedProgress } from '../game/progression';
+import { OfflineCacheService } from '../services/OfflineCacheService';
 import { useChromeNight } from '../hooks/useChromeNight';
 import {
   getVisionRideFinishKind,
@@ -82,6 +83,7 @@ const AppContent = observer(function AppContent({
   ride,
   presentation,
 }: AppContentProps) {
+  useEffect(() => OfflineCacheService.dropExpired(), []);
   useEffect(settleSharedProgress, []); // above useAuthSession: before anyone new signs in
   const [fontsLoaded] = useFonts({
     PressStart2P: PressStart2P_400Regular,

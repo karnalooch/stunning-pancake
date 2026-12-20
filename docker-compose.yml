@@ -50,7 +50,7 @@ services:
     container_name: 4velo_brouter
     restart: always
     ports:
-      - "17777:17777"
+      - "127.0.0.1:17777:17777"
     volumes:
       - ./infrastructure/brouter/segments4:/brouter/segments4:ro
 
@@ -63,7 +63,7 @@ services:
     container_name: 4velo_osrm
     restart: unless-stopped
     ports:
-      - "5000:5000"
+      - "127.0.0.1:5000:5000"
     volumes:
       - osrm_data:/data
     environment:
@@ -76,9 +76,9 @@ services:
     container_name: 4velo_traccar
     restart: always
     ports:
-      - "8082:8082"
-      - "5000-5150:5000-5150"
-      - "5000-5150:5000-5150/udp"
+      - "127.0.0.1:8082:8082"
+      - "127.0.0.1:5000-5150:5000-5150"
+      - "127.0.0.1:5000-5150:5000-5150/udp"
     volumes:
       - ./infrastructure/traccar/conf/traccar.xml:/opt/traccar/conf/traccar.xml:ro
     environment:
@@ -224,7 +224,7 @@ services:
     environment:
       PORT: "80"
     ports:
-      - "3002:80"
+      - "127.0.0.1:3002:80"
     depends_on:
       - backend
 
@@ -245,7 +245,7 @@ services:
     environment:
       PORT: "80"
     ports:
-      - "3003:80"
+      - "127.0.0.1:3003:80"
     depends_on:
       - backend
 

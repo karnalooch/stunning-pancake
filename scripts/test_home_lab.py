@@ -99,6 +99,28 @@ class HomeLabTests(unittest.TestCase):
             published = re.findall(r'(?m)^      - "([\d.:]+)"$', section)
             self.assertEqual(published, [f"127.0.0.1:{port}:{port}"])
 
+    def test_optional_services_are_published_only_on_this_computer(self):
+        # The home lab adds its file to the main one, so it needs both.
+        published = {}
+        for path in (home_lab.ROOT / "docker-compose.yml", home_lab.HOME_COMPOSE_FILE):
+            text = path.read_text(encoding="utf-8")
+            published[path.name] = re.findall(r'(?m)^      - "([\d.:-]+(?:/udp)?)"$', text)
+        main = published["docker-compose.yml"]
+        for port in (
+            "17777:17777",
+            "5000:5000",
+            "8082:8082",
+            "5000-5150:5000-5150",
+            "5000-5150:5000-5150/udp",
+            "3002:80",
+            "3003:80",
+        ):
+            self.assertIn(f"127.0.0.1:{port}", main)
+        everywhere = [port for port in main if not port.startswith("127.0.0.1:")]
+        self.assertEqual(everywhere, ["3001:80"])
+        for port in published["docker-compose.home.yml"]:
+            self.assertTrue(port.startswith("127.0.0.1:"), port)
+
     def test_variable_alone_never_lets_a_legacy_container_through(self):
         # A fresh .env.home always contains DB_PGDATA_MIGRATED=1: no volume => refuse.
         with self.assertRaises(SystemExit) as raised:
