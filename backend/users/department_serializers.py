@@ -104,6 +104,14 @@ class DepartmentTreeSerializer(serializers.ModelSerializer):
         return obj.get_full_member_count()
 
 
+class DepartmentMemberSerializer(serializers.ModelSerializer):
+    """A member in the operator's list: only what the admin panel shows."""
+
+    class Meta:
+        model = User
+        fields = ["id", "username", "email", "role"]
+
+
 class UserDepartmentSerializer(serializers.ModelSerializer):
     user = serializers.StringRelatedField()
     user_id = serializers.PrimaryKeyRelatedField(
