@@ -137,6 +137,8 @@ const fresh = () => ({
   finalizeAt: [] as number[],
   /** The end of this ride is always answered 409. */
   finalizeRefused: null as number | null,
+  /** A server from before #443 refuses every ride without points. */
+  knowsNoPoints: true,
   /** This one batch is answered 422, always. */
   refusedBatch: null as string | null,
   tokenFailure: null as Failure | null,
@@ -222,6 +224,11 @@ async function answer(path: string, token: string, body: any): Promise<Failure> 
     server.finalizeAt.push(Date.now());
     if (server.finalizeFailure) return server.finalizeFailure;
     if (ride === server.finalizeRefused) return { status: 409, data: {} };
+    const has = (server.points.get(ride) ?? []).length > 0;
+    if (body.no_points && has) return { status: 409, data: { code: 'points_exist' } };
+    if (!has && !(server.knowsNoPoints && body.no_points === true)) {
+      return { status: 409, data: { code: 'telemetry_not_ready' } };
+    }
     server.finalized.set(ride, body);
   }
   return { status: 200, data: { id: ride } };
@@ -1226,6 +1233,79 @@ describe('8. STOP while the server does not answer (#463)', () => {
     expect(env.ride.rideFinishState!.summary!.unrecordedS).toBeGreaterThan(90);
     expect(distanceKm).toBeCloseTo(4 * 0.0222, 2);
     expect(queued()[0]!.distance_m).toBeCloseTo(distanceKm * 1000, 3);
+  });
+
+  describe('a ride without a single point (#443)', () => {
+    const END = '2030-03-17T17:50:00.000Z';
+    /** What 0.3.16 leaves on the phone after such a ride. */
+    const leftBy0316 = (ride: number, extra: Record<string, string> = {}) => {
+      server.owners.set(ride, 1);
+      const left = {
+        pending_finalizations: JSON.stringify([
+          { activity_id: ride, distance_m: 0, attempts: 40, end_time: END, ride_seconds: 20, elevation_gain_m: 0, owner_user_id: 1 },
+        ]),
+        tracking_state: JSON.stringify({ isTracking: false, isPaused: false, activityId: ride, userId: 1 }),
+        ...extra,
+      };
+      for (const [key, value] of Object.entries(left)) world().mem.set(key, value);
+    };
+
+    test('it ends like any other, and the next one does not wait for it', async () => {
+      const empty = await aStarts();
+      await pass(20_000);
+      await stop();
+      expect(server.finalized.get(empty)).toMatchObject({ distance: 0, no_points: true });
+      expect(env.ride.rideFinishState).toMatchObject({ kind: 'durable-success' });
+      expect([queued(), env.ride.gpsRecoveryVisible]).toEqual([[], false]);
+    });
+
+    test('one waiting on the phone since 0.3.16 ends by itself after the update', async () => {
+      leftBy0316(777);
+      await login('a@x.pl');
+      await pass(30_000);
+      expect(server.finalized.get(777)).toEqual({
+        end_time: END, distance: 0, ride_seconds: 20, elevation_gain_m: 0, no_points: true,
+      });
+      expect([queued(), env.gps.hasRideWaitingToBeSent(1)]).toEqual([[], false]);
+    });
+
+    test('an older server: it waits as before, and ends once the server is new', async () => {
+      server.knowsNoPoints = false;
+      const empty = await aStarts();
+      await stop();
+      await pass(600_000);
+      expect(queued().map((e) => e.activity_id)).toEqual([empty]);
+      server.knowsNoPoints = true;
+      await pass(310_000);
+      expect(server.finalized.has(empty)).toBe(true);
+    });
+
+    test('a batch still waits on the phone: the end is not even asked for', async () => {
+      const ride = await aRides();
+      server.ingestFailure = { status: 503, data: {} };
+      expect(env.gps.isRideWaitingToBeSent(ride)).toBe(true); // points alone are enough
+      await stop();
+      await pass(60_000);
+      expect(requestsTo('finalize')).toEqual([]);
+      server.ingestFailure = null;
+      await pass(310_000);
+      expect(server.finalized.get(ride)).not.toHaveProperty('no_points');
+    });
+
+    test.each([
+      ['a number was given', { gps_point_seq_state: '{"777":5}' }],
+      ['the note about the numbers is damaged', { gps_point_seq_state: '{"777":' }],
+      ['there is a distance', {
+        pending_finalizations: JSON.stringify([{ activity_id: 777, distance_m: 40, attempts: 1, end_time: END, owner_user_id: 1 }]),
+      }],
+    ])('never said when %s', async (_name, extra) => {
+      leftBy0316(777, extra as Record<string, string>);
+      await login('a@x.pl');
+      await pass(60_000);
+      expect(server.finalizeAt.length).toBeGreaterThan(2);
+      expect(server.finalized.has(777)).toBe(false);
+      expect(queued().map((e) => e.activity_id)).toEqual([777]);
+    });
   });
 
   test('a ride the server refuses for good says nothing about the next one (#443)', async () => {

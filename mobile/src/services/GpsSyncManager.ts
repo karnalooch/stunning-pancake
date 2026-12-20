@@ -46,6 +46,7 @@ import {
   rideElapsedSeconds,
   commitPointSeq,
   firstPointSeqOfProcess,
+  hasNoPoints,
   peekNextPointSeq,
   renumberAfterLoss,
   parseJson,
@@ -243,6 +244,7 @@ async function finalizeActivity(
   distanceM: number,
   endTime: string | undefined,
   recorded: PendingFinalizationPayload,
+  hasNoPoints: () => boolean,
   ctx: GpsDeliveryContext | null,
   maxRetries: number,
 ): Promise<boolean> {
@@ -250,6 +252,7 @@ async function finalizeActivity(
     endTime,
     rideSeconds: recorded.ride_seconds,
     elevationGainM: recorded.elevation_gain_m,
+    hasNoPoints,
     canProceed: () => isGpsDeliveryContextCurrent(ctx) && serverWaitLeftMs() === 0,
     postFinalize: async (id, body) => {
       try {
@@ -565,6 +568,7 @@ async function drainPendingFinalizations(maxRetries: number): Promise<boolean> {
       pending.distance_m,
       pending.end_time,
       pending,
+      () => hasNoPoints(storage, pending),
       finalizeCtx,
       maxRetries,
     );

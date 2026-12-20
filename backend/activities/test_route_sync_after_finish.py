@@ -52,10 +52,10 @@ class _RideTestCase(TestCase):
             f"/api/activities/sessions/{self.activity.id}/sync_path/", body, format="json"
         )
 
-    def finish(self):
+    def finish(self, **body):
         return self.client.post(
             f"/api/activities/sessions/{self.activity.id}/finalize-durable/",
-            {"distance": 1200},
+            {"distance": 1200, **body},
             format="json",
         )
 

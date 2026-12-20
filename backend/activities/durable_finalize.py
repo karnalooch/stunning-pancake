@@ -62,7 +62,10 @@ class DurableActivityFinalizeView(views.APIView):
         if activity.end_time:
             return Response(ActivitySerializer(activity).data, status=status.HTTP_200_OK)
 
-        canonical_route = reconcile_activity_route(activity)
+        # Only a plain true: a ride whose points were lost on the way must stay open.
+        canonical_route = reconcile_activity_route(
+            activity, no_points=request.data.get("no_points") is True
+        )
 
         end_raw = request.data.get("end_time")
         end_time = parse_datetime(end_raw) if end_raw else timezone.now()

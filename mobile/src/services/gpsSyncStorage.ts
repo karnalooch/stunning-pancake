@@ -517,6 +517,15 @@ export function peekNextPointSeq(storage: GpsStorageAdapter, activityId: number)
 }
 
 /**
+ * Was no point of this ride ever recorded, for sure? Numbers are kept until the server has
+ * the ride; when the note about them is damaged, nobody knows.
+ */
+export function hasNoPoints(storage: GpsStorageAdapter, ride: PendingFinalizationPayload): boolean {
+  const numbers = parseJson<unknown>(storage.getString(GPS_STORAGE_KEYS.POINT_SEQ_STATE) ?? '{}', null);
+  return isRecord(numbers) && !(ride.distance_m > 0) && peekNextPointSeq(storage, ride.activity_id) === 1;
+}
+
+/**
  * Record that `seq` was used. Call AFTER the point is in the durable buffer:
  * a crash in between only leaves the (harmless) lower persisted floor, because
  * peekNextPointSeq also scans the buffer and outbox.
