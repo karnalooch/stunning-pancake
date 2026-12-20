@@ -1,0 +1,275 @@
+/* eslint-env jest */
+/**
+ * The phone loses power during a ride and comes back with an OLDER state of its
+ * store: writes survive a killed app, but nothing forces them to the disk (#542).
+ * The server may hold points the phone no longer remembers. The GPS code is real;
+ * the server follows telemetry/durable_routes.py and route_reconciliation.py.
+ */
+import { resetWorld, world } from './support/gpsWorld';
+
+type Packet = { seq: number; timestamp: number; lat: number; lon: number };
+type Server = {
+  /** time + number -> place, like the unique index of gps_points. */
+  rows: Map<string, Packet>;
+  receipts: Map<string, { first: number; last: number; content: string }>;
+  refusals: string[];
+  answerLost: boolean;
+};
+const mockServer = (): Server => (globalThis as unknown as { __server: Server }).__server;
+
+const mockHttpError = (status: number, code: string) => {
+  mockServer().refusals.push(code);
+  return Object.assign(new Error(code), { response: { status, data: { code } } });
+};
+
+function mockIngest(body: { packets: Packet[]; client_batch_id: string }) {
+  if (!world().online) throw new Error('offline');
+  const { rows, receipts } = mockServer();
+  const seqs = body.packets.map((p) => p.seq);
+  const first = Math.min(...seqs);
+  const last = Math.max(...seqs);
+  if (last - first + 1 !== seqs.length) throw mockHttpError(422, 'not_contiguous');
+  for (const p of body.packets) {
+    const known = rows.get(`${p.timestamp}:${p.seq}`);
+    if (known && (known.lat !== p.lat || known.lon !== p.lon)) throw mockHttpError(409, 'other_content');
+  }
+  for (const p of body.packets) if (!rows.has(`${p.timestamp}:${p.seq}`)) rows.set(`${p.timestamp}:${p.seq}`, p);
+  receipts.set(body.client_batch_id, { first, last, content: JSON.stringify(body.packets) });
+  if (mockServer().answerLost) throw new Error('timeout');
+  return { data: { client_batch_id: body.client_batch_id, acked: true, inserted: seqs.length } };
+}
+
+function mockFinalize(id: number) {
+  if (!world().online) throw new Error('offline');
+  let covered = 0;
+  const contents = new Map<string, string>();
+  for (const r of [...mockServer().receipts.values()].sort((a, b) => a.first - b.first || a.last - b.last)) {
+    if (r.first > covered + 1) throw mockHttpError(409, 'sequence_range_incomplete');
+    const range = `${r.first}-${r.last}`;
+    if ((contents.get(range) ?? r.content) !== r.content) throw mockHttpError(409, 'receipt_content_conflict');
+    contents.set(range, r.content);
+    covered = Math.max(covered, r.last);
+  }
+  const seqs = [...mockServer().rows.values()].map((p) => p.seq);
+  if (new Set(seqs).size !== seqs.length) throw mockHttpError(409, 'sequence_duplicate');
+  if (seqs.length !== covered) throw mockHttpError(409, 'persisted_point_count_mismatch');
+  world().finalized.set(id, { distance: 0 });
+  return { data: { id } };
+}
+
+jest.mock('../../src/services/gpsBackgroundProofLogging', () => ({
+  isGpsBackgroundProofEnabled: () => false,
+  logGpsBackgroundProof: () => undefined,
+}));
+jest.mock('@react-native-community/netinfo', () => require('./support/gpsWorld').factories.netInfo());
+jest.mock('expo-location', () => require('./support/gpsWorld').factories.location());
+jest.mock('expo-task-manager', () => require('./support/gpsWorld').factories.taskManager());
+jest.mock('../../src/services/FirebaseService', () => ({ firebaseCapture: jest.fn(), setAnalyticsEvent: jest.fn() }));
+jest.mock('../../src/services/gpsLocalExport', () => ({ saveLocalRideSnapshot: async () => null }));
+jest.mock('../../src/services/gpsWsIngest', () => ({
+  WS_INGEST_ENABLED: false,
+  postTelemetryBatchViaWs: async () => null,
+}));
+jest.mock('../../src/services/gpsTelemetryUrl', () => ({ TELEMETRY_URL: 'http://telemetry.test' }));
+jest.mock('../../src/services/gpsEncryptedStorage', () => require('./support/gpsWorld').factories.encryptedStorage());
+jest.mock('../../src/services/gpsFinalization', () => require('./support/gpsWorld').factories.finalization());
+jest.mock('../../src/services/apiClient', () => {
+  const real = require('./support/gpsWorld').factories.apiClient();
+  return {
+    ...real,
+    api: {
+      ...real.api,
+      post: async (path: string, body: unknown) => {
+        const ride = /sessions\/(\d+)\/finalize-durable/.exec(path);
+        return ride ? mockFinalize(Number(ride[1])) : real.api.post(path, body);
+      },
+    },
+  };
+});
+jest.mock('axios', () => ({
+  __esModule: true,
+  default: {
+    isAxiosError: (e: { response?: unknown }) => e.response != null,
+    post: async (_url: string, body: { packets: Packet[]; client_batch_id: string }) => mockIngest(body),
+  },
+}));
+
+jest.setTimeout(30_000);
+
+let m: typeof import('../../src/services/GpsSyncManager');
+let taken: number[] = [];
+
+/** The process starts with whatever is in the store. */
+function start(): void {
+  jest.resetModules();
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  m = require('../../src/services/GpsSyncManager');
+  m.setActiveGpsOwner(1);
+}
+
+async function ride(points: number): Promise<void> {
+  for (let i = 0; i < points; i += 1) {
+    const n = taken.length + 1;
+    const timestamp = START + n * 10_000;
+    taken.push(timestamp / 1000);
+    await world().taskHandler!({
+      data: {
+        locations: [
+          { coords: { latitude: 52 + n * 0.0003, longitude: 21, altitude: 100, speed: 3, accuracy: 5 }, timestamp },
+        ],
+      },
+    });
+  }
+}
+
+/** One pass of the background sending; `true`: the server's answer does not arrive. */
+async function send(answerLost = false): Promise<void> {
+  mockServer().answerLost = answerLost;
+  // Attempt 5 of 5: no waiting between attempts.
+  await m.processGpsOutbox(5);
+  await m.uploadBufferSnapshot(5);
+  mockServer().answerLost = false;
+}
+
+const diskNow = () => new Map(world().mem);
+
+async function losePower(disk: Map<string, string>): Promise<void> {
+  m.stopGpsBackgroundSync();
+  world().mem = new Map(disk);
+  world().taskRegistered = false;
+  start();
+}
+
+async function openApp(): Promise<void> {
+  await m.recoverGpsDataOnLaunch();
+  expect(await m.restoreRideTrackingAfterRelaunch()).toBe('active');
+}
+
+/** What must be true at the end: the ride is finished and has every point once. */
+async function endRide(): Promise<void> {
+  await new m.GpsSyncManager('dev', 1).stopTracking();
+  const rows = [...mockServer().rows.values()];
+  expect({
+    refusals: [...new Set(mockServer().refusals)],
+    finished: world().finalized.has(901),
+    times: rows.map((p) => p.timestamp).sort(),
+  }).toEqual({ refusals: [], finished: true, times: taken });
+  expect(rows.map((p) => p.seq).sort((a, b) => a - b)).toEqual(taken.map((_, i) => i + 1));
+}
+
+const START = Date.UTC(2026, 5, 1, 12);
+
+beforeEach(async () => {
+  resetWorld();
+  (globalThis as unknown as { __server: Server }).__server = {
+    rows: new Map(),
+    receipts: new Map(),
+    refusals: [],
+    answerLost: false,
+  };
+  world().serverOwners.set(901, 1);
+  taken = [];
+  jest.spyOn(Date, 'now').mockImplementation(() => START + (taken.length + 1) * 10_000);
+  start();
+  await new m.GpsSyncManager('dev', 1).startTracking(901);
+  m.stopGpsBackgroundSync();
+});
+afterEach(() => {
+  m.stopGpsBackgroundSync();
+  jest.restoreAllMocks();
+});
+
+test('the same points are sent again in another batch (#538)', async () => {
+  await ride(5);
+  const disk = diskNow();
+  await send();
+  await losePower(disk);
+  await openApp();
+  await ride(3);
+  await endRide();
+});
+
+test('the server did not get anything the phone forgot: no number is skipped', async () => {
+  await ride(3);
+  await send();
+  await losePower(diskNow());
+  await openApp();
+  await ride(3);
+  await endRide();
+});
+
+describe('the server has points the phone has forgotten', () => {
+  let disk: Map<string, string>;
+  beforeEach(async () => {
+    await ride(3);
+    await send();
+    disk = diskNow();
+    await ride(4);
+    await send();
+    await losePower(disk);
+  });
+
+  test('online after the restart', async () => {
+    await openApp();
+    await ride(3);
+    await send();
+    await endRide();
+  });
+
+  test('offline after the restart, online before the end', async () => {
+    world().online = false;
+    await openApp();
+    await ride(3);
+    await send();
+    world().online = true;
+    await ride(2);
+    await endRide();
+  });
+
+  test('positions arrive before the app is opened', async () => {
+    await ride(2);
+    await openApp();
+    await ride(2);
+    await endRide();
+  });
+
+  test('the power is lost twice', async () => {
+    await openApp();
+    await ride(2);
+    const second = diskNow();
+    await ride(2);
+    await send();
+    await losePower(second);
+    await openApp();
+    await ride(2);
+    await endRide();
+  });
+
+  test('the ride is ended without another point', async () => {
+    await openApp();
+    await endRide();
+  });
+});
+
+test('part of what the server has is still in the phone', async () => {
+  await ride(3);
+  const disk = diskNow();
+  await ride(4);
+  await send();
+  await losePower(disk);
+  await openApp();
+  await ride(3);
+  await endRide();
+});
+
+test('the last batch arrived, but its answer did not', async () => {
+  await ride(3);
+  await send();
+  const disk = diskNow();
+  await ride(4);
+  await send(true);
+  await losePower(disk);
+  await openApp();
+  await ride(3);
+  await endRide();
+});
