@@ -26,7 +26,6 @@ jest.mock('../../src/hooks/usePlatformNotices', () => ({
 let mockStats: Record<string, unknown>;
 jest.mock('../../src/hooks/useRiderStats', () => ({ useRiderStats: () => mockStats }));
 jest.mock('../../src/services/HapticService', () => ({ HapticService: { trigger: jest.fn() } }));
-jest.mock('../../src/services/SoundService', () => ({ SoundService: { play: jest.fn(async () => undefined) } }));
 
 import { useI18n } from '../../src/i18n/useI18n';
 import { AlpineTabBar } from '../../src/navigation/AlpineTabBar';
