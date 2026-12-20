@@ -131,10 +131,15 @@ def test_batch_with_points_of_two_rides_is_refused(client, persist):
     persist.assert_not_awaited()
 
 
-def test_backfill_with_points_of_another_ride_is_refused(client, persist):
+@pytest.mark.parametrize("ride", [OTHER_RIDE, None])
+@pytest.mark.parametrize("enforced", ["1", "0"])
+def test_backfill_takes_only_points_with_the_number_of_its_ride(
+    client, persist, monkeypatch, ride, enforced
+):
+    monkeypatch.setenv("TELEMETRY_INGEST_JWT_REQUIRED", enforced)
     response = client.post(
         f"/api/telemetry/ingest/backfill?activity_id={RIDE}",
-        json={"client_batch_id": "b", "packets": [point(1, ride=OTHER_RIDE)]},
+        json={"client_batch_id": "b", "packets": [point(1, ride=ride)]},
         headers={"Authorization": f"Bearer {ride_token()}"},
     )
     assert response.status_code == 422
