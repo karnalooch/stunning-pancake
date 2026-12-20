@@ -98,6 +98,19 @@ def test_reset_token_survives_a_weak_password_and_works_once(anna):
     assert codes == [400, 200, 400]
 
 
+def test_a_reset_token_ends_with_the_address_it_was_sent_to(anna):
+    before = password_reset.new_token(anna)
+    anna.email = "anna.new@example.test"
+    anna.save(update_fields=["email"])
+    after = password_reset.new_token(anna)
+    url = reverse("password-reset-confirm")
+    for token, password, code in ((before, GOOD, 400), (after, GOOD + "x", 200)):
+        form = {"token": token, "new_password": password}
+        assert client().post(url, form, format="json").status_code == code
+    anna.refresh_from_db()
+    assert anna.check_password(GOOD + "x")
+
+
 def test_one_token_does_not_set_two_passwords_at_once(anna):
     token = password_reset.new_token(anna)
     url = reverse("password-reset-confirm")

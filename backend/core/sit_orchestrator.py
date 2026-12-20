@@ -42,7 +42,8 @@ async def test_e2e_telemetry_flow_simulation():
     Mobile Ingest -> Telemetry Ingest -> Redis Broadcast.
     """
     async with httpx.AsyncClient() as client:
-        # 1. Send GPS packet to Telemetry Ingest
+        # 1. Send GPS packet to Telemetry Ingest. It carries no ride token, so this works only
+        # with a local test stack started with TELEMETRY_INGEST_JWT_REQUIRED=0.
         payload = {
             "device_id": "sit-test-device",
             "lat": 52.1672,
