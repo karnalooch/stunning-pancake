@@ -171,6 +171,97 @@ def test_a_token_from_before_this_version_is_refused(rider):
     assert_ended({"access": str(refresh.access_token), "refresh": str(refresh)})
 
 
+# --- the preview of an account ------------------------------------------------
+
+
+@pytest.fixture
+def viewer():
+    return User.objects.create_user(
+        username="boss", email="boss@test.com", password=OLD, role="GLOBAL_OWNER"
+    )
+
+
+def open_preview(viewer, rider):
+    client = APIClient()
+    client.force_authenticate(viewer)
+    answer = client.post(reverse("impersonate", kwargs={"target_user_id": rider.pk}))
+    assert answer.status_code == 200
+    return answer.data
+
+
+def test_a_preview_works_and_cannot_be_renewed(viewer, rider):
+    preview = open_preview(viewer, rider)
+    assert "refresh" not in preview
+    assert read_profile(preview["access"]) == 200
+    assert renew(preview["access"]).status_code == 401
+
+
+def test_a_refresh_token_of_an_earlier_preview_is_refused(viewer, rider):
+    refresh = RefreshToken.for_user(rider)
+    refresh["impersonated"] = True
+    refresh["impersonator_id"] = viewer.pk
+    assert_ended({"access": str(refresh.access_token), "refresh": str(refresh)})
+
+
+def new_password(account):
+    account.set_password(NEW)
+    account.save()
+
+
+def disabled(account):
+    account.is_active = False
+    account.save()
+
+
+def disabled_and_enabled(account):
+    disabled(account)
+    account.is_active = True
+    account.save()
+
+
+def other_role(account):
+    account.role = "TENANT_ADMIN"
+    account.save()
+
+
+def removed(account):
+    account.delete()
+
+
+@pytest.mark.parametrize(
+    "event", [new_password, disabled, disabled_and_enabled, other_role, removed]
+)
+def test_a_preview_ends_with_the_rights_of_the_viewer(viewer, rider, event):
+    preview = open_preview(viewer, rider)
+    own = sign_in(OLD).data
+    event(viewer)
+    assert read_profile(preview["access"]) == 401
+    assert_works(own)
+
+
+@pytest.mark.parametrize("event", [new_password, disabled, disabled_and_enabled])
+def test_a_preview_ends_with_the_session_of_the_account(viewer, rider, event):
+    preview = open_preview(viewer, rider)
+    event(rider)
+    assert read_profile(preview["access"]) == 401
+
+
+# --- the reset link ------------------------------------------------------------
+
+
+@pytest.mark.parametrize("change", [change_own, reset_by_email, set_by_admin])
+def test_a_new_password_ends_a_reset_link_sent_before(rider, admin, change):
+    with patch("users.views.EmailService.send_password_reset") as send:
+        APIClient().post(reverse("password-reset"), {"email": rider.email}, format="json")
+    link = {"token": send.call_args.args[1], "new_password": "another-Zebatka-5520"}
+
+    assert change(rider, admin, sign_in(OLD).data).status_code == 200
+
+    confirm = APIClient().post(reverse("password-reset-confirm"), link, format="json")
+    assert confirm.status_code == 400
+    assert_works(sign_in(NEW).data)
+
+
 def test_a_new_telemetry_token_needs_a_working_session(rider):
     from activities.models import Activity
 

@@ -6,6 +6,7 @@ import pytest
 from django.core.cache import cache
 from django.urls import reverse
 from rest_framework.test import APIClient
+from rest_framework_simplejwt.utils import get_md5_hash_password
 
 from users.models import User
 
@@ -47,7 +48,7 @@ def change(user, new, old=OLD_WEAK):
 
 
 def reset(user, new):
-    cache.set("password_reset:token", user.id)
+    cache.set("password_reset:token", (user.id, get_md5_hash_password(user.password)))
     form = {"token": "token", "new_password": new}
     return client().post(reverse("password-reset-confirm"), form, format="json")
 
@@ -82,7 +83,7 @@ def test_good_password_is_accepted_everywhere(anna):
 
 
 def test_reset_token_survives_a_weak_password_and_works_once(anna):
-    cache.set("password_reset:token", anna.id)
+    cache.set("password_reset:token", (anna.id, get_md5_hash_password(anna.password)))
     url = reverse("password-reset-confirm")
     codes = [
         client().post(url, {"token": "token", "new_password": p}, format="json").status_code
@@ -149,6 +150,6 @@ def test_reset_email_goes_to_the_stored_addresses(anna):
     assert known.status_code == unknown.status_code == 200
     assert known.json() == unknown.json()
     sent = {
-        call.args[0]: cache.get(f"password_reset:{call.args[1]}") for call in send.call_args_list
+        call.args[0]: cache.get(f"password_reset:{call.args[1]}")[0] for call in send.call_args_list
     }
     assert sent == {anna.email: anna.id, twin.email: twin.id}

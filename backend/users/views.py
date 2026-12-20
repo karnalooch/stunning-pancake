@@ -10,7 +10,7 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import generics, permissions, status
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
-from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt.utils import get_md5_hash_password
 
 from core.api_response import error, success
 from core.email_service import EmailService
@@ -28,6 +28,7 @@ from .serializers import (
     UserSerializer,
     check_password_rules,
 )
+from .token_revocation import preview_token
 
 TENANT_ADMIN_ASSIGNABLE_ROLES = {"ATHLETE", "TENANT_MODERATOR", "SPONSOR"}
 
@@ -92,7 +93,12 @@ class PasswordResetRequestView(generics.GenericAPIView):
         # the address stored in the account, never to the one typed here.
         for user in User.objects.filter(email__iexact=email):
             token = secrets.token_urlsafe(32)
-            cache.set(f"password_reset:{token}", user.id, timeout=1800)  # 30 min
+            # 30 min, and only for the password it was asked for.
+            cache.set(
+                f"password_reset:{token}",
+                (user.id, get_md5_hash_password(user.password)),
+                timeout=1800,
+            )
             EmailService.send_password_reset(user.email, token)
         return success(message="If an account exists, a reset email has been sent.")
 
@@ -113,14 +119,17 @@ class PasswordResetConfirmView(generics.GenericAPIView):
 
         from django.core.cache import cache
 
-        user_id = cache.get(f"password_reset:{token}")
-        if not user_id:
+        requested = cache.get(f"password_reset:{token}")
+        if not isinstance(requested, (tuple, list)):
             return error("Invalid or expired reset token.", status_code=status.HTTP_400_BAD_REQUEST)
 
+        user_id, password_then = requested
         try:
             user = User.objects.get(pk=user_id)
         except User.DoesNotExist:
             return error("User not found.", status_code=status.HTTP_404_NOT_FOUND)
+        if password_then != get_md5_hash_password(user.password):
+            return error("Invalid or expired reset token.", status_code=status.HTTP_400_BAD_REQUEST)
         try:
             check_password_rules(new_password, user, "new_password")
         except ValidationError as exc:
@@ -277,19 +286,20 @@ class ImpersonateUserView(generics.GenericAPIView):
 
     @extend_schema(
         responses={200: OpenApiTypes.OBJECT},
-        description="Returns an access and refresh token for the specified user.",
+        description=(
+            "Returns an access token for the specified user. It cannot be renewed and ends "
+            "with the session rights of either account."
+        ),
     )
     def post(self, request, target_user_id):
         try:
             target_user = User.objects.get(id=target_user_id)
-            refresh = RefreshToken.for_user(target_user)
-            refresh["impersonated"] = True
-            refresh["impersonator_id"] = request.user.id
+            access = preview_token(request.user, target_user)
             if target_user.role in ADMIN_ROLES:
                 claim = (
                     "mfa_verification_required" if target_user.mfa_enabled else "mfa_setup_required"
                 )
-                refresh[claim] = True
+                access[claim] = True
             AuditLog.objects.create(
                 impersonator=request.user,
                 target_user=target_user,
@@ -305,8 +315,7 @@ class ImpersonateUserView(generics.GenericAPIView):
             # Test suite expects `access` and friends at top-level (no `ok/data` wrapper).
             return Response(
                 {
-                    "refresh": str(refresh),
-                    "access": str(refresh.access_token),
+                    "access": str(access),
                     "impersonated_user": target_user.username,
                     "impersonated_role": target_user.role,
                 },

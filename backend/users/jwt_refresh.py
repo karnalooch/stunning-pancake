@@ -31,7 +31,7 @@ from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, Ou
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.utils import datetime_from_epoch, datetime_to_epoch
 
-from users.token_revocation import refuse_revoked
+from users.token_revocation import PREVIEW_CLAIM, refuse_revoked
 
 
 def _derived_jti(purpose: str, jti: str) -> str:
@@ -104,5 +104,7 @@ class TokenRefreshSerializer(BaseRefreshSerializer):
             raise AuthenticationFailed(
                 self.error_messages["no_active_account"], "no_active_account"
             )
+        if token.get(PREVIEW_CLAIM):
+            raise TokenError(_("The preview of an account cannot be renewed."))
         refuse_revoked(user, token)
         return rotate(token)
