@@ -68,7 +68,7 @@ Content-Type: application/json
 
 Tokeny odświeżania są rotowane: odpowiedź zawiera nowy `refresh`, a użyty trafia na czarną listę, więc klient musi zapisać nowy. Jeśli odpowiedź zginie w sieci, ponowienie z bezpośrednio poprzednim tokenem zwraca tę samą parę przez najwyżej 60 s (`JWT_REFRESH_REUSE_GRACE_SECONDS`), o ile nowy token nie został jeszcze użyty ani unieważniony. Kody 400 i 401 oznaczają odrzucenie tokena; błąd sieci, 429 i 5xx nie kończą sesji i pozwalają ponowić próbę później.
 
-Po zmianie, resecie i ustawieniu hasła przez administratora wszystkie wcześniejsze tokeny konta, dostępu i odświeżania, dają 401, także w sesji, w której hasło zmieniono. Tak samo po wyłączeniu konta, również gdy zostanie potem włączone. Trzeba zalogować się ponownie. Wydany wcześniej token telemetrii (`sessions/<id>/telemetry-token/`) działa do końca swoich 5 minut; nowego bez ważnej sesji nie ma. Zmiana hasła unieważnia też wysłany wcześniej link do resetu.
+Po zmianie, resecie i ustawieniu hasła przez administratora wszystkie wcześniejsze tokeny konta, dostępu i odświeżania, dają 401, także w sesji, w której hasło zmieniono. Tak samo po wyłączeniu konta, również gdy zostanie potem włączone. Trzeba zalogować się ponownie. Wydany wcześniej token telemetrii (`sessions/<id>/telemetry-token/`) działa do końca swoich 5 minut; nowego bez ważnej sesji nie ma. Razem z tokenem serwer zamyka połączenie `/ws/telemetry/ingest` otwarte z tym tokenem (kod 4401). Zmiana hasła albo adresu e-mail unieważnia też wysłany wcześniej link do resetu.
 
 ### Użycie tokena w requestach```bash
 curl -H "Authorization: Bearer <access_token>" \

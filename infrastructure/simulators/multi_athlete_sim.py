@@ -103,6 +103,8 @@ class BRouterAthleteSimulator(threading.Thread):
                 
                 # 2. Direct Telemetry Injection (FastAPI) for immediate Dashboard update
                 # This bypasses the Traccar->Redis bridge if it's unstable.
+                # No ride token is sent, so telemetry answers 401. Only for a local test stack:
+                # start telemetry with TELEMETRY_INGEST_JWT_REQUIRED=0.
                 requests.post("http://localhost:8001/api/telemetry/ingest", json={
                     "device_id": self.device_id,
                     "lat": self.lat,
