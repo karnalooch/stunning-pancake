@@ -106,7 +106,7 @@ const DELIVERY_OVERDUE_MS = 3 * BATCH_INTERVAL_MS;
 /** Delivery after STOP backs off to this; coverage or opening the app asks sooner. */
 const DELIVERY_RETRY_MAX_GAP_MS = 5 * 60_000;
 const DELIVERY_RETRY_MAX_WAIT_MS = 60 * 60_000;
-const LOCATION_TASK_NAME = 'BACKGROUND_LOCATION_TASK';
+export const LOCATION_TASK_NAME = 'BACKGROUND_LOCATION_TASK';
 
 const _filterStateByActivity = new Map<number, GpsFilterState>();
 

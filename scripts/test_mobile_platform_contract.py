@@ -182,15 +182,21 @@ class MobilePlatformContractTests(unittest.TestCase):
         self.assertNotIn("process.env.EXPO_PUBLIC_LLM_API_KEY", llm)
         self.assertNotIn("process.env.OPENAI_API_KEY", llm)
 
-    def test_updates_reload_only_after_download_is_pending(self):
-        app_shell = "\n".join(
-            (
-                read(MOBILE / "App.tsx"),
-                read(MOBILE / "src/app/AppRoot.tsx"),
-            )
-        )
-        self.assertIn("isUpdatePending", app_shell)
-        self.assertNotIn("isUpdateAvailable", app_shell)
+    def test_app_restarts_into_a_fix_only_in_the_update_module(self):
+        calls = ("fetchUpdateAsync", "reloadAsync", "useUpdates")
+        sources = [MOBILE / "App.tsx", MOBILE / "index.ts"]
+        sources += [p for p in (MOBILE / "src").rglob("*") if p.suffix in (".ts", ".tsx")]
+        using = {p.relative_to(MOBILE).as_posix() for p in sources if any(c in read(p) for c in calls)}
+        self.assertEqual(using, {"src/updates/appUpdate.ts"})
+
+    def test_the_ride_is_checked_right_before_the_restart(self):
+        source = read(MOBILE / "src/updates/appUpdate.ts")
+        self.assertEqual(source.count("reloadAsync("), 1)
+        before = source[: source.index("reloadAsync(")]
+        last_look = before[before.rindex("if (isRideInTheWay(") :]
+        # The only "await" left is the one of the restart itself.
+        self.assertEqual(last_look.count("await"), 1)
+        self.assertTrue(last_look.rstrip().endswith("await Updates."))
 
 
 if __name__ == "__main__":
