@@ -353,6 +353,49 @@ describe('the climb (#500)', () => {
     expect(climbed()).toBeLessThan(22);
   });
 
+  /** A climb of 2 % with a pause at the traffic lights every so many metres. */
+  const uphill = async (length: number, every: number) => {
+    for (let way = 10; way <= length; way += 10) {
+      altitude = 100 + way / 50;
+      await go(10, 2);
+      if (way % every) continue;
+      await mgr.pauseTracking();
+      at += 60;
+      await mgr.resumeTracking();
+    }
+    await road(0);
+  };
+  test.each([300, 100, 1000])('100 m up with a pause every %i m, the phone stays where it was', async (every) => {
+    await uphill(5000, every);
+    expect(climbed()).toBeGreaterThan(95);
+    expect(climbed()).toBeLessThan(102);
+  });
+
+  test('a pause on the flat adds nothing, also when the altitude wanders meanwhile', async () => {
+    for (let i = 0; i < 10; i += 1) {
+      altitude = 100 + (i % 2) * 3;
+      await road(0);
+      await mgr.pauseTracking();
+      at += 600;
+      await mgr.resumeTracking();
+    }
+    expect(climbed()).toBe(0);
+  });
+
+  // Small enough to be a road, so only beginning anew leaves it out.
+  test.each([
+    ['a pause', async () => { await mgr.pauseTracking(); metres += 90; at += 600; await mgr.resumeTracking(); }],
+    ['a gap', async () => { metres += 290; at += 600; }],
+  ])('the way up through %s is not counted', async (_what, away) => {
+    for (let i = 0; i < 5; i += 1) {
+      await road(0);
+      await away();
+      altitude! += 8;
+    }
+    await road(0);
+    expect(climbed()).toBe(0);
+  });
+
   test.each([0, null])('180, %p, 180 adds nothing, also for an older version after it', async (unknown) => {
     altitude = 180;
     await road(0);

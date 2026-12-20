@@ -97,7 +97,7 @@ import {
   noteRecordedPosition,
   resetGpsSignal,
 } from './gpsSignal';
-import { countElevation, knownAltitude } from './rideElevation';
+import { countElevation, ELEVATION, knownAltitude } from './rideElevation';
 import { saveRideGap } from './rideGaps';
 import { LocationPermissionError, requireRideLocationPermissions } from './locationPermission';
 import { clearRideNumbers, showRideNumbers } from './rideNotification';
@@ -1330,8 +1330,13 @@ function recordPosition(
         : unrecordedS + candidate.timestamp - countedTo.timestamp;
   }
 
-  // Nothing is known about the climb through a pause or a gap.
-  const climb = climbWith(currentStats, countedTo != null && !afterGap, candidate, loc);
+  // Nothing is known about the climb through a gap, or a pause in which the phone went on.
+  const before = currentStats.countedTo;
+  const sameRoad = countedTo
+    ? !afterGap
+    : before != null &&
+      calculateDistance([before.lon, before.lat], [candidate.lon, candidate.lat]) < ELEVATION.STEP_M;
+  const climb = climbWith(currentStats, sameRoad, candidate, loc);
   const newStats = {
     distanceM: currentStats.distanceM + (!afterGap && increment > 2 ? increment : 0),
     unrecordedM,
