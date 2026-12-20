@@ -52,7 +52,7 @@ interface RideAlpineProps {
   /** The phone receives GPS now. Points waiting to be sent have their own banner. */
   gpsSignal: boolean;
   gpsRecoveryVisible?: boolean;
-  /** Points that wait longer than usual. The status bar says it; it is no alarm (#556). */
+  /** Points that wait longer than usual. The status bar says it; it is no alarm. */
   unsentPoints?: number;
   gpsRecoveryBusy?: boolean;
   onGpsRecoveryPress?: () => void;
