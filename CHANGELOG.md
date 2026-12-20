@@ -27,7 +27,7 @@
 - A point without a known altitude is sent without one; before it was sent as 0, like sea level (#523).
 - Only cycling for now: Start no longer asks for the kind of ride and every new ride is a bike ride. Earlier runs and walks stay in the history under their names (#498).
 - The voice no longer warns about unsent points during the usual sending at the end of a ride. It warns only when the button to send them is on the screen, and says that the data is safe (#501).
-- New You tab: the account, distance and number of rides, the history and the progress counted on the phone. It loads again on every return and says when there is no ride yet, no connection or an error.
+- New You tab: the account, distance and number of rides, the history and the progress counted on the phone. It loads again on every return and says when there is no ride yet, no connection or an error. Level, XP and days in a row are kept for each account separately and stay after sign-out; progress from an older version goes to the only account that used the phone, or to no one.
 - Discover, Club and the other parts without a new design show one "Coming later" screen; links to them have a way back to Today.
 - Settings opens from a round button with a chainring, the same on every screen that leads there. It stays next to the logo also at 200 % text (#530).
 

@@ -60,6 +60,7 @@ function useLastRide() {
     latest: preview === 'empty' || preview === 'loading' ? null : (fixture ?? null),
     loading: preview === 'loading',
     offline: preview === 'offline',
+    noConnection: preview === 'offline',
     error: preview === 'error',
     refresh: stats.refresh,
   };
@@ -76,7 +77,7 @@ export function TodayAlpine(props: TodayAlpineProps) {
   const copy = t.appAlpine;
   const { column, narrow } = useEntryLayout();
   const { notice, dismiss } = usePlatformNotices(props.tenantId);
-  const { latest, loading, offline, error, refresh } = useLastRide();
+  const { latest, loading, offline, noConnection, error, refresh } = useLastRide();
   const side = { paddingHorizontal: column * ALPINE_SCREEN_PADDING };
 
   useRefreshOnFocus(refresh);
@@ -174,7 +175,7 @@ export function TodayAlpine(props: TodayAlpineProps) {
           />
         ) : (
           <>
-            {offline ? <OfflineNotice testID="home-stats-offline" /> : null}
+            {offline ? <OfflineNotice testID="home-stats-offline" noConnection={noConnection} /> : null}
             {latest ? (
               <AlpineTile
                 testID="home-last-ride"

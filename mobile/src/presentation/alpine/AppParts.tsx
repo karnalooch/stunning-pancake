@@ -171,12 +171,24 @@ export function LoadingNotice({ text }: { text?: string }) {
 }
 
 /** Data kept on the phone, shown without coverage (DS-06). */
-export function OfflineNotice({ testID }: { testID?: string }) {
+/** Shown above rides that come from the phone, not from the server. */
+export function OfflineNotice({
+  testID,
+  noConnection = true,
+  notCounted = false,
+}: {
+  testID?: string;
+  /** False: the server was reached but failed. */
+  noConnection?: boolean;
+  /** A ride still waits to be sent, so the results are without it. */
+  notCounted?: boolean;
+}) {
   const { t } = useI18n();
   return (
     <EntryNotice testID={testID} style={styles.notice}>
-      <AlpineText variant="label">{t.entry.offlineTitle}</AlpineText>
-      <AlpineText>{t.appAlpine.cached}</AlpineText>
+      <AlpineText variant="label">{noConnection ? t.entry.offlineTitle : t.appAlpine.savedTitle}</AlpineText>
+      <AlpineText>{noConnection ? t.appAlpine.cached : t.appAlpine.savedBody}</AlpineText>
+      {notCounted ? <AlpineText>{t.appAlpine.notCounted}</AlpineText> : null}
     </EntryNotice>
   );
 }
