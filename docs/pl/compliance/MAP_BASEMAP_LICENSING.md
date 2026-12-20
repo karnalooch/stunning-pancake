@@ -48,6 +48,8 @@ MapLibre `AttributionControl` jest włączone na mapach administracyjnych z:
 
 Styl JSON z OpenFreeMap może automatycznie dodawać kolejne napisy (OpenMapTiles itp.).
 
+Aplikacja mobilna nie używa przycisku MapLibre, bo przed naciśnięciem nie widać na nim nazw. Każda mapa ma zamiast niego w rogu napis „© OpenMapTiles © OpenStreetMap” (`MapSourcesButton`); dotknięcie otwiera listę z linkami. Źródła i pełny tekst `mobile/assets/map/NOTICE.md` z licencją stylu są w Ustawieniach, w „Źródła i licencja mapy”, także bez połączenia.
+
 ## Zastąpienie konfiguracji
 
 Ustaw na **czas kompilacji administratora** (Vite):
@@ -74,7 +76,7 @@ VITE_MAP_STYLE_URL=https://tiles.example.com/styles/positron
 
 ## Lista kontrolna przeglądu (wydanie)
 
-- [ ] Mapy administracyjne ładują się z widocznym przypisaniem
+- [ ] Mapy w panelu i w aplikacji ładują się z widocznymi źródłami
 - [ ] Brak adresów URL `cartocdn.com` w `admin/src`
 - [ ] `VITE_MAP_STYLE_*` udokumentowane w `.env.example`, jeśli zastąpienia są używane w stagingu/prod
 - [ ] Lista DPA / podprocesorów wspomina o OpenFreeMap, jeśli dane osobowe mogą pojawić się w interfejsie mapy (zwykle żadne poza publiczną mapą bazową)

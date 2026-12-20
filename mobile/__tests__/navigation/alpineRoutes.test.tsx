@@ -273,6 +273,26 @@ test.each([
   expect(has('font-licences-screen')).toBe(false);
 });
 
+test.each([
+  ['pl', 'Źródła i licencja mapy', 'Wróć'],
+  ['en', 'Map sources and licence', 'Back'],
+] as const)('Settings, sources of the map and back (%s)', async (locale, title, back) => {
+  act(() => useI18n.getState().setLocale(locale));
+  await open(`fourvelo://${ROUTE_PATHS.settings}`);
+  await press('settings-map-licence');
+  expect(has('map-licence-screen')).toBe(true);
+  const shown = tree.root.findAllByType('Text' as never).map((n) => [n.props.children].flat().join(''));
+  for (const words of [title, '© OpenMapTiles', '© OpenStreetMap', 'Mapbox Open Styles are copyright (c) 2014, Mapbox, all rights reserved.'])
+    expect(shown).toContain(words);
+  const link = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+  await press('map-source-OpenStreetMap');
+  expect(link).toHaveBeenCalledWith('https://www.openstreetmap.org/copyright');
+  link.mockRestore();
+  expect(oldLook()).toEqual([]);
+  await pressBack(back);
+  expect(has('settings-screen')).toBe(true);
+});
+
 test('the ride screen knows that a part of the ride was not recorded (#565)', async () => {
   const average = () => tree.root.findAllByProps({ testID: 'ride-metric-average' })[0]!.props.accessibilityLabel;
   const props = await open(RIDE_LINK, { isRecording: true, unrecordedKm: 0.7, liveElapsedS: 600, liveCoord: [21, 52] });

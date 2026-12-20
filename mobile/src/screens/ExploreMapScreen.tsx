@@ -1,15 +1,17 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import {
   Camera,
   GeoJSONSource,
   Layer,
   Map,
+  type MapRef,
   type StyleSpecification,
 } from '@maplibre/maplibre-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 
+import { MapSourcesButton } from '../components/MapSourcesButton';
 import { PrimaryButton, ProductCard } from '../components/product';
 import { SkeletonBlock } from '../components/ui/SkeletonBlock';
 import { useI18n } from '../i18n/useI18n';
@@ -129,6 +131,7 @@ export const ExploreMapScreen: React.FC<{ onOpenMarketplace?: () => void }> = ({
   const [pois, setPois] = useState<POI[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
+  const mapRef = useRef<MapRef>(null);
 
   const mapStyle = useMemo<string | StyleSpecification>(
     () => resolveRideMapStyle() as string | StyleSpecification,
@@ -222,10 +225,11 @@ export const ExploreMapScreen: React.FC<{ onOpenMarketplace?: () => void }> = ({
           ) : mapCenter && poiGeoJson ? (
             <View style={s.mapFrame} testID="explore-poi-map">
               <Map
+                ref={mapRef}
                 style={s.map}
                 mapStyle={mapStyle}
                 logo={false}
-                attribution
+                attribution={false}
                 touchZoom
                 dragPan
                 touchPitch={false}
@@ -246,6 +250,7 @@ export const ExploreMapScreen: React.FC<{ onOpenMarketplace?: () => void }> = ({
                   />
                 </GeoJSONSource>
               </Map>
+              <MapSourcesButton map={mapRef} />
             </View>
           ) : null}
         </View>

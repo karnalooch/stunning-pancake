@@ -230,6 +230,8 @@ export const stringsEn = {
     about: 'About the app',
     fontLicences: 'Font licences',
     fontLicencesIntro: 'The app uses these fonts. They all have the same licence; its full text is below.',
+    mapLicence: 'Map sources and licence',
+    mapLicenceIntro: 'The map is made from this data. The full text of the licence is below.',
     version: 'Version',
     buildNumber: 'Build number',
     patch: 'Patch',

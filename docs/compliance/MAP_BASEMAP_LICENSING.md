@@ -43,12 +43,14 @@ No API key or paid plan is required for typical admin dashboard traffic on the p
 
 ## Attribution (required)
 
-MapLibre attribution is enabled on admin and mobile maps with:
+MapLibre attribution is enabled on admin maps with:
 
 - OpenFreeMap (recommended credit)
 - © OpenStreetMap (link to https://www.openstreetmap.org/copyright)
 
 Style JSON from OpenFreeMap may add further credits (OpenMapTiles, etc.) automatically.
+
+The mobile app does not use MapLibre's own button, because it shows no names until it is pressed. Every map has "© OpenMapTiles © OpenStreetMap" in its corner instead (`MapSourcesButton`); a tap opens the list with links. The sources and the full text of `mobile/assets/map/NOTICE.md`, with the licence of the style, are in Settings under "Map sources and licence", also without a connection.
 
 ## Configuration overrides
 
