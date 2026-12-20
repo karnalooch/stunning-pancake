@@ -63,11 +63,12 @@ async function killAndReturn(): Promise<void> {
 let metres = 0;
 let at = 0;
 let altitude: number | null = 100;
+let altitudeAccuracy = 5;
 async function go(distance: number, seconds: number): Promise<void> {
   metres += distance;
   at += seconds;
   const coords = {
-    latitude: 52 + (metres / 6371e3) * (180 / Math.PI), longitude: 21, altitude, speed: 5, accuracy: 5,
+    latitude: 52 + (metres / 6371e3) * (180 / Math.PI), longitude: 21, altitude, altitudeAccuracy, speed: 5, accuracy: 5,
   };
   await world().taskHandler!({ data: { locations: [{ coords, timestamp: at * 1000 }] } });
 }
@@ -91,6 +92,7 @@ beforeEach(async () => {
   world().serverOwners.set(RIDE, 1);
   metres = 0;
   altitude = 100;
+  altitudeAccuracy = 5;
   at = 1_900_000_000;
   jest.spyOn(console, 'error').mockImplementation(() => undefined);
   jest.spyOn(console, 'warn').mockImplementation(() => undefined);
@@ -450,7 +452,7 @@ describe('the climb (#500)', () => {
       const gain = climbed();
       world().online = false;
       expect(await mgr.stopTracking()).toMatchObject({ finalized: false, elevationGainM: gain });
-      world().mem.set('current_stats', '{"distanceM":0,"elevationGainM":900,"climbKnown":true}');
+      world().mem.set('current_stats', '{"distanceM":0,"elevationGainM":900,"climbKnown":true,"climbMissedM":0}');
       launch();
       expect(await mgr.stopTracking()).toMatchObject({ elevationGainM: gain });
       world().online = true;
@@ -476,6 +478,48 @@ describe('the climb (#500)', () => {
       expect(queued()).toMatchObject([{ activity_id: RIDE, elevation_gain_m: gain }]);
     });
 
+    // beforeEach has gone 20 m with an altitude.
+    test.each([
+      [980, 100, true], [980, 120, false],
+      [0, 0, true], [0, 10, false],
+    ])('%i m more with an altitude and %i m without it: known = %p', async (withIt, without, known) => {
+      const go10 = async (way: number) => { for (let i = 0; i < way; i += 10) await go(10, 2); };
+      await go10(withIt / 2);
+      altitude = null;
+      await go10(without);
+      altitude = 100;
+      await go10(withIt / 2);
+      const result = await mgr.stopTracking();
+      expect([result.finalized, result.elevationGainM, toServer()]).toEqual([true, known ? 0 : undefined, known ? 0 : undefined]);
+    });
+
+    test('a ride of 0 m with an altitude is known', async () => {
+      await mgr.stopTracking();
+      world().serverOwners.set(902, 1);
+      await mgr.startTracking(902);
+      for (let i = 0; i < 5; i += 1) await go(0, 5);
+      expect(await mgr.stopTracking()).toMatchObject({ finalized: true, elevationGainM: 0 });
+    });
+
+    test('a poor altitude is an altitude', async () => {
+      altitudeAccuracy = 90;
+      await road(0);
+      expect(await mgr.stopTracking()).toMatchObject({ finalized: true, elevationGainM: 0 });
+    });
+
+    test('the way without an altitude outlives a pause and a kill', async () => {
+      altitude = null;
+      await go(10, 2);
+      await mgr.pauseTracking();
+      await killAndReturn();
+      await mgr.resumeTracking();
+      await go(10, 2);
+      await killAndReturn();
+      await go(10, 2);
+      // Nothing is counted between the last position before a pause and the first one after it.
+      expect(stored('current_stats').climbMissedM).toBeCloseTo(20);
+    });
+
     const setStats = (change: object) =>
       world().mem.set('current_stats', JSON.stringify({ ...stored('current_stats'), ...change }));
     test.each<[string, () => unknown]>([
@@ -489,6 +533,7 @@ describe('the climb (#500)', () => {
       }],
       ['a part counted by an older version', async () => { await hill(); setStats({ climbKnown: undefined }); await hill(); }],
       ['a damaged gain', async () => { await hill(); setStats({ elevationGainM: 'x' }); }],
+      ['a damaged way without an altitude', async () => { await hill(); setStats({ climbMissedM: 'x' }); }],
       ['a damaged mark', async () => { await hill(); setStats({ climbKnown: 1 }); }],
       ['damaged numbers', async () => { await hill(); world().mem.set('current_stats', '{broken'); }],
     ])('not known after %s; the ride ends and is sent without it', async (_what, happens) => {

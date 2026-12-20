@@ -28,7 +28,7 @@ let born = START;
 let m: Manager;
 let mgr: InstanceType<Manager['GpsSyncManager']>;
 let metres = 0;
-let altitude = 100;
+let altitude: number | null = 100;
 /** Metres up with every position. */
 let slope = 0;
 let ridden: number[] = [];
@@ -66,7 +66,7 @@ async function go(points: number, seconds = 2): Promise<void> {
   for (let i = 0; i < points; i += 1) {
     wait(seconds);
     metres += 10;
-    altitude += slope;
+    if (altitude !== null) altitude += slope;
     const timestamp = Date.now();
     const coords = { latitude: 52 + metres / 111_195, longitude: 21, altitude, speed: 5, accuracy: 5 };
     if (running !== PRESENT) countedByReleased.add(stored('tracking_state').activityId);
@@ -339,6 +339,25 @@ describe.each(released)('$name and the present code', ({ name, commit }) => {
       await finish();
       // The present code ended every one of them; only its own counting is the climb of the ride.
       expect(world().finalized.get(RIDE)!.climbM).toBe(versions.length === 1 ? Math.round(sum) : undefined);
+    }
+  });
+
+  // Released code does not count the way without an altitude (#638).
+  test('an altitude on a part of the way only: the climb is not known, whoever recorded it', async () => {
+    for (const versions of [[present, present], [before, present], [present, before], [before, before]]) {
+      for (const order of [[null, 100], [100, null]]) {
+        begin();
+        for (const [i, { source }] of versions.entries()) {
+          launch(source);
+          if (i === 0) await mgr.startTracking(RIDE);
+          else await restored('active')();
+          altitude = order[i]!;
+          await go(10);
+        }
+        await finish();
+        expect(world().finalized.get(RIDE)!.climbM).toBeUndefined();
+        expect(m.getOpenRideState()).toBeNull();
+      }
     }
   });
 
