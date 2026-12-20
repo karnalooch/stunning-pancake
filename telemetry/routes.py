@@ -94,6 +94,8 @@ async def ingest_backfill(batch: BatchPacket, activity_id: int = Query(...)) -> 
         activity_id=activity_id,
         user_ids=[packet.user_id for packet in batch.packets],
     )
+    if any(p.activity_id not in (None, activity_id) for p in batch.packets):
+        raise HTTPException(status_code=422, detail="packets belong to another activity")
 
     pool = await get_pool()
     async with pool.acquire() as conn:
@@ -132,8 +134,6 @@ async def ingest_backfill(batch: BatchPacket, activity_id: int = Query(...)) -> 
 
     rows = []
     for p in batch.packets:
-        if p.activity_id and p.activity_id != activity_id:
-            continue
         if is_in_privacy_zone(p.user_id, p.lat, p.lon):
             continue
         rows.append(packet_to_row(p))
