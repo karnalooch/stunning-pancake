@@ -200,6 +200,23 @@ test('the end of the ride: the numbers end before the GPS service', async () => 
   expect(off.slice(0, 2)).toEqual(['numbers:off', 'gps:off']);
 });
 
+test('the end of the ride is in the store before the numbers end, and a failure there changes nothing', async () => {
+  await deliver(fix());
+  let ends: unknown[] = [];
+  mockModule = {
+    update: mockUpdate,
+    clear: () => {
+      ends = JSON.parse(world().mem.get('pending_finalizations') ?? '[]');
+      throw new Error('native');
+    },
+  };
+  world().online = false;
+  await mgr.stopTracking();
+  expect(ends).toEqual([expect.objectContaining({ activity_id: 901, end_time: expect.any(String) })]);
+  expect(world().locationStops).toBe(1);
+  expect(m.getOpenRideState()).toBeNull();
+});
+
 test.each([
   ['missing (iOS, an older build)', () => null],
   ['broken', () => ({

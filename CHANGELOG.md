@@ -60,6 +60,12 @@
 - Feedback reports: a copy for GitHub has at most 20,000 characters, and a copy that GitHub still refuses at the fifth attempt or later is given up; the report stays on the server (#557).
 - Home lab: "Send feedback" no longer answers 404 over the private address. The whole prefix is published, also the operators' list and closing, which require their role. A test compares every address the app uses with the published list (#557).
 
+## v0.3.15-dev (2026-12-20) — Powiadomienie po STOP (#576)
+
+### Mobile platform
+- Android: "ride in progress" no longer stays in the notification shade after STOP. It could stay when GPS went off just as the app was writing to the notification; now GPS goes off only when the app has finished writing, after 300 ms at the latest (#576).
+- Moved the numeric app/runtime boundary to `0.3.15` because `mobile/modules/ride-notification` changed (runtime boundary guard).
+
 ## v0.3.14-dev (2026-12-20) — Numer budowy w aplikacji (#555)
 
 ### Mobile platform
