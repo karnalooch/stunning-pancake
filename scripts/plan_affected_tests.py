@@ -151,6 +151,9 @@ BACKEND_ACTIVITY_BROAD = {
     "backend/activities/urls.py",
     "backend/activities/tasks.py",
     "backend/activities/signals.py",
+    # Proven only on real PostgreSQL, which the domain suites do not use.
+    "backend/activities/route_reconciliation.py",
+    "backend/activities/durable_finalize.py",
     "backend/activities/ssrf.py",
     "backend/activities/models_webhooks.py",
     "backend/activities/serializers_webhooks.py",

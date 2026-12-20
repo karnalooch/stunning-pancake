@@ -133,6 +133,17 @@ class AffectedTestPlannerTests(unittest.TestCase):
         self.assertEqual(plan["backend"]["mode"], "full")
         self.assertEqual(plan["risk"], "R4")
 
+    def test_backend_ride_finalization_change_is_full(self):
+        for name in ("route_reconciliation.py", "durable_finalize.py"):
+            plan = plan_from_files([f"backend/activities/{name}"])
+            self.assertEqual(plan["backend"]["mode"], "full")
+            self.assertEqual(plan["risk"], "R4")
+
+    def test_backend_route_sync_change_keeps_the_domain_suite(self):
+        plan = plan_from_files(["backend/activities/route_sync.py"])
+        self.assertEqual(plan["backend"]["mode"], "domain")
+        self.assertIn("activity_durability", plan["backend"]["mandatorySuites"])
+
     def test_backend_migration_is_full(self):
         plan = plan_from_files(["backend/users/migrations/0024_example.py"])
         self.assertEqual(plan["backend"]["mode"], "full")

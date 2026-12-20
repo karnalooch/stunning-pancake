@@ -114,6 +114,8 @@ Rules:
 - `429/503 + Retry-After` → retain and retry later;
 - Redis `XADD` alone → **not** delete-safe ACK for this path;
 - duplicate/retry → validate against durable receipt identity; do not create duplicate route evidence;
+- the same points under a new `client_batch_id`, also packed into other batches (possible after an abrupt switch-off) → points are stored once and each batch gets its receipt; receipts may then repeat and overlap, but together they must cover the sequence from 1 without a gap, and the public points of each must be stored;
+- a point that is already stored, sent again with other coordinates → `409`, nothing of the batch is stored; receipts of one range with different fingerprints block finalization;
 - a fully privacy-dropped batch still needs receipt coverage so finalization can distinguish intentional dropping from missing telemetry.
 
 Legacy/non-receipt queue traffic may still use Redis according to its own contract; it must not weaken the receipt-backed Activity path.
