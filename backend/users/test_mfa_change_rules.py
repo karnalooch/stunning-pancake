@@ -93,6 +93,7 @@ def test_full_session_changes_mfa_only_with_the_current_code():
     new = post("mfa-setup", access, current_code=code(old)).data["secret"]
     assert stored(user) == (True, old, new)  # the old one works until the new one is confirmed
 
+    cache.clear()  # a minute later: the codes of an account are limited
     for wrong in ({}, {"current_code": "000000"}, {"current_code": code(new)}):
         assert post("mfa-enable", access, code=code(new), **wrong).status_code == 400
     assert stored(user) == (True, old, new)
