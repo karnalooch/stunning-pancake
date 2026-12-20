@@ -38,20 +38,14 @@ jest.mock('../../src/i18n/useI18n', () => ({
 }));
 
 const mockTrigger = jest.fn();
-const mockPlay = jest.fn();
 
 jest.mock('../../src/services/HapticService', () => ({
   HapticService: { trigger: (...args: unknown[]) => mockTrigger(...args) },
 }));
 
-jest.mock('../../src/services/SoundService', () => ({
-  SoundService: { play: (...args: unknown[]) => mockPlay(...args) },
-}));
-
 describe('RideActionBar hold-to-stop', () => {
   beforeEach(() => {
     mockTrigger.mockClear();
-    mockPlay.mockClear();
   });
 
   test('calls onStop when hold duration is reached', () => {

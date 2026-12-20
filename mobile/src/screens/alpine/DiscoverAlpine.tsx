@@ -1,6 +1,6 @@
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { RideMapView } from '../../components/RideMapView';
+import { RouteMap } from '../../components/ride/alpine/RouteMap';
 import { useRefreshOnFocus } from '../../hooks/useRefreshOnFocus';
 import { useRiderStats } from '../../hooks/useRiderStats';
 import { useRideRoute } from '../../hooks/useRideRoute';
@@ -17,11 +17,9 @@ import {
   SectionTitle,
   TabScreen,
 } from '../../presentation/alpine/AppParts';
-import { EntryNotice, useEntryLayout } from '../../presentation/entry/parts';
-import { ALPINE_DAY, ALPINE_RADIUS } from '../../theme/alpineIvory';
-import { ALPINE_SCREEN_PADDING } from '../../theme/alpineIvoryParts';
+import { EntryNotice } from '../../presentation/entry/parts';
 import { activityTypeLabel, formatActivityDate, formatKm } from '../../utils/activityFormat';
-import { fitRoute, formatDurationSeconds } from '../../utils/activityMetrics';
+import { formatDurationSeconds } from '../../utils/activityMetrics';
 
 const MAP_HEIGHT = 232;
 
@@ -104,8 +102,10 @@ export function DiscoverAlpine({
         failed(load.noConnection, retry)
       ) : hasRoute ? (
         <>
-          {offline ? <OfflineNotice testID="discover-offline" /> : null}
-          <RouteMap route={load.route} />
+          {offline ? <OfflineNotice testID="discover-offline" noConnection={noConnection} /> : null}
+          <View style={styles.map}>
+            <RouteMap route={load.route} height={MAP_HEIGHT} testID="discover-map" showEnds />
+          </View>
         </>
       ) : (
         <EntryNotice testID="discover-no-route" style={styles.notice}>
@@ -118,32 +118,7 @@ export function DiscoverAlpine({
   );
 }
 
-function RouteMap({ route }: { route: [number, number][] }) {
-  const { column } = useEntryLayout();
-  const width = column * (1 - 2 * ALPINE_SCREEN_PADDING);
-  // The same centre object as long as the route is the same: a new one moves the map back.
-  const view = useMemo(() => fitRoute(route, width, MAP_HEIGHT), [route, width]);
-  return (
-    <View style={styles.map} testID="discover-map">
-      <RideMapView
-        userCoordinate={view.center}
-        zoomLevel={view.zoom}
-        routeCoordinates={route}
-        showRiderMarker={false}
-        showRouteEnds
-      />
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   notice: { marginBottom: 12 },
-  map: {
-    height: MAP_HEIGHT,
-    borderRadius: ALPINE_RADIUS.tile,
-    borderWidth: 1,
-    borderColor: ALPINE_DAY.line,
-    overflow: 'hidden',
-    marginBottom: 12,
-  },
+  map: { marginBottom: 12 },
 });

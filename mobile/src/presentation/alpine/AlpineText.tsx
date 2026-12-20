@@ -1,6 +1,7 @@
 import React from 'react';
 import { Text, useWindowDimensions, type TextProps, type TextStyle } from 'react-native';
 import { ALPINE_DAY, ALPINE_FONT_FAMILY, ALPINE_TYPE } from '../../theme/alpineIvory';
+import { ALPINE_TITLE_LINE_HEIGHT } from '../../theme/alpineIvoryParts';
 import { alpineColumnWidth } from './styleHelpers';
 
 export type AlpineTextVariant = 'title' | 'body' | 'label' | 'caption';
@@ -12,7 +13,7 @@ export interface AlpineTextProps extends TextProps {
 }
 
 /**
- * `h1`: `min(clamp(2rem, 10cqw, 2.7rem), 10cqw)`, line-height 1.04,
+ * `h1`: `min(clamp(2rem, 10cqw, 2.7rem), 10cqw)`,
  * tracking `--av-tracking-display`. Other sizes are the prototype's `1rem`
  * body, `.94rem` caption (`.av-reason`).
  */
@@ -37,7 +38,7 @@ export const AlpineText: React.FC<AlpineTextProps> = ({
       variantStyle = {
         fontFamily: ALPINE_FONT_FAMILY.bold,
         fontSize: size,
-        lineHeight: size * 1.04,
+        lineHeight: size * ALPINE_TITLE_LINE_HEIGHT,
         letterSpacing: size * ALPINE_TYPE.trackingDisplay,
       };
       break;
