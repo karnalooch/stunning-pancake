@@ -21,6 +21,7 @@ import {
   pendingPointCount,
   pendingPointCountForOwner,
   reconcileBufferWithOutbox,
+  renumberAfterLoss,
   removeOutboxEntry,
   removePointsFromBuffer,
   sameSeqBlock,
@@ -300,6 +301,7 @@ export async function processGpsOutbox(firstAttempt = 1): Promise<void> {
     if (!storage) return;
     ensureBufferSchema(storage);
     reconcileBufferWithOutbox(storage);
+    renumberAfterLoss(storage);
     // Older finalization records get their owner stamped before delivery erases the evidence.
     loadPendingFinalizations(storage);
     // Data from older versions has no owner: the server decides whose it is.
@@ -325,6 +327,7 @@ async function uploadNextBufferBatch(firstAttempt: number): Promise<boolean> {
   if (!storage) return false;
   ensureBufferSchema(storage);
   reconcileBufferWithOutbox(storage);
+  renumberAfterLoss(storage);
   const buffered = loadBuffer(storage);
   if (buffered.length === 0) return false;
   if (isGlobalIngestPaused()) return false;

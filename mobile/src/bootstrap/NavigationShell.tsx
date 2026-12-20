@@ -61,6 +61,7 @@ import * as Sharing from 'expo-sharing';
 import { trackEngagement } from '../services/EngagementAnalytics';
 import type { RideEdgeMessage } from '../services/apiRetry';
 import { startFeedbackDelivery } from '../services/feedbackQueue';
+import { getRideGapM } from '../services/rideGaps';
 import { EdgeStateBanner } from '../components/ui/EdgeStateBanner';
 import { mobileLinking } from '../navigation/linking';
 import type { RideFinishState } from '../features/ride/model/RideFinishState';
@@ -79,6 +80,8 @@ export type NavigationShellProps = {
   onResumeRide: () => Promise<boolean>;
   liveSpeed: number;
   liveDistanceKm: number;
+  unrecordedKm: number;
+  unrecordedS?: number;
   liveElevationGainM: number;
   liveElapsedS: number;
   liveCoord: [number, number] | null;
@@ -136,6 +139,8 @@ function MainTabs({
   onResumeRide,
   liveSpeed,
   liveDistanceKm,
+  unrecordedKm,
+  unrecordedS,
   liveElevationGainM,
   liveElapsedS,
   liveCoord,
@@ -361,6 +366,8 @@ function MainTabs({
                 isRecording={isRecording}
                 isStopping={rideStopping}
                 unsentPoints={unsentPoints}
+                unrecordedKm={unrecordedKm}
+                unrecordedS={unrecordedS}
                 failedAction={failedAction}
                 night={night}
                 onBackToToday={() => navRef.current?.navigate('MainTabs', { screen: 'Today' })}
@@ -390,6 +397,8 @@ export function NavigationShell(props: NavigationShellProps) {
     onResumeRide,
     liveSpeed,
     liveDistanceKm,
+    unrecordedKm,
+    unrecordedS,
     liveElevationGainM,
     liveElapsedS,
     liveCoord,
@@ -460,9 +469,11 @@ export function NavigationShell(props: NavigationShellProps) {
       const message = [
         `Ride: ${shareData.type}`,
         `Distance: ${shareData.distance_km} km`,
-        `Avg speed: ${shareData.avg_speed} km/h`,
+        getRideGapM(latest.id) > 0 ? null : `Avg speed: ${shareData.avg_speed} km/h`,
         `Date: ${shareData.date}`,
-      ].join('\n');
+      ]
+        .filter(Boolean)
+        .join('\n');
       const targetView = shareCardRef.current;
       if (targetView) {
         const uri = await captureRef(targetView, {
@@ -503,6 +514,8 @@ export function NavigationShell(props: NavigationShellProps) {
                 onResumeRide={onResumeRide}
                 liveSpeed={liveSpeed}
                 liveDistanceKm={liveDistanceKm}
+                unrecordedKm={unrecordedKm}
+                unrecordedS={unrecordedS}
                 liveElevationGainM={liveElevationGainM}
                 liveElapsedS={liveElapsedS}
                 liveCoord={liveCoord}
