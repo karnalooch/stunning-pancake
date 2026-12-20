@@ -189,6 +189,12 @@ The app's part of OTA is already in the code (`mobile/src/updates/`), but with O
 - The crash screen shows a short code, e.g. `E-3F9A`, instead of a technical text. The same fault gives the same code; it is in the phone log too (`[APP] crash …`).
 - Known limit: when Android closes the app during a ride, the library starts the newest patch that is already downloaded.
 
+### Compatibility of the ride store
+
+A patch changes the code under a ride that is already on the phone, and withdrawing it changes the code back. So `mobile/__tests__/services/rideStoreCompat.test.ts` runs the code of the released APK and the present one in turn on the same store: during a ride, in a pause, after the end and after the app was closed at each write. The result has to be the same as without a change of code. The test is in the mandatory GPS suite of CI.
+
+`mobile/released-code.json` names the released code (name and commit). After an APK is released put its commit there in place of the earlier ones; after a patch add its commit.
+
 ### Native runtime / appVersion boundary
 
 Expo uses `runtimeVersion.policy = appVersion`. CI therefore fails closed when a change can alter the native runtime without moving the numeric `version.json.version` boundary.
