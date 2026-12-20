@@ -31,6 +31,18 @@ describe('applyDurableRideCompletionEffects', () => {
     expect(effects.syncRideQuestProgress).not.toHaveBeenCalled();
   });
 
+  test('a ride made only of a gap awards nothing', () => {
+    const effects = makeEffects();
+    const state: RideFinishState = {
+      kind: 'durable-success',
+      summary: { distanceKm: 0, unrecordedKm: 0.7, elapsedS: 3600, elevationGainM: 0 },
+    };
+
+    expect(applyDurableRideCompletionEffects(state, effects)).toBe(false);
+    expect(effects.recordRideComplete).not.toHaveBeenCalled();
+    expect(effects.syncRideQuestProgress).not.toHaveBeenCalled();
+  });
+
   test('missing terminal state awards nothing', () => {
     const effects = makeEffects();
 
