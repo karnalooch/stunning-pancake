@@ -30,7 +30,7 @@ _KEY_VALUE_RE = re.compile(
     r"cookie|set_cookie|session|sessionid|csrfmiddlewaretoken|email|username|"
     r"user_id|userid|device_id|deviceid|ip|ip_address|lat|latitude|lon|lng|"
     r"longitude|coordinates|coordinate|gps|location|position|route_path|polyline|"
-    r"gpx|geojson)"
+    r"gpx|geojson|altitude|altitude_m)"
     r"[\"']?\s*[:=]\s*[\"']?)"
     r"(?P<value>(?!\[REDACTED\])[^\s,;}\"']+)"
 )

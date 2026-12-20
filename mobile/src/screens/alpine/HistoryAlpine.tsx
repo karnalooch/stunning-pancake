@@ -25,7 +25,7 @@ export function HistoryAlpine({
   const { loading, offline, error } = fixture ? { loading: false, offline: false, error: false } : stats;
   return (
     <SubScreen testID="history-screen" title={t.appAlpine.history} onBack={onBack}>
-      {offline ? <OfflineNotice /> : null}
+      {offline ? <OfflineNotice noConnection={stats.noConnection} /> : null}
       {error && !loading ? (
         <ErrorNotice
           title={t.training.loadError}

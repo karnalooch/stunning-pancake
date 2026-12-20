@@ -21,6 +21,8 @@ import { RideAlpine } from '../screens/alpine/RideAlpine';
 import { RideSummaryAlpine } from '../screens/alpine/RideSummaryAlpine';
 import { StartAlpine } from '../screens/alpine/StartAlpine';
 import { TodayAlpine } from '../screens/alpine/TodayAlpine';
+import { YouAlpine } from '../screens/alpine/YouAlpine';
+import { AboveTabBarContext } from '../presentation/alpine/AlpineScreen';
 import { usePresentation } from '../presentation/usePresentation';
 import { CityHubScreen } from '../screens/CityHubScreen';
 import { AthleteProfileScreen } from '../screens/AthleteProfileScreen';
@@ -78,6 +80,7 @@ export type NavigationShellProps = {
   liveCoord: [number, number] | null;
   gpsSignal: boolean;
   gpsRecoveryVisible: boolean;
+  unsentPoints: number;
   gpsRecoveryBusy: boolean;
   rideFinishState: RideFinishState | null;
   setRideFinishState: (v: RideFinishState | null) => void;
@@ -134,6 +137,7 @@ function MainTabs({
   liveCoord,
   gpsSignal,
   gpsRecoveryVisible,
+  unsentPoints,
   gpsRecoveryBusy,
   onGpsRecoveryPress,
   onStartRide,
@@ -147,6 +151,7 @@ function MainTabs({
 }: MainTabsProps) {
   const shellUser = user as {
     username?: string;
+    email?: string;
     tenant_id?: string | null;
     tenant_name?: string | null;
   } | null;
@@ -188,6 +193,7 @@ function MainTabs({
         return presentation === 'alpine' ? alpineBar : <ProductTabBar {...props} />;
       }}
       screenOptions={{ headerShown: false }}
+      screenLayout={({ children }) => <AboveTabBarContext.Provider value>{children}</AboveTabBarContext.Provider>}
     >
       <Tab.Screen name="Today">
         {() =>
@@ -287,7 +293,11 @@ function MainTabs({
       <Tab.Screen name="You">
         {() =>
           presentation === 'alpine' ? (
-            <InPreparation name={t.tabs.you} onOpenSettings={openSettings} />
+            <YouAlpine
+              user={shellUser}
+              onOpenSettings={openSettings}
+              onOpenHistory={() => navRef.current?.navigate('TrainingLog')}
+            />
           ) : (
             <AthleteProfileScreen
               user={shellUser ? { username: shellUser.username } : undefined}
@@ -330,6 +340,7 @@ function MainTabs({
                 {...rideProps}
                 isRecording={isRecording}
                 isStopping={rideStopping}
+                unsentPoints={unsentPoints}
                 failedAction={failedAction}
                 night={night}
                 onBackToToday={() => navRef.current?.navigate('MainTabs', { screen: 'Today' })}
@@ -364,6 +375,7 @@ export function NavigationShell(props: NavigationShellProps) {
     liveCoord,
     gpsSignal,
     gpsRecoveryVisible,
+    unsentPoints,
     gpsRecoveryBusy,
     rideFinishState,
     setRideFinishState,
@@ -473,6 +485,7 @@ export function NavigationShell(props: NavigationShellProps) {
                 liveCoord={liveCoord}
                 gpsSignal={gpsSignal}
                 gpsRecoveryVisible={gpsRecoveryVisible}
+                unsentPoints={unsentPoints}
                 gpsRecoveryBusy={gpsRecoveryBusy}
                 onGpsRecoveryPress={onGpsRecoveryPress}
                 onStartRide={onStartRide}

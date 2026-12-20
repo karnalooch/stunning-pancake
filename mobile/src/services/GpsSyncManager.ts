@@ -43,6 +43,7 @@ import {
   resumeTrackingState,
   rideElapsedSeconds,
   commitPointSeq,
+  firstPointSeqOfProcess,
   peekNextPointSeq,
   pendingPointCount,
   pendingPointCountForActivity,
@@ -949,6 +950,9 @@ export function stopGpsBackgroundSync(): void {
   _deliveryRetry = null;
 }
 
+/** Rides whose numbering this very process began: nobody else has used the next number. */
+const _numberedHere = new Set<number>();
+
 /** Was the task started by this very process, and not brought back by Android? */
 let _taskStartedHere = false;
 let _keepsAppOpen = false;
@@ -1021,7 +1025,9 @@ async function recordLocations({
       const prevAccepted = filterState.lastAccepted;
       const prevAcceptedTs = prevAccepted?.timestamp ?? 0;
       const resumeSegmentBreak = Boolean(state.resumeSegmentBreakPending);
-      const seq = peekNextPointSeq(storage, activityId);
+      const seq = _numberedHere.has(activityId)
+        ? peekNextPointSeq(storage, activityId)
+        : firstPointSeqOfProcess(storage, activityId, loc.timestamp);
       const candidate = buildGpsPoint(
         {
           device_id: state.deviceId,
@@ -1029,7 +1035,8 @@ async function recordLocations({
           activity_id: activityId,
           lat: loc.coords.latitude,
           lon: loc.coords.longitude,
-          altitude_m: loc.coords.altitude ?? 0,
+          // Android gives exactly 0 when it does not know the altitude.
+          altitude_m: loc.coords.altitude || null,
           speed_ms: loc.coords.speed ?? 0,
           accuracy_m: loc.coords.accuracy ?? 5,
           timestamp: loc.timestamp / 1000,
@@ -1088,6 +1095,7 @@ async function recordLocations({
         ...candidate,
         segment_break: resumeSegmentBreak || afterGap || undefined,
       });
+      _numberedHere.add(activityId);
       commitPointSeq(storage, activityId, seq);
 
       state = {
@@ -1273,6 +1281,7 @@ export class GpsSyncManager {
     // A second start of the same ride finished first: it is already recording.
     if (isRecordingRide(storage, activityId)) return;
 
+    if (peekNextPointSeq(storage, activityId) === 1) _numberedHere.add(activityId);
     takeRideSlot(storage, this._rideState(activityId, owner, true, resolution));
     // Earlier rides' finalization records and undelivered points are durable
     // work owned by retryPendingFinalization; starting a ride never discards them.

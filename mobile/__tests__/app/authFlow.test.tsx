@@ -26,9 +26,6 @@ jest.mock('@expo-google-fonts/silkscreen', () => ({}));
 jest.mock('@expo-google-fonts/vt323', () => ({}));
 jest.mock('../../src/theme/useAlpineFonts', () => ({ useAlpineFonts: () => undefined }));
 jest.mock('../../src/hooks/useChromeNight', () => ({ useChromeNight: () => undefined }));
-jest.mock('../../src/services/SoundService', () => ({
-  SoundService: { init: async () => undefined, cleanup: async () => undefined },
-}));
 jest.mock('../../src/presentation/entry/LoadingScreen', () => ({ LoadingScreen: () => null }));
 jest.mock('react-native-safe-area-context', () =>
   jest.requireActual('react-native-safe-area-context/jest/mock').default,

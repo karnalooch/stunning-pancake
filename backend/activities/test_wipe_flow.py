@@ -184,6 +184,7 @@ def test_wipe_deletes_users_with_audit_log_references(owner_user):
         impersonator=owner_user,
         target_user=athlete,
         action="impersonated athlete",
+        status_code=200,
     )
     Tenant.objects.create(id="wipe-fk-city", name="Wipe FK City", is_active=True)
 

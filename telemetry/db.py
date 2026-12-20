@@ -28,13 +28,28 @@ DRAIN_USE_COPY = os.getenv("TELEMETRY_DRAIN_USE_COPY", "").strip().lower() in (
 
 logger = logging.getLogger("telemetry")
 
+# INSERT_SQL keeps the point that is already stored. A batch sent again under a new id may
+# repeat it (#538), but must not be confirmed when it says something else.
+OTHER_CONTENT_SQL = """
+    SELECT EXISTS (
+        SELECT 1
+        FROM unnest($2::float8[], $3::bigint[], $4::float8[], $5::float8[])
+            AS sent (ts, seq, lat, lon)
+        JOIN gps_points AS stored
+            ON stored.activity_id = $1
+            AND stored.time = to_timestamp(sent.ts)
+            AND stored.seq = sent.seq
+        WHERE stored.lat <> sent.lat OR stored.lon <> sent.lon
+    )
+"""
+
 _pool: asyncpg.Pool | None = None
 _insert_queue: asyncio.Queue[list[tuple]] | None = None
 _insert_worker_task: asyncio.Task | None = None
 
 
 class ReceiptCollisionError(RuntimeError):
-    """Same client batch id was presented with different immutable identity."""
+    """A batch id or a point was presented again with other content."""
 
 
 async def get_pool() -> asyncpg.Pool:
@@ -73,6 +88,7 @@ def _rows_for_copy(rows: list[tuple]) -> list[tuple]:
                 float(r[6]),
                 r[7],
                 r[8],
+                r[9],
             )
         )
     return out
@@ -98,6 +114,7 @@ async def flush_insert_buffer(rows: list[tuple]) -> None:
                     "accuracy_m",
                     "activity_id",
                     "seq",
+                    "altitude_m",
                 ],
             )
         else:
@@ -121,7 +138,8 @@ async def persist_direct_batch_with_receipt(
     A concurrent exact retry returns ``False`` after validating the already
     committed immutable receipt, including the payload fingerprint. Re-use of
     the same ``client_batch_id`` with a different fingerprint or metadata raises
-    ``ReceiptCollisionError`` before any new GPS row is added.
+    ``ReceiptCollisionError`` before any new GPS row is added. A point that is
+    already stored with other coordinates raises it too and rolls everything back.
 
     The receipt reservation and GPS rows share one PostgreSQL transaction, so a
     rollback can never leave an ACK proof without its corresponding public GPS
@@ -181,6 +199,15 @@ async def persist_direct_batch_with_receipt(
 
             if rows:
                 await conn.executemany(INSERT_SQL, _sort_rows(rows))
+                if await conn.fetchval(
+                    OTHER_CONTENT_SQL,
+                    expected_numeric["activity_id"],
+                    [float(r[0]) for r in rows],
+                    [r[8] for r in rows],
+                    [float(r[3]) for r in rows],
+                    [float(r[4]) for r in rows],
+                ):
+                    raise ReceiptCollisionError("stored point has other coordinates")
             return True
 
 

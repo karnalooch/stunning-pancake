@@ -99,13 +99,13 @@ const assertReleaseSafePublicEnv = () => {
 
 // Security boundary: EAS_BUILD_PROFILE is the authoritative signal for enabling
 // Android cleartext. EAS CLI sets it to the selected profile name (matching a key
-// in eas.json "build") before this module is evaluated. We register the
-// `expo-build-properties` config plugin exclusively for the `pilot-local`
+// in eas.json "build") before this module is evaluated. We pass
+// `usesCleartextTraffic` to `expo-build-properties` exclusively for the `pilot-local`
 // artifact (which talks to backend/telemetry over `adb reverse` localhost).
 // The plugin then sets `android:usesCleartextTraffic="true"` on the Android
 // manifest <application> element at prebuild time. Railway profiles
 // (development, preview, production) and any default / unset resolution skip
-// the plugin entirely, so the Android 9+ default — cleartext disabled — stays
+// the option entirely, so the Android 9+ default — cleartext disabled — stays
 // in force regardless of EXPO_PUBLIC_API_URL. Evaluated per-call so tests can
 // mutate process.env between resolutions.
 const isPilotLocalBuild = () =>
@@ -240,16 +240,16 @@ export default ({ config }) => {
         }
       ],
       "@maplibre/maplibre-react-native",
-      ...(isPilotLocalBuild() ? [
-        [
-          "expo-build-properties",
-          {
-            "android": {
-              "usesCleartextTraffic": true
-            }
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            // Android 10: the oldest version the app supports (#513).
+            "minSdkVersion": 29,
+            ...(isPilotLocalBuild() ? { "usesCleartextTraffic": true } : {})
           }
-        ]
-      ] : [])
+        }
+      ]
     ]
   };
 };

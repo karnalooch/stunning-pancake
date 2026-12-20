@@ -6,7 +6,6 @@ import { AlpineText } from '../presentation/alpine/AlpineText';
 import { ALPINE_TAB_ICON_NAMES, getAlpineIcon } from '../presentation/alpine/icons';
 import { alpineColumnWidth, alpineGradient, alpineShadow } from '../presentation/alpine/styleHelpers';
 import { HapticService } from '../services/HapticService';
-import { SoundService } from '../services/SoundService';
 import { ALPINE_DAY, ALPINE_FONT_FAMILY } from '../theme/alpineIvory';
 import { ALPINE_NAV, ALPINE_START } from '../theme/alpineIvoryParts';
 
@@ -45,7 +44,6 @@ export function AlpineTabBar({ state, navigation, insets }: BottomTabBarProps) {
             const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
             if (focused || event.defaultPrevented) return;
             HapticService.trigger('tab_switch');
-            void SoundService.play('ui_click');
             navigation.navigate(route.name);
           };
           return (

@@ -14,6 +14,10 @@
  *   - error               — sharp double: heavy + 80ms + heavy
  *   - coin_collect        — rapid triple light
  *   - scanline_glitch     — irregular rapid light pulses (CRT effect)
+ *   - ride_start, ride_resume — one strong pulse: recording runs
+ *   - ride_pause          — two pulses
+ *   - ride_end            — three strong pulses
+ *   - ride_warning        — two pairs: look at the screen
  *
  * Usage:
  *   import { HapticService, HapticPattern } from '../services/HapticService';
@@ -35,7 +39,12 @@ export type HapticPattern =
     | 'card_flip'
     | 'error'
     | 'coin_collect'
-    | 'scanline_glitch';
+    | 'scanline_glitch'
+    | 'ride_start'
+    | 'ride_resume'
+    | 'ride_pause'
+    | 'ride_end'
+    | 'ride_warning';
 
 /** A single haptic event within a pattern sequence */
 interface HapticEvent {
@@ -104,6 +113,30 @@ const PATTERNS: Record<HapticPattern, HapticEvent[]> = {
         { type: 'impact', style: Haptics.ImpactFeedbackStyle.Light, delayMs: 90 },
         { type: 'impact', style: Haptics.ImpactFeedbackStyle.Light, delayMs: 130 },
         { type: 'impact', style: Haptics.ImpactFeedbackStyle.Light, delayMs: 200 },
+    ],
+
+    // The ride can be told by touch alone (issue 521): the number of pulses differs, with
+    // gaps long enough to count them through a glove.
+    ride_start: [
+        { type: 'impact', style: Haptics.ImpactFeedbackStyle.Heavy, delayMs: 0 },
+    ],
+    ride_resume: [
+        { type: 'impact', style: Haptics.ImpactFeedbackStyle.Heavy, delayMs: 0 },
+    ],
+    ride_pause: [
+        { type: 'impact', style: Haptics.ImpactFeedbackStyle.Medium, delayMs: 0 },
+        { type: 'impact', style: Haptics.ImpactFeedbackStyle.Medium, delayMs: 180 },
+    ],
+    ride_end: [
+        { type: 'impact', style: Haptics.ImpactFeedbackStyle.Heavy, delayMs: 0 },
+        { type: 'impact', style: Haptics.ImpactFeedbackStyle.Heavy, delayMs: 180 },
+        { type: 'impact', style: Haptics.ImpactFeedbackStyle.Heavy, delayMs: 360 },
+    ],
+    ride_warning: [
+        { type: 'impact', style: Haptics.ImpactFeedbackStyle.Medium, delayMs: 0 },
+        { type: 'impact', style: Haptics.ImpactFeedbackStyle.Medium, delayMs: 100 },
+        { type: 'impact', style: Haptics.ImpactFeedbackStyle.Medium, delayMs: 450 },
+        { type: 'impact', style: Haptics.ImpactFeedbackStyle.Medium, delayMs: 550 },
     ],
 };
 

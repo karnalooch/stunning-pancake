@@ -55,7 +55,9 @@ ${trkpts}
 
 export function buildGeoJsonLineString(points: GpsPoint[]): string {
   const sorted = [...points].sort((a, b) => a.timestamp - b.timestamp);
-  const coordinates = sorted.map((p) => [p.lon, p.lat, p.altitude_m ?? 0]);
+  const coordinates = sorted.map((p) =>
+    p.altitude_m == null ? [p.lon, p.lat] : [p.lon, p.lat, p.altitude_m],
+  );
   return JSON.stringify(
     {
       type: 'Feature',

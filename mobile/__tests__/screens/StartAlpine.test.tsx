@@ -11,7 +11,12 @@ jest.mock('react-native-safe-area-context', () => {
 jest.mock('../../src/theme/useAlpineFonts', () => ({ useAlpineFonts: () => ({ loaded: true, failed: false }) }));
 jest.mock('../../src/components/DevEnvironmentBanner', () => ({ DevEnvironmentBanner: () => null }));
 
-let mockRisk: 'location' | 'battery' | null = null;
+const mockTrigger = jest.fn();
+jest.mock('../../src/services/HapticService', () => ({
+  HapticService: { trigger: (...args: unknown[]) => mockTrigger(...args) },
+}));
+
+let mockRisk: 'location' | 'approximate' | 'battery' | null = null;
 jest.mock('../../src/hooks/useRideRisk', () => ({ useRideRisk: () => mockRisk }));
 
 type Props = React.ComponentProps<typeof StartAlpine>;
@@ -57,6 +62,7 @@ describe('StartAlpine', () => {
   test.each([
     ['battery', 'oszczędza baterię'],
     ['location', 'nie pozwala 4VELO na stałą lokalizację'],
+    ['approximate', 'Trasa będzie niedokładna|Dokładna lokalizacja jest wyłączona'],
   ] as const)('a phone setting threatens the recording (%s): a calm note that does not block the start', async (risk, says) => {
     mockRisk = risk;
     const { byId, props, texts, tree } = mount();
@@ -76,13 +82,15 @@ describe('StartAlpine', () => {
     mockRisk = null;
   });
 
-  test('every new ride is a bike ride', async () => {
+  test('every new ride is a bike ride; the touch itself does not vibrate', async () => {
+    mockTrigger.mockClear();
     const { byId, props } = mount();
     await act(async () => {
       byId('start-ride-primary')[0]!.props.onPress();
     });
     expect(props.onStartRide).toHaveBeenCalledTimes(1);
     expect(props.onStartRide).toHaveBeenCalledWith('BIKE');
+    expect(mockTrigger).not.toHaveBeenCalled(); // useRideLifecycle does, once it knows the result
   });
 
   test('two quick taps call onStartRide once and the button is busy (R-05)', async () => {
