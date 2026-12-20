@@ -121,9 +121,6 @@ def facebook_callback(request):
     name = user_info.get("name", "")
     fb_id = user_info.get("id", "")
 
-    if not email:
-        email = f"{fb_id}@facebook.local"
-
     try:
         user, _ = find_or_create_oauth_user(
             email=email,
