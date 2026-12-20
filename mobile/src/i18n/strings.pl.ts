@@ -424,7 +424,7 @@ export const stringsPl = {
     crashBody: 'Zamknij aplikację i otwórz ją ponownie.',
     crashCode: 'Kod błędu:',
     rideLeftOpen:
-      'W telefonie jest niezakończona jazda. Po zakończeniu zostanie w telefonie, a wyśle ją konto, które ją zaczęło, gdy się zaloguje.',
+      'W telefonie jest niezakończona jazda i może się jeszcze nagrywać. Nie musisz jej kończyć, żeby się zalogować. Po zakończeniu wyśle ją konto, które ją zaczęło.',
     heroAlt: 'Kolarz na alpejskiej drodze nad jeziorem',
     createAccount: 'Utwórz konto',
     haveAccount: 'Mam już konto',

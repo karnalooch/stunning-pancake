@@ -67,8 +67,9 @@ export function errorName(err: unknown): string {
 }
 
 /**
- * A short code the rider can read out, the same for the same fault. The message itself may
- * carry an address or a position, so it is neither shown nor logged; numbers in it do not count.
+ * A short code the rider can read out, the same for the same fault; numbers in the message
+ * do not count. The message may carry an address or a position: the crash screen shows only
+ * the code, and the log entry made next to it has only the code and the kind of the error.
  */
 export function crashCode(err: unknown): string {
   const text = err instanceof Error ? `${err.name}:${err.message}` : typeof err === 'string' ? err : typeof err;
