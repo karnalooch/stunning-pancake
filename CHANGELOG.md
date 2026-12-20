@@ -59,6 +59,7 @@
 - The line of the route on the map follows the recorded ride more closely, also when a long ride is shown whole; its joins and ends are round (#636).
 
 ### Server
+- Changing one's own password in the account form asks for the present one, also in the panel. Password reset messages have a limit per account, invitations are sent in the background, the main compose file opens Redis and the backend only on this computer, and the unused `/api/auth/token/verify/` is gone (#663).
 - A new password, also one set by an administrator or by the reset link, and a disabled account end all earlier sessions and reset links of that account. The preview of an account cannot be renewed and ends with the rights of its viewer. The first deployment signs everybody out once; finish and send the rides before it (#618).
 - An invitation checks the e-mail like registration does, a change of a role follows the rules of editing accounts, and a password reset works when several accounts share one e-mail (#622).
 - Small account fixes: saving a profile changes only the fields that were sent, a password reset link works the same in every server process and once, its e-mail names the account, and the old password has a limit of 5 attempts a minute per account. The message about too many attempts is whole in Polish or English, and `TRUSTED_PROXY_COUNT` reaches the backend container (#652).
