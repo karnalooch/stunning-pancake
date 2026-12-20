@@ -32,6 +32,7 @@
 
 ### Server
 - The server stores the altitude of a point when the phone knew it; 0 from older phones means "not known". The data export has it too. Run the telemetry migration (`python schema_bootstrap.py`, part of `home_lab.py up`) before the new version starts (#523).
+- More accurate distance calculation around zones (#534).
 
 ## v0.3.12-dev (2026-12-19) — Android 10 jako minimum (#513)
 
