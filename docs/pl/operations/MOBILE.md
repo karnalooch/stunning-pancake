@@ -202,7 +202,7 @@ Wydany kod wskazuje `mobile/released-code.json` (nazwa i commit). Jedna poprawka
 
 Resztę pamięci telefonu tak samo, w obie strony, sprawdza `phoneStoreCompat.test.tsx`: magazyn GPS i jego klucz, tokeny i numer konta, czekające zgłoszenia uwag i szkice, język, wygląd i zamknięte komunikaty. Wartość, którą zna tylko druga wersja, nie może zatrzymać aplikacji.
 
-Znane i przyjęte skutki wycofania poprawki: przepada najwyżej jedna pozycja, stara pierwsza, która czekała na decyzję (#561). Jeśli jazda nie ma żadnej innej pozycji, zostaje w telefonie jako niewysłana. Długość przerwy w zapisie zostaje, ale jej czas robi się nieznany, więc kafelek nie poda średniej (#565).
+Wycofanie poprawki do kodu szóstego APK nie gubi pozycji ani czasu przerwy w zapisie: zna on już notatkę o starej pierwszej pozycji (#561) i czas przerwy (#565).
 
 ### Granica native runtime / appVersion
 

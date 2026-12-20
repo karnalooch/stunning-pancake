@@ -32,8 +32,6 @@ let ridden: number[] = [];
 /** What the rider sees at the end of each phase. */
 let seen: unknown[] = [];
 let running = PRESENT;
-/** Rides that released code ended or sent: it knows nothing about the ride time (#617). */
-const withReleased = new Set<number>();
 const wait = (seconds: number) => jest.setSystemTime(Date.now() + seconds * 1000);
 
 /** The process ends, if there was one, and the app starts with the given code. */
@@ -94,7 +92,6 @@ const restored = (state: 'active' | 'paused' | null) => async () =>
   expect(await m.restoreRideTrackingAfterRelaunch()).toBe(state);
 async function stop(id = RIDE): Promise<void> {
   wait(1);
-  if (running !== PRESENT) withReleased.add(id);
   await mgr.stopTracking();
 }
 async function finish(id = RIDE): Promise<void> {
@@ -183,7 +180,6 @@ function begin(): void {
   metres = 0;
   ridden = [];
   seen = [];
-  withReleased.clear();
 }
 
 /** Phase by phase with the versions in turn; what the server and the phone have in the end. */
@@ -192,12 +188,8 @@ async function ride(phases: Phase[], versions: Versions) {
   for (const [i, phase] of phases.entries()) {
     launch(versions[i % versions.length]!.source);
     if (i === 0) await mgr.startTracking(RIDE);
-    const sentBefore = new Set(world().finalized.keys());
     await phase();
     look();
-    if (running !== PRESENT) {
-      for (const id of world().finalized.keys()) if (!sentBefore.has(id)) withReleased.add(id);
-    }
   }
   return { ...result(), seen };
 }
@@ -246,8 +238,6 @@ afterEach(() => {
 
 describe.each(released)('$name and the present code', ({ name, commit }) => {
   const before = { name, source: releasedSource(commit) };
-  /** The fifth APK knows neither the ride time (#617) nor the time of a gap (#565); later ones do. */
-  const knowsTimes = !name.startsWith('0.3.14');
 
   test('the released code is another one', () => {
     launch(before.source);
@@ -262,12 +252,7 @@ describe.each(released)('$name and the present code', ({ name, commit }) => {
     expect(expected.rides.length).toBeGreaterThan(0);
     for (const { rideSeconds } of expected.rides) expect(rideSeconds).toEqual(expect.any(Number));
     for (const versions of [[before, present], [present, before]]) {
-      const got = await ride(phases, versions);
-      // The ride time may be missing only where released code ended or sent the ride, and is never another one.
-      const missing = got.rides.filter((r) => r.rideSeconds === undefined).map((r) => r.id);
-      expect([versions[0]!.name, missing.filter((id) => !withReleased.has(id))]).toEqual([versions[0]!.name, []]);
-      const rides = expected.rides.map((r) => (missing.includes(r.id) ? { ...r, rideSeconds: undefined } : r));
-      expect([versions[0]!.name, got]).toEqual([versions[0]!.name, { ...expected, rides }]);
+      expect([versions[0]!.name, await ride(phases, versions)]).toEqual([versions[0]!.name, expected]);
     }
   });
 
@@ -292,8 +277,7 @@ describe.each(released)('$name and the present code', ({ name, commit }) => {
     }
   });
 
-  // The fifth APK counts only the length of a gap (#565). Better no time than one without its gaps.
-  test('the time of two gaps is the whole one or unknown', async () => {
+  test('the time of two gaps is the whole one (#565)', async () => {
     const gap = async () => { wait(600); metres += 2000; await restored('active')(); await go(2); };
     const phases = [() => go(3), gap, gap, () => finish()];
     const seconds = async (versions: Versions) => {
@@ -304,13 +288,14 @@ describe.each(released)('$name and the present code', ({ name, commit }) => {
     expect(time).toBeGreaterThan(1200);
     // Who records the first gap, who the second one.
     for (const versions of [[present, before, present], [before, present, before]]) {
-      expect(await seconds(versions)).toEqual([length, knowsTimes ? time : undefined]);
+      expect(await seconds(versions)).toEqual([length, time]);
     }
   });
 
-  // Released code does not know the note about a first position that may be too old (#561).
+  // The note about a first position that may be too old (#561).
   test.each([1, 2])('a first position that waits for a decision, %i points after the change', async (points) => {
-    for (const versions of [[present, before], [present, before, present]]) {
+    const kept: number[] = [];
+    for (const versions of [[present, present], [present, present, present], [present, before], [present, before, present]]) {
       begin();
       launch(present.source);
       await mgr.startTracking(RIDE);
@@ -327,8 +312,11 @@ describe.each(released)('$name and the present code', ({ name, commit }) => {
       // It may be left out; all the others are there once.
       const times = world().batches.flatMap((b) => b.times ?? []).filter((t) => t * 1000 > START);
       expect(times.sort((a, b) => a - b)).toEqual(ridden);
+      kept.push(world().batches.flatMap((b) => b.times ?? []).length);
       expect(m.getOpenRideState()).toBeNull();
     }
+    // The same decision as without a change of the code.
+    expect(kept.slice(2)).toEqual(kept.slice(0, 2));
   });
 
   test.each(['recording', 'paused'])('a %s ride ended from the crash screen is sent by the released code', async (state) => {
@@ -343,7 +331,7 @@ describe.each(released)('$name and the present code', ({ name, commit }) => {
     launch(before.source);
     await restored(null)();
     await deliver();
-    expect(result().rides).toEqual([{ id: RIDE, distance: 20, endTime: end, rideSeconds: knowsTimes ? 6 : undefined }]);
+    expect(result().rides).toEqual([{ id: RIDE, distance: 20, endTime: end, rideSeconds: 6 }]);
   });
 
   test('a START that failed without the network blocks nothing and makes no ride', async () => {
