@@ -223,7 +223,7 @@ export const stringsEn = {
     app: 'App',
     about: 'About the app',
     fontLicences: 'Font licences',
-    fontLicencesIntro: 'The app uses these fonts. They all have the same licence; its full text is below.',
+    fontLicencesIntro: 'These fonts are in the app. The full text of both licences is below.',
     version: 'Version',
     buildNumber: 'Build number',
     patch: 'Patch',

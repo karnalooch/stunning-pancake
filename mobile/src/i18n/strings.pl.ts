@@ -224,7 +224,7 @@ export const stringsPl = {
     app: 'Aplikacja',
     about: 'O aplikacji',
     fontLicences: 'Licencje czcionek',
-    fontLicencesIntro: 'Aplikacja używa tych czcionek. Wszystkie mają tę samą licencję, której pełny tekst po angielsku jest poniżej.',
+    fontLicencesIntro: 'W aplikacji są te czcionki. Poniżej są pełne teksty obu licencji, po angielsku.',
     version: 'Wersja',
     buildNumber: 'Numer budowy',
     patch: 'Poprawka',
