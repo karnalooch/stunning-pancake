@@ -59,6 +59,7 @@
 - The line of the route on the map follows the recorded ride more closely, also when a long ride is shown whole; its joins and ends are round (#636).
 
 ### Server
+- A new e-mail address of one's own account needs the present password, in the profile and in the account form, also in the panel; an account without a password sets one first. The previous address gets a short notice of the change. The main compose file opens the database and the telemetry only on this computer (#667).
 - Changing one's own password in the account form asks for the present one, also in the panel. Password reset messages have a limit per account, invitations are sent in the background, the main compose file opens Redis and the backend only on this computer, and the unused `/api/auth/token/verify/` is gone (#663).
 - A new password, also one set by an administrator or by the reset link, and a disabled account end all earlier sessions and reset links of that account. The preview of an account cannot be renewed and ends with the rights of its viewer. The first deployment signs everybody out once; finish and send the rides before it (#618).
 - An invitation checks the e-mail like registration does, a change of a role follows the rules of editing accounts, and a password reset works when several accounts share one e-mail (#622).
