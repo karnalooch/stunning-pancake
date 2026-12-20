@@ -91,6 +91,7 @@ jest.mock('expo-location', () => ({
 import { NavigationShell } from '../../src/bootstrap/NavigationShell';
 import { ROUTE_PATHS } from '../../src/navigation/routeContract';
 import { usePresentation } from '../../src/presentation/usePresentation';
+import { useI18n } from '../../src/i18n/useI18n';
 import { RideAlpine } from '../../src/screens/alpine/RideAlpine';
 
 type Props = React.ComponentProps<typeof NavigationShell>;
@@ -151,7 +152,7 @@ async function press(match: string | ((props: Record<string, unknown>) => boolea
   await act(async () => void target.props.onPress());
   await settle();
 }
-const pressBack = () => press((p) => p.accessibilityLabel === 'Wróć');
+const pressBack = (label = 'Wróć') => press((p) => p.accessibilityLabel === label);
 const oldLook = () => [
   ...new Set(
     tree.root
@@ -163,6 +164,7 @@ const oldLook = () => [
 afterEach(() => {
   act(() => tree.unmount());
   usePresentation.setState({ presentation: 'alpine' });
+  useI18n.getState().setLocale('pl');
 });
 
 test('Today and all five tabs', async () => {
@@ -253,6 +255,23 @@ test('no public link is left out of this test', () => {
 });
 
 const RIDE_LINK = `fourvelo://${ROUTE_PATHS.tracking}`;
+
+test.each([
+  ['pl', 'Licencje czcionek', 'Wróć'],
+  ['en', 'Font licences', 'Back'],
+] as const)('Settings, font licences and back (%s, #529)', async (locale, title, back) => {
+  act(() => useI18n.getState().setLocale(locale));
+  await open(`fourvelo://${ROUTE_PATHS.settings}`);
+  await press('settings-font-licences');
+  expect(has('font-licences-screen')).toBe(true);
+  const shown = tree.root.findAllByType('Text' as never).map((n) => [n.props.children].flat().join(''));
+  for (const words of [title, 'VT323', 'PREAMBLE', 'This license becomes null and void if any of the above conditions are not met.'])
+    expect(shown).toContain(words);
+  expect(oldLook()).toEqual([]);
+  await pressBack(back);
+  expect(has('settings-screen')).toBe(true);
+  expect(has('font-licences-screen')).toBe(false);
+});
 
 test('the ride screen knows that a part of the ride was not recorded (#565)', async () => {
   const average = () => tree.root.findAllByProps({ testID: 'ride-metric-average' })[0]!.props.accessibilityLabel;
