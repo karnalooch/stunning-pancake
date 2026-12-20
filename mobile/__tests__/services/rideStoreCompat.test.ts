@@ -29,6 +29,8 @@ let m: Manager;
 let mgr: InstanceType<Manager['GpsSyncManager']>;
 let metres = 0;
 let ridden: number[] = [];
+/** What the rider sees at the end of each phase. */
+let seen: unknown[] = [];
 const wait = (seconds: number) => jest.setSystemTime(Date.now() + seconds * 1000);
 
 /** The process ends, if there was one, and the app starts with the given code. */
@@ -62,6 +64,15 @@ async function go(points: number, seconds = 2): Promise<void> {
     await world().taskHandler!({ data: { locations: [{ coords, timestamp }] } });
     ridden.push(timestamp / 1000);
   }
+}
+/** The numbers on the ride screen, and which waiting points begin a new part of the route. */
+function look(): void {
+  mgr.setUpdateCallback((stats) => {
+    const { rideWallClockS, distanceM = 0, unrecordedM = 0, lastCoord } = stats ?? {};
+    const parts = ((stored('gps_buffer') ?? []) as { segment_break?: boolean }[]).map((p) => Boolean(p.segment_break));
+    seen.push({ rideWallClockS, distanceM: Math.round(distanceM), unrecordedM: Math.round(unrecordedM), lastCoord, parts });
+  });
+  mgr.setUpdateCallback(() => undefined);
 }
 /** One pass of sending without waiting between attempts. */
 async function send(): Promise<void> {
@@ -117,6 +128,12 @@ const RIDES: Record<string, Phase[]> = {
     },
     async () => { await restored('paused')(); await finish(); },
   ],
+  'paused, the change right after the resume': [
+    async () => { await go(3); await mgr.pauseTracking(); wait(600); metres += 2000; },
+    async () => { await restored('paused')(); wait(5); expect(await mgr.resumeTracking()).toBe(true); wait(7); },
+    async () => { await restored('active')(); await go(3); },
+    async () => { await restored('active')(); await go(2); await finish(); },
+  ],
   'a gap in the recording': [
     () => go(3),
     async () => { wait(600); metres += 2000; await restored('active')(); await go(3); },
@@ -144,6 +161,7 @@ function begin(): void {
   jest.setSystemTime(START);
   metres = 0;
   ridden = [];
+  seen = [];
 }
 
 /** Phase by phase with the versions in turn; what the server and the phone have in the end. */
@@ -153,8 +171,9 @@ async function ride(phases: Phase[], versions: Versions) {
     launch(versions[i % versions.length]!.source);
     if (i === 0) await mgr.startTracking(RIDE);
     await phase();
+    look();
   }
-  return result();
+  return { ...result(), seen };
 }
 
 function result() {
@@ -215,6 +234,27 @@ describe.each(released)('$name and the present code', ({ name, commit }) => {
     expect(expected.rides.length).toBeGreaterThan(0);
     for (const versions of [[before, present], [present, before]]) {
       expect([versions[0]!.name, await ride(phases, versions)]).toEqual([versions[0]!.name, expected]);
+    }
+  });
+
+  // Numbers after a restart begin in a block named after the second of the first point. For two
+  // starts in one second only the note about the last number keeps them apart.
+  test('the last number of a point, when all are sent and the app starts twice in one second', async () => {
+    for (const [first, second] of [[before, present], [present, before]] as const) {
+      begin();
+      world().online = true;
+      launch(first.source);
+      await mgr.startTracking(RIDE);
+      await go(2);
+      for (const { source } of [first, second]) {
+        launch(source);
+        await restored('active')();
+        await go(1, source === first.source ? 2 : 0.6);
+        await send();
+        expect(stored('gps_buffer') ?? []).toEqual([]);
+      }
+      await finish();
+      expect([first.name, result().rides.length]).toEqual([first.name, 1]);
     }
   });
 
