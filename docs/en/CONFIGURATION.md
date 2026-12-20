@@ -240,9 +240,12 @@ The count is in Redis (`CACHES["limits"]`), shared by all server processes.
 | `login` | 5 per minute | client address, every sign-in attempt |
 | `register` | 5 per hour | client address, only accounts created |
 | `refresh` | 300 per minute | client address, session refresh; uses up none of the other limits |
-| `mfa_code` | 5 per minute | account; every MFA code given, right or wrong, at sign-in and at `mfa/verify-session/`, `mfa/enable/` and `mfa/disable/` together |
+| `mfa_code` | 5 per minute | account; every MFA code given, right or wrong, at sign-in and at `mfa/verify-session/`, `mfa/setup/`, `mfa/enable/` and `mfa/disable/` together |
+| `old_password` | 5 per minute | account; every present password given to change the password |
 
 When Redis does not answer, signing in goes on and each process counts in its own memory, so the limit is at most as many times higher as there are processes. The server then logs the error `limits.redis_unavailable`, tries Redis every 30 seconds and logs `limits.redis_back` once it is back. In the Redis cluster mode (`REDIS_CLUSTER_NODES`) the shared count is not supported and the same substitute applies.
+
+Password reset tokens, valid for 30 minutes, are in the same place, so a token works in every server process. Without Redis it works only in the process that made it, and the log has the error `password_reset.redis_unavailable`.
 
 ### Leaderboard (Sorted Sets)```python
 # Klucz leaderboardu

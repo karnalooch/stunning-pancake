@@ -116,7 +116,7 @@ curl -H "Authorization: Bearer <access_token>" \
 
 - Rejestracja, utworzenie konta przez administratora, zmiana i reset hasła stosują te same reguły z `AUTH_PASSWORD_VALIDATORS`: co najmniej 8 znaków, nie same cyfry, nie hasło z listy popularnych i niepodobne do nazwy ani e-maila. Słabe hasło daje 400 z powodem w `details`. Hasła ustawione wcześniej działają dalej.
 - Nazwa i e-mail są porównywane bez wielkości liter przy logowaniu, rejestracji, zmianie danych i resecie hasła. Istniejące konta, które różnią się tylko wielkością liter, działają dalej.
-- Po przekroczeniu limitu odpowiedź to 429 z `Retry-After`. Wartości: [Konfiguracja](CONFIGURATION.md).
+- Po przekroczeniu limitu odpowiedź to 429 z `Retry-After`, a w `detail` pełne zdanie po polsku albo po angielsku według `Accept-Language` (bez nagłówka: po polsku). Wartości: [Konfiguracja](CONFIGURATION.md).
 
 ### Rejestracja```
 POST /api/users/register/

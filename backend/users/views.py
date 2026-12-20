@@ -13,9 +13,11 @@ from rest_framework.response import Response
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from core.api_response import error, success
-from core.email_service import EmailService
-from core.throttling import AnonRateThrottle, RegisterRateThrottle
+from core.email_service import EmailService, send_in_background
+from core.social_auth import unique_username
+from core.throttling import AnonRateThrottle, OldPasswordLimit, RegisterRateThrottle
 
+from . import password_reset
 from .mfa_policy import ADMIN_ROLES
 from .models import AuditLog, Role, Tenant, User, UserPushToken
 from .permissions import IsGlobalOwner, IsTenantAdmin
@@ -75,26 +77,27 @@ def _allowed_role_values() -> set[str]:
     return fallback
 
 
+def _sent_text(request, field) -> str:
+    """The text sent in ``field``; nothing, a number or a list counts as no text."""
+    value = request.data.get(field)
+    return value.strip() if isinstance(value, str) else ""
+
+
 class PasswordResetRequestView(generics.GenericAPIView):
     """Request a password reset token via email."""
 
     permission_classes = (permissions.AllowAny,)
 
     def post(self, request):
-        email = request.data.get("email", "").strip()
+        email = _sent_text(request, "email")
         if not email:
             return error("Email is required.", status_code=status.HTTP_400_BAD_REQUEST)
-
-        import secrets
-
-        from django.core.cache import cache
 
         # Several accounts may have the same e-mail. Each gets its own token, sent to
         # the address stored in the account, never to the one typed here.
         for user in User.objects.filter(email__iexact=email):
-            token = secrets.token_urlsafe(32)
-            cache.set(f"password_reset:{token}", user.id, timeout=1800)  # 30 min
-            EmailService.send_password_reset(user.email, token)
+            # Not awaited, so the answer takes the same time with and without an account.
+            send_in_background(password_reset.send_reset, user.pk, user.email, user.username)
         return success(message="If an account exists, a reset email has been sent.")
 
 
@@ -104,17 +107,15 @@ class PasswordResetConfirmView(generics.GenericAPIView):
     permission_classes = (permissions.AllowAny,)
 
     def post(self, request):
-        token = request.data.get("token", "").strip()
-        new_password = request.data.get("new_password", "").strip()
+        token = _sent_text(request, "token")
+        new_password = _sent_text(request, "new_password")
 
         if not token or len(new_password) < 8:
             return error(
                 "Invalid token or password too short.", status_code=status.HTTP_400_BAD_REQUEST
             )
 
-        from django.core.cache import cache
-
-        user_id = cache.get(f"password_reset:{token}")
+        user_id = password_reset.user_id_of(token)
         if not user_id:
             return error("Invalid or expired reset token.", status_code=status.HTTP_400_BAD_REQUEST)
 
@@ -129,9 +130,10 @@ class PasswordResetConfirmView(generics.GenericAPIView):
             return error(
                 "Validation failed", details=exc.detail, status_code=status.HTTP_400_BAD_REQUEST
             )
+        if not password_reset.use_up(token):
+            return error("Invalid or expired reset token.", status_code=status.HTTP_400_BAD_REQUEST)
         user.set_password(new_password)
-        user.save()
-        cache.delete(f"password_reset:{token}")
+        user.save(update_fields=["password"])
         return success(message="Password reset successful.")
 
 
@@ -209,11 +211,12 @@ class PasswordChangeView(generics.GenericAPIView):
             )
 
         user = request.user
+        OldPasswordLimit().count(user)
         if not user.check_password(serializer.validated_data["old_password"]):
             return error("Current password is incorrect.", status_code=status.HTTP_400_BAD_REQUEST)
 
         user.set_password(serializer.validated_data["new_password"])
-        user.save()
+        user.save(update_fields=["password"])
         update_session_auth_hash(request, user)
         return success(message="Password changed successfully.")
 
@@ -823,12 +826,7 @@ class InvitationTokenView(generics.GenericAPIView):
         email = form.validated_data["email"]
 
         temp_password = get_random_string(length=12)
-        username = email.split("@")[0]
-        base_username = username
-        counter = 1
-        while User.objects.filter(username__iexact=username).exists():
-            username = f"{base_username}{counter}"
-            counter += 1
+        username = unique_username(email.split("@")[0])
 
         tenant = None
         tenant_name = ""
@@ -852,7 +850,8 @@ class InvitationTokenView(generics.GenericAPIView):
             impersonator=request.user,
             target_user=user,
             tenant_id=str(tenant_id) if tenant_id else None,
-            action=f"Invited user {email} as {role} to tenant {tenant_id}",
+            # An address may be as long as the whole field; the account has it in full.
+            action=f"Invited user {email[:150]} as {role} to tenant {tenant_id}",
             ip_address=request.META.get("REMOTE_ADDR"),
             status_code=201,
         )
