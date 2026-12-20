@@ -4,7 +4,10 @@
  */
 import { subscribeActiveGpsOwner } from './gpsOwner';
 
-/** The server accepts only these; a new one has to be added there first. */
+/**
+ * The server accepts only these; a new one has to be added there first.
+ * `GPS_LOCATION_*STOP_FAILED`: GPS did not switch off and goes on using the battery.
+ */
 export const REPORTED_ERROR_CODES = [
   'API_ERROR',
   'AUTH_REFRESH_FAILED',
@@ -14,8 +17,12 @@ export const REPORTED_ERROR_CODES = [
   'AUTH_TOKEN_STORE_FAILED',
   'BACKGROUND_LOCATION_TASK_ERROR',
   'GPS_FINALIZE_FAILED',
+  'GPS_LOCATION_LATE_START_STOP_FAILED',
+  'GPS_LOCATION_PAUSE_STOP_FAILED',
   'GPS_LOCATION_RESTART_FAILED',
   'GPS_LOCATION_RESUME_FAILED',
+  'GPS_LOCATION_STOP_FAILED',
+  'GPS_LOCATION_SUSPEND_STOP_FAILED',
   'GPS_STORAGE_UNAVAILABLE',
   'GPS_SYNC_PATH_FAILED',
   'GPS_UPLOAD_FAILED',

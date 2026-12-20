@@ -219,7 +219,7 @@ export const stringsEn = {
     idea: 'Idea',
     message: 'Description',
     empty: 'Write what it is about.',
-    noSecrets: 'Do not enter passwords, addresses or data of other people.',
+    noSecrets: 'The platform owner and the administrators of the organization will see the report. Do not enter passwords, names or addresses.',
     diagnostics: 'Data about the phone and the app',
     attach: 'Attach the data',
     alsoSent: 'With the description we send the kind of report, its random number and the place you write from:',

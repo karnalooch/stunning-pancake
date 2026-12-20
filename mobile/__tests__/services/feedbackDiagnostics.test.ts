@@ -23,7 +23,10 @@ jest.mock('../../src/services/GpsSyncManager', () => ({
   getGpsSyncStatus: () => mockSync,
   isTrackingRecoveryPending: () => mockOverdue,
 }));
-jest.mock('../../src/services/appBuild', () => ({ getAppBuild: () => ({ version: '0.3.14', number: 9, patch: 2, sha: '7979510' }) }));
+let mockPatch: number | undefined;
+jest.mock('../../src/services/appBuild', () => ({
+  getAppBuild: () => ({ version: '0.3.14', number: 9, patch: mockPatch, sha: '7979510' }),
+}));
 
 import { collectDiagnostics } from '../../src/services/feedbackDiagnostics';
 import { firebaseCapture } from '../../src/services/FirebaseService';
@@ -37,6 +40,7 @@ const phone = (constants: object) => Object.defineProperty(Platform, 'constants'
 const ALL = {
   app_version: '0.3.14',
   build_number: 9,
+  patch_number: 2,
   phone_model: 'samsung SM-S911B',
   android_version: '15',
   location_permission: 'always',
@@ -53,7 +57,7 @@ const ALL = {
 beforeEach(() => {
   jest.useFakeTimers({ now: new Date('2026-12-20T12:00:00Z') });
   Platform.OS = 'android';
-  phone({ Manufacturer: 'samsung', Model: 'SM-S911B', Release: '15', Fingerprint: 'secret/finger', Serial: 'S1' });
+  phone({ Manufacturer: 'samsung', Model: 'SM-S911B', Release: '15', Fingerprint: 'secret/finger', Serial: 'S1', DeviceName: 'Telefon Ani' });
   mockLocation.getForegroundPermissionsAsync.mockResolvedValue({ status: 'granted', android: { accuracy: 'fine' } });
   mockLocation.getBackgroundPermissionsAsync.mockResolvedValue({ status: 'granted' });
   mockLocation.getLastKnownPositionAsync.mockReset().mockResolvedValue({
@@ -65,6 +69,7 @@ beforeEach(() => {
   mockNet.mockResolvedValue({ type: 'wifi', isConnected: true, details: { ssid: 'Dom', ipAddress: '10.0.0.7' } });
   mockSync = { pendingPoints: 0, ingestPaused: false };
   mockOverdue = false;
+  mockPatch = 2;
   setActiveGpsOwner(null);
 });
 afterEach(() => {
@@ -75,7 +80,12 @@ afterEach(() => {
 test('gives exactly the agreed fields; the place, the Wi-Fi name and the phone id stay behind', async () => {
   const found = await collectDiagnostics();
   expect(found).toEqual(ALL);
-  expect(JSON.stringify(found)).not.toMatch(/51\.2|19\.8|188|7\.3|Dom|10\.0|secret|S1"/);
+  expect(JSON.stringify(found)).not.toMatch(/51\.2|19\.8|188|7\.3|Dom|10\.0|secret|S1"|Telefon Ani/);
+});
+
+test.each([[undefined], [0], [1.5], [1_000_001]])('patch %s: the field is left out', async (patch) => {
+  mockPatch = patch;
+  expect(await collectDiagnostics()).not.toHaveProperty('patch_number');
 });
 
 test('what is not known is left out and does not take the rest with it', async () => {
@@ -86,7 +96,7 @@ test('what is not known is left out and does not take the rest with it', async (
   mockNet.mockRejectedValue(no);
   phone({ Manufacturer: '(Żółw 🚲', Model: '', Release: 'Baklava' });
   expect(await collectDiagnostics()).toEqual({
-    app_version: '0.3.14', build_number: 9, phone_model: 'w', upload_state: 'idle', pending_points: 0,
+    app_version: '0.3.14', build_number: 9, patch_number: 2, phone_model: 'w', upload_state: 'idle', pending_points: 0,
   });
 });
 

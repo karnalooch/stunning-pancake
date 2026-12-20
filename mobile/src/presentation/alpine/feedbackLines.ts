@@ -13,6 +13,7 @@ export function feedbackLines(data: FeedbackDiagnostics, t: MobileCatalog, local
   const describe: { [K in keyof Required<FeedbackDiagnostics>]: (value: Required<FeedbackDiagnostics>[K]) => string[] } = {
     app_version: (value) => [`${copy.appVersion}: ${value}`],
     build_number: (value) => [`${copy.buildNumber}: ${value}`],
+    patch_number: (value) => [`${t.appAlpine.patch}: ${value}`],
     phone_model: (value) => [`${copy.phone}: ${value}`],
     android_version: (value) => [`Android: ${value}`],
     location_permission: (value) => [

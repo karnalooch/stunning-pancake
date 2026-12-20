@@ -67,7 +67,9 @@ afterEach(async () => {
 
 test('sends what is written and shown, for the account that opened the form', async () => {
   await show();
-  expect(text()).toContain('Nie wpisuj haseł, adresów');
+  expect(text()).toContain(
+    'Zgłoszenie zobaczą właściciel platformy i administratorzy organizacji. Nie wpisuj haseł, nazwisk ani adresów.',
+  );
   expect(text()).toContain('Wersja aplikacji: 0.3.14|Punkty czekające na wysłanie: 3');
   await act(async () => void tree.root.findAll((n) => n.props.accessibilityLabel === 'Pomysł' && n.props.onPress)[0]!.props.onPress());
   await write('Dodaj mapę');

@@ -13,6 +13,8 @@ import { getRecentErrors, type RecentError } from './recentErrors';
 export interface FeedbackDiagnostics {
   app_version?: string;
   build_number?: number;
+  /** Absent when the APK runs its own code. */
+  patch_number?: number;
   phone_model?: string;
   android_version?: string;
   location_permission?: 'always' | 'while_using' | 'denied';
@@ -28,6 +30,7 @@ export interface FeedbackDiagnostics {
   recent_errors?: RecentError[];
 }
 
+const MAX_PATCH = 1_000_000;
 const MAX_ACCURACY_M = 100_000;
 const MAX_AGE_S = 31_536_000;
 
@@ -44,6 +47,7 @@ const whole = (value: number, max: number) =>
 const known = (check: PhoneCheck | undefined, when: 'ok' | 'bad') =>
   check === 'ok' || check === 'bad' ? check === when : undefined;
 
+/** The model as the maker wrote it, never the name the owner gave the phone. */
 function phone(): Pick<FeedbackDiagnostics, 'phone_model' | 'android_version'> {
   if (Platform.OS !== 'android') return {};
   const { Manufacturer, Model, Release } = Platform.constants;
@@ -106,11 +110,12 @@ export async function collectDiagnostics(): Promise<FeedbackDiagnostics> {
     tryRead(network),
     tryRead(sending),
   ]);
-  const { version, number } = getAppBuild();
+  const { version, number, patch } = getAppBuild();
   const errors = getRecentErrors();
   const all: FeedbackDiagnostics = {
     app_version: version,
     build_number: number,
+    patch_number: patch != null && Number.isInteger(patch) && patch >= 1 && patch <= MAX_PATCH ? patch : undefined,
     ...phone(),
     ...place,
     notifications_allowed: known(notifications, 'ok'),
