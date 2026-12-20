@@ -11,8 +11,12 @@ export function formatDurationSeconds(value: number | null | undefined): string 
  * The part of the ride time that goes with the recorded distance. Null when the phone did
  * not record a part of the ride and nobody knows for how long: an average would be false.
  */
-export function recordedSeconds(rideS: number, gapM: number, gapS: number | undefined): number | null {
-  if (!(gapM > 0)) return rideS;
+export function recordedSeconds(
+  rideS: number | null | undefined,
+  gapM: number,
+  gapS: number | undefined,
+): number | null {
+  if (rideS == null || !(gapM > 0)) return rideS ?? null;
   return gapS !== undefined && gapS < rideS ? rideS - gapS : null;
 }
 

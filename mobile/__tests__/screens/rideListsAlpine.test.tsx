@@ -196,7 +196,7 @@ describe('one ride', () => {
       tree.root.findAll((n) => /^Śr\. prędkość/.test(n.props.accessibilityLabel ?? ''))[0]!.props.accessibilityLabel as string;
     expect(average()).toMatch(/, nieznana, bo telefon nie zapisał części jazdy$/);
     expect(text()).not.toContain('km/h');
-    expect(text()).toContain('nie ma w dystansie. Na mapie łączy go prosta linia.');
+    expect(text()).toContain('nie ma w dystansie. Dlatego nie liczymy średniej prędkości. Na mapie łączy go prosta linia.');
     act(() => tree.unmount());
     mockGetDetail.mockResolvedValue({ ...RIDE, route_coords: [] });
     await show(<ActivityAlpine activityId={7} onBack={noop} />);
@@ -206,6 +206,7 @@ describe('one ride', () => {
     mockGapS = 1440;
     await show(<ActivityAlpine activityId={7} onBack={noop} />);
     expect(average()).toMatch(/20,7 km\/h$/);
+    expect(text()).not.toContain('Dlatego nie liczymy');
     act(() => tree.unmount());
     mockGaps = {};
     await show(<ActivityAlpine activityId={7} onBack={noop} />);

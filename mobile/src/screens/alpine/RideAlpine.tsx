@@ -164,6 +164,7 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
   const measured = liveCoord != null || liveDistanceKm > 0;
   // The ride time has the gap in it and the distance does not.
   const recordedS = recordedSeconds(liveElapsedS, unrecordedKm, unrecordedS);
+  const noAverage = unrecordedKm > 0 && recordedS == null;
   const average = measured && recordedS != null ? averageSpeedKmh(liveDistanceKm, recordedS) : null;
   const measuring = !isPaused && !isStopping;
   const searching = measuring && !gpsSignal;
@@ -239,7 +240,8 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
                   label: text.avgSpeed,
                   value: average == null ? NO_VALUE : formatDecimal(average, locale),
                   unit: 'km/h',
-                  spoken: recordedS == null ? t.rideGap.noAverage : undefined,
+                  spoken: noAverage ? t.rideGap.noAverage : undefined,
+                  cause: noAverage ? t.rideGap.noAverageShort : undefined,
                   testID: 'ride-metric-average',
                 },
               ]}

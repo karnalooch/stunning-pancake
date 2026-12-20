@@ -89,17 +89,20 @@ test('after a gap: a hint that does not say it was the phone for sure, and the w
     'Śr. prędkość: nieznana, bo telefon nie zapisał części jazdy',
   );
   expect(text()).not.toContain('27,8');
+  expect(text()).toContain('Dlatego nie liczymy średniej prędkości.');
   expect(text()).toContain('Telefon mógł uśpić 4VELO. Sprawdź ustawienia.');
   expect(text()).toContain('mógł też być brak sygnału GPS');
   act(() => find('ride-summary-check-gps')!.props.onPress());
   expect(onCheckGps).toHaveBeenCalledTimes(1);
   act(() => useI18n.getState().setLocale('en'));
+  expect(text()).toContain('That is why there is no average speed.');
   expect(text()).toContain('The phone may have put 4VELO to sleep.');
   act(() => tree.unmount());
   // The time of the gap is known: the true average (#565), the hint stays.
   act(() => useI18n.getState().setLocale('pl'));
   mount({ ...PENDING, summary: { ...summary, unrecordedKm: 0.712, unrecordedS: 538 } }, { onCheckGps });
   expect(find('ride-summary-average')!.props.accessibilityLabel).toBe('Śr. prędkość: 35,3 km/h');
+  expect(text()).not.toContain('Dlatego nie liczymy');
   expect(find('ride-summary-gap-hint')).toBeDefined();
   act(() => tree.unmount());
   mount({ ...PENDING, summary }, { onCheckGps });

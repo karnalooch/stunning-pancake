@@ -76,6 +76,7 @@ export const RideSummaryAlpine: React.FC<RideSummaryAlpineProps> = ({
   // The ride time has the gap in it and the distance does not.
   const recordedS = summary ? recordedSeconds(summary.elapsedS, summary.unrecordedKm ?? 0, summary.unrecordedS) : null;
   const average = summary && recordedS != null ? averageSpeedKmh(summary.distanceKm, recordedS) : null;
+  const noAverage = gap != null && recordedS == null;
 
   return (
     <AlpineScreen testID="ride-summary-screen">
@@ -113,7 +114,7 @@ export const RideSummaryAlpine: React.FC<RideSummaryAlpineProps> = ({
                 label: text.avgSpeed,
                 value: average == null ? '—' : formatDecimal(average, locale),
                 unit: 'km/h',
-                spoken: recordedS == null ? t.rideGap.noAverage : undefined,
+                spoken: noAverage ? t.rideGap.noAverage : undefined,
                 testID: 'ride-summary-average',
               },
               {
@@ -136,7 +137,7 @@ export const RideSummaryAlpine: React.FC<RideSummaryAlpineProps> = ({
       {gap ? (
         <AlpineTile testID="ride-summary-gap" style={[styles.tile, styles.gap]}>
           <AlpineText variant="label">{gap}</AlpineText>
-          <AlpineText>{t.rideGap.notCounted}</AlpineText>
+          <AlpineText>{noAverage ? `${t.rideGap.notCounted} ${t.rideGap.noAverageWhy}` : t.rideGap.notCounted}</AlpineText>
           {onCheckGps ? (
             <>
               <AlpineText testID="ride-summary-gap-hint" style={styles.hint}>

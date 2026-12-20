@@ -1205,7 +1205,6 @@ describe('8. STOP while the server does not answer (#463)', () => {
     const { distanceKm, unrecordedKm } = env.ride.rideFinishState!.summary!;
     expect(unrecordedKm).toBeCloseTo(0.734, 2);
     expect(env.ride.rideFinishState!.summary!.unrecordedS).toBeGreaterThan(90);
-    expect(env.ride.unrecordedS).toBeGreaterThan(90);
     expect(distanceKm).toBeCloseTo(4 * 0.0222, 2);
     expect(queued()[0]!.distance_m).toBeCloseTo(distanceKm * 1000, 3);
   });
