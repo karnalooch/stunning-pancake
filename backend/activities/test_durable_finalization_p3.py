@@ -31,7 +31,7 @@ class RouteReconciliationContractTest(TestCase):
             ]
         )
 
-        self.assertEqual(summary, [(1, 2, {1}), (3, 4, {2})])
+        self.assertEqual(summary, [(1, 2, 1, 1, 1), (3, 4, 2, 1, 1)])
 
     def test_receipt_ranges_reject_overlap_gap_even_when_count_equals_max_seq(self):
         # Aggregate-only validation would see 4 points and max_seq=4 and pass.

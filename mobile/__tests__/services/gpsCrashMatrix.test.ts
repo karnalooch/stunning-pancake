@@ -8,7 +8,7 @@
  * completed. Invariants must hold after every one of those deaths.
  */
 
-import { KILLED, resetWorld, world } from './support/gpsWorld';
+import { KILLED, resetWorld, SEQ_BLOCK, withoutGaps, world } from './support/gpsWorld';
 
 jest.mock('../../src/services/gpsBackgroundProofLogging', () => ({
   isGpsBackgroundProofEnabled: () => false,
@@ -256,7 +256,7 @@ describe('GPS pipeline survives the process being killed at every write', () => 
         const seqs = serverSeqs(sc.activity).sort((a, b) => a - b);
         const unique = [...new Set(seqs)];
         if (seqs.length !== unique.length) problems.push(`duplicate seqs ${JSON.stringify(seqs)}`);
-        if (unique.some((s, i) => s !== i + 1)) problems.push(`gap in seqs ${JSON.stringify(unique)}`);
+        if (!withoutGaps(unique)) problems.push(`gap in seqs ${JSON.stringify(unique)}`);
         for (const s of durableBefore) if (!unique.includes(s)) problems.push(`lost point seq ${s}`);
         if (w.batches.some((b) => b.pointActivityIds.some((id) => id !== b.activityId) || (b.activityId !== sc.activity && b.activityId !== null))) {
           problems.push('batch mixes rides');
@@ -339,7 +339,7 @@ describe('review round 3: individual guarantees', () => {
     expect(await m.restoreRideTrackingAfterRelaunch()).toBe('paused');
     await new m.GpsSyncManager('dev', 1).resumeTracking();
     await record(2, 1_700_000_200_000, 52.2);
-    expect(durableSeqs(1201).sort()).toEqual([1, 2, 3, 4, 5]);
+    expect(durableSeqs(1201).sort((a, b) => a - b).map((seq) => seq % SEQ_BLOCK)).toEqual([1, 2, 3, 1, 2]);
   });
 
   test('B: another account signing in neither sees nor resumes the ride, and still gets its own data recovered', async () => {
@@ -604,7 +604,7 @@ describe('same account: recovery running while a new ride starts', () => {
     for (const id of [1501, 1502]) {
       const seqs = serverSeqs(id).sort((a, b) => a - b);
       expect(seqs).toEqual([...new Set(seqs)]);
-      expect(seqs).toEqual(seqs.map((_, i) => i + 1));
+      expect(withoutGaps(seqs)).toBe(true);
       expect(world().finalized.has(id)).toBe(true);
     }
     expect(world().finalizeCalls.filter((i) => i === 1501).length).toBe(1);
