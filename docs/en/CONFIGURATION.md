@@ -151,7 +151,6 @@ SIMPLE_JWT = {
 |----------|--------|------|
 | `/api/auth/token/` | POST | Obtaining a token (access + refresh) |
 | `/api/auth/token/refresh/` | POST | Refreshing the access token |
-| `/api/auth/token/verify/` | POST | Token verification |
 
 ---
 

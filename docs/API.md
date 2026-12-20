@@ -84,30 +84,6 @@ Tokeny odświeżania są rotowane: odpowiedź zawiera nowy `refresh`, a użyty t
 
 Po zmianie, resecie i ustawieniu hasła przez administratora wszystkie wcześniejsze tokeny konta, dostępu i odświeżania, dają 401, także w sesji, w której hasło zmieniono. Tak samo po wyłączeniu konta, również gdy zostanie potem włączone. Trzeba zalogować się ponownie. Wydany wcześniej token telemetrii (`sessions/<id>/telemetry-token/`) działa do końca swoich 5 minut; nowego bez ważnej sesji nie ma. Zmiana hasła unieważnia też wysłany wcześniej link do resetu.
 
-### Weryfikacja tokena
-
-```
-POST /api/auth/token/verify/
-Content-Type: application/json
-
-{
-  "token": "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9..."
-}
-```
-
-**Odpowiedź (200 OK):**
-```json
-{}
-```
-
-**Odpowiedź (401 Unauthorized):**
-```json
-{
-  "detail": "Token is invalid or expired",
-  "code": "token_not_valid"
-}
-```
-
 ### Użycie tokena w requestach
 
 ```bash
