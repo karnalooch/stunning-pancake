@@ -32,6 +32,8 @@ const REDACT_KEYS = new Set([
   'lon',
   'lng',
   'longitude',
+  'altitude',
+  'altitude_m',
   'coordinates',
   'coordinate',
   'gps',
