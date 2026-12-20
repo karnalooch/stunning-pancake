@@ -231,6 +231,8 @@ export const stringsPl = {
     about: 'O aplikacji',
     fontLicences: 'Licencje czcionek',
     fontLicencesIntro: 'W aplikacji są te czcionki. Poniżej są pełne teksty obu licencji, po angielsku.',
+    mapLicence: 'Źródła i licencja mapy',
+    mapLicenceIntro: 'Mapa powstaje z tych danych. Poniżej jest pełny tekst licencji, po angielsku.',
     version: 'Wersja',
     buildNumber: 'Numer budowy',
     patch: 'Poprawka',
