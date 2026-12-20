@@ -291,6 +291,19 @@ class FinalizeResentBatchesTest(_RideTestCase):
         self.activity.refresh_from_db()
         self.assertEqual(self.activity.end_time, ended)
 
+    def test_a_ride_without_points_has_no_way_and_no_climb_whatever_is_sent(self):
+        for distance in (4200, "far", None):
+            with self.subTest(distance=distance):
+                type(self.activity).objects.filter(pk=self.activity.pk).update(
+                    end_time=None, distance=77, elevation_gain_m=None
+                )
+                response = self.finish(distance=distance, elevation_gain_m=350, no_points=True)
+                self.assertEqual(response.status_code, 200, response.data)
+                self.activity.refresh_from_db()
+                self.assertEqual(
+                    (self.activity.distance, self.activity.elevation_gain_m), (0, None)
+                )
+
     def test_older_apps_get_the_same_answers_as_before(self):
         for body in self.OLDER_APPS:
             with self.subTest(body=body):
