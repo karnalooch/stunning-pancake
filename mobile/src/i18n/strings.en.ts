@@ -152,6 +152,11 @@ export const stringsEn = {
     avgSpeed: 'Avg. speed',
     noReading: 'No reading',
   },
+  rideTime: {
+    withPauses: '(may include pauses)',
+    withPausesWhy: 'May include pauses.',
+    atLeast: 'at least {speed}',
+  },
   rideGap: {
     length: 'about {km} not recorded',
     notCounted: 'The phone did not record a part of the route. It is not included in the distance.',
@@ -159,6 +164,7 @@ export const stringsEn = {
     noAverage: 'not known, because the phone did not record a part of the ride',
     noAverageWhy: 'That is why there is no average speed.',
     noAverageShort: 'gap in recording',
+    averageWithout: 'The average does not count the time of this gap.',
     hint: 'The phone may have put 4VELO to sleep. Check the settings. It may also have been a lost GPS signal.',
     check: 'Check GPS',
   },
@@ -222,6 +228,8 @@ export const stringsEn = {
     gpsHint: 'Check that this phone will record a ride',
     app: 'App',
     about: 'About the app',
+    fontLicences: 'Font licences',
+    fontLicencesIntro: 'The app uses these fonts. They all have the same licence; its full text is below.',
     version: 'Version',
     buildNumber: 'Build number',
     patch: 'Patch',

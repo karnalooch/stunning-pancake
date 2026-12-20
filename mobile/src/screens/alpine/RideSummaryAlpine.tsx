@@ -137,7 +137,7 @@ export const RideSummaryAlpine: React.FC<RideSummaryAlpineProps> = ({
       {gap ? (
         <AlpineTile testID="ride-summary-gap" style={[styles.tile, styles.gap]}>
           <AlpineText variant="label">{gap}</AlpineText>
-          <AlpineText>{noAverage ? `${t.rideGap.notCounted} ${t.rideGap.noAverageWhy}` : t.rideGap.notCounted}</AlpineText>
+          <AlpineText>{`${t.rideGap.notCounted} ${noAverage ? t.rideGap.noAverageWhy : t.rideGap.averageWithout}`}</AlpineText>
           {onCheckGps ? (
             <>
               <AlpineText testID="ride-summary-gap-hint" style={styles.hint}>
