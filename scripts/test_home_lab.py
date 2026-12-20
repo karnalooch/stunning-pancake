@@ -91,9 +91,10 @@ class HomeLabTests(unittest.TestCase):
         backend = text.split("\n  backend:\n", 1)[1].split("\n    depends_on:", 1)[0]
         self.assertIn("\n      TRUSTED_PROXY_COUNT: ${TRUSTED_PROXY_COUNT:-1}\n", backend)
 
-    def test_main_compose_publishes_redis_and_the_backend_only_on_this_computer(self):
+    def test_main_compose_publishes_the_server_only_on_this_computer(self):
         text = (home_lab.ROOT / "docker-compose.yml").read_text(encoding="utf-8")
-        for service, port in (("redis", "6379"), ("backend", "8000")):
+        ports = {"db": "5432", "redis": "6379", "backend": "8000", "telemetry": "8001"}
+        for service, port in ports.items():
             section = re.split(r"\n  \w", text.split(f"\n  {service}:\n", 1)[1], maxsplit=1)[0]
             published = re.findall(r'(?m)^      - "([\d.:]+)"$', section)
             self.assertEqual(published, [f"127.0.0.1:{port}:{port}"])

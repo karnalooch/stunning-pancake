@@ -161,20 +161,29 @@ describe('the password of the signed-in person', () => {
     const form = await open(1, 'boss@example.invalid');
     expect(form.queryByLabelText(/^Current password/)).toBeNull();
     fill(form, /^Force Reset Password/, 'new-password');
-    save(form);
-    expect(await form.findByText('Enter your current password.')).toBeTruthy();
-    expect(document.activeElement).toBe(old(form));
-    expect(api.updateUser).not.toHaveBeenCalled();
-
+    expect(old(form)).toBeTruthy();
     api.updateUser.mockImplementationOnce(() =>
-      Promise.reject({ response: { data: { details: { old_password: ['Current password is incorrect.'] } } } }));
+      Promise.reject({ response: { data: { details: { old_password: ['This is not your current password.'] } } } }));
     fill(form, /^Current password/, 'wrong');
     save(form);
     expect(await form.findByText('This is not your current password.')).toBeTruthy();
     expect(old(form).getAttribute('aria-invalid')).toBe('true');
+    expect(document.activeElement).toBe(old(form));
     expect(form.queryByRole('alert')).toBeNull();
     expect(api.updateUser).toHaveBeenLastCalledWith(
       1, expect.objectContaining({ password: 'new-password', old_password: 'wrong' }));
+  });
+
+  it('is needed for a new e-mail address, and not for the same one', async () => {
+    const form = await open(1, 'boss@example.invalid');
+    const email = form.getByDisplayValue('boss@example.invalid');
+    fireEvent.change(email, { target: { value: 'new@example.invalid' } });
+    fill(form, /^Current password/, 'present');
+    save(form);
+    await waitFor(() => expect(api.updateUser).toHaveBeenCalledWith(
+      1, expect.objectContaining({ email: 'new@example.invalid', old_password: 'present' })));
+    fireEvent.change(email, { target: { value: 'boss@example.invalid' } });
+    expect(form.queryByLabelText(/^Current password/)).toBeNull();
   });
 
   it('is not asked for when the password stays', async () => {
@@ -187,6 +196,7 @@ describe('the password of the signed-in person', () => {
   it('is not asked for when the password of another account is set', async () => {
     const form = await open(0, 'old@example.invalid');
     fill(form, /^Force Reset Password/, 'new-password');
+    fireEvent.change(form.getByDisplayValue('old@example.invalid'), { target: { value: 'new@example.invalid' } });
     expect(form.queryByLabelText(/^Current password/)).toBeNull();
     save(form);
     await waitFor(() => expect(api.updateUser).toHaveBeenCalledTimes(1));

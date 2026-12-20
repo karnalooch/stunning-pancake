@@ -19,7 +19,7 @@ services:
       # migrating (or for a fresh install / disposable data): HOME_LAB.md.
       com.4velo.pgdata-layout: "${DB_PGDATA_MIGRATED:?DB_PGDATA_MIGRATED is not set. The db volume layout changed (pgdata_ha mounted at PGDATA). An EXISTING database must be migrated first or it is silently replaced by an empty one - see docs/en/operations/HOME_LAB.md section Migrating a pre-fix database. Fresh installs - set DB_PGDATA_MIGRATED=1 (see .env.example).}"
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - pgdata_ha:/home/postgres/pgdata/data
     healthcheck:
@@ -168,7 +168,7 @@ services:
     container_name: 4velo_telemetry
     restart: always
     ports:
-      - "8001:8001"
+      - "127.0.0.1:8001:8001"
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER}:${DB_PASSWORD}@db:5432/${POSTGRES_DB}
       REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}

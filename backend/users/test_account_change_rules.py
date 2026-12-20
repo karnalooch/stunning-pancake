@@ -154,6 +154,154 @@ def test_own_password_in_the_account_form_needs_the_present_one(tenant, role):
     assert update(own, own, bio="y").status_code == 200
 
 
+@pytest.fixture
+def notices():
+    """Calls ``sent()``: the addresses told so far that the e-mail of an account changed."""
+    with patch("users.email_change.EmailService.send_email_changed") as send:
+
+        def sent():
+            email_service._background.submit(int).result(10)  # all sent before
+            return [call.args for call in send.call_args_list]
+
+        yield sent
+
+
+@pytest.mark.parametrize("way", ["patch", "put", "form"])
+@pytest.mark.parametrize("role", ROLES)
+def test_own_email_needs_the_present_password(tenant, notices, role, way):
+    if way == "form" and role in BELOW:
+        pytest.skip("no access to the account form")
+    own = account(role, None if role == "GLOBAL_OWNER" else tenant)
+
+    def change(**data):
+        if way == "form":
+            return update(own, own, **data)
+        data = {"username": own.username, **data}
+        return getattr(client_of(own), way)(PROFILE, data, format="json")
+
+    before = stored(own)
+    for wrong in ({}, {"old_password": "wrong"}, {"old_password": None}, {"old_password": [OLD]}):
+        answer = change(email="new@test.com", bio="x", **wrong)
+        assert answer.status_code == 400
+        assert list(answer.json()["details"]) == ["old_password"]
+        assert stored(own) == before
+    assert notices() == []
+    assert change(email="new@test.com", old_password=OLD).status_code == 200
+    assert stored(own)["email"] == "new@test.com"
+    assert notices() == [("target@test.com", "target")]
+    # The limit is the one of changing the password.
+    passwords = {"old_password": OLD, "new_password": NEW}
+    answer = client_of(own).post(reverse("password-change"), passwords, format="json")
+    assert answer.status_code == 429
+    # The address the account has already asks for nothing.
+    own.refresh_from_db()
+    assert change(email="new@test.com", bio="y").status_code == 200
+    assert len(notices()) == 1
+
+
+@pytest.mark.parametrize(
+    ("language", "words"), [("pl", "To konto nie ma jeszcze hasła"), ("en", "has no password yet")]
+)
+def test_an_account_without_a_password_sets_one_before_a_new_email(notices, language, words):
+    own = account("ATHLETE")
+    own.set_unusable_password()
+    own.save()
+    client = client_of(own)
+    change = {"email": "new@test.com", "old_password": "x"}
+    answer = client.patch(PROFILE, change, format="json", HTTP_ACCEPT_LANGUAGE=language)
+    assert answer.status_code == 400
+    assert words in answer.json()["details"]["old_password"][0]
+    assert stored(own)["email"] == "target@test.com"
+
+    with patch("users.password_reset.EmailService.send_password_reset") as send:
+        APIClient().post(reverse("password-reset"), {"email": own.email}, format="json")
+        email_service._background.submit(int).result(10)
+    to, _name, token = send.call_args.args
+    assert to == "target@test.com"
+    data = {"token": token, "new_password": NEW}
+    assert APIClient().post(reverse("password-reset-confirm"), data).status_code == 200
+    own.refresh_from_db()
+    change["old_password"] = NEW
+    assert client_of(own).patch(PROFILE, change, format="json").status_code == 200
+    assert notices() == [("target@test.com", "target")]
+
+
+@pytest.mark.parametrize(
+    ("language", "missing", "wrong"),
+    [
+        ("pl", "Podaj dotychczasowe hasło.", "To nie jest dotychczasowe hasło."),
+        ("en", "Enter your current password.", "This is not your current password."),
+    ],
+)
+def test_the_refusal_is_in_the_language_of_the_client(language, missing, wrong):
+    client = client_of(account("ATHLETE"))
+    for given, words in (({}, missing), ({"old_password": "x"}, wrong)):
+        change = {"email": "new@test.com", **given}
+        answer = client.patch(PROFILE, change, format="json", HTTP_ACCEPT_LANGUAGE=language)
+        assert answer.json()["details"] == {"old_password": [words]}
+
+
+@pytest.mark.parametrize("actor", ["TENANT_ADMIN", "GLOBAL_OWNER"])
+def test_an_administrator_changes_the_email_of_another_account(tenant, notices, actor):
+    admin = account(actor, tenant if actor == "TENANT_ADMIN" else None, "admin")
+    target = account("ATHLETE", tenant)
+    assert update(admin, target, email="new@test.com").status_code == 200
+    assert notices() == [("target@test.com", "target")]
+    assert update(admin, target, email="new@test.com", bio="x").status_code == 200
+    assert len(notices()) == 1
+
+
+def test_the_server_administration_sends_the_notice_too(client, notices, monkeypatch):
+    monkeypatch.setattr(User, "has_perm", lambda *_args: True)
+    User.objects.create_superuser("root", "root@test.com", OLD)
+    target = account("ATHLETE")
+    client.login(username="root", password=OLD)
+    url = reverse("admin:users_user_change", args=[target.pk])
+    form = client.get(url).context["adminform"].form
+    data = {name: form[name].value() for name in form.fields}
+    data = {name: value for name, value in data.items() if value not in (None, False, [])}
+    joined = target.date_joined
+    data |= {"date_joined_0": f"{joined:%Y-%m-%d}", "date_joined_1": f"{joined:%H:%M:%S}"}
+    answer = client.post(url, {**data, "email": "new@test.com"})
+    assert answer.status_code == 302, answer.context["errors"]
+    assert stored(target)["email"] == "new@test.com"
+    assert notices() == [("target@test.com", "target")]
+
+
+@pytest.mark.parametrize("old", ["", "77@facebook.local"])
+def test_no_notice_to_an_address_nobody_reads(tenant, notices, old):
+    target = account("ATHLETE", tenant)
+    User.objects.filter(pk=target.pk).update(email=old)
+    owner = account("GLOBAL_OWNER", name="owner")
+    assert update(owner, target, email="new@test.com").status_code == 200
+    assert notices() == []
+
+
+def test_the_notice_is_in_both_languages_and_does_not_name_the_new_address():
+    with patch("core.email_service.EmailService.send") as send:
+        email_service.EmailService.send_email_changed("old@test.com", "<b>rider")
+    to, _subject, body = send.call_args.args
+    assert to == "old@test.com"
+    assert "został zmieniony" in body and "was changed" in body
+    assert "&lt;b&gt;rider" in body and "<b>rider" not in body
+
+
+def test_the_answer_does_not_wait_for_the_notice():
+    release, sent = Event(), Event()
+
+    def slowly(*_args):
+        release.wait(3)
+        sent.set()
+
+    change = {"email": "new@test.com", "old_password": OLD}
+    with patch("users.email_change.EmailService.send_email_changed", side_effect=slowly):
+        answer = client_of(account("ATHLETE")).patch(PROFILE, change, format="json")
+        assert (answer.status_code, sent.is_set()) == (200, False)
+        release.set()
+        email_service._background.submit(int).result(10)
+    assert sent.is_set()
+
+
 @pytest.mark.parametrize("empty", ["", "   ", None])
 def test_empty_password_is_refused_and_nothing_changes(tenant, empty):
     target = account("ATHLETE", tenant)
@@ -205,7 +353,7 @@ def signed_in(user, **claims):
 def test_an_operator_changes_the_profile_only_after_the_mfa_code(role, method):
     user = account(role)
     before = stored(user)
-    data = {"username": "new_name", "email": "new@test.com", "bio": "x"}
+    data = {"username": "new_name", "email": "new@test.com", "bio": "x", "old_password": OLD}
     session = signed_in(user)
     assert session.get(PROFILE).status_code == 200
     assert getattr(session, method)(PROFILE, data, format="json").status_code == 401
