@@ -77,6 +77,7 @@ def test_sign_in_five_times_a_minute_per_address(rider):
     refused = sign_in()
     assert refused.status_code == 429
     assert int(refused["Retry-After"]) == 30
+    assert refused.json() == {"detail": "Za dużo prób. Spróbuj ponownie za 30 sekund."}
     assert sign_in(address="203.0.113.8").status_code == 200
 
 

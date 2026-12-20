@@ -103,10 +103,8 @@ class SessionRefreshRateThrottle(_AddressLimit):
     scope = "refresh"
 
 
-class MFACodeLimit(SharedLimit):
-    """Codes given for one account, right or wrong, whichever endpoint takes them."""
-
-    scope = "mfa_code"
+class _AccountLimit(SharedLimit):
+    """Attempts for one account, right or wrong, from whichever address."""
 
     def get_cache_key(self, request, view):
         return self.cache_format % {"scope": self.scope, "ident": self.account_id}
@@ -115,6 +113,18 @@ class MFACodeLimit(SharedLimit):
         self.account_id = user.pk
         if not self.allow_request(None, None):
             raise Throttled(self.wait())
+
+
+class MFACodeLimit(_AccountLimit):
+    """MFA codes, whichever endpoint takes them."""
+
+    scope = "mfa_code"
+
+
+class OldPasswordLimit(_AccountLimit):
+    """The present password, asked for when it is changed."""
+
+    scope = "old_password"
 
 
 class RegisterRateThrottle(_AddressLimit):

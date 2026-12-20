@@ -342,15 +342,29 @@ class FullReleaseLaneContractTests(unittest.TestCase):
         self.assertIn('ACTUAL_HEAD_SHA="$(git rev-parse HEAD)"', raw)
 
     def test_home_lab_runs_when_the_rider_api_addresses_change(self):
-        # scripts/test_home_lab.py compares the addresses Serve publishes with this
-        # file, so a change of the backend alone has to start it.
+        # scripts/test_home_lab.py compares the addresses Serve publishes with these
+        # files, so a change of the backend alone has to start it.
         trigger = self._trigger(HOME_LAB)
         pull_request = trigger["pull_request"]["paths"]
         self.assertIn("backend/activities/urls.py", pull_request)  # RUN
+        self.assertIn("backend/core/urls.py", pull_request)  # RUN
         self.assertEqual(trigger["push"]["paths"], pull_request)
         # DEFER: other backend changes do not start the cold-start smoke.
         for path in ("backend/activities/views.py", "backend/users/urls.py"):
             self.assertFalse([p for p in pull_request if fnmatch(path, p)], path)
+
+    def test_published_addresses_block_the_merge_also_for_a_backend_only_change(self):
+        # Home Lab is not a required check, so the address test runs in the aggregate too.
+        jobs = load(CI)["jobs"]
+        job = jobs["scripts-python"]
+        for output in ("backend", "scripts", "full"):  # RUN; none of them: DEFER
+            self.assertIn(f"needs.changes.outputs.{output} == 'true'", job["if"])
+        self.assertIn("scripts-python", jobs["aggregate"]["needs"])
+        (step,) = (s for s in job["steps"] if "test_home_lab" in s.get("run", ""))
+        self.assertNotIn("if", step)
+        self.assertNotIn("continue-on-error", step)
+        self.assertIn("test_feedback_prefix_exposes_exactly_three_routes", step["run"])
+        self.assertNotIn("docker", step["run"])
 
     def test_home_lab_runtime_proof_has_one_heavy_owner_on_workflow_edits(self):
         release_trigger = self._trigger(FULL_RELEASE)["pull_request"]["paths"]

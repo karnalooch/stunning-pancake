@@ -11,6 +11,7 @@ from rest_framework.test import APIClient
 from rest_framework_simplejwt.settings import api_settings
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from core import email_service
 from users.bulk_tasks import bulk_action_task
 from users.models import Tenant, User
 
@@ -82,10 +83,16 @@ def change_own(rider, admin, tokens):
     )
 
 
-def reset_by_email(rider, admin, tokens):
-    with patch("users.views.EmailService.send_password_reset") as send:
+def ask_for_reset(rider) -> str:
+    """The token from the e-mail."""
+    with patch("users.password_reset.EmailService.send_password_reset") as send:
         APIClient().post(reverse("password-reset"), {"email": rider.email}, format="json")
-    data = {"token": send.call_args.args[1], "new_password": NEW}
+        email_service._background.submit(int).result(10)  # sent before
+    return send.call_args.args[2]
+
+
+def reset_by_email(rider, admin, tokens):
+    data = {"token": ask_for_reset(rider), "new_password": NEW}
     return APIClient().post(reverse("password-reset-confirm"), data, format="json")
 
 
@@ -251,9 +258,7 @@ def test_a_preview_ends_with_the_session_of_the_account(viewer, rider, event):
 
 @pytest.mark.parametrize("change", [change_own, reset_by_email, set_by_admin])
 def test_a_new_password_ends_a_reset_link_sent_before(rider, admin, change):
-    with patch("users.views.EmailService.send_password_reset") as send:
-        APIClient().post(reverse("password-reset"), {"email": rider.email}, format="json")
-    link = {"token": send.call_args.args[1], "new_password": "another-Zebatka-5520"}
+    link = {"token": ask_for_reset(rider), "new_password": "another-Zebatka-5520"}
 
     assert change(rider, admin, sign_in(OLD).data).status_code == 200
 

@@ -257,6 +257,32 @@ class GpxAnswersTest(_ExportCase):
         for private in ("gpx-rider", "example.com", "GPX org"):
             self.assertNotIn(private, text)
 
+    def test_points_stored_again_under_new_numbers_are_written_once(self):
+        new = 1_797_667_300 * SEQ_BLOCK
+        # Points 2 and 3 came again as the first two of a new block (#577).
+        rows = ride(0, 2, 4, 6, 8)
+        again = [p._replace(seq=new + i) for i, p in enumerate(rows[1:], start=1)]
+        activity = self.make(self.ROUTE)
+
+        def points(stored, receipts):
+            with (
+                self.stored(stored),
+                patch("activities.gpx_export._load_receipt_rows", return_value=receipts),
+            ):
+                root = ET.fromstring(self.get(activity).content)
+            return [
+                [(p.attrib["lon"], p.findtext("g:time", None, NS)) for p in segment]
+                for segment in root.iterfind(".//g:trkseg", NS)
+            ]
+
+        copied = points(rows[:3] + again, [(3, 0, 3, "a"), (4, 0, new + 4, "b")])
+        self.assertEqual(copied, points(rows, [(5, 0, 5, "a")]))
+        self.assertEqual([len(segment) for segment in copied], [5])
+        # Something was left out for privacy, so no line joins the two blocks. The copies must
+        # not move that cut, or the first point would stand alone and be lost.
+        cut = points(rows[:3] + again, [(3, 0, 3, "a"), (5, 1, new + 5, "b")])
+        self.assertEqual([len(segment) for segment in cut], [3, 2])
+
     def test_the_stored_route_may_differ_from_the_recorded_points(self):
         activity = self.make([(21.0001, 52.0), (21.0019, 52.0)])  # smoothed and simplified
         with self.stored(ride(0, 2, 4)):
@@ -522,6 +548,7 @@ class GpxFromStoredPointsTest(_ExportCase):
         self.store(activity, self.LONG)
         activity.refresh_from_db()
         before = activity.route_path.coords
+        road = [[lon, lat + 0.0001] for lon, lat in before]
         passed = {"passed": True, "reason": "", "details": {}}
         calm = {
             "is_suspicious": False,
@@ -537,13 +564,17 @@ class GpxFromStoredPointsTest(_ExportCase):
             patch("activities.ml_anomaly.is_ml_anomaly", return_value=False),
             patch(
                 "activities.services.BRouterService.validate_track",
-                return_value={"success": False, "error": "off"},
+                return_value={
+                    "success": True,
+                    "brouter_distance": 1,
+                    "raw_data": {"features": [{"geometry": {"coordinates": road}}]},
+                },
             ),
         ):
             redis.return_value.get.return_value = None
             self.assertEqual(process_activity_async(activity.pk)["status"], "done")
         activity.refresh_from_db()
-        self.assertNotEqual(activity.route_path.coords, before)  # the route was smoothed
+        self.assertNotEqual(activity.route_path.coords, before)  # moved onto the road
         self.assert_whole(activity)
 
     def numbered(self, *seqs):

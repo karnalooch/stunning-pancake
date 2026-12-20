@@ -86,6 +86,11 @@ class HomeLabTests(unittest.TestCase):
         with self._env(acknowledged), self._docker(**docker):
             return home_lab.guard_legacy_database()
 
+    def test_the_number_of_proxies_reaches_the_backend_container(self):
+        text = (home_lab.ROOT / "docker-compose.yml").read_text(encoding="utf-8")
+        backend = text.split("\n  backend:\n", 1)[1].split("\n    depends_on:", 1)[0]
+        self.assertIn("\n      TRUSTED_PROXY_COUNT: ${TRUSTED_PROXY_COUNT:-1}\n", backend)
+
     def test_variable_alone_never_lets_a_legacy_container_through(self):
         # A fresh .env.home always contains DB_PGDATA_MIGRATED=1: no volume => refuse.
         with self.assertRaises(SystemExit) as raised:
@@ -457,6 +462,20 @@ class HomeLabTests(unittest.TestCase):
             "%2e%2e/%2e%2e/%2e%2e/admin/",
         ):
             self.assertIn(prefix + path, home_lab.SERVE_FORBIDDEN_PATHS)
+
+    def test_updates_prefix_exposes_exactly_two_routes(self):
+        """Only reading: the manifest and the files of a fix (#560)."""
+        prefix = "/api/mobile-updates/"
+        self.assertIn(prefix, home_lab.SERVE_ROUTES[443][1])
+        urls = (home_lab.ROOT / "backend" / "core" / "urls.py").read_text(encoding="utf-8")
+        self.assertEqual(
+            sorted(re.findall(r'"(api/mobile-updates[^"]*)"', urls)),
+            [
+                "api/mobile-updates/<str:channel>/assets/<str:digest>/",
+                "api/mobile-updates/<str:channel>/manifest/",
+            ],
+        )
+        self.assertTrue([p for p in home_lab.SERVE_FORBIDDEN_PATHS if p.startswith(prefix)])
 
     def test_every_address_of_the_app_is_published_or_a_known_exception(self):
         self.assertEqual(app_server_paths.serve_routes(), home_lab.SERVE_ROUTES)

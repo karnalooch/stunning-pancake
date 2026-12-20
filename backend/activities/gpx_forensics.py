@@ -47,17 +47,6 @@ _SPEED_LIMIT_MPS = {
 }
 
 
-def _max_segment_speed_mps(route_path, interval_s: float = 1.0) -> float:
-    if route_path is None or route_path.num_coords < 2 or interval_s <= 0:
-        return 0.0
-    coords = list(route_path.coords)
-    peak = 0.0
-    for i in range(1, len(coords)):
-        dist = _haversine_m(coords[i - 1][1], coords[i - 1][0], coords[i][1], coords[i][0])
-        peak = max(peak, dist / interval_s)
-    return peak
-
-
 def is_simulated_activity(activity: Activity) -> bool:
     """Heuristic: simulator batch users / sim-lab tenants."""
     from activities.sim_integration_mode import sim_users_are_synthetic
@@ -96,17 +85,29 @@ def scan_activity_forensics(activity: Activity) -> list[str]:
         if dup:
             flags.append("duplicate_route_fingerprint")
 
-    track_m = gpx_track_distance_m(activity.route_path)
-    if activity.distance and activity.distance > 0 and track_m > 0:
-        ratio = abs(track_m - float(activity.distance)) / float(activity.distance)
-        if ratio > 0.15:
-            flags.append(f"metadata_distance_mismatch:{ratio:.2f}")
+    from activities.ride_points import average_speed, distance_mismatch, recorded_points
+    from activities.signal_processing import analyze_anomalies, motion_steps, recorded_distance_m
 
     act_type = str(getattr(activity, "type", "RUN") or "RUN").upper()
-    peak = _max_segment_speed_mps(activity.route_path)
-    limit = _SPEED_LIMIT_MPS.get(act_type, 15.0)
-    if peak > limit * 1.25:
-        flags.append(f"kinematic_speed_anomaly:{peak:.1f}mps")
+    points = recorded_points(activity)
+    # The route joins the ends of a gap by a line that neither the phone nor anyone counts.
+    if points is None:
+        track_m = gpx_track_distance_m(activity.route_path)
+    else:
+        track_m = recorded_distance_m(points)
+
+    mismatch = distance_mismatch(activity.distance, track_m)
+    if mismatch is not None and track_m > 0:
+        flags.append(f"metadata_distance_mismatch:{mismatch:.2f}")
+
+    if points is None:
+        # Without the times of the points only the average of the whole ride is known.
+        total = activity.end_time - activity.start_time if activity.end_time else None
+        average = average_speed(track_m, total)
+        if average is not None and average > _SPEED_LIMIT_MPS.get(act_type, 15.0):
+            flags.append(f"kinematic_speed_anomaly:{average:.1f}mps")
+    elif analyze_anomalies(motion_steps(points), act_type)["is_suspicious"]:
+        flags.append("kinematic_speed_anomaly")
 
     if getattr(activity, "external_id", None) and getattr(activity, "external_source", None):
         flags.append("wearable_imported")

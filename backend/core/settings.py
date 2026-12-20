@@ -177,6 +177,7 @@ if os.getenv("SIM_LAB_ACCEPT_PROXY", "0").lower() in ("1", "true", "yes"):
 
 REST_FRAMEWORK = {
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+    "EXCEPTION_HANDLER": "core.exception_handler.localized_exception_handler",
     "DEFAULT_PERMISSION_CLASSES": [
         "rest_framework.permissions.IsAuthenticated",
     ],
@@ -194,6 +195,7 @@ REST_FRAMEWORK = {
         "refresh": "300/minute",
         # Per account, for all the endpoints that take a code.
         "mfa_code": "5/minute",
+        "old_password": "5/minute",
     },
     # How many proxies in front of the server add to X-Forwarded-For. The address
     # of the client is read that far from the end; the rest may be made up by it.
@@ -342,8 +344,9 @@ else:
         ).geturl()
     _celery_broker = _redis_url
 
-# "default" stays in the memory of each process. The limits have their own cache,
-# shared by all processes; core/throttling.py tells what happens without Redis.
+# "default" stays in the memory of each process. The limits and the password reset tokens
+# have their own cache, shared by all processes; core/throttling.py and
+# users/password_reset.py tell what happens without Redis.
 _local_cache = {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}
 LIMITS_REDIS_CACHE = {
     "BACKEND": "django.core.cache.backends.redis.RedisCache",
@@ -494,6 +497,15 @@ CELERY_BEAT_SCHEDULE = {
 FEEDBACK_GITHUB_ENABLED = os.getenv("FEEDBACK_GITHUB_ENABLED", "false").lower() == "true"
 FEEDBACK_GITHUB_REPO = os.getenv("FEEDBACK_GITHUB_REPO", "").strip()
 FEEDBACK_GITHUB_TOKEN = os.getenv("FEEDBACK_GITHUB_TOKEN", "").strip()
+
+# Fixes of the mobile app handed out to phones (#560). Off by default. They are signed
+# elsewhere; the server has only the public certificate. See core.mobile_updates.
+MOBILE_UPDATES_ENABLED = os.getenv("MOBILE_UPDATES_ENABLED", "false").lower() == "true"
+MOBILE_UPDATES_DIR = os.getenv("MOBILE_UPDATES_DIR", "").strip()
+MOBILE_UPDATES_CERTIFICATE = os.getenv("MOBILE_UPDATES_CERTIFICATE", "").strip()
+MOBILE_UPDATES_CHANNELS = [
+    c.strip() for c in os.getenv("MOBILE_UPDATES_CHANNELS", "proby").split(",") if c.strip()
+]
 
 # Register drf-spectacular extensions (SafeGeoFeatureModelSerializerExtension).
 import core.openapi_extensions  # noqa: E402, F401

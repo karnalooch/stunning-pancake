@@ -47,10 +47,16 @@ Sekcje specjalne w `.env.example`:
 |------------|---------|------|
 | `SECRET_KEY` | Env var | Klucz kryptograficzny dla sesji i JWT |
 | `JWT_REFRESH_REUSE_GRACE_SECONDS` | `60` (0–60) | Jak długo bezpośrednio poprzedni token odświeżania dostaje ponownie tę samą odpowiedź, gdy pierwsza zginęła w sieci; `0` wyłącza |
+| `TELEMETRY_INGEST_JWT_SECRET` | pusty | Klucz tokenów przejazdu. Ta sama wartość w backendzie, który je podpisuje, i w telemetrii, która je sprawdza. Główny i domowy compose przekazują ją obu usługom. Gdy pusty, używany jest `SECRET_KEY` |
+| `TELEMETRY_INGEST_AUDIENCE_REQUIRED` | `1` | Telemetria przyjmuje punkty tylko z tokenem przejazdu, do przejazdu i konta z tego tokenu. Wyłącza to tylko jawne `0`, `false`, `no` albo `off`. Działa, gdy `TELEMETRY_INGEST_JWT_REQUIRED=1`, jak w głównym i domowym compose |
 | `FEEDBACK_GITHUB_ENABLED` | `false` | Kopiowanie nowych zgłoszeń z aplikacji do prywatnego repozytorium na GitHubie. Zgłoszenia przyjęte przy wyłączonym przełączniku nie wychodzą także później |
 | `FEEDBACK_GITHUB_REPO` | pusty | `właściciel/nazwa`. Przed każdym wysłaniem serwer sprawdza, że repozytorium jest prywatne; bez potwierdzenia nie wysyła. Kopia pamięta swoje repozytorium. Po zmianie nazwy serwer nie usuwa kopii z poprzedniego i pisze o nich w logu; usunie je, gdy wróci poprzednia wartość |
 | `FEEDBACK_GITHUB_TOKEN` | pusty | Klucz wyłącznie do Issues (odczyt i zapis) w tym jednym repozytorium, z datą ważności. Tylko litery, cyfry i podkreślenie; z innym znakiem kopiowanie i usuwanie stoją, a log podaje powód. Potrzebny tylko w `celery_worker`. Zostaw go po wyłączeniu wysyłki, dopóki istnieją kopie: usuwanie ich też go wymaga |
 | `TRUSTED_PROXY_COUNT` | `1` | Ile serwerów pośredniczących dopisuje adres do `X-Forwarded-For`. Z tego miejsca, licząc od końca, serwer bierze adres klienta do limitów. Za mała liczba: wszyscy klienci mają wspólny limit. Za duża: klient może podać zmyślony adres. `0`: nagłówek jest pomijany |
+| `MOBILE_UPDATES_ENABLED` | `false` | Wydawanie poprawek aplikacji telefonom (#560). Wyłączone: adresy odpowiadają 404 |
+| `MOBILE_UPDATES_DIR` | pusty | Katalog z podpisanymi poprawkami, dla serwera tylko do odczytu. Układ opisuje `backend/core/mobile_updates.py` |
+| `MOBILE_UPDATES_CERTIFICATE` | pusty | Plik PEM z publicznym certyfikatem, tym samym co w APK. Bez niego serwer niczego nie wyda. Klucza prywatnego tu nie ma i być nie może |
+| `MOBILE_UPDATES_CHANNELS` | `proby` | Kanały po przecinku, np. `proby,wszyscy`. Każdy ma osobny adres |
 | `DEBUG` | `0` lub `1` | Tryb debugowania (wyłączony na produkcji) |
 | `ALLOWED_HOSTS` | `*` lub lista | Dozwolone hosty dla requestów |
 | `SECURE_SSL_REDIRECT` | `not DEBUG` | Wymuszenie HTTPS |
@@ -265,9 +271,12 @@ Licznik jest w Redisie (`CACHES["limits"]`), wspólny dla wszystkich procesów s
 | `login` | 5 na minutę | adres klienta, każda próba logowania |
 | `register` | 5 na godzinę | adres klienta, tylko założone konta |
 | `refresh` | 300 na minutę | adres klienta, odświeżanie sesji; nie zużywa pozostałych limitów |
-| `mfa_code` | 5 na minutę | konto; każdy podany kod MFA, dobry i zły, łącznie przy logowaniu oraz w `mfa/verify-session/`, `mfa/enable/` i `mfa/disable/` |
+| `mfa_code` | 5 na minutę | konto; każdy podany kod MFA, dobry i zły, łącznie przy logowaniu oraz w `mfa/verify-session/`, `mfa/setup/`, `mfa/enable/` i `mfa/disable/` |
+| `old_password` | 5 na minutę | konto; każde podane dotychczasowe hasło przy zmianie hasła |
 
 Gdy Redis nie odpowiada, logowanie działa dalej, a każdy proces liczy we własnej pamięci, więc limit jest najwyżej tyle razy wyższy, ile jest procesów. Serwer zapisuje wtedy w logu błąd `limits.redis_unavailable`, próbuje Redisa co 30 sekund, a po powrocie zapisuje `limits.redis_back`. W trybie klastra Redis (`REDIS_CLUSTER_NODES`) wspólny licznik nie jest obsługiwany i działa to samo zachowanie zastępcze.
+
+W tym samym miejscu są tokeny resetu hasła, ważne 30 minut, więc token działa w każdym procesie serwera. Bez Redisa działa tylko w procesie, który go wydał, a log ma błąd `password_reset.redis_unavailable`.
 
 ### Leaderboard (Sorted Sets)
 

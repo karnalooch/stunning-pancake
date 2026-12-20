@@ -81,6 +81,8 @@ celery==5.4.0
 
 **Zalecenie:** Aktualizuj pojedynczo i testuj po każdej zmianie.
 
+**Nowa wersja Django a sesje:** Nowa wersja Django może zwiększyć siłę skrótu hasła. Skrót konta zmienia się wtedy przy jego następnym zalogowaniu hasłem, a tokeny są z nim związane. Logowanie na jednym urządzeniu kończy więc raz sesje tego konta na pozostałych i wysłany wcześniej link do resetu hasła. Hasła działają dalej. Uprzedź o tym użytkowników przed wdrożeniem.
+
 ---
 
 ## 📦 Aktualizacja zależności Node.js

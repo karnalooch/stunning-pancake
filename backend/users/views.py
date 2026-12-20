@@ -10,17 +10,19 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import generics, permissions, status
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
-from rest_framework_simplejwt.utils import get_md5_hash_password
 
 from core.api_response import error, success
-from core.email_service import EmailService
-from core.throttling import AnonRateThrottle, RegisterRateThrottle
+from core.email_service import EmailService, send_in_background
+from core.social_auth import unique_username
+from core.throttling import AnonRateThrottle, OldPasswordLimit, RegisterRateThrottle
 
+from . import password_reset
 from .mfa_policy import ADMIN_ROLES
 from .models import AuditLog, Role, Tenant, User, UserPushToken
 from .permissions import IsGlobalOwner, IsTenantAdmin
 from .serializers import (
     AuditLogSerializer,
+    InvitationEmailSerializer,
     PasswordChangeSerializer,
     RegisterSerializer,
     TenantSerializer,
@@ -33,7 +35,7 @@ from .token_revocation import preview_token
 TENANT_ADMIN_ASSIGNABLE_ROLES = {"ATHLETE", "TENANT_MODERATOR", "SPONSOR"}
 
 
-def _may_change_account(requester, target_id, target_role) -> bool:
+def may_change_account(requester, target_id, target_role) -> bool:
     """Global owners change every account; a tenant admin their own and those below them."""
     if requester.role == "GLOBAL_OWNER" or target_id == requester.id:
         return True
@@ -75,31 +77,27 @@ def _allowed_role_values() -> set[str]:
     return fallback
 
 
+def _sent_text(request, field) -> str:
+    """The text sent in ``field``; nothing, a number or a list counts as no text."""
+    value = request.data.get(field)
+    return value.strip() if isinstance(value, str) else ""
+
+
 class PasswordResetRequestView(generics.GenericAPIView):
     """Request a password reset token via email."""
 
     permission_classes = (permissions.AllowAny,)
 
     def post(self, request):
-        email = request.data.get("email", "").strip()
+        email = _sent_text(request, "email")
         if not email:
             return error("Email is required.", status_code=status.HTTP_400_BAD_REQUEST)
-
-        import secrets
-
-        from django.core.cache import cache
 
         # Several accounts may have the same e-mail. Each gets its own token, sent to
         # the address stored in the account, never to the one typed here.
         for user in User.objects.filter(email__iexact=email):
-            token = secrets.token_urlsafe(32)
-            # 30 min, and only for the password it was asked for.
-            cache.set(
-                f"password_reset:{token}",
-                (user.id, get_md5_hash_password(user.password)),
-                timeout=1800,
-            )
-            EmailService.send_password_reset(user.email, token)
+            # Not awaited, so the answer takes the same time with and without an account.
+            send_in_background(password_reset.send_reset, user)
         return success(message="If an account exists, a reset email has been sent.")
 
 
@@ -109,26 +107,16 @@ class PasswordResetConfirmView(generics.GenericAPIView):
     permission_classes = (permissions.AllowAny,)
 
     def post(self, request):
-        token = request.data.get("token", "").strip()
-        new_password = request.data.get("new_password", "").strip()
+        token = _sent_text(request, "token")
+        new_password = _sent_text(request, "new_password")
 
         if not token or len(new_password) < 8:
             return error(
                 "Invalid token or password too short.", status_code=status.HTTP_400_BAD_REQUEST
             )
 
-        from django.core.cache import cache
-
-        requested = cache.get(f"password_reset:{token}")
-        if not isinstance(requested, (tuple, list)):
-            return error("Invalid or expired reset token.", status_code=status.HTTP_400_BAD_REQUEST)
-
-        user_id, password_then = requested
-        try:
-            user = User.objects.get(pk=user_id)
-        except User.DoesNotExist:
-            return error("User not found.", status_code=status.HTTP_404_NOT_FOUND)
-        if password_then != get_md5_hash_password(user.password):
+        user = password_reset.account_of(token)
+        if user is None:
             return error("Invalid or expired reset token.", status_code=status.HTTP_400_BAD_REQUEST)
         try:
             check_password_rules(new_password, user, "new_password")
@@ -137,9 +125,10 @@ class PasswordResetConfirmView(generics.GenericAPIView):
             return error(
                 "Validation failed", details=exc.detail, status_code=status.HTTP_400_BAD_REQUEST
             )
+        if not password_reset.use_up(token):
+            return error("Invalid or expired reset token.", status_code=status.HTTP_400_BAD_REQUEST)
         user.set_password(new_password)
-        user.save()
-        cache.delete(f"password_reset:{token}")
+        user.save(update_fields=["password"])
         return success(message="Password reset successful.")
 
 
@@ -217,11 +206,12 @@ class PasswordChangeView(generics.GenericAPIView):
             )
 
         user = request.user
+        OldPasswordLimit().count(user)
         if not user.check_password(serializer.validated_data["old_password"]):
             return error("Current password is incorrect.", status_code=status.HTTP_400_BAD_REQUEST)
 
         user.set_password(serializer.validated_data["new_password"])
-        user.save()
+        user.save(update_fields=["password"])
         update_session_auth_hash(request, user)
         return success(message="Password changed successfully.")
 
@@ -387,7 +377,7 @@ def _validate_bulk_targets(
                 "You can only target users within your tenant.",
                 status_code=status.HTTP_403_FORBIDDEN,
             )
-        if not all(_may_change_account(request.user, i, r) for i, _t, r in rows):
+        if not all(may_change_account(request.user, i, r) for i, _t, r in rows):
             return None, error(
                 "Only a Global Owner can change some of these accounts.",
                 status_code=status.HTTP_403_FORBIDDEN,
@@ -695,7 +685,7 @@ class UserUpdateView(generics.UpdateAPIView):
                     "You are not authorized to edit users outside of your tenant.",
                     status_code=status.HTTP_403_FORBIDDEN,
                 )
-            if not _may_change_account(requesting_user, instance.id, instance.role):
+            if not may_change_account(requesting_user, instance.id, instance.role):
                 return error(
                     "Only a Global Owner can change this account.",
                     status_code=status.HTTP_403_FORBIDDEN,
@@ -823,14 +813,15 @@ class InvitationTokenView(generics.GenericAPIView):
 
         if not email:
             return error("Email is required.", status_code=status.HTTP_400_BAD_REQUEST)
+        form = InvitationEmailSerializer(data={"email": email})
+        if not form.is_valid():
+            return error(
+                "Validation failed", details=form.errors, status_code=status.HTTP_400_BAD_REQUEST
+            )
+        email = form.validated_data["email"]
 
         temp_password = get_random_string(length=12)
-        username = email.split("@")[0]
-        base_username = username
-        counter = 1
-        while User.objects.filter(username__iexact=username).exists():
-            username = f"{base_username}{counter}"
-            counter += 1
+        username = unique_username(email.split("@")[0])
 
         tenant = None
         tenant_name = ""

@@ -12,6 +12,8 @@ Handles:
 
 import logging
 import os
+from concurrent.futures import ThreadPoolExecutor
+from html import escape
 
 import sendgrid
 from sendgrid.helpers.mail import Email, HtmlContent, Mail, Subject, To
@@ -21,6 +23,15 @@ logger = logging.getLogger(__name__)
 SENDGRID_API_KEY = os.getenv("SENDGRID_API_KEY", "")
 FROM_EMAIL = os.getenv("FROM_EMAIL", "no-reply@4velo.app")
 FROM_NAME = os.getenv("FROM_NAME", "4VELO Platform")
+
+
+SEND_TIMEOUT_S = 10
+# In this process: a reset token is never written to the task queue.
+_background = ThreadPoolExecutor(max_workers=1, thread_name_prefix="email")
+
+
+def send_in_background(send, *args) -> None:
+    _background.submit(send, *args)
 
 
 class EmailService:
@@ -33,6 +44,7 @@ class EmailService:
 
         try:
             sg = sendgrid.SendGridAPIClient(api_key=SENDGRID_API_KEY)
+            sg.client.timeout = SEND_TIMEOUT_S
             message = Mail(
                 from_email=Email(FROM_EMAIL, FROM_NAME),
                 to_emails=To(to_email),
@@ -47,11 +59,12 @@ class EmailService:
             return False
 
     @classmethod
-    def send_password_reset(cls, to_email: str, reset_token: str) -> bool:
+    def send_password_reset(cls, to_email: str, username: str, reset_token: str) -> bool:
         subject = "4VELO Platform — Password Reset"
         body = f"""
         <div style="font-family: monospace; max-width: 600px; margin: 0 auto; padding: 20px; background: #0B1D33; color: #F5E6CC;">
             <h1 style="color: #D4A373; font-size: 24px;">4VELO PASSWORD RESET</h1>
+            <p>Account: <strong>{escape(username)}</strong></p>
             <p>Your password reset token:</p>
             <div style="background: #2D2418; padding: 16px; border: 1px solid #D4A373; margin: 16px 0;">
                 <code style="font-size: 18px; color: #D4A373;">{reset_token}</code>
