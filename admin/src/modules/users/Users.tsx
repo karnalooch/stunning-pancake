@@ -202,6 +202,18 @@ export const Users = () => {
     openingRef.current += 1;
     setFormError(null);
   }, [openWindow]);
+  // One's own password needs the present one; asked for only when a new one is typed.
+  const [oldPassword, setOldPassword] = useState('');
+  const [oldPasswordError, setOldPasswordError] = useState<string | null>(null);
+  const oldPasswordRef = useRef<HTMLInputElement>(null);
+  const refuseOldPassword = (text: string) => {
+    setOldPasswordError(text);
+    oldPasswordRef.current?.focus();
+  };
+  useEffect(() => {
+    setOldPassword('');
+    setOldPasswordError(null);
+  }, [openWindow]);
   const refuseForm = (opening: number, title: string, err: unknown, fallback: string) => {
     if (openingRef.current === opening) setFormError({ title, text: formatFormError(err, fallback) });
     else showFormError(title, err, fallback); // closed before the answer came
@@ -424,7 +436,13 @@ export const Users = () => {
 
   const handleUpdateUser = async () => {
     if (!selectedUser) return;
+    const changesOwnPassword = selectedUser.id === user?.id && editForm.password !== '';
     setFormError(null);
+    setOldPasswordError(null);
+    if (changesOwnPassword && !oldPassword) {
+      refuseOldPassword(t.users.currentPasswordMissing);
+      return;
+    }
     const opening = openingRef.current;
     setActionLoading(true);
     try {
@@ -450,6 +468,9 @@ export const Users = () => {
       if (editForm.password) {
         updatePayload.password = editForm.password;
       }
+      if (changesOwnPassword) {
+        updatePayload.old_password = oldPassword;
+      }
 
       await AdminApi.updateUser(selectedUser.id, updatePayload);
       notifications.show({
@@ -460,7 +481,11 @@ export const Users = () => {
       setSelectedUser(null);
       fetchUsers();
     } catch (err: any) {
-      refuseForm(opening, t.users.updateFailed, err, t.users.updateFailedMsg);
+      if (err?.response?.data?.details?.old_password && openingRef.current === opening) {
+        refuseOldPassword(t.users.currentPasswordWrong);
+      } else {
+        refuseForm(opening, t.users.updateFailed, err, t.users.updateFailedMsg);
+      }
     } finally {
       setActionLoading(false);
     }
@@ -1121,6 +1146,19 @@ export const Users = () => {
                     value={editForm.password}
                     onChange={(e) => setEditForm({ ...editForm, password: e.target.value })}
                   />
+                  {selectedUser.id === user?.id && editForm.password ? (
+                    <PasswordInput
+                      ref={oldPasswordRef}
+                      label={t.users.currentPassword}
+                      description={t.users.currentPasswordHint}
+                      autoComplete="current-password"
+                      required
+                      value={oldPassword}
+                      error={oldPasswordError}
+                      aria-invalid={oldPasswordError ? true : undefined}
+                      onChange={(e) => setOldPassword(e.target.value)}
+                    />
+                  ) : null}
                 </Stack>
               </Card>
 
