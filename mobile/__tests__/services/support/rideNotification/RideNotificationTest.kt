@@ -46,59 +46,144 @@ private fun everyAndroid(test: (String) -> Unit) {
 }
 
 /**
- * The service ends at step `stopAt` of the work below, Android hears of its notification
- * `later` steps after that. Returns whether the work had so many steps at all.
+ * The thread of the module next to the thread of the app, which calls `clear` and then stops
+ * the service. The module is held at a chosen step until the app has done its part, or until
+ * the app waits for it.
  */
-private fun endsAt(stopAt: Int, later: Int): () -> Boolean {
-  var step = 0
-  var remove: (() -> Unit)? = null
-  var told = false
-  val tell = { if (!told) { told = true; remove!!() } }
-  Fake.between = {
-    if (step == stopAt) remove = Fake.stopService()
-    if (remove != null && step >= stopAt + later) tell()
-    step += 1
+private class Race(private val neverLetGo: Boolean = false) {
+  private val app = Thread.currentThread()
+  @Volatile private var holdAt = -1
+  @Volatile private var held = false
+  @Volatile private var resting = false
+  @Volatile private var over = false
+  @Volatile private var wrong: Throwable? = null
+  @Volatile var steps = 0
+    private set
+  /** Runs on the thread of the module after each step. */
+  @Volatile var afterStep: () -> Unit = {}
+
+  private val module = Thread {
+    try {
+      while (!over) {
+        resting = false
+        Fake.pass(0)
+        resting = true
+        Thread.yield()
+      }
+    } catch (error: Throwable) {
+      wrong = error
+      resting = true
+    }
   }
-  return {
-    val reached = step > stopAt
+
+  init {
+    Fake.between = {
+      if (Thread.currentThread() === module) {
+        if (steps == holdAt) {
+          held = true
+          while (held && (neverLetGo || app.state != Thread.State.TIMED_WAITING)) Thread.yield()
+          held = false
+        }
+        steps += 1
+        afterStep()
+      }
+    }
+  }
+
+  /** Lets the module work up to the step; `false` when it has nothing left to do before that. */
+  fun workTo(step: Int): Boolean {
+    if (held && steps == step) return true
+    holdAt = step
+    held = false
+    if (module.state == Thread.State.NEW) module.start()
+    // Twice at rest in a row: a job that was posted meanwhile has been done too.
+    var rests = 0
+    while (!held && rests < 2) {
+      if (resting) { rests += 1; resting = false }
+      wrong?.let { throw it }
+      Thread.yield()
+    }
+    return held
+  }
+
+  fun finish() {
+    holdAt = -1
+    held = false
+    workTo(-1)
+    over = true
+    module.join()
     Fake.between = {}
-    if (remove == null) remove = Fake.stopService()
-    tell()
-    reached
+    wrong?.let { throw it }
   }
 }
 
-private fun everyMoment(what: String, work: (Context) -> Unit) {
-  for (later in 0..3) {
-    var stopAt = 0
-    var reached = true
-    while (reached) {
-      everyAndroid { android ->
-        val context = Context()
-        startRide(context)
-        val end = endsAt(stopAt, later)
-        work(context)
-        Fake.pass(0)
-        reached = end()
-        Fake.pass(60_000)
-        check("$what, service ends at step $stopAt, told $later later, $android", Fake.texts(), emptyList<String>())
-        check("$what: nobody listens any more", context.receivers.size, 0)
+/** The app clears at step `clearAt` of the module and the service ends at step `stopAt`. */
+private fun endsAt(clearAt: Int, stopAt: Int, later: Int, before: (Context) -> Unit): Pair<Boolean, Boolean> {
+  val context = Context()
+  startRide(context)
+  before(context)
+  val race = Race()
+  val clearReached = race.workTo(clearAt)
+  RideNotification.clear()
+  val stopReached = race.workTo(maxOf(stopAt, race.steps))
+  val remove = Fake.stopService()
+  val stopped = race.steps
+  var told = false
+  val tell = { if (!told) { told = true; remove() } }
+  if (later == 0) tell()
+  else race.afterStep = { if (race.steps >= stopped + later) tell() }
+  race.finish()
+  tell()
+  Fake.pass(60_000)
+  check("nobody listens any more", context.receivers.size, 0)
+  return clearReached to stopReached
+}
+
+private fun everyMoment(what: String, before: (Context) -> Unit) {
+  var clearAt = 0
+  do {
+    var clearReached = false
+    var stopAt = clearAt
+    do {
+      var stopReached = false
+      for (later in 0..3) everyAndroid { android ->
+        val (clear, stop) = endsAt(clearAt, stopAt, later, before)
+        clearReached = clearReached || clear
+        stopReached = stopReached || stop
+        check("$what, cleared at step $clearAt, service ends at step $stopAt, told $later later, $android",
+          Fake.texts(), emptyList<String>())
       }
       stopAt += 1
-    }
-  }
+    } while (stopReached)
+    clearAt += 1
+  } while (clearReached)
 }
 
 fun main() {
-  everyMoment("end of the ride") { RideNotification.clear() }
-  everyMoment("end of the ride with new numbers on their way") { context ->
+  everyMoment("end of the ride") {}
+  everyMoment("end of the ride, new numbers on their way") { numbers(it, "2 km") }
+
+  // The module does not get on: the end of the ride does not wait for it any longer.
+  for (step in 0..3) everyAndroid { android ->
+    val context = Context()
+    startRide(context)
     numbers(context, "2 km")
-    Fake.pass(0)
+    val race = Race(neverLetGo = true)
+    race.workTo(step)
+    val began = System.nanoTime()
     RideNotification.clear()
-  }
-  everyMoment("end of the ride, numbers asked for just before") { context ->
-    numbers(context, "2 km")
+    val waited = (System.nanoTime() - began) / 1_000_000
+    check("clear comes back, $waited ms, $android", waited < 1_500, true)
+    Fake.stopService()()
+    race.finish()
+    Fake.pass(60_000)
+    // What may have stayed goes with the next ride.
+    startRide(context)
+    check("the next ride, $android", Fake.texts(), listOf(NUMBERS))
     RideNotification.clear()
+    Fake.stopService()()
+    Fake.pass(60_000)
+    check("and its end, $android", Fake.texts(), emptyList<String>())
   }
 
   everyAndroid { android ->

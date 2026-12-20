@@ -1,6 +1,6 @@
 /*
  * The little of Android that RideNotification.kt uses, on a plain JVM, with a clock of its own.
- * The rules of notify, cancel and the end of a service are those of Android 15
+ * The rules of notify, cancel and the end of a service are those of Android 11 to 15
  * (NotificationManagerService, ActiveServices, ServiceRecord); each is named where it is used.
  */
 package fake
@@ -32,8 +32,13 @@ object Fake {
     serviceId = null; between = {}; androidIsFast = false; postDelayMs = 0
   }
 
-  fun post(run: Runnable, delayMs: Long) { jobs += Job(now + delayMs, order++, run) }
-  fun remove(run: Runnable) { jobs.removeAll { it.run === run } }
+  // The only part two threads use at the same moment; see Race in RideNotificationTest.kt.
+  fun post(run: Runnable, delayMs: Long) = synchronized(jobs) { jobs += Job(now + delayMs, order++, run) }
+  fun remove(run: Runnable) { synchronized(jobs) { jobs.removeAll { it.run === run } } }
+  private fun take(until: Long): Job? = synchronized(jobs) {
+    val next = jobs.filter { it.at <= until }.minWithOrNull(compareBy({ it.at }, { it.order }))
+    next?.also { jobs.remove(it) }
+  }
 
   fun step() {
     between()
@@ -46,8 +51,7 @@ object Fake {
     val until = now + ms
     while (true) {
       android()
-      val next = jobs.filter { it.at <= until }.minWithOrNull(compareBy({ it.at }, { it.order })) ?: break
-      jobs.remove(next)
+      val next = take(until) ?: break
       now = maxOf(now, next.at)
       next.run.run()
     }
@@ -93,6 +97,10 @@ object Fake {
       post({
         // PostNotificationRunnable: cancelled meanwhile, so not shown.
         if (enqueued.remove(entry)) {
+          // "Make sure we don't lose the foreground service state": the mark of the one it
+          // replaces passes on, also when the service is gone.
+          val old = posted.find { it.id == id }?.notification?.flags ?: 0
+          entry.notification.flags = entry.notification.flags or (old and Notification.FLAG_FOREGROUND_SERVICE)
           posted.removeAll { it.id == id }
           posted += entry
         }
