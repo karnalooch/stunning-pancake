@@ -306,6 +306,27 @@ describe('account change without an app restart (real hooks)', () => {
     env.unmount();
   });
 
+  test('START while the app restarts into a fix: says so, no ride anywhere; later it works (#560)', async () => {
+    const env = await launch();
+    await login(env, 'a@x.pl');
+    /* eslint-disable-next-line @typescript-eslint/no-require-imports */
+    const actions = require('../../src/services/rideActions') as typeof import('../../src/services/rideActions');
+    actions.setAppRestarting(true);
+    await env.act(async () => {
+      expect(await env.probe.ride.handleStartRide('BIKE')).toBe(false);
+    });
+    expect(env.messages).toEqual(['Uruchamiam aplikację ponownie…']);
+    expect(tracking()?.activityId ?? null).toBeNull();
+    expect(world().locationStarts).toBe(0);
+    actions.setAppRestarting(false);
+    await env.act(async () => {
+      expect(await env.probe.ride.handleStartRide('BIKE')).toBe(true);
+    });
+    expect(env.probe.ride.isRecording).toBe(true);
+    stopBackground(env);
+    env.unmount();
+  });
+
   test('session expiry then another account: same isolation, and the new token never meets the old owner', async () => {
     const env = await launch();
     await accountARides(env);
