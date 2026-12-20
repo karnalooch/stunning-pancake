@@ -328,6 +328,8 @@ def test_invitation_to_a_very_long_address_makes_a_name_that_fits():
             assert answer.status_code == 201
             names.append(answer.json()["username"])
     assert names == ["x" * 140, "x" * 140 + "1"]
+    # SQLite would keep a text that PostgreSQL refuses.
+    assert all(len(entry.action) <= 255 for entry in AuditLog.objects.all())
 
 
 @pytest.mark.parametrize("by_owner", [False, True])
