@@ -89,6 +89,8 @@ class BetaFeedback(models.Model):
     )
     # Random name of the report on GitHub; says nothing about the account.
     github_ref = models.CharField(max_length=32, blank=True, default="", db_default="")
+    # The repository the copy went to; the configured one may be another by now.
+    github_repo = models.CharField(max_length=140, blank=True, default="", db_default="")
     github_attempts = models.PositiveIntegerField(default=0, db_default=0)
     # Nobody else takes the report before this moment.
     github_next_at = models.DateTimeField(null=True, blank=True)
@@ -114,6 +116,7 @@ class FeedbackCopyToDelete(models.Model):
     """A copy on GitHub whose report is gone here. Knows nothing about the account."""
 
     github_ref = models.CharField(max_length=32)
+    github_repo = models.CharField(max_length=140, blank=True, default="", db_default="")
     github_issue = models.PositiveBigIntegerField(null=True)
     github_comment_id = models.PositiveBigIntegerField(null=True)
     reported_at = models.DateTimeField()
@@ -145,6 +148,7 @@ def remember_github_copy(sender, instance, **kwargs) -> None:
     now = timezone.now()
     FeedbackCopyToDelete.objects.create(
         github_ref=row.github_ref,
+        github_repo=row.github_repo,
         github_issue=row.github_issue,
         github_comment_id=row.github_comment_id,
         reported_at=row.created_at,

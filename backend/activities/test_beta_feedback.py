@@ -5,9 +5,10 @@ GitHub is a stand-in here: no test reaches the network.
 
 import json
 import uuid
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from importlib import import_module
 from io import StringIO
+from time import monotonic
 from unittest import mock
 
 import requests
@@ -16,7 +17,7 @@ from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.core.management import call_command
 from django.db import IntegrityError, connection, transaction
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APIClient
 
@@ -35,13 +36,14 @@ from users.models import Tenant
 User = get_user_model()
 URL = "/api/activities/beta-feedback/"
 REPO = "owner/private-reports"
-KEY = "not-a-real-key-0000"
+KEY = "not_a_real_key_0000"
 
 
 def good_diagnostics():
     return {
         "app_version": "0.3.13-dev",
         "build_number": 42,
+        "patch_number": 3,
         "phone_model": "SM-A536B/DS",
         "android_version": "14",
         "location_permission": "always",
@@ -263,7 +265,6 @@ class DiagnosticsTest(FeedbackCase):
             "access_token": "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.c2lnbmF0dXJl",
             "server_url": "https://server.invalid",
             "device_id": "0123456789abcdef",
-            "patch_number": 3,
             "created_at": "2026-12-20T08:00:00Z",
             "logs": "line",
             "screenshot": "data:",
@@ -289,19 +290,48 @@ class DiagnosticsTest(FeedbackCase):
                 with self.subTest(name=name, value=value):
                     self.assertEqual(clean_diagnostics({name: value}, self.user), ({}, [name]))
             for item in (
-                {"code": value, "at": timezone.now().isoformat()},
                 {"code": "API_ERROR", "at": value},
                 {"code": "API_ERROR", "at": timezone.now().isoformat(), "detail": value},
             ):
                 self.assertEqual(
                     clean_diagnostics({"recent_errors": [item]}, self.user), ({}, ["recent_errors"])
                 )
+            item = {"code": value, "at": timezone.now().isoformat()}
+            self.assertEqual(
+                clean_diagnostics({"recent_errors": [item]}, self.user), ({"recent_errors": []}, [])
+            )
+
+    def test_an_unknown_error_code_takes_only_itself_away(self):
+        at = "2026-12-20T08:00:00Z"
+        items = [{"code": code, "at": at} for code in ("API_ERROR", "NEW_IN_APP", "AUTH_x")]
+        items.append({"code": "GPS_UPLOAD_FAILED", "at": at})
+        with mock.patch.object(timezone, "now", return_value=datetime(2026, 12, 20, 9, tzinfo=UTC)):
+            kept, refused = clean_diagnostics({"recent_errors": items}, self.user)
+        self.assertEqual((kept["recent_errors"], refused), ([items[0], items[3]], []))
+
+    def test_the_patch_is_left_out_when_there_is_none(self):
+        self.assertEqual(
+            self.stored({"patch_number": None, "build_number": 7})[0], {"build_number": 7}
+        )
+        for number in (1, 1_000_000):
+            self.assertEqual(self.stored({"patch_number": number}), ({"patch_number": number}, []))
 
     def test_type_and_range(self):
         wrong = {
             "app_version": ["1.2", "1.2.3-anna", 1, "1.2.3\n"],
             "build_number": [0, True, "5", 2_100_000_001, 10**400, float("nan"), float("inf")],
-            "phone_model": ["", "a" * 65, "Zażółć", "<b>", None.__class__, "a\nb"],
+            "patch_number": [0, -1, 1_000_001, 1.5, 2.0, True, "3"],
+            "phone_model": [
+                "server.invalid",
+                "10.0.0.1",
+                "Phone 1.0",
+                "",
+                "a" * 65,
+                "Zażółć",
+                "<b>",
+                None.__class__,
+                "a\nb",
+            ],
             "android_version": ["4", "14.123", 14, "\u0661\u0664"],
             "location_permission": ["yes", True, ["always"], "undetermined"],
             "precise_location": [1, "true"],
@@ -534,6 +564,40 @@ class ForwardingTest(GitHubCase):
         for secret in (KEY, "my private words", "secret answer", REPO):
             self.assertNotIn(secret, text)
 
+    def test_a_key_of_a_wrong_format_is_never_used(self):
+        for key in ("with-a-dash", "two words", "line\nbreak", "klucz_ż"):
+            with self.subTest(key=key), self.settings(FEEDBACK_GITHUB_TOKEN=key):
+                with self.assertLogs("activities.feedback_github", "WARNING") as logs:
+                    self.assertEqual(self.report().github_status, "PENDING")
+                self.assertNotIn(key, "\n".join(logs.output))
+            BetaFeedback.objects.all().delete()
+        self.assertEqual(self.github.calls, [])
+
+    def test_an_unexpected_error_stops_neither_the_task_nor_the_other_step(self):
+        self.github.fail = {("POST", "issues"): RuntimeError(f"{KEY} my private words")}
+        with self.assertLogs("activities.feedback_github", "WARNING") as logs:
+            row = self.report(message="my private words")
+        self.assertEqual(row.github_status, "PENDING")
+        self.assertIn("RuntimeError", logs.output[0])
+        self.assertNotIn(KEY, logs.output[0])
+        self.assertNotIn("private words", logs.output[0])
+        self.assertIsNone(logs.records[0].exc_info)
+        with mock.patch.object(feedback_github, "_delete_waiting", side_effect=ValueError(KEY)):
+            self.github.fail = {}
+            self.assertEqual(self.later(), {"deleted": 0, "sent": 1, "error": "ValueError"})
+
+    def test_a_sending_begun_in_another_repository_waits_for_it(self):
+        self.github.fail = {("POST", "comments"): 500}
+        row = self.report()
+        self.github.fail, calls = {}, len(self.github.calls)
+        with self.settings(FEEDBACK_GITHUB_REPO="owner/new-place"):
+            self.later()
+        self.assertEqual(len(self.github.calls), calls)
+        with self.settings(FEEDBACK_GITHUB_REPO=REPO):
+            self.later()
+        row.refresh_from_db()
+        self.assertEqual((row.github_status, row.github_repo), ("SENT", REPO))
+
     def test_the_words_are_data(self):
         message = (
             "@owner look at #12, GH-13, owner/repo#14 and https://github.com/owner/repo/issues/1\n"
@@ -550,6 +614,85 @@ class ForwardingTest(GitHubCase):
         self.assertIn("\n`````text\n", body)
         self.assertEqual(body.count("`````"), 2)
         self.assertEqual(BetaFeedback.objects.get().message, message.strip())
+
+
+class RedactionTest(SimpleTestCase):
+    """Made-up examples."""
+
+    def test_a_position_is_hidden(self):
+        for text in (
+            "10.12345, 20.54321",
+            "10,12345 20,54321",
+            "10,123,20,543",
+            "-10.123;-20.543",
+            "10.12345\n20.54321",
+            "lat 10.12345 and then, some words later, lon 20.54321",
+            "lat: 10.12345 20.54321",
+            '{"a": 10.12345, "b": 20.54321}',
+            "https://maps.invalid/@10.12345,20.54321,15z",
+            "https://maps.invalid/place/10.12345%2C20.54321",
+            "https://maps.invalid/place/10.12345%2020.54321",
+            "https://maps.invalid/data=!3d10.12345!4d20.54321",
+            "https://maps.invalid/#map=15/10.12345/20.54321",
+            "10.12\u200b345, 20.54\u2060321",
+            "10\uff0e12345, 20\uff0e54321",
+            "1\ufe0f0.12345, 2\u034f0.54321",
+            "10°12'34\"N 20°54'32\"E",
+            "10° 12′ 34.5″ N, 20° 54′ 32.1″ E",
+            "10º12´34´´ 20º54´32´´",
+            "10°12.345'N",
+            "N 10° 12 E 20° 54",
+            "10 stopni 12 minut 34 sekundy, 20 st. 54 min",
+            "10.12° 20.54°",
+            "10 deg 12 min",
+        ):
+            with self.subTest(text=text):
+                hidden = feedback_github.harmless(text)
+                self.assertIn("[REDACTED]", hidden)
+                self.assertNotRegex(hidden, r"12|34|54|32")
+
+    def test_a_password_and_a_key_are_hidden(self):
+        for text in (
+            "hasło: tajne",
+            "Haslo=tajne",
+            "HASŁO : moje tajne",
+            "hasło:\ntajne",
+            "hasło to tajne",
+            "moje hasło to: tajne",
+            "hasło do konta: tajne",
+            "hasło - tajne",
+            "hasło-tajne",
+            "hasło tajne1",
+            "hasło „tajne”",
+            "has\u200bło: tajne",
+            "z hasłem: tajne",
+            "ghp_tajne123",
+            "x ghp_tajne",
+            "gh\u200bp_tajne",
+            "github_pat_11AA_tajne",
+            "password: tajne",
+        ):
+            with self.subTest(text=text):
+                hidden = feedback_github.harmless(text)
+                self.assertIn("[REDACTED]", hidden)
+                self.assertNotIn("tajne", hidden)
+
+    def test_the_usual_words_stay(self):
+        for text in (
+            "Dystans 12,345 km zamiast 12,5 km",
+            "Było 21°C, a ekran obrócił się o 90° w lewo",
+            "Hasło nie działa po aktualizacji",
+            "Wersja 0.3.14, Android 8.1.0, 2026-12-20 08:15:30",
+            "Zażółć gęślą jaźń",
+        ):
+            with self.subTest(text=text):
+                self.assertIn(f"\n{text}\n", feedback_github.harmless(text))
+
+    def test_long_texts_do_not_hold_the_worker(self):
+        started = monotonic()
+        for piece in ("1", "1 ", "1.", "1°", "hasło ", "hasło - ", "ha", " ", "gh", "'"):
+            feedback_github.harmless((piece * 4000)[:4000])
+        self.assertLess(monotonic() - started, 10)
 
 
 class DeletingTest(GitHubCase):
@@ -571,6 +714,54 @@ class DeletingTest(GitHubCase):
         with self.settings(FEEDBACK_GITHUB_ENABLED=False):
             self.delete_account()
         self.assertEqual(self.github.comments, {})
+
+    def test_every_comment_with_the_number_goes(self):
+        row = self.report(message="my words")
+        noted = self.github.comments[row.github_comment_id]
+        quoted = "> " + noted["body"].replace("\n", "\n> ")
+        for key, body in ((1, noted["body"]), (2, quoted), (3, "unrelated")):
+            self.github.comments[key] = {"id": key, "issue": row.github_issue, "body": body}
+        self.delete_account()
+        self.assertEqual(list(self.github.comments), [3])
+        self.assertEqual(FeedbackCopyToDelete.objects.count(), 0)
+
+    def test_the_noted_comment_goes_even_when_the_others_cannot_be_listed(self):
+        self.report()
+        self.github.fail = {("GET", "comments"): 500}
+        self.delete_account()
+        self.assertEqual(self.github.comments, {})
+        self.assertEqual(FeedbackCopyToDelete.objects.count(), 1)
+        self.github.fail = {}
+        self.later()
+        self.assertEqual(FeedbackCopyToDelete.objects.count(), 0)
+
+    def test_an_issue_that_is_gone_ends_the_deleting(self):
+        self.report()
+        self.github.fail = {("PATCH", "1"): 410, ("GET", "comments"): 410}
+        self.delete_account()
+        self.assertEqual(FeedbackCopyToDelete.objects.count(), 0)
+
+    def test_issues_switched_off_do_not_look_like_deleted(self):
+        self.report()
+        self.github.repo["has_issues"] = False
+        self.delete_account()
+        self.assertEqual(FeedbackCopyToDelete.objects.count(), 1)
+
+    def test_another_configured_repository_is_not_touched(self):
+        self.report()
+        calls = len(self.github.calls)
+        with self.settings(FEEDBACK_GITHUB_REPO="owner/new-place"):
+            with self.assertLogs("activities.feedback_github", "WARNING") as logs:
+                self.delete_account()
+                self.later()
+        self.assertNotIn("owner", "\n".join(logs.output))
+        self.assertEqual(len(self.github.calls), calls)
+        self.assertEqual(FeedbackCopyToDelete.objects.get().github_repo, REPO)
+        with self.settings(FEEDBACK_GITHUB_REPO=REPO.upper()):
+            self.assertEqual(feedback_github._repository(), REPO)
+        self.later()
+        self.assertEqual(self.github.comments, {})
+        self.assertEqual(FeedbackCopyToDelete.objects.count(), 0)
 
     def test_github_that_is_away_does_not_stop_deleting_the_account(self):
         self.report()

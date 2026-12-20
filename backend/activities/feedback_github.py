@@ -23,7 +23,7 @@ from django.conf import settings
 from django.db.models import F
 from django.utils import timezone
 
-from core.log_redaction import redact_text
+from core.log_redaction import REDACTED, redact_text
 
 from .beta_feedback import BetaFeedback, FeedbackClient, FeedbackCopyToDelete
 
@@ -39,6 +39,32 @@ MAX_PAGES = 10
 LEASE = timedelta(minutes=15)
 MAX_WAIT = timedelta(hours=6)
 _REPO = re.compile(r"[A-Za-z0-9-]{1,39}/[A-Za-z0-9._-]{1,100}")
+# Anything else could not be a header, and the error about it would repeat the key.
+_KEY = re.compile(r"[A-Za-z0-9_]+")
+
+# Fillers that show nothing, besides the control and format characters.
+_BLANK = re.compile("[\u034f\u115f\u1160\u17b4\u17b5\u2800\ufe00-\ufe0f]")
+_N = r"\d+(?:[.,]\d+)?"
+_DEGREE = r"(?:°|(?i:deg(?:rees?)?\b\.?|st(?:opni\w*|\.)))"
+_MARK = r"(?:['\"`‘’“”′]+|(?i:min|sek|sec)\w*\.?)"
+_DEGREES = re.compile(
+    # Degrees with minutes and perhaps seconds; a number before a degree sign is the next one.
+    rf"{_N}\s*{_DEGREE}\s*{_N}(?:\s*{_MARK}(?:\s*{_N}(?![\d.,]|\s*{_DEGREE})(?:\s*{_MARK})?)?)?"
+    # A fraction of a degree, but not a temperature; whole degrees with a direction.
+    rf"|\d+[.,]\d+\s*{_DEGREE}(?!\s*[CF]\b)"
+    rf"|\d+\s*{_DEGREE}\s*[NSEW]\b"
+)
+# Three decimals of a degree are about 100 m. One such number may be a distance, two may be
+# a position, whatever stands between them: a comma, a word, a part of a link.
+_DECIMAL = re.compile(r"[-+]?\d+[.,]\d{3,}")
+_PASSWORD = re.compile(
+    r"(?i)(ha[sś][lł]\w*)(?:"
+    r"[^\n:=]{0,40}[:=]\s*[^\n]+"
+    r"|(?:\s+(?:to|jest|brzmi)\b|\s*[-–—])+\s*[^\n]+"
+    r"|\s+(?=\S*\d)\S+"
+    r"|\s*[\"'„“”‘’(][^\n]+)"
+)
+_GITHUB_KEY = re.compile(r"(?i)(?:gh[a-z]|github_pat)_\w+")
 
 ISSUE_BODY = (
     "Treść zgłoszenia jest w komentarzu i znika razem z kontem zgłaszającego. "
@@ -51,7 +77,17 @@ class GitHubError(Exception):
 
 
 def _configured() -> bool:
-    return bool(settings.FEEDBACK_GITHUB_TOKEN and _REPO.fullmatch(settings.FEEDBACK_GITHUB_REPO))
+    if not settings.FEEDBACK_GITHUB_TOKEN or not _REPO.fullmatch(settings.FEEDBACK_GITHUB_REPO):
+        return False
+    if not _KEY.fullmatch(settings.FEEDBACK_GITHUB_TOKEN):
+        logger.warning("feedback copies on GitHub stopped: the key has a wrong format")
+        return False
+    return True
+
+
+def _repository() -> str:
+    """The configured repository, as it is kept with a copy; GitHub ignores the case."""
+    return settings.FEEDBACK_GITHUB_REPO.lower()
 
 
 def _call(method: str, path: str = "", *, ok: tuple[int, ...] = (200,), **kwargs: Any) -> Any:
@@ -122,19 +158,37 @@ def _heading(ref: str) -> str:
     return f"Zgłoszenie {ref}\n"
 
 
-def _find_comments(issue: int, ref: str) -> list[int]:
+def _find_comments(issue: int, text: str) -> list[int]:
     return [
         _number(comment, "id")
         for comment in _listed(f"/issues/{issue}/comments")
-        if str(comment.get("body", "")).replace("\r\n", "\n").startswith(_heading(ref))
+        if text in str(comment.get("body", "")).replace("\r\n", "\n")
     ]
+
+
+def _visible(text: str) -> str:
+    """Only what the reader sees, each character in its usual form."""
+    # These three would become letters or accents below.
+    text = text.translate({0xBA: "°", 0x2DA: "°", 0xB4: "'"})
+    text = re.sub(r"\r\n?|[\u2028\u2029]", "\n", unicodedata.normalize("NFKC", text))
+    # Control and direction characters could hide or reorder what the reader sees.
+    text = "".join(c for c in text if c in "\n\t" or unicodedata.category(c) not in {"Cc", "Cf"})
+    return _BLANK.sub("", text)
+
+
+def _redacted(text: str) -> str:
+    """Without what may be a position, a password or a key. Rather too much than too little."""
+    position = len(_DECIMAL.findall(text)) > 1
+    text = _DEGREES.sub(REDACTED, text)
+    text = _PASSWORD.sub(rf"\1 {REDACTED}", text)
+    text = _GITHUB_KEY.sub(REDACTED, text)
+    text = redact_text(text)
+    return _DECIMAL.sub(REDACTED, text) if position else text
 
 
 def harmless(text: str) -> str:
     """Words of a rider as plain data: nobody is called, nothing is linked or loaded."""
-    text = redact_text(text.replace("\r\n", "\n").replace("\r", "\n"))
-    # Control and direction characters could hide or reorder what the reader sees.
-    text = "".join(c for c in text if c in "\n\t" or unicodedata.category(c) not in {"Cc", "Cf"})
+    text = _redacted(_visible(text))
     # The code block below already stops both; this holds also when the text is copied out.
     text = re.sub(r"([@#])", "\\1\u200b", text)
     text = re.sub(r"(?i)\b(GH-)(?=\d)", "\\1\u200b", text)
@@ -188,7 +242,7 @@ def _send(row: BetaFeedback) -> None:
     # Nothing to update: the report was deleted meanwhile, and its words must not go out.
     if not mine.update(github_issue=issue):
         return
-    found = _find_comments(issue, row.github_ref) if again else []
+    found = _find_comments(issue, _heading(row.github_ref)) if again else []
     if found:
         comment = found[0]
     else:
@@ -201,7 +255,10 @@ def _send(row: BetaFeedback) -> None:
 def _send_waiting() -> int:
     sent = 0
     waiting = BetaFeedback.objects.filter(
-        github_status="PENDING", github_next_at__lte=timezone.now()
+        github_status="PENDING",
+        github_next_at__lte=timezone.now(),
+        # Begun in another repository: its issue is there, so it waits for that one.
+        github_repo__in=("", _repository()),
     )
     for row in list(waiting.order_by("github_next_at")[:PER_RUN]):
         _require_private_repository()
@@ -209,6 +266,7 @@ def _send_waiting() -> int:
             github_attempts=F("github_attempts") + 1,
             github_next_at=timezone.now() + _wait(row.github_attempts),
             github_ref=row.github_ref or uuid.uuid4().hex,
+            github_repo=_repository(),
         )
         fresh = BetaFeedback.objects.filter(pk=row.pk).first() if taken else None
         if fresh is not None:
@@ -217,24 +275,38 @@ def _send_waiting() -> int:
     return sent
 
 
+def _delete_comment(comment: int) -> None:
+    # Gone already is as good; the repository itself was seen a moment ago.
+    _call("DELETE", f"/issues/comments/{comment}", ok=(204, 404, 410))
+
+
 def _delete_copy(copy: FeedbackCopyToDelete) -> None:
+    if copy.github_comment_id:  # first, so that nothing below can hold it
+        _delete_comment(copy.github_comment_id)
     issue = copy.github_issue or _find_issue(copy.github_ref, copy.reported_at)
     if issue is not None:
-        known = [copy.github_comment_id] if copy.github_comment_id else []
-        for comment in known or _find_comments(issue, copy.github_ref):
-            # Gone already is as good; the repository itself was seen a moment ago.
-            _call("DELETE", f"/issues/comments/{comment}", ok=(204, 404, 410))
         closed = {"state": "closed", "state_reason": "not_planned"}
-        _call("PATCH", f"/issues/{issue}", ok=(200, 404, 410), json=closed)
+        left = _call("PATCH", f"/issues/{issue}", ok=(200, 404, 410), json=closed)
+        if isinstance(left, dict) and "number" in left:  # otherwise the whole issue is gone
+            # Not only the noted one: a repeated sending or a quotation has the same words.
+            for comment in _find_comments(issue, copy.github_ref):
+                _delete_comment(comment)
     copy.delete()
 
 
 def _delete_waiting() -> int:
     deleted = 0
-    waiting = FeedbackCopyToDelete.objects.filter(next_at__lte=timezone.now())
+    here = FeedbackCopyToDelete.objects.filter(github_repo=_repository())
+    elsewhere = FeedbackCopyToDelete.objects.exclude(github_repo=_repository()).count()
+    if elsewhere:
+        logger.warning("%d feedback copies to delete are in another repository", elsewhere)
+    waiting = here.filter(next_at__lte=timezone.now())
     copies = list(waiting.order_by("next_at")[:PER_RUN])
     if copies:
-        _call("GET")  # without access every copy would look deleted
+        # Without access, or with issues switched off, every copy would look deleted.
+        repo = _call("GET")
+        if not isinstance(repo, dict) or repo.get("has_issues") is False:
+            raise GitHubError("the issues are not available")
     for copy in copies:
         taken = waiting.filter(pk=copy.pk, attempts=copy.attempts).update(
             attempts=F("attempts") + 1, next_at=timezone.now() + _wait(copy.attempts)
@@ -264,6 +336,9 @@ def sync_feedback_github() -> dict[str, object]:
         except GitHubError as exc:
             logger.warning("feedback copies on GitHub (%s) stopped: %s", name, exc)
             result["error"] = str(exc)
+        except Exception as exc:  # its words could carry the key or the report
+            logger.warning("feedback copies on GitHub (%s) failed: %s", name, type(exc).__name__)
+            result["error"] = type(exc).__name__
     return result
 
 

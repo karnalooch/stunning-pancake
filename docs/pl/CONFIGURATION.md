@@ -48,8 +48,8 @@ Sekcje specjalne w `.env.example`:
 | `SECRET_KEY` | Env var | Klucz kryptograficzny dla sesji i JWT |
 | `JWT_REFRESH_REUSE_GRACE_SECONDS` | `60` (0–60) | Jak długo bezpośrednio poprzedni token odświeżania dostaje ponownie tę samą odpowiedź, gdy pierwsza zginęła w sieci; `0` wyłącza |
 | `FEEDBACK_GITHUB_ENABLED` | `false` | Kopiowanie nowych zgłoszeń z aplikacji do prywatnego repozytorium na GitHubie. Zgłoszenia przyjęte przy wyłączonym przełączniku nie wychodzą także później |
-| `FEEDBACK_GITHUB_REPO` | pusty | `właściciel/nazwa`. Przed każdym wysłaniem serwer sprawdza, że repozytorium jest prywatne; bez potwierdzenia nie wysyła |
-| `FEEDBACK_GITHUB_TOKEN` | pusty | Klucz wyłącznie do Issues (odczyt i zapis) w tym jednym repozytorium, z datą ważności. Potrzebny tylko w `celery_worker`. Zostaw go po wyłączeniu wysyłki, dopóki istnieją kopie: usuwanie ich też go wymaga |
+| `FEEDBACK_GITHUB_REPO` | pusty | `właściciel/nazwa`. Przed każdym wysłaniem serwer sprawdza, że repozytorium jest prywatne; bez potwierdzenia nie wysyła. Kopia pamięta swoje repozytorium. Po zmianie nazwy serwer nie usuwa kopii z poprzedniego i pisze o nich w logu; usunie je, gdy wróci poprzednia wartość |
+| `FEEDBACK_GITHUB_TOKEN` | pusty | Klucz wyłącznie do Issues (odczyt i zapis) w tym jednym repozytorium, z datą ważności. Tylko litery, cyfry i podkreślenie; z innym znakiem kopiowanie i usuwanie stoją, a log podaje powód. Potrzebny tylko w `celery_worker`. Zostaw go po wyłączeniu wysyłki, dopóki istnieją kopie: usuwanie ich też go wymaga |
 | `DEBUG` | `0` lub `1` | Tryb debugowania (wyłączony na produkcji) |
 | `ALLOWED_HOSTS` | `*` lub lista | Dozwolone hosty dla requestów |
 | `SECURE_SSL_REDIRECT` | `not DEBUG` | Wymuszenie HTTPS |

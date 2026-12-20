@@ -32,8 +32,12 @@ ERROR_CODES = frozenset(
         "AUTH_TOKEN_STORE_FAILED",
         "BACKGROUND_LOCATION_TASK_ERROR",
         "GPS_FINALIZE_FAILED",
+        "GPS_LOCATION_LATE_START_STOP_FAILED",
+        "GPS_LOCATION_PAUSE_STOP_FAILED",
         "GPS_LOCATION_RESTART_FAILED",
         "GPS_LOCATION_RESUME_FAILED",
+        "GPS_LOCATION_STOP_FAILED",
+        "GPS_LOCATION_SUSPEND_STOP_FAILED",
         "GPS_STORAGE_UNAVAILABLE",
         "GPS_SYNC_PATH_FAILED",
         "GPS_UPLOAD_FAILED",
@@ -55,6 +59,11 @@ def _whole(low: int, high: int):
         return round(value)
 
     return check
+
+
+def _integer(low: int, high: int):
+    in_range = _whole(low, high)
+    return lambda value: in_range(value) if isinstance(value, int) else _INVALID
 
 
 def _one_of(*allowed: str):
@@ -85,8 +94,10 @@ def _errors(value: Any) -> Any:
         if not isinstance(item, dict) or set(item) != {"code", "at"}:
             return _INVALID
         code, at = item["code"], item["at"]
-        if not isinstance(code, str) or code not in ERROR_CODES or not isinstance(at, str):
+        if not isinstance(code, str) or not isinstance(at, str):
             return _INVALID
+        if code not in ERROR_CODES:
+            continue  # a newer app knows more codes; the others are still of use
         try:
             moment = parse_datetime(at)
             if moment is None or timezone.is_naive(moment):
@@ -103,7 +114,9 @@ def _errors(value: Any) -> Any:
 FIELDS = {
     "app_version": _text(r"\d{1,3}\.\d{1,3}\.\d{1,3}(-(dev|alpha|beta|rc)(\.?\d{1,3})?)?"),
     "build_number": _whole(1, 2_100_000_000),
-    "phone_model": _text(r"[A-Za-z0-9][A-Za-z0-9 ()+._/-]{0,63}"),
+    "patch_number": _integer(1, 1_000_000),
+    # No dot: an address of a server must not pass as a model.
+    "phone_model": _text(r"[A-Za-z0-9][A-Za-z0-9 ()+_/-]{0,63}"),
     "android_version": _text(r"([5-9]|[1-9]\d)(\.\d){0,2}"),
     "location_permission": _one_of("denied", "while_using", "always"),
     "precise_location": _yes_no,
