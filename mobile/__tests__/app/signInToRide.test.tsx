@@ -57,6 +57,7 @@ jest.mock('expo-location', () => ({
   getForegroundPermissionsAsync: async () => ({ status: 'undetermined' }),
   requestForegroundPermissionsAsync: async () => ({ status: 'granted' }),
   requestBackgroundPermissionsAsync: async () => ({ status: 'granted' }),
+  getLastKnownPositionAsync: async () => null,
 }));
 jest.mock('@expo-google-fonts/press-start-2p', () => ({ useFonts: () => [true] }));
 jest.mock('@expo-google-fonts/silkscreen', () => ({}));
