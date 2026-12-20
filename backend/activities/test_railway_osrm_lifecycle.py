@@ -100,6 +100,7 @@ class TestGraphQL:
 
     @patch("urllib.request.urlopen")
     def test_resolve_service_id_lookup(self, mock_urlopen, monkeypatch):
+        monkeypatch.setenv("RAILWAY_API_TOKEN", "tok")
         monkeypatch.delenv("RAILWAY_OSRM_SERVICE_ID", raising=False)
         payload = {
             "data": {

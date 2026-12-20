@@ -1,5 +1,6 @@
 """Which account signing in with Google or Facebook opens, and when it is refused."""
 
+import uuid
 from unittest.mock import Mock, patch
 from urllib.parse import parse_qs, urlparse
 
@@ -10,7 +11,7 @@ from rest_framework_simplejwt.tokens import AccessToken
 
 from core.facebook_auth import facebook_callback
 from core.google_auth import google_callback
-from users.models import User
+from users.models import Tenant, User
 
 pytestmark = pytest.mark.django_db
 
@@ -151,3 +152,20 @@ def test_an_email_of_several_accounts_is_refused():
     account(username="twin", email="Anna@example.com")
     assert google().status_code == 400
     assert User.objects.count() == 2
+
+
+@pytest.mark.parametrize("configured", ["", "siedlce-city", str(uuid.uuid4())])
+def test_without_a_usable_default_tenant_the_account_has_none(configured):
+    with patch("core.social_auth.DEFAULT_OAUTH_TENANT_ID", configured):
+        assert opened(google()).tenant_id is None
+        assert opened(facebook()).tenant_id is None
+
+
+def test_only_a_new_account_gets_the_default_tenant():
+    tenant = Tenant.objects.create(name="City")
+    anna = account()
+    with patch("core.social_auth.DEFAULT_OAUTH_TENANT_ID", str(tenant.id)):
+        assert opened(google()) == anna
+        assert opened(facebook()).tenant_id == tenant.id
+    anna.refresh_from_db()
+    assert anna.tenant_id is None

@@ -17,7 +17,7 @@ pytestmark = pytest.mark.django_db
 
 @pytest.fixture
 def tenant(db):
-    return Tenant.objects.create(id="city-a", name="City A", is_active=True)
+    return Tenant.objects.create(name="City A", is_active=True)
 
 
 @pytest.fixture

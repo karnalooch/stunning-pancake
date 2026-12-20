@@ -25,9 +25,11 @@ def test_linestring_to_gpx_emits_trkpt():
     assert gpx.count("<trkpt") == 3
 
 
-def test_linestring_to_gpx_requires_two_points():
+@pytest.mark.parametrize("route", [None, LineString(srid=4326)], ids=["none", "empty"])
+def test_linestring_to_gpx_requires_two_points(route):
+    # GEOS itself refuses a line of one point, so an empty one is the shortest there is.
     with pytest.raises(ValueError, match="at least two"):
-        linestring_to_gpx(LineString([(1.0, 2.0)], srid=4326))
+        linestring_to_gpx(route)
 
 
 def test_linestring_to_gpx_simulated_tag():

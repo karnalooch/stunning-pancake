@@ -119,7 +119,7 @@ class TestGlobalOwnerTenantNeutrality:
             {
                 "username": "created-owner",
                 "email": "created-owner@example.com",
-                "password": "password123",
+                "password": "Przerzutka-7395",
                 "role": "GLOBAL_OWNER",
                 "tenant_id": str(tenant.id),
             },
