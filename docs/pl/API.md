@@ -225,8 +225,8 @@ Authorization: Bearer <token>
 
 | Endpoint | Metoda | Opis |
 |----------|--------|------|
-| `/leaderboard/<city_id>/` | GET | Ranking miasta |
-| `/leaderboard/<city_id>/me/` | GET | Moja pozycja w rankingu |
+| `/leaderboard/<id>/?scope=city\|event\|club` | GET | Ranking własnej organizacji (domyślnie), widocznego wydarzenia albo klubu własnej organizacji; inne id: 404 |
+| `/leaderboard/<id>/me/` | GET | Moja pozycja w rankingu, w tym samym zakresie |
 
 ### Analytics
 
