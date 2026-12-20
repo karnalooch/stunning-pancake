@@ -61,16 +61,27 @@ class BrokenRelease(Exception):
     """What lies on the server must not be handed out. The message goes to the log."""
 
 
-def _channel_dir(channel: str) -> Path:
-    """The directory of a channel; 404 when updates are off or there is no such channel."""
-    if (
-        not settings.MOBILE_UPDATES_ENABLED
-        or not settings.MOBILE_UPDATES_DIR
-        or not _CHANNEL.fullmatch(channel)
-        or channel not in settings.MOBILE_UPDATES_CHANNELS
-    ):
-        raise Http404
-    return Path(settings.MOBILE_UPDATES_DIR).resolve() / channel
+def _channel_dir(asked: str) -> Path:
+    """The directory of a channel; 404 when updates are off or there is no such channel.
+
+    Its name comes from the settings: no text of a request ever becomes a part of a path.
+    """
+    if settings.MOBILE_UPDATES_ENABLED and settings.MOBILE_UPDATES_DIR:
+        for channel in settings.MOBILE_UPDATES_CHANNELS:
+            if channel == asked and _CHANNEL.fullmatch(channel):
+                return Path(settings.MOBILE_UPDATES_DIR).resolve() / channel
+    raise Http404
+
+
+def _version_dir(root: Path, asked: str) -> Path | None:
+    """The directory of a version of the app. None when it has no fix."""
+    platform = _inside(root, PLATFORM)
+    if not platform.is_dir():
+        return None
+    try:
+        return next((path for path in platform.iterdir() if path.name == asked), None)
+    except OSError as error:
+        raise BrokenRelease("the list of versions cannot be read") from error
 
 
 def _inside(root: Path, *parts: str) -> Path:
@@ -173,7 +184,10 @@ def _current_release(root: Path, channel: str, version: str) -> tuple[str, bytes
     """(name of the part, signed bytes, signature), or None when there is no fix."""
     if not root.parent.is_dir():
         raise BrokenRelease("the directory with updates is missing")
-    pointer = _inside(root, PLATFORM, version, "current")
+    releases = _version_dir(root, version)
+    if releases is None:
+        return None
+    pointer = _inside(root, PLATFORM, releases.name, "current")
     if not pointer.exists():
         return None
     name = _read(pointer).decode("ascii", "replace").strip()
@@ -182,13 +196,13 @@ def _current_release(root: Path, channel: str, version: str) -> tuple[str, bytes
     kinds = [
         kind
         for kind in ("manifest", "directive")
-        if _inside(root, PLATFORM, version, name, f"{kind}.json").is_file()
+        if _inside(root, PLATFORM, releases.name, name, f"{kind}.json").is_file()
     ]
     if len(kinds) != 1:
         raise BrokenRelease("a release needs either a manifest or a directive")
     kind = kinds[0]
-    body = _read(root / PLATFORM / version / name / f"{kind}.json")
-    signature_file = _inside(root, PLATFORM, version, name, "signature")
+    body = _read(_inside(root, PLATFORM, releases.name, name, f"{kind}.json"))
+    signature_file = _inside(root, PLATFORM, releases.name, name, "signature")
     if not signature_file.is_file():
         raise BrokenRelease("no signature")
     signature = _read(signature_file).decode("ascii", "replace").strip()
@@ -211,8 +225,8 @@ def _answer(response: HttpResponse) -> HttpResponse:
     return response
 
 
-def _unavailable(channel: str, error: BrokenRelease) -> HttpResponse:
-    logger.error("Mobile update on channel %s is not handed out: %s", channel, error)
+def _unavailable(root: Path, error: BrokenRelease) -> HttpResponse:
+    logger.error("Mobile update on channel %s is not handed out: %s", root.name, error)
     return HttpResponse("Update unavailable", status=503, content_type="text/plain")
 
 
@@ -230,7 +244,7 @@ def mobile_update_manifest(request: HttpRequest, channel: str) -> HttpResponse:
     try:
         release = _current_release(root, channel, version)
     except BrokenRelease as error:
-        return _unavailable(channel, error)
+        return _unavailable(root, error)
     if release is None:
         return _answer(HttpResponse(status=204))
 
@@ -257,9 +271,10 @@ def mobile_update_asset(request: HttpRequest, channel: str, digest: str) -> Http
     if not _DIGEST.fullmatch(digest):
         raise Http404
     try:
-        path = _asset(root, digest)
+        # A number written out again: the text of the request does not go into the path.
+        path = _asset(root, f"{int(digest, 16):064x}")
     except BrokenRelease as error:
-        return _unavailable(channel, error)
+        return _unavailable(root, error)
     if path is None:
         raise Http404
     response = FileResponse(path.open("rb"), content_type="application/octet-stream")
