@@ -9,6 +9,8 @@ after the mobile outbox has received durable telemetry ACKs.
 from __future__ import annotations
 
 import logging
+from bisect import bisect_left, bisect_right
+from typing import NamedTuple
 
 from django.contrib.gis.geos import LineString
 from django.db import DatabaseError, connection
@@ -46,52 +48,85 @@ def _pending(code: str, detail: str) -> RouteReconciliationPending:
     return RouteReconciliationPending(code, detail)
 
 
-def _summarize_receipt_rows(rows: list[tuple]) -> tuple[int, int, int, int]:
-    """Prove receipts tile one exact sequence range beginning at 1.
+class ReceiptRange(NamedTuple):
+    """Sequence numbers ``first``..``last`` confirmed by one or more equal batches."""
+
+    first: int
+    last: int
+    dropped: frozenset[int]  # points left out for privacy; differs after a zone change
+
+
+def _summarize_receipt_rows(rows: list[tuple]) -> list[ReceiptRange]:
+    """Prove receipts cover one exact sequence range beginning at 1.
 
     Pilot ingest accepts only contiguous positive ``seq`` values inside each
     activity batch. Therefore a receipt's immutable ``point_count`` and
     ``max_seq`` identify that batch's complete sequence interval, including
     coordinates deliberately omitted from ``gps_points`` by privacy filtering.
-    Sorting those intervals lets finalization detect both gaps and overlaps
-    without storing private payloads or coordinates in the receipt table.
+
+    A phone that was switched off abruptly may send the same points again under a
+    new ``client_batch_id``, also packed into other batches, so intervals may repeat
+    and overlap (#538). They must not leave a gap, and the same interval with another
+    fingerprint is other content. Totals of receipts say nothing then: points are
+    checked against each interval in ``_verify_points``.
     """
 
-    if not rows:
-        return 0, 0, 0, 0
-
-    expected_next = 1
-    total_points = 0
-    total_dropped = 0
-    receipt_max_seq = 0
-
+    fingerprints: dict[tuple[int, int], str] = {}
+    dropped: dict[tuple[int, int], set[int]] = {}
     for point_count, dropped_privacy, max_seq, payload_fingerprint in rows:
-        count = int(point_count)
-        dropped = int(dropped_privacy)
-        batch_max = int(max_seq)
         if not isinstance(payload_fingerprint, str) or not payload_fingerprint:
             raise _pending(
                 "receipt_identity_unverifiable",
                 "Durable telemetry receipt identity cannot be verified.",
             )
+        last = int(max_seq)
+        interval = (last - int(point_count) + 1, last)
+        if fingerprints.setdefault(interval, payload_fingerprint) != payload_fingerprint:
+            raise _pending(
+                "receipt_content_conflict",
+                "Durable telemetry receipts of the same points differ in content.",
+            )
+        dropped.setdefault(interval, set()).add(int(dropped_privacy))
 
-        batch_min = batch_max - count + 1
-        if count <= 0 or batch_min != expected_next:
+    covered_to = 0
+    for first, last in sorted(dropped):
+        if first < 1 or last < first or first > covered_to + 1:
             raise _pending(
                 "sequence_range_incomplete",
                 "Durable telemetry receipts do not cover one complete activity sequence.",
             )
+        covered_to = max(covered_to, last)
 
-        total_points += count
-        total_dropped += dropped
-        receipt_max_seq = batch_max
-        expected_next = batch_max + 1
-
-    return len(rows), total_points, total_dropped, receipt_max_seq
+    return [ReceiptRange(*interval, frozenset(dropped[interval])) for interval in sorted(dropped)]
 
 
-def _load_receipt_summary(activity: Activity) -> tuple[int, int, int, int]:
-    """Return verified durable batch proof for one user's activity."""
+def _verify_points(ranges: list[ReceiptRange], seqs: list[int]) -> None:
+    """Every receipt's public points are stored and nothing is stored beyond receipts.
+
+    ``seqs`` are the stored sequence numbers, rising and unique.
+    """
+
+    covered_to = max(r.last for r in ranges)
+    complete = not seqs or (seqs[0] >= 1 and seqs[-1] <= covered_to)
+    before = 0
+    for index, (first, last, dropped) in enumerate(ranges):
+        stored = bisect_right(seqs, last) - bisect_left(seqs, first)
+        expected = last - first + 1 - min(dropped)
+        following = ranges[index + 1].first if index + 1 < len(ranges) else covered_to + 1
+        shared = len(dropped) > 1 or first <= before or following <= last
+        # A point left out of one batch may be stored by another one sent before or
+        # after a zone change, so a shared range may hold more than its own receipt says.
+        complete = complete and (stored >= expected if shared else stored == expected)
+        before = max(before, last)
+    if not complete:
+        raise _pending(
+            "persisted_point_count_mismatch",
+            "Durable GPS rows do not match acknowledged telemetry receipts.",
+        )
+
+
+def _load_receipt_rows(activity: Activity) -> list[tuple]:
+    """Load the receipts of every durable batch of one user's activity."""
 
     try:
         with connection.cursor() as cursor:
@@ -104,7 +139,7 @@ def _load_receipt_summary(activity: Activity) -> tuple[int, int, int, int]:
                 """,
                 [activity.id, activity.user_id],
             )
-            rows = list(cursor.fetchall())
+            return list(cursor.fetchall())
     except DatabaseError as exc:
         logger.warning(
             "route_reconciliation.receipts_unavailable activity_id=%s error_type=%s",
@@ -115,8 +150,6 @@ def _load_receipt_summary(activity: Activity) -> tuple[int, int, int, int]:
             "telemetry_receipts_unavailable",
             "Durable telemetry receipts are not available for finalization yet.",
         ) from exc
-
-    return _summarize_receipt_rows(rows)
 
 
 def _load_durable_points(activity: Activity) -> list[tuple[int, float, float]]:
@@ -189,21 +222,12 @@ def reconcile_activity_route(activity: Activity) -> LineString | None:
     private.
     """
 
-    batch_count, point_count, dropped_privacy, receipt_max_seq = _load_receipt_summary(activity)
-    if batch_count <= 0:
+    ranges = _summarize_receipt_rows(_load_receipt_rows(activity))
+    if not ranges:
         raise _pending("telemetry_not_ready", "No durable telemetry receipts exist yet.")
-    if receipt_max_seq <= 0 or point_count != receipt_max_seq:
-        raise _pending(
-            "sequence_range_incomplete",
-            "Durable telemetry receipts do not cover one complete activity sequence.",
-        )
 
     points = _load_durable_points(activity)
-    if len(points) + dropped_privacy != point_count:
-        raise _pending(
-            "persisted_point_count_mismatch",
-            "Durable GPS rows do not match acknowledged telemetry receipts.",
-        )
+    _verify_points(ranges, [seq for seq, _, _ in points])
 
     if len(points) < 2:
         return None
