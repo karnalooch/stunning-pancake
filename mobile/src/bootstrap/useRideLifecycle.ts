@@ -456,7 +456,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
         ? { distanceKm, unrecordedKm, unrecordedS, elapsedS, elevationGainM }
         : null;
 
-    let stopResult: { finalized: boolean; pendingUpload: number } | null = null;
+    let stopResult: Awaited<ReturnType<typeof stopRideSession>> | null = null;
     let errorReason: string | undefined;
 
     // A pause/resume still waiting must not touch the view of a stopped ride.
@@ -466,6 +466,8 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
 
     try {
       stopResult = await stopRideSession(userId);
+      // The numbers on the screen may be a second older than the STOP.
+      if (summary) summary.elapsedS = stopResult.rideSeconds ?? summary.elapsedS;
     } catch (e) {
       console.warn('[GPS] stop ride failed', e);
       errorReason = e instanceof Error ? e.message : t.rideMessages.stopErrorBody;

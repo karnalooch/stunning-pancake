@@ -29,8 +29,7 @@ import { EntryLink, EntryLogo, EntryNotice, useEntryLayout } from '../../present
 import type { ActivityItem } from '../../services/api';
 import type { RideEdgeMessage } from '../../services/apiRetry';
 import { ALPINE_RULE, ALPINE_SCREEN_PADDING, ALPINE_TODAY } from '../../theme/alpineIvoryParts';
-import { activityTypeLabel, formatActivityDate, formatDecimal, formatKm } from '../../utils/activityFormat';
-import { formatDurationSeconds } from '../../utils/activityMetrics';
+import { activityTypeLabel, formatActivityDate, formatDecimal, formatKm, formatRideTime } from '../../utils/activityFormat';
 
 interface TodayAlpineProps {
   tenantId: string | null;
@@ -190,7 +189,7 @@ export function TodayAlpine(props: TodayAlpineProps) {
                   t.dashboard.lastRide,
                   activityTypeLabel(latest.type, t),
                   formatKm(latest.distance, locale),
-                  formatDurationSeconds(latest.duration),
+                  formatRideTime(latest, t),
                   formatActivityDate(latest.start_time, locale),
                 ].join(', ')}
                 style={styles.tile}
@@ -199,7 +198,7 @@ export function TodayAlpine(props: TodayAlpineProps) {
                   {activityTypeLabel(latest.type, t)}
                 </AlpineText>
                 <AlpineText style={styles.centered}>
-                  {`${formatKm(latest.distance, locale)} · ${formatDurationSeconds(latest.duration)}`}
+                  {`${formatKm(latest.distance, locale)} · ${formatRideTime(latest, t)}`}
                 </AlpineText>
                 <AlpineText variant="caption" style={styles.centered}>
                   {formatActivityDate(latest.start_time, locale)}
