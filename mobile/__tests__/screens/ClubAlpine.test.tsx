@@ -5,13 +5,15 @@ import TestRenderer, { act } from 'react-test-renderer';
 jest.mock('react-native-safe-area-context', () =>
   jest.requireActual('react-native-safe-area-context/jest/mock').default,
 );
-let mockFocus: () => void = () => undefined;
+const mockFocused = new Set<() => void>();
+const mockFocus = () => mockFocused.forEach((effect) => effect());
 jest.mock('@react-navigation/native', () => ({
   useFocusEffect: (effect: () => void) => {
     const { useEffect } = jest.requireActual('react');
     useEffect(() => {
-      mockFocus = effect;
+      mockFocused.add(effect);
       effect();
+      return () => void mockFocused.delete(effect);
     }, [effect]);
   },
 }));
@@ -19,9 +21,11 @@ jest.mock('../../src/components/DevEnvironmentBanner', () => ({ DevEnvironmentBa
 jest.mock('../../src/hooks/useMotionPolicy', () => ({ useMotionPolicy: () => ({ allowSpriteAnim: false }) }));
 let mockStats: Record<string, unknown>;
 jest.mock('../../src/hooks/useRiderStats', () => ({ useRiderStats: () => mockStats }));
-jest.mock('../../src/services/GpsSyncManager', () => ({ hasRideWaitingToBeSent: () => true }));
-jest.mock('../../src/services/gpsEncryptedStorage', () => ({ getGpsStorage: () => ({}) }));
-jest.mock('../../src/services/gpsOwner', () => ({ getActiveGpsOwner: () => 1 }));
+jest.mock('../../src/services/GpsSyncManager', () => ({ lastMomentOfWaitingRides: () => 1 }));
+jest.mock('../../src/services/gpsOwner', () => ({
+  getActiveGpsOwner: () => 1,
+  subscribeActiveGpsOwner: () => () => undefined,
+}));
 jest.mock('../../src/services/HapticService', () => ({ HapticService: { trigger: jest.fn() } }));
 
 import { useI18n } from '../../src/i18n/useI18n';

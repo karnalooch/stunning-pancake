@@ -78,6 +78,7 @@ jest.mock('../../src/services/GpsSyncManager', () => ({
   getGpsSyncStatus: () => ({ pendingPoints: 3, ingestPaused: false, pauseUntil: 0 }),
   isRideTrackingActive: () => false,
   hasRideWaitingToBeSent: () => true,
+  lastMomentOfWaitingRides: () => 1,
   isTrackingRecoveryPending: () => true,
 }));
 jest.mock('expo-location', () => ({

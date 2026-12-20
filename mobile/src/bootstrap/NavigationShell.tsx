@@ -240,6 +240,7 @@ function MainTabs({
         {() =>
           presentation === 'alpine' ? (
             <DiscoverAlpine
+              sendingOverdue={gpsRecoveryVisible}
               onOpenSettings={openSettings}
               onOpenStartRide={
                 isRecording ? undefined : () => navRef.current?.navigate('MainTabs', { screen: 'StartRide' })
@@ -288,6 +289,7 @@ function MainTabs({
         {() =>
           presentation === 'alpine' ? (
             <ClubAlpine
+              sendingOverdue={gpsRecoveryVisible}
               city={shellUser?.tenant_name}
               onOpenSettings={openSettings}
               onOpenStartRide={
@@ -309,6 +311,7 @@ function MainTabs({
         {() =>
           presentation === 'alpine' ? (
             <YouAlpine
+              sendingOverdue={gpsRecoveryVisible}
               user={shellUser}
               onOpenSettings={openSettings}
               onOpenHistory={() => navRef.current?.navigate('TrainingLog')}

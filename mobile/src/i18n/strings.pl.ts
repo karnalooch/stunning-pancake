@@ -225,6 +225,8 @@ export const stringsPl = {
     noRanking: 'Ranking miasta jeszcze nie działa.',
     routeLoading: 'Pobieranie trasy…',
     routeEmpty: 'Trasa pojawi się po pierwszej jeździe.',
+    newerRouteWaiting: 'Nowsza jazda czeka na wysłanie. Jej trasa pojawi się po wysłaniu.',
+    firstRouteWaiting: 'Jazda czeka na wysłanie. Jej trasa pojawi się po wysłaniu.',
     routeError: 'Nie udało się pobrać trasy',
     routeOffline: 'Trasa pojawi się, gdy wróci internet.',
     progress: 'Postęp',

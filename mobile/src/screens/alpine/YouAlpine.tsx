@@ -19,11 +19,14 @@ import { SavedResultsNotice } from './SavedResultsNotice';
  */
 export function YouAlpine({
   user,
+  sendingOverdue = false,
   onOpenSettings,
   onOpenHistory,
 }: {
   /** The signed-in account; without coverage it may carry only the name. */
   user: { username?: string; email?: string; tenant_name?: string | null } | null;
+  /** From the ride screens: does anything wait longer than usual to be sent. */
+  sendingOverdue?: boolean;
   onOpenSettings: () => void;
   onOpenHistory: () => void;
 }) {
@@ -45,7 +48,7 @@ export function YouAlpine({
   const progress = `${xpBar.current} / ${xpBar.max} XP`;
   return (
     <TabScreen testID="you-screen" title={t.tabs.you} onOpenSettings={onOpenSettings}>
-      <SavedResultsNotice stats={stats} testID="you-offline" />
+      <SavedResultsNotice stats={stats} sendingOverdue={sendingOverdue} testID="you-offline" />
       {name ? (
         <View accessible accessibilityLabel={[name, ...account].join(', ')} testID="you-account">
           <AlpineTile style={[styles.account, narrow ? null : styles.accountRow]}>

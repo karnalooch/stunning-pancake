@@ -224,6 +224,8 @@ export const stringsEn = {
     noRanking: 'The city ranking does not work yet.',
     routeLoading: 'Loading the route…',
     routeEmpty: 'Your route will appear after your first ride.',
+    newerRouteWaiting: 'A newer ride is waiting to be sent. Its route will appear once it is sent.',
+    firstRouteWaiting: 'A ride is waiting to be sent. Its route will appear once it is sent.',
     routeError: 'The route could not be loaded',
     routeOffline: 'The route will appear when you are online again.',
     progress: 'Progress',
