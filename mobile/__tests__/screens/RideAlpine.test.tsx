@@ -67,6 +67,20 @@ beforeEach(() => {
 });
 afterEach(() => act(() => tree.unmount()));
 
+test('a part of the ride was not recorded: no false average, and a screen reader hears why (#565)', () => {
+  mount({ unrecordedKm: 0.7 });
+  expect(label('ride-metric-average')).toBe('Śr. prędkość: nieznana, bo telefon nie zapisał części jazdy');
+  expect(screenText()).not.toContain('27,8');
+  expect(label('ride-metric-distance')).toBe('Dystans: 19,6 km');
+  update({ unrecordedKm: 0.7, isPaused: true });
+  expect(label('ride-metric-average')).toContain('nieznana');
+  act(() => useI18n.getState().setLocale('en'));
+  expect(label('ride-metric-average')).toContain('not known, because the phone did not record a part of the ride');
+  act(() => useI18n.getState().setLocale('pl'));
+  update({ unrecordedKm: 0, isPaused: true }); // a pause alone is not a gap
+  expect(label('ride-metric-average')).toBe('Śr. prędkość: 27,8 km/h');
+});
+
 test('riding: measured numbers, a bar without words and both actions', () => {
   mount();
   expect(label('ride-speed')).toBe('Prędkość: 31,4 km/h');

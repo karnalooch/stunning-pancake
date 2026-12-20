@@ -92,7 +92,8 @@ export function ActivityAlpine({ activityId, onBack }: { activityId: number; onB
       : loaded.noConnection
         ? copy.routeUnavailableOffline
         : `${t.tabsAlpine.routeError}. ${t.tabsAlpine.tryLater}`;
-  const speed = averageSpeedKmh(ride.distance, ride.duration);
+  // The ride time has the gap in it and the distance does not: such an average would be false.
+  const speed = gap ? null : averageSpeedKmh(ride.distance, ride.duration);
   return (
     <SubScreen testID="activity-screen" title={activityTypeLabel(ride.type, t)} onBack={onBack}>
       <AlpineText style={styles.date}>{formatActivityDate(ride.start_time, locale)}</AlpineText>
@@ -111,6 +112,7 @@ export function ActivityAlpine({ activityId, onBack }: { activityId: number; onB
           testID="activity-detail-avg-speed"
           label={copy.stats.avgSpeed}
           value={speed == null ? '—' : `${formatDecimal(speed, locale)} km/h`}
+          spokenValue={gap ? t.rideGap.noAverage : undefined}
         />
       </Rows>
       <SectionTitle>{copy.route}</SectionTitle>

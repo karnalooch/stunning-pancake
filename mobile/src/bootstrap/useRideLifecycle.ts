@@ -570,6 +570,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
     resume,
     liveSpeed,
     liveDistanceKm,
+    unrecordedKm,
     liveElevationGainM,
     liveElapsedS,
     liveCoord,
