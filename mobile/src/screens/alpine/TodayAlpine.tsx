@@ -13,6 +13,7 @@ import { useI18n } from '../../i18n/useI18n';
 import { AlpineButton } from '../../presentation/alpine/AlpineButton';
 import { AlpineScreen } from '../../presentation/alpine/AlpineScreen';
 import { AlpineText } from '../../presentation/alpine/AlpineText';
+import { SettingsButton } from '../../presentation/alpine/SettingsButton';
 import { AlpineTile } from '../../presentation/alpine/AlpineTile';
 import {
   EdgeNotice,
@@ -90,14 +91,7 @@ export function TodayAlpine(props: TodayAlpineProps) {
     <AlpineScreen testID="today-screen" contentStyle={styles.page}>
       <View style={[styles.header, side]}>
         <EntryLogo width={column * 0.42} />
-        <AlpineButton
-          label={t.settings.title}
-          tone="secondary"
-          arrow={false}
-          onPress={props.onOpenSettings}
-          testID="home-settings"
-          style={styles.settings}
-        />
+        <SettingsButton onPress={props.onOpenSettings} testID="home-settings" />
       </View>
 
       {props.isRecording ? (
@@ -244,13 +238,11 @@ const styles = StyleSheet.create({
   page: { paddingHorizontal: 0, paddingTop: 0 },
   header: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,
     paddingVertical: 12,
   },
-  settings: { width: 'auto', minHeight: 48, paddingHorizontal: 16 },
   hero: { minHeight: ALPINE_TODAY.heroHeight, overflow: 'hidden' },
   heroImage: { width: '100%', height: '100%' },
   heroFade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 24 },

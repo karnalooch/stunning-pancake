@@ -211,7 +211,16 @@ export function EntryLink({
   );
 }
 
-export function EntryBackRow({ label, onPress }: { label: string; onPress: () => void }) {
+export function EntryBackRow({
+  label,
+  onPress,
+  right = <EntryLogo width={150} />,
+}: {
+  label: string;
+  onPress: () => void;
+  /** Takes the place of the logo. */
+  right?: React.ReactNode;
+}) {
   return (
     <View style={styles.top}>
       <Pressable
@@ -225,7 +234,7 @@ export function EntryBackRow({ label, onPress }: { label: string; onPress: () =>
           {label}
         </AlpineText>
       </Pressable>
-      <EntryLogo width={150} />
+      {right}
     </View>
   );
 }
