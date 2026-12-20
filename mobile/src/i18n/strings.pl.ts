@@ -220,7 +220,7 @@ export const stringsPl = {
     idea: 'Pomysł',
     message: 'Opis',
     empty: 'Napisz, o co chodzi.',
-    noSecrets: 'Zgłoszenie zobaczą właściciel platformy i administratorzy organizacji. Nie wpisuj haseł, nazwisk ani adresów.',
+    noSecrets: 'Zgłoszenie zobaczą właściciel platformy oraz administratorzy i moderatorzy organizacji. Kopia bez nazwy konta może trafić do naszego prywatnego repozytorium na GitHubie. Nie wpisuj haseł, nazwisk ani adresów.',
     diagnostics: 'Dane o telefonie i aplikacji',
     attach: 'Dołącz dane',
     alsoSent: 'Razem z opisem wyślemy rodzaj zgłoszenia, jego losowy numer i miejsce, z którego piszesz:',

@@ -101,6 +101,8 @@ export function FeedbackAlpine({ from, isRecording, onBack }: FeedbackAlpineProp
     setCorrected(report.id);
     setCategory(report.category);
     setMessage(report.message);
+    // Fresh data, but only if the rider had let it go.
+    setWithDiagnostics(report.diagnostics !== null);
     setSavedId(null);
   };
 

@@ -100,6 +100,11 @@ test('what is not known is left out and does not take the rest with it', async (
   });
 });
 
+test('a dot in the model is left out, because the server would refuse the whole field', async () => {
+  phone({ Manufacturer: 'Acme Inc.', Model: 'X 10.1234', Release: '15' });
+  expect((await collectDiagnostics()).phone_model).toBe('Acme Inc X 101234');
+});
+
 test('permissions: refused, not asked yet, only while using, approximate', async () => {
   const read = async () => {
     const { location_permission, precise_location, gps_accuracy_m } = await collectDiagnostics();

@@ -47,7 +47,7 @@ const press = async (testID: string) => {
   await settle();
 };
 const write = (value: string) => act(async () => void find('feedback-message')!.props.onChangeText(value));
-const report = (id: string, state: string) => ({ id, state, message: `tekst ${id}`, category: 'FEATURE' });
+const report = (id: string, state: string) => ({ id, state, message: `tekst ${id}`, category: 'FEATURE', diagnostics: mockData as object | null });
 let announce: jest.SpyInstance;
 
 beforeEach(() => {
@@ -68,7 +68,7 @@ afterEach(async () => {
 test('sends what is written and shown, for the account that opened the form', async () => {
   await show();
   expect(text()).toContain(
-    'Zgłoszenie zobaczą właściciel platformy i administratorzy organizacji. Nie wpisuj haseł, nazwisk ani adresów.',
+    'Zgłoszenie zobaczą właściciel platformy oraz administratorzy i moderatorzy organizacji. Kopia bez nazwy konta może trafić do naszego prywatnego repozytorium na GitHubie. Nie wpisuj haseł, nazwisk ani adresów.',
   );
   expect(text()).toContain('Wersja aplikacji: 0.3.14|Punkty czekające na wysłanie: 3');
   await act(async () => void tree.root.findAll((n) => n.props.accessibilityLabel === 'Pomysł' && n.props.onPress)[0]!.props.onPress());
@@ -124,6 +124,18 @@ test('a refused report can be corrected; the old one goes only when the new one 
   await press('feedback-send');
   expect(mockSave.mock.calls[0][0]).toMatchObject({ category: 'FEATURE', message: 'tekst r' });
   expect(mockDelete).toHaveBeenCalledWith('r');
+});
+
+test.each([
+  ['off', null],
+  ['on', mockData],
+])('correcting brings back the data switch as it was: %s', async (_name, diagnostics) => {
+  mockReports = [{ ...report('r', 'refused'), diagnostics }];
+  await show();
+  await press('feedback-correct');
+  expect(find('feedback-lines') === undefined).toBe(diagnostics === null);
+  await press('feedback-send');
+  expect(mockSave.mock.calls[0][0].diagnostics).toEqual(diagnostics);
 });
 
 test('a refused report can be deleted', async () => {

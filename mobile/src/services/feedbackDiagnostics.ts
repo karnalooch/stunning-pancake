@@ -47,14 +47,17 @@ const whole = (value: number, max: number) =>
 const known = (check: PhoneCheck | undefined, when: 'ok' | 'bad') =>
   check === 'ok' || check === 'bad' ? check === when : undefined;
 
-/** The model as the maker wrote it, never the name the owner gave the phone. */
+/**
+ * The model as the maker wrote it, never the name the owner gave the phone. Without dots:
+ * with one the server may take it for a position or an address and refuse the field.
+ */
 function phone(): Pick<FeedbackDiagnostics, 'phone_model' | 'android_version'> {
   if (Platform.OS !== 'android') return {};
   const { Manufacturer, Model, Release } = Platform.constants;
   const model = [Manufacturer, Model]
     .filter(Boolean)
     .join(' ')
-    .replace(/[^A-Za-z0-9 ()+._/-]/g, '')
+    .replace(/[^A-Za-z0-9 ()+_/-]/g, '')
     .replace(/^[^A-Za-z0-9]+/, '')
     .slice(0, 64)
     .trim();
