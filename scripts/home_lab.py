@@ -1143,6 +1143,10 @@ def p3_recovery_drill() -> Path:
 # published. Every Serve mount is a PREFIX mount (with or without a trailing "/"): each path
 # below also exposes everything under it. The list therefore only contains prefixes whose
 # whole subtree is app traffic; tests assert no other telemetry route shares a prefix.
+# One deliberate exception: /api/activities/beta-feedback/ also exposes list/ and
+# <id>/resolve/, which are for operators. Both require signing in and the administrator or
+# moderator role (has_live_map_access). This holds only inside the private tailnet: cut both
+# off before any public address or Funnel. A test stops any further route under this prefix.
 SERVE_PORTS = (443, 8443)
 SERVE_ROUTES: dict[int, tuple[str, tuple[str, ...]]] = {
     443: (
@@ -1156,6 +1160,7 @@ SERVE_ROUTES: dict[int, tuple[str, tuple[str, ...]]] = {
             "/api/core/notices/active/",  # app start
             "/api/activities/sessions/",  # route create/sync, finalize, telemetry-token, detail
             "/api/activities/privacy-zones/",
+            "/api/activities/beta-feedback/",  # "Send feedback"; see the exception above
         ),
     ),
     8443: (
@@ -1178,10 +1183,15 @@ SERVE_FORBIDDEN_PATHS = (
     "/api/telemetry/openapi.json",
     "/api/telemetry/ingest/queue/stats",
     "/health/",
+    # Published with the feedback prefix, for operators only: denied without signing in.
+    "/api/activities/beta-feedback/list/",
+    "/api/activities/beta-feedback/1/resolve/",
     # Path-traversal / normalisation attempts from inside an allowlisted prefix.
     "/api/auth/token/../../admin/",
     "/api/auth/token/%2e%2e/%2e%2e/admin/",
     "/api/auth/token/..%2f..%2fadmin/",
+    "/api/activities/beta-feedback/../../../admin/",
+    "/api/activities/beta-feedback/%2e%2e/%2e%2e/%2e%2e/admin/",
     "//admin/",
     "/api/telemetry/health/../docs",
     "/api/telemetry/health/%2e%2e/%2e%2e/api/telemetry/ingest/queue/stats",
