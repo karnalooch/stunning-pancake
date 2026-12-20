@@ -26,10 +26,6 @@ NOT_PUBLISHED: dict[str, str] = {
     "/api/users/departments/{}/self-join/": "First start: joining a department.",
     "/api/events/": "First start: joining the current event.",
     "/api/events/{}/join/": "First start: joining the current event.",
-    "/core/notices/active/": (
-        "Today: platform notices. The address lacks /api, so it is wrong on every server; "
-        "/api/core/notices/active/ is published."
-    ),
     "/api/events/city-hub/": "Old screens only: city hub, global leaderboard.",
     "/api/activities/leaderboard/{}/": "No screen calls it.",
     "/api/activities/leaderboard/{}/me/": "No screen calls it.",
