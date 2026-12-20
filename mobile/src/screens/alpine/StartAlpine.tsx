@@ -9,7 +9,6 @@ import { AlpineScreen } from '../../presentation/alpine/AlpineScreen';
 import { NewMessage, UnsentNotice } from '../../presentation/alpine/AppParts';
 import { ALPINE_LOGO } from '../../presentation/alpine/icons';
 import { alpineColumnWidth } from '../../presentation/alpine/styleHelpers';
-import { HapticService } from '../../services/HapticService';
 import type { ActivitySportType } from '../../services/api';
 import type { RideEdgeMessage } from '../../services/apiRetry';
 import { ALPINE_DAY, ALPINE_FONT_FAMILY } from '../../theme/alpineIvory';
@@ -107,7 +106,6 @@ export const StartAlpine: React.FC<StartAlpineProps> = ({
     if (startingRef.current) return;
     startingRef.current = true;
     setIsStarting(true);
-    HapticService.trigger('ride_start');
     try {
       await onStartRide('BIKE');
     } finally {

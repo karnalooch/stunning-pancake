@@ -25,6 +25,7 @@ import {
 } from '../services/GpsSyncManager';
 import { getGpsSessionEpoch, subscribeActiveGpsOwner } from '../services/gpsOwner';
 import { errorName } from '../services/appError';
+import { HapticService } from '../services/HapticService';
 import { LocationPermissionError } from '../services/locationPermission';
 import { recordRideComplete } from '../game/progression';
 import { syncRideQuestProgress } from '../game/quests';
@@ -46,6 +47,18 @@ export type RideLifecycleOptions = {
   onStartRideSuccess?: () => void;
   onEdgeMessage?: (message: RideEdgeMessage | null) => void;
 };
+
+/**
+ * The rider feels what happened, not what was pressed: called only after the
+ * recording has answered, so it can neither delay nor fail it.
+ */
+function vibrate(pattern: 'ride_start' | 'ride_pause' | 'ride_resume' | 'ride_warning') {
+  try {
+    HapticService.trigger(pattern);
+  } catch (e) {
+    console.warn('[ride] vibration failed', errorName(e));
+  }
+}
 
 export function useRideLifecycle(options: RideLifecycleOptions = {}) {
   const { t } = useI18n();
@@ -329,6 +342,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
         setRidePaused(false);
         setRideStopping(false);
         refreshGpsRecoveryFlag();
+        vibrate('ride_start');
         options.onStartRideSuccess?.();
         return true;
       } catch (e: unknown) {
@@ -338,6 +352,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
           msg =
             e.missing === 'background' ? t.rideMessages.locationAlways : t.rideMessages.locationOff;
         }
+        vibrate('ride_warning');
         options.onStartRideError?.(msg);
         refreshGpsRecoveryFlag();
         return false;
@@ -356,6 +371,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
       const ok = await pauseRideSession(userIdRef.current);
       if (!sameRide()) return false;
       if (!ok) {
+        vibrate('ride_warning');
         pushEdge({
           title: t.rideMessages.pauseError,
           message: t.rideMessages.pauseErrorBody,
@@ -365,6 +381,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
       }
       setRidePaused(true);
       setLiveSpeed(0);
+      vibrate('ride_pause');
       return true;
     } catch (e) {
       console.warn('[GPS] pause ride failed', e);
@@ -373,8 +390,10 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
       if (getOpenRideState() === 'paused') {
         setRidePaused(true);
         setLiveSpeed(0);
+        vibrate('ride_pause');
         return true;
       }
+      vibrate('ride_warning');
       pushEdge({
         title: t.rideMessages.pauseError,
         message: t.rideMessages.pauseErrorBody,
@@ -394,6 +413,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
       const ok = await resumeRideSession(userIdRef.current);
       if (!sameRide()) return false;
       if (!ok) {
+        vibrate('ride_warning');
         pushEdge({
           title: t.rideMessages.resumeError,
           message: t.rideMessages.resumeErrorBody,
@@ -402,10 +422,12 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
         return false;
       }
       setRidePaused(false);
+      vibrate('ride_resume');
       return true;
     } catch (e) {
       console.warn('[GPS] resume ride failed', e);
       if (!sameRide()) return false;
+      vibrate('ride_warning');
       pushEdge({
         title: t.rideMessages.resumeError,
         message: t.rideMessages.resumeErrorBody,
