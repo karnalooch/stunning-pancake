@@ -187,6 +187,10 @@ describe('one ride', () => {
     await show(<ActivityAlpine activityId={7} onBack={noop} />);
     expect(text()).toContain('12,40 km');
     expect(text()).toContain('ok. 0,7 km bez zapisu');
+    const average = () =>
+      tree.root.findAll((n) => /^Śr\. prędkość/.test(n.props.accessibilityLabel ?? ''))[0]!.props.accessibilityLabel as string;
+    expect(average()).toMatch(/, nieznana, bo telefon nie zapisał części jazdy$/);
+    expect(text()).not.toContain('km/h');
     expect(text()).toContain('nie ma w dystansie. Na mapie łączy go prosta linia.');
     act(() => tree.unmount());
     mockGetDetail.mockResolvedValue({ ...RIDE, route_coords: [] });
@@ -196,6 +200,7 @@ describe('one ride', () => {
     mockGaps = {};
     await show(<ActivityAlpine activityId={7} onBack={noop} />);
     expect(find('activity-detail-gap')).toBeUndefined();
+    expect(average()).toMatch(/\d km\/h$/);
   });
 
   test('without coverage shows the copy from the phone and says the route is missing', async () => {

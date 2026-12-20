@@ -47,6 +47,8 @@ interface RideAlpineProps {
   /** m/s */
   liveSpeed?: number;
   liveDistanceKm?: number;
+  /** Way the phone did not record; not a part of the distance. */
+  unrecordedKm?: number;
   liveElapsedS?: number;
   liveCoord?: [number, number] | null;
   /** The phone receives GPS now. Points waiting to be sent have their own banner. */
@@ -81,6 +83,7 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
   onStop,
   liveSpeed = 0,
   liveDistanceKm = 0,
+  unrecordedKm = 0,
   liveElapsedS = 0,
   liveCoord = null,
   gpsSignal,
@@ -155,7 +158,9 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
 
   // After a restart the distance is known before the first new reading.
   const measured = liveCoord != null || liveDistanceKm > 0;
-  const average = measured ? averageSpeedKmh(liveDistanceKm, liveElapsedS) : null;
+  // The ride time has the gap in it and the distance does not: such an average would be false.
+  const hasGap = unrecordedKm > 0;
+  const average = measured && !hasGap ? averageSpeedKmh(liveDistanceKm, liveElapsedS) : null;
   const measuring = !isPaused && !isStopping;
   const searching = measuring && !gpsSignal;
   const speed =
@@ -230,6 +235,7 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
                   label: text.avgSpeed,
                   value: average == null ? NO_VALUE : formatDecimal(average, locale),
                   unit: 'km/h',
+                  spoken: hasGap ? t.rideGap.noAverage : undefined,
                   testID: 'ride-metric-average',
                 },
               ]}

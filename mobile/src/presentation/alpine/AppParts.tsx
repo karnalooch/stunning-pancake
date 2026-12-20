@@ -224,10 +224,13 @@ export function Row({
   strong,
   onPress,
   checked,
+  spokenValue = value,
   testID,
 }: {
   label: string;
   value?: string;
+  /** Read aloud in place of the value, e.g. why there is only a dash. */
+  spokenValue?: string;
   detail?: string;
   /** What matters most in the row, under the detail. */
   strong?: string;
@@ -237,7 +240,7 @@ export function Row({
   testID?: string;
 }) {
   const isSwitch = checked !== undefined;
-  const spoken = [label, value, detail, strong].filter(Boolean).join(', ');
+  const spoken = [label, spokenValue, detail, strong].filter(Boolean).join(', ');
   const tile = (
     <AlpineTile
       testID={testID}

@@ -156,6 +156,7 @@ export const stringsPl = {
     length: 'ok. {km} bez zapisu',
     notCounted: 'Telefon nie zapisał części trasy. Tego odcinka nie ma w dystansie.',
     onMap: 'Na mapie łączy go prosta linia.',
+    noAverage: 'nieznana, bo telefon nie zapisał części jazdy',
     hint: 'Telefon mógł uśpić 4VELO. Sprawdź ustawienia. Przyczyną mógł też być brak sygnału GPS.',
     check: 'Sprawdź GPS',
   },
@@ -424,7 +425,7 @@ export const stringsPl = {
     crashBody: 'Zamknij aplikację i otwórz ją ponownie.',
     crashCode: 'Kod błędu:',
     rideLeftOpen:
-      'W telefonie jest niezakończona jazda i może się jeszcze nagrywać. Nie musisz jej kończyć, żeby się zalogować. Po zakończeniu wyśle ją konto, które ją zaczęło.',
+      'Jazda może się jeszcze nagrywać. Nie blokuje logowania. Wyśle ją konto, które ją zaczęło.',
     heroAlt: 'Kolarz na alpejskiej drodze nad jeziorem',
     createAccount: 'Utwórz konto',
     haveAccount: 'Mam już konto',
