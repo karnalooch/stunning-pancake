@@ -153,12 +153,29 @@ The historical `build:local:preview:android` script is a compatibility alias to 
 1. The product version has one source of truth: repository-root `version.json`.
 2. Change it with `pnpm version:set -- <MAJOR.MINOR.PATCH> --prerelease <id>` (for example `dev` or `rc.1`), or omit `--prerelease` for a stable release.
 3. Verify the contract with `pnpm version:check`. `mobile/app.config.js` reads only numeric `MAJOR.MINOR.PATCH` from the SSOT as the user-visible application version.
-4. Run the platform-specific pinned scripts `pnpm --dir mobile build:prod:android` / `pnpm --dir mobile build:prod:ios`. EAS owns native build identifiers (`android.versionCode` / `ios.buildNumber`) and auto-increments them for production builds.
+4. Run the platform-specific pinned scripts `pnpm --dir mobile build:prod:android` / `pnpm --dir mobile build:prod:ios`. EAS owns the native build identifiers of store builds (`android.versionCode` / `ios.buildNumber`) and auto-increments them for production builds.
 5. Submit with the pinned CLI after QA, for example `pnpm --dir mobile dlx eas-cli@24.7.0 submit --platform android --profile production`.
 6. A stable Git tag must be exactly `vMAJOR.MINOR.PATCH`, must match `version.json`, and is rejected while `prerelease` is non-empty.
 7. **Gate:** [PRE_RELEASE_VERIFICATION.md](./PRE_RELEASE_VERIFICATION.md) + smoke API (`EXPO_PUBLIC_API_URL`).
 
 Do not manually edit `versionCode`, `buildNumber`, `mobile/package.json`, `admin/package.json`, or the Expo version in `app.config.js`. The versioning contract owns those values; root `app.json` is no longer an Expo configuration source.
+
+### Which number grows when
+
+| Number | Where it comes from | When it grows |
+|---|---|---|
+| Version (`0.3.14`), also the `runtimeVersion` | `version.json`, through `version:set` | When the native part changes (list below) or with a new release |
+| Build number (`android.versionCode`) | Driving APK: the run number of `driving-apk.yml`. Store: EAS | With every new APK, also when the version stays the same. Nobody types it in |
+| Short SHA | The commit the APK was built from | Changes with the code by itself |
+
+All three are in the app: Settings, section "About the app"; a tap copies e.g. `4VELO 0.3.14 (9) 7979510`. A build made without a number (e.g. a local one) shows only what it knows. The number and the SHA enter the config at build time (`MOBILE_BUILD_NUMBER`, `MOBILE_SOURCE_SHA`).
+
+| Change | How it gets to the phone |
+|---|---|
+| `mobile/app.config.js`, a native package, `mobile/modules/**`, `mobile/plugins/**`, permissions, icon, splash screen, the version of Expo or React Native | Only a new APK and a higher version |
+| JS/TS code alone, texts, images used by the screens | Today also a new APK, with the same version. Only these changes could one day go through OTA |
+
+The driving APK has OTA off and its verification checks that. Turning OTA on is a separate decision.
 
 ### Native runtime / appVersion boundary
 

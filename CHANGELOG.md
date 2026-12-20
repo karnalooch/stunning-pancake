@@ -47,6 +47,13 @@
 - More accurate distance calculation around zones (#534).
 - A ride in which the phone lost power, forgot points it had already sent and gave their numbers to new ones can be finished; a ride stuck on this finishes on the next retry. Deploy this version before the new app (#542).
 
+## v0.3.14-dev (2026-12-20) — Numer budowy w aplikacji (#555)
+
+### Mobile platform
+- Settings have a section "About the app" with the version, the build number and the short SHA of the code; a tap copies them for a report (#555).
+- Every driving APK has a higher Android `versionCode` than the one before: the number of its workflow run. Earlier ones all had 1, so a new APK still installs over them. The build fails when the number in the config or in the finished APK is different (#555).
+- Moved the numeric app/runtime boundary to `0.3.14` because `mobile/app.config.js` changed (runtime boundary guard).
+
 ## v0.3.13-dev (2026-12-20) — Liczby na ekranie blokady (#510)
 
 ### Mobile platform

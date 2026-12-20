@@ -138,6 +138,26 @@ const resolveFirebaseConfig = () => {
   };
 };
 
+// What tells two builds of one version apart (#555). The build that makes the number (the
+// driving APK workflow) passes it in; it is also kept in `extra`, because reading it from
+// Android would need another package. Without it nothing changes: EAS numbers its own builds.
+const MAX_ANDROID_VERSION_CODE = 2100000000;
+
+const resolveBuildIdentity = () => {
+  const number = process.env.MOBILE_BUILD_NUMBER || '';
+  if (number && (!/^[1-9]\d{0,9}$/.test(number) || Number(number) > MAX_ANDROID_VERSION_CODE)) {
+    throw new Error('MOBILE_BUILD_NUMBER must be a whole number from 1 to 2100000000');
+  }
+  const sha = process.env.MOBILE_SOURCE_SHA || process.env.EAS_BUILD_GIT_COMMIT_HASH || '';
+  if (sha && !/^[0-9a-f]{40}$/.test(sha)) {
+    throw new Error('The source SHA of the build must have 40 hexadecimal characters');
+  }
+  return {
+    ...(number ? { number: Number(number) } : {}),
+    ...(sha ? { sha: sha.slice(0, 7) } : {}),
+  };
+};
+
 export default ({ config }) => {
   assertReleaseSafePublicEnv();
 
@@ -146,6 +166,7 @@ export default ({ config }) => {
     enableAndroidGoogleServices,
     enableIosGoogleServices,
   } = resolveFirebaseConfig();
+  const build = resolveBuildIdentity();
 
   return {
     ...config,
@@ -181,6 +202,7 @@ export default ({ config }) => {
     },
     "android": {
       "package": "com.sport.athlete",
+      ...(build.number ? { "versionCode": build.number } : {}),
       "googleServicesFile": enableAndroidGoogleServices ? "./google-services.json" : undefined,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
@@ -203,6 +225,7 @@ export default ({ config }) => {
       "eas": {
         "projectId": "e25228a6-071c-4421-a75f-7939ba464c8a"
       },
+      ...(Object.keys(build).length > 0 ? { "build": build } : {}),
       ...Object.fromEntries(
         Object.entries({ ...resolvePublicRuntimeExtra(), ...resolveE2eExtra() }).filter(
           ([, value]) => value != null && value !== '',

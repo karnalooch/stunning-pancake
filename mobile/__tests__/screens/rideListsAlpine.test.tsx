@@ -1,6 +1,6 @@
 /** History, one ride, GPS checks and the settings list in the new look. */
 import React from 'react';
-import { AccessibilityInfo, AppState, Linking, Platform } from 'react-native';
+import { AccessibilityInfo, AppState, Clipboard, Linking, Platform } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 
 jest.mock('react-native-safe-area-context', () =>
@@ -29,9 +29,10 @@ const mockBatterySaving = jest.fn();
 jest.mock('expo-battery', () => ({ isBatteryOptimizationEnabledAsync: () => mockBatterySaving() }));
 const mockNotifications = jest.fn();
 jest.mock('expo-notifications', () => ({ getPermissionsAsync: () => mockNotifications() }));
+const mockExpoConfig: Record<string, unknown> = { android: { package: 'com.example.app' } };
 jest.mock('expo-constants', () => ({
   __esModule: true,
-  default: { expoConfig: { android: { package: 'com.example.app' } } },
+  default: { get expoConfig() { return mockExpoConfig; } },
 }));
 jest.mock('expo-location', () => ({
   getForegroundPermissionsAsync: () => mockForeground(),
@@ -463,6 +464,43 @@ describe('settings', () => {
     expect(text()).toContain('Signed in as rider');
     await press('settings-language');
     expect(text()).toContain('Zalogowano jako rider');
+  });
+
+  describe('about the app', () => {
+    const spoken = () =>
+      tree.root.findAll((n) => typeof n.type === 'string' && n.props.testID === 'settings-build')[0]!.props.accessibilityLabel;
+    let copy: jest.SpyInstance;
+    let announce: jest.SpyInstance;
+    beforeEach(() => {
+      copy = jest.spyOn(Clipboard, 'setString').mockImplementation(noop);
+      announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(noop);
+    });
+    afterEach(() => {
+      copy.mockRestore();
+      announce.mockRestore();
+      delete mockExpoConfig.version;
+      delete mockExpoConfig.extra;
+    });
+
+    test('shows the version, the build number and the code, and copies them', async () => {
+      Object.assign(mockExpoConfig, { version: '0.3.14', extra: { build: { number: 9, sha: '7979510' } } });
+      await show(settings);
+      expect(text()).toContain('O aplikacji|Wersja 0.3.14|Numer budowy: 9\nKod: 7979510|Kopiuj');
+      expect(spoken()).toBe('Wersja 0.3.14, Kopiuj, Numer budowy: 9\nKod: 7979510');
+      await press('settings-build');
+      expect(copy).toHaveBeenCalledWith('4VELO 0.3.14 (9) 7979510');
+      expect(announce).toHaveBeenLastCalledWith('Skopiowano');
+      expect(find('settings-build')!.props.value).toBe('Skopiowano');
+    });
+
+    test('a build without a number shows only what is known', async () => {
+      Object.assign(mockExpoConfig, { version: '0.3.14', extra: {} });
+      await show(settings);
+      expect(text()).toContain('Wersja 0.3.14|Kopiuj');
+      expect(text()).not.toMatch(/Numer budowy|Kod:|undefined/);
+      await press('settings-build');
+      expect(copy).toHaveBeenCalledWith('4VELO 0.3.14');
+    });
   });
 
   test('the result of sending stands right above the button and is read aloud once', async () => {

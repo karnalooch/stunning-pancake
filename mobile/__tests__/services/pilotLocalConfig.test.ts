@@ -31,6 +31,9 @@ const envKeysToRestore = [
   'EXPO_PUBLIC_E2E_GPS_LOST_KEY',
   'EXPO_PUBLIC_E2E_GPS_BACKGROUND_PROOF',
   'EXPO_PUBLIC_VISION_FIXTURES',
+  'MOBILE_BUILD_NUMBER',
+  'MOBILE_SOURCE_SHA',
+  'EAS_BUILD_GIT_COMMIT_HASH',
 ] as const;
 
 const originalEnv: Record<string, string | undefined> = {};
@@ -185,6 +188,37 @@ describe('app.config.js product identity/version contract', () => {
     expect(releaseVersion.version).toMatch(/^\d+\.\d+\.\d+$/);
     expect(resolved.version).toBe(releaseVersion.version);
     expect(resolved.runtimeVersion).toEqual({ policy: 'appVersion' });
+  });
+});
+
+describe('app.config.js build number', () => {
+  const SHA = '0123456789abcdef0123456789abcdef01234567';
+  const none = { MOBILE_BUILD_NUMBER: null, MOBILE_SOURCE_SHA: null, EAS_BUILD_GIT_COMMIT_HASH: null };
+  type Resolved = { android: Record<string, unknown>; extra: Record<string, unknown> };
+
+  test('the number and the SHA given by the build reach Android and the app', () => {
+    const resolved = resolveWithProfile('production', {
+      ...none, MOBILE_BUILD_NUMBER: '9', MOBILE_SOURCE_SHA: SHA,
+    }) as Resolved;
+    expect(resolved.android.versionCode).toBe(9);
+    expect(resolved.extra.build).toEqual({ number: 9, sha: '0123456' });
+  });
+
+  test('without a number the config sets none, so EAS keeps numbering its own builds', () => {
+    const plain = resolveWithProfile('production', none) as Resolved;
+    expect(plain.android).not.toHaveProperty('versionCode');
+    expect(plain.extra).not.toHaveProperty('build');
+    const eas = resolveWithProfile('production', { ...none, EAS_BUILD_GIT_COMMIT_HASH: SHA }) as Resolved;
+    expect(eas.android).not.toHaveProperty('versionCode');
+    expect(eas.extra.build).toEqual({ sha: '0123456' });
+  });
+
+  test.each(['0', '-1', '1.5', '09', 'abc', '2100000001'])('refuses the number %s', (number) => {
+    expect(() => resolveWithProfile('production', { ...none, MOBILE_BUILD_NUMBER: number })).toThrow(/MOBILE_BUILD_NUMBER/);
+  });
+
+  test('refuses something that is not a full SHA', () => {
+    expect(() => resolveWithProfile('production', { ...none, MOBILE_SOURCE_SHA: 'main' })).toThrow(/SHA/);
   });
 });
 
