@@ -66,8 +66,8 @@ Pełna lista use-case’ów GPX (żeby nic nie umknęło): **§2.3**.
 
 | Element | Spec | Status |
 |---------|------|--------|
-| Endpoint | `GET /api/activities/{id}/gpx/` | ✅ |
-| Źródło | Generacja z `route_path` (`gpxpy` / GeoDjango → GPX 1.1) | ✅ |
+| Endpoint | `GET /api/activities/sessions/{id}/gpx/` | ✅ |
+| Źródło | dla właściciela jazdy `gps_points` z czasem (do 30 dni), potem i dla innych sama `route_path`; [kontrakt](../security/T72_DATA_LIFECYCLE_CONTRACT.md) | ✅ |
 | RBAC | Właściciel aktywności + admin GO / tenant scope | ✅ |
 | Admin UI | Activity Detail — MapLibre route inspector + GPX download | ✅ P2-A |
 | Test | `test_gpx_export.py` | ✅ |
