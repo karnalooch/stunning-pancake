@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
 
@@ -190,12 +191,26 @@ async def ingest_queue_reclaim(
     return {"enabled": True, "reclaim": stats}
 
 
+async def _receive_until(ws: WebSocket, ends_at: float | None):
+    """The next message, or ``TimeoutError`` at ``ends_at`` (seconds since the epoch)."""
+    if ends_at is None:
+        return await ws.receive_json()
+    left = ends_at - time.time()
+    if left <= 0:
+        raise TimeoutError
+    return await asyncio.wait_for(ws.receive_json(), left)
+
+
 @router.websocket("/ws/telemetry/ingest")
 async def websocket_ingest(
     ws: WebSocket,
     token: str | None = Query(default=None),
 ) -> None:
-    """WS lane for telemetry ingest using the same scoped JWT as HTTP."""
+    """WS lane for telemetry ingest using the same scoped JWT as HTTP.
+
+    The connection ends with its token (4401). A message taken before that is still saved
+    and acknowledged; the client sends again whatever has no acknowledgement.
+    """
     ws_claims: dict | None = None
     if jwt_enforced():
         secret = jwt_secret()
@@ -214,13 +229,18 @@ async def websocket_ingest(
             )
             await ws.close(code=4401, reason=detail)
             return
+    token_ends_at = float(ws_claims["exp"]) if ws_claims else None
     await ws.accept()
     logger.info("ws.ingest: mobile client connected")
     pending_buffer: list[dict] = []
     last_acked_seq: int | None = None
     try:
         while True:
-            data = await ws.receive_json()
+            try:
+                data = await _receive_until(ws, token_ends_at)
+            except TimeoutError:
+                await ws.close(code=4401, reason="Token expired")
+                break
             if isinstance(data, dict) and data.get("type") == "ping":
                 await ws.send_json({"type": "pong", "last_acked_seq": last_acked_seq})
                 continue

@@ -5,6 +5,7 @@ Real app routes and JWT check; only Redis and the database are replaced.
 
 from __future__ import annotations
 
+import asyncio
 import time
 from pathlib import Path
 from types import SimpleNamespace
@@ -185,6 +186,42 @@ def test_websocket_refuses_the_whole_message(client, persist, points):
         ws.send_json(points)
         assert ws.receive_json()["status"] == 403
     persist.assert_not_awaited()
+
+
+def closing(ws) -> tuple[int, str]:
+    with pytest.raises(WebSocketDisconnect) as closed:
+        ws.receive_json()
+    return closed.value.code, closed.value.reason
+
+
+def test_websocket_ends_with_its_token(client, persist):
+    ends_at = int(time.time()) + 2
+    with client.websocket_connect(f"/ws/telemetry/ingest?token={ride_token(exp=ends_at)}") as ws:
+        ws.send_json([point(1)])
+        assert ws.receive_json()["type"] == "ack"
+        ws.send_json({"type": "ping"})
+        assert ws.receive_json()["type"] == "pong"
+        assert closing(ws) == (4401, "Token expired")  # nothing more was sent
+    assert ends_at <= time.time() < ends_at + 1
+    persist.assert_awaited_once()
+
+
+def test_points_taken_before_the_token_ended_are_acknowledged_and_later_ones_not(client, persist):
+    ends_at = int(time.time()) + 2
+    saved = persist.return_value
+
+    async def slowly(*_args, **_kwargs):
+        await asyncio.sleep(ends_at + 0.2 - time.time())
+        return saved
+
+    persist.side_effect = slowly
+    with client.websocket_connect(f"/ws/telemetry/ingest?token={ride_token(exp=ends_at)}") as ws:
+        ws.send_json([point(1)])
+        ws.send_json([point(2)])
+        answer = ws.receive_json()
+        assert (answer["type"], answer["last_acked_seq"]) == ("ack", 1)
+        assert closing(ws) == (4401, "Token expired")
+    persist.assert_awaited_once()
 
 
 def test_websocket_refuses_sign_in_token(client, persist):
