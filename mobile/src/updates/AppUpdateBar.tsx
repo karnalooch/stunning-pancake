@@ -12,24 +12,23 @@ import { areUpdatesOn, checkForFix, hideFix, installFix, useAppUpdate } from './
 export function AppUpdateBar() {
   const copy = useI18n((s) => s.t).appUpdate;
   const { fix, step, result, hidden, crashed, rideOpen } = useAppUpdate();
-  if (!areUpdatesOn()) return null;
+  // The restart screen covers the bar and says it.
+  if (!areUpdatesOn() || step === 'restarting') return null;
   if (rideOpen ? !crashed : !crashed && (hidden || (fix === null && result === null))) return null;
 
   const busy = step !== 'idle';
   const said =
     step === 'downloading'
       ? copy.downloading
-      : step === 'restarting'
-        ? copy.restarting
-        : rideOpen
-          ? copy.afterRide
-          : result
-            ? copy[result]
-            : fix !== null
-              ? copy.available
-              : step === 'checking'
-                ? copy.checking
-                : null;
+      : rideOpen
+        ? copy.afterRide
+        : result
+          ? copy[result]
+          : fix !== null
+            ? copy.available
+            : step === 'checking'
+              ? copy.checking
+              : null;
 
   return (
     <View testID="app-update-bar" style={styles.bar}>
