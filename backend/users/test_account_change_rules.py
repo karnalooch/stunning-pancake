@@ -10,6 +10,8 @@ from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
 from core import email_service
+from core.throttling import SharedLimit
+from users import password_reset
 from users.models import AuditLog, Tenant, User
 from users.rbac_models import Role, UserRole
 
@@ -107,7 +109,7 @@ def test_other_roles_change_nobody(tenant, actor, role):
 
 def test_tenant_admin_changes_own_account(tenant):
     admin = account("TENANT_ADMIN", tenant, "admin")
-    answer = update(admin, admin, password=NEW, email="mine@test.com")
+    answer = update(admin, admin, password=NEW, old_password=OLD, email="mine@test.com")
     assert answer.status_code == 200
     admin.refresh_from_db()
     assert admin.check_password(NEW)
@@ -132,6 +134,24 @@ def test_bulk_actions_follow_the_same_rule(tenant, role, view, data):
         answer = client_of(admin).post(reverse(view), {"user_ids": ids, **data}, format="json")
     assert answer.status_code == (202 if role in BELOW else 403)
     assert task.called == (role in BELOW)
+
+
+@pytest.mark.parametrize("role", ["TENANT_ADMIN", "GLOBAL_OWNER"])
+def test_own_password_in_the_account_form_needs_the_present_one(tenant, role):
+    own = account(role, tenant if role == "TENANT_ADMIN" else None)
+    before = stored(own)
+    for wrong in ({}, {"old_password": "wrong"}, {"old_password": None}, {"old_password": [OLD]}):
+        answer = update(own, own, password=NEW, bio="x", **wrong)
+        assert answer.status_code == 400
+        assert list(answer.json()["details"]) == ["old_password"]
+        assert stored(own) == before
+    assert update(own, own, password=NEW, old_password=OLD).status_code == 200
+    own.refresh_from_db()
+    assert own.check_password(NEW)
+    # Five attempts a minute, shared with the change of the password in the profile.
+    assert update(own, own, password=OLD, old_password=NEW).status_code == 429
+    # Without a new password the present one is not asked for.
+    assert update(own, own, bio="y").status_code == 200
 
 
 @pytest.mark.parametrize("empty", ["", "   ", None])
@@ -251,8 +271,33 @@ def test_an_invitation_has_the_same_email_rules(tenant, email):
         send.assert_not_called()
         assert User.objects.count() == before
         free = admin.post(reverse("invitation"), {"email": "free@test.com"}, format="json")
+        email_service._background.submit(int).result(10)  # sent before
     assert free.status_code == 201
     send.assert_called_once()
+
+
+def answered_before_sending(send, client, view, data):
+    """The status, and whether the answer came while the message was still being sent."""
+    release, sent = Event(), Event()
+
+    def slowly(*_args):
+        release.wait(3)
+        sent.set()
+
+    with patch(send, side_effect=slowly):
+        answer = client.post(reverse(view), data, format="json")
+        before = not sent.is_set()
+        release.set()
+        email_service._background.submit(int).result(10)
+    assert sent.is_set()
+    return answer.status_code, before
+
+
+def test_the_answer_to_an_invitation_does_not_wait_for_the_message():
+    owner = client_of(account("GLOBAL_OWNER", name="owner"))
+    send = "users.views.EmailService.send_invitation"
+    data = {"email": "new@test.com"}
+    assert answered_before_sending(send, owner, "invitation", data) == (201, True)
 
 
 def test_password_reset_gives_one_answer_for_none_one_and_several_accounts():
@@ -287,19 +332,28 @@ def test_password_reset_gives_one_answer_for_none_one_and_several_accounts():
         assert owners[to].check_password(f"{NEW}-{to}")
 
 
-def test_the_answer_does_not_wait_for_the_message():
-    account("ATHLETE")
-    release = Event()
-    with patch(
-        "users.password_reset.EmailService.send_password_reset",
-        side_effect=lambda *_: release.wait(10),
+def test_three_reset_messages_an_hour_for_one_account_and_one_answer():
+    target, other = account("ATHLETE"), account("ATHLETE", name="other")
+    answers = []
+    with (
+        patch.object(SharedLimit, "timer", staticmethod(lambda: 1_800_000_030.0)),
+        patch("users.password_reset.EmailService.send_password_reset") as send,
     ):
-        data = {"email": "target@test.com"}
-        answer = APIClient().post(reverse("password-reset"), data, format="json")
-        waited = release.is_set()
-        release.set()
+        for user in (*[target] * 5, other):
+            data = {"email": user.email}
+            answer = APIClient().post(reverse("password-reset"), data, format="json")
+            answers.append((answer.status_code, answer.json()))
         email_service._background.submit(int).result(10)
-    assert (answer.status_code, waited) == (200, False)
+    assert answers == [answers[0]] * 6
+    assert answers[0][0] == 200
+    sent = [call.args[0] for call in send.call_args_list]
+    assert sent == [target.email] * 3 + [other.email]
+
+
+def test_the_answer_does_not_wait_for_the_message():
+    data = {"email": account("ATHLETE").email}
+    send = "users.password_reset.EmailService.send_password_reset"
+    assert answered_before_sending(send, APIClient(), "password-reset", data) == (200, True)
 
 
 @pytest.mark.parametrize("wrong", [None, 5, ["target@test.com"], {}])
@@ -351,6 +405,23 @@ def test_a_password_changed_meanwhile_stays(tenant, by_owner):
     target.refresh_from_db()
     assert target.check_password(NEW)
     assert (target.bio, target.is_active) == ("x", False)
+
+
+def test_a_reset_saves_only_the_password(tenant):
+    target = account("ATHLETE", tenant)
+    data = {"token": password_reset.new_token(target), "new_password": NEW}
+    save = User.save
+
+    def save_after_another_request(user, *args, **kwargs):
+        User.objects.filter(pk=target.pk).update(bio="meanwhile", is_active=False)
+        return save(user, *args, **kwargs)
+
+    with patch.object(User, "save", save_after_another_request):
+        answer = APIClient().post(reverse("password-reset-confirm"), data, format="json")
+    assert answer.status_code == 200
+    target.refresh_from_db()
+    assert target.check_password(NEW)
+    assert (target.bio, target.is_active) == ("meanwhile", False)
 
 
 def role(slug):

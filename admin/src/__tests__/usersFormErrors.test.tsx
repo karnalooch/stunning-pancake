@@ -26,11 +26,16 @@ vi.mock('../api/client', () => ({
   AdminApi: {
     ...api,
     getUsers: async () => ({
-      results: [{ id: 2, username: 'rider2', role: 'ATHLETE', is_active: true }],
+      results: [
+        { id: 2, username: 'rider2', role: 'ATHLETE', is_active: true },
+        { id: 1, username: 'boss', role: 'GLOBAL_OWNER', is_active: true },
+      ],
       next_cursor: null,
       has_more: false,
     }),
-    getUserDetail: async () => ({ username: 'rider2', email: 'old@example.invalid', role: 'ATHLETE', is_active: true }),
+    getUserDetail: async (id: number) => (id === 1
+      ? { username: 'boss', email: 'boss@example.invalid', role: 'GLOBAL_OWNER', is_active: true }
+      : { username: 'rider2', email: 'old@example.invalid', role: 'ATHLETE', is_active: true }),
     getAuditLogs: async () => [],
     getTenants: async () => [],
   },
@@ -138,6 +143,55 @@ describe('a refusal of the server is shown in the window of the form', () => {
     const remove = form.getAllByRole('button').at(-1)!.textContent!;
     press(remove, form as unknown as typeof screen);
     await refusedInside(form, remove);
+  });
+});
+
+describe('the password of the signed-in person', () => {
+  const open = async (index: number, email: string) => {
+    fireEvent.click(document.querySelectorAll('.lucide-eye')[index].closest('button')!);
+    const form = await dialog();
+    await form.findByDisplayValue(email);
+    return form;
+  };
+  const save = (form: ReturnType<typeof within>) =>
+    press('Save All Profile Changes', form as unknown as typeof screen);
+  const old = (form: ReturnType<typeof within>) => form.getByLabelText<HTMLInputElement>(/^Current password/);
+
+  it('changes only together with the present one', async () => {
+    const form = await open(1, 'boss@example.invalid');
+    expect(form.queryByLabelText(/^Current password/)).toBeNull();
+    fill(form, /^Force Reset Password/, 'new-password');
+    save(form);
+    expect(await form.findByText('Enter your current password.')).toBeTruthy();
+    expect(document.activeElement).toBe(old(form));
+    expect(api.updateUser).not.toHaveBeenCalled();
+
+    api.updateUser.mockImplementationOnce(() =>
+      Promise.reject({ response: { data: { details: { old_password: ['Current password is incorrect.'] } } } }));
+    fill(form, /^Current password/, 'wrong');
+    save(form);
+    expect(await form.findByText('This is not your current password.')).toBeTruthy();
+    expect(old(form).getAttribute('aria-invalid')).toBe('true');
+    expect(form.queryByRole('alert')).toBeNull();
+    expect(api.updateUser).toHaveBeenLastCalledWith(
+      1, expect.objectContaining({ password: 'new-password', old_password: 'wrong' }));
+  });
+
+  it('is not asked for when the password stays', async () => {
+    const own = await open(1, 'boss@example.invalid');
+    save(own);
+    await waitFor(() => expect(api.updateUser).toHaveBeenCalledTimes(1));
+    expect(Object.keys((api.updateUser.mock.calls as unknown[][])[0][1] as object)).not.toContain('old_password');
+  });
+
+  it('is not asked for when the password of another account is set', async () => {
+    const form = await open(0, 'old@example.invalid');
+    fill(form, /^Force Reset Password/, 'new-password');
+    expect(form.queryByLabelText(/^Current password/)).toBeNull();
+    save(form);
+    await waitFor(() => expect(api.updateUser).toHaveBeenCalledTimes(1));
+    const sent = (api.updateUser.mock.calls as unknown[][])[0][1] as Record<string, unknown>;
+    expect([sent.password, 'old_password' in sent]).toEqual(['new-password', false]);
   });
 });
 

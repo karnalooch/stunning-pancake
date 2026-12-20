@@ -70,21 +70,7 @@ Tokeny odświeżania są rotowane: odpowiedź zawiera nowy `refresh`, a użyty t
 
 Po zmianie, resecie i ustawieniu hasła przez administratora wszystkie wcześniejsze tokeny konta, dostępu i odświeżania, dają 401, także w sesji, w której hasło zmieniono. Tak samo po wyłączeniu konta, również gdy zostanie potem włączone. Trzeba zalogować się ponownie. Wydany wcześniej token telemetrii (`sessions/<id>/telemetry-token/`) działa do końca swoich 5 minut; nowego bez ważnej sesji nie ma. Zmiana hasła unieważnia też wysłany wcześniej link do resetu.
 
-### Weryfikacja tokena```
-POST /api/auth/token/verify/
-Content-Type: application/json
-
-{
-  "token": "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9..."
-}
-```**Odpowiedź (200 OK):**```json
-{}
-```**Odpowiedź (401 Unauthorized):**```json
-{
-  "detail": "Token is invalid or expired",
-  "code": "token_not_valid"
-}
-```### Użycie tokena w requestach```bash
+### Użycie tokena w requestach```bash
 curl -H "Authorization: Bearer <access_token>" \
   https://<domena>/api/users/profile/
 ```---
@@ -99,7 +85,7 @@ curl -H "Authorization: Bearer <access_token>" \
 | `/profile/` | GET | Profil zalogowanego użytkownika | Authenticated |
 | `/profile/` | PUT/PATCH | Aktualizacja profilu | Authenticated; administratorzy i moderatorzy dopiero po kodzie MFA |
 | `/password/change/` | POST | Zmiana hasła | Authenticated |
-| `/password/reset/` | POST | Żądanie resetu hasła | Public |
+| `/password/reset/` | POST | Żądanie resetu hasła; najwyżej 3 wiadomości na godzinę na konto, odpowiedź jest zawsze taka sama | Public |
 | `/password/reset/confirm/` | POST | Potwierdzenie resetu hasła | Public |
 | `/mfa/setup/` | POST | Nowy sekret MFA. Gdy MFA już działa, wymaga sesji potwierdzonej MFA i pola `current_code` | Authenticated, bez impersonacji |
 | `/mfa/enable/` | POST | Włączenie MFA kodem `code` z nowego sekretu; przy wymianie działającego MFA te same warunki co wyżej | Authenticated, bez impersonacji |
@@ -146,7 +132,7 @@ Authorization: Bearer <token>
 }
 ```### Aktualizacja użytkownika przez administratora
 
-Modyfikuje dane konta użytkownika (w tym hasło, avatar i bio). Dostępne dla `GLOBAL_OWNER` oraz `TENANT_ADMIN` (z uwzględnieniem RLS). Hasło przechodzi przez reguły z `AUTH_PASSWORD_VALIDATORS`; gdy ich nie spełnia, odpowiedź to 400 z `details.password` i nic się nie zmienia.
+Modyfikuje dane konta użytkownika (w tym hasło, avatar i bio). Dostępne dla `GLOBAL_OWNER` oraz `TENANT_ADMIN` (z uwzględnieniem RLS). Hasło przechodzi przez reguły z `AUTH_PASSWORD_VALIDATORS`; gdy ich nie spełnia, odpowiedź to 400 z `details.password` i nic się nie zmienia. Zmiana hasła własnego konta wymaga też pola `old_password` z dotychczasowym hasłem, niezależnie od roli; bez niego albo z błędnym odpowiedź to 400 z `details.old_password`.
 
 ```
 PATCH /api/users/<id>/update/

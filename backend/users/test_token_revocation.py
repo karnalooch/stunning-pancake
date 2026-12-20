@@ -278,3 +278,10 @@ def test_a_new_telemetry_token_needs_a_working_session(rider):
     rider.set_password(NEW)
     rider.save()
     assert APIClient().post(url, **header).status_code == 401
+
+
+def test_only_the_rules_above_say_whether_a_token_works(rider):
+    """No other address answers for a token without reading its account."""
+    token = {"token": sign_in(OLD).data["access"]}
+    answer = APIClient().post("/api/auth/token/verify/", token, format="json")
+    assert answer.status_code == 404

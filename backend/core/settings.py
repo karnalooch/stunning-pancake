@@ -196,6 +196,7 @@ REST_FRAMEWORK = {
         # Per account, for all the endpoints that take a code.
         "mfa_code": "5/minute",
         "old_password": "5/minute",
+        "password_reset": "3/hour",
     },
     # How many proxies in front of the server add to X-Forwarded-For. The address
     # of the client is read that far from the end; the rest may be made up by it.

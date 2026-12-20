@@ -81,6 +81,7 @@ class EmailService:
         cls, to_email: str, username: str, temp_password: str, tenant_name: str = ""
     ) -> bool:
         subject = f"4VELO Platform — Invitation{f' to {tenant_name}' if tenant_name else ''}"
+        username, tenant_name = escape(username), escape(tenant_name)
         body = f"""
         <div style="font-family: monospace; max-width: 600px; margin: 0 auto; padding: 20px; background: #0B1D33; color: #F5E6CC;">
             <h1 style="color: #D4A373; font-size: 24px;">YOU HAVE BEEN RECRUITED</h1>
