@@ -351,6 +351,7 @@ Złe pole diagnostyki jest odrzucane, a zgłoszenie zostaje przyjęte. Nieznane 
 - Kopia na GitHubie jest domyślnie wyłączona (`FEEDBACK_GITHUB_*` w CONFIGURATION). Wysyła ją Celery z ponawianiem, tylko do repozytorium potwierdzonego jako prywatne i z losowym kodem klienta zamiast konta.
 - Sam wpis na GitHubie jest neutralny, a treść i diagnostyka są w komentarzu. Klucz z prawem tylko do Issues nie może usunąć wpisu, ale może usunąć komentarz. Gdy zgłoszenie znika z serwera, znikają też wszystkie komentarze z jego numerem, a wpis zostaje zamknięty.
 - W kopii serwer zamazuje e-maile, klucze, hasła podane po słowie „hasło” i to, co wygląda na pozycję: co najmniej dwie liczby z trzema miejscami po przecinku albo zapis w stopniach. Całość zostaje tylko na serwerze. Nie rozpozna położenia opisanego słowami ani skróconego odnośnika do mapy.
+- Kopia ma najwyżej 20 000 znaków; dłuższa treść jest skrócona z dopiskiem. Gdy GitHub odrzuca treść także w piątej próbie lub później, serwer przestaje ją wysyłać. Zgłoszenie zostaje na serwerze i w panelu.
 
 ---
 

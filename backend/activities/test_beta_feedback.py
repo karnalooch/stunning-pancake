@@ -4,6 +4,7 @@ GitHub is a stand-in here: no test reaches the network.
 """
 
 import json
+import re
 import uuid
 from datetime import UTC, datetime, timedelta
 from importlib import import_module
@@ -528,6 +529,67 @@ class ForwardingTest(GitHubCase):
         self.later()
         self.assertEqual(len(self.github.comments), 1)
 
+    def test_a_refused_report_is_given_up_and_the_server_keeps_it(self):
+        for status in (400, 413, 422):
+            with self.subTest(status=status):
+                self.github.fail = {("POST", "comments"): status}
+                row = self.report(message="refused words")
+                for attempt in range(2, 6):
+                    self.assertEqual(row.github_status, "PENDING")
+                    with self.assertLogs("activities.feedback_github", "WARNING") as logs:
+                        self.later()
+                    row.refresh_from_db()
+                    self.assertEqual(row.github_attempts, attempt)
+                self.assertEqual((row.github_status, row.github_next_at), ("REFUSED", None))
+                self.assertNotIn("refused words", "\n".join(logs.output))
+                calls = len(self.github.calls)
+                self.later()
+                self.assertEqual(len(self.github.calls), calls)
+                # What was made there before the refusal still goes away with the report.
+                self.github.fail = {}
+                with self.captureOnCommitCallbacks(execute=True):
+                    row.delete()
+                self.assertEqual(FeedbackCopyToDelete.objects.count(), 0)
+                self.assertEqual(self.github.issues[row.github_issue]["state"], "closed")
+
+    def test_a_problem_that_may_pass_is_never_given_up(self):
+        for status in (401, 403, 404, 429, 500, 503):
+            with self.subTest(status=status):
+                self.github.fail = {("POST", "comments"): status}
+                row = self.report()
+                for _ in range(8):
+                    self.later()
+                self.github.fail = {}
+                self.later()
+                row.refresh_from_db()
+                self.assertEqual(row.github_status, "SENT")
+            BetaFeedback.objects.all().delete()
+
+    def test_a_copy_never_outgrows_the_limit(self):
+        for piece in ("\ufdfa", "`", "@", "a`", "\u2473", "\u33ff", "1\u00b0N ", "a"):
+            with self.subTest(piece=piece):
+                row = BetaFeedback(
+                    user=self.user,
+                    message=(piece * 4000)[:4000],
+                    screen=(piece * 100)[:100],
+                    diagnostics=good_diagnostics(),
+                    github_ref="r" * 32,
+                )
+                body = feedback_github._comment(row)
+                self.assertLessEqual(len(body), feedback_github.MAX_COMMENT)
+                # Nothing after the message is lost, and every block is closed.
+                self.assertIn("build_number: 42", body)
+                self.assertEqual(len(re.findall(r"(?m)^`{3,}text$", body)), 3)
+                self.assertEqual(len(re.findall(r"(?m)^`{3,}$", body)), 5 if piece == "`" else 3)
+        self.assertNotIn("skrócono", body)  # the usual message is whole
+        self.assertIn("a" * 4000, body)
+
+    def test_a_long_message_is_shortened_after_the_private_is_hidden(self):
+        hidden = feedback_github.harmless("\ufdfa" * 1200 + " 10.12345 20.54321", 20_000)
+        self.assertLessEqual(len(hidden), 20_000)
+        self.assertIn("[skrócono", hidden)
+        self.assertNotRegex(hidden, r"\d")
+
     def test_two_workers_do_not_take_the_same_report(self):
         def other_worker():
             self.github.before[("POST", "issues")] = lambda: sync_feedback_github()
@@ -690,7 +752,7 @@ class RedactionTest(SimpleTestCase):
 
     def test_long_texts_do_not_hold_the_worker(self):
         started = monotonic()
-        for piece in ("1", "1 ", "1.", "1°", "hasło ", "hasło - ", "ha", " ", "gh", "'"):
+        for piece in ("1", "1 ", "1.", "1°", "hasło ", "hasło - ", "ha", " ", "gh", "'", "\u2473"):
             feedback_github.harmless((piece * 4000)[:4000])
         self.assertLess(monotonic() - started, 10)
 
