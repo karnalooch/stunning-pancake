@@ -7,16 +7,25 @@ services accept the file as a completed ride. Without it only the route is left.
 from __future__ import annotations
 
 import xml.etree.ElementTree as ET
-from bisect import bisect_left, bisect_right
+from bisect import bisect_left
 from collections.abc import Iterable, Sequence
 from datetime import UTC, datetime
-from itertools import groupby
+from itertools import accumulate, groupby
 from typing import NamedTuple
 from xml.dom import minidom
 
 from django.contrib.gis.geos import LineString
-from django.db import connection, transaction
+from django.db import DatabaseError, connection, transaction
 from django.utils import timezone
+
+from .route_reconciliation import (
+    ReceiptRange,
+    RouteReconciliationPending,
+    _load_receipt_rows,
+    _split_runs,
+    _summarize_receipt_rows,
+    _verify_points,
+)
 
 GPX_NS = "http://www.topografix.com/GPX/1/1"
 GPX_TYPES = {"BIKE": "cycling", "RUN": "running", "WALK": "walking"}
@@ -32,14 +41,6 @@ class TimedPoint(NamedTuple):
     lon: float
     lat: float
     altitude: float | None = None  # not known
-
-
-class Receipt(NamedTuple):
-    """Confirmed batch of points: their numbers are ``max_seq - point_count + 1 .. max_seq``."""
-
-    point_count: int
-    persisted_count: int
-    max_seq: int
 
 
 def _utc(moment: datetime) -> str:
@@ -145,15 +146,26 @@ def _rising(rows: Sequence[TimedPoint], indexes: Sequence[int]) -> list[int]:
 
 
 def split_segments(
-    rows: Sequence[TimedPoint], public: Sequence[bool], start_time: datetime
+    rows: Sequence[TimedPoint],
+    public: Sequence[bool],
+    start_time: datetime,
+    *,
+    none_dropped: bool = False,
 ) -> list[list[TimedPoint]]:
     """Public points from the start of the ride on, split where the line would be made up.
 
     A new segment begins after a hidden point, after points missing from the stored
     sequence (dropped for privacy on arrival) and after a silence of ``GAP_BREAK_S``.
+    Where the numbering starts anew (the app was restarted) the numbers do not tell whether
+    points are missing, so the line goes on only when ``none_dropped`` in the whole ride.
     A segment of one point draws nothing and can break an import, so it is left out.
     """
     kept = _rising(rows, [i for i, p in enumerate(rows) if public[i] and p.time >= start_time])
+    restarts = set(accumulate(len(run) for run in _split_runs([p.seq for p in rows])))
+    follows = [
+        none_dropped if i in restarts else i > 0 and p.seq == rows[i - 1].seq + 1
+        for i, p in enumerate(rows)
+    ]
     segments: list[list[TimedPoint]] = []
     before: int | None = None
     for index in kept:
@@ -164,7 +176,7 @@ def split_segments(
             joined = (
                 all(public[before:index])
                 and (point.time - last.time).total_seconds() <= GAP_BREAK_S
-                and point.seq - last.seq == index - before
+                and all(follows[before + 1 : index + 1])
             )
         if joined:
             segments[-1].append(point)
@@ -175,49 +187,50 @@ def split_segments(
 
 
 def load_timed_points(activity) -> list[TimedPoint]:
-    """Stored points of this ride of its owner. Raises ``DatabaseError`` when unavailable."""
+    """Stored points of this ride of its owner. Raises ``DatabaseError`` when unavailable.
+
+    In the order of the ride, as in ``_load_durable_points``: by number, or by time when an
+    older app gave some numbers twice.
+    """
     with transaction.atomic(), connection.cursor() as cursor:
         cursor.execute(
             """
             SELECT seq, time, lon, lat, altitude_m
             FROM gps_points
             WHERE activity_id = %s AND user_id = %s AND seq IS NOT NULL
-            ORDER BY seq ASC, time ASC
+            ORDER BY time ASC, seq ASC
             """,
             [activity.id, activity.user_id],
         )
-        return [TimedPoint(*row) for row in cursor.fetchall()]
+        rows = [TimedPoint(*row) for row in cursor.fetchall()]
+    if len({p.seq for p in rows}) == len(rows):
+        rows.sort(key=lambda p: p.seq)
+    return rows
 
 
-def load_receipts(activity) -> list[Receipt]:
+def load_receipts(activity) -> list[tuple]:
     """Confirmed batches of this ride. Raises ``DatabaseError`` when unavailable."""
-    with transaction.atomic(), connection.cursor() as cursor:
-        cursor.execute(
-            """
-            SELECT point_count, persisted_count, max_seq
-            FROM telemetry_ingest_receipts
-            WHERE activity_id = %s AND user_id = %s
-            """,
-            [activity.id, activity.user_id],
-        )
-        return [Receipt(*row) for row in cursor.fetchall()]
+    try:
+        with transaction.atomic():
+            return _load_receipt_rows(activity)
+    except RouteReconciliationPending as exc:  # its only reason is the database
+        raise DatabaseError("telemetry receipts unavailable") from exc
 
 
-def all_points_stored(rows: Sequence[TimedPoint], receipts: Iterable[Receipt]) -> bool:
-    """Is every point that was confirmed as stored still there?
+def proven_ranges(
+    rows: Sequence[TimedPoint], receipts: Sequence[tuple]
+) -> list[ReceiptRange] | None:
+    """What the batches confirm, or None unless every point they confirm is still stored.
 
-    The batches have to cover the numbers from 1 on without a gap, and each has to find as
-    many points in its own range as it stored. They are not added up, because a phone may
-    send the same points again in another batch, so batches repeat and overlap.
+    The rules are those of finishing a ride, so a ride that could be finished is whole here
+    until its points are deleted.
     """
-    numbers = sorted({p.seq for p in rows})
-    covered = 0
-    for first, batch in sorted((r.max_seq - r.point_count + 1, r) for r in receipts):
-        stored = bisect_right(numbers, batch.max_seq) - bisect_left(numbers, first)
-        if first > covered + 1 or stored < batch.persisted_count:
-            return False
-        covered = max(covered, batch.max_seq)
-    return covered > 0 and (not numbers or numbers[-1] <= covered)
+    try:
+        ranges = _summarize_receipt_rows(list(receipts))
+        _verify_points(ranges, [p.seq for p in rows])
+    except RouteReconciliationPending:
+        return None
+    return ranges or None
 
 
 def public_route(activity) -> list[list[tuple[float, float]]]:
@@ -241,7 +254,13 @@ def timed_track(activity) -> list[list[TimedPoint]] | None:
     from .services import PrivacyService
 
     rows = load_timed_points(activity)
-    if not all_points_stored(rows, load_receipts(activity)):
+    ranges = proven_ranges(rows, load_receipts(activity))
+    if ranges is None:
         return None
     public = PrivacyService.visible_points(activity.user, [(p.lon, p.lat) for p in rows])
-    return split_segments(rows, public, activity.start_time)
+    return split_segments(
+        rows,
+        public,
+        activity.start_time,
+        none_dropped=not any(confirmed.dropped for confirmed in ranges),
+    )

@@ -16,13 +16,13 @@ from rest_framework.test import APIClient
 from activities.gpx_export import (
     GAP_BREAK_S,
     GPX_NS,
-    Receipt,
     TimedPoint,
-    all_points_stored,
+    proven_ranges,
     split_segments,
     timed_segments_to_gpx,
 )
 from activities.models import Activity, PrivacyZone
+from activities.route_reconciliation import SEQ_BLOCK, RouteReconciliationPending
 from activities.services import PrivacyService
 from activities.tasks import process_activity_async
 from activities.views import ActivityGpxExportView
@@ -43,11 +43,11 @@ def ride(*seconds, seqs=None):
     ]
 
 
-def split(rows, hidden=()):
+def split(rows, hidden=(), **kwargs):
     public = [i not in hidden for i in range(len(rows))]
     return [
         [round((p.time - START).total_seconds()) for p in segment]
-        for segment in split_segments(rows, public, START)
+        for segment in split_segments(rows, public, START, **kwargs)
     ]
 
 
@@ -66,6 +66,20 @@ class SplitSegmentsTest(SimpleTestCase):
     def test_points_dropped_for_privacy_on_arrival_split_too(self):
         self.assertEqual(split(ride(0, 2, 6, 8, seqs=[1, 2, 4, 5])), [[0, 2], [6, 8]])
 
+    def test_the_app_restarted_during_the_ride(self):
+        block = 1_797_667_300 * SEQ_BLOCK
+        for seqs in ([1, 2, 3, block + 1, block + 2], [1, 2, 3, 2, 3]):  # new app, older app
+            with self.subTest(seqs=seqs):
+                rows = ride(0, 2, 4, 20, 22, seqs=seqs)
+                self.assertEqual(split(rows, none_dropped=True), [[0, 2, 4, 20, 22]])
+                # Something was left out, maybe right here: no line.
+                self.assertEqual(split(rows), [[0, 2, 4], [20, 22]])
+                late = ride(0, 2, 4, 5 + GAP_BREAK_S, 7 + GAP_BREAK_S, seqs=seqs)
+                self.assertEqual(
+                    split(late, none_dropped=True),
+                    [[0, 2, 4], [5 + GAP_BREAK_S, 7 + GAP_BREAK_S]],
+                )
+
     def test_points_from_before_the_start_are_left_out(self):
         self.assertEqual(split(ride(-54, -1, 0, 2)), [[0, 2]])
 
@@ -80,35 +94,51 @@ class SplitSegmentsTest(SimpleTestCase):
         self.assertEqual(split(ride()), [])
 
 
-class AllPointsStoredTest(SimpleTestCase):
+class ProvenRangesTest(SimpleTestCase):
     def check(self, seqs, *receipts):
-        return all_points_stored(
-            [TimedPoint(s, START, 21.0, 52.0) for s in seqs], [Receipt(*r) for r in receipts]
-        )
+        """Receipts as points sent, points left out, last number and perhaps other content."""
+        rows = [TimedPoint(s, START, 21.0, 52.0) for s in seqs]
+        sent = [(*r[:3], f"{r[0]}-{r[2]}{r[3:]}") for r in receipts]
+        return proven_ranges(rows, sent) is not None
 
     def test_every_confirmed_point_is_there(self):
-        self.assertTrue(self.check(range(1, 11), (4, 4, 4), (6, 6, 10)))
+        self.assertTrue(self.check(range(1, 11), (4, 0, 4), (6, 0, 10)))
 
     def test_batches_sent_again_repeat_or_overlap(self):
-        self.assertTrue(self.check(range(1, 11), (10, 10, 10), (10, 10, 10)))
-        self.assertTrue(self.check(range(1, 18), (6, 6, 6), (11, 11, 17), (11, 11, 11)))
+        self.assertTrue(self.check(range(1, 11), (10, 0, 10), (10, 0, 10)))
+        self.assertTrue(self.check(range(1, 18), (6, 0, 6), (11, 0, 17), (11, 0, 11)))
 
     def test_points_left_out_on_arrival_are_not_missing(self):
-        self.assertTrue(self.check([1, 2, 5, 6], (6, 4, 6)))
-        self.assertTrue(self.check([], (6, 0, 6)))
+        self.assertTrue(self.check([1, 2, 5, 6], (6, 2, 6)))
+        self.assertTrue(self.check([], (6, 6, 6)))
         # Sent twice, and the second time nothing was left out.
-        self.assertTrue(self.check(range(1, 7), (6, 4, 6), (6, 6, 6)))
+        self.assertTrue(self.check(range(1, 7), (6, 2, 6), (6, 0, 6)))
 
     def test_points_gone_from_any_part_of_the_ride(self):
         for seqs in (range(3, 11), range(1, 9), [1, 2, 3, 7, 8, 9, 10], []):
             with self.subTest(seqs=list(seqs)):
-                self.assertFalse(self.check(seqs, (4, 4, 4), (6, 6, 10)))
+                self.assertFalse(self.check(seqs, (4, 0, 4), (6, 0, 10)))
+
+    def test_numbers_in_blocks_after_restarts(self):
+        block = 1_797_667_300 * SEQ_BLOCK
+        seqs = [1, 2, 3, block + 1, block + 2]
+        self.assertTrue(self.check(seqs, (3, 0, 3), (2, 0, block + 2)))
+        self.assertFalse(self.check(seqs[:-1], (3, 0, 3), (2, 0, block + 2)))
+        self.assertFalse(self.check(seqs[1:], (3, 0, 3), (2, 0, block + 2)))
+        self.assertFalse(self.check([1, 2, 3, block + 2], (3, 0, 3), (1, 0, block + 2)))
+
+    def test_numbers_given_twice_by_an_older_app(self):
+        seqs = [1, 2, 3, 4, 5, 6, 4, 5, 6, 7]
+        self.assertTrue(self.check(seqs, (6, 0, 6), (4, 0, 7)))
+        self.assertTrue(self.check(seqs[:-1], (3, 0, 3), (3, 0, 6), (3, 0, 6, "later")))
+        self.assertFalse(self.check(seqs[:-2], (6, 0, 6), (4, 0, 7)))
 
     def test_without_complete_receipts_nothing_is_proven(self):
         self.assertFalse(self.check(range(1, 11)))
-        self.assertFalse(self.check(range(1, 11), (6, 6, 10)))
-        self.assertFalse(self.check(range(1, 11), (4, 4, 4)))
-        self.assertFalse(self.check(range(1, 11), (3, 3, 3), (6, 6, 10)))
+        self.assertFalse(self.check([]))
+        self.assertFalse(self.check(range(1, 11), (6, 0, 10)))
+        self.assertFalse(self.check(range(1, 11), (4, 0, 4)))
+        self.assertFalse(self.check(range(1, 11), (3, 0, 3), (6, 0, 10)))
 
 
 class TimedGpxFormatTest(SimpleTestCase):
@@ -204,7 +234,9 @@ class GpxAnswersTest(_ExportCase):
 
     def stored(self, rows=None, **kwargs):
         """What is left in the database of a ride whose three points were confirmed."""
-        receipts = patch("activities.gpx_export.load_receipts", return_value=[Receipt(3, 3, 3)])
+        receipts = patch(
+            "activities.gpx_export._load_receipt_rows", return_value=[(3, 0, 3, "one")]
+        )
         receipts.start()
         self.addCleanup(receipts.stop)
         return patch("activities.gpx_export.load_timed_points", return_value=rows, **kwargs)
@@ -292,6 +324,18 @@ class GpxAnswersTest(_ExportCase):
         self.assertEqual(response.status_code, 503)
         self.assertEqual(response.data["code"], "point_times_unavailable")
 
+    def test_receipts_cannot_be_read_now(self):
+        activity = self.make(self.ROUTE)
+        unavailable = RouteReconciliationPending("telemetry_receipts_unavailable", "x")
+        with (
+            self.stored(ride(0, 2, 4)),
+            patch("activities.gpx_export._load_receipt_rows", side_effect=unavailable),
+        ):
+            response = self.get(activity)
+        self.assertEqual(
+            (response.status_code, response.data["code"]), (503, "point_times_unavailable")
+        )
+
     def test_unfinished_ride_and_ride_without_route(self):
         unfinished = self.get(self.make(self.ROUTE, end_time=None))
         self.assertEqual(
@@ -334,11 +378,20 @@ class GpxFromStoredPointsTest(_ExportCase):
         owner = (user or self.user).pk
         last = max(p.seq for p in rows)
         with connection.cursor() as cursor:
-            for count, persisted, max_seq in receipts or [(last, len(rows), last)]:
+            for count, persisted, max_seq, *content in receipts or [(last, len(rows), last)]:
                 cursor.execute(
                     "INSERT INTO telemetry_ingest_receipts (activity_id, user_id, point_count,"
-                    " persisted_count, dropped_privacy, max_seq) VALUES (%s, %s, %s, %s, %s, %s)",
-                    [activity.pk, owner, count, persisted, count - persisted, max_seq],
+                    " persisted_count, dropped_privacy, max_seq, payload_fingerprint)"
+                    " VALUES (%s, %s, %s, %s, %s, %s, %s)",
+                    [
+                        activity.pk,
+                        owner,
+                        count,
+                        persisted,
+                        count - persisted,
+                        max_seq,
+                        f"{count}-{max_seq}{content}",
+                    ],
                 )
             for p in rows:
                 cursor.execute(
@@ -492,6 +545,53 @@ class GpxFromStoredPointsTest(_ExportCase):
         activity.refresh_from_db()
         self.assertNotEqual(activity.route_path.coords, before)  # the route was smoothed
         self.assert_whole(activity)
+
+    def numbered(self, *seqs):
+        """The ride of ten points with the numbers the phone gave them."""
+        return [
+            TimedPoint(
+                seq, START + timedelta(seconds=2 * i), round(21 + i / 100, 2), 52.0, 100.0 + i
+            )
+            for i, seq in enumerate(seqs)
+        ]
+
+    def assert_all_in_order(self, rows, receipts):
+        activity = self.make([(p.lon, p.lat) for p in rows])
+        self.store(activity, rows, receipts=receipts)
+        places, details = self.exported(activity)
+        self.assertEqual(places, [list(range(len(rows)))])
+        self.assertEqual(
+            details,
+            [[(f"2026-12-19T08:00:{2 * i:02}.000Z", f"{100 + i}.0") for i in range(len(rows))]],
+        )
+
+    def test_the_app_restarted_during_the_ride(self):
+        block = 1_797_667_208 * SEQ_BLOCK
+        rows = self.numbered(1, 2, 3, 4, *(block + n for n in range(1, 7)))
+        self.assert_all_in_order(rows, [(4, 4, 4), (2, 2, block + 2), (4, 4, block + 6)])
+
+    def test_numbers_given_twice_by_an_older_app(self):
+        rows = self.numbered(1, 2, 3, 4, 5, 6, 3, 4, 5, 6)
+        self.assert_all_in_order(rows, [(2, 2, 2), (4, 4, 6), (4, 4, 6, "later")])
+        self.assert_all_in_order(rows, [(6, 6, 6), (3, 3, 5), (1, 1, 6)])
+
+    def test_points_missing_after_a_restart_or_among_repeated_numbers(self):
+        block = 1_797_667_208 * SEQ_BLOCK
+        blocks = self.numbered(1, 2, 3, 4, *(block + n for n in range(1, 7)))
+        twice = self.numbered(1, 2, 3, 4, 5, 6, 3, 4, 5, 6)
+        for rows, receipts in (
+            (blocks[:7] + blocks[8:], [(4, 4, 4), (6, 6, block + 6)]),
+            (blocks[:4] + blocks[6:], [(4, 4, 4), (4, 4, block + 6)]),  # never confirmed either
+            (blocks[4:], [(4, 4, 4), (6, 6, block + 6)]),
+            (twice[:8] + twice[9:], [(6, 6, 6), (4, 4, 6, "later")]),
+        ):
+            with self.subTest(seqs=[p.seq for p in rows]):
+                activity = self.make([(p.lon, p.lat) for p in rows])
+                self.store(activity, rows, receipts=receipts)
+                response = self.get(activity)
+                self.assertEqual(
+                    (response.status_code, response.data["code"]), (410, "point_times_gone")
+                )
 
     def test_points_deleted_after_30_days(self):
         activity = self.make([(p.lon, p.lat) for p in self.ROWS])
