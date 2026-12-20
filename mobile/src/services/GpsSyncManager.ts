@@ -45,6 +45,7 @@ import {
   commitPointSeq,
   firstPointSeqOfProcess,
   peekNextPointSeq,
+  parseJson,
   peekPendingFinalizations,
   pendingPointCount,
   pendingPointCountForActivity,
@@ -894,10 +895,11 @@ function isRunningRideLate(storage: GpsStorageAdapter, { buffered, batches }: Un
 
   const point = `${current}:${oldest}`;
   const now = { phone: Date.now(), gps: gpsNow() };
-  const since = JSON.parse(storage.getString(GPS_STORAGE_KEYS.WAITING_SINCE) || 'null') as
-    | (typeof now & { point: string })
-    | null;
-  if (since?.point !== point) {
+  const since = parseJson<(typeof now & { point: string }) | null>(
+    storage.getString(GPS_STORAGE_KEYS.WAITING_SINCE),
+    null,
+  );
+  if (since?.point !== point || !Number.isFinite(since.phone + since.gps)) {
     storage.set(GPS_STORAGE_KEYS.WAITING_SINCE, JSON.stringify({ point, ...now }));
     return false;
   }

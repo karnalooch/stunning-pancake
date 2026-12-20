@@ -1648,6 +1648,35 @@ describe('9. what the ride screen says during a ride (#477)', () => {
     expect(deliveredSeqs(ride)).toEqual(upTo(24));
   });
 
+  test.each<[string, (whole: string) => string, boolean]>([
+    ['cut short, with a network', (whole) => whole.slice(0, -8), true],
+    ['cut short, without a network', (whole) => whole.slice(0, -8), false],
+    ['without its times, without a network', (whole) => JSON.stringify({ point: JSON.parse(whole).point }), false],
+  ])('the note since when points wait is damaged (%s): the ride screen goes on and the note is made again', async (_n, damage, network) => {
+    const ride = await aStarts();
+    await rideFor(10);
+    if (!network) offline();
+    await rideFor(40);
+    const note = 'gps_waiting_since';
+    world().mem.set(note, damage(world().mem.get(note)!));
+    const before = env.ride.liveDistanceKm;
+    env.hud.length = 0;
+    await rideFor(10);
+    await pass(2_000);
+    expect(env.ride).toMatchObject({ gpsSignal: true, liveSpeed: 4 });
+    expect(env.ride.liveDistanceKm).toBeGreaterThan(before);
+    expect(said('gps')).toEqual([true]);
+    expect(JSON.parse(world().mem.get(note)!)).toEqual({
+      point: expect.any(String), phone: expect.any(Number), gps: expect.any(Number),
+    });
+    await rideFor(100);
+    expect([env.ride.unsentPoints > 0, env.ride.gpsRecoveryVisible]).toEqual([!network, false]);
+    await coverage();
+    await rideFor(40);
+    expect(env.ride.unsentPoints).toBe(0);
+    expect(deliveredSeqs(ride).slice(0, 30)).toEqual(upTo(30));
+  });
+
   test('the backlog stays on the screen while the ride is paused', async () => {
     await aStarts();
     await rideFor(20);

@@ -137,7 +137,8 @@ export interface GpsStorageAdapter {
   delete(key: string): void;
 }
 
-function parseJson<T>(raw: string | undefined | null, fallback: T): T {
+/** A record that cannot be read counts as missing. */
+export function parseJson<T>(raw: string | undefined | null, fallback: T): T {
   if (!raw) return fallback;
   try {
     return JSON.parse(raw) as T;
