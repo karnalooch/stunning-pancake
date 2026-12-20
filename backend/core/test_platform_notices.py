@@ -2,7 +2,7 @@
 
 from datetime import timedelta
 
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APIClient
 
@@ -12,6 +12,7 @@ from users.models import Tenant
 URL = "/api/core/notices/active/"
 
 
+@override_settings(SECURE_SSL_REDIRECT=False)
 class ActivePlatformNoticesTests(TestCase):
     def notice(self, title, **fields):
         now = timezone.now()
