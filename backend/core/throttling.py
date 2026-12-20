@@ -12,6 +12,7 @@ import time
 from django.core.cache import caches
 from redis.exceptions import RedisError
 from rest_framework import throttling
+from rest_framework.exceptions import Throttled
 
 logger = logging.getLogger(__name__)
 
@@ -100,6 +101,20 @@ class SessionRefreshRateThrottle(_AddressLimit):
     """Apart from ``anon``: many phones may share one address and must stay signed in."""
 
     scope = "refresh"
+
+
+class MFACodeLimit(SharedLimit):
+    """Codes given for one account, right or wrong, whichever endpoint takes them."""
+
+    scope = "mfa_code"
+
+    def get_cache_key(self, request, view):
+        return self.cache_format % {"scope": self.scope, "ident": self.account_id}
+
+    def count(self, user):
+        self.account_id = user.pk
+        if not self.allow_request(None, None):
+            raise Throttled(self.wait())
 
 
 class RegisterRateThrottle(_AddressLimit):

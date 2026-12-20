@@ -15,6 +15,7 @@ from redis.exceptions import ConnectionError as RedisConnectionError, RedisError
 from rest_framework.test import APIClient
 
 from core import throttling
+from users.mfa import _totp_at, generate_totp_secret
 from users.models import User
 
 PASSWORD = "Przerzutka-7395"
@@ -163,3 +164,76 @@ def test_two_processes_share_one_count_in_real_redis():
         assert 0 < processes[1]._cache.get_client().ttl(processes[1].make_key(key)) <= 60
     finally:
         processes[0].delete(key)
+
+
+def operator(name="operator"):
+    return User.objects.create_user(
+        username=name,
+        password=PASSWORD,
+        role="TENANT_ADMIN",
+        mfa_enabled=True,
+        mfa_secret=generate_totp_secret(),
+    )
+
+
+def codes_of(user):
+    """A right and a wrong code for now."""
+    now = int(time.time()) // 30
+    valid = {_totp_at(user.mfa_secret, now + step) for step in range(-2, 4)}
+    return _totp_at(user.mfa_secret, now), next(
+        code for code in (f"{n:06}" for n in range(9)) if code not in valid
+    )
+
+
+def give_code(user, name, code):
+    """One attempt, each from another address."""
+    give_code.address = getattr(give_code, "address", 0) + 1
+    address = f"198.51.100.{give_code.address % 250}"
+    if name == "token_obtain_pair":
+        data = {"username": user.username, "password": PASSWORD, "mfa_code": code}
+        return post(name, data, address=address)
+    client = APIClient()
+    client.force_authenticate(user)
+    return client.post(reverse(name), {"code": code}, format="json", REMOTE_ADDR=address)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "name", ["token_obtain_pair", "mfa-verify-session", "mfa-enable", "mfa-disable"]
+)
+def test_an_account_gets_five_mfa_codes_a_minute(name):
+    user = operator()
+    if name == "mfa-disable":
+        User.objects.filter(pk=user.pk).update(role="ATHLETE")
+        user.refresh_from_db()
+    good, wrong = codes_of(user)
+    for _ in range(5):
+        assert give_code(user, name, wrong).status_code == 400
+    answer = give_code(user, name, good)
+    assert answer.status_code == 429
+    assert int(answer["Retry-After"]) == 30
+    user.refresh_from_db()
+    assert user.mfa_enabled
+
+    other = operator("other")
+    assert give_code(other, "mfa-verify-session", codes_of(other)[0]).status_code == 200
+
+
+@pytest.mark.django_db
+def test_the_mfa_limit_is_one_for_all_endpoints():
+    user = operator()
+    good, wrong = codes_of(user)
+    for name in ("token_obtain_pair", "mfa-verify-session", "mfa-enable") * 2:
+        answer = give_code(user, name, wrong)
+    assert answer.status_code == 429
+    assert give_code(user, "token_obtain_pair", good).status_code == 429
+
+
+@pytest.mark.django_db
+def test_asking_for_the_code_uses_up_no_attempt():
+    """The first sign-in of an operator has no code yet, and a bad password no account."""
+    user = operator()
+    good, _wrong = codes_of(user)
+    for _ in range(6):
+        assert give_code(user, "token_obtain_pair", "").status_code == 400
+    assert give_code(user, "token_obtain_pair", good).status_code == 200

@@ -6,7 +6,7 @@ from rest_framework_simplejwt.views import (
 )
 
 from core.throttling import LoginRateThrottle, SessionRefreshRateThrottle
-from users.mfa import verify_totp
+from users.mfa import code_is_valid
 from users.mfa_policy import ADMIN_ROLES
 
 
@@ -37,7 +37,7 @@ class MFATokenObtainPairSerializer(TokenObtainPairSerializer):
         if self.user.role not in ADMIN_ROLES:
             return data
         if self.user.mfa_enabled:
-            if not verify_totp(self.user.mfa_secret, code):
+            if not code_is_valid(self.user, self.user.mfa_secret, code):
                 raise serializers.ValidationError({"mfa_code": "A valid MFA code is required."})
             data.update(token_pair_for_user(self.user))
             data["mfa_required"] = True
