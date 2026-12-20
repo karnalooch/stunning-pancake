@@ -22,7 +22,7 @@ from schema import assert_schema_ready, bootstrap_schema
 
 JWT_SECRET = os.environ.get("TELEMETRY_INGEST_JWT_SECRET") or os.environ["SECRET_KEY"]
 USER_ID = 930_001
-ACTIVITY_IDS = (920_001, 920_002, 920_003, 920_004, 920_005, 920_006)
+ACTIVITY_IDS = (920_001, 920_002, 920_003, 920_004, 920_005, 920_006, 920_007)
 _CREATED_BATCH_IDS: set[str] = set()
 
 app = FastAPI()
@@ -419,3 +419,42 @@ async def test_table_with_points_is_upgraded_and_the_previous_server_still_works
         # Rollback: the previous server writes to the new table; the column may stay.
         await conn.execute(previous_insert, 1_800_000_001.0, USER_ID, activity_id, 2)
         assert await _altitudes(conn, activity_id) == [None, None]
+
+
+@pytest.mark.asyncio
+async def test_points_sent_again_in_another_batch_are_stored_once_or_refused():
+    activity_id = ACTIVITY_IDS[6]
+    places = [(52.1670 + i / 1000, 22.2900) for i in range(5)]
+
+    def part(label: str, first: int, last: int) -> dict:
+        payload = _payload(activity_id=activity_id, batch_id=_batch_id(label), coordinates=places)
+        packets = payload["packets"][first - 1 : last]
+        return {**payload, "packets": packets, "point_count": len(packets), "max_seq": last}
+
+    # The same batch under a new id, then the points packed in another way.
+    for payload in (part("one", 1, 3), part("again", 1, 3), part("other", 2, 4)):
+        response = await _post(payload, token_activity_id=activity_id)
+        assert response.status_code == 202, response.text
+        assert response.json()["inserted"] == 3
+
+    # A known point with other coordinates: no confirmation and nothing of the batch stored.
+    changed = part("changed", 4, 5)
+    changed["packets"][0]["lon"] += 0.0001
+    refused = await _post(changed, token_activity_id=activity_id)
+    assert refused.status_code == 409, refused.text
+
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        rows = await conn.fetch(
+            "SELECT seq, lat, lon FROM gps_points WHERE activity_id = $1 ORDER BY seq",
+            activity_id,
+        )
+        receipts = await conn.fetch(
+            "SELECT max_seq, payload_fingerprint FROM telemetry_ingest_receipts"
+            " WHERE activity_id = $1 ORDER BY max_seq",
+            activity_id,
+        )
+    assert [tuple(row) for row in rows] == [(i + 1, *places[i]) for i in range(4)]
+    # Finalization in the backend tells a repeat from other content by the fingerprint.
+    assert [row["max_seq"] for row in receipts] == [3, 3, 4]
+    assert receipts[0]["payload_fingerprint"] == receipts[1]["payload_fingerprint"]
