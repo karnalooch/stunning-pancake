@@ -27,6 +27,7 @@ import { getGpsSessionEpoch, subscribeActiveGpsOwner } from '../services/gpsOwne
 import { errorName } from '../services/appError';
 import { HapticService } from '../services/HapticService';
 import { LocationPermissionError } from '../services/locationPermission';
+import { AppRestartingError } from '../services/rideActions';
 import { recordRideComplete } from '../game/progression';
 import { syncRideQuestProgress } from '../game/quests';
 import type { RideEdgeMessage } from '../services/apiRetry';
@@ -355,6 +356,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
           msg =
             e.missing === 'background' ? t.rideMessages.locationAlways : t.rideMessages.locationOff;
         }
+        if (e instanceof AppRestartingError) msg = t.appUpdate.restarting;
         vibrate('ride_warning');
         options.onStartRideError?.(msg);
         refreshGpsRecoveryFlag();

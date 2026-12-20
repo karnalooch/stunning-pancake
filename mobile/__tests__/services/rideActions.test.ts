@@ -8,16 +8,31 @@ jest.mock('../../src/services/GpsSyncManager', () => ({
 }));
 const mockCreate = jest.fn();
 jest.mock('../../src/services/api', () => ({ ActivityService: { createSession: () => mockCreate() } }));
-jest.mock('../../src/services/locationPermission', () => ({ requireRideLocationPermissions: async () => undefined }));
+const mockPermissions = jest.fn(async () => undefined);
+jest.mock('../../src/services/locationPermission', () => ({ requireRideLocationPermissions: () => mockPermissions() }));
 jest.mock('../../src/services/sessionDurability', () => ({ forgetOtherUnrecordedIntent: async () => undefined }));
 
-import { isRideActionRunning } from '../../src/services/rideActions';
+import { AppRestartingError, isRideActionRunning, rideActionCount, setAppRestarting } from '../../src/services/rideActions';
 import {
   pauseRideSession,
   resumeRideSession,
   startRideSession,
   stopRideSession,
 } from '../../src/services/rideSessionService';
+
+test('START while the app restarts: refused before anything of a ride exists; works again after a failed restart', async () => {
+  const before = rideActionCount();
+  setAppRestarting(true);
+  await expect(startRideSession({ userId: null })).rejects.toThrow(AppRestartingError);
+  expect(mockPermissions).not.toHaveBeenCalled();
+  expect(mockCreate).not.toHaveBeenCalled();
+  expect(mockManager.startTracking).not.toHaveBeenCalled();
+  expect([rideActionCount(), isRideActionRunning()]).toEqual([before, false]);
+  setAppRestarting(false);
+  mockCreate.mockResolvedValueOnce(501);
+  await expect(startRideSession({ userId: null })).resolves.toBe(501);
+  expect(mockManager.startTracking).toHaveBeenCalledTimes(1);
+});
 
 test.each([
   ['START', () => startRideSession({ userId: null }), mockCreate],

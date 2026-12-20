@@ -6,7 +6,7 @@ import { createAppMmkv, type AppMmkvStorage } from './mmkvStorage';
 import { ActivityService, type ActivitySportType } from './api';
 import { initializeGpsStorage } from './gpsEncryptedStorage';
 import { getGpsSessionEpoch } from './gpsOwner';
-import { asRideAction } from './rideActions';
+import { AppRestartingError, asRideAction, isAppRestarting } from './rideActions';
 import { requireRideLocationPermissions } from './locationPermission';
 import { forgetOtherUnrecordedIntent } from './sessionDurability';
 import {
@@ -52,7 +52,9 @@ interface StartRideOptions {
   userId: number | null;
 }
 
-export function startRideSession(options: StartRideOptions): Promise<number> {
+export async function startRideSession(options: StartRideOptions): Promise<number> {
+  // A screen reader can reach START under the restart screen. Nothing of a ride exists yet.
+  if (isAppRestarting()) throw new AppRestartingError();
   return asRideAction(() => startRide(options));
 }
 
