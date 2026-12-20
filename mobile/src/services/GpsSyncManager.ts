@@ -30,6 +30,7 @@ import {
   GPS_STORAGE_KEYS,
   GpsPoint,
   loadBuffer,
+  loadCurrentStats,
   loadOutbox,
   loadPendingFinalization,
   loadPendingFinalizations,
@@ -57,6 +58,7 @@ import {
   savePendingSession,
   setRecoveryPending,
   TrackingState,
+  type CountedPoint,
   type GpsStorageAdapter,
   type HeldPosition,
   type OutboxEntry,
@@ -365,10 +367,7 @@ subscribeActiveGpsOwner((owner, _previous, change) => onGpsOwnerChange(owner, ch
 
 function currentDistanceM(storage: GpsStorageAdapter): number {
   try {
-    const stats = JSON.parse(
-      storage.getString(GPS_STORAGE_KEYS.CURRENT_STATS) || '{"distanceM":0}',
-    ) as { distanceM?: number };
-    return stats.distanceM ?? 0;
+    return loadCurrentStats(storage).distanceM;
   } catch {
     return 0;
   }
@@ -1180,10 +1179,7 @@ function recordPosition(
   activityId: number,
   loc: Position,
 ): { state: TrackingState; numbers: RideNumbers | null } {
-  const currentStats = JSON.parse(
-    storage.getString(GPS_STORAGE_KEYS.CURRENT_STATS) ||
-      '{"distanceM":0,"elevationGainM":0,"gpsActiveTimeS":0}',
-  );
+  const currentStats = loadCurrentStats(storage);
 
   let elevationIncrement = 0;
   if (
@@ -1292,8 +1288,6 @@ function recordPosition(
   };
 }
 
-type CountedPoint = Pick<GpsPoint, 'lat' | 'lon' | 'accuracy_m' | 'timestamp'>;
-
 function calculateDistance(p1: [number, number], p2: [number, number]): number {
   const R = 6371e3;
   const dLat = ((p2[1] - p1[1]) * Math.PI) / 180;
@@ -1357,10 +1351,7 @@ export class GpsSyncManager {
 
   private _readStats(storage: GpsStorageAdapter): TrackingStats {
 
-    const { countedTo: _countedTo, ...currentStats } = JSON.parse(
-      storage.getString(GPS_STORAGE_KEYS.CURRENT_STATS) ||
-        '{"distanceM":0,"elevationGainM":0,"speedMs":0,"paceSecPerKm":0}',
-    );
+    const { countedTo: _countedTo, ...currentStats } = loadCurrentStats(storage);
     const tracking = loadTrackingState(storage);
     // The ride in the single tracking slot may belong to another account (or to
     // nobody known): its distance and position are not the signed-in rider's.
@@ -1380,7 +1371,7 @@ export class GpsSyncManager {
     const speedMs = foreignRide || !tracking?.isTracking ? 0 : currentSpeedMs();
 
     return {
-      ...(foreignRide ? { distanceM: 0, elevationGainM: 0 } : currentStats),
+      ...(foreignRide ? { distanceM: 0, elevationGainM: 0, batteryPct: 1 } : currentStats),
       speedMs,
       paceSecPerKm: speedMs > 0.5 ? 1000 / speedMs : 0,
       pendingPoints: waiting.batches.reduce((n, e) => n + e.points.length, waiting.buffered.length),
@@ -1543,10 +1534,7 @@ export class GpsSyncManager {
     storage.set(GPS_STORAGE_KEYS.TRACKING_STATE, JSON.stringify(pausedState));
 
     try {
-      const currentStats = JSON.parse(
-        storage.getString(GPS_STORAGE_KEYS.CURRENT_STATS) ||
-          '{"distanceM":0,"elevationGainM":0,"speedMs":0,"paceSecPerKm":0}',
-      );
+      const currentStats = loadCurrentStats(storage);
       storage.set(
         GPS_STORAGE_KEYS.CURRENT_STATS,
         JSON.stringify({ ...currentStats, speedMs: 0, paceSecPerKm: 0 }),
