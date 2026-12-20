@@ -29,6 +29,7 @@
 
 ### Server
 - The server stores the altitude of a point when the phone knew it; 0 from older phones means "not known". The data export has it too. Run the telemetry migration (`python schema_bootstrap.py`, part of `home_lab.py up`) before the new version starts (#523).
+- Unhandled errors of the server (500) are written to the container log, with a traceback and without personal data (#532).
 
 ## v0.3.12-dev (2026-12-19) — Android 10 jako minimum (#513)
 

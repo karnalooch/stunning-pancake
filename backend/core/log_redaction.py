@@ -90,6 +90,10 @@ _KEY_VALUE_RE = re.compile(
 )
 _GEO_URI_RE = re.compile(r"(?i)\bgeo:-?\d{1,3}(?:\.\d+)?,-?\d{1,3}(?:\.\d+)?(?:;[^\s]*)?")
 
+# PostgreSQL repeats the values of the row and of the statement in its errors.
+_DATABASE_VALUES_RE = re.compile(r"(?m)^((?:DETAIL|LINE \d+):).*$")
+_VOUCHER_PATH_RE = re.compile(r"(/vouchers/redeem/)[^/\s]+")
+
 _INSTALLED = False
 _STANDARD_LOG_FIELDS = frozenset(logging.makeLogRecord({}).__dict__)
 
@@ -106,6 +110,8 @@ def redact_text(value: str) -> str:
     text = _URL_CREDENTIALS_RE.sub(r"\1[REDACTED]@", text)
     text = _EMAIL_RE.sub(REDACTED, text)
     text = _GEO_URI_RE.sub("geo:[REDACTED]", text)
+    text = _DATABASE_VALUES_RE.sub(rf"\1 {REDACTED}", text)
+    text = _VOUCHER_PATH_RE.sub(rf"\1{REDACTED}", text)
     text = _COORDINATE_SEQUENCE_RE.sub(lambda match: f"{match.group(1)}{REDACTED}", text)
     return _KEY_VALUE_RE.sub(lambda match: f"{match.group('prefix')}{REDACTED}", text)
 
