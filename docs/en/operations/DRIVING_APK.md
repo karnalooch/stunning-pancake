@@ -72,7 +72,11 @@ The repository and Actions are public. Secrets are masked in logs (the exact val
 
 ## Updates over an existing install
 
-The owner's key is fixed, so a newer APK installs **over** the old one and keeps unsent rides (do not uninstall first). All builds share one `versionCode`; install-over was **not tested on a device (NOT RUN)**. Keep a backup of `signing-key`: if lost, the app must be reinstalled.
+The owner's key is fixed, so a newer APK installs **over** the old one and keeps unsent rides (do not uninstall first). The build number (`versionCode`) is the run number of `driving-apk.yml`, so every later APK has a higher one. Builds before #555 had `1`, so a new one installs over them too. Install-over was **not tested on a device (NOT RUN)**.
+
+Android does not install an APK with a lower number over a higher one. To go back to earlier code, revert the change on `main` and build a new APK. A re-run of the same run keeps its number and SHA. Do not rename `driving-apk.yml`: GitHub would count from 1 again and the new APK would not install over the old one. The build checks the number in the config and in the finished APK; it is also in the run summary, `manifest.json` and the app (Settings, "About the app").
+
+Keep a backup of `signing-key`: if lost, the app must be reinstalled.
 
 ## What the APK has
 

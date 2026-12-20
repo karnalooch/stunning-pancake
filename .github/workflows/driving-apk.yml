@@ -42,6 +42,11 @@ jobs:
       EXPO_PUBLIC_ENABLE_FIREBASE: "false"
       EXPO_PUBLIC_VISION_FIXTURES: "false"
       SOURCE_SHA: ${{ github.sha }}
+      # Android versionCode: the number of this run, so every later APK has a higher one and
+      # installs over the earlier one (builds before #555 all had 1). A re-run keeps its
+      # number and SHA. Do not rename this file: GitHub would count from 1 again.
+      MOBILE_BUILD_NUMBER: ${{ github.run_number }}
+      MOBILE_SOURCE_SHA: ${{ github.sha }}
 
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -238,6 +243,7 @@ jobs:
               "intermediateSignerSha256 (public Expo debug key, NOT trusted)": os.environ["DEBUG_SIGNER_SHA256"],
               "packageId": "com.sport.athlete",
               "versionName": os.environ["VERSION"],
+              "versionCode": int(os.environ["MOBILE_BUILD_NUMBER"]),
               "telemetryWsIngest": False,
               "firebase": False,
               "visionFixtures": False,
@@ -253,6 +259,7 @@ jobs:
           {
             echo "### Driving APK (ADAM TEST ONLY, encrypted)"
             echo ""
+            echo "- version: \`$VERSION\`, build number (versionCode): \`$MOBILE_BUILD_NUMBER\`"
             echo "- source SHA: \`$SOURCE_SHA\`"
             echo "- encrypted artifact: \`$NAME\` (SHA-256 \`$CMS_SHA256\`)"
             echo "- **plain APK SHA-256 (give to the local signing script): \`$APK_SHA256\`**"

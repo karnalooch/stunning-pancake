@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
-import { StyleSheet } from 'react-native';
+// Deprecated in the core, but still there: copying needs no additional package.
+import { AccessibilityInfo, Clipboard, StyleSheet } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { useI18n } from '../../i18n/useI18n';
 import { AlpineButton } from '../../presentation/alpine/AlpineButton';
 import { AlpineText } from '../../presentation/alpine/AlpineText';
 import { EdgeNotice, Row, Rows, SectionTitle, SubScreen } from '../../presentation/alpine/AppParts';
 import type { RideEdgeMessage } from '../../services/apiRetry';
+import { describeAppBuild, getAppBuild } from '../../services/appBuild';
 import { RiderPreferencesService } from '../../services/RiderPreferencesService';
 
 interface SettingsAlpineProps {
@@ -29,6 +31,8 @@ export function SettingsAlpine(props: SettingsAlpineProps) {
   const copy = t.appAlpine;
   const [haptics, setHaptics] = useState(RiderPreferencesService.isHapticsEnabled());
   const [voiceCues, setVoiceCues] = useState(RiderPreferencesService.isVoiceCuesEnabled());
+  const [copied, setCopied] = useState(false);
+  const build = getAppBuild();
   const onOff = (on: boolean) => (on ? t.settings.on : t.settings.off);
 
   return (
@@ -78,6 +82,27 @@ export function SettingsAlpine(props: SettingsAlpineProps) {
           label={t.common.language}
           value={locale === 'pl' ? t.common.polish : t.common.english}
           onPress={toggleLocale}
+        />
+      </Rows>
+
+      <SectionTitle>{copy.about}</SectionTitle>
+      <Rows>
+        <Row
+          testID="settings-build"
+          label={`${copy.version} ${build.version ?? '—'}`}
+          detail={[
+            build.number === undefined ? null : `${copy.buildNumber}: ${build.number}`,
+            `${copy.patch}: ${build.patch ?? copy.noPatch}`,
+            build.sha ? `${copy.buildCode}: ${build.sha}` : null,
+          ]
+            .filter(Boolean)
+            .join('\n')}
+          value={copied ? copy.copied : copy.copy}
+          onPress={() => {
+            Clipboard.setString(describeAppBuild(build));
+            setCopied(true);
+            AccessibilityInfo.announceForAccessibility(copy.copied);
+          }}
         />
       </Rows>
 
