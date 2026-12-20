@@ -15,6 +15,7 @@ import { firebaseCapture } from './FirebaseService';
 import {
   acceptGpsPoint,
   createGpsFilterState,
+  DEFAULT_GPS_FILTER_PROFILE,
   isRecordingGap,
   type GpsFilterState,
 } from './gpsQualityFilter';
@@ -50,12 +51,14 @@ import {
   pendingPointCount,
   pendingPointCountForActivity,
   pendingPointCountForOwner,
+  readClock,
   removePendingFinalization,
   savePendingFinalization,
   savePendingSession,
   setRecoveryPending,
   TrackingState,
   type GpsStorageAdapter,
+  type HeldPosition,
   type OutboxEntry,
   type TrackingStats,
 } from './gpsSyncStorage';
@@ -404,6 +407,8 @@ function takeRideSlot(
   storage: GpsStorageAdapter,
   state: TrackingState & { activityId: number },
 ): void {
+  const previous = loadTrackingState(storage);
+  if (previous) settleHeldPosition(storage, previous);
   queueUnstoppedRide(storage, state.activityId);
   storage.set(
     GPS_STORAGE_KEYS.CURRENT_STATS,
@@ -1059,116 +1064,24 @@ async function recordLocations({
 
     ensureBufferSchema(storage);
 
-    let numbers: Parameters<typeof showRideNumbers>[3] | null = null;
+    let numbers: RideNumbers | null = null;
     for (const loc of locations) {
       noteRecordedPosition(loc);
-      const currentStats = JSON.parse(
-        storage.getString(GPS_STORAGE_KEYS.CURRENT_STATS) ||
-          '{"distanceM":0,"elevationGainM":0,"gpsActiveTimeS":0}',
-      );
-
-      let elevationIncrement = 0;
-      if (
-        state.lastAltitude !== null &&
-        loc.coords.altitude !== null &&
-        loc.coords.altitude > state.lastAltitude
-      ) {
-        elevationIncrement = loc.coords.altitude - state.lastAltitude;
+      const held = state.heldPosition;
+      if (held) {
+        // It decides only if it can be recorded itself: a ride never ends without a point.
+        if (!isAccurateEnough(loc) || loc.timestamp <= held.position.timestamp) continue;
+        // Left out together with the record of this position, in one write.
+        if (wasBeforeStart(state, held, loc)) state = { ...state, heldPosition: undefined };
+        else state = settleHeldPosition(storage, state);
       }
-
-      const filterState = loadFilterState(storage, activityId);
-      const prevAccepted = filterState.lastAccepted;
-      const prevAcceptedTs = prevAccepted?.timestamp ?? 0;
-      const resumeSegmentBreak = Boolean(state.resumeSegmentBreakPending);
-      const seq = _numberedHere.has(activityId)
-        ? peekNextPointSeq(storage, activityId)
-        : firstPointSeqOfProcess(storage, activityId, loc.timestamp);
-      const candidate = buildGpsPoint(
-        {
-          device_id: state.deviceId,
-          user_id: state.userId,
-          activity_id: activityId,
-          lat: loc.coords.latitude,
-          lon: loc.coords.longitude,
-          // Android gives exactly 0 when it does not know the altitude.
-          altitude_m: loc.coords.altitude || null,
-          speed_ms: loc.coords.speed ?? 0,
-          accuracy_m: loc.coords.accuracy ?? 5,
-          timestamp: loc.timestamp / 1000,
-        },
-        seq,
-      );
-      if (!acceptGpsPoint(candidate, filterState)) {
-        persistFilterStates(storage);
+      if (mayBeFromBeforeStart(storage, state, loc)) {
+        state = holdPosition(storage, state, loc);
         continue;
       }
-      persistFilterStates(storage);
-
-      const gpsActiveTimeS =
-        (currentStats.gpsActiveTimeS ?? 0) +
-        (prevAcceptedTs > 0
-          ? Math.max(0, candidate.timestamp - prevAcceptedTs)
-          : 0);
-
-      // The point up to which the ride is counted is stored together with the
-      // distance: a process that dies between two writes counts no way twice.
-      // Without a last coordinate (start, resume) there is nothing to count from.
-      const countedTo: CountedPoint | null = !state.lastCoord
-        ? null
-        : (currentStats.countedTo ?? {
-            lon: state.lastCoord[0],
-            lat: state.lastCoord[1],
-            accuracy_m: prevAccepted?.accuracy_m ?? 0,
-            timestamp: prevAccepted?.timestamp ?? candidate.timestamp,
-          });
-      const increment = countedTo
-        ? calculateDistance([countedTo.lon, countedTo.lat], [candidate.lon, candidate.lat])
-        : 0;
-      const afterGap = countedTo != null && isRecordingGap(countedTo, candidate);
-      // Nobody knows the way through a gap: it is told apart, not added to the ride.
-      const unrecordedM = (currentStats.unrecordedM ?? 0) + (afterGap ? increment : 0);
-
-      const newStats = {
-        distanceM: currentStats.distanceM + (!afterGap && increment > 2 ? increment : 0),
-        unrecordedM,
-        countedTo: {
-          lon: candidate.lon,
-          lat: candidate.lat,
-          accuracy_m: candidate.accuracy_m,
-          timestamp: candidate.timestamp,
-        } satisfies CountedPoint,
-        elevationGainM: currentStats.elevationGainM + elevationIncrement,
-        speedMs: loc.coords.speed ?? 0,
-        paceSecPerKm:
-          (loc.coords.speed ?? 0) > 0.5 ? 1000 / (loc.coords.speed ?? 0) : 0,
-        batteryPct: 1.0,
-        pendingPoints: 0,
-        gpsActiveTimeS,
-      };
-
-      appendToBuffer(storage, {
-        ...candidate,
-        segment_break: resumeSegmentBreak || afterGap || undefined,
-      });
-      _numberedHere.add(activityId);
-      commitPointSeq(storage, activityId, seq);
-
-      state = {
-        ...state,
-        lastCoord: [loc.coords.longitude, loc.coords.latitude],
-        lastAltitude: loc.coords.altitude,
-        resumeSegmentBreakPending: false,
-      };
-      if (afterGap) saveRideGap(storage, { activityId, owner: state.userId, metres: unrecordedM });
-      storage.set(GPS_STORAGE_KEYS.CURRENT_STATS, JSON.stringify(newStats));
-      storage.set(GPS_STORAGE_KEYS.TRACKING_STATE, JSON.stringify(state));
-
-      logGpsBackgroundProof('POINT_ACCEPTED', {
-        activityId,
-        seq,
-        pendingPoints: pendingPointCount(storage),
-      });
-      numbers = { distanceM: newStats.distanceM, speedMs: loc.coords.speed, gpsTimeMs: loc.timestamp };
+      const recorded = recordPosition(storage, state, activityId, loc);
+      state = recorded.state;
+      numbers = recorded.numbers ?? numbers;
     }
     if (numbers) {
       showRideNumbers(LOCATION_TASK_NAME, storage, state.accumulatedPausedMs ?? 0, numbers);
@@ -1176,6 +1089,202 @@ async function recordLocations({
       isRunningRideLate(storage, undeliveredOf(storage, state.userId));
     }
   }
+}
+
+type RideNumbers = Parameters<typeof showRideNumbers>[3];
+type Position = HeldPosition['position'];
+
+/**
+ * A phone may open a ride with a position it remembers from before the start (#561).
+ * The way from there is not a part of the ride. But a position that looks old may as
+ * well be fresh on a phone whose clock is fast, so the first one that does is held
+ * until the next one tells which it is. Held means stored with the ride, without a
+ * number. Whenever it cannot be told, the position is recorded.
+ */
+const BEFORE_START_MS = 10_000;
+/** Less than the margin above, so that a clock changed meanwhile cannot decide. */
+const CLOCK_CHANGED_MS = 5_000;
+
+function isAccurateEnough(loc: Position): boolean {
+  return (loc.coords.accuracy ?? 5) <= DEFAULT_GPS_FILTER_PROFILE.maxAccuracyM;
+}
+
+/** The first position since the start or resume, and older than that by the phone clock. */
+function mayBeFromBeforeStart(storage: GpsStorageAdapter, state: TrackingState, loc: Position): boolean {
+  return (
+    state.activityId != null &&
+    state.recordingSince != null &&
+    !state.lastCoord &&
+    !loadFilterState(storage, state.activityId).lastAccepted &&
+    isAccurateEnough(loc) &&
+    state.recordingSince.wallMs - loc.timestamp > BEFORE_START_MS
+  );
+}
+
+/**
+ * Nobody receives a position before it is taken, so the phone clock is fast by at most
+ * the delay of the next one. What the held one is older than the start beyond that is true.
+ */
+function wasBeforeStart(state: TrackingState, held: HeldPosition, next: Position): boolean {
+  const since = state.recordingSince;
+  if (!since) return false;
+  const now = readClock();
+  // Also after a restart of the app: the other clock then begins anew.
+  if (!(Math.abs(now.offsetMs - since.offsetMs) <= CLOCK_CHANGED_MS)) return false;
+  const fastAtMost = now.wallMs - next.timestamp;
+  return since.wallMs - held.position.timestamp - fastAtMost > BEFORE_START_MS;
+}
+
+function holdPosition(storage: GpsStorageAdapter, state: TrackingState, loc: Position): TrackingState {
+  const activityId = state.activityId!;
+  const next: TrackingState = {
+    ...state,
+    heldPosition: {
+      position: { coords: loc.coords, timestamp: loc.timestamp },
+      nextSeq: peekNextPointSeq(storage, activityId),
+    },
+  };
+  storage.set(GPS_STORAGE_KEYS.TRACKING_STATE, JSON.stringify(next));
+  // Whichever is recorded first gets a number named after its own time, the same one
+  // if the phone loses power and this is decided again.
+  _numberedHere.delete(activityId);
+  return next;
+}
+
+/** Nothing more will tell how old the held position is: record it, unless that was done. */
+function settleHeldPosition(storage: GpsStorageAdapter, state: TrackingState): TrackingState {
+  const { heldPosition: held, ...rest } = state;
+  const activityId = state.activityId;
+  if (!held || activityId == null) return state;
+  // The process ended between the record and the end of the note about it.
+  if (peekNextPointSeq(storage, activityId) > held.nextSeq) {
+    storage.set(GPS_STORAGE_KEYS.TRACKING_STATE, JSON.stringify(rest));
+    return rest;
+  }
+  // It may know the next position, whose record the end of the process prevented.
+  _filterStateByActivity.set(activityId, createGpsFilterState());
+  const settled = recordPosition(storage, rest, activityId, held.position).state;
+  _numberedHere.delete(activityId);
+  return settled;
+}
+
+/** One position of the ride in the slot: filtered, numbered, counted and stored. */
+function recordPosition(
+  storage: GpsStorageAdapter,
+  state: TrackingState,
+  activityId: number,
+  loc: Position,
+): { state: TrackingState; numbers: RideNumbers | null } {
+  const currentStats = JSON.parse(
+    storage.getString(GPS_STORAGE_KEYS.CURRENT_STATS) ||
+      '{"distanceM":0,"elevationGainM":0,"gpsActiveTimeS":0}',
+  );
+
+  let elevationIncrement = 0;
+  if (
+    state.lastAltitude !== null &&
+    loc.coords.altitude !== null &&
+    loc.coords.altitude > state.lastAltitude
+  ) {
+    elevationIncrement = loc.coords.altitude - state.lastAltitude;
+  }
+
+  const filterState = loadFilterState(storage, activityId);
+  const prevAccepted = filterState.lastAccepted;
+  const prevAcceptedTs = prevAccepted?.timestamp ?? 0;
+  const resumeSegmentBreak = Boolean(state.resumeSegmentBreakPending);
+  const seq = _numberedHere.has(activityId)
+    ? peekNextPointSeq(storage, activityId)
+    : firstPointSeqOfProcess(storage, activityId, loc.timestamp);
+  const candidate = buildGpsPoint(
+    {
+      device_id: state.deviceId,
+      user_id: state.userId,
+      activity_id: activityId,
+      lat: loc.coords.latitude,
+      lon: loc.coords.longitude,
+      // Android gives exactly 0 when it does not know the altitude.
+      altitude_m: loc.coords.altitude || null,
+      speed_ms: loc.coords.speed ?? 0,
+      accuracy_m: loc.coords.accuracy ?? 5,
+      timestamp: loc.timestamp / 1000,
+    },
+    seq,
+  );
+  if (!acceptGpsPoint(candidate, filterState)) {
+    persistFilterStates(storage);
+    return { state, numbers: null };
+  }
+  persistFilterStates(storage);
+
+  const gpsActiveTimeS =
+    (currentStats.gpsActiveTimeS ?? 0) +
+    (prevAcceptedTs > 0
+      ? Math.max(0, candidate.timestamp - prevAcceptedTs)
+      : 0);
+
+  // The point up to which the ride is counted is stored together with the
+  // distance: a process that dies between two writes counts no way twice.
+  // Without a last coordinate (start, resume) there is nothing to count from.
+  const countedTo: CountedPoint | null = !state.lastCoord
+    ? null
+    : (currentStats.countedTo ?? {
+        lon: state.lastCoord[0],
+        lat: state.lastCoord[1],
+        accuracy_m: prevAccepted?.accuracy_m ?? 0,
+        timestamp: prevAccepted?.timestamp ?? candidate.timestamp,
+      });
+  const increment = countedTo
+    ? calculateDistance([countedTo.lon, countedTo.lat], [candidate.lon, candidate.lat])
+    : 0;
+  const afterGap = countedTo != null && isRecordingGap(countedTo, candidate);
+  // Nobody knows the way through a gap: it is told apart, not added to the ride.
+  const unrecordedM = (currentStats.unrecordedM ?? 0) + (afterGap ? increment : 0);
+
+  const newStats = {
+    distanceM: currentStats.distanceM + (!afterGap && increment > 2 ? increment : 0),
+    unrecordedM,
+    countedTo: {
+      lon: candidate.lon,
+      lat: candidate.lat,
+      accuracy_m: candidate.accuracy_m,
+      timestamp: candidate.timestamp,
+    } satisfies CountedPoint,
+    elevationGainM: currentStats.elevationGainM + elevationIncrement,
+    speedMs: loc.coords.speed ?? 0,
+    paceSecPerKm:
+      (loc.coords.speed ?? 0) > 0.5 ? 1000 / (loc.coords.speed ?? 0) : 0,
+    batteryPct: 1.0,
+    pendingPoints: 0,
+    gpsActiveTimeS,
+  };
+
+  appendToBuffer(storage, {
+    ...candidate,
+    segment_break: resumeSegmentBreak || afterGap || undefined,
+  });
+  _numberedHere.add(activityId);
+  commitPointSeq(storage, activityId, seq);
+
+  state = {
+    ...state,
+    lastCoord: [loc.coords.longitude, loc.coords.latitude],
+    lastAltitude: loc.coords.altitude,
+    resumeSegmentBreakPending: false,
+  };
+  if (afterGap) saveRideGap(storage, { activityId, owner: state.userId, metres: unrecordedM });
+  storage.set(GPS_STORAGE_KEYS.CURRENT_STATS, JSON.stringify(newStats));
+  storage.set(GPS_STORAGE_KEYS.TRACKING_STATE, JSON.stringify(state));
+
+  logGpsBackgroundProof('POINT_ACCEPTED', {
+    activityId,
+    seq,
+    pendingPoints: pendingPointCount(storage),
+  });
+  return {
+    state,
+    numbers: { distanceM: newStats.distanceM, speedMs: loc.coords.speed, gpsTimeMs: loc.timestamp },
+  };
 }
 
 type CountedPoint = Pick<GpsPoint, 'lat' | 'lon' | 'accuracy_m' | 'timestamp'>;
@@ -1300,6 +1409,7 @@ export class GpsSyncManager {
       lastCoord: null,
       lastAltitude: null,
       resolution,
+      recordingSince: readClock(),
     };
   }
 
@@ -1456,7 +1566,7 @@ export class GpsSyncManager {
     // Pressed in a session that is over: it says nothing about the current ride.
     if (getGpsSessionEpoch() !== epoch) return false;
 
-    const state = loadTrackingState(storage);
+    let state = loadTrackingState(storage);
     if (!state?.activityId) return false;
     // Only the account that started the ride may resume it.
     if (!isActiveGpsOwner(state.userId)) return false;
@@ -1466,7 +1576,8 @@ export class GpsSyncManager {
     }
     if (!state.isPaused) return false;
 
-    const activityId = state.activityId;
+    state = settleHeldPosition(storage, state);
+    const activityId = state.activityId!;
     const now = Date.now();
     const pauseStarted = state.pausedAtMs ?? now;
     const resolution =
@@ -1552,7 +1663,7 @@ export class GpsSyncManager {
       throw new Error('Durable encrypted GPS storage unavailable while stopping ride');
     }
 
-    const state = loadTrackingState(storage);
+    let state = loadTrackingState(storage);
     const activityId = state?.activityId ?? null;
 
     // Another account's ride (or one with no known owner) is not this rider's
@@ -1571,6 +1682,8 @@ export class GpsSyncManager {
     // is final.
     const ctx = captureGpsDeliveryContext();
     const rideOwner = state?.userId ?? null;
+    // Before the STOP is recorded: from then on the ride is only sent.
+    if (state) state = settleHeldPosition(storage, state);
     if (activityId != null) {
       // The first recorded STOP is authoritative: a repeated STOP (after a
       // restart that found the intent) never moves the end time.

@@ -379,7 +379,7 @@ async function logout() {
   await env.act(async () => env.auth.handleLogout());
   await settle();
 }
-let clock = 1_700_000_000_000;
+let clock = 1_900_000_000_000;
 async function record(n: number) {
   await env.act(async () => {
     const start = (clock += 1_000_000);
@@ -1566,12 +1566,16 @@ describe('9. what the ride screen says during a ride (#477)', () => {
     await pass(3_000);
     await fix({}, Date.now() - 102_000); // the last one the phone remembers
     await pass(2_000);
+    const firstReal = Math.floor(Date.now() / 1000);
     await fix(); // and the first real one
     await pass(2_000);
     expect(deliveredSeqs(ride)).toEqual([]); // the first sending is still to come
     await rideFor(150);
     expect([said('bar'), said('alarm')]).toEqual([[false], [false]]);
-    expect(deliveredSeqs(ride).slice(0, 2)).toEqual([1, 2]); // the old one is sent as before
+    const sent = deliveredSeqs(ride);
+    expect(sent.map((seq) => seq - sent[0]! + 1)).toEqual(upTo(sent.length));
+    // Named after the first real position: the old one is left out (#561).
+    expect(Math.floor(sent[0]! / SEQ_BLOCK)).toBe(firstReal);
   });
 
   test('no network from the very start, the first position is old: the bar after 90 s of waiting, never an alarm', async () => {
@@ -1582,12 +1586,12 @@ describe('9. what the ride screen says during a ride (#477)', () => {
     expect(said('bar')).toEqual([false]);
     await rideFor(15);
     await pass(2_000);
-    expect(env.ride.unsentPoints).toBe(21);
+    expect(env.ride.unsentPoints).toBe(20); // without the old one (#561)
     expect(said('alarm')).toEqual([false]);
     await coverage();
     await rideFor(40);
     expect(env.ride.unsentPoints).toBe(0);
-    expect(deliveredSeqs(ride).slice(0, 21)).toEqual(upTo(21));
+    expect(deliveredSeqs(ride).slice(0, 20).map((seq) => seq % SEQ_BLOCK)).toEqual(upTo(20));
   });
 
   test('the wait goes on through a kill of the app', async () => {
@@ -2156,8 +2160,9 @@ describe('the phone storage fails for a moment', () => {
     expect(env.edge?.message).toBe('Jazda nadal trwa. Przytrzymaj „Zakończ” jeszcze raz.');
     expect(env.ride.rideFinishState).toBeNull();
     expect(gps()).toBe('gps:on');
-    await rideFor(40);
-    expect(deliveredSeqs(ride).length).toBeGreaterThan(5);
+    await record(3);
+    await pass(40_000);
+    expect(deliveredSeqs(ride)).toEqual(upTo(8));
   });
 
   test('the store cannot be read: the buttons work again and the message is there', async () => {

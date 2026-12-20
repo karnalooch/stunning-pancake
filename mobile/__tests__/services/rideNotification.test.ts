@@ -134,9 +134,14 @@ test('the age counts from the GPS time of the position, not from its arrival', a
 
 test.each([-7200, -90, 90, 7200])('a phone clock wrong by %i s does not make positions old', async (aheadS) => {
   await deliver(taken(0, aheadS));
-  const first = last()[4];
-  expect(first).toBeGreaterThanOrEqual(0);
-  expect(first).toBeLessThanOrEqual(90_000);
+  if (aheadS > 10) {
+    // It looks older than the start: the next one tells that it is the clock (#561).
+    expect(mockUpdate).not.toHaveBeenCalled();
+    wait(10);
+    await deliver(taken(0, aheadS));
+  }
+  expect(last()[4]).toBeGreaterThanOrEqual(0);
+  expect(last()[4]).toBeLessThanOrEqual(90_000);
   for (let i = 0; i < 3; i += 1) {
     wait(10);
     await deliver(taken(0, aheadS));
@@ -160,9 +165,11 @@ test.each([-7200, -90, 90, 7200])('the clock is set by %i s during the ride: the
   expect(ages.slice(4)).toEqual([0, 0]);
 });
 
-test('a first position from long ago shows no speed', async () => {
+test('a first position from long ago shows nothing until the next one', async () => {
   await deliver(taken(3600));
-  expect(last()[4]).toBe(15_000);
+  expect(mockUpdate).not.toHaveBeenCalled();
+  await deliver(taken(0));
+  expect(last()[4]).toBe(0);
 });
 
 test('a position that is not recorded changes nothing', async () => {

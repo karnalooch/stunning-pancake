@@ -2,6 +2,8 @@
  * GPS sync persistence — pure helpers + MMKV keys (testable without native MMKV).
  */
 
+import type { LocationObject } from 'expo-location';
+
 export const GPS_BUFFER_SCHEMA_VERSION = 2;
 
 export const GPS_STORAGE_KEYS = {
@@ -103,6 +105,27 @@ export interface TrackingState {
   lastCoord: [number, number] | null;
   lastAltitude: number | null;
   resolution?: string;
+  /** Start or resume by the phone clock. Absent in a ride begun with an older version. */
+  recordingSince?: ClockReading;
+  /** The first position, not recorded yet: it may be older than the start (#561). */
+  heldPosition?: HeldPosition;
+}
+
+/** The phone clock, and how far it is from the clock nobody can set. */
+export interface ClockReading {
+  wallMs: number;
+  offsetMs: number;
+}
+
+export interface HeldPosition {
+  position: Pick<LocationObject, 'coords' | 'timestamp'>;
+  /** The next free number then; a higher one now: the position is already decided. */
+  nextSeq: number;
+}
+
+export function readClock(): ClockReading {
+  const wallMs = Date.now();
+  return { wallMs, offsetMs: wallMs - performance.now() };
 }
 
 export interface TrackingStats {
@@ -662,6 +685,7 @@ export function resumeTrackingState(
     resumeSegmentBreakPending: true,
     lastCoord: null,
     lastAltitude: null,
+    recordingSince: readClock(),
   };
 }
 

@@ -319,3 +319,81 @@ test('points from before and after the loss never share a batch', async () => {
   ]);
   await endRide();
 });
+
+describe('a position from before the start is held (#561) and the power is lost at any write', () => {
+  const give = (location: unknown) => world().taskHandler!({ data: { locations: [location] } });
+
+  // The phone clock is right (the old position is left out) or fast (both are recorded).
+  test.each([
+    [0, 102, 'ride on'],
+    [3600, 0, 'ride on'],
+    [0, 102, 'STOP'],
+  ])('clock ahead by %i s, the position is %i s old, then %s', async (ahead, age, then) => {
+    let now = START;
+    jest.spyOn(Date, 'now').mockImplementation(() => now + ahead * 1000);
+    jest.spyOn(performance, 'now').mockImplementation(() => now - START);
+    const tick = (n: number, old = 0) => ({
+      coords: { latitude: 52 + n * 0.0003, longitude: 21, altitude: 100, speed: 3, accuracy: 5 },
+      timestamp: now - old * 1000,
+    });
+    const disks: Map<string, string>[] = [];
+
+    const play = async (disk: Map<string, string> | null) => {
+      const server = mockServer();
+      server.rows.clear();
+      server.receipts.clear();
+      server.refusals = [];
+      resetWorld();
+      world().serverOwners.set(901, 1);
+      now = START;
+      start();
+      await new m.GpsSyncManager('dev', 1).startTracking(901);
+      m.stopGpsBackgroundSync();
+      if (!disk) {
+        const { mem } = world();
+        const set = mem.set.bind(mem);
+        mem.set = (key, value) => {
+          set(key, value);
+          disks.push(new Map(mem));
+          return mem;
+        };
+      }
+      now += 1000;
+      await give(tick(age ? -40 : 0, age));
+      now += 2000;
+      if (then === 'STOP') {
+        await new m.GpsSyncManager('dev', 1).stopTracking();
+      } else {
+        await give(tick(0.3));
+        now += 10_000;
+        await give(tick(1));
+        await send();
+        expect(server.rows.size).toBe(age ? 2 : 3);
+      }
+      if (!disk) return;
+
+      now += 60_000;
+      await losePower(disk);
+      await m.recoverGpsDataOnLaunch();
+      const goesOn = (await m.restoreRideTrackingAfterRelaunch()) === 'active';
+      expect(goesOn || then === 'STOP').toBe(true);
+      now += 5000;
+      const last = now / 1000;
+      if (goesOn && then !== 'STOP') await give(tick(6));
+      await new m.GpsSyncManager('dev', 1).stopTracking();
+      const rows = [...server.rows.values()].sort((a, b) => a.seq - b.seq);
+      const times = rows.map((p) => p.timestamp);
+      expect({ refusals: server.refusals, finished: world().finalized.has(901) }).toEqual({
+        refusals: [], finished: true,
+      });
+      // Each point once, in the order of the ride, and the last one is there.
+      expect(times).toEqual([...new Set(times)].sort((a, b) => a - b));
+      if (then === 'STOP') expect(times).toEqual([START / 1000 + 1 - age]);
+      else expect(times.at(-1)).toBe(last);
+    };
+
+    await play(null);
+    expect(disks.length).toBeGreaterThan(5);
+    for (const disk of disks) await play(disk);
+  });
+});
