@@ -29,9 +29,15 @@ const mockDetail = jest.fn();
 jest.mock('../../src/services/api', () => ({ ActivityService: { getDetail: (id: number) => mockDetail(id) } }));
 let mockWaiting: number | null = null;
 jest.mock('../../src/services/GpsSyncManager', () => ({ lastMomentOfWaitingRides: () => mockWaiting }));
+let mockOwner = 1;
 jest.mock('../../src/services/gpsOwner', () => ({
-  getActiveGpsOwner: () => 1,
+  getActiveGpsOwner: () => mockOwner,
   subscribeActiveGpsOwner: () => () => undefined,
+}));
+// What the phone has stored; the code that reads it is real.
+let mockGaps: unknown[] = [];
+jest.mock('../../src/services/gpsEncryptedStorage', () => ({
+  getGpsStorage: () => ({ getString: (key: string) => (key === 'ride_gaps' ? JSON.stringify(mockGaps) : undefined) }),
 }));
 jest.mock('../../src/services/HapticService', () => ({ HapticService: { trigger: jest.fn() } }));
 
@@ -64,6 +70,8 @@ const press = (testID: string) => act(async () => found(testID).find((n) => n.pr
 beforeEach(() => {
   jest.clearAllMocks();
   mockWaiting = null;
+  mockOwner = 1;
+  mockGaps = [];
   mockDetail.mockReset().mockResolvedValue({ route_coords: ROUTE });
   act(() => useI18n.getState().setLocale('pl'));
 });
@@ -81,6 +89,50 @@ test('the whole route with its ends, the ride below and the history', async () =
   expect(props.onOpenActivity).toHaveBeenCalledWith(7);
   expect(props.onOpenHistory).toHaveBeenCalledTimes(1);
   expect(props.onOpenSettings).toHaveBeenCalledTimes(1);
+});
+
+const GAP = { activityId: 7, owner: 1, metres: 712 };
+test.each([
+  ['pl', 'ok. 0,7 km bez zapisu', 'Telefon nie zapisał części trasy. Tego odcinka nie ma w dystansie. Na mapie łączy go prosta linia.'],
+  ['en', 'about 0.7 km not recorded', 'The phone did not record a part of the route. It is not included in the distance. On the map a straight line joins it.'],
+] as const)('a gap in the route on the map: said under it and read as one sentence (%s)', async (locale, length, body) => {
+  act(() => useI18n.getState().setLocale(locale));
+  mockGaps = [GAP];
+  await discover();
+  expect(text()).toContain(`${length}|${body}`);
+  expect(tree!.root.findAllByProps({ accessible: true, accessibilityLabel: `${length}, ${body}` }).length).toBeGreaterThan(0);
+  const order = JSON.stringify(tree!.toJSON());
+  expect(order.indexOf('"discover-map"')).toBeLessThan(order.indexOf('"discover-gap"'));
+  expect(order.indexOf('"discover-gap"')).toBeLessThan(order.indexOf('"discover-last-ride"'));
+  expect(text()).toContain(locale === 'pl' ? '12,4 km' : '12.4 km'); // the distance stays
+});
+
+test('a gap is said together with the saved data and the waiting ride', async () => {
+  mockGaps = [GAP];
+  mockWaiting = Date.parse('2026-07-02T09:00:00Z');
+  await discover({ offline: true, noConnection: true });
+  expect([has('discover-waiting'), has('discover-offline'), has('discover-gap')]).toEqual([true, true, true]);
+});
+
+test('no word about a gap: none known, another ride, another account, no map', async () => {
+  for (const gaps of [[], [{ ...GAP, activityId: 8 }], [{ ...GAP, owner: 2 }], [{ ...GAP, metres: 0 }], [{ ...GAP, metres: null }]]) {
+    mockGaps = gaps;
+    await discover();
+    expect([has('discover-map'), has('discover-gap')]).toEqual([true, false]);
+  }
+  mockGaps = [GAP];
+  mockOwner = 2;
+  await discover();
+  expect(has('discover-gap')).toBe(false);
+  mockOwner = 1;
+  for (const route_coords of [null, [], [ROUTE[0]]]) {
+    mockDetail.mockResolvedValue({ route_coords });
+    await discover();
+    expect([has('discover-map'), has('discover-gap')]).toEqual([false, false]);
+  }
+  mockDetail.mockRejectedValue(new NetworkAppError('x'));
+  await discover();
+  expect([has('discover-error'), has('discover-gap')]).toEqual([true, false]);
 });
 
 test('no ride yet: says so and leads to a ride, unless one is being recorded', async () => {
