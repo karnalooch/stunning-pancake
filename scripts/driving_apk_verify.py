@@ -28,6 +28,10 @@ BUILD_TOOLS_BINARIES = ("apksigner", "aapt2", "zipalign")
 # Android 10, the oldest supported version; set in mobile/app.config.js.
 MIN_SDK = "29"
 
+# Every driving APK built before #555 has the default of the Expo template.
+LEGACY_VERSION_CODE = 1
+MAX_VERSION_CODE = 2100000000
+
 FORBIDDEN_EXTRA_PREFIXES = ("EXPO_PUBLIC_E2E_",)
 
 
@@ -53,6 +57,38 @@ def check_expo_public(config: dict, api: str, telemetry: str) -> list[str]:
             errors.append(f"{key} (login/onboarding/GPS bypass) must be absent")
     if (config.get("updates") or {}).get("enabled") is not False:
         errors.append("Expo OTA updates must be disabled")
+    return errors
+
+
+def check_build_number(number: str) -> list[str]:
+    """The expected build number itself. Builds before #555 all had 1, so 1 never updates them."""
+    if not re.fullmatch(r"[1-9][0-9]{0,9}", number) or not (
+        LEGACY_VERSION_CODE < int(number) <= MAX_VERSION_CODE
+    ):
+        return [f"build number must be a whole number above {LEGACY_VERSION_CODE}"]
+    return []
+
+
+def check_expo_build(config: dict, number: str, sha: str) -> list[str]:
+    """The number Android compares and the one the app shows are both this run's."""
+    errors = check_build_number(number)
+    if not re.fullmatch(r"[0-9a-f]{40}", sha):
+        errors.append("source SHA must have 40 hexadecimal characters")
+    if errors:
+        return errors
+    if (config.get("android") or {}).get("versionCode") != int(number):
+        errors.append("resolved android.versionCode differs from the build number")
+    if (config.get("extra") or {}).get("build") != {"number": int(number), "sha": sha[:7]}:
+        errors.append("resolved extra.build differs from the build number and source SHA")
+    return errors
+
+
+def check_version_code(dump: str, number: str) -> list[str]:
+    """versionCode inside the built APK (``aapt2 dump xmltree`` text)."""
+    errors = check_build_number(number)
+    found = re.findall(r"android:versionCode\(0x0101021b\)=(\S+)", dump)
+    if found != [number]:
+        errors.append(f"merged manifest versionCode is {found or 'missing'}, expected {number}")
     return errors
 
 
@@ -162,13 +198,18 @@ def main(argv: list[str]) -> int:
         errors = check_expo_public(
             config, os.environ["EXPO_PUBLIC_API_URL"], os.environ["EXPO_PUBLIC_TELEMETRY_URL"]
         )
+        errors += check_expo_build(
+            config, os.environ["MOBILE_BUILD_NUMBER"], os.environ["SOURCE_SHA"]
+        )
     elif cmd == "manifest":
         errors = check_manifest(Path(argv[2]).read_text(encoding="utf-8"))
         errors += check_release_signing(Path(argv[3]).read_text(encoding="utf-8"))
     elif cmd == "apk-min-sdk":
         errors = check_min_sdk(Path(argv[2]).read_text(encoding="utf-8"))
     elif cmd == "apk-manifest":
-        errors = check_apk_manifest_dump(Path(argv[2]).read_text(encoding="utf-8"))
+        dump = Path(argv[2]).read_text(encoding="utf-8")
+        errors = check_apk_manifest_dump(dump)
+        errors += check_version_code(dump, os.environ["MOBILE_BUILD_NUMBER"])
     elif cmd == "signer":
         errors = check_signer(argv[2])
     elif cmd in ("keytool-signer", "apksigner-signer"):
