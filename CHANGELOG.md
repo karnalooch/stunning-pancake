@@ -47,6 +47,7 @@
 - No more false alarm about unsent points at the start of a ride. While riding, waiting points are told only by the status bar; the voice, vibration and button come only for an ended ride that did not go out (#556).
 - An old position the phone gives at the start of a ride, or after a pause, no longer adds way to the ride or a false part without a recording. If it is not certain that it is old, it is recorded as before (#561).
 - A damaged record on the phone (distance so far, waiting points, sending queue, numbering, gaps) no longer stops the recording, "End" or the next ride; what cannot be read counts as missing, so a damaged distance is counted from zero again while the points stay (#561).
+- When waiting points are lost with a damaged record, the rest of the ride still gets to the server and can be finished: points not sent yet are numbered anew, without a gap. Damaged numbering never gives a number twice (#577).
 
 ### Server
 - The server stores the altitude of a point when the phone knew it; 0 from older phones means "not known". The data export has it too. Run the telemetry migration (`python schema_bootstrap.py`, part of `home_lab.py up`) before the new version starts (#523).
