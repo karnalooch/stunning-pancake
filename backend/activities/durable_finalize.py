@@ -27,6 +27,20 @@ def ride_time(value, total: timedelta) -> timedelta | None:
     return timedelta(seconds=value)
 
 
+# More than any ride in one go: the longest races over mountains have less.
+MAX_ELEVATION_GAIN_M = 50_000
+
+
+def elevation_gain(value) -> float | None:
+    """The climb the phone counted; None when there is none or it cannot be true.
+
+    Left out and not refused, for the same reason as the ride time.
+    """
+    if type(value) not in (int, float) or not 0 <= value <= MAX_ELEVATION_GAIN_M:
+        return None
+    return float(value)
+
+
 class DurableActivityFinalizeView(views.APIView):
     """Finalize only after the complete ACKed telemetry sequence is provable.
 
@@ -74,6 +88,7 @@ class DurableActivityFinalizeView(views.APIView):
             locked.end_time = resolved_end
             if distance is not None:
                 locked.distance = distance
+            locked.elevation_gain_m = elevation_gain(request.data.get("elevation_gain_m"))
             if locked.start_time:
                 total = locked.end_time - locked.start_time
                 without_pauses = ride_time(request.data.get("ride_seconds"), total)

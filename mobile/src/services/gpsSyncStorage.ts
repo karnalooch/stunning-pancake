@@ -3,6 +3,7 @@
  */
 
 import type { LocationObject } from 'expo-location';
+import type { ElevationState } from './rideElevation';
 
 export const GPS_BUFFER_SCHEMA_VERSION = 2;
 
@@ -91,6 +92,8 @@ export interface PendingFinalizationPayload {
    * Absent on records written by older app versions and when it is not known.
    */
   ride_seconds?: number;
+  /** Whole metres. Absent when the climb of the whole ride is not known (`climbKnown`). */
+  elevation_gain_m?: number;
   /** Account that recorded the ride. Absent on records from older versions. */
   owner_user_id?: number | null;
 }
@@ -220,7 +223,17 @@ export type CountedPoint = Pick<GpsPoint, 'lat' | 'lon' | 'accuracy_m' | 'timest
 export type StoredStats = Pick<
   TrackingStats,
   'distanceM' | 'elevationGainM' | 'speedMs' | 'paceSecPerKm' | 'batteryPct' | 'pendingPoints' | 'unrecordedM' | 'unrecordedS' | 'gpsActiveTimeS'
-> & { countedTo?: CountedPoint };
+> & {
+  countedTo?: CountedPoint;
+  /** Where the counting of the climb stands. Absent after an older version of the app. */
+  elevation?: ElevationState;
+  /**
+   * Written at the start and with every position: `false` until an altitude came, then `true`.
+   * Absent when an older version counted any part of the ride, or the counting failed: then
+   * `elevationGainM` is not the climb of the ride.
+   */
+  climbKnown?: boolean;
+};
 
 /**
  * What cannot be read counts from zero again, so the ride keeps a too short distance; its
@@ -242,6 +255,8 @@ export function loadCurrentStats(storage: GpsStorageAdapter): StoredStats {
     unrecordedM: known(stored.unrecordedM),
     unrecordedS: known(stored.unrecordedS),
     gpsActiveTimeS: known(stored.gpsActiveTimeS),
+    climbKnown:
+      known(stored.elevationGainM) !== undefined && typeof stored.climbKnown === 'boolean' ? stored.climbKnown : undefined,
     countedTo: [countedTo?.lat, countedTo?.lon, countedTo?.timestamp, countedTo?.accuracy_m].every(Number.isFinite)
       ? countedTo
       : undefined,

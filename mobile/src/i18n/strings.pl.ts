@@ -613,6 +613,7 @@ export const stringsPl = {
       distance: 'Dystans',
       time: 'Czas',
       elevation: 'Przewyższenie',
+      noData: 'brak danych',
       avgSpeed: 'Śr. prędkość',
       distanceUnit: 'km',
       elevationUnit: 'm',

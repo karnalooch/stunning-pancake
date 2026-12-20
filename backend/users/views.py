@@ -8,11 +8,13 @@ from django.utils.crypto import get_random_string
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, permissions, status
+from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from core.api_response import error, success
 from core.email_service import EmailService
+from core.throttling import AnonRateThrottle, RegisterRateThrottle
 
 from .mfa_policy import ADMIN_ROLES
 from .models import AuditLog, Role, Tenant, User, UserPushToken
@@ -25,6 +27,7 @@ from .serializers import (
     TenantSerializer,
     UserAdminUpdateSerializer,
     UserSerializer,
+    check_password_rules,
 )
 
 TENANT_ADMIN_ASSIGNABLE_ROLES = {"ATHLETE", "TENANT_MODERATOR", "SPONSOR"}
@@ -117,12 +120,19 @@ class PasswordResetConfirmView(generics.GenericAPIView):
 
         try:
             user = User.objects.get(pk=user_id)
-            user.set_password(new_password)
-            user.save()
-            cache.delete(f"password_reset:{token}")
-            return success(message="Password reset successful.")
         except User.DoesNotExist:
             return error("User not found.", status_code=status.HTTP_404_NOT_FOUND)
+        try:
+            check_password_rules(new_password, user, "new_password")
+        except ValidationError as exc:
+            # The token stays valid, so a stronger password can be sent at once.
+            return error(
+                "Validation failed", details=exc.detail, status_code=status.HTTP_400_BAD_REQUEST
+            )
+        user.set_password(new_password)
+        user.save()
+        cache.delete(f"password_reset:{token}")
+        return success(message="Password reset successful.")
 
 
 class RegisterView(generics.CreateAPIView):
@@ -131,6 +141,7 @@ class RegisterView(generics.CreateAPIView):
     queryset = User.objects.all()
     permission_classes = (permissions.AllowAny,)
     serializer_class = RegisterSerializer
+    throttle_classes = [AnonRateThrottle, RegisterRateThrottle]
 
     @extend_schema(
         responses={201: UserSerializer},
@@ -139,6 +150,7 @@ class RegisterView(generics.CreateAPIView):
     def post(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
         if not serializer.is_valid():
+            self.register_limit.give_back()
             return error(
                 "Validation failed",
                 details=serializer.errors,
@@ -814,7 +826,7 @@ class InvitationTokenView(generics.GenericAPIView):
         username = email.split("@")[0]
         base_username = username
         counter = 1
-        while User.objects.filter(username=username).exists():
+        while User.objects.filter(username__iexact=username).exists():
             username = f"{base_username}{counter}"
             counter += 1
 
