@@ -164,7 +164,7 @@ Do not manually edit `versionCode`, `buildNumber`, `mobile/package.json`, `admin
 
 | Number | Where it comes from | When it grows |
 |---|---|---|
-| Version (`0.3.15`), also the `runtimeVersion` | `version.json`, through `version:set` | When the native part changes (list below) or with a new release |
+| Version (`0.3.16`), also the `runtimeVersion` | `version.json`, through `version:set` | When the native part changes (list below) or with a new release |
 | Build number (`android.versionCode`) | Driving APK: the run number of `driving-apk.yml`. Store: EAS | With every new APK, also when the version stays the same. Nobody types it in |
 | Patch number (OTA) | The tool that releases patches (#560, not there yet) | With every patch: 1, 2, 3… From 1 again after a new version. Changes neither the version nor the build number. Today always "none" |
 | Short SHA | The commit of the code that runs | Changes with the code by itself |
@@ -195,7 +195,7 @@ The code is in `backend/core/mobile_updates.py`, off by default (`MOBILE_UPDATES
 
 - `GET /api/mobile-updates/<channel>/manifest/`: the Expo protocol, version 1. The fix has to be for the same version of the app. A change of native code always raises the version, so a fix cannot reach an APK with another native part. Without a fix the answer is 204.
 - `GET /api/mobile-updates/<channel>/assets/<sha256>/`: a file of a fix, under the hash of its content.
-- Before handing a fix out the server checks its signature with the public certificate and the dates of that certificate, the channel, the version, the number of the fix, and that every file is there and matches its hash. If anything is wrong it answers 503 and the reason is only in the log. The phone checks the signature and the hashes again.
+- Before handing a fix out the server checks its signature with the public certificate and the dates of that certificate, the channel, the version, the number of the fix, and that every file is there and matches its hash. It also refuses a package the phone would not take or would silently take in another way: a certificate without Digital Signature and Code Signing, a date in a form other than `2026-12-20T13:00:00.000Z`, a file without `fileExtension` (except the main code file, where it is not required) and a file whose `key` is not the MD5 of its content. MD5 is the key under which the build keeps the files inside the APK, so the phone does not download them again. SHA-256 guards the content. If anything is wrong it answers 503 and the reason is only in the log. The phone checks the signature and the hashes again.
 - Going back to the code in the APK is a separate signed directive (`directive.json`). The channel and the version have to be in its signed `extra` part.
 - The id of the installation and the text of the error, which the library sends in headers, are neither read nor stored by the server; they are not in reports to Sentry either.
 
@@ -265,6 +265,7 @@ Do not force proof with an empty commit or by broadening a trigger. If an exact-
 | **START** | Location permission (“Allow all the time”) comes first, only then is the ride created on the server. A refusal leaves no ride behind, and the message says what to choose and where. START still needs the server |
 | **pending_session** | The START intent, saved before the POST. Another START of the same kind uses it and so gets the same ride even if only the answer was lost. Recovery does not turn it into a ride when nothing was recorded for it: it drops it |
 | **NetInfo** | On online: `flushGpsUploadQueues()` |
+| **Dead connection (Android)** | React Native sends its requests over one HTTP/2 connection, which may stop working without any sign when the network goes away. `HttpConnections.kt` in `mobile/modules/ride-notification` pings it every 20 s; without an answer the connection closes after 20–40 s and the next attempt opens a new one. It covers axios and fetch requests, not images, the map or WebSocket |
 | **AppState** | Unsubscribes NetInfo in background; on `active` — flush + subscription while the background sync runs |
 | **After STOP** | STOP ends the background sync. If points or the finalization are still queued, the app repeats the delivery by itself and then finishes the ride; no reopening and no recovery button. The gap grows from 5 s to 5 min, coverage coming back or opening the app asks sooner (never closer than 5 s), `Retry-After` is respected. The same happens after a restart. It works while the app is running and only for the confirmed account that recorded the ride |
 | **Offline cache** | Ride history and city data (15 min) belong to one account and are removed when its session ends |

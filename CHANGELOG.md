@@ -79,7 +79,14 @@
 - Feedback reports: the number of the app update (`patch_number`), four more GPS error codes, and an unknown code no longer discards the other ones. The copy for GitHub hides positions, passwords and keys better, remembers its repository, and deleting takes every comment of the report. Run the migration (#557).
 - Feedback reports: a copy for GitHub has at most 20,000 characters, and a copy that GitHub still refuses at the fifth attempt or later is given up; the report stays on the server (#557).
 - The server can hand out signed fixes of the app to phones (#560). It is off by default, there is no fix on it, and the app does not ask yet. The server holds no key: it only passes on packages signed elsewhere, after checking the signature, the channel, the version and every file.
+- The server also refuses a signed fix that phones would reject or silently take in another way: a certificate not made for signing code, a date in another form, a file without its extension or under a key that is not the hash of its content (#560).
 - Home lab: "Send feedback" no longer answers 404 over the private address. The whole prefix is published, also the operators' list and closing, which require their role. A test compares every address the app uses with the published list (#557).
+
+## v0.3.16-dev (2026-12-20) — Wysyłka po powrocie sieci (#649)
+
+### Mobile platform
+- Android: after the network came back, a ride could stay on the phone until the app was restarted, because every attempt went into the same dead connection. Such a connection now closes by itself within 40 s and the next attempt opens a new one (#649).
+- Moved the numeric app/runtime boundary to `0.3.16` because `mobile/modules/ride-notification` changed (runtime boundary guard).
 
 ## v0.3.15-dev (2026-12-20) — Powiadomienie po STOP (#576)
 
