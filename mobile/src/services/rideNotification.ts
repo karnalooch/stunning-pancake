@@ -93,7 +93,10 @@ export function showRideNumbers(
   }
 }
 
-/** Before the GPS service stops (pause, end of the ride). */
+/**
+ * Before the GPS service stops (pause, end of the ride). It waits, at most 300 ms, until the
+ * native side shows nothing any more; stop the service right after it, with no `await` between.
+ */
 export function clearRideNumbers(): void {
   shownAt = null;
   try {
