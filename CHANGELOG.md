@@ -21,15 +21,24 @@
 - Back of the phone leads from sign-in and registration to the welcome screen; nothing typed in one form is carried to the other. With the keyboard open the button that ends the form stays in view (#495).
 - Start: the logo has its right size and the buttons no longer touch. Arrows are centred, the status bar is readable, and "End" and "Resume" are not split at 200 % text (#495).
 - The buttons that lead to a ride (Start in the tab bar, "Start recording", "Start a ride") are light olive with a dark triangle and label (#424).
+- Every field of the ride screen looks like the speed field, by day and by night. A low bar of icons takes the place of the title: recording, GPS, sending, sensors, battery and hour. Words come only with a problem, one at a time, and move nothing on the screen; the empty heart-rate field is gone (#502).
+- The battery level on the ride screen is read again every 30 seconds and after a return to the app; before it could stay at an old value (#502).
 - The ride time counts every second, evenly, also after a pause, a return from the background or a change of the phone clock (#499).
 - A point without a known altitude is sent without one; before it was sent as 0, like sea level (#523).
 - Only cycling for now: Start no longer asks for the kind of ride and every new ride is a bike ride. Earlier runs and walks stay in the history under their names (#498).
 - The voice no longer warns about unsent points during the usual sending at the end of a ride. It warns only when the button to send them is on the screen, and says that the data is safe (#501).
 - The app plays no sounds of its own. Start and resume, pause and end of a ride each have their own vibration, and so does the warning about unsent data. Voice cues are off until turned on in Settings; an earlier choice stays (#521).
+- Settings opens from a round button with a chainring, the same on every screen that leads there. It stays next to the logo also at 200 % text (#530).
 - Discover, Club, You and the other parts without a new design show one "Coming later" screen; links to them have a way back to Today.
 
 ### Server
 - The server stores the altitude of a point when the phone knew it; 0 from older phones means "not known". The data export has it too. Run the telemetry migration (`python schema_bootstrap.py`, part of `home_lab.py up`) before the new version starts (#523).
+
+## v0.3.12-dev (2026-12-19) — Android 10 jako minimum (#513)
+
+### Mobile platform
+- The app needs Android 10 or newer (`minSdkVersion` 29, before 24). CI checks it in the built APK.
+- Moved the numeric app/runtime boundary to `0.3.12` because `mobile/app.config.js` changed (runtime boundary guard).
 
 ## v0.3.11-dev (2026-12-19) — Nowy wygląd wejścia (WEJSCIE-01, #470)
 

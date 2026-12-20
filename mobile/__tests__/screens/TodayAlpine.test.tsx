@@ -78,6 +78,7 @@ describe('Today', () => {
     press('home-last-ride');
     expect(props.onOpenStartRide).toHaveBeenCalledTimes(1);
     expect(props.onOpenSettings).toHaveBeenCalledTimes(1);
+    expect(text()).not.toContain('Ustawienia'); // an icon; its name is checked in SettingsButton.test
     expect(props.onOpenHistory).toHaveBeenCalledTimes(1);
   });
 
