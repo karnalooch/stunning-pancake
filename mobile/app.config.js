@@ -155,6 +155,8 @@ const resolveBuildIdentity = () => {
   return {
     ...(number ? { number: Number(number) } : {}),
     ...(sha ? { sha: sha.slice(0, 7) } : {}),
+    // Set only while a package is being made (proba-ota/paczka.py).
+    ...(process.env.PROBA_PATCH ? { patch: Number(process.env.PROBA_PATCH), channel: 'proby' } : {}),
   };
 };
 
@@ -170,13 +172,19 @@ export default ({ config }) => {
 
   return {
     ...config,
-    "name": "4VELO",
+    "name": "4VELO próba OTA",
     "slug": "mobile",
-    "scheme": "fourvelo",
+    "scheme": "fourveloproba",
     "version": releaseVersion.version,
     "updates": {
-      "url": "https://u.expo.dev/e25228a6-071c-4421-a75f-7939ba464c8a",
-      "enabled": !isRuntimeAcceptanceBuild()
+      // Trial only (#560, step 0): the computer with the emulator, test keys. Never merged.
+      "url": "https://10.0.2.2:8443/api/mobile-updates/proby/manifest/",
+      "enabled": !isRuntimeAcceptanceBuild(),
+      "checkAutomatically": "NEVER",
+      "requestHeaders": { "expo-channel-name": "proby" },
+      "codeSigningCertificate": "./proba/ota-cert.pem",
+      "codeSigningMetadata": { "keyid": "proba", "alg": "rsa-v1_5-sha256" },
+      "disableAntiBrickingMeasures": false
     },
     "runtimeVersion": {
       "policy": "appVersion"
@@ -191,7 +199,7 @@ export default ({ config }) => {
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.sport.athlete",
+      "bundleIdentifier": "com.fourvelo.proba.ota",
       "googleServicesFile": enableIosGoogleServices ? "./GoogleService-Info.plist" : undefined,
       "infoPlist": {
         "UIBackgroundModes": [
@@ -201,7 +209,7 @@ export default ({ config }) => {
       }
     },
     "android": {
-      "package": "com.sport.athlete",
+      "package": "com.fourvelo.proba.ota",
       ...(build.number ? { "versionCode": build.number } : {}),
       "googleServicesFile": enableAndroidGoogleServices ? "./google-services.json" : undefined,
       "adaptiveIcon": {
@@ -233,6 +241,7 @@ export default ({ config }) => {
       ),
     },
     "plugins": [
+      "./proba/withProba",
       ...(enableFirebase ? [
         "@react-native-firebase/app",
         "@react-native-firebase/crashlytics"

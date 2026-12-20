@@ -5,12 +5,14 @@ import './src/security/installRedaction';
 // privacy redaction bootstrap and Unistyles setup ahead of App imports so both
 // contracts are active before services/screens initialise.
 import './src/theme/unistylesSetup';
+import './src/proba/start';
 
 import { registerRootComponent } from 'expo';
 
 import App from './App';
 import { startAppUpdates } from './src/updates/appUpdate';
 import { withAppUpdates } from './src/updates/withAppUpdates';
+import { withProba } from './src/proba/withProba';
 import { clearGpxExports } from './src/services/gpxExport';
 import { runE2eGpsLostKeyHarnessIfEnabled } from './src/bootstrap/e2eGpsLostKeyHarness';
 import { runE2eGpsBackgroundHarnessIfEnabled } from './src/bootstrap/e2eGpsBackgroundHarness';
@@ -38,4 +40,4 @@ try {
   console.warn('[UPDATE] not started', error instanceof Error ? error.name : 'unknown');
 }
 
-registerRootComponent(withAppUpdates(App));
+registerRootComponent(withProba(withAppUpdates(App)));

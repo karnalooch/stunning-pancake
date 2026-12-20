@@ -1,0 +1,105 @@
+name: Proba OTA (trial APK, test keys)
+run-name: Proba OTA ${{ github.sha }}
+
+# Step 0 of #560: one APK for a trial on the emulator, where the app takes signed fixes from a
+# test server on the same computer. Only this branch, which is never merged and is deleted
+# after the trial. No secrets and no environments: every address and key here is a test one.
+on:
+  push:
+    branches: [proba/ota-krok-0]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: proba-ota
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    name: Trial APK for the emulator
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      NODE_ENV: production
+      EAS_BUILD_PROFILE: proba-ota
+      EXPO_PUBLIC_API_URL: https://10.0.2.2:8443
+      EXPO_PUBLIC_TELEMETRY_URL: https://10.0.2.2:8443
+      EXPO_PUBLIC_TELEMETRY_WS_INGEST: "false"
+      EXPO_PUBLIC_ENABLE_FIREBASE: "false"
+      EXPO_PUBLIC_VISION_FIXTURES: "false"
+      EXPO_NO_TELEMETRY: "1"
+      MOBILE_BUILD_NUMBER: ${{ github.run_number }}
+      MOBILE_SOURCE_SHA: ${{ github.sha }}
+
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+
+      - name: Require the pinned Android build-tools (fail before the long build)
+        run: |
+          set -euo pipefail
+          BT="$(python scripts/driving_apk_verify.py build-tools | head -n 1)"
+          echo "ANDROID_BUILD_TOOLS=$BT" >> "$GITHUB_ENV"
+
+      - name: Only public certificates in the repository
+        run: |
+          set -euo pipefail
+          if git grep -lE "BEGIN ([A-Z]+ )?PRIVATE KEY" -- mobile/proba proba-ota; then exit 1; fi
+          openssl x509 -in mobile/proba/ota-cert.pem -noout -checkend 604800
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24.21.0
+
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Activate canonical pnpm
+        run: |
+          corepack enable
+          corepack prepare pnpm@12.4.2 --activate
+
+      - name: Frozen workspace install
+        run: pnpm install --frozen-lockfile
+
+      - name: Clean Android prebuild
+        working-directory: mobile
+        run: pnpm exec expo prebuild --clean --platform android --no-install
+
+      - name: Harden Gradle release memory
+        working-directory: mobile/android
+        run: |
+          sed -i 's/-Xmx2048m/-Xmx4096m/' gradle.properties
+          sed -i 's/-XX:MaxMetaspaceSize=512m/-XX:MaxMetaspaceSize=1g/' gradle.properties
+          grep -F -- "-Xmx4096m" gradle.properties
+
+      - name: Compile the release APK for the emulator
+        working-directory: mobile/android
+        run: ./gradlew assembleRelease --no-daemon --stacktrace --max-workers=2 -PreactNativeArchitectures=x86_64
+
+      - name: Check the built APK
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          APK="artifacts/4velo-PROBA-OTA-${GITHUB_SHA:0:12}.apk"
+          cp mobile/android/app/build/outputs/apk/release/app-release.apk "$APK"
+          "$ANDROID_BUILD_TOOLS/aapt2" dump xmltree --file AndroidManifest.xml "$APK" > artifacts/manifest.txt
+          python proba-ota/sprawdz_apk.py "$APK" "$ANDROID_BUILD_TOOLS" | tee artifacts/sprawdzenie.txt
+
+      - name: Upload the trial APK (3 days)
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: 4velo-PROBA-OTA-${{ github.sha }}
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 3
