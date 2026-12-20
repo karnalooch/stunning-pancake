@@ -82,6 +82,12 @@
 - The server can hand out signed fixes of the app to phones (#560). It is off by default, there is no fix on it, and the app does not ask yet. The server holds no key: it only passes on packages signed elsewhere, after checking the signature, the channel, the version and every file.
 - Home lab: "Send feedback" no longer answers 404 over the private address. The whole prefix is published, also the operators' list and closing, which require their role. A test compares every address the app uses with the published list (#557).
 
+## v0.3.16-dev (2026-12-20) — Wysyłka po powrocie sieci (#649)
+
+### Mobile platform
+- Android: after the network came back, a ride could stay on the phone until the app was restarted, because every attempt went into the same dead connection. Such a connection now closes by itself within 40 s and the next attempt opens a new one (#649).
+- Moved the numeric app/runtime boundary to `0.3.16` because `mobile/modules/ride-notification` changed (runtime boundary guard).
+
 ## v0.3.15-dev (2026-12-20) — Powiadomienie po STOP (#576)
 
 ### Mobile platform
