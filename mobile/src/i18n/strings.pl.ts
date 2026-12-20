@@ -205,6 +205,8 @@ export const stringsPl = {
     resultsOffline: 'Wyniki pojawią się, gdy wróci internet.',
     tryLater: 'Spróbuj jeszcze raz za chwilę.',
     lastRoute: 'Twoja ostatnia trasa',
+    city: 'Twoje miasto',
+    noRanking: 'Ranking miasta jeszcze nie działa.',
     routeLoading: 'Pobieranie trasy…',
     routeEmpty: 'Trasa pojawi się po pierwszej jeździe.',
     routeError: 'Nie udało się pobrać trasy',
