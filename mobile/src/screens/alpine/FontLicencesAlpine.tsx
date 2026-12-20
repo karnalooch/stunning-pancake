@@ -8,7 +8,7 @@ import { FONT_LICENCES, OPEN_FONT_LICENCE } from '../../services/fontLicences';
 /** PREAMBLE, DEFINITIONS and so on. */
 const isHeading = (paragraph: string) => paragraph === paragraph.toUpperCase() && paragraph.length < 40;
 
-/** The fonts in the app, their authors and the licence they all have (#529). */
+/** The fonts in the app, their authors and the licence they all have. */
 export function FontLicencesAlpine({ onBack }: { onBack: () => void }) {
   const { t } = useI18n();
   return (

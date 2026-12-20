@@ -152,7 +152,7 @@ async function press(match: string | ((props: Record<string, unknown>) => boolea
   await act(async () => void target.props.onPress());
   await settle();
 }
-const pressBack = () => press((p) => p.accessibilityLabel === 'Wróć');
+const pressBack = (label = 'Wróć') => press((p) => p.accessibilityLabel === label);
 const oldLook = () => [
   ...new Set(
     tree.root
@@ -164,6 +164,7 @@ const oldLook = () => [
 afterEach(() => {
   act(() => tree.unmount());
   usePresentation.setState({ presentation: 'alpine' });
+  useI18n.getState().setLocale('pl');
 });
 
 test('Today and all five tabs', async () => {
@@ -256,9 +257,9 @@ test('no public link is left out of this test', () => {
 const RIDE_LINK = `fourvelo://${ROUTE_PATHS.tracking}`;
 
 test.each([
-  ['pl', 'Licencje czcionek'],
-  ['en', 'Font licences'],
-] as const)('Settings, font licences and back (%s, #529)', async (locale, title) => {
+  ['pl', 'Licencje czcionek', 'Wróć'],
+  ['en', 'Font licences', 'Back'],
+] as const)('Settings, font licences and back (%s, #529)', async (locale, title, back) => {
   act(() => useI18n.getState().setLocale(locale));
   await open(`fourvelo://${ROUTE_PATHS.settings}`);
   await press('settings-font-licences');
@@ -267,10 +268,9 @@ test.each([
   for (const words of [title, 'VT323', 'PREAMBLE', 'This license becomes null and void if any of the above conditions are not met.'])
     expect(shown).toContain(words);
   expect(oldLook()).toEqual([]);
-  await pressBack();
+  await pressBack(back);
   expect(has('settings-screen')).toBe(true);
   expect(has('font-licences-screen')).toBe(false);
-  act(() => useI18n.getState().setLocale('pl'));
 });
 
 test('link to the ride without a ride: it says so and leads back, nothing to pause or end', async () => {
