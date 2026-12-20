@@ -228,10 +228,10 @@ class ActivityViewSet(viewsets.ModelViewSet):
     def telemetry_ingest_token(self, request, pk=None):
         """Issue a telemetry-scoped ingest token (aud='telemetry', exp=+5min).
 
-        Required by ingest_auth.IngestJwtMiddleware when
-        ``TELEMETRY_INGEST_AUDIENCE_REQUIRED`` is enabled (default OFF —
-        opt-in). The Django access token cannot be reused here because its
-        ``aud`` claim is absent (or != 'telemetry').
+        Required by ingest_auth.IngestJwtMiddleware unless
+        ``TELEMETRY_INGEST_AUDIENCE_REQUIRED=0``. The Django access token
+        cannot be reused here because its ``aud`` claim is absent (or !=
+        'telemetry').
         """
         activity = self.get_object()  # ownership enforced by get_queryset()
         token, expires_at = issue_telemetry_ingest_token(
