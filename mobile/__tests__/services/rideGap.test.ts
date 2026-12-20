@@ -3,7 +3,7 @@
  * A part of the ride the phone did not record (#497): told apart, never added to
  * the distance, counted once whatever write the process dies at. GPS code is real.
  */
-import { KILLED, resetWorld, world } from './support/gpsWorld';
+import { KILLED, resetWorld, SEQ_BLOCK, world } from './support/gpsWorld';
 
 jest.mock('../../src/services/gpsBackgroundProofLogging', () => ({
   isGpsBackgroundProofEnabled: () => false,
@@ -131,6 +131,45 @@ test('the process is killed and returns after a while: the way between is told a
   await killAndReturn();
   await ride(2);
   expect(numbers()).toEqual([40, 700, 700]);
+});
+
+describe('the app is restarted during a ride: new points are numbered in a new block (#542)', () => {
+  const places = () => (stored('gps_buffer') as { seq: number }[]).map((p) => p.seq % SEQ_BLOCK);
+  const finish = async () => {
+    world().online = true;
+    await mgr.stopTracking();
+    // The fake server refuses a block with a gap or a number used twice.
+    expect(world().finalized.has(RIDE)).toBe(true);
+    return world().batches.flatMap((b) => b.seqs).length;
+  };
+
+  test.each([
+    [89, [340, 0, 0], []],
+    [91, [40, 300, 300], [1]],
+  ])('a break of %i s', async (seconds, expected, markedPlaces) => {
+    await killAndReturn();
+    await go(300, seconds);
+    await ride(2);
+    expect(places()).toEqual([1, 2, 3, 1, 2, 3]);
+    expect(numbers()).toEqual(expected);
+    expect(marked().map((seq) => seq % SEQ_BLOCK)).toEqual(markedPlaces);
+    expect(await finish()).toBe(6);
+    expect(Math.round(gaps.getRideGapM(RIDE))).toBe(expected[2]);
+  });
+
+  test('the phone forgot points it had sent: the gap begins at the last one it knows', async () => {
+    const disk = new Map(world().mem);
+    await ride(2);
+    world().online = true;
+    await m.processGpsOutbox(5);
+    await m.uploadBufferSnapshot(5);
+    world().online = false;
+    world().mem = disk;
+    await killAndReturn();
+    await go(700, 240);
+    expect(numbers()).toEqual([20, 720, 720]);
+    expect(marked().map((seq) => seq % SEQ_BLOCK)).toEqual([1]);
+  });
 });
 
 test('killed at any write of the point after a gap: the way is counted exactly once', async () => {
