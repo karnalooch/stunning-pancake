@@ -23,6 +23,11 @@ export function formatRideTime(
   return ride.duration == null || ride.duration_without_pauses ? time : `${time} ${t.rideTime.withPauses}`;
 }
 
+/** `103`, whole metres; null when the climb of the ride is not known. */
+export function formatClimb(meters: number | null | undefined): string | null {
+  return typeof meters === 'number' && Number.isFinite(meters) ? String(Math.round(meters)) : null;
+}
+
 /** `ok. 0,7 km bez zapisu`; null when nothing is known to be missing. */
 export function formatRideGap(meters: number | null | undefined, locale: Locale, t: Strings): string | null {
   return meters && meters > 0 ? t.rideGap.length.replace('{km}', formatKm(meters, locale)) : null;

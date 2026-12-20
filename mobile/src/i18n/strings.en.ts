@@ -611,7 +611,8 @@ export const stringsEn = {
     stats: {
       distance: 'Distance',
       time: 'Time',
-      elevation: 'Elevation',
+      elevation: 'Elevation gain',
+      noData: 'no data',
       avgSpeed: 'Avg Speed',
       distanceUnit: 'km',
       elevationUnit: 'm',
