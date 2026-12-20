@@ -31,7 +31,7 @@ class RouteReconciliationContractTest(TestCase):
             ]
         )
 
-        self.assertEqual(summary, (2, 4, 3, 4))
+        self.assertEqual(summary, [(1, 2, 1, 1, 1), (3, 4, 2, 1, 1)])
 
     def test_receipt_ranges_reject_overlap_gap_even_when_count_equals_max_seq(self):
         # Aggregate-only validation would see 4 points and max_seq=4 and pass.
@@ -55,14 +55,14 @@ class RouteReconciliationContractTest(TestCase):
 
     @patch("activities.route_reconciliation.PrivacyService.mask_track")
     @patch("activities.route_reconciliation._load_durable_points")
-    @patch("activities.route_reconciliation._load_receipt_summary")
+    @patch("activities.route_reconciliation._load_receipt_rows")
     def test_rebuilds_route_when_receipts_cover_full_sequence(
         self,
-        receipt_summary,
+        receipt_rows,
         durable_points,
         mask_track,
     ):
-        receipt_summary.return_value = (2, 4, 1, 4)
+        receipt_rows.return_value = [(2, 0, 2, "a" * 64), (2, 1, 4, "b" * 64)]
         durable_points.return_value = [
             (1, 21.0, 52.0),
             (2, 21.01, 52.01),
@@ -76,9 +76,9 @@ class RouteReconciliationContractTest(TestCase):
         self.assertEqual(route.num_coords, 3)
         self.assertEqual(list(route.coords)[-1], (21.03, 52.03))
 
-    @patch("activities.route_reconciliation._load_receipt_summary")
-    def test_rejects_missing_sequence_range(self, receipt_summary):
-        receipt_summary.return_value = (2, 3, 0, 4)
+    @patch("activities.route_reconciliation._load_receipt_rows")
+    def test_rejects_missing_sequence_range(self, receipt_rows):
+        receipt_rows.return_value = [(2, 0, 2, "a" * 64), (1, 0, 4, "b" * 64)]
 
         with self.assertRaises(RouteReconciliationPending) as ctx:
             reconcile_activity_route(self.activity)
@@ -87,9 +87,9 @@ class RouteReconciliationContractTest(TestCase):
         self.assertEqual(ctx.exception.reconciliation_code, "sequence_range_incomplete")
 
     @patch("activities.route_reconciliation._load_durable_points")
-    @patch("activities.route_reconciliation._load_receipt_summary")
-    def test_rejects_receipt_to_row_count_mismatch(self, receipt_summary, durable_points):
-        receipt_summary.return_value = (1, 4, 1, 4)
+    @patch("activities.route_reconciliation._load_receipt_rows")
+    def test_rejects_receipt_to_row_count_mismatch(self, receipt_rows, durable_points):
+        receipt_rows.return_value = [(4, 1, 4, "a" * 64)]
         durable_points.return_value = [(1, 21.0, 52.0), (2, 21.01, 52.01)]
 
         with self.assertRaises(RouteReconciliationPending) as ctx:
@@ -98,13 +98,13 @@ class RouteReconciliationContractTest(TestCase):
         self.assertEqual(ctx.exception.reconciliation_code, "persisted_point_count_mismatch")
 
     @patch("activities.route_reconciliation._load_durable_points")
-    @patch("activities.route_reconciliation._load_receipt_summary")
+    @patch("activities.route_reconciliation._load_receipt_rows")
     def test_privacy_only_ride_returns_no_route_without_fabrication(
         self,
-        receipt_summary,
+        receipt_rows,
         durable_points,
     ):
-        receipt_summary.return_value = (1, 3, 3, 3)
+        receipt_rows.return_value = [(3, 3, 3, "a" * 64)]
         durable_points.return_value = []
 
         self.assertIsNone(reconcile_activity_route(self.activity))

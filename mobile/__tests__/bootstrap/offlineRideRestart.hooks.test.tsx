@@ -6,7 +6,7 @@
  * encrypted store and the native GPS. Time is faked, so waiting is explicit.
  */
 import { AxiosError, AxiosHeaders, type InternalAxiosRequestConfig } from 'axios';
-import { resetWorld, world } from '../services/support/gpsWorld';
+import { resetWorld, SEQ_BLOCK, world } from '../services/support/gpsWorld';
 
 jest.setTimeout(30_000);
 
@@ -428,6 +428,8 @@ function gate() {
 }
 const upTo = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
 const deliveredSeqs = (ride: number) => [...(server.points.get(ride) ?? [])].sort((a, b) => a - b);
+/** Numbers inside their blocks: a block begins after a restart of the app (#542). */
+const placesOf = (ride: number) => deliveredSeqs(ride).map((seq) => seq % SEQ_BLOCK);
 
 let fixes = 0;
 /** The phone reports one position, now. */
@@ -628,7 +630,7 @@ describe('3. coverage comes back', () => {
     expect(env.auth.auth.isOfflineRide.get()).toBe(false);
     expect(env.ride.isRecording).toBe(true);
     expect(env.shown.slice(renders)).not.toContain(false); // the screen never blinks
-    expect(deliveredSeqs(ride)).toEqual(upTo(8));
+    expect(placesOf(ride)).toEqual([...upTo(5), ...upTo(3)]);
     const asked = profiles();
     await pass(600_000);
     await coverage();
@@ -968,7 +970,7 @@ describe('6. nothing to show', () => {
     await coverage();
     await pass(6_000);
     expect([signedIn(), env.ride.isRecording]).toEqual([true, true]);
-    expect(deliveredSeqs(ride)).toEqual(upTo(7));
+    expect(placesOf(ride)).toEqual([...upTo(5), ...upTo(2)]);
   });
 
   test('signing in by hand wins over the stored session that is being restored', async () => {

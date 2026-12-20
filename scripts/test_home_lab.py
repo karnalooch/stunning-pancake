@@ -356,32 +356,33 @@ class HomeLabTests(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 home_lab.create_tenant("x; DROP")
 
-    RIDE_OK = ["7", "BIKE", "t0", "t1", "10.0", "f", "42", "42"]
+    RIDE_OK = ["7", "BIKE", "t0", "t1", "10.0", "f", "42", "42", "0"]
 
     def test_latest_ride_must_be_finalized_stored_and_fully_acknowledged(self):
         self.assertEqual(home_lab.evaluate_latest_ride([self.RIDE_OK]), [])
-        old_good = ["3", "BIKE", "t0", "t1", "10.0", "f", "300", "300"]
+        old_good = ["3", "BIKE", "t0", "t1", "10.0", "f", "300", "300", "0"]
         # newest ride has 0 points although an older ride has 300: must NOT pass
-        new_empty = ["8", "BIKE", "t0", "t1", "0.0", "f", "0", "0"]
+        new_empty = ["8", "BIKE", "t0", "t1", "0.0", "f", "0", "0", "0"]
         self.assertTrue(home_lab.evaluate_latest_ride([new_empty, old_good]))
         # newest ride was never finalized
-        not_finalized = ["8", "BIKE", "t0", "", "0.0", "f", "42", "42"]
+        not_finalized = ["8", "BIKE", "t0", "", "0.0", "f", "42", "42", "0"]
         self.assertIn(
             "no end_time", " ".join(home_lab.evaluate_latest_ride([not_finalized, old_good]))
         )
-        # 1 stored point against 300 acknowledged
-        short = ["8", "BIKE", "t0", "t1", "1.0", "f", "1", "300"]
+        # a stored point nobody confirmed and a confirmed batch that is not stored
+        short = ["8", "BIKE", "t0", "t1", "1.0", "f", "1", "0", "1"]
         self.assertIn("!=", " ".join(home_lab.evaluate_latest_ride([short, old_good])))
+        self.assertIn("not stored", " ".join(home_lab.evaluate_latest_ride([short, old_good])))
         self.assertTrue(home_lab.evaluate_latest_ride([]))
 
     def test_verify_ride_exits_nonzero_unless_the_latest_ride_is_good(self):
         env = {"POSTGRES_USER": "u", "POSTGRES_DB": "d"}
-        old_good = "3|BIKE|t0|t1|10.0|f|300|300\n"
+        old_good = "3|BIKE|t0|t1|10.0|f|300|300|0\n"
         cases = {
-            "7|BIKE|t0|t1|10.0|f|42|42\n": True,
-            "8|BIKE|t0|t1|0.0|f|0|0\n" + old_good: False,  # 0 points, older has 300
-            "8|BIKE|t0||0.0|f|42|42\n" + old_good: False,  # no end_time
-            "8|BIKE|t0|t1|1.0|f|1|300\n" + old_good: False,  # 1 stored vs 300 acked
+            "7|BIKE|t0|t1|10.0|f|42|42|0\n": True,
+            "8|BIKE|t0|t1|0.0|f|0|0|0\n" + old_good: False,  # 0 points, older has 300
+            "8|BIKE|t0||0.0|f|42|42|0\n" + old_good: False,  # no end_time
+            "8|BIKE|t0|t1|1.0|f|1|1|1\n" + old_good: False,  # a confirmed batch is not stored
             "SET\n": False,
         }
         with (

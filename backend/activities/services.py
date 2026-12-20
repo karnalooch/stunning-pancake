@@ -4,11 +4,12 @@ import threading
 import time
 
 import requests
-from django.contrib.gis.geos import LineString, Point
+from django.contrib.gis.geos import LineString
 from django.utils import timezone
 from requests.adapters import HTTPAdapter
 
 from .models import PrivacyZone
+from .signal_processing import haversine_m
 
 logger = logging.getLogger(__name__)
 
@@ -330,7 +331,7 @@ class PrivacyService:
     @classmethod
     def mask_track(cls, user, route_path) -> "LineString | None":
         """
-        Removes GPS points within privacy zones and bridges the gaps
+        Removes GPS points within privacy zones (metres on the ground) and bridges the gaps
         with linear interpolation to obscure zone boundaries.
 
         Algorithm:
@@ -361,14 +362,11 @@ class PrivacyService:
         # Tag each point as public/private
         visibility: list[bool] = []  # True = public
         for point in route_path.coords:
-            p = Point(point[0], point[1], srid=4326)
-            p_merc = p.transform(3857, clone=True)
-            is_private = False
-            for zone in zones:
-                zone_merc = zone.center.transform(3857, clone=True)
-                if p_merc.distance(zone_merc) <= effective_radii[zone.pk]:
-                    is_private = True
-                    break
+            is_private = any(
+                haversine_m(point[1], point[0], zone.center.y, zone.center.x)
+                <= effective_radii[zone.pk]
+                for zone in zones
+            )
             visibility.append(not is_private)
 
         coords = list(route_path.coords)
