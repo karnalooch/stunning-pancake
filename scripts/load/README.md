@@ -7,7 +7,8 @@ Enterprise-standard load testing for the SPORT monorepo. **Default target: local
 > **Existing database warning (#448).** `docker-compose.yml` requires `DB_PGDATA_MIGRATED` and refuses every Compose command without it (the Postgres volume layout changed; an older database lives only in the old `4velo_db` container and `up`/`down` would replace it with an empty one). Do not set it to bypass the error before migrating: [`docs/en/operations/HOME_LAB.md`](../../docs/en/operations/HOME_LAB.md#migrating-a-pre-fix-database). Fresh setups: `cp .env.example .env` already contains it.
 
 ```powershell
-# 1. Start stack
+# 1. Start stack. The generators send no ride token, so only for a local test stack:
+$env:TELEMETRY_INGEST_JWT_REQUIRED = "0"
 docker compose up -d db redis backend telemetry
 
 # 2. Run smoke suite (preflight + short ingest)

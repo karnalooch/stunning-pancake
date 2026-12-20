@@ -179,6 +179,15 @@ test.each([
   expect(waiting).toHaveBeenCalledTimes(asked);
 });
 
+test('sent between STOP and the first look of the summary: it does not go on waiting (#658)', () => {
+  mount({ ...PENDING, sending: true });
+  expect(text()).toContain('Jazda wysłana');
+  act(() => tree.unmount());
+  mount(PENDING); // nobody knows that it was in the queue
+  later();
+  expect(text()).not.toContain('Jazda wysłana');
+});
+
 test('STOP failed: another ride of the account being sent does not make this one sent', () => {
   waiting.mockReturnValue(true);
   mount(FAILED);

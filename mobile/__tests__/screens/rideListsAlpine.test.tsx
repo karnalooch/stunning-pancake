@@ -218,6 +218,34 @@ describe('the time and the average of a ride with a pause (#617)', () => {
   });
 });
 
+describe('the climb (#638)', () => {
+  const label = (id: string) =>
+    tree.root.findAll((n) => n.props.testID === id && n.props.accessibilityLabel)[0]!.props.accessibilityLabel as string;
+  const summaryOf = (elevationGainM?: number) => ({
+    kind: 'durable-success' as const,
+    summary: { distanceKm: 12.4, elapsedS: 3600, elevationGainM },
+  });
+
+  test.each([103, 0])('%i m: the same in the summary and the saved ride', async (climb) => {
+    await show(<RideSummaryAlpine finishState={summaryOf(climb)} userId={7} />);
+    expect(label('ride-summary-elevation')).toBe(`Przewyższenie: ${climb} m`);
+    act(() => tree.unmount());
+    mockGetDetail.mockResolvedValue({ ...RIDE, elevation_gain_m: climb });
+    await show(<ActivityAlpine activityId={7} onBack={noop} />);
+    expect(label('activity-detail-elevation')).toBe(`Przewyższenie, ${climb} m`);
+    expect(text()).toContain(`${climb} m`);
+  });
+
+  test.each([undefined, null, 'x' as never])('not known (%p): a dash, read aloud as no data', async (climb) => {
+    await show(<RideSummaryAlpine finishState={summaryOf(climb ?? undefined)} userId={7} />);
+    expect(label('ride-summary-elevation')).toBe('Przewyższenie: brak danych');
+    act(() => tree.unmount());
+    mockGetDetail.mockResolvedValue({ ...RIDE, elevation_gain_m: climb });
+    await show(<ActivityAlpine activityId={7} onBack={noop} />);
+    expect(label('activity-detail-elevation')).toBe('Przewyższenie, brak danych');
+  });
+});
+
 describe('one ride', () => {
   test('a ride refused by the server: distance, time and map, no word about verification', async () => {
     mockGetDetail.mockResolvedValue({
