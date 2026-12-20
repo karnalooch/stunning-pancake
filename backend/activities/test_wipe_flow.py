@@ -186,7 +186,7 @@ def test_wipe_deletes_users_with_audit_log_references(owner_user):
         action="impersonated athlete",
         status_code=200,
     )
-    Tenant.objects.create(id="wipe-fk-city", name="Wipe FK City", is_active=True)
+    Tenant.objects.create(name="Wipe FK City", is_active=True)
 
     class _WipeRunRedis(_FakeRedis):
         def __init__(self):

@@ -37,6 +37,9 @@ MODEL_PATH = Path(os.getenv("ML_MODEL_PATH", "/app/models/anomaly_detector.pkl")
 # Default anomaly score threshold (fallback if not dynamically trained)
 ANOMALY_THRESHOLD = float(os.getenv("ML_ANOMALY_THRESHOLD", "-0.15"))
 
+# Saved with a model that learned from the recorded times of the points. Others are not used.
+TIME_BASE = "recorded"
+
 # Minimum track length for ML analysis (too few points = unreliable)
 MIN_POINTS_FOR_ML = 20
 
@@ -172,6 +175,11 @@ def _load_model():
             logger.error("ml_anomaly: failed to load model err=%s", exc)
             _model_payload = None
 
+        if _model_payload and _model_payload.get("time_base") != TIME_BASE:
+            # It did not learn from recorded times, so it cannot judge the speeds of a ride (#522).
+            logger.warning("ml_anomaly: model without recorded times — ML check disabled")
+            _model_payload = None
+
     return _model_payload
 
 
@@ -225,6 +233,7 @@ def train_and_save_model(
         "mean_score": mean_score,
         "std_score": std_score,
         "dynamic_threshold": dynamic_threshold,
+        "time_base": TIME_BASE,
     }
 
     save_path = output_path or MODEL_PATH

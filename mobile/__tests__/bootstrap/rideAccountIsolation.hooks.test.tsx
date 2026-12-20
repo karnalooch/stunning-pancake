@@ -1143,4 +1143,55 @@ describe('review round 5: whoever awaited may only touch their own ride and scre
     await settle(env, 80);
     expect(env.probe.ride.rideFinishState?.kind).toBe('pending-finalization');
   });
+
+  // ---- The server is slower than STOP waits (#658) ----
+  async function stopOnSlowServer(points = 5) {
+    const id = await aRides(points);
+    const g = gate();
+    world().gate = g.wait;
+    await env.act(async () => {
+      await env.probe.ride.handleStopRide();
+    });
+    expect(env.probe.ride).toMatchObject({ isRecording: false, rideStopping: false, gpsRecoveryVisible: true });
+    expect(env.probe.ride.rideFinishState).toMatchObject({ kind: 'pending-finalization', pendingUpload: points, sending: true });
+    expect(completionEffects().mock.calls.map(([state]) => state?.kind)).toEqual(['pending-finalization']);
+    return { id, answer: async () => { world().gate = null; g.open(); await settle(env, 80); } };
+  }
+
+  test('the summary comes first; the ride counts once when the same sending ends, the summary stays', async () => {
+    const { id, answer } = await stopOnSlowServer();
+    const summary = env.probe.ride.rideFinishState;
+    await answer();
+    expect(world().finalizeCalls).toEqual([id]);
+    expect(completionEffects().mock.calls.map(([state]) => state?.kind)).toEqual(['pending-finalization', 'durable-success']);
+    expect(env.probe.ride.gpsRecoveryVisible).toBe(false);
+    // The open summary looks for itself (useRideDelivered); a new state would open it again.
+    expect(env.probe.ride.rideFinishState).toBe(summary);
+  });
+
+  test('signing out during that sending: no reward and no summary for the next account, the ride waits', async () => {
+    const { id, answer } = await stopOnSlowServer();
+    await logout(env);
+    await login(env, 'b@x.pl');
+    await answer();
+    expect(completionEffects()).toHaveBeenCalledTimes(1);
+    expect(env.probe.ride.rideFinishState).toBeNull();
+    expect(env.probe.ride.gpsRecoveryVisible).toBe(false);
+    expect(queued()).toMatchObject([{ activity_id: id, owner_user_id: 1 }]);
+    await logout(env);
+    await login(env, 'a@x.pl');
+    await settle(env, 80);
+    expect(world().finalizeCalls).toEqual([id]);
+  });
+
+  test('a new ride started during that sending keeps its view when the sending ends', async () => {
+    world().nextSessionId = 601;
+    const { id, answer } = await stopOnSlowServer();
+    world().nextSessionId = 602;
+    await start(env);
+    await answer();
+    expect(world().finalizeCalls).toEqual([id]);
+    expect(env.probe.ride).toMatchObject({ isRecording: true, rideStopping: false });
+    expect(tracking()).toMatchObject({ activityId: 602, isTracking: true });
+  });
 });

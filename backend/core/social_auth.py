@@ -13,6 +13,7 @@ import json
 import logging
 import os
 import secrets
+import uuid
 from urllib.parse import quote, urlencode
 
 from django.contrib.auth import get_user_model
@@ -24,7 +25,7 @@ from users.jwt_views import restricted_token_pair_for_user
 logger = logging.getLogger(__name__)
 
 OAUTH_STATE_TTL = int(os.getenv("OAUTH_STATE_TTL", "600"))
-DEFAULT_OAUTH_TENANT_ID = os.getenv("DEFAULT_OAUTH_TENANT_ID", "siedlce-city")
+DEFAULT_OAUTH_TENANT_ID = os.getenv("DEFAULT_OAUTH_TENANT_ID", "").strip()
 MOBILE_DEEP_LINK_SCHEME = os.getenv("MOBILE_DEEP_LINK_SCHEME", "fourvelo")
 
 ALLOWED_OAUTH_CLIENTS = ("admin", "mobile")
@@ -152,13 +153,27 @@ def normalize_client(raw: str | None) -> str:
 def _unique_username(base: str) -> str:
     User = get_user_model()
     base = (base or "user").strip()[:140] or "user"
-    if not User.objects.filter(username=base).exists():
+    if not User.objects.filter(username__iexact=base).exists():
         return base
     for i in range(1, 1000):
         candidate = f"{base}{i}"[:150]
-        if not User.objects.filter(username=candidate).exists():
+        if not User.objects.filter(username__iexact=candidate).exists():
             return candidate
     return f"{base}_{secrets.token_hex(4)}"[:150]
+
+
+def _default_tenant_id() -> uuid.UUID | None:
+    """The tenant of ``DEFAULT_OAUTH_TENANT_ID``; without one the rider chooses in the app."""
+    if not DEFAULT_OAUTH_TENANT_ID:
+        return None
+    from users.models import Tenant
+
+    try:
+        tenant_id = uuid.UUID(DEFAULT_OAUTH_TENANT_ID)
+    except ValueError:
+        logger.warning("oauth.default_tenant_is_not_a_uuid")
+        return None
+    return tenant_id if Tenant.objects.filter(pk=tenant_id).exists() else None
 
 
 def find_or_create_oauth_user(
@@ -209,12 +224,7 @@ def find_or_create_oauth_user(
             raise ValueError("The account does not come from Facebook")
 
     if created and client == "mobile":
-        tenant_id = DEFAULT_OAUTH_TENANT_ID
-        if tenant_id:
-            from users.models import Tenant
-
-            if Tenant.objects.filter(id=tenant_id).exists():
-                user.tenant_id = tenant_id
+        user.tenant_id = _default_tenant_id()
 
     if first_name and not user.first_name:
         user.first_name = first_name

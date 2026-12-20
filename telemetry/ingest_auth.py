@@ -1,15 +1,11 @@
 """Optional JWT gate for telemetry ingest (ADR 011 / Q-P2-1).
 
 When ``TELEMETRY_INGEST_JWT_REQUIRED=1`` ingest POSTs must carry a Bearer JWT
-signed with ``TELEMETRY_INGEST_JWT_SECRET`` (or shared ``SECRET_KEY``). When
-``TELEMETRY_INGEST_AUDIENCE_REQUIRED=1`` (default OFF — opt-in) the token
-must also carry ``aud == "telemetry"`` so a Django access token cannot be
-replayed against the telemetry service.
-
-Per-activity tokens additionally carry ``activity_id`` and ``sub``. Whenever
-those claims are present they are enforced against the ingest payload; when
-audience enforcement is enabled they are required. This prevents a valid token
-for one ride/user from writing GPS rows into another activity.
+signed with ``TELEMETRY_INGEST_JWT_SECRET`` (or shared ``SECRET_KEY``). It has
+to be a ride token: ``aud == "telemetry"`` with ``activity_id`` and ``sub``
+that match the ingest payload. Only an explicit
+``TELEMETRY_INGEST_AUDIENCE_REQUIRED=0`` switches the audience check off; the
+``activity_id`` and ``sub`` claims are then compared only when present.
 """
 
 from __future__ import annotations
@@ -41,10 +37,9 @@ def jwt_enforced() -> bool:
 
 
 def audience_required() -> bool:
-    # Default False so existing deployments do not silently reject telemetry
-    # batches the day the backend ships — mobile must opt in by sending a
-    # JWT with aud='telemetry'. Operators flip this after mobile rollout.
-    return _truthy("TELEMETRY_INGEST_AUDIENCE_REQUIRED")
+    # On unless switched off on purpose: an unset, empty or mistyped value keeps it on.
+    value = os.getenv("TELEMETRY_INGEST_AUDIENCE_REQUIRED", "").strip().lower()
+    return value not in ("0", "false", "no", "off")
 
 
 def expected_audience() -> str:

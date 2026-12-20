@@ -23,6 +23,18 @@ jest.mock('../../src/services/gpsEncryptedStorage', () => require('./support/gps
 jest.mock('../../src/services/gpsFinalization', () => require('./support/gpsWorld').factories.finalization());
 jest.mock('../../src/services/apiClient', () => require('./support/gpsWorld').factories.apiClient());
 jest.mock('axios', () => require('./support/gpsWorld').factories.axios());
+jest.mock('../../src/services/rideElevation', () => {
+  const real = jest.requireActual('../../src/services/rideElevation');
+  const mock = {
+    ...real,
+    broken: false,
+    countElevation: (...args: unknown[]) => {
+      if (mock.broken) throw new Error('broken');
+      return real.countElevation(...args);
+    },
+  };
+  return mock;
+});
 
 jest.setTimeout(30_000);
 
@@ -50,11 +62,12 @@ async function killAndReturn(): Promise<void> {
 /** Where the rider is (metres north of the start) and when. */
 let metres = 0;
 let at = 0;
+let altitude: number | null = 100;
 async function go(distance: number, seconds: number): Promise<void> {
   metres += distance;
   at += seconds;
   const coords = {
-    latitude: 52 + (metres / 6371e3) * (180 / Math.PI), longitude: 21, altitude: 100, speed: 5, accuracy: 5,
+    latitude: 52 + (metres / 6371e3) * (180 / Math.PI), longitude: 21, altitude, speed: 5, accuracy: 5,
   };
   await world().taskHandler!({ data: { locations: [{ coords, timestamp: at * 1000 }] } });
 }
@@ -77,6 +90,7 @@ beforeEach(async () => {
   world().online = false;
   world().serverOwners.set(RIDE, 1);
   metres = 0;
+  altitude = 100;
   at = 1_900_000_000;
   jest.spyOn(console, 'error').mockImplementation(() => undefined);
   jest.spyOn(console, 'warn').mockImplementation(() => undefined);
@@ -280,4 +294,180 @@ test('the note about a gap holds no place, stays after STOP and is only for its 
   m.setActiveGpsOwner(1);
   world().mem.set('ride_gaps', '{broken');
   expect(gaps.getRideGapM(RIDE)).toBe(0);
+});
+
+describe('the climb (#500)', () => {
+  const climbed = () => Math.round(stored('current_stats').elevationGainM);
+  /** 200 m of road, up by that much, with a little noise. */
+  const road = async (up: number) => {
+    const from = altitude!;
+    for (let i = 1; i <= 20; i += 1) {
+      altitude = from + (up * i) / 20 + (i % 2 ? 0.4 : 0) * (i < 20 ? 1 : 0);
+      await go(10, 2);
+    }
+  };
+  const shown = () => {
+    let gain: number | undefined;
+    mgr.setUpdateCallback((stats) => { gain = stats?.elevationGainM; });
+    mgr.setUpdateCallback(() => undefined);
+    return Math.round(gain!);
+  };
+
+  test('is the same after the app was closed on the way, and on the screen', async () => {
+    const run = async (kills: boolean) => {
+      for (let i = 0; i < 5; i += 1) {
+        await road(8);
+        if (kills) await killAndReturn();
+      }
+      await road(0);
+      return stored('current_stats').elevationGainM as number;
+    };
+    const whole = await run(false);
+    expect(whole).toBeGreaterThan(37);
+    expect(whole).toBeLessThan(42);
+    expect(shown()).toBe(Math.round(whole));
+    // The same road again, one more time up.
+    const before = climbed();
+    altitude = 100;
+    await road(0);
+    await run(true);
+    expect(climbed() - before).toBe(Math.round(whole));
+  });
+
+  test('a pause and a gap add nothing', async () => {
+    await road(0);
+    await mgr.pauseTracking();
+    altitude = 160;
+    metres += 500;
+    at += 600;
+    await mgr.resumeTracking();
+    await road(0);
+    expect(climbed()).toBe(0);
+    altitude = 230;
+    await go(700, 200);
+    await road(0);
+    expect(climbed()).toBe(0);
+    await road(20);
+    await road(0);
+    expect(climbed()).toBeGreaterThan(17);
+    expect(climbed()).toBeLessThan(22);
+  });
+
+  test.each([0, null])('180, %p, 180 adds nothing, also for an older version after it', async (unknown) => {
+    altitude = 180;
+    await road(0);
+    altitude = unknown;
+    await go(10, 2);
+    expect(stored('tracking_state').lastAltitude).toBe(180);
+    altitude = 180;
+    await road(0);
+    expect(climbed()).toBe(0);
+  });
+
+  test('a fault in it records the ride as usual', async () => {
+    await road(8);
+    const before = stored('gps_buffer').length;
+    const distance = numbers()[0]!;
+    const elevation = jest.requireMock<object>('../../src/services/rideElevation');
+    Object.assign(elevation, { broken: true });
+    await road(8);
+    Object.assign(elevation, { broken: false });
+    expect(stored('gps_buffer')).toHaveLength(before + 20);
+    expect(numbers()[0]).toBe(distance + 200);
+    // The altitudes go to the server as the phone gave them.
+    expect(stored('gps_buffer').at(-1).altitude_m).toBe(altitude);
+  });
+
+  describe('recorded with the end of the ride (#638)', () => {
+    const queued = () => stored('pending_finalizations') as { activity_id: number; elevation_gain_m?: number }[];
+    const toServer = () => world().finalized.get(RIDE)!.climbM;
+    const hill = async () => { await road(20); await road(0); };
+    beforeEach(() => {
+      world().online = true;
+    });
+
+    test('the summary and the server get the same whole metres', async () => {
+      await hill();
+      const gain = climbed();
+      expect(gain).toBeGreaterThan(17);
+      expect(await mgr.stopTracking()).toMatchObject({ finalized: true, elevationGainM: gain });
+      expect(toServer()).toBe(gain);
+    });
+
+    test('a flat ride: 0, which is known', async () => {
+      await road(0);
+      expect(await mgr.stopTracking()).toMatchObject({ finalized: true, elevationGainM: 0 });
+      expect(toServer()).toBe(0);
+    });
+
+    test('a pause, a kill, STOP twice and sending much later change nothing', async () => {
+      await hill();
+      await mgr.pauseTracking();
+      await killAndReturn();
+      const gain = climbed();
+      world().online = false;
+      expect(await mgr.stopTracking()).toMatchObject({ finalized: false, elevationGainM: gain });
+      world().mem.set('current_stats', '{"distanceM":0,"elevationGainM":900,"climbKnown":true}');
+      launch();
+      expect(await mgr.stopTracking()).toMatchObject({ elevationGainM: gain });
+      world().online = true;
+      await m.recoverGpsDataOnLaunch();
+      expect(toServer()).toBe(gain);
+    });
+
+    test('ended by the next START or after a crash', async () => {
+      await hill();
+      const gain = climbed();
+      world().online = false;
+      const disk = new Map(world().mem);
+      await mgr.startTracking(902);
+      expect(queued()).toMatchObject([{ activity_id: RIDE, elevation_gain_m: gain }]);
+      // The next ride begins from nothing.
+      await road(0);
+      await mgr.stopTracking();
+      expect(queued().find((end) => end.activity_id === 902)).toMatchObject({ elevation_gain_m: 0 });
+      m.stopGpsBackgroundSync();
+      world().mem = disk;
+      launch();
+      await m.endOpenRideOnPhone();
+      expect(queued()).toMatchObject([{ activity_id: RIDE, elevation_gain_m: gain }]);
+    });
+
+    const setStats = (change: object) =>
+      world().mem.set('current_stats', JSON.stringify({ ...stored('current_stats'), ...change }));
+    test.each<[string, () => unknown]>([
+      ['a fault in the counting, also long before the end', async () => {
+        await road(8);
+        const elevation = jest.requireMock<object>('../../src/services/rideElevation');
+        Object.assign(elevation, { broken: true });
+        await go(10, 2);
+        Object.assign(elevation, { broken: false });
+        await hill();
+      }],
+      ['a part counted by an older version', async () => { await hill(); setStats({ climbKnown: undefined }); await hill(); }],
+      ['a damaged gain', async () => { await hill(); setStats({ elevationGainM: 'x' }); }],
+      ['a damaged mark', async () => { await hill(); setStats({ climbKnown: 1 }); }],
+      ['damaged numbers', async () => { await hill(); world().mem.set('current_stats', '{broken'); }],
+    ])('not known after %s; the ride ends and is sent without it', async (_what, happens) => {
+      await happens();
+      const result = await mgr.stopTracking();
+      expect(result.finalized).toBe(true);
+      expect(result.elevationGainM).toBeUndefined();
+      expect(world().finalized.has(RIDE)).toBe(true);
+      expect(toServer()).toBeUndefined();
+      expect(m.getOpenRideState()).toBeNull();
+    });
+
+    test('not known without any altitude', async () => {
+      await mgr.stopTracking();
+      world().serverOwners.set(902, 1);
+      altitude = null;
+      await mgr.startTracking(902);
+      for (let i = 0; i < 20; i += 1) await go(10, 2);
+      const result = await mgr.stopTracking();
+      expect(result.finalized).toBe(true);
+      expect(result.elevationGainM).toBeUndefined();
+      expect(world().finalized.get(902)!.climbM).toBeUndefined();
+    });
+  });
 });

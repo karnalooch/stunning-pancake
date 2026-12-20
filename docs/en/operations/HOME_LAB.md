@@ -190,6 +190,7 @@ The phone reaches the lab through **Tailscale Serve** (private HTTPS inside the 
    | 443 | `/api/activities/sessions/` | create/sync route, finalize, telemetry token, detail |
    | 443 | `/api/activities/privacy-zones/` | privacy zones |
    | 443 | `/api/activities/beta-feedback/` | "Send feedback"; also exposes `list/` and `<id>/resolve/` (exception below) |
+   | 443 | `/api/mobile-updates/` | signed fixes of the app (#560), read only; 404 while switched off |
    | 8443 | `/api/telemetry/ingest/batch`, `/ws/telemetry/ingest`, `/api/telemetry/health` | telemetry |
 
    **Never published:** `/admin/`, `/api/docs/`, `/api/schema/`, telemetry docs/OpenAPI/queue endpoints, `/health/`, the database, Redis and the admin panel (these stay bound to `127.0.0.1`). Media is not published (the mobile app does not need it for a ride). To publish one more path, add it to `SERVE_ROUTES` in `scripts/home_lab.py` together with a test, and keep the allowlist minimal. An address the app uses but this list lacks answers 404 on the phone. A test watches this: every such address must be in `SERVE_ROUTES` or, with a reason, in `NOT_PUBLISHED` in `scripts/app_server_paths.py`. After adding a path run `serve-on` and `serve-check` on the server (after removing one, `serve-off` first); pulling the code alone does not change the running configuration.
@@ -215,7 +216,10 @@ A fresh server has **no tenant**. Without one the backend rejects every ride (`t
 python scripts/home_lab.py create-tenant "Test City"                        # idempotent, no demo data
 python scripts/home_lab.py create-test-account rider.one --tenant "Test City"   # prompts for the password twice
 python scripts/home_lab.py verify-ride rider.one                              # after a ride from the phone
+python scripts/home_lab.py ride-delivery --skip-user rider.one               # how long from STOP to the last batch
 ```
+
+`ride-delivery` only reads. For the latest 20 rides (`--last N`) of 30 days it shows the number of the ride, STOP, the time from STOP until the last batch of points was received and whether the server has the end of the ride, then the median and the longest time. `--user NAME` shows one account and `--skip-user NAME` (may be repeated) leaves test accounts out; the result has no account names and no position. The time includes any lack of coverage, because the server cannot tell it from slow sending. The end of the ride has no time of arrival of its own. STOP is by the clock of the phone, the arrival by the clock of the server.
 
 `create-tenant` only creates one active tenant row (re-running reports the existing one; it adds no demo data and no extra permissions). `create-test-account` **requires `--tenant`**, refuses an unknown or inactive tenant with a clear message, and sets `tenant_id` on the new `ATHLETE` account. The password is read with a hidden prompt and passed to Django on stdin only: it never appears in a command line, an environment file, the repo or a log; keep it in your password manager. It is checked by Django's password validators. `verify-ride` runs one **read-only** SQL query (`default_transaction_read_only = on`), lists the account's latest activities and judges **only the newest one**: it must have an `end_time` (finalized), `gps_points > 0` and `gps_points` equal to the acknowledged points. Older rides are only listed, never accepted instead of the newest; any failure exits non-zero.
 

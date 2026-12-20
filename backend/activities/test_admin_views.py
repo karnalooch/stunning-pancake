@@ -18,7 +18,7 @@ User = get_user_model()
 @pytest.fixture
 def user(db):
     """Create a basic ATHLETE user for permission tests."""
-    tenant = Tenant.objects.create(id="test-admin-view", name="Admin Test City", is_active=True)
+    tenant = Tenant.objects.create(name="Admin Test City", is_active=True)
     return User.objects.create_user(
         username="testathlete",
         email="athlete@test.com",

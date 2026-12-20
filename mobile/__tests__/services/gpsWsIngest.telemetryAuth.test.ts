@@ -62,6 +62,25 @@ describe('gpsWsIngest telemetry auth propagation', () => {
     }
   });
 
+  test('gives up off the screen, where its time limit does not run (#650)', async () => {
+    const { postTelemetryBatchViaWs } = require('../../src/services/gpsWsIngest') as typeof import('../../src/services/gpsWsIngest');
+    const { AppState } = require('react-native') as typeof import('react-native');
+    let leave!: (state: string) => void;
+    const remove = jest.fn();
+    jest.spyOn(AppState, 'addEventListener').mockImplementation(((_: string, cb: typeof leave) => {
+      leave = cb;
+      return { remove };
+    }) as never);
+    const sending = postTelemetryBatchViaWs([point], 10, 't');
+    leave('background');
+    await expect(sending).resolves.toBeNull();
+    expect(remove).toHaveBeenCalled();
+
+    (AppState as { currentState: string }).currentState = 'background';
+    await expect(postTelemetryBatchViaWs([point], 10, 't')).resolves.toBeNull();
+    expect(FakeWebSocket.instances).toHaveLength(1);
+  });
+
   test('encodes the activity-scoped token in the WebSocket handshake URL', async () => {
     const { postTelemetryBatchViaWs } = require('../../src/services/gpsWsIngest') as typeof import('../../src/services/gpsWsIngest');
 
