@@ -369,6 +369,14 @@ class AdminPanelTest(FeedbackCase):
     FEEDBACK_GITHUB_ENABLED=True, FEEDBACK_GITHUB_REPO=REPO, FEEDBACK_GITHUB_TOKEN=KEY
 )
 class GitHubCase(FeedbackCase):
+    def setUp(self):
+        super().setUp()
+        # The task runs at once and here, whatever the settings of the runner are: with
+        # `manage.py test` it would go to a real queue.
+        now = mock.patch.object(sync_feedback_github, "delay", lambda: sync_feedback_github())
+        now.start()
+        self.addCleanup(now.stop)
+
     def report(self, **body):
         with self.captureOnCommitCallbacks(execute=True):
             answer = self.send(**body)
