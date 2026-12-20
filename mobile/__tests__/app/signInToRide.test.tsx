@@ -57,14 +57,12 @@ jest.mock('expo-location', () => ({
   getForegroundPermissionsAsync: async () => ({ status: 'undetermined' }),
   requestForegroundPermissionsAsync: async () => ({ status: 'granted' }),
   requestBackgroundPermissionsAsync: async () => ({ status: 'granted' }),
+  getLastKnownPositionAsync: async () => null,
 }));
 jest.mock('@expo-google-fonts/press-start-2p', () => ({ useFonts: () => [true] }));
 jest.mock('@expo-google-fonts/silkscreen', () => ({}));
 jest.mock('@expo-google-fonts/vt323', () => ({}));
 jest.mock('../../src/theme/useAlpineFonts', () => ({ useAlpineFonts: () => undefined }));
-jest.mock('../../src/services/SoundService', () => ({
-  SoundService: { init: async () => undefined, cleanup: async () => undefined, play: async () => undefined },
-}));
 jest.mock('../../src/services/VoiceCueService', () => ({
   VoiceCueService: { setLanguage: () => undefined, setEnabled: () => undefined, speak: async () => undefined },
 }));

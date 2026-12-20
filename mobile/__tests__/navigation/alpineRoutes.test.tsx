@@ -73,7 +73,6 @@ jest.mock('../../src/services/api', () => ({
   ActivityService: { getDetail: async () => ({ ...mockRide, route_coords: [] }), getHistory: async () => [{ ...mockRide, id: 3, start_time: '2026-06-01T08:00:00Z' }, mockRide], getShareData: (id: number) => mockShareData(id) },
 }));
 jest.mock('../../src/services/OfflineCacheService', () => ({ OfflineCacheService: { getHistory: () => null } }));
-jest.mock('../../src/services/SoundService', () => ({ SoundService: { play: async () => undefined } }));
 jest.mock('../../src/services/HapticService', () => ({ HapticService: { trigger: () => undefined, medium: () => undefined, success: () => undefined, heavy: () => undefined } }));
 jest.mock('../../src/services/GpsSyncManager', () => ({
   getGpsSyncStatus: () => ({ pendingPoints: 3, ingestPaused: false, pauseUntil: 0 }),
@@ -82,6 +81,7 @@ jest.mock('../../src/services/GpsSyncManager', () => ({
   isTrackingRecoveryPending: () => true,
 }));
 jest.mock('expo-location', () => ({
+  getLastKnownPositionAsync: async () => null,
   getForegroundPermissionsAsync: async () => ({ status: 'granted' }),
   getBackgroundPermissionsAsync: async () => ({ status: 'denied' }),
   hasStartedLocationUpdatesAsync: async () => false,
@@ -114,6 +114,7 @@ async function open(url: string | null, overrides: Partial<Props> = {}) {
     liveCoord: null,
     gpsSignal: false,
     gpsRecoveryVisible: false,
+    unsentPoints: 0,
     gpsRecoveryBusy: false,
     rideFinishState: null,
     startRideError: null,

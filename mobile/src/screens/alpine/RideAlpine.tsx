@@ -2,39 +2,37 @@ import React, { useEffect, useRef } from 'react';
 import { AccessibilityInfo, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AlpineRideActions, type RideAction } from '../../components/ride/alpine/AlpineRideActions';
+import { RideField } from '../../components/ride/alpine/RideField';
 import { RideMetricGrid } from '../../components/ride/alpine/RideMetricGrid';
-import { useBatteryPct } from '../../hooks/useBatteryPct';
+import { RideStatus } from '../../components/ride/alpine/RideStatus';
 import { useI18n } from '../../i18n/useI18n';
 import { AlpineButton } from '../../presentation/alpine/AlpineButton';
-import { AlpineChip } from '../../presentation/alpine/AlpineChip';
 import { AlpineScreen } from '../../presentation/alpine/AlpineScreen';
 import { AlpineText } from '../../presentation/alpine/AlpineText';
 import { UnsentNotice } from '../../presentation/alpine/AppParts';
 import { averageSpeedKmh } from '../../presentation/alpine/rideFormat';
-import { alpineColumnWidth, alpineGradient, alpineShadow } from '../../presentation/alpine/styleHelpers';
+import { alpineColumnWidth, alpineGradient } from '../../presentation/alpine/styleHelpers';
 import { RiderPreferencesService } from '../../services/RiderPreferencesService';
+import { HapticService } from '../../services/HapticService';
 import { VoiceCueService } from '../../services/VoiceCueService';
 import {
   ALPINE_DAY,
   ALPINE_DAY_COMPONENT,
-  ALPINE_FONT_FAMILY,
   ALPINE_NIGHT_RIDE,
   ALPINE_TYPE,
 } from '../../theme/alpineIvory';
 import {
   ALPINE_MAX_WIDTH,
-  ALPINE_RIDE_SPEED_DAY,
-  ALPINE_RULE,
   ALPINE_TITLE_MAX_SCALE,
 } from '../../theme/alpineIvoryParts';
 import { useAlpineFonts } from '../../theme/useAlpineFonts';
 import { formatDecimal } from '../../utils/activityFormat';
 
 /**
- * ALPINE IVORY ride screen with its pause (#424 PR-10): a plain readable counter,
+ * ALPINE IVORY ride screen with its pause (#424 PR-10): a status bar and a plain readable counter,
  * no map and no decoration. Same facts, voice cues and testIDs as
  * `ActiveRideHUDScreen`. What is not measured is shown as "—", never as a number:
- * there is no heart-rate sensor, and a speed without GPS is not a speed.
+ * a speed without GPS is not a speed. Heart rate comes back together with sensors.
  */
 interface RideAlpineProps {
   isRecording: boolean;
@@ -54,6 +52,8 @@ interface RideAlpineProps {
   /** The phone receives GPS now. Points waiting to be sent have their own banner. */
   gpsSignal: boolean;
   gpsRecoveryVisible?: boolean;
+  /** Points of this account that the server does not have yet; some always wait for a moment. */
+  unsentPoints?: number;
   gpsRecoveryBusy?: boolean;
   onGpsRecoveryPress?: () => void;
   /** Another tab may cover the ride, which stays mounted behind it. */
@@ -65,6 +65,11 @@ interface RideAlpineProps {
 }
 
 const NO_VALUE = '—';
+/** Below this height, or with a large text, every field gives up some room around its number. */
+const COMPACT_BELOW_HEIGHT = 700;
+/** From this height the numbers grow together with their fields. */
+const ROOMY_FROM_HEIGHT = 780;
+const ROOMY_NUMBERS = 1.2;
 
 export const RideAlpine: React.FC<RideAlpineProps> = ({
   isRecording,
@@ -80,6 +85,7 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
   liveCoord = null,
   gpsSignal,
   gpsRecoveryVisible = false,
+  unsentPoints = 0,
   gpsRecoveryBusy = false,
   onGpsRecoveryPress,
   visible = true,
@@ -88,8 +94,7 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
 }) => {
   useAlpineFonts();
   const { t, locale } = useI18n();
-  const { width } = useWindowDimensions();
-  const batteryPct = useBatteryPct(true);
+  const { width, height, fontScale = 1 } = useWindowDimensions();
   const didMountRef = useRef(false);
 
   // An ended ride waits for the server during its usual sending: no alarm, and no button here.
@@ -106,6 +111,7 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
       return;
     }
     if (unsentOnScreen) {
+      HapticService.trigger('ride_warning'); // the voice is off by default
       void VoiceCueService.speak(t.rideAlpine.unsentVoice);
     }
   }, [unsentOnScreen, t.rideAlpine.unsentVoice]);
@@ -140,11 +146,12 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
     );
   }
 
+  // The button to send the points needs the room too.
+  const compact = unsentOnScreen || height / fontScale < COMPACT_BELOW_HEIGHT;
+  const numbers = !unsentOnScreen && height / fontScale >= ROOMY_FROM_HEIGHT ? ROOMY_NUMBERS : 1;
   const column = alpineColumnWidth(width);
-  const ink = night ? ALPINE_NIGHT_RIDE.ink : ALPINE_DAY.ink;
-  const titleSize = Math.min(Math.max(27.2, column * 0.08), 33.6);
   const { minRem, cqw, maxRem } = ALPINE_TYPE.rideSpeed;
-  const speedSize = Math.min(Math.max(minRem * 16, (column * cqw) / 100), maxRem * 16);
+  const speedSize = Math.min(Math.max(minRem * 16, (column * cqw) / 100), maxRem * 16) * numbers;
 
   // After a restart the distance is known before the first new reading.
   const measured = liveCoord != null || liveDistanceKm > 0;
@@ -153,9 +160,8 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
   const searching = measuring && !gpsSignal;
   const speed =
     !measuring || searching || liveCoord == null ? NO_VALUE : formatDecimal(Math.max(0, liveSpeed) * 3.6, locale);
-  const speedNote = isStopping ? null : isPaused ? text.pausedNote : searching ? text.gpsSearching : null;
-  const gpsText = !measuring ? null : gpsSignal ? text.gpsOk : text.gpsSearching;
-  const batteryText = `${text.battery} ${batteryPct == null ? NO_VALUE : `${Math.round(batteryPct)}%`}`;
+  // Written in the bar above; a second time here it would move the fields.
+  const speedNote = isStopping ? null : isPaused ? text.pausedNote : searching ? text.waitingForGps : null;
 
   return (
     <View
@@ -172,85 +178,40 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
         edges={['top', 'bottom']}
       >
         <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
-          <View style={styles.header}>
-            <View>
-              <AlpineText
-                accessibilityRole="header"
-                color={ink}
-                style={{
-                  fontFamily: ALPINE_FONT_FAMILY.bold,
-                  fontSize: titleSize,
-                  lineHeight: titleSize * 1.1,
-                  letterSpacing: titleSize * ALPINE_TYPE.trackingDisplay,
-                }}
-              >
-                {text.title}
-              </AlpineText>
-              <View style={styles.rule} />
-            </View>
-            <AlpineChip
-              testID="ride-state-chip"
-              label={isStopping ? ending : isPaused ? text.paused : text.recording}
-              paused={!measuring}
-              night={night}
-            />
-          </View>
-          <AlpineText testID="ride-gps-battery" variant="caption" color={ink} style={styles.facts}>
-            {gpsText ? `${gpsText} · ${batteryText}` : batteryText}
-          </AlpineText>
+          <RideStatus
+            isPaused={isPaused}
+            isStopping={isStopping}
+            gpsSignal={gpsSignal}
+            unsent={unsentOnScreen}
+            unsentPoints={unsentPoints}
+            shown={visible}
+            night={night}
+          />
 
-          <View
+          <RideField
             testID="ride-speed"
-            accessible
+            main
+            compact={compact}
+            label={text.speed}
+            value={speed}
+            unit="km/h"
             accessibilityLabel={[`${text.speed}: ${speed === NO_VALUE ? text.noReading : `${speed} km/h`}`, speedNote]
               .filter(Boolean)
               .join('. ')}
+            // A fifth character next to an enlarged unit would push the unit to another line.
+            size={fontScale > 1 && speed.length > 4 ? speedSize * 0.84 : speedSize}
+            night={night}
             style={[
               styles.speed,
-              { minHeight: Math.min(Math.max(140, column * 0.48), 208) },
-              night
-                ? {
-                    backgroundColor: ALPINE_NIGHT_RIDE.speedFace,
-                    borderColor: ALPINE_NIGHT_RIDE.speedBorder,
-                    ...alpineShadow([ALPINE_NIGHT_RIDE.speedShadow]),
-                  }
-                : {
-                    borderColor: ALPINE_DAY.edgeLight,
-                    ...alpineGradient(ALPINE_RIDE_SPEED_DAY.face),
-                    ...alpineShadow([ALPINE_RIDE_SPEED_DAY.shadow]),
-                  },
+              compact ? styles.speedCompact : { minHeight: Math.min(Math.max(140, column * 0.48), 208) },
             ]}
-          >
-            <AlpineText color={ink}>{text.speed}</AlpineText>
-            <AlpineText
-              color={ink}
-              // Already 3 to 6 times the body text; more would push the number out of the panel.
-              maxFontSizeMultiplier={1.15}
-              style={{
-                fontFamily: ALPINE_FONT_FAMILY.bold,
-                fontSize: speedSize,
-                lineHeight: speedSize * 1.05,
-                letterSpacing: speedSize * -0.06,
-                fontVariant: ['tabular-nums'],
-              }}
-            >
-              {speed}
-              <AlpineText color={ink} maxFontSizeMultiplier={1.5} style={styles.speedUnit}>
-                {' km/h'}
-              </AlpineText>
-            </AlpineText>
-            {speedNote ? (
-              <AlpineText color={ink} style={styles.speedNote}>
-                {speedNote}
-              </AlpineText>
-            ) : null}
-          </View>
+          />
 
-          {/* Under the speed: with a large text it would push the speed off the screen. */}
-          <UnsentNotice visible={unsentOnScreen} busy={gpsRecoveryBusy} onPress={onGpsRecoveryPress} />
-
-          <View testID="active-ride-metrics">
+          <View testID="active-ride-metrics" style={styles.metrics}>
             <RideMetricGrid
+              fields
+              compact={compact}
+              numbers={numbers}
               night={night}
               metrics={[
                 {
@@ -271,16 +232,16 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
                   unit: 'km/h',
                   testID: 'ride-metric-average',
                 },
-                {
-                  label: text.heartRate,
-                  value: NO_VALUE,
-                  unit: text.bpm,
-                  note: text.noReading,
-                  testID: 'ride-metric-heart-rate',
-                },
               ]}
             />
           </View>
+
+          {/* The status bar says it first; the numbers stay where they are. */}
+          {unsentOnScreen ? (
+            <View style={styles.unsent}>
+              <UnsentNotice visible busy={gpsRecoveryBusy} onPress={onGpsRecoveryPress} />
+            </View>
+          ) : null}
         </ScrollView>
         <AlpineRideActions
           isPaused={isPaused}
@@ -303,33 +264,9 @@ const styles = StyleSheet.create({
   column: { flex: 1, width: '100%', maxWidth: ALPINE_MAX_WIDTH, alignSelf: 'center', paddingBottom: 12 },
   scroll: { flex: 1 },
   content: { flexGrow: 1, paddingTop: 18.4, paddingBottom: 8 },
-  header: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  rule: {
-    width: ALPINE_RULE.width,
-    height: ALPINE_RULE.height,
-    borderRadius: ALPINE_RULE.radius,
-    backgroundColor: ALPINE_RULE.color,
-    marginTop: 6.4,
-  },
-  facts: { marginTop: 8 },
   noRide: { marginTop: 12, marginBottom: 20 },
-  speed: {
-    marginTop: 12.8,
-    marginBottom: 18.4,
-    paddingTop: 18.4,
-    paddingHorizontal: 8,
-    paddingBottom: 10.4,
-    borderWidth: 2,
-    borderRadius: ALPINE_RIDE_SPEED_DAY.radius,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  speedUnit: { fontFamily: ALPINE_FONT_FAMILY.regular, fontSize: 17.12, letterSpacing: 0 },
-  speedNote: { textAlign: 'center' },
+  speed: { marginTop: 9.6, marginBottom: 9.6, flexGrow: 3 },
+  speedCompact: { minHeight: 116 },
+  metrics: { flexGrow: 2 },
+  unsent: { marginTop: 12 },
 });

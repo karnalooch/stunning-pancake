@@ -48,6 +48,7 @@ export function LegacyNavigationBridge({
       liveCoord={ride.liveCoord}
       gpsSignal={ride.gpsSignal}
       gpsRecoveryVisible={ride.gpsRecoveryVisible}
+      unsentPoints={ride.unsentPoints}
       gpsRecoveryBusy={ride.gpsRecoveryBusy}
       rideFinishState={ride.rideFinishState}
       setRideFinishState={ride.setRideFinishState}

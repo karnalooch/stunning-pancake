@@ -11,7 +11,6 @@ import { useAlpineFonts } from '../theme/useAlpineFonts';
 import { OnboardingScreen } from '../screens/OnboardingScreen';
 import { useAuthSession } from '../bootstrap/useAuthSession';
 import { AuthScreen } from '../bootstrap/AuthScreen';
-import { SoundService } from '../services/SoundService';
 import { useChromeNight } from '../hooks/useChromeNight';
 import {
   getVisionRideFinishKind,
@@ -114,13 +113,6 @@ const AppContent = observer(function AppContent({
       void Updates.reloadAsync();
     }
   }, [isUpdatePending]);
-
-  useEffect(() => {
-    void SoundService.init();
-    return () => {
-      void SoundService.cleanup();
-    };
-  }, []);
 
   if (isDownloading || !fontsLoaded) {
     return <LoadingScreen updating={isDownloading} />;

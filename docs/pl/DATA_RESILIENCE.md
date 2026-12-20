@@ -68,6 +68,8 @@ Stop recordingu != zakończona aktywność.
 
 Django finalizuje Activity dopiero na podstawie trwałych danych/receiptów i odbudowuje kanoniczny `route_path`. Jeżeli pokrycie telemetrii nie jest jeszcze kompletne, stan pozostaje `pending-finalization` lub `recovery-required`; UI nie może udawać sukcesu.
 
+Po nagłym wyłączeniu telefon może wysłać te same punkty pod nowym `client_batch_id`, także w innym podziale na paczki. Punkty są zapisane raz, a każda paczka ma swój receipt. Receipty mogą się więc powtarzać i zachodzić na siebie, ale razem muszą pokryć sekwencję od 1 bez luki, a publiczne punkty każdego z nich muszą być zapisane. Zapisany już punkt z innymi współrzędnymi dostaje `409`, a różna treść tego samego zakresu blokuje finalizację.
+
 `sync_path`, który dotrze po ustawieniu `end_time`, nie zmienia zapisanej trasy: dostaje `200` i `path unchanged`, więc klient nie ponawia wysyłki.
 
 ## Awarie

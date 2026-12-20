@@ -38,6 +38,16 @@ The RODO ZIP contains:
 
 T63 establishes the canonical derived ride route during durable finalization before `end_time` is set. A pending activity may have provisional route state, so T72 does not label or export that provisional path as canonical GPX. Raw retained telemetry is exported separately so the archive does not silently confuse retained GPS with the derived canonical route.
 
+## GPX of one ride
+
+`GET /api/activities/sessions/{id}/gpx/` builds the file on request and stores nothing. The ride is found under the same rules as the activity detail.
+
+- **Times are only for the rider.** The owner of the ride, in their own session, gets the recorded UTC time of every point, so training services accept the file as a completed ride. Organisation staff, the platform owner and an administrator acting on the rider's account get the bare `route_path`.
+- The points come from `gps_points`, not from `route_path`, which is simplified when saved. The owner's privacy zones of today apply to both files. A place left out, points missing from the sequence and a silence longer than 90 s start a new `trkseg`, so no line is drawn across them. A shorter pause cannot be told apart, because the phone's own mark of a break is not stored.
+- `telemetry_ingest_receipts` prove that the points are complete: the batches cover the numbers from 1 on, and each finds in its range as many points as it stored. Batches may repeat or overlap. After the 30-day purge the proof fails, the times are gone for good and are never made up: the endpoint then returns the bare `route_path`, or `410 point_times_gone` when the client asks for `?timed=1`.
+- The file carries position, time and `altitude_m`: no account, device or accuracy. A point without a known altitude has no `ele`, and the bare `route_path` has none at all.
+- Refusals with `?timed=1`: `403 times_only_for_owner`, `404 no_route`, `409 ride_not_finished`, `410 point_times_gone`, `503 point_times_unavailable`.
+
 ## Enforcement
 
 `users.tasks.enforce_data_retention` runs daily through Celery Beat on the default queue. It removes expired export objects/rows and raw GPS/receipt rows older than 30 days. Failed export-object deletion keeps its DB tracking row so a later run can retry instead of orphaning a private archive.
