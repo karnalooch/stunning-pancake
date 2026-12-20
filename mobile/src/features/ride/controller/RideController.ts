@@ -33,6 +33,8 @@ export interface RideController {
   resume: () => Promise<boolean>;
   liveSpeed: number;
   liveDistanceKm: number;
+  /** Way the phone did not record; not a part of the distance. */
+  unrecordedKm: number;
   liveElevationGainM: number;
   liveElapsedS: number;
   liveCoord: [number, number] | null;

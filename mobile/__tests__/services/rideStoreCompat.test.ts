@@ -134,6 +134,19 @@ const RIDES: Record<string, Phase[]> = {
     async () => { await restored('active')(); await go(3); },
     async () => { await restored('active')(); await go(2); await finish(); },
   ],
+  // One version pauses and resumes: what it wrote about the break is all the other one has.
+  'paused and resumed, then the change': [
+    async () => {
+      await go(3);
+      await mgr.pauseTracking();
+      wait(600);
+      metres += 2000;
+      expect(await mgr.resumeTracking()).toBe(true);
+      wait(7);
+    },
+    async () => { await restored('active')(); await go(3); },
+    async () => { await restored('active')(); await go(2); await finish(); },
+  ],
   'a gap in the recording': [
     () => go(3),
     async () => { wait(600); metres += 2000; await restored('active')(); await go(3); },
