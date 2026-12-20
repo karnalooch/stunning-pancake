@@ -11,7 +11,7 @@
 | Django/backend Python logging | process-wide `LogRecord` factory from `core.log_redaction`; rendered text, exception text, stack text and custom structured extras are scrubbed |
 | Backend request errors | with `DEBUG=0` an unhandled error of a view (500) is printed to the container log once, with a traceback, by the `LOGGING` handler of `django.request`; the record goes through the same factory. The entry has the path without the query, and no headers, cookies or body |
 | Backend Sentry | `send_default_pii=False` plus recursive `before_send=redact_sentry_event` |
-| FastAPI telemetry Python logging | process-wide telemetry `LogRecord` factory installed before logging configuration |
+| FastAPI telemetry Python logging | process-wide telemetry `LogRecord` factory installed before logging configuration; a `uvicorn.access` record keeps its five values, each scrubbed, with the client address always redacted |
 | Mobile console | bootstrap redaction is imported from `mobile/index.ts` before `App.tsx`; every console argument is recursively sanitized |
 | Mobile Crashlytics | error/context payloads pass through `redactError` / `redactString` before `log` or `recordError` |
 | Mobile analytics | event name and parameter payload pass through redaction before Firebase and console output |

@@ -45,6 +45,8 @@ Special sections in `.env.example`:
 |------------|---------|------|
 | `SECRET_KEY` | Env var | Cryptographic key for session and JWT |
 | `JWT_REFRESH_REUSE_GRACE_SECONDS` | `60` (0–60) | How long the immediately previous refresh token gets the same answer again when the first one was lost on the network; `0` switches it off |
+| `TELEMETRY_INGEST_JWT_SECRET` | empty | Key of the ride tokens. The same value in the backend, which signs them, and in telemetry, which checks them. The main and the home compose files pass it to both services. When empty, `SECRET_KEY` is used |
+| `TELEMETRY_INGEST_AUDIENCE_REQUIRED` | `1` | Telemetry accepts points only with a ride token, for the ride and the account in that token. Only an explicit `0`, `false`, `no` or `off` switches this off. Applies when `TELEMETRY_INGEST_JWT_REQUIRED=1`, as in the main and the home compose files |
 | `FEEDBACK_GITHUB_ENABLED` | `false` | Copies new reports from the app to a private GitHub repository. Reports received while it is off do not go out later either |
 | `FEEDBACK_GITHUB_REPO` | empty | `owner/name`. Before every sending the server checks that the repository is private; without a confirmation nothing is sent. A copy remembers its repository. After a change of the name the server does not delete copies from the previous one and says so in the log; it deletes them once the previous value is back |
 | `FEEDBACK_GITHUB_TOKEN` | empty | A key only for Issues (read and write) in that one repository, with an expiry date. Letters, digits and underscores only; with any other character copying and deleting stand still and the log says why. Needed only in `celery_worker`. Keep it after switching the sending off as long as copies exist: deleting them needs it too |

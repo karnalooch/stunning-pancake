@@ -47,6 +47,8 @@ Sekcje specjalne w `.env.example`:
 |------------|---------|------|
 | `SECRET_KEY` | Env var | Klucz kryptograficzny dla sesji i JWT |
 | `JWT_REFRESH_REUSE_GRACE_SECONDS` | `60` (0–60) | Jak długo bezpośrednio poprzedni token odświeżania dostaje ponownie tę samą odpowiedź, gdy pierwsza zginęła w sieci; `0` wyłącza |
+| `TELEMETRY_INGEST_JWT_SECRET` | pusty | Klucz tokenów przejazdu. Ta sama wartość w backendzie, który je podpisuje, i w telemetrii, która je sprawdza. Główny i domowy compose przekazują ją obu usługom. Gdy pusty, używany jest `SECRET_KEY` |
+| `TELEMETRY_INGEST_AUDIENCE_REQUIRED` | `1` | Telemetria przyjmuje punkty tylko z tokenem przejazdu, do przejazdu i konta z tego tokenu. Wyłącza to tylko jawne `0`, `false`, `no` albo `off`. Działa, gdy `TELEMETRY_INGEST_JWT_REQUIRED=1`, jak w głównym i domowym compose |
 | `FEEDBACK_GITHUB_ENABLED` | `false` | Kopiowanie nowych zgłoszeń z aplikacji do prywatnego repozytorium na GitHubie. Zgłoszenia przyjęte przy wyłączonym przełączniku nie wychodzą także później |
 | `FEEDBACK_GITHUB_REPO` | pusty | `właściciel/nazwa`. Przed każdym wysłaniem serwer sprawdza, że repozytorium jest prywatne; bez potwierdzenia nie wysyła. Kopia pamięta swoje repozytorium. Po zmianie nazwy serwer nie usuwa kopii z poprzedniego i pisze o nich w logu; usunie je, gdy wróci poprzednia wartość |
 | `FEEDBACK_GITHUB_TOKEN` | pusty | Klucz wyłącznie do Issues (odczyt i zapis) w tym jednym repozytorium, z datą ważności. Tylko litery, cyfry i podkreślenie; z innym znakiem kopiowanie i usuwanie stoją, a log podaje powód. Potrzebny tylko w `celery_worker`. Zostaw go po wyłączeniu wysyłki, dopóki istnieją kopie: usuwanie ich też go wymaga |
