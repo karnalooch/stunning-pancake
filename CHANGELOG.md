@@ -43,6 +43,12 @@
 - More accurate distance calculation around zones (#534).
 - A ride in which the phone lost power, forgot points it had already sent and gave their numbers to new ones can be finished; a ride stuck on this finishes on the next retry. Deploy this version before the new app (#542).
 
+## v0.3.13-dev (2026-12-20) — Liczby na ekranie blokady (#510)
+
+### Mobile platform
+- Android: the ride time, distance and speed are in the notification on the lock screen, in the one that was there before. The speed becomes "—" after 15 s without a new position; after a minute it says since when there is none. It disappears during a pause, as before (#510).
+- Moved the numeric app/runtime boundary to `0.3.13` because the app has its first own native module (`mobile/modules/ride-notification`); the CI guards now watch that directory (#510).
+
 ## v0.3.12-dev (2026-12-19) — Android 10 jako minimum (#513)
 
 ### Mobile platform

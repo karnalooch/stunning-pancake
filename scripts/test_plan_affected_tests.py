@@ -77,6 +77,18 @@ class AffectedTestPlannerTests(unittest.TestCase):
         self.assertTrue(plan["lanes"]["javascript"])
         self.assertTrue(plan["lanes"]["mobile_runtime"])
 
+    def test_own_native_module_activates_native_and_runtime_lanes(self):
+        for path in (
+            "mobile/modules/ride-notification/android/src/main/java/com/fourvelo/ridenotification/RideNotification.kt",
+            "mobile/modules/ride-notification/expo-module.config.json",
+        ):
+            with self.subTest(path=path):
+                plan = plan_from_files([path])
+                self.assertTrue(plan["lanes"]["mobile_native"])
+                self.assertTrue(plan["lanes"]["mobile_runtime"])
+        js_only = plan_from_files(["mobile/src/services/rideNotification.ts"])
+        self.assertFalse(js_only["lanes"]["mobile_native"])
+
     def test_python_backend_activates_only_python_language_lane(self):
         plan = plan_from_files(["backend/activities/gpx_export.py"])
         self.assertTrue(plan["lanes"]["python"])

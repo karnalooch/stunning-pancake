@@ -134,6 +134,7 @@ export const stringsEn = {
     avgSpeed: 'Avg. speed',
     noReading: 'No reading',
   },
+  rideNumbers: { noPositionsSince: 'No new positions since {time}' },
   rideStatusAlpine: {
     gpsGood: 'Good GPS',
     gpsWeak: 'Weak GPS',
