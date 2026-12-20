@@ -62,11 +62,18 @@ def _simulator_light_blocks_real_redis(request):
 
 
 @pytest.fixture(autouse=True)
-def _request_limits_start_from_zero():
-    """Account ids repeat between tests, so one test must not use up the limit of another."""
+def _request_limits_start_from_zero(monkeypatch):
+    """Account ids repeat between tests, so one test must not use up the limit of another.
+
+    The limits count in fixed windows. Their clock stands 30 seconds into a minute and an
+    hour, so that no window ends in the middle of a test and the count starts again.
+    """
     from django.core.cache import cache
 
+    from core.throttling import SharedLimit
+
     cache.clear()
+    monkeypatch.setattr(SharedLimit, "timer", staticmethod(lambda: 1_800_000_030.0))
 
 
 def pytest_collection_modifyitems(config, items):
