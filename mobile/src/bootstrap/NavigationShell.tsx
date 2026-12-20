@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Share, StatusBar, View } from 'react-native';
 import type { NavigationContainerRef } from '@react-navigation/native';
 import { NavigationContainer, useIsFocused } from '@react-navigation/native';
@@ -126,8 +126,22 @@ function LightStatusBar() {
   return useIsFocused() ? <StatusBar barStyle="light-content" /> : null;
 }
 
+/**
+ * The summary slides in over this screen after the ride has ended. Until the screen is left it
+ * keeps showing the ride being ended, not "no ride" (#658).
+ */
 function RideTab(props: React.ComponentProps<typeof RideAlpine>) {
-  return <RideAlpine {...props} visible={useIsFocused()} />;
+  const visible = useIsFocused();
+  const [ending, setEnding] = useState<{ ride: typeof props; left: boolean } | null>(null);
+  const going = props.isRecording || props.isPaused;
+  if (going && props.isStopping && ending?.ride.liveElapsedS !== props.liveElapsedS) {
+    setEnding({ ride: props, left: false });
+  } else if (ending && (going ? !props.isStopping : visible && ending.left)) {
+    setEnding(null);
+  } else if (ending && !going && !visible && !ending.left) {
+    setEnding({ ...ending, left: true });
+  }
+  return <RideAlpine {...(!going && ending ? ending.ride : props)} visible={visible} />;
 }
 
 function MainTabs({

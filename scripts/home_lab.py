@@ -12,6 +12,7 @@ import os
 import re
 import secrets
 import shlex
+import statistics
 import subprocess
 import sys
 import time
@@ -1522,24 +1523,28 @@ def evaluate_latest_ride(rows: list[list[str]]) -> list[str]:
     return problems
 
 
+def _database_rows(values: dict[str, str], sql: str, columns: int, **variables) -> list[list[str]]:
+    """Rows with at least ``columns`` cells; ``variables`` are quoted by psql (``:'name'``)."""
+    settings = [part for key, value in variables.items() for part in ("-v", f"{key}={value}")]
+    command = compose_command(
+        "exec", "-T", "db", "psql", "-U", values["POSTGRES_USER"], "-d", values["POSTGRES_DB"],
+        "-v", "ON_ERROR_STOP=1", *settings, "-At", "-F", "|",
+    )
+    result = subprocess.run(command, cwd=ROOT, check=True, text=True, capture_output=True, input=sql)
+    return [
+        [cell.strip() for cell in line.split("|")]
+        for line in result.stdout.splitlines()
+        if line.count("|") >= columns - 1
+    ]
+
+
 def verify_ride(username: str) -> None:
     """Read-only check that the latest ride (activity + telemetry points) reached the database."""
     require_environment()
     if not TEST_ACCOUNT_PATTERN.fullmatch(username):
         raise SystemExit("Invalid username")
     values = read_home_environment()
-    command = compose_command(
-        "exec", "-T", "db", "psql", "-U", values["POSTGRES_USER"], "-d", values["POSTGRES_DB"],
-        "-v", "ON_ERROR_STOP=1", "-v", f"uname={username}", "-At", "-F", "|",
-    )
-    result = subprocess.run(
-        command, cwd=ROOT, check=True, text=True, capture_output=True, input=RIDE_SQL
-    )
-    rows = [
-        [cell.strip() for cell in line.split("|")]
-        for line in result.stdout.splitlines()
-        if line.count("|") >= 8
-    ]
+    rows = _database_rows(values, RIDE_SQL, 9, uname=username)
     print("id | type | start | end | distance_m | verified | gps_points | confirmed_points | short_batches")
     for index, row in enumerate(rows):
         print(("-> LATEST: " if index == 0 else "   older:  ") + " | ".join(row))
@@ -1547,6 +1552,89 @@ def verify_ride(username: str) -> None:
     if problems:
         raise SystemExit("Ride verification FAILED: " + "; ".join(problems))
     print("Ride verification PASS: the latest ride is finalized and all points are stored")
+
+
+ACCOUNT_NAME_PATTERN = re.compile(r"^[\w.@+-]{1,150}$")
+DELIVERY_HELP = """\
+How long the points of the latest rides took to reach the server after STOP.
+
+STOP is the time of the phone, the last batch the time of the server, so a wrong phone
+clock changes the result. The time includes any lack of coverage: the server cannot tell
+it from slow sending. The end of the ride has no time of arrival of its own, so the table
+only says whether the server has it; it takes the end only once all points are there.
+Receipts are kept for 30 days. Accounts are named only to choose rides, never shown.
+"""
+DELIVERY_SQL = """\
+SET default_transaction_read_only = on;
+WITH chosen AS (SELECT string_to_array(:'only', ',') AS only_names,
+                       string_to_array(:'skip', ',') AS skip_names)
+SELECT 'unknown', name, '', '' FROM chosen, unnest(only_names || skip_names) AS name
+WHERE NOT EXISTS (SELECT 1 FROM users_user u WHERE u.username = name);
+WITH chosen AS (SELECT string_to_array(:'only', ',') AS only_names,
+                       string_to_array(:'skip', ',') AS skip_names)
+SELECT 'ride', a.id,
+       coalesce(to_char(a.end_time AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS'), ''),
+       coalesce(round(extract(epoch FROM (SELECT max(r.acked_at) FROM telemetry_ingest_receipts r
+                                          WHERE r.activity_id = a.id) - a.end_time))::text, '')
+FROM activities_activity a JOIN users_user u ON u.id = a.user_id CROSS JOIN chosen
+WHERE (cardinality(only_names) = 0 OR u.username = ANY (only_names))
+  AND NOT u.username = ANY (skip_names)
+  AND coalesce(a.external_id, '') = ''  -- not from Strava or Garmin
+  AND a.start_time > now() - interval '30 days'
+ORDER BY a.start_time DESC, a.id DESC LIMIT :'last'::int;
+"""
+
+
+def _spoken_time(seconds: float) -> str:
+    minutes, rest = divmod(round(seconds), 60)
+    hours, minutes = divmod(minutes, 60)
+    if hours:
+        return f"{hours} h {minutes} min"
+    return f"{minutes} min {rest} s" if minutes else f"{rest} s"
+
+
+def delivery_report(rides: list[list[str]]) -> list[str]:
+    """Lines to print for rows of ride number, STOP and seconds to the last batch."""
+    lines = ["ride | STOP (UTC, clock of the phone) | last batch after STOP | end of the ride"]
+    counted = []
+    for number, stop, seconds in rides:
+        if not stop:
+            wait = "-"
+        elif not seconds:
+            wait = "no batch"
+        elif float(seconds) < 0:
+            wait = f"{_spoken_time(-float(seconds))} BEFORE STOP, not counted"
+        else:
+            counted.append(float(seconds))
+            wait = _spoken_time(counted[-1])
+        lines.append(f"{number} | {stop or '-'} | {wait} | {'received' if stop else 'NOT received'}")
+    if counted:
+        lines.append(
+            f"Counted {len(counted)} of {len(rides)} rides: "
+            f"median {_spoken_time(statistics.median(counted))}, longest {_spoken_time(max(counted))}"
+        )
+    else:
+        lines.append(f"Counted 0 of {len(rides)} rides")
+    if any("BEFORE STOP" in line for line in lines):
+        lines.append("BEFORE STOP: everything had already arrived, or the phone clock is ahead.")
+    return lines
+
+
+def ride_delivery(last: int, only: str | None, skip: list[str]) -> None:
+    """Read-only; see ``DELIVERY_HELP``."""
+    require_environment()
+    names = [*([only] if only else []), *skip]
+    if not all(ACCOUNT_NAME_PATTERN.fullmatch(name) for name in names):
+        raise SystemExit("Invalid username")
+    if not 1 <= last <= 500:
+        raise SystemExit("--last takes a number from 1 to 500")
+    rows = _database_rows(
+        read_home_environment(), DELIVERY_SQL, 4, only=only or "", skip=",".join(skip), last=last
+    )
+    if any(row[0] == "unknown" for row in rows):
+        # Otherwise a typing error would quietly mix test rides with the others.
+        raise SystemExit("No such account; check the names after --user and --skip-user")
+    print("\n".join(delivery_report([row[1:] for row in rows if row[0] == "ride"])))
 
 
 def parse_args() -> argparse.Namespace:
@@ -1581,6 +1669,17 @@ def parse_args() -> argparse.Namespace:
         "--password-stdin", action="store_true", help="read the password from stdin (CI)"
     )
     sub.add_parser("verify-ride").add_argument("username")
+    delivery = sub.add_parser(
+        "ride-delivery",
+        description=DELIVERY_HELP,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    delivery.add_argument("--last", type=int, default=20, help="how many rides (default 20)")
+    whose = delivery.add_mutually_exclusive_group()
+    whose.add_argument("--user", help="only the rides of this account")
+    whose.add_argument(
+        "--skip-user", action="append", default=[], help="leave an account out; may be repeated"
+    )
     return parser.parse_args()
 
 
@@ -1631,6 +1730,8 @@ def main() -> None:
         create_test_account(args.username, args.tenant, password_stdin=args.password_stdin)
     elif args.action == "verify-ride":
         verify_ride(args.username)
+    elif args.action == "ride-delivery":
+        ride_delivery(args.last, args.user, args.skip_user)
 
 
 if __name__ == "__main__":
