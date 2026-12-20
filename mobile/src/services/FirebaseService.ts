@@ -1,6 +1,7 @@
 import { Platform } from 'react-native';
 
 import { redactError, redactString, redactValue } from '../security/redaction';
+import { noteError } from './recentErrors';
 
 let _firebase: any = null;
 let _crashlytics: any = null;
@@ -41,6 +42,7 @@ export function initFirebase(): void {
 }
 
 export function firebaseCapture(err: unknown, context: string): void {
+  noteError(context);
   const safeContext = redactString(context);
   const safeError = redactError(err);
 

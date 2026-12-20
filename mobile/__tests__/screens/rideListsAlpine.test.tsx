@@ -485,11 +485,21 @@ describe('settings', () => {
       delete mockExpoConfig.extra;
     });
 
+    test('"Send feedback" opens the form, during a ride it only says when', async () => {
+      const onReport = jest.fn();
+      await show(React.cloneElement(settings, { onReport }));
+      await press('settings-report');
+      expect(onReport).toHaveBeenCalledTimes(1);
+      await show(settings);
+      expect(find('settings-report')!.props.onPress).toBeUndefined();
+      expect(text()).toContain('Zgłoś uwagę|Dostępne po zakończeniu jazdy.');
+    });
+
     test('shows the version, the build number and the code, and copies them', async () => {
       Object.assign(mockExpoConfig, { version: '0.3.14', extra: { build: { number: 9, sha: '7979510' } } });
       mockInstalled = JSON.stringify(mockExpoConfig);
       await show(settings);
-      expect(text()).toContain('O aplikacji|Wersja 0.3.14|Numer budowy: 9\nPoprawka: brak\nKod: 7979510|Kopiuj');
+      expect(text()).toContain('|Wersja 0.3.14|Numer budowy: 9\nPoprawka: brak\nKod: 7979510|Kopiuj');
       expect(spoken()).toBe('Wersja 0.3.14, Kopiuj, Numer budowy: 9\nPoprawka: brak\nKod: 7979510');
       await press('settings-build');
       expect(copy).toHaveBeenCalledWith('4VELO 0.3.14 (9) 7979510');
