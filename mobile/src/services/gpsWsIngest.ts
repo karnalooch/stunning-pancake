@@ -8,6 +8,7 @@
  * WS endpoint validates it the same way as the HTTP middleware.
  */
 
+import { AppState } from 'react-native';
 import type { GpsPoint } from './gpsSyncStorage';
 import { TELEMETRY_URL } from './gpsTelemetryUrl';
 
@@ -59,12 +60,16 @@ export async function postTelemetryBatchViaWs(
   token?: string,
 ): Promise<IngestAckResult | null> {
   if (!WS_INGEST_ENABLED || points.length === 0) return null;
+  // Its time limit is a JS timer, which stands still off the screen; HTTP has one of its own.
+  if (AppState.currentState === 'background') return null;
 
   return new Promise((resolve) => {
     let settled = false;
     const finish = (value: IngestAckResult | null) => {
       if (settled) return;
       settled = true;
+      clearTimeout(timeout);
+      leaving?.remove();
       try {
         ws.close();
       } catch {
@@ -75,6 +80,9 @@ export async function postTelemetryBatchViaWs(
 
     const ws = new WebSocket(telemetryWsUrl(token));
     const timeout = setTimeout(() => finish(null), 15_000);
+    const leaving = AppState.addEventListener('change', (next) => {
+      if (next === 'background') finish(null);
+    });
 
     ws.onopen = () => {
       if (lastAckedSeq != null) {

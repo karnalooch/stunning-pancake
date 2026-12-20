@@ -10,7 +10,7 @@ from unittest.mock import patch
 from django.contrib.auth import get_user_model
 from django.contrib.gis.geos import LineString
 from django.core.management import call_command
-from django.db import connection
+from django.db import connection, transaction
 from django.test import SimpleTestCase, TestCase
 
 from activities.gpx_forensics import scan_activity_forensics
@@ -25,7 +25,7 @@ from activities.signal_processing import (
     recorded_distance_m,
     split_at_gaps,
 )
-from activities.tasks import process_activity_async
+from activities.tasks import generate_gpx_task, process_activity_async
 from users.models import Tenant
 
 User = get_user_model()
@@ -62,6 +62,16 @@ def track(legs, seed=1, noisy=True):
 # An old first position, nine minutes of standing, then an hour at about 29 km/h.
 REAL_RIDE = [(120, 1, 0), (2, 270, 0), (2, 1800, 8)]
 SHORT_RIDE = [(120, 1, 0), (2, 100, 0), (2, 450, 8)]
+
+
+def straight(points):
+    """The same movement along a straight road."""
+    way = 0.0
+    out = [GpsPoint(52.0, 21.0, timestamp=points[0].timestamp)]
+    for before, point in zip(points, points[1:], strict=False):
+        way += haversine_m(before.lat, before.lon, point.lat, point.lon)
+        out.append(GpsPoint(52 + way / 111_195, 21.0, timestamp=point.timestamp))
+    return out
 
 
 def verdict(points, sport="BIKE"):
@@ -110,6 +120,12 @@ class HonestRideTest(SimpleTestCase):
         self.assertEqual([len(part) for part in split_at_gaps(ride)], [901, 901])
         self.assertAlmostEqual(recorded_distance_m(ride), 2 * recorded_distance_m(before), delta=50)
 
+    def test_a_straight_road_is_for_a_moderator(self):
+        gate = fast_rejection_gate(straight(track([(2, 350, 7)], noisy=False)), "BIKE")
+        self.assertTrue(gate["passed"])
+        self.assertIn("STRAIGHT_LINE", gate["review"])
+        self.assertIsNone(fast_rejection_gate(track(SHORT_RIDE), "BIKE")["review"])
+
     def test_standing_in_silence_is_not_a_gap(self):
         ride = track([(2, 300, 7), (600, 1, 0), (2, 300, 7)])
         self.assertEqual(len(split_at_gaps(ride)), 1)
@@ -153,6 +169,7 @@ class CheatedRideTest(SimpleTestCase):
     def test_a_generated_track_of_one_speed(self):
         ride = [GpsPoint(*place(7 * 2 * i), timestamp=2.0 * i) for i in range(600)]
         self.refused(ride, "BIKE", "MOTOR_FINGERPRINT")
+        self.refused(straight(ride), "BIKE", "MOTOR_FINGERPRINT")
 
 
 class SmootherTest(SimpleTestCase):
@@ -260,6 +277,55 @@ class VerificationTest(TestCase):
         self.credit.assert_called_once()
         self.assertEqual(scan_activity_forensics(activity), [])
 
+    def test_a_straight_ride_waits_for_a_moderator(self):
+        activity = self.ride(straight(track([(2, 350, 7)], noisy=False)))  # 5 km one way
+        self.assertEqual(self.process(activity), {"status": "done", "verified": False})
+        self.assertGreater(activity.verification_score, 0.9)  # not a refusal, which gives 0
+        self.assertIsNone(activity.moderated_at)
+        self.credit.assert_not_called()
+
+    def test_a_straight_generated_ride_is_refused(self):
+        points = straight([GpsPoint(*place(14 * i), timestamp=2.0 * i) for i in range(400)])
+        activity = self.ride(points)
+        self.assertEqual(self.process(activity)["status"], "rejected_gate")
+        self.assertEqual(activity.verification_score, 0)
+        self.credit.assert_not_called()
+
+    def test_a_copied_ride_is_not_credited(self):
+        self.assertTrue(self.process(self.ride(track(SHORT_RIDE)))["verified"])
+        self.credit.reset_mock()
+        self.user = User.objects.create_user(username="copy", password="x", tenant=self.tenant)
+        copy = self.ride(track(SHORT_RIDE))
+        self.assertEqual(self.process(copy), {"status": "done", "verified": False})
+        self.assertEqual(copy.gpx_forensics_flags, ["duplicate_route_fingerprint"])
+        self.credit.assert_not_called()
+
+    def archive(self, activity):
+        with patch("activities.gpx_storage.store_gpx", return_value="local://ride.gpx"):
+            self.assertEqual(generate_gpx_task(activity.pk)["status"], "ok")
+        activity.refresh_from_db()
+
+    def test_the_archive_does_not_undo_the_moderator(self):
+        points = track(SHORT_RIDE)
+        activity = self.ride(points, distance=recorded_distance_m(points) * 1.4)
+        self.assertEqual(self.process(activity), {"status": "done", "verified": False})
+        Activity.objects.filter(pk=activity.pk).update(
+            is_verified=True, verification_score=1.0, moderated_at=START, moderated_by=self.user
+        )
+        self.archive(activity)
+        self.assertTrue(activity.is_verified)
+        self.assertEqual(activity.verification_score, 1)
+        self.assertIn("metadata_distance_mismatch", activity.gpx_forensics_flags[0])
+
+    def test_the_archive_does_not_undo_a_credited_ride(self):
+        activity = self.ride(track(SHORT_RIDE))
+        self.assertTrue(self.process(activity)["verified"])
+        with patch("activities.gpx_forensics.scan_activity_forensics", return_value=["late"]):
+            self.archive(activity)
+        self.assertTrue(activity.is_verified)
+        self.assertEqual(activity.gpx_forensics_flags, ["late"])
+        self.credit.assert_called_once()
+
     def test_each_side_of_a_gap_is_checked_apart(self):
         points = track([(2, 900, 7)])
         points += [
@@ -321,9 +387,53 @@ class VerificationTest(TestCase):
             return router(*args, **kwargs)
 
         self.router.side_effect = decide
-        self.assertEqual(self.process(activity)["reason"], "moderated")
+        self.assertEqual(self.process(activity)["reason"], "decided_meanwhile")
         self.assertFalse(activity.is_verified)
         self.credit.assert_not_called()
+
+    def test_a_slower_check_does_not_undo_a_faster_one(self):
+        activity = self.ride(track(SHORT_RIDE))
+
+        def slower(*args, **kwargs):
+            self.router.side_effect = router
+            self.assertTrue(process_activity_async(activity.pk)["verified"])
+            return {"success": False, "error": "timeout"}
+
+        self.router.side_effect = slower
+        self.assertEqual(self.process(activity)["reason"], "decided_meanwhile")
+        self.assertTrue(activity.is_verified)
+        self.credit.assert_called_once()
+
+    def test_two_copies_checked_at_once_are_credited_at_most_once(self):
+        # The second copy is checked while the first one waits for the road, or for the last checks.
+        for name in (
+            "activities.services.BRouterService.validate_track",
+            "activities.gpx_forensics.scan_activity_forensics",
+        ):
+            with self.subTest(name), transaction.atomic():
+                self.credit.reset_mock()
+                first = self.ride(track(SHORT_RIDE))
+                owner = self.user
+                self.user = User.objects.create_user(
+                    username="copy", password="x", tenant=self.tenant
+                )
+                second = self.ride(track(SHORT_RIDE))
+                self.user = owner
+                checked = []
+
+                def meanwhile(*args, **kwargs):
+                    if not checked:
+                        checked.append(True)
+                        self.process(second)
+                    return real(*args, **kwargs)
+
+                real = router if "BRouter" in name else scan_activity_forensics
+                with patch(name, side_effect=meanwhile):
+                    self.process(first)
+                self.assertTrue(checked)
+                self.assertFalse(first.is_verified and second.is_verified)
+                self.assertLessEqual(self.credit.call_count, 1)
+                transaction.set_rollback(True)
 
     def test_refused_rides_are_checked_again_only_on_request(self):
         honest = self.ride(track(SHORT_RIDE))
