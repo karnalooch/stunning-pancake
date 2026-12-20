@@ -87,6 +87,7 @@ import {
   resetGpsSignal,
 } from './gpsSignal';
 import { LocationPermissionError, requireRideLocationPermissions } from './locationPermission';
+import { clearRideNumbers, showRideNumbers } from './rideNotification';
 import { noteServerWait, serverWaitLeftMs } from './serverWait';
 import { settleUnrecordedIntent } from './sessionDurability';
 import { startSessionRetry } from '../bootstrap/sessionRetry';
@@ -288,6 +289,7 @@ async function stopProducerIfIdle(storage: GpsStorageAdapter, errorCode: string)
   ) {
     return;
   }
+  clearRideNumbers();
   try {
     await Location.stopLocationUpdatesAsync(LOCATION_TASK_NAME);
   } catch (error) {
@@ -1003,6 +1005,7 @@ async function recordLocations({
 
     ensureBufferSchema(storage);
 
+    let numbers: Parameters<typeof showRideNumbers>[3] | null = null;
     for (const loc of locations) {
       noteRecordedPosition(loc);
       const currentStats = JSON.parse(
@@ -1092,7 +1095,9 @@ async function recordLocations({
         seq,
         pendingPoints: pendingPointCount(storage),
       });
+      numbers = { distanceM: newStats.distanceM, speedMs: loc.coords.speed, gpsTimeMs: loc.timestamp };
     }
+    if (numbers) showRideNumbers(LOCATION_TASK_NAME, storage, state.accumulatedPausedMs ?? 0, numbers);
   }
 }
 

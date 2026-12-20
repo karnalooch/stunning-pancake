@@ -134,6 +134,7 @@ export const stringsPl = {
     avgSpeed: 'Śr. prędkość',
     noReading: 'Brak pomiaru',
   },
+  rideNumbers: { noPositionsSince: 'Brak nowych pozycji od {time}' },
   rideStatusAlpine: {
     gpsGood: 'GPS dobry',
     gpsWeak: 'Słaby GPS',
