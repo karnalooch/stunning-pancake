@@ -1473,8 +1473,13 @@ SET default_transaction_read_only = on;
 SELECT a.id, a.type, a.start_time, coalesce(a.end_time::text, ''), round(a.distance::numeric, 1),
        a.is_verified,
        (SELECT count(*) FROM gps_points g WHERE g.activity_id = a.id) AS gps_points,
-       coalesce((SELECT sum(r.persisted_count) FROM telemetry_ingest_receipts r
-                 WHERE r.activity_id = a.id), 0) AS acked_points
+       -- Receipts may repeat and overlap after points were sent again, so no sums here.
+       (SELECT count(*) FROM gps_points g WHERE g.activity_id = a.id AND EXISTS (
+            SELECT 1 FROM telemetry_ingest_receipts r WHERE r.activity_id = a.id
+            AND g.seq BETWEEN r.max_seq - r.point_count + 1 AND r.max_seq)) AS confirmed_points,
+       (SELECT count(*) FROM telemetry_ingest_receipts r WHERE r.activity_id = a.id
+            AND r.persisted_count > (SELECT count(*) FROM gps_points g WHERE g.activity_id = a.id
+            AND g.seq BETWEEN r.max_seq - r.point_count + 1 AND r.max_seq)) AS short_batches
 FROM activities_activity a JOIN users_user u ON u.id = a.user_id
 WHERE u.username = :'uname' ORDER BY a.id DESC LIMIT 5;
 """
@@ -1492,11 +1497,14 @@ def evaluate_latest_ride(rows: list[list[str]]) -> list[str]:
     if not ride[3].strip():
         problems.append("latest ride has no end_time (not finalized)")
     gps_points = int(ride[6] or 0)
-    acked_points = int(ride[7] or 0)
+    confirmed_points = int(ride[7] or 0)
+    short_batches = int(ride[8] or 0)
     if gps_points <= 0:
         problems.append("latest ride has no stored GPS points")
-    if gps_points != acked_points:
-        problems.append(f"stored points ({gps_points}) != acknowledged points ({acked_points})")
+    if gps_points != confirmed_points:
+        problems.append(f"stored points ({gps_points}) != confirmed points ({confirmed_points})")
+    if short_batches:
+        problems.append(f"{short_batches} confirmed batches have points that are not stored")
     return problems
 
 
@@ -1516,9 +1524,9 @@ def verify_ride(username: str) -> None:
     rows = [
         [cell.strip() for cell in line.split("|")]
         for line in result.stdout.splitlines()
-        if line.count("|") >= 7
+        if line.count("|") >= 8
     ]
-    print("id | type | start | end | distance_m | verified | gps_points | acked_points")
+    print("id | type | start | end | distance_m | verified | gps_points | confirmed_points | short_batches")
     for index, row in enumerate(rows):
         print(("-> LATEST: " if index == 0 else "   older:  ") + " | ".join(row))
     problems = evaluate_latest_ride(rows)

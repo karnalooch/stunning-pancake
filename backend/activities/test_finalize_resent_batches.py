@@ -7,11 +7,12 @@ from django.db import connection
 from django.test import override_settings
 from django.utils import timezone
 
+from activities.route_reconciliation import SEQ_BLOCK
 from activities.test_route_sync_after_finish import REAL_GEOS, _RideTestCase
 
 
 def place(seq):
-    return (round(21.0 + seq * 0.001, 6), 52.0)
+    return (round(21.0 + seq % SEQ_BLOCK * 0.001, 6), 52.0)
 
 
 @skipUnless(REAL_GEOS, "needs real PostgreSQL/PostGIS")
@@ -160,10 +161,60 @@ class FinalizeResentBatchesTest(_RideTestCase):
         self.send(5, 8, fingerprint="other")
         self.assert_refused("receipt_content_conflict")
 
-    def test_other_time_of_the_same_point_is_refused(self):
-        self.send(1, 5)
-        self.send(4, 8, late_s=60)
+    def test_other_points_are_left_out_the_second_time(self):
+        self.send(1, 6, dropped=(2,))
+        self.send(1, 6, dropped=(3,))
+        self.assert_finished_with(range(1, 7))
+
+    def test_numbers_used_again_for_later_points(self):
+        # The phone forgot that it had sent 4-7 and gave the numbers to new points (#542).
+        self.send(1, 3)
+        self.send(4, 7)
+        self.send(4, 6, late_s=60)
+        self.send(7, 9, late_s=60)
+        self.assert_finished_with((*range(1, 8), *range(4, 10)))
+
+    def test_numbers_of_the_same_range_used_again(self):
+        self.send(1, 3)
+        self.send(4, 7)
+        self.send(4, 7, late_s=60, fingerprint="later")
+        self.send(4, 5, late_s=120)
+        self.assert_finished_with((*range(1, 8), *range(4, 8), 4, 5))
+
+    def test_batch_missing_after_numbers_were_used_again_is_refused(self):
+        self.send(1, 3)
+        self.send(4, 9)
+        self.send(4, 5, late_s=60)
+        self.send(8, 9, late_s=60)
         self.assert_refused("sequence_duplicate")
+
+    def test_points_of_two_phones_at_once_are_refused(self):
+        self.send(1, 4)
+        self.send(1, 4, late_s=0.5, fingerprint="other phone")
+        self.assert_refused("receipt_content_conflict")
+
+    def test_blocks_of_numbers_after_restarts(self):
+        first, second = 1_780_315_200 * SEQ_BLOCK, 1_780_315_900 * SEQ_BLOCK
+        self.send(1, 5)
+        self.send(first + 1, first + 4, dropped=(first + 1,), late_s=-first + 5)
+        self.send(second + 1, second + 2, late_s=-second + 9)
+        self.send(4, 5)
+        response = self.finish()
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(len(self.stored_coords()), 10)
+
+    def test_gap_in_a_later_block_is_refused(self):
+        for start in (2, 4):  # its beginning or its middle is missing
+            with self.subTest(start=start):
+                base = start * SEQ_BLOCK
+                self.send(1, 5)
+                if start == 4:
+                    self.send(base + 1, base + 2, late_s=-base + 5)
+                self.send(base + start, base + start + 1, late_s=-base + 5)
+                self.assert_refused("sequence_range_incomplete")
+                with connection.cursor() as cursor:
+                    cursor.execute("DELETE FROM gps_points")
+                    cursor.execute("DELETE FROM telemetry_ingest_receipts")
 
     def test_confirmed_point_that_is_not_stored_is_refused(self):
         self.send(1, 5)
