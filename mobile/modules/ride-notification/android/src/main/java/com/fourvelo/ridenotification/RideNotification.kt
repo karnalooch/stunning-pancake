@@ -6,9 +6,11 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.os.Bundle
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.SystemClock
+import android.service.notification.StatusBarNotification
 import android.util.Log
 
 /**
@@ -25,6 +27,7 @@ internal object RideNotification {
   class Content(val taskName: String, val startedAtMs: Long, val texts: List<Pair<Long, String>>)
 
   private const val TAG = "RideNotification"
+  private const val WITH_NUMBERS = "com.fourvelo.ridenotification.WITH_NUMBERS"
 
   private val handler by lazy {
     Handler(HandlerThread(TAG).apply { start() }.looper)
@@ -41,6 +44,8 @@ internal object RideNotification {
   private var contentOf = 0
   private var positionAt = 0L
   private var listening = false
+  /** The notification as expo-location made it, to go back to. */
+  private var usual: StatusBarNotification? = null
 
   private val growOld = Runnable { safely { show() } }
 
@@ -66,7 +71,10 @@ internal object RideNotification {
     }
   }
 
-  /** The GPS service is about to stop, and its notification with it. */
+  /**
+   * The GPS service is about to stop, and its notification with it. The usual text comes
+   * back first: if the service does not stop, old numbers must not stay.
+   */
   fun clear() {
     cleared += 1
     handler.post {
@@ -78,6 +86,7 @@ internal object RideNotification {
           context?.unregisterReceiver(screenOn)
         }
       }
+      safely { showUsual() }
     }
   }
 
@@ -112,6 +121,7 @@ internal object RideNotification {
     val shown = manager.activeNotifications
       .filter { it.notification.channelId?.endsWith(":${content.taskName}") == true }
       .maxByOrNull { it.id } ?: return
+    if (!shown.notification.extras.getBoolean(WITH_NUMBERS)) usual = shown
 
     val notification = Notification.Builder.recoverBuilder(context, shown.notification)
       .setContentText(text)
@@ -120,14 +130,29 @@ internal object RideNotification {
       .setUsesChronometer(true)
       .setOnlyAlertOnce(true)
       .setVisibility(Notification.VISIBILITY_PUBLIC)
+      .addExtras(Bundle().apply { putBoolean(WITH_NUMBERS, true) })
       .build()
+    put(manager, shown, notification)
+    if (asked != cleared) manager.cancel(shown.tag, shown.id)
+  }
+
+  private fun showUsual() {
+    val shown = usual ?: return
+    usual = null
+    val manager = context?.getSystemService(NotificationManager::class.java) ?: return
+    // Gone already: the service has stopped.
+    if (manager.activeNotifications.none { it.id == shown.id && it.tag == shown.tag }) return
+    put(manager, shown, shown.notification)
+    // The service may have ended meanwhile: do not leave a notification without it.
+    // The one of a running service cannot be removed this way.
+    manager.cancel(shown.tag, shown.id)
+  }
+
+  private fun put(manager: NotificationManager, shown: StatusBarNotification, notification: Notification) {
     // Android sets this flag itself while the service runs. Copied, it would keep
-    // a notification that came too late from being removed below.
+    // a notification that came too late from being removed.
     notification.flags = notification.flags and Notification.FLAG_FOREGROUND_SERVICE.inv()
     manager.notify(shown.tag, shown.id, notification)
-    // The service ended meanwhile: do not leave a notification without it. The one
-    // of a running service cannot be removed this way.
-    if (asked != cleared) manager.cancel(shown.tag, shown.id)
   }
 
   private inline fun safely(block: () -> Unit) {
