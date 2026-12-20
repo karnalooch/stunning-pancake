@@ -228,6 +228,8 @@ export const stringsEn = {
     gpsHint: 'Check that this phone will record a ride',
     app: 'App',
     about: 'About the app',
+    fontLicences: 'Font licences',
+    fontLicencesIntro: 'The app uses these fonts. They all have the same licence; its full text is below.',
     version: 'Version',
     buildNumber: 'Build number',
     patch: 'Patch',

@@ -136,7 +136,9 @@ Authorization: Bearer <token>
 }
 ```### Aktualizacja użytkownika przez administratora
 
-Modyfikuje dane konta użytkownika (w tym hasło, avatar i bio). Dostępne dla `GLOBAL_OWNER` oraz `TENANT_ADMIN` (z uwzględnieniem RLS).```
+Modyfikuje dane konta użytkownika (w tym hasło, avatar i bio). Dostępne dla `GLOBAL_OWNER` oraz `TENANT_ADMIN` (z uwzględnieniem RLS). Hasło przechodzi przez reguły z `AUTH_PASSWORD_VALIDATORS`; gdy ich nie spełnia, odpowiedź to 400 z `details.password` i nic się nie zmienia.
+
+```
 PATCH /api/users/<id>/update/
 Authorization: Bearer <token>
 Content-Type: application/json
@@ -223,8 +225,8 @@ Authorization: Bearer <token>
 
 | Endpoint | Metoda | Opis |
 |----------|--------|------|
-| `/leaderboard/<city_id>/` | GET | Ranking miasta |
-| `/leaderboard/<city_id>/me/` | GET | Moja pozycja w rankingu |
+| `/leaderboard/<id>/?scope=city\|event\|club` | GET | Ranking własnej organizacji (domyślnie), widocznego wydarzenia albo klubu własnej organizacji; inne id: 404 |
+| `/leaderboard/<id>/me/` | GET | Moja pozycja w rankingu, w tym samym zakresie |
 
 ### Analytics
 
