@@ -435,7 +435,7 @@ describe('phone settings that can interrupt a ride', () => {
 
 describe('settings', () => {
   const settings = (
-    <SettingsAlpine username="rider" onBack={noop} onOpenHistory={noop} onOpenGps={noop} onSendUnsent={noop} onLogout={noop} />
+    <SettingsAlpine username="rider" onBack={noop} onOpenHistory={noop} onOpenGps={noop} onSendUnsent={noop} onOpenFontLicences={noop} onLogout={noop} />
   );
 
   test('switches tell their state and are stored', async () => {

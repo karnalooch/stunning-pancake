@@ -220,6 +220,8 @@ export const stringsPl = {
     gpsHint: 'Sprawdź, czy telefon zapisze jazdę',
     app: 'Aplikacja',
     about: 'O aplikacji',
+    fontLicences: 'Licencje czcionek',
+    fontLicencesIntro: 'Aplikacja używa tych czcionek. Wszystkie mają tę samą licencję, której pełny tekst po angielsku jest poniżej.',
     version: 'Wersja',
     buildNumber: 'Numer budowy',
     patch: 'Poprawka',

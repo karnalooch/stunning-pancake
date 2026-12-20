@@ -91,6 +91,7 @@ jest.mock('expo-location', () => ({
 import { NavigationShell } from '../../src/bootstrap/NavigationShell';
 import { ROUTE_PATHS } from '../../src/navigation/routeContract';
 import { usePresentation } from '../../src/presentation/usePresentation';
+import { useI18n } from '../../src/i18n/useI18n';
 import { RideAlpine } from '../../src/screens/alpine/RideAlpine';
 
 type Props = React.ComponentProps<typeof NavigationShell>;
@@ -253,6 +254,24 @@ test('no public link is left out of this test', () => {
 });
 
 const RIDE_LINK = `fourvelo://${ROUTE_PATHS.tracking}`;
+
+test.each([
+  ['pl', 'Licencje czcionek'],
+  ['en', 'Font licences'],
+] as const)('Settings, font licences and back (%s, #529)', async (locale, title) => {
+  act(() => useI18n.getState().setLocale(locale));
+  await open(`fourvelo://${ROUTE_PATHS.settings}`);
+  await press('settings-font-licences');
+  expect(has('font-licences-screen')).toBe(true);
+  const shown = tree.root.findAllByType('Text' as never).map((n) => [n.props.children].flat().join(''));
+  for (const words of [title, 'VT323', 'PREAMBLE', 'This license becomes null and void if any of the above conditions are not met.'])
+    expect(shown).toContain(words);
+  expect(oldLook()).toEqual([]);
+  await pressBack();
+  expect(has('settings-screen')).toBe(true);
+  expect(has('font-licences-screen')).toBe(false);
+  act(() => useI18n.getState().setLocale('pl'));
+});
 
 test('link to the ride without a ride: it says so and leads back, nothing to pause or end', async () => {
   await open(RIDE_LINK);
