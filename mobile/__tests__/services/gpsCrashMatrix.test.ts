@@ -50,7 +50,7 @@ function locations(n: number, startTs: number, lat0: number) {
   }));
 }
 
-async function record(n: number, startTs = 1_700_000_000_000, lat0 = 52.0) {
+async function record(n: number, startTs = 1_900_000_000_000, lat0 = 52.0) {
   await world().taskHandler!({ data: { locations: locations(n, startTs, lat0) } });
 }
 
@@ -67,8 +67,8 @@ function freezeDateAt(iso: string) {
 function pt(owner: number | null, activity: number, seq: number) {
   return {
     device_id: 'dev', user_id: owner, activity_id: activity, lat: 52 + seq * 0.00001, lon: 21,
-    altitude_m: 0, speed_ms: 3, accuracy_m: 5, timestamp: 1_700_000_000 + seq, seq,
-    idempotency_key: `${activity}:${1_700_000_000 + seq}:${seq}`,
+    altitude_m: 0, speed_ms: 3, accuracy_m: 5, timestamp: 1_900_000_000 + seq, seq,
+    idempotency_key: `${activity}:${1_900_000_000 + seq}:${seq}`,
   };
 }
 
@@ -147,7 +147,7 @@ const SCENARIOS: Scenario[] = [
       const mgr = new m.GpsSyncManager('dev', 1);
       await mgr.startTracking(901);
       await record(3);
-      await record(2, 1_700_000_100_000, 52.01);
+      await record(2, 1_900_000_100_000, 52.01);
       await mgr.stopTracking();
     },
   },
@@ -172,7 +172,7 @@ const SCENARIOS: Scenario[] = [
     run: async (m) => {
       const mgr = new m.GpsSyncManager('dev', 1);
       await mgr.startTracking(903);
-      const locs = locations(5, 1_700_000_000_000, 52.0);
+      const locs = locations(5, 1_900_000_000_000, 52.0);
       locs[2]!.coords.accuracy = 500;
       await world().taskHandler!({ data: { locations: locs } });
       await mgr.stopTracking();
@@ -192,7 +192,7 @@ async function restartAndFinish(activity: number): Promise<{ restored: string | 
   await m.recoverGpsDataOnLaunch();
   if (restored === 'active') {
     // The ride is still being recorded: ride a little more, then STOP again.
-    await record(2, 1_700_000_300_000, 52.02);
+    await record(2, 1_900_000_300_000, 52.02);
     const mgr = new m.GpsSyncManager('dev', 1);
     await mgr.stopTracking();
   }
@@ -331,14 +331,14 @@ describe('review round 3: individual guarantees', () => {
     expect(trackingState()?.isPaused).toBe(true);
     await flushTimers(0);
     expect(world().locationStops).toBeGreaterThan(0);
-    await record(2, 1_700_000_100_000, 52.1); // a late native callback must not append
+    await record(2, 1_900_000_100_000, 52.1); // a late native callback must not append
     expect(durableSeqs(1201).sort()).toEqual([1, 2, 3]);
 
     m.stopGpsBackgroundSync();
     m = load(); // the owner signs in again after a restart
     expect(await m.restoreRideTrackingAfterRelaunch()).toBe('paused');
     await new m.GpsSyncManager('dev', 1).resumeTracking();
-    await record(2, 1_700_000_200_000, 52.2);
+    await record(2, 1_900_000_200_000, 52.2);
     expect(durableSeqs(1201).sort((a, b) => a - b).map((seq) => seq % SEQ_BLOCK)).toEqual([1, 2, 3, 1, 2]);
   });
 
@@ -384,7 +384,7 @@ describe('review round 3: individual guarantees', () => {
     m.setActiveGpsOwner(2);
     const mgr2 = new m.GpsSyncManager('dev', 2);
     await mgr2.startTracking(1232);
-    await record(2, 1_700_100_000_000, 53.0);
+    await record(2, 1_900_100_000_000, 53.0);
     await mgr2.stopTracking();
     expect(world().finalized.has(1232)).toBe(true);
     expect(world().finalizeCalls).not.toContain(1231);
@@ -594,7 +594,7 @@ describe('same account: recovery running while a new ride starts', () => {
 
     const second = (async () => {
       await mgr.startTracking(1502);
-      await record(3, 1_700_100_000_000, 53.0);
+      await record(3, 1_900_100_000_000, 53.0);
       return mgr.stopTracking();
     })();
     await Promise.all([m.recoverGpsDataOnLaunch(), second, m.runManualGpsRecovery()]);

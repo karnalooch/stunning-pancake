@@ -190,7 +190,7 @@ function locations(n: number, startTs: number, lat0: number) {
   }));
 }
 
-async function record(n: number, startTs = 1_700_000_000_000, lat0 = 52.0) {
+async function record(n: number, startTs = 1_900_000_000_000, lat0 = 52.0) {
   await mockTaskHandler!({ data: { locations: locations(n, startTs, lat0) } });
 }
 
@@ -231,7 +231,7 @@ describe('unfinalized ride survives the start of the next ride', () => {
 
     mockNet.online = true;
     await mgr.startTracking(102);
-    await record(4, 1_700_100_000_000, 53.0);
+    await record(4, 1_900_100_000_000, 53.0);
     const stop2 = await mgr.stopTracking();
     expect(stop2.finalized).toBe(true);
 
@@ -265,7 +265,7 @@ describe('unfinalized ride survives the start of the next ride', () => {
     mockNet.online = true;
     mgr = new m.GpsSyncManager('dev', 1);
     await mgr.startTracking(112);
-    await record(3, 1_700_100_000_000, 53.0);
+    await record(3, 1_900_100_000_000, 53.0);
 
     // second process death mid ride 2, then relaunch recovery
     m.stopGpsBackgroundSync();
@@ -286,7 +286,7 @@ describe('unfinalized ride survives the start of the next ride', () => {
     await mgr.stopTracking();
 
     await mgr.startTracking(122);
-    await record(8, 1_700_100_000_000, 53.0);
+    await record(8, 1_900_100_000_000, 53.0);
     const d2 = JSON.parse(mockMem.get('current_stats')!).distanceM as number;
     await mgr.stopTracking();
     expect(d1).not.toBeCloseTo(d2, 0);
@@ -309,7 +309,7 @@ describe('unfinalized ride survives the start of the next ride', () => {
 
     mockNet.online = true;
     await mgr.startTracking(132);
-    await record(3, 1_700_900_000_000, 53.0);
+    await record(3, 1_900_900_000_000, 53.0);
     await mgr.stopTracking();
     await m.recoverGpsDataOnLaunch();
     await m.runManualGpsRecovery();
@@ -345,7 +345,7 @@ describe('unfinalized ride survives the start of the next ride', () => {
     expect(mockServer.finalized.has(151)).toBe(false);
 
     await mgr.startTracking(152);
-    await record(4, 1_700_100_000_000, 53.0);
+    await record(4, 1_900_100_000_000, 53.0);
     const stop = await mgr.stopTracking();
     expect(stop.finalized).toBe(true);
     expect(mockServer.finalized.has(152)).toBe(true);
@@ -378,14 +378,14 @@ describe('review blockers', () => {
   test('stop PATCH of ride B carries only ride B coordinates', async () => {
     const mgr = new m.GpsSyncManager('dev', 1);
     await mgr.startTracking(201);
-    await record(4, 1_700_000_000_000, 52.0);
+    await record(4, 1_900_000_000_000, 52.0);
     // ingest paused (429 Retry-After) => ride A points stay in the buffer
     mockMem.set('gps_ingest_pause_until', String(Date.now() + 600_000));
     await mgr.stopTracking();
     mockMem.delete('gps_ingest_pause_until');
 
     await mgr.startTracking(202);
-    await record(4, 1_700_100_000_000, 53.0);
+    await record(4, 1_900_100_000_000, 53.0);
     mockServer.patches = [];
     await mgr.stopTracking();
 
@@ -401,7 +401,7 @@ describe('review blockers', () => {
   test('sequence numbers are assigned only to accepted points (no gaps after a rejected fix)', async () => {
     const mgr = new m.GpsSyncManager('dev', 1);
     await mgr.startTracking(301);
-    const locs = locations(6, 1_700_000_000_000, 52.0);
+    const locs = locations(6, 1_900_000_000_000, 52.0);
     locs[2]!.coords.accuracy = 500; // rejected by the accuracy filter
     locs[4]!.coords.accuracy = 500;
     await mockTaskHandler!({ data: { locations: locs } });
@@ -498,8 +498,8 @@ describe('review blockers', () => {
   test.each([0, 1])('session recovery rewrites only points of the temporary session and survives a kill mid-write (die at buffer write #%i)', async (dieAt) => {
     const mk = (seq: number, activity: number | null) => ({
       device_id: 'dev', user_id: 1, activity_id: activity, lat: 52 + seq * 0.0003, lon: 21,
-      altitude_m: 0, speed_ms: 3, accuracy_m: 5, timestamp: 1_700_000_000 + seq * 10, seq,
-      idempotency_key: `${activity ?? 'na'}:${1_700_000_000 + seq * 10}:${seq}`,
+      altitude_m: 0, speed_ms: 3, accuracy_m: 5, timestamp: 1_900_000_000 + seq * 10, seq,
+      idempotency_key: `${activity ?? 'na'}:${1_900_000_000 + seq * 10}:${seq}`,
     });
     mockMem.set('gps_buffer_schema', '2');
     mockMem.set('gps_buffer', JSON.stringify([mk(1, 601), mk(2, 601), mk(1, null), mk(2, null), mk(3, null)]));
@@ -616,7 +616,7 @@ describe('review blockers', () => {
 
     const mgr2 = new m.GpsSyncManager('dev', 2);
     await mgr2.startTracking(812);
-    await record(3, 1_700_100_000_000, 53.0);
+    await record(3, 1_900_100_000_000, 53.0);
     const stop = await mgr2.stopTracking();
 
     expect(stop.finalized).toBe(true);
@@ -640,7 +640,7 @@ describe('review blockers', () => {
     setOwner(m, 2);
     const mgr2 = new m.GpsSyncManager('dev', 2);
     await mgr2.startTracking(822);
-    await record(3, 1_700_100_000_000, 53.0);
+    await record(3, 1_900_100_000_000, 53.0);
     await mgr2.stopTracking();
 
     for (const b of mockServer.batches) expect(b.activityId).toBe(822);
@@ -651,8 +651,8 @@ describe('review blockers', () => {
   test('legacy entries without an owner: derivable owner is honoured, underivable ones are held (never reassigned)', async () => {
     const pt = (id: number, seq: number, user: number | null) => ({
       device_id: 'dev', user_id: user, activity_id: id, lat: 52 + seq * 0.0003, lon: 21,
-      altitude_m: 0, speed_ms: 3, accuracy_m: 5, timestamp: 1_700_000_000 + seq * 10, seq,
-      idempotency_key: `${id}:${1_700_000_000 + seq * 10}:${seq}`,
+      altitude_m: 0, speed_ms: 3, accuracy_m: 5, timestamp: 1_900_000_000 + seq * 10, seq,
+      idempotency_key: `${id}:${1_900_000_000 + seq * 10}:${seq}`,
     });
     mockMem.set('gps_buffer_schema', '2');
     mockMem.set('gps_outbox', JSON.stringify([
@@ -686,7 +686,7 @@ describe('review blockers', () => {
     mockMem.set('gps_buffer_schema', '2');
     mockMem.set('gps_buffer', JSON.stringify([{
       device_id: 'dev', user_id: 1, activity_id: null, lat: 52, lon: 21, altitude_m: 0, speed_ms: 3,
-      accuracy_m: 5, timestamp: 1_700_000_000, seq: 1, idempotency_key: 'na:1700000000:1',
+      accuracy_m: 5, timestamp: 1_900_000_000, seq: 1, idempotency_key: 'na:1900000000:1',
     }]));
 
     m.stopGpsBackgroundSync();
