@@ -39,6 +39,7 @@
 - You, Club and Discover read the points waiting to be sent only on opening and when their sending changes, no longer every second of a ride. Discover says when a newer ride still waits and marks a ride shown from the phone. Large text no longer splits words under the results (#550).
 - The other parts without a new design show one "Coming later" screen; links to them have a way back to Today.
 - "Export GPX" in the details of a ride shares it as a file for Strava, Komoot or intervals.icu. The file is made only on request and does not stay on the phone; the app says first that it shows the exact route (#517).
+- No more false alarm about unsent points at the start of a ride. While riding, waiting points are told only by the status bar; the voice, vibration and button come only for an ended ride that did not go out (#556).
 
 ### Server
 - The server stores the altitude of a point when the phone knew it; 0 from older phones means "not known". The data export has it too. Run the telemetry migration (`python schema_bootstrap.py`, part of `home_lab.py up`) before the new version starts (#523).

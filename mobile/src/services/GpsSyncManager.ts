@@ -617,10 +617,14 @@ export async function recoverGpsDataOnLaunch(): Promise<RecoveryResult> {
   };
 }
 
-/** Does the signed-in account's data wait longer than the usual sending takes? */
+/**
+ * Does the signed-in account have a stopped ride that is not delivered? Points of the ride
+ * being recorded are no reason to call the rider: the app sends them by itself (#556).
+ */
 export function isTrackingRecoveryPending(): boolean {
   const storage = getGpsStorage();
-  return storage != null && isDeliveryOverdue(storage, getActiveGpsOwner());
+  const owner = getActiveGpsOwner();
+  return storage != null && owner != null && hasUndeliveredRide(storage, owner);
 }
 
 /** Read-only: does a stopped ride of this account still wait to be sent or finished? */
@@ -805,7 +809,7 @@ export async function runManualGpsRecovery(): Promise<boolean> {
 
   clearRecoveryFlagIfDone(storage);
   continueDelivery();
-  return !isDeliveryOverdue(storage, getActiveGpsOwner());
+  return !isTrackingRecoveryPending();
 }
 
 /**
@@ -871,20 +875,34 @@ function hasUndeliveredRide(
 }
 
 /**
- * Does anything of this account wait longer than it should? A stopped ride
- * always does. While riding there is always a point or two waiting for the next
- * batch; that is normal and not something to tell the rider.
+ * Does a point of the running ride wait longer than it should? While riding there is
+ * always a point or two waiting for the next batch; that is normal.
+ *
+ * Counted from when the oldest unsent point was first seen waiting, not from its GPS time:
+ * a ride may open with a position the phone remembers from long ago (#556). The moment is
+ * stored, so it outlives the process, and by two clocks: the phone's can be changed, and
+ * the GPS one is not known before a fresh position. The shorter wait is the true one; a
+ * clock turned back tells nothing.
  */
-function isDeliveryOverdue(
-  storage: GpsStorageAdapter,
-  owner: number | null,
-  waiting: Undelivered = undeliveredOf(storage, owner),
-): boolean {
-  if (owner == null) return false;
-  if (hasUndeliveredRide(storage, owner, waiting)) return true;
-  const limitS = (gpsNow() - DELIVERY_OVERDUE_MS) / 1000;
-  const late = (p: GpsPoint) => p.timestamp < limitS;
-  return waiting.buffered.some(late) || waiting.batches.some((e) => e.points.some(late));
+function isRunningRideLate(storage: GpsStorageAdapter, { buffered, batches }: Undelivered): boolean {
+  const current = currentRideId(storage);
+  let oldest = Infinity;
+  for (const points of [buffered, ...batches.map((e) => e.points)]) {
+    for (const p of points) if (p.activity_id === current) oldest = Math.min(oldest, p.seq ?? 0);
+  }
+  if (current == null || oldest === Infinity) return false;
+
+  const point = `${current}:${oldest}`;
+  const now = { phone: Date.now(), gps: gpsNow() };
+  const since = JSON.parse(storage.getString(GPS_STORAGE_KEYS.WAITING_SINCE) || 'null') as
+    | (typeof now & { point: string })
+    | null;
+  if (since?.point !== point) {
+    storage.set(GPS_STORAGE_KEYS.WAITING_SINCE, JSON.stringify({ point, ...now }));
+    return false;
+  }
+  const waits = [now.phone - since.phone, now.gps - since.gps].filter((ms) => ms >= 0);
+  return waits.length > 0 && Math.min(...waits) > DELIVERY_OVERDUE_MS;
 }
 
 /**
@@ -1150,7 +1168,11 @@ async function recordLocations({
       });
       numbers = { distanceM: newStats.distanceM, speedMs: loc.coords.speed, gpsTimeMs: loc.timestamp };
     }
-    if (numbers) showRideNumbers(LOCATION_TASK_NAME, storage, state.accumulatedPausedMs ?? 0, numbers);
+    if (numbers) {
+      showRideNumbers(LOCATION_TASK_NAME, storage, state.accumulatedPausedMs ?? 0, numbers);
+      // Notes since when the points wait, also while no screen is open.
+      isRunningRideLate(storage, undeliveredOf(storage, state.userId));
+    }
   }
 }
 
@@ -1237,6 +1259,7 @@ export class GpsSyncManager {
 
     const owner = getActiveGpsOwner();
     const waiting = undeliveredOf(storage, owner);
+    const rideUndelivered = owner != null && hasUndeliveredRide(storage, owner, waiting);
     // The stored speed is the one of the last recorded point, however old it is.
     const speedMs = foreignRide || !tracking?.isTracking ? 0 : currentSpeedMs();
 
@@ -1245,7 +1268,8 @@ export class GpsSyncManager {
       speedMs,
       paceSecPerKm: speedMs > 0.5 ? 1000 / speedMs : 0,
       pendingPoints: waiting.batches.reduce((n, e) => n + e.points.length, waiting.buffered.length),
-      deliveryOverdue: isDeliveryOverdue(storage, owner, waiting),
+      deliveryOverdue: isRunningRideLate(storage, waiting) || rideUndelivered,
+      rideUndelivered,
       gpsSignal: foreignRide || !tracking?.isTracking ? undefined : hasGpsSignal(),
       ingestPaused: isGlobalIngestPaused(),
       lastAckAt: getLastAckAt(),

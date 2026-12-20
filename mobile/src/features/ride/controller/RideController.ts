@@ -38,8 +38,9 @@ export interface RideController {
   liveCoord: [number, number] | null;
   /** The phone receives GPS now; not whether the points were sent. */
   gpsSignal: boolean;
+  /** A stopped ride is not delivered: voice, vibration and the button to send. */
   gpsRecoveryVisible: boolean;
-  /** Points the server does not have yet, also those just recorded. */
+  /** Points that wait longer than the usual sending takes, for the status bar; 0 when all is well. */
   unsentPoints: number;
   gpsRecoveryBusy: boolean;
   rideFinishState: RideFinishState | null;

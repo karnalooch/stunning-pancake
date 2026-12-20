@@ -52,7 +52,7 @@ interface RideAlpineProps {
   /** The phone receives GPS now. Points waiting to be sent have their own banner. */
   gpsSignal: boolean;
   gpsRecoveryVisible?: boolean;
-  /** Points of this account that the server does not have yet; some always wait for a moment. */
+  /** Points that wait longer than usual. The status bar says it; it is no alarm (#556). */
   unsentPoints?: number;
   gpsRecoveryBusy?: boolean;
   onGpsRecoveryPress?: () => void;
@@ -182,7 +182,7 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
             isPaused={isPaused}
             isStopping={isStopping}
             gpsSignal={gpsSignal}
-            unsent={unsentOnScreen}
+            unsent={unsentOnScreen || unsentPoints > 0}
             unsentPoints={unsentPoints}
             shown={visible}
             night={night}
