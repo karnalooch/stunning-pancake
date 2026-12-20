@@ -212,6 +212,19 @@ def main() -> int:
     print(good.stdout.strip())
     check("verify-ride PASS for the finalized ride", good.returncode == 0, good.stderr.strip()[-200:])
 
+    ride_line = f"{activity_id} | "
+    for choice, listed in (((), True), (("--user", USER), True), (("--skip-user", USER), False)):
+        delivery = cli("ride-delivery", *choice)
+        print(delivery.stdout.strip())
+        found = any(line.startswith(ride_line) for line in delivery.stdout.splitlines())
+        check(
+            f"ride-delivery {' '.join(choice[:1])}",
+            delivery.returncode == 0 and found == listed and USER not in delivery.stdout,
+            delivery.stderr.strip()[-200:],
+        )
+    typo = cli("ride-delivery", "--skip-user", "no.such.account")
+    check("ride-delivery refuses an unknown account", typo.returncode != 0)
+
     # A newer ride with no points must not be rescued by the older good one.
     new_ride()
     bad = cli("verify-ride", USER)

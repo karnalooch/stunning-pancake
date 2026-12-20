@@ -86,6 +86,7 @@ import {
   getGpsSyncStatus,
   getLastAckAt,
   isGlobalIngestPaused,
+  isGpsUploadInFlight,
   MAX_RETRIES,
   processGpsOutbox,
   uploadBufferSnapshot,
@@ -101,7 +102,8 @@ import { countElevation, knownAltitude } from './rideElevation';
 import { saveRideGap } from './rideGaps';
 import { LocationPermissionError, requireRideLocationPermissions } from './locationPermission';
 import { clearRideNumbers, showRideNumbers } from './rideNotification';
-import { noteServerWait, serverWaitLeftMs } from './serverWait';
+import { isRefreshAnswerLost, noteServerWait, serverWaitLeftMs } from './serverWait';
+import { waitOnScreen } from './waitOnScreen';
 import { settleUnrecordedIntent } from './sessionDurability';
 import { startSessionRetry } from '../bootstrap/sessionRetry';
 import {
@@ -110,6 +112,10 @@ import {
 } from './gpsBackgroundProofLogging';
 
 const BATCH_INTERVAL_MS = 30_000;
+/** With the screen off; the points are safe on the phone and this spares the battery. */
+const HIDDEN_BATCH_INTERVAL_MS = 2 * 60_000;
+/** The summary shows what is in the phone: after STOP it waits for the sending this long at most (#658). */
+const STOP_SENDING_WAIT_MS = 1_500;
 /** A point of the running ride waits for the next batch; after three it is late. */
 const DELIVERY_OVERDUE_MS = 3 * BATCH_INTERVAL_MS;
 /** Delivery after STOP backs off to this; coverage or opening the app asks sooner. */
@@ -227,7 +233,7 @@ async function syncRoutePath(
         return;
       }
       if (!isGpsDeliveryContextCurrent(ctx) || serverWaitLeftMs() > 0) return;
-      await new Promise((r) => setTimeout(r, Math.min(2 ** attempt * 1_000, 30_000)));
+      if (!(await waitOnScreen(Math.min(2 ** attempt * 1_000, 30_000)))) return;
     }
   }
 }
@@ -877,6 +883,8 @@ export function clearTrackingRecoveryPending(): void {
 
 export async function runManualGpsRecovery(): Promise<boolean> {
   if (!(await initializeGpsStorage())) return false;
+  // STOP is still sending: its result first, not a second sending next to it.
+  if (_stopSending?.epoch === getGpsSessionEpoch()) await _stopSending.done;
   await retryPendingSessionCreate();
   await processGpsOutbox();
   await uploadBufferSnapshot();
@@ -981,7 +989,10 @@ function isRunningRideLate(storage: GpsStorageAdapter, { buffered, batches }: Un
     return false;
   }
   const waits = [now.phone - since.phone, now.gps - since.gps].filter((ms) => ms >= 0);
-  return waits.length > 0 && Math.min(...waits) > DELIVERY_OVERDUE_MS;
+  // Just back on the screen: what waited there for the rarer batch is being sent now.
+  const justBack = now.phone >= _backOnScreenAt && now.phone - _backOnScreenAt < BATCH_INTERVAL_MS;
+  const overdue = DELIVERY_OVERDUE_MS + (justBack ? HIDDEN_BATCH_INTERVAL_MS : 0);
+  return waits.length > 0 && Math.min(...waits) > overdue;
 }
 
 /**
@@ -1033,12 +1044,42 @@ export { processGpsOutbox, uploadBufferSnapshot } from './gpsSyncUpload';
 let _syncInterval: ReturnType<typeof setInterval> | null = null;
 let _netInfoUnsubscribe: (() => void) | null = null;
 let _appStateSubscription: { remove: () => void } | null = null;
+let _backOnScreenAt = -Infinity;
+let _lastSendAt = -Infinity;
+let _hiddenSend: Promise<void> | null = null;
+
+/** Send what waits from the running ride. */
+function sendRide(): Promise<void> {
+  _lastSendAt = Date.now();
+  return flushGpsUploadQueues();
+}
+
+/**
+ * The same with the app off the screen. React Native then stops its timers and lets them run
+ * only while a position is being recorded, so the recording asks for it too (#650). Nobody may
+ * wait for this: the next position must not depend on the server. One sending at a time. What
+ * ends a request without an answer is the time limit of Android's own HTTP client, not a JS timer.
+ */
+function sendRideWhileHidden(): void {
+  if (!_syncInterval || AppState.currentState !== 'background') return;
+  if (_hiddenSend || isGpsUploadInFlight()) return;
+  // Negative: the device clock was moved back.
+  const elapsed = Date.now() - _lastSendAt;
+  // The server repeats a lost answer with the renewed token for a minute only.
+  const gap = isRefreshAnswerLost() ? BATCH_INTERVAL_MS : HIDDEN_BATCH_INTERVAL_MS;
+  if (elapsed >= 0 && elapsed < gap) return;
+  _hiddenSend = sendRide()
+    .catch((error) => firebaseCapture(error, 'GPS_HIDDEN_SEND_FAILED'))
+    .finally(() => {
+      _hiddenSend = null;
+    });
+}
 
 function subscribeNetInfoReconnect(): void {
   if (_netInfoUnsubscribe) return;
   _netInfoUnsubscribe = NetInfo.addEventListener((state) => {
     if (state.isConnected && state.isInternetReachable !== false) {
-      void flushGpsUploadQueues();
+      void sendRide();
     }
   });
 }
@@ -1055,8 +1096,9 @@ function ensureAppStateNetInfoLifecycle(): void {
       unsubscribeNetInfoReconnect();
     } else if (next === 'active' && _syncInterval) {
       // After STOP there is nothing to resume; continueDelivery has its own wake-up.
+      _backOnScreenAt = Date.now();
       subscribeNetInfoReconnect();
-      void flushGpsUploadQueues();
+      void sendRide();
     }
   });
 }
@@ -1064,7 +1106,8 @@ function ensureAppStateNetInfoLifecycle(): void {
 export function startGpsBackgroundSync(): void {
   if (!_syncInterval) {
     _syncInterval = setInterval(() => {
-      void flushGpsUploadQueues();
+      if (AppState.currentState === 'background') sendRideWhileHidden();
+      else void sendRide();
     }, BATCH_INTERVAL_MS);
   }
   subscribeNetInfoReconnect();
@@ -1174,6 +1217,8 @@ async function recordLocations({
       // Notes since when the points wait, also while no screen is open.
       isRunningRideLate(storage, undeliveredOf(storage, state.userId));
     }
+    // Only now, when the positions are stored.
+    sendRideWhileHidden();
   }
 }
 
@@ -1421,9 +1466,14 @@ type StopResult = {
   pendingUpload: number;
   /** The ride time recorded with the STOP; the server gets the same one. */
   rideSeconds?: number;
+  /** The same sending still going on; its result, null when it failed. Never rejects. */
+  sending?: Promise<StopResult | null>;
   /** Recorded with the end of the ride, so the summary shows what the server gets. */
   elevationGainM?: number;
 };
+
+/** The sending begun by STOP that is still going on, and the session it belongs to. */
+let _stopSending: { epoch: number; done: Promise<unknown> } | null = null;
 
 export class GpsSyncManager {
   private _deviceId: string;
@@ -1826,6 +1876,38 @@ export class GpsSyncManager {
     this._stopBackgroundWork();
     await stopProducerIfIdle(storage, 'GPS_LOCATION_STOP_FAILED');
 
+    // The ride is ended and stored. The rest needs the server, which may not answer for minutes.
+    const recorded = { rideSeconds, elevationGainM };
+    const sending = this._sendStoppedRide(storage, ctx, activityId, rideOwner, recorded);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const tooLong = new Promise<null>((resolve) => {
+      timer = setTimeout(() => resolve(null), STOP_SENDING_WAIT_MS);
+    });
+    const sent = await Promise.race([sending, tooLong]).finally(() => clearTimeout(timer));
+    if (sent) return sent;
+
+    const later = sending.catch(async (error) => {
+      console.warn('[GPS] sending after STOP failed', errorName(error));
+      await this._afterFailedStop();
+      return null;
+    });
+    const running = { epoch: ctx?.epoch ?? getGpsSessionEpoch(), done: later };
+    _stopSending = running;
+    void later.then(() => {
+      if (_stopSending === running) _stopSending = null;
+    });
+    const pendingUpload = activityId == null ? 0 : pendingPointCountForActivity(storage, activityId);
+    return { finalized: false, pendingUpload, ...recorded, sending: later };
+  }
+
+  /** What STOP does after the ride is ended in the store: send it and finish it on the server. */
+  private async _sendStoppedRide(
+    storage: GpsStorageAdapter,
+    ctx: GpsDeliveryContext | null,
+    activityId: number | null,
+    rideOwner: number | null,
+    recorded: Pick<StopResult, 'rideSeconds' | 'elevationGainM'>,
+  ): Promise<StopResult> {
     if (activityId != null) {
       // The buffer is shared by every ride/account on the device: only this
       // ride's points may leave through its route PATCH or local snapshot.
@@ -1868,7 +1950,7 @@ export class GpsSyncManager {
     );
     // Also for what STOP above could not deliver, whichever ride it belongs to.
     continueDelivery();
-    return { finalized: activityId != null && !queued, pendingUpload, rideSeconds, elevationGainM };
+    return { finalized: activityId != null && !queued, pendingUpload, ...recorded };
   }
 
   private _stopBackgroundWork(): void {

@@ -189,7 +189,7 @@ export const stringsPl = {
     sentTitle: 'Jazda wysłana',
     sentBody: 'Serwer potwierdził zapis jazdy.',
     waitingTitle: 'Jazda zapisana w telefonie',
-    waitingBody: 'Czeka na wysłanie. Aplikacja wyśle ją sama, gdy będzie połączenie.',
+    waitingBody: 'Czeka na wysłanie. Jest bezpieczna w telefonie i wyśle się, gdy będzie połączenie i otworzysz aplikację.',
     earlierTitle: 'Poprzednia jazda jest w telefonie',
     retryBody: 'Aplikacja będzie ponawiać wysyłanie.',
     distance: 'Dystans',

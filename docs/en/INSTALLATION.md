@@ -253,13 +253,15 @@ railway run python manage.py seed_rbac
 | `GATE_MAX_ACCEL` | 6.0 | Max acceleration (m/s²) |
 | `GATE_MAX_JUMP_SHARE` | 0.10 | Max part of the way gained by jumps beyond that limit |
 | `GATE_MOTOR_VAR` | 0.05 | Max σ/μ motor fingerprint |
-| `GATE_STRAIGHT_RATIO` | 0.92 | Min ratio of the straight line to the route |
+| `GATE_STRAIGHT_RATIO` | 0.92 | Max ratio of the straight line to the route; above it a moderator decides |
 | `GATE_MOTOR_MIN_SEG` | 15 | Min segments for motor check |
 | `VMAX_ANOMALY_RATIO` | 0.20 | Max anomaly ratio |
 | `VMAX_CONSECUTIVE` | 3 | Max consecutive violations |
 | `VMAX_MARGIN` | 1.10 | Speed ​​Margin |
 
-The server works out the speed of a ride from the recorded times of its points (`gps_points`, 30 days). A ride without them is neither confirmed nor refused by the server: a moderator decides. A part without a recording (over 90 s of silence and 50 m of way) does not count to the distance.
+The server works out the speed of a ride from the recorded times of its points (`gps_points`, 30 days). A ride without them is neither confirmed nor refused by the server: a moderator decides. The same applies to a ride along an almost straight line. A part without a recording (over 90 s of silence and 50 m of way) does not count to the distance.
+
+All checks come before the kilometres are credited. The GPX file stored later only adds warnings and does not undo the confirmation of a ride.
 
 Rides that are not confirmed and have no moderator's decision can be checked again while their points are stored:
 

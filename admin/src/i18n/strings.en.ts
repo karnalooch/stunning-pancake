@@ -576,6 +576,7 @@ export const stringsEn = {
     status: 'Status',
     loading: 'Loading...',
     noUsers: 'No users match the active filter criteria.',
+    loadFailed: 'The list could not be loaded.',
     previous: 'Previous',
     next: 'Next',
     editProfile: 'Edit Profile / Telemetry',
