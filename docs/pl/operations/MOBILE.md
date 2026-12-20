@@ -190,6 +190,12 @@ Część aplikacji do OTA jest już w kodzie (`mobile/src/updates/`), ale przy w
 - Ekran awarii pokazuje krótki kod, np. `E-3F9A`, zamiast technicznego tekstu. Ten sam błąd daje ten sam kod; kod jest też w logach telefonu (`[APP] crash …`).
 - Znane ograniczenie: gdy Android zamknie aplikację podczas jazdy, biblioteka uruchomi najnowszą poprawkę, która jest już pobrana.
 
+### Zgodność zapisu jazdy
+
+Poprawka zmienia kod pod jazdą, która jest już w telefonie, a wycofanie poprawki zmienia go z powrotem. Dlatego `mobile/__tests__/services/rideStoreCompat.test.ts` uruchamia na tym samym zapisie na zmianę kod z wydanego APK i obecny: w trakcie jazdy, w pauzie, po zakończeniu i po zamknięciu aplikacji przy każdym zapisie. Wynik ma być taki sam jak bez zmiany kodu. Test jest w obowiązkowym zestawie GPS w CI.
+
+Wydany kod wskazuje `mobile/released-code.json` (nazwa i commit). Po wydaniu APK wpisz tam jego commit w miejsce poprzednich; po wydaniu poprawki dopisz jej commit.
+
 ### Granica native runtime / appVersion
 
 Expo używa `runtimeVersion.policy = appVersion`. CI zatrzymuje więc zmianę, która może zmienić natywny runtime bez przesunięcia numerycznej granicy `version.json.version`.
