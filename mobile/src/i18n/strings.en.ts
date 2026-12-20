@@ -156,6 +156,9 @@ export const stringsEn = {
     length: 'about {km} not recorded',
     notCounted: 'The phone did not record a part of the route. It is not included in the distance.',
     onMap: 'On the map a straight line joins it.',
+    noAverage: 'not known, because the phone did not record a part of the ride',
+    noAverageWhy: 'That is why there is no average speed.',
+    noAverageShort: 'gap in recording',
     hint: 'The phone may have put 4VELO to sleep. Check the settings. It may also have been a lost GPS signal.',
     check: 'Check GPS',
   },
@@ -421,7 +424,9 @@ export const stringsEn = {
   entry: {
     crashTitle: 'Something went wrong',
     crashBody: 'Close the app and open it again.',
-    crashDetails: 'Error details:',
+    crashCode: 'Error code:',
+    rideLeftOpen:
+      'A ride may still be recording. You can still sign in. It is sent by the account that started it.',
     heroAlt: 'Cyclist on an alpine road above a lake',
     createAccount: 'Create account',
     haveAccount: 'I have an account',
