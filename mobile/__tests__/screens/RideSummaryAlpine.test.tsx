@@ -72,6 +72,16 @@ test('confirmed by the server: sent, celebrated once, can be shared', () => {
   expect(waiting).not.toHaveBeenCalled();
 });
 
+test('"Send feedback" is there only when it may be opened (#557)', () => {
+  const onReport = jest.fn();
+  mount(PENDING, { onReport });
+  act(() => find('ride-summary-report')!.props.onPress());
+  expect(onReport).toHaveBeenCalledTimes(1);
+  act(() => tree.unmount());
+  mount(PENDING);
+  expect(find('ride-summary-report')).toBeUndefined();
+});
+
 test('after a gap: a hint that does not say it was the phone for sure, and the way to the check (#511)', () => {
   const onCheckGps = jest.fn();
   mount({ ...PENDING, summary: { ...summary, unrecordedKm: 0.712 } }, { onCheckGps });

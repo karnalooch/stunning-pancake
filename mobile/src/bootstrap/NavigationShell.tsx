@@ -15,6 +15,7 @@ import { StartRideScreen } from '../screens/StartRideScreen';
 import { ActivityAlpine } from '../screens/alpine/ActivityAlpine';
 import { ClubAlpine } from '../screens/alpine/ClubAlpine';
 import { DiscoverAlpine } from '../screens/alpine/DiscoverAlpine';
+import { FeedbackAlpine } from '../screens/alpine/FeedbackAlpine';
 import { GpsAlpine } from '../screens/alpine/GpsAlpine';
 import { HistoryAlpine } from '../screens/alpine/HistoryAlpine';
 import { InPreparation } from '../screens/alpine/InPreparation';
@@ -59,6 +60,7 @@ import { captureRef } from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
 import { trackEngagement } from '../services/EngagementAnalytics';
 import type { RideEdgeMessage } from '../services/apiRetry';
+import { startFeedbackDelivery } from '../services/feedbackQueue';
 import { EdgeStateBanner } from '../components/ui/EdgeStateBanner';
 import { mobileLinking } from '../navigation/linking';
 import type { RideFinishState } from '../features/ride/model/RideFinishState';
@@ -416,6 +418,9 @@ export function NavigationShell(props: NavigationShellProps) {
   useFrameBudgetMonitor(isRecording && !ridePaused);
   useMotionDegradeMonitor(isRecording && !ridePaused);
 
+  // Somebody is signed in: their saved reports may go.
+  useEffect(() => startFeedbackDelivery(), []);
+
   useEffect(() => {
     if (!rideFinishState) return;
     navRef.current?.navigate('RideSummary', rideFinishState);
@@ -530,6 +535,7 @@ export function NavigationShell(props: NavigationShellProps) {
                   onOpenGps={() => navigation.navigate('GpsDiagnostics')}
                   gpsRecoveryBusy={gpsRecoveryBusy}
                   onSendUnsent={onGpsRecoveryPress}
+                  onReport={isRecording ? undefined : () => navigation.navigate('Feedback', { from: 'settings' })}
                   rideEdgeMessage={rideEdgeMessage}
                   onDismissRideEdgeMessage={clearRideEdgeMessage}
                   onLogout={onLogout}
@@ -576,6 +582,11 @@ export function NavigationShell(props: NavigationShellProps) {
                 <GpsDiagnosticsScreen onClose={() => navigation.goBack()} />
               )
             }
+          </Stack.Screen>
+          <Stack.Screen name="Feedback">
+            {({ navigation, route }: RootScreenProps<'Feedback'>) => (
+              <FeedbackAlpine from={route.params.from} isRecording={isRecording} onBack={() => leave(navigation)} />
+            )}
           </Stack.Screen>
           <Stack.Screen name="Clubs">
             {({ navigation }: RootScreenProps<'Clubs'>) =>
@@ -714,6 +725,7 @@ export function NavigationShell(props: NavigationShellProps) {
                     <RideSummaryAlpine
                       {...summaryProps}
                       onCheckGps={() => navigation.navigate('GpsDiagnostics')}
+                      onReport={isRecording ? undefined : () => navigation.navigate('Feedback', { from: 'ride_summary' })}
                       userId={typeof shellUser?.id === 'number' ? shellUser.id : null}
                       rideEdgeMessage={stopMessage ? null : rideEdgeMessage}
                       onDismissRideEdgeMessage={clearRideEdgeMessage}

@@ -24,6 +24,7 @@ if (!BASE_URL) {
 const SILENT_ERROR_URL_FRAGMENTS = [
   API_PATHS_FULL.usersPushRegister,
   '/users/push/register',
+  API_PATHS_FULL.betaFeedback,
 ];
 
 function isSilentApiError(url: string | undefined): boolean {
