@@ -15,7 +15,8 @@ type RideGap = { activityId: number; owner: number | null; metres: number };
 function load(storage: GpsStorageAdapter): RideGap[] {
   try {
     const stored = JSON.parse(storage.getString(KEY) || '[]') as unknown;
-    return Array.isArray(stored) ? (stored as RideGap[]) : [];
+    // One damaged entry must not stop the recording that writes the next one.
+    return Array.isArray(stored) ? (stored.filter((entry) => entry && typeof entry === 'object') as RideGap[]) : [];
   } catch {
     return [];
   }

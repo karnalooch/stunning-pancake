@@ -1,0 +1,150 @@
+/* eslint-env jest */
+/**
+ * A record of the ride on the phone is damaged: it may lose what it said, but it must not
+ * stop the recording, a resume, STOP or the next ride. The GPS code is real.
+ */
+import { resetWorld, world } from './support/gpsWorld';
+
+jest.mock('../../src/services/gpsBackgroundProofLogging', () => ({
+  isGpsBackgroundProofEnabled: () => false,
+  logGpsBackgroundProof: () => undefined,
+}));
+jest.mock('@react-native-community/netinfo', () => require('./support/gpsWorld').factories.netInfo());
+jest.mock('expo-location', () => require('./support/gpsWorld').factories.location());
+jest.mock('expo-task-manager', () => require('./support/gpsWorld').factories.taskManager());
+jest.mock('../../src/services/FirebaseService', () => ({ firebaseCapture: jest.fn(), setAnalyticsEvent: jest.fn() }));
+jest.mock('../../src/services/gpsLocalExport', () => ({ saveLocalRideSnapshot: async () => null }));
+jest.mock('../../src/services/gpsWsIngest', () => ({
+  WS_INGEST_ENABLED: false,
+  postTelemetryBatchViaWs: async () => null,
+}));
+jest.mock('../../src/services/gpsTelemetryUrl', () => ({ TELEMETRY_URL: 'http://telemetry.test' }));
+jest.mock('../../src/services/gpsEncryptedStorage', () => require('./support/gpsWorld').factories.encryptedStorage());
+jest.mock('../../src/services/gpsFinalization', () => require('./support/gpsWorld').factories.finalization());
+jest.mock('../../src/services/apiClient', () => require('./support/gpsWorld').factories.apiClient());
+jest.mock('axios', () => require('./support/gpsWorld').factories.axios());
+
+jest.setTimeout(60_000);
+
+const RIDE = 901;
+const NEXT = 902;
+const START = 1_900_000_000_000;
+let now = START;
+let born = START;
+let m: typeof import('../../src/services/GpsSyncManager');
+let mgr: InstanceType<typeof m.GpsSyncManager>;
+
+function launch(): void {
+  m?.stopGpsBackgroundSync();
+  jest.resetModules();
+  born = now;
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  m = require('../../src/services/GpsSyncManager');
+  m.setActiveGpsOwner(1);
+  mgr = new m.GpsSyncManager('dev', 1);
+}
+async function go(metres: number, seconds = 2, age = 0): Promise<void> {
+  now += seconds * 1000;
+  const coords = { latitude: 52 + metres / 111_195, longitude: 21, altitude: 100, speed: 5, accuracy: 5 };
+  await world().taskHandler!({ data: { locations: [{ coords, timestamp: now - age * 1000 }] } });
+}
+const stored = (key: string) => JSON.parse(world().mem.get(key) ?? 'null');
+
+/** A ride whose first position still waits for a decision, or one with two points. */
+async function ride(held: boolean): Promise<void> {
+  resetWorld();
+  world().online = false;
+  for (const id of [RIDE, NEXT]) world().serverOwners.set(id, 1);
+  now = START;
+  launch();
+  await mgr.startTracking(RIDE);
+  if (held) await go(0, 2, 60);
+  else for (const metres of [0, 10]) await go(metres);
+  expect(stored('tracking_state').heldPosition !== undefined).toBe(held);
+}
+
+/** The end of the ride waits on the phone in a form that can be sent. */
+function expectRecordedEnd(): void {
+  const end = stored('pending_finalizations').find((e: { activity_id: number }) => e.activity_id === RIDE);
+  expect(Number.isFinite(end.distance_m)).toBe(true);
+}
+async function rideOnAndFinish(id: number): Promise<void> {
+  await go(20);
+  await go(30);
+  expect(Number.isFinite(stored('current_stats').distanceM)).toBe(true);
+  await mgr.stopTracking();
+  expect(m.getOpenRideState()).toBeNull();
+  world().online = true;
+  await m.recoverGpsDataOnLaunch();
+  expect(world().finalized.has(id)).toBe(true);
+}
+
+const STEPS: [string, () => Promise<unknown>][] = [
+  ['the next position', () => rideOnAndFinish(RIDE)],
+  ['a pause and a resume', async () => {
+    await mgr.pauseTracking();
+    expect(await mgr.resumeTracking()).toBe(true);
+    await rideOnAndFinish(RIDE);
+  }],
+  ['STOP', async () => {
+    await mgr.stopTracking();
+    expect(m.getOpenRideState()).toBeNull();
+    expectRecordedEnd();
+  }],
+  ['a new ride', async () => {
+    await mgr.startTracking(NEXT);
+    expectRecordedEnd();
+    await rideOnAndFinish(NEXT);
+  }],
+];
+
+beforeEach(() => {
+  jest.spyOn(Date, 'now').mockImplementation(() => now);
+  jest.spyOn(performance, 'now').mockImplementation(() => now - born);
+  jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+});
+afterEach(() => {
+  m.stopGpsBackgroundSync();
+  jest.restoreAllMocks();
+});
+
+test.each([
+  ['current_stats', '{"distanceM":12'],
+  ['current_stats', 'null'],
+  ['current_stats', '{"distanceM":"12","elevationGainM":null}'],
+  ['gps_buffer', 'null'],
+  ['gps_buffer', '[null]'],
+  ['gps_buffer_overflow', 'null'],
+  ['gps_buffer_overflow', '7'],
+  ['gps_buffer_overflow', '[null]'],
+  ['gps_outbox', 'null'],
+  ['gps_outbox', '{}'],
+  ['gps_outbox', '[null]'],
+  ['gps_outbox', '[{}]'],
+  ['gps_point_seq_state', 'null'],
+])('%s is damaged: %s', async (key, damaged) => {
+  const failures: string[] = [];
+  for (const held of [true, false]) {
+    for (const [step, run] of STEPS) {
+      await ride(held);
+      // The app starts again and has nothing but the store.
+      world().mem.set(key, damaged);
+      try {
+        launch();
+        expect(await m.restoreRideTrackingAfterRelaunch()).toBe('active');
+        await run();
+      } catch (error) {
+        failures.push(`${held ? 'held, ' : ''}${step}: ${(error as Error).message.split('\n')[0]}`);
+      }
+    }
+  }
+  expect(failures).toEqual([]);
+});
+
+test('the note about gaps is damaged: a gap does not stop the ride', async () => {
+  await ride(false);
+  world().mem.set('ride_gaps', '[null]');
+  await go(2000, 600);
+  expect(stored('current_stats').unrecordedM).toBeGreaterThan(1000);
+  await rideOnAndFinish(RIDE);
+});
