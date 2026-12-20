@@ -63,6 +63,7 @@ import {
   type GpsStorageAdapter,
   type HeldPosition,
   type OutboxEntry,
+  type PendingFinalizationPayload,
   type StoredStats,
   type TrackingStats,
 } from './gpsSyncStorage';
@@ -235,13 +236,14 @@ async function finalizeActivity(
   activityId: number,
   distanceM: number,
   endTime: string | undefined,
-  rideSeconds: number | undefined,
+  recorded: PendingFinalizationPayload,
   ctx: GpsDeliveryContext | null,
   maxRetries: number,
 ): Promise<boolean> {
   return finalizeActivityWithRetry(activityId, distanceM, maxRetries, {
     endTime,
-    rideSeconds,
+    rideSeconds: recorded.ride_seconds,
+    elevationGainM: recorded.elevation_gain_m,
     canProceed: () => isGpsDeliveryContextCurrent(ctx) && serverWaitLeftMs() === 0,
     postFinalize: async (id, body) => {
       try {
@@ -378,6 +380,16 @@ function currentDistanceM(storage: GpsStorageAdapter): number {
   }
 }
 
+/** The climb of the ride in the slot, in whole metres; undefined when it is not known (#638). */
+function currentClimbM(storage: GpsStorageAdapter): number | undefined {
+  try {
+    const { climbKnown, elevationGainM } = loadCurrentStats(storage);
+    return climbKnown ? Math.round(elevationGainM) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function loadWallStartMs(storage: GpsStorageAdapter): number | null {
   const raw = storage.getString('ride_wall_start_ms');
   return raw ? parseInt(raw, 10) : null;
@@ -405,6 +417,7 @@ function queueUnstoppedRide(storage: GpsStorageAdapter, nextActivityId: number):
     attempts: 0,
     end_time: new Date(endMs).toISOString(),
     ride_seconds: rideElapsedSeconds(unstopped, loadWallStartMs(storage), endMs),
+    elevation_gain_m: currentClimbM(storage),
     owner_user_id: unstopped.userId ?? null,
   });
   setRecoveryPending(storage, true);
@@ -423,7 +436,7 @@ function takeRideSlot(
   queueUnstoppedRide(storage, state.activityId);
   storage.set(
     GPS_STORAGE_KEYS.CURRENT_STATS,
-    JSON.stringify({ distanceM: 0, elevationGainM: 0, speedMs: 0, paceSecPerKm: 0 }),
+    JSON.stringify({ distanceM: 0, elevationGainM: 0, climbKnown: false, speedMs: 0, paceSecPerKm: 0 }),
   );
   storage.set('ride_wall_start_ms', String(Date.now()));
   storage.set(GPS_STORAGE_KEYS.TRACKING_STATE, JSON.stringify(state));
@@ -545,7 +558,7 @@ async function drainPendingFinalizations(maxRetries: number): Promise<boolean> {
       pending.activity_id,
       pending.distance_m,
       pending.end_time,
-      pending.ride_seconds,
+      pending,
       finalizeCtx,
       maxRetries,
     );
@@ -728,6 +741,7 @@ export async function endOpenRideOnPhone(): Promise<void> {
         attempts: 0,
         end_time: new Date(endMs).toISOString(),
         ride_seconds: rideElapsedSeconds(open, loadWallStartMs(storage), endMs),
+        elevation_gain_m: currentClimbM(storage),
         owner_user_id: open.userId ?? null,
       });
     }
@@ -1335,6 +1349,10 @@ function recordPosition(
     } satisfies CountedPoint,
     elevationGainM: climb.gainM,
     elevation: climb.state,
+    climbKnown:
+      climb.failed || currentStats.climbKnown === undefined
+        ? undefined
+        : currentStats.climbKnown || climb.state !== undefined,
     speedMs: loc.coords.speed ?? 0,
     paceSecPerKm:
       (loc.coords.speed ?? 0) > 0.5 ? 1000 / (loc.coords.speed ?? 0) : 0,
@@ -1373,7 +1391,7 @@ function recordPosition(
 }
 
 /** The elevation gain with this position. A fault in it must not stop the recording. */
-function climbWith(stats: StoredStats, goesOn: boolean, point: GpsPoint, loc: Position): ReturnType<typeof countElevation> {
+function climbWith(stats: StoredStats, goesOn: boolean, point: GpsPoint, loc: Position): ReturnType<typeof countElevation> & { failed?: true } {
   try {
     return countElevation(stats.elevationGainM, goesOn ? stats.elevation : undefined, {
       lat: point.lat,
@@ -1384,7 +1402,7 @@ function climbWith(stats: StoredStats, goesOn: boolean, point: GpsPoint, loc: Po
     });
   } catch (error) {
     console.warn('[GPS] elevation not counted', errorName(error));
-    return { gainM: stats.elevationGainM, state: undefined };
+    return { gainM: stats.elevationGainM, state: undefined, failed: true };
   }
 }
 
@@ -1408,6 +1426,8 @@ type StopResult = {
   pendingUpload: number;
   /** The ride time recorded with the STOP; the server gets the same one. */
   rideSeconds?: number;
+  /** Recorded with the end of the ride, so the summary shows what the server gets. */
+  elevationGainM?: number;
 };
 
 export class GpsSyncManager {
@@ -1783,6 +1803,7 @@ export class GpsSyncManager {
     // Before the STOP is recorded: from then on the ride is only sent.
     if (state) state = settleHeldPosition(storage, state);
     let rideSeconds: number | undefined;
+    let elevationGainM: number | undefined;
     if (activityId != null) {
       // The first recorded STOP is authoritative: a repeated STOP (after a
       // restart that found the intent) never moves the end time.
@@ -1790,12 +1811,14 @@ export class GpsSyncManager {
       rideSeconds = firstStop
         ? firstStop.ride_seconds
         : rideElapsedSeconds(state, loadWallStartMs(storage), stopRequestedMs);
+      elevationGainM = firstStop ? firstStop.elevation_gain_m : currentClimbM(storage);
       savePendingFinalization(storage, {
         activity_id: activityId,
         distance_m: currentDistanceM(storage),
         attempts: 0,
         end_time: firstStop?.end_time ?? new Date(stopRequestedMs).toISOString(),
         ride_seconds: rideSeconds,
+        elevation_gain_m: elevationGainM,
         owner_user_id: firstStop?.owner_user_id ?? rideOwner,
       });
     }
@@ -1850,7 +1873,7 @@ export class GpsSyncManager {
     );
     // Also for what STOP above could not deliver, whichever ride it belongs to.
     continueDelivery();
-    return { finalized: activityId != null && !queued, pendingUpload, rideSeconds };
+    return { finalized: activityId != null && !queued, pendingUpload, rideSeconds, elevationGainM };
   }
 
   private _stopBackgroundWork(): void {

@@ -16,7 +16,7 @@ import type { RideEdgeMessage } from '../../services/apiRetry';
 import { HapticService } from '../../services/HapticService';
 import { ALPINE_LONG_TITLE_MAX_SCALE } from '../../theme/alpineIvoryParts';
 import { useAlpineFonts } from '../../theme/useAlpineFonts';
-import { formatDecimal, formatRideGap } from '../../utils/activityFormat';
+import { formatClimb, formatDecimal, formatRideGap } from '../../utils/activityFormat';
 
 /**
  * ALPINE IVORY ride summary (#424 PR-11): same `RideFinishState`, sharing and way
@@ -76,6 +76,7 @@ export const RideSummaryAlpine: React.FC<RideSummaryAlpineProps> = ({
   // The ride time has the gap in it and the distance does not.
   const recordedS = summary ? recordedSeconds(summary.elapsedS, summary.unrecordedKm ?? 0, summary.unrecordedS) : null;
   const average = summary && recordedS != null ? averageSpeedKmh(summary.distanceKm, recordedS) : null;
+  const climb = formatClimb(summary?.elevationGainM);
   const noAverage = gap != null && recordedS == null;
 
   return (
@@ -119,8 +120,9 @@ export const RideSummaryAlpine: React.FC<RideSummaryAlpineProps> = ({
               },
               {
                 label: text.elevation,
-                value: String(Math.round(summary.elevationGainM)),
-                unit: 'm',
+                value: climb ?? '—',
+                unit: climb == null ? undefined : 'm',
+                spoken: climb == null ? t.activityDetail.stats.noData : undefined,
                 testID: 'ride-summary-elevation',
               },
             ]}

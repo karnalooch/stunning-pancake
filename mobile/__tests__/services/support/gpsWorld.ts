@@ -45,7 +45,7 @@ export type World = {
   /** activity id -> owning account, as the server sees it. */
   serverOwners: Map<number, number>;
   batches: Batch[];
-  finalized: Map<number, { distance: number; endTime?: string; rideSeconds?: number }>;
+  finalized: Map<number, { distance: number; endTime?: string; rideSeconds?: number; climbM?: number }>;
   finalizeCalls: number[];
   patches: { activityId: number; coords: [number, number][] }[];
   gets: number[];
@@ -272,7 +272,7 @@ export const factories = {
         w.patches.push({ activityId: Number(m?.[1]), coords: body.route_path });
         return { data: {} };
       },
-      post: async (path: string, body: { distance?: number; end_time?: string; ride_seconds?: number; start_time?: string }) => {
+      post: async (path: string, body: { distance?: number; end_time?: string; ride_seconds?: number; elevation_gain_m?: number; start_time?: string }) => {
         const w = world();
         if (/\/api\/activities\/sessions\/?$/.test(path)) {
           w.sessionCreateAttempts += 1;
@@ -305,7 +305,7 @@ export const factories = {
           .sort((a, b) => a - b);
         if (seqs.length === 0 || !withoutGaps(seqs)) throw httpError(409);
         if (!w.finalized.has(id)) {
-          w.finalized.set(id, { distance: body.distance ?? 0, endTime: body.end_time, rideSeconds: body.ride_seconds });
+          w.finalized.set(id, { distance: body.distance ?? 0, endTime: body.end_time, rideSeconds: body.ride_seconds, climbM: body.elevation_gain_m });
         }
         return { data: { id } };
       },

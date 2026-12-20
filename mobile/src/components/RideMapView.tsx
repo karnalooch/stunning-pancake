@@ -37,6 +37,11 @@ export interface RideMapViewProps {
 
 /** Opened when the map cannot show its own list of sources. */
 const MAP_COPYRIGHT_URL = 'https://www.openstreetmap.org/copyright';
+/**
+ * How far, in px, the library may move the line to draw fewer points. Its own 0.375 leaves
+ * visible corners on a ride shown whole; this cannot be seen and still thins a long route.
+ */
+const ROUTE_TOLERANCE = 0.05;
 const FALLBACK_CENTER: [number, number] = [21.01, 52.23];
 
 export const RideMapView: React.FC<RideMapViewProps> = ({
@@ -123,7 +128,7 @@ export const RideMapView: React.FC<RideMapViewProps> = ({
           initialViewState={{ center, zoom: zoomLevel }}
         />
         {routeGeoJson ? (
-          <GeoJSONSource id="ride-route" data={routeGeoJson}>
+          <GeoJSONSource id="ride-route" data={routeGeoJson} tolerance={ROUTE_TOLERANCE}>
             <Layer
               id="ride-route-casing"
               type="line"
@@ -131,6 +136,8 @@ export const RideMapView: React.FC<RideMapViewProps> = ({
               style={{
                 lineColor: RIDE_ROUTE_CASING_COLOR,
                 lineWidth: 8,
+                lineCap: 'round',
+                lineJoin: 'round',
                 lineOpacity: 0.92,
               }}
             />
@@ -141,6 +148,8 @@ export const RideMapView: React.FC<RideMapViewProps> = ({
               style={{
                 lineColor: RIDE_ROUTE_COLOR,
                 lineWidth: 4.5,
+                lineCap: 'round',
+                lineJoin: 'round',
                 lineOpacity: 1,
               }}
             />

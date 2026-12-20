@@ -35,6 +35,15 @@ def verify_totp(secret: str, code: str, *, window: int = 1) -> bool:
     return False
 
 
+def code_is_valid(user, secret: str, code: str) -> bool:
+    """``verify_totp`` with the limit of codes per account; raises ``Throttled`` above it."""
+    from core.throttling import MFACodeLimit
+
+    if code:
+        MFACodeLimit().count(user)
+    return verify_totp(secret, code)
+
+
 def provisioning_uri(secret: str, username: str, issuer: str = "4VELO Admin") -> str:
     from urllib.parse import quote
 
