@@ -59,6 +59,7 @@
 - The line of the route on the map follows the recorded ride more closely, also when a long ride is shown whole; its joins and ends are round (#636).
 
 ### Server
+- The progress of a bulk action on the Users screen of the panel stays in view after a change of the page or a refresh, until the action ends (#669).
 - Rows on the Users screen of the panel can be selected again for the bulk actions (#632).
 - The Users screen of the panel says in plain words why the server refused a change of an account, in the window where it was made; a refusal that comes after the window was closed shows as a notification (#630).
 - `home_lab.py ride-delivery` shows how long the points of the latest rides took to reach the server after STOP, without account names or positions (#660).
