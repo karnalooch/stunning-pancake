@@ -13,10 +13,12 @@ from rest_framework.response import Response
 
 from core.api_response import error, success
 from core.email_service import EmailService, send_in_background
+from core.exception_handler import asked_language
 from core.social_auth import unique_username
 from core.throttling import AnonRateThrottle, OldPasswordLimit, RegisterRateThrottle
 
 from . import password_reset
+from .email_change import notify_old_address
 from .mfa_policy import ADMIN_ROLES
 from .models import AuditLog, Role, Tenant, User, UserPushToken
 from .permissions import IsGlobalOwner, IsTenantAdmin
@@ -81,6 +83,45 @@ def _sent_text(request, field) -> str:
     """The text sent in ``field``; nothing, a number or a list counts as no text."""
     value = request.data.get(field)
     return value.strip() if isinstance(value, str) else ""
+
+
+_PRESENT_PASSWORD = {
+    "none": {
+        "pl": "To konto nie ma jeszcze hasła. Najpierw ustaw je przez reset hasła; "
+        "wiadomość przyjdzie na obecny adres e-mail.",
+        "en": "This account has no password yet. Set one first with a password reset; "
+        "the message comes to the present e-mail address.",
+    },
+    "missing": {
+        "pl": "Podaj dotychczasowe hasło.",
+        "en": "Enter your current password.",
+    },
+    "wrong": {
+        "pl": "To nie jest dotychczasowe hasło.",
+        "en": "This is not your current password.",
+    },
+}
+
+
+def _own_change_refusal(request, changed):
+    """The answer when one's own password or e-mail changes without the present password."""
+    user = request.user
+    if not ("password" in changed or changed.get("email", user.email) != user.email):
+        return None
+    given = request.data.get("old_password")
+    if not user.has_usable_password():
+        reason = "none"
+    else:
+        # The same limit as in PasswordChangeView.
+        OldPasswordLimit().count(user)
+        if isinstance(given, str) and user.check_password(given):
+            return None
+        reason = "wrong" if given else "missing"
+    return error(
+        "Validation failed",
+        details={"old_password": [_PRESENT_PASSWORD[reason][asked_language(request)]]},
+        status_code=status.HTTP_400_BAD_REQUEST,
+    )
 
 
 class PasswordResetRequestView(generics.GenericAPIView):
@@ -174,15 +215,26 @@ class UserProfileView(generics.RetrieveUpdateAPIView):
         return success(data=UserSerializer(self.get_object()).data)
 
     def patch(self, request, *args, **kwargs):
+        return self.update(request, partial=True)
+
+    def put(self, request, *args, **kwargs):
+        return self.update(request, partial=False)
+
+    def update(self, request, *, partial):
         user = self.get_object()
-        serializer = self.get_serializer(user, data=request.data, partial=True)
+        serializer = self.get_serializer(user, data=request.data, partial=partial)
         if not serializer.is_valid():
             return error(
                 "Validation failed",
                 details=serializer.errors,
                 status_code=status.HTTP_400_BAD_REQUEST,
             )
+        refusal = _own_change_refusal(request, serializer.validated_data)
+        if refusal:
+            return refusal
+        old_email = user.email
         serializer.save()
+        notify_old_address(user, old_email)
         return success(data=serializer.data, message="Profile updated.")
 
 
@@ -738,20 +790,14 @@ class UserUpdateView(generics.UpdateAPIView):
                     status_code=status.HTTP_403_FORBIDDEN,
                 )
 
-        if "password" in serializer.validated_data and instance.id == requesting_user.id:
-            # The same as in PasswordChangeView: one's own password needs the present one.
-            OldPasswordLimit().count(requesting_user)
-            old_password = request.data.get("old_password")
-            if not isinstance(old_password, str) or not requesting_user.check_password(
-                old_password
-            ):
-                return error(
-                    "Validation failed",
-                    details={"old_password": ["Current password is incorrect."]},
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                )
+        if instance.id == requesting_user.id:
+            refusal = _own_change_refusal(request, serializer.validated_data)
+            if refusal:
+                return refusal
 
+        old_email = instance.email
         user = serializer.save()
+        notify_old_address(user, old_email)
 
         # Create audit log entry
         AuditLog.objects.create(

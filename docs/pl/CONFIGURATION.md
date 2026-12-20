@@ -272,7 +272,7 @@ Licznik jest w Redisie (`CACHES["limits"]`), wspólny dla wszystkich procesów s
 | `register` | 5 na godzinę | adres klienta, tylko założone konta |
 | `refresh` | 300 na minutę | adres klienta, odświeżanie sesji; nie zużywa pozostałych limitów |
 | `mfa_code` | 5 na minutę | konto; każdy podany kod MFA, dobry i zły, łącznie przy logowaniu oraz w `mfa/verify-session/`, `mfa/setup/`, `mfa/enable/` i `mfa/disable/` |
-| `old_password` | 5 na minutę | konto; każde podane dotychczasowe hasło przy zmianie hasła, w profilu i w edycji konta łącznie |
+| `old_password` | 5 na minutę | konto; każde podane dotychczasowe hasło przy zmianie hasła lub własnego adresu e-mail, w profilu i w edycji konta łącznie |
 | `password_reset` | 3 na godzinę | konto; wiadomości z linkiem do resetu hasła. Ponad limit żadna nie wychodzi, a odpowiedź jest taka sama |
 
 Gdy Redis nie odpowiada, logowanie działa dalej, a każdy proces liczy we własnej pamięci, więc limit jest najwyżej tyle razy wyższy, ile jest procesów. Serwer zapisuje wtedy w logu błąd `limits.redis_unavailable`, próbuje Redisa co 30 sekund, a po powrocie zapisuje `limits.redis_back`. W trybie klastra Redis (`REDIS_CLUSTER_NODES`) wspólny licznik nie jest obsługiwany i działa to samo zachowanie zastępcze.

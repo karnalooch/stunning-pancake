@@ -101,7 +101,7 @@ curl -H "Authorization: Bearer <access_token>" \
 |----------|--------|------|---------------|
 | `/register/` | POST | Rejestracja nowego użytkownika. E-mail innego konta (bez względu na wielkość liter) i domena `facebook.local`: 400, tak samo w profilu i w `/<id>/update/` | Public |
 | `/profile/` | GET | Profil zalogowanego użytkownika | Authenticated |
-| `/profile/` | PUT/PATCH | Aktualizacja profilu | Authenticated; administratorzy i moderatorzy dopiero po kodzie MFA |
+| `/profile/` | PUT/PATCH | Aktualizacja profilu; nowy adres e-mail razem z `old_password` | Authenticated; administratorzy i moderatorzy dopiero po kodzie MFA |
 | `/password/change/` | POST | Zmiana hasła | Authenticated |
 | `/password/reset/` | POST | Żądanie resetu hasła; najwyżej 3 wiadomości na godzinę na konto, odpowiedź jest zawsze taka sama | Public |
 | `/password/reset/confirm/` | POST | Potwierdzenie resetu hasła | Public |
@@ -161,7 +161,7 @@ Authorization: Bearer <token>
 
 ### Aktualizacja użytkownika przez administratora
 
-Modyfikuje dane konta użytkownika (w tym hasło, avatar i bio). Dostępne dla `GLOBAL_OWNER` oraz `TENANT_ADMIN` (z uwzględnieniem RLS). Hasło przechodzi przez reguły z `AUTH_PASSWORD_VALIDATORS`; gdy ich nie spełnia, odpowiedź to 400 z `details.password` i nic się nie zmienia. Zmiana hasła własnego konta wymaga też pola `old_password` z dotychczasowym hasłem, niezależnie od roli; bez niego albo z błędnym odpowiedź to 400 z `details.old_password`.
+Modyfikuje dane konta użytkownika (w tym hasło, avatar i bio). Dostępne dla `GLOBAL_OWNER` oraz `TENANT_ADMIN` (z uwzględnieniem RLS). Hasło przechodzi przez reguły z `AUTH_PASSWORD_VALIDATORS`; gdy ich nie spełnia, odpowiedź to 400 z `details.password` i nic się nie zmienia. Zmiana hasła albo adresu e-mail własnego konta wymaga też pola `old_password` z dotychczasowym hasłem, niezależnie od roli; bez niego albo z błędnym odpowiedź to 400 z `details.old_password`, po polsku albo po angielsku. To samo dotyczy własnego adresu w `/profile/`. Konto bez hasła, na przykład założone przez Google lub Facebook, najpierw ustawia je przez reset hasła. Po zmianie adresu, także przez administratora, na poprzedni adres idzie krótka wiadomość.
 
 ```
 PATCH /api/users/<id>/update/
