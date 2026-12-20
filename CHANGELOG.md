@@ -46,6 +46,7 @@
 - An old position the phone gives at the start of a ride, or after a pause, no longer adds way to the ride or a false part without a recording. If it is not certain that it is old, it is recorded as before (#561).
 - A damaged record on the phone (distance so far, waiting points, sending queue, numbering, gaps) no longer stops the recording, "End" or the next ride; what cannot be read counts as missing, so a damaged distance is counted from zero again while the points stay (#561).
 - CI runs the code of the released APK and the present one in turn on the same ride store, so that a patch and its withdrawal keep a ride that is recording, paused or not sent yet (#560).
+- The same check covers the rest of the phone memory: the sign-in, feedback reports that wait and drafts, the language, the look and closed notices, and the names of the GPS store and its key (#560).
 
 ### Server
 - The server stores the altitude of a point when the phone knew it; 0 from older phones means "not known". The data export has it too. Run the telemetry migration (`python schema_bootstrap.py`, part of `home_lab.py up`) before the new version starts (#523).

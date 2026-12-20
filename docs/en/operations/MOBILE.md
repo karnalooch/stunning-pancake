@@ -191,7 +191,15 @@ The app's part of OTA is already in the code (`mobile/src/updates/`), but with O
 
 A patch changes the code under a ride that is already on the phone, and withdrawing it changes the code back. So `mobile/__tests__/services/rideStoreCompat.test.ts` runs the code of the released APK and the present one in turn on the same store: during a ride, in a pause, after the end and after the app was closed at each write. The result has to be the same as without a change of code. The test is in the mandatory GPS suite of CI.
 
-`mobile/released-code.json` names the released code (name and commit). After an APK is released put its commit there in place of the earlier ones; after a patch add its commit.
+`mobile/released-code.json` names the released code (name and commit). One patch reaches every APK with the same `runtimeVersion`, so:
+
+- a new APK with a new `runtimeVersion`: put its commit in place of the earlier ones;
+- a new APK with the same `runtimeVersion`: add its commit and keep the earlier ones;
+- a released patch: add its commit.
+
+The rest of the phone memory is checked the same way, in both directions, by `phoneStoreCompat.test.tsx`: the GPS store and its key, the tokens and the account number, feedback reports that wait and drafts, the language, the look and closed notices. A value only the other version knows must not stop the app.
+
+Known and accepted effects of withdrawing a patch: at most one position is lost, an old first one that waited for a decision (#561). A ride without any other position stays on the phone as not sent.
 
 ### Native runtime / appVersion boundary
 

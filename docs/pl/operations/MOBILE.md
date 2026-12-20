@@ -192,7 +192,15 @@ Część aplikacji do OTA jest już w kodzie (`mobile/src/updates/`), ale przy w
 
 Poprawka zmienia kod pod jazdą, która jest już w telefonie, a wycofanie poprawki zmienia go z powrotem. Dlatego `mobile/__tests__/services/rideStoreCompat.test.ts` uruchamia na tym samym zapisie na zmianę kod z wydanego APK i obecny: w trakcie jazdy, w pauzie, po zakończeniu i po zamknięciu aplikacji przy każdym zapisie. Wynik ma być taki sam jak bez zmiany kodu. Test jest w obowiązkowym zestawie GPS w CI.
 
-Wydany kod wskazuje `mobile/released-code.json` (nazwa i commit). Po wydaniu APK wpisz tam jego commit w miejsce poprzednich; po wydaniu poprawki dopisz jej commit.
+Wydany kod wskazuje `mobile/released-code.json` (nazwa i commit). Jedna poprawka trafia do wszystkich APK z tą samą `runtimeVersion`, dlatego:
+
+- nowy APK z nową `runtimeVersion`: wpisz jego commit w miejsce poprzednich;
+- nowy APK z tą samą `runtimeVersion`: dopisz jego commit, poprzednie zostaw;
+- wydana poprawka: dopisz jej commit.
+
+Resztę pamięci telefonu tak samo, w obie strony, sprawdza `phoneStoreCompat.test.tsx`: magazyn GPS i jego klucz, tokeny i numer konta, czekające zgłoszenia uwag i szkice, język, wygląd i zamknięte komunikaty. Wartość, którą zna tylko druga wersja, nie może zatrzymać aplikacji.
+
+Znane i przyjęte skutki wycofania poprawki: przepada najwyżej jedna pozycja, stara pierwsza, która czekała na decyzję (#561). Jeśli jazda nie ma żadnej innej pozycji, zostaje w telefonie jako niewysłana.
 
 ### Granica native runtime / appVersion
 
