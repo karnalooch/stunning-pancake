@@ -4,6 +4,7 @@ import { RouteMap } from '../../components/ride/alpine/RouteMap';
 import { useRefreshOnFocus } from '../../hooks/useRefreshOnFocus';
 import { useRiderStats } from '../../hooks/useRiderStats';
 import { useRideRoute } from '../../hooks/useRideRoute';
+import { useWaitingRides } from '../../hooks/useWaitingRides';
 import { useI18n } from '../../i18n/useI18n';
 import { AlpineButton } from '../../presentation/alpine/AlpineButton';
 import { AlpineText } from '../../presentation/alpine/AlpineText';
@@ -28,11 +29,14 @@ const MAP_HEIGHT = 232;
  * rewards, which the home server does not have.
  */
 export function DiscoverAlpine({
+  sendingOverdue = false,
   onOpenSettings,
   onOpenStartRide,
   onOpenActivity,
   onOpenHistory,
 }: {
+  /** From the ride screens: does anything wait longer than usual to be sent. */
+  sendingOverdue?: boolean;
   onOpenSettings: () => void;
   /** Absent while a ride is recorded. */
   onOpenStartRide?: () => void;
@@ -43,6 +47,9 @@ export function DiscoverAlpine({
   const copy = t.tabsAlpine;
   const { latest, loading, offline, error, noConnection, refresh } = useRiderStats();
   const { load, retry } = useRideRoute(latest?.id ?? null);
+  const waiting = useWaitingRides(sendingOverdue, refresh);
+  // An older ride may wait too; that changes nothing here.
+  const newerWaits = waiting != null && latest?.end_time != null && waiting > Date.parse(latest.end_time);
   const hasRoute = load.state === 'ready' && load.route.length >= 2;
 
   useRefreshOnFocus(
@@ -68,7 +75,10 @@ export function DiscoverAlpine({
       <Row
         testID="discover-last-ride"
         label={activityTypeLabel(latest.type, t)}
-        detail={formatActivityDate(latest.start_time, locale)}
+        detail={
+          // Above a map the notice says it already.
+          (offline && !hasRoute ? `${t.appAlpine.savedTitle} · ` : '') + formatActivityDate(latest.start_time, locale)
+        }
         strong={`${formatKm(latest.distance, locale)} · ${formatDurationSeconds(latest.duration)}`}
         onPress={() => onOpenActivity(latest.id)}
       />
@@ -79,10 +89,15 @@ export function DiscoverAlpine({
   return (
     <TabScreen testID="discover-screen" title={t.tabs.discover} onOpenSettings={onOpenSettings}>
       <SectionTitle>{copy.lastRoute}</SectionTitle>
+      {newerWaits ? (
+        <EntryNotice testID="discover-waiting" style={styles.notice}>
+          <AlpineText>{copy.newerRouteWaiting}</AlpineText>
+        </EntryNotice>
+      ) : null}
       {empty ? (
         <>
           <EntryNotice testID="discover-empty" style={styles.notice}>
-            <AlpineText>{copy.routeEmpty}</AlpineText>
+            <AlpineText>{waiting != null ? copy.firstRouteWaiting : copy.routeEmpty}</AlpineText>
           </EntryNotice>
           {onOpenStartRide ? (
             <AlpineButton

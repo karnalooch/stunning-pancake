@@ -18,11 +18,14 @@ import { SavedResultsNotice } from './SavedResultsNotice';
  */
 export function ClubAlpine({
   city,
+  sendingOverdue = false,
   onOpenSettings,
   onOpenStartRide,
 }: {
   /** From the account; without coverage it may be missing, then the section is too. */
   city?: string | null;
+  /** From the ride screens: does anything wait longer than usual to be sent. */
+  sendingOverdue?: boolean;
   onOpenSettings: () => void;
   /** Absent while a ride is recorded. */
   onOpenStartRide?: () => void;
@@ -35,7 +38,7 @@ export function ClubAlpine({
   const name = city?.trim();
   return (
     <TabScreen testID="club-screen" title={t.tabs.club} onOpenSettings={onOpenSettings}>
-      <SavedResultsNotice stats={stats} testID="club-offline" />
+      <SavedResultsNotice stats={stats} sendingOverdue={sendingOverdue} testID="club-offline" />
       {name ? (
         <>
           <SectionTitle>{copy.city}</SectionTitle>

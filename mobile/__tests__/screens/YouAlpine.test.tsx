@@ -4,13 +4,15 @@ import TestRenderer, { act } from 'react-test-renderer';
 jest.mock('react-native-safe-area-context', () =>
   jest.requireActual('react-native-safe-area-context/jest/mock').default,
 );
-let mockFocus: () => void = () => undefined;
+const mockFocused = new Set<() => void>();
+const mockFocus = () => mockFocused.forEach((effect) => effect());
 jest.mock('@react-navigation/native', () => ({
   useFocusEffect: (effect: () => void) => {
     const { useEffect } = jest.requireActual('react');
     useEffect(() => {
-      mockFocus = effect;
+      mockFocused.add(effect);
       effect();
+      return () => void mockFocused.delete(effect);
     }, [effect]);
   },
 }));
@@ -27,13 +29,14 @@ jest.mock('../../src/hooks/useGameProgress', () => ({
 }));
 let mockStats: Record<string, unknown>;
 jest.mock('../../src/hooks/useRiderStats', () => ({ useRiderStats: () => mockStats }));
-const mockWaiting = jest.fn((_owner: number) => false);
+const mockWaiting = jest.fn((_owner: number): number | null => null);
 jest.mock('../../src/services/GpsSyncManager', () => ({
-  hasRideWaitingToBeSent: (owner: number) => mockWaiting(owner),
+  lastMomentOfWaitingRides: (owner: number) => mockWaiting(owner),
 }));
-let mockStore: object | null = {};
-jest.mock('../../src/services/gpsEncryptedStorage', () => ({ getGpsStorage: () => mockStore }));
-jest.mock('../../src/services/gpsOwner', () => ({ getActiveGpsOwner: () => 1 }));
+jest.mock('../../src/services/gpsOwner', () => ({
+  getActiveGpsOwner: () => 1,
+  subscribeActiveGpsOwner: () => () => undefined,
+}));
 jest.mock('../../src/services/HapticService', () => ({ HapticService: { trigger: jest.fn() } }));
 
 import { useI18n } from '../../src/i18n/useI18n';
@@ -45,13 +48,15 @@ const RIDES = [
   { id: 2, type: 'BIKE', distance: 30600, end_time: '2026-07-02T09:00:00Z' },
 ];
 const refresh = jest.fn();
+let opened: TestRenderer.ReactTestRenderer | undefined;
 
 function you(stats: Record<string, unknown> = {}, user: React.ComponentProps<typeof YouAlpine>['user'] = USER) {
   mockStats = { items: RIDES, loading: false, offline: false, error: false, noConnection: false, refresh, ...stats };
   const props = { user, onOpenSettings: jest.fn(), onOpenHistory: jest.fn() };
+  act(() => opened?.unmount());
   let tree!: TestRenderer.ReactTestRenderer;
   act(() => {
-    tree = TestRenderer.create(<YouAlpine {...props} />);
+    tree = opened = TestRenderer.create(<YouAlpine {...props} />);
   });
   const found = (testID: string) => tree.root.findAllByProps({ testID });
   return {
@@ -64,6 +69,8 @@ function you(stats: Record<string, unknown> = {}, user: React.ComponentProps<typ
 }
 
 beforeEach(() => {
+  act(() => opened?.unmount());
+  opened = undefined;
   jest.clearAllMocks();
   act(() => useI18n.getState().setLocale('pl'));
 });
@@ -125,7 +132,7 @@ test('no connection: results kept on the phone, and it says so', () => {
 });
 
 test('the server failed: saved data, not "no connection"; a ride waiting to be sent is mentioned', () => {
-  mockWaiting.mockReturnValue(true);
+  mockWaiting.mockReturnValue(1);
   const { text } = you({ offline: true, noConnection: false });
   expect(text()).toContain('Zapisane dane|');
   expect(text()).toContain('Jazdy, które czekają na wysłanie, nie są jeszcze policzone.');
@@ -134,11 +141,11 @@ test('the server failed: saved data, not "no connection"; a ride waiting to be s
     throw new Error('store');
   });
   expect(you({ offline: true }).text()).not.toContain('policzone');
-  mockWaiting.mockReset();
+  mockWaiting.mockReset().mockReturnValue(null);
 });
 
 test('the server answered, but a ride still waits to be sent: results without it, and it says so', () => {
-  mockWaiting.mockReturnValue(true);
+  mockWaiting.mockReturnValue(1);
   const waits = 'Jazdy, które czekają na wysłanie, nie są jeszcze policzone.';
   for (const items of [RIDES, []]) {
     const { text, has } = you({ items });
@@ -150,11 +157,39 @@ test('the server answered, but a ride still waits to be sent: results without it
   for (const none of [{ loading: true }, { error: true }]) {
     expect(you({ items: [], ...none }).text()).not.toContain(waits);
   }
-  mockStore = null; // not readable: not known, so not said
+  mockWaiting.mockReset().mockReturnValue(null);
   expect(you().text()).not.toContain(waits);
-  mockStore = {};
-  mockWaiting.mockReset();
-  expect(you().text()).not.toContain(waits);
+});
+
+test('during a ride the open tab does not read the queue every second', () => {
+  mockStats = { items: RIDES, loading: false, offline: false, error: false, noConnection: false, refresh };
+  const view = (sendingOverdue: boolean) => (
+    <YouAlpine user={USER} sendingOverdue={sendingOverdue} onOpenSettings={jest.fn()} onOpenHistory={jest.fn()} />
+  );
+  let tree!: TestRenderer.ReactTestRenderer;
+  act(() => {
+    tree = TestRenderer.create(view(false));
+  });
+  const waits = () => tree.root.findAllByProps({ testID: 'you-offline-waiting' }).length > 0;
+  const tenSeconds = (sendingOverdue: boolean) => {
+    for (let s = 0; s < 10; s += 1) act(() => tree.update(view(sendingOverdue)));
+  };
+  tenSeconds(false);
+  expect([mockWaiting.mock.calls.length, waits()]).toEqual([1, false]);
+
+  mockWaiting.mockReturnValue(1);
+  tenSeconds(true); // the sending state changed once
+  expect([mockWaiting.mock.calls.length, waits()]).toEqual([2, true]);
+  expect(refresh).not.toHaveBeenCalled();
+
+  mockWaiting.mockReturnValue(null);
+  tenSeconds(false); // sent: the results are loaded again, now with that ride
+  expect([mockWaiting.mock.calls.length, waits()]).toEqual([3, false]);
+  expect(refresh).toHaveBeenCalledTimes(1);
+
+  act(() => mockFocus());
+  expect(mockWaiting).toHaveBeenCalledTimes(4);
+  act(() => tree.unmount());
 });
 
 test('coming back to the tab loads again, the first opening does not do it twice', () => {

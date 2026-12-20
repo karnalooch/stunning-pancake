@@ -76,7 +76,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     marginBottom: 12,
   },
-  figure: { flexGrow: 1, flexBasis: '40%' },
+  // As wide as its longest line at least, so a large text goes under the other figure, not into two parts.
+  figure: { flexGrow: 1, minWidth: '40%', maxWidth: '100%' },
   value: { ...ALPINE_TODAY.heading },
   notice: { marginBottom: 12 },
 });

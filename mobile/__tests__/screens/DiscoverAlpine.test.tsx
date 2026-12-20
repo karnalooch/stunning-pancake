@@ -5,13 +5,15 @@ import TestRenderer, { act } from 'react-test-renderer';
 jest.mock('react-native-safe-area-context', () =>
   jest.requireActual('react-native-safe-area-context/jest/mock').default,
 );
-let mockFocus: () => void = () => undefined;
+const mockFocused = new Set<() => void>();
+const mockFocus = () => mockFocused.forEach((effect) => effect());
 jest.mock('@react-navigation/native', () => ({
   useFocusEffect: (effect: () => void) => {
     const { useEffect } = jest.requireActual('react');
     useEffect(() => {
-      mockFocus = effect;
+      mockFocused.add(effect);
       effect();
+      return () => void mockFocused.delete(effect);
     }, [effect]);
   },
 }));
@@ -25,13 +27,19 @@ let mockStats: Record<string, unknown>;
 jest.mock('../../src/hooks/useRiderStats', () => ({ useRiderStats: () => mockStats }));
 const mockDetail = jest.fn();
 jest.mock('../../src/services/api', () => ({ ActivityService: { getDetail: (id: number) => mockDetail(id) } }));
+let mockWaiting: number | null = null;
+jest.mock('../../src/services/GpsSyncManager', () => ({ lastMomentOfWaitingRides: () => mockWaiting }));
+jest.mock('../../src/services/gpsOwner', () => ({
+  getActiveGpsOwner: () => 1,
+  subscribeActiveGpsOwner: () => () => undefined,
+}));
 jest.mock('../../src/services/HapticService', () => ({ HapticService: { trigger: jest.fn() } }));
 
 import { useI18n } from '../../src/i18n/useI18n';
 import { DiscoverAlpine } from '../../src/screens/alpine/DiscoverAlpine';
 import { NetworkAppError } from '../../src/services/appError';
 
-const RIDE = { id: 7, type: 'BIKE', distance: 12400, duration: 2730, start_time: '2026-07-01T08:00:00Z' };
+const RIDE = { id: 7, type: 'BIKE', distance: 12400, duration: 2730, start_time: '2026-07-01T08:00:00Z', end_time: '2026-07-01T09:00:00Z' };
 const ROUTE = [[10, 10], [10.01, 10.01], [10.02, 10]]; // made up
 const refresh = jest.fn(async () => undefined);
 const props = { onOpenSettings: jest.fn(), onOpenStartRide: jest.fn(), onOpenActivity: jest.fn(), onOpenHistory: jest.fn() };
@@ -41,7 +49,7 @@ const close = () => {
   act(() => tree?.unmount());
   tree = undefined;
 };
-async function discover(stats: Record<string, unknown> = {}, extra: Partial<typeof props> = {}) {
+async function discover(stats: Record<string, unknown> = {}, extra: Partial<React.ComponentProps<typeof DiscoverAlpine>> = {}) {
   close();
   mockStats = { latest: RIDE, loading: false, offline: false, error: false, noConnection: false, refresh, ...stats };
   await act(async () => {
@@ -55,6 +63,7 @@ const press = (testID: string) => act(async () => found(testID).find((n) => n.pr
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockWaiting = null;
   mockDetail.mockReset().mockResolvedValue({ route_coords: ROUTE });
   act(() => useI18n.getState().setLocale('pl'));
 });
@@ -118,6 +127,50 @@ test('a ride without a route says so', async () => {
   mockDetail.mockResolvedValue({ route_coords: null });
   await discover();
   expect(has('discover-no-route')).toBe(true);
+});
+
+const NEWER = 'Nowsza jazda czeka na wysłanie.';
+test('a newer ride waits to be sent: said above the last route; an older one is not', async () => {
+  mockWaiting = Date.parse('2026-07-02T09:00:00Z');
+  await discover();
+  expect(text()).toContain(`Twoja ostatnia trasa|${NEWER}`);
+  expect(has('discover-map')).toBe(true);
+  for (const other of [Date.parse('2026-06-30T09:00:00Z'), 0, null]) {
+    mockWaiting = other;
+    await discover();
+    expect(text()).not.toContain('czeka');
+  }
+});
+
+test('the first ride waits to be sent: not "after your first ride"', async () => {
+  mockWaiting = 1;
+  await discover({ latest: null });
+  expect(text()).toContain('Jazda czeka na wysłanie. Jej trasa pojawi się po wysłaniu.');
+  expect(text()).not.toContain('po pierwszej jeździe');
+});
+
+test('the waiting ride has been sent while the tab is open: the rides are loaded again', async () => {
+  mockWaiting = Date.parse('2026-07-02T09:00:00Z');
+  await discover({}, { sendingOverdue: true });
+  mockWaiting = null;
+  await act(async () => tree!.update(<DiscoverAlpine {...props} sendingOverdue={false} />));
+  expect(text()).not.toContain(NEWER);
+  expect(refresh).toHaveBeenCalledTimes(1);
+});
+
+test.each([
+  ['no connection', true, new NetworkAppError('x')],
+  ['a failure of the server', false, new NetworkAppError('x', { status: 500 })],
+])('%s: the ride from the phone is marked, also without its route', async (_name, noConnection, cause) => {
+  mockDetail.mockRejectedValue(cause);
+  await discover({ offline: true, noConnection });
+  expect(text()).toContain('Zapisane dane · ');
+  mockDetail.mockResolvedValue({ route_coords: ROUTE });
+  await discover({ offline: true, noConnection });
+  expect(has('discover-offline')).toBe(true); // above the map; not said twice
+  expect(text()).not.toContain('Zapisane dane · ');
+  await discover();
+  expect(text()).not.toContain('Zapisane dane');
 });
 
 test('the route of the previous ride is never shown under the next one', async () => {
