@@ -72,7 +72,8 @@ export const RideSummaryAlpine: React.FC<RideSummaryAlpineProps> = ({
   const gap = formatRideGap((summary?.unrecordedKm ?? 0) * 1000, locale, t);
   // The way through a gap is movement: then the gap itself is explained below.
   const noMovement = summary != null && !(summary.distanceKm > 0) && !gap;
-  const average = summary ? averageSpeedKmh(summary.distanceKm, summary.elapsedS) : null;
+  // The ride time has the gap in it and the distance does not: such an average would be false.
+  const average = summary && !gap ? averageSpeedKmh(summary.distanceKm, summary.elapsedS) : null;
 
   return (
     <AlpineScreen testID="ride-summary-screen">
@@ -110,6 +111,7 @@ export const RideSummaryAlpine: React.FC<RideSummaryAlpineProps> = ({
                 label: text.avgSpeed,
                 value: average == null ? '—' : formatDecimal(average, locale),
                 unit: 'km/h',
+                spoken: gap ? t.rideGap.noAverage : undefined,
                 testID: 'ride-summary-average',
               },
               {

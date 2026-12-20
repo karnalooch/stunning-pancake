@@ -66,6 +66,7 @@ export function useDeterministicRideController(
   return {
     ...state,
     rideStopping: false,
+    unrecordedKm: 0,
     gpsSignal: state.liveCoord != null,
     gpsRecoveryVisible: false,
     unsentPoints: 0,
