@@ -190,6 +190,7 @@ The phone reaches the lab through **Tailscale Serve** (private HTTPS inside the 
    | 443 | `/api/activities/sessions/` | create/sync route, finalize, telemetry token, detail |
    | 443 | `/api/activities/privacy-zones/` | privacy zones |
    | 443 | `/api/activities/beta-feedback/` | "Send feedback"; also exposes `list/` and `<id>/resolve/` (exception below) |
+   | 443 | `/api/mobile-updates/` | signed fixes of the app (#560), read only; 404 while switched off |
    | 8443 | `/api/telemetry/ingest/batch`, `/ws/telemetry/ingest`, `/api/telemetry/health` | telemetry |
 
    **Never published:** `/admin/`, `/api/docs/`, `/api/schema/`, telemetry docs/OpenAPI/queue endpoints, `/health/`, the database, Redis and the admin panel (these stay bound to `127.0.0.1`). Media is not published (the mobile app does not need it for a ride). To publish one more path, add it to `SERVE_ROUTES` in `scripts/home_lab.py` together with a test, and keep the allowlist minimal. An address the app uses but this list lacks answers 404 on the phone. A test watches this: every such address must be in `SERVE_ROUTES` or, with a reason, in `NOT_PUBLISHED` in `scripts/app_server_paths.py`. After adding a path run `serve-on` and `serve-check` on the server (after removing one, `serve-off` first); pulling the code alone does not change the running configuration.

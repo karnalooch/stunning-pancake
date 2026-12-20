@@ -20,8 +20,7 @@ import {
 } from '../../presentation/alpine/AppParts';
 import { EntryNotice } from '../../presentation/entry/parts';
 import { getRideGapM } from '../../services/rideGaps';
-import { activityTypeLabel, formatActivityDate, formatKm, formatRideGap } from '../../utils/activityFormat';
-import { formatDurationSeconds } from '../../utils/activityMetrics';
+import { activityTypeLabel, formatActivityDate, formatKm, formatRideGap, formatRideTime } from '../../utils/activityFormat';
 
 const MAP_HEIGHT = 232;
 
@@ -82,7 +81,7 @@ export function DiscoverAlpine({
           // Above a map the notice says it already.
           (offline && !hasRoute ? `${t.appAlpine.savedTitle} · ` : '') + formatActivityDate(latest.start_time, locale)
         }
-        strong={`${formatKm(latest.distance, locale)} · ${formatDurationSeconds(latest.duration)}`}
+        strong={`${formatKm(latest.distance, locale)} · ${formatRideTime(latest, t)}`}
         onPress={() => onOpenActivity(latest.id)}
       />
     </Rows>

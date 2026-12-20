@@ -1,0 +1,4 @@
+{
+  "//": "Code that phones may still run: the one inside the newest released APK, and every patch released for it. The ride store has to be readable both ways (__tests__/services/rideStoreCompat.test.ts). An APK with a new runtimeVersion replaces the list. With the same runtimeVersion add the commit: one patch reaches every APK of that version.",
+  "released": [{ "name": "0.3.14 (9)", "commit": "889dcbb9c6a764921fdd05294534b88e05b24459" }]
+}

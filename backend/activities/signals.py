@@ -26,7 +26,7 @@ def validate_activity_on_completion(sender, instance, created, **kwargs):
     """
     if not instance.end_time or not instance.route_path or instance.is_verified:
         return
-    if created:
+    if created or instance.moderated_at:  # a moderator has decided
         return
 
     try:
