@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+import datetime
 import functools
 import hashlib
 import json
@@ -39,6 +40,7 @@ from cryptography import x509
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
+from cryptography.x509.oid import ExtendedKeyUsageOID
 from django.conf import settings
 from django.http import FileResponse, Http404, HttpRequest, HttpResponse
 from django.urls import reverse
@@ -55,6 +57,8 @@ _DIGEST = re.compile(r"[0-9a-f]{64}")
 _SIGNATURE = re.compile(
     r'sig="(?P<sig>[A-Za-z0-9+/]+={0,2})", keyid="[A-Za-z0-9_-]{1,64}", alg="rsa-v1_5-sha256"'
 )
+_EXTENSION = re.compile(r"\.?[A-Za-z0-9]{1,16}")
+_DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z")
 _MAX_TEXT = 1_000_000
 
 
@@ -105,25 +109,46 @@ def _read(path: Path) -> bytes:
 
 
 @functools.lru_cache(maxsize=4096)
-def _sha256(path: Path, _size: int, _mtime_ns: int) -> str:
+def _hashes(path: Path, _size: int, _mtime_ns: int) -> tuple[str, str]:
+    """SHA-256 of a file, and the key under which the phone has to keep it.
+
+    The key is the MD5 that the build gives to the files inside the APK, so the phone does not
+    download again what it has. It only tells files apart; SHA-256 guards the content.
+    """
+    sha256, key = hashlib.sha256(), hashlib.md5(usedforsecurity=False)
     with path.open("rb") as file:
-        return hashlib.file_digest(file, "sha256").hexdigest()
+        while part := file.read(1 << 20):
+            sha256.update(part)
+            key.update(part)
+    return sha256.hexdigest(), key.hexdigest()
 
 
-def _asset(channel_dir: Path, digest: str) -> Path | None:
-    """The file with this content. None when there is none."""
+def _asset(channel_dir: Path, digest: str) -> tuple[Path, str] | None:
+    """The file with this content and its key. None when there is none."""
     path = _inside(channel_dir, "assets", digest)
     if not path.is_file():
         return None
     try:
         stat = path.stat()
         # Counted once for each state of the file, not with every request.
-        found = _sha256(path, stat.st_size, stat.st_mtime_ns)
+        found, key = _hashes(path, stat.st_size, stat.st_mtime_ns)
     except OSError as error:
         raise BrokenRelease("an asset cannot be read") from error
     if found != digest:
         raise BrokenRelease("an asset does not match its hash")
-    return path
+    return path, key
+
+
+def _check_use(certificate: x509.Certificate) -> None:
+    """Without these two marks the phone refuses every fix."""
+    try:
+        marks = certificate.extensions
+        signs = marks.get_extension_for_class(x509.KeyUsage).value.digital_signature
+        uses = marks.get_extension_for_class(x509.ExtendedKeyUsage).value
+    except (x509.ExtensionNotFound, x509.DuplicateExtension, ValueError) as error:
+        raise BrokenRelease("the public certificate does not say what it is for") from error
+    if not signs or ExtendedKeyUsageOID.CODE_SIGNING not in uses:
+        raise BrokenRelease("the public certificate is not for signing code")
 
 
 def _check_signature(body: bytes, header: str) -> None:
@@ -142,6 +167,7 @@ def _check_signature(body: bytes, header: str) -> None:
         raise BrokenRelease("the public certificate is not valid yet")
     if timezone.now() > certificate.not_valid_after_utc:
         raise BrokenRelease("the public certificate has expired")
+    _check_use(certificate)
     if not isinstance(key, rsa.RSAPublicKey):
         raise BrokenRelease("the public certificate has another kind of key")
     try:
@@ -149,6 +175,13 @@ def _check_signature(body: bytes, header: str) -> None:
         key.verify(signature, body, padding.PKCS1v15(), hashes.SHA256())
     except (InvalidSignature, binascii.Error) as error:
         raise BrokenRelease("the signature does not match") from error
+
+
+def _check_date(text: Any) -> None:
+    """The phone reads another form as "now" or not at all, and by the date it picks a fix."""
+    if not isinstance(text, str) or not _DATE.fullmatch(text):
+        raise BrokenRelease("a date in another form")
+    datetime.datetime.strptime(text, "%Y-%m-%dT%H:%M:%S.%fZ")  # No 13th month.
 
 
 def _check_manifest(content: dict[str, Any], channel: str, version: str, root: Path) -> None:
@@ -163,6 +196,12 @@ def _check_manifest(content: dict[str, Any], channel: str, version: str, root: P
     # The phone can choose fixes by it, so a filter could hold a later one back.
     if content.get("metadata") != {}:
         raise BrokenRelease("metadata is not empty")
+    _check_date(content["createdAt"])
+    for asset in content["assets"]:
+        # The phone leaves such a file out without a word.
+        extension = asset.get("fileExtension")
+        if not isinstance(extension, str) or not _EXTENSION.fullmatch(extension):
+            raise BrokenRelease("an asset without a file extension")
     for asset in [content["launchAsset"], *content["assets"]]:
         raw = base64.urlsafe_b64decode(asset["hash"] + "=")
         # The phone compares the text, so it has to be written in the one usual way.
@@ -173,13 +212,18 @@ def _check_manifest(content: dict[str, Any], channel: str, version: str, root: P
         own = reverse("mobile-update-asset", args=[channel, digest])
         if url.scheme != "https" or url.path != own or url.query or url.fragment:
             raise BrokenRelease("the address of an asset is not the one of its hash")
-        if _asset(root, digest) is None:
+        stored = _asset(root, digest)
+        if stored is None:
             raise BrokenRelease("an asset is missing")
+        # The phone does not download a file whose key it knows, whatever is inside.
+        if asset.get("key") != stored[1]:
+            raise BrokenRelease("an asset without the key of its content")
 
 
 def _check_directive(content: dict[str, Any], channel: str, version: str) -> None:
-    if content.get("type") != "rollBackToEmbedded" or not content["parameters"]["commitTime"]:
+    if content.get("type") != "rollBackToEmbedded":
         raise BrokenRelease("an unknown directive")
+    _check_date(content["parameters"]["commitTime"])
     # The protocol ties a directive to nothing. Without this one signed for the trial
     # channel could be put on another one.
     extra = content["extra"]
@@ -279,11 +323,11 @@ def mobile_update_asset(request: HttpRequest, channel: str, digest: str) -> Http
         raise Http404
     try:
         # A number written out again: the text of the request does not go into the path.
-        path = _asset(root, f"{int(digest, 16):064x}")
+        stored = _asset(root, f"{int(digest, 16):064x}")
     except BrokenRelease as error:
         return _unavailable(root, error)
-    if path is None:
+    if stored is None:
         raise Http404
-    response = FileResponse(path.open("rb"), content_type="application/octet-stream")
+    response = FileResponse(stored[0].open("rb"), content_type="application/octet-stream")
     response["Cache-Control"] = "private, max-age=31536000, immutable"
     return response
