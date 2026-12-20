@@ -2,10 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useHoldToEnd } from '../components/ride/useHoldToEnd';
 import { useI18n } from '../i18n/useI18n';
-import { endOpenRideOnPhone } from '../services/GpsSyncManager';
-import { asRideAction } from '../services/rideActions';
 import { ALPINE_DAY, ALPINE_FONT_FAMILY } from '../theme/alpineIvory';
-import { checkForFix, useAppUpdate, watchRide } from './appUpdate';
+import { endLeftRide, useAppUpdate, watchRide } from './appUpdate';
 
 /**
  * "End and save the ride" where the ride screen cannot be reached: after a crash and when
@@ -22,31 +20,21 @@ export function EndOpenRide({ id, note, style }: {
 }) {
   const { t } = useI18n();
   const canEnd = useAppUpdate((s) => s.canEndRide);
-  const [step, setStep] = useState<'idle' | 'ending' | 'failed' | 'ended'>('idle');
+  const step = useAppUpdate((s) => s.endStep);
+  // "Ended" is news only where the ride was still there.
+  const [endedBefore] = useState(step === 'ended');
   const ending = step === 'ending';
   useEffect(() => void watchRide(), []);
 
-  const end = async () => {
-    setStep('ending');
-    try {
-      await asRideAction(endOpenRideOnPhone);
-      setStep('ended');
-      // During the ride nobody asked the server.
-      void checkForFix();
-    } catch (error) {
-      console.warn('[RIDE] not ended', error instanceof Error ? error.name : 'unknown');
-      setStep('failed');
-    }
-  };
   const copy = t.ride.actions;
   const hold = useHoldToEnd({
-    onEnd: () => void end(),
+    onEnd: () => void endLeftRide(),
     blocked: ending,
     holdText: copy.alpineEndHint,
     actionLabel: t.appUpdate.endRide,
   });
 
-  if (!canEnd && !ending && step !== 'ended') return null;
+  if (!canEnd && !ending && (step !== 'ended' || endedBefore)) return null;
   const showButton = canEnd || ending;
   return (
     <View testID={id} style={[styles.box, style]}>
@@ -74,7 +62,7 @@ export function EndOpenRide({ id, note, style }: {
           <Text style={[styles.text, styles.strong, styles.label]}>{t.appUpdate.endRide}</Text>
         </Pressable>
       ) : null}
-      {showButton && step !== 'ending' && step !== 'failed' ? (
+      {showButton && !ending && (step !== 'failed' || hold.holdHint) ? (
         // The button itself tells a screen reader how to end the ride.
         <Text
           testID={`${id}-hint`}

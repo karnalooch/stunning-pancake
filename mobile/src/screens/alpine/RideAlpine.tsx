@@ -11,6 +11,7 @@ import { AlpineScreen } from '../../presentation/alpine/AlpineScreen';
 import { AlpineText } from '../../presentation/alpine/AlpineText';
 import { UnsentNotice } from '../../presentation/alpine/AppParts';
 import { averageSpeedKmh } from '../../presentation/alpine/rideFormat';
+import { recordedSeconds } from '../../utils/activityMetrics';
 import { alpineColumnWidth, alpineGradient } from '../../presentation/alpine/styleHelpers';
 import { RiderPreferencesService } from '../../services/RiderPreferencesService';
 import { HapticService } from '../../services/HapticService';
@@ -47,6 +48,10 @@ interface RideAlpineProps {
   /** m/s */
   liveSpeed?: number;
   liveDistanceKm?: number;
+  /** Way the phone did not record; not a part of the distance. */
+  unrecordedKm?: number;
+  /** The time of it, included in `liveElapsedS`; absent when not known. */
+  unrecordedS?: number;
   liveElapsedS?: number;
   liveCoord?: [number, number] | null;
   /** The phone receives GPS now. Points waiting to be sent have their own banner. */
@@ -81,6 +86,8 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
   onStop,
   liveSpeed = 0,
   liveDistanceKm = 0,
+  unrecordedKm = 0,
+  unrecordedS,
   liveElapsedS = 0,
   liveCoord = null,
   gpsSignal,
@@ -155,7 +162,10 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
 
   // After a restart the distance is known before the first new reading.
   const measured = liveCoord != null || liveDistanceKm > 0;
-  const average = measured ? averageSpeedKmh(liveDistanceKm, liveElapsedS) : null;
+  // The ride time has the gap in it and the distance does not.
+  const recordedS = recordedSeconds(liveElapsedS, unrecordedKm, unrecordedS);
+  const noAverage = unrecordedKm > 0 && recordedS == null;
+  const average = measured && recordedS != null ? averageSpeedKmh(liveDistanceKm, recordedS) : null;
   const measuring = !isPaused && !isStopping;
   const searching = measuring && !gpsSignal;
   const speed =
@@ -230,6 +240,8 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
                   label: text.avgSpeed,
                   value: average == null ? NO_VALUE : formatDecimal(average, locale),
                   unit: 'km/h',
+                  spoken: noAverage ? t.rideGap.noAverage : undefined,
+                  cause: noAverage ? t.rideGap.noAverageShort : undefined,
                   testID: 'ride-metric-average',
                 },
               ]}

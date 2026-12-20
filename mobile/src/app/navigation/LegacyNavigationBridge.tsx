@@ -43,6 +43,8 @@ export function LegacyNavigationBridge({
       onResumeRide={() => ride.resume()}
       liveSpeed={ride.liveSpeed}
       liveDistanceKm={ride.liveDistanceKm}
+      unrecordedKm={ride.unrecordedKm}
+      unrecordedS={ride.unrecordedS}
       liveElevationGainM={ride.liveElevationGainM}
       liveElapsedS={ride.liveElapsedS}
       liveCoord={ride.liveCoord}

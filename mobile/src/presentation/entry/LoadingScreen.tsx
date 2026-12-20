@@ -10,14 +10,17 @@ import { EntryLogo, EntryProgress } from './parts';
  * the system splash (same logo, size, place and background in app.config.js), so it belongs
  * to the build and does not follow the presentation switch.
  */
-export function LoadingScreen() {
+export function LoadingScreen({ text }: {
+  /** Instead of "Loading…". */
+  text?: string;
+}) {
   const { t } = useI18n();
   return (
     <View testID="loading-screen" style={styles.root}>
       <StatusBar barStyle="dark-content" />
       <EntryLogo width={ALPINE_ENTRY.splashLogoWidth} />
       <View style={styles.status}>
-        <EntryProgress text={t.common.loading} />
+        <EntryProgress text={text ?? t.common.loading} />
       </View>
     </View>
   );

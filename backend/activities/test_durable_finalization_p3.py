@@ -1,7 +1,8 @@
 """P3 durable telemetry reconciliation/finalization contract tests."""
 
+from datetime import UTC, datetime
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from django.contrib.auth import get_user_model
 from django.contrib.gis.geos import LineString
@@ -11,6 +12,7 @@ from rest_framework.test import APIClient
 
 from activities.models import Activity
 from activities.route_reconciliation import (
+    SEQ_BLOCK,
     RouteReconciliationPending,
     _summarize_receipt_rows,
     reconcile_activity_route,
@@ -22,6 +24,90 @@ User = get_user_model()
 class RouteReconciliationContractTest(TestCase):
     def setUp(self):
         self.activity = SimpleNamespace(id=17, user_id=9, user=SimpleNamespace(id=9))
+
+    @staticmethod
+    def at(second):
+        return datetime(2026, 12, 20, 8, 0, second, tzinfo=UTC)
+
+    def route_of(self, receipts, rows):
+        """The route of stored rows (number, second, thousandth of a degree east)."""
+        cursor = MagicMock()
+        cursor.__enter__.return_value = cursor
+        # As the database gives them: by time, then by number.
+        stored = [
+            (seq, 21 + east / 1000, 52.0, self.at(second))
+            for seq, second, east in sorted(rows, key=lambda row: (row[1], row[0]))
+        ]
+        cursor.fetchall.side_effect = [receipts, stored]
+        with (
+            patch("activities.route_reconciliation.connection.cursor", return_value=cursor),
+            patch(
+                "activities.route_reconciliation.PrivacyService.mask_track",
+                side_effect=lambda _user, path: path,
+            ),
+        ):
+            route = reconcile_activity_route(self.activity)
+        return [round((lon - 21) * 1000) for lon, _ in route.coords]
+
+    def test_points_stored_again_under_new_numbers_count_once(self):
+        new = 1_797_667_300 * SEQ_BLOCK
+        seen = [(i, i, i) for i in range(1, 6)]
+        # The batch 1-3 arrived without an answer and point 2 was damaged on the phone.
+        batch = [(new + 1, 1, 1), (new + 2, 3, 3), (new + 3, 4, 4), (new + 4, 5, 5)]
+        self.assertEqual(
+            self.route_of([(3, 0, 3, "a"), (4, 0, new + 4, "b")], seen[:3] + batch),
+            [1, 2, 3, 4, 5],
+        )
+        # Everything had arrived, and the phone went back to a state with 4 and 5 unsent.
+        back = [(new + 1, 4, 4), (new + 2, 5, 5), (new + 3, 6, 6), (new + 4, 7, 7)]
+        self.assertEqual(
+            self.route_of([(5, 0, 5, "a"), (4, 0, new + 4, "b")], seen + back),
+            [1, 2, 3, 4, 5, 6, 7],
+        )
+
+    def test_only_the_same_time_and_place_make_a_copy(self):
+        new = 1_797_667_300 * SEQ_BLOCK
+        receipts = [(3, 0, 3, "a"), (2, 0, new + 2, "b")]
+        rows = [(1, 1, 1), (2, 2, 2), (3, 3, 3)]
+        self.assertEqual(  # standing in one place
+            self.route_of(receipts, [*rows, (new + 1, 4, 3), (new + 2, 5, 3)]), [1, 2, 3, 3, 3]
+        )
+        self.assertEqual(  # the same second, another place
+            self.route_of(receipts, [*rows, (new + 1, 3, 4), (new + 2, 4, 5)]), [1, 2, 3, 4, 5]
+        )
+
+    def test_a_copy_does_not_stand_in_for_a_missing_point(self):
+        new = 1_797_667_300 * SEQ_BLOCK
+        copies = [(new + 1, 1, 1), (new + 2, 3, 3)]
+        for receipts, rows, code in (
+            # Number 2 was confirmed, and it is gone.
+            (
+                [(3, 0, 3, "a"), (2, 0, new + 2, "b")],
+                [(1, 1, 1), (3, 3, 3)],
+                "persisted_point_count_mismatch",
+            ),
+            # The original 3 is gone; its copy is not proof of it.
+            (
+                [(3, 0, 3, "a"), (2, 0, new + 2, "b")],
+                [(1, 1, 1), (2, 2, 2)],
+                "persisted_point_count_mismatch",
+            ),
+            # Numbers 2 and 3 never came.
+            (
+                [(1, 0, 1, "a"), (1, 0, 4, "c"), (2, 0, new + 2, "b")],
+                [(1, 1, 1), (4, 4, 4)],
+                "sequence_range_incomplete",
+            ),
+            # The same numbers with other points.
+            (
+                [(3, 0, 3, "a"), (3, 0, 3, "other"), (2, 0, new + 2, "b")],
+                [(1, 1, 1), (2, 2, 2), (3, 3, 3)],
+                "receipt_content_conflict",
+            ),
+        ):
+            with self.subTest(code=code), self.assertRaises(RouteReconciliationPending) as ctx:
+                self.route_of(receipts, rows + copies)
+            self.assertEqual(ctx.exception.reconciliation_code, code)
 
     def test_receipt_ranges_prove_exact_sequence_including_privacy_drops(self):
         summary = _summarize_receipt_rows(
@@ -64,9 +150,9 @@ class RouteReconciliationContractTest(TestCase):
     ):
         receipt_rows.return_value = [(2, 0, 2, "a" * 64), (2, 1, 4, "b" * 64)]
         durable_points.return_value = [
-            (1, 21.0, 52.0),
-            (2, 21.01, 52.01),
-            (4, 21.03, 52.03),
+            (1, 21.0, 52.0, self.at(1)),
+            (2, 21.01, 52.01, self.at(2)),
+            (4, 21.03, 52.03, self.at(4)),
         ]
         mask_track.side_effect = lambda _user, path: path
 
@@ -90,7 +176,10 @@ class RouteReconciliationContractTest(TestCase):
     @patch("activities.route_reconciliation._load_receipt_rows")
     def test_rejects_receipt_to_row_count_mismatch(self, receipt_rows, durable_points):
         receipt_rows.return_value = [(4, 1, 4, "a" * 64)]
-        durable_points.return_value = [(1, 21.0, 52.0), (2, 21.01, 52.01)]
+        durable_points.return_value = [
+            (1, 21.0, 52.0, self.at(1)),
+            (2, 21.01, 52.01, self.at(2)),
+        ]
 
         with self.assertRaises(RouteReconciliationPending) as ctx:
             reconcile_activity_route(self.activity)
