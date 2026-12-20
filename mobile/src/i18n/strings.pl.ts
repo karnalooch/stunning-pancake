@@ -524,6 +524,7 @@ export const stringsPl = {
     stopErrorBody: 'Jazda jest zapisana w telefonie. Aplikacja będzie ponawiać wysyłanie.',
     pauseError: 'Nie udało się wstrzymać jazdy',
     pauseErrorBody: 'Nagrywanie GPS nie przeszło bezpiecznie w stan pauzy.',
+    startNoAnswer: 'Nie ma jeszcze odpowiedzi serwera, spróbuj za chwilę.',
     startNeedsInternet:
       'Do rozpoczęcia jazdy potrzebny jest internet. Jazda zaczęta w zasięgu zapisuje się dalej także bez niego.',
     locationOff:

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import NetInfo from '@react-native-community/netinfo';
 
 import {
   getRideGpsManager,
@@ -57,6 +58,16 @@ function vibrate(pattern: 'ride_start' | 'ride_pause' | 'ride_resume' | 'ride_wa
     HapticService.trigger(pattern);
   } catch (e) {
     console.warn('[ride] vibration failed', errorName(e));
+  }
+}
+
+/** Only when the phone says so: otherwise the server may just be slow or down. */
+async function isPhoneOffline(): Promise<boolean> {
+  try {
+    const { isConnected, isInternetReachable } = await NetInfo.fetch();
+    return isConnected === false || isInternetReachable === false;
+  } catch {
+    return false;
   }
 }
 
@@ -362,7 +373,10 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
             e.missing === 'background' ? t.rideMessages.locationAlways : t.rideMessages.locationOff;
         }
         if (e instanceof AppRestartingError) msg = t.appUpdate.restarting;
-        if (isNoConnection(e)) msg = t.rideMessages.startNeedsInternet;
+        if (isNoConnection(e)) {
+          msg = (await isPhoneOffline()) ? t.rideMessages.startNeedsInternet : t.rideMessages.startNoAnswer;
+          if (!sameAccount()) return false;
+        }
         vibrate('ride_warning');
         options.onStartRideError?.(msg);
         refreshGpsRecoveryFlag();

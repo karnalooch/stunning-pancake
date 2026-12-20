@@ -523,6 +523,7 @@ export const stringsEn = {
     stopErrorBody: 'The ride is saved on this phone. The app will keep trying to send it.',
     pauseError: 'Could not pause ride',
     pauseErrorBody: 'GPS recording could not enter a safe paused state.',
+    startNoAnswer: 'No answer from the server yet, try again in a moment.',
     startNeedsInternet:
       'Starting a ride needs the internet. A ride started with coverage keeps recording without it.',
     locationOff:

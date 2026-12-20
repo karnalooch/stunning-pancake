@@ -23,6 +23,10 @@ jest.mock('@react-native-community/netinfo', () => ({
       cb({ isConnected: phone.connected, isInternetReachable: phone.connected });
       return () => phone.netListeners.delete(cb);
     },
+    fetch: async () => {
+      const { connected } = (globalThis as unknown as { __phone461: Phone }).__phone461;
+      return { isConnected: connected, isInternetReachable: connected };
+    },
   },
 }));
 jest.mock('expo-secure-store', () => {
@@ -44,10 +48,12 @@ jest.mock('../../src/services/gpsEncryptedStorage', () => {
   const store = require('../services/support/gpsWorld').factories.encryptedStorage();
   return {
     ...store,
+    getGpsStorage: () =>
+      (globalThis as unknown as { __phone461: Phone }).__phone461.storeLost ? null : store.getGpsStorage(),
     initializeGpsStorage: async () => {
-      const { storeGate } = (globalThis as unknown as { __phone461: Phone }).__phone461;
+      const { storeGate, storeLost } = (globalThis as unknown as { __phone461: Phone }).__phone461;
       if (storeGate) await storeGate;
-      return store.getGpsStorage();
+      return storeLost ? null : store.getGpsStorage();
     },
   };
 });
@@ -106,6 +112,8 @@ type Phone = {
   readGate: { key: string; wait: Promise<void> } | null;
   /** Opening the encrypted GPS store waits. */
   storeGate: Promise<void> | null;
+  /** The encrypted GPS store does not open. */
+  storeLost?: boolean;
   oauth: { access: string; refresh: string } | null;
   logged: string[];
 };
@@ -914,6 +922,18 @@ describe('5. somebody else', () => {
     expect(tracking()).toMatchObject({ activityId: ride, userId: 1, isTracking: true });
   });
 
+  test('is remembered and the store does not open: nobody knows whose ride is recorded, so it stays locked', async () => {
+    const ride = await aRides();
+    phone().keystore.set(ACCOUNT, '2');
+    offline();
+    phone().storeLost = true;
+    await restart();
+    expect([signedIn(), shownUser(), env.gps.getActiveGpsOwner()]).toEqual([false, null, null]);
+    phone().storeLost = false;
+    await record(2);
+    expect(tracking()).toMatchObject({ activityId: ride, userId: 1, isTracking: true });
+  });
+
   test('the answer about A arrives after B signed in: the screen and the memory stay B', async () => {
     await aRides();
     offline();
@@ -1029,6 +1049,22 @@ describe('6. no unfinished ride', () => {
     phone().connected = true;
     await press(async () => expect(await env.ride.handleStartRide('BIKE')).toBe(false));
     expect(env.messages.at(-1)).not.toMatch(/internet\./);
+  });
+
+  test.each<[string, Failure]>([
+    ['503', { status: 503, data: {} }],
+    ['no answer', 'timeout'],
+  ])('the network works, but the server does not confirm the account (%s): Start asks to try again', async (_n, failure) => {
+    await login('a@x.pl');
+    server.down = failure;
+    await restart();
+    expect(onToday()).toEqual(TODAY_OF_A);
+    const start = () => press(async () => expect(await env.ride.handleStartRide('BIKE')).toBe(false));
+    await start();
+    expect(env.messages.at(-1)).toBe('Nie ma jeszcze odpowiedzi serwera, spróbuj za chwilę.');
+    phone().connected = false;
+    await start();
+    expect(env.messages.at(-1)).toMatch(/potrzebny jest internet/);
   });
 
   test('a slow answer (7 s) is waited for: a ride can be started at once', async () => {
