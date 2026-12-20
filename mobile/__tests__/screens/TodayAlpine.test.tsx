@@ -113,9 +113,10 @@ describe('Today', () => {
   });
 
   test('without coverage the saved ride stays', () => {
-    mockStats = { ...mockStats, offline: true };
-    const { has } = today();
+    mockStats = { ...mockStats, offline: true, noConnection: true };
+    const { has, text } = today();
     expect(has('home-stats-offline')).toBe(true);
+    expect(text()).toContain('Brak połączenia z serwerem');
     expect(has('home-last-ride')).toBe(true);
   });
 

@@ -82,7 +82,7 @@ describe('StartAlpine', () => {
     mockRisk = null;
   });
 
-  test('every new ride is a bike ride, and its start vibrates', async () => {
+  test('every new ride is a bike ride; the touch itself does not vibrate', async () => {
     mockTrigger.mockClear();
     const { byId, props } = mount();
     await act(async () => {
@@ -90,7 +90,7 @@ describe('StartAlpine', () => {
     });
     expect(props.onStartRide).toHaveBeenCalledTimes(1);
     expect(props.onStartRide).toHaveBeenCalledWith('BIKE');
-    expect(mockTrigger.mock.calls).toEqual([['ride_start']]);
+    expect(mockTrigger).not.toHaveBeenCalled(); // useRideLifecycle does, once it knows the result
   });
 
   test('two quick taps call onStartRide once and the button is busy (R-05)', async () => {

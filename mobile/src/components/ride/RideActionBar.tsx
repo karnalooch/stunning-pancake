@@ -112,10 +112,7 @@ export const RideActionBar: React.FC<RideActionBarProps> = ({
             },
             pressed && { opacity: 0.9 },
           ]}
-          onPress={() => {
-            HapticService.trigger('ride_resume');
-            onResume?.();
-          }}
+          onPress={() => onResume?.()}
           testID={resumeTestID}
           accessibilityRole="button"
           accessibilityLabel={t.ride.actions.resume}
@@ -136,10 +133,7 @@ export const RideActionBar: React.FC<RideActionBarProps> = ({
             },
             pressed && { opacity: 0.9 },
           ]}
-          onPress={() => {
-            HapticService.trigger('ride_pause');
-            onPause?.();
-          }}
+          onPress={() => onPause?.()}
           testID={pauseTestID}
           accessibilityRole="button"
           accessibilityLabel={t.ride.actions.pause}
