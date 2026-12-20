@@ -24,6 +24,8 @@
 - Every field of the ride screen looks like the speed field, by day and by night. A low bar of icons takes the place of the title: recording, GPS, sending, sensors, battery and hour. Words come only with a problem, one at a time, and move nothing on the screen; the empty heart-rate field is gone (#502).
 - The battery level on the ride screen is read again every 30 seconds and after a return to the app; before it could stay at an old value (#502).
 - The ride time counts every second, evenly, also after a pause, a return from the background or a change of the phone clock (#499).
+- On Android a vibration with several pulses is handed to the phone whole, so it should not stop after the first one when the screen is locked (#545).
+- After a restart of the app during a ride new points get numbers that were never used before, also offline, so a sudden power loss no longer blocks the end of the ride (#542).
 - A point without a known altitude is sent without one; before it was sent as 0, like sea level (#523).
 - Only cycling for now: Start no longer asks for the kind of ride and every new ride is a bike ride. Earlier runs and walks stay in the history under their names (#498).
 - The voice no longer warns about unsent points during the usual sending at the end of a ride. It warns only when the button to send them is on the screen, and says that the data is safe (#501).
@@ -32,10 +34,15 @@
 - Settings opens from a round button with a chainring, the same and at the same height on every screen that leads there. It stays next to the logo also at 200 % text (#530).
 - The app plays no sounds of its own. Start and resume, pause and end of a ride each have their own vibration, and so does the warning about unsent data. Start, pause and resume vibrate only once they have succeeded; a failed one gives the warning (#540). Voice cues are off until turned on in Settings; an earlier choice stays (#521).
 - Club and the other parts without a new design show one "Coming later" screen; links to them have a way back to Today.
+- "Export GPX" in the details of a ride shares it as a file for Strava, Komoot or intervals.icu. The file is made only on request and does not stay on the phone; the app says first that it shows the exact route (#517).
 
 ### Server
 - The server stores the altitude of a point when the phone knew it; 0 from older phones means "not known". The data export has it too. Run the telemetry migration (`python schema_bootstrap.py`, part of `home_lab.py up`) before the new version starts (#523).
+- The GPX file of a ride has the recorded time of every point for 30 days after the ride, so training services can take it as a completed ride. Pauses, gaps and privacy zones split the track instead of being joined by a line. Points have their altitude when the phone knew it. Only the rider gets the times; the admin panel still gets the route without them (#517).
+- Unhandled errors of the server (500) are written to the container log, with a traceback and without personal data (#532).
+- A ride whose points were sent again in new batches after an abrupt switch-off can be finished; a ride stuck on this finishes on the next retry. Gaps and differing content are still refused (#538).
 - More accurate distance calculation around zones (#534).
+- A ride in which the phone lost power, forgot points it had already sent and gave their numbers to new ones can be finished; a ride stuck on this finishes on the next retry. Deploy this version before the new app (#542).
 
 ## v0.3.12-dev (2026-12-19) — Android 10 jako minimum (#513)
 
