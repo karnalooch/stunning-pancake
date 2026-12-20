@@ -230,8 +230,14 @@ class AcceptedReportTest(FeedbackCase):
         self.assertEqual(self.send().status_code, 201)
 
     def test_without_signing_in_nothing_is_accepted(self):
+        self.send()
+        listed, closed = URL + "list/", f"{URL}{BetaFeedback.objects.get().pk}/resolve/"
         self.client.force_authenticate(None)
-        self.assertIn(self.send().status_code, (401, 403))
+        # The home lab publishes the whole prefix, so each address must refuse by itself.
+        self.assertEqual(self.send().status_code, 401)
+        self.assertEqual(self.client.get(listed).status_code, 401)
+        self.assertEqual(self.client.post(closed).status_code, 401)
+        self.assertEqual(BetaFeedback.objects.filter(resolved=False).count(), 1)
 
 
 class DiagnosticsTest(FeedbackCase):

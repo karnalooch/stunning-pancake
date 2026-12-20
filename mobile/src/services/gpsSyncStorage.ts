@@ -181,6 +181,43 @@ export function parseJson<T>(raw: string | undefined | null, fallback: T): T {
   }
 }
 
+/** Damaged text may still be valid JSON of another shape, e.g. `null`. */
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+const asList = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
+
+export type CountedPoint = Pick<GpsPoint, 'lat' | 'lon' | 'accuracy_m' | 'timestamp'>;
+/** The numbers of the ride in the slot, as they are stored. */
+export type StoredStats = Pick<
+  TrackingStats,
+  'distanceM' | 'elevationGainM' | 'speedMs' | 'paceSecPerKm' | 'batteryPct' | 'pendingPoints' | 'unrecordedM' | 'gpsActiveTimeS'
+> & { countedTo?: CountedPoint };
+
+/**
+ * What cannot be read counts from zero again, so the ride keeps a too short distance; its
+ * points are kept apart and all stay. A ride that cannot be ended would be worse.
+ */
+export function loadCurrentStats(storage: GpsStorageAdapter): StoredStats {
+  const raw = parseJson<unknown>(storage.getString(GPS_STORAGE_KEYS.CURRENT_STATS), null);
+  const stored = (isRecord(raw) ? raw : {}) as Partial<StoredStats>;
+  const known = (value: unknown) => (Number.isFinite(value) ? (value as number) : undefined);
+  const { countedTo } = stored;
+  return {
+    ...stored,
+    distanceM: known(stored.distanceM) ?? 0,
+    elevationGainM: known(stored.elevationGainM) ?? 0,
+    speedMs: known(stored.speedMs) ?? 0,
+    paceSecPerKm: known(stored.paceSecPerKm) ?? 0,
+    batteryPct: known(stored.batteryPct) ?? 1,
+    pendingPoints: known(stored.pendingPoints) ?? 0,
+    unrecordedM: known(stored.unrecordedM),
+    gpsActiveTimeS: known(stored.gpsActiveTimeS),
+    countedTo: [countedTo?.lat, countedTo?.lon, countedTo?.timestamp, countedTo?.accuracy_m].every(Number.isFinite)
+      ? countedTo
+      : undefined,
+  };
+}
+
 function migratePoint(point: GpsPoint, seq: number, activityId: number | null): GpsPoint {
   if (point.seq != null && point.idempotency_key) return point;
   const ts = point.timestamp;
@@ -230,16 +267,13 @@ function pointIdentity(point: GpsPoint): string {
 }
 
 export function loadBuffer(storage: GpsStorageAdapter): GpsPoint[] {
-  const main = parseJson<GpsPoint[]>(storage.getString(GPS_STORAGE_KEYS.BUFFER), []);
-  const overflow = parseJson<GpsPoint[][]>(
-    storage.getString(GPS_STORAGE_KEYS.BUFFER_OVERFLOW),
-    [],
-  );
+  const main = asList(parseJson<unknown>(storage.getString(GPS_STORAGE_KEYS.BUFFER), []));
+  const overflow = asList(parseJson<unknown>(storage.getString(GPS_STORAGE_KEYS.BUFFER_OVERFLOW), []));
   // saveBuffer writes two keys; a process death between them can leave the same
   // point in both. A point is one identity, whatever was left behind.
   const seen = new Set<string>();
   const unique: GpsPoint[] = [];
-  for (const p of overflow.flat().concat(main)) {
+  for (const p of overflow.flat().concat(main).filter(isRecord) as unknown as GpsPoint[]) {
     const id = pointIdentity(p);
     if (seen.has(id)) continue;
     seen.add(id);
@@ -334,7 +368,9 @@ export function removePointsFromBuffer(
 }
 
 export function loadOutbox(storage: GpsStorageAdapter): OutboxEntry[] {
-  return parseJson<OutboxEntry[]>(storage.getString(GPS_STORAGE_KEYS.OUTBOX), []);
+  return asList(parseJson<unknown>(storage.getString(GPS_STORAGE_KEYS.OUTBOX), [])).filter(
+    (entry) => isRecord(entry) && Array.isArray(entry.points),
+  ) as OutboxEntry[];
 }
 
 /**
@@ -373,10 +409,8 @@ export function updateOutboxEntry(
 }
 
 function loadPointSeqState(storage: GpsStorageAdapter): Record<string, number> {
-  return parseJson<Record<string, number>>(
-    storage.getString(GPS_STORAGE_KEYS.POINT_SEQ_STATE),
-    {},
-  );
+  const state = parseJson<unknown>(storage.getString(GPS_STORAGE_KEYS.POINT_SEQ_STATE), {});
+  return isRecord(state) ? (state as Record<string, number>) : {};
 }
 
 /**
