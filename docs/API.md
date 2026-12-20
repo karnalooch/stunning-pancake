@@ -175,7 +175,7 @@ Authorization: Bearer <token>
 
 ### Aktualizacja użytkownika przez administratora
 
-Modyfikuje dane konta użytkownika (w tym hasło, avatar i bio). Dostępne dla `GLOBAL_OWNER` oraz `TENANT_ADMIN` (z uwzględnieniem RLS).
+Modyfikuje dane konta użytkownika (w tym hasło, avatar i bio). Dostępne dla `GLOBAL_OWNER` oraz `TENANT_ADMIN` (z uwzględnieniem RLS). Hasło przechodzi przez reguły z `AUTH_PASSWORD_VALIDATORS`; gdy ich nie spełnia, odpowiedź to 400 z `details.password` i nic się nie zmienia.
 
 ```
 PATCH /api/users/<id>/update/
@@ -416,7 +416,8 @@ Złe pole diagnostyki jest odrzucane, a zgłoszenie zostaje przyjęte. Nieznane 
 | DELETE | `/api/users/departments/{id}/` | `departments.delete` |
 | GET | `/api/users/departments/tree/` | `departments.view` |
 | GET | `/api/users/departments/my/` | Authenticated |
-| GET | `/api/users/departments/{id}/users/` | `departments.view_users` |
+| GET | `/api/users/departments/{id}/users/` | Operator: GLOBAL_OWNER, or TENANT_ADMIN / TENANT_MODERATOR of the same tenant; `department_moderator` only moderated departments. Fields: `id`, `username`, `email`, `role` |
+| GET | `/api/users/departments/user-departments/` | As above |
 | POST | `/api/users/departments/{id}/assign/` | `departments.assign_users` |
 | POST | `/api/users/departments/{id}/remove/` | `departments.remove_users` |
 

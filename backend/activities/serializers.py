@@ -53,6 +53,7 @@ class RiderActivityDetailSerializer(serializers.ModelSerializer):
             "end_time",
             "distance",
             "duration",
+            "duration_without_pauses",
             "is_verified",
             "verification_score",
             "rejection_reason",
@@ -146,6 +147,7 @@ class ActivitySerializer(serializers.ModelSerializer):
             "end_time",
             "distance",
             "duration",
+            "duration_without_pauses",
             "is_verified",
             "verification_score",
             "rejection_reason",
@@ -155,6 +157,7 @@ class ActivitySerializer(serializers.ModelSerializer):
         read_only_fields = (
             "id",
             "user",
+            "duration_without_pauses",
             "is_verified",
             "verification_score",
             "rejection_reason",

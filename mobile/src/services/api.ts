@@ -22,6 +22,8 @@ export interface ActivityItem {
   end_time: string | null;
   distance: number;
   duration: number | null;
+  /** `duration` is the ride time from the phone. Otherwise it may have pauses in it. */
+  duration_without_pauses?: boolean;
   is_verified: boolean;
   verification_score: number;
   rejection_reason?: string;

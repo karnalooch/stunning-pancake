@@ -202,7 +202,7 @@ test('the session expires during a ride, the ride is ended at the sign-in and it
   await act(async () => void (await uploadBufferSnapshot(5)));
   await settle();
   expect(find('active-ride-screen')).toBeUndefined();
-  expect(words()).toContain('W telefonie jest niezakończona jazda i może się jeszcze nagrywać.');
+  expect(words()).toContain('Jazda może się jeszcze nagrywać.');
   // The ride does go on.
   expect(stored('tracking_state').isTracking).toBe(true);
 

@@ -136,7 +136,9 @@ Authorization: Bearer <token>
 }
 ```### Aktualizacja użytkownika przez administratora
 
-Modyfikuje dane konta użytkownika (w tym hasło, avatar i bio). Dostępne dla `GLOBAL_OWNER` oraz `TENANT_ADMIN` (z uwzględnieniem RLS).```
+Modyfikuje dane konta użytkownika (w tym hasło, avatar i bio). Dostępne dla `GLOBAL_OWNER` oraz `TENANT_ADMIN` (z uwzględnieniem RLS). Hasło przechodzi przez reguły z `AUTH_PASSWORD_VALIDATORS`; gdy ich nie spełnia, odpowiedź to 400 z `details.password` i nic się nie zmienia.
+
+```
 PATCH /api/users/<id>/update/
 Authorization: Bearer <token>
 Content-Type: application/json
@@ -223,8 +225,8 @@ Authorization: Bearer <token>
 
 | Endpoint | Metoda | Opis |
 |----------|--------|------|
-| `/leaderboard/<city_id>/` | GET | Ranking miasta |
-| `/leaderboard/<city_id>/me/` | GET | Moja pozycja w rankingu |
+| `/leaderboard/<id>/?scope=city\|event\|club` | GET | Ranking własnej organizacji (domyślnie), widocznego wydarzenia albo klubu własnej organizacji; inne id: 404 |
+| `/leaderboard/<id>/me/` | GET | Moja pozycja w rankingu, w tym samym zakresie |
 
 ### Analytics
 
@@ -359,7 +361,8 @@ Złe pole diagnostyki jest odrzucane, a zgłoszenie zostaje przyjęte. Nieznane 
 | DELETE | `/api/users/departments/{id}/` | `departments.delete` |
 | GET | `/api/users/departments/tree/` | `departments.view` |
 | GET | `/api/users/departments/my/` | Authenticated |
-| GET | `/api/users/departments/{id}/users/` | `departments.view_users` |
+| GET | `/api/users/departments/{id}/users/` | Operator: GLOBAL_OWNER albo TENANT_ADMIN / TENANT_MODERATOR tej samej organizacji; `department_moderator` tylko moderowane działy. Pola: `id`, `username`, `email`, `role` |
+| GET | `/api/users/departments/user-departments/` | Jak wyżej |
 | POST | `/api/users/departments/{id}/assign/` | `departments.assign_users` |
 | POST | `/api/users/departments/{id}/remove/` | `departments.remove_users` |
 

@@ -1,6 +1,6 @@
 /**
  * How much of a ride was not recorded, kept on this phone for the history: the
- * server knows only the recorded distance. Just a length in metres, no places.
+ * server knows only the recorded distance. Just the length and the time, no places.
  */
 import { getGpsStorage } from './gpsEncryptedStorage';
 import { getActiveGpsOwner } from './gpsOwner';
@@ -10,7 +10,7 @@ const KEY = 'ride_gaps';
 /** The newest rides with a gap; a ride without one takes no place. */
 const MAX_RIDES = 200;
 
-type RideGap = { activityId: number; owner: number | null; metres: number };
+type RideGap = { activityId: number; owner: number | null; metres: number; seconds?: number };
 
 function load(storage: GpsStorageAdapter): RideGap[] {
   try {
@@ -22,24 +22,28 @@ function load(storage: GpsStorageAdapter): RideGap[] {
   }
 }
 
-/** The whole unrecorded length of the ride so far, so writing it twice changes nothing. */
+/** The whole unrecorded length and time of the ride so far, so writing it twice changes nothing. */
 export function saveRideGap(storage: GpsStorageAdapter, gap: RideGap): void {
   const others = load(storage).filter((entry) => entry.activityId !== gap.activityId);
   storage.set(KEY, JSON.stringify([...others, gap].slice(-MAX_RIDES)));
 }
 
 /**
- * Metres without a recording in a ride of the signed-in account; 0 when this phone
- * knows of none: also a ride from another phone or an older version.
+ * What was not recorded in a ride of the signed-in account; 0 metres when this phone
+ * knows of nothing: also a ride from another phone or an older version. Without
+ * `seconds` the time is not known.
  */
-export function getRideGapM(activityId: number): number {
+export function getRideGap(activityId: number): { metres: number; seconds?: number } {
   try {
     const storage = getGpsStorage();
     const owner = getActiveGpsOwner();
-    if (!storage || owner == null) return 0;
+    if (!storage || owner == null) return { metres: 0 };
     const gap = load(storage).find((entry) => entry.activityId === activityId && entry.owner === owner);
-    return gap && Number.isFinite(gap.metres) ? gap.metres : 0;
+    if (!gap || !Number.isFinite(gap.metres)) return { metres: 0 };
+    return { metres: gap.metres, seconds: Number.isFinite(gap.seconds) && gap.seconds! >= 0 ? gap.seconds : undefined };
   } catch {
-    return 0;
+    return { metres: 0 };
   }
 }
+
+export const getRideGapM = (activityId: number): number => getRideGap(activityId).metres;

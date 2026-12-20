@@ -8,9 +8,13 @@ from django.conf import settings
 from django.db.models import Count
 from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 
+from activities.live_map_rbac import OperatorAccess
+
 from .department_serializers import (
+    DepartmentMemberSerializer,
     DepartmentSerializer,
     UserDepartmentSerializer,
 )
@@ -23,12 +27,28 @@ def _user_tenant_id(user):
     return getattr(user, "tenant_id", None)
 
 
+def _member_departments(user):
+    """Departments whose members the operator may see (``OperatorAccess`` comes first).
+
+    The whole platform for ``GLOBAL_OWNER``, otherwise the operator's own tenant; a
+    department moderator is limited to the departments they moderate.
+    """
+    departments = Department.objects.all()
+    if user.role == "GLOBAL_OWNER":
+        return departments
+    departments = departments.filter(tenant_id=user.tenant_id)
+    if user.role != "TENANT_ADMIN" and user.has_role("department_moderator", user.tenant_id):
+        departments = departments.filter(moderator=user)
+    return departments
+
+
 class DepartmentAccessPermission(permissions.BasePermission):
     """Action-scoped RBAC for department and user-department administration.
 
     * mutations (create/update/partial_update/destroy/assign/remove) require
       ``GLOBAL_OWNER`` or a tenant-bound ``TENANT_ADMIN``;
     * ``self_join`` keeps the documented roles (no ``SPONSOR``);
+    * ``users`` (the member list) is for operators only;
     * every other (read) action is open to authenticated users and the tenant
       scope is applied in the queryset/serializer, never by the client.
     """
@@ -55,6 +75,8 @@ class DepartmentAccessPermission(permissions.BasePermission):
             return role == "TENANT_ADMIN" and bool(_user_tenant_id(user))
         if action == "self_join":
             return role in self.SELF_JOIN_ROLES
+        if action == "users":
+            return OperatorAccess().has_permission(request, view)
         return True
 
 
@@ -141,10 +163,10 @@ class DepartmentViewSet(viewsets.ModelViewSet):
     def users(self, request, pk=None):
         """Get all users in a department (scoped to the department's tenant)."""
         department = self.get_object()
+        if not _member_departments(request.user).filter(pk=department.pk).exists():
+            raise NotFound()
         users = User.objects.filter(departments=department, tenant_id=department.tenant_id)
-        from .serializers import UserSerializer
-
-        return Response(UserSerializer(users, many=True).data)
+        return Response(DepartmentMemberSerializer(users, many=True).data)
 
     @action(detail=True, methods=["post"])
     def assign(self, request, pk=None):
@@ -196,20 +218,14 @@ class DepartmentViewSet(viewsets.ModelViewSet):
 
 
 class UserDepartmentViewSet(viewsets.ModelViewSet):
-    """Manage user-department assignments (tenant-scoped)."""
+    """Manage user-department assignments. Operators only, tenant-scoped."""
 
     queryset = UserDepartment.objects.all()
     serializer_class = UserDepartmentSerializer
-    permission_classes = [permissions.IsAuthenticated, DepartmentAccessPermission]
+    permission_classes = [OperatorAccess, DepartmentAccessPermission]
 
     def get_queryset(self):
         if not getattr(settings, "DEPARTMENTS_ENABLED", True):
             return UserDepartment.objects.none()
         qs = super().get_queryset().select_related("user", "department")
-        user = self.request.user
-        if getattr(user, "role", None) == "GLOBAL_OWNER":
-            return qs
-        tenant_id = _user_tenant_id(user)
-        if not tenant_id:
-            return UserDepartment.objects.none()
-        return qs.filter(department__tenant_id=tenant_id)
+        return qs.filter(department__in=_member_departments(self.request.user))

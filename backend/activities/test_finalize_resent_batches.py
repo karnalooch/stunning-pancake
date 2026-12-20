@@ -38,19 +38,23 @@ class FinalizeResentBatchesTest(_RideTestCase):
             )
         self.batches = 0
 
-    def send(self, first, last, *, dropped=(), fingerprint=None, late_s=0):
-        """One batch as telemetry stores it: every point once, a receipt every time."""
+    def send(self, first, last, *, dropped=(), fingerprint=None, late_s=0, points=None):
+        """One batch as telemetry stores it: every point once, a receipt every time.
+
+        ``points``: which points of the ride it holds, when the numbers are not theirs.
+        """
         self.batches += 1
         with connection.cursor() as cursor:
             for seq in range(first, last + 1):
                 if seq in dropped:
                     continue
-                lon, lat = place(seq)
+                point = points[seq - first] if points else seq
+                lon, lat = place(point)
                 cursor.execute(
                     "INSERT INTO gps_points (time, activity_id, user_id, lat, lon, seq)"
                     " VALUES (%s, %s, %s, %s, %s, %s) ON CONFLICT DO NOTHING",
                     [
-                        self.started + timedelta(seconds=seq + late_s),
+                        self.started + timedelta(seconds=point + late_s),
                         self.activity.id,
                         self.user.id,
                         lat,
@@ -202,6 +206,31 @@ class FinalizeResentBatchesTest(_RideTestCase):
         response = self.finish()
         self.assertEqual(response.status_code, 200, response.data)
         self.assertEqual(len(self.stored_coords()), 10)
+
+    NEW = 1_780_315_200 * SEQ_BLOCK
+
+    def test_rest_of_a_batch_that_had_arrived_comes_under_new_numbers(self):
+        # No answer came for 1-3, then point 2 was damaged on the phone (#577).
+        self.send(1, 3)
+        self.send(self.NEW + 1, self.NEW + 4, points=(1, 3, 4, 5))
+        self.assert_finished_with(range(1, 6))
+
+    def test_phone_goes_back_to_points_that_had_arrived(self):
+        # A power loss took the note that 4 and 5 were sent, and the queue with it (#577).
+        self.send(1, 3)
+        self.send(4, 5)
+        self.send(self.NEW + 1, self.NEW + 2, points=(4, 5))
+        self.send(self.NEW + 3, self.NEW + 4, points=(6, 7))
+        self.assert_finished_with(range(1, 8))
+
+    def test_gap_or_other_content_is_refused_also_with_copies(self):
+        self.send(1, 1)
+        self.send(4, 5)
+        self.send(self.NEW + 1, self.NEW + 2, points=(4, 5))
+        self.assert_refused("sequence_range_incomplete")
+        self.send(2, 3)
+        self.send(2, 3, fingerprint="other")
+        self.assert_refused("receipt_content_conflict")
 
     def test_gap_in_a_later_block_is_refused(self):
         for start in (2, 4):  # its beginning or its middle is missing
