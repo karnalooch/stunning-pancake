@@ -71,7 +71,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
 
   const [isRecording, setIsRecording] = useState(false);
   const [ridePaused, setRidePaused] = useState(false);
-  /** From pressing STOP until its result; it can wait for the network. */
+  /** From pressing STOP until its result. */
   const [rideStopping, setRideStopping] = useState(false);
   const [liveSpeed, setLiveSpeed] = useState(0);
   const [liveDistanceKm, setLiveDistanceKm] = useState(0);
@@ -449,11 +449,10 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
     const userId = userIdRef.current;
     const distanceKm = liveDistanceKm;
     const elapsedS = liveElapsedS;
-    const elevationGainM = liveElevationGainM;
     // Also without any movement (#569). STOP pressed with no ride sums up nothing.
     const summary: RideSummaryPayload | null =
       isRecording || distanceKm > 0 || unrecordedKm > 0
-        ? { distanceKm, unrecordedKm, unrecordedS, elapsedS, elevationGainM }
+        ? { distanceKm, unrecordedKm, unrecordedS, elapsedS }
         : null;
 
     let stopResult: Awaited<ReturnType<typeof stopRideSession>> | null = null;
@@ -467,7 +466,11 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
     try {
       stopResult = await stopRideSession(userId);
       // The numbers on the screen may be a second older than the STOP.
-      if (summary) summary.elapsedS = stopResult.rideSeconds ?? summary.elapsedS;
+      if (summary) {
+        summary.elapsedS = stopResult.rideSeconds ?? summary.elapsedS;
+        // Only the recorded one: the number on the screen may be from an older version.
+        summary.elevationGainM = stopResult.elevationGainM;
+      }
     } catch (e) {
       console.warn('[GPS] stop ride failed', e);
       errorReason = e instanceof Error ? e.message : t.rideMessages.stopErrorBody;
@@ -523,9 +526,13 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
 
     const finishState = classifyRideFinishState(summary, stopResult, errorReason);
 
-    applyDurableRideCompletionEffects(finishState, {
-      recordRideComplete,
-      syncRideQuestProgress,
+    const effects = { recordRideComplete, syncRideQuestProgress };
+    applyDurableRideCompletionEffects(finishState, effects);
+    // A slow server: the ride counts once the same sending ends, as it did when STOP waited for it.
+    void stopResult?.sending?.then((sent) => {
+      if (!sameAccount()) return;
+      refreshGpsRecoveryFlag();
+      if (sent) applyDurableRideCompletionEffects(classifyRideFinishState(summary, sent), effects);
     });
 
     setRideFinishState(finishState);

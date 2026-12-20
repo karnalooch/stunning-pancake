@@ -15,7 +15,7 @@ from cryptography import x509
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
-from cryptography.x509.oid import NameOID
+from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 from django.test import Client
 
 from core.log_redaction import redact_sentry_event, redact_sentry_transaction
@@ -46,6 +46,10 @@ def digest_of(content: bytes) -> str:
     return hashlib.sha256(content).hexdigest()
 
 
+def key_of(content: bytes) -> str:
+    return hashlib.md5(content, usedforsecurity=False).hexdigest()
+
+
 class Releases:
     """Writes to the disk what the release tool will write."""
 
@@ -58,7 +62,7 @@ class Releases:
         (folder / digest_of(content)).write_bytes(content)
         raw = base64.urlsafe_b64encode(hashlib.sha256(content).digest()).decode().rstrip("=")
         url = f"https://updates.test/api/mobile-updates/{channel}/assets/{digest_of(content)}/"
-        return {"key": digest_of(content)[:32], "hash": raw, "url": url, **more}
+        return {"key": key_of(content), "hash": raw, "url": url, **more}
 
     def manifest(self, channel="proby", version=VERSION, patch=2) -> dict:
         return {
@@ -93,11 +97,21 @@ class Releases:
         return body
 
 
-def write_certificate(path, key, first_day, last_day) -> None:
+def key_usage(**on) -> x509.KeyUsage:
+    names = ("digital_signature", "content_commitment", "key_encipherment", "data_encipherment")
+    names += ("key_agreement", "key_cert_sign", "crl_sign", "encipher_only", "decipher_only")
+    return x509.KeyUsage(**{name: on.get(name, False) for name in names})
+
+
+SIGNS = key_usage(digital_signature=True)
+CODE = x509.ExtendedKeyUsage([ExtendedKeyUsageOID.CODE_SIGNING])
+
+
+def write_certificate(path, key, first_day, last_day, marks=(SIGNS, CODE)) -> None:
     """Days are counted from now."""
     name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "test")])
     now = datetime.datetime.now(datetime.UTC)
-    certificate = (
+    builder = (
         x509.CertificateBuilder()
         .subject_name(name)
         .issuer_name(name)
@@ -105,8 +119,10 @@ def write_certificate(path, key, first_day, last_day) -> None:
         .serial_number(1)
         .not_valid_before(now + datetime.timedelta(days=first_day))
         .not_valid_after(now + datetime.timedelta(days=last_day))
-        .sign(key, hashes.SHA256())
     )
+    for mark in marks:
+        builder = builder.add_extension(mark, critical=True)
+    certificate = builder.sign(key, hashes.SHA256())
     path.write_bytes(certificate.public_bytes(serialization.Encoding.PEM))
 
 
@@ -219,6 +235,79 @@ def test_outside_the_dates_of_the_certificate_nothing_goes_out(
     assert ask().status_code == 200
     write_certificate(tmp_path / "cert.pem", key, first_day, last_day)
     assert_refused(ask(), caplog, reason)
+
+
+@pytest.mark.parametrize("kind", ["manifest", "directive"])
+@pytest.mark.parametrize(
+    "marks",
+    [
+        (),
+        (SIGNS,),
+        (CODE,),
+        (key_usage(key_cert_sign=True), CODE),
+        (SIGNS, x509.ExtendedKeyUsage([ExtendedKeyUsageOID.SERVER_AUTH])),
+    ],
+)
+def test_with_a_certificate_not_made_for_signing_code_nothing_goes_out(
+    releases, caplog, tmp_path, key, kind, marks
+):
+    releases.publish(getattr(releases, kind)(), kind=kind)
+    write_certificate(tmp_path / "cert.pem", key, -1, 10, marks)
+    assert_refused(ask(), caplog, "the public certificate")
+
+
+@pytest.mark.parametrize(
+    "date",
+    [
+        "2026-12-20T13:00:00Z",
+        "2026-12-20T13:00:00.000+00:00",
+        "2026-12-20T13:00:00.000+01:00",
+        "2026-12-20 13:00:00.000Z",
+        "2026-12-20T13:00:00.000000Z",
+        "2026-12-20T13:00:00.000Z\n",
+        "2026-13-20T13:00:00.000Z",
+        "2026-12-20T25:00:00.000Z",
+        1797771600000,
+        "",
+        None,
+    ],
+)
+def test_a_date_the_phone_reads_in_another_way_is_refused(releases, date):
+    releases.publish({**releases.manifest(), "createdAt": date})
+    assert ask().status_code == 503
+    folder = releases.root / "proby" / "android" / VERSION / "r2"
+    (folder / "manifest.json").unlink()
+    releases.publish({**releases.directive(), "parameters": {"commitTime": date}}, kind="directive")
+    assert ask().status_code == 503
+
+
+@pytest.mark.parametrize("which", ["launchAsset", "asset"])
+@pytest.mark.parametrize(
+    "wrong",
+    [None, "", "bundle", key_of(b"another"), digest_of(BUNDLE)[:32], key_of(BUNDLE).upper()],
+)
+def test_a_file_under_a_key_not_of_its_content_is_refused(releases, caplog, which, wrong):
+    manifest = releases.manifest()
+    asset = manifest["launchAsset"] if which == "launchAsset" else manifest["assets"][0]
+    asset.update(key=wrong)
+    releases.publish(manifest)
+    assert_refused(ask(), caplog, "without the key")
+    caplog.clear()
+    del asset["key"]
+    releases.publish(manifest)
+    assert_refused(ask(), caplog, "without the key")
+
+
+@pytest.mark.parametrize("extension", [None, "", ".", "../png", "a/b", 1])
+def test_a_file_without_an_extension_is_refused(releases, caplog, extension):
+    manifest = releases.manifest()
+    manifest["assets"][0]["fileExtension"] = extension
+    releases.publish(manifest)
+    assert_refused(ask(), caplog, "without a file extension")
+    caplog.clear()
+    del manifest["assets"][0]["fileExtension"]
+    releases.publish(manifest)
+    assert_refused(ask(), caplog, "without a file extension")
 
 
 def test_no_fix(releases):

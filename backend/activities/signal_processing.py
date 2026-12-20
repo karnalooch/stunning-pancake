@@ -12,7 +12,7 @@ Pipeline (Milestone 2+):
       ├── Teleport detection          (>500m jump between consecutive points)
       ├── Acceleration gate           (humans can't do >6 m/s² sustained)
       ├── Motor vehicle fingerprint   (low variance, unnaturally smooth speed)
-      └── Straight-line ratio         (>92% straight = bus/tram/car)
+      └── Straight-line ratio         (>92% straight: a moderator decides)
     │ PASS
     ▼
   [2] Kalman filter (noise smoothing)
@@ -322,7 +322,7 @@ _MOTOR_VARIANCE_RATIO = float(
 )  # speed σ/μ < 5% → suspiciously smooth
 _STRAIGHT_LINE_RATIO = float(
     os.getenv("GATE_STRAIGHT_RATIO", "0.92")
-)  # >92% displacement/track = bus/tram
+)  # >92% displacement/track: perhaps a bus or a tram, perhaps a straight road
 _MOTOR_MIN_SEGMENTS = int(
     os.getenv("GATE_MOTOR_MIN_SEG", "15")
 )  # need at least N segs for variance check
@@ -356,7 +356,8 @@ def fast_rejection_gate(
            (Humans naturally vary pace; a bus/tram maintains unnaturally constant speed)
 
         4. STRAIGHT-LINE RATIO: Displacement / total track length > 92%.
-           (Running/cycling follows curves; straight-line ratio > 92% = road vehicle)
+           (A vehicle, or an honest ride along a straight road. It does not refuse the
+           ride: ``review`` says why a moderator has to decide.)
 
     Args:
         points: Raw GPS points with their recorded times (pre-Kalman).
@@ -366,6 +367,7 @@ def fast_rejection_gate(
         dict with:
             passed: bool
             reason: str | None  (None if passed)
+            review: str | None  (passed, but must not be confirmed without a moderator)
             details: dict       (per-test numeric values for logging/audit)
     """
     if len(points) < 3:
@@ -451,6 +453,8 @@ def fast_rejection_gate(
                 }
 
     # --- Test 4: STRAIGHT-LINE RATIO ---
+    details = {"track_m": total_track_m}
+    review = None
     if total_track_m > 200:  # only meaningful for tracks longer than 200m
         displacement_m = haversine_m(
             points[0].lat,
@@ -468,15 +472,8 @@ def fast_rejection_gate(
                 total_track_m,
                 activity_type,
             )
-            return {
-                "passed": False,
-                "reason": f"STRAIGHT_LINE: {straight_ratio:.1%} displacement ratio > {_STRAIGHT_LINE_RATIO:.0%} (vehicle pattern)",
-                "details": {
-                    "straight_ratio": straight_ratio,
-                    "displacement_m": displacement_m,
-                    "track_m": total_track_m,
-                },
-            }
+            review = f"STRAIGHT_LINE: {straight_ratio:.1%} displacement ratio > {_STRAIGHT_LINE_RATIO:.0%}"
+            details |= {"straight_ratio": straight_ratio, "displacement_m": displacement_m}
 
     logger.debug(
         "gate.PASSED type=%s points=%d track_m=%.0f",
@@ -484,7 +481,7 @@ def fast_rejection_gate(
         len(points),
         total_track_m,
     )
-    return {"passed": True, "reason": None, "details": {"track_m": total_track_m}}
+    return {"passed": True, "reason": None, "review": review, "details": details}
 
 
 def detect_speed_anomalies(
