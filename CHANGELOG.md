@@ -55,6 +55,7 @@
 ### Server
 - Leaderboards have the same data scope as the events, clubs and the organisation of the account. Organisation administrators can edit and delete their own events; general events are managed by the platform owner (#604).
 - Narrower data scope for roles: the members of a department are for operators, within their organisation or department; events follow the organisation of the account, the same for the list, details, joining and the leaderboard (#591).
+- A tenant admin changes their own account and those of riders, sponsors and moderators of their organisation, also in bulk; other accounts are for the global owner, who never belongs to an organisation. The audit log says when a password was changed. An e-mail belongs to one account whatever the case of its letters, and operators change their profile after the MFA code (#608).
 - A password set by an administrator in the panel works for signing in and has to meet the password rules (#595).
 - Signing in with Google opens the account with the same confirmed e-mail; Facebook keeps its own accounts. A new account whose name is taken gets another free name. Signing in this way never changes the rights of an account, so `GLOBAL_OWNER_EMAILS` is gone (#603).
 - Replacing MFA that already works needs a session confirmed with MFA and the current code; nobody changes MFA while impersonating a user (#606).

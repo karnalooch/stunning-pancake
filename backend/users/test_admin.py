@@ -638,8 +638,8 @@ class TestTenantAdminIsolation:
         athlete_user.refresh_from_db()
         assert athlete_user.role == "TENANT_MODERATOR"
 
-    def test_update_existing_tenant_admin_without_role_reassignment(
-        self, api_client, admin_user, tenant
+    def test_update_of_another_tenant_admin_is_for_the_global_owner(
+        self, api_client, admin_user, owner_user, tenant
     ):
         peer = User.objects.create_user(
             username="peer-admin",
@@ -648,13 +648,12 @@ class TestTenantAdminIsolation:
             role="TENANT_ADMIN",
             tenant=tenant,
         )
+        url = reverse("user-update", kwargs={"pk": peer.id})
+        change = {"bio": "Updated without role reassignment"}
         api_client.force_authenticate(user=admin_user)
-        response = api_client.patch(
-            reverse("user-update", kwargs={"pk": peer.id}),
-            {"bio": "Updated without role reassignment"},
-            format="json",
-        )
-        assert response.status_code == 200
+        assert api_client.patch(url, change, format="json").status_code == 403
+        api_client.force_authenticate(user=owner_user)
+        assert api_client.patch(url, change, format="json").status_code == 200
         peer.refresh_from_db()
         assert peer.role == "TENANT_ADMIN"
         assert peer.bio == "Updated without role reassignment"

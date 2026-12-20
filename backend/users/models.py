@@ -98,6 +98,14 @@ class User(AbstractUser):
         help_text="Departments this user belongs to",
     )
 
+    def save(self, *args, **kwargs):
+        """A global owner never belongs to a tenant, whichever way the account is saved."""
+        if self.role == "GLOBAL_OWNER" and self.tenant_id is not None:
+            self.tenant = None
+            if kwargs.get("update_fields") is not None:
+                kwargs["update_fields"] = {*kwargs["update_fields"], "tenant"}
+        super().save(*args, **kwargs)
+
     def get_permissions(self, tenant_id=None):
         """Returns set of permission codenames for this user, optionally scoped to a tenant."""
         qs = UserRole.objects.filter(user=self)
