@@ -90,6 +90,14 @@ def test_lost_answer_is_given_again_and_the_session_goes_on(login):
     assert rotated(following["refresh"])
 
 
+def test_a_deleted_account_signs_in_again(login, user):
+    used = login["refresh"]
+    unused = rotated(used)["refresh"]
+    user.delete()
+    for token in (used, unused):
+        assert_refused(token)
+
+
 def test_repeating_creates_no_further_tokens(login):
     before = OutstandingToken.objects.count()
     answers = [rotated(login["refresh"]) for _ in range(10)]

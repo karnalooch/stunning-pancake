@@ -608,6 +608,8 @@ export const stringsPl = {
     securityCredentials: 'Dane bezpieczeństwa',
     forceResetPassword: 'Wymuś reset hasła',
     forceResetPasswordPlaceholder: 'Wpisz nowe hasło do wymuszonej zmiany',
+    currentPassword: 'Dotychczasowe hasło',
+    currentPasswordHint: 'Potrzebne do zmiany własnego hasła lub adresu e-mail. Po zmianie hasła trzeba zalogować się ponownie.',
     saveProfile: 'Zapisz wszystkie zmiany profilu',
     impersonationSandbox: 'Sandbox impersonacji',
     impersonatingUser: 'Impersonujesz: {user}',

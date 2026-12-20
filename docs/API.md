@@ -84,30 +84,6 @@ Tokeny odświeżania są rotowane: odpowiedź zawiera nowy `refresh`, a użyty t
 
 Po zmianie, resecie i ustawieniu hasła przez administratora wszystkie wcześniejsze tokeny konta, dostępu i odświeżania, dają 401, także w sesji, w której hasło zmieniono. Tak samo po wyłączeniu konta, również gdy zostanie potem włączone. Trzeba zalogować się ponownie. Wydany wcześniej token telemetrii (`sessions/<id>/telemetry-token/`) działa do końca swoich 5 minut; nowego bez ważnej sesji nie ma. Razem z tokenem serwer zamyka połączenie `/ws/telemetry/ingest` otwarte z tym tokenem (kod 4401). Zmiana hasła unieważnia też wysłany wcześniej link do resetu.
 
-### Weryfikacja tokena
-
-```
-POST /api/auth/token/verify/
-Content-Type: application/json
-
-{
-  "token": "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9..."
-}
-```
-
-**Odpowiedź (200 OK):**
-```json
-{}
-```
-
-**Odpowiedź (401 Unauthorized):**
-```json
-{
-  "detail": "Token is invalid or expired",
-  "code": "token_not_valid"
-}
-```
-
 ### Użycie tokena w requestach
 
 ```bash
@@ -125,9 +101,9 @@ curl -H "Authorization: Bearer <access_token>" \
 |----------|--------|------|---------------|
 | `/register/` | POST | Rejestracja nowego użytkownika. E-mail innego konta (bez względu na wielkość liter) i domena `facebook.local`: 400, tak samo w profilu i w `/<id>/update/` | Public |
 | `/profile/` | GET | Profil zalogowanego użytkownika | Authenticated |
-| `/profile/` | PUT/PATCH | Aktualizacja profilu | Authenticated; administratorzy i moderatorzy dopiero po kodzie MFA |
+| `/profile/` | PUT/PATCH | Aktualizacja profilu; nowy adres e-mail razem z `old_password` | Authenticated; administratorzy i moderatorzy dopiero po kodzie MFA |
 | `/password/change/` | POST | Zmiana hasła | Authenticated |
-| `/password/reset/` | POST | Żądanie resetu hasła | Public |
+| `/password/reset/` | POST | Żądanie resetu hasła; najwyżej 3 wiadomości na godzinę na konto, odpowiedź jest zawsze taka sama | Public |
 | `/password/reset/confirm/` | POST | Potwierdzenie resetu hasła | Public |
 | `/mfa/setup/` | POST | Nowy sekret MFA. Gdy MFA już działa, wymaga sesji potwierdzonej MFA i pola `current_code` | Authenticated, bez impersonacji |
 | `/mfa/enable/` | POST | Włączenie MFA kodem `code` z nowego sekretu; przy wymianie działającego MFA te same warunki co wyżej | Authenticated, bez impersonacji |
@@ -185,7 +161,7 @@ Authorization: Bearer <token>
 
 ### Aktualizacja użytkownika przez administratora
 
-Modyfikuje dane konta użytkownika (w tym hasło, avatar i bio). Dostępne dla `GLOBAL_OWNER` oraz `TENANT_ADMIN` (z uwzględnieniem RLS). Hasło przechodzi przez reguły z `AUTH_PASSWORD_VALIDATORS`; gdy ich nie spełnia, odpowiedź to 400 z `details.password` i nic się nie zmienia.
+Modyfikuje dane konta użytkownika (w tym hasło, avatar i bio). Dostępne dla `GLOBAL_OWNER` oraz `TENANT_ADMIN` (z uwzględnieniem RLS). Hasło przechodzi przez reguły z `AUTH_PASSWORD_VALIDATORS`; gdy ich nie spełnia, odpowiedź to 400 z `details.password` i nic się nie zmienia. Zmiana hasła albo adresu e-mail własnego konta wymaga też pola `old_password` z dotychczasowym hasłem, niezależnie od roli; bez niego albo z błędnym odpowiedź to 400 z `details.old_password`, po polsku albo po angielsku. To samo dotyczy własnego adresu w `/profile/`. Konto bez hasła, na przykład założone przez Google lub Facebook, najpierw ustawia je przez reset hasła. Po zmianie adresu, także przez administratora, na poprzedni adres idzie krótka wiadomość.
 
 ```
 PATCH /api/users/<id>/update/

@@ -97,8 +97,11 @@ class TokenRefreshSerializer(BaseRefreshSerializer):
 
     def validate(self, attrs):
         token = PresentedRefreshToken(attrs["refresh"])
-        user = get_user_model().objects.get(
-            **{api_settings.USER_ID_FIELD: token[api_settings.USER_ID_CLAIM]}
+        # None once the account was deleted: refused below like a disabled one.
+        user = (
+            get_user_model()
+            .objects.filter(**{api_settings.USER_ID_FIELD: token[api_settings.USER_ID_CLAIM]})
+            .first()
         )
         if not api_settings.USER_AUTHENTICATION_RULE(user):
             raise AuthenticationFailed(

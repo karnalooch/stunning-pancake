@@ -2,7 +2,6 @@ from django.contrib import admin
 from django.http import HttpResponse
 from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
-from rest_framework_simplejwt.views import TokenVerifyView
 
 from activities.durable_finalize import DurableActivityFinalizeView
 from core import facebook_auth, google_auth
@@ -61,7 +60,6 @@ urlpatterns = [
     # Phase 2: JWT Auth
     path("api/auth/token/", MFATokenObtainPairView.as_view(), name="token_obtain_pair"),
     path("api/auth/token/refresh/", TokenRefreshView.as_view(), name="token_refresh"),
-    path("api/auth/token/verify/", TokenVerifyView.as_view(), name="token_verify"),
     # Google OAuth2 — custom (bypasses allauth)
     path("api/auth/google/login/", google_auth.google_login, name="google-login"),
     path("api/auth/google/callback/", google_auth.google_callback, name="google-callback"),

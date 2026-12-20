@@ -36,7 +36,8 @@ _KEY_VALUE_RE = re.compile(
 )
 _GEO_URI_RE = re.compile(r"(?i)\bgeo:-?\d{1,3}(?:\.\d+)?,-?\d{1,3}(?:\.\d+)?(?:;[^\s]*)?")
 # The text uvicorn logs when a WebSocket opens or is refused: client address, path, result.
-_WEBSOCKET_RE = re.compile(r'^.*? - "WebSocket ([^"?]*)[^"]*"')
+# The address asked for ends at the last quote: it may have quotes of its own.
+_WEBSOCKET_RE = re.compile(r'^.*? - "WebSocket ([^"?]*).*"', re.DOTALL)
 _INSTALLED = False
 
 
