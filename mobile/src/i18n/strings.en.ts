@@ -151,6 +151,7 @@ export const stringsEn = {
     back: 'Back to Today',
   },
   appAlpine: {
+    mapSources: 'Map sources',
     todayTitle: 'Ready to ride?',
     todayBody: 'Train, explore and ride together with others.',
     startRide: 'Start a ride',

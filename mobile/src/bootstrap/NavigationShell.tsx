@@ -21,6 +21,7 @@ import { RideAlpine } from '../screens/alpine/RideAlpine';
 import { RideSummaryAlpine } from '../screens/alpine/RideSummaryAlpine';
 import { StartAlpine } from '../screens/alpine/StartAlpine';
 import { TodayAlpine } from '../screens/alpine/TodayAlpine';
+import { AboveTabBarContext } from '../presentation/alpine/AlpineScreen';
 import { usePresentation } from '../presentation/usePresentation';
 import { CityHubScreen } from '../screens/CityHubScreen';
 import { AthleteProfileScreen } from '../screens/AthleteProfileScreen';
@@ -188,6 +189,7 @@ function MainTabs({
         return presentation === 'alpine' ? alpineBar : <ProductTabBar {...props} />;
       }}
       screenOptions={{ headerShown: false }}
+      screenLayout={({ children }) => <AboveTabBarContext.Provider value>{children}</AboveTabBarContext.Provider>}
     >
       <Tab.Screen name="Today">
         {() =>

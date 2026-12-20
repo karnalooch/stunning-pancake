@@ -20,7 +20,7 @@ import {
 import { useMotionPolicy } from '../../hooks/useMotionPolicy';
 import { APP_BRAND_NAME } from '../../theme/brand';
 import { ALPINE_DAY, ALPINE_FONT_FAMILY, ALPINE_RADIUS, ALPINE_TYPE } from '../../theme/alpineIvory';
-import { ALPINE_ENTRY, ALPINE_NOTICE } from '../../theme/alpineIvoryParts';
+import { ALPINE_ENTRY, ALPINE_NOTICE, ALPINE_TITLE_LINE_HEIGHT } from '../../theme/alpineIvoryParts';
 import { AlpineRevealContext, AlpineScreen } from '../alpine/AlpineScreen';
 import { AlpineText } from '../alpine/AlpineText';
 import { AlpineTile } from '../alpine/AlpineTile';
@@ -138,7 +138,7 @@ export function EntryTitle({
       variant="title"
       maxFontSizeMultiplier={maxFontSizeMultiplier}
       style={[
-        { fontSize: size, lineHeight: size * 1.12, letterSpacing: size * ALPINE_TYPE.trackingDisplay },
+        { fontSize: size, lineHeight: size * ALPINE_TITLE_LINE_HEIGHT, letterSpacing: size * ALPINE_TYPE.trackingDisplay },
         style,
       ]}
     >

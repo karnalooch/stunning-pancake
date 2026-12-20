@@ -151,6 +151,7 @@ export const stringsPl = {
     back: 'Wróć do Dzisiaj',
   },
   appAlpine: {
+    mapSources: 'Źródło mapy',
     todayTitle: 'Gotowy na jazdę?',
     todayBody: 'Trenuj, odkrywaj i jedź razem z innymi.',
     startRide: 'Rozpocznij jazdę',
