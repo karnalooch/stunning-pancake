@@ -9,16 +9,16 @@ import { mkdtempSync, readdirSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 
-const MODULE = join(__dirname, '../../modules/ride-notification');
+const SOURCE = '../../modules/ride-notification/android/src/main/java/com/fourvelo/ridenotification/RideNotification.kt';
 const hasKotlin = spawnSync('kotlinc', ['-version']).status === 0;
 
 (hasKotlin || process.env.CI ? test : test.skip)('no notification outlives the GPS service', () => {
   const out = mkdtempSync(join(tmpdir(), 'ride-notification-'));
   try {
-    const fakes = join(MODULE, 'jvm-test');
+    const fakes = join(__dirname, 'support/rideNotification');
     const jar = join(out, 'test.jar');
     execFileSync('kotlinc', [
-      join(MODULE, 'android/src/main/java/com/fourvelo/ridenotification/RideNotification.kt'),
+      join(__dirname, SOURCE),
       ...readdirSync(fakes).map((file) => join(fakes, file)),
       '-nowarn', '-include-runtime', '-d', jar,
     ]);
