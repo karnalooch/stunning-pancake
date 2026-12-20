@@ -77,9 +77,16 @@ jest.mock('../../src/services/socialAuth', () => ({
     parseCallbackUrl: () => (globalThis as unknown as { __phone461: Phone }).__phone461.oauth,
   },
 }));
-jest.mock('../../src/services/OfflineCacheService', () => ({ OfflineCacheService: { clear: () => undefined } }));
 jest.mock('../../src/services/PushNotificationService', () => ({ registerDevicePushToken: async () => undefined }));
 jest.mock('../../src/bootstrap/storage', () => ({
+  getAppStorage: () => {
+    const { appStore } = (globalThis as unknown as { __phone461: Phone }).__phone461;
+    return {
+      getString: (key: string) => appStore.get(key),
+      set: (key: string, value: string) => void appStore.set(key, value),
+      delete: (key: string) => void appStore.delete(key),
+    };
+  },
   isOnboardingCompleteForUser: () => !(globalThis as { __notOnboarded?: boolean }).__notOnboarded,
   isOnboardingCompleteGlobal: () => true,
   setOnboardingCompleteForUser: () => undefined,
@@ -116,6 +123,8 @@ type Phone = {
   storeLost?: boolean;
   oauth: { access: string; refresh: string } | null;
   logged: string[];
+  /** The ordinary store of the app, with the saved history in it. */
+  appStore: Map<string, string>;
 };
 const phone = () => (globalThis as unknown as { __phone461: Phone }).__phone461;
 const ACCESS = '4velo.auth.access';
@@ -260,6 +269,7 @@ type Env = {
   auth: ReturnType<typeof import('../../src/bootstrap/useAuthSession').useAuthSession>;
   gps: typeof import('../../src/services/GpsSyncManager');
   svc: typeof import('../../src/services/rideSessionService');
+  cache: typeof import('../../src/services/OfflineCacheService').OfflineCacheService;
   act: typeof import('react-test-renderer').act;
   unmount: () => void;
   foreground: () => void;
@@ -322,6 +332,7 @@ async function launch(): Promise<void> {
   const next = {
     gps: require('../../src/services/GpsSyncManager'),
     svc: require('../../src/services/rideSessionService'),
+    cache: require('../../src/services/OfflineCacheService').OfflineCacheService,
     act: TestRenderer.act,
     messages,
     edges,
@@ -487,7 +498,7 @@ beforeEach(async () => {
   server = fresh();
   (globalThis as unknown as { __phone461: Phone }).__phone461 = {
     keystore: new Map(), netListeners: new Set(), connected: true, readGate: null, storeGate: null, oauth: null,
-    logged: [],
+    logged: [], appStore: new Map(),
   };
   await launch();
 });
@@ -1147,6 +1158,28 @@ describe('6. no unfinished ride', () => {
     } finally {
       delete (globalThis as { __notOnboarded?: boolean }).__notOnboarded;
     }
+  });
+
+  test('A without coverage signs out, then B without coverage: nothing of A is left for B', async () => {
+    const ride = await aRides();
+    env.cache.setHistory([{ id: ride, type: 'BIKE' }] as never, 1);
+    offline();
+    await env.act(async () => void env.ride.handleStopRide());
+    await pass(2_000);
+    await restart();
+    expect(onToday()).toEqual(TODAY_OF_A);
+    expect([env.cache.getHistory()?.[0]?.id, env.ride.gpsRecoveryVisible]).toEqual([ride, true]);
+    await logout();
+    expect([...phone().appStore.keys()]).toEqual([]);
+
+    await coverage();
+    await login('b@x.pl');
+    offline();
+    await restart();
+    expect(onToday()).toEqual([false, true, 2, false, false]);
+    expect([env.cache.getHistory(), env.ride.gpsRecoveryVisible, env.ride.rideFinishState]).toEqual([null, false, null]);
+    expect([...phone().appStore.keys()]).toEqual([]);
+    expect(queued().map((e) => [e.activity_id, e.owner_user_id])).toEqual([[ride, 1]]); // it waits for A
   });
 
   test('signed out without coverage: nobody comes back', async () => {
