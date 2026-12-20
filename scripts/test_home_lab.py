@@ -776,6 +776,47 @@ class HomeLabTests(unittest.TestCase):
             ["python", "manage.py", "migrate", "--check", "--no-input"],
         )
 
+    def test_home_panel_asks_its_own_address_for_the_api(self):
+        home = home_lab.HOME_COMPOSE_FILE.read_text(encoding="utf-8")
+        panel = home.split("\n  global_admin:\n", 1)[1]
+        self.assertIn("\n        - VITE_API_URL=/api\n", panel)
+        template = "infrastructure/home/admin-nginx.conf.template"
+        self.assertIn(f"./{template}:/etc/nginx/conf.d/default.conf.template:ro", panel)
+        self.assertIn('\n      - "127.0.0.1:3001:80"', panel)
+
+        nginx = (home_lab.ROOT / template).read_text(encoding="utf-8")
+        api = nginx.split("location /api/ {", 1)[1].split("}", 1)[0]
+        self.assertIn("proxy_pass http://backend:8000;", api)
+        self.assertIn("proxy_set_header X-Forwarded-Proto https;", api)
+        self.assertIn("proxy_set_header Host 127.0.0.1;", api)
+        # Only the API: the Django admin and the rest of the backend stay unreachable.
+        locations = re.findall(r"location\s+(?:=\s+)?(\S+)\s*\{", nginx)
+        self.assertEqual(locations, ["/api/", "/assets/", "/index.html", "/", "/50x.html"])
+        self.assertEqual(nginx.count("proxy_pass"), 1)
+        # The image itself (Railway, main compose file) does not pass anything on.
+        image = (home_lab.ROOT / "admin" / "nginx.conf.template").read_text(encoding="utf-8")
+        self.assertNotIn("proxy_pass", image)
+
+    def test_check_refuses_a_panel_that_answers_the_api_with_its_page(self):
+        class Answer:
+            def __init__(self, kind):
+                self.status, self.headers = 200, {"Content-Type": kind}
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+        with patch.object(home_lab.urllib.request, "urlopen", return_value=Answer("text/html")):
+            with self.assertRaises(SystemExit) as refused:
+                home_lab.check_panel_api()
+        self.assertIn("does not reach the API", str(refused.exception))
+        json_answer = Answer("application/json")
+        with patch.object(home_lab.urllib.request, "urlopen", return_value=json_answer) as opened:
+            home_lab.check_panel_api()
+        self.assertEqual(opened.call_args.args[0], home_lab.PANEL_API_PROBE)
+
     def test_health_contract_includes_global_admin_http_surface(self):
         self.assertIn(
             ("global_admin", "http://127.0.0.1:3001/"),

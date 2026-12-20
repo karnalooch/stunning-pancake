@@ -53,6 +53,9 @@ HEALTH_ENDPOINTS = (
     ("telemetry", "http://127.0.0.1:8001/api/telemetry/health"),
     ("global_admin", "http://127.0.0.1:3001/"),
 )
+# The panel reaches the API through its own address (infrastructure/home/admin-nginx.conf.template).
+# Without that proxy the same address gives the page of the panel instead of JSON.
+PANEL_API_PROBE = "http://127.0.0.1:3001/api/users/tenants/public/"
 T87_REQUIRED_EXACT_ENV = {
     "TELEMETRY_INGEST_JWT_REQUIRED": "1",
     "TELEMETRY_INGEST_AUDIENCE_REQUIRED": "1",
@@ -610,7 +613,18 @@ def check_health() -> None:
         with urllib.request.urlopen(url, timeout=5) as response:
             if response.status != 200:
                 raise SystemExit(f"Health endpoint failed: {url} returned {response.status}")
+    check_panel_api()
     print("Home lab core services and HTTP health endpoints are ready")
+
+
+def check_panel_api(url: str = PANEL_API_PROBE) -> None:
+    """The panel on this computer gets JSON from the backend through its own address."""
+    with urllib.request.urlopen(url, timeout=5) as response:
+        kind = response.headers.get("Content-Type", "")
+        if response.status != 200 or not kind.startswith("application/json"):
+            raise SystemExit(
+                f"The panel does not reach the API: {url} returned {response.status} {kind}"
+            )
 
 
 def print_startup_diagnostics() -> None:
