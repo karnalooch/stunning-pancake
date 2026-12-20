@@ -37,6 +37,8 @@ internal object RideNotification {
   // Only on the handler's thread:
   private var context: Context? = null
   private var content: Content? = null
+  /** `cleared` when the content was asked for. */
+  private var contentOf = 0
   private var positionAt = 0L
   private var listening = false
 
@@ -56,6 +58,7 @@ internal object RideNotification {
         if (asked != cleared) return@safely
         this.context = context
         this.content = content
+        contentOf = asked
         positionAt = now
         listen(context)
         if (show) show() else waitForNext()
@@ -93,7 +96,10 @@ internal object RideNotification {
   }
 
   private fun show() {
-    val asked = cleared
+    // Compared with the number from `update`, not with one read here: a stop that came
+    // while this waited for its turn must end the old numbers too.
+    val asked = contentOf
+    if (asked != cleared) return
     val content = content ?: return
     val context = context ?: return
     waitForNext()
