@@ -13,7 +13,7 @@
 
 import { execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { buildVerifiedNotices, evaluateNpmPackage, scanPnpmWorkspaces } from './pnpm-licenses.mjs';
+import { buildBundledFontNotices, buildVerifiedNotices, evaluateNpmPackage, scanPnpmWorkspaces } from './pnpm-licenses.mjs';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -387,6 +387,8 @@ function buildMarkdown(npmEntries, pipEntries, workspaces = []) {
   }
 
   lines.push(buildVerifiedNotices(npmEntries), '');
+  // From this repository, also when the packages are read from the test fixtures.
+  lines.push(buildBundledFontNotices(resolve(__dirname, '../..')));
 
   lines.push(
     '## License policy',

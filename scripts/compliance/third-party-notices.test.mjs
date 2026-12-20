@@ -6,7 +6,7 @@ import { delimiter, dirname, join, relative } from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { pkgKey, requiredInputProblems, resolvePipLicense, runCheck } from './generate-third-party-notices.mjs';
-import { VERIFIED_NPM_PACKAGES, buildVerifiedNotices, evaluateNpmPackage, evaluateSpdx, parsePnpmLicensesJson, parseLockImporters, parseWorkspacePatterns, scanPnpmWorkspaces } from './pnpm-licenses.mjs';
+import { BUNDLED_FONTS, VERIFIED_NPM_PACKAGES, buildBundledFontNotices, buildVerifiedNotices, evaluateNpmPackage, evaluateSpdx, parsePnpmLicensesJson, parseLockImporters, parseWorkspacePatterns, scanPnpmWorkspaces } from './pnpm-licenses.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const SCRIPT = join(here, 'generate-third-party-notices.mjs');
@@ -677,6 +677,16 @@ test('buildVerifiedNotices copies the installed license texts verbatim', () => {
 // ---- Closed copyleft lists: exact ids only ----------------------------------
 const WARN_IDS = ['LGPL-2.0-only', 'LGPL-2.0-or-later', 'LGPL-2.1-only', 'LGPL-2.1-or-later', 'LGPL-3.0-only', 'LGPL-3.0-or-later', 'LGPL-2.0', 'LGPL-2.1', 'LGPL-3.0', 'MPL-2.0'];
 const FAKE_COPYLEFT = ['LGPL-UNKNOWN', 'LGPL-', 'LGPL-3.0+', 'LGPL-4.0', 'LGPL-3.0-foo', 'lgpl-3.0', 'Lgpl-2.1', 'MPL-2.0-fake', 'MPL-3.0', 'MPL-2.0+', 'mpl-2.0', 'MPL-UNKNOWN', 'MPL', 'LGPL'];
+
+test('fonts outside pnpm packages: the committed notices have the current section', () => {
+  const root = join(here, '../..');
+  const section = buildBundledFontNotices(root);
+  for (const { title } of BUNDLED_FONTS) assert.ok(section.includes(`### ${title}`));
+  assert.match(section, /Copyright 2022 The Instrument Sans Project Authors/);
+  assert.match(section, /Copyright 2011 Google Inc\.[\s\S]*END OF TERMS AND CONDITIONS/);
+  const committed = readFileSync(join(root, 'THIRD_PARTY_NOTICES.md'), 'utf8').replace(/\r\n/g, '\n');
+  assert.ok(committed.includes(section.trimEnd()));
+});
 
 test('SPDX: copyleft warnings only for the closed list of exact ids', () => {
   for (const id of WARN_IDS) {

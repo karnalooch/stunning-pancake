@@ -28,12 +28,17 @@ let born = START;
 let m: Manager;
 let mgr: InstanceType<Manager['GpsSyncManager']>;
 let metres = 0;
+let altitude = 100;
+/** Metres up with every position. */
+let slope = 0;
 let ridden: number[] = [];
 /** What the rider sees at the end of each phase. */
 let seen: unknown[] = [];
 let running = PRESENT;
 /** Rides that released code ended or sent: it knows nothing about the ride time (#617). */
 const withReleased = new Set<number>();
+/** Rides with a position counted by released code: their climb is not known (#638). */
+const countedByReleased = new Set<number>();
 const wait = (seconds: number) => jest.setSystemTime(Date.now() + seconds * 1000);
 
 /** The process ends, if there was one, and the app starts with the given code. */
@@ -63,8 +68,10 @@ async function go(points: number, seconds = 2): Promise<void> {
   for (let i = 0; i < points; i += 1) {
     wait(seconds);
     metres += 10;
+    altitude += slope;
     const timestamp = Date.now();
-    const coords = { latitude: 52 + metres / 111_195, longitude: 21, altitude: 100, speed: 5, accuracy: 5 };
+    const coords = { latitude: 52 + metres / 111_195, longitude: 21, altitude, speed: 5, accuracy: 5 };
+    if (running !== PRESENT) countedByReleased.add(stored('tracking_state').activityId);
     await world().taskHandler!({ data: { locations: [{ coords, timestamp }] } });
     ridden.push(timestamp / 1000);
   }
@@ -181,14 +188,18 @@ function begin(): void {
   for (const id of [RIDE, NEXT]) world().serverOwners.set(id, 1);
   jest.setSystemTime(START);
   metres = 0;
+  altitude = 100;
   ridden = [];
   seen = [];
   withReleased.clear();
+  countedByReleased.clear();
+  slope = 0;
 }
 
 /** Phase by phase with the versions in turn; what the server and the phone have in the end. */
 async function ride(phases: Phase[], versions: Versions) {
   begin();
+  slope = 1;
   for (const [i, phase] of phases.entries()) {
     launch(versions[i % versions.length]!.source);
     if (i === 0) await mgr.startTracking(RIDE);
@@ -258,13 +269,25 @@ describe.each(released)('$name and the present code', ({ name, commit }) => {
   test.each(Object.entries(RIDES))('%s', async (_what, phases) => {
     const expected = await ride(phases, [present]);
     expect(expected.rides.length).toBeGreaterThan(0);
-    for (const { rideSeconds } of expected.rides) expect(rideSeconds).toEqual(expect.any(Number));
+    for (const { rideSeconds, climbM } of expected.rides) {
+      expect([rideSeconds, climbM]).toEqual([expect.any(Number), expect.any(Number)]);
+    }
     for (const versions of [[before, present], [present, before]]) {
       const got = await ride(phases, versions);
       // The ride time may be missing only where released code ended or sent the ride, and is never another one.
       const missing = got.rides.filter((r) => r.rideSeconds === undefined).map((r) => r.id);
       expect([versions[0]!.name, missing.filter((id) => !withReleased.has(id))]).toEqual([versions[0]!.name, []]);
-      const rides = expected.rides.map((r) => (missing.includes(r.id) ? { ...r, rideSeconds: undefined } : r));
+      // So may the climb, and it has to be where released code counted any of it.
+      const noClimb = got.rides.filter((r) => r.climbM === undefined).map((r) => r.id);
+      for (const { id } of got.rides) {
+        if (countedByReleased.has(id)) expect([versions[0]!.name, noClimb]).toEqual([versions[0]!.name, expect.arrayContaining([id])]);
+        else if (!withReleased.has(id)) expect([versions[0]!.name, noClimb]).not.toEqual([versions[0]!.name, expect.arrayContaining([id])]);
+      }
+      const rides = expected.rides.map((r) => ({
+        ...r,
+        rideSeconds: missing.includes(r.id) ? undefined : r.rideSeconds,
+        climbM: noClimb.includes(r.id) ? undefined : r.climbM,
+      }));
       expect([versions[0]!.name, got]).toEqual([versions[0]!.name, { ...expected, rides }]);
     }
   });
@@ -360,6 +383,31 @@ describe.each(released)('$name and the present code', ({ name, commit }) => {
       const next = new Date().toISOString();
       await m.createSessionWithDurability({ type: 'SOLO', start_time: next, owner_user_id: 1 });
       expect([...world().idPerStartTime!.keys()]).toEqual([next]);
+    }
+  });
+
+  // Released code adds every rise of the altitude and knows nothing about the state of the smoothing (#500).
+  test('the climb goes on from what the other version counted', async () => {
+    for (const versions of [[present], [before, present, before, present], [present, before, present]]) {
+      begin();
+      let sum = 0;
+      for (const [i, { source }] of versions.entries()) {
+        launch(source);
+        if (i === 0) await mgr.startTracking(RIDE);
+        else await restored('active')();
+        expect(stored('current_stats').elevationGainM).toBe(sum);
+        // 20 m up in 400 m, then flat.
+        for (let k = 1; k <= 60; k += 1) {
+          altitude = 100 + i * 20 + Math.min(20, k / 2);
+          await go(1);
+        }
+        const now = stored('current_stats').elevationGainM as number;
+        expect([source === PRESENT, now - sum > 13, now - sum < 20.1]).toEqual([source === PRESENT, true, true]);
+        sum = now;
+      }
+      await finish();
+      // The present code ended every one of them; only its own counting is the climb of the ride.
+      expect(world().finalized.get(RIDE)!.climbM).toBe(versions.length === 1 ? Math.round(sum) : undefined);
     }
   });
 
