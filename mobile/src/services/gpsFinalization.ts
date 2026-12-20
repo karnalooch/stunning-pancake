@@ -1,3 +1,5 @@
+import { waitOnScreen } from './waitOnScreen';
+
 export interface FinalizeBody {
   end_time: string;
   distance: number;
@@ -8,7 +10,8 @@ export interface FinalizeBody {
 export interface GpsFinalizationDeps {
   postFinalize: (activityId: number, body: FinalizeBody) => Promise<unknown>;
   capture: (error: unknown, code: string) => void;
-  sleep?: (ms: number) => Promise<void>;
+  /** False: waiting makes no sense any more, the ride stays queued. */
+  sleep?: (ms: number) => Promise<boolean | void>;
   now?: () => Date;
   /** Recorded stop instant (ISO). Wins over now(). */
   endTime?: string;
@@ -29,7 +32,7 @@ export async function finalizeActivityWithRetry(
   maxRetries: number,
   deps: GpsFinalizationDeps,
 ): Promise<boolean> {
-  const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+  const sleep = deps.sleep ?? waitOnScreen;
   const now = deps.now ?? (() => new Date());
 
   for (let attempt = 1; attempt <= maxRetries; attempt += 1) {
@@ -48,7 +51,7 @@ export async function finalizeActivityWithRetry(
         return false;
       }
       if (deps.canProceed && !deps.canProceed()) return false;
-      await sleep(Math.min(2 ** attempt * 1_000, 30_000));
+      if ((await sleep(Math.min(2 ** attempt * 1_000, 30_000))) === false) return false;
     }
   }
 

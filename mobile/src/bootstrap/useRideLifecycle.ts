@@ -71,7 +71,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
 
   const [isRecording, setIsRecording] = useState(false);
   const [ridePaused, setRidePaused] = useState(false);
-  /** From pressing STOP until its result; it can wait for the network. */
+  /** From pressing STOP until its result. */
   const [rideStopping, setRideStopping] = useState(false);
   const [liveSpeed, setLiveSpeed] = useState(0);
   const [liveDistanceKm, setLiveDistanceKm] = useState(0);
@@ -526,9 +526,13 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
 
     const finishState = classifyRideFinishState(summary, stopResult, errorReason);
 
-    applyDurableRideCompletionEffects(finishState, {
-      recordRideComplete,
-      syncRideQuestProgress,
+    const effects = { recordRideComplete, syncRideQuestProgress };
+    applyDurableRideCompletionEffects(finishState, effects);
+    // A slow server: the ride counts once the same sending ends, as it did when STOP waited for it.
+    void stopResult?.sending?.then((sent) => {
+      if (!sameAccount()) return;
+      refreshGpsRecoveryFlag();
+      if (sent) applyDurableRideCompletionEffects(classifyRideFinishState(summary, sent), effects);
     });
 
     setRideFinishState(finishState);
