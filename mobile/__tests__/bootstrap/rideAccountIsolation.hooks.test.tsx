@@ -6,7 +6,7 @@
  * account in the same launch, and the ride screen must not wait for recovery.
  */
 
-import { KILLED as _KILLED, resetWorld, world } from '../services/support/gpsWorld';
+import { KILLED as _KILLED, resetWorld, SEQ_BLOCK, withoutGaps, world } from '../services/support/gpsWorld';
 
 void _KILLED;
 
@@ -408,7 +408,7 @@ describe('ride screen does not wait for recovery (real hooks)', () => {
     const seqs = w.batches.filter((b) => b.activityId === activity).flatMap((b) => b.seqs).sort((a, b) => a - b);
     expect(seqs).toEqual([...new Set(seqs)]);
     expect(seqs.length).toBeGreaterThan(0);
-    expect(seqs).toEqual(seqs.map((_, i) => i + 1));
+    expect(withoutGaps(seqs)).toBe(true);
     // The server's finalize is idempotent per ride: it is finalized once, completely, and the queue is empty.
     expect(w.finalized.has(activity)).toBe(true);
     expect(queued()).toEqual([]);
@@ -464,6 +464,8 @@ function pointsOf(activity: number): Pt[] {
   return [...out.values()].sort((a, b) => a.seq - b.seq);
 }
 const seqsOf = (activity: number) => pointsOf(activity).map((p) => p.seq);
+/** Numbers inside their blocks: a block begins after each restart of the app (#542). */
+const placesOf = (activity: number) => seqsOf(activity).map((seq) => seq % SEQ_BLOCK);
 const upTo = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
 
 function gate(): { wait: Promise<void>; open: () => void } {
@@ -596,7 +598,7 @@ describe('review round 5: whoever awaited may only touch their own ride and scre
     (globalThis as unknown as { __profileGate: unknown }).__profileGate = null;
     expect(env.probe.auth.auth.isAuthenticated.get()).toBe(false);
     await record(env, 5, T1);
-    expect(seqsOf(ride)).toEqual(upTo(10));
+    expect(placesOf(ride)).toEqual([...upTo(5), ...upTo(5)]);
     await login(env, 'a@x.pl');
     expect(env.probe.ride.isRecording).toBe(true);
     expect(env.probe.ride.ridePaused).toBe(false);
