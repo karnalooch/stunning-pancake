@@ -25,6 +25,7 @@ from .route_reconciliation import (
     _split_runs,
     _summarize_receipt_rows,
     _verify_points,
+    _without_copies,
 )
 
 GPX_NS = "http://www.topografix.com/GPX/1/1"
@@ -257,6 +258,7 @@ def timed_track(activity) -> list[list[TimedPoint]] | None:
     ranges = proven_ranges(rows, load_receipts(activity))
     if ranges is None:
         return None
+    rows = _without_copies(rows, lambda p: (p.time, p.lon, p.lat))
     public = PrivacyService.visible_points(activity.user, [(p.lon, p.lat) for p in rows])
     return split_segments(
         rows,

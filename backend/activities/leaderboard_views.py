@@ -11,7 +11,9 @@ from __future__ import annotations
 
 import logging
 
+from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework.decorators import api_view, permission_classes
+from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -19,6 +21,38 @@ from rest_framework.response import Response
 from activities.leaderboards import LeaderboardService
 
 logger = logging.getLogger(__name__)
+
+
+def _check_board(user, scope: str, entity_id: str) -> None:
+    """Let the user read a board only when they may see what it ranks.
+
+    The own city, the events of ``/api/events/`` and the clubs of ``/api/clubs/``.
+    """
+    from clubs.views import scoped_clubs_for
+    from events.views import visible_events_for
+
+    if scope == "city":
+        if user.role == "GLOBAL_OWNER":
+            from users.models import Tenant
+
+            visible = Tenant.objects.all()
+        else:
+            # Compared as text, so that nothing but the plain id names a board.
+            if not user.tenant_id or entity_id != str(user.tenant_id):
+                raise NotFound()
+            return
+    elif scope == "event":
+        visible = visible_events_for(user)
+    elif scope == "club":
+        visible = scoped_clubs_for(user)
+    else:
+        raise ValidationError({"scope": "Use city, event or club."})
+    try:
+        found = visible.filter(pk=entity_id).exists()
+    except (DjangoValidationError, ValueError):
+        found = False
+    if not found:
+        raise NotFound()
 
 
 @api_view(["GET"])
@@ -40,6 +74,7 @@ def city_leaderboard(request: Request, city_id: str) -> Response:
     """
     limit = min(int(request.query_params.get("limit", 50)), 200)
     scope = request.query_params.get("scope", "city")
+    _check_board(request.user, scope, city_id)
 
     top = LeaderboardService.get_top_users(city_id, limit=limit, scope=scope)
 
@@ -88,6 +123,7 @@ def my_rank(request: Request, city_id: str) -> Response:
     Returns the current user's rank and score in a city leaderboard.
     """
     scope = request.query_params.get("scope", "city")
+    _check_board(request.user, scope, city_id)
     user_id = request.user.id
 
     rank = LeaderboardService.get_user_rank(city_id, user_id, scope=scope)

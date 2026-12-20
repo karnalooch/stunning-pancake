@@ -16,6 +16,7 @@ import { ActivityAlpine } from '../screens/alpine/ActivityAlpine';
 import { ClubAlpine } from '../screens/alpine/ClubAlpine';
 import { DiscoverAlpine } from '../screens/alpine/DiscoverAlpine';
 import { FeedbackAlpine } from '../screens/alpine/FeedbackAlpine';
+import { FontLicencesAlpine } from '../screens/alpine/FontLicencesAlpine';
 import { GpsAlpine } from '../screens/alpine/GpsAlpine';
 import { HistoryAlpine } from '../screens/alpine/HistoryAlpine';
 import { InPreparation } from '../screens/alpine/InPreparation';
@@ -81,6 +82,7 @@ export type NavigationShellProps = {
   liveSpeed: number;
   liveDistanceKm: number;
   unrecordedKm: number;
+  unrecordedS?: number;
   liveElevationGainM: number;
   liveElapsedS: number;
   liveCoord: [number, number] | null;
@@ -139,6 +141,7 @@ function MainTabs({
   liveSpeed,
   liveDistanceKm,
   unrecordedKm,
+  unrecordedS,
   liveElevationGainM,
   liveElapsedS,
   liveCoord,
@@ -365,6 +368,7 @@ function MainTabs({
                 isStopping={rideStopping}
                 unsentPoints={unsentPoints}
                 unrecordedKm={unrecordedKm}
+                unrecordedS={unrecordedS}
                 failedAction={failedAction}
                 night={night}
                 onBackToToday={() => navRef.current?.navigate('MainTabs', { screen: 'Today' })}
@@ -395,6 +399,7 @@ export function NavigationShell(props: NavigationShellProps) {
     liveSpeed,
     liveDistanceKm,
     unrecordedKm,
+    unrecordedS,
     liveElevationGainM,
     liveElapsedS,
     liveCoord,
@@ -511,6 +516,7 @@ export function NavigationShell(props: NavigationShellProps) {
                 liveSpeed={liveSpeed}
                 liveDistanceKm={liveDistanceKm}
                 unrecordedKm={unrecordedKm}
+                unrecordedS={unrecordedS}
                 liveElevationGainM={liveElevationGainM}
                 liveElapsedS={liveElapsedS}
                 liveCoord={liveCoord}
@@ -544,6 +550,7 @@ export function NavigationShell(props: NavigationShellProps) {
                   gpsRecoveryBusy={gpsRecoveryBusy}
                   onSendUnsent={onGpsRecoveryPress}
                   onReport={isRecording ? undefined : () => navigation.navigate('Feedback', { from: 'settings' })}
+                  onOpenFontLicences={() => navigation.navigate('FontLicences')}
                   rideEdgeMessage={rideEdgeMessage}
                   onDismissRideEdgeMessage={clearRideEdgeMessage}
                   onLogout={onLogout}
@@ -595,6 +602,9 @@ export function NavigationShell(props: NavigationShellProps) {
             {({ navigation, route }: RootScreenProps<'Feedback'>) => (
               <FeedbackAlpine from={route.params.from} isRecording={isRecording} onBack={() => leave(navigation)} />
             )}
+          </Stack.Screen>
+          <Stack.Screen name="FontLicences">
+            {({ navigation }: RootScreenProps<'FontLicences'>) => <FontLicencesAlpine onBack={() => leave(navigation)} />}
           </Stack.Screen>
           <Stack.Screen name="Clubs">
             {({ navigation }: RootScreenProps<'Clubs'>) =>

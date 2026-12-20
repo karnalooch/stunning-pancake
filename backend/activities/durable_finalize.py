@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
+
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -12,6 +14,17 @@ from rest_framework.response import Response
 from .models import Activity
 from .route_reconciliation import reconcile_activity_route
 from .serializers import ActivitySerializer
+
+
+def ride_time(value, total: timedelta) -> timedelta | None:
+    """The ride time the phone showed, without the pauses; None when it cannot be true.
+
+    An older app sends none. A wrong one is left out, not refused: the phone would repeat
+    the same request and the ride could never end.
+    """
+    if type(value) not in (int, float) or not 0 <= value <= total.total_seconds():
+        return None
+    return timedelta(seconds=value)
 
 
 class DurableActivityFinalizeView(views.APIView):
@@ -62,7 +75,10 @@ class DurableActivityFinalizeView(views.APIView):
             if distance is not None:
                 locked.distance = distance
             if locked.start_time:
-                locked.duration = locked.end_time - locked.start_time
+                total = locked.end_time - locked.start_time
+                without_pauses = ride_time(request.data.get("ride_seconds"), total)
+                locked.duration = total if without_pauses is None else without_pauses
+                locked.duration_without_pauses = without_pauses is not None
             locked.save()
 
         payload = dict(ActivitySerializer(locked).data)

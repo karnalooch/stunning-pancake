@@ -28,6 +28,14 @@ def _simulator_light_blocks_real_redis(request):
     install_pytest_redis()
 
 
+@pytest.fixture(autouse=True)
+def _request_limits_start_from_zero():
+    """Account ids repeat between tests, so one test must not use up the limit of another."""
+    from django.core.cache import cache
+
+    cache.clear()
+
+
 def pytest_collection_modifyitems(config, items):
     if os.environ.get("PYTEST_ALLOW_SHARED_REDIS") == "1":
         return

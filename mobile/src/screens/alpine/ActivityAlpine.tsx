@@ -15,9 +15,9 @@ import {
 import { ActivityService, type ActivityDetail, type ActivityItem } from '../../services/api';
 import { isNoConnection } from '../../services/appError';
 import { OfflineCacheService } from '../../services/OfflineCacheService';
-import { getRideGapM } from '../../services/rideGaps';
+import { getRideGap } from '../../services/rideGaps';
 import { activityTypeLabel, formatActivityDate, formatDecimal, formatKm, formatRideGap } from '../../utils/activityFormat';
-import { averageSpeedKmh, formatDurationSeconds } from '../../utils/activityMetrics';
+import { averageSpeedKmh, formatDurationSeconds, recordedSeconds } from '../../utils/activityMetrics';
 import { GpxExport } from './GpxExport';
 
 type Loaded =
@@ -85,15 +85,21 @@ export function ActivityAlpine({ activityId, onBack }: { activityId: number; onB
   const { ride } = loaded;
   const route = loaded.state === 'ready' ? (loaded.ride.route_coords ?? []) : [];
   const hasMap = route.length >= 2;
-  const gap = formatRideGap(getRideGapM(ride.id), locale, t);
+  const { metres, seconds } = getRideGap(ride.id);
+  const gap = formatRideGap(metres, locale, t);
   const noRoute =
     loaded.state === 'ready'
       ? copy.noRouteData
       : loaded.noConnection
         ? copy.routeUnavailableOffline
         : `${t.tabsAlpine.routeError}. ${t.tabsAlpine.tryLater}`;
-  // The ride time has the gap in it and the distance does not: such an average would be false.
-  const speed = gap ? null : averageSpeedKmh(ride.distance, ride.duration);
+  // The ride time has the gap in it and the distance does not.
+  const recordedS = recordedSeconds(ride.duration, metres, seconds);
+  const speed = averageSpeedKmh(ride.distance, recordedS);
+  const noAverage = gap != null && recordedS == null;
+  // A time with pauses in it gives only the lowest possible average.
+  const withPauses = ride.duration != null && !ride.duration_without_pauses;
+  const average = speed == null ? '—' : `${formatDecimal(speed, locale)} km/h`;
   return (
     <SubScreen testID="activity-screen" title={activityTypeLabel(ride.type, t)} onBack={onBack}>
       <AlpineText style={styles.date}>{formatActivityDate(ride.start_time, locale)}</AlpineText>
@@ -104,15 +110,27 @@ export function ActivityAlpine({ activityId, onBack }: { activityId: number; onB
           <Row
             testID="activity-detail-gap"
             label={gap}
-            detail={hasMap ? `${t.rideGap.notCounted} ${t.rideGap.onMap}` : t.rideGap.notCounted}
+            detail={[
+              t.rideGap.notCounted,
+              noAverage ? t.rideGap.noAverageWhy : null,
+              hasMap ? t.rideGap.onMap : null,
+              noAverage ? null : t.rideGap.averageWithout,
+            ]
+              .filter(Boolean)
+              .join(' ')}
           />
         ) : null}
-        <Row testID="activity-detail-duration" label={copy.stats.time} value={formatDurationSeconds(ride.duration)} />
+        <Row
+          testID="activity-detail-duration"
+          label={copy.stats.time}
+          value={formatDurationSeconds(ride.duration)}
+          detail={withPauses ? t.rideTime.withPausesWhy : undefined}
+        />
         <Row
           testID="activity-detail-avg-speed"
           label={copy.stats.avgSpeed}
-          value={speed == null ? '—' : `${formatDecimal(speed, locale)} km/h`}
-          spokenValue={gap ? t.rideGap.noAverage : undefined}
+          value={speed != null && withPauses ? t.rideTime.atLeast.replace('{speed}', average) : average}
+          spokenValue={noAverage ? t.rideGap.noAverage : undefined}
         />
       </Rows>
       <SectionTitle>{copy.route}</SectionTitle>
