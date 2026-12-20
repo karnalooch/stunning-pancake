@@ -119,7 +119,7 @@ def _ok_json():
     r = types.SimpleNamespace()
     r.status_code = 200
     r.text = "{}"
-    r.json = lambda: {"access_token": "TOKEN", "email": "x@y", "id": "1"}
+    r.json = lambda: {"access_token": "TOKEN", "email": "x@y", "verified_email": True, "id": "1"}
     return r
 
 

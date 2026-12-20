@@ -11,6 +11,7 @@ from rest_framework.response import Response
 from .permissions import IsGlobalOwner, IsTenantAdmin
 from .rbac_models import Permission, Role, UserRole
 from .rbac_serializers import PermissionSerializer, RoleSerializer, UserRoleSerializer
+from .views import may_change_account
 
 
 class PermissionViewSet(viewsets.ReadOnlyModelViewSet):
@@ -107,6 +108,12 @@ class UserRoleViewSet(viewsets.ModelViewSet):
         serializer.save(granted_by=self.request.user, **self._tenant_admin_values(serializer))
 
     def perform_update(self, serializer):
+        """The assignment as it was and as it will be, both its role and its account."""
+        assignment = serializer.instance
+        self._assert_assignment_role_manageable(assignment)
+        for account in (assignment.user, serializer.validated_data.get("user", assignment.user)):
+            if not may_change_account(self.request.user, account.id, account.role):
+                raise serializers.ValidationError("Account cannot be managed by a tenant admin.")
         serializer.save(**self._tenant_admin_values(serializer))
 
     def _assert_assignment_role_manageable(self, assignment):
