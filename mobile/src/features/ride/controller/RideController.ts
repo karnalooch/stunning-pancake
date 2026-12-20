@@ -39,6 +39,8 @@ export interface RideController {
   /** The phone receives GPS now; not whether the points were sent. */
   gpsSignal: boolean;
   gpsRecoveryVisible: boolean;
+  /** Points the server does not have yet, also those just recorded. */
+  unsentPoints: number;
   gpsRecoveryBusy: boolean;
   rideFinishState: RideFinishState | null;
   setRideFinishState: (value: RideFinishState | null) => void;
