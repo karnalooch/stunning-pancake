@@ -1142,6 +1142,7 @@ function holdPosition(storage: GpsStorageAdapter, state: TrackingState, loc: Pos
     heldPosition: {
       position: { coords: loc.coords, timestamp: loc.timestamp },
       nextSeq: peekNextPointSeq(storage, activityId),
+      segmentBreak: Boolean(state.resumeSegmentBreakPending),
     },
   };
   storage.set(GPS_STORAGE_KEYS.TRACKING_STATE, JSON.stringify(next));
@@ -1163,7 +1164,11 @@ function settleHeldPosition(storage: GpsStorageAdapter, state: TrackingState): T
   }
   // It may know the next position, whose record the end of the process prevented.
   _filterStateByActivity.set(activityId, createGpsFilterState());
-  const settled = recordPosition(storage, rest, activityId, held.position).state;
+  const asHeld = {
+    ...rest,
+    resumeSegmentBreakPending: held.segmentBreak ?? rest.resumeSegmentBreakPending,
+  };
+  const settled = recordPosition(storage, asHeld, activityId, held.position).state;
   _numberedHere.delete(activityId);
   return settled;
 }

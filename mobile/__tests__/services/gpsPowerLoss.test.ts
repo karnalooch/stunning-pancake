@@ -328,10 +328,17 @@ describe('a position from before the start is held (#561) and the power is lost 
     [0, 102, 'ride on'],
     [3600, 0, 'ride on'],
     [0, 102, 'STOP'],
+    [3600, 0, 'STOP'],
+    [0, 102, 'pause and resume'],
+    [3600, 0, 'pause and resume'],
+    [0, 102, 'a ride of another account'],
+    [3600, 0, 'a ride of another account'],
   ])('clock ahead by %i s, the position is %i s old, then %s', async (ahead, age, then) => {
+    const ends = then === 'STOP' || then === 'a ride of another account';
     let now = START;
+    let born = START; // the clock nobody can set begins anew with the process
     jest.spyOn(Date, 'now').mockImplementation(() => now + ahead * 1000);
-    jest.spyOn(performance, 'now').mockImplementation(() => now - START);
+    jest.spyOn(performance, 'now').mockImplementation(() => now - born);
     const tick = (n: number, old = 0) => ({
       coords: { latitude: 52 + n * 0.0003, longitude: 21, altitude: 100, speed: 3, accuracy: 5 },
       timestamp: now - old * 1000,
@@ -346,6 +353,7 @@ describe('a position from before the start is held (#561) and the power is lost 
       resetWorld();
       world().serverOwners.set(901, 1);
       now = START;
+      born = now;
       start();
       await new m.GpsSyncManager('dev', 1).startTracking(901);
       m.stopGpsBackgroundSync();
@@ -363,23 +371,42 @@ describe('a position from before the start is held (#561) and the power is lost 
       now += 2000;
       if (then === 'STOP') {
         await new m.GpsSyncManager('dev', 1).stopTracking();
+      } else if (then === 'a ride of another account') {
+        world().serverOwners.set(902, 2);
+        await new m.GpsSyncManager('dev', 1).pauseTracking();
+        m.setActiveGpsOwner(2);
+        await new m.GpsSyncManager('dev', 2).startTracking(902);
+        m.stopGpsBackgroundSync();
+        m.setActiveGpsOwner(1);
+        await m.recoverGpsDataOnLaunch();
+        expect(server.rows.size).toBe(1);
       } else {
+        if (then === 'pause and resume') {
+          const mgr = new m.GpsSyncManager('dev', 1);
+          await mgr.pauseTracking();
+          now += 30_000;
+          await mgr.resumeTracking();
+          m.stopGpsBackgroundSync();
+          now += 1000;
+        }
         await give(tick(0.3));
         now += 10_000;
         await give(tick(1));
         await send();
-        expect(server.rows.size).toBe(age ? 2 : 3);
+        expect(server.rows.size).toBe(age && then === 'ride on' ? 2 : 3);
       }
       if (!disk) return;
 
       now += 60_000;
+      born = now;
       await losePower(disk);
       await m.recoverGpsDataOnLaunch();
-      const goesOn = (await m.restoreRideTrackingAfterRelaunch()) === 'active';
-      expect(goesOn || then === 'STOP').toBe(true);
+      const restored = await m.restoreRideTrackingAfterRelaunch();
+      expect(restored !== null || ends).toBe(true);
+      if (restored === 'paused') await new m.GpsSyncManager('dev', 1).resumeTracking();
       now += 5000;
       const last = now / 1000;
-      if (goesOn && then !== 'STOP') await give(tick(6));
+      if (!ends) await give(tick(6));
       await new m.GpsSyncManager('dev', 1).stopTracking();
       const rows = [...server.rows.values()].sort((a, b) => a.seq - b.seq);
       const times = rows.map((p) => p.timestamp);
@@ -388,7 +415,7 @@ describe('a position from before the start is held (#561) and the power is lost 
       });
       // Each point once, in the order of the ride, and the last one is there.
       expect(times).toEqual([...new Set(times)].sort((a, b) => a - b));
-      if (then === 'STOP') expect(times).toEqual([START / 1000 + 1 - age]);
+      if (ends) expect(times).toEqual([START / 1000 + 1 - age]);
       else expect(times.at(-1)).toBe(last);
     };
 

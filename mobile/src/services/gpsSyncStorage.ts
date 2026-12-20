@@ -121,6 +121,17 @@ export interface HeldPosition {
   position: Pick<LocationObject, 'coords' | 'timestamp'>;
   /** The next free number then; a higher one now: the position is already decided. */
   nextSeq: number;
+  /**
+   * `resumeSegmentBreakPending` then. A pause changes it, but a point sent before a power
+   * loss and recorded again after it has to be the same, or the server refuses the ride.
+   */
+  segmentBreak?: boolean;
+}
+
+function isHeldPosition(value: unknown): value is HeldPosition {
+  const held = value as Partial<HeldPosition> | null;
+  const { coords, timestamp } = held?.position ?? {};
+  return [timestamp, coords?.latitude, coords?.longitude, held?.nextSeq].every(Number.isFinite);
 }
 
 export function readClock(): ClockReading {
@@ -653,7 +664,10 @@ export function pendingPointCount(storage: GpsStorageAdapter): number {
 export function loadTrackingState(storage: GpsStorageAdapter): TrackingState | null {
   const raw = storage.getString(GPS_STORAGE_KEYS.TRACKING_STATE);
   if (!raw) return null;
-  return parseJson<TrackingState | null>(raw, null);
+  const state = parseJson<TrackingState | null>(raw, null);
+  if (state?.heldPosition == null || isHeldPosition(state.heldPosition)) return state;
+  // A damaged note must not stop the ride: it goes on without that one position.
+  return { ...state, heldPosition: undefined };
 }
 
 export function pauseTrackingState(

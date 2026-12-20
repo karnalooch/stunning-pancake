@@ -71,7 +71,7 @@ async function start(id = RIDE): Promise<void> {
   now += 1000;
 }
 
-type Point = { lat: number; seq: number; timestamp: number; activity_id: number; user_id: number };
+type Point = { lat: number; seq: number; segment_break?: boolean; timestamp: number; activity_id: number; user_id: number };
 const stored = (key: string) => JSON.parse(world().mem.get(key) ?? 'null');
 const buffered = (): Point[] => stored('gps_buffer') ?? [];
 const metresOf = (points: Point[]) =>
@@ -323,6 +323,70 @@ test('a ride begun with the older version records everything, as it did', async 
   await go(0);
   expect(metresOf(buffered())).toEqual([-300, 0]);
   expect(await finish()).toHaveLength(2);
+});
+
+describe('the note about the held position is damaged: the ride goes on without it', () => {
+  const coords = { latitude: 52, longitude: 21 };
+  const STEPS: [string, () => Promise<unknown>][] = [
+    ['the next position', () => go(0)],
+    ['a pause and a resume', async () => {
+      await mgr.pauseTracking();
+      expect(await mgr.resumeTracking()).toBe(true);
+    }],
+    ['STOP', () => mgr.stopTracking()],
+    ['a new ride', () => start(902)],
+  ];
+  test.each<[string, unknown]>([
+    ['empty', {}],
+    ['a text', 'x'],
+    ['a number', 7],
+    ['a list', []],
+    ['no position', { position: null, nextSeq: 1 }],
+    ['no coordinates', { position: { timestamp: START }, nextSeq: 1 }],
+    ['no time', { position: { coords }, nextSeq: 1 }],
+    ['latitude is a text', { position: { coords: { ...coords, latitude: '52' }, timestamp: START }, nextSeq: 1 }],
+    ['no longitude', { position: { coords: { latitude: 52 }, timestamp: START }, nextSeq: 1 }],
+    ['no next number', { position: { coords, timestamp: START } }],
+  ])('%s', async (_what, heldPosition) => {
+    for (const [step, run] of STEPS) {
+      resetWorld();
+      world().online = false;
+      world().serverOwners.set(RIDE, 1);
+      now = START;
+      m.stopGpsBackgroundSync();
+      launch();
+      await start();
+      world().mem.set('tracking_state', JSON.stringify({ ...stored('tracking_state'), heldPosition }));
+      await run();
+      if (step === 'STOP') {
+        expect(m.getOpenRideState()).toBeNull();
+        continue;
+      }
+      expect(isHeld()).toBe(false);
+      await go(10);
+      await go(20);
+      expect(metresOf(buffered())).toEqual(step === 'the next position' ? [0, 10, 20] : [10, 20]);
+      expect(await finish(step === 'a new ride' ? 902 : RIDE)).toHaveLength(step === 'the next position' ? 3 : 2);
+    }
+  });
+
+  test.each([false, true])('written before it kept the mark of a segment: still recorded (resumed: %s)', async (resumed) => {
+    await start();
+    if (resumed) {
+      await mgr.pauseTracking();
+      await mgr.resumeTracking();
+      now += 1000;
+    }
+    await position(-300, 60);
+    const { heldPosition: { segmentBreak, ...older }, ...state } = stored('tracking_state');
+    expect(segmentBreak).toBe(resumed);
+    world().mem.set('tracking_state', JSON.stringify({ ...state, heldPosition: older }));
+    await killAndReturn();
+    await go(0);
+    expect(metresOf(buffered())).toEqual([-300, 0]);
+    expect(buffered().map((p) => Boolean(p.segment_break))).toEqual([resumed, false]);
+    expect(await finish()).toHaveLength(2);
+  });
 });
 
 describe('killed at any write', () => {
