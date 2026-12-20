@@ -127,7 +127,7 @@ export const Users = () => {
     status: string;
     progress_pct?: number;
     processed?: number;
-    total?: number;
+    total: number;
     error?: string;
     message?: string;
     action?: string;
@@ -289,8 +289,10 @@ export const Users = () => {
           fetchUsers();
         }
       } catch (err: any) {
-        showFormError(t.users.bulkStatusFailed, err, 'Unknown error');
         clearInterval(intervalId);
+        if (stopped) return;
+        showFormError(t.users.bulkStatusFailed, err, 'Unknown error');
+        setBulkJob(null); // nobody asks about it any more
       }
     }, 1500);
 
@@ -752,7 +754,7 @@ export const Users = () => {
                       onClick={() => {
                         AdminApi.bulkSetStatus({ user_ids: selectedUserIds, is_active: false })
                           .then((res) => {
-                            setBulkJob({ ...res, job_id: res.job_id, status: res.status });
+                            setBulkJob({ total: selectedUserIds.length, ...res });
                             notifications.show({
                               title: t.users.bulkLockStarted,
                               message: `Job ${res.job_id} queued.`,
@@ -774,7 +776,7 @@ export const Users = () => {
                       onClick={() => {
                         AdminApi.bulkSetStatus({ user_ids: selectedUserIds, is_active: true })
                           .then((res) => {
-                            setBulkJob({ ...res, job_id: res.job_id, status: res.status });
+                            setBulkJob({ total: selectedUserIds.length, ...res });
                             notifications.show({
                               title: t.users.bulkUnlockStarted,
                               message: `Job ${res.job_id} queued.`,
@@ -793,15 +795,16 @@ export const Users = () => {
                     </Button>
                   </Group>
                 </Group>
+              </Card>
+            )}
 
-                {bulkJob?.job_id && (bulkJob.status === 'queued' || bulkJob.status === 'running') && (
-                  <>
-                    <Text size="xs" c="dimmed" mt="sm">
-                      {t.users.bulkAction}: {bulkJob.action || bulkJob.status} - {bulkJob.progress_pct ?? 0}% - processed {bulkJob.processed ?? 0}/{bulkJob.total ?? selectedUserIds.length}
-                    </Text>
-                    <Progress value={bulkJob.progress_pct ?? 0} size="sm" mt="xs" />
-                  </>
-                )}
+            {/* Apart from the selection: a job goes on when the list changes. */}
+            {bulkJob?.job_id && (bulkJob.status === 'queued' || bulkJob.status === 'running') && (
+              <Card withBorder padding="md" style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}>
+                <Text size="xs" c="dimmed">
+                  {t.users.bulkAction}: {bulkJob.action || bulkJob.status} - {bulkJob.progress_pct ?? 0}% - processed {bulkJob.processed ?? 0}/{bulkJob.total}
+                </Text>
+                <Progress value={bulkJob.progress_pct ?? 0} size="sm" mt="xs" aria-label={t.users.bulkAction} />
               </Card>
             )}
 
@@ -1305,7 +1308,7 @@ export const Users = () => {
                         ? bulkChangeRoleForm.tenant_id
                         : null,
                   });
-                  setBulkJob({ ...res, job_id: res.job_id, status: res.status });
+                  setBulkJob({ total: selectedUserIds.length, ...res });
                   setBulkRoleModalOpened(false);
                   notifications.show({
                     title: t.users.bulkRoleStarted,
