@@ -27,13 +27,10 @@ from .route_reconciliation import (
     _verify_points,
     _without_copies,
 )
+from .signal_processing import GAP_BREAK_S
 
 GPX_NS = "http://www.topografix.com/GPX/1/1"
 GPX_TYPES = {"BIKE": "cycling", "RUN": "running", "WALK": "walking"}
-
-# The phone calls a longer silence a break in recording (gapBreakS, gpsQualityFilter.ts).
-# Its own mark of a break is not stored, so the silence is what can be seen here.
-GAP_BREAK_S = 90
 
 
 class TimedPoint(NamedTuple):

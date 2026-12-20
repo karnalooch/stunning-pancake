@@ -43,7 +43,10 @@ def test_same_start_time_replays_original_activity(athlete):
 
     assert activity_b.pk == activity_a.pk
     assert Activity.objects.filter(user=athlete).count() == 1
-    assert activity_a.client_request_id == "start:2026-09-17T20:00:00+00:00"
+    # The moment is written in the time zone of the server.
+    prefix, _, moment = activity_a.client_request_id.partition(":")
+    assert prefix == "start"
+    assert datetime.fromisoformat(moment) == datetime(2026, 9, 17, 20, 0, tzinfo=UTC)
 
 
 @pytest.mark.django_db
@@ -70,7 +73,7 @@ def test_explicit_request_id_rejects_different_payload(athlete):
     with pytest.raises(serializers.ValidationError) as exc_info:
         conflicting.save(user=athlete)
 
-    assert exc_info.value.detail["client_request_id"][0] == "idempotency_conflict"
+    assert exc_info.value.detail["client_request_id"] == "idempotency_conflict"
     assert Activity.objects.filter(user=athlete).count() == 1
 
 

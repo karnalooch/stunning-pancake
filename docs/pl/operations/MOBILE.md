@@ -186,15 +186,35 @@ Część aplikacji do OTA jest już w kodzie (`mobile/src/updates/`), ale przy w
 - Przed pobraniem aplikacja odrzuca poprawkę z innego kanału, bez numeru albo z numerem nie wyższym od obecnego. Wycofanie poprawki to wcześniejszy kod z wyższym numerem.
 - Pasek z poprawką stoi obok głównych ekranów (`index.ts`), więc działa też przed zalogowaniem i na ekranie awarii.
 - Gdy ekrany padną, a na telefonie jest niezakończona jazda, obok paska stoi „Zakończ i zapisz jazdę”; przytrzymuje się go tak jak zwykły „Zakończ”. Działa bez sieci, bez zalogowania, po ponownym uruchomieniu, także przy wyłączonym OTA. Najpierw zapisuje koniec jazdy w telefonie, potem wyłącza GPS. Jazda należy dalej do konta, które ją zaczęło, i tylko ono ją wyśle, gdy się zaloguje. Jazda wstrzymana albo porzucona przez wylogowanie kończy się w chwili, gdy zapis ustał. Ekran nie pokazuje trasy, dystansu ani konta. Nieudany zapis niczego nie kończy: można spróbować jeszcze raz. Poprawkę można zainstalować dopiero po zakończeniu jazdy.
-- Ten sam przycisk jest na ekranach wejścia, gdy nikt nie jest zalogowany, a w telefonie jest niezakończona jazda. Nad nim jest krótkie wyjaśnienie: jazda może się jeszcze nagrywać, nie trzeba jej kończyć, żeby się zalogować, a wyśle ją konto, które ją zaczęło. „Kończę jazdę…” i błąd zapisu zostają widoczne po przejściu na inny ekran wejścia.
+- Ten sam przycisk jest na ekranach wejścia, gdy nikt nie jest zalogowany, a w telefonie jest niezakończona jazda. Nad nim jest krótkie wyjaśnienie: jazda może się jeszcze nagrywać, nie trzeba jej kończyć, żeby się zalogować, a po zakończeniu wyśle ją konto, które ją zaczęło. „Kończę jazdę…” i błąd zapisu zostają widoczne po przejściu na inny ekran wejścia.
 - Ekran awarii pokazuje krótki kod, np. `E-3F9A`, zamiast technicznego tekstu. Ten sam błąd daje ten sam kod; kod jest też w logach telefonu (`[APP] crash …`).
 - Znane ograniczenie: gdy Android zamknie aplikację podczas jazdy, biblioteka uruchomi najnowszą poprawkę, która jest już pobrana.
+
+### Serwer poprawek (#560)
+
+Kod jest w `backend/core/mobile_updates.py`, domyślnie wyłączony (`MOBILE_UPDATES_*` w [konfiguracji](../CONFIGURATION.md)). Serwer tylko wydaje to, co podpisano poza nim: nie ma klucza ani hasła, niczego nie podpisuje i nie przyjmuje plików.
+
+- `GET /api/mobile-updates/<kanał>/manifest/`: protokół Expo w wersji 1. Poprawka musi być dla tej samej wersji aplikacji. Zmiana kodu natywnego zawsze podnosi wersję, więc poprawka nie trafi do APK z inną częścią natywną. Gdy poprawki nie ma, odpowiedź to 204.
+- `GET /api/mobile-updates/<kanał>/assets/<sha256>/`: plik poprawki pod skrótem swojej treści.
+- Przed wydaniem serwer sprawdza podpis publicznym certyfikatem i jego daty ważności, kanał, wersję, numer poprawki oraz obecność i skrót każdego pliku. Gdy coś się nie zgadza, odpowiada 503, a powód jest tylko w logu. Telefon sprawdza podpis i skróty jeszcze raz.
+- Powrót do kodu z APK to osobne podpisane polecenie (`directive.json`). Kanał i wersja muszą być w jego podpisanej części `extra`.
+- Identyfikatora instalacji i treści błędu, które biblioteka wysyła w nagłówkach, serwer nie czyta i nie zapisuje; nie ma ich też w zgłoszeniach do Sentry.
+
+Brakuje jeszcze narzędzia wydającego, podłączenia katalogu do kontenera (tylko do odczytu) i limitu zapytań przed udostępnieniem poza prywatną siecią.
 
 ### Zgodność zapisu jazdy
 
 Poprawka zmienia kod pod jazdą, która jest już w telefonie, a wycofanie poprawki zmienia go z powrotem. Dlatego `mobile/__tests__/services/rideStoreCompat.test.ts` uruchamia na tym samym zapisie na zmianę kod z wydanego APK i obecny: w trakcie jazdy, w pauzie, po zakończeniu i po zamknięciu aplikacji przy każdym zapisie. Wynik ma być taki sam jak bez zmiany kodu. Test jest w obowiązkowym zestawie GPS w CI.
 
-Wydany kod wskazuje `mobile/released-code.json` (nazwa i commit). Po wydaniu APK wpisz tam jego commit w miejsce poprzednich; po wydaniu poprawki dopisz jej commit.
+Wydany kod wskazuje `mobile/released-code.json` (nazwa i commit). Jedna poprawka trafia do wszystkich APK z tą samą `runtimeVersion`, dlatego:
+
+- nowy APK z nową `runtimeVersion`: wpisz jego commit w miejsce poprzednich;
+- nowy APK z tą samą `runtimeVersion`: dopisz jego commit, poprzednie zostaw;
+- wydana poprawka: dopisz jej commit.
+
+Resztę pamięci telefonu tak samo, w obie strony, sprawdza `phoneStoreCompat.test.tsx`: magazyn GPS i jego klucz, tokeny i numer konta, czekające zgłoszenia uwag i szkice, język, wygląd i zamknięte komunikaty. Wartość, którą zna tylko druga wersja, nie może zatrzymać aplikacji.
+
+Znane i przyjęte skutki wycofania poprawki: przepada najwyżej jedna pozycja, stara pierwsza, która czekała na decyzję (#561). Jeśli jazda nie ma żadnej innej pozycji, zostaje w telefonie jako niewysłana. Długość przerwy w zapisie zostaje, ale jej czas robi się nieznany, więc kafelek nie poda średniej (#565).
 
 ### Granica native runtime / appVersion
 

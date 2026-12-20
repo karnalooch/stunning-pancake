@@ -185,15 +185,35 @@ The app's part of OTA is already in the code (`mobile/src/updates/`), but with O
 - Before downloading the app refuses a patch from another channel, without a number, or with a number not higher than the current one. Withdrawing a patch means the earlier code with a higher number.
 - The bar with the patch stands next to the main screens (`index.ts`), so it works before signing in and on the crash screen too.
 - When the screens have crashed and a ride that was not ended lies on the phone, "End and save the ride" stands next to the bar; it is held like the usual "End". It works without the network, with nobody signed in, after a restart, and with OTA off. First it records the end of the ride on the phone, then it turns GPS off. The ride still belongs to the account that started it, and only that account sends it once it signs in. A paused ride, or one left by a sign-out, ends at the moment when recording ceased. The screen shows no route, distance or account. A failed write ends nothing: it can be tried again. The patch can be installed only after the ride has been ended.
-- The same button is on the entry screens when nobody is signed in and a ride that was not ended lies on the phone. Above it a short note says that the ride may still be recording, that it need not be ended to sign in, and that the account that started it will send it. "Ending the ride…" and a failed save stay visible on another entry screen.
+- The same button is on the entry screens when nobody is signed in and a ride that was not ended lies on the phone. Above it a short note says that the ride may still be recording, that it need not be ended to sign in, and that once ended it is sent by the account that started it. "Ending the ride…" and a failed save stay visible on another entry screen.
 - The crash screen shows a short code, e.g. `E-3F9A`, instead of a technical text. The same fault gives the same code; it is in the phone log too (`[APP] crash …`).
 - Known limit: when Android closes the app during a ride, the library starts the newest patch that is already downloaded.
+
+### Update server (#560)
+
+The code is in `backend/core/mobile_updates.py`, off by default (`MOBILE_UPDATES_*` in the [configuration](../CONFIGURATION.md)). The server only hands out what was signed elsewhere: it has no key and no password, signs nothing and takes no files.
+
+- `GET /api/mobile-updates/<channel>/manifest/`: the Expo protocol, version 1. The fix has to be for the same version of the app. A change of native code always raises the version, so a fix cannot reach an APK with another native part. Without a fix the answer is 204.
+- `GET /api/mobile-updates/<channel>/assets/<sha256>/`: a file of a fix, under the hash of its content.
+- Before handing a fix out the server checks its signature with the public certificate and the dates of that certificate, the channel, the version, the number of the fix, and that every file is there and matches its hash. If anything is wrong it answers 503 and the reason is only in the log. The phone checks the signature and the hashes again.
+- Going back to the code in the APK is a separate signed directive (`directive.json`). The channel and the version have to be in its signed `extra` part.
+- The id of the installation and the text of the error, which the library sends in headers, are neither read nor stored by the server; they are not in reports to Sentry either.
+
+Still missing: the release tool, the directory mounted into the container (read-only), and a limit of requests before it is opened beyond the private network.
 
 ### Compatibility of the ride store
 
 A patch changes the code under a ride that is already on the phone, and withdrawing it changes the code back. So `mobile/__tests__/services/rideStoreCompat.test.ts` runs the code of the released APK and the present one in turn on the same store: during a ride, in a pause, after the end and after the app was closed at each write. The result has to be the same as without a change of code. The test is in the mandatory GPS suite of CI.
 
-`mobile/released-code.json` names the released code (name and commit). After an APK is released put its commit there in place of the earlier ones; after a patch add its commit.
+`mobile/released-code.json` names the released code (name and commit). One patch reaches every APK with the same `runtimeVersion`, so:
+
+- a new APK with a new `runtimeVersion`: put its commit in place of the earlier ones;
+- a new APK with the same `runtimeVersion`: add its commit and keep the earlier ones;
+- a released patch: add its commit.
+
+The rest of the phone memory is checked the same way, in both directions, by `phoneStoreCompat.test.tsx`: the GPS store and its key, the tokens and the account number, feedback reports that wait and drafts, the language, the look and closed notices. A value only the other version knows must not stop the app.
+
+Known and accepted effects of withdrawing a patch: at most one position is lost, an old first one that waited for a decision (#561). A ride without any other position stays on the phone as not sent. The length of a gap in the recording stays, but its time becomes unknown, so the gap tile gives no average (#565).
 
 ### Native runtime / appVersion boundary
 

@@ -458,6 +458,20 @@ class HomeLabTests(unittest.TestCase):
         ):
             self.assertIn(prefix + path, home_lab.SERVE_FORBIDDEN_PATHS)
 
+    def test_updates_prefix_exposes_exactly_two_routes(self):
+        """Only reading: the manifest and the files of a fix (#560)."""
+        prefix = "/api/mobile-updates/"
+        self.assertIn(prefix, home_lab.SERVE_ROUTES[443][1])
+        urls = (home_lab.ROOT / "backend" / "core" / "urls.py").read_text(encoding="utf-8")
+        self.assertEqual(
+            sorted(re.findall(r'"(api/mobile-updates[^"]*)"', urls)),
+            [
+                "api/mobile-updates/<str:channel>/assets/<str:digest>/",
+                "api/mobile-updates/<str:channel>/manifest/",
+            ],
+        )
+        self.assertTrue([p for p in home_lab.SERVE_FORBIDDEN_PATHS if p.startswith(prefix)])
+
     def test_every_address_of_the_app_is_published_or_a_known_exception(self):
         self.assertEqual(app_server_paths.serve_routes(), home_lab.SERVE_ROUTES)
         self.assertEqual(app_server_paths.problems(), [])

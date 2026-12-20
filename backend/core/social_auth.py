@@ -13,6 +13,7 @@ import json
 import logging
 import os
 import secrets
+import uuid
 from urllib.parse import quote, urlencode
 
 from django.contrib.auth import get_user_model
@@ -24,7 +25,7 @@ from users.jwt_views import restricted_token_pair_for_user
 logger = logging.getLogger(__name__)
 
 OAUTH_STATE_TTL = int(os.getenv("OAUTH_STATE_TTL", "600"))
-DEFAULT_OAUTH_TENANT_ID = os.getenv("DEFAULT_OAUTH_TENANT_ID", "siedlce-city")
+DEFAULT_OAUTH_TENANT_ID = os.getenv("DEFAULT_OAUTH_TENANT_ID", "").strip()
 MOBILE_DEEP_LINK_SCHEME = os.getenv("MOBILE_DEEP_LINK_SCHEME", "fourvelo")
 
 ALLOWED_OAUTH_CLIENTS = ("admin", "mobile")
@@ -161,6 +162,20 @@ def _unique_username(base: str) -> str:
     return f"{base}_{secrets.token_hex(4)}"[:150]
 
 
+def _default_tenant_id() -> uuid.UUID | None:
+    """The tenant of ``DEFAULT_OAUTH_TENANT_ID``; without one the rider chooses in the app."""
+    if not DEFAULT_OAUTH_TENANT_ID:
+        return None
+    from users.models import Tenant
+
+    try:
+        tenant_id = uuid.UUID(DEFAULT_OAUTH_TENANT_ID)
+    except ValueError:
+        logger.warning("oauth.default_tenant_is_not_a_uuid")
+        return None
+    return tenant_id if Tenant.objects.filter(pk=tenant_id).exists() else None
+
+
 def find_or_create_oauth_user(
     *,
     email: str,
@@ -170,45 +185,46 @@ def find_or_create_oauth_user(
     provider_id: str = "",
     client: str = "admin",
 ) -> tuple[object, bool]:
-    """Find user by email or create ATHLETE account (register + login unified)."""
+    """Open the account of this person or create an ATHLETE one; ``ValueError`` refuses.
+
+    Google: the account with ``email``, which the caller has checked is confirmed.
+    Facebook does not say whether an e-mail is confirmed. Its accounts are kept
+    under an address made of the Facebook id and no other account is opened.
+    A name never points to an account: a taken one gets a number.
+    """
     User = get_user_model()
     email = (email or "").strip().lower()
+    username_base = email.split("@")[0]
+    if provider == "facebook":
+        if not provider_id:
+            raise ValueError("Facebook id is required for sign-in")
+        email = f"{provider_id}@facebook.local"
+        username_base = username_base or provider_id
     if not email:
         raise ValueError("Email is required for OAuth sign-in")
 
-    created = False
-    username_base = email.split("@")[0]
-
-    try:
-        user = User.objects.get(email__iexact=email)
-    except User.DoesNotExist:
-        try:
-            user = User.objects.get(username=username_base)
-        except User.DoesNotExist:
-            user = User.objects.create_user(
-                username=_unique_username(username_base),
-                email=email,
-                first_name=first_name or "",
-                last_name=last_name or "",
-                role="ATHLETE",
-            )
-            created = True
+    found = list(User.objects.filter(email__iexact=email)[:2])
+    if len(found) > 1:
+        raise ValueError("More than one account has this e-mail")
+    created = not found
+    if created:
+        user = User.objects.create_user(
+            username=_unique_username(username_base),
+            email=email,
+            first_name=first_name or "",
+            last_name=last_name or "",
+            role="ATHLETE",
+        )
+    else:
+        user = found[0]
+        if not user.is_active:
+            raise ValueError("The account is disabled")
+        if provider == "facebook" and user.has_usable_password():
+            # Registered with a password, so not made by signing in with Facebook.
+            raise ValueError("The account does not come from Facebook")
 
     if created and client == "mobile":
-        tenant_id = DEFAULT_OAUTH_TENANT_ID
-        if tenant_id:
-            from users.models import Tenant
-
-            if Tenant.objects.filter(id=tenant_id).exists():
-                user.tenant_id = tenant_id
-
-    admin_emails = [
-        e.strip().lower() for e in os.getenv("GLOBAL_OWNER_EMAILS", "").split(",") if e.strip()
-    ]
-    if email in admin_emails or getattr(user, "role", "") == "GLOBAL_OWNER":
-        user.role = "GLOBAL_OWNER"
-        user.is_staff = True
-        user.is_superuser = True
+        user.tenant_id = _default_tenant_id()
 
     if first_name and not user.first_name:
         user.first_name = first_name

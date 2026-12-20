@@ -5,6 +5,26 @@ from rest_framework import serializers
 from .models import AuditLog, Tenant, User
 
 
+class EmailRulesMixin:
+    """A new e-mail belongs to no other account, however its letters are written.
+
+    One answer for every refused address, so it does not tell why. An account keeps
+    the address it already has.
+    """
+
+    # Addresses made by the server for accounts that sign in with Facebook.
+    RESERVED_DOMAIN = "facebook.local"
+
+    def validate_email(self, value):
+        current = self.instance.email if isinstance(self.instance, User) else ""
+        if not value or value.lower() == current.lower():
+            return value
+        reserved = value.lower().rpartition("@")[2] == self.RESERVED_DOMAIN
+        if reserved or User.objects.filter(email__iexact=value).exists():
+            raise serializers.ValidationError("This e-mail address cannot be used.")
+        return value
+
+
 class TenantSerializer(serializers.ModelSerializer):
     class Meta:
         model = Tenant
@@ -50,7 +70,7 @@ class AuditLogSerializer(serializers.ModelSerializer):
         return obj.target_user_username_snapshot
 
 
-class UserSerializer(serializers.ModelSerializer):
+class UserSerializer(EmailRulesMixin, serializers.ModelSerializer):
     tenant_id = serializers.PrimaryKeyRelatedField(
         source="tenant",
         queryset=Tenant.objects.filter(is_active=True),
@@ -83,7 +103,7 @@ class UserSerializer(serializers.ModelSerializer):
         return {"has_heatmap_analytics": bool(tenant.has_heatmap_analytics)}
 
 
-class RegisterSerializer(serializers.ModelSerializer):
+class RegisterSerializer(EmailRulesMixin, serializers.ModelSerializer):
     password = serializers.CharField(write_only=True, min_length=8)
     username = serializers.CharField(min_length=3, max_length=150)
 
@@ -98,11 +118,6 @@ class RegisterSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("Username already taken.")
         return value
 
-    def validate_email(self, value):
-        if value and User.objects.filter(email=value).exists():
-            raise serializers.ValidationError("Email already registered.")
-        return value
-
     def create(self, validated_data):
         user = User.objects.create_user(
             username=validated_data["username"],
@@ -111,6 +126,10 @@ class RegisterSerializer(serializers.ModelSerializer):
             role="ATHLETE",
         )
         return user
+
+
+class InvitationEmailSerializer(EmailRulesMixin, serializers.Serializer):
+    email = serializers.EmailField(max_length=254)
 
 
 class PasswordChangeSerializer(serializers.Serializer):
@@ -125,7 +144,7 @@ class PasswordChangeSerializer(serializers.Serializer):
         return value
 
 
-class UserAdminUpdateSerializer(serializers.ModelSerializer):
+class UserAdminUpdateSerializer(EmailRulesMixin, serializers.ModelSerializer):
     password = serializers.CharField(write_only=True, required=False, min_length=8)
     tenant_id = serializers.PrimaryKeyRelatedField(
         source="tenant",
