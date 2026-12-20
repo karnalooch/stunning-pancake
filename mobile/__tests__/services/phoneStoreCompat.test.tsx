@@ -78,23 +78,23 @@ function launch(source: string): Use {
 
 const NOTICES = [1, 2].map((id) => ({ id, title: `n${id}`, message: '', severity: 'info', starts_at: null, ends_at: null }));
 
-const gpsStore = async (use: Use) => use<typeof import('../../src/services/gpsEncryptedStorage')>('services/gpsEncryptedStorage').initializeGpsStorage();
-const tokens = (use: Use) => use<typeof import('../../src/services/authTokenStorage')>('services/authTokenStorage').authTokenStorage;
-const login = async (use: Use) => [await tokens(use).getAccessToken(), await tokens(use).getRefreshToken(), await tokens(use).getAccountId()];
+const gpsStore = async (fromVersion: Use) => fromVersion<typeof import('../../src/services/gpsEncryptedStorage')>('services/gpsEncryptedStorage').initializeGpsStorage();
+const tokens = (fromVersion: Use) => fromVersion<typeof import('../../src/services/authTokenStorage')>('services/authTokenStorage').authTokenStorage;
+const login = async (fromVersion: Use) => [await tokens(fromVersion).getAccessToken(), await tokens(fromVersion).getRefreshToken(), await tokens(fromVersion).getAccountId()];
 /** The account is known to the code only after it is signed in again. */
-const signIn = (use: Use) => use<typeof import('../../src/services/gpsOwner')>('services/gpsOwner').setActiveGpsOwner(1);
-const reports = (use: Use) => use<typeof import('../../src/services/feedbackQueue')>('services/feedbackQueue');
-const draftOf = (use: Use) => use<typeof import('../../src/services/feedbackDraft')>('services/feedbackDraft').openFeedbackDraft(1);
+const signIn = (fromVersion: Use) => fromVersion<typeof import('../../src/services/gpsOwner')>('services/gpsOwner').setActiveGpsOwner(1);
+const reports = (fromVersion: Use) => fromVersion<typeof import('../../src/services/feedbackQueue')>('services/feedbackQueue');
+const draftOf = (fromVersion: Use) => fromVersion<typeof import('../../src/services/feedbackDraft')>('services/feedbackDraft').openFeedbackDraft(1);
 
 /** Draws the theme and the notices; what a screen would get from them. */
-async function draw(use: Use) {
+async function draw(fromVersion: Use) {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const React = require('react') as typeof import('react');
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { act, create } = require('react-test-renderer') as typeof import('react-test-renderer');
-  const { ThemeProvider, useThemeContext } = use<typeof import('../../src/theme/ThemeProvider')>('theme/ThemeProvider');
-  const { usePlatformNotices } = use<typeof import('../../src/hooks/usePlatformNotices')>('hooks/usePlatformNotices');
-  const { useI18n } = use<typeof import('../../src/i18n/useI18n')>('i18n/useI18n');
+  const { ThemeProvider, useThemeContext } = fromVersion<typeof import('../../src/theme/ThemeProvider')>('theme/ThemeProvider');
+  const { usePlatformNotices } = fromVersion<typeof import('../../src/hooks/usePlatformNotices')>('hooks/usePlatformNotices');
+  const { useI18n } = fromVersion<typeof import('../../src/i18n/useI18n')>('i18n/useI18n');
   const got = {} as { theme: ReturnType<typeof useThemeContext>; notices: ReturnType<typeof usePlatformNotices> };
   function Screen() {
     got.theme = useThemeContext();
@@ -157,48 +157,48 @@ describe.each(released)('$name and the present code', ({ name, commit }) => {
     });
 
     test('the rider stays signed in, also after the tokens are renewed, and signs out for good', async () => {
-      let use = launch(first.source);
-      await tokens(use).setTokens('access-1', 'refresh-1');
-      await tokens(use).setAccountId(7);
-      use = launch(second.source);
-      expect(await login(use)).toEqual(['access-1', 'refresh-1', 7]);
-      await tokens(use).replaceTokens('access-2', 'refresh-2');
-      use = launch(first.source);
-      expect(await login(use)).toEqual(['access-2', 'refresh-2', 7]);
+      let fromVersion = launch(first.source);
+      await tokens(fromVersion).setTokens('access-1', 'refresh-1');
+      await tokens(fromVersion).setAccountId(7);
+      fromVersion = launch(second.source);
+      expect(await login(fromVersion)).toEqual(['access-1', 'refresh-1', 7]);
+      await tokens(fromVersion).replaceTokens('access-2', 'refresh-2');
+      fromVersion = launch(first.source);
+      expect(await login(fromVersion)).toEqual(['access-2', 'refresh-2', 7]);
       await tokens(launch(second.source)).clearTokens();
       expect(await login(launch(first.source))).toEqual([null, null, null]);
       expect([...keystore]).toEqual([]);
     });
 
     test('reports that wait are sent as they were written; refused ones and the draft stay', async () => {
-      let use = launch(first.source);
-      signIn(use);
+      let fromVersion = launch(first.source);
+      signIn(fromVersion);
       const report = { category: 'BUG', message: 'Mapa znika', screen: 'ride_summary', diagnostics: { pending_points: 3 } } as const;
-      const refused = await reports(use).saveFeedback({ ...report, message: 'x' }, 1);
-      const { NetworkAppError } = use<typeof import('../../src/services/appError')>('services/appError');
+      const refused = await reports(fromVersion).saveFeedback({ ...report, message: 'x' }, 1);
+      const { NetworkAppError } = fromVersion<typeof import('../../src/services/appError')>('services/appError');
       answer = () => {
         throw new NetworkAppError('x', { status: 400 });
       };
-      const stop = reports(use).startFeedbackDelivery();
-      while ((await reports(use).getFeedbackReports())[0]!.state !== 'refused') await new Promise(setImmediate);
+      const stop = reports(fromVersion).startFeedbackDelivery();
+      while ((await reports(fromVersion).getFeedbackReports())[0]!.state !== 'refused') await new Promise(setImmediate);
       stop();
-      const waiting = await reports(use).saveFeedback(report, 1);
+      const waiting = await reports(fromVersion).saveFeedback(report, 1);
       const written = { category: 'FEATURE', message: 'Pomysł', withDiagnostics: false, corrected: null } as const;
-      const keeper = await draftOf(use);
+      const keeper = await draftOf(fromVersion);
       keeper.update(written);
       keeper.flush();
 
-      use = launch(second.source);
-      signIn(use);
-      expect((await reports(use).getFeedbackReports()).map(({ id, state, message }) => [{ id }, state, message])).toEqual([
+      fromVersion = launch(second.source);
+      signIn(fromVersion);
+      expect((await reports(fromVersion).getFeedbackReports()).map(({ id, state, message }) => [{ id }, state, message])).toEqual([
         [refused, 'refused', 'x'],
         [waiting, 'waiting', 'Mapa znika'],
       ]);
-      expect((await draftOf(use)).initial).toMatchObject(written);
+      expect((await draftOf(fromVersion)).initial).toMatchObject(written);
       posted = [];
       answer = (body) => ({ data: { status: 'received', report_id: body.report_id } });
-      const end = reports(use).startFeedbackDelivery();
-      while ((await reports(use).getFeedbackReports()).length > 1) await new Promise(setImmediate);
+      const end = reports(fromVersion).startFeedbackDelivery();
+      while ((await reports(fromVersion).getFeedbackReports()).length > 1) await new Promise(setImmediate);
       end();
       const { id: report_id } = waiting as { id: string };
       expect(posted).toEqual([{ report_id, ...report }]);
