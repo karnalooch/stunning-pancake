@@ -168,7 +168,7 @@ test('Today and all five tabs', async () => {
   await open(null);
   expect(has('today-screen')).toBe(true);
   for (const [tab, screen] of [
-    ['discover', 'in-preparation'],
+    ['discover', 'discover-screen'],
     ['club', 'in-preparation'],
     ['you', 'you-screen'],
   ] as const) {
