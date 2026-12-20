@@ -165,7 +165,7 @@ Nie edytuj ręcznie `versionCode`, `buildNumber`, `mobile/package.json`, `admin/
 
 | Numer | Gdzie powstaje | Kiedy rośnie |
 |---|---|---|
-| Wersja (`0.3.15`), zarazem `runtimeVersion` | `version.json`, poleceniem `version:set` | Gdy zmienia się część natywna (lista niżej) albo przy nowym wydaniu |
+| Wersja (`0.3.16`), zarazem `runtimeVersion` | `version.json`, poleceniem `version:set` | Gdy zmienia się część natywna (lista niżej) albo przy nowym wydaniu |
 | Numer budowy (`android.versionCode`) | Driving APK: numer uruchomienia `driving-apk.yml`. Sklep: EAS | Przy każdym nowym APK, także gdy wersja zostaje ta sama. Nikt nie wpisuje go ręcznie |
 | Numer poprawki (OTA) | Narzędzie wydające poprawki (#560, jeszcze go nie ma) | Przy każdej poprawce: 1, 2, 3… Po nowej wersji znowu od 1. Nie zmienia wersji ani numeru budowy. Dziś zawsze „brak” |
 | Krótki SHA | Commit, z którego jest działający kod | Sam się zmienia z kodem |
@@ -278,6 +278,7 @@ Ten proof jest jawny i exact-SHA. Rutynowy PR/main nie uruchamia go automatyczni
 | **START** | Najpierw zgoda na lokalizację („Zawsze zezwalaj”), dopiero potem tworzona jest jazda na serwerze. Odmowa nie zostawia jazdy, a komunikat mówi, co wybrać i gdzie. START nadal wymaga serwera |
 | **pending_session** | Zamiar STARTU zapisany przed POST-em. Ponowny START tego samego rodzaju używa go, więc dostaje tę samą jazdę, nawet jeśli zginęła tylko odpowiedź. Odzyskiwanie nie robi z niego jazdy, gdy nic do niej nie nagrano: usuwa go |
 | **NetInfo** | Po online: `flushGpsUploadQueues()` |
+| **Martwe połączenie (Android)** | Zapytania React Native idą jednym połączeniem HTTP/2, które po zaniku sieci może przestać działać bez żadnego sygnału. `HttpConnections.kt` w `mobile/modules/ride-notification` wysyła w nim ping co 20 s; bez odpowiedzi połączenie zamyka się po 20–40 s, a następna próba otwiera nowe. Dotyczy zapytań axios i fetch, nie obrazków, mapy ani WebSocket |
 | **AppState** | W tle odpina NetInfo; przy `active` — flush + subskrypcja, gdy działa wysyłka w tle |
 | **Po STOP** | STOP kończy wysyłkę w tle. Jeśli w kolejce zostały punkty lub domknięcie, aplikacja sama ponawia wysyłkę, a potem domyka jazdę, bez ponownego otwierania i bez przycisku odzyskiwania. Odstęp rośnie od 5 s do 5 min, powrót zasięgu lub otwarcie aplikacji przyspiesza próbę (nigdy częściej niż co 5 s), `Retry-After` jest respektowany. Tak samo po restarcie. Działa, gdy aplikacja jest uruchomiona, i tylko dla potwierdzonego konta, które nagrało jazdę |
 | **Pamięć podręczna offline** | Historia jazd i dane miasta (15 min) należą do jednego konta i są usuwane, gdy jego sesja się kończy |
