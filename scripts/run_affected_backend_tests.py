@@ -32,6 +32,7 @@ P1_CRITICAL = (
     "users/test_jwt_mfa.py",
     "users/test_jwt_refresh.py",
     "core/test_oauth_state.py",
+    "core/test_log_redaction.py",
     "test_openapi_schema.py",
     "activities/test_live_map_webhooks.py",
     "users/test_department_tenant_scope.py",
