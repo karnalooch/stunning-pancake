@@ -17,6 +17,8 @@ interface SettingsAlpineProps {
   onOpenGps: () => void;
   gpsRecoveryBusy?: boolean;
   onSendUnsent: () => void;
+  /** Opens "Send feedback"; missing during a ride. */
+  onReport?: () => void;
   rideEdgeMessage?: RideEdgeMessage | null;
   onDismissRideEdgeMessage?: () => void;
   onLogout: () => void;
@@ -87,6 +89,12 @@ export function SettingsAlpine(props: SettingsAlpineProps) {
 
       <SectionTitle>{copy.about}</SectionTitle>
       <Rows>
+        <Row
+          testID="settings-report"
+          label={t.feedback.title}
+          detail={props.onReport ? t.feedback.entryHint : t.feedback.afterRide}
+          onPress={props.onReport}
+        />
         <Row
           testID="settings-build"
           label={`${copy.version} ${build.version ?? '—'}`}
