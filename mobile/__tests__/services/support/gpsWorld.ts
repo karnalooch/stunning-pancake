@@ -61,6 +61,8 @@ export type World = {
   locationStartFails: boolean;
   /** While set, every telemetry/finalize request waits for it (a slow network). */
   gate: Promise<void> | null;
+  /** The same for sending the route. */
+  patchGate: Promise<void> | null;
   /** The location permission prompt is answered "denied". */
   locationDenied: boolean;
   /** "Only while using the app": the background permission is refused. */
@@ -115,6 +117,7 @@ function fresh(): World {
     taskRegistered: false,
     locationStartFails: false,
     gate: null,
+    patchGate: null,
     locationDenied: false,
     backgroundDenied: false,
     lastKnown: null,
@@ -264,6 +267,7 @@ export const factories = {
       patch: async (path: string, body: { route_path: [number, number][] }) => {
         const w = world();
         w.onPatchRequest?.();
+        if (w.patchGate) await w.patchGate;
         if (w.patchFailures > 0) {
           w.patchFailures -= 1;
           throw new Error('patch failed');

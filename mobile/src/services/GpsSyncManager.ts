@@ -111,6 +111,8 @@ import {
 const BATCH_INTERVAL_MS = 30_000;
 /** With the screen off; the points are safe on the phone and this spares the battery. */
 const HIDDEN_BATCH_INTERVAL_MS = 2 * 60_000;
+/** The summary shows what is in the phone: after STOP it waits for the sending this long at most (#658). */
+const STOP_SENDING_WAIT_MS = 1_500;
 /** A point of the running ride waits for the next batch; after three it is late. */
 const DELIVERY_OVERDUE_MS = 3 * BATCH_INTERVAL_MS;
 /** Delivery after STOP backs off to this; coverage or opening the app asks sooner. */
@@ -865,6 +867,8 @@ export function clearTrackingRecoveryPending(): void {
 
 export async function runManualGpsRecovery(): Promise<boolean> {
   if (!(await initializeGpsStorage())) return false;
+  // STOP is still sending: its result first, not a second sending next to it.
+  if (_stopSending?.epoch === getGpsSessionEpoch()) await _stopSending.done;
   await retryPendingSessionCreate();
   await processGpsOutbox();
   await uploadBufferSnapshot();
@@ -1431,7 +1435,12 @@ type StopResult = {
   pendingUpload: number;
   /** The ride time recorded with the STOP; the server gets the same one. */
   rideSeconds?: number;
+  /** The same sending still going on; its result, null when it failed. Never rejects. */
+  sending?: Promise<StopResult | null>;
 };
+
+/** The sending begun by STOP that is still going on, and the session it belongs to. */
+let _stopSending: { epoch: number; done: Promise<unknown> } | null = null;
 
 export class GpsSyncManager {
   private _deviceId: string;
@@ -1831,6 +1840,37 @@ export class GpsSyncManager {
     this._stopBackgroundWork();
     await stopProducerIfIdle(storage, 'GPS_LOCATION_STOP_FAILED');
 
+    // The ride is ended and stored. The rest needs the server, which may not answer for minutes.
+    const sending = this._sendStoppedRide(storage, ctx, activityId, rideOwner, rideSeconds);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const tooLong = new Promise<null>((resolve) => {
+      timer = setTimeout(() => resolve(null), STOP_SENDING_WAIT_MS);
+    });
+    const sent = await Promise.race([sending, tooLong]).finally(() => clearTimeout(timer));
+    if (sent) return sent;
+
+    const later = sending.catch(async (error) => {
+      console.warn('[GPS] sending after STOP failed', errorName(error));
+      await this._afterFailedStop();
+      return null;
+    });
+    const running = { epoch: ctx?.epoch ?? getGpsSessionEpoch(), done: later };
+    _stopSending = running;
+    void later.then(() => {
+      if (_stopSending === running) _stopSending = null;
+    });
+    const pendingUpload = activityId == null ? 0 : pendingPointCountForActivity(storage, activityId);
+    return { finalized: false, pendingUpload, rideSeconds, sending: later };
+  }
+
+  /** What STOP does after the ride is ended in the store: send it and finish it on the server. */
+  private async _sendStoppedRide(
+    storage: GpsStorageAdapter,
+    ctx: GpsDeliveryContext | null,
+    activityId: number | null,
+    rideOwner: number | null,
+    rideSeconds: number | undefined,
+  ): Promise<StopResult> {
     if (activityId != null) {
       // The buffer is shared by every ride/account on the device: only this
       // ride's points may leave through its route PATCH or local snapshot.
