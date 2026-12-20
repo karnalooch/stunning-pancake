@@ -1,3 +1,5 @@
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 
 from .models import AuditLog, Tenant, User
@@ -145,3 +147,25 @@ class UserAdminUpdateSerializer(serializers.ModelSerializer):
             "bio",
             "password",
         )
+
+    def validate(self, attrs):
+        password = attrs.get("password")
+        if password:
+            # Similarity is checked against the name and e-mail after this update.
+            user = User(
+                username=attrs.get("username", self.instance.username),
+                email=attrs.get("email", self.instance.email),
+                first_name=self.instance.first_name,
+                last_name=self.instance.last_name,
+            )
+            try:
+                validate_password(password, user)
+            except DjangoValidationError as exc:
+                raise serializers.ValidationError({"password": exc.messages}) from exc
+        return attrs
+
+    def update(self, instance, validated_data):
+        password = validated_data.pop("password", None)
+        if password:
+            instance.set_password(password)
+        return super().update(instance, validated_data)
