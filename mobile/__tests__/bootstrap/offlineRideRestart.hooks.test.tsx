@@ -151,7 +151,7 @@ const fresh = () => ({
   createGate: null as Promise<void> | null,
   owners: new Map<number, number>(),
   points: new Map<number, number[]>(),
-  finalized: new Map<number, { end_time: string; distance: number; ride_seconds?: number }>(),
+  finalized: new Map<number, { end_time: string; distance: number; ride_seconds?: number; elevation_gain_m?: number }>(),
 });
 let server = fresh();
 
@@ -400,7 +400,7 @@ const tracking = () =>
   } | null;
 const queued = () =>
   JSON.parse(world().mem.get('pending_finalizations') ?? '[]') as {
-    activity_id: number; owner_user_id: number; end_time: string; distance_m: number; ride_seconds?: number;
+    activity_id: number; owner_user_id: number; end_time: string; distance_m: number; ride_seconds?: number; elevation_gain_m?: number;
   }[];
 const press = (action: () => Promise<unknown>) =>
   env.act(async () => {
@@ -611,7 +611,12 @@ describe('2. STOP without coverage', () => {
     await coverage();
     await pass(10_000);
     expect(deliveredSeqs(ride)).toEqual(upTo(5));
-    expect(server.finalized.get(ride)).toEqual({ end_time: stop.end_time, distance: stop.distance_m, ride_seconds: stop.ride_seconds });
+    expect(server.finalized.get(ride)).toEqual({
+      end_time: stop.end_time,
+      distance: stop.distance_m,
+      ride_seconds: stop.ride_seconds,
+      elevation_gain_m: stop.elevation_gain_m,
+    });
     expect(queued()).toEqual([]);
   });
 });
@@ -1181,6 +1186,7 @@ describe('8. STOP while the server does not answer (#463)', () => {
       end_time: queuedStop.end_time,
       distance: queuedStop.distance_m,
       ride_seconds: queuedStop.ride_seconds,
+      elevation_gain_m: queuedStop.elevation_gain_m,
     });
     expect(queued()).toEqual([]);
     expect(JSON.parse(world().mem.get('gps_outbox') ?? '[]')).toEqual([]);
@@ -2271,7 +2277,7 @@ describe('12. a ride without movement has a summary too (#569)', () => {
       await fix({ latitude: 52.123456, speed: 0 });
     }
   };
-  const noMovement = { distanceKm: 0, unrecordedKm: 0, elevationGainM: 0 };
+  const noMovement = { distanceKm: 0, unrecordedKm: 0 };
 
   test('standing still with a network: the summary with the time, sent like any ride', async () => {
     const ride = await aStarts();
@@ -2281,6 +2287,8 @@ describe('12. a ride without movement has a summary too (#569)', () => {
     expect(env.ride.rideFinishState).toMatchObject({ kind: 'durable-success', summary: noMovement });
     expect(env.ride.rideFinishState!.summary!.elapsedS).toBeGreaterThanOrEqual(55);
     expect(server.finalized.get(ride)).toMatchObject({ distance: 0 });
+    // The summary has the climb the server got.
+    expect(env.ride.rideFinishState!.summary!.elevationGainM).toBe(server.finalized.get(ride)!.elevation_gain_m);
     expect(queued()).toEqual([]);
   });
 
@@ -2306,6 +2314,7 @@ describe('12. a ride without movement has a summary too (#569)', () => {
       kind: network === 'with' ? 'durable-success' : 'pending-finalization',
       summary: noMovement,
     });
+    expect(env.ride.rideFinishState!.summary!.elevationGainM).toBeUndefined();
     expect(env.ride.rideFinishState!.summary!.elapsedS).toBeGreaterThanOrEqual(55);
   });
 
