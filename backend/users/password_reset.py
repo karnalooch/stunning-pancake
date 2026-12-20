@@ -14,6 +14,7 @@ import secrets
 
 from django.contrib.auth import get_user_model
 from django.core.cache import caches
+from django.utils.crypto import salted_hmac
 from redis.exceptions import RedisError
 
 from core.email_service import EmailService
@@ -29,7 +30,7 @@ def _key(token: str) -> str:
 
 
 def _state(user) -> str:
-    return hashlib.sha256(f"{user.password}\n{user.email}".encode()).hexdigest()
+    return salted_hmac(__name__, f"{user.password}\n{user.email}", algorithm="sha256").hexdigest()
 
 
 def new_token(user) -> str:
