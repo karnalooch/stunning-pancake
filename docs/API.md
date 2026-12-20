@@ -323,7 +323,8 @@ Diagnostyka, tylko te pola:
 |------|----------|
 | `app_version` | `0.3.14` albo `0.3.14-dev` (`dev`, `alpha`, `beta`, `rc`) |
 | `build_number` | 1–2100000000 |
-| `phone_model` | Do 64 znaków: litery ASCII, cyfry, spacja i `( ) + . _ / -` |
+| `patch_number` | Liczba całkowita 1–1000000. Bez poprawki aplikacja pomija to pole |
+| `phone_model` | Do 64 znaków: litery ASCII, cyfry, spacja i `( ) + _ / -`, bez kropki |
 | `android_version` | `15`, `8.1`, `8.1.0` |
 | `location_permission` | `always`, `while_using`, `denied` |
 | `precise_location`, `notifications_allowed`, `battery_saving` | `true` albo `false` |
@@ -332,7 +333,7 @@ Diagnostyka, tylko te pola:
 | `network` | `wifi`, `cellular`, `other`, `none` |
 | `upload_state` | `idle`, `waiting`, `paused`, `overdue` |
 | `pending_points` | 0–10000000 |
-| `recent_errors` | Do 10 pozycji `{"code", "at"}`: kod z listy w `backend/activities/feedback_diagnostics.py`, czas ISO 8601 ze strefą, nie starszy niż 90 dni |
+| `recent_errors` | Do 10 pozycji `{"code", "at"}`: kod z listy w `backend/activities/feedback_diagnostics.py`, czas ISO 8601 ze strefą, nie starszy niż 90 dni. Pozycja z nieznanym kodem znika, reszta listy zostaje |
 
 Złe pole diagnostyki jest odrzucane, a zgłoszenie zostaje przyjęte. Nieznane pola znikają bez śladu. Tekst, który wygląda na pozycję, e-mail, login osoby albo klucz, nie przechodzi.
 
@@ -348,7 +349,8 @@ Złe pole diagnostyki jest odrzucane, a zgłoszenie zostaje przyjęte. Nieznane 
 - `GET /beta-feedback/list/` zwraca operatorowi także `diagnostics`.
 - Zgłoszenie jest w eksporcie danych osoby (`feedback.json`) i znika razem z kontem. Zamknięte zgłoszenie znika po 90 dniach.
 - Kopia na GitHubie jest domyślnie wyłączona (`FEEDBACK_GITHUB_*` w CONFIGURATION). Wysyła ją Celery z ponawianiem, tylko do repozytorium potwierdzonego jako prywatne i z losowym kodem klienta zamiast konta.
-- Sam wpis na GitHubie jest neutralny, a treść i diagnostyka są w komentarzu. Klucz z prawem tylko do Issues nie może usunąć wpisu, ale może usunąć komentarz. Gdy zgłoszenie znika z serwera, znika też komentarz, a wpis zostaje zamknięty.
+- Sam wpis na GitHubie jest neutralny, a treść i diagnostyka są w komentarzu. Klucz z prawem tylko do Issues nie może usunąć wpisu, ale może usunąć komentarz. Gdy zgłoszenie znika z serwera, znikają też wszystkie komentarze z jego numerem, a wpis zostaje zamknięty.
+- W kopii serwer zamazuje e-maile, klucze, hasła podane po słowie „hasło” i to, co wygląda na pozycję: co najmniej dwie liczby z trzema miejscami po przecinku albo zapis w stopniach. Całość zostaje tylko na serwerze. Nie rozpozna położenia opisanego słowami ani skróconego odnośnika do mapy.
 
 ---
 
