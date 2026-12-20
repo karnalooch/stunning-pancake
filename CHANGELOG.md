@@ -49,6 +49,8 @@
 - A ride whose points were sent again in new batches after an abrupt switch-off can be finished; a ride stuck on this finishes on the next retry. Gaps and differing content are still refused (#538).
 - More accurate distance calculation around zones (#534).
 - A ride in which the phone lost power, forgot points it had already sent and gave their numbers to new ones can be finished; a ride stuck on this finishes on the next retry. Deploy this version before the new app (#542).
+- Feedback reports: checked fields, up to 4000 characters, 5 an hour for one person, and a report id so that a repeated sending makes one report. Diagnostics only from a fixed list. Reports are in the data export, go away with the account and 90 days after closing. A copy in a private GitHub repository is off by default (`FEEDBACK_GITHUB_ENABLED`). Run the migration (#557).
+- Feedback reports: the number of the app update (`patch_number`), four more GPS error codes, and an unknown code no longer discards the other ones. The copy for GitHub hides positions, passwords and keys better, remembers its repository, and deleting takes every comment of the report. Run the migration (#557).
 
 ## v0.3.14-dev (2026-12-20) — Numer budowy w aplikacji (#555)
 

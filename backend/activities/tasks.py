@@ -639,6 +639,7 @@ def warm_dashboard_stats_cache() -> dict:
 
 # Register Celery tasks in sibling modules (autodiscover only loads tasks.py).
 from . import (
+    feedback_github,  # noqa: F401
     simulator_tasks,  # noqa: F401
     wipe_tasks,  # noqa: F401
 )

@@ -3,6 +3,7 @@
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 
+from activities.beta_feedback import purge_closed_feedback
 from activities.gpx_storage import delete_storage_uri
 from users.data_lifecycle import RAW_GPS_RETENTION_DAYS, purge_expired_raw_gps
 from users.export_models import UserDataExport
@@ -32,6 +33,7 @@ class Command(BaseCommand):
             deleted_export_rows, _ = UserDataExport.objects.filter(id__in=deletable_ids).delete()
 
         telemetry = purge_expired_raw_gps(now=now)
+        feedback = purge_closed_feedback(now=now)
         self.stdout.write(
             self.style.SUCCESS(
                 "retention enforced: "
@@ -39,6 +41,7 @@ class Command(BaseCommand):
                 f"gps_points={telemetry['gps_points']} "
                 f"receipts={telemetry['telemetry_ingest_receipts']} "
                 f"export_objects={removed_objects} "
-                f"export_rows={deleted_export_rows}"
+                f"export_rows={deleted_export_rows} "
+                f"feedback={feedback}"
             )
         )
