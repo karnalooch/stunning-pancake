@@ -26,7 +26,6 @@ jest.mock('../../src/hooks/usePlatformNotices', () => ({
 let mockStats: Record<string, unknown>;
 jest.mock('../../src/hooks/useRiderStats', () => ({ useRiderStats: () => mockStats }));
 jest.mock('../../src/services/HapticService', () => ({ HapticService: { trigger: jest.fn() } }));
-jest.mock('../../src/services/SoundService', () => ({ SoundService: { play: jest.fn(async () => undefined) } }));
 
 import { useI18n } from '../../src/i18n/useI18n';
 import { AlpineTabBar } from '../../src/navigation/AlpineTabBar';
@@ -114,9 +113,10 @@ describe('Today', () => {
   });
 
   test('without coverage the saved ride stays', () => {
-    mockStats = { ...mockStats, offline: true };
-    const { has } = today();
+    mockStats = { ...mockStats, offline: true, noConnection: true };
+    const { has, text } = today();
     expect(has('home-stats-offline')).toBe(true);
+    expect(text()).toContain('Brak połączenia z serwerem');
     expect(has('home-last-ride')).toBe(true);
   });
 

@@ -21,6 +21,8 @@ import { RideAlpine } from '../screens/alpine/RideAlpine';
 import { RideSummaryAlpine } from '../screens/alpine/RideSummaryAlpine';
 import { StartAlpine } from '../screens/alpine/StartAlpine';
 import { TodayAlpine } from '../screens/alpine/TodayAlpine';
+import { YouAlpine } from '../screens/alpine/YouAlpine';
+import { AboveTabBarContext } from '../presentation/alpine/AlpineScreen';
 import { usePresentation } from '../presentation/usePresentation';
 import { CityHubScreen } from '../screens/CityHubScreen';
 import { AthleteProfileScreen } from '../screens/AthleteProfileScreen';
@@ -149,6 +151,7 @@ function MainTabs({
 }: MainTabsProps) {
   const shellUser = user as {
     username?: string;
+    email?: string;
     tenant_id?: string | null;
     tenant_name?: string | null;
   } | null;
@@ -190,6 +193,7 @@ function MainTabs({
         return presentation === 'alpine' ? alpineBar : <ProductTabBar {...props} />;
       }}
       screenOptions={{ headerShown: false }}
+      screenLayout={({ children }) => <AboveTabBarContext.Provider value>{children}</AboveTabBarContext.Provider>}
     >
       <Tab.Screen name="Today">
         {() =>
@@ -289,7 +293,11 @@ function MainTabs({
       <Tab.Screen name="You">
         {() =>
           presentation === 'alpine' ? (
-            <InPreparation name={t.tabs.you} onOpenSettings={openSettings} />
+            <YouAlpine
+              user={shellUser}
+              onOpenSettings={openSettings}
+              onOpenHistory={() => navRef.current?.navigate('TrainingLog')}
+            />
           ) : (
             <AthleteProfileScreen
               user={shellUser ? { username: shellUser.username } : undefined}

@@ -1,5 +1,5 @@
 import { getAppStorage } from '../bootstrap/storage';
-import { awardQuestXp } from './progression';
+import { awardQuestXp, keyOfAccount } from './progression';
 import { triggerEngine, TriggerPriority } from '../services/TriggerEngine';
 import { trackEngagement } from '../services/EngagementAnalytics';
 
@@ -63,8 +63,8 @@ function freshQuests(): DailyQuest[] {
 }
 
 export function loadDailyQuests(): DailyQuestState {
-  const storage = getAppStorage();
-  const raw = storage.getString(STORAGE_KEY);
+  const key = keyOfAccount(STORAGE_KEY);
+  const raw = key && getAppStorage().getString(key);
   const today = todayIso();
   if (!raw) {
     return { date: today, quests: freshQuests() };
@@ -81,7 +81,8 @@ export function loadDailyQuests(): DailyQuestState {
 }
 
 function saveDailyQuests(state: DailyQuestState): void {
-  getAppStorage().set(STORAGE_KEY, JSON.stringify(state));
+  const key = keyOfAccount(STORAGE_KEY);
+  if (key) getAppStorage().set(key, JSON.stringify(state));
 }
 
 function completeQuest(quest: DailyQuest): void {

@@ -11,7 +11,7 @@ export interface VoiceCueOptions {
 }
 
 class VoiceCueServiceImpl {
-  private enabled = true;
+  private enabled = false; // until the preference is read
   private language = 'pl-PL';
 
   setEnabled(value: boolean): void {

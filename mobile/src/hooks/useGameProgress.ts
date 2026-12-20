@@ -7,6 +7,7 @@ import {
   levelFromXp,
   xpProgressInLevel,
 } from '../game/progression';
+import { subscribeActiveGpsOwner } from '../services/gpsOwner';
 import { loadDailyQuests, markRideStarted, type DailyQuestState } from '../game/quests';
 
 export function useGameProgress() {
@@ -14,8 +15,13 @@ export function useGameProgress() {
   const [quests, setQuests] = useState<DailyQuestState>(() => loadDailyQuests());
 
   useEffect(() => {
-    setProgression(recordDailyActivity());
-    setQuests(loadDailyQuests());
+    const show = () => {
+      setProgression(recordDailyActivity());
+      setQuests(loadDailyQuests());
+    };
+    show();
+    // Each account has its own progress.
+    return subscribeActiveGpsOwner(show);
   }, []);
 
   const refresh = useCallback(() => {

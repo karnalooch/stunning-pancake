@@ -16,8 +16,7 @@ jest.mock('../../src/theme/useAlpineFonts', () => ({ useAlpineFonts: () => undef
 jest.mock('../../src/hooks/useBatteryPct', () => ({ useBatteryPct: () => 81.6 }));
 jest.mock('../../src/hooks/useWhileShown', () => ({ useWhileShown: () => undefined }));
 jest.mock('../../src/hooks/useGpsQuality', () => ({ useGpsQuality: () => 'good' }));
-jest.mock('../../src/services/SoundService', () => ({ SoundService: { play: async () => undefined } }));
-jest.mock('../../src/services/HapticService', () => ({ HapticService: { trigger: () => undefined } }));
+jest.mock('../../src/services/HapticService', () => ({ HapticService: { trigger: jest.fn() } }));
 jest.mock('../../src/services/VoiceCueService', () => ({
   VoiceCueService: { setLanguage: jest.fn(), setEnabled: jest.fn(), speak: jest.fn(async () => undefined) },
 }));
@@ -28,6 +27,7 @@ jest.mock('../../src/services/RiderPreferencesService', () => ({
 import { STOP_HOLD_MS } from '../../src/components/ride/alpine/AlpineRideActions';
 import { RideField } from '../../src/components/ride/alpine/RideField';
 import { useI18n } from '../../src/i18n/useI18n';
+import { HapticService } from '../../src/services/HapticService';
 import { VoiceCueService } from '../../src/services/VoiceCueService';
 import { RideAlpine } from '../../src/screens/alpine/RideAlpine';
 import { ALPINE_DAY, ALPINE_NIGHT_RIDE } from '../../src/theme/alpineIvory';
@@ -62,6 +62,7 @@ const screenText = () => words(tree.toJSON() as unknown as Json);
 beforeEach(() => {
   mockWindow = { width: 390, height: 844, scale: 3, fontScale: 1 };
   jest.mocked(VoiceCueService.speak).mockClear();
+  jest.mocked(HapticService.trigger).mockClear();
   act(() => useI18n.getState().setLocale('pl'));
 });
 afterEach(() => act(() => tree.unmount()));
@@ -237,6 +238,8 @@ test('a STOP that failed while points wait: the warning comes together with the 
   update({ isStopping: false, failedAction: 'stop', gpsRecoveryVisible: true });
   expect(find('gps-recovery')).toBeDefined();
   expect(warnings()).toHaveLength(1);
+  // The voice is off by default: the touch says to look, the screen says why.
+  expect(jest.mocked(HapticService.trigger).mock.calls).toEqual([['ride_warning']]);
 });
 
 test.each([
