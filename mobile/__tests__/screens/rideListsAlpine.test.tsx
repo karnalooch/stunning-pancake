@@ -52,6 +52,7 @@ import { NetworkAppError } from '../../src/services/appError';
 import { ActivityAlpine } from '../../src/screens/alpine/ActivityAlpine';
 import { GpsAlpine } from '../../src/screens/alpine/GpsAlpine';
 import { HistoryAlpine } from '../../src/screens/alpine/HistoryAlpine';
+import { RideSummaryAlpine } from '../../src/screens/alpine/RideSummaryAlpine';
 import { SettingsAlpine } from '../../src/screens/alpine/SettingsAlpine';
 import { useI18n } from '../../src/i18n/useI18n';
 import { RiderPreferencesService } from '../../src/services/RiderPreferencesService';
@@ -169,6 +170,51 @@ describe('history', () => {
     await show(<HistoryAlpine onBack={noop} onOpenActivity={noop} />);
     expect(text()).toContain('Zapisane dane');
     expect(text()).not.toContain('Brak połączenia');
+  });
+});
+
+describe('the time and the average of a ride with a pause (#617)', () => {
+  // 10 km in 40 minutes, 10 of them not recorded, and 20 minutes of a pause.
+  const ride = { ...RIDE, distance: 10_000, route_coords: [[21, 52], [21.01, 52.01]] };
+  const label = (start: RegExp) =>
+    tree.root.findAll((n) => start.test(n.props.accessibilityLabel ?? ''))[0]!.props.accessibilityLabel as string;
+  beforeEach(() => {
+    mockGaps = { 7: 3000 };
+    mockGapS = 600;
+  });
+
+  test('the same in the summary, the saved ride and the history', async () => {
+    const saved = { ...ride, duration: 2400, duration_without_pauses: true };
+    const summary = { distanceKm: 10, unrecordedKm: 3, unrecordedS: 600, elapsedS: 2400, elevationGainM: 0 };
+    await show(<RideSummaryAlpine finishState={{ kind: 'pending-finalization', summary, pendingUpload: 1 }} userId={7} />);
+    expect(label(/^Czas jazdy/)).toMatch(/00:40:00$/);
+    expect(label(/^Śr\. prędkość/)).toMatch(/ 20,0 km\/h$/);
+    expect(text()).toContain('Średnia nie liczy czasu tej przerwy.');
+    act(() => tree.unmount());
+
+    mockGetDetail.mockResolvedValue(saved);
+    await show(<ActivityAlpine activityId={7} onBack={noop} />);
+    expect(label(/^Czas/)).toBe('Czas, 00:40:00');
+    expect(label(/^Śr\. prędkość/)).toBe('Śr. prędkość, 20,0 km/h');
+    expect(text()).toContain('Średnia nie liczy czasu tej przerwy.');
+    act(() => tree.unmount());
+
+    mockStats = { ...mockStats, items: [saved] };
+    await show(<HistoryAlpine onBack={noop} onOpenActivity={noop} />);
+    expect(text()).toContain(' · 00:40:00 · ok. 3,0 km');
+  });
+
+  test.each([undefined, false])('pauses not known (%p): says so, and the average is only the lowest one', async (flag) => {
+    const old = { ...ride, duration: 3600, duration_without_pauses: flag };
+    mockGetDetail.mockResolvedValue(old);
+    await show(<ActivityAlpine activityId={7} onBack={noop} />);
+    expect(label(/^Czas/)).toBe('Czas, 01:00:00, Razem z pauzami, jeśli były.');
+    expect(label(/^Śr\. prędkość/)).toBe('Śr. prędkość, co najmniej 12,0 km/h');
+    act(() => tree.unmount());
+    mockStats = { ...mockStats, items: [old, { ...old, id: 8, duration: null }] };
+    await show(<HistoryAlpine onBack={noop} onOpenActivity={noop} />);
+    expect(text()).toContain(' · 01:00:00 razem z pauzami · ok. 3,0 km');
+    expect(text()).toMatch(/ · —(\||$)/);
   });
 });
 

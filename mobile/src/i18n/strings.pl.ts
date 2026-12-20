@@ -152,6 +152,11 @@ export const stringsPl = {
     avgSpeed: 'Śr. prędkość',
     noReading: 'Brak pomiaru',
   },
+  rideTime: {
+    withPauses: 'razem z pauzami',
+    withPausesWhy: 'Razem z pauzami, jeśli były.',
+    atLeast: 'co najmniej {speed}',
+  },
   rideGap: {
     length: 'ok. {km} bez zapisu',
     notCounted: 'Telefon nie zapisał części trasy. Tego odcinka nie ma w dystansie.',
@@ -159,6 +164,7 @@ export const stringsPl = {
     noAverage: 'nieznana, bo telefon nie zapisał części jazdy',
     noAverageWhy: 'Dlatego nie liczymy średniej prędkości.',
     noAverageShort: 'przerwa w zapisie',
+    averageWithout: 'Średnia nie liczy czasu tej przerwy.',
     hint: 'Telefon mógł uśpić 4VELO. Sprawdź ustawienia. Przyczyną mógł też być brak sygnału GPS.',
     check: 'Sprawdź GPS',
   },

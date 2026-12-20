@@ -97,6 +97,9 @@ export function ActivityAlpine({ activityId, onBack }: { activityId: number; onB
   const recordedS = recordedSeconds(ride.duration, metres, seconds);
   const speed = averageSpeedKmh(ride.distance, recordedS);
   const noAverage = gap != null && recordedS == null;
+  // A time with pauses in it gives only the lowest possible average.
+  const withPauses = ride.duration != null && !ride.duration_without_pauses;
+  const average = speed == null ? '—' : `${formatDecimal(speed, locale)} km/h`;
   return (
     <SubScreen testID="activity-screen" title={activityTypeLabel(ride.type, t)} onBack={onBack}>
       <AlpineText style={styles.date}>{formatActivityDate(ride.start_time, locale)}</AlpineText>
@@ -111,16 +114,22 @@ export function ActivityAlpine({ activityId, onBack }: { activityId: number; onB
               t.rideGap.notCounted,
               noAverage ? t.rideGap.noAverageWhy : null,
               hasMap ? t.rideGap.onMap : null,
+              noAverage ? null : t.rideGap.averageWithout,
             ]
               .filter(Boolean)
               .join(' ')}
           />
         ) : null}
-        <Row testID="activity-detail-duration" label={copy.stats.time} value={formatDurationSeconds(ride.duration)} />
+        <Row
+          testID="activity-detail-duration"
+          label={copy.stats.time}
+          value={formatDurationSeconds(ride.duration)}
+          detail={withPauses ? t.rideTime.withPausesWhy : undefined}
+        />
         <Row
           testID="activity-detail-avg-speed"
           label={copy.stats.avgSpeed}
-          value={speed == null ? '—' : `${formatDecimal(speed, locale)} km/h`}
+          value={speed != null && withPauses ? t.rideTime.atLeast.replace('{speed}', average) : average}
           spokenValue={noAverage ? t.rideGap.noAverage : undefined}
         />
       </Rows>

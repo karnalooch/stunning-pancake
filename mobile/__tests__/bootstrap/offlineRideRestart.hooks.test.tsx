@@ -151,7 +151,7 @@ const fresh = () => ({
   createGate: null as Promise<void> | null,
   owners: new Map<number, number>(),
   points: new Map<number, number[]>(),
-  finalized: new Map<number, { end_time: string; distance: number }>(),
+  finalized: new Map<number, { end_time: string; distance: number; ride_seconds?: number }>(),
 });
 let server = fresh();
 
@@ -400,7 +400,7 @@ const tracking = () =>
   } | null;
 const queued = () =>
   JSON.parse(world().mem.get('pending_finalizations') ?? '[]') as {
-    activity_id: number; owner_user_id: number; end_time: string; distance_m: number;
+    activity_id: number; owner_user_id: number; end_time: string; distance_m: number; ride_seconds?: number;
   }[];
 const press = (action: () => Promise<unknown>) =>
   env.act(async () => {
@@ -611,7 +611,7 @@ describe('2. STOP without coverage', () => {
     await coverage();
     await pass(10_000);
     expect(deliveredSeqs(ride)).toEqual(upTo(5));
-    expect(server.finalized.get(ride)).toEqual({ end_time: stop.end_time, distance: stop.distance_m });
+    expect(server.finalized.get(ride)).toEqual({ end_time: stop.end_time, distance: stop.distance_m, ride_seconds: stop.ride_seconds });
     expect(queued()).toEqual([]);
   });
 });
@@ -1180,6 +1180,7 @@ describe('8. STOP while the server does not answer (#463)', () => {
     expect(server.finalized.get(ride)).toEqual({
       end_time: queuedStop.end_time,
       distance: queuedStop.distance_m,
+      ride_seconds: queuedStop.ride_seconds,
     });
     expect(queued()).toEqual([]);
     expect(JSON.parse(world().mem.get('gps_outbox') ?? '[]')).toEqual([]);

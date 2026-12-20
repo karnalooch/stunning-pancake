@@ -7,8 +7,7 @@ import { AlpineTile } from '../../presentation/alpine/AlpineTile';
 import { ErrorNotice, LoadingNotice, OfflineNotice, Row, Rows, SubScreen } from '../../presentation/alpine/AppParts';
 import type { ActivityItem } from '../../services/api';
 import { getRideGapM } from '../../services/rideGaps';
-import { activityTypeLabel, formatActivityDate, formatKm, formatRideGap, newestFirst } from '../../utils/activityFormat';
-import { formatDurationSeconds } from '../../utils/activityMetrics';
+import { activityTypeLabel, formatActivityDate, formatKm, formatRideGap, formatRideTime, newestFirst } from '../../utils/activityFormat';
 
 /** Saved rides: the same history and phone copy as Today. */
 export function HistoryAlpine({
@@ -42,7 +41,7 @@ export function HistoryAlpine({
               label={`${activityTypeLabel(item.type, t)} · ${formatKm(item.distance, locale)}`}
               detail={[
                 formatActivityDate(item.start_time, locale),
-                formatDurationSeconds(item.duration),
+                formatRideTime(item, t),
                 formatRideGap(getRideGapM(item.id), locale, t),
               ]
                 .filter(Boolean)

@@ -84,6 +84,11 @@ export interface PendingFinalizationPayload {
    * Absent on records written by older app versions.
    */
   end_time?: string;
+  /**
+   * Whole seconds of the ride at that instant, as on the ride screen: without the pauses.
+   * Absent on records written by older app versions and when it is not known.
+   */
+  ride_seconds?: number;
   /** Account that recorded the ride. Absent on records from older versions. */
   owner_user_id?: number | null;
 }
