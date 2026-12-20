@@ -20,6 +20,7 @@ import {
 } from '../services/authSession';
 import { AuthService } from '../services/api';
 import { OfflineCacheService } from '../services/OfflineCacheService';
+import { clearGpxExports } from '../services/gpxExport';
 import { registerDevicePushToken } from '../services/PushNotificationService';
 import { setOnSessionExpired } from '../services/apiClient';
 import { errorName, isTemporaryNetworkError, type NetworkAppError } from '../services/appError';
@@ -109,6 +110,7 @@ export function useAuthSession(
     // not a sign-out (the rider did not ask for it): recording goes on.
     lockGpsOwner();
     OfflineCacheService.clear();
+    clearGpxExports();
     auth.user.set(null);
     auth.isOfflineRide.set(false);
     auth.isAuthenticated.set(false);
@@ -242,6 +244,7 @@ export function useAuthSession(
           const wait = temporary ? serverWaitMs(e) : 0;
           if (temporary && (await showOfflineRide(epoch, wait)) !== 'no-ride') return;
           OfflineCacheService.clear();
+          clearGpxExports();
           suspendSession();
           if (temporary) finishSignInLater(getGpsSessionEpoch(), wait);
         } finally {
@@ -432,6 +435,7 @@ export function useAuthSession(
     // already belong to the next account.
     const cleared = clearSession();
     OfflineCacheService.clear();
+    clearGpxExports();
     auth.user.set(null);
     auth.isOfflineRide.set(false);
     auth.isAuthenticated.set(false);

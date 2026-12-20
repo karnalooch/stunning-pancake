@@ -33,6 +33,7 @@
 - Discover, Club and the other parts without a new design show one "Coming later" screen; links to them have a way back to Today.
 - The app plays no sounds of its own. Start and resume, pause and end of a ride each have their own vibration, and so does the warning about unsent data. Start, pause and resume vibrate only once they have succeeded; a failed one gives the warning (#540). Voice cues are off until turned on in Settings; an earlier choice stays (#521).
 - Settings opens from a round button with a chainring, the same and at the same height on every screen that leads there. It stays next to the logo also at 200 % text (#530).
+- "Export GPX" in the details of a ride shares it as a file for Strava, Komoot or intervals.icu. The file is made only on request and does not stay on the phone; the app says first that it shows the exact route (#517).
 
 ### Server
 - The server stores the altitude of a point when the phone knew it; 0 from older phones means "not known". The data export has it too. Run the telemetry migration (`python schema_bootstrap.py`, part of `home_lab.py up`) before the new version starts (#523).

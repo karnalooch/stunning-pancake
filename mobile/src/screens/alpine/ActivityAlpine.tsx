@@ -16,6 +16,7 @@ import { ActivityService, type ActivityDetail, type ActivityItem } from '../../s
 import { OfflineCacheService } from '../../services/OfflineCacheService';
 import { activityTypeLabel, formatActivityDate, formatDecimal, formatKm } from '../../utils/activityFormat';
 import { averageSpeedKmh, formatDurationSeconds } from '../../utils/activityMetrics';
+import { GpxExport } from './GpxExport';
 
 type Loaded =
   | { state: 'loading' | 'error' }
@@ -101,6 +102,7 @@ export function ActivityAlpine({ activityId, onBack }: { activityId: number; onB
       ) : (
         <AlpineText>{loaded.state === 'ready' ? copy.noRouteData : copy.routeUnavailableOffline}</AlpineText>
       )}
+      {route.length >= 2 ? <GpxExport ride={ride} /> : null}
     </SubScreen>
   );
 }
