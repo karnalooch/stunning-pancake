@@ -258,6 +258,8 @@ test('the ride screen knows that a part of the ride was not recorded (#565)', as
   const average = () => tree.root.findAllByProps({ testID: 'ride-metric-average' })[0]!.props.accessibilityLabel;
   const props = await open(RIDE_LINK, { isRecording: true, unrecordedKm: 0.7, liveElapsedS: 600, liveCoord: [21, 52] });
   expect(average()).toContain('nieznana');
+  await act(async () => tree.update(<NavigationShell {...props} unrecordedS={300} />));
+  expect(average()).toContain('15,0 km/h');
   await act(async () => tree.update(<NavigationShell {...props} unrecordedKm={0} />));
   expect(average()).toContain('7,5 km/h');
 });

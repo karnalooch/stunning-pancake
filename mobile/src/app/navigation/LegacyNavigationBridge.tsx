@@ -44,6 +44,7 @@ export function LegacyNavigationBridge({
       liveSpeed={ride.liveSpeed}
       liveDistanceKm={ride.liveDistanceKm}
       unrecordedKm={ride.unrecordedKm}
+      unrecordedS={ride.unrecordedS}
       liveElevationGainM={ride.liveElevationGainM}
       liveElapsedS={ride.liveElapsedS}
       liveCoord={ride.liveCoord}

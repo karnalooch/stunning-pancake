@@ -24,7 +24,11 @@ jest.mock('../../src/services/GpsSyncManager', () => ({
 jest.mock('../../src/services/gpsEncryptedStorage', () => ({ initializeGpsStorage: async () => ({}) }));
 jest.mock('../../src/services/gpsSyncUpload', () => ({ isGpsUploadInFlight: () => false }));
 let mockGaps: Record<number, number> = {};
-jest.mock('../../src/services/rideGaps', () => ({ getRideGapM: (id: number) => mockGaps[id] ?? 0 }));
+let mockGapS: number | undefined;
+jest.mock('../../src/services/rideGaps', () => ({
+  getRideGapM: (id: number) => mockGaps[id] ?? 0,
+  getRideGap: (id: number) => ({ metres: mockGaps[id] ?? 0, seconds: mockGapS }),
+}));
 const mockBackground = jest.fn();
 const mockForeground = jest.fn();
 const mockBatterySaving = jest.fn();
@@ -83,6 +87,7 @@ beforeEach(() => {
   mockCached = null;
   mockOverdue = false;
   mockGaps = {};
+  mockGapS = undefined;
   Object.assign(mockSync, { pendingPoints: 0, ingestPaused: false, pauseUntil: 0 });
   mockGetDetail.mockReset();
   mockBackground.mockReset().mockResolvedValue({ status: 'granted' });
@@ -191,11 +196,17 @@ describe('one ride', () => {
       tree.root.findAll((n) => /^Śr\. prędkość/.test(n.props.accessibilityLabel ?? ''))[0]!.props.accessibilityLabel as string;
     expect(average()).toMatch(/, nieznana, bo telefon nie zapisał części jazdy$/);
     expect(text()).not.toContain('km/h');
-    expect(text()).toContain('nie ma w dystansie. Na mapie łączy go prosta linia.');
+    expect(text()).toContain('nie ma w dystansie. Dlatego nie liczymy średniej prędkości. Na mapie łączy go prosta linia.');
     act(() => tree.unmount());
     mockGetDetail.mockResolvedValue({ ...RIDE, route_coords: [] });
     await show(<ActivityAlpine activityId={7} onBack={noop} />);
     expect(text()).not.toContain('Na mapie');
+    act(() => tree.unmount());
+    // 12.4 km in an hour with 24 minutes not recorded.
+    mockGapS = 1440;
+    await show(<ActivityAlpine activityId={7} onBack={noop} />);
+    expect(average()).toMatch(/20,7 km\/h$/);
+    expect(text()).not.toContain('Dlatego nie liczymy');
     act(() => tree.unmount());
     mockGaps = {};
     await show(<ActivityAlpine activityId={7} onBack={noop} />);
