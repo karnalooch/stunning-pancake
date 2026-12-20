@@ -6,11 +6,13 @@ import pytest
 from django.core.cache import cache
 from django.urls import reverse
 from rest_framework.test import APIClient
+from rest_framework_simplejwt.tokens import AccessToken
 
 from users.models import AuditLog, Tenant, User
 
 pytestmark = pytest.mark.django_db
 
+PROFILE = "/api/users/profile/"
 OLD, NEW = "old-Rower-4821", "new-Przerzutka-7395"
 BELOW = ["ATHLETE", "SPONSOR", "TENANT_MODERATOR"]
 ROLES = [*BELOW, "TENANT_ADMIN", "GLOBAL_OWNER"]
@@ -163,3 +165,72 @@ def test_global_owner_never_gets_a_tenant(tenant):
 
     assert update(owner, admin, tenant_id=str(tenant.pk)).status_code == 200
     assert stored(admin)["tenant_id"] is None
+
+
+def signed_in(user, **claims):
+    """A client with a real token; ``claims`` are those of a session after the MFA code."""
+    token = AccessToken.for_user(user)
+    for name, value in claims.items():
+        token[name] = value
+    client = APIClient()
+    client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
+    return client
+
+
+@pytest.mark.parametrize("method", ["patch", "put"])
+@pytest.mark.parametrize("role", ["TENANT_MODERATOR", "TENANT_ADMIN", "GLOBAL_OWNER"])
+def test_an_operator_changes_the_profile_only_after_the_mfa_code(role, method):
+    user = account(role)
+    before = stored(user)
+    data = {"username": "new_name", "email": "new@test.com", "bio": "x"}
+    session = signed_in(user)
+    assert session.get(PROFILE).status_code == 200
+    assert getattr(session, method)(PROFILE, data, format="json").status_code == 401
+    assert session.post(reverse("password-change"), {}, format="json").status_code == 401
+    assert stored(user) == before
+
+    verified = signed_in(user, mfa_verified=True)
+    assert getattr(verified, method)(PROFILE, data, format="json").status_code == 200
+    assert stored(user)["email"] == "new@test.com"
+
+
+def test_a_rider_changes_the_profile_without_mfa():
+    assert signed_in(account("ATHLETE")).patch(PROFILE, {"bio": "x"}).status_code == 200
+
+
+REFUSED = ["taken@test.com", "TAKEN@Test.com", "77@facebook.local", "77@Facebook.LOCAL"]
+
+
+@pytest.mark.parametrize("email", REFUSED)
+def test_a_taken_and_a_reserved_email_get_the_same_answer(tenant, email):
+    account("ATHLETE", name="taken")
+    target = account("ATHLETE", tenant)
+    before = stored(target)
+    registration = {"username": "rider", "email": email, "password": NEW}
+    answers = [
+        APIClient().post(reverse("register"), registration, format="json"),
+        client_of(target).patch(PROFILE, {"email": email}, format="json"),
+        update(account("TENANT_ADMIN", tenant, "admin"), target, email=email),
+    ]
+    for answer in answers:
+        assert answer.status_code == 400
+        assert answer.json()["details"] == {"email": ["This e-mail address cannot be used."]}
+    assert stored(target) == before
+    assert not User.objects.filter(username="rider").exists()
+
+
+@pytest.mark.parametrize("email", ["77@facebook.local", "twice@test.com"])
+def test_an_account_keeps_the_email_it_has(tenant, email):
+    target = account("ATHLETE", tenant)
+    User.objects.filter(pk__in=[target.pk, account("ATHLETE", name="twin").pk]).update(email=email)
+    target.refresh_from_db()
+    change = {"email": email, "bio": "x"}
+    assert client_of(target).patch(PROFILE, change, format="json").status_code == 200
+    admin = account("TENANT_ADMIN", tenant, "admin")
+    assert update(admin, target, **change).status_code == 200
+
+
+def test_several_accounts_without_an_email_are_allowed():
+    for name in ("first", "second"):
+        data = {"username": name, "email": "", "password": NEW}
+        assert APIClient().post(reverse("register"), data, format="json").status_code == 201
