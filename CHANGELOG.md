@@ -50,7 +50,7 @@
 - The server stores the altitude of a point when the phone knew it; 0 from older phones means "not known". The data export has it too. Run the telemetry migration (`python schema_bootstrap.py`, part of `home_lab.py up`) before the new version starts (#523).
 - The GPX file of a ride has the recorded time of every point for 30 days after the ride, so training services can take it as a completed ride. Pauses, gaps and privacy zones split the track instead of being joined by a line. Points have their altitude when the phone knew it. Only the rider gets the times; the admin panel still gets the route without them (#517).
 - Unhandled errors of the server (500) are written to the container log, with a traceback and without personal data (#532).
-- CI: the Home lab checks also run when only `backend/activities/urls.py` changes, so a new address under a published prefix cannot pass without its test (#579).
+- CI: the Home lab checks also run when only `backend/activities/urls.py` changes, and the test of the published addresses is also a part of the required CI gate: a new address under `beta-feedback/` stops the merge (#579, #584).
 - A ride whose points were sent again in new batches after an abrupt switch-off can be finished; a ride stuck on this finishes on the next retry. Gaps and differing content are still refused (#538).
 - More accurate distance calculation around zones (#534).
 - A ride in which the phone lost power, forgot points it had already sent and gave their numbers to new ones can be finished; a ride stuck on this finishes on the next retry. Deploy this version before the new app (#542).
