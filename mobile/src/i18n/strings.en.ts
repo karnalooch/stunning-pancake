@@ -202,6 +202,8 @@ export const stringsEn = {
     about: 'About the app',
     version: 'Version',
     buildNumber: 'Build number',
+    patch: 'Patch',
+    noPatch: 'none',
     buildCode: 'Code',
     copy: 'Copy',
     copied: 'Copied',

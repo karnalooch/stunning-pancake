@@ -167,16 +167,17 @@ Nie edytuj ręcznie `versionCode`, `buildNumber`, `mobile/package.json`, `admin/
 |---|---|---|
 | Wersja (`0.3.14`), zarazem `runtimeVersion` | `version.json`, poleceniem `version:set` | Gdy zmienia się część natywna (lista niżej) albo przy nowym wydaniu |
 | Numer budowy (`android.versionCode`) | Driving APK: numer uruchomienia `driving-apk.yml`. Sklep: EAS | Przy każdym nowym APK, także gdy wersja zostaje ta sama. Nikt nie wpisuje go ręcznie |
-| Krótki SHA | Commit, z którego powstał APK | Sam się zmienia z kodem |
+| Numer poprawki (OTA) | Narzędzie wydające poprawki (#560, jeszcze go nie ma) | Przy każdej poprawce: 1, 2, 3… Po nowej wersji znowu od 1. Nie zmienia wersji ani numeru budowy. Dziś zawsze „brak” |
+| Krótki SHA | Commit, z którego jest działający kod | Sam się zmienia z kodem |
 
-Wszystkie trzy są w aplikacji: Ustawienia, sekcja „O aplikacji”; dotknięcie kopiuje np. `4VELO 0.3.14 (9) 7979510`. Build zrobiony bez numeru (np. lokalny) pokazuje tylko to, co zna. Numer i SHA wchodzą do konfiguracji przy budowaniu (`MOBILE_BUILD_NUMBER`, `MOBILE_SOURCE_SHA`).
+Wszystkie są w aplikacji: Ustawienia, sekcja „O aplikacji”; dotknięcie kopiuje np. `4VELO 0.3.14 (9) 7979510`, a z poprawką nr 2 `4VELO 0.3.14 (9.2) …`. Numer budowy jest zawsze z zainstalowanego APK, także gdy działa poprawka. Build zrobiony bez numeru (np. lokalny) pokazuje tylko to, co zna. Numer i SHA wchodzą do konfiguracji przy budowaniu (`MOBILE_BUILD_NUMBER`, `MOBILE_SOURCE_SHA`).
 
 | Zmiana | Jak trafia na telefon |
 |---|---|
 | `mobile/app.config.js`, pakiet natywny, `mobile/modules/**`, `mobile/plugins/**`, uprawnienia, ikona, ekran startowy, wersja Expo lub React Native | Tylko nowy APK i wyższa wersja |
-| Sam kod JS/TS, teksty, obrazy używane przez ekrany | Dziś też nowy APK, z tą samą wersją. Tylko te zmiany mogłyby kiedyś iść przez OTA |
+| Sam kod JS/TS, teksty, obrazy używane przez ekrany | Dziś też nowy APK, z tą samą wersją. Po włączeniu OTA (#560) tylko te zmiany będą mogły pójść jako poprawka |
 
-Driving APK ma OTA wyłączone, a jego weryfikacja to sprawdza. Włączenie OTA to osobna decyzja.
+Driving APK ma OTA wyłączone, a jego weryfikacja to sprawdza. OTA wejdzie w ostatniej wersji MVP (#560). Włączenie zmieni `mobile/app.config.js`, więc wymaga nowego APK i wyższej wersji.
 
 ### Granica native runtime / appVersion
 

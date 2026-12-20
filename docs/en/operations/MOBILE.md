@@ -166,16 +166,17 @@ Do not manually edit `versionCode`, `buildNumber`, `mobile/package.json`, `admin
 |---|---|---|
 | Version (`0.3.14`), also the `runtimeVersion` | `version.json`, through `version:set` | When the native part changes (list below) or with a new release |
 | Build number (`android.versionCode`) | Driving APK: the run number of `driving-apk.yml`. Store: EAS | With every new APK, also when the version stays the same. Nobody types it in |
-| Short SHA | The commit the APK was built from | Changes with the code by itself |
+| Patch number (OTA) | The tool that releases patches (#560, not there yet) | With every patch: 1, 2, 3… From 1 again after a new version. Changes neither the version nor the build number. Today always "none" |
+| Short SHA | The commit of the code that runs | Changes with the code by itself |
 
-All three are in the app: Settings, section "About the app"; a tap copies e.g. `4VELO 0.3.14 (9) 7979510`. A build made without a number (e.g. a local one) shows only what it knows. The number and the SHA enter the config at build time (`MOBILE_BUILD_NUMBER`, `MOBILE_SOURCE_SHA`).
+All are in the app: Settings, section "About the app"; a tap copies e.g. `4VELO 0.3.14 (9) 7979510`, and with patch 2 `4VELO 0.3.14 (9.2) …`. The build number is always that of the installed APK, also when a patch runs. A build made without a number (e.g. a local one) shows only what it knows. The number and the SHA enter the config at build time (`MOBILE_BUILD_NUMBER`, `MOBILE_SOURCE_SHA`).
 
 | Change | How it gets to the phone |
 |---|---|
 | `mobile/app.config.js`, a native package, `mobile/modules/**`, `mobile/plugins/**`, permissions, icon, splash screen, the version of Expo or React Native | Only a new APK and a higher version |
-| JS/TS code alone, texts, images used by the screens | Today also a new APK, with the same version. Only these changes could one day go through OTA |
+| JS/TS code alone, texts, images used by the screens | Today also a new APK, with the same version. Once OTA is on (#560), only these changes can go as a patch |
 
-The driving APK has OTA off and its verification checks that. Turning OTA on is a separate decision.
+The driving APK has OTA off and its verification checks that. OTA comes in the last MVP version (#560). Turning it on changes `mobile/app.config.js`, so it needs a new APK and a higher version.
 
 ### Native runtime / appVersion boundary
 

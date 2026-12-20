@@ -203,6 +203,8 @@ export const stringsPl = {
     about: 'O aplikacji',
     version: 'Wersja',
     buildNumber: 'Numer budowy',
+    patch: 'Poprawka',
+    noPatch: 'brak',
     buildCode: 'Kod',
     copy: 'Kopiuj',
     copied: 'Skopiowano',

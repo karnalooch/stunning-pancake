@@ -92,6 +92,7 @@ export function SettingsAlpine(props: SettingsAlpineProps) {
           label={`${copy.version} ${build.version ?? '—'}`}
           detail={[
             build.number === undefined ? null : `${copy.buildNumber}: ${build.number}`,
+            `${copy.patch}: ${build.patch ?? copy.noPatch}`,
             build.sha ? `${copy.buildCode}: ${build.sha}` : null,
           ]
             .filter(Boolean)
