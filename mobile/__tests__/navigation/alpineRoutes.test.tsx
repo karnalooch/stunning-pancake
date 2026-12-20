@@ -342,6 +342,33 @@ test('the summary shows a message (sharing failed) in the new look and leads to 
   expect(oldLook()).toEqual([]);
 });
 
+test('STOP: the ride being ended stays until the summary covers it, "no ride" does not flash (#658)', async () => {
+  const links = jest.spyOn(Linking, 'addEventListener');
+  const props = await open(RIDE_LINK, { isRecording: true, liveElapsedS: 600 });
+  await act(async () => tree.update(<NavigationShell {...props} rideStopping />));
+  const ended: Partial<Props> = {
+    isRecording: false,
+    liveElapsedS: 0,
+    rideFinishState: {
+      kind: 'pending-finalization', pendingUpload: 3, summary: { distanceKm: 12.4, elapsedS: 600, elevationGainM: 90 },
+    },
+  };
+  // Drawn at once, before the effect that opens the summary, and under the summary sliding in.
+  act(() => {
+    tree.update(<NavigationShell {...props} {...ended} />);
+  });
+  expect([has('ride-none'), has('active-ride-screen')]).toEqual([false, true]);
+  await settle();
+  expect([has('ride-none'), has('active-ride-screen')]).toEqual([false, true]);
+  expect(has('ride-summary-pending-finalization')).toBe(true);
+  await press('ride-summary-back-home');
+  expect(has('today-screen')).toBe(true);
+  // Opened again without a ride: now it says so.
+  await act(async () => links.mock.calls.forEach(([, follow]) => follow({ url: RIDE_LINK })));
+  await settle();
+  expect(has('ride-none')).toBe(true);
+});
+
 test('after a gap the summary leads to the GPS check and Back returns to it (#511)', async () => {
   const props = await open(null);
   const ended: Partial<Props> = {

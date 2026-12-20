@@ -1152,11 +1152,18 @@ describe('8. STOP while the server does not answer (#463)', () => {
     server.tokenFailure = null;
     if (!phone().connected) await coverage();
   };
-  /** STOP keeps trying for a while on its own; time has to pass for it to return. */
+  /** The summary comes soon; the sending begun by STOP keeps trying for a while on its own (#658). */
   async function stop() {
     let done = false;
+    let shownAfterMs = 0;
+    const tracking = jest.spyOn(env.gps.GpsSyncManager.prototype, 'stopTracking');
     const pressed = env.act(async () => {
-      const stopping = env.ride.handleStopRide().then(() => void (done = true));
+      const stopping = env.ride.handleStopRide().then(async () => {
+        shownAfterMs = Date.now() - from;
+        await (await tracking.mock.results[0]!.value).sending;
+        done = true;
+      });
+      const from = Date.now();
       for (let i = 0; i < 400 && !done; i += 1) {
         await jest.advanceTimersByTimeAsync(1000);
         await tick(3);
@@ -1164,6 +1171,8 @@ describe('8. STOP while the server does not answer (#463)', () => {
       await stopping;
     });
     await pressed;
+    tracking.mockRestore();
+    expect(shownAfterMs).toBeLessThanOrEqual(2_000);
     await settle();
   }
 
@@ -1747,7 +1756,7 @@ describe('9. what the ride screen says during a ride (#477)', () => {
         server.ingestGate = new Promise<void>((resolve) => (release = resolve));
         return async () => release();
       },
-      [],
+      ['ended'], // the summary is there before the answer (#658)
       false,
     ],
     [
