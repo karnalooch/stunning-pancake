@@ -121,15 +121,15 @@ curl -H "Authorization: Bearer <access_token>" \
 
 | Endpoint | Metoda | Opis | Wymagana rola |
 |----------|--------|------|---------------|
-| `/register/` | POST | Rejestracja nowego użytkownika | Public |
+| `/register/` | POST | Rejestracja nowego użytkownika. E-mail innego konta (bez względu na wielkość liter) i domena `facebook.local`: 400, tak samo w profilu i w `/<id>/update/` | Public |
 | `/profile/` | GET | Profil zalogowanego użytkownika | Authenticated |
-| `/profile/` | PUT/PATCH | Aktualizacja profilu | Authenticated |
+| `/profile/` | PUT/PATCH | Aktualizacja profilu | Authenticated; administratorzy i moderatorzy dopiero po kodzie MFA |
 | `/password/change/` | POST | Zmiana hasła | Authenticated |
 | `/password/reset/` | POST | Żądanie resetu hasła | Public |
 | `/password/reset/confirm/` | POST | Potwierdzenie resetu hasła | Public |
 | `/all/` | GET | Lista wszystkich użytkowników | GLOBAL_OWNER, TENANT_ADMIN |
 | `/create/` | POST | Utworzenie użytkownika | GLOBAL_OWNER, TENANT_ADMIN |
-| `/<id>/update/` | PUT/PATCH | Aktualizacja użytkownika (w tym avatar, bio) | GLOBAL_OWNER, TENANT_ADMIN |
+| `/<id>/update/` | PUT/PATCH | Aktualizacja użytkownika (w tym avatar, bio) | GLOBAL_OWNER; TENANT_ADMIN tylko siebie oraz konta ATHLETE, SPONSOR i TENANT_MODERATOR własnej organizacji. To samo dotyczy akcji zbiorczych |
 | `/<id>/delete/` | DELETE | Usunięcie użytkownika | GLOBAL_OWNER, TENANT_ADMIN |
 | `/impersonate/<id>/` | POST | Impersonacja użytkownika | GLOBAL_OWNER |
 | `/tenants/all/` | GET | Lista tenantów | Authenticated (now: IsTenantAdmin+) |
