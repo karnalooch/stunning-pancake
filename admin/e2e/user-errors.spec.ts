@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type CDPSession, type Locator, type Page } from '@playwright/test';
 import { login, mockBackend } from './helpers';
 
 const LONG = [`${'A long reason. '.repeat(200)}${'x'.repeat(300)}`, 'The last one.'];
@@ -70,6 +70,8 @@ async function onScreen(page: Page, over: Locator) {
   return { x: Math.round(box.x + box.width / 2), top, height: bottom - top };
 }
 
+const touchSessions = new WeakMap<Page, CDPSession>();
+
 /** What a person does to scroll, once; nothing here sets a position from code. */
 const ways: Record<string, (page: Page, over: Locator, down: boolean) => Promise<void>> = {
   wheel: async (page, over, down) => {
@@ -81,7 +83,8 @@ const ways: Record<string, (page: Page, over: Locator, down: boolean) => Promise
     const { x, top, height } = await onScreen(page, over);
     const [from, to] = down ? [0.85, 0.15] : [0.15, 0.85];
     const at = (share: number) => [{ x, y: Math.round(top + height * share) }];
-    const session = await page.context().newCDPSession(page);
+    const session = touchSessions.get(page) ?? (await page.context().newCDPSession(page));
+    touchSessions.set(page, session);
     await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(from) });
     for (let step = 1; step <= 8; step += 1) {
       await session.send('Input.dispatchTouchEvent', {
@@ -90,16 +93,34 @@ const ways: Record<string, (page: Page, over: Locator, down: boolean) => Promise
       });
     }
     await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    await session.detach();
   },
   keyboard: async (page, _over, down) => page.keyboard.press(down ? 'End' : 'Home'),
 };
 
+/** Waits until the element has not moved for a moment, so that two movements never mix. */
+const atRest = (box: Locator) =>
+  box.evaluate(async (node) => {
+    let last = node.scrollTop;
+    for (let still = 0; still < 10; still += 1) {
+      await new Promise(requestAnimationFrame);
+      if (node.scrollTop !== last) still = -1;
+      last = node.scrollTop;
+    }
+  });
+
 /** Repeats the movement, as a person does, until the wanted place is reached. */
-const scrollUntil = (scroll: () => Promise<void>, reached: () => Promise<boolean>, way: string) =>
+const scrollUntil = (page: Page, way: string, box: Locator, down: boolean, reached: () => Promise<boolean>) =>
   expect(async () => {
-    if (!(await reached())) await scroll();
-    expect(await reached(), way).toBe(true);
+    await atRest(box);
+    if (!(await reached())) {
+      await ways[way](page, box, down);
+      await atRest(box);
+    }
+    const state = await box.evaluate((node) => {
+      const focused = node.contains(document.activeElement);
+      return `${node.scrollTop} + ${node.clientHeight} of ${node.scrollHeight}, focus inside: ${focused}`;
+    });
+    expect(await reached(), `${way} ${down ? 'down' : 'up'}: ${state}`).toBe(true);
   }).toPass({ timeout: 20_000, intervals: [50] });
 
 test('each reason starts on its own line, in the window, above its button', async ({ page }) => {
@@ -118,7 +139,7 @@ test('each reason starts on its own line, in the window, above its button', asyn
   await expect(form.getByRole('textbox', { name: 'Password' })).toHaveValue('x');
 });
 
-for (const [way, scroll] of Object.entries(ways)) {
+for (const way of Object.keys(ways)) {
   for (const zoomed of [false, true]) {
     test(`a long reason in a window is read whole with ${way}${zoomed ? ' at 200 %' : ''}`, async ({ page, hasTouch }) => {
       test.skip(way === 'touch' && !hasTouch, 'no touch screen');
@@ -135,18 +156,12 @@ for (const [way, scroll] of Object.entries(ways)) {
       const text = alert.locator('.mantine-Alert-message');
       await expect(alert).toBeFocused();
 
-      await scrollUntil(
-        () => scroll(page, form, false),
-        () => form.evaluate((node) => node.scrollTop === 0),
-        `${way} up`,
-      );
+      await scrollUntil(page, way, form, false, () => form.evaluate((node) => node.scrollTop === 0));
       await expect(form.getByLabel('Username')).toBeInViewport();
       expect(await isShown(text, 'The last one.', form)).toBe(false);
 
-      await scrollUntil(
-        () => scroll(page, form, true),
-        () => form.evaluate((node) => node.scrollTop + node.clientHeight >= node.scrollHeight - 1),
-        `${way} down`,
+      await scrollUntil(page, way, form, true, () =>
+        form.evaluate((node) => node.scrollTop + node.clientHeight >= node.scrollHeight - 1),
       );
       expect(await isShown(text, 'The last one.', form)).toBe(true);
       await expect(form.getByRole('button', { name: 'Create User' })).toBeInViewport({ ratio: 0.99 });
@@ -165,14 +180,12 @@ test('a long reason in the panel of an edited user is read whole', async ({ page
   await form.getByRole('button', { name: /save/i }).click();
   const alert = form.getByRole('alert');
   await expect(alert).toBeFocused();
-  await scrollUntil(
-    () => ways.wheel(page, form, true),
-    () => isShown(alert.locator('.mantine-Alert-message'), 'The last one.', form),
-    'wheel down',
+  await scrollUntil(page, 'wheel', form, true, () =>
+    isShown(alert.locator('.mantine-Alert-message'), 'The last one.', form),
   );
 });
 
-test('a refusal outside a window stays, and a long one scrolls', async ({ page, hasTouch }) => {
+async function refuseOutsideWindow(page: Page) {
   const reasons = [`A long reason. ${'And more of it. '.repeat(30)}`, 'The last one.'];
   await openUsers(page, { is_active: ['No.'], role: reasons });
   await page.locator('tbody button:has(.lucide-lock)').first().evaluate((node: HTMLElement) => node.click());
@@ -181,6 +194,11 @@ test('a refusal outside a window stays, and a long one scrolls', async ({ page, 
   // The notification slides in; measure it at rest.
   await notification.evaluate((node) => Promise.all(node.getAnimations().map((a) => a.finished)));
   const text = notification.getByRole('group');
+  return { notification, text };
+}
+
+test('a refusal outside a window keeps its lines and stays until closed', async ({ page }) => {
+  const { notification, text } = await refuseOutsideWindow(page);
   await expectOwnLines(text, ['is_active: No.', 'role: A long reason.', 'role: The last one.']);
 
   const [outer, head, body] = await Promise.all(
@@ -192,14 +210,18 @@ test('a refusal outside a window stays, and a long one scrolls', async ({ page, 
   expect(body.y).toBeGreaterThanOrEqual(head.y + head.height);
   expect(body.y + body.height).toBeLessThanOrEqual(outer.y + outer.height);
 
-  for (const [way, scroll] of Object.entries(ways)) {
-    if (way === 'keyboard') await text.focus();
-    if (way === 'touch' && !hasTouch) continue;
-    await scrollUntil(() => scroll(page, text, true), () => isShown(text, 'The last one.', text), `${way} down`);
-    await scrollUntil(() => scroll(page, text, false), () => isShown(text, 'is_active: No.', text), `${way} up`);
-  }
-
   await page.waitForTimeout(5000); // others go away after 4 seconds
   await notification.getByRole('button', { name: 'Close' }).click();
   await expect(notification).toHaveCount(0);
 });
+
+for (const way of Object.keys(ways)) {
+  test(`a long refusal outside a window is read whole with ${way}`, async ({ page, hasTouch }) => {
+    test.skip(way === 'touch' && !hasTouch, 'no touch screen');
+    const { text } = await refuseOutsideWindow(page);
+    if (way === 'keyboard') await text.focus();
+    expect(await isShown(text, 'The last one.', text)).toBe(false);
+    await scrollUntil(page, way, text, true, () => isShown(text, 'The last one.', text));
+    await scrollUntil(page, way, text, false, () => isShown(text, 'is_active: No.', text));
+  });
+}
