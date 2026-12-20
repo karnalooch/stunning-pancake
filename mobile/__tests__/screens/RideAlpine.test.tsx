@@ -24,7 +24,7 @@ jest.mock('../../src/services/RiderPreferencesService', () => ({
   RiderPreferencesService: { isVoiceCuesEnabled: () => true },
 }));
 
-import { STOP_HOLD_MS } from '../../src/components/ride/alpine/AlpineRideActions';
+import { STOP_HOLD_MS } from '../../src/components/ride/useHoldToEnd';
 import { RideField } from '../../src/components/ride/alpine/RideField';
 import { useI18n } from '../../src/i18n/useI18n';
 import { HapticService } from '../../src/services/HapticService';
