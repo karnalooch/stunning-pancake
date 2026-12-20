@@ -138,6 +138,8 @@ export const stringsPl = {
     length: 'ok. {km} bez zapisu',
     notCounted: 'Telefon nie zapisał części trasy. Tego odcinka nie ma w dystansie.',
     onMap: 'Na mapie łączy go prosta linia.',
+    hint: 'Telefon mógł uśpić 4VELO. Sprawdź ustawienia. Przyczyną mógł też być brak sygnału GPS.',
+    check: 'Sprawdź GPS',
   },
   rideNumbers: { noPositionsSince: 'Brak nowych pozycji od {time}' },
   rideStatusAlpine: {

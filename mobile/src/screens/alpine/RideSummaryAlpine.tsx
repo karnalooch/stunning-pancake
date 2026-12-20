@@ -27,6 +27,8 @@ interface RideSummaryAlpineProps {
   userId: number | null;
   onShare?: () => void;
   onBackToHub?: () => void;
+  /** Opens "Check GPS"; offered after a gap in the recording. */
+  onCheckGps?: () => void;
   /** E.g. sharing did not work. */
   rideEdgeMessage?: RideEdgeMessage | null;
   onDismissRideEdgeMessage?: () => void;
@@ -37,6 +39,7 @@ export const RideSummaryAlpine: React.FC<RideSummaryAlpineProps> = ({
   userId,
   onShare,
   onBackToHub,
+  onCheckGps,
   rideEdgeMessage,
   onDismissRideEdgeMessage,
 }) => {
@@ -119,6 +122,19 @@ export const RideSummaryAlpine: React.FC<RideSummaryAlpineProps> = ({
         <AlpineTile testID="ride-summary-gap" style={[styles.tile, styles.gap]}>
           <AlpineText variant="label">{gap}</AlpineText>
           <AlpineText>{t.rideGap.notCounted}</AlpineText>
+          {onCheckGps ? (
+            <>
+              <AlpineText testID="ride-summary-gap-hint" style={styles.hint}>
+                {t.rideGap.hint}
+              </AlpineText>
+              <AlpineButton
+                label={t.rideGap.check}
+                tone="secondary"
+                testID="ride-summary-check-gps"
+                onPress={onCheckGps}
+              />
+            </>
+          ) : null}
         </AlpineTile>
       ) : null}
 
@@ -154,5 +170,6 @@ const styles = StyleSheet.create({
   tile: { padding: 14 },
   metrics: { marginTop: 18.4 },
   gap: { marginTop: 12 },
+  hint: { marginTop: 9.6, marginBottom: 12 },
   actions: { marginTop: 16, gap: 12 },
 });

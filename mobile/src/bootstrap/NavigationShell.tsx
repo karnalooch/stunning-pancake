@@ -713,6 +713,7 @@ export function NavigationShell(props: NavigationShellProps) {
                   {presentation === 'alpine' ? (
                     <RideSummaryAlpine
                       {...summaryProps}
+                      onCheckGps={() => navigation.navigate('GpsDiagnostics')}
                       userId={typeof shellUser?.id === 'number' ? shellUser.id : null}
                       rideEdgeMessage={stopMessage ? null : rideEdgeMessage}
                       onDismissRideEdgeMessage={clearRideEdgeMessage}

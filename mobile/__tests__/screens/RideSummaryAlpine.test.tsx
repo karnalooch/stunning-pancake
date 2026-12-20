@@ -72,6 +72,21 @@ test('confirmed by the server: sent, celebrated once, can be shared', () => {
   expect(waiting).not.toHaveBeenCalled();
 });
 
+test('after a gap: a hint that does not say it was the phone for sure, and the way to the check (#511)', () => {
+  const onCheckGps = jest.fn();
+  mount({ ...PENDING, summary: { ...summary, unrecordedKm: 0.712 } }, { onCheckGps });
+  expect(text()).toContain('Telefon mógł uśpić 4VELO. Sprawdź ustawienia.');
+  expect(text()).toContain('mógł też być brak sygnału GPS');
+  act(() => find('ride-summary-check-gps')!.props.onPress());
+  expect(onCheckGps).toHaveBeenCalledTimes(1);
+  act(() => useI18n.getState().setLocale('en'));
+  expect(text()).toContain('The phone may have put 4VELO to sleep.');
+  act(() => tree.unmount());
+  mount({ ...PENDING, summary }, { onCheckGps });
+  expect(find('ride-summary-gap-hint')).toBeUndefined();
+  expect(find('ride-summary-check-gps')).toBeUndefined();
+});
+
 test('a part without a recording is shown apart, never inside the distance (#497)', () => {
   mount({ ...PENDING, summary: { ...summary, unrecordedKm: 0.712 } });
   expect(find('ride-summary-distance')!.props.accessibilityLabel).toBe('Dystans: 19,6 km');
