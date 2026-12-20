@@ -29,8 +29,8 @@
 - The voice no longer warns about unsent points during the usual sending at the end of a ride. It warns only when the button to send them is on the screen, and says that the data is safe (#501).
 - New You tab: the account, distance and number of rides, the history and the progress counted on the phone. It loads again on every return and says when there is no ride yet, no connection or an error. Level, XP and days in a row are kept for each account separately and stay after sign-out; progress from an older version goes to the only account that used the phone, or to no one.
 - Discover, Club and the other parts without a new design show one "Coming later" screen; links to them have a way back to Today.
-- The app plays no sounds of its own. Start and resume, pause and end of a ride each have their own vibration, and so does the warning about unsent data. Voice cues are off until turned on in Settings; an earlier choice stays (#521).
-- Settings opens from a round button with a chainring, the same on every screen that leads there. It stays next to the logo also at 200 % text (#530).
+- The app plays no sounds of its own. Start and resume, pause and end of a ride each have their own vibration, and so does the warning about unsent data. Start, pause and resume vibrate only once they have succeeded; a failed one gives the warning (#540). Voice cues are off until turned on in Settings; an earlier choice stays (#521).
+- Settings opens from a round button with a chainring, the same and at the same height on every screen that leads there. It stays next to the logo also at 200 % text (#530).
 
 ### Server
 - The server stores the altitude of a point when the phone knew it; 0 from older phones means "not known". The data export has it too. Run the telemetry migration (`python schema_bootstrap.py`, part of `home_lab.py up`) before the new version starts (#523).

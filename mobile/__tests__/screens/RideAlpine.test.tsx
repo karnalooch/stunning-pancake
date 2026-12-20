@@ -14,9 +14,9 @@ jest.mock('react-native-safe-area-context', () => {
 });
 jest.mock('../../src/theme/useAlpineFonts', () => ({ useAlpineFonts: () => undefined }));
 jest.mock('../../src/hooks/useBatteryPct', () => ({ useBatteryPct: () => 81.6 }));
-jest.mock('../../src/services/HapticService', () => ({ HapticService: { trigger: jest.fn() } }));
 jest.mock('../../src/hooks/useWhileShown', () => ({ useWhileShown: () => undefined }));
 jest.mock('../../src/hooks/useGpsQuality', () => ({ useGpsQuality: () => 'good' }));
+jest.mock('../../src/services/HapticService', () => ({ HapticService: { trigger: jest.fn() } }));
 jest.mock('../../src/services/VoiceCueService', () => ({
   VoiceCueService: { setLanguage: jest.fn(), setEnabled: jest.fn(), speak: jest.fn(async () => undefined) },
 }));

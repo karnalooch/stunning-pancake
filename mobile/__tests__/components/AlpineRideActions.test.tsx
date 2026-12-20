@@ -227,14 +227,13 @@ describe('AlpineRideActions (hold-to-stop carried over from RideActionBar)', () 
     expect(shown.__getValue()).toBe(0);
   });
 
-  test('pause, resume and end each have their own vibration', () => {
+  test('the end vibrates; pause and resume wait for their result', () => {
     const last = () => mockTrigger.mock.calls.at(-1);
     const running = mount();
     act(() => running.byId('ride-pause-button').props.onPress());
-    expect(last()).toEqual(['ride_pause']);
     const paused = mount({ isPaused: true });
     act(() => paused.byId('ride-resume-button').props.onPress());
-    expect(last()).toEqual(['ride_resume']);
+    expect(mockTrigger).not.toHaveBeenCalled(); // useRideLifecycle does it
     const stop = paused.byId('ride-stop-button');
     act(() => {
       stop.props.onPressIn();
