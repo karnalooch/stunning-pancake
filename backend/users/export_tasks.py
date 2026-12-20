@@ -72,6 +72,7 @@ def export_user_data_task(user_id: int, job_id: str) -> dict:
                 "start_time": activity.start_time.isoformat(),
                 "end_time": activity.end_time.isoformat() if activity.end_time else None,
                 "distance": activity.distance,
+                "elevation_gain_m": activity.elevation_gain_m,
                 "has_canonical_route": has_canonical_route,
                 "route_state": "canonical" if has_canonical_route else "pending_or_unavailable",
             }
