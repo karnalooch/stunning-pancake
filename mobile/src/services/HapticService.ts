@@ -26,6 +26,7 @@
  */
 
 import * as Haptics from 'expo-haptics';
+import { Platform, Vibration } from 'react-native';
 import { RiderPreferencesService } from './RiderPreferencesService';
 
 // ─── Types ──────────────────────────────────────────────────────────
@@ -140,6 +141,24 @@ const PATTERNS: Record<HapticPattern, HapticEvent[]> = {
     ],
 };
 
+/** How long one pulse lasts (ms): the lengths expo-haptics uses without control of strength. */
+const PULSE_MS: Partial<Record<Haptics.ImpactFeedbackStyle, number>> = {
+    [Haptics.ImpactFeedbackStyle.Light]: 20,
+    [Haptics.ImpactFeedbackStyle.Medium]: 43,
+    [Haptics.ImpactFeedbackStyle.Heavy]: 61,
+};
+
+/** Pauses and pulses in turn, starting with a pause, as Android wants them. */
+function androidPattern(events: HapticEvent[]): number[] {
+    let end = 0;
+    return events.flatMap(({ style, delayMs }) => {
+        const pause = delayMs - end;
+        const pulse = PULSE_MS[style!] ?? 43;
+        end = delayMs + pulse;
+        return [pause, pulse];
+    });
+}
+
 /** The switch in Settings. A preference that cannot be read never disturbs the caller. */
 function hapticsOn(): boolean {
     try {
@@ -165,6 +184,17 @@ class HapticServiceImpl {
             return;
         }
         if (!hapticsOn()) return;
+
+        // JS timers stop when the screen is locked, so Android gets the whole pattern at
+        // once (issue 545). On iOS `Vibration` uses such timers itself and fixed lengths.
+        if (Platform.OS === 'android' && events.length > 1) {
+            try {
+                Vibration.vibrate(androidPattern(events));
+            } catch {
+                // Silently ignore — device may not support haptics
+            }
+            return;
+        }
 
         for (const event of events) {
             const execute = () => {
