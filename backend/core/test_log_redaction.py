@@ -237,3 +237,88 @@ def test_redact_value_scrubs_altitude_keys():
     assert redact_value({"points": [point]}) == {
         "points": [{"altitude_m": REDACTED, "altitude": REDACTED, "speed_ms": 7.5}]
     }
+
+
+ROW_ERROR = 'null value in column "distance" violates not-null constraint\n'
+
+
+@pytest.mark.parametrize(
+    ("message", "kept"),
+    [
+        (f"{ROW_ERROR}DETAIL:  Failing row contains (7, canary-1\ncanary-2).", ROW_ERROR),
+        (f"{ROW_ERROR}CONTEXT:  COPY rides, line 1: canary-1\ncanary-2", ROW_ERROR),
+        (f"{ROW_ERROR}HINT:  Perhaps you meant canary-1", ROW_ERROR),
+        (
+            'invalid input syntax for type uuid: "canary-1"\nLINE 1: SELECT canary-2\n       ^',
+            "invalid input syntax for type uuid:",
+        ),
+        (
+            'invalid input syntax for type uuid: "canary-1\ncanary-2"\nCONTEXT:  canary-3',
+            "invalid input syntax for type uuid:",
+        ),
+        ("could not convert string to float: 'canary-1'", "could not convert string to float:"),
+        ("GET https://api.invalid/rides?note=canary-1 failed", "https://api.invalid/rides?"),
+    ],
+)
+def test_values_repeated_by_an_error_are_removed(message, kept):
+    for text in (message, repr(ValueError(message))):
+        assert "canary" not in redact_text(text)
+    assert kept in redact_text(message)
+
+
+def test_both_errors_of_a_chain_are_logged_without_values(captured):
+    logger, records = captured
+    # Made here, because a traceback quotes the line with ``raise``.
+    cause = ValueError(f"{ROW_ERROR}DETAIL:  (canary-1\ncanary-2)\nCONTEXT:  canary-3")
+    error = RuntimeError("ride not saved\nHINT:  canary-4")
+
+    try:
+        try:
+            raise cause
+        except ValueError as first:
+            raise error from first
+    except RuntimeError:
+        logger.exception("failed")
+
+    text = records[0].exc_text
+    assert text is not None
+    assert "canary" not in text
+    assert ROW_ERROR.strip() in text
+    assert "The above exception was the direct cause" in text
+    assert "RuntimeError: ride not saved" in text
+
+
+def test_group_of_errors_is_logged_without_values(captured):
+    logger, records = captured
+    errors = [ValueError(f"{ROW_ERROR}DETAIL:  (canary-1\ncanary-2)")]
+
+    try:
+        raise ExceptionGroup("saving", errors)
+    except ExceptionGroup:
+        logger.exception("failed")
+
+    text = records[0].exc_text
+    assert text is not None
+    assert "canary" not in text
+    assert ROW_ERROR.strip() in text
+
+
+def test_task_entry_with_the_repr_of_an_error_has_no_values(captured):
+    logger, records = captured
+    error = ValueError(f"{ROW_ERROR}DETAIL:  (canary-1\ncanary-2)\nCONTEXT:  canary-3")
+
+    # The format of celery.app.trace.
+    logger.error(
+        "Task %(name)s[%(id)s] %(description)s: %(exc)s",
+        {
+            "name": "activities.save",
+            "id": "1",
+            "description": "raised unexpected",
+            "exc": repr(error),
+        },
+    )
+
+    message = records[0].getMessage()
+    assert "canary" not in message
+    assert message.startswith("Task activities.save[1] raised unexpected: ValueError(")
+    assert "violates not-null constraint" in message

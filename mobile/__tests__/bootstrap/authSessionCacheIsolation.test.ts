@@ -13,6 +13,9 @@ describe('auth session ride-cache isolation', () => {
     const clears = source.match(/OfflineCacheService\.clear\(\)/g) ?? [];
     expect(clears.length).toBeGreaterThanOrEqual(3);
 
+    // A shared GPX file goes together with the rest of the session.
+    expect(source.match(/OfflineCacheService\.clear\(\);\s*clearGpxExports\(\);/g)).toHaveLength(clears.length);
+
     const logoutStart = source.indexOf('const handleLogout');
     const logoutClear = source.indexOf('OfflineCacheService.clear()', logoutStart);
     const logoutUserReset = source.indexOf('auth.user.set(null)', logoutStart);

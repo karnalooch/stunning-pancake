@@ -329,6 +329,23 @@ class PrivacyService:
         return base_radius
 
     @classmethod
+    def visible_points(cls, user, coords) -> list[bool]:
+        """For each (lon, lat): is it outside every privacy zone of ``user``?"""
+        zones = list(PrivacyZone.objects.filter(user=user).select_related(None))
+        if not zones:
+            return [True] * len(coords)
+        return cls._outside(zones, coords)
+
+    @classmethod
+    def _outside(cls, zones, coords) -> list[bool]:
+        # Precompute effective radii once; distances are metres on the ground
+        areas = [(z.center.x, z.center.y, cls.get_effective_radius(z)) for z in zones]
+        return [
+            all(haversine_m(point[1], point[0], lat, lon) > radius for lon, lat, radius in areas)
+            for point in coords
+        ]
+
+    @classmethod
     def mask_track(cls, user, route_path) -> "LineString | None":
         """
         Removes GPS points within privacy zones (metres on the ground) and bridges the gaps
@@ -356,20 +373,8 @@ class PrivacyService:
         if not zones:
             return route_path
 
-        # Precompute effective radii once
-        effective_radii = {z.pk: cls.get_effective_radius(z) for z in zones}
-
-        # Tag each point as public/private
-        visibility: list[bool] = []  # True = public
-        for point in route_path.coords:
-            is_private = any(
-                haversine_m(point[1], point[0], zone.center.y, zone.center.x)
-                <= effective_radii[zone.pk]
-                for zone in zones
-            )
-            visibility.append(not is_private)
-
         coords = list(route_path.coords)
+        visibility = cls._outside(zones, coords)
         masked_points: list[tuple] = []
         i = 0
 

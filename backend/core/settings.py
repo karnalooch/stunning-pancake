@@ -253,6 +253,25 @@ CORS_ALLOW_CREDENTIALS = True
 _extra_csrf = [o.strip() for o in os.getenv("CSRF_TRUSTED_ORIGINS", "").split(",") if o.strip()]
 CSRF_TRUSTED_ORIGINS = list(dict.fromkeys(CORS_ALLOWED_ORIGINS + _extra_csrf))
 
+# Added to the logging of Django, which with DEBUG=0 only mails errors to ADMINS. Errors of
+# views (500) go to the container log with a traceback; core.log_redaction scrubs every
+# record before it gets here. With DEBUG=1 Django prints them itself.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "filters": {"require_debug_false": {"()": "django.utils.log.RequireDebugFalse"}},
+    "formatters": {"plain": {"format": "%(asctime)s %(levelname)s %(name)s %(message)s"}},
+    "handlers": {
+        "request_errors": {
+            "class": "logging.StreamHandler",
+            "level": "ERROR",
+            "filters": ["require_debug_false"],
+            "formatter": "plain",
+        }
+    },
+    "loggers": {"django.request": {"handlers": ["request_errors"]}},
+}
+
 # Security headers
 SECURE_BROWSER_XSS_FILTER = True
 SECURE_CONTENT_TYPE_NOSNIFF = True

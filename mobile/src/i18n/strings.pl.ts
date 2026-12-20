@@ -200,6 +200,21 @@ export const stringsPl = {
     account: 'Konto',
     signedInAs: 'Zalogowano jako',
   },
+  gpxAlpine: {
+    export: 'Eksportuj GPX',
+    working: 'Przygotowuję plik…',
+    warningTitle: 'Plik pokazuje dokładną trasę',
+    warning: 'Plik pokazuje też, gdzie zaczynasz i kończysz jazdę. Są w nim też godziny jazdy. Zobaczy je każdy, komu wyślesz plik.',
+    confirm: 'Udostępnij plik',
+    cancel: 'Anuluj',
+    failures: {
+      offline: 'Eksport wymaga internetu. Połącz się i spróbuj jeszcze raz.',
+      unfinished: 'Ta jazda nie jest jeszcze w całości wysłana. Wyślij ją i spróbuj jeszcze raz.',
+      noRoute: 'Ta jazda nie ma trasy do eksportu.',
+      timesGone: 'Tej jazdy nie da się już wyeksportować. Serwer trzyma czas punktów przez 30 dni.',
+      failed: 'Nie udało się przygotować pliku. Spróbuj jeszcze raz za chwilę.',
+    },
+  },
   tabsAlpine: {
     results: 'Twoje wyniki',
     distance: 'dystans',
