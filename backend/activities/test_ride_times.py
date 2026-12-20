@@ -10,7 +10,7 @@ from unittest.mock import patch
 from django.contrib.auth import get_user_model
 from django.contrib.gis.geos import LineString
 from django.core.management import call_command
-from django.db import connection
+from django.db import connection, transaction
 from django.test import SimpleTestCase, TestCase
 
 from activities.gpx_forensics import scan_activity_forensics
@@ -387,9 +387,53 @@ class VerificationTest(TestCase):
             return router(*args, **kwargs)
 
         self.router.side_effect = decide
-        self.assertEqual(self.process(activity)["reason"], "moderated")
+        self.assertEqual(self.process(activity)["reason"], "decided_meanwhile")
         self.assertFalse(activity.is_verified)
         self.credit.assert_not_called()
+
+    def test_a_slower_check_does_not_undo_a_faster_one(self):
+        activity = self.ride(track(SHORT_RIDE))
+
+        def slower(*args, **kwargs):
+            self.router.side_effect = router
+            self.assertTrue(process_activity_async(activity.pk)["verified"])
+            return {"success": False, "error": "timeout"}
+
+        self.router.side_effect = slower
+        self.assertEqual(self.process(activity)["reason"], "decided_meanwhile")
+        self.assertTrue(activity.is_verified)
+        self.credit.assert_called_once()
+
+    def test_two_copies_checked_at_once_are_credited_at_most_once(self):
+        # The second copy is checked while the first one waits for the road, or for the last checks.
+        for name in (
+            "activities.services.BRouterService.validate_track",
+            "activities.gpx_forensics.scan_activity_forensics",
+        ):
+            with self.subTest(name), transaction.atomic():
+                self.credit.reset_mock()
+                first = self.ride(track(SHORT_RIDE))
+                owner = self.user
+                self.user = User.objects.create_user(
+                    username="copy", password="x", tenant=self.tenant
+                )
+                second = self.ride(track(SHORT_RIDE))
+                self.user = owner
+                checked = []
+
+                def meanwhile(*args, **kwargs):
+                    if not checked:
+                        checked.append(True)
+                        self.process(second)
+                    return real(*args, **kwargs)
+
+                real = router if "BRouter" in name else scan_activity_forensics
+                with patch(name, side_effect=meanwhile):
+                    self.process(first)
+                self.assertTrue(checked)
+                self.assertFalse(first.is_verified and second.is_verified)
+                self.assertLessEqual(self.credit.call_count, 1)
+                transaction.set_rollback(True)
 
     def test_refused_rides_are_checked_again_only_on_request(self):
         honest = self.ride(track(SHORT_RIDE))

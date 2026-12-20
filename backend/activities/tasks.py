@@ -94,8 +94,10 @@ def process_activity_async(self, activity_id: int) -> dict:
     if activity.moderated_at:
         return {"status": "skipped", "reason": "moderated"}
 
-    # A moderator may decide while this runs; that decision stays.
-    undecided = Activity.objects.filter(pk=activity_id, moderated_at__isnull=True)
+    # A moderator or another run of this task may decide while this runs; that decision stays.
+    undecided = Activity.objects.filter(
+        pk=activity_id, moderated_at__isnull=True, is_verified=False
+    )
 
     # --- Step 1: Privacy masking ---
     masked_path = PrivacyService.mask_track(activity.user, activity.route_path)
@@ -278,7 +280,7 @@ def process_activity_async(self, activity_id: int) -> dict:
         gpx_forensics_flags=activity.gpx_forensics_flags,
     )
     if not saved:
-        return {"status": "skipped", "reason": "moderated"}
+        return {"status": "skipped", "reason": "decided_meanwhile"}
 
     if is_verified:
         activity.refresh_from_db()
