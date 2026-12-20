@@ -9,6 +9,7 @@ from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
 from users.models import AuditLog, Tenant, User
+from users.rbac_models import Role, UserRole
 
 pytestmark = pytest.mark.django_db
 
@@ -234,3 +235,88 @@ def test_several_accounts_without_an_email_are_allowed():
     for name in ("first", "second"):
         data = {"username": name, "email": "", "password": NEW}
         assert APIClient().post(reverse("register"), data, format="json").status_code == 201
+
+
+@pytest.mark.parametrize("email", [*REFUSED, "not-an-address"])
+def test_an_invitation_has_the_same_email_rules(tenant, email):
+    account("ATHLETE", name="taken")
+    admin = client_of(account("TENANT_ADMIN", tenant, "admin"))
+    before = User.objects.count()
+    with patch("users.views.EmailService.send_invitation") as send:
+        answer = admin.post(reverse("invitation"), {"email": email}, format="json")
+        assert answer.status_code == 400
+        assert list(answer.json()["details"]) == ["email"]
+        send.assert_not_called()
+        assert User.objects.count() == before
+        free = admin.post(reverse("invitation"), {"email": "free@test.com"}, format="json")
+    assert free.status_code == 201
+    send.assert_called_once()
+
+
+def test_password_reset_gives_one_answer_for_none_one_and_several_accounts():
+    first, second, other = (account("ATHLETE", name=name) for name in ("first", "second", "other"))
+    User.objects.filter(pk=first.pk).update(email="twice@test.com")
+    User.objects.filter(pk=second.pk).update(email="Twice@Test.com")
+
+    def ask(email):
+        with patch("users.views.EmailService.send_password_reset", return_value=True) as send:
+            answer = APIClient().post(reverse("password-reset"), {"email": email}, format="json")
+        return (answer.status_code, answer.json()), [call.args for call in send.call_args_list]
+
+    several, sent = ask("twice@test.com")
+    assert sorted(to for to, _token in sent) == ["Twice@Test.com", "twice@test.com"]
+    one, to_other = ask("other@test.com")
+    none, to_nobody = ask("nobody@test.com")
+    assert several == one == none
+    assert several[0] == 200
+    assert (len(to_other), len(to_nobody)) == (1, 0)
+
+    # Each message opens its own account.
+    owners = {"twice@test.com": first, "Twice@Test.com": second}
+    for to, token in sent:
+        data = {"token": token, "new_password": f"{NEW}-{to}"}
+        done = APIClient().post(reverse("password-reset-confirm"), data, format="json")
+        assert done.status_code == 200
+        owners[to].refresh_from_db()
+        assert owners[to].check_password(f"{NEW}-{to}")
+
+
+def role(slug):
+    return Role.objects.get_or_create(slug=slug, defaults={"name": slug})[0]
+
+
+def change_assignment(actor, assignment, **data):
+    url = f"/api/users/rbac/user-roles/{assignment.pk}/"
+    return client_of(actor).patch(url, data, format="json")
+
+
+@pytest.mark.parametrize(
+    ("old_role", "new_role", "old_account", "new_account", "status"),
+    [
+        ("athlete", "sponsor", "ATHLETE", "ATHLETE", 200),
+        ("athlete", "sponsor", "ATHLETE", "TENANT_MODERATOR", 200),
+        ("tenant_admin", "athlete", "ATHLETE", "ATHLETE", 400),
+        ("athlete", "tenant_admin", "ATHLETE", "ATHLETE", 400),
+        ("athlete", "sponsor", "TENANT_ADMIN", "ATHLETE", 400),
+        ("athlete", "sponsor", "ATHLETE", "TENANT_ADMIN", 400),
+        ("athlete", "sponsor", "ATHLETE", "GLOBAL_OWNER", 400),
+    ],
+)
+def test_changing_an_assignment_checks_both_roles_and_both_accounts(
+    tenant, old_role, new_role, old_account, new_account, status
+):
+    admin = account("TENANT_ADMIN", tenant, "admin")
+    old, new = account(old_account, tenant, "old"), account(new_account, tenant, "new")
+    assignment = UserRole.objects.create(user=old, role=role(old_role), tenant=tenant)
+    answer = change_assignment(admin, assignment, role_id=role(new_role).pk, user_id=new.pk)
+    assert answer.status_code == status
+    assignment.refresh_from_db()
+    expected = (new, new_role) if status == 200 else (old, old_role)
+    assert (assignment.user, assignment.role.slug) == expected
+
+
+def test_a_global_owner_changes_every_assignment(tenant):
+    target = account("TENANT_ADMIN", tenant)
+    assignment = UserRole.objects.create(user=target, role=role("tenant_admin"), tenant=tenant)
+    owner = account("GLOBAL_OWNER", name="owner")
+    assert change_assignment(owner, assignment, role_id=role("athlete").pk).status_code == 200

@@ -108,7 +108,7 @@ curl -H "Authorization: Bearer <access_token>" \
 | `/impersonate/<id>/` | POST | Impersonacja użytkownika | GLOBAL_OWNER |
 | `/tenants/all/` | GET | Lista tenantów | Authenticated (now: IsTenantAdmin+) |
 | `/audit-log/` | GET | Logi audytowe | GLOBAL_OWNER |
-| `/invitation/` | POST | Wysłanie zaproszenia | GLOBAL_OWNER, TENANT_ADMIN |
+| `/invitation/` | POST | Wysłanie zaproszenia; e-mail według reguł rejestracji | GLOBAL_OWNER, TENANT_ADMIN |
 | `/branding/<tenant_id>/` | GET | Branding tenantu | Public |
 | `/branding/<id>/update/` | PUT/PATCH | Aktualizacja brandingu | GLOBAL_OWNER, TENANT_ADMIN |
 
@@ -345,6 +345,7 @@ Złe pole diagnostyki jest odrzucane, a zgłoszenie zostaje przyjęte. Nieznane 
 | `/roles/<id>/` | DELETE | Usunięcie roli | GLOBAL_OWNER |
 | `/user-roles/` | GET | Lista przypisań ról | TENANT_ADMIN+ |
 | `/user-roles/` | POST | Przypisanie roli | TENANT_ADMIN+ |
+| `/user-roles/<id>/` | PUT/PATCH | Zmiana przypisania; TENANT_ADMIN tylko gdy może zarządzać dotychczasową i nową rolą oraz oboma kontami | TENANT_ADMIN+ |
 | `/user-roles/<id>/` | DELETE | Usunięcie przypisania | TENANT_ADMIN+ |
 | `/user-roles/<id>/revoke/` | POST | Cofnięcie roli | TENANT_ADMIN+ |
 | `/user-roles/my_roles/` | GET | Moje role | Authenticated |

@@ -128,6 +128,10 @@ class RegisterSerializer(EmailRulesMixin, serializers.ModelSerializer):
         return user
 
 
+class InvitationEmailSerializer(EmailRulesMixin, serializers.Serializer):
+    email = serializers.EmailField(max_length=254)
+
+
 class PasswordChangeSerializer(serializers.Serializer):
     old_password = serializers.CharField(write_only=True, required=True)
     new_password = serializers.CharField(write_only=True, required=True, min_length=8)
