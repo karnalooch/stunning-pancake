@@ -107,6 +107,22 @@ test('above any screen, e.g. the sign-in: the screen stays, the fix can be insta
   expect(find('app-restarting')).toBeDefined();
 });
 
+test('under the restart screen a screen reader finds nothing; after a failed restart the screens are back', async () => {
+  let fail!: (error: Error) => void;
+  mockUpdates.reloadAsync.mockReturnValue(new Promise((_, reject) => (fail = reject)));
+  const reachable = () =>
+    tree.root.findAll((n) => typeof n.type === 'string' && n.props.testID === 'app-screens')[0]!.props.importantForAccessibility;
+  await open(Screens);
+  expect(reachable()).toBe('auto');
+  await press('app-update-install');
+  expect(find('app-restarting')).toBeDefined();
+  expect(reachable()).toBe('no-hide-descendants');
+  await act(async () => fail(new Error('x')));
+  await settle();
+  expect(find('app-restarting')).toBeUndefined();
+  expect(reachable()).toBe('auto');
+});
+
 test('"Later" takes it away; without a fix there is nothing', async () => {
   await open(Screens);
   await press('app-update-later');
@@ -176,7 +192,7 @@ describe('wiring', () => {
   const read = (file: string) => fs.readFileSync(path.join(root, file), 'utf8');
 
   test('index.ts starts it and puts it around the app', () => {
-    expect(read('index.ts')).toMatch(/startAppUpdates\(\);\s+registerRootComponent\(withAppUpdates\(App\)\);/);
+    expect(read('index.ts')).toMatch(/startAppUpdates\(\);[\s\S]+registerRootComponent\(withAppUpdates\(App\)\);/);
   });
 
   test('only the update module talks to the library, so nothing else can download or restart', () => {

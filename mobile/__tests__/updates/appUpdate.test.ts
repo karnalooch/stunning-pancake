@@ -39,7 +39,7 @@ jest.mock('expo-location', () => ({ hasStartedLocationUpdatesAsync: (task: strin
 let mockPatch: number | undefined;
 jest.mock('../../src/services/appBuild', () => ({ getAppBuild: () => ({ patch: mockPatch }) }));
 
-import { asRideAction } from '../../src/services/rideActions';
+import { asRideAction, isAppRestarting } from '../../src/services/rideActions';
 import {
   __resetAppUpdateForTests,
   CHECK_GAP_MS,
@@ -295,6 +295,20 @@ describe('"Install now"', () => {
     expect(state()).toMatchObject({ step: 'idle', result: null, fix: 2 });
   });
 
+  test('a restart that takes very long: START stays refused, as the restart can still come', async () => {
+    mockUpdates.reloadAsync.mockReturnValue(new Promise(() => undefined));
+    void installFix();
+    await run(60 * 60_000);
+    expect([state().step, isAppRestarting()]).toEqual(['restarting', true]);
+  });
+
+  test('while it only downloads START is not refused', async () => {
+    mockUpdates.fetchUpdateAsync.mockReturnValue(new Promise(() => undefined));
+    void installFix();
+    await run(1_000);
+    expect([state().step, isAppRestarting()]).toEqual(['downloading', false]);
+  });
+
   test('points on their way: the restart waits for the end of the request', async () => {
     mockUploading = true;
     void installFix();
@@ -357,10 +371,16 @@ describe('"Install now"', () => {
     ['refused', () => Promise.reject(new Error('x'))],
     ['promised, but not done', () => Promise.resolve()],
   ])('a restart that was %s does not leave the app blocked', async (_name, reload) => {
-    mockUpdates.reloadAsync.mockImplementation(reload);
+    const during: boolean[] = [];
+    mockUpdates.reloadAsync.mockImplementation(() => {
+      during.push(isAppRestarting());
+      return reload();
+    });
     void installFix();
     await run(60_000);
     expect(state()).toMatchObject({ step: 'idle', result: 'installFailed', fix: 2 });
+    // START was refused only while the restart was going on.
+    expect([...during, isAppRestarting()]).toEqual([true, false]);
   });
 
   test.each([

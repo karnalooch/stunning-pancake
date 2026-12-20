@@ -31,6 +31,21 @@ function LastResort() {
   );
 }
 
+/** The app itself; a screen reader must not reach it under the restart screen. */
+function Screens({ children }: { children: React.ReactNode }) {
+  const restarting = useAppUpdate((s) => s.step === 'restarting');
+  return (
+    <View
+      testID="app-screens"
+      style={styles.page}
+      importantForAccessibility={restarting ? 'no-hide-descendants' : 'auto'}
+      accessibilityElementsHidden={restarting}
+    >
+      {children}
+    </View>
+  );
+}
+
 /** A restart ends whatever is pressed now, so nothing can be pressed. */
 function Restarting() {
   const restarting = useAppUpdate((s) => s.step === 'restarting');
@@ -49,11 +64,11 @@ export function withAppUpdates(App: React.ComponentType): React.ComponentType {
         <Guard fallback={null}>
           <AppUpdateBar />
         </Guard>
-        <View style={styles.page}>
+        <Screens>
           <Guard fallback={<LastResort />} onError={reportCrash}>
             <App />
           </Guard>
-        </View>
+        </Screens>
         <Guard fallback={null}>
           <Restarting />
         </Guard>

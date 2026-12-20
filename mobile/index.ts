@@ -31,6 +31,11 @@ void runE2eGpsBackgroundHarnessIfEnabled().catch((error) => {
 clearGpxExports();
 
 // Next to the app, not inside it: a fix that breaks the screens can still be replaced (#560).
-startAppUpdates();
+// Whatever goes wrong there, the app itself must start.
+try {
+  startAppUpdates();
+} catch (error) {
+  console.warn('[UPDATE] not started', error instanceof Error ? error.name : 'unknown');
+}
 
 registerRootComponent(withAppUpdates(App));

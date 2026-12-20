@@ -13,7 +13,7 @@ import { create } from 'zustand';
 import { getOpenRideState, LOCATION_TASK_NAME } from '../services/GpsSyncManager';
 import { initializeGpsStorage } from '../services/gpsEncryptedStorage';
 import { isGpsUploadInFlight } from '../services/gpsSyncUpload';
-import { isRideActionRunning, rideActionCount, subscribeRideActions } from '../services/rideActions';
+import { isRideActionRunning, rideActionCount, setAppRestarting, subscribeRideActions } from '../services/rideActions';
 import { acceptedPatch } from './acceptedPatch';
 
 export const CHECK_TIMEOUT_MS = 30_000;
@@ -159,12 +159,15 @@ export async function installFix(): Promise<void> {
     if (isRideInTheWay(ignoreUnknown)) return stop('afterRide');
     // A ride began and ended meanwhile: the rider is at its summary. They can press again.
     if (rideActionCount() !== actionsBefore) return stop(null);
+    // No time limit on the restart itself: it could still come later, during a ride.
+    setAppRestarting(true);
     set({ step: 'restarting' });
     await Updates.reloadAsync();
     await pause(RESTART_TIMEOUT_MS);
     throw new Error('not restarted');
   } catch (error) {
     note('install failed', error);
+    setAppRestarting(false);
     stop('installFailed');
   }
 }
@@ -200,6 +203,7 @@ export function startAppUpdates(): void {
 /** Test-only: as after a restart of the app. */
 export function __resetAppUpdateForTests(): void {
   set({ ...INITIAL });
+  setAppRestarting(false);
   downloaded = null;
   lastCheckAt = 0;
   started = false;
