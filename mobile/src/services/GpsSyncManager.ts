@@ -123,10 +123,10 @@ function loadFilterState(storage: ReturnType<typeof getGpsStorage>, activityId: 
   if (raw) {
     try {
       const parsed = JSON.parse(raw) as Record<string, GpsFilterState>;
-      const known = parsed[String(activityId)];
-      if (known && typeof known === 'object') {
-        _filterStateByActivity.set(activityId, known);
-        return known;
+      if (parsed[String(activityId)]) {
+        state = parsed[String(activityId)];
+        _filterStateByActivity.set(activityId, state!);
+        return state!;
       }
     } catch {
       /* ignore */

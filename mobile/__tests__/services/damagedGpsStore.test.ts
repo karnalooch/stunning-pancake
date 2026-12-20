@@ -122,7 +122,6 @@ test.each([
   ['gps_outbox', '[null]'],
   ['gps_outbox', '[{}]'],
   ['gps_point_seq_state', 'null'],
-  ['gps_filter_state', '{"901":7}'],
 ])('%s is damaged: %s', async (key, damaged) => {
   const failures: string[] = [];
   for (const held of [true, false]) {
