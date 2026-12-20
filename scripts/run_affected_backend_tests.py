@@ -159,7 +159,8 @@ def commands_for_plan(plan: dict[str, Any]) -> list[list[str]]:
                 "-m",
                 "pytest",
                 *(path for path in all_test_files() if path != "test_rls.py"),
-                "-q",
+                # Cancels the -q of pyproject.toml, so the log names every file that ran.
+                "-v",
                 "--durations=15",
             ],
         ]

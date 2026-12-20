@@ -10,10 +10,17 @@ from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
 
+from activities.admin_stats import invalidate_dashboard_stats_cache
 from activities.models import Activity
 from users.models import Tenant
 
 User = get_user_model()
+
+
+@pytest.fixture(autouse=True)
+def fresh_dashboard():
+    """The summary is kept in Redis, which the tests share, and not in the database."""
+    invalidate_dashboard_stats_cache()
 
 
 @pytest.fixture
@@ -154,10 +161,11 @@ class TestAdminDashboardStats:
         response = api_client.get(reverse("admin-stats"))
         assert response.status_code == 200
         tenants = {t["tenant_name"]: t for t in response.data["per_tenant"]}
+        assert tenants["Second City"]["activities"] == 3
         assert "Test City" in tenants
         assert tenants["Test City"]["activities"] == 7
         assert tenants["Test City"]["verified_pct"] < 90  # 2 unverified out of 7
-        assert tenants["Test City"]["users"] >= 2
+        assert tenants["Test City"]["users"] == 1
 
     def test_admin_gets_stats(self, api_client, admin_user, create_activities):
         api_client.force_authenticate(user=admin_user)
@@ -225,7 +233,8 @@ class TestActivityModeration:
     def test_owner_can_reject(self, api_client, owner_user, unverified_activity):
         api_client.force_authenticate(user=owner_user)
         url = reverse("admin-reject", kwargs={"activity_id": unverified_activity.id})
-        response = api_client.post(url)
+        assert api_client.post(url).status_code == 400  # a reason is required
+        response = api_client.post(url, {"reason": "OTHER"}, format="json")
         assert response.status_code == 200
         assert response.data["status"] == "rejected"
         unverified_activity.refresh_from_db()
