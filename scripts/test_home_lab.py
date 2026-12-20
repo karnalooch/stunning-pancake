@@ -402,6 +402,69 @@ class HomeLabTests(unittest.TestCase):
         self.assertIn("default_transaction_read_only = on", home_lab.RIDE_SQL)
         self.assertNotRegex(home_lab.RIDE_SQL.upper(), r"\b(INSERT|UPDATE|DELETE|DROP|ALTER)\b")
 
+    def _ride_delivery(self, output, *arguments):
+        """What the command prints for ``output`` of psql, and the call it made."""
+        env = {"POSTGRES_USER": "u", "POSTGRES_DB": "d"}
+        with (
+            patch.object(home_lab, "require_environment"),
+            patch.object(home_lab, "read_home_environment", return_value=env),
+            patch.object(home_lab.sys, "argv", ["home_lab.py", "ride-delivery", *arguments]),
+            patch.object(
+                home_lab.subprocess, "run", return_value=subprocess_completed(0, output)
+            ) as run,
+            patch("sys.stdout", new_callable=io.StringIO) as shown,
+        ):
+            home_lab.main()
+        return shown.getvalue(), run.call_args
+
+    def test_ride_delivery_counts_the_time_from_stop_to_the_last_batch(self):
+        shown, _call = self._ride_delivery(
+            "SET\n"
+            "ride|9|2026-12-20 10:00:00|8\n"
+            "ride|8|2026-12-20 09:00:00|70\n"
+            "ride|7|2026-12-20 08:00:00|7260\n"
+            "ride|6|2026-12-20 07:00:00|-40\n"
+            "ride|5|2026-12-20 06:00:00|\n"
+            "ride|4||\n"
+        )
+        lines = shown.splitlines()
+        self.assertEqual(lines[1], "9 | 2026-12-20 10:00:00 | 8 s | received")
+        self.assertIn("| 1 min 10 s |", lines[2])
+        self.assertIn("| 2 h 1 min |", lines[3])
+        self.assertIn("40 s BEFORE STOP, not counted", lines[4])
+        self.assertIn("| no batch |", lines[5])
+        self.assertEqual(lines[6], "4 | - | - | NOT received")
+        self.assertEqual(lines[7], "Counted 3 of 6 rides: median 1 min 10 s, longest 2 h 1 min")
+        self.assertIn("phone clock is ahead", lines[8])
+        self.assertIn("Counted 0 of 0 rides", self._ride_delivery("SET\n")[0])
+
+    def test_ride_delivery_chooses_accounts_and_does_not_show_them(self):
+        ride = "SET\nride|9|2026-12-20 10:00:00|8\n"
+        for arguments, only, skip in (
+            ((), "", ""),
+            (("--user", "Rider.One"), "Rider.One", ""),
+            (("--skip-user", "emulator", "--skip-user", "test2"), "", "emulator,test2"),
+        ):
+            shown, call = self._ride_delivery(ride, *arguments)
+            for variable in (f"only={only}", f"skip={skip}", "last=20"):
+                self.assertIn(variable, call.args[0])
+            for name in ("Rider.One", "emulator", "test2"):
+                self.assertNotIn(name, shown)
+        with self.assertRaisesRegex(SystemExit, "No such account"):
+            self._ride_delivery("SET\nunknown|emulatr||\n" + ride, "--skip-user", "emulatr")
+        for wrong in (("--user", "a,b"), ("--user", "a'b"), ("--last", "0")):
+            with self.assertRaises(SystemExit):
+                self._ride_delivery(ride, *wrong)
+
+    def test_ride_delivery_only_reads_and_takes_no_position_or_name(self):
+        sql = home_lab.DELIVERY_SQL
+        self.assertIn("default_transaction_read_only = on", sql)
+        self.assertNotRegex(sql.upper(), r"\b(INSERT|UPDATE|DELETE|DROP|ALTER)\b")
+        self.assertNotRegex(sql, r"\b(gps_points|route_path|lat|lon|email|first_name)\b")
+        help_text = " ".join(home_lab.DELIVERY_HELP.split())
+        self.assertIn("includes any lack of coverage", help_text)
+        self.assertIn("no time of arrival of its own", help_text)
+
     def test_serve_check_revalidates_debug_and_allowed_hosts(self):
         bad_env = {"DEBUG": "1", "ALLOWED_HOSTS": f"127.0.0.1,{self.NODE}"}
         with (
@@ -457,6 +520,20 @@ class HomeLabTests(unittest.TestCase):
             "%2e%2e/%2e%2e/%2e%2e/admin/",
         ):
             self.assertIn(prefix + path, home_lab.SERVE_FORBIDDEN_PATHS)
+
+    def test_updates_prefix_exposes_exactly_two_routes(self):
+        """Only reading: the manifest and the files of a fix (#560)."""
+        prefix = "/api/mobile-updates/"
+        self.assertIn(prefix, home_lab.SERVE_ROUTES[443][1])
+        urls = (home_lab.ROOT / "backend" / "core" / "urls.py").read_text(encoding="utf-8")
+        self.assertEqual(
+            sorted(re.findall(r'"(api/mobile-updates[^"]*)"', urls)),
+            [
+                "api/mobile-updates/<str:channel>/assets/<str:digest>/",
+                "api/mobile-updates/<str:channel>/manifest/",
+            ],
+        )
+        self.assertTrue([p for p in home_lab.SERVE_FORBIDDEN_PATHS if p.startswith(prefix)])
 
     def test_every_address_of_the_app_is_published_or_a_known_exception(self):
         self.assertEqual(app_server_paths.serve_routes(), home_lab.SERVE_ROUTES)

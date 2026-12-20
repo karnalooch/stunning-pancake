@@ -189,7 +189,7 @@ export const stringsEn = {
     sentTitle: 'Ride sent',
     sentBody: 'The server confirmed that the ride is saved.',
     waitingTitle: 'Ride saved on the phone',
-    waitingBody: 'Waiting to be sent. The app will send it by itself when there is a connection.',
+    waitingBody: 'Waiting to be sent. It is safe on the phone and will be sent when there is a connection and you open the app.',
     earlierTitle: 'The previous ride is on the phone',
     retryBody: 'The app will keep trying to send it.',
     distance: 'Distance',
@@ -434,7 +434,7 @@ export const stringsEn = {
     crashBody: 'Close the app and open it again.',
     crashCode: 'Error code:',
     rideLeftOpen:
-      'A ride may still be recording. You can still sign in. It is sent by the account that started it.',
+      'A ride may still be recording. You can still sign in. Once ended, it is sent by the account that started it.',
     heroAlt: 'Cyclist on an alpine road above a lake',
     createAccount: 'Create account',
     haveAccount: 'I have an account',
@@ -611,7 +611,8 @@ export const stringsEn = {
     stats: {
       distance: 'Distance',
       time: 'Time',
-      elevation: 'Elevation',
+      elevation: 'Elevation gain',
+      noData: 'no data',
       avgSpeed: 'Avg Speed',
       distanceUnit: 'km',
       elevationUnit: 'm',

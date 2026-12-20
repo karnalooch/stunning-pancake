@@ -6,7 +6,16 @@ RC v0.2: password reset emails, invitation emails, beta acknowledgment.
 
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from core.email_service import EmailService
+
+
+@pytest.fixture(autouse=True)
+def api_key():
+    """Without a key nothing is sent, so the tests would not reach the (mocked) client."""
+    with patch("core.email_service.SENDGRID_API_KEY", "test-key"):
+        yield
 
 
 class TestEmailService:

@@ -319,12 +319,24 @@ railway run python manage.py seed_rbac
 |---------|----------|------|
 | `GATE_TELEPORT_M` | 500 | Max skok GPS (metry) |
 | `GATE_MAX_ACCEL` | 6.0 | Max przyspieszenie (m/s²) |
+| `GATE_MAX_JUMP_SHARE` | 0.10 | Max część drogi zyskana skokami ponad ten limit |
 | `GATE_MOTOR_VAR` | 0.05 | Max σ/μ motor fingerprint |
-| `GATE_STRAIGHT_RATIO` | 0.92 | Min ratio prostej do trasy |
+| `GATE_STRAIGHT_RATIO` | 0.92 | Max ratio prostej do trasy; powyżej decyduje moderator |
 | `GATE_MOTOR_MIN_SEG` | 15 | Min segmentów dla motor check |
 | `VMAX_ANOMALY_RATIO` | 0.20 | Max ratio anomalii |
 | `VMAX_CONSECUTIVE` | 3 | Max kolejnych naruszeń |
 | `VMAX_MARGIN` | 1.10 | Margines prędkości |
+
+Prędkość jazdy serwer liczy z zapisanych czasów punktów (`gps_points`, 30 dni). Jazdy bez tych czasów nie potwierdza ani nie odrzuca sam: decyduje moderator. Tak samo jest z jazdą prawie po linii prostej. Odcinek bez zapisu (ponad 90 s ciszy i 50 m drogi) nie wlicza się do dystansu.
+
+Wszystkie kontrole są przed przyznaniem kilometrów. Późniejszy zapis pliku GPX dopisuje tylko ostrzeżenia i nie cofa potwierdzenia jazdy.
+
+Jazdy niepotwierdzone, o których nie zdecydował moderator, można sprawdzić ponownie, dopóki ich punkty są zapisane:
+
+```bash
+python manage.py reverify_rides            # tylko lista z powodem
+python manage.py reverify_rides --apply    # ponowna weryfikacja; można podać numery jazd
+```
 
 ### Integracje zewnętrzne
 
