@@ -157,7 +157,7 @@ def apply_moderation_approve(request, activity: Activity) -> dict:
     invalidate_dashboard_stats_cache(str(activity.tenant_id) if activity.tenant_id else None)
 
     gpx_archived = False
-    if activity.route_path_id and activity.route_path and activity.route_path.num_coords >= 2:
+    if activity.route_path and activity.route_path.num_coords >= 2:
         from activities.tasks import generate_gpx_task
 
         generate_gpx_task.delay(activity.id)

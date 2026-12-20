@@ -10,6 +10,7 @@ from django.test import TestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APIClient
 
+from activities.durable_finalize import elevation_gain
 from activities.models import Activity
 from activities.route_reconciliation import (
     SEQ_BLOCK,
@@ -304,3 +305,80 @@ class RideTimeWithoutPausesTest(TestCase):
             with self.subTest(wrong=str(wrong)[:20]):
                 Activity.objects.filter(pk=self.ride.pk).update(end_time=None, duration=None)
                 self.assertEqual(self.finalize(ride_seconds=wrong), (3600.0, False))
+
+
+@override_settings(SECURE_SSL_REDIRECT=False)
+@patch("activities.durable_finalize.reconcile_activity_route", return_value=None)
+class ElevationGainTest(TestCase):
+    """The climb is counted on the phone; the server keeps what it gets with the end (#638)."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="elevation-user", email="elevation@example.com", password="testpass123"
+        )
+        self.start = timezone.now() - timedelta(hours=2)
+        self.ride = Activity.objects.create(user=self.user, type="BIKE", start_time=self.start)
+        self.client = APIClient()
+        self.client.force_authenticate(self.user)
+
+    def finalize(self, **body):
+        response = self.client.post(
+            f"/api/activities/sessions/{self.ride.id}/finalize-durable/",
+            {
+                "distance": 10000,
+                "end_time": (self.start + timedelta(hours=1)).isoformat(),
+                **body,
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.ride.refresh_from_db()
+        self.assertIsNotNone(self.ride.end_time)
+        self.assertEqual(self.ride.distance, 10000)
+        self.assertEqual(response.data["elevation_gain_m"], self.ride.elevation_gain_m)
+        return self.ride.elevation_gain_m
+
+    def test_it_is_saved_and_given_back_with_the_ride(self, _route):
+        self.assertEqual(self.finalize(elevation_gain_m=103.4, ride_seconds=2400), 103.4)
+        self.assertEqual(self.ride.duration, timedelta(seconds=2400))
+        for url in (
+            "/api/activities/sessions/",
+            f"/api/activities/sessions/{self.ride.id}/",
+            f"/api/activities/sessions/{self.ride.id}/detail/",
+        ):
+            data = self.client.get(url).data
+            rows = data if isinstance(data, list) else data.get("results", [data])
+            self.assertEqual(rows[0]["elevation_gain_m"], 103.4, url)
+
+    def test_a_flat_ride_is_known_to_be_flat(self, _route):
+        self.assertEqual(self.finalize(elevation_gain_m=0), 0)
+
+    def test_an_older_app_ends_its_ride_as_before(self, _route):
+        self.assertIsNone(self.finalize())
+
+    def test_a_repeated_end_neither_changes_nor_clears_it(self, _route):
+        self.finalize(elevation_gain_m=103.4)
+        for again in ({}, {"elevation_gain_m": None}, {"elevation_gain_m": 7}):
+            with self.subTest(again=again):
+                self.assertEqual(self.finalize(**again), 103.4)
+
+    def test_a_wrong_value_is_left_out_and_the_ride_still_ends(self, _route):
+        for wrong in (-1, 50001, 10**400, "103", "abc", True, None, [103], {"m": 1}):
+            with self.subTest(wrong=str(wrong)[:20]):
+                Activity.objects.filter(pk=self.ride.pk).update(end_time=None)
+                self.assertIsNone(self.finalize(elevation_gain_m=wrong))
+
+    def test_nan_and_infinity_are_left_out(self, _route):
+        for wrong in ("NaN", "Infinity", "-Infinity", "1e999"):
+            self.assertIsNone(elevation_gain(float(wrong)))
+
+    def test_only_the_end_of_the_ride_writes_it(self, _route):
+        self.finalize(elevation_gain_m=103.4)
+        for send in (self.client.patch, self.client.put):
+            send(
+                f"/api/activities/sessions/{self.ride.id}/",
+                {"elevation_gain_m": 9999, "type": "BIKE", "start_time": self.start.isoformat()},
+                format="json",
+            )
+            self.ride.refresh_from_db()
+            self.assertEqual(self.ride.elevation_gain_m, 103.4)

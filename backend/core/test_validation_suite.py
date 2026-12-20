@@ -42,12 +42,7 @@ class ValidationSuite(unittest.TestCase):
 
         from core.matrix_provisioner import MatrixProvisioner
 
-        with patch.dict(os.environ, {"MATRIX_TOKEN": "valid_token"}):
-            # Force _IS_PLACEHOLDER to False for this test if possible
-            import core.matrix_provisioner
-
-            core.matrix_provisioner._IS_PLACEHOLDER = False
-
+        with patch("core.matrix_provisioner._IS_PLACEHOLDER", False):
             success = MatrixProvisioner.send_notification("!room:matrix.org", "Test Alert")
             self.assertTrue(success)
             self.assertTrue(mock_put.called)

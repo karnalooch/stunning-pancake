@@ -15,6 +15,7 @@ from datetime import UTC, datetime, timedelta
 
 import jwt as pyjwt
 import pytest
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from activities.models import Activity
@@ -53,7 +54,7 @@ def other_user(django_user_model):
 
 @pytest.fixture
 def activity(user):
-    return Activity.objects.create(user=user)
+    return Activity.objects.create(user=user, start_time=timezone.now())
 
 
 @pytest.fixture
@@ -92,7 +93,7 @@ def test_token_endpoint_returns_telemetry_audience_jwt(client_with_user, activit
 
 
 def test_token_endpoint_rejects_other_users_activity(client_with_user, other_user):
-    other_activity = Activity.objects.create(user=other_user)
+    other_activity = Activity.objects.create(user=other_user, start_time=timezone.now())
     response = client_with_user.post(TELEMETRY_TOKEN_URL.format(activity_id=other_activity.id))
     assert response.status_code == 404
 

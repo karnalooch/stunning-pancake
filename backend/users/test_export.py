@@ -24,7 +24,7 @@ def api_client():
 
 @pytest.fixture
 def tenant(db):
-    return Tenant.objects.create(id="city-exp", name="City Exp", is_active=True)
+    return Tenant.objects.create(name="City Exp", is_active=True)
 
 
 def test_export_task_builds_zip_and_marks_ready(tenant):

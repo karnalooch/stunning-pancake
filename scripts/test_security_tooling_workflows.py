@@ -342,11 +342,12 @@ class FullReleaseLaneContractTests(unittest.TestCase):
         self.assertIn('ACTUAL_HEAD_SHA="$(git rev-parse HEAD)"', raw)
 
     def test_home_lab_runs_when_the_rider_api_addresses_change(self):
-        # scripts/test_home_lab.py compares the addresses Serve publishes with this
-        # file, so a change of the backend alone has to start it.
+        # scripts/test_home_lab.py compares the addresses Serve publishes with these
+        # files, so a change of the backend alone has to start it.
         trigger = self._trigger(HOME_LAB)
         pull_request = trigger["pull_request"]["paths"]
         self.assertIn("backend/activities/urls.py", pull_request)  # RUN
+        self.assertIn("backend/core/urls.py", pull_request)  # RUN
         self.assertEqual(trigger["push"]["paths"], pull_request)
         # DEFER: other backend changes do not start the cold-start smoke.
         for path in ("backend/activities/views.py", "backend/users/urls.py"):
