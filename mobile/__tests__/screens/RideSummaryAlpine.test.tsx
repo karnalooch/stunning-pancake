@@ -96,6 +96,12 @@ test('after a gap: a hint that does not say it was the phone for sure, and the w
   act(() => useI18n.getState().setLocale('en'));
   expect(text()).toContain('The phone may have put 4VELO to sleep.');
   act(() => tree.unmount());
+  // The time of the gap is known: the true average (#565), the hint stays.
+  act(() => useI18n.getState().setLocale('pl'));
+  mount({ ...PENDING, summary: { ...summary, unrecordedKm: 0.712, unrecordedS: 538 } }, { onCheckGps });
+  expect(find('ride-summary-average')!.props.accessibilityLabel).toBe('Śr. prędkość: 35,3 km/h');
+  expect(find('ride-summary-gap-hint')).toBeDefined();
+  act(() => tree.unmount());
   mount({ ...PENDING, summary }, { onCheckGps });
   expect(find('ride-summary-gap-hint')).toBeUndefined();
   expect(find('ride-summary-check-gps')).toBeUndefined();

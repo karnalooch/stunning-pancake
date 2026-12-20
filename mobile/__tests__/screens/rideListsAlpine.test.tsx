@@ -24,7 +24,11 @@ jest.mock('../../src/services/GpsSyncManager', () => ({
 jest.mock('../../src/services/gpsEncryptedStorage', () => ({ initializeGpsStorage: async () => ({}) }));
 jest.mock('../../src/services/gpsSyncUpload', () => ({ isGpsUploadInFlight: () => false }));
 let mockGaps: Record<number, number> = {};
-jest.mock('../../src/services/rideGaps', () => ({ getRideGapM: (id: number) => mockGaps[id] ?? 0 }));
+let mockGapS: number | undefined;
+jest.mock('../../src/services/rideGaps', () => ({
+  getRideGapM: (id: number) => mockGaps[id] ?? 0,
+  getRideGap: (id: number) => ({ metres: mockGaps[id] ?? 0, seconds: mockGapS }),
+}));
 const mockBackground = jest.fn();
 const mockForeground = jest.fn();
 const mockBatterySaving = jest.fn();
@@ -83,6 +87,7 @@ beforeEach(() => {
   mockCached = null;
   mockOverdue = false;
   mockGaps = {};
+  mockGapS = undefined;
   Object.assign(mockSync, { pendingPoints: 0, ingestPaused: false, pauseUntil: 0 });
   mockGetDetail.mockReset();
   mockBackground.mockReset().mockResolvedValue({ status: 'granted' });
@@ -196,6 +201,11 @@ describe('one ride', () => {
     mockGetDetail.mockResolvedValue({ ...RIDE, route_coords: [] });
     await show(<ActivityAlpine activityId={7} onBack={noop} />);
     expect(text()).not.toContain('Na mapie');
+    act(() => tree.unmount());
+    // 12.4 km in an hour with 24 minutes not recorded.
+    mockGapS = 1440;
+    await show(<ActivityAlpine activityId={7} onBack={noop} />);
+    expect(average()).toMatch(/20,7 km\/h$/);
     act(() => tree.unmount());
     mockGaps = {};
     await show(<ActivityAlpine activityId={7} onBack={noop} />);

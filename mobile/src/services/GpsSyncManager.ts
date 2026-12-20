@@ -1295,10 +1295,20 @@ function recordPosition(
   const afterGap = countedTo != null && isRecordingGap(countedTo, candidate);
   // Nobody knows the way through a gap: it is told apart, not added to the ride.
   const unrecordedM = (currentStats.unrecordedM ?? 0) + (afterGap ? increment : 0);
+  // An earlier gap without a time (an older version) leaves the whole time unknown.
+  let unrecordedS = currentStats.unrecordedM ? currentStats.unrecordedS : 0;
+  if (afterGap && unrecordedS !== undefined) {
+    // The first position may be from before the start: then the gap is longer than the ride.
+    unrecordedS =
+      (state.recordingSince?.wallMs ?? 0) - countedTo.timestamp * 1000 > BEFORE_START_MS
+        ? undefined
+        : unrecordedS + candidate.timestamp - countedTo.timestamp;
+  }
 
   const newStats = {
     distanceM: currentStats.distanceM + (!afterGap && increment > 2 ? increment : 0),
     unrecordedM,
+    unrecordedS,
     countedTo: {
       lon: candidate.lon,
       lat: candidate.lat,
@@ -1327,7 +1337,7 @@ function recordPosition(
     lastAltitude: loc.coords.altitude,
     resumeSegmentBreakPending: false,
   };
-  if (afterGap) saveRideGap(storage, { activityId, owner: state.userId, metres: unrecordedM });
+  if (afterGap) saveRideGap(storage, { activityId, owner: state.userId, metres: unrecordedM, seconds: unrecordedS });
   storage.set(GPS_STORAGE_KEYS.CURRENT_STATS, JSON.stringify(newStats));
   storage.set(GPS_STORAGE_KEYS.TRACKING_STATE, JSON.stringify(state));
 

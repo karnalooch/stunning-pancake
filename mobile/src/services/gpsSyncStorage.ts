@@ -143,6 +143,8 @@ export interface TrackingStats {
   distanceM: number;
   /** Straight line through the gaps in the recording; not a part of `distanceM`. */
   unrecordedM?: number;
+  /** Time of those gaps. Absent when the time of any of them is not known. */
+  unrecordedS?: number;
   paceSecPerKm: number;
   elevationGainM: number;
   speedMs: number;
@@ -190,7 +192,7 @@ export type CountedPoint = Pick<GpsPoint, 'lat' | 'lon' | 'accuracy_m' | 'timest
 /** The numbers of the ride in the slot, as they are stored. */
 export type StoredStats = Pick<
   TrackingStats,
-  'distanceM' | 'elevationGainM' | 'speedMs' | 'paceSecPerKm' | 'batteryPct' | 'pendingPoints' | 'unrecordedM' | 'gpsActiveTimeS'
+  'distanceM' | 'elevationGainM' | 'speedMs' | 'paceSecPerKm' | 'batteryPct' | 'pendingPoints' | 'unrecordedM' | 'unrecordedS' | 'gpsActiveTimeS'
 > & { countedTo?: CountedPoint };
 
 /**
@@ -211,6 +213,7 @@ export function loadCurrentStats(storage: GpsStorageAdapter): StoredStats {
     batteryPct: known(stored.batteryPct) ?? 1,
     pendingPoints: known(stored.pendingPoints) ?? 0,
     unrecordedM: known(stored.unrecordedM),
+    unrecordedS: known(stored.unrecordedS),
     gpsActiveTimeS: known(stored.gpsActiveTimeS),
     countedTo: [countedTo?.lat, countedTo?.lon, countedTo?.timestamp, countedTo?.accuracy_m].every(Number.isFinite)
       ? countedTo

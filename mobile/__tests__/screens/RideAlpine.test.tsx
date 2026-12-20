@@ -81,6 +81,14 @@ test('a part of the ride was not recorded: no false average, and a screen reader
   expect(label('ride-metric-average')).toBe('Śr. prędkość: 27,8 km/h');
 });
 
+test('the time of the gap is known: the true average, without that time (#565)', () => {
+  mount({ unrecordedKm: 0.7, unrecordedS: 600, liveDistanceKm: 10, liveElapsedS: 2400 });
+  expect(label('ride-metric-average')).toBe('Śr. prędkość: 20,0 km/h');
+  // As long as the ride: it cannot be true.
+  update({ unrecordedKm: 0.7, unrecordedS: 2400, liveDistanceKm: 10, liveElapsedS: 2400 });
+  expect(label('ride-metric-average')).toContain('nieznana');
+});
+
 test('riding: measured numbers, a bar without words and both actions', () => {
   mount();
   expect(label('ride-speed')).toBe('Prędkość: 31,4 km/h');
