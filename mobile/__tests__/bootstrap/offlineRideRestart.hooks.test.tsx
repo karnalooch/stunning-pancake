@@ -135,6 +135,8 @@ const fresh = () => ({
   /** Every telemetry batch that reached the server: its id and the (fake) time. */
   batches: [] as { id: string; ride: number; at: number }[],
   finalizeAt: [] as number[],
+  /** The end of this ride is always answered 409. */
+  finalizeRefused: null as number | null,
   /** This one batch is answered 422, always. */
   refusedBatch: null as string | null,
   tokenFailure: null as Failure | null,
@@ -219,6 +221,7 @@ async function answer(path: string, token: string, body: any): Promise<Failure> 
   if (path.includes('finalize')) {
     server.finalizeAt.push(Date.now());
     if (server.finalizeFailure) return server.finalizeFailure;
+    if (ride === server.finalizeRefused) return { status: 409, data: {} };
     server.finalized.set(ride, body);
   }
   return { status: 200, data: { id: ride } };
@@ -1223,6 +1226,20 @@ describe('8. STOP while the server does not answer (#463)', () => {
     expect(env.ride.rideFinishState!.summary!.unrecordedS).toBeGreaterThan(90);
     expect(distanceKm).toBeCloseTo(4 * 0.0222, 2);
     expect(queued()[0]!.distance_m).toBeCloseTo(distanceKm * 1000, 3);
+  });
+
+  test('a ride the server refuses for good says nothing about the next one (#443)', async () => {
+    const refused = await aRides();
+    server.finalizeRefused = refused;
+    await stop();
+    await press(async () => expect(await env.ride.handleStartRide('BIKE')).toBe(true));
+    await record(3);
+    const next = tracking()!.activityId!;
+    await stop();
+    expect(env.ride.rideFinishState).toMatchObject({ rideId: next });
+    expect(server.finalized.has(next)).toBe(true);
+    expect([refused, next].map(env.gps.isRideWaitingToBeSent)).toEqual([true, false]);
+    expect(env.gps.hasRideWaitingToBeSent(1)).toBe(true); // Today still says that one waits
   });
 
   test('the points went through, only finishing failed: it is finished alone, once', async () => {
