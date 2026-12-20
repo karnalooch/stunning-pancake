@@ -11,7 +11,8 @@ for parallel requests, and the pair can be rebuilt from P's signed claims and
 S's dates. The existence of S is what tells a rotated token from a revoked one.
 
 A repeated P is answered only while S exists and is not blacklisted: once S was
-used, or revoked, P is refused. Account deactivation is checked first, always.
+used, or revoked, P is refused. Account deactivation and the change of the password
+are checked first, always.
 """
 
 from datetime import timedelta
@@ -29,6 +30,8 @@ from rest_framework_simplejwt.settings import api_settings
 from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.utils import datetime_from_epoch, datetime_to_epoch
+
+from users.token_revocation import PREVIEW_CLAIM, refuse_revoked
 
 
 def _derived_jti(purpose: str, jti: str) -> str:
@@ -101,4 +104,7 @@ class TokenRefreshSerializer(BaseRefreshSerializer):
             raise AuthenticationFailed(
                 self.error_messages["no_active_account"], "no_active_account"
             )
+        if token.get(PREVIEW_CLAIM):
+            raise TokenError(_("The preview of an account cannot be renewed."))
+        refuse_revoked(user, token)
         return rotate(token)

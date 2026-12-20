@@ -210,6 +210,8 @@ SIMPLE_JWT = {
     "AUTH_HEADER_TYPES": ("Bearer",),
     "USER_ID_FIELD": "id",
     "USER_ID_CLAIM": "user_id",
+    # Tokens carry a digest of the password hash and end when the password changes.
+    "CHECK_REVOKE_TOKEN": True,
     "TOKEN_REFRESH_SERIALIZER": "users.jwt_refresh.TokenRefreshSerializer",
 }
 # How long the immediately previous refresh token gets the same answer again when

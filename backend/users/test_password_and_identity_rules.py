@@ -54,7 +54,7 @@ def change(user, new, old=OLD_WEAK):
 
 
 def reset(user, new):
-    form = {"token": password_reset.new_token(user.id), "new_password": new}
+    form = {"token": password_reset.new_token(user), "new_password": new}
     return client().post(reverse("password-reset-confirm"), form, format="json")
 
 
@@ -88,7 +88,7 @@ def test_good_password_is_accepted_everywhere(anna):
 
 
 def test_reset_token_survives_a_weak_password_and_works_once(anna):
-    token = password_reset.new_token(anna.id)
+    token = password_reset.new_token(anna)
     url = reverse("password-reset-confirm")
     codes = [
         client().post(url, {"token": token, "new_password": p}, format="json").status_code
@@ -98,7 +98,7 @@ def test_reset_token_survives_a_weak_password_and_works_once(anna):
 
 
 def test_one_token_does_not_set_two_passwords_at_once(anna):
-    token = password_reset.new_token(anna.id)
+    token = password_reset.new_token(anna)
     url = reverse("password-reset-confirm")
     rules = views.check_password_rules
 
@@ -114,9 +114,9 @@ def test_one_token_does_not_set_two_passwords_at_once(anna):
     assert anna.check_password(GOOD)
 
 
-def test_the_stored_key_does_not_show_the_token():
+def test_the_stored_key_does_not_show_the_token(anna):
     with mock.patch.object(password_reset, "caches") as stored:
-        token = password_reset.new_token(1)
+        token = password_reset.new_token(anna)
     assert token not in str(stored.mock_calls)
 
 
@@ -141,7 +141,7 @@ def test_a_token_of_one_process_works_once_in_another(anna):
         for n in range(2)
     ]
     with mock.patch.object(password_reset, "caches", processes[0]):
-        token = password_reset.new_token(anna.id)
+        token = password_reset.new_token(anna)
     for n, code in ((1, 200), (0, 400), (1, 400)):
         with mock.patch.object(password_reset, "caches", processes[n]):
             form = {"token": token, "new_password": GOOD}
@@ -219,5 +219,5 @@ def test_reset_email_goes_to_the_stored_addresses(anna):
         email_service._background.submit(int).result(10)  # all sent before
     assert known.status_code == unknown.status_code == 200
     assert known.json() == unknown.json()
-    sent = {call.args[0]: password_reset.user_id_of(call.args[2]) for call in send.call_args_list}
-    assert sent == {anna.email: anna.id, twin.email: twin.id}
+    sent = {call.args[0]: password_reset.account_of(call.args[2]) for call in send.call_args_list}
+    assert sent == {anna.email: anna, twin.email: twin}

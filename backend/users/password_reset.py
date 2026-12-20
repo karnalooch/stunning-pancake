@@ -1,5 +1,8 @@
 """Password reset tokens, valid for 30 minutes and once, in whichever server process.
 
+A token works only for the password it was asked for: a new one, however it was set,
+ends the links sent before.
+
 They live in Redis next to the request limits, under a digest, so a copy of Redis gives
 no token. While Redis is unavailable a token is kept in the memory of the process that
 made it and works only there.
@@ -9,8 +12,10 @@ import hashlib
 import logging
 import secrets
 
+from django.contrib.auth import get_user_model
 from django.core.cache import caches
 from redis.exceptions import RedisError
+from rest_framework_simplejwt.utils import get_md5_hash_password
 
 from core.email_service import EmailService
 
@@ -23,13 +28,14 @@ def _key(token: str) -> str:
     return f"password_reset:{hashlib.sha256(token.encode()).hexdigest()}"
 
 
-def new_token(user_id) -> str:
+def new_token(user) -> str:
     token = secrets.token_urlsafe(32)
+    asked_for = (user.pk, get_md5_hash_password(user.password))
     try:
-        caches["limits"].set(_key(token), user_id, VALID_FOR)
+        caches["limits"].set(_key(token), asked_for, VALID_FOR)
     except (RedisError, OSError) as exc:
         logger.error("password_reset.redis_unavailable err=%s", type(exc).__name__)
-        caches["limits_fallback"].set(_key(token), user_id, VALID_FOR)
+        caches["limits_fallback"].set(_key(token), asked_for, VALID_FOR)
     return token
 
 
@@ -46,9 +52,16 @@ def _first_answer(method: str, token: str):
     return None
 
 
-def user_id_of(token: str):
+def account_of(token: str):
     """The account of a token that still works, or None."""
-    return _first_answer("get", token)
+    asked_for = _first_answer("get", token)
+    if not isinstance(asked_for, (tuple, list)):
+        return None
+    user_id, password_then = asked_for
+    user = get_user_model().objects.filter(pk=user_id).first()
+    if user is None or get_md5_hash_password(user.password) != password_then:
+        return None
+    return user
 
 
 def use_up(token: str) -> bool:
@@ -56,5 +69,5 @@ def use_up(token: str) -> bool:
     return bool(_first_answer("delete", token))
 
 
-def send_reset(user_id, email: str, username: str) -> None:
-    EmailService.send_password_reset(email, username, new_token(user_id))
+def send_reset(user) -> None:
+    EmailService.send_password_reset(user.email, user.username, new_token(user))
