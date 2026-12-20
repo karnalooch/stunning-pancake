@@ -201,7 +201,7 @@ A patch changes the code under a ride that is already on the phone, and withdraw
 
 The rest of the phone memory is checked the same way, in both directions, by `phoneStoreCompat.test.tsx`: the GPS store and its key, the tokens and the account number, feedback reports that wait and drafts, the language, the look and closed notices. A value only the other version knows must not stop the app.
 
-Known and accepted effects of withdrawing a patch: at most one position is lost, an old first one that waited for a decision (#561). A ride without any other position stays on the phone as not sent.
+Known and accepted effects of withdrawing a patch: at most one position is lost, an old first one that waited for a decision (#561). A ride without any other position stays on the phone as not sent. The length of a gap in the recording stays, but its time becomes unknown, so the gap tile gives no average (#565).
 
 ### Native runtime / appVersion boundary
 
