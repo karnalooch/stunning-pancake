@@ -576,6 +576,7 @@ export const stringsPl = {
     status: 'Status',
     loading: 'Ładowanie...',
     noUsers: 'Brak użytkowników spełniających kryteria filtrów.',
+    loadFailed: 'Nie udało się wczytać listy.',
     previous: 'Poprzednia',
     next: 'Następna',
     editProfile: 'Edytuj profil / telemetrię',
