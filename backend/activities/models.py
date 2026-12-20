@@ -46,6 +46,11 @@ class Activity(models.Model):
         db_default=False,
         help_text="duration is the ride time from the phone; False: it may have pauses in it",
     )
+    elevation_gain_m = models.FloatField(
+        null=True,
+        blank=True,
+        help_text="Elevation gain in meters, counted by the phone; empty: not known",
+    )
     client_request_id = models.CharField(max_length=64, null=True, blank=True)
 
     # Anti-cheat status
