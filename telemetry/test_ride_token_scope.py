@@ -64,9 +64,9 @@ def point(seq: int = 1, *, ride: int | None = RIDE, rider: int = RIDER) -> dict:
 
 @pytest.fixture
 def persist(monkeypatch):
-    monkeypatch.setenv("TELEMETRY_INGEST_JWT_REQUIRED", "1")
     monkeypatch.setenv("TELEMETRY_INGEST_JWT_SECRET", SECRET)
     # Unset on purpose: the rules below are the default ones.
+    monkeypatch.delenv("TELEMETRY_INGEST_JWT_REQUIRED", raising=False)
     monkeypatch.delenv("TELEMETRY_INGEST_AUDIENCE_REQUIRED", raising=False)
     monkeypatch.delenv("TELEMETRY_INGEST_AUDIENCE", raising=False)
     stored = AsyncMock(return_value={"inserted": 1, "queued": False, "ingest_mode": "direct"})
@@ -124,6 +124,16 @@ def test_batch_with_points_of_two_rides_is_refused(client, persist):
     response = client.post(
         "/api/telemetry/ingest/batch",
         json={"client_batch_id": "b", "packets": [point(1, ride=OTHER_RIDE), point(2)]},
+        headers={"Authorization": f"Bearer {ride_token()}"},
+    )
+    assert response.status_code == 422
+    persist.assert_not_awaited()
+
+
+def test_backfill_with_points_of_another_ride_is_refused(client, persist):
+    response = client.post(
+        f"/api/telemetry/ingest/backfill?activity_id={RIDE}",
+        json={"client_batch_id": "b", "packets": [point(1, ride=OTHER_RIDE)]},
         headers={"Authorization": f"Bearer {ride_token()}"},
     )
     assert response.status_code == 422

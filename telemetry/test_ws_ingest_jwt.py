@@ -95,7 +95,8 @@ def shim_app():
     return _build_shim_app()
 
 
-def test_shim_app_ws_accepts_when_jwt_not_required(shim_app):
+def test_shim_app_ws_accepts_when_jwt_not_required(monkeypatch, shim_app):
+    monkeypatch.setenv("TELEMETRY_INGEST_JWT_REQUIRED", "0")
     with TestClient(shim_app) as c:
         with c.websocket_connect("/ws/telemetry/ingest") as ws:
             ack = ws.receive_json()
