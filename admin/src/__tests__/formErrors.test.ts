@@ -18,6 +18,7 @@ describe('formatFormError', () => {
     ['no details', { error: 'User not found.' }, 'User not found.'],
     ['the answer of the framework', { detail: 'Not allowed.', code: 'x' }, 'Not allowed.'],
     ['a page instead of data', '<html></html>', 'Request failed with status code 400'],
+    ['a bulk job that failed without a reason', { details: undefined }, 'Request failed with status code 400'],
     ['no data', undefined, 'Request failed with status code 400'],
   ])('%s', (_name, data, text) => {
     expect(formatFormError(refused(data), 'fallback')).toBe(text);

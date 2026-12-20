@@ -21,7 +21,7 @@ import {
   canTenantAdminAssignRole,
 } from './rolePolicy';
 import { AdminApi } from '../../api/client';
-import { formatFormError } from '../../api/apiErrors';
+import { showFormError } from '../../utils/showFormError';
 import { notifications } from '@mantine/notifications';
 import { TenantScopeBanner } from '../../core/components/TenantScopeBanner';
 import { useTenantScope } from '../../hooks/useTenantScope';
@@ -251,20 +251,12 @@ export const Users = () => {
         } else if (s.status === 'error') {
           clearInterval(intervalId);
           if (stopped) return;
-          notifications.show({
-            title: t.users.bulkActionFailed,
-            message: s.error || s.message || 'Unknown error',
-            color: 'red',
-          });
+          showFormError(t.users.bulkActionFailed, { response: { data: { details: s.error || s.message } } }, 'Unknown error');
           setBulkJob(null);
           fetchUsers();
         }
       } catch (err: any) {
-        notifications.show({
-          title: t.users.bulkStatusFailed,
-          message: formatFormError(err, 'Unknown error'),
-          color: 'red',
-        });
+        showFormError(t.users.bulkStatusFailed, err, 'Unknown error');
         clearInterval(intervalId);
       }
     }, 1500);
@@ -389,7 +381,7 @@ export const Users = () => {
       setCreateForm({ username: '', email: '', password: '', role: 'ATHLETE', tenant_id: '' });
       fetchUsers();
     } catch (err: any) {
-      notifications.show({ title: t.common.error, message: formatFormError(err, t.users.createFailed), color: 'red' });
+      showFormError(t.common.error, err, t.users.createFailed);
     } finally {
       setActionLoading(false);
     }
@@ -431,7 +423,7 @@ export const Users = () => {
       setSelectedUser(null);
       fetchUsers();
     } catch (err: any) {
-      notifications.show({ title: t.users.updateFailed, message: formatFormError(err, t.users.updateFailedMsg), color: 'red' });
+      showFormError(t.users.updateFailed, err, t.users.updateFailedMsg);
     } finally {
       setActionLoading(false);
     }
@@ -449,7 +441,7 @@ export const Users = () => {
       });
       fetchUsers();
     } catch (err: any) {
-      notifications.show({ title: t.common.error, message: formatFormError(err, t.users.toggleFailed), color: 'red' });
+      showFormError(t.common.error, err, t.users.toggleFailed);
     }
   };
 
@@ -468,7 +460,7 @@ export const Users = () => {
       setSelectedUser(null);
       fetchUsers();
     } catch (err: any) {
-      notifications.show({ title: t.common.error, message: formatFormError(err, t.users.deleteFailed), color: 'red' });
+      showFormError(t.common.error, err, t.users.deleteFailed);
     } finally {
       setActionLoading(false);
     }
@@ -495,7 +487,7 @@ export const Users = () => {
         color: 'cyan',
       });
     } catch (err: any) {
-      notifications.show({ title: t.common.error, message: formatFormError(err, t.users.invitationFailed), color: 'red' });
+      showFormError(t.common.error, err, t.users.invitationFailed);
     } finally {
       setActionLoading(false);
     }
@@ -719,11 +711,7 @@ export const Users = () => {
                             });
                           })
                           .catch((err) => {
-                            notifications.show({
-                              title: t.users.bulkLockFailed,
-                              message: formatFormError(err, 'Unknown error'),
-                              color: 'red',
-                            });
+                            showFormError(t.users.bulkLockFailed, err, 'Unknown error');
                           });
                       }}
                     >
@@ -745,11 +733,7 @@ export const Users = () => {
                             });
                           })
                           .catch((err) => {
-                            notifications.show({
-                              title: t.users.bulkUnlockFailed,
-                              message: formatFormError(err, 'Unknown error'),
-                              color: 'red',
-                            });
+                            showFormError(t.users.bulkUnlockFailed, err, 'Unknown error');
                           });
                       }}
                     >
@@ -1273,11 +1257,7 @@ export const Users = () => {
                     color: 'cyan',
                   });
                 } catch (err: any) {
-                  notifications.show({
-                    title: t.users.bulkRoleFailed,
-                    message: formatFormError(err, 'Unknown error'),
-                    color: 'red',
-                  });
+                  showFormError(t.users.bulkRoleFailed, err, 'Unknown error');
                 }
               }}
             >
