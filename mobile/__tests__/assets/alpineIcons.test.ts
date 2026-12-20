@@ -5,7 +5,9 @@ import {
   ALPINE_ICON_NAMES,
   ALPINE_ICONS,
   ALPINE_LOGO,
+  ALPINE_STATUS_ICONS,
   ALPINE_TAB_ICON_NAMES,
+  RIDE_STATUS_ICONS,
   getAlpineIcon,
 } from '../../src/presentation/alpine/icons';
 
@@ -62,6 +64,18 @@ describe('ALPINE icons (PNG, style B)', () => {
       }
     });
   }
+
+  it('status bar of the ride: one tinted set, every file used, 1x/2x/3x = 24/48/72 px RGBA', () => {
+    const names = Object.keys(RIDE_STATUS_ICONS);
+    const used = [...names, ...Object.keys(ALPINE_STATUS_ICONS).map((n) => `ui-${n}`)];
+    const files = used.flatMap((n) => SIZES.map(([s]) => `${n}${s}.png`)).sort();
+    expect(fs.readdirSync(path.join(DIR, 'status')).sort()).toEqual(files);
+    for (const name of names) {
+      for (const [suffix, px] of SIZES) {
+        expect(pngInfo(path.join(DIR, 'status', `${name}${suffix}.png`))).toEqual({ w: px, h: px, colorType: 6 });
+      }
+    }
+  });
 
   it('logo PNG exists (single approved file, no @2x/@3x available)', () => {
     const info = pngInfo(path.join(DIR, 'logo.png'));

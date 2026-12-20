@@ -83,6 +83,9 @@ def process_activity_async(self, activity_id: int) -> dict:
 
     # --- Step 1: Privacy masking ---
     masked_path = PrivacyService.mask_track(activity.user, activity.route_path)
+    if masked_path is not activity.route_path:
+        # Every later exit keeps this route, also when nothing is left of it.
+        Activity.objects.filter(pk=activity_id).update(route_path=masked_path)
     if not masked_path:
         return {"status": "skipped", "reason": "masked_empty"}
 

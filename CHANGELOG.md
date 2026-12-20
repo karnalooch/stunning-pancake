@@ -21,6 +21,8 @@
 - Back of the phone leads from sign-in and registration to the welcome screen; nothing typed in one form is carried to the other. With the keyboard open the button that ends the form stays in view (#495).
 - Start: the logo has its right size and the buttons no longer touch. Arrows are centred, the status bar is readable, and "End" and "Resume" are not split at 200 % text (#495).
 - The buttons that lead to a ride (Start in the tab bar, "Start recording", "Start a ride") are light olive with a dark triangle and label (#424).
+- Every field of the ride screen looks like the speed field, by day and by night. A low bar of icons takes the place of the title: recording, GPS, sending, sensors, battery and hour. Words come only with a problem, one at a time, and move nothing on the screen; the empty heart-rate field is gone (#502).
+- The battery level on the ride screen is read again every 30 seconds and after a return to the app; before it could stay at an old value (#502).
 - The ride time counts every second, evenly, also after a pause, a return from the background or a change of the phone clock (#499).
 - A point without a known altitude is sent without one; before it was sent as 0, like sea level (#523).
 - Only cycling for now: Start no longer asks for the kind of ride and every new ride is a bike ride. Earlier runs and walks stay in the history under their names (#498).
@@ -30,6 +32,7 @@
 ### Server
 - The server stores the altitude of a point when the phone knew it; 0 from older phones means "not known". The data export has it too. Run the telemetry migration (`python schema_bootstrap.py`, part of `home_lab.py up`) before the new version starts (#523).
 - Unhandled errors of the server (500) are written to the container log, with a traceback and without personal data (#532).
+- More accurate distance calculation around zones (#534).
 
 ## v0.3.12-dev (2026-12-19) — Android 10 jako minimum (#513)
 
