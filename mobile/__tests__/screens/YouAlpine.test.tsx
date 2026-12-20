@@ -27,6 +27,11 @@ jest.mock('../../src/hooks/useGameProgress', () => ({
 }));
 let mockStats: Record<string, unknown>;
 jest.mock('../../src/hooks/useRiderStats', () => ({ useRiderStats: () => mockStats }));
+const mockWaiting = jest.fn((_owner: number) => false);
+jest.mock('../../src/services/GpsSyncManager', () => ({
+  hasRideWaitingToBeSent: (owner: number) => mockWaiting(owner),
+}));
+jest.mock('../../src/services/gpsOwner', () => ({ getActiveGpsOwner: () => 1 }));
 jest.mock('../../src/services/HapticService', () => ({ HapticService: { trigger: jest.fn() } }));
 
 import { useI18n } from '../../src/i18n/useI18n';
@@ -111,8 +116,23 @@ test('no connection and nothing on the phone', () => {
 });
 
 test('no connection: results kept on the phone, and it says so', () => {
-  const { has } = you({ offline: true });
+  const { has, text } = you({ offline: true, noConnection: true });
   expect([has('you-offline'), has('rider-results')]).toEqual([true, true]);
+  expect(text()).toContain('Brak połączenia z serwerem|Pokazujemy jazdy zapisane w telefonie.');
+  expect(text()).not.toContain('policzone');
+});
+
+test('the server failed: saved data, not "no connection"; a ride waiting to be sent is mentioned', () => {
+  mockWaiting.mockReturnValue(true);
+  const { text } = you({ offline: true, noConnection: false });
+  expect(text()).toContain('Zapisane dane|');
+  expect(text()).toContain('Jazdy, które czekają na wysłanie, nie są jeszcze policzone.');
+  expect(text()).not.toContain('Brak połączenia');
+  mockWaiting.mockImplementation(() => {
+    throw new Error('store');
+  });
+  expect(you({ offline: true }).text()).not.toContain('policzone');
+  mockWaiting.mockReset();
 });
 
 test('coming back to the tab loads again, the first opening does not do it twice', () => {

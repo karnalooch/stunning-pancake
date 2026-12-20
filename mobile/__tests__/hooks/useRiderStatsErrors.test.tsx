@@ -3,10 +3,11 @@ import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 
 const mockHistory = jest.fn();
+let mockCached: unknown[] | null = null;
 jest.mock('../../src/services/api', () => ({ ActivityService: { getHistory: () => mockHistory() } }));
 jest.mock('../../src/services/apiRetry', () => ({ withRetry: (load: () => Promise<unknown>) => load() }));
 jest.mock('../../src/services/OfflineCacheService', () => ({
-  OfflineCacheService: { currentOwner: () => null, getHistory: () => null, setHistory: () => undefined },
+  OfflineCacheService: { currentOwner: () => null, getHistory: () => mockCached, setHistory: () => undefined },
 }));
 jest.mock('../../src/hooks/useGameProgress', () => ({ useGameProgress: () => ({ progression: { streakDays: 0 } }) }));
 
@@ -28,4 +29,10 @@ test.each([
     TestRenderer.create(<Reader />);
   });
   expect(stats).toMatchObject({ error: true, noConnection, items: [], loading: false });
+
+  // The same reason is known when the rides come from the phone.
+  mockCached = [{ id: 1 }];
+  await act(async () => stats.refresh());
+  mockCached = null;
+  expect(stats).toMatchObject({ error: false, offline: true, noConnection, items: [{ id: 1 }] });
 });

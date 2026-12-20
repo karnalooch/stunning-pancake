@@ -11,7 +11,7 @@ type RiderHistoryLoad = {
   items: ActivityItem[];
   offline: boolean;
   error: boolean;
-  /** The error is a missing connection, not an answer of the server. */
+  /** The server could not be reached; false when it answered with an error. */
   noConnection: boolean;
 };
 
@@ -23,13 +23,14 @@ async function loadRiderHistory(): Promise<RiderHistoryLoad> {
     OfflineCacheService.setHistory(items, owner);
     return { items, offline: false, error: false, noConnection: false };
   } catch (cause) {
+    const noConnection = isNoConnection(cause);
     const cached = OfflineCacheService.getHistory();
 
     if (Array.isArray(cached)) {
-      return { items: cached, offline: true, error: false, noConnection: false };
+      return { items: cached, offline: true, error: false, noConnection };
     }
 
-    return { items: [], offline: false, error: true, noConnection: isNoConnection(cause) };
+    return { items: [], offline: false, error: true, noConnection };
   }
 }
 

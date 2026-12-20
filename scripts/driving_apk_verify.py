@@ -25,6 +25,9 @@ EXPECTED_SIGNER_SHA256 = "FAC61745DC0903786FB9EDE62A962B399F7348F0BB6F899B833266
 BUILD_TOOLS_VERSION = "36.0.0"
 BUILD_TOOLS_BINARIES = ("apksigner", "aapt2", "zipalign")
 
+# Android 10, the oldest supported version; set in mobile/app.config.js.
+MIN_SDK = "29"
+
 FORBIDDEN_EXTRA_PREFIXES = ("EXPO_PUBLIC_E2E_",)
 
 
@@ -63,6 +66,14 @@ def check_manifest(manifest_text: str) -> list[str]:
     return errors
 
 
+def check_min_sdk(dump: str) -> list[str]:
+    """The oldest Android the built APK installs on (``aapt2 dump xmltree`` text)."""
+    found = re.findall(r"android:minSdkVersion\(0x0101020c\)=(\S+)", dump)
+    if found != [MIN_SDK]:
+        return [f"merged manifest minSdkVersion is {found or 'missing'}, expected {MIN_SDK}"]
+    return []
+
+
 def check_apk_manifest_dump(dump: str) -> list[str]:
     """Check the MERGED manifest inside the built APK (``aapt2 dump xmltree`` text)."""
     errors: list[str] = []
@@ -79,7 +90,7 @@ def check_apk_manifest_dump(dump: str) -> list[str]:
             errors.append("a network security config permits cleartext traffic")
     if 'package="com.sport.athlete"' not in dump:
         errors.append("merged manifest package is not com.sport.athlete")
-    return errors
+    return errors + check_min_sdk(dump)
 
 
 def check_release_signing(gradle_text: str) -> list[str]:
@@ -154,6 +165,8 @@ def main(argv: list[str]) -> int:
     elif cmd == "manifest":
         errors = check_manifest(Path(argv[2]).read_text(encoding="utf-8"))
         errors += check_release_signing(Path(argv[3]).read_text(encoding="utf-8"))
+    elif cmd == "apk-min-sdk":
+        errors = check_min_sdk(Path(argv[2]).read_text(encoding="utf-8"))
     elif cmd == "apk-manifest":
         errors = check_apk_manifest_dump(Path(argv[2]).read_text(encoding="utf-8"))
     elif cmd == "signer":
@@ -173,7 +186,7 @@ def main(argv: list[str]) -> int:
             return 0
     else:
         print(
-            "usage: driving_apk_verify.py expo|manifest|apk-manifest|signer|keytool-signer|apksigner-signer|build-tools ...",
+            "usage: driving_apk_verify.py expo|manifest|apk-manifest|apk-min-sdk|signer|keytool-signer|apksigner-signer|build-tools ...",
             file=sys.stderr,
         )
         return 2

@@ -80,6 +80,7 @@ export type NavigationShellProps = {
   liveCoord: [number, number] | null;
   gpsSignal: boolean;
   gpsRecoveryVisible: boolean;
+  unsentPoints: number;
   gpsRecoveryBusy: boolean;
   rideFinishState: RideFinishState | null;
   setRideFinishState: (v: RideFinishState | null) => void;
@@ -136,6 +137,7 @@ function MainTabs({
   liveCoord,
   gpsSignal,
   gpsRecoveryVisible,
+  unsentPoints,
   gpsRecoveryBusy,
   onGpsRecoveryPress,
   onStartRide,
@@ -344,6 +346,7 @@ function MainTabs({
                 {...rideProps}
                 isRecording={isRecording}
                 isStopping={rideStopping}
+                unsentPoints={unsentPoints}
                 failedAction={failedAction}
                 night={night}
                 onBackToToday={() => navRef.current?.navigate('MainTabs', { screen: 'Today' })}
@@ -378,6 +381,7 @@ export function NavigationShell(props: NavigationShellProps) {
     liveCoord,
     gpsSignal,
     gpsRecoveryVisible,
+    unsentPoints,
     gpsRecoveryBusy,
     rideFinishState,
     setRideFinishState,
@@ -487,6 +491,7 @@ export function NavigationShell(props: NavigationShellProps) {
                 liveCoord={liveCoord}
                 gpsSignal={gpsSignal}
                 gpsRecoveryVisible={gpsRecoveryVisible}
+                unsentPoints={unsentPoints}
                 gpsRecoveryBusy={gpsRecoveryBusy}
                 onGpsRecoveryPress={onGpsRecoveryPress}
                 onStartRide={onStartRide}
