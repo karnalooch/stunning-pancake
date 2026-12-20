@@ -136,6 +136,13 @@ describe('history', () => {
     expect(text()).toContain('Pokazujemy jazdy zapisane w telefonie.');
     expect(find('training-activity-7')).toBeDefined();
   });
+
+  test('the server failed: saved rides, and no word about the connection', async () => {
+    mockStats = { ...mockStats, offline: true, noConnection: false };
+    await show(<HistoryAlpine onBack={noop} onOpenActivity={noop} />);
+    expect(text()).toContain('Zapisane dane');
+    expect(text()).not.toContain('Brak połączenia');
+  });
 });
 
 describe('one ride', () => {

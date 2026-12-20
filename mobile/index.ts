@@ -9,6 +9,7 @@ import './src/theme/unistylesSetup';
 import { registerRootComponent } from 'expo';
 
 import App from './App';
+import { clearGpxExports } from './src/services/gpxExport';
 import { runE2eGpsLostKeyHarnessIfEnabled } from './src/bootstrap/e2eGpsLostKeyHarness';
 import { runE2eGpsBackgroundHarnessIfEnabled } from './src/bootstrap/e2eGpsBackgroundHarness';
 
@@ -23,5 +24,8 @@ void runE2eGpsLostKeyHarnessIfEnabled().catch((error) => {
 void runE2eGpsBackgroundHarnessIfEnabled().catch((error) => {
   console.warn('[E2E GPS BG] FAILED', error);
 });
+
+// Coordinates of a ride shared before do not stay on the phone.
+clearGpxExports();
 
 registerRootComponent(App);

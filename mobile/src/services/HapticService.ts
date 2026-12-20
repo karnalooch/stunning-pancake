@@ -14,6 +14,10 @@
  *   - error               — sharp double: heavy + 80ms + heavy
  *   - coin_collect        — rapid triple light
  *   - scanline_glitch     — irregular rapid light pulses (CRT effect)
+ *   - ride_start, ride_resume — one strong pulse: recording runs
+ *   - ride_pause          — two pulses
+ *   - ride_end            — three strong pulses
+ *   - ride_warning        — two pairs: look at the screen
  *
  * Usage:
  *   import { HapticService, HapticPattern } from '../services/HapticService';
@@ -22,6 +26,7 @@
  */
 
 import * as Haptics from 'expo-haptics';
+import { Platform, Vibration } from 'react-native';
 import { RiderPreferencesService } from './RiderPreferencesService';
 
 // ─── Types ──────────────────────────────────────────────────────────
@@ -35,7 +40,12 @@ export type HapticPattern =
     | 'card_flip'
     | 'error'
     | 'coin_collect'
-    | 'scanline_glitch';
+    | 'scanline_glitch'
+    | 'ride_start'
+    | 'ride_resume'
+    | 'ride_pause'
+    | 'ride_end'
+    | 'ride_warning';
 
 /** A single haptic event within a pattern sequence */
 interface HapticEvent {
@@ -105,7 +115,49 @@ const PATTERNS: Record<HapticPattern, HapticEvent[]> = {
         { type: 'impact', style: Haptics.ImpactFeedbackStyle.Light, delayMs: 130 },
         { type: 'impact', style: Haptics.ImpactFeedbackStyle.Light, delayMs: 200 },
     ],
+
+    // The ride can be told by touch alone (issue 521): the number of pulses differs, with
+    // gaps long enough to count them through a glove.
+    ride_start: [
+        { type: 'impact', style: Haptics.ImpactFeedbackStyle.Heavy, delayMs: 0 },
+    ],
+    ride_resume: [
+        { type: 'impact', style: Haptics.ImpactFeedbackStyle.Heavy, delayMs: 0 },
+    ],
+    ride_pause: [
+        { type: 'impact', style: Haptics.ImpactFeedbackStyle.Medium, delayMs: 0 },
+        { type: 'impact', style: Haptics.ImpactFeedbackStyle.Medium, delayMs: 180 },
+    ],
+    ride_end: [
+        { type: 'impact', style: Haptics.ImpactFeedbackStyle.Heavy, delayMs: 0 },
+        { type: 'impact', style: Haptics.ImpactFeedbackStyle.Heavy, delayMs: 180 },
+        { type: 'impact', style: Haptics.ImpactFeedbackStyle.Heavy, delayMs: 360 },
+    ],
+    ride_warning: [
+        { type: 'impact', style: Haptics.ImpactFeedbackStyle.Medium, delayMs: 0 },
+        { type: 'impact', style: Haptics.ImpactFeedbackStyle.Medium, delayMs: 100 },
+        { type: 'impact', style: Haptics.ImpactFeedbackStyle.Medium, delayMs: 450 },
+        { type: 'impact', style: Haptics.ImpactFeedbackStyle.Medium, delayMs: 550 },
+    ],
 };
+
+/** How long one pulse lasts (ms): the lengths expo-haptics uses without control of strength. */
+const PULSE_MS: Partial<Record<Haptics.ImpactFeedbackStyle, number>> = {
+    [Haptics.ImpactFeedbackStyle.Light]: 20,
+    [Haptics.ImpactFeedbackStyle.Medium]: 43,
+    [Haptics.ImpactFeedbackStyle.Heavy]: 61,
+};
+
+/** Pauses and pulses in turn, starting with a pause, as Android wants them. */
+function androidPattern(events: HapticEvent[]): number[] {
+    let end = 0;
+    return events.flatMap(({ style, delayMs }) => {
+        const pause = delayMs - end;
+        const pulse = PULSE_MS[style!] ?? 43;
+        end = delayMs + pulse;
+        return [pause, pulse];
+    });
+}
 
 /** The switch in Settings. A preference that cannot be read never disturbs the caller. */
 function hapticsOn(): boolean {
@@ -132,6 +184,17 @@ class HapticServiceImpl {
             return;
         }
         if (!hapticsOn()) return;
+
+        // JS timers stop when the screen is locked, so Android gets the whole pattern at
+        // once (issue 545). On iOS `Vibration` uses such timers itself and fixed lengths.
+        if (Platform.OS === 'android' && events.length > 1) {
+            try {
+                Vibration.vibrate(androidPattern(events));
+            } catch {
+                // Silently ignore — device may not support haptics
+            }
+            return;
+        }
 
         for (const event of events) {
             const execute = () => {

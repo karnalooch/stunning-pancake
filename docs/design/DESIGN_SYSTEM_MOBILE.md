@@ -107,6 +107,8 @@ Audio is ~50% of game feel and is **safety-critical while riding** (eyes-free cu
 
 **Tech:** migrate `SoundService` off the deprecated `expo-av` → **`expo-audio`** (+ `expo-speech` for TTS), keeping procedural tone generation as fallback. Respect silent switch / system volume, global + per-layer mute, audio focus/ducking. A11y: full eyes-free support; audio remains when reduced-motion disables animation. Narration text via i18n (`zustand` store), not hardcoded. Files: `mobile/src/services/SoundService.ts`, new `VoiceCueService.ts`, `HapticService.ts`.
 
+**Status 2026-12-20 (#521):** no sounds for now, by decision of the owner. `SoundService` is removed, vibrations take the place of UI sounds and voice cues are off by default. The four layers above are a plan, not the current behaviour.
+
 ## 7. Engagement Zones — screen-by-screen
 
 - **Home / Dashboard** = "main menu of the game": full scene, idle cyclist, Level/XP bar, streak, daily quest, ride-profile selector + START.

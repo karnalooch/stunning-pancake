@@ -19,6 +19,44 @@ export function averageSpeedKmh(
   return (distance / 1000) / (duration / 3600);
 }
 
+/** Side of the whole world on the map at zoom 0, in points. */
+const MAP_WORLD = 512;
+/** Room around the route; more at the bottom, where the source of the map is written. */
+const FIT_MARGIN = { side: 28, top: 28, bottom: 52 };
+const FIT_MAX_ZOOM = 16;
+
+/** Centre and zoom that show the whole route on a map of the given size (Web Mercator). */
+export function fitRoute(
+  route: [number, number][],
+  width: number,
+  height: number,
+): { center: [number, number]; zoom: number } {
+  let [left, right, top, bottom] = [Infinity, -Infinity, Infinity, -Infinity];
+  for (const [lon, lat] of route) {
+    const x = (lon + 180) / 360;
+    const y = 0.5 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / (2 * Math.PI);
+    left = Math.min(left, x);
+    right = Math.max(right, x);
+    top = Math.min(top, y);
+    bottom = Math.max(bottom, y);
+  }
+  const scale = Math.min(
+    (width - 2 * FIT_MARGIN.side) / (right - left),
+    (height - FIT_MARGIN.top - FIT_MARGIN.bottom) / (bottom - top),
+  );
+  // One place gives an endless scale: the closest view then.
+  const zoom = Math.min(FIT_MAX_ZOOM, Math.max(0, Math.log2(scale / MAP_WORLD)));
+  const shift = (FIT_MARGIN.bottom - FIT_MARGIN.top) / 2 / (MAP_WORLD * 2 ** zoom);
+  const y = (top + bottom) / 2 + shift;
+  return {
+    center: [
+      ((left + right) / 2) * 360 - 180,
+      (Math.atan(Math.sinh(2 * Math.PI * (0.5 - y))) * 180) / Math.PI,
+    ],
+    zoom,
+  };
+}
+
 export function routeViewport(route: [number, number][]): {
   center: [number, number] | null;
   zoom: number;
