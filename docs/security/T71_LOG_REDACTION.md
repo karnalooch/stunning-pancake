@@ -9,6 +9,7 @@
 | Surface | Control |
 | --- | --- |
 | Django/backend Python logging | process-wide `LogRecord` factory from `core.log_redaction`; rendered text, exception text, stack text and custom structured extras are scrubbed |
+| Backend request errors | with `DEBUG=0` an unhandled error of a view (500) is printed to the container log once, with a traceback, by the `LOGGING` handler of `django.request`; the record goes through the same factory. The entry has the path without the query, and no headers, cookies or body |
 | Backend Sentry | `send_default_pii=False` plus recursive `before_send=redact_sentry_event` |
 | FastAPI telemetry Python logging | process-wide telemetry `LogRecord` factory installed before logging configuration |
 | Mobile console | bootstrap redaction is imported from `mobile/index.ts` before `App.tsx`; every console argument is recursively sanitized |
@@ -19,9 +20,9 @@ The backend and telemetry services are separate runtime/container packages, so e
 
 ## Redacted data classes
 
-The policy redacts common bearer/JWT credentials, password/secret/token/cookie/session/API-key fields, URL-embedded credentials, email addresses, direct identity keys (`user_id`, `device_id`, username/IP) and precise-location keys such as latitude/longitude, altitude (backend and telemetry), coordinates, GPS/location/position, `route_path`, polylines, GPX and GeoJSON.
+The policy redacts common bearer/JWT credentials, password/secret/token/cookie/session/API-key fields, URL-embedded credentials, email addresses, direct identity keys (`user_id`, `device_id`, username/IP) and precise-location keys such as latitude/longitude, altitude, coordinates, GPS/location/position, `route_path`, polylines, GPX and GeoJSON.
 
-Structured mappings are scrubbed by key. Free-form text is scrubbed with conservative patterns, including labelled coordinate/route arrays so the second coordinate cannot survive after only the first value is redacted. Unknown deep/cyclic structured values fail closed rather than being serialized recursively without a bound.
+Structured mappings are scrubbed by key. Free-form text is scrubbed with conservative patterns, the backend also for voucher codes in paths and for the row and statement values PostgreSQL repeats in `DETAIL` and `LINE` of its errors, including labelled coordinate/route arrays so the second coordinate cannot survive after only the first value is redacted. Unknown deep/cyclic structured values fail closed rather than being serialized recursively without a bound.
 
 ## CI and report boundary
 
