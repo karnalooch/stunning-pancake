@@ -850,7 +850,8 @@ class InvitationTokenView(generics.GenericAPIView):
             impersonator=request.user,
             target_user=user,
             tenant_id=str(tenant_id) if tenant_id else None,
-            action=f"Invited user {email} as {role} to tenant {tenant_id}",
+            # An address may be as long as the whole field; the account has it in full.
+            action=f"Invited user {email[:150]} as {role} to tenant {tenant_id}",
             ip_address=request.META.get("REMOTE_ADDR"),
             status_code=201,
         )
