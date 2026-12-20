@@ -140,7 +140,7 @@ describe('nobody is signed in and a ride on the phone was not ended', () => {
   test.each(['welcome', 'login', 'register'] as const)('%s: it can be ended by holding', async (mode) => {
     await render(authScreen(mode).element);
     expect(text()).toContain(
-      'Jazda może się jeszcze nagrywać. Nie blokuje logowania.',
+      'Jazda może się jeszcze nagrywać. Nie blokuje logowania. Wyśle ją konto, które ją zaczęło.',
     );
     expectAccessible();
     await hold(899);
