@@ -44,6 +44,15 @@ describe('T71 mobile redaction', () => {
     expect(output).toContain(REDACTED);
   });
 
+  it('treats the altitude like the rest of the position', () => {
+    expect(redactString('altitude_m=153.2 altitude: 88.4 speed=7.5')).toBe(
+      `altitude_m=${REDACTED} altitude: ${REDACTED} speed=7.5`,
+    );
+    expect(redactValue({ points: [{ altitude_m: 153.2, altitude: 88.4, speed: 7.5 }] })).toEqual({
+      points: [{ altitude_m: REDACTED, altitude: REDACTED, speed: 7.5 }],
+    });
+  });
+
   it('redacts nested analytics payloads without mutating safe values', () => {
     const input = {
       source: 'ride-summary',
