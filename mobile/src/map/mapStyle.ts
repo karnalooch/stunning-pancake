@@ -13,6 +13,8 @@ export const OPENFREEMAP_LIBERTY_STYLE_URL =
 
 export const RIDE_ROUTE_COLOR = '#1F4E5F';
 export const RIDE_ROUTE_CASING_COLOR = '#FBF3E2';
+export const RIDE_ROUTE_START_COLOR = '#456127';
+export const RIDE_ROUTE_END_COLOR = '#8E2921';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 export const MAP_STYLE_4VELO = require('../../assets/map/4velo-ride-v1.json') as object;

@@ -42,6 +42,11 @@ export function isTemporaryNetworkError(err: unknown): err is NetworkAppError {
   return typeof status !== 'number' || status === 408 || status === 429 || status >= 500;
 }
 
+/** The API client wraps its errors; one without a status never reached the server. */
+export function isNoConnection(err: unknown): boolean {
+  return err instanceof NetworkAppError && err.context?.status === undefined;
+}
+
 export class AuthAppError extends AppError {
   constructor(message: string, context?: Record<string, unknown>) {
     super(message, 'AUTH', context);
