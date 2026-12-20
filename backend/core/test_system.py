@@ -20,7 +20,7 @@ def api_client():
 
 @pytest.fixture
 def tenant(db):
-    return Tenant.objects.create(id="test-city", name="Test City", is_active=True)
+    return Tenant.objects.create(name="Test City", is_active=True)
 
 
 @pytest.fixture

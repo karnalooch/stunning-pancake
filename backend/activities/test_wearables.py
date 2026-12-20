@@ -21,7 +21,7 @@ User = get_user_model()
 
 @pytest.fixture
 def user(db):
-    tenant = Tenant.objects.create(id="test-wear", name="Wearable City", is_active=True)
+    tenant = Tenant.objects.create(name="Wearable City", is_active=True)
     return User.objects.create_user(
         username="wearer",
         email="wear@test.com",
