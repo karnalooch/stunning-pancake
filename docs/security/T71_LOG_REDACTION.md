@@ -19,7 +19,7 @@ The backend and telemetry services are separate runtime/container packages, so e
 
 ## Redacted data classes
 
-The policy redacts common bearer/JWT credentials, password/secret/token/cookie/session/API-key fields, URL-embedded credentials, email addresses, direct identity keys (`user_id`, `device_id`, username/IP) and precise-location keys such as latitude/longitude, coordinates, GPS/location/position, `route_path`, polylines, GPX and GeoJSON.
+The policy redacts common bearer/JWT credentials, password/secret/token/cookie/session/API-key fields, URL-embedded credentials, email addresses, direct identity keys (`user_id`, `device_id`, username/IP) and precise-location keys such as latitude/longitude, altitude (backend and telemetry), coordinates, GPS/location/position, `route_path`, polylines, GPX and GeoJSON.
 
 Structured mappings are scrubbed by key. Free-form text is scrubbed with conservative patterns, including labelled coordinate/route arrays so the second coordinate cannot survive after only the first value is redacted. Unknown deep/cyclic structured values fail closed rather than being serialized recursively without a bound.
 

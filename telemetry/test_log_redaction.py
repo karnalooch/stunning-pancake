@@ -62,3 +62,12 @@ def test_log_record_factory_scrubs_formatted_runtime_values():
     for canary in ("8844", "52.167123", "22.290456", "telemetry-runtime-token"):
         assert canary not in output
     assert REDACTED in output
+
+
+def test_redact_text_removes_altitude():
+    redacted = redact_text("altitude_m=153.27 altitude: -3.51 {'altitude_m': 88.42} speed_ms=7.5")
+
+    for canary in ("153.27", "3.51", "88.42"):
+        assert canary not in redacted
+    assert redacted.count(REDACTED) == 3
+    assert "speed_ms=7.5" in redacted
