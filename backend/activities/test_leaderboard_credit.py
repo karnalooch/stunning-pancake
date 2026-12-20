@@ -18,7 +18,7 @@ User = get_user_model()
 
 @pytest.fixture
 def user(db):
-    tenant = Tenant.objects.create(id="test-credit", name="Credit City", is_active=True)
+    tenant = Tenant.objects.create(name="Credit City", is_active=True)
     return User.objects.create_user(
         username="crediter",
         email="crediter@test.com",
