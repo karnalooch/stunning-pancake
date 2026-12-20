@@ -51,6 +51,7 @@ def moderator_user(db, tenant):
 
 
 class TestExternalIntegrations:
+    @patch("core.matrix_provisioner._IS_PLACEHOLDER", False)
     @patch("requests.post")
     def test_matrix_room_creation(self, mock_post, db):
         mock_post.return_value.status_code = 200
