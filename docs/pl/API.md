@@ -99,6 +99,8 @@ curl -H "Authorization: Bearer <access_token>" \
 | `/password/change/` | POST | Zmiana hasła | Authenticated |
 | `/password/reset/` | POST | Żądanie resetu hasła | Public |
 | `/password/reset/confirm/` | POST | Potwierdzenie resetu hasła | Public |
+| `/mfa/setup/` | POST | Nowy sekret MFA. Gdy MFA już działa, wymaga sesji potwierdzonej MFA i pola `current_code` | Authenticated, bez impersonacji |
+| `/mfa/enable/` | POST | Włączenie MFA kodem `code` z nowego sekretu; przy wymianie działającego MFA te same warunki co wyżej | Authenticated, bez impersonacji |
 | `/all/` | GET | Lista wszystkich użytkowników | GLOBAL_OWNER, TENANT_ADMIN |
 | `/create/` | POST | Utworzenie użytkownika | GLOBAL_OWNER, TENANT_ADMIN |
 | `/<id>/update/` | PUT/PATCH | Aktualizacja użytkownika (w tym avatar, bio) | GLOBAL_OWNER, TENANT_ADMIN |
