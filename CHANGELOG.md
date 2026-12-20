@@ -60,7 +60,10 @@
 - Every map has its sources written in the corner, "© OpenMapTiles © OpenStreetMap"; a tap opens "Map sources and licence", also in Settings, with links and the full text of the licences, also offline (#665).
 
 ### Server
+- Rows on the Users screen of the panel can be selected again for the bulk actions (#632).
+- The Users screen of the panel says in plain words why the server refused a change of an account, in the window where it was made; a refusal that comes after the window was closed shows as a notification (#630).
 - `home_lab.py ride-delivery` shows how long the points of the latest rides took to reach the server after STOP, without account names or positions (#660).
+- Telemetry accepts points only with the token of the ride they belong to, unless this is switched off on purpose; the main compose file gives the backend and telemetry the same key. After an update recreate both together (#625, #654).
 - Request limits are counted once for all server processes: 5 sign-in attempts a minute and 5 new accounts an hour from one address, and 5 MFA codes a minute for one account. Keeping a session alive uses up neither. Without Redis signing in goes on, each process counts on its own and the log says so. Common passwords are refused at registration, change and reset; passwords set earlier keep working. Names and e-mails are compared whatever the case of letters (#598).
 - A moderator's decision about a ride stays: the GPX file stored later only adds warnings. All automatic checks come before the kilometres are credited, and a ride along an almost straight road waits for a moderator (#644).
 - The verification of a ride uses the recorded times of its points, so standing, GPS noise and breaks in the recording no longer refuse an ordinary ride; `python manage.py reverify_rides` lists rides to check again, `--apply` queues them (#522).
