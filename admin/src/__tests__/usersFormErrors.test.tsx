@@ -167,6 +167,26 @@ it('an answer after the window was closed comes as a notification', async () => 
   await notified();
 });
 
+it('a late answer is not shown in the window opened again', async () => {
+  let refuse = () => {};
+  api.createUser.mockImplementationOnce(
+    () => new Promise((_resolve, reject) => { refuse = () => void api.refuse().catch(reject); }),
+  );
+  press('Create User');
+  const form = await dialog();
+  fill(form, /Username/, 'jan');
+  fill(form, /Email/, 'jan@example.invalid');
+  fill(form, /^Password/, 'x');
+  press('Create User', form as unknown as typeof screen);
+  fireEvent.keyDown(document.body, { key: 'Escape' });
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  press('Create User');
+  await dialog();
+  refuse();
+  await notified();
+  expect(screen.queryByRole('alert')).toBeNull();
+});
+
 it('a refusal outside a window stays until it is closed', async () => {
   icon('lock');
   await notified();

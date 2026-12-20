@@ -199,14 +199,14 @@ export const Users = () => {
     : bulkRoleModalOpened ? 'role'
     : selectedUser ? `edit-${selectedUser.id}`
     : null;
-  const openWindowRef = useRef<string | null>(null);
+  const openingRef = useRef(0); // a window opened again is another opening
   const [formError, setFormError] = useState<FormErrorContent | null>(null);
   useEffect(() => {
-    openWindowRef.current = openWindow;
+    openingRef.current += 1;
     setFormError(null);
   }, [openWindow]);
-  const refuseForm = (window: string, title: string, err: unknown, fallback: string) => {
-    if (openWindowRef.current === window) setFormError({ title, text: formatFormError(err, fallback) });
+  const refuseForm = (opening: number, title: string, err: unknown, fallback: string) => {
+    if (openingRef.current === opening) setFormError({ title, text: formatFormError(err, fallback) });
     else showFormError(title, err, fallback); // closed before the answer came
   };
 
@@ -386,6 +386,7 @@ export const Users = () => {
       return;
     }
     setFormError(null);
+    const opening = openingRef.current;
     setActionLoading(true);
     try {
       await AdminApi.createUser({
@@ -404,7 +405,7 @@ export const Users = () => {
       setCreateForm({ username: '', email: '', password: '', role: 'ATHLETE', tenant_id: '' });
       fetchUsers();
     } catch (err: any) {
-      refuseForm('create', t.common.error, err, t.users.createFailed);
+      refuseForm(opening, t.common.error, err, t.users.createFailed);
     } finally {
       setActionLoading(false);
     }
@@ -413,6 +414,7 @@ export const Users = () => {
   const handleUpdateUser = async () => {
     if (!selectedUser) return;
     setFormError(null);
+    const opening = openingRef.current;
     setActionLoading(true);
     try {
       const editingCurrentGlobalOwner = isCurrentGlobalOwner(selectedUser.id);
@@ -447,7 +449,7 @@ export const Users = () => {
       setSelectedUser(null);
       fetchUsers();
     } catch (err: any) {
-      refuseForm(`edit-${selectedUser.id}`, t.users.updateFailed, err, t.users.updateFailedMsg);
+      refuseForm(opening, t.users.updateFailed, err, t.users.updateFailedMsg);
     } finally {
       setActionLoading(false);
     }
@@ -472,6 +474,7 @@ export const Users = () => {
   const handleDeleteUser = async () => {
     if (!deleteTarget || isCurrentGlobalOwner(deleteTarget.id)) return;
     setFormError(null);
+    const opening = openingRef.current;
     setActionLoading(true);
     try {
       await AdminApi.deleteUser(deleteTarget.id);
@@ -485,7 +488,7 @@ export const Users = () => {
       setSelectedUser(null);
       fetchUsers();
     } catch (err: any) {
-      refuseForm('delete', t.common.error, err, t.users.deleteFailed);
+      refuseForm(opening, t.common.error, err, t.users.deleteFailed);
     } finally {
       setActionLoading(false);
     }
@@ -497,6 +500,7 @@ export const Users = () => {
       return;
     }
     setFormError(null);
+    const opening = openingRef.current;
     setActionLoading(true);
     setInviteResult(null);
     try {
@@ -513,7 +517,7 @@ export const Users = () => {
         color: 'cyan',
       });
     } catch (err: any) {
-      refuseForm('invite', t.common.error, err, t.users.invitationFailed);
+      refuseForm(opening, t.common.error, err, t.users.invitationFailed);
     } finally {
       setActionLoading(false);
     }
@@ -1267,6 +1271,7 @@ export const Users = () => {
                   }
                 }
                 setFormError(null);
+                const opening = openingRef.current;
                 try {
                   const res = await AdminApi.bulkChangeRole({
                     user_ids: selectedUserIds,
@@ -1288,7 +1293,7 @@ export const Users = () => {
                     color: 'cyan',
                   });
                 } catch (err: any) {
-                  refuseForm('role', t.users.bulkRoleFailed, err, 'Unknown error');
+                  refuseForm(opening, t.users.bulkRoleFailed, err, 'Unknown error');
                 }
               }}
             >
