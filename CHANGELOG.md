@@ -27,11 +27,14 @@
 - A point without a known altitude is sent without one; before it was sent as 0, like sea level (#523).
 - Only cycling for now: Start no longer asks for the kind of ride and every new ride is a bike ride. Earlier runs and walks stay in the history under their names (#498).
 - The voice no longer warns about unsent points during the usual sending at the end of a ride. It warns only when the button to send them is on the screen, and says that the data is safe (#501).
+- The app plays no sounds of its own. Start and resume, pause and end of a ride each have their own vibration, and so does the warning about unsent data. Voice cues are off until turned on in Settings; an earlier choice stays (#521).
+- Settings opens from a round button with a chainring, the same on every screen that leads there. It stays next to the logo also at 200 % text (#530).
 - Discover, Club, You and the other parts without a new design show one "Coming later" screen; links to them have a way back to Today.
 
 ### Server
 - The server stores the altitude of a point when the phone knew it; 0 from older phones means "not known". The data export has it too. Run the telemetry migration (`python schema_bootstrap.py`, part of `home_lab.py up`) before the new version starts (#523).
 - The GPX file of a ride has the recorded time of every point for 30 days after the ride, so training services can take it as a completed ride. Pauses, gaps and privacy zones split the track instead of being joined by a line. Points have their altitude when the phone knew it. Only the rider gets the times; the admin panel still gets the route without them (#517).
+- A ride whose points were sent again in new batches after an abrupt switch-off can be finished; a ride stuck on this finishes on the next retry. Gaps and differing content are still refused (#538).
 - More accurate distance calculation around zones (#534).
 
 ## v0.3.12-dev (2026-12-19) — Android 10 jako minimum (#513)

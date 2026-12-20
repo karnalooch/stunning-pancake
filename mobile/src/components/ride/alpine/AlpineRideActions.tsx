@@ -5,7 +5,6 @@ import { AlpineButton } from '../../../presentation/alpine/AlpineButton';
 import { ALPINE_DAY, ALPINE_FONT_FAMILY, ALPINE_NIGHT_RIDE } from '../../../theme/alpineIvory';
 import { ALPINE_NOTICE } from '../../../theme/alpineIvoryParts';
 import { HapticService } from '../../../services/HapticService';
-import { SoundService } from '../../../services/SoundService';
 
 export type RideAction = 'stop' | 'pause' | 'resume';
 
@@ -143,8 +142,7 @@ export const AlpineRideActions: React.FC<AlpineRideActionsProps> = ({
   const stopNow = () => {
     clearStopTimer();
     hideHoldHint();
-    void SoundService.play('ui_confirm');
-    HapticService.trigger('error');
+    HapticService.trigger('ride_end');
     onStop();
   };
 
@@ -189,8 +187,7 @@ export const AlpineRideActions: React.FC<AlpineRideActionsProps> = ({
           label={t.ride.actions.alpineResume}
           testID={resumeTestID}
           onPress={() => {
-            HapticService.trigger('button_press');
-            void SoundService.play('ui_confirm');
+            HapticService.trigger('ride_resume');
             onResume?.();
           }}
         />
@@ -203,8 +200,7 @@ export const AlpineRideActions: React.FC<AlpineRideActionsProps> = ({
           label={t.ride.actions.alpinePause}
           testID={pauseTestID}
           onPress={() => {
-            HapticService.trigger('button_press');
-            void SoundService.play('ui_click');
+            HapticService.trigger('ride_pause');
             onPause?.();
           }}
         />

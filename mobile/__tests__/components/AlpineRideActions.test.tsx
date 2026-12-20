@@ -28,14 +28,9 @@ jest.mock('../../src/i18n/useI18n', () => ({
 }));
 
 const mockTrigger = jest.fn();
-const mockPlay = jest.fn();
 jest.mock('../../src/services/HapticService', () => ({
   HapticService: { trigger: (...args: unknown[]) => mockTrigger(...args) },
 }));
-jest.mock('../../src/services/SoundService', () => ({
-  SoundService: { play: (...args: unknown[]) => mockPlay(...args) },
-}));
-
 const flush = async () => {
   await act(async () => {
     await Promise.resolve();
@@ -148,7 +143,6 @@ describe('AlpineRideActions TalkBack and short taps', () => {
 describe('AlpineRideActions (hold-to-stop carried over from RideActionBar)', () => {
   beforeEach(() => {
     mockTrigger.mockClear();
-    mockPlay.mockClear();
     // Keep the screen-reader probe pending so no state update lands outside act().
     jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockImplementation(() => new Promise(() => {}));
   });
@@ -231,6 +225,30 @@ describe('AlpineRideActions (hold-to-stop carried over from RideActionBar)', () 
     act(() => stop.props.onPressOut());
     expect(progress()).toBeUndefined();
     expect(shown.__getValue()).toBe(0);
+  });
+
+  test('pause, resume and end each have their own vibration', () => {
+    const last = () => mockTrigger.mock.calls.at(-1);
+    const running = mount();
+    act(() => running.byId('ride-pause-button').props.onPress());
+    expect(last()).toEqual(['ride_pause']);
+    const paused = mount({ isPaused: true });
+    act(() => paused.byId('ride-resume-button').props.onPress());
+    expect(last()).toEqual(['ride_resume']);
+    const stop = paused.byId('ride-stop-button');
+    act(() => {
+      stop.props.onPressIn();
+      jest.advanceTimersByTime(899);
+    });
+    expect(last()).toEqual(['button_press']); // the hold has begun, the ride goes on
+    act(() => {
+      jest.advanceTimersByTime(2);
+    });
+    expect(last()).toEqual(['ride_end']);
+    // A screen reader ends the ride without the hold, with the same vibration.
+    mockTrigger.mockClear();
+    act(() => stop.props.onAccessibilityAction({ nativeEvent: { actionName: 'endRide' } }));
+    expect(mockTrigger.mock.calls).toEqual([['ride_end']]);
   });
 
   test('pause and resume keep their testIDs and callbacks', () => {

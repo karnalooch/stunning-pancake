@@ -6,7 +6,6 @@ import { AlpineRideActions } from '../../src/components/ride/alpine/AlpineRideAc
 jest.useFakeTimers();
 
 jest.mock('../../src/services/HapticService', () => ({ HapticService: { trigger: jest.fn() } }));
-jest.mock('../../src/services/SoundService', () => ({ SoundService: { play: jest.fn() } }));
 
 /**
  * Drives the REAL Pressable (no mocked press handlers): a touch is
