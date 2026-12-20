@@ -47,6 +47,7 @@ import {
   commitPointSeq,
   firstPointSeqOfProcess,
   peekNextPointSeq,
+  renumberAfterLoss,
   parseJson,
   peekPendingFinalizations,
   pendingPointCount,
@@ -1052,8 +1053,11 @@ export function stopGpsBackgroundSync(): void {
   _deliveryRetry = null;
 }
 
-/** Rides whose numbering this very process began: nobody else has used the next number. */
-const _numberedHere = new Set<number>();
+/**
+ * Rides whose numbering this very process began, with the last number it gave: nobody else has
+ * used the next one, and it is known also when the note about it in the store is damaged.
+ */
+const _numberedHere = new Map<number, number>();
 
 /** Was the task started by this very process, and not brought back by Android? */
 let _taskStartedHere = false;
@@ -1103,6 +1107,7 @@ async function recordLocations({
 
   if (data) {
     const { locations } = data as { locations: Location.LocationObject[] };
+    renumberAfterLoss(storage);
     let state = loadTrackingState(storage);
 
     if (state?.activityId && loadPendingFinalization(storage, state.activityId)) {
@@ -1248,8 +1253,9 @@ function recordPosition(
   const prevAccepted = filterState.lastAccepted;
   const prevAcceptedTs = prevAccepted?.timestamp ?? 0;
   const resumeSegmentBreak = Boolean(state.resumeSegmentBreakPending);
-  const seq = _numberedHere.has(activityId)
-    ? peekNextPointSeq(storage, activityId)
+  const lastHere = _numberedHere.get(activityId);
+  const seq = lastHere != null
+    ? Math.max(peekNextPointSeq(storage, activityId), lastHere + 1)
     : firstPointSeqOfProcess(storage, activityId, loc.timestamp);
   const candidate = buildGpsPoint(
     {
@@ -1295,10 +1301,20 @@ function recordPosition(
   const afterGap = countedTo != null && isRecordingGap(countedTo, candidate);
   // Nobody knows the way through a gap: it is told apart, not added to the ride.
   const unrecordedM = (currentStats.unrecordedM ?? 0) + (afterGap ? increment : 0);
+  // An earlier gap without a time (an older version) leaves the whole time unknown.
+  let unrecordedS = currentStats.unrecordedM ? currentStats.unrecordedS : 0;
+  if (afterGap && unrecordedS !== undefined) {
+    // The first position may be from before the start: then the gap is longer than the ride.
+    unrecordedS =
+      (state.recordingSince?.wallMs ?? 0) - countedTo.timestamp * 1000 > BEFORE_START_MS
+        ? undefined
+        : unrecordedS + candidate.timestamp - countedTo.timestamp;
+  }
 
   const newStats = {
     distanceM: currentStats.distanceM + (!afterGap && increment > 2 ? increment : 0),
     unrecordedM,
+    unrecordedS,
     countedTo: {
       lon: candidate.lon,
       lat: candidate.lat,
@@ -1318,7 +1334,7 @@ function recordPosition(
     ...candidate,
     segment_break: resumeSegmentBreak || afterGap || undefined,
   });
-  _numberedHere.add(activityId);
+  _numberedHere.set(activityId, seq);
   commitPointSeq(storage, activityId, seq);
 
   state = {
@@ -1327,7 +1343,7 @@ function recordPosition(
     lastAltitude: loc.coords.altitude,
     resumeSegmentBreakPending: false,
   };
-  if (afterGap) saveRideGap(storage, { activityId, owner: state.userId, metres: unrecordedM });
+  if (afterGap) saveRideGap(storage, { activityId, owner: state.userId, metres: unrecordedM, seconds: unrecordedS });
   storage.set(GPS_STORAGE_KEYS.CURRENT_STATS, JSON.stringify(newStats));
   storage.set(GPS_STORAGE_KEYS.TRACKING_STATE, JSON.stringify(state));
 
@@ -1504,7 +1520,7 @@ export class GpsSyncManager {
     // A second start of the same ride finished first: it is already recording.
     if (isRecordingRide(storage, activityId)) return;
 
-    if (peekNextPointSeq(storage, activityId) === 1) _numberedHere.add(activityId);
+    if (peekNextPointSeq(storage, activityId) === 1) _numberedHere.set(activityId, 0);
     takeRideSlot(storage, this._rideState(activityId, owner, true, resolution));
     // Earlier rides' finalization records and undelivered points are durable
     // work owned by retryPendingFinalization; starting a ride never discards them.

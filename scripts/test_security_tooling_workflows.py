@@ -352,6 +352,19 @@ class FullReleaseLaneContractTests(unittest.TestCase):
         for path in ("backend/activities/views.py", "backend/users/urls.py"):
             self.assertFalse([p for p in pull_request if fnmatch(path, p)], path)
 
+    def test_published_addresses_block_the_merge_also_for_a_backend_only_change(self):
+        # Home Lab is not a required check, so the address test runs in the aggregate too.
+        jobs = load(CI)["jobs"]
+        job = jobs["scripts-python"]
+        for output in ("backend", "scripts", "full"):  # RUN; none of them: DEFER
+            self.assertIn(f"needs.changes.outputs.{output} == 'true'", job["if"])
+        self.assertIn("scripts-python", jobs["aggregate"]["needs"])
+        (step,) = (s for s in job["steps"] if "test_home_lab" in s.get("run", ""))
+        self.assertNotIn("if", step)
+        self.assertNotIn("continue-on-error", step)
+        self.assertIn("test_feedback_prefix_exposes_exactly_three_routes", step["run"])
+        self.assertNotIn("docker", step["run"])
+
     def test_home_lab_runtime_proof_has_one_heavy_owner_on_workflow_edits(self):
         release_trigger = self._trigger(FULL_RELEASE)["pull_request"]["paths"]
         self.assertIn(".github/workflows/home-lab.yml", release_trigger)
