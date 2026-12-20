@@ -52,6 +52,7 @@ jest.mock('../../src/presentation/entry/CrashScreen', () => {
 });
 
 import { ErrorBoundary } from '../../src/bootstrap/ErrorBoundary';
+import { HOLD_HINT_MS } from '../../src/components/ride/useHoldToEnd';
 import { useI18n } from '../../src/i18n/useI18n';
 import { asRideAction } from '../../src/services/rideActions';
 import { __resetAppUpdateForTests, startAppUpdates } from '../../src/updates/appUpdate';
@@ -114,6 +115,8 @@ test('above any screen, e.g. the sign-in: the screen stays, the fix can be insta
   await press('app-update-install');
   expect(mockUpdates.reloadAsync).toHaveBeenCalledTimes(1);
   expect(find('app-restarting')).toBeDefined();
+  // On the cover, and only there.
+  expect(text()).toBe('ekran|Uruchamiam aplikację ponownie…');
 });
 
 test('under the restart screen a screen reader finds nothing; after a failed restart the screens are back', async () => {
@@ -275,6 +278,12 @@ describe('"End and save the ride" after a crash', () => {
     await hold(900);
     expect(text()).toContain('Nie udało się zakończyć jazdy. Spróbuj ponownie.');
     expect(find('app-update-install')).toBeUndefined();
+    // Let go too early: what to do, as on the ride screen. Then the error is back.
+    await hold(500);
+    expect(text()).toContain('Przytrzymaj, aby zakończyć jazdę');
+    expect(text()).not.toContain('Nie udało się zakończyć');
+    await tick(HOLD_HINT_MS);
+    expect(text()).toContain('Nie udało się zakończyć jazdy. Spróbuj ponownie.');
     await hold(900);
     expect(mockEndRide).toHaveBeenCalledTimes(2);
     expect(find('crash-end-ride-ended')).toBeDefined();
