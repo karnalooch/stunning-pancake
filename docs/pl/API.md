@@ -359,7 +359,8 @@ Złe pole diagnostyki jest odrzucane, a zgłoszenie zostaje przyjęte. Nieznane 
 | DELETE | `/api/users/departments/{id}/` | `departments.delete` |
 | GET | `/api/users/departments/tree/` | `departments.view` |
 | GET | `/api/users/departments/my/` | Authenticated |
-| GET | `/api/users/departments/{id}/users/` | `departments.view_users` |
+| GET | `/api/users/departments/{id}/users/` | Operator: GLOBAL_OWNER albo TENANT_ADMIN / TENANT_MODERATOR tej samej organizacji; `department_moderator` tylko moderowane działy. Pola: `id`, `username`, `email`, `role` |
+| GET | `/api/users/departments/user-departments/` | Jak wyżej |
 | POST | `/api/users/departments/{id}/assign/` | `departments.assign_users` |
 | POST | `/api/users/departments/{id}/remove/` | `departments.remove_users` |
 

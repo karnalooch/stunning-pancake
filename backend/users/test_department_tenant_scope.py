@@ -5,6 +5,7 @@ from rest_framework.test import APIClient
 
 from users.departments import Department, UserDepartment
 from users.models import Tenant, User
+from users.rbac_models import Role as RbacRole, UserRole
 
 pytestmark = pytest.mark.django_db
 
@@ -271,6 +272,86 @@ def test_user_department_list_is_tenant_scoped(admin_a, dept_a, dept_b, athlete_
     dept_ids = {row["department"]["id"] for row in results}
     assert dept_a.id in dept_ids
     assert dept_b.id not in dept_ids
+
+
+# ---------------------------------------------------------------------------
+# Members of departments: operators only
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def members(dept_a, dept_b, athlete_a, athlete_b):
+    UserDepartment.objects.create(user=athlete_a, department=dept_a)
+    UserDepartment.objects.create(user=athlete_b, department=dept_b)
+
+
+def _member_status(user, department):
+    return _auth(user).get(f"{LIST_URL}{department.id}/users/").status_code
+
+
+def _listed_departments(user):
+    res = _auth(user).get(UD_URL)
+    assert res.status_code == 200
+    rows = res.data.get("results", res.data) if isinstance(res.data, dict) else res.data
+    return {row["department"]["name"] for row in rows}
+
+
+@pytest.mark.parametrize("role", ["ATHLETE", "SPONSOR"])
+def test_members_are_not_for_riders_and_sponsors(role, tenant_a, dept_a, members):
+    user = User.objects.create_user(username="u", password="x", role=role, tenant=tenant_a)
+    link = UserDepartment.objects.get(department=dept_a)
+    assert _member_status(user, dept_a) == 403
+    assert _auth(user).get(UD_URL).status_code == 403
+    assert _auth(user).get(f"{UD_URL}{link.id}/").status_code == 403
+    # Choosing a department in the app works as before.
+    assert _auth(user).get(f"{LIST_URL}tree/").status_code == 200
+
+
+@pytest.mark.parametrize("role", ["ATHLETE", "SPONSOR", "TENANT_MODERATOR", "TENANT_ADMIN"])
+def test_members_need_a_tenant(role, dept_a, members):
+    user = User.objects.create_user(username="u", password="x", role=role, tenant=None)
+    assert _member_status(user, dept_a) == 403
+    assert _auth(user).get(UD_URL).status_code == 403
+
+
+def test_members_need_signing_in(dept_a, members):
+    assert APIClient().get(f"{LIST_URL}{dept_a.id}/users/").status_code == 401
+    assert APIClient().get(UD_URL).status_code == 401
+
+
+@pytest.mark.parametrize("role", ["TENANT_MODERATOR", "TENANT_ADMIN"])
+def test_operators_see_members_of_own_tenant_only(role, tenant_a, dept_a, dept_b, members):
+    user = User.objects.create_user(username="u", password="x", role=role, tenant=tenant_a)
+    assert _member_status(user, dept_a) == 200
+    assert _member_status(user, dept_b) == 404
+    assert _listed_departments(user) == {"Dept A"}
+
+
+def test_global_owner_sees_members_everywhere(owner, dept_a, dept_b, members):
+    assert _member_status(owner, dept_a) == _member_status(owner, dept_b) == 200
+    assert _listed_departments(owner) == {"Dept A", "Dept B"}
+
+
+def test_department_moderator_sees_only_moderated_departments(
+    moderator_a, tenant_a, dept_a, athlete_a, members
+):
+    mine = Department.objects.create(name="Mine", tenant=tenant_a, moderator=moderator_a)
+    UserDepartment.objects.create(user=athlete_a, department=mine)
+    role = RbacRole.objects.create(slug="department_moderator", name="Department Moderator")
+    UserRole.objects.create(user=moderator_a, role=role, tenant=tenant_a)
+    assert _member_status(moderator_a, mine) == 200
+    assert _member_status(moderator_a, dept_a) == 404
+    assert _listed_departments(moderator_a) == {"Mine"}
+
+
+def test_member_has_only_the_fields_of_the_panel(admin_a, dept_a, athlete_a, members):
+    (row,) = _auth(admin_a).get(f"{LIST_URL}{dept_a.id}/users/").data
+    assert dict(row) == {
+        "id": athlete_a.id,
+        "username": "ath_a",
+        "email": athlete_a.email,
+        "role": "ATHLETE",
+    }
 
 
 # ---------------------------------------------------------------------------
