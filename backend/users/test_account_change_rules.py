@@ -11,6 +11,7 @@ from rest_framework_simplejwt.tokens import AccessToken
 
 from core import email_service
 from core.throttling import SharedLimit
+from users import password_reset
 from users.models import AuditLog, Tenant, User
 from users.rbac_models import Role, UserRole
 
@@ -275,18 +276,28 @@ def test_an_invitation_has_the_same_email_rules(tenant, email):
     send.assert_called_once()
 
 
-def test_the_answer_to_an_invitation_does_not_wait_for_the_message():
-    owner = client_of(account("GLOBAL_OWNER", name="owner"))
-    release = Event()
-    with patch(
-        "users.views.EmailService.send_invitation", side_effect=lambda *_: release.wait(10)
-    ) as send:
-        answer = owner.post(reverse("invitation"), {"email": "new@test.com"}, format="json")
-        waited = release.is_set()
+def answered_before_sending(send, client, view, data):
+    """The status, and whether the answer came while the message was still being sent."""
+    release, sent = Event(), Event()
+
+    def slowly(*_args):
+        release.wait(3)
+        sent.set()
+
+    with patch(send, side_effect=slowly):
+        answer = client.post(reverse(view), data, format="json")
+        before = not sent.is_set()
         release.set()
         email_service._background.submit(int).result(10)
-    assert (answer.status_code, waited) == (201, False)
-    send.assert_called_once()
+    assert sent.is_set()
+    return answer.status_code, before
+
+
+def test_the_answer_to_an_invitation_does_not_wait_for_the_message():
+    owner = client_of(account("GLOBAL_OWNER", name="owner"))
+    send = "users.views.EmailService.send_invitation"
+    data = {"email": "new@test.com"}
+    assert answered_before_sending(send, owner, "invitation", data) == (201, True)
 
 
 def test_password_reset_gives_one_answer_for_none_one_and_several_accounts():
@@ -340,18 +351,9 @@ def test_three_reset_messages_an_hour_for_one_account_and_one_answer():
 
 
 def test_the_answer_does_not_wait_for_the_message():
-    account("ATHLETE")
-    release = Event()
-    with patch(
-        "users.password_reset.EmailService.send_password_reset",
-        side_effect=lambda *_: release.wait(10),
-    ):
-        data = {"email": "target@test.com"}
-        answer = APIClient().post(reverse("password-reset"), data, format="json")
-        waited = release.is_set()
-        release.set()
-        email_service._background.submit(int).result(10)
-    assert (answer.status_code, waited) == (200, False)
+    data = {"email": account("ATHLETE").email}
+    send = "users.password_reset.EmailService.send_password_reset"
+    assert answered_before_sending(send, APIClient(), "password-reset", data) == (200, True)
 
 
 @pytest.mark.parametrize("wrong", [None, 5, ["target@test.com"], {}])
@@ -403,6 +405,23 @@ def test_a_password_changed_meanwhile_stays(tenant, by_owner):
     target.refresh_from_db()
     assert target.check_password(NEW)
     assert (target.bio, target.is_active) == ("x", False)
+
+
+def test_a_reset_saves_only_the_password(tenant):
+    target = account("ATHLETE", tenant)
+    data = {"token": password_reset.new_token(target), "new_password": NEW}
+    save = User.save
+
+    def save_after_another_request(user, *args, **kwargs):
+        User.objects.filter(pk=target.pk).update(bio="meanwhile", is_active=False)
+        return save(user, *args, **kwargs)
+
+    with patch.object(User, "save", save_after_another_request):
+        answer = APIClient().post(reverse("password-reset-confirm"), data, format="json")
+    assert answer.status_code == 200
+    target.refresh_from_db()
+    assert target.check_password(NEW)
+    assert (target.bio, target.is_active) == ("meanwhile", False)
 
 
 def role(slug):

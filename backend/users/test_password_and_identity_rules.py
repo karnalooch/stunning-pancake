@@ -1,6 +1,7 @@
 """One set of password rules, and names and e-mails that differ by more than letter case."""
 
 import os
+import time
 from unittest import mock
 
 import pytest
@@ -112,6 +113,17 @@ def test_one_token_does_not_set_two_passwords_at_once(anna):
         assert client().post(url, second, format="json").status_code == 400
     anna.refresh_from_db()
     assert anna.check_password(GOOD)
+
+
+@pytest.mark.parametrize(("minutes", "code"), [(29, 200), (31, 400)])
+def test_a_reset_token_is_valid_for_half_an_hour(anna, minutes, code):
+    form = {"token": password_reset.new_token(anna), "new_password": GOOD}
+    later = time.time() + minutes * 60
+    with mock.patch("time.time", return_value=later):
+        answer = client().post(reverse("password-reset-confirm"), form, format="json")
+    assert answer.status_code == code
+    anna.refresh_from_db()
+    assert anna.check_password(GOOD) is (code == 200)
 
 
 def test_the_stored_key_does_not_show_the_token(anna):
