@@ -38,7 +38,7 @@ def _current_code_missing(request):
     """A 400 answer unless ``current_code`` fits the MFA that works now."""
     user = request.user
     code = str(request.data.get("current_code") or "").strip()
-    if user.mfa_enabled and not verify_totp(user.mfa_secret, code):
+    if user.mfa_enabled and not code_is_valid(user, user.mfa_secret, code):
         return Response(
             {"error": "Current verification code is required."},
             status=status.HTTP_400_BAD_REQUEST,

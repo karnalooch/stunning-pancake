@@ -193,13 +193,15 @@ def give_code(user, name, code):
         data = {"username": user.username, "password": PASSWORD, "mfa_code": code}
         return post(name, data, address=address)
     client = APIClient()
-    client.force_authenticate(user)
-    return client.post(reverse(name), {"code": code}, format="json", REMOTE_ADDR=address)
+    client.force_authenticate(user, token={"mfa_verified": True})
+    data = {"code": code, "current_code": code}
+    return client.post(reverse(name), data, format="json", REMOTE_ADDR=address)
 
 
 @pytest.mark.django_db
 @pytest.mark.parametrize(
-    "name", ["token_obtain_pair", "mfa-verify-session", "mfa-enable", "mfa-disable"]
+    "name",
+    ["token_obtain_pair", "mfa-verify-session", "mfa-setup", "mfa-enable", "mfa-disable"],
 )
 def test_an_account_gets_five_mfa_codes_a_minute(name):
     user = operator()
