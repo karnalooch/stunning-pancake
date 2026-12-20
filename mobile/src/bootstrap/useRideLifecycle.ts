@@ -63,6 +63,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
   const [liveDistanceKm, setLiveDistanceKm] = useState(0);
   const [liveElevationGainM, setLiveElevationGainM] = useState(0);
   const [liveElapsedS, setLiveElapsedS] = useState(0);
+  const [unsentPoints, setUnsentPoints] = useState(0);
   const [liveCoord, setLiveCoord] = useState<[number, number] | null>(null);
   const [gpsSignal, setGpsSignal] = useState(false);
   const [gpsRecoveryVisible, setGpsRecoveryVisible] = useState(false);
@@ -117,6 +118,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
       // Both follow the facts in both directions. Absent: the ride is paused.
       if (stats.gpsSignal !== undefined) setGpsSignal(stats.gpsSignal);
       setGpsRecoveryVisible(stats.deliveryOverdue ?? false);
+      setUnsentPoints(stats.pendingPoints ?? 0);
     });
   }, []);
 
@@ -541,6 +543,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
     liveCoord,
     gpsSignal,
     gpsRecoveryVisible,
+    unsentPoints,
     gpsRecoveryBusy,
     rideFinishState,
     setRideFinishState,

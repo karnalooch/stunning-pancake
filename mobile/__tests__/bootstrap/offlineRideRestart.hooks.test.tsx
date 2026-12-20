@@ -1534,6 +1534,7 @@ describe('9. what the ride screen says during a ride (#477)', () => {
     expect(env.ride.gpsRecoveryVisible).toBe(false); // the usual wait
     await rideFor(90);
     expect(env.ride.gpsRecoveryVisible).toBe(true);
+    expect(env.ride.unsentPoints).toBeGreaterThan(10);
     expect(env.ride.gpsSignal).toBe(true);
     await back();
     await rideFor(90);
