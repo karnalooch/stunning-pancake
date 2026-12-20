@@ -39,6 +39,7 @@ export const API_PATHS = {
   cityHubSummary: '/events/city-hub/',
   usersTenantsPublic: '/users/tenants/public/',
   usersPushRegister: '/users/push/register/',
+  betaFeedback: '/activities/beta-feedback/',
 } as const;
 
 /** Full paths for mobile (host-root baseURL). */
@@ -79,6 +80,7 @@ export const API_PATHS_FULL = {
   cityHubSummary: '/api/events/city-hub/',
   usersTenantsPublic: '/api/users/tenants/public/',
   usersPushRegister: '/api/users/push/register/',
+  betaFeedback: '/api/activities/beta-feedback/',
 } as const;
 
 /** Dynamic mobile paths — keep IDs in call sites, paths in SSOT. */
