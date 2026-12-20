@@ -75,7 +75,7 @@ beforeEach(async () => {
   world().online = false;
   world().serverOwners.set(RIDE, 1);
   metres = 0;
-  at = 1_700_000_000;
+  at = 1_900_000_000;
   jest.spyOn(console, 'error').mockImplementation(() => undefined);
   jest.spyOn(console, 'warn').mockImplementation(() => undefined);
   launch();

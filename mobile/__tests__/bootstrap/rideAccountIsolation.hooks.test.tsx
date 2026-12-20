@@ -206,7 +206,7 @@ async function logout(env: Env) {
   await settle(env);
 }
 
-async function record(env: Env, n: number, startTs = 1_700_000_000_000) {
+async function record(env: Env, n: number, startTs = 1_900_000_000_000) {
   await env.act(async () => {
     await world().taskHandler!({
       data: {
@@ -500,8 +500,8 @@ const completionEffects = () =>
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   require('../../src/features/ride/controller/applyRideCompletionEffects')
     .applyDurableRideCompletionEffects as jest.Mock;
-const T1 = 1_700_000_100_000;
-const T2 = 1_700_000_200_000;
+const T1 = 1_900_000_100_000;
+const T2 = 1_900_000_200_000;
 
 describe('review round 5: whoever awaited may only touch their own ride and screen (real hooks)', () => {
   let env: Env;
@@ -1026,7 +1026,7 @@ describe('review round 5: whoever awaited may only touch their own ride and scre
     world().mem.set('gps_buffer_schema', '2');
     world().mem.set('gps_buffer', JSON.stringify(owners.map((user_id) => ({
       device_id: 'dev', user_id, activity_id: null, lat: 52, lon: 21, altitude_m: 0, speed_ms: 3,
-      accuracy_m: 5, timestamp: 1_700_000_000 + user_id, seq: 1, idempotency_key: `na:${1_700_000_000 + user_id}:1`,
+      accuracy_m: 5, timestamp: 1_900_000_000 + user_id, seq: 1, idempotency_key: `na:${1_900_000_000 + user_id}:1`,
     }))));
   };
 

@@ -445,8 +445,9 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
     const distanceKm = liveDistanceKm;
     const elapsedS = liveElapsedS;
     const elevationGainM = liveElevationGainM;
+    // Also without any movement (#569). STOP pressed with no ride sums up nothing.
     const summary: RideSummaryPayload | null =
-      distanceKm > 0 || unrecordedKm > 0
+      isRecording || distanceKm > 0 || unrecordedKm > 0
         ? { distanceKm, unrecordedKm, elapsedS, elevationGainM }
         : null;
 
@@ -530,6 +531,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
   }, [
     captureView,
     clearLiveRide,
+    isRecording,
     liveDistanceKm,
     liveElapsedS,
     liveElevationGainM,

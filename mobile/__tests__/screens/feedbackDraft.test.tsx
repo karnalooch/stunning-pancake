@@ -29,6 +29,7 @@ jest.mock('expo-crypto', () => ({
 import { FeedbackAlpine } from '../../src/screens/alpine/FeedbackAlpine';
 import { NetworkAppError } from '../../src/services/appError';
 import { DRAFT_SAVE_GAP_MS } from '../../src/services/feedbackDraft';
+import * as feedbackQueue from '../../src/services/feedbackQueue';
 import {
   __resetFeedbackQueueForTests,
   getFeedbackReports,
@@ -231,6 +232,26 @@ describe('with a refused report', () => {
     await press('feedback-send');
     expect(mockPost.mock.calls.at(-1)![1]).toMatchObject({ message: 'poprawione', category: 'FEATURE', diagnostics: null });
     expect(await getFeedbackReports()).toEqual([]);
+  });
+
+  test.each(['left', 'killed'])('sent, and the screen is %s before the list is read again: the text does not return', async (how) => {
+    await open();
+    await press('feedback-correct');
+    await write('poprawione');
+    const reading = jest.spyOn(feedbackQueue, 'getFeedbackReports').mockReturnValue(new Promise(() => undefined));
+    await press('feedback-send');
+    expect(mockPost.mock.calls.at(-1)![1]).toMatchObject({ message: 'poprawione' });
+    expect(find('feedback-sent')).toBeUndefined(); // still waits for the list
+    if (how === 'left') await leave();
+    else {
+      toBackground();
+      kill();
+    }
+    reading.mockRestore();
+    expect(await draftKeys()).toEqual([]);
+    await open();
+    expect(written()).toBe('');
+    expect(find('feedback-refused')).toBeUndefined();
   });
 
   test('a draft of something else is not written over; the form says what to do first', async () => {
