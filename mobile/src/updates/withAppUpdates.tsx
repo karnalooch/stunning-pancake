@@ -50,9 +50,10 @@ function Screens({ children }: { children: React.ReactNode }) {
 /** A restart ends whatever is pressed now, so nothing can be pressed. */
 function Restarting() {
   const restarting = useAppUpdate((s) => s.step === 'restarting');
+  const text = useI18n((s) => s.t).appUpdate.restarting;
   return restarting ? (
     <View testID="app-restarting" style={StyleSheet.absoluteFill}>
-      <LoadingScreen />
+      <LoadingScreen text={text} />
     </View>
   ) : null;
 }

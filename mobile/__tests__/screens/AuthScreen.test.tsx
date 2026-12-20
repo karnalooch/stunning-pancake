@@ -2,6 +2,8 @@ import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import { observable } from '@legendapp/state';
 
+// Its own tests: entryScreens.
+jest.mock('../../src/updates/EndOpenRide', () => ({ EndOpenRide: () => null }));
 jest.mock('../../src/components/Column', () => {
   const { View } = require('react-native');
   return {

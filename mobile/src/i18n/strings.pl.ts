@@ -425,7 +425,9 @@ export const stringsPl = {
   entry: {
     crashTitle: 'Coś poszło nie tak',
     crashBody: 'Zamknij aplikację i otwórz ją ponownie.',
-    crashDetails: 'Szczegóły błędu:',
+    crashCode: 'Kod błędu:',
+    rideLeftOpen:
+      'Jazda może się jeszcze nagrywać. Nie blokuje logowania. Wyśle ją konto, które ją zaczęło.',
     heroAlt: 'Kolarz na alpejskiej drodze nad jeziorem',
     createAccount: 'Utwórz konto',
     haveAccount: 'Mam już konto',
