@@ -84,6 +84,7 @@ import {
   getGpsSyncStatus,
   getLastAckAt,
   isGlobalIngestPaused,
+  isGpsUploadInFlight,
   MAX_RETRIES,
   processGpsOutbox,
   uploadBufferSnapshot,
@@ -107,6 +108,8 @@ import {
 } from './gpsBackgroundProofLogging';
 
 const BATCH_INTERVAL_MS = 30_000;
+/** With the screen off; the points are safe on the phone and this spares the battery. */
+const HIDDEN_BATCH_INTERVAL_MS = 2 * 60_000;
 /** A point of the running ride waits for the next batch; after three it is late. */
 const DELIVERY_OVERDUE_MS = 3 * BATCH_INTERVAL_MS;
 /** Delivery after STOP backs off to this; coverage or opening the app asks sooner. */
@@ -965,7 +968,10 @@ function isRunningRideLate(storage: GpsStorageAdapter, { buffered, batches }: Un
     return false;
   }
   const waits = [now.phone - since.phone, now.gps - since.gps].filter((ms) => ms >= 0);
-  return waits.length > 0 && Math.min(...waits) > DELIVERY_OVERDUE_MS;
+  // Just back on the screen: what waited there for the rarer batch is being sent now.
+  const justBack = now.phone >= _backOnScreenAt && now.phone - _backOnScreenAt < BATCH_INTERVAL_MS;
+  const overdue = DELIVERY_OVERDUE_MS + (justBack ? HIDDEN_BATCH_INTERVAL_MS : 0);
+  return waits.length > 0 && Math.min(...waits) > overdue;
 }
 
 /**
@@ -1017,12 +1023,40 @@ export { processGpsOutbox, uploadBufferSnapshot } from './gpsSyncUpload';
 let _syncInterval: ReturnType<typeof setInterval> | null = null;
 let _netInfoUnsubscribe: (() => void) | null = null;
 let _appStateSubscription: { remove: () => void } | null = null;
+let _backOnScreenAt = -Infinity;
+let _lastSendAt = -Infinity;
+let _hiddenSend: Promise<void> | null = null;
+
+/** Send what waits from the running ride. */
+function sendRide(): Promise<void> {
+  _lastSendAt = Date.now();
+  return flushGpsUploadQueues();
+}
+
+/**
+ * The same with the app off the screen. React Native then stops its timers and lets them run
+ * only while a position is being recorded, so the recording asks for it too (#650). Nobody may
+ * wait for this: the next position must not depend on the server. One sending at a time. What
+ * ends a request without an answer is the time limit of Android's own HTTP client, not a JS timer.
+ */
+function sendRideWhileHidden(): void {
+  if (!_syncInterval || AppState.currentState !== 'background') return;
+  if (_hiddenSend || isGpsUploadInFlight()) return;
+  // Negative: the device clock was moved back.
+  const elapsed = Date.now() - _lastSendAt;
+  if (elapsed >= 0 && elapsed < HIDDEN_BATCH_INTERVAL_MS) return;
+  _hiddenSend = sendRide()
+    .catch((error) => firebaseCapture(error, 'GPS_HIDDEN_SEND_FAILED'))
+    .finally(() => {
+      _hiddenSend = null;
+    });
+}
 
 function subscribeNetInfoReconnect(): void {
   if (_netInfoUnsubscribe) return;
   _netInfoUnsubscribe = NetInfo.addEventListener((state) => {
     if (state.isConnected && state.isInternetReachable !== false) {
-      void flushGpsUploadQueues();
+      void sendRide();
     }
   });
 }
@@ -1039,8 +1073,9 @@ function ensureAppStateNetInfoLifecycle(): void {
       unsubscribeNetInfoReconnect();
     } else if (next === 'active' && _syncInterval) {
       // After STOP there is nothing to resume; continueDelivery has its own wake-up.
+      _backOnScreenAt = Date.now();
       subscribeNetInfoReconnect();
-      void flushGpsUploadQueues();
+      void sendRide();
     }
   });
 }
@@ -1048,7 +1083,8 @@ function ensureAppStateNetInfoLifecycle(): void {
 export function startGpsBackgroundSync(): void {
   if (!_syncInterval) {
     _syncInterval = setInterval(() => {
-      void flushGpsUploadQueues();
+      if (AppState.currentState === 'background') sendRideWhileHidden();
+      else void sendRide();
     }, BATCH_INTERVAL_MS);
   }
   subscribeNetInfoReconnect();
@@ -1158,6 +1194,8 @@ async function recordLocations({
       // Notes since when the points wait, also while no screen is open.
       isRunningRideLate(storage, undeliveredOf(storage, state.userId));
     }
+    // Only now, when the positions are stored.
+    sendRideWhileHidden();
   }
 }
 
