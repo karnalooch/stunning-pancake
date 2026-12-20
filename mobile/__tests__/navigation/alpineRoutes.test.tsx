@@ -52,7 +52,12 @@ jest.mock('expo-sharing', () => ({
 }));
 jest.mock('../../src/theme/useAlpineFonts', () => ({ useAlpineFonts: () => undefined }));
 jest.mock('../../src/components/DevEnvironmentBanner', () => ({ DevEnvironmentBanner: () => null }));
-jest.mock('../../src/components/RideMapView', () => ({ RideMapView: () => null }));
+jest.mock('../../src/components/RideMapView', () => {
+  const { createElement } = jest.requireActual('react');
+  const { MapSourcesButton } = jest.requireActual('../../src/components/MapSourcesButton');
+  return { RideMapView: () => createElement(MapSourcesButton) };
+});
+let mockRoute: [number, number][] = [];
 jest.mock('../../src/hooks/useMotionPolicy', () => ({ useMotionPolicy: () => ({ allowSpriteAnim: false }) }));
 jest.mock('../../src/hooks/usePlatformNotices', () => ({
   usePlatformNotices: () => ({ notice: null, dismiss: () => undefined }),
@@ -70,7 +75,7 @@ jest.mock('../../src/hooks/useRiderStats', () => {
   };
 });
 jest.mock('../../src/services/api', () => ({
-  ActivityService: { getDetail: async () => ({ ...mockRide, route_coords: [] }), getHistory: async () => [{ ...mockRide, id: 3, start_time: '2026-06-01T08:00:00Z' }, mockRide], getShareData: (id: number) => mockShareData(id) },
+  ActivityService: { getDetail: async () => ({ ...mockRide, route_coords: mockRoute }), getHistory: async () => [{ ...mockRide, id: 3, start_time: '2026-06-01T08:00:00Z' }, mockRide], getShareData: (id: number) => mockShareData(id) },
 }));
 jest.mock('../../src/services/OfflineCacheService', () => ({ OfflineCacheService: { getHistory: () => null } }));
 jest.mock('../../src/services/HapticService', () => ({ HapticService: { trigger: () => undefined, medium: () => undefined, success: () => undefined, heavy: () => undefined } }));
@@ -291,6 +296,19 @@ test.each([
   expect(oldLook()).toEqual([]);
   await pressBack(back);
   expect(has('settings-screen')).toBe(true);
+});
+
+test('a tap on the sources written on a map opens their links, and back returns to the map', async () => {
+  mockRoute = [[1, 1], [1.01, 1.01]];
+  act(() => useI18n.getState().setLocale('pl'));
+  await open(`fourvelo://${ROUTE_PATHS.discover}`);
+  await press('map-sources');
+  expect(has('map-licence-screen')).toBe(true);
+  expect(has('map-source-OpenMapTiles')).toBe(true);
+  await pressBack('Wróć');
+  expect(has('map-licence-screen')).toBe(false);
+  expect(has('discover-screen')).toBe(true);
+  mockRoute = [];
 });
 
 test('the ride screen knows that a part of the ride was not recorded (#565)', async () => {

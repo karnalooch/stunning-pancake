@@ -50,7 +50,13 @@ MapLibre attribution is enabled on admin maps with:
 
 Style JSON from OpenFreeMap may add further credits (OpenMapTiles, etc.) automatically.
 
-The mobile app does not use MapLibre's own button, because it shows no names until it is pressed. Every map has "© OpenMapTiles © OpenStreetMap" in its corner instead (`MapSourcesButton`); a tap opens the list with links. The sources and the full text of `mobile/assets/map/NOTICE.md`, with the licence of the style, are in Settings under "Map sources and licence", also without a connection.
+The mobile app does not use MapLibre's own button, because it shows no names until it is pressed. Every map has "© OpenMapTiles © OpenStreetMap" in its corner instead (`MapSourcesButton`); a tap opens "Map sources and licence", which is also in Settings. That screen has the links and the full text of `mobile/assets/map/NOTICE.md`, with the licences of the style, data and fonts, also without a connection.
+
+### Images for the store, advertisements and films
+
+- Every image that shows a map has a legible "© OpenMapTiles © OpenStreetMap" on it or right next to it.
+- The description also says: "Map data © OpenStreetMap contributors, openstreetmap.org/copyright. Map design © OpenMapTiles, openmaptiles.org". For a film it is in the credits or the description as well.
+- Nothing may suggest that these projects recommend 4VELO.
 
 ## Configuration overrides
 

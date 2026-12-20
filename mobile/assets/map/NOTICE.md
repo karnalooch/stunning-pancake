@@ -32,13 +32,14 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
 
 ## Design/data/icon/font notes
 
-Upstream OSM Liberty documents additional attribution/licensing for:
+Additional attribution and licensing:
 
-- OSM Bright-derived design: Creative Commons Attribution;
-- OpenMapTiles design/data schema: CC BY 4.0 design attribution;
-- OpenStreetMap data: ODbL;
-- Maki POI icons: CC0;
-- Roboto fonts: Apache-2.0.
+- Map design derived from OSM Bright, Mapbox Open Styles, (c) 2014 Mapbox, CC BY 3.0, https://creativecommons.org/licenses/by/3.0/. Modified by OSM Liberty, OpenFreeMap and 4VELO.
+- OpenMapTiles schema and design, (c) MapTiler.com and OpenMapTiles contributors, CC BY 4.0, https://creativecommons.org/licenses/by/4.0/. Modified by 4VELO.
+- OpenStreetMap data: ODbL, https://opendatacommons.org/licenses/odbl/1-0/
+- Natural Earth relief shading: public domain.
+- Maki POI icons: CC0.
+- Noto Sans fonts: Copyright 2022 The Noto Project Authors (https://github.com/notofonts/latin-greek-cyrillic), SIL Open Font License 1.1, https://openfontlicense.org/
 
 Canonical upstream notice:
 https://github.com/hyperknot/openfreemap-styles/blob/main/styles/liberty/LICENSE.md

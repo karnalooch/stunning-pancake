@@ -6,7 +6,6 @@ import {
   Layer,
   Map,
   type CameraRef,
-  type MapRef,
   type StyleSpecification,
 } from '@maplibre/maplibre-react-native';
 import {
@@ -48,7 +47,6 @@ export const RideMapView: React.FC<RideMapViewProps> = ({
   showRiderMarker = true,
   showRouteEnds = false,
 }) => {
-  const mapRef = useRef<MapRef>(null);
   const cameraRef = useRef<CameraRef>(null);
   const center = userCoordinate ?? FALLBACK_CENTER;
   const mapStyle = useMemo<string | StyleSpecification>(
@@ -99,7 +97,6 @@ export const RideMapView: React.FC<RideMapViewProps> = ({
   return (
     <View style={styles.wrap}>
       <Map
-        ref={mapRef}
         style={StyleSheet.absoluteFill}
         mapStyle={mapStyle}
         logo={false}
@@ -170,7 +167,7 @@ export const RideMapView: React.FC<RideMapViewProps> = ({
           </View>
         </View>
       )}
-      <MapSourcesButton map={mapRef} />
+      <MapSourcesButton />
     </View>
   );
 };

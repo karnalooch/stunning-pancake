@@ -1,34 +1,28 @@
-import React, { type RefObject } from 'react';
-import { Linking, Pressable, StyleSheet } from 'react-native';
-import type { MapRef } from '@maplibre/maplibre-react-native';
+import React from 'react';
+import { Pressable, StyleSheet } from 'react-native';
+import { useNavigation, type NavigationProp } from '@react-navigation/native';
 import { useI18n } from '../i18n/useI18n';
 import { MAP_SOURCES } from '../map/mapSources';
+import type { RootStackParamList } from '../navigation/types';
 import { AlpineText } from '../presentation/alpine/AlpineText';
 import { ALPINE_DAY } from '../theme/alpineIvory';
 
 const NAMES = MAP_SOURCES.map(({ name }) => name);
-/** Opened when the map cannot show its own list of sources. */
-const COPYRIGHT_URL = MAP_SOURCES[1].url;
 
 /**
- * Who the map comes from, always visible in its corner; a tap opens the list with links. It takes
- * the place of the map's own button, which is 21 dp wide and shows no names until it is pressed.
+ * Who the map comes from, always visible in its corner; a tap opens "Map sources and licence",
+ * which has the links also offline. The map's own button is not used: it is 21 dp wide, shows
+ * no names until it is pressed, and its list has links only when the source gives them as HTML.
  */
-export function MapSourcesButton({ map }: { map: RefObject<MapRef | null> }) {
+export function MapSourcesButton() {
   const { t } = useI18n();
-  const open = async () => {
-    try {
-      await map.current!.showAttribution();
-    } catch {
-      await Linking.openURL(COPYRIGHT_URL).catch(() => undefined);
-    }
-  };
+  const navigation = useNavigation<NavigationProp<RootStackParamList>>();
   return (
     <Pressable
       testID="map-sources"
       accessibilityRole="button"
       accessibilityLabel={`${t.appAlpine.mapSources}: ${NAMES.join(', ')}`}
-      onPress={() => void open()}
+      onPress={() => navigation.navigate('MapLicence')}
       style={styles.button}
     >
       {/* Larger text would take a second line and reach the route; Settings has it in any size. */}

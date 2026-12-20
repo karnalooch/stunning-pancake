@@ -2,6 +2,7 @@
 import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 
+jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({}) }));
 jest.mock('@maplibre/maplibre-react-native', () => {
   const part = ({ children }: { children?: React.ReactNode }) => children ?? null;
   return { Map: part, Camera: () => null, GeoJSONSource: part, Layer: () => null };

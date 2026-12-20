@@ -48,7 +48,13 @@ MapLibre `AttributionControl` jest włączone na mapach administracyjnych z:
 
 Styl JSON z OpenFreeMap może automatycznie dodawać kolejne napisy (OpenMapTiles itp.).
 
-Aplikacja mobilna nie używa przycisku MapLibre, bo przed naciśnięciem nie widać na nim nazw. Każda mapa ma zamiast niego w rogu napis „© OpenMapTiles © OpenStreetMap” (`MapSourcesButton`); dotknięcie otwiera listę z linkami. Źródła i pełny tekst `mobile/assets/map/NOTICE.md` z licencją stylu są w Ustawieniach, w „Źródła i licencja mapy”, także bez połączenia.
+Aplikacja mobilna nie używa przycisku MapLibre, bo przed naciśnięciem nie widać na nim nazw. Każda mapa ma zamiast niego w rogu napis „© OpenMapTiles © OpenStreetMap” (`MapSourcesButton`); dotknięcie otwiera ekran „Źródła i licencja mapy”, który jest też w Ustawieniach. Ma on linki i pełny tekst `mobile/assets/map/NOTICE.md` z licencjami stylu, danych i czcionek, także bez połączenia.
+
+### Obrazy do sklepu, reklam i filmów
+
+- Każdy obraz z mapą ma na sobie albo tuż obok czytelny podpis „© OpenMapTiles © OpenStreetMap”.
+- W opisie jest też: „Map data © OpenStreetMap contributors, openstreetmap.org/copyright. Map design © OpenMapTiles, openmaptiles.org”. W filmie ten tekst jest także w napisach lub opisie.
+- Nic nie może sugerować, że te projekty polecają 4VELO.
 
 ## Zastąpienie konfiguracji
 

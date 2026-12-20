@@ -1,11 +1,10 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import {
   Camera,
   GeoJSONSource,
   Layer,
   Map,
-  type MapRef,
   type StyleSpecification,
 } from '@maplibre/maplibre-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -131,7 +130,6 @@ export const ExploreMapScreen: React.FC<{ onOpenMarketplace?: () => void }> = ({
   const [pois, setPois] = useState<POI[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
-  const mapRef = useRef<MapRef>(null);
 
   const mapStyle = useMemo<string | StyleSpecification>(
     () => resolveRideMapStyle() as string | StyleSpecification,
@@ -225,7 +223,6 @@ export const ExploreMapScreen: React.FC<{ onOpenMarketplace?: () => void }> = ({
           ) : mapCenter && poiGeoJson ? (
             <View style={s.mapFrame} testID="explore-poi-map">
               <Map
-                ref={mapRef}
                 style={s.map}
                 mapStyle={mapStyle}
                 logo={false}
@@ -250,7 +247,7 @@ export const ExploreMapScreen: React.FC<{ onOpenMarketplace?: () => void }> = ({
                   />
                 </GeoJSONSource>
               </Map>
-              <MapSourcesButton map={mapRef} />
+              <MapSourcesButton />
             </View>
           ) : null}
         </View>
