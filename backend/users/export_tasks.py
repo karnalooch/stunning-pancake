@@ -17,6 +17,7 @@ def export_user_data_task(user_id: int, job_id: str) -> dict:
     from django.contrib.auth import get_user_model
     from django.utils import timezone
 
+    from activities.beta_feedback import feedback_for_export
     from activities.gpx_export import linestring_to_gpx
     from activities.gpx_forensics import is_simulated_activity
     from activities.gpx_storage import presigned_download_url, store_export
@@ -60,6 +61,7 @@ def export_user_data_task(user_id: int, job_id: str) -> dict:
         zf.writestr("profile.json", json.dumps(profile, indent=2))
         zf.writestr("manifest.json", json.dumps(manifest, indent=2))
         zf.writestr("raw_gps.json", json.dumps(raw_gps, indent=2))
+        zf.writestr("feedback.json", json.dumps(feedback_for_export(user), indent=2))
 
         for activity in user.activities.order_by("-start_time").iterator():
             activity_count += 1

@@ -434,6 +434,12 @@ CELERY_BEAT_SCHEDULE = {
         "schedule": 60.0,
         "options": {"queue": "default"},
     },
+    # Feedback reports to GitHub: what did not go at once, and copies to delete (#557).
+    "feedback-github-sync": {
+        "task": "activities.tasks.sync_feedback_github",
+        "schedule": crontab(minute="*/10"),
+        "options": {"queue": "default"},
+    },
     # T72 privacy lifecycle enforcement — every 24 hours.
     "privacy-data-retention-daily": {
         "task": "users.tasks.enforce_data_retention",
@@ -441,6 +447,12 @@ CELERY_BEAT_SCHEDULE = {
         "options": {"queue": "default"},
     },
 }
+
+# Feedback reports copied to a private GitHub repository (#557). Off by default. The key
+# needs only the right to Issues in that one repository and is read only from the environment.
+FEEDBACK_GITHUB_ENABLED = os.getenv("FEEDBACK_GITHUB_ENABLED", "false").lower() == "true"
+FEEDBACK_GITHUB_REPO = os.getenv("FEEDBACK_GITHUB_REPO", "").strip()
+FEEDBACK_GITHUB_TOKEN = os.getenv("FEEDBACK_GITHUB_TOKEN", "").strip()
 
 # Register drf-spectacular extensions (SafeGeoFeatureModelSerializerExtension).
 import core.openapi_extensions  # noqa: E402, F401
