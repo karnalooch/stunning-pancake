@@ -196,7 +196,7 @@ Kod jest w `backend/core/mobile_updates.py`, domyślnie wyłączony (`MOBILE_UPD
 
 - `GET /api/mobile-updates/<kanał>/manifest/`: protokół Expo w wersji 1. Poprawka musi być dla tej samej wersji aplikacji. Zmiana kodu natywnego zawsze podnosi wersję, więc poprawka nie trafi do APK z inną częścią natywną. Gdy poprawki nie ma, odpowiedź to 204.
 - `GET /api/mobile-updates/<kanał>/assets/<sha256>/`: plik poprawki pod skrótem swojej treści.
-- Przed wydaniem serwer sprawdza podpis publicznym certyfikatem, kanał, wersję, numer poprawki oraz obecność i skrót każdego pliku. Gdy coś się nie zgadza, odpowiada 503, a powód jest tylko w logu. Telefon sprawdza podpis i skróty jeszcze raz.
+- Przed wydaniem serwer sprawdza podpis publicznym certyfikatem i jego daty ważności, kanał, wersję, numer poprawki oraz obecność i skrót każdego pliku. Gdy coś się nie zgadza, odpowiada 503, a powód jest tylko w logu. Telefon sprawdza podpis i skróty jeszcze raz.
 - Powrót do kodu z APK to osobne podpisane polecenie (`directive.json`). Kanał i wersja muszą być w jego podpisanej części `extra`.
 - Identyfikatora instalacji i treści błędu, które biblioteka wysyła w nagłówkach, serwer nie czyta i nie zapisuje; nie ma ich też w zgłoszeniach do Sentry.
 

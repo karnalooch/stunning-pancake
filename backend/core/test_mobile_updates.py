@@ -93,21 +93,26 @@ class Releases:
         return body
 
 
-@pytest.fixture
-def releases(tmp_path, settings, key):
+def write_certificate(path, key, first_day, last_day) -> None:
+    """Days are counted from now."""
     name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "test")])
-    start = datetime.datetime(2026, 1, 1)
+    now = datetime.datetime.now(datetime.UTC)
     certificate = (
         x509.CertificateBuilder()
         .subject_name(name)
         .issuer_name(name)
         .public_key(key.public_key())
         .serial_number(1)
-        .not_valid_before(start)
-        .not_valid_after(start + datetime.timedelta(days=3650))
+        .not_valid_before(now + datetime.timedelta(days=first_day))
+        .not_valid_after(now + datetime.timedelta(days=last_day))
         .sign(key, hashes.SHA256())
     )
-    (tmp_path / "cert.pem").write_bytes(certificate.public_bytes(serialization.Encoding.PEM))
+    path.write_bytes(certificate.public_bytes(serialization.Encoding.PEM))
+
+
+@pytest.fixture
+def releases(tmp_path, settings, key):
+    write_certificate(tmp_path / "cert.pem", key, -1, 3650)
     root = tmp_path / "updates"
     root.mkdir()
     settings.MOBILE_UPDATES_ENABLED = True
@@ -201,6 +206,19 @@ def test_without_the_public_certificate_nothing_goes_out(
     settings.MOBILE_UPDATES_CERTIFICATE = str(tmp_path / certificate) if certificate else ""
     releases.publish(releases.manifest())
     assert_refused(ask(), caplog, "certificate")
+
+
+@pytest.mark.parametrize("kind", ["manifest", "directive"])
+@pytest.mark.parametrize(
+    ("first_day", "last_day", "reason"), [(-10, -1, "has expired"), (1, 10, "is not valid yet")]
+)
+def test_outside_the_dates_of_the_certificate_nothing_goes_out(
+    releases, caplog, tmp_path, key, kind, first_day, last_day, reason
+):
+    releases.publish(getattr(releases, kind)(), kind=kind)
+    assert ask().status_code == 200
+    write_certificate(tmp_path / "cert.pem", key, first_day, last_day)
+    assert_refused(ask(), caplog, reason)
 
 
 def test_no_fix(releases):

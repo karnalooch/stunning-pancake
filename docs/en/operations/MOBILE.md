@@ -195,7 +195,7 @@ The code is in `backend/core/mobile_updates.py`, off by default (`MOBILE_UPDATES
 
 - `GET /api/mobile-updates/<channel>/manifest/`: the Expo protocol, version 1. The fix has to be for the same version of the app. A change of native code always raises the version, so a fix cannot reach an APK with another native part. Without a fix the answer is 204.
 - `GET /api/mobile-updates/<channel>/assets/<sha256>/`: a file of a fix, under the hash of its content.
-- Before handing a fix out the server checks its signature with the public certificate, the channel, the version, the number of the fix, and that every file is there and matches its hash. If anything is wrong it answers 503 and the reason is only in the log. The phone checks the signature and the hashes again.
+- Before handing a fix out the server checks its signature with the public certificate and the dates of that certificate, the channel, the version, the number of the fix, and that every file is there and matches its hash. If anything is wrong it answers 503 and the reason is only in the log. The phone checks the signature and the hashes again.
 - Going back to the code in the APK is a separate signed directive (`directive.json`). The channel and the version have to be in its signed `extra` part.
 - The id of the installation and the text of the error, which the library sends in headers, are neither read nor stored by the server; they are not in reports to Sentry either.
 

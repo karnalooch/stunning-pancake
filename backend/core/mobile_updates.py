@@ -42,6 +42,7 @@ from cryptography.hazmat.primitives.asymmetric import padding, rsa
 from django.conf import settings
 from django.http import FileResponse, Http404, HttpRequest, HttpResponse
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.http import require_safe
 
 logger = logging.getLogger(__name__)
@@ -132,9 +133,15 @@ def _check_signature(body: bytes, header: str) -> None:
         raise BrokenRelease("no signature")
     try:
         pem = Path(settings.MOBILE_UPDATES_CERTIFICATE or "").read_bytes()
-        key = x509.load_pem_x509_certificate(pem).public_key()
+        certificate = x509.load_pem_x509_certificate(pem)
+        key = certificate.public_key()
     except (OSError, ValueError) as error:
         raise BrokenRelease("the public certificate cannot be read") from error
+    # The phone refuses a fix outside these dates too.
+    if timezone.now() < certificate.not_valid_before_utc:
+        raise BrokenRelease("the public certificate is not valid yet")
+    if timezone.now() > certificate.not_valid_after_utc:
+        raise BrokenRelease("the public certificate has expired")
     if not isinstance(key, rsa.RSAPublicKey):
         raise BrokenRelease("the public certificate has another kind of key")
     try:

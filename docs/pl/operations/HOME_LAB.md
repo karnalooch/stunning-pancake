@@ -190,7 +190,7 @@ Telefon łączy się z labem przez **Tailscale Serve** (prywatne HTTPS wewnątrz
    | 443 | `/api/activities/sessions/` | trasa (tworzenie/sync), domknięcie, token telemetrii, szczegóły |
    | 443 | `/api/activities/privacy-zones/` | strefy prywatności |
    | 443 | `/api/activities/beta-feedback/` | „Zgłoś uwagę”; wystawia też `list/` i `<id>/resolve/` (wyjątek poniżej) |
-| 443 | `/api/mobile-updates/` | podpisane poprawki aplikacji (#560), tylko odczyt; 404, dopóki są wyłączone |
+   | 443 | `/api/mobile-updates/` | podpisane poprawki aplikacji (#560), tylko odczyt; 404, dopóki są wyłączone |
    | 8443 | `/api/telemetry/ingest/batch`, `/ws/telemetry/ingest`, `/api/telemetry/health` | telemetria |
 
    **Nigdy nie publikowane:** `/admin/`, `/api/docs/`, `/api/schema/`, dokumentacja/OpenAPI/endpointy kolejki telemetrii, `/health/`, baza, Redis i panel (zostają na `127.0.0.1`). Media nie są publikowane (aplikacja nie potrzebuje ich do jazdy). Aby dodać ścieżkę, dopisz ją w `SERVE_ROUTES` w `scripts/home_lab.py` wraz z testem i trzymaj allowlistę minimalną. Adres, którego aplikacja używa, a którego tu nie ma, odpowie w telefonie 404. Pilnuje tego test: każdy taki adres musi być w `SERVE_ROUTES` albo z powodem w `NOT_PUBLISHED` w `scripts/app_server_paths.py`. Po dopisaniu ścieżki uruchom na serwerze `serve-on` i `serve-check` (po usunięciu najpierw `serve-off`); samo pobranie kodu nie zmienia działającej konfiguracji.
