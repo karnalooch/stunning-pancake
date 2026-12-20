@@ -23,7 +23,7 @@ import {
   type TrackingStats,
 } from '../services/GpsSyncManager';
 import { getGpsSessionEpoch, subscribeActiveGpsOwner } from '../services/gpsOwner';
-import { errorName } from '../services/appError';
+import { errorName, isNoConnection } from '../services/appError';
 import { HapticService } from '../services/HapticService';
 import { LocationPermissionError } from '../services/locationPermission';
 import { AppRestartingError } from '../services/rideActions';
@@ -362,6 +362,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
             e.missing === 'background' ? t.rideMessages.locationAlways : t.rideMessages.locationOff;
         }
         if (e instanceof AppRestartingError) msg = t.appUpdate.restarting;
+        if (isNoConnection(e)) msg = t.rideMessages.startNeedsInternet;
         vibrate('ride_warning');
         options.onStartRideError?.(msg);
         refreshGpsRecoveryFlag();

@@ -581,7 +581,7 @@ describe('1. restart without coverage during a ride', () => {
     await restart();
     await press(() => env.ride.handleStopRide());
     await press(async () => expect(await env.ride.handleStartRide('BIKE')).toBe(false));
-    expect(env.messages.at(-1)).toMatch(/Brak połączenia/);
+    expect(env.messages.at(-1)).toMatch(/potrzebny jest internet/);
     expect(world().mem.get('pending_sessions')).toBeUndefined();
     expect(signedIn()).toBe(true);
   });
@@ -1005,7 +1005,7 @@ describe('6. no unfinished ride', () => {
     offline();
     await restart();
     await press(async () => expect(await env.ride.handleStartRide('BIKE')).toBe(false));
-    expect(env.messages.at(-1)).toMatch(/Brak połączenia/);
+    expect(env.messages.at(-1)).toMatch(/potrzebny jest internet/);
     expect([tracking(), world().mem.get('pending_sessions')]).toEqual([null, undefined]);
     await coverage();
     await pass(6_000);
@@ -1016,6 +1016,19 @@ describe('6. no unfinished ride', () => {
     await pass(6_000);
     expect(deliveredSeqs(ride)).toEqual(upTo(3));
     expect(server.finalized.has(ride)).toBe(true);
+  });
+
+  test('the connection is lost after signing in: Start says the same; an answer of the server is told as it is', async () => {
+    await login('a@x.pl');
+    offline();
+    await press(async () => expect(await env.ride.handleStartRide('BIKE')).toBe(false));
+    expect(env.messages.at(-1)).toBe(
+      'Do rozpoczęcia jazdy potrzebny jest internet. Jazda zaczęta w zasięgu zapisuje się dalej także bez niego.',
+    );
+    server.down = { status: 503, data: {} };
+    phone().connected = true;
+    await press(async () => expect(await env.ride.handleStartRide('BIKE')).toBe(false));
+    expect(env.messages.at(-1)).not.toMatch(/internet\./);
   });
 
   test('a slow answer (7 s) is waited for: a ride can be started at once', async () => {

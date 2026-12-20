@@ -523,6 +523,8 @@ export const stringsEn = {
     stopErrorBody: 'The ride is saved on this phone. The app will keep trying to send it.',
     pauseError: 'Could not pause ride',
     pauseErrorBody: 'GPS recording could not enter a safe paused state.',
+    startNeedsInternet:
+      'Starting a ride needs the internet. A ride started with coverage keeps recording without it.',
     locationOff:
       '4VELO cannot record your route without location access. Open phone Settings → Apps → 4VELO → Permissions → Location and choose “Allow all the time”. Then press START again.',
     locationAlways:

@@ -524,6 +524,8 @@ export const stringsPl = {
     stopErrorBody: 'Jazda jest zapisana w telefonie. Aplikacja będzie ponawiać wysyłanie.',
     pauseError: 'Nie udało się wstrzymać jazdy',
     pauseErrorBody: 'Nagrywanie GPS nie przeszło bezpiecznie w stan pauzy.',
+    startNeedsInternet:
+      'Do rozpoczęcia jazdy potrzebny jest internet. Jazda zaczęta w zasięgu zapisuje się dalej także bez niego.',
     locationOff:
       '4VELO nie może zapisać trasy bez dostępu do lokalizacji. Otwórz Ustawienia telefonu → Aplikacje → 4VELO → Uprawnienia → Lokalizacja i wybierz „Zawsze zezwalaj”. Potem naciśnij START jeszcze raz.',
     locationAlways:
