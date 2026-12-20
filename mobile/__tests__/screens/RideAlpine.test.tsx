@@ -200,7 +200,7 @@ test('"Zakończ" ends the ride after the hold, not at a touch', () => {
 
 test('points waiting to be sent: their own banner, spoken when it appears', () => {
   const onGpsRecoveryPress = jest.fn();
-  mount({ onGpsRecoveryPress, unsentPoints: 4 });
+  mount({ onGpsRecoveryPress });
   expect(find('gps-recovery')).toBeUndefined();
   expect(label('ride-status')).toContain('Wysyłka działa');
   update({ onGpsRecoveryPress, gpsRecoveryVisible: true, unsentPoints: 128 });
@@ -212,6 +212,17 @@ test('points waiting to be sent: their own banner, spoken when it appears', () =
   expect(onGpsRecoveryPress).toHaveBeenCalledTimes(1);
   update({ onGpsRecoveryPress, gpsRecoveryVisible: true, gpsRecoveryBusy: true });
   expect(find('gps-recovery')!.props.busy).toBe(true);
+});
+
+test('points of the running ride wait: only the status bar says it (#556)', () => {
+  mount();
+  update({ unsentPoints: 128 });
+  expect(label('ride-status')).toContain('Czeka 128 punktów');
+  expect(find('gps-recovery')).toBeUndefined();
+  expect(VoiceCueService.speak).not.toHaveBeenCalled();
+  expect(HapticService.trigger).not.toHaveBeenCalled();
+  update({ unsentPoints: 0 });
+  expect(label('ride-status')).toContain('Wysyłka działa');
 });
 
 const warnings = () => jest.mocked(VoiceCueService.speak).mock.calls.map(([said]) => said);

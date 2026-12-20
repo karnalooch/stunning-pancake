@@ -40,6 +40,7 @@
 - "Send feedback" in Settings and on the ride summary: a problem, a comment or an idea. The app shows all the phone data it would attach, and it can be switched off; there is no position, ride, account or log in it. Without a connection the report waits encrypted on the phone and goes by itself, only from the account that wrote it and never during a ride (#557).
 - The other parts without a new design show one "Coming later" screen; links to them have a way back to Today.
 - "Export GPX" in the details of a ride shares it as a file for Strava, Komoot or intervals.icu. The file is made only on request and does not stay on the phone; the app says first that it shows the exact route (#517).
+- No more false alarm about unsent points at the start of a ride. While riding, waiting points are told only by the status bar; the voice, vibration and button come only for an ended ride that did not go out (#556).
 
 ### Server
 - The server stores the altitude of a point when the phone knew it; 0 from older phones means "not known". The data export has it too. Run the telemetry migration (`python schema_bootstrap.py`, part of `home_lab.py up`) before the new version starts (#523).

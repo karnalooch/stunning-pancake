@@ -24,6 +24,8 @@ export const GPS_STORAGE_KEYS = {
   /** Durable finalization queue keyed by activity_id. */
   PENDING_FINALIZATIONS: 'pending_finalizations',
   PENDING_METRICS: 'gps_pending_metrics',
+  /** The oldest unsent point of the running ride and since when it waits. */
+  WAITING_SINCE: 'gps_waiting_since',
 } as const;
 
 export type OutboxState = 'pending' | 'syncing' | 'acked';
@@ -112,8 +114,10 @@ export interface TrackingStats {
   speedMs: number;
   batteryPct: number;
   pendingPoints: number;
-  /** Something waits longer than the usual sending takes. */
+  /** Something waits longer than the usual sending takes; the status bar says it. */
   deliveryOverdue?: boolean;
+  /** A stopped ride is not delivered: the only thing the rider is called for (#556). */
+  rideUndelivered?: boolean;
   /** The phone receives GPS now. Absent while the ride is paused: GPS is off. */
   gpsSignal?: boolean;
   /** Wall-clock ride seconds when tracking (honest UX, ADR 011). */
@@ -133,7 +137,8 @@ export interface GpsStorageAdapter {
   delete(key: string): void;
 }
 
-function parseJson<T>(raw: string | undefined | null, fallback: T): T {
+/** A record that cannot be read counts as missing. */
+export function parseJson<T>(raw: string | undefined | null, fallback: T): T {
   if (!raw) return fallback;
   try {
     return JSON.parse(raw) as T;
