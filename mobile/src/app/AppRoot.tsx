@@ -11,6 +11,7 @@ import { useAlpineFonts } from '../theme/useAlpineFonts';
 import { OnboardingScreen } from '../screens/OnboardingScreen';
 import { useAuthSession } from '../bootstrap/useAuthSession';
 import { AuthScreen } from '../bootstrap/AuthScreen';
+import { settleSharedProgress } from '../game/progression';
 import { useChromeNight } from '../hooks/useChromeNight';
 import {
   getVisionRideFinishKind,
@@ -82,6 +83,7 @@ const AppContent = observer(function AppContent({
   ride,
   presentation,
 }: AppContentProps) {
+  useEffect(settleSharedProgress, []); // above useAuthSession: before anyone new signs in
   const [fontsLoaded] = useFonts({
     PressStart2P: PressStart2P_400Regular,
     Silkscreen: Silkscreen_700Bold,

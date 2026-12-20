@@ -1,6 +1,5 @@
-import React, { useCallback, useRef } from 'react';
+import React from 'react';
 import { Image, StyleSheet, View } from 'react-native';
-import { useFocusEffect } from '@react-navigation/native';
 import {
   getVisionActivityHistoryFixture,
   getVisionHomePreviewState,
@@ -8,6 +7,7 @@ import {
 } from '../../bootstrap/visionFixtures';
 import { DevEnvironmentBanner } from '../../components/DevEnvironmentBanner';
 import { usePlatformNotices } from '../../hooks/usePlatformNotices';
+import { useRefreshOnFocus } from '../../hooks/useRefreshOnFocus';
 import { useRiderStats } from '../../hooks/useRiderStats';
 import { useI18n } from '../../i18n/useI18n';
 import { AlpineButton } from '../../presentation/alpine/AlpineButton';
@@ -60,6 +60,7 @@ function useLastRide() {
     latest: preview === 'empty' || preview === 'loading' ? null : (fixture ?? null),
     loading: preview === 'loading',
     offline: preview === 'offline',
+    noConnection: preview === 'offline',
     error: preview === 'error',
     refresh: stats.refresh,
   };
@@ -76,16 +77,10 @@ export function TodayAlpine(props: TodayAlpineProps) {
   const copy = t.appAlpine;
   const { column, narrow } = useEntryLayout();
   const { notice, dismiss } = usePlatformNotices(props.tenantId);
-  const { latest, loading, offline, error, refresh } = useLastRide();
+  const { latest, loading, offline, noConnection, error, refresh } = useLastRide();
   const side = { paddingHorizontal: column * ALPINE_SCREEN_PADDING };
 
-  const focusedBefore = useRef(false);
-  useFocusEffect(
-    useCallback(() => {
-      if (focusedBefore.current) void refresh();
-      focusedBefore.current = true;
-    }, [refresh]),
-  );
+  useRefreshOnFocus(refresh);
 
   return (
     <AlpineScreen testID="today-screen" contentStyle={styles.page}>
@@ -180,7 +175,7 @@ export function TodayAlpine(props: TodayAlpineProps) {
           />
         ) : (
           <>
-            {offline ? <OfflineNotice testID="home-stats-offline" /> : null}
+            {offline ? <OfflineNotice testID="home-stats-offline" noConnection={noConnection} /> : null}
             {latest ? (
               <AlpineTile
                 testID="home-last-ride"
