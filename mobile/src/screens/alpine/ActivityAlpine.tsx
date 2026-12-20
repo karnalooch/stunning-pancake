@@ -16,7 +16,14 @@ import { ActivityService, type ActivityDetail, type ActivityItem } from '../../s
 import { isNoConnection } from '../../services/appError';
 import { OfflineCacheService } from '../../services/OfflineCacheService';
 import { getRideGap } from '../../services/rideGaps';
-import { activityTypeLabel, formatActivityDate, formatDecimal, formatKm, formatRideGap } from '../../utils/activityFormat';
+import {
+  activityTypeLabel,
+  formatActivityDate,
+  formatClimb,
+  formatDecimal,
+  formatKm,
+  formatRideGap,
+} from '../../utils/activityFormat';
 import { averageSpeedKmh, formatDurationSeconds, recordedSeconds } from '../../utils/activityMetrics';
 import { GpxExport } from './GpxExport';
 
@@ -97,6 +104,10 @@ export function ActivityAlpine({ activityId, onBack }: { activityId: number; onB
   const recordedS = recordedSeconds(ride.duration, metres, seconds);
   const speed = averageSpeedKmh(ride.distance, recordedS);
   const noAverage = gap != null && recordedS == null;
+  // A time with pauses in it gives only the lowest possible average.
+  const withPauses = ride.duration != null && !ride.duration_without_pauses;
+  const average = speed == null ? '—' : `${formatDecimal(speed, locale)} km/h`;
+  const climb = formatClimb(ride.elevation_gain_m);
   return (
     <SubScreen testID="activity-screen" title={activityTypeLabel(ride.type, t)} onBack={onBack}>
       <AlpineText style={styles.date}>{formatActivityDate(ride.start_time, locale)}</AlpineText>
@@ -111,17 +122,29 @@ export function ActivityAlpine({ activityId, onBack }: { activityId: number; onB
               t.rideGap.notCounted,
               noAverage ? t.rideGap.noAverageWhy : null,
               hasMap ? t.rideGap.onMap : null,
+              noAverage ? null : t.rideGap.averageWithout,
             ]
               .filter(Boolean)
               .join(' ')}
           />
         ) : null}
-        <Row testID="activity-detail-duration" label={copy.stats.time} value={formatDurationSeconds(ride.duration)} />
+        <Row
+          testID="activity-detail-duration"
+          label={copy.stats.time}
+          value={formatDurationSeconds(ride.duration)}
+          detail={withPauses ? t.rideTime.withPausesWhy : undefined}
+        />
         <Row
           testID="activity-detail-avg-speed"
           label={copy.stats.avgSpeed}
-          value={speed == null ? '—' : `${formatDecimal(speed, locale)} km/h`}
+          value={speed != null && withPauses ? t.rideTime.atLeast.replace('{speed}', average) : average}
           spokenValue={noAverage ? t.rideGap.noAverage : undefined}
+        />
+        <Row
+          testID="activity-detail-elevation"
+          label={copy.stats.elevation}
+          value={climb == null ? '—' : `${climb} ${copy.stats.elevationUnit}`}
+          spokenValue={climb == null ? copy.stats.noData : undefined}
         />
       </Rows>
       <SectionTitle>{copy.route}</SectionTitle>

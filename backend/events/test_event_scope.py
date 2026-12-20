@@ -103,3 +103,47 @@ def test_tenant_admin_does_not_change_events_of_others(tenant, events):
         assert client.patch(url, {"title": "x"}, format="json").status_code == 403
         assert client.delete(url).status_code == 403
     assert Event.objects.filter(title__in=events).count() == len(events)
+
+
+@pytest.mark.parametrize("name", ["own-draft", "own-active"])
+def test_tenant_admin_changes_and_deletes_an_own_event(name, tenant, events):
+    client = client_for("TENANT_ADMIN", tenant)
+    url = f"{URL}{events[name].id}/"
+    assert client.patch(url, {"title": "Changed"}, format="json").status_code == 200
+    events[name].refresh_from_db()
+    assert (events[name].title, events[name].tenant_id) == ("Changed", str(tenant.id))
+    assert client.delete(url).status_code == 204
+    assert not Event.objects.filter(pk=events[name].pk).exists()
+
+
+def test_tenant_moderator_publishes_an_own_draft_only(tenant, events):
+    client = client_for("TENANT_MODERATOR", tenant)
+    changes = {"own-draft": 200, "own-active": 403, "general-active": 404}
+    for name, status in changes.items():
+        res = client.patch(f"{URL}{events[name].id}/", {"status": "PUBLISHED"}, format="json")
+        assert res.status_code == status, name
+
+
+def test_admin_without_a_tenant_does_not_manage_general_events(events):
+    client = client_for("TENANT_ADMIN")
+    event = events["general-active"]
+    url = f"{URL}{event.id}/"
+    assert client.patch(url, {"title": "x"}, format="json").status_code == 403
+    assert client.delete(url).status_code == 403
+    now = timezone.now()
+    new = {
+        "title": "New",
+        "slug": "new",
+        "event_type": "ACCUMULATIVE",
+        "start_date": now.isoformat(),
+        "end_date": (now + timedelta(days=1)).isoformat(),
+    }
+    assert client.post(URL, new, format="json").status_code == 403
+    assert set(Event.objects.values_list("title", flat=True)) == set(events)
+
+
+def test_global_owner_manages_general_events(events):
+    client = client_for("GLOBAL_OWNER")
+    url = f"{URL}{events['general-active'].id}/"
+    assert client.patch(url, {"title": "Changed"}, format="json").status_code == 200
+    assert client.delete(url).status_code == 204

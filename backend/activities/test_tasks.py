@@ -59,6 +59,7 @@ class TestProcessActivityTask:
         # Mock redis to return empty config (auto_ban=True by default since config is empty)
         with (
             patch("core.redis_cluster.get_redis") as mock_redis,
+            patch("activities.ride_points.recorded_points", return_value=[]),
             patch("activities.signal_processing.fast_rejection_gate") as mock_gate,
         ):
             mock_redis.return_value.get.return_value = None

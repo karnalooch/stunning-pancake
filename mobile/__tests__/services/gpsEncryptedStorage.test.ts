@@ -53,6 +53,18 @@ function store(id: string): Map<string, string> {
   return value;
 }
 
+// Every version of the app has to open the same store. With another name or key the rides not
+// sent yet stay on the phone and nobody sees them; a patch over the internet can do that (#560).
+test('the names of the store, of its key and of the mark never change', () => {
+  expect(constants).toEqual({
+    keyAlias: '4velo.gps.mmkv.encryption-key-v1',
+    encryptedStorageId: 'gps-buffer-encrypted-v1',
+    legacyStorageId: 'gps-buffer',
+    bootstrapStorageId: 'gps-storage-bootstrap',
+    provisionedMarker: 'encryption-key-provisioned-v1',
+  });
+});
+
 describe('encrypted GPS MMKV', () => {
   let secureValue: string | null;
 

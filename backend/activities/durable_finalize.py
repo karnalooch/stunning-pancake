@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
+
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -12,6 +14,31 @@ from rest_framework.response import Response
 from .models import Activity
 from .route_reconciliation import reconcile_activity_route
 from .serializers import ActivitySerializer
+
+
+def ride_time(value, total: timedelta) -> timedelta | None:
+    """The ride time the phone showed, without the pauses; None when it cannot be true.
+
+    An older app sends none. A wrong one is left out, not refused: the phone would repeat
+    the same request and the ride could never end.
+    """
+    if type(value) not in (int, float) or not 0 <= value <= total.total_seconds():
+        return None
+    return timedelta(seconds=value)
+
+
+# More than any ride in one go: the longest races over mountains have less.
+MAX_ELEVATION_GAIN_M = 50_000
+
+
+def elevation_gain(value) -> float | None:
+    """The climb the phone counted; None when there is none or it cannot be true.
+
+    Left out and not refused, for the same reason as the ride time.
+    """
+    if type(value) not in (int, float) or not 0 <= value <= MAX_ELEVATION_GAIN_M:
+        return None
+    return float(value)
 
 
 class DurableActivityFinalizeView(views.APIView):
@@ -61,8 +88,12 @@ class DurableActivityFinalizeView(views.APIView):
             locked.end_time = resolved_end
             if distance is not None:
                 locked.distance = distance
+            locked.elevation_gain_m = elevation_gain(request.data.get("elevation_gain_m"))
             if locked.start_time:
-                locked.duration = locked.end_time - locked.start_time
+                total = locked.end_time - locked.start_time
+                without_pauses = ride_time(request.data.get("ride_seconds"), total)
+                locked.duration = total if without_pauses is None else without_pauses
+                locked.duration_without_pauses = without_pauses is not None
             locked.save()
 
         payload = dict(ActivitySerializer(locked).data)

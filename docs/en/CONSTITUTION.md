@@ -163,7 +163,7 @@ Five pillars on which the 4VELO platform is based. No compromise is allowed in t
 | **JWT Access Token** | 60 minutes validity, signed RS256 |
 | **JWT Refresh Token** | 7 days validity, rotation + blacklisting when logging out |
 | **Token blacklist** | Redis `blacklist:<jti>` with TTL = token expiration time |
-| **Rate limiting** | 5 login attempts / minute / IP, blocked for 15 minutes after exceeding |
+| **Rate limiting** | 5 login attempts / minute / IP, 5 new accounts / hour / IP; shared by all processes |
 
 ### 4.2 Authorization
 
