@@ -8,7 +8,11 @@ control.
 
 import os
 
-from core.log_redaction import install_log_redaction, redact_sentry_event
+from core.log_redaction import (
+    install_log_redaction,
+    redact_sentry_event,
+    redact_sentry_transaction,
+)
 
 # settings.py imports this module before the rest of Django configuration. Install
 # the factory at import time so later application/library LogRecords are scrubbed.
@@ -39,6 +43,7 @@ def init_sentry() -> None:
             profiles_sample_rate=0.05,
             send_default_pii=False,
             before_send=redact_sentry_event,
+            before_send_transaction=redact_sentry_transaction,
             environment=os.getenv("SENTRY_ENVIRONMENT", "development"),
             release=os.getenv("SENTRY_RELEASE", "local"),
         )

@@ -50,6 +50,10 @@ Special sections in `.env.example`:
 | `FEEDBACK_GITHUB_ENABLED` | `false` | Copies new reports from the app to a private GitHub repository. Reports received while it is off do not go out later either |
 | `FEEDBACK_GITHUB_REPO` | empty | `owner/name`. Before every sending the server checks that the repository is private; without a confirmation nothing is sent. A copy remembers its repository. After a change of the name the server does not delete copies from the previous one and says so in the log; it deletes them once the previous value is back |
 | `FEEDBACK_GITHUB_TOKEN` | empty | A key only for Issues (read and write) in that one repository, with an expiry date. Letters, digits and underscores only; with any other character copying and deleting stand still and the log says why. Needed only in `celery_worker`. Keep it after switching the sending off as long as copies exist: deleting them needs it too |
+| `MOBILE_UPDATES_ENABLED` | `false` | Handing out fixes of the app to phones (#560). Off: the addresses answer 404 |
+| `MOBILE_UPDATES_DIR` | empty | Directory with signed fixes, read-only for the server. `backend/core/mobile_updates.py` describes its layout |
+| `MOBILE_UPDATES_CERTIFICATE` | empty | PEM file with the public certificate, the same as in the APK. Without it the server hands out nothing. The private key is not here and must not be |
+| `MOBILE_UPDATES_CHANNELS` | `proby` | Channels separated by commas, e.g. `proby,wszyscy`. Each has its own address |
 | `DEBUG` | `0` or `1` | Debug mode (disabled in production) |
 | `ALLOWED_HOSTS` | `*` or list | Allowed hosts for requests |
 | `SECURE_SSL_REDIRECT` | `not DEBUG` | Force HTTPS |
