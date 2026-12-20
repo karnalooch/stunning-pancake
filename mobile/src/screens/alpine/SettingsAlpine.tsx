@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 // Deprecated in the core, but still there: copying needs no additional package.
 import { AccessibilityInfo, Clipboard, StyleSheet } from 'react-native';
 import * as Haptics from 'expo-haptics';
@@ -9,6 +9,10 @@ import { EdgeNotice, Row, Rows, SectionTitle, SubScreen } from '../../presentati
 import type { RideEdgeMessage } from '../../services/apiRetry';
 import { describeAppBuild, getAppBuild } from '../../services/appBuild';
 import { RiderPreferencesService } from '../../services/RiderPreferencesService';
+import { installFix, useAppUpdate } from '../../updates/appUpdate';
+
+/** How long "Copied" stays, so that the next copying can be seen too. */
+const COPIED_MS = 3000;
 
 interface SettingsAlpineProps {
   username?: string;
@@ -33,8 +37,15 @@ export function SettingsAlpine(props: SettingsAlpineProps) {
   const copy = t.appAlpine;
   const [haptics, setHaptics] = useState(RiderPreferencesService.isHapticsEnabled());
   const [voiceCues, setVoiceCues] = useState(RiderPreferencesService.isVoiceCuesEnabled());
-  const [copied, setCopied] = useState(false);
+  /** Number of the last copying; 0 when its answer is gone. */
+  const [copied, setCopied] = useState(0);
   const build = getAppBuild();
+  const { fix, step, rideOpen } = useAppUpdate();
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(0), COPIED_MS);
+    return () => clearTimeout(timer);
+  }, [copied]);
   const onOff = (on: boolean) => (on ? t.settings.on : t.settings.off);
 
   return (
@@ -89,6 +100,15 @@ export function SettingsAlpine(props: SettingsAlpineProps) {
 
       <SectionTitle>{copy.about}</SectionTitle>
       <Rows>
+        {fix === null ? null : (
+          <Row
+            testID="settings-fix"
+            label={step === 'downloading' ? t.appUpdate.downloading : t.appUpdate.available}
+            detail={rideOpen ? t.appUpdate.afterRide : t.appUpdate.restartHint}
+            value={rideOpen || step !== 'idle' ? undefined : t.appUpdate.install}
+            onPress={rideOpen || step !== 'idle' ? undefined : () => void installFix()}
+          />
+        )}
         <Row
           testID="settings-report"
           label={t.feedback.title}
@@ -107,8 +127,8 @@ export function SettingsAlpine(props: SettingsAlpineProps) {
             .join('\n')}
           value={copied ? copy.copied : copy.copy}
           onPress={() => {
-            Clipboard.setString(describeAppBuild(build));
-            setCopied(true);
+            Clipboard.setString(describeAppBuild(build, copy.patch));
+            setCopied((n) => n + 1);
             AccessibilityInfo.announceForAccessibility(copy.copied);
           }}
         />

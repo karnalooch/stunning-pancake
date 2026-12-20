@@ -1,6 +1,7 @@
 import React from 'react';
 
 import { CrashScreen } from '../presentation/entry/CrashScreen';
+import { reportCrash } from '../updates/appUpdate';
 
 export class ErrorBoundary extends React.Component<
   { children: React.ReactNode },
@@ -13,6 +14,10 @@ export class ErrorBoundary extends React.Component<
 
   static getDerivedStateFromError(error: unknown) {
     return { hasError: true, error };
+  }
+
+  componentDidCatch() {
+    reportCrash();
   }
 
   render() {

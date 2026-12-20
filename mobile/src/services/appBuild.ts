@@ -41,8 +41,14 @@ export function getAppBuild(): AppBuild {
   };
 }
 
-/** One line to paste into a report, e.g. `4VELO 0.3.14 (9) 7979510`, with a fix `4VELO 0.3.14 (9.2) …`. */
-export function describeAppBuild({ version, number, patch, sha }: AppBuild): string {
-  const build = [number ?? (patch === undefined ? undefined : '?'), patch].filter((part) => part !== undefined).join('.');
+/**
+ * One line to paste into a report, e.g. `4VELO 0.3.14 (9) 7979510`, with a fix
+ * `4VELO 0.3.14 (9.2) …`. Without the number of the APK: `4VELO 0.3.14 (poprawka 2) …`.
+ */
+export function describeAppBuild({ version, number, patch, sha }: AppBuild, patchWord: string): string {
+  const build =
+    number === undefined
+      ? patch === undefined ? '' : `${patchWord.toLowerCase()} ${patch}`
+      : [number, patch].filter((part) => part !== undefined).join('.');
   return ['4VELO', version, build ? `(${build})` : undefined, sha].filter(Boolean).join(' ');
 }
