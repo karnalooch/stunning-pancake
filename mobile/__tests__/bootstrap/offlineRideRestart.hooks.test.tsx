@@ -2243,3 +2243,82 @@ describe('the phone storage fails for a moment', () => {
     expect(env.edge).toBeNull();
   });
 });
+
+describe('12. a ride without movement has a summary too (#569)', () => {
+  /** STOP with time passing, as it may keep trying to send for a while. */
+  async function stop() {
+    let done = false;
+    await env.act(async () => {
+      const stopping = env.ride.handleStopRide().then(() => void (done = true));
+      for (let i = 0; i < 400 && !done; i += 1) {
+        await jest.advanceTimersByTimeAsync(1000);
+        await tick(3);
+      }
+      await stopping;
+    });
+    await settle();
+  }
+  const standFor = async (seconds: number) => {
+    for (let s = 0; s < seconds; s += 5) {
+      await pass(5_000);
+      await fix({ latitude: 52.123456, speed: 0 });
+    }
+  };
+  const noMovement = { distanceKm: 0, unrecordedKm: 0, elevationGainM: 0 };
+
+  test('standing still with a network: the summary with the time, sent like any ride', async () => {
+    const ride = await aStarts();
+    await standFor(60);
+    await stop();
+    expect(env.ride.isRecording).toBe(false);
+    expect(env.ride.rideFinishState).toMatchObject({ kind: 'durable-success', summary: noMovement });
+    expect(env.ride.rideFinishState!.summary!.elapsedS).toBeGreaterThanOrEqual(55);
+    expect(server.finalized.get(ride)).toMatchObject({ distance: 0 });
+    expect(queued()).toEqual([]);
+  });
+
+  test('standing still without a network: the summary says it waits, then it is sent by itself', async () => {
+    const ride = await aStarts();
+    await standFor(60);
+    offline();
+    await stop();
+    expect(env.ride.rideFinishState).toMatchObject({ kind: 'pending-finalization', summary: noMovement });
+    expect(queued()).toEqual([expect.objectContaining({ activity_id: ride, distance_m: 0 })]);
+    await coverage();
+    await pass(300_000);
+    expect(server.finalized.has(ride)).toBe(true);
+    expect(queued()).toEqual([]);
+  });
+
+  test.each(['with', 'without'] as const)('no GPS for the whole ride, %s a network', async (network) => {
+    await aStarts();
+    await pass(60_000);
+    if (network === 'without') offline();
+    await stop();
+    expect(env.ride.rideFinishState).toMatchObject({
+      kind: network === 'with' ? 'durable-success' : 'pending-finalization',
+      summary: noMovement,
+    });
+    expect(env.ride.rideFinishState!.summary!.elapsedS).toBeGreaterThanOrEqual(55);
+  });
+
+  test('the app was killed in between: the time counts from the start of the ride', async () => {
+    await aStarts();
+    await standFor(30);
+    const now = Date.now(); // the fake clock goes back with the timers
+    kill();
+    jest.setSystemTime(now);
+    await launch();
+    await pass(30_000);
+    expect(env.ride.isRecording).toBe(true);
+    await stop();
+    expect(env.ride.rideFinishState).toMatchObject({ kind: 'durable-success', summary: noMovement });
+    expect(env.ride.rideFinishState!.summary!.elapsedS).toBeGreaterThanOrEqual(55);
+  });
+
+  test('STOP without any ride makes no summary', async () => {
+    await login('a@x.pl');
+    await stop();
+    expect(env.ride.rideFinishState).toBeNull();
+  });
+});
