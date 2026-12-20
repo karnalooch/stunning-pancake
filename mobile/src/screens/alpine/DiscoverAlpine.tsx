@@ -19,7 +19,8 @@ import {
   TabScreen,
 } from '../../presentation/alpine/AppParts';
 import { EntryNotice } from '../../presentation/entry/parts';
-import { activityTypeLabel, formatActivityDate, formatKm } from '../../utils/activityFormat';
+import { getRideGapM } from '../../services/rideGaps';
+import { activityTypeLabel, formatActivityDate, formatKm, formatRideGap } from '../../utils/activityFormat';
 import { formatDurationSeconds } from '../../utils/activityMetrics';
 
 const MAP_HEIGHT = 232;
@@ -51,6 +52,8 @@ export function DiscoverAlpine({
   // An older ride may wait too; that changes nothing here.
   const newerWaits = waiting != null && latest?.end_time != null && waiting > Date.parse(latest.end_time);
   const hasRoute = load.state === 'ready' && load.route.length >= 2;
+  // The map joins the ends of a part that was not recorded, so it is told as in the ride details.
+  const gap = latest && hasRoute ? formatRideGap(getRideGapM(latest.id), locale, t) : null;
 
   useRefreshOnFocus(
     useCallback(() => {
@@ -121,6 +124,11 @@ export function DiscoverAlpine({
           <View style={styles.map}>
             <RouteMap route={load.route} height={MAP_HEIGHT} testID="discover-map" showEnds />
           </View>
+          {gap ? (
+            <Rows>
+              <Row testID="discover-gap" label={gap} detail={`${t.rideGap.notCounted} ${t.rideGap.onMap}`} />
+            </Rows>
+          ) : null}
         </>
       ) : (
         <EntryNotice testID="discover-no-route" style={styles.notice}>

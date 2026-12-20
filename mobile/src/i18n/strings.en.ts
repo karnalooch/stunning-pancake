@@ -138,6 +138,8 @@ export const stringsEn = {
     length: 'about {km} not recorded',
     notCounted: 'The phone did not record a part of the route. It is not included in the distance.',
     onMap: 'On the map a straight line joins it.',
+    hint: 'The phone may have put 4VELO to sleep. Check the settings. It may also have been a lost GPS signal.',
+    check: 'Check GPS',
   },
   rideNumbers: { noPositionsSince: 'No new positions since {time}' },
   rideStatusAlpine: {
