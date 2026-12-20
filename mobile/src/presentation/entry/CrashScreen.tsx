@@ -2,6 +2,7 @@ import React from 'react';
 import { ScrollView, StatusBar, StyleSheet, View } from 'react-native';
 import { useI18n } from '../../i18n/useI18n';
 import { ALPINE_DAY, ALPINE_DAY_COMPONENT } from '../../theme/alpineIvory';
+import { ALPINE_TITLE_LINE_HEIGHT } from '../../theme/alpineIvoryParts';
 import { AlpineText } from '../alpine/AlpineText';
 import { alpineGradient } from '../alpine/styleHelpers';
 import { EntryLogo, EntryNotice, EntryTitle, useEntryLayout } from './parts';
@@ -39,7 +40,7 @@ const styles = StyleSheet.create({
   content: { flexGrow: 1, paddingTop: 48, paddingBottom: 64 },
   logo: { alignSelf: 'center' },
   middle: { flexGrow: 1, justifyContent: 'center', paddingVertical: 24 },
-  title: { fontSize: 28.8, lineHeight: 32.3, letterSpacing: -1.15, marginVertical: 6.4 },
+  title: { fontSize: 28.8, lineHeight: 28.8 * ALPINE_TITLE_LINE_HEIGHT, letterSpacing: -1.15, marginVertical: 6.4 },
   body: { marginTop: 12 },
   details: { fontSize: 14.08, lineHeight: 19, marginTop: 12, marginBottom: 6.4 },
 });

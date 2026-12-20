@@ -1844,6 +1844,64 @@ describe('10. a ride that does not start (#477)', () => {
   });
 });
 
+describe('11. the vibration tells the result, not the touch (#540)', () => {
+  const felt = (): string[] => {
+    /* eslint-disable-next-line @typescript-eslint/no-require-imports */
+    const { HapticService } = require('../../src/services/HapticService') as typeof import('../../src/services/HapticService');
+    const out: string[] = [];
+    jest.spyOn(HapticService, 'trigger').mockImplementation((pattern) => void out.push(pattern));
+    return out;
+  };
+
+  test('start, pause and resume: one each, only once the recording has answered', async () => {
+    await login('a@x.pl');
+    const out = felt();
+    let open!: () => void;
+    world().permissionGate = new Promise<void>((r) => (open = r));
+    let starting!: Promise<boolean>;
+    await press(async () => void (starting = env.ride.handleStartRide('BIKE')));
+    expect([env.ride.isRecording, out]).toEqual([false, []]);
+    world().permissionGate = null;
+    await press(async () => {
+      open();
+      expect(await starting).toBe(true);
+    });
+    expect(out).toEqual(['ride_start']);
+    await press(() => env.ride.pause());
+    await press(() => env.ride.pause()); // already paused: nothing happened
+    await press(() => env.ride.resume());
+    expect(out).toEqual(['ride_start', 'ride_pause', 'ride_resume']);
+  });
+
+  test('a refused location never feels like a start', async () => {
+    await login('a@x.pl');
+    const out = felt();
+    world().locationDenied = true;
+    await press(async () => expect(await env.ride.handleStartRide('BIKE')).toBe(false));
+    expect(out).toEqual(['ride_warning']);
+  });
+
+  test('a failed resume warns and the ride stays paused', async () => {
+    await aRides('paused');
+    const out = felt();
+    world().locationStartFails = true;
+    await press(async () => expect(await env.ride.resume()).toBe(false));
+    expect([env.ride.ridePaused, out]).toEqual([true, ['ride_warning']]);
+  });
+
+  test('a broken vibration does not break the start', async () => {
+    await login('a@x.pl');
+    felt();
+    /* eslint-disable-next-line @typescript-eslint/no-require-imports */
+    const { HapticService } = require('../../src/services/HapticService');
+    HapticService.trigger.mockImplementation(() => {
+      throw new Error('no motor');
+    });
+    await press(async () => expect(await env.ride.handleStartRide('BIKE')).toBe(true));
+    expect(env.ride.isRecording).toBe(true);
+  });
+});
+
 describe('"Wyślij niewysłane jazdy" says what really happened', () => {
   const SENT = 'Punkty GPS wysłane';
   const NOTHING = 'Nic nie czeka na wysłanie';
