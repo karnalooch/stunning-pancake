@@ -86,6 +86,11 @@ class HomeLabTests(unittest.TestCase):
         with self._env(acknowledged), self._docker(**docker):
             return home_lab.guard_legacy_database()
 
+    def test_the_number_of_proxies_reaches_the_backend_container(self):
+        text = (home_lab.ROOT / "docker-compose.yml").read_text(encoding="utf-8")
+        backend = text.split("\n  backend:\n", 1)[1].split("\n    depends_on:", 1)[0]
+        self.assertIn("\n      TRUSTED_PROXY_COUNT: ${TRUSTED_PROXY_COUNT:-1}\n", backend)
+
     def test_variable_alone_never_lets_a_legacy_container_through(self):
         # A fresh .env.home always contains DB_PGDATA_MIGRATED=1: no volume => refuse.
         with self.assertRaises(SystemExit) as raised:
