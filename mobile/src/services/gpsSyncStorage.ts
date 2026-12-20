@@ -62,6 +62,8 @@ export interface OutboxEntry {
   max_seq?: number;
   /** Account that recorded the batch. Absent on entries from older versions. */
   owner_user_id?: number | null;
+  /** Some of its points could not be read. */
+  incomplete?: boolean;
 }
 
 export interface PendingSessionPayload {
@@ -191,7 +193,27 @@ export function parseJson<T>(raw: string | undefined | null, fallback: T): T {
 /** Damaged text may still be valid JSON of another shape, e.g. `null`. */
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
-const asList = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
+
+/**
+ * Have the buffer or the queue lost points? Not known (`null`) when the process starts. Whoever
+ * reads a damaged record notes it here: the next write makes it whole again. See renumberAfterLoss.
+ */
+let pointsLost: boolean | null = null;
+
+function readList(storage: GpsStorageAdapter, key: string): unknown[] {
+  const raw = storage.getString(key);
+  if (!raw) return [];
+  const list = parseJson<unknown>(raw, null);
+  if (Array.isArray(list)) return list;
+  pointsLost = true;
+  return [];
+}
+
+function readable<T>(items: unknown[], isGood: (item: unknown) => boolean = isRecord): T[] {
+  const good = items.filter(isGood);
+  if (good.length !== items.length) pointsLost = true;
+  return good as T[];
+}
 
 export type CountedPoint = Pick<GpsPoint, 'lat' | 'lon' | 'accuracy_m' | 'timestamp'>;
 /** The numbers of the ride in the slot, as they are stored. */
@@ -275,13 +297,13 @@ function pointIdentity(point: GpsPoint): string {
 }
 
 export function loadBuffer(storage: GpsStorageAdapter): GpsPoint[] {
-  const main = asList(parseJson<unknown>(storage.getString(GPS_STORAGE_KEYS.BUFFER), []));
-  const overflow = asList(parseJson<unknown>(storage.getString(GPS_STORAGE_KEYS.BUFFER_OVERFLOW), []));
+  const main = readList(storage, GPS_STORAGE_KEYS.BUFFER);
+  const overflow = readList(storage, GPS_STORAGE_KEYS.BUFFER_OVERFLOW);
   // saveBuffer writes two keys; a process death between them can leave the same
   // point in both. A point is one identity, whatever was left behind.
   const seen = new Set<string>();
   const unique: GpsPoint[] = [];
-  for (const p of overflow.flat().concat(main).filter(isRecord) as unknown as GpsPoint[]) {
+  for (const p of readable<GpsPoint>(overflow.flat().concat(main))) {
     const id = pointIdentity(p);
     if (seen.has(id)) continue;
     seen.add(id);
@@ -376,9 +398,16 @@ export function removePointsFromBuffer(
 }
 
 export function loadOutbox(storage: GpsStorageAdapter): OutboxEntry[] {
-  return asList(parseJson<unknown>(storage.getString(GPS_STORAGE_KEYS.OUTBOX), [])).filter(
+  return readable<OutboxEntry>(
+    readList(storage, GPS_STORAGE_KEYS.OUTBOX),
     (entry) => isRecord(entry) && Array.isArray(entry.points),
-  ) as OutboxEntry[];
+  ).flatMap((entry) => {
+    // Written back like this, and then the process ended: nobody numbered the rest yet.
+    if (entry.incomplete) pointsLost = true;
+    const points = readable<GpsPoint>(entry.points);
+    if (points.length === entry.points.length) return [entry];
+    return points.length > 0 ? [{ ...entry, points, incomplete: true }] : [];
+  });
 }
 
 /**
@@ -516,6 +545,60 @@ export function buildGpsPoint(
     seq,
     idempotency_key: `${base.activity_id ?? 'na'}:${base.timestamp}:${seq}`,
   };
+}
+
+/**
+ * Points were lost with a damaged buffer or queue. Numbers that go on behind them would leave
+ * a gap, and the server does not finish such a ride (sequence_range_incomplete). So whatever
+ * has not been sent, and all that follows, is numbered in a new block of its ride.
+ *
+ * Whole batches of the queue keep their numbers: the server may already have them. It may also
+ * have some of the points numbered here; it counts a point of the same time and place once.
+ * Written so that after a sudden end it can be done again.
+ */
+export function renumberAfterLoss(storage: GpsStorageAdapter): void {
+  if (pointsLost === false) return;
+  const buffer = loadBuffer(storage);
+  const outbox = loadOutbox(storage);
+  if (!pointsLost) {
+    pointsLost = false;
+    return;
+  }
+
+  const place = (p: GpsPoint) => `${p.activity_id}:${p.timestamp}`;
+  const buffered = new Set(buffer.map(place));
+  const unsent = outbox
+    .flatMap((e) => (e.incomplete ? e.points : []))
+    .filter((p) => !buffered.has(place(p)))
+    .concat(buffer);
+  const seqState = loadPointSeqState(storage);
+  const state = loadTrackingState(storage);
+  const rides = [...Object.keys(seqState).map(Number), state?.activityId]
+    .concat(unsent.map((p) => p.activity_id), outbox.map((e) => e.activity_id))
+    .filter((id): id is number => Number.isFinite(id));
+  const next = new Map(rides.map((id) => [id, peekNextPointSeq(storage, id)]));
+  const last = new Map(rides.map((id) => [id, firstPointSeqOfProcess(storage, id, Date.now()) - 1]));
+  const numbered = unsent.map((p) => {
+    if (p.activity_id == null) return p;
+    const seq = last.get(p.activity_id)! + 1;
+    last.set(p.activity_id, seq);
+    return buildGpsPoint(p, seq);
+  });
+
+  storage.set(GPS_STORAGE_KEYS.POINT_SEQ_STATE, JSON.stringify({ ...seqState, ...Object.fromEntries(last) }));
+  const held = state?.heldPosition;
+  if (held && state.activityId != null && next.get(state.activityId)! <= held.nextSeq) {
+    // Still not recorded: its note about the next free number moves along.
+    const nextSeq = last.get(state.activityId)! + 1;
+    storage.set(
+      GPS_STORAGE_KEYS.TRACKING_STATE,
+      JSON.stringify({ ...state, heldPosition: { ...held, nextSeq } }),
+    );
+  }
+  if (numbered.length > 0) saveBuffer(storage, numbered);
+  else clearBuffer(storage);
+  saveOutbox(storage, outbox.filter((e) => !e.incomplete));
+  pointsLost = false;
 }
 
 export function getIngestPauseUntil(storage: GpsStorageAdapter): number {

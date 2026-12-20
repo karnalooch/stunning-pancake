@@ -15,6 +15,8 @@ export type Batch = {
   seqs: number[];
   /** GPS times of the same points. */
   times?: number[];
+  /** Latitudes of the same points. */
+  lats?: number[];
   clientBatchId: string;
 };
 
@@ -33,6 +35,8 @@ export type World = {
   nextSessionId: number;
   /** Ingest requests that throw before one succeeds. */
   ingestFailures: number;
+  /** Ingest requests the server stores although the phone gets no answer. */
+  lostAnswers: number;
   finalizeFailures: number;
   patchFailures: number;
   onIngestRequest: (() => void) | null;
@@ -91,6 +95,7 @@ function fresh(): World {
     sessionCreateFails: false,
     nextSessionId: 502,
     ingestFailures: 0,
+    lostAnswers: 0,
     finalizeFailures: 0,
     patchFailures: 0,
     onIngestRequest: null,
@@ -322,6 +327,11 @@ export const factories = {
           throw new Error('ingest failed');
         }
         w.events.push(`ingest:${body.activity_id}`);
+        // Like telemetry: the numbers of a batch go one after another.
+        const numbers = body.packets.map((p) => p.seq as number).sort((a, b) => a - b);
+        if (body.activity_id != null && !numbers.every((seq, i) => seq > 0 && seq === numbers[0]! + i)) {
+          throw httpError(422);
+        }
         // The server dedupes by client_batch_id.
         if (!w.batches.some((b) => b.clientBatchId === body.client_batch_id)) {
           w.batches.push({
@@ -329,8 +339,13 @@ export const factories = {
             pointActivityIds: body.packets.map((p) => p.activity_id as number | null),
             seqs: body.packets.map((p) => p.seq as number),
             times: body.packets.map((p) => p.timestamp as number),
+            lats: body.packets.map((p) => p.lat as number),
             clientBatchId: body.client_batch_id,
           });
+        }
+        if (w.lostAnswers > 0) {
+          w.lostAnswers -= 1;
+          throw new Error('no answer');
         }
         return {
           status: 202,
@@ -340,6 +355,19 @@ export const factories = {
     },
   }),
 };
+
+/**
+ * Times of the points on the route the server makes (route_reconciliation.py): in the order of
+ * the numbers, and a point that came again with the same time and place counts once.
+ */
+export function serverRoute(activityId: number): number[] {
+  const points = world().batches
+    .filter((b) => b.activityId === activityId)
+    .flatMap((b) => b.seqs.map((seq, i) => ({ seq, time: b.times![i]!, lat: b.lats![i]! })))
+    .sort((a, b) => a.seq - b.seq);
+  const first = new Map(points.map((p) => [`${p.time}:${p.lat}`, p.time]));
+  return [...first.values()];
+}
 
 /** Points recorded after a restart of the process are numbered in a block of their own (#542). */
 export const SEQ_BLOCK = 1_000_000;
