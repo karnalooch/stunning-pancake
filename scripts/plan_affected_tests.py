@@ -232,6 +232,7 @@ MOBILE_NATIVE_PREFIXES = (
     "mobile/android/",
     "mobile/ios/",
     "mobile/plugins/",
+    "mobile/modules/",
 )
 
 JS_TS_SUFFIXES = {".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs"}

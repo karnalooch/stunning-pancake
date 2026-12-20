@@ -42,6 +42,7 @@ import {
   resumeTrackingState,
   rideElapsedSeconds,
   commitPointSeq,
+  firstPointSeqOfProcess,
   peekNextPointSeq,
   pendingPointCount,
   pendingPointCountForActivity,
@@ -86,6 +87,7 @@ import {
   resetGpsSignal,
 } from './gpsSignal';
 import { LocationPermissionError, requireRideLocationPermissions } from './locationPermission';
+import { clearRideNumbers, showRideNumbers } from './rideNotification';
 import { noteServerWait, serverWaitLeftMs } from './serverWait';
 import { settleUnrecordedIntent } from './sessionDurability';
 import { startSessionRetry } from '../bootstrap/sessionRetry';
@@ -287,6 +289,7 @@ async function stopProducerIfIdle(storage: GpsStorageAdapter, errorCode: string)
   ) {
     return;
   }
+  clearRideNumbers();
   try {
     await Location.stopLocationUpdatesAsync(LOCATION_TASK_NAME);
   } catch (error) {
@@ -947,6 +950,9 @@ export function stopGpsBackgroundSync(): void {
   _deliveryRetry = null;
 }
 
+/** Rides whose numbering this very process began: nobody else has used the next number. */
+const _numberedHere = new Set<number>();
+
 /** Was the task started by this very process, and not brought back by Android? */
 let _taskStartedHere = false;
 let _keepsAppOpen = false;
@@ -999,6 +1005,7 @@ async function recordLocations({
 
     ensureBufferSchema(storage);
 
+    let numbers: Parameters<typeof showRideNumbers>[3] | null = null;
     for (const loc of locations) {
       noteRecordedPosition(loc);
       const currentStats = JSON.parse(
@@ -1026,7 +1033,9 @@ async function recordLocations({
       const filterState = loadFilterState(storage, activityId);
       const prevAcceptedTs = filterState.lastAccepted?.timestamp ?? 0;
       const resumeSegmentBreak = Boolean(state.resumeSegmentBreakPending);
-      const seq = peekNextPointSeq(storage, activityId);
+      const seq = _numberedHere.has(activityId)
+        ? peekNextPointSeq(storage, activityId)
+        : firstPointSeqOfProcess(storage, activityId, loc.timestamp);
       const candidate = buildGpsPoint(
         {
           device_id: state.deviceId,
@@ -1069,6 +1078,7 @@ async function recordLocations({
         ...candidate,
         segment_break: resumeSegmentBreak || filterState.segmentBreak || undefined,
       });
+      _numberedHere.add(activityId);
       commitPointSeq(storage, activityId, seq);
 
       state = {
@@ -1085,7 +1095,9 @@ async function recordLocations({
         seq,
         pendingPoints: pendingPointCount(storage),
       });
+      numbers = { distanceM: newStats.distanceM, speedMs: loc.coords.speed, gpsTimeMs: loc.timestamp };
     }
+    if (numbers) showRideNumbers(LOCATION_TASK_NAME, storage, state.accumulatedPausedMs ?? 0, numbers);
   }
 }
 
@@ -1251,6 +1263,7 @@ export class GpsSyncManager {
     // A second start of the same ride finished first: it is already recording.
     if (isRecordingRide(storage, activityId)) return;
 
+    if (peekNextPointSeq(storage, activityId) === 1) _numberedHere.add(activityId);
     takeRideSlot(storage, this._rideState(activityId, owner, true, resolution));
     // Earlier rides' finalization records and undelivered points are durable
     // work owned by retryPendingFinalization; starting a ride never discards them.

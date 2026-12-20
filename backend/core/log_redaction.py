@@ -90,6 +90,23 @@ _KEY_VALUE_RE = re.compile(
 )
 _GEO_URI_RE = re.compile(r"(?i)\bgeo:-?\d{1,3}(?:\.\d+)?,-?\d{1,3}(?:\.\d+)?(?:;[^\s]*)?")
 
+# PostgreSQL repeats the values of the row and of the statement in its errors.
+# Such a field may have many lines: it ends only where the next exception of a chain begins.
+_DATABASE_FIELD = r"(?:DETAIL|HINT|CONTEXT|QUERY|WHERE|LINE \d+):"
+_DATABASE_VALUES_RE = re.compile(
+    rf"(?ms)(^[ \t|]*{_DATABASE_FIELD}).*?"
+    r"(?=\n[ \t|]*\n[ \t|]*(?:The above exception|During handling)|\Z)"
+)
+# The same in the repr of an exception, where a new line is written as ``\n``.
+_DATABASE_VALUES_REPR_RE = re.compile(rf"(\\n{_DATABASE_FIELD}).*")
+# The main message may end with the refused value; a quoted one may have many lines.
+_REFUSED_VALUE_RE = re.compile(
+    r"(?i)(invalid input (?:syntax|value) for [^\n:\"']*:|could not convert string to \w+:|"
+    r"parse error[^\n:]*:)(?:[ \t]*\"[^\"]*\")?[^\n]*"
+)
+_URL_QUERY_RE = re.compile(r"(https?://[^\s?'\"]+\?)[^\s'\"]+")
+_VOUCHER_PATH_RE = re.compile(r"(/vouchers/redeem/)[^/\s]+")
+
 _INSTALLED = False
 _STANDARD_LOG_FIELDS = frozenset(logging.makeLogRecord({}).__dict__)
 
@@ -106,6 +123,11 @@ def redact_text(value: str) -> str:
     text = _URL_CREDENTIALS_RE.sub(r"\1[REDACTED]@", text)
     text = _EMAIL_RE.sub(REDACTED, text)
     text = _GEO_URI_RE.sub("geo:[REDACTED]", text)
+    text = _DATABASE_VALUES_REPR_RE.sub(rf"\1 {REDACTED}", text)
+    text = _REFUSED_VALUE_RE.sub(rf"\1 {REDACTED}", text)
+    text = _URL_QUERY_RE.sub(rf"\1{REDACTED}", text)
+    text = _DATABASE_VALUES_RE.sub(rf"\1 {REDACTED}", text)
+    text = _VOUCHER_PATH_RE.sub(rf"\1{REDACTED}", text)
     text = _COORDINATE_SEQUENCE_RE.sub(lambda match: f"{match.group(1)}{REDACTED}", text)
     return _KEY_VALUE_RE.sub(lambda match: f"{match.group('prefix')}{REDACTED}", text)
 

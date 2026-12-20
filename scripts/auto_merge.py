@@ -37,6 +37,7 @@ RISKY_PREFIXES = (
     "mobile/android/",
     "mobile/ios/",
     "mobile/plugins/",
+    "mobile/modules/",
 )
 RISKY_EXACT = {
     "AGENTS.md",
