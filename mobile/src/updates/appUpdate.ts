@@ -4,7 +4,8 @@
  * held back: when a ride begins while a fix is being downloaded, there is simply no restart.
  *
  * Started from index.ts and independent of the main screens, so that a fix which breaks them
- * can be replaced by the next one. With updates switched off in the build it does nothing.
+ * can be replaced by the next one. With updates switched off in the build it only knows
+ * about a crash and an open ride, so that the ride can still be ended (EndRideBar).
  */
 import { AppState } from 'react-native';
 import * as Location from 'expo-location';
@@ -34,6 +35,8 @@ export interface AppUpdateState {
   /** The main screens do not work. */
   crashed: boolean;
   rideOpen: boolean;
+  /** A ride that was not ended lies on the phone, whoever started it. */
+  canEndRide: boolean;
 }
 const INITIAL: AppUpdateState = {
   fix: null,
@@ -42,6 +45,7 @@ const INITIAL: AppUpdateState = {
   hidden: false,
   crashed: false,
   rideOpen: false,
+  canEndRide: false,
 };
 export const useAppUpdate = create<AppUpdateState>(() => ({ ...INITIAL }));
 const set = useAppUpdate.setState;
@@ -51,6 +55,9 @@ const get = useAppUpdate.getState;
 let downloaded: Fix | null = null;
 let lastCheckAt = 0;
 let started = false;
+let watching = false;
+
+export const areUpdatesOn = () => Updates.isEnabled;
 
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 const note = (what: string, error: unknown) =>
@@ -71,8 +78,21 @@ async function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
 
 const refreshRide = () => {
   const state = getOpenRideState();
-  set({ rideOpen: isRideActionRunning() || state === 'active' || state === 'paused' });
+  const canEndRide = state === 'active' || state === 'paused';
+  set({ rideOpen: isRideActionRunning() || canEndRide, canEndRide });
 };
+
+/** Keeps the state of the ride known, also in a build without updates. Never throws. */
+function watchRide(): Promise<void> {
+  if (!watching) {
+    watching = true;
+    subscribeRideActions(refreshRide);
+  }
+  refreshRide();
+  return initializeGpsStorage()
+    .catch((error) => note('ride state unknown', error))
+    .then(refreshRide);
+}
 
 /**
  * With a store that cannot be read nobody knows about a ride. Then GPS decides: when it does
@@ -176,9 +196,9 @@ export const hideFix = () => set({ hidden: true, result: null });
 
 /** The main screens have failed: the way to a fix must be there, whatever was put off before. */
 export function reportCrash(): void {
-  if (!Updates.isEnabled) return;
-  refreshRide();
   set({ crashed: true, hidden: false });
+  // The screens may have failed before the store was open.
+  void watchRide();
   void checkForFix();
 }
 
@@ -186,18 +206,12 @@ export function reportCrash(): void {
 export function startAppUpdates(): void {
   if (!Updates.isEnabled || started) return;
   started = true;
-  subscribeRideActions(refreshRide);
   AppState.addEventListener('change', (state) => {
     if (state !== 'active') return;
     refreshRide();
     if (Math.abs(Date.now() - lastCheckAt) >= CHECK_GAP_MS) void checkForFix();
   });
-  void initializeGpsStorage()
-    .catch((error) => note('ride state unknown', error))
-    .then(() => {
-      refreshRide();
-      return checkForFix();
-    });
+  void watchRide().then(() => checkForFix());
 }
 
 /** Test-only: as after a restart of the app. */
@@ -207,4 +221,5 @@ export function __resetAppUpdateForTests(): void {
   downloaded = null;
   lastCheckAt = 0;
   started = false;
+  watching = false;
 }

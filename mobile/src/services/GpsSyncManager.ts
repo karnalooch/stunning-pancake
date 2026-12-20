@@ -691,6 +691,50 @@ export function getOpenRideState(): 'active' | 'paused' | 'unknown' | null {
   }
 }
 
+/**
+ * End the open ride without the main screens (#560): after a crash, also when nobody or
+ * another account is signed in. STOP leaves such a ride to its owner; here its end is
+ * recorded, still for the account that started it, and only that account sends it.
+ * First the end goes to the store, without the network, then GPS off. Rejects when the end
+ * could not be recorded: the ride is then open as before and GPS goes on.
+ */
+export async function endOpenRideOnPhone(): Promise<void> {
+  const pressedAt = Date.now();
+  const storage = await initializeGpsStorage();
+  if (!storage) throw new Error('Durable encrypted GPS storage unavailable while ending ride');
+
+  const open = loadTrackingState(storage);
+  if (open?.activityId && (open.isTracking || open.isPaused)) {
+    // A recorded STOP stays as it is: its time is the first one.
+    if (!loadPendingFinalization(storage, open.activityId)) {
+      settleHeldPosition(storage, open);
+      savePendingFinalization(storage, {
+        activity_id: open.activityId,
+        distance_m: currentDistanceM(storage),
+        attempts: 0,
+        // A paused ride, or one left by a sign-out, ended when recording ceased.
+        end_time: new Date((open.isPaused ? open.pausedAtMs : null) ?? pressedAt).toISOString(),
+        owner_user_id: open.userId ?? null,
+      });
+    }
+    // The end is recorded: nothing below may say that the ride goes on.
+    try {
+      normalizeStopIntent(storage);
+      setRecoveryPending(storage, true);
+    } catch (error) {
+      console.warn('[GPS] ended ride not tidied up', errorName(error));
+    }
+  }
+  try {
+    stopGpsBackgroundSync();
+    await stopProducerIfIdle(storage, 'GPS_LOCATION_STOP_FAILED');
+    // Only for the account that is signed in and only its own rides.
+    continueDelivery();
+  } catch (error) {
+    console.warn('[GPS] ended ride not sent yet', errorName(error));
+  }
+}
+
 let _restartSubscription: { remove: () => void } | null = null;
 
 function restartTaskAtNextOpening(owner: number): void {
@@ -1035,6 +1079,14 @@ TaskManager.defineTask(LOCATION_TASK_NAME, async (event) => {
   return new Promise<void>(() => undefined);
 });
 
+/**
+ * The process ended after the end of the ride was recorded and before GPS was off: Android
+ * then brings the task back for nothing, and the rider has no ride left to end.
+ */
+async function stopLeftoverProducer(storage: GpsStorageAdapter): Promise<void> {
+  if (!_taskStartedHere) await stopProducerIfIdle(storage, 'GPS_LOCATION_STOP_FAILED');
+}
+
 async function recordLocations({
   data,
   error,
@@ -1056,9 +1108,11 @@ async function recordLocations({
 
     if (state?.activityId && loadPendingFinalization(storage, state.activityId)) {
       normalizeStopIntent(storage);
+      await stopLeftoverProducer(storage);
       return;
     }
-    if (!state?.isTracking || state.isPaused) return;
+    if (state?.isPaused) return;
+    if (!state?.isTracking) return stopLeftoverProducer(storage);
     const activityId = state.activityId;
     if (activityId == null) return;
 

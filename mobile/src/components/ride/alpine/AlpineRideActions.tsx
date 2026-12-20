@@ -1,10 +1,10 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, StyleSheet, Text, View } from 'react-native';
+import React from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 import { useI18n } from '../../../i18n/useI18n';
 import { AlpineButton } from '../../../presentation/alpine/AlpineButton';
 import { ALPINE_DAY, ALPINE_FONT_FAMILY, ALPINE_NIGHT_RIDE } from '../../../theme/alpineIvory';
 import { ALPINE_NOTICE } from '../../../theme/alpineIvoryParts';
-import { HapticService } from '../../../services/HapticService';
+import { useHoldToEnd } from '../useHoldToEnd';
 
 export type RideAction = 'stop' | 'pause' | 'resume';
 
@@ -14,7 +14,7 @@ export type RideAction = 'stop' | 'pause' | 'resume';
  * Behaviour is carried over 1:1 from `RideActionBar`: stopping requires holding
  * the end button for 900 ms (decision P5 = A), releasing early cancels, the
  * timer is cleared on unmount, same haptics and sounds, same testIDs and the
- * same props. Only the look differs: how to end a ride is always written under
+ * same props (see `useHoldToEnd`). Only the look differs: how to end a ride is always written under
  * the buttons, in one place that also says that the ride is being ended or that
  * the last action failed. Used by `RideAlpine`.
  */
@@ -34,11 +34,6 @@ interface AlpineRideActionsProps {
   night?: boolean;
 }
 
-export const STOP_HOLD_MS = 900;
-/** How long the "hold longer" hint stays visible. */
-export const HOLD_HINT_MS = 5000;
-const END_ACTION = 'endRide';
-
 export const AlpineRideActions: React.FC<AlpineRideActionsProps> = ({
   isPaused,
   stopping = false,
@@ -52,123 +47,12 @@ export const AlpineRideActions: React.FC<AlpineRideActionsProps> = ({
   night = false,
 }) => {
   const { t } = useI18n();
-  const stopTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [stopArmed, setStopArmed] = useState(false);
-  const [holdProgress] = useState(() => new Animated.Value(0));
-  const [holdHint, setHoldHint] = useState(false);
-  const [screenReader, setScreenReader] = useState(false);
-  const hintTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  /**
-   * True while a touch gesture that already ended the ride is still being
-   * released. Pressable calls onPress right after onPressOut, so that onPress
-   * belongs to the gesture that stopped the ride and must not stop it again
-   * (screen reader on, finger held past 900 ms). It is per gesture, not a time
-   * window: a NEW press, or a new accessibility activation, can stop again
-   * (for example after a failed stop).
-   */
-  const gestureStopped = useRef(false);
-  const gestureTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(
-    () => () => {
-      if (stopTimer.current) clearTimeout(stopTimer.current);
-      if (hintTimer.current) clearTimeout(hintTimer.current);
-      if (gestureTimer.current) clearTimeout(gestureTimer.current);
-    },
-    [],
-  );
-
-  // Screen reader users cannot hold a finger on the button: for them a deliberate
-  // activation (double tap) or the "End ride" custom action finishes the ride.
-  useEffect(() => {
-    let active = true;
-    void Promise.resolve(AccessibilityInfo.isScreenReaderEnabled?.())
-      .then((enabled) => {
-        if (active) setScreenReader(Boolean(enabled));
-      })
-      .catch(() => {});
-    const sub = AccessibilityInfo.addEventListener?.('screenReaderChanged', (enabled: boolean) =>
-      setScreenReader(Boolean(enabled)),
-    );
-    return () => {
-      active = false;
-      sub?.remove?.();
-    };
-  }, []);
-
-  const showHoldHint = () => {
-    setHoldHint(true);
-    if (hintTimer.current) clearTimeout(hintTimer.current);
-    hintTimer.current = setTimeout(() => {
-      hintTimer.current = null;
-      setHoldHint(false);
-    }, HOLD_HINT_MS);
-    AccessibilityInfo.announceForAccessibility?.(t.ride.actions.alpineHoldHint);
-  };
-
-  const hideHoldHint = () => {
-    if (hintTimer.current) {
-      clearTimeout(hintTimer.current);
-      hintTimer.current = null;
-    }
-    setHoldHint(false);
-  };
-
-  const clearStopTimer = () => {
-    holdProgress.stopAnimation();
-    holdProgress.setValue(0);
-    if (stopTimer.current) {
-      clearTimeout(stopTimer.current);
-      stopTimer.current = null;
-    }
-    setStopArmed(false);
-  };
-
-  /** Finger lifted before the hold completed: cancel and tell the rider what to do. */
-  const releaseStop = () => {
-    const wasPending = stopTimer.current !== null;
-    clearStopTimer();
-    if (wasPending) showHoldHint();
-    if (gestureStopped.current) {
-      // onPress of this same release runs synchronously after onPressOut; clear afterwards.
-      if (gestureTimer.current) clearTimeout(gestureTimer.current);
-      gestureTimer.current = setTimeout(() => {
-        gestureTimer.current = null;
-        gestureStopped.current = false;
-      }, 0);
-    }
-  };
-
-  const stopNow = () => {
-    clearStopTimer();
-    hideHoldHint();
-    HapticService.trigger('ride_end');
-    onStop();
-  };
-
-  const startStopHold = () => {
-    clearStopTimer();
-    hideHoldHint();
-    setStopArmed(true);
-    Animated.timing(holdProgress, {
-      toValue: 1,
-      duration: STOP_HOLD_MS,
-      easing: Easing.linear,
-      useNativeDriver: false, // width
-    }).start();
-    HapticService.trigger('button_press');
-    gestureStopped.current = false;
-    if (gestureTimer.current) {
-      clearTimeout(gestureTimer.current);
-      gestureTimer.current = null;
-    }
-    stopTimer.current = setTimeout(() => {
-      stopTimer.current = null;
-      setStopArmed(false);
-      gestureStopped.current = true;
-      stopNow();
-    }, STOP_HOLD_MS);
-  };
+  const { press, progress, holdHint, screenReader } = useHoldToEnd({
+    onEnd: onStop,
+    blocked: stopping,
+    holdText: t.ride.actions.alpineHoldHint,
+    actionLabel: t.ride.actions.alpineEndAction,
+  });
 
   const ink = night ? ALPINE_NIGHT_RIDE.ink : ALPINE_DAY.ink;
   const failedText: Record<RideAction, string> = {
@@ -205,28 +89,11 @@ export const AlpineRideActions: React.FC<AlpineRideActionsProps> = ({
         style={styles.item}
         busy={stopping}
         label={t.ride.actions.alpineEnd}
-        progress={stopArmed ? holdProgress : undefined}
+        progress={progress}
         accessibilityLabel={t.ride.actions.alpineEndAction}
         accessibilityHint={screenReader ? t.ride.actions.alpineEndReaderHint : t.ride.actions.alpineEndHint}
         testID={stopTestID}
-        onPressIn={startStopHold}
-        onPressOut={releaseStop}
-        onPress={
-          screenReader
-            ? () => {
-                if (gestureStopped.current) {
-                  gestureStopped.current = false;
-                  return;
-                }
-                stopNow();
-              }
-            : undefined
-        }
-        accessibilityActions={[{ name: END_ACTION, label: t.ride.actions.alpineEndAction }]}
-        onAccessibilityAction={(event) => {
-          // Unlike a press, this action also reaches a blocked button.
-          if (event.nativeEvent.actionName === END_ACTION && !stopping) stopNow();
-        }}
+        {...press}
       />
       {stopping || (failed && !holdHint) ? (
         <Text
