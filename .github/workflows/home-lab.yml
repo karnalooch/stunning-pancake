@@ -32,6 +32,7 @@ on:
       - 'scripts/test_t76_chaos.py'
       - 'backend/activities/management/commands/seed_p3_recovery_fixture.py'
       - 'backend/activities/urls.py'
+      - 'backend/core/urls.py'
       - '.github/workflows/home-lab.yml'
   push:
     branches: [main]
@@ -54,6 +55,7 @@ on:
       - 'scripts/test_t76_chaos.py'
       - 'backend/activities/management/commands/seed_p3_recovery_fixture.py'
       - 'backend/activities/urls.py'
+      - 'backend/core/urls.py'
       - '.github/workflows/home-lab.yml'
 
 permissions:
