@@ -53,6 +53,8 @@
 - When waiting points are lost with a damaged record, the rest of the ride still gets to the server and can be finished: points not sent yet are numbered anew, without a gap. Damaged numbering never gives a number twice (#577).
 
 ### Server
+- A moderator's decision about a ride stays: the GPX file stored later only adds warnings. All automatic checks come before the kilometres are credited, and a ride along an almost straight road waits for a moderator (#644).
+- The verification of a ride uses the recorded times of its points, so standing, GPS noise and breaks in the recording no longer refuse an ordinary ride; `python manage.py reverify_rides` lists rides to check again, `--apply` queues them (#522).
 - Leaderboards have the same data scope as the events, clubs and the organisation of the account. Organisation administrators can edit and delete their own events; general events are managed by the platform owner (#604).
 - Narrower data scope for roles: the members of a department are for operators, within their organisation or department; events follow the organisation of the account, the same for the list, details, joining and the leaderboard (#591).
 - A tenant admin changes their own account and those of riders, sponsors and moderators of their organisation, also in bulk; other accounts are for the global owner, who never belongs to an organisation. The audit log says when a password was changed. An e-mail belongs to one account whatever the case of its letters, and operators change their profile after the MFA code (#608).
