@@ -41,6 +41,18 @@ def metadata(dump: str) -> dict[str, str]:
     return {name: text or other for name, text, other in pairs}
 
 
+def embedded_certificate(apk: str) -> str:
+    """As the phone reads it; aapt2 adds spaces when it prints many lines."""
+    with zipfile.ZipFile(apk) as file:
+        manifest = file.read("AndroidManifest.xml")
+    for coding in ("utf-16-le", "utf-8"):
+        start = manifest.find("-----BEGIN CERTIFICATE-----".encode(coding))
+        end = "-----END CERTIFICATE-----".encode(coding)
+        if start >= 0:
+            return manifest[start : manifest.index(end, start) + len(end)].decode(coding) + "\n"
+    return ""
+
+
 def certificate(pem: str) -> dict[str, bool]:
     """What expo-updates wants from it. A mistake here can be mended only with another APK."""
 
@@ -93,9 +105,9 @@ def problems(apk: str, tools: str) -> list[str]:
     signing = meta.get(META + "CODE_SIGNING_METADATA", "").replace("\\", "")
     need('"keyid":"proba"' in signing and '"alg":"rsa-v1_5-sha256"' in signing, "keyid i alg")
     ours = (REPO / "mobile/proba/ota-cert.pem").read_text(encoding="ascii")
-    inside = meta.get(META + "CODE_SIGNING_CERTIFICATE", "")
+    inside = embedded_certificate(apk)
     need(letters(inside) == letters(ours), "testowy certyfikat")
-    for what, right in certificate(ours).items():
+    for what, right in certificate(inside).items():
         need(right, f"certyfikat: {what}")
     for name in (
         "CODE_SIGNING_INCLUDE_MANIFEST_RESPONSE_CERTIFICATE_CHAIN",
