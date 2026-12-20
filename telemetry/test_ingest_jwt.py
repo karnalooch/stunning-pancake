@@ -149,12 +149,18 @@ def test_ingest_rejects_invalid_claims_or_algorithm(monkeypatch, kind):
 
 
 def test_audience_required_is_default(monkeypatch):
-    # Default is OFF — existing deployments must not silently reject telemetry
-    # batches on the day the backend ships. Operators opt in once the mobile
-    # rollout is complete (see audit: docs/audits/T05_T16_TELEMETRY_AUDIT_2026-09-16.md).
     monkeypatch.delenv("TELEMETRY_INGEST_AUDIENCE_REQUIRED", raising=False)
-    assert audience_required() is False
+    assert audience_required() is True
     assert expected_audience() == "telemetry"
+
+
+@pytest.mark.parametrize(
+    ("value", "required"),
+    [("0", False), ("false", False), ("No", False), ("off", False), ("", True), ("ture", True)],
+)
+def test_only_an_explicit_value_switches_the_audience_check_off(monkeypatch, value, required):
+    monkeypatch.setenv("TELEMETRY_INGEST_AUDIENCE_REQUIRED", value)
+    assert audience_required() is required
 
 
 def test_audience_required_can_be_enabled(monkeypatch):
