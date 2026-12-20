@@ -53,6 +53,8 @@ _LOCATION_KEYS = frozenset(
         "lon",
         "lng",
         "longitude",
+        "altitude",
+        "altitude_m",
         "coordinates",
         "coordinate",
         "gps",
@@ -82,7 +84,7 @@ _KEY_VALUE_RE = re.compile(
     r"cookie|set_cookie|session|sessionid|csrfmiddlewaretoken|email|username|"
     r"user_id|userid|device_id|deviceid|ip|ip_address|lat|latitude|lon|lng|"
     r"longitude|coordinates|coordinate|gps|location|position|route_path|polyline|"
-    r"gpx|geojson)"
+    r"gpx|geojson|altitude|altitude_m)"
     r"[\"']?\s*[:=]\s*[\"']?)"
     r"(?P<value>(?!\[REDACTED\])[^\s,;}\"']+)"
 )
@@ -156,13 +158,30 @@ def redact_sentry_event(
     return redacted if isinstance(redacted, dict) else {}
 
 
+def _redact_custom_fields(record: logging.LogRecord) -> logging.LogRecord:
+    """Apply the key and value rules to fields outside the standard record; never raises."""
+
+    for field, value in list(record.__dict__.items()):
+        if field in _STANDARD_LOG_FIELDS:
+            continue
+        try:
+            sensitive = _normalise_key(field) in _REDACT_KEYS
+            record.__dict__[field] = REDACTED if sensitive else redact_value(value)
+        except Exception:
+            record.__dict__[field] = REDACTED
+    return record
+
+
 def _redact_log_record(record: logging.LogRecord) -> logging.LogRecord:
     """Scrub rendered text, exception output and custom structured fields."""
 
     try:
         rendered = record.getMessage()
     except Exception:
-        rendered = str(record.msg)
+        try:
+            rendered = str(record.msg)
+        except Exception:
+            rendered = REDACTED
     record.msg = redact_text(rendered)
     record.args = ()
 
@@ -174,18 +193,11 @@ def _redact_log_record(record: logging.LogRecord) -> logging.LogRecord:
     if record.stack_info:
         record.stack_info = redact_text(record.stack_info)
 
-    for field, value in list(record.__dict__.items()):
-        if field in _STANDARD_LOG_FIELDS or field in {"msg", "args", "exc_info", "exc_text"}:
-            continue
-        if _normalise_key(field) in _REDACT_KEYS:
-            record.__dict__[field] = REDACTED
-        else:
-            record.__dict__[field] = redact_value(value)
-    return record
+    return _redact_custom_fields(record)
 
 
 def install_log_redaction() -> None:
-    """Install one process-wide LogRecord factory before handlers see records."""
+    """Install process-wide redaction before handlers see records."""
 
     global _INSTALLED
     if _INSTALLED:
@@ -196,5 +208,12 @@ def install_log_redaction() -> None:
     def redacting_factory(*args: Any, **kwargs: Any) -> logging.LogRecord:
         return _redact_log_record(previous_factory(*args, **kwargs))
 
+    previous_make_record = logging.Logger.makeRecord
+
+    def redacting_make_record(self: logging.Logger, *args: Any, **kwargs: Any) -> logging.LogRecord:
+        # ``makeRecord`` adds the ``extra`` fields after the factory has returned.
+        return _redact_custom_fields(previous_make_record(self, *args, **kwargs))
+
     logging.setLogRecordFactory(redacting_factory)
+    logging.Logger.makeRecord = redacting_make_record  # type: ignore[method-assign]
     _INSTALLED = True

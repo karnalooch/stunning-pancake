@@ -73,6 +73,9 @@ class DrivingApkVerifyTests(unittest.TestCase):
     def test_merged_apk_manifest_dump_must_not_allow_cleartext(self):
         ok = (
             'E: manifest\n  A: package="com.sport.athlete" (Raw: "com.sport.athlete")\n'
+            "    E: uses-sdk\n"
+            "      A: http://schemas.android.com/apk/res/android:minSdkVersion(0x0101020c)=29\n"
+            "      A: http://schemas.android.com/apk/res/android:targetSdkVersion(0x01010270)=36\n"
             "    E: application\n"
             "      A: http://schemas.android.com/apk/res/android:allowBackup(0x01010280)=false\n"
         )
@@ -93,6 +96,10 @@ class DrivingApkVerifyTests(unittest.TestCase):
             [],
         )
         self.assertTrue(v.check_apk_manifest_dump("E: manifest\n"))
+        for wrong in (ok.replace(")=29", ")=24"), ok.replace("minSdkVersion", "maxSdkVersion")):
+            with self.subTest(wrong=wrong):
+                self.assertTrue(v.check_min_sdk(wrong))
+                self.assertTrue(v.check_apk_manifest_dump(wrong))
 
     def test_manifest_cleartext_and_network_config(self):
         self.assertEqual(v.check_manifest('<application android:allowBackup="false">'), [])

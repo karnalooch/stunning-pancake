@@ -54,6 +54,11 @@ class TelemetrySchemaTests(unittest.IsolatedAsyncioTestCase):
             "ALTER TABLE gps_points ADD COLUMN IF NOT EXISTS seq BIGINT",
             joined,
         )
+        # Nullable without a default: old rows stay as they are and the table is not rewritten.
+        self.assertIn(
+            "ALTER TABLE gps_points ADD COLUMN IF NOT EXISTS altitude_m DOUBLE PRECISION;",
+            conn.executed,
+        )
         self.assertIn(
             "CREATE UNIQUE INDEX IF NOT EXISTS gps_points_activity_time_seq_uidx",
             joined,

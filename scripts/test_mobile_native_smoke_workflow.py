@@ -100,6 +100,12 @@ class MobileNativeSmokeWorkflowTests(unittest.TestCase):
             with self.subTest(token=token):
                 self.assertIn(token, text)
 
+    def test_oldest_supported_android_is_checked_in_the_built_apk(self):
+        text = workflow_text()
+        compiled = text.index("./gradlew assembleDebug")
+        checked = text.index("driving_apk_verify.py apk-min-sdk")
+        self.assertLess(compiled, checked)
+
     def test_scope_detection_keeps_read_only_contents_permission(self):
         text = workflow_text()
         self.assertIn("permissions:\n  contents: read", text)

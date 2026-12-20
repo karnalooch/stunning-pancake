@@ -186,6 +186,8 @@ Privacy filtering and data completeness are different dimensions.
 
 Receipt metadata records the original batch coverage (including intentionally privacy-dropped points) so finalization can reason about whether telemetry is complete without requiring private coordinates to be persisted as public `gps_points`.
 
+The altitude of a point (`gps_points.altitude_m`) lives and dies with the point: a point dropped in a privacy zone leaves no altitude either. `NULL` means "not known": points from before the column existed, points without an altitude, and the value `0`, which phones up to APK 0.3.11 send when they do not know it. The payload fingerprint is still computed from what the phone sent, so a batch accepted before the column existed is recognised when it is sent again.
+
 Do not reconstruct missing telemetry with straight-line assumptions merely to make a route look complete.
 
 ## 10. Operational configuration

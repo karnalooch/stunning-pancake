@@ -73,6 +73,7 @@ def _rows_for_copy(rows: list[tuple]) -> list[tuple]:
                 float(r[6]),
                 r[7],
                 r[8],
+                r[9],
             )
         )
     return out
@@ -98,6 +99,7 @@ async def flush_insert_buffer(rows: list[tuple]) -> None:
                     "accuracy_m",
                     "activity_id",
                     "seq",
+                    "altitude_m",
                 ],
             )
         else:
