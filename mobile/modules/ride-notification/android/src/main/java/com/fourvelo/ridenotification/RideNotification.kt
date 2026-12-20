@@ -127,7 +127,9 @@ internal object RideNotification {
       .maxByOrNull { it.id } ?: return
     if (!shown.notification.extras.getBoolean(WITH_NUMBERS)) usual = shown
 
-    val notification = Notification.Builder.recoverBuilder(context, shown.notification)
+    // A copy: the builder writes into the notification it is given, and `usual` has to keep
+    // its own text. clone() copies the extras too, where the text is.
+    val notification = Notification.Builder.recoverBuilder(context, shown.notification.clone())
       .setContentText(text)
       .setWhen(content.startedAtMs)
       .setShowWhen(true)
