@@ -6,23 +6,12 @@ import { useRiderStats } from '../../hooks/useRiderStats';
 import { useI18n } from '../../i18n/useI18n';
 import { AlpineText } from '../../presentation/alpine/AlpineText';
 import { AlpineTile } from '../../presentation/alpine/AlpineTile';
-import { HistoryRow, OfflineNotice, SectionTitle, TabScreen } from '../../presentation/alpine/AppParts';
+import { HistoryRow, SectionTitle, TabScreen } from '../../presentation/alpine/AppParts';
 import { RiderResults } from '../../presentation/alpine/RiderResults';
 import { useEntryLayout } from '../../presentation/entry/parts';
-import { getActiveGpsOwner } from '../../services/gpsOwner';
-import { hasRideWaitingToBeSent } from '../../services/GpsSyncManager';
 import { ALPINE_DAY } from '../../theme/alpineIvory';
 import { ALPINE_ENTRY, ALPINE_TODAY } from '../../theme/alpineIvoryParts';
-
-/** Read only: a finished ride of this account that the server does not have yet. */
-function rideWaits(): boolean {
-  const owner = getActiveGpsOwner();
-  try {
-    return owner != null && hasRideWaitingToBeSent(owner);
-  } catch {
-    return false; // unreadable store: not known, so not said
-  }
-}
+import { SavedResultsNotice } from './SavedResultsNotice';
 
 /**
  * Tab "Ty" (ZAKLADKI-01, fourth APK): only what works with the home server. Left out:
@@ -56,9 +45,7 @@ export function YouAlpine({
   const progress = `${xpBar.current} / ${xpBar.max} XP`;
   return (
     <TabScreen testID="you-screen" title={t.tabs.you} onOpenSettings={onOpenSettings}>
-      {stats.offline ? (
-        <OfflineNotice testID="you-offline" noConnection={stats.noConnection} notCounted={rideWaits()} />
-      ) : null}
+      <SavedResultsNotice stats={stats} testID="you-offline" />
       {name ? (
         <View accessible accessibilityLabel={[name, ...account].join(', ')} testID="you-account">
           <AlpineTile style={[styles.account, narrow ? null : styles.accountRow]}>

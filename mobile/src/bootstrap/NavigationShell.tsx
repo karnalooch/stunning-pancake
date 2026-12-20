@@ -13,6 +13,7 @@ import type { MainTabParamList, RootStackParamList } from '../navigation/types';
 import { RideDashboardScreen } from '../screens/RideDashboardScreen';
 import { StartRideScreen } from '../screens/StartRideScreen';
 import { ActivityAlpine } from '../screens/alpine/ActivityAlpine';
+import { ClubAlpine } from '../screens/alpine/ClubAlpine';
 import { DiscoverAlpine } from '../screens/alpine/DiscoverAlpine';
 import { GpsAlpine } from '../screens/alpine/GpsAlpine';
 import { HistoryAlpine } from '../screens/alpine/HistoryAlpine';
@@ -286,7 +287,13 @@ function MainTabs({
       <Tab.Screen name="Club">
         {() =>
           presentation === 'alpine' ? (
-            <InPreparation name={t.tabs.club} onOpenSettings={openSettings} />
+            <ClubAlpine
+              city={shellUser?.tenant_name}
+              onOpenSettings={openSettings}
+              onOpenStartRide={
+                isRecording ? undefined : () => navRef.current?.navigate('MainTabs', { screen: 'StartRide' })
+              }
+            />
           ) : (
             <CityHubScreen
               user={shellUser ? { username: shellUser.username ?? 'RIDER' } : null}

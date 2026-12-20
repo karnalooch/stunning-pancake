@@ -169,7 +169,7 @@ test('Today and all five tabs', async () => {
   expect(has('today-screen')).toBe(true);
   for (const [tab, screen] of [
     ['discover', 'discover-screen'],
-    ['club', 'in-preparation'],
+    ['club', 'club-screen'],
     ['you', 'you-screen'],
   ] as const) {
     await press(`tab-${tab}`);
@@ -207,8 +207,7 @@ test('everything needed for rides is in Settings, one tap from Today', async () 
 });
 
 test('a screen in preparation leads to Settings', async () => {
-  await open(null);
-  await press('tab-club');
+  await open(`fourvelo://${ROUTE_PATHS.clubs}`);
   await press('in-preparation-settings');
   expect(has('settings-screen')).toBe(true);
 });

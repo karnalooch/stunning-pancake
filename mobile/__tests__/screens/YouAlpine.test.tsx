@@ -31,6 +31,8 @@ const mockWaiting = jest.fn((_owner: number) => false);
 jest.mock('../../src/services/GpsSyncManager', () => ({
   hasRideWaitingToBeSent: (owner: number) => mockWaiting(owner),
 }));
+let mockStore: object | null = {};
+jest.mock('../../src/services/gpsEncryptedStorage', () => ({ getGpsStorage: () => mockStore }));
 jest.mock('../../src/services/gpsOwner', () => ({ getActiveGpsOwner: () => 1 }));
 jest.mock('../../src/services/HapticService', () => ({ HapticService: { trigger: jest.fn() } }));
 
@@ -133,6 +135,26 @@ test('the server failed: saved data, not "no connection"; a ride waiting to be s
   });
   expect(you({ offline: true }).text()).not.toContain('policzone');
   mockWaiting.mockReset();
+});
+
+test('the server answered, but a ride still waits to be sent: results without it, and it says so', () => {
+  mockWaiting.mockReturnValue(true);
+  const waits = 'Jazdy, które czekają na wysłanie, nie są jeszcze policzone.';
+  for (const items of [RIDES, []]) {
+    const { text, has } = you({ items });
+    expect(has('you-offline-waiting')).toBe(true);
+    expect(text()).toContain(waits);
+    expect(text()).not.toMatch(/Zapisane dane|Brak połączenia/);
+  }
+  expect(you({ loading: true }).text()).toContain(waits); // refreshing, the results are still there
+  for (const none of [{ loading: true }, { error: true }]) {
+    expect(you({ items: [], ...none }).text()).not.toContain(waits);
+  }
+  mockStore = null; // not readable: not known, so not said
+  expect(you().text()).not.toContain(waits);
+  mockStore = {};
+  mockWaiting.mockReset();
+  expect(you().text()).not.toContain(waits);
 });
 
 test('coming back to the tab loads again, the first opening does not do it twice', () => {

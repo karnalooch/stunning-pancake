@@ -220,6 +220,8 @@ export const stringsEn = {
     resultsOffline: 'Results will appear when you are online again.',
     tryLater: 'Try again in a moment.',
     lastRoute: 'Your last route',
+    city: 'Your city',
+    noRanking: 'The city ranking does not work yet.',
     routeLoading: 'Loading the route…',
     routeEmpty: 'Your route will appear after your first ride.',
     routeError: 'The route could not be loaded',
