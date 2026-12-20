@@ -264,7 +264,7 @@ type Env = {
   /** Whether a ride was on the screen at each render. */
   shown: boolean[];
   /** What a recording rider was told at each render. */
-  hud: { banner: boolean; gps: boolean }[];
+  hud: { alarm: boolean; bar: boolean; gps: boolean }[];
   /** When the unsent flag was up: the ride open on the screen, or already ended. */
   flagged: ('ride' | 'ended')[];
 };
@@ -339,7 +339,7 @@ async function launch(): Promise<void> {
     next.ride = ride;
     next.auth = auth;
     shown.push(ride.isRecording);
-    if (ride.isRecording) hud.push({ banner: ride.gpsRecoveryVisible, gps: ride.gpsSignal });
+    if (ride.isRecording) hud.push({ alarm: ride.gpsRecoveryVisible, bar: ride.unsentPoints > 0, gps: ride.gpsSignal });
     if (ride.gpsRecoveryVisible) flagged.push(ride.isRecording && !ride.rideStopping ? 'ride' : 'ended');
     return null;
   }
@@ -1527,7 +1527,7 @@ describe('8. STOP while the server does not answer (#463)', () => {
 });
 
 describe('9. what the ride screen says during a ride (#477)', () => {
-  const said = (what: 'banner' | 'gps') => [...new Set(env.hud.map((h) => h[what]))];
+  const said = (what: 'alarm' | 'bar' | 'gps') => [...new Set(env.hud.map((h) => h[what]))];
 
   test('a normal ride with coverage: GPS OK and no banner, at any moment', async () => {
     const ride = await aStarts();
@@ -1537,28 +1537,144 @@ describe('9. what the ride screen says during a ride (#477)', () => {
     env.hud.length = 0;
     await rideFor(300);
     expect(deliveredSeqs(ride).length).toBeGreaterThan(40);
-    expect([said('gps'), said('banner')]).toEqual([[true], [false]]);
+    expect([said('gps'), said('bar'), said('alarm')]).toEqual([[true], [false], [false]]);
   });
 
   test.each<[string, () => void, () => Promise<void>]>([
     ['the server refuses', () => void (server.ingestFailure = { status: 503, data: {} }),
       async () => void (server.ingestFailure = null)],
     ['no coverage', () => offline(), () => coverage()],
-  ])('points really wait (%s): the banner comes, GPS stays OK, and the banner goes by itself', async (_n, fail, back) => {
+  ])('points really wait (%s): only the status bar says it, GPS stays OK, and it goes by itself (#556)', async (_n, fail, back) => {
     const ride = await aStarts();
     await rideFor(60);
     fail();
     await rideFor(60);
-    expect(env.ride.gpsRecoveryVisible).toBe(false); // the usual wait
+    expect([env.ride.unsentPoints > 0, env.ride.gpsRecoveryVisible]).toEqual([false, false]); // the usual wait
     await rideFor(90);
-    expect(env.ride.gpsRecoveryVisible).toBe(true);
     expect(env.ride.unsentPoints).toBeGreaterThan(10);
     expect(env.ride.gpsSignal).toBe(true);
     await back();
     await rideFor(90);
-    expect(env.ride.gpsRecoveryVisible).toBe(false);
+    expect(env.ride.unsentPoints).toBe(0);
+    expect(said('alarm')).toEqual([false]);
     expect(env.ride.isRecording).toBe(true);
     expect(deliveredSeqs(ride).length).toBeGreaterThan(40);
+  });
+
+  test('the first position is 102 s old: no alarm at the start of a ride (#556)', async () => {
+    const ride = await aStarts();
+    await pass(3_000);
+    await fix({}, Date.now() - 102_000); // the last one the phone remembers
+    await pass(2_000);
+    await fix(); // and the first real one
+    await pass(2_000);
+    expect(deliveredSeqs(ride)).toEqual([]); // the first sending is still to come
+    await rideFor(150);
+    expect([said('bar'), said('alarm')]).toEqual([[false], [false]]);
+    expect(deliveredSeqs(ride).slice(0, 2)).toEqual([1, 2]); // the old one is sent as before
+  });
+
+  test('no network from the very start, the first position is old: the bar after 90 s of waiting, never an alarm', async () => {
+    const ride = await aStarts();
+    offline();
+    await fix({}, Date.now() - 102_000);
+    await rideFor(85);
+    expect(said('bar')).toEqual([false]);
+    await rideFor(15);
+    await pass(2_000);
+    expect(env.ride.unsentPoints).toBe(21);
+    expect(said('alarm')).toEqual([false]);
+    await coverage();
+    await rideFor(40);
+    expect(env.ride.unsentPoints).toBe(0);
+    expect(deliveredSeqs(ride).slice(0, 21)).toEqual(upTo(21));
+  });
+
+  test('the wait goes on through a kill of the app', async () => {
+    // `kill` drops the fake timers, which also sets their clock back.
+    const restartNow = async () => {
+      const now = Date.now();
+      kill();
+      jest.setSystemTime(now);
+      await launch();
+    };
+    await aStarts();
+    offline();
+    await rideFor(60);
+    await restartNow();
+    await rideFor(20);
+    expect(env.ride.unsentPoints).toBe(0);
+    await rideFor(20);
+    await pass(2_000);
+    expect(env.ride.unsentPoints).toBeGreaterThan(15);
+    await restartNow();
+    expect(env.ride.unsentPoints).toBeGreaterThan(15); // at once, not after another 90 s
+    expect(env.ride.gpsRecoveryVisible).toBe(false);
+  });
+
+  test.each([
+    ['ahead', 3_600_000],
+    ['back', -3_600_000],
+  ])('the phone clock jumps an hour %s: nobody waits longer, and a real wait is still told', async (_n, jump) => {
+    await aStarts();
+    offline();
+    await rideFor(20);
+    jest.setSystemTime(Date.now() + jump);
+    await pass(1_000);
+    await fix({}, Date.now() - jump); // GPS time goes on as before
+    await pass(2_000);
+    env.hud.length = 0;
+    await rideFor(40, jump);
+    expect(said('bar')).toEqual([false]);
+    await rideFor(60, jump);
+    expect([env.ride.unsentPoints > 0, env.ride.gpsRecoveryVisible]).toEqual([true, false]);
+  });
+
+  test('the ride ends without a network: the alarm comes only then, and goes once the points are sent', async () => {
+    const ride = await aStarts();
+    offline();
+    await rideFor(120);
+    expect(said('alarm')).toEqual([false]);
+    let ended!: Promise<unknown>;
+    await press(async () => void (ended = env.ride.handleStopRide()));
+    await pass(90_000);
+    await press(() => ended);
+    expect(env.ride.gpsRecoveryVisible).toBe(true);
+    await pass(600_000); // the app keeps trying, in vain
+    expect(env.ride.gpsRecoveryVisible).toBe(true);
+    await coverage();
+    await pass(400_000);
+    expect(env.ride.gpsRecoveryVisible).toBe(false);
+    expect(deliveredSeqs(ride)).toEqual(upTo(24));
+  });
+
+  test.each<[string, (whole: string) => string, boolean]>([
+    ['cut short, with a network', (whole) => whole.slice(0, -8), true],
+    ['cut short, without a network', (whole) => whole.slice(0, -8), false],
+    ['without its times, without a network', (whole) => JSON.stringify({ point: JSON.parse(whole).point }), false],
+  ])('the note since when points wait is damaged (%s): the ride screen goes on and the note is made again', async (_n, damage, network) => {
+    const ride = await aStarts();
+    await rideFor(10);
+    if (!network) offline();
+    await rideFor(40);
+    const note = 'gps_waiting_since';
+    world().mem.set(note, damage(world().mem.get(note)!));
+    const before = env.ride.liveDistanceKm;
+    env.hud.length = 0;
+    await rideFor(10);
+    await pass(2_000);
+    expect(env.ride).toMatchObject({ gpsSignal: true, liveSpeed: 4 });
+    expect(env.ride.liveDistanceKm).toBeGreaterThan(before);
+    expect(said('gps')).toEqual([true]);
+    expect(JSON.parse(world().mem.get(note)!)).toEqual({
+      point: expect.any(String), phone: expect.any(Number), gps: expect.any(Number),
+    });
+    await rideFor(100);
+    expect([env.ride.unsentPoints > 0, env.ride.gpsRecoveryVisible]).toEqual([!network, false]);
+    await coverage();
+    await rideFor(40);
+    expect(env.ride.unsentPoints).toBe(0);
+    expect(deliveredSeqs(ride).slice(0, 30)).toEqual(upTo(30));
   });
 
   test('the backlog stays on the screen while the ride is paused', async () => {
@@ -1568,10 +1684,10 @@ describe('9. what the ride screen says during a ride (#477)', () => {
     await rideFor(20);
     await press(() => env.ride.pause());
     await pass(120_000);
-    expect(env.ride.gpsRecoveryVisible).toBe(true);
+    expect([env.ride.unsentPoints > 0, env.ride.gpsRecoveryVisible]).toEqual([true, false]);
     await coverage();
     await pass(60_000);
-    expect(env.ride.gpsRecoveryVisible).toBe(false);
+    expect([env.ride.unsentPoints > 0, env.ride.gpsRecoveryVisible]).toEqual([false, false]);
   });
 
   test('a restart in the middle of a ride brings no banner about points recorded a moment ago', async () => {
@@ -1580,7 +1696,7 @@ describe('9. what the ride screen says during a ride (#477)', () => {
     await restart();
     await rideFor(60);
     expect(env.ride.isRecording).toBe(true);
-    expect(said('banner')).toEqual([false]);
+    expect([said('bar'), said('alarm')]).toEqual([[false], [false]]);
   });
 
   test('points that were not even put in a batch count too (the account is not confirmed)', async () => {
@@ -1589,10 +1705,10 @@ describe('9. what the ride screen says during a ride (#477)', () => {
     offline();
     await restart();
     await rideFor(60);
-    expect(env.ride.gpsRecoveryVisible).toBe(false);
+    expect([env.ride.unsentPoints > 0, env.ride.gpsRecoveryVisible]).toEqual([false, false]);
     await rideFor(60);
     expect(world().mem.get('gps_outbox') ?? '[]').toBe('[]');
-    expect(env.ride.gpsRecoveryVisible).toBe(true);
+    expect([env.ride.unsentPoints > 0, env.ride.gpsRecoveryVisible]).toEqual([true, false]);
   });
 
   test('after a pause the signal is looked for again', async () => {
@@ -1689,16 +1805,16 @@ describe('9. what the ride screen says during a ride (#477)', () => {
   test.each([
     ['ahead', 300_000],
     ['behind', -300_000],
-  ])('a phone clock 5 minutes %s: no banner on a normal ride, a banner when points really wait', async (_n, clock) => {
+  ])('a phone clock 5 minutes %s: nothing on a normal ride, the status bar when points really wait', async (_n, clock) => {
     await aStarts();
     env.hud.length = 0;
     await rideFor(200, clock);
-    expect(said('banner')).toEqual([false]);
+    expect([said('bar'), said('alarm')]).toEqual([[false], [false]]);
     offline();
     await rideFor(60, clock);
-    expect(env.ride.gpsRecoveryVisible).toBe(false);
+    expect([env.ride.unsentPoints > 0, env.ride.gpsRecoveryVisible]).toEqual([false, false]);
     await rideFor(90, clock);
-    expect(env.ride.gpsRecoveryVisible).toBe(true);
+    expect([env.ride.unsentPoints > 0, env.ride.gpsRecoveryVisible]).toEqual([true, false]);
   });
 
   test('standing at the lights: no new positions are reported, but GPS works and is OK', async () => {
@@ -2082,15 +2198,15 @@ describe('the phone storage fails for a moment', () => {
     },
   );
 
-  test('the unsent banner stays when the store cannot be read', async () => {
+  test('the status bar keeps the waiting points when the store cannot be read', async () => {
     await aStarts();
     offline();
     await networkEvent(false);
     await rideFor(120);
-    expect(env.ride.gpsRecoveryVisible).toBe(true);
+    expect([env.ride.unsentPoints > 0, env.ride.gpsRecoveryVisible]).toEqual([true, false]);
     failReads('gps_outbox');
     await env.act(async () => void (await jest.advanceTimersByTimeAsync(4_000)));
-    expect(env.ride.gpsRecoveryVisible).toBe(true);
+    expect([env.ride.unsentPoints > 0, env.ride.gpsRecoveryVisible]).toEqual([true, false]);
     world().onRead = null;
   });
 

@@ -131,6 +131,18 @@ class DrivingApkWorkflowTests(unittest.TestCase):
         self.assertNotIn("localhost", text().replace("non-local", ""))
         self.assertNotIn("pilot-local", doc()["jobs"]["driving-apk"]["env"].values())
 
+    def test_every_apk_gets_the_growing_number_of_its_run(self):
+        job = doc()["jobs"]["driving-apk"]
+        self.assertEqual(job["env"]["MOBILE_BUILD_NUMBER"], "${{ github.run_number }}")
+        self.assertEqual(job["env"]["MOBILE_SOURCE_SHA"], "${{ github.sha }}")
+        for step in job["steps"]:  # nothing on the way may change it
+            self.assertNotIn("MOBILE_BUILD_NUMBER", step.get("env", {}))
+            self.assertNotRegex(step.get("run", ""), r"MOBILE_BUILD_NUMBER=")
+        # GitHub counts the runs of a workflow by its file; a new name would start from 1.
+        self.assertEqual(WORKFLOW.name, "driving-apk.yml")
+        encrypt = step_run("Encrypt the APK")
+        self.assertIn('"versionCode": int(os.environ["MOBILE_BUILD_NUMBER"])', encrypt)
+
     def test_production_guard_in_app_config_is_what_the_profile_relies_on(self):
         config = APP_CONFIG.read_text(encoding="utf-8")
         self.assertIn("process.env.EAS_BUILD_PROFILE !== 'production'", config)

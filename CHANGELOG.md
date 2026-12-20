@@ -39,6 +39,7 @@
 - You, Club and Discover read the points waiting to be sent only on opening and when their sending changes, no longer every second of a ride. Discover says when a newer ride still waits and marks a ride shown from the phone. Large text no longer splits words under the results (#550).
 - The other parts without a new design show one "Coming later" screen; links to them have a way back to Today.
 - "Export GPX" in the details of a ride shares it as a file for Strava, Komoot or intervals.icu. The file is made only on request and does not stay on the phone; the app says first that it shows the exact route (#517).
+- No more false alarm about unsent points at the start of a ride. While riding, waiting points are told only by the status bar; the voice, vibration and button come only for an ended ride that did not go out (#556).
 
 ### Server
 - The server stores the altitude of a point when the phone knew it; 0 from older phones means "not known". The data export has it too. Run the telemetry migration (`python schema_bootstrap.py`, part of `home_lab.py up`) before the new version starts (#523).
@@ -48,6 +49,13 @@
 - More accurate distance calculation around zones (#534).
 - A ride in which the phone lost power, forgot points it had already sent and gave their numbers to new ones can be finished; a ride stuck on this finishes on the next retry. Deploy this version before the new app (#542).
 - Feedback reports: checked fields, up to 4000 characters, 5 an hour for one person, and a report id so that a repeated sending makes one report. Diagnostics only from a fixed list. Reports are in the data export, go away with the account and 90 days after closing. A copy in a private GitHub repository is off by default (`FEEDBACK_GITHUB_ENABLED`). Run the migration (#557).
+
+## v0.3.14-dev (2026-12-20) — Numer budowy w aplikacji (#555)
+
+### Mobile platform
+- Settings have a section "About the app" with the version, the build number and the short SHA of the code; a tap copies them for a report. There is a place for the number of a patch, "none" for now (#555).
+- Every driving APK has a higher Android `versionCode` than the one before: the number of its workflow run. Earlier ones all had 1, so a new APK still installs over them. The build fails when the number in the config or in the finished APK is different (#555).
+- Moved the numeric app/runtime boundary to `0.3.14` because `mobile/app.config.js` changed (runtime boundary guard).
 
 ## v0.3.13-dev (2026-12-20) — Liczby na ekranie blokady (#510)
 

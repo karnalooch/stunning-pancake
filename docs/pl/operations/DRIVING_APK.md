@@ -72,7 +72,11 @@ Repozytorium i Actions są publiczne. Sekrety są maskowane w logach (dokładna 
 
 ## Aktualizacje nad istniejącą instalacją
 
-Klucz właściciela jest stały, więc nowszy APK instaluje się **nad** starym i zachowuje niewysłane przejazdy (nie odinstalowuj wcześniej). Wszystkie buildy mają ten sam `versionCode`; instalacja nad starą **nie była testowana na urządzeniu (NOT RUN)**. Zrób kopię `signing-key`: po jej utracie trzeba przeinstalować aplikację.
+Klucz właściciela jest stały, więc nowszy APK instaluje się **nad** starym i zachowuje niewysłane przejazdy (nie odinstalowuj wcześniej). Numer budowy (`versionCode`) to numer uruchomienia `driving-apk.yml`, więc każdy kolejny APK ma wyższy. Buildy sprzed #555 miały `1`, więc nowy instaluje się także nad nimi. Instalacja nad starą **nie była testowana na urządzeniu (NOT RUN)**.
+
+Android nie zainstaluje APK z niższym numerem nad wyższym. Żeby wrócić do wcześniejszego kodu, cofnij zmianę na `main` i zbuduj nowy APK. Ponowienie tego samego uruchomienia zachowuje numer i SHA. Nie zmieniaj nazwy pliku `driving-apk.yml`: GitHub zacząłby liczyć od 1, a nowy APK nie zainstalowałby się nad starym. Budowa sprawdza numer w konfiguracji i w gotowym APK; numer jest też w podsumowaniu uruchomienia, `manifest.json` i w aplikacji (Ustawienia, „O aplikacji”).
+
+Zrób kopię `signing-key`: po jej utracie trzeba przeinstalować aplikację.
 
 ## Co ma APK
 

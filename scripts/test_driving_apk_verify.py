@@ -1,6 +1,11 @@
+import contextlib
+import io
+import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import driving_apk_verify as v
 
@@ -100,6 +105,65 @@ class DrivingApkVerifyTests(unittest.TestCase):
             with self.subTest(wrong=wrong):
                 self.assertTrue(v.check_min_sdk(wrong))
                 self.assertTrue(v.check_apk_manifest_dump(wrong))
+
+    def test_config_must_carry_the_number_and_sha_of_this_run(self):
+        sha = "0123456789abcdef0123456789abcdef01234567"
+        good = {"android": {"versionCode": 9}, "extra": {"build": {"number": 9, "sha": "0123456"}}}
+        self.assertEqual(v.check_expo_build(good, "9", sha), [])
+        for wrong in (
+            {},
+            {**good, "android": {}},
+            {**good, "android": {"versionCode": 1}},
+            {**good, "android": {"versionCode": "9"}},
+            {**good, "extra": {}},
+            {**good, "extra": {"build": {"number": 8, "sha": "0123456"}}},
+            {**good, "extra": {"build": {"number": 9, "sha": "7654321"}}},
+        ):
+            with self.subTest(wrong=wrong):
+                self.assertTrue(v.check_expo_build(wrong, "9", sha))
+        self.assertTrue(v.check_expo_build(good, "9", "0123456"))
+
+    def test_build_number_must_be_above_the_one_every_earlier_apk_had(self):
+        self.assertEqual(v.check_build_number("2"), [])
+        self.assertEqual(v.check_build_number("2100000000"), [])
+        for bad in ("", "0", "1", "-3", "09", "9.1", "9\n", "x", "2100000001", "99999999999"):
+            with self.subTest(bad=bad):
+                self.assertTrue(v.check_build_number(bad))
+
+    def test_built_apk_must_have_exactly_the_number_of_this_run(self):
+        line = "  A: http://schemas.android.com/apk/res/android:versionCode(0x0101021b)={}\n"
+        self.assertEqual(v.check_version_code(line.format(9), "9"), [])
+        for dump in ("", line.format(1), line.format(90), line.format(9) * 2):
+            with self.subTest(dump=dump):
+                self.assertTrue(v.check_version_code(dump, "9"))
+        self.assertTrue(v.check_version_code(line.format(1), "1"))
+
+    def test_commands_of_the_workflow_fail_on_a_wrong_number(self):
+        sha = "0123456789abcdef0123456789abcdef01234567"
+        env = {"EXPO_PUBLIC_API_URL": API, "EXPO_PUBLIC_TELEMETRY_URL": TEL, "SOURCE_SHA": sha}
+        config = {
+            **GOOD,
+            "android": {"versionCode": 9},
+            "extra": {**GOOD["extra"], "build": {"number": 9, "sha": sha[:7]}},
+        }
+        attr = "A: http://schemas.android.com/apk/res/android:"
+        dump = (
+            f'A: package="com.sport.athlete"\n{attr}versionCode(0x0101021b)=9\n'
+            f"{attr}minSdkVersion(0x0101020c)=29\n"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            expo, apk = Path(tmp) / "expo.json", Path(tmp) / "apk.txt"
+            expo.write_text(json.dumps(config), encoding="utf-8")
+            apk.write_text(dump, encoding="utf-8")
+            for number, code in (("9", 0), ("10", 1)):
+                for args in (["expo", str(expo)], ["apk-manifest", str(apk)]):
+                    with (
+                        self.subTest(number=number, args=args[0]),
+                        mock.patch.dict(os.environ, {**env, "MOBILE_BUILD_NUMBER": number}),
+                        contextlib.redirect_stdout(io.StringIO()),
+                        contextlib.redirect_stderr(io.StringIO()),
+                    ):
+                        self.assertEqual(v.main(["verify", *args]), code)
 
     def test_manifest_cleartext_and_network_config(self):
         self.assertEqual(v.check_manifest('<application android:allowBackup="false">'), [])
