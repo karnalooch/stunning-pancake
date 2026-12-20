@@ -214,7 +214,7 @@ export function EntryLink({
 export function EntryBackRow({
   label,
   onPress,
-  right = <EntryLogo width={150} />,
+  right,
 }: {
   label: string;
   onPress: () => void;
@@ -222,7 +222,7 @@ export function EntryBackRow({
   right?: React.ReactNode;
 }) {
   return (
-    <View style={styles.top}>
+    <View style={[styles.top, right ? styles.topAsOnTabs : null]}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={label}
@@ -234,7 +234,7 @@ export function EntryBackRow({
           {label}
         </AlpineText>
       </Pressable>
-      {right}
+      {right ?? <EntryLogo width={150} />}
     </View>
   );
 }
@@ -507,6 +507,8 @@ const styles = StyleSheet.create({
     minHeight: 56,
     marginBottom: 8,
   },
+  /** A 48 dp button here stands exactly where the headers of the tabs have it. */
+  topAsOnTabs: { paddingVertical: 12 },
   back: {
     minHeight: 48,
     minWidth: 48,

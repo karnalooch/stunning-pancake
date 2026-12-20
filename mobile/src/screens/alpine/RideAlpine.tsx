@@ -13,6 +13,7 @@ import { UnsentNotice } from '../../presentation/alpine/AppParts';
 import { averageSpeedKmh } from '../../presentation/alpine/rideFormat';
 import { alpineColumnWidth, alpineGradient } from '../../presentation/alpine/styleHelpers';
 import { RiderPreferencesService } from '../../services/RiderPreferencesService';
+import { HapticService } from '../../services/HapticService';
 import { VoiceCueService } from '../../services/VoiceCueService';
 import {
   ALPINE_DAY,
@@ -110,6 +111,7 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
       return;
     }
     if (unsentOnScreen) {
+      HapticService.trigger('ride_warning'); // the voice is off by default
       void VoiceCueService.speak(t.rideAlpine.unsentVoice);
     }
   }, [unsentOnScreen, t.rideAlpine.unsentVoice]);
