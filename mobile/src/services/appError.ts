@@ -66,6 +66,18 @@ export function errorName(err: unknown): string {
   return err instanceof Error ? err.name : 'unknown';
 }
 
+/**
+ * A short code the rider can read out, the same for the same fault; numbers in the message
+ * do not count. The message may carry an address or a position: the crash screen shows only
+ * the code, and the log entry made next to it has only the code and the kind of the error.
+ */
+export function crashCode(err: unknown): string {
+  const text = err instanceof Error ? `${err.name}:${err.message}` : typeof err === 'string' ? err : typeof err;
+  let hash = 0;
+  for (const char of text.replace(/\d+/g, '0')) hash = (hash * 31 + char.codePointAt(0)!) % 0x10000;
+  return `E-${hash.toString(16).toUpperCase().padStart(4, '0')}`;
+}
+
 export function toAppError(err: unknown, fallback = 'Unknown error'): AppError {
   if (err instanceof AppError) return err;
   if (err instanceof Error) return new AppError(err.message);

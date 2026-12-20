@@ -8,7 +8,7 @@ import { alpineGradient } from '../alpine/styleHelpers';
 import { EntryLogo, EntryNotice, EntryTitle, useEntryLayout } from './parts';
 
 /** Shown by ErrorBoundary, outside every provider: it may only use plain React Native and constants. */
-export function CrashScreen({ details }: { details: string }) {
+export function CrashScreen({ code }: { code: string }) {
   const { t } = useI18n();
   const { column, side } = useEntryLayout();
   return (
@@ -26,8 +26,8 @@ export function CrashScreen({ details }: { details: string }) {
             {t.entry.crashTitle}
           </EntryTitle>
           <AlpineText style={styles.body}>{t.entry.crashBody}</AlpineText>
-          <AlpineText selectable style={styles.details}>
-            {`${t.entry.crashDetails} ${details}`}
+          <AlpineText selectable style={styles.code}>
+            {`${t.entry.crashCode} ${code}`}
           </AlpineText>
         </EntryNotice>
       </View>
@@ -42,5 +42,5 @@ const styles = StyleSheet.create({
   middle: { flexGrow: 1, justifyContent: 'center', paddingVertical: 24 },
   title: { fontSize: 28.8, lineHeight: 28.8 * ALPINE_TITLE_LINE_HEIGHT, letterSpacing: -1.15, marginVertical: 6.4 },
   body: { marginTop: 12 },
-  details: { fontSize: 14.08, lineHeight: 19, marginTop: 12, marginBottom: 6.4 },
+  code: { fontSize: 14.08, lineHeight: 19, marginTop: 12, marginBottom: 6.4 },
 });

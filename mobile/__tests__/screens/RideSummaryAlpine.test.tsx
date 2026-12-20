@@ -85,6 +85,10 @@ test('"Send feedback" is there only when it may be opened (#557)', () => {
 test('after a gap: a hint that does not say it was the phone for sure, and the way to the check (#511)', () => {
   const onCheckGps = jest.fn();
   mount({ ...PENDING, summary: { ...summary, unrecordedKm: 0.712 } }, { onCheckGps });
+  expect(find('ride-summary-average')!.props.accessibilityLabel).toBe(
+    'Śr. prędkość: nieznana, bo telefon nie zapisał części jazdy',
+  );
+  expect(text()).not.toContain('27,8');
   expect(text()).toContain('Telefon mógł uśpić 4VELO. Sprawdź ustawienia.');
   expect(text()).toContain('mógł też być brak sygnału GPS');
   act(() => find('ride-summary-check-gps')!.props.onPress());

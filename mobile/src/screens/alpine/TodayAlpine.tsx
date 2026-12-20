@@ -158,7 +158,13 @@ export function TodayAlpine(props: TodayAlpineProps) {
               <AlpineText variant="label">{locale === 'pl' ? notice.title_pl : notice.title_en}</AlpineText>
               <AlpineText>{locale === 'pl' ? notice.body_pl : notice.body_en}</AlpineText>
               {notice.dismissible ? (
-                <EntryLink bold label={t.common.close} onPress={() => dismiss(notice.id)} style={styles.dismiss} />
+                <EntryLink
+                  bold
+                  label={t.common.close}
+                  accessibilityLabel={`${t.common.close}: ${locale === 'pl' ? notice.title_pl : notice.title_en}`}
+                  onPress={() => dismiss(notice.id)}
+                  style={styles.dismiss}
+                />
               ) : null}
             </EntryNotice>
           ) : null}
@@ -258,7 +264,7 @@ const styles = StyleSheet.create({
   metricValue: { fontSize: 28, lineHeight: 34 },
   notices: { marginTop: 16 },
   notice: { marginBottom: 12 },
-  dismiss: { alignSelf: 'flex-start', paddingHorizontal: 0 },
+  dismiss: { alignSelf: 'flex-start', alignItems: 'flex-start', paddingHorizontal: 0 },
   tile: { justifyContent: 'center', gap: 4 },
   centered: { textAlign: 'center' },
 });
