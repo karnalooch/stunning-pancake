@@ -5,7 +5,8 @@ export type RideSummaryPayload = {
   /** The time of those gaps, included in `elapsedS`; absent when not known. */
   unrecordedS?: number;
   elapsedS: number;
-  elevationGainM: number;
+  /** As recorded with the end of the ride; absent when not known. */
+  elevationGainM?: number;
 };
 
 export type RideFinishState =

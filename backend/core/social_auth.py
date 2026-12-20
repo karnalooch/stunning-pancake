@@ -153,11 +153,11 @@ def normalize_client(raw: str | None) -> str:
 def _unique_username(base: str) -> str:
     User = get_user_model()
     base = (base or "user").strip()[:140] or "user"
-    if not User.objects.filter(username=base).exists():
+    if not User.objects.filter(username__iexact=base).exists():
         return base
     for i in range(1, 1000):
         candidate = f"{base}{i}"[:150]
-        if not User.objects.filter(username=candidate).exists():
+        if not User.objects.filter(username__iexact=candidate).exists():
             return candidate
     return f"{base}_{secrets.token_hex(4)}"[:150]
 

@@ -1,7 +1,14 @@
 import { waitOnScreen } from './waitOnScreen';
 
+export interface FinalizeBody {
+  end_time: string;
+  distance: number;
+  ride_seconds?: number;
+  elevation_gain_m?: number;
+}
+
 export interface GpsFinalizationDeps {
-  postFinalize: (activityId: number, body: { end_time: string; distance: number; ride_seconds?: number }) => Promise<unknown>;
+  postFinalize: (activityId: number, body: FinalizeBody) => Promise<unknown>;
   capture: (error: unknown, code: string) => void;
   /** False: waiting makes no sense any more, the ride stays queued. */
   sleep?: (ms: number) => Promise<boolean | void>;
@@ -10,6 +17,8 @@ export interface GpsFinalizationDeps {
   endTime?: string;
   /** Recorded ride time without the pauses. An older server leaves it out. */
   rideSeconds?: number;
+  /** Recorded climb of the ride. An older server leaves it out. */
+  elevationGainM?: number;
   /**
    * Checked right before every request and after every back-off wait. When it
    * turns false (the signed-in account changed) the loop stops without sending.
@@ -33,6 +42,7 @@ export async function finalizeActivityWithRetry(
         end_time: deps.endTime ?? now().toISOString(),
         distance: distanceM,
         ...(deps.rideSeconds === undefined ? {} : { ride_seconds: deps.rideSeconds }),
+        ...(deps.elevationGainM === undefined ? {} : { elevation_gain_m: deps.elevationGainM }),
       });
       return true;
     } catch (error) {
