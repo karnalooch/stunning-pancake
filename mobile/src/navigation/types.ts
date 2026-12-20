@@ -1,5 +1,6 @@
 import type { RideFinishState } from '../features/ride/model/RideFinishState';
 import type { NavigatorScreenParams } from '@react-navigation/native';
+import type { FeedbackScreen } from '../services/feedbackQueue';
 
 export type MainTabParamList = {
   Today: undefined;
@@ -15,6 +16,7 @@ export type RootStackParamList = {
   Settings: undefined;
   TrainingLog: undefined;
   GpsDiagnostics: undefined;
+  Feedback: { from: FeedbackScreen };
   Clubs: undefined;
   Segments: undefined;
   ExploreMap: undefined;

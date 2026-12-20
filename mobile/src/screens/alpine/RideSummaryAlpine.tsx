@@ -10,7 +10,7 @@ import { AlpineText } from '../../presentation/alpine/AlpineText';
 import { AlpineTile } from '../../presentation/alpine/AlpineTile';
 import { EdgeNotice } from '../../presentation/alpine/AppParts';
 import { averageSpeedKmh, rideClock } from '../../presentation/alpine/rideFormat';
-import { EntryLogo } from '../../presentation/entry/parts';
+import { EntryLink, EntryLogo } from '../../presentation/entry/parts';
 import type { RideEdgeMessage } from '../../services/apiRetry';
 import { HapticService } from '../../services/HapticService';
 import { ALPINE_LONG_TITLE_MAX_SCALE } from '../../theme/alpineIvoryParts';
@@ -29,6 +29,8 @@ interface RideSummaryAlpineProps {
   onBackToHub?: () => void;
   /** Opens "Check GPS"; offered after a gap in the recording. */
   onCheckGps?: () => void;
+  /** Opens "Send feedback"; missing while a ride is still on. */
+  onReport?: () => void;
   /** E.g. sharing did not work. */
   rideEdgeMessage?: RideEdgeMessage | null;
   onDismissRideEdgeMessage?: () => void;
@@ -40,6 +42,7 @@ export const RideSummaryAlpine: React.FC<RideSummaryAlpineProps> = ({
   onShare,
   onBackToHub,
   onCheckGps,
+  onReport,
   rideEdgeMessage,
   onDismissRideEdgeMessage,
 }) => {
@@ -167,6 +170,7 @@ export const RideSummaryAlpine: React.FC<RideSummaryAlpineProps> = ({
             onBackToHub?.();
           }}
         />
+        {onReport ? <EntryLink testID="ride-summary-report" label={t.feedback.title} onPress={onReport} /> : null}
       </View>
     </AlpineScreen>
   );
