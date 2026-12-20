@@ -2,6 +2,8 @@
  * GPS sync persistence — pure helpers + MMKV keys (testable without native MMKV).
  */
 
+import type { LocationObject } from 'expo-location';
+
 export const GPS_BUFFER_SCHEMA_VERSION = 2;
 
 export const GPS_STORAGE_KEYS = {
@@ -103,6 +105,38 @@ export interface TrackingState {
   lastCoord: [number, number] | null;
   lastAltitude: number | null;
   resolution?: string;
+  /** Start or resume by the phone clock. Absent in a ride begun with an older version. */
+  recordingSince?: ClockReading;
+  /** The first position, not recorded yet: it may be older than the start (#561). */
+  heldPosition?: HeldPosition;
+}
+
+/** The phone clock, and how far it is from the clock nobody can set. */
+export interface ClockReading {
+  wallMs: number;
+  offsetMs: number;
+}
+
+export interface HeldPosition {
+  position: Pick<LocationObject, 'coords' | 'timestamp'>;
+  /** The next free number then; a higher one now: the position is already decided. */
+  nextSeq: number;
+  /**
+   * `resumeSegmentBreakPending` then. A pause changes it, but a point sent before a power
+   * loss and recorded again after it has to be the same, or the server refuses the ride.
+   */
+  segmentBreak?: boolean;
+}
+
+function isHeldPosition(value: unknown): value is HeldPosition {
+  const held = value as Partial<HeldPosition> | null;
+  const { coords, timestamp } = held?.position ?? {};
+  return [timestamp, coords?.latitude, coords?.longitude, held?.nextSeq].every(Number.isFinite);
+}
+
+export function readClock(): ClockReading {
+  const wallMs = Date.now();
+  return { wallMs, offsetMs: wallMs - performance.now() };
 }
 
 export interface TrackingStats {
@@ -630,7 +664,10 @@ export function pendingPointCount(storage: GpsStorageAdapter): number {
 export function loadTrackingState(storage: GpsStorageAdapter): TrackingState | null {
   const raw = storage.getString(GPS_STORAGE_KEYS.TRACKING_STATE);
   if (!raw) return null;
-  return parseJson<TrackingState | null>(raw, null);
+  const state = parseJson<TrackingState | null>(raw, null);
+  if (state?.heldPosition == null || isHeldPosition(state.heldPosition)) return state;
+  // A damaged note must not stop the ride: it goes on without that one position.
+  return { ...state, heldPosition: undefined };
 }
 
 export function pauseTrackingState(
@@ -662,6 +699,7 @@ export function resumeTrackingState(
     resumeSegmentBreakPending: true,
     lastCoord: null,
     lastAltitude: null,
+    recordingSince: readClock(),
   };
 }
 

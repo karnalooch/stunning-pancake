@@ -97,6 +97,28 @@ test('after a gap: a hint that does not say it was the phone for sure, and the w
   expect(find('ride-summary-check-gps')).toBeUndefined();
 });
 
+test('without movement: the time, the same word about sending and one short sentence (#569)', () => {
+  const still = { distanceKm: 0, unrecordedKm: 0, elapsedS: 65, elevationGainM: 0 };
+  mount({ kind: 'durable-success', summary: still });
+  expect(text()).toContain('Jazda wysłana');
+  expect(find('ride-summary-distance')!.props.accessibilityLabel).toBe('Dystans: 0,0 km');
+  expect(find('ride-summary-time')!.props.accessibilityLabel).toBe('Czas jazdy: 00:01:05');
+  expect(text()).toContain('Telefon nie zarejestrował ruchu.');
+  act(() => useI18n.getState().setLocale('en'));
+  expect(text()).toContain('The phone did not register any movement.');
+  act(() => tree.unmount());
+  act(() => useI18n.getState().setLocale('pl'));
+  mount({ ...PENDING, summary: still });
+  expect(text()).toContain('Jazda zapisana w telefonie');
+  expect(find('ride-summary-no-movement')).toBeDefined();
+  // A gap is movement the phone did not record, and a normal ride needs no such word.
+  for (const other of [{ ...still, unrecordedKm: 0.712 }, summary]) {
+    act(() => tree.unmount());
+    mount({ ...PENDING, summary: other });
+    expect(find('ride-summary-no-movement')).toBeUndefined();
+  }
+});
+
 test('a part without a recording is shown apart, never inside the distance (#497)', () => {
   mount({ ...PENDING, summary: { ...summary, unrecordedKm: 0.712 } });
   expect(find('ride-summary-distance')!.props.accessibilityLabel).toBe('Dystans: 19,6 km');

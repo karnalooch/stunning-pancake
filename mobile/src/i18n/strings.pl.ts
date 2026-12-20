@@ -187,6 +187,7 @@ export const stringsPl = {
     elevation: 'Przewyższenie',
     share: 'Udostępnij',
     back: 'Wróć do Dzisiaj',
+    noMovement: 'Telefon nie zarejestrował ruchu.',
   },
   appAlpine: {
     mapSources: 'Źródło mapy',

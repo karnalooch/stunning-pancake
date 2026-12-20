@@ -379,7 +379,7 @@ async function logout() {
   await env.act(async () => env.auth.handleLogout());
   await settle();
 }
-let clock = 1_700_000_000_000;
+let clock = 1_900_000_000_000;
 async function record(n: number) {
   await env.act(async () => {
     const start = (clock += 1_000_000);
@@ -1566,12 +1566,16 @@ describe('9. what the ride screen says during a ride (#477)', () => {
     await pass(3_000);
     await fix({}, Date.now() - 102_000); // the last one the phone remembers
     await pass(2_000);
+    const firstReal = Math.floor(Date.now() / 1000);
     await fix(); // and the first real one
     await pass(2_000);
     expect(deliveredSeqs(ride)).toEqual([]); // the first sending is still to come
     await rideFor(150);
     expect([said('bar'), said('alarm')]).toEqual([[false], [false]]);
-    expect(deliveredSeqs(ride).slice(0, 2)).toEqual([1, 2]); // the old one is sent as before
+    const sent = deliveredSeqs(ride);
+    expect(sent.map((seq) => seq - sent[0]! + 1)).toEqual(upTo(sent.length));
+    // Named after the first real position: the old one is left out (#561).
+    expect(Math.floor(sent[0]! / SEQ_BLOCK)).toBe(firstReal);
   });
 
   test('no network from the very start, the first position is old: the bar after 90 s of waiting, never an alarm', async () => {
@@ -1582,12 +1586,12 @@ describe('9. what the ride screen says during a ride (#477)', () => {
     expect(said('bar')).toEqual([false]);
     await rideFor(15);
     await pass(2_000);
-    expect(env.ride.unsentPoints).toBe(21);
+    expect(env.ride.unsentPoints).toBe(20); // without the old one (#561)
     expect(said('alarm')).toEqual([false]);
     await coverage();
     await rideFor(40);
     expect(env.ride.unsentPoints).toBe(0);
-    expect(deliveredSeqs(ride).slice(0, 21)).toEqual(upTo(21));
+    expect(deliveredSeqs(ride).slice(0, 20).map((seq) => seq % SEQ_BLOCK)).toEqual(upTo(20));
   });
 
   test('the wait goes on through a kill of the app', async () => {
@@ -2156,8 +2160,9 @@ describe('the phone storage fails for a moment', () => {
     expect(env.edge?.message).toBe('Jazda nadal trwa. Przytrzymaj „Zakończ” jeszcze raz.');
     expect(env.ride.rideFinishState).toBeNull();
     expect(gps()).toBe('gps:on');
-    await rideFor(40);
-    expect(deliveredSeqs(ride).length).toBeGreaterThan(5);
+    await record(3);
+    await pass(40_000);
+    expect(deliveredSeqs(ride)).toEqual(upTo(8));
   });
 
   test('the store cannot be read: the buttons work again and the message is there', async () => {
@@ -2241,5 +2246,84 @@ describe('the phone storage fails for a moment', () => {
     expect(env.ride.ridePaused).toBe(true);
     expect(gps()).toBe('gps:off');
     expect(env.edge).toBeNull();
+  });
+});
+
+describe('12. a ride without movement has a summary too (#569)', () => {
+  /** STOP with time passing, as it may keep trying to send for a while. */
+  async function stop() {
+    let done = false;
+    await env.act(async () => {
+      const stopping = env.ride.handleStopRide().then(() => void (done = true));
+      for (let i = 0; i < 400 && !done; i += 1) {
+        await jest.advanceTimersByTimeAsync(1000);
+        await tick(3);
+      }
+      await stopping;
+    });
+    await settle();
+  }
+  const standFor = async (seconds: number) => {
+    for (let s = 0; s < seconds; s += 5) {
+      await pass(5_000);
+      await fix({ latitude: 52.123456, speed: 0 });
+    }
+  };
+  const noMovement = { distanceKm: 0, unrecordedKm: 0, elevationGainM: 0 };
+
+  test('standing still with a network: the summary with the time, sent like any ride', async () => {
+    const ride = await aStarts();
+    await standFor(60);
+    await stop();
+    expect(env.ride.isRecording).toBe(false);
+    expect(env.ride.rideFinishState).toMatchObject({ kind: 'durable-success', summary: noMovement });
+    expect(env.ride.rideFinishState!.summary!.elapsedS).toBeGreaterThanOrEqual(55);
+    expect(server.finalized.get(ride)).toMatchObject({ distance: 0 });
+    expect(queued()).toEqual([]);
+  });
+
+  test('standing still without a network: the summary says it waits, then it is sent by itself', async () => {
+    const ride = await aStarts();
+    await standFor(60);
+    offline();
+    await stop();
+    expect(env.ride.rideFinishState).toMatchObject({ kind: 'pending-finalization', summary: noMovement });
+    expect(queued()).toEqual([expect.objectContaining({ activity_id: ride, distance_m: 0 })]);
+    await coverage();
+    await pass(300_000);
+    expect(server.finalized.has(ride)).toBe(true);
+    expect(queued()).toEqual([]);
+  });
+
+  test.each(['with', 'without'] as const)('no GPS for the whole ride, %s a network', async (network) => {
+    await aStarts();
+    await pass(60_000);
+    if (network === 'without') offline();
+    await stop();
+    expect(env.ride.rideFinishState).toMatchObject({
+      kind: network === 'with' ? 'durable-success' : 'pending-finalization',
+      summary: noMovement,
+    });
+    expect(env.ride.rideFinishState!.summary!.elapsedS).toBeGreaterThanOrEqual(55);
+  });
+
+  test('the app was killed in between: the time counts from the start of the ride', async () => {
+    await aStarts();
+    await standFor(30);
+    const now = Date.now(); // the fake clock goes back with the timers
+    kill();
+    jest.setSystemTime(now);
+    await launch();
+    await pass(30_000);
+    expect(env.ride.isRecording).toBe(true);
+    await stop();
+    expect(env.ride.rideFinishState).toMatchObject({ kind: 'durable-success', summary: noMovement });
+    expect(env.ride.rideFinishState!.summary!.elapsedS).toBeGreaterThanOrEqual(55);
+  });
+
+  test('STOP without any ride makes no summary', async () => {
+    await login('a@x.pl');
+    await stop();
+    expect(env.ride.rideFinishState).toBeNull();
   });
 });

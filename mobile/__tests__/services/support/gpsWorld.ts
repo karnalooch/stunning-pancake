@@ -13,6 +13,8 @@ export type Batch = {
   activityId: number | null;
   pointActivityIds: (number | null)[];
   seqs: number[];
+  /** GPS times of the same points. */
+  times?: number[];
   clientBatchId: string;
 };
 
@@ -324,6 +326,7 @@ export const factories = {
             activityId: body.activity_id,
             pointActivityIds: body.packets.map((p) => p.activity_id as number | null),
             seqs: body.packets.map((p) => p.seq as number),
+            times: body.packets.map((p) => p.timestamp as number),
             clientBatchId: body.client_batch_id,
           });
         }
