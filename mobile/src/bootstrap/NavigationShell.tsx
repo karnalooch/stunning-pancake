@@ -13,6 +13,8 @@ import type { MainTabParamList, RootStackParamList } from '../navigation/types';
 import { RideDashboardScreen } from '../screens/RideDashboardScreen';
 import { StartRideScreen } from '../screens/StartRideScreen';
 import { ActivityAlpine } from '../screens/alpine/ActivityAlpine';
+import { ClubAlpine } from '../screens/alpine/ClubAlpine';
+import { DiscoverAlpine } from '../screens/alpine/DiscoverAlpine';
 import { GpsAlpine } from '../screens/alpine/GpsAlpine';
 import { HistoryAlpine } from '../screens/alpine/HistoryAlpine';
 import { InPreparation } from '../screens/alpine/InPreparation';
@@ -237,7 +239,15 @@ function MainTabs({
       <Tab.Screen name="Discover">
         {() =>
           presentation === 'alpine' ? (
-            <InPreparation name={t.tabs.discover} onOpenSettings={openSettings} />
+            <DiscoverAlpine
+              sendingOverdue={gpsRecoveryVisible}
+              onOpenSettings={openSettings}
+              onOpenStartRide={
+                isRecording ? undefined : () => navRef.current?.navigate('MainTabs', { screen: 'StartRide' })
+              }
+              onOpenActivity={(id) => navRef.current?.navigate('ActivityDetail', { activityId: id })}
+              onOpenHistory={() => navRef.current?.navigate('TrainingLog')}
+            />
           ) : (
             <ExploreMapScreen
               onOpenMarketplace={() => navRef.current?.navigate('Marketplace')}
@@ -278,7 +288,14 @@ function MainTabs({
       <Tab.Screen name="Club">
         {() =>
           presentation === 'alpine' ? (
-            <InPreparation name={t.tabs.club} onOpenSettings={openSettings} />
+            <ClubAlpine
+              sendingOverdue={gpsRecoveryVisible}
+              city={shellUser?.tenant_name}
+              onOpenSettings={openSettings}
+              onOpenStartRide={
+                isRecording ? undefined : () => navRef.current?.navigate('MainTabs', { screen: 'StartRide' })
+              }
+            />
           ) : (
             <CityHubScreen
               user={shellUser ? { username: shellUser.username ?? 'RIDER' } : null}
@@ -294,6 +311,7 @@ function MainTabs({
         {() =>
           presentation === 'alpine' ? (
             <YouAlpine
+              sendingOverdue={gpsRecoveryVisible}
               user={shellUser}
               onOpenSettings={openSettings}
               onOpenHistory={() => navRef.current?.navigate('TrainingLog')}

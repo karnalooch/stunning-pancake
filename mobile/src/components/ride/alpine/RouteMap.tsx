@@ -11,11 +11,14 @@ export function RouteMap({
   route,
   height,
   testID,
+  showEnds = false,
 }: {
   /** At least two points. */
   route: [number, number][];
   height: number;
   testID: string;
+  /** A dot where the ride begins and where it ends. */
+  showEnds?: boolean;
 }) {
   const { column } = useEntryLayout();
   const width = column * (1 - 2 * ALPINE_SCREEN_PADDING);
@@ -28,6 +31,7 @@ export function RouteMap({
         zoomLevel={view.zoom}
         routeCoordinates={route}
         showRiderMarker={false}
+        showRouteEnds={showEnds}
       />
     </View>
   );

@@ -78,6 +78,7 @@ jest.mock('../../src/services/GpsSyncManager', () => ({
   getGpsSyncStatus: () => ({ pendingPoints: 3, ingestPaused: false, pauseUntil: 0 }),
   isRideTrackingActive: () => false,
   hasRideWaitingToBeSent: () => true,
+  lastMomentOfWaitingRides: () => 1,
   isTrackingRecoveryPending: () => true,
 }));
 jest.mock('expo-location', () => ({
@@ -168,8 +169,8 @@ test('Today and all five tabs', async () => {
   await open(null);
   expect(has('today-screen')).toBe(true);
   for (const [tab, screen] of [
-    ['discover', 'in-preparation'],
-    ['club', 'in-preparation'],
+    ['discover', 'discover-screen'],
+    ['club', 'club-screen'],
     ['you', 'you-screen'],
   ] as const) {
     await press(`tab-${tab}`);
@@ -207,8 +208,7 @@ test('everything needed for rides is in Settings, one tap from Today', async () 
 });
 
 test('a screen in preparation leads to Settings', async () => {
-  await open(null);
-  await press('tab-club');
+  await open(`fourvelo://${ROUTE_PATHS.clubs}`);
   await press('in-preparation-settings');
   expect(has('settings-screen')).toBe(true);
 });

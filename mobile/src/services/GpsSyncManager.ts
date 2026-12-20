@@ -45,6 +45,7 @@ import {
   commitPointSeq,
   firstPointSeqOfProcess,
   peekNextPointSeq,
+  peekPendingFinalizations,
   pendingPointCount,
   pendingPointCountForActivity,
   pendingPointCountForOwner,
@@ -625,7 +626,32 @@ export function isTrackingRecoveryPending(): boolean {
 /** Read-only: does a stopped ride of this account still wait to be sent or finished? */
 export function hasRideWaitingToBeSent(owner: number): boolean {
   const storage = getGpsStorage();
-  return storage == null || hasUndeliveredRide(storage, owner);
+  return (
+    storage == null ||
+    hasUndeliveredRide(storage, owner, undeliveredOf(storage, owner), peekPendingFinalizations(storage))
+  );
+}
+
+/**
+ * Read-only: the last moment (ms) recorded in the stopped rides of this account that wait
+ * to be sent or finished, 0 when no time is known. Null: none waits, or the store is not
+ * readable now.
+ */
+export function lastMomentOfWaitingRides(owner: number): number | null {
+  const storage = getGpsStorage();
+  if (!storage) return null;
+  const waiting = undeliveredOf(storage, owner);
+  const finalizations = peekPendingFinalizations(storage);
+  if (!hasUndeliveredRide(storage, owner, waiting, finalizations)) return null;
+  const current = currentRideId(storage);
+  let last = 0;
+  for (const e of finalizations) {
+    if (e.end_time && ownerOfFinalization(storage, e) === owner) last = Math.max(last, Date.parse(e.end_time) || 0);
+  }
+  for (const points of [waiting.buffered, ...waiting.batches.map((e) => e.points)]) {
+    for (const p of points) if (p.activity_id !== current) last = Math.max(last, p.timestamp * 1000);
+  }
+  return last;
 }
 
 export function isRideTrackingActive(): boolean {
@@ -817,6 +843,12 @@ function undeliveredOf(storage: GpsStorageAdapter, owner: number | null): Undeli
   };
 }
 
+/** The ride being recorded or paused. */
+function currentRideId(storage: GpsStorageAdapter): number | null | undefined {
+  const state = loadTrackingState(storage);
+  return state?.isTracking || state?.isPaused ? state.activityId : undefined;
+}
+
 /**
  * Does this account have a stopped ride that is not delivered and finished?
  * Points of the ride being recorded (or paused) do not count: the background
@@ -826,12 +858,12 @@ function hasUndeliveredRide(
   storage: GpsStorageAdapter,
   owner: number,
   { buffered, batches }: Undelivered = undeliveredOf(storage, owner),
+  finalizations = loadPendingFinalizations(storage),
 ): boolean {
-  if (loadPendingFinalizations(storage).some((e) => ownerOfFinalization(storage, e) === owner)) {
+  if (finalizations.some((e) => ownerOfFinalization(storage, e) === owner)) {
     return true;
   }
-  const state = loadTrackingState(storage);
-  const current = state?.isTracking || state?.isPaused ? state.activityId : undefined;
+  const current = currentRideId(storage);
   return (
     buffered.some((p) => p.activity_id !== current) ||
     batches.some((e) => (e.activity_id ?? e.points[0]?.activity_id) !== current)

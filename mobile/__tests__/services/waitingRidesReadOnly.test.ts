@@ -1,0 +1,85 @@
+/** A screen asks whether a ride waits to be sent: that only reads the store (#550). */
+import { resetWorld, world } from './support/gpsWorld';
+
+jest.mock('../../src/services/gpsBackgroundProofLogging', () => ({
+  isGpsBackgroundProofEnabled: () => false,
+  logGpsBackgroundProof: () => undefined,
+}));
+jest.mock('@react-native-community/netinfo', () => require('./support/gpsWorld').factories.netInfo());
+jest.mock('expo-location', () => require('./support/gpsWorld').factories.location());
+jest.mock('expo-task-manager', () => require('./support/gpsWorld').factories.taskManager());
+jest.mock('../../src/services/FirebaseService', () => ({
+  firebaseCapture: jest.fn(),
+  setAnalyticsEvent: jest.fn(),
+}));
+jest.mock('../../src/services/gpsLocalExport', () => ({ saveLocalRideSnapshot: async () => null }));
+jest.mock('../../src/services/gpsWsIngest', () => ({
+  WS_INGEST_ENABLED: false,
+  postTelemetryBatchViaWs: async () => null,
+}));
+jest.mock('../../src/services/gpsTelemetryUrl', () => ({ TELEMETRY_URL: 'http://telemetry.test' }));
+jest.mock('../../src/services/gpsEncryptedStorage', () => require('./support/gpsWorld').factories.encryptedStorage());
+jest.mock('../../src/services/gpsFinalization', () => require('./support/gpsWorld').factories.finalization());
+jest.mock('../../src/services/apiClient', () => require('./support/gpsWorld').factories.apiClient());
+jest.mock('axios', () => require('./support/gpsWorld').factories.axios());
+
+// The first load of the app code is slow; a test that timed out would run into the next.
+jest.setTimeout(30_000);
+
+import * as gps from '../../src/services/GpsSyncManager';
+import { getGpsStorage } from '../../src/services/gpsEncryptedStorage';
+import { loadPendingFinalizations, ownerOfFinalization, peekPendingFinalizations } from '../../src/services/gpsSyncStorage';
+
+const T = Date.parse('2026-07-01T08:00:00Z');
+const END = '2026-07-01T09:00:00Z';
+const put = (key: string, value: unknown) => world().mem.set(key, JSON.stringify(value));
+const point = (activity_id: number, user_id: number | null, atS: number) => ({
+  device_id: 'd', activity_id, user_id, lat: 52, lon: 21, altitude_m: null, speed_ms: 3, accuracy_m: 5,
+  timestamp: T / 1000 + atS, seq: atS + 1,
+});
+const stop = (activity_id: number, more = {}) => ({ activity_id, distance_m: 5, attempts: 0, end_time: END, ...more });
+
+beforeEach(() => void resetWorld());
+
+/** Asks both questions and proves that nothing in the store changed, nor was written again. */
+function ask(owner: number) {
+  const before = [...world().mem];
+  const ops = world().ops;
+  const answer = [gps.hasRideWaitingToBeSent(owner), gps.lastMomentOfWaitingRides(owner)];
+  expect(world().ops).toBe(ops);
+  expect([...world().mem]).toEqual(before);
+  return answer;
+}
+
+test('a record of an older version without an owner, in its old place, is found and left as it is', () => {
+  put('pending_finalization', stop(7));
+  put('pending_finalizations', [stop(8, { owner_user_id: 2 })]);
+  put('gps_buffer', [point(7, 1, 0)]);
+  expect(ask(1)).toEqual([true, Date.parse(END)]);
+  expect(ask(2)).toEqual([true, Date.parse(END)]);
+  expect(ask(3)).toEqual([false, null]);
+
+  // The synchronisation sees the same records, and still moves them and writes the owner.
+  const storage = getGpsStorage()!;
+  const seen = peekPendingFinalizations(storage).map((e) => [e.activity_id, ownerOfFinalization(storage, e)]);
+  expect(loadPendingFinalizations(storage).map((e) => [e.activity_id, e.owner_user_id])).toEqual(seen);
+  expect(world().mem.has('pending_finalization')).toBe(false);
+  expect(JSON.parse(world().mem.get('pending_finalizations')!)).toHaveLength(2);
+  expect(ask(1)).toEqual([true, Date.parse(END)]);
+});
+
+test('points of a stopped ride wait, in the buffer or in a batch; those of the ride going on do not', () => {
+  put('tracking_state', { isTracking: true, activityId: 9, userId: 1 });
+  put('gps_buffer', [point(9, 1, 500)]);
+  expect(ask(1)).toEqual([false, null]);
+  put('gps_outbox', [{ client_batch_id: 'b', activity_id: 8, points: [point(8, 1, 10), point(8, 1, 20)], created_at: 1, attempts: 0, state: 'pending' }]);
+  expect(ask(1)).toEqual([true, T + 20_000]);
+  put('gps_buffer', [point(9, 1, 500), point(8, 1, 30)]);
+  expect(ask(1)).toEqual([true, T + 30_000]);
+});
+
+test('nothing waits, or its time is not known', () => {
+  expect(ask(1)).toEqual([false, null]);
+  put('pending_finalizations', [stop(7, { owner_user_id: 1, end_time: undefined })]);
+  expect(ask(1)).toEqual([true, 0]);
+});

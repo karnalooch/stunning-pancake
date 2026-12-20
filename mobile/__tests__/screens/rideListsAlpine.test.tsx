@@ -39,6 +39,7 @@ jest.mock('expo-location', () => ({
   hasStartedLocationUpdatesAsync: async () => false,
 }));
 
+import { NetworkAppError } from '../../src/services/appError';
 import { ActivityAlpine } from '../../src/screens/alpine/ActivityAlpine';
 import { GpsAlpine } from '../../src/screens/alpine/GpsAlpine';
 import { HistoryAlpine } from '../../src/screens/alpine/HistoryAlpine';
@@ -192,13 +193,24 @@ describe('one ride', () => {
   });
 
   test('without coverage shows the copy from the phone and says the route is missing', async () => {
-    mockGetDetail.mockRejectedValue(new Error('x'));
+    mockGetDetail.mockRejectedValue(new NetworkAppError('x'));
     mockCached = [RIDE];
     await show(<ActivityAlpine activityId={7} onBack={noop} />);
     expect(text()).toContain('12,40 km');
     expect(text()).toContain('Pokazujemy jazdy zapisane w telefonie.');
+    expect(text()).toContain('Brak połączenia z serwerem');
     expect(text()).toContain('Przebieg trasy nie jest zapisany');
     expect(find('activity-detail-route-map')).toBeUndefined();
+  });
+
+  test('the server failed: the saved copy, and no word about the connection', async () => {
+    mockGetDetail.mockRejectedValue(new NetworkAppError('x', { status: 500 }));
+    mockCached = [RIDE];
+    await show(<ActivityAlpine activityId={7} onBack={noop} />);
+    expect(text()).toContain('12,40 km');
+    expect(text()).toContain('Zapisane dane');
+    expect(text()).toContain('Nie udało się pobrać trasy. Spróbuj jeszcze raz za chwilę.');
+    expect(text()).not.toMatch(/Brak połączenia|Połącz się/);
   });
 
   test('a failure can be retried', async () => {

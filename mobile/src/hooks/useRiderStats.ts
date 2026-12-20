@@ -4,7 +4,7 @@ import { summarizeRiderHistory } from '../home/riderStatsSummary';
 import { ActivityService, type ActivityItem } from '../services/api';
 import { OfflineCacheService } from '../services/OfflineCacheService';
 import { withRetry } from '../services/apiRetry';
-import { NetworkAppError } from '../services/appError';
+import { isNoConnection } from '../services/appError';
 import { useGameProgress } from './useGameProgress';
 
 type RiderHistoryLoad = {
@@ -23,8 +23,7 @@ async function loadRiderHistory(): Promise<RiderHistoryLoad> {
     OfflineCacheService.setHistory(items, owner);
     return { items, offline: false, error: false, noConnection: false };
   } catch (cause) {
-    // The API client wraps its errors; one without a status never reached the server.
-    const noConnection = cause instanceof NetworkAppError && cause.context?.status === undefined;
+    const noConnection = isNoConnection(cause);
     const cached = OfflineCacheService.getHistory();
 
     if (Array.isArray(cached)) {
