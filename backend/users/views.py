@@ -738,6 +738,19 @@ class UserUpdateView(generics.UpdateAPIView):
                     status_code=status.HTTP_403_FORBIDDEN,
                 )
 
+        if "password" in serializer.validated_data and instance.id == requesting_user.id:
+            # The same as in PasswordChangeView: one's own password needs the present one.
+            OldPasswordLimit().count(requesting_user)
+            old_password = request.data.get("old_password")
+            if not isinstance(old_password, str) or not requesting_user.check_password(
+                old_password
+            ):
+                return error(
+                    "Validation failed",
+                    details={"old_password": ["Current password is incorrect."]},
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                )
+
         user = serializer.save()
 
         # Create audit log entry
@@ -851,7 +864,9 @@ class InvitationTokenView(generics.GenericAPIView):
             status_code=201,
         )
 
-        EmailService.send_invitation(email, username, temp_password, tenant_name)
+        send_in_background(
+            EmailService.send_invitation, email, username, temp_password, tenant_name
+        )
 
         # Test suite expects response.data to include `email`, `role`, etc. at top-level.
         return Response(
@@ -860,7 +875,7 @@ class InvitationTokenView(generics.GenericAPIView):
                 "email": email,
                 "temporary_password": temp_password,
                 "role": role,
-                "message": f"Invitation created and email sent to {email}.",
+                "message": f"Invitation created; the email to {email} is on its way.",
             },
             status=status.HTTP_201_CREATED,
         )

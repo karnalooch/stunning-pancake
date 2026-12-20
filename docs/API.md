@@ -127,7 +127,7 @@ curl -H "Authorization: Bearer <access_token>" \
 | `/profile/` | GET | Profil zalogowanego użytkownika | Authenticated |
 | `/profile/` | PUT/PATCH | Aktualizacja profilu | Authenticated; administratorzy i moderatorzy dopiero po kodzie MFA |
 | `/password/change/` | POST | Zmiana hasła | Authenticated |
-| `/password/reset/` | POST | Żądanie resetu hasła | Public |
+| `/password/reset/` | POST | Żądanie resetu hasła; najwyżej 3 wiadomości na godzinę na konto, odpowiedź jest zawsze taka sama | Public |
 | `/password/reset/confirm/` | POST | Potwierdzenie resetu hasła | Public |
 | `/mfa/setup/` | POST | Nowy sekret MFA. Gdy MFA już działa, wymaga sesji potwierdzonej MFA i pola `current_code` | Authenticated, bez impersonacji |
 | `/mfa/enable/` | POST | Włączenie MFA kodem `code` z nowego sekretu; przy wymianie działającego MFA te same warunki co wyżej | Authenticated, bez impersonacji |
@@ -185,7 +185,7 @@ Authorization: Bearer <token>
 
 ### Aktualizacja użytkownika przez administratora
 
-Modyfikuje dane konta użytkownika (w tym hasło, avatar i bio). Dostępne dla `GLOBAL_OWNER` oraz `TENANT_ADMIN` (z uwzględnieniem RLS). Hasło przechodzi przez reguły z `AUTH_PASSWORD_VALIDATORS`; gdy ich nie spełnia, odpowiedź to 400 z `details.password` i nic się nie zmienia.
+Modyfikuje dane konta użytkownika (w tym hasło, avatar i bio). Dostępne dla `GLOBAL_OWNER` oraz `TENANT_ADMIN` (z uwzględnieniem RLS). Hasło przechodzi przez reguły z `AUTH_PASSWORD_VALIDATORS`; gdy ich nie spełnia, odpowiedź to 400 z `details.password` i nic się nie zmienia. Zmiana hasła własnego konta wymaga też pola `old_password` z dotychczasowym hasłem, niezależnie od roli; bez niego albo z błędnym odpowiedź to 400 z `details.old_password`.
 
 ```
 PATCH /api/users/<id>/update/

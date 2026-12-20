@@ -18,6 +18,7 @@ from redis.exceptions import RedisError
 from rest_framework_simplejwt.utils import get_md5_hash_password
 
 from core.email_service import EmailService
+from core.throttling import PasswordResetLimit
 
 logger = logging.getLogger(__name__)
 
@@ -70,4 +71,6 @@ def use_up(token: str) -> bool:
 
 
 def send_reset(user) -> None:
+    if not PasswordResetLimit().allows(user):
+        return
     EmailService.send_password_reset(user.email, user.username, new_token(user))

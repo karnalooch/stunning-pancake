@@ -91,6 +91,13 @@ class HomeLabTests(unittest.TestCase):
         backend = text.split("\n  backend:\n", 1)[1].split("\n    depends_on:", 1)[0]
         self.assertIn("\n      TRUSTED_PROXY_COUNT: ${TRUSTED_PROXY_COUNT:-1}\n", backend)
 
+    def test_main_compose_publishes_redis_and_the_backend_only_on_this_computer(self):
+        text = (home_lab.ROOT / "docker-compose.yml").read_text(encoding="utf-8")
+        for service, port in (("redis", "6379"), ("backend", "8000")):
+            section = re.split(r"\n  \w", text.split(f"\n  {service}:\n", 1)[1], maxsplit=1)[0]
+            published = re.findall(r'(?m)^      - "([\d.:]+)"$', section)
+            self.assertEqual(published, [f"127.0.0.1:{port}:{port}"])
+
     def test_variable_alone_never_lets_a_legacy_container_through(self):
         # A fresh .env.home always contains DB_PGDATA_MIGRATED=1: no volume => refuse.
         with self.assertRaises(SystemExit) as raised:

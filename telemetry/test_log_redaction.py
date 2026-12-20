@@ -117,11 +117,12 @@ def test_uvicorn_writes_one_clean_line_for_a_request(capfd):
 
 @pytest.mark.parametrize("client", ["192.0.2.7:5123", "('192.0.2.7', 5123)", "[2001:db8::7]:5123"])
 @pytest.mark.parametrize(("result", "args"), [("[accepted]", ()), ("403", ()), ("%d", (500,))])
-def test_a_websocket_line_has_neither_the_address_nor_the_query(client, result, args):
+@pytest.mark.parametrize("query", ["key=abc&x=1", 'a="b"&key=abc', 'a="\nkey=abc'])
+def test_a_websocket_line_has_neither_the_address_nor_the_query(client, result, args, query):
     install_log_redaction()
     make = logging.getLogRecordFactory()
     text = f'%s - "WebSocket %s" {result}'
-    path = "/ws/telemetry/ingest?key=abc&x=1"
+    path = f"/ws/telemetry/ingest?{query}"
     record = make("uvicorn.error", logging.INFO, "", 0, text, (client, path, *args), None)
     shown = result % args
     assert record.getMessage() == f'{REDACTED} - "WebSocket /ws/telemetry/ingest" {shown}'
