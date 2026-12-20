@@ -56,13 +56,21 @@ def test_ingest_path_detection():
     assert not _is_ingest_path("/api/telemetry/health")
 
 
-def test_jwt_not_enforced_by_default(monkeypatch):
-    monkeypatch.delenv("TELEMETRY_INGEST_JWT_REQUIRED", raising=False)
-    assert jwt_enforced() is False
+@pytest.mark.parametrize(
+    ("value", "status"),
+    [(None, 401), ("", 401), ("ture", 401), ("0", 200), ("false", 200), ("No", 200), ("off", 200)],
+)
+def test_only_an_explicit_value_switches_the_jwt_check_off(monkeypatch, value, status):
+    monkeypatch.setenv("TELEMETRY_INGEST_JWT_SECRET", "x" * 32)
+    if value is None:
+        monkeypatch.delenv("TELEMETRY_INGEST_JWT_REQUIRED", raising=False)
+    else:
+        monkeypatch.setenv("TELEMETRY_INGEST_JWT_REQUIRED", value)
+    assert jwt_enforced() is (status == 401)
 
     with TestClient(_mini_app()) as client:
         resp = client.post("/api/telemetry/ingest")
-    assert resp.status_code == 200
+    assert resp.status_code == status
 
 
 def test_ingest_401_without_token_when_required(monkeypatch):

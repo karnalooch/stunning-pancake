@@ -94,7 +94,9 @@ async def test_failed_persist_does_not_create_false_duplicate_ack():
 
 
 @pytest.mark.asyncio
-async def test_ingest_batch_returns_durable_receipt_when_deduped():
+async def test_ingest_batch_returns_durable_receipt_when_deduped(monkeypatch):
+    # The handler is called directly, without a request that would carry a token.
+    monkeypatch.setenv("TELEMETRY_INGEST_JWT_REQUIRED", "0")
     batch = BatchPacket(
         client_batch_id="dup-id",
         point_count=1,
