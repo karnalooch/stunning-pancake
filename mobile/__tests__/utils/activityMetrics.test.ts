@@ -1,6 +1,7 @@
 import {
   averageSpeedKmh,
   formatDurationSeconds,
+  recordedSeconds,
   routeViewport,
 } from '../../src/utils/activityMetrics';
 
@@ -28,4 +29,14 @@ describe('activityMetrics', () => {
     expect(viewport.zoom).toBeGreaterThanOrEqual(10);
     expect(viewport.zoom).toBeLessThanOrEqual(16);
   });
+});
+
+test.each([
+  ['no gap', 3600, 0, undefined, 3600],
+  ['a gap with a time', 3600, 700, 600, 3000],
+  ['a gap without a time', 3600, 700, undefined, null],
+  ['a gap as long as the ride', 600, 700, 600, null],
+  ['no ride time', null, 0, undefined, null],
+])('the recorded part of the ride time: %s (#565)', (_what, rideS, gapM, gapS, expected) => {
+  expect(recordedSeconds(rideS, gapM, gapS)).toBe(expected);
 });

@@ -712,11 +712,6 @@ class UserUpdateView(generics.UpdateAPIView):
                     status_code=status.HTTP_403_FORBIDDEN,
                 )
 
-        # Optional password update
-        password = request.data.get("password")
-        if password:
-            instance.set_password(password)
-
         user = serializer.save()
 
         # Create audit log entry
