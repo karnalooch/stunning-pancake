@@ -2,7 +2,7 @@
 import fs from 'fs';
 import path from 'path';
 import React from 'react';
-import { Text } from 'react-native';
+import { AccessibilityInfo, Text } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 
 const mockUpdates = {
@@ -30,7 +30,13 @@ jest.mock('expo-updates', () => ({
   reloadAsync: () => mockUpdates.reloadAsync(),
 }));
 let mockRide: string | null = null;
-jest.mock('../../src/services/GpsSyncManager', () => ({ getOpenRideState: () => mockRide, LOCATION_TASK_NAME: 'TASK' }));
+const mockEndRide = jest.fn();
+jest.mock('../../src/services/GpsSyncManager', () => ({
+  getOpenRideState: () => mockRide,
+  endOpenRideOnPhone: () => mockEndRide(),
+  LOCATION_TASK_NAME: 'TASK',
+}));
+jest.mock('../../src/services/HapticService', () => ({ HapticService: { trigger: () => undefined } }));
 jest.mock('../../src/services/gpsEncryptedStorage', () => ({ initializeGpsStorage: async () => ({}) }));
 jest.mock('../../src/services/gpsSyncUpload', () => ({ isGpsUploadInFlight: () => false }));
 jest.mock('expo-location', () => ({ hasStartedLocationUpdatesAsync: async () => false }));
@@ -84,6 +90,9 @@ beforeEach(() => {
   mockUpdates.fetchUpdateAsync.mockReset().mockResolvedValue({ isNew: true, manifest: FIX });
   mockUpdates.reloadAsync.mockReset().mockReturnValue(new Promise(() => undefined));
   mockRide = null;
+  mockEndRide.mockReset().mockImplementation(async () => {
+    mockRide = null;
+  });
   mockCrashScreenFails = false;
   __resetAppUpdateForTests();
   useI18n.getState().setLocale('pl');
@@ -185,6 +194,121 @@ test('updates off: a crash looks as before', async () => {
   await open(() => <ErrorBoundary><Broken /></ErrorBoundary>);
   expect(find('crash-screen')).toBeDefined();
   expect(find('app-update-bar')).toBeUndefined();
+});
+
+describe('"End and save the ride" after a crash', () => {
+  const Crashed = () => <ErrorBoundary><Broken /></ErrorBoundary>;
+  const button = () => find('crash-end-ride-button');
+  const tick = (ms: number) => act(async () => jest.advanceTimersByTime(ms));
+  const hold = async (ms: number) => {
+    await act(async () => button()!.props.onPressIn());
+    await tick(ms);
+    if (button()) await act(async () => button()!.props.onPressOut());
+    await settle();
+  };
+  beforeEach(() => {
+    jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick', 'queueMicrotask'] });
+    jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(false);
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  test.each([
+    ['no ride', null, Crashed],
+    ['nobody knows about a ride', 'unknown', Crashed],
+    ['a ride, but the screens work', 'active', Screens],
+  ])('%s: no button', async (_name, ride, App) => {
+    mockRide = ride;
+    await open(App);
+    expect(find('crash-end-ride')).toBeUndefined();
+  });
+
+  test.each(['active', 'paused'])('%s ride: held like the usual End, then the fix can be installed', async (ride) => {
+    mockRide = ride;
+    await open(Crashed);
+    expect(find('app-update-install')).toBeUndefined();
+    await hold(899);
+    expect(mockEndRide).not.toHaveBeenCalled();
+    await hold(900);
+    expect(mockEndRide).toHaveBeenCalledTimes(1);
+    expect(button()).toBeUndefined();
+    expect(text()).toContain('Jazda zakończona i zapisana w telefonie. Zostanie wysłana później.');
+    await press('app-update-install');
+    expect(mockUpdates.reloadAsync).toHaveBeenCalledTimes(1);
+  });
+
+  test('says nothing about the ride or the account', async () => {
+    mockRide = 'paused';
+    await open(Crashed);
+    expect(text().split('|').slice(0, 3)).toEqual([
+      'Poprawkę zainstalujesz po zakończeniu jazdy.',
+      'Zakończ i zapisz jazdę',
+      'Przytrzymaj, aby zakończyć jazdę',
+    ]);
+  });
+
+  test('pressed again while the ride is being ended: ended once, no restart meanwhile', async () => {
+    mockRide = 'active';
+    let done!: () => void;
+    mockEndRide.mockReturnValue(
+      new Promise<void>((resolve) => {
+        done = resolve;
+      }),
+    );
+    await open(Crashed);
+    await hold(900);
+    expect(button()!.props).toMatchObject({ disabled: true, accessibilityState: { disabled: true, busy: true } });
+    await act(async () => button()!.props.onAccessibilityAction({ nativeEvent: { actionName: 'endRide' } }));
+    expect(mockEndRide).toHaveBeenCalledTimes(1);
+    mockRide = null;
+    expect(find('app-update-install')).toBeUndefined();
+    await act(async () => done());
+    await settle();
+    expect(find('app-update-install')).toBeDefined();
+  });
+
+  test('not saved: says so, the ride can be ended again', async () => {
+    mockRide = 'active';
+    mockEndRide.mockRejectedValueOnce(new Error('storage'));
+    await open(Crashed);
+    await hold(900);
+    expect(text()).toContain('Nie udało się zakończyć jazdy. Spróbuj ponownie.');
+    expect(find('app-update-install')).toBeUndefined();
+    await hold(900);
+    expect(mockEndRide).toHaveBeenCalledTimes(2);
+    expect(find('crash-end-ride-ended')).toBeDefined();
+  });
+
+  test.each([
+    ['a double tap', () => button()!.props.onPress()],
+    ['the action of the button', () => button()!.props.onAccessibilityAction({ nativeEvent: { actionName: 'endRide' } })],
+  ])('with a screen reader %s is enough', async (_name, activate) => {
+    jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(true);
+    mockRide = 'active';
+    await open(Crashed);
+    expect(button()!.props).toMatchObject({
+      accessibilityLabel: 'Zakończ i zapisz jazdę',
+      accessibilityHint: 'Stuknij dwukrotnie, aby zakończyć jazdę.',
+      accessibilityActions: [{ name: 'endRide', label: 'Zakończ i zapisz jazdę' }],
+    });
+    await act(async () => activate());
+    await settle();
+    expect(mockEndRide).toHaveBeenCalledTimes(1);
+  });
+
+  test.each([
+    ['updates off in the build', false, false],
+    ['the crash screen fails too', true, true],
+  ])('%s: the ride can still be ended', async (_name, updatesOn, crashScreenFails) => {
+    mockUpdates.isEnabled = updatesOn;
+    mockCrashScreenFails = crashScreenFails;
+    mockRide = 'active';
+    await open(Crashed);
+    await hold(900);
+    expect(mockEndRide).toHaveBeenCalledTimes(1);
+    expect(find('crash-end-ride-ended')).toBeDefined();
+  });
 });
 
 describe('wiring', () => {

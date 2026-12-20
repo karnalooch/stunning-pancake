@@ -153,6 +153,22 @@ describe('Today', () => {
     expect(mockDismiss).toHaveBeenCalledWith(5);
   });
 
+  test('a critical notice is an alert, in the language of the app; without closing when the operator says so', () => {
+    mockNotice = {
+      id: 5, severity: 'critical', dismissible: false,
+      title_pl: 'Przerwa', title_en: 'Break', body_pl: 'W nocy', body_en: 'At night',
+    };
+    act(() => useI18n.getState().toggleLocale());
+    const first = today();
+    expect(first.text()).toContain('Break|At night');
+    expect(first.text()).not.toContain('Close');
+    expect(first.tree.root.findAllByProps({ accessibilityRole: 'alert' }).length).toBeGreaterThan(0);
+    mockNotice = { ...mockNotice, dismissible: true };
+    const { tree } = today();
+    expect(tree.root.findAllByProps({ accessibilityLabel: 'Close: Break' }).length).toBeGreaterThan(0);
+    act(() => useI18n.getState().toggleLocale());
+  });
+
   test('coming back to Today loads the history again, the first visit does not', () => {
     today();
     expect(refresh).not.toHaveBeenCalled();

@@ -40,6 +40,7 @@
 - "Send feedback" in Settings and on the ride summary: a problem, a comment or an idea. The app shows all the phone data it would attach, and it can be switched off; there is no position, ride, account or log in it. Without a connection the report waits encrypted on the phone and goes by itself, only from the account that wrote it and never during a ride. A text not sent yet stays as a draft (#557).
 - A ride ended without any movement (0 m) has a summary too, with its time, whether it was sent and a short sentence that the phone registered no movement; it earns no rewards (#569).
 - A corrected report that was just sent no longer returns as a draft when the screen is closed at that moment (#557).
+- Notices of the operator now reach Today; before, the app asked at a wrong address and none ever came. The most important one is shown first, it stays without a connection until its own end, and a closed one does not come back (#581).
 - The other parts without a new design show one "Coming later" screen; links to them have a way back to Today.
 - "Export GPX" in the details of a ride shares it as a file for Strava, Komoot or intervals.icu. The file is made only on request and does not stay on the phone; the app says first that it shows the exact route (#517).
 - No more false alarm about unsent points at the start of a ride. While riding, waiting points are told only by the status bar; the voice, vibration and button come only for an ended ride that did not go out (#556).
@@ -64,6 +65,8 @@
 ### Mobile platform
 - Settings have a section "About the app" with the version, the build number and the short SHA of the code; a tap copies them for a report. There is a place for the number of a patch, "none" for now (#555).
 - The app no longer restarts by itself or covers the screen when a patch is downloaded. It only says that there is one; "Install now" downloads it and restarts, never during a ride, and it can be reached before signing in and from the crash screen. Patches stay switched off in the driving APK, and a build without a channel takes none (#560).
+- When the screens crash during a ride, "End and save the ride" stands on the crash screen: hold it like the usual "End". The end is recorded on the phone first, also offline and with nobody signed in; the ride is sent later by the account that started it. Until then an open ride held a patch back (#560).
+- The same button is on the entry screens when nobody is signed in and a ride that was not ended lies on the phone. The crash screen shows a short error code instead of a technical text (#560).
 - In "About the app" the word "Copied" goes away after three seconds, and a patch on a build without a number is copied in words (#560).
 - Every driving APK has a higher Android `versionCode` than the one before: the number of its workflow run. Earlier ones all had 1, so a new APK still installs over them. The build fails when the number in the config or in the finished APK is different (#555).
 - Moved the numeric app/runtime boundary to `0.3.14` because `mobile/app.config.js` changed (runtime boundary guard).
