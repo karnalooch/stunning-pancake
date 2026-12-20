@@ -283,6 +283,8 @@ describe('no second position comes: the first one is recorded', () => {
     await killAndReturn();
     await go(0);
     expect(metresOf(buffered())).toEqual([-700, 0]);
+    // The gap may begin before the ride, so its time is not known (#565).
+    expect(gaps.getRideGap(RIDE)).toEqual({ metres: expect.closeTo(700, 0), seconds: undefined });
     expect(await finish()).toHaveLength(2);
   });
 

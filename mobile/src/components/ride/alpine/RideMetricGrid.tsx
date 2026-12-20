@@ -13,6 +13,10 @@ export interface RideMetric {
   unit?: string;
   /** What the missing value means, e.g. "Brak pomiaru". */
   note?: string;
+  /** Read aloud in place of the value, e.g. why there is only a dash. */
+  spoken?: string;
+  /** Why there is only a dash, under it; on the ride screen only. */
+  cause?: string;
   testID?: string;
   /** The running ride time; `value` is then not used. */
   clock?: { elapsedS: number; running: boolean; visible: boolean };
@@ -34,9 +38,9 @@ type CellProps = {
 
 function MetricCell({ metric, spoken, size, field, compact, night, style }: CellProps) {
   const { label, value, unit, note, testID } = metric;
-  const accessibilityLabel = `${label}: ${spoken ?? note ?? [value, unit].filter(Boolean).join(' ')}`;
+  const accessibilityLabel = `${label}: ${spoken ?? metric.spoken ?? note ?? [value, unit].filter(Boolean).join(' ')}`;
   if (field) {
-    return <RideField {...{ label, value, unit, note, testID, accessibilityLabel, size, compact, night, style }} />;
+    return <RideField {...{ label, value, unit, note, cause: metric.cause, testID, accessibilityLabel, size, compact, night, style }} />;
   }
   const ink = night ? ALPINE_NIGHT_RIDE.ink : ALPINE_DAY.ink;
   return (
