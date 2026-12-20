@@ -54,6 +54,8 @@
 - When waiting points are lost with a damaged record, the rest of the ride still gets to the server and can be finished: points not sent yet are numbered anew, without a gap. Damaged numbering never gives a number twice (#577).
 
 ### Server
+- An invitation checks the e-mail like registration does, a change of a role follows the rules of editing accounts, and a password reset works when several accounts share one e-mail (#622).
+- Small account fixes: saving a profile changes only the fields that were sent, a password reset link works the same in every server process and once, its e-mail names the account, and the old password has a limit of 5 attempts a minute per account. The message about too many attempts is whole in Polish or English, and `TRUSTED_PROXY_COUNT` reaches the backend container (#652).
 - Request limits are counted once for all server processes: 5 sign-in attempts a minute and 5 new accounts an hour from one address, and 5 MFA codes a minute for one account. Keeping a session alive uses up neither. Without Redis signing in goes on, each process counts on its own and the log says so. Common passwords are refused at registration, change and reset; passwords set earlier keep working. Names and e-mails are compared whatever the case of letters (#598).
 - Narrower data scope for roles: the members of a department are for operators, within their organisation or department; events follow the organisation of the account, the same for the list, details, joining and the leaderboard (#591).
 - Leaderboards have the same data scope as the events, clubs and the organisation of the account. Organisation administrators can edit and delete their own events; general events are managed by the platform owner (#604).
