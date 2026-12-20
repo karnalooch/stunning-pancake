@@ -224,6 +224,7 @@ function MainTabs({
           presentation === 'alpine' ? (
             <TodayAlpine
               tenantId={shellUser?.tenant_id ?? null}
+              accountConfirmed={shellUser?.username != null}
               isRecording={isRecording}
               liveSpeed={liveSpeed * 3.6}
               liveDistance={liveDistanceKm}

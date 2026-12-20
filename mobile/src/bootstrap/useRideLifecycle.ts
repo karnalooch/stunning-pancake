@@ -20,7 +20,6 @@ import {
   subscribeGpsDelivered,
   setActiveGpsOwner,
   setOfflineGpsOwner,
-  lockGpsOwner,
   type TrackingStats,
 } from '../services/GpsSyncManager';
 import { getGpsSessionEpoch, subscribeActiveGpsOwner } from '../services/gpsOwner';
@@ -38,7 +37,7 @@ import {
   type RideFinishState,
   type RideSummaryPayload,
 } from '../features/ride/model/RideFinishState';
-import type { OfflineRideResult, RideStopResult } from '../features/ride/controller/RideController';
+import type { OfflineAccountResult, RideStopResult } from '../features/ride/controller/RideController';
 import { applyDurableRideCompletionEffects } from '../features/ride/controller/applyRideCompletionEffects';
 import { runE2eGpsRecoveryHarnessIfEnabled } from './e2eGpsRecoveryHarness';
 import { e2eConfig } from './e2eConfig';
@@ -231,23 +230,27 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
 
   /**
    * The stored tokens belong to `uid`, but the server cannot be asked now. Show
-   * this account's unfinished ride with pause and STOP; nothing is delivered
-   * until onUserSessionReady confirms the account. Anyone else's ride (or none)
-   * changes nothing: the session stays locked.
+   * this account's unfinished ride with pause and STOP, or only that a stopped one
+   * waits; nothing is delivered until onUserSessionReady confirms the account.
+   * While somebody else's ride is being recorded (or the store cannot be read) the
+   * session stays locked: signing in would pause that ride.
    */
   const onOfflineAccount = useCallback(
-    async (uid: number): Promise<OfflineRideResult> => {
+    async (uid: number, rideOnly: boolean): Promise<OfflineAccountResult> => {
       const locked = captureView();
       const own = await hasUnfinishedRideOf(uid);
       if (!locked.sameAccount()) return 'superseded';
-      if (!own) return 'no-ride';
+      if (!own) {
+        const open = getOpenRideState();
+        if (rideOnly || open === 'active' || open === 'unknown') return 'locked';
+      }
       userIdRef.current = uid;
       setOfflineGpsOwner(uid);
       const { sameAccount } = captureView();
       wireGpsStatsCallback(uid);
       let restored: 'active' | 'paused' | null = null;
       try {
-        restored = await restoreRideSessionIfNeeded(uid);
+        if (own) restored = await restoreRideSessionIfNeeded(uid);
       } catch (e) {
         // Only the native GPS start of an active ride can fail here. The ride is
         // still this account's and unfinished: pause and STOP must be available.
@@ -256,8 +259,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
       }
       if (!sameAccount()) return 'superseded';
       if (applyRestoredRideState(restored)) return 'shown';
-      lockGpsOwner();
-      return 'no-ride';
+      return 'signed-in';
     },
     [applyRestoredRideState, captureView, wireGpsStatsCallback],
   );

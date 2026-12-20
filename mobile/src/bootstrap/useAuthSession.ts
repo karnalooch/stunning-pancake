@@ -2,7 +2,7 @@ import { useCallback, useEffect } from 'react';
 import { Linking } from 'react-native';
 import { useObservable } from '@legendapp/state/react';
 import type { UserProfile } from '@4velo/api-client';
-import type { OfflineRideResult } from '../features/ride/controller/RideController';
+import type { OfflineAccountResult } from '../features/ride/controller/RideController';
 import { BrandingService } from '../services/BrandingService';
 import { initFirebase } from '../services/FirebaseService';
 import { SocialAuthService } from '../services/socialAuth';
@@ -45,6 +45,11 @@ const BYPASS_AUTH = isVisionFixtures() || e2eConfig.autoLogin;
 
 /** With an unfinished ride on the phone, do not hold the splash longer than this. */
 const RIDE_PATIENCE_MS = 4_000;
+/**
+ * Without one, wait this much more for a slow server: a new ride can be started only
+ * after its answer.
+ */
+const NO_RIDE_PATIENCE_MS = 6_000;
 
 const MAX_SERVER_WAIT_MS = 5 * 60_000;
 
@@ -55,14 +60,14 @@ export type AuthMode = 'welcome' | 'login' | 'register';
 
 export function useAuthSession(
   onUserReady: (userId: number | null) => Promise<void>,
-  onOfflineAccount?: (userId: number) => Promise<OfflineRideResult>,
+  onOfflineAccount?: (userId: number, rideOnly: boolean) => Promise<OfflineAccountResult>,
 ) {
   const { t } = useI18n();
   const auth = useObservable({
     isAuthenticated: false,
     isOnboarded: false,
     isLoading: true,
-    /** Signed in from memory, without the server, to control an unfinished ride. */
+    /** Signed in from memory, without the server, with an unfinished ride on the screen. */
     isOfflineRide: false,
     isSubmitting: false,
     mode: 'welcome' as AuthMode,
@@ -177,31 +182,32 @@ export function useAuthSession(
       }, firstWaitMs);
     };
 
-    /** Show the unfinished ride of the account the stored tokens belong to. */
-    const showOfflineRide = async (
+    /** Sign in offline the account the stored tokens belong to; false: it stays locked. */
+    const signInOffline = async (
       epoch: number,
       firstWaitMs: number,
-    ): Promise<OfflineRideResult> => {
-      if (!onOfflineAccount) return 'no-ride';
+      rideOnly = false,
+    ): Promise<boolean> => {
+      if (!onOfflineAccount) return false;
       let account: number | null;
-      let result: OfflineRideResult;
+      let result: OfflineAccountResult;
       try {
         account = await loadRememberedAccount(epoch);
-        if (getGpsSessionEpoch() !== epoch) return 'superseded';
-        if (account == null) return 'no-ride';
-        result = await onOfflineAccount(account);
+        if (getGpsSessionEpoch() !== epoch) return true;
+        if (account == null) return false;
+        result = await onOfflineAccount(account, rideOnly);
       } catch (e) {
-        return e instanceof SessionSupersededError ? 'superseded' : 'no-ride';
+        return e instanceof SessionSupersededError;
       }
-      if (result !== 'shown') return result;
-      if (getActiveGpsOwner() !== account) return 'superseded';
+      if (result === 'locked') return false;
+      if (result === 'superseded' || getActiveGpsOwner() !== account) return true;
       // Only the id is known; the rest of the profile comes with the server.
       auth.user.set({ id: account } as UserProfile);
-      auth.isOnboarded.set(true);
-      auth.isOfflineRide.set(true);
+      auth.isOnboarded.set(result === 'shown' || isOnboardingCompleteForUser(account));
+      auth.isOfflineRide.set(result === 'shown');
       auth.isAuthenticated.set(true);
       finishSignInLater(getGpsSessionEpoch(), firstWaitMs);
-      return 'shown';
+      return true;
     };
 
     void (async () => {
@@ -221,12 +227,20 @@ export function useAuthSession(
           const profile = loadSessionProfile(epoch);
           // May be abandoned below; its outcome is then nobody's.
           profile.catch(() => undefined);
-          const slow = new Promise<null>((resolve) => {
-            patience = setTimeout(() => resolve(null), RIDE_PATIENCE_MS);
-          });
-          let user = await Promise.race([profile, slow]);
+          const profileWithin = (ms: number) =>
+            Promise.race([
+              profile,
+              new Promise<null>((resolve) => {
+                patience = setTimeout(() => resolve(null), ms);
+              }),
+            ]);
+          let user = await profileWithin(RIDE_PATIENCE_MS);
           if (!user) {
-            if ((await showOfflineRide(epoch, 0)) !== 'no-ride') return;
+            if (await signInOffline(epoch, 0, true)) return;
+            user = await profileWithin(NO_RIDE_PATIENCE_MS);
+          }
+          if (!user) {
+            if (await signInOffline(epoch, 0)) return;
             user = await profile;
           }
           userId = user.id != null ? Number(user.id) : null;
@@ -242,7 +256,7 @@ export function useAuthSession(
           if (superseded) return;
           const temporary = isTemporaryNetworkError(e);
           const wait = temporary ? serverWaitMs(e) : 0;
-          if (temporary && (await showOfflineRide(epoch, wait)) !== 'no-ride') return;
+          if (temporary && (await signInOffline(epoch, wait))) return;
           OfflineCacheService.clear();
           clearGpxExports();
           suspendSession();

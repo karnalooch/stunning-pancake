@@ -74,7 +74,7 @@ jest.mock('../../src/services/socialAuth', () => ({
 jest.mock('../../src/services/OfflineCacheService', () => ({ OfflineCacheService: { clear: () => undefined } }));
 jest.mock('../../src/services/PushNotificationService', () => ({ registerDevicePushToken: async () => undefined }));
 jest.mock('../../src/bootstrap/storage', () => ({
-  isOnboardingCompleteForUser: () => true,
+  isOnboardingCompleteForUser: () => !(globalThis as { __notOnboarded?: boolean }).__notOnboarded,
   isOnboardingCompleteGlobal: () => true,
   setOnboardingCompleteForUser: () => undefined,
   setOnboardingCompleteGlobal: () => undefined,
@@ -849,7 +849,7 @@ describe('5. somebody else', () => {
     expect(phone().keystore.get(ACCOUNT)).toBe('2');
     offline();
     await restart();
-    expect([signedIn(), shownUser(), env.ride.isRecording, env.ride.liveDistanceKm]).toEqual([false, null, false, 0]);
+    expect([signedIn(), shownUser(), env.ride.isRecording, env.ride.liveDistanceKm]).toEqual([true, 2, false, 0]);
     await press(() => env.svc.stopRideSession(2));
     await press(() => env.svc.pauseRideSession(2));
     expect(tracking()).toMatchObject({ activityId: ride, userId: 1, isPaused: true });
@@ -949,20 +949,167 @@ describe('5. somebody else', () => {
   });
 });
 
-describe('6. nothing to show', () => {
-  test('no ride on the phone: login screen; with coverage back the app signs in by itself', async () => {
+describe('6. no unfinished ride', () => {
+  /** Signed in, on Today, without the ride screen. */
+  const onToday = () => [loading(), signedIn(), shownUser(), env.auth.auth.isOfflineRide.get(), env.ride.isRecording];
+  const TODAY_OF_A = [false, true, 1, false, false];
+
+  test('without coverage the account stays signed in; with coverage back the server confirms it once', async () => {
     await login('a@x.pl');
     offline();
     await restart();
-    expect([loading(), signedIn(), env.ride.isRecording]).toEqual([false, false, false]);
-    expect(phone().keystore.has(ACCESS)).toBe(true);
+    expect(onToday()).toEqual(TODAY_OF_A);
+    expect(env.auth.auth.isOnboarded.get()).toBe(true);
     await pass(30_000);
     await coverage();
     await pass(6_000);
-    expect([signedIn(), shownUser()]).toEqual([true, 1]);
+    expect(onToday()).toEqual(TODAY_OF_A);
+    expect(env.auth.auth.user.get()?.username).toBe('u1');
     const asked = profiles();
     await pass(300_000);
     expect(profiles()).toBe(asked);
+  });
+
+  test('also when the access token expired and the refresh gets no answer', async () => {
+    await login('a@x.pl');
+    server.validAccess.clear();
+    server.refreshFailure = 'timeout';
+    await restart();
+    expect(onToday()).toEqual(TODAY_OF_A);
+    server.refreshFailure = null;
+    await pass(12_000);
+    expect(env.auth.auth.user.get()?.username).toBe('u1');
+  });
+
+  test('a ride that waits to be sent is said, and sent once the server answers', async () => {
+    const ride = await aRides();
+    offline();
+    await env.act(async () => void env.ride.handleStopRide());
+    await pass(2_000);
+    expect(queued().map((e) => e.activity_id)).toEqual([ride]);
+    await restart();
+    expect(onToday()).toEqual(TODAY_OF_A);
+    expect(env.ride.gpsRecoveryVisible).toBe(true);
+    await press(() => env.ride.handleGpsRecoveryPress());
+    expect([env.edge?.title, env.ride.gpsRecoveryVisible]).toEqual([expect.any(String), true]);
+    expect(queued().map((e) => e.activity_id)).toEqual([ride]);
+    await coverage();
+    await pass(10_000);
+    expect(deliveredSeqs(ride)).toEqual(upTo(5));
+    expect(server.finalized.has(ride)).toBe(true);
+    expect(env.ride.gpsRecoveryVisible).toBe(false);
+  });
+
+  test('a new ride needs the server: said at once, nothing left behind; later it starts and is sent', async () => {
+    await login('a@x.pl');
+    offline();
+    await restart();
+    await press(async () => expect(await env.ride.handleStartRide('BIKE')).toBe(false));
+    expect(env.messages.at(-1)).toMatch(/Brak połączenia/);
+    expect([tracking(), world().mem.get('pending_sessions')]).toEqual([null, undefined]);
+    await coverage();
+    await pass(6_000);
+    await press(async () => expect(await env.ride.handleStartRide('BIKE')).toBe(true));
+    const ride = tracking()!.activityId!;
+    await record(3);
+    await press(() => env.ride.handleStopRide());
+    await pass(6_000);
+    expect(deliveredSeqs(ride)).toEqual(upTo(3));
+    expect(server.finalized.has(ride)).toBe(true);
+  });
+
+  test('a slow answer (7 s) is waited for: a ride can be started at once', async () => {
+    await login('a@x.pl');
+    const g = gate();
+    server.profileGate = g.wait;
+    await restart();
+    await pass(7_000);
+    expect([loading(), signedIn()]).toEqual([true, false]);
+    g.open();
+    await settle();
+    expect(onToday()).toEqual(TODAY_OF_A);
+    await press(async () => expect(await env.ride.handleStartRide('BIKE')).toBe(true));
+  });
+
+  test('a network that hangs: Today with the waiting ride after 10 s, confirmed by itself later', async () => {
+    const ride = await aRides();
+    offline();
+    await env.act(async () => void env.ride.handleStopRide());
+    await pass(2_000);
+    server.down = null;
+    phone().connected = true;
+    server.profileGate = gate().wait;
+    await restart();
+    await pass(9_000);
+    expect(loading()).toBe(true);
+    await pass(1_500);
+    expect(onToday()).toEqual(TODAY_OF_A);
+    expect(env.ride.gpsRecoveryVisible).toBe(true);
+    server.profileGate = null;
+    await pass(12_000);
+    expect(env.auth.auth.user.get()?.username).toBe('u1');
+    expect(server.finalized.has(ride)).toBe(true);
+  });
+
+  test.each(['at launch', 'after a start without coverage'])('the server refuses %s: the login screen', async (when) => {
+    await login('a@x.pl');
+    if (when !== 'at launch') {
+      offline();
+      await restart();
+      expect(signedIn()).toBe(true);
+    }
+    server.validAccess.clear();
+    server.refreshFailure = REFUSED;
+    if (when === 'at launch') await restart();
+    else {
+      await coverage();
+      await pass(6_000);
+    }
+    expect([loading(), signedIn(), shownUser(), env.gps.getActiveGpsOwner()]).toEqual([false, false, null, null]);
+    expect(phone().keystore.has(ACCESS)).toBe(false);
+    const asked = profiles();
+    await pass(120_000);
+    expect(profiles()).toBe(asked);
+  });
+
+  test('a stopped ride of A that waits is not told to B', async () => {
+    const ride = await aRides();
+    server.ingestFailure = { status: 503, data: {} };
+    await press(() => env.ride.handleStopRide());
+    await logout();
+    await login('b@x.pl');
+    offline();
+    await restart();
+    expect([shownUser(), env.ride.gpsRecoveryVisible, env.ride.rideFinishState]).toEqual([2, false, null]);
+    server.ingestFailure = null;
+    await coverage();
+    await pass(60_000);
+    expect(requestsTo(`sessions/${ride}`).filter((r) => r.user === 2)).toEqual([]);
+    expect(queued().map((e) => e.activity_id)).toEqual([ride]);
+  });
+
+  test('closed before the first steps were finished: they come first, also without coverage', async () => {
+    await login('a@x.pl');
+    offline();
+    (globalThis as { __notOnboarded?: boolean }).__notOnboarded = true;
+    try {
+      await restart();
+      expect([signedIn(), env.auth.auth.isOnboarded.get()]).toEqual([true, false]);
+    } finally {
+      delete (globalThis as { __notOnboarded?: boolean }).__notOnboarded;
+    }
+  });
+
+  test('signed out without coverage: nobody comes back', async () => {
+    await login('a@x.pl');
+    offline();
+    await restart();
+    await logout();
+    await coverage();
+    await pass(120_000);
+    expect([signedIn(), shownUser()]).toEqual([false, null]);
+    await restart();
+    expect(signedIn()).toBe(false);
   });
 
   test('tokens without a remembered account (older version): login screen, the ride keeps recording', async () => {
@@ -980,6 +1127,7 @@ describe('6. nothing to show', () => {
 
   test('signing in by hand wins over the stored session that is being restored', async () => {
     await login('a@x.pl');
+    phone().keystore.delete(ACCOUNT); // an older version: the login screen is shown
     offline();
     await restart();
     const g = gate();
@@ -999,6 +1147,7 @@ describe('6. nothing to show', () => {
 
   test('while somebody is signing in by hand the stored session is neither opened nor asked about', async () => {
     await login('a@x.pl');
+    phone().keystore.delete(ACCOUNT); // an older version: the login screen is shown
     offline();
     await restart();
     const stored = gate();

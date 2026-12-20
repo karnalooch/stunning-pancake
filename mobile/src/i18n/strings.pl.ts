@@ -398,7 +398,7 @@ export const stringsPl = {
     weekDistance: 'Dystans w tym tygodniu',
     noWeekRides: 'W tym tygodniu nie ma jeszcze zapisanych jazd.',
     historyErrorTitle: 'Historia jazd niedostępna',
-    historyErrorBody: 'Nie udało się pobrać historii jazd. Nagrywanie jazdy nadal jest dostępne.',
+    historyErrorBody: 'Nie udało się pobrać historii jazd.',
     gpsWizard: 'Kreator GPS',
   },
   auth: {

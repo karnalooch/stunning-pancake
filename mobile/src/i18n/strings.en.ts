@@ -397,7 +397,7 @@ export const stringsEn = {
     weekDistance: 'Distance this week',
     noWeekRides: 'No rides recorded this week yet.',
     historyErrorTitle: 'Ride history unavailable',
-    historyErrorBody: 'We could not load your ride history. Ride recording is still available.',
+    historyErrorBody: 'We could not load your ride history.',
     gpsWizard: 'GPS check wizard',
   },
   auth: {

@@ -50,7 +50,7 @@ jest.mock('../../src/services/authSession', () => ({
   clearSession: async () => undefined,
 }));
 jest.mock('../../src/features/ride/controller/useProductionRideController', () => {
-  const ride = { onUserSessionReady: async () => undefined, onOfflineAccount: async () => 'no-ride' };
+  const ride = { onUserSessionReady: async () => undefined, onOfflineAccount: async () => 'locked' };
   return {
     useProductionRideController: (options: unknown) => {
       mockRideOptions = options as typeof mockRideOptions;
