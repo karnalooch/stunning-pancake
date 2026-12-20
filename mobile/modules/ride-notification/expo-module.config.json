@@ -1,6 +1,9 @@
 {
   "platforms": ["android"],
   "android": {
-    "modules": ["com.fourvelo.ridenotification.RideNotificationModule"]
+    "modules": [
+      "com.fourvelo.ridenotification.RideNotificationModule",
+      "com.fourvelo.ridenotification.HttpConnectionsModule"
+    ]
   }
 }
