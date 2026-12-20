@@ -130,10 +130,11 @@ export function FeedbackAlpine({ from, isRecording, onBack }: FeedbackAlpineProp
     } else {
       draft?.clear();
       if (corrected) await deleteFeedback(corrected);
+      // Together and before the wait: otherwise the sent text would be a draft again.
       setCorrected(null);
+      setMessage('');
       await refresh();
       setSavedId(answer.id);
-      setMessage('');
     }
     setSaving(false);
   };

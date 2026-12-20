@@ -171,6 +171,7 @@ export const stringsEn = {
     elevation: 'Elevation gain',
     share: 'Share',
     back: 'Back to Today',
+    noMovement: 'The phone did not register any movement.',
   },
   appAlpine: {
     mapSources: 'Map sources',

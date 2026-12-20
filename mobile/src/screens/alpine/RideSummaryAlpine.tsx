@@ -70,6 +70,8 @@ export const RideSummaryAlpine: React.FC<RideSummaryAlpineProps> = ({
           : // STOP failed after it was recorded; otherwise the ride is still on the ride screen.
             [text.waitingTitle, text.retryBody];
   const gap = formatRideGap((summary?.unrecordedKm ?? 0) * 1000, locale, t);
+  // The way through a gap is movement: then the gap itself is explained below.
+  const noMovement = summary != null && !(summary.distanceKm > 0) && !gap;
   const average = summary ? averageSpeedKmh(summary.distanceKm, summary.elapsedS) : null;
 
   return (
@@ -119,6 +121,12 @@ export const RideSummaryAlpine: React.FC<RideSummaryAlpineProps> = ({
             ]}
           />
         </View>
+      ) : null}
+
+      {noMovement ? (
+        <AlpineText testID="ride-summary-no-movement" style={styles.noMovement}>
+          {text.noMovement}
+        </AlpineText>
       ) : null}
 
       {gap ? (
@@ -173,6 +181,7 @@ const styles = StyleSheet.create({
   title: { marginBottom: 11.2 },
   tile: { padding: 14 },
   metrics: { marginTop: 18.4 },
+  noMovement: { marginTop: 12 },
   gap: { marginTop: 12 },
   hint: { marginTop: 9.6, marginBottom: 12 },
   actions: { marginTop: 16, gap: 12 },
