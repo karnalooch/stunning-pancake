@@ -296,7 +296,7 @@ export const factories = {
           .filter((b) => b.activityId === id)
           .flatMap((b) => b.seqs)
           .sort((a, b) => a - b);
-        if (seqs.length === 0 || seqs.some((s, i) => s !== i + 1)) throw httpError(409);
+        if (seqs.length === 0 || !withoutGaps(seqs)) throw httpError(409);
         if (!w.finalized.has(id)) w.finalized.set(id, { distance: body.distance ?? 0, endTime: body.end_time });
         return { data: { id } };
       },
@@ -335,3 +335,12 @@ export const factories = {
     },
   }),
 };
+
+/** Points recorded after a restart of the process are numbered in a block of their own (#542). */
+export const SEQ_BLOCK = 1_000_000;
+
+/** Every block of the sorted numbers goes 1, 2, 3… without a gap or a repetition. */
+export function withoutGaps(seqs: number[]): boolean {
+  return seqs.every((seq, i) => seq === (seqs[i - 1] ?? 0) + 1 || seq % SEQ_BLOCK === 1)
+    && new Set(seqs).size === seqs.length;
+}

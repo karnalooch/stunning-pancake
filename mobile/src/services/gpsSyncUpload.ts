@@ -23,6 +23,7 @@ import {
   reconcileBufferWithOutbox,
   removeOutboxEntry,
   removePointsFromBuffer,
+  sameSeqBlock,
   setIngestPauseUntil,
   updateOutboxEntry,
 } from './gpsSyncStorage';
@@ -332,7 +333,12 @@ async function uploadNextBufferBatch(firstAttempt: number): Promise<boolean> {
   if (!head) return false; // nobody confirmed as signed in, or only other accounts' points
   const batchActivityId = head.activity_id ?? null;
   const points = buffered
-    .filter((p) => (p.activity_id ?? null) === batchActivityId && p.user_id === owner)
+    .filter(
+      (p) =>
+        (p.activity_id ?? null) === batchActivityId &&
+        p.user_id === owner &&
+        sameSeqBlock(p.seq, head.seq),
+    )
     .slice(0, MAX_UPLOAD_BATCH_POINTS);
   const clientBatchId = createClientBatchId();
   const activityId = points[0]?.activity_id ?? null;
