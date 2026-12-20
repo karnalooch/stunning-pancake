@@ -5,7 +5,6 @@ import { useUnistyles } from 'react-native-unistyles';
 
 import { useI18n } from '../i18n/useI18n';
 import { HapticService } from '../services/HapticService';
-import { SoundService } from '../services/SoundService';
 import { getSemanticColors } from '../theme/semantic';
 import { ProductTabIcon, type ProductTabName } from './ProductTabIcon';
 
@@ -69,7 +68,6 @@ export const ProductTabBar: React.FC<BottomTabBarProps> = ({
           });
           if (!isFocused && !event.defaultPrevented) {
             HapticService.trigger('tab_switch');
-            void SoundService.play('ui_click');
             navigation.navigate(route.name);
           }
         };

@@ -9,7 +9,7 @@ const DEFAULTS = {
   weightKg: 72,
   maxHr: 192,
   haptics: true,
-  voiceCues: true,
+  voiceCues: false,
 };
 
 export const RiderPreferencesService = {
