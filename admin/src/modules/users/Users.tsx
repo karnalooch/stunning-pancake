@@ -161,7 +161,8 @@ export const Users = () => {
     role: 'TENANT_MODERATOR',
   });
 
-  const mapUserRow = (u: {
+  // Stable between renders: the effect below clears the selection whenever this changes.
+  const mapUserRow = useCallback((u: {
     id: number;
     username: string;
     email?: string;
@@ -184,7 +185,7 @@ export const Users = () => {
     avatar: u.avatar || null,
     bio: u.bio || '',
     is_active: u.is_active ?? true,
-  });
+  }), [t]);
 
   const queryClient = useQueryClient();
   const usersQueryParams = useMemo(() => ({
