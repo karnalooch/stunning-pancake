@@ -2,7 +2,7 @@ from django.contrib import admin
 from django.http import HttpResponse
 from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
-from rest_framework_simplejwt.views import TokenRefreshView, TokenVerifyView
+from rest_framework_simplejwt.views import TokenVerifyView
 
 from activities.durable_finalize import DurableActivityFinalizeView
 from core import facebook_auth, google_auth
@@ -19,7 +19,7 @@ from core.matrix_e2ee_verify import (
     verification_status,
 )
 from core.ogc_views import ogc_collection_items, ogc_collections, ogc_conformance, ogc_single_item
-from users.jwt_views import MFATokenObtainPairView
+from users.jwt_views import MFATokenObtainPairView, TokenRefreshView
 
 urlpatterns = [
     path("admin/", admin.site.urls),

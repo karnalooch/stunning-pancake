@@ -50,6 +50,7 @@ Sekcje specjalne w `.env.example`:
 | `FEEDBACK_GITHUB_ENABLED` | `false` | Kopiowanie nowych zgłoszeń z aplikacji do prywatnego repozytorium na GitHubie. Zgłoszenia przyjęte przy wyłączonym przełączniku nie wychodzą także później |
 | `FEEDBACK_GITHUB_REPO` | pusty | `właściciel/nazwa`. Przed każdym wysłaniem serwer sprawdza, że repozytorium jest prywatne; bez potwierdzenia nie wysyła. Kopia pamięta swoje repozytorium. Po zmianie nazwy serwer nie usuwa kopii z poprzedniego i pisze o nich w logu; usunie je, gdy wróci poprzednia wartość |
 | `FEEDBACK_GITHUB_TOKEN` | pusty | Klucz wyłącznie do Issues (odczyt i zapis) w tym jednym repozytorium, z datą ważności. Tylko litery, cyfry i podkreślenie; z innym znakiem kopiowanie i usuwanie stoją, a log podaje powód. Potrzebny tylko w `celery_worker`. Zostaw go po wyłączeniu wysyłki, dopóki istnieją kopie: usuwanie ich też go wymaga |
+| `TRUSTED_PROXY_COUNT` | `1` | Ile serwerów pośredniczących dopisuje adres do `X-Forwarded-For`. Z tego miejsca, licząc od końca, serwer bierze adres klienta do limitów. Za mała liczba: wszyscy klienci mają wspólny limit. Za duża: klient może podać zmyślony adres. `0`: nagłówek jest pomijany |
 | `DEBUG` | `0` lub `1` | Tryb debugowania (wyłączony na produkcji) |
 | `ALLOWED_HOSTS` | `*` lub lista | Dozwolone hosty dla requestów |
 | `SECURE_SSL_REDIRECT` | `not DEBUG` | Wymuszenie HTTPS |
@@ -252,6 +253,20 @@ REDIS_URL=redis://redis:6379/0
 # Opcjonalnie: klaster Redis
 REDIS_CLUSTER_NODES=redis-node-1:6379,redis-node-2:6379,redis-node-3:6379
 ```
+
+### Limity żądań
+
+Licznik jest w Redisie (`CACHES["limits"]`), wspólny dla wszystkich procesów serwera.
+
+| Limit | Wartość | Kogo liczy |
+|-------|---------|------------|
+| `anon` | 30 na minutę | adres klienta bez zalogowania |
+| `user` | 300 na minutę | zalogowane konto |
+| `login` | 5 na minutę | adres klienta, każda próba logowania |
+| `register` | 5 na godzinę | adres klienta, tylko założone konta |
+| `refresh` | 300 na minutę | adres klienta, odświeżanie sesji; nie zużywa pozostałych limitów |
+
+Gdy Redis nie odpowiada, logowanie działa dalej, a każdy proces liczy we własnej pamięci, więc limit jest najwyżej tyle razy wyższy, ile jest procesów. Serwer zapisuje wtedy w logu błąd `limits.redis_unavailable`, próbuje Redisa co 30 sekund, a po powrocie zapisuje `limits.redis_back`. W trybie klastra Redis (`REDIS_CLUSTER_NODES`) wspólny licznik nie jest obsługiwany i działa to samo zachowanie zastępcze.
 
 ### Leaderboard (Sorted Sets)
 

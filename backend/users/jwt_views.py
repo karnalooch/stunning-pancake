@@ -1,7 +1,11 @@
 from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
-from rest_framework_simplejwt.views import TokenObtainPairView
+from rest_framework_simplejwt.views import (
+    TokenObtainPairView,
+    TokenRefreshView as BaseTokenRefreshView,
+)
 
+from core.throttling import LoginRateThrottle, SessionRefreshRateThrottle
 from users.mfa import verify_totp
 from users.mfa_policy import ADMIN_ROLES
 
@@ -46,3 +50,8 @@ class MFATokenObtainPairSerializer(TokenObtainPairSerializer):
 
 class MFATokenObtainPairView(TokenObtainPairView):
     serializer_class = MFATokenObtainPairSerializer
+    throttle_classes = [LoginRateThrottle]
+
+
+class TokenRefreshView(BaseTokenRefreshView):
+    throttle_classes = [SessionRefreshRateThrottle]

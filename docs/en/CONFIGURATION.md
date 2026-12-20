@@ -48,6 +48,7 @@ Special sections in `.env.example`:
 | `FEEDBACK_GITHUB_ENABLED` | `false` | Copies new reports from the app to a private GitHub repository. Reports received while it is off do not go out later either |
 | `FEEDBACK_GITHUB_REPO` | empty | `owner/name`. Before every sending the server checks that the repository is private; without a confirmation nothing is sent. A copy remembers its repository. After a change of the name the server does not delete copies from the previous one and says so in the log; it deletes them once the previous value is back |
 | `FEEDBACK_GITHUB_TOKEN` | empty | A key only for Issues (read and write) in that one repository, with an expiry date. Letters, digits and underscores only; with any other character copying and deleting stand still and the log says why. Needed only in `celery_worker`. Keep it after switching the sending off as long as copies exist: deleting them needs it too |
+| `TRUSTED_PROXY_COUNT` | `1` | How many proxies add an address to `X-Forwarded-For`. The server takes the address of the client for the limits from that place, counted from the end. Too low: all clients share one limit. Too high: the client can give a made-up address. `0`: the header is ignored |
 | `DEBUG` | `0` or `1` | Debug mode (disabled in production) |
 | `ALLOWED_HOSTS` | `*` or list | Allowed hosts for requests |
 | `SECURE_SSL_REDIRECT` | `not DEBUG` | Force HTTPS |
@@ -219,7 +220,23 @@ REDIS_URL=redis://redis:6379/0
 
 # Opcjonalnie: klaster Redis
 REDIS_CLUSTER_NODES=redis-node-1:6379,redis-node-2:6379,redis-node-3:6379
-```### Leaderboard (Sorted Sets)```python
+```
+
+### Request limits
+
+The count is in Redis (`CACHES["limits"]`), shared by all server processes.
+
+| Limit | Value | Whom it counts |
+|-------|-------|----------------|
+| `anon` | 30 per minute | client address, not signed in |
+| `user` | 300 per minute | signed-in account |
+| `login` | 5 per minute | client address, every sign-in attempt |
+| `register` | 5 per hour | client address, only accounts created |
+| `refresh` | 300 per minute | client address, session refresh; uses up none of the other limits |
+
+When Redis does not answer, signing in goes on and each process counts in its own memory, so the limit is at most as many times higher as there are processes. The server then logs the error `limits.redis_unavailable`, tries Redis every 30 seconds and logs `limits.redis_back` once it is back. In the Redis cluster mode (`REDIS_CLUSTER_NODES`) the shared count is not supported and the same substitute applies.
+
+### Leaderboard (Sorted Sets)```python
 # Klucz leaderboardu
 LEADERBOARD_KEY = f"leaderboard:{city_id}"
 

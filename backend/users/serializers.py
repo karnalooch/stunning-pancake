@@ -5,6 +5,35 @@ from rest_framework import serializers
 from .models import AuditLog, Tenant, User
 
 
+def check_password_rules(password, user, field):
+    """The same rules wherever a password is set; passwords set earlier keep working."""
+    try:
+        validate_password(password, user)
+    except DjangoValidationError as exc:
+        raise serializers.ValidationError({field: exc.messages}) from exc
+
+
+class UniqueIdentityMixin:
+    """A new name or e-mail must differ from others by more than upper and lower case.
+
+    Accounts that already differ only by case stay as they are: sending back an
+    unchanged name or e-mail is accepted.
+    """
+
+    def _check_free(self, field, value, message):
+        current = getattr(self.instance, field, "") if isinstance(self.instance, User) else ""
+        if value and value.lower() != current.lower():
+            if User.objects.filter(**{f"{field}__iexact": value}).exists():
+                raise serializers.ValidationError(message)
+        return value
+
+    def validate_username(self, value):
+        return self._check_free("username", value, "Username already taken.")
+
+    def validate_email(self, value):
+        return self._check_free("email", value, "Email already registered.")
+
+
 class TenantSerializer(serializers.ModelSerializer):
     class Meta:
         model = Tenant
@@ -50,7 +79,7 @@ class AuditLogSerializer(serializers.ModelSerializer):
         return obj.target_user_username_snapshot
 
 
-class UserSerializer(serializers.ModelSerializer):
+class UserSerializer(UniqueIdentityMixin, serializers.ModelSerializer):
     tenant_id = serializers.PrimaryKeyRelatedField(
         source="tenant",
         queryset=Tenant.objects.filter(is_active=True),
@@ -83,7 +112,7 @@ class UserSerializer(serializers.ModelSerializer):
         return {"has_heatmap_analytics": bool(tenant.has_heatmap_analytics)}
 
 
-class RegisterSerializer(serializers.ModelSerializer):
+class RegisterSerializer(UniqueIdentityMixin, serializers.ModelSerializer):
     password = serializers.CharField(write_only=True, min_length=8)
     username = serializers.CharField(min_length=3, max_length=150)
 
@@ -93,15 +122,10 @@ class RegisterSerializer(serializers.ModelSerializer):
         # after authentication through the guarded onboarding/profile path.
         fields = ("username", "email", "password")
 
-    def validate_username(self, value):
-        if User.objects.filter(username=value).exists():
-            raise serializers.ValidationError("Username already taken.")
-        return value
-
-    def validate_email(self, value):
-        if value and User.objects.filter(email=value).exists():
-            raise serializers.ValidationError("Email already registered.")
-        return value
+    def validate(self, attrs):
+        user = User(username=attrs["username"], email=attrs.get("email", ""))
+        check_password_rules(attrs["password"], user, "password")
+        return attrs
 
     def create(self, validated_data):
         user = User.objects.create_user(
@@ -120,12 +144,14 @@ class PasswordChangeSerializer(serializers.Serializer):
     def validate_new_password(self, value):
         if value.isdigit():
             raise serializers.ValidationError("Password cannot be entirely numeric.")
-        if len(value) < 8:
-            raise serializers.ValidationError("Password must be at least 8 characters.")
         return value
 
+    def validate(self, attrs):
+        check_password_rules(attrs["new_password"], self.context["request"].user, "new_password")
+        return attrs
 
-class UserAdminUpdateSerializer(serializers.ModelSerializer):
+
+class UserAdminUpdateSerializer(UniqueIdentityMixin, serializers.ModelSerializer):
     password = serializers.CharField(write_only=True, required=False, min_length=8)
     tenant_id = serializers.PrimaryKeyRelatedField(
         source="tenant",
@@ -158,10 +184,7 @@ class UserAdminUpdateSerializer(serializers.ModelSerializer):
                 first_name=self.instance.first_name,
                 last_name=self.instance.last_name,
             )
-            try:
-                validate_password(password, user)
-            except DjangoValidationError as exc:
-                raise serializers.ValidationError({"password": exc.messages}) from exc
+            check_password_rules(password, user, "password")
         return attrs
 
     def update(self, instance, validated_data):

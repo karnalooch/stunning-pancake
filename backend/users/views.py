@@ -8,11 +8,13 @@ from django.utils.crypto import get_random_string
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, permissions, status
+from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from core.api_response import error, success
 from core.email_service import EmailService
+from core.throttling import AnonRateThrottle, RegisterRateThrottle
 
 from .mfa_policy import ADMIN_ROLES
 from .models import AuditLog, Role, Tenant, User, UserPushToken
@@ -24,6 +26,7 @@ from .serializers import (
     TenantSerializer,
     UserAdminUpdateSerializer,
     UserSerializer,
+    check_password_rules,
 )
 
 TENANT_ADMIN_ASSIGNABLE_ROLES = {"ATHLETE", "TENANT_MODERATOR", "SPONSOR"}
@@ -74,20 +77,17 @@ class PasswordResetRequestView(generics.GenericAPIView):
         if not email:
             return error("Email is required.", status_code=status.HTTP_400_BAD_REQUEST)
 
-        try:
-            user = User.objects.get(email=email)
-            # Generate a simple reset token (in production, use django.contrib.auth.tokens)
-            import secrets
+        import secrets
 
+        from django.core.cache import cache
+
+        # Several accounts may have the same e-mail. Each gets its own token, sent to
+        # the address stored in the account, never to the one typed here.
+        for user in User.objects.filter(email__iexact=email):
             token = secrets.token_urlsafe(32)
-            from django.core.cache import cache
-
             cache.set(f"password_reset:{token}", user.id, timeout=1800)  # 30 min
-
-            EmailService.send_password_reset(email, token)
-            return success(message="If an account exists, a reset email has been sent.")
-        except User.DoesNotExist:
-            return success(message="If an account exists, a reset email has been sent.")
+            EmailService.send_password_reset(user.email, token)
+        return success(message="If an account exists, a reset email has been sent.")
 
 
 class PasswordResetConfirmView(generics.GenericAPIView):
@@ -112,12 +112,19 @@ class PasswordResetConfirmView(generics.GenericAPIView):
 
         try:
             user = User.objects.get(pk=user_id)
-            user.set_password(new_password)
-            user.save()
-            cache.delete(f"password_reset:{token}")
-            return success(message="Password reset successful.")
         except User.DoesNotExist:
             return error("User not found.", status_code=status.HTTP_404_NOT_FOUND)
+        try:
+            check_password_rules(new_password, user, "new_password")
+        except ValidationError as exc:
+            # The token stays valid, so a stronger password can be sent at once.
+            return error(
+                "Validation failed", details=exc.detail, status_code=status.HTTP_400_BAD_REQUEST
+            )
+        user.set_password(new_password)
+        user.save()
+        cache.delete(f"password_reset:{token}")
+        return success(message="Password reset successful.")
 
 
 class RegisterView(generics.CreateAPIView):
@@ -126,6 +133,7 @@ class RegisterView(generics.CreateAPIView):
     queryset = User.objects.all()
     permission_classes = (permissions.AllowAny,)
     serializer_class = RegisterSerializer
+    throttle_classes = [AnonRateThrottle, RegisterRateThrottle]
 
     @extend_schema(
         responses={201: UserSerializer},
@@ -134,6 +142,7 @@ class RegisterView(generics.CreateAPIView):
     def post(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
         if not serializer.is_valid():
+            self.register_limit.give_back()
             return error(
                 "Validation failed",
                 details=serializer.errors,
@@ -791,7 +800,7 @@ class InvitationTokenView(generics.GenericAPIView):
         username = email.split("@")[0]
         base_username = username
         counter = 1
-        while User.objects.filter(username=username).exists():
+        while User.objects.filter(username__iexact=username).exists():
             username = f"{base_username}{counter}"
             counter += 1
 

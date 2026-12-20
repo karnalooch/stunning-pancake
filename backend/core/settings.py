@@ -1,6 +1,10 @@
 import os
+import sys
 from datetime import timedelta
 from pathlib import Path
+
+from redis.backoff import NoBackoff
+from redis.retry import Retry
 
 from core.sentry import init_sentry
 
@@ -149,7 +153,7 @@ if "sqlite" not in _database_url.lower():
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
     {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
-    # {'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator'},
+    {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
     {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]
 
@@ -178,14 +182,20 @@ REST_FRAMEWORK = {
     ],
     "DEFAULT_AUTHENTICATION_CLASSES": _REST_AUTH_CLASSES,
     "DEFAULT_THROTTLE_CLASSES": [
-        "rest_framework.throttling.AnonRateThrottle",
-        "rest_framework.throttling.UserRateThrottle",
+        "core.throttling.AnonRateThrottle",
+        "core.throttling.UserRateThrottle",
     ],
     "DEFAULT_THROTTLE_RATES": {
         "anon": "30/minute",
         "user": "300/minute",
         "login": "5/minute",
+        # Accounts created, not attempts.
+        "register": "5/hour",
+        "refresh": "300/minute",
     },
+    # How many proxies in front of the server add to X-Forwarded-For. The address
+    # of the client is read that far from the end; the rest may be made up by it.
+    "NUM_PROXIES": int(os.getenv("TRUSTED_PROXY_COUNT", "1")),
 }
 
 SIMPLE_JWT = {
@@ -208,7 +218,7 @@ JWT_REFRESH_REUSE_GRACE_SECONDS = min(
 ALLAUTH_SITE_ID = 1
 AUTHENTICATION_BACKENDS = [
     "django.contrib.auth.backends.ModelBackend",
-    "allauth.account.auth_backends.AuthenticationBackend",
+    "users.auth_backends.AnyCaseEmailBackend",
 ]
 ACCOUNT_LOGIN_METHODS = {"email", "username"}
 ACCOUNT_SIGNUP_FIELDS = ["email*", "username*", "password1*", "password2*"]
@@ -327,6 +337,33 @@ else:
             netloc=f":{encoded_pw}@{parsed.hostname}:{parsed.port or 6379}"
         ).geturl()
     _celery_broker = _redis_url
+
+# "default" stays in the memory of each process. The limits have their own cache,
+# shared by all processes; core/throttling.py tells what happens without Redis.
+_local_cache = {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}
+LIMITS_REDIS_CACHE = {
+    "BACKEND": "django.core.cache.backends.redis.RedisCache",
+    "LOCATION": _celery_broker,
+    "KEY_PREFIX": "limits",
+    # A dead Redis must not hold up signing in.
+    "OPTIONS": {
+        "socket_connect_timeout": 0.5,
+        "socket_timeout": 0.5,
+        "retry": Retry(NoBackoff(), 0),
+    },
+}
+CACHES = {
+    "default": _local_cache,
+    "limits": LIMITS_REDIS_CACHE,
+    "limits_fallback": {**_local_cache, "LOCATION": "limits"},
+}
+if (
+    "pytest" in sys.modules
+    or sys.argv[1:2] == ["test"]
+    or os.path.basename(sys.argv[0]) == "run_pytest.py"
+):
+    # Tests count in memory, next to "default", so cache.clear() resets the limits too.
+    CACHES["limits"] = _local_cache
 
 CELERY_BROKER_URL = _celery_broker
 CELERY_RESULT_BACKEND = _celery_broker
