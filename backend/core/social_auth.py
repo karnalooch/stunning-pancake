@@ -182,17 +182,15 @@ def find_or_create_oauth_user(
     try:
         user = User.objects.get(email__iexact=email)
     except User.DoesNotExist:
-        try:
-            user = User.objects.get(username=username_base)
-        except User.DoesNotExist:
-            user = User.objects.create_user(
-                username=_unique_username(username_base),
-                email=email,
-                first_name=first_name or "",
-                last_name=last_name or "",
-                role="ATHLETE",
-            )
-            created = True
+        # Only the e-mail identifies an account; a taken name gets a number.
+        user = User.objects.create_user(
+            username=_unique_username(username_base),
+            email=email,
+            first_name=first_name or "",
+            last_name=last_name or "",
+            role="ATHLETE",
+        )
+        created = True
 
     if created and client == "mobile":
         tenant_id = DEFAULT_OAUTH_TENANT_ID
