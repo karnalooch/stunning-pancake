@@ -3,10 +3,15 @@
 from __future__ import annotations
 
 import json
+import sys
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+
+import app_server_paths  # noqa: E402
+
 MOBILE = ROOT / "mobile"
 
 
@@ -162,6 +167,34 @@ class MobilePlatformContractTests(unittest.TestCase):
                 with self.subTest(source=name, token=token):
                     self.assertNotIn(token, source)
 
+    def test_server_addresses_are_published_in_the_home_lab_or_listed_with_a_reason(self):
+        # Runs with every change of the app: a missing address answers 404 on the phone.
+        self.assertEqual(app_server_paths.problems(), [])
+        self.assertTrue(all(len(why) > 10 for why in app_server_paths.NOT_PUBLISHED.values()))
+
+    def test_the_address_check_sees_a_missing_address(self):
+        paths = app_server_paths
+        known = paths.catalogue()
+        routes = paths.serve_routes()
+        used = paths.app_addresses()
+        without = {port: (to, tuple(p for p in ps if "beta-feedback" not in p)) for port, (to, ps) in routes.items()}
+        self.assertEqual(len(paths.problems(used, without)), 1)
+        self.assertIn("beta-feedback", paths.problems(used, without)[0])
+        for code, address in (
+            ("api.get(API_PATHS_FULL.usersProfile)", "/api/users/profile/"),
+            ("api.get(mobileActivityPaths.sessionGpx(id))", "/api/activities/sessions/{}/gpx/"),
+            ("api.post<{ a: string }>('/new/address/', x)", "/new/address/"),
+            ("api.get(`/api/new/${id}/?full=1`)", "/api/new/{}/"),
+            ("axios.post(`${TELEMETRY_URL}/api/telemetry/new`)", "/api/telemetry/new"),
+        ):
+            with self.subTest(code=code):
+                self.assertEqual(paths.addresses_in(code, known), {address})
+        self.assertFalse(paths.is_published("/api/activities/beta-feedback-new/", routes))
+        self.assertFalse(paths.is_published("/api/telemetry/new", routes))
+        for hidden in ("const p = API_PATHS_FULL;", "API_PATHS_FULL[name]", "use(mobileActivityPaths)"):
+            with self.subTest(code=hidden), self.assertRaises(ValueError):
+                paths.addresses_in(hidden, known)
+
     def test_mobile_does_not_bake_or_read_public_e2e_credentials(self):
         app_config = read(MOBILE / "app.config.js")
         e2e_config = read(MOBILE / "src/bootstrap/e2eConfig.ts")
@@ -182,15 +215,21 @@ class MobilePlatformContractTests(unittest.TestCase):
         self.assertNotIn("process.env.EXPO_PUBLIC_LLM_API_KEY", llm)
         self.assertNotIn("process.env.OPENAI_API_KEY", llm)
 
-    def test_updates_reload_only_after_download_is_pending(self):
-        app_shell = "\n".join(
-            (
-                read(MOBILE / "App.tsx"),
-                read(MOBILE / "src/app/AppRoot.tsx"),
-            )
-        )
-        self.assertIn("isUpdatePending", app_shell)
-        self.assertNotIn("isUpdateAvailable", app_shell)
+    def test_app_restarts_into_a_fix_only_in_the_update_module(self):
+        calls = ("fetchUpdateAsync", "reloadAsync", "useUpdates")
+        sources = [MOBILE / "App.tsx", MOBILE / "index.ts"]
+        sources += [p for p in (MOBILE / "src").rglob("*") if p.suffix in (".ts", ".tsx")]
+        using = {p.relative_to(MOBILE).as_posix() for p in sources if any(c in read(p) for c in calls)}
+        self.assertEqual(using, {"src/updates/appUpdate.ts"})
+
+    def test_the_ride_is_checked_right_before_the_restart(self):
+        source = read(MOBILE / "src/updates/appUpdate.ts")
+        self.assertEqual(source.count("reloadAsync("), 1)
+        before = source[: source.index("reloadAsync(")]
+        last_look = before[before.rindex("if (isRideInTheWay(") :]
+        # The only "await" left is the one of the restart itself.
+        self.assertEqual(last_look.count("await"), 1)
+        self.assertTrue(last_look.rstrip().endswith("await Updates."))
 
 
 if __name__ == "__main__":

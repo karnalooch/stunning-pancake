@@ -9,6 +9,8 @@ import './src/theme/unistylesSetup';
 import { registerRootComponent } from 'expo';
 
 import App from './App';
+import { startAppUpdates } from './src/updates/appUpdate';
+import { withAppUpdates } from './src/updates/withAppUpdates';
 import { clearGpxExports } from './src/services/gpxExport';
 import { runE2eGpsLostKeyHarnessIfEnabled } from './src/bootstrap/e2eGpsLostKeyHarness';
 import { runE2eGpsBackgroundHarnessIfEnabled } from './src/bootstrap/e2eGpsBackgroundHarness';
@@ -28,4 +30,12 @@ void runE2eGpsBackgroundHarnessIfEnabled().catch((error) => {
 // Coordinates of a ride shared before do not stay on the phone.
 clearGpxExports();
 
-registerRootComponent(App);
+// Next to the app, not inside it: a fix that breaks the screens can still be replaced (#560).
+// Whatever goes wrong there, the app itself must start.
+try {
+  startAppUpdates();
+} catch (error) {
+  console.warn('[UPDATE] not started', error instanceof Error ? error.name : 'unknown');
+}
+
+registerRootComponent(withAppUpdates(App));

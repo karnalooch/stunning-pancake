@@ -169,7 +169,7 @@ Do not manually edit `versionCode`, `buildNumber`, `mobile/package.json`, `admin
 | Patch number (OTA) | The tool that releases patches (#560, not there yet) | With every patch: 1, 2, 3… From 1 again after a new version. Changes neither the version nor the build number. Today always "none" |
 | Short SHA | The commit of the code that runs | Changes with the code by itself |
 
-All are in the app: Settings, section "About the app"; a tap copies e.g. `4VELO 0.3.14 (9) 7979510`, and with patch 2 `4VELO 0.3.14 (9.2) …`. The build number is always that of the installed APK, also when a patch runs. A build made without a number (e.g. a local one) shows only what it knows. The number and the SHA enter the config at build time (`MOBILE_BUILD_NUMBER`, `MOBILE_SOURCE_SHA`).
+All are in the app: Settings, section "About the app"; a tap copies e.g. `4VELO 0.3.14 (9) 7979510`, and with patch 2 `4VELO 0.3.14 (9.2) …`. The build number is always that of the installed APK, also when a patch runs. A build made without a number (e.g. a local one) shows only what it knows, and copies a patch in words: `4VELO 0.3.14 (patch 2) …`. The number and the SHA enter the config at build time (`MOBILE_BUILD_NUMBER`, `MOBILE_SOURCE_SHA`).
 
 | Change | How it gets to the phone |
 |---|---|
@@ -177,6 +177,15 @@ All are in the app: Settings, section "About the app"; a tap copies e.g. `4VELO 
 | JS/TS code alone, texts, images used by the screens | Today also a new APK, with the same version. Once OTA is on (#560), only these changes can go as a patch |
 
 The driving APK has OTA off and its verification checks that. OTA comes in the last MVP version (#560). Turning it on changes `mobile/app.config.js`, so it needs a new APK and a higher version.
+
+The app's part of OTA is already in the code (`mobile/src/updates/`), but with OTA off it checks, downloads and restarts nothing; only ending a ride after a crash works (below). Once it is on:
+
+- By itself the app only checks whether there is a patch: at the start and after a return to the app, at most once an hour, never during a ride. Nothing covers the screen.
+- "Install now" downloads the patch and restarts the app at once. It does not work during a ride, a pause, or while START or STOP is being done; the state of the ride is checked again right before the restart. START always works at once, also during a download: then the app does not restart, and the patch waits for a press after the ride. The only exception is the moment when the app is already restarting: START is then refused before a ride is created. The app waits at most 20 s for points that are being sent; points that only wait on the phone hold nothing back.
+- Before downloading the app refuses a patch from another channel, without a number, or with a number not higher than the current one. Withdrawing a patch means the earlier code with a higher number.
+- The bar with the patch stands next to the main screens (`index.ts`), so it works before signing in and on the crash screen too.
+- When the screens have crashed and a ride that was not ended lies on the phone, "End and save the ride" stands next to the bar; it is held like the usual "End". It works without the network, with nobody signed in, after a restart, and with OTA off. First it records the end of the ride on the phone, then it turns GPS off. The ride still belongs to the account that started it, and only that account sends it once it signs in. A paused ride, or one left by a sign-out, ends at the moment when recording ceased. The screen shows no route, distance or account. A failed write ends nothing: it can be tried again. The patch can be installed only after the ride has been ended.
+- Known limit: when Android closes the app during a ride, the library starts the newest patch that is already downloaded.
 
 ### Native runtime / appVersion boundary
 

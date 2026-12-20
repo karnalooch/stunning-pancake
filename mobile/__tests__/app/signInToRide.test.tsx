@@ -49,9 +49,6 @@ jest.mock('@maplibre/maplibre-react-native', () => ({
   Map: 'Map', Camera: 'Camera', GeoJSONSource: 'GeoJSONSource', Layer: 'Layer', Marker: 'Marker',
 }));
 jest.mock('react-native-view-shot', () => ({ captureRef: async () => '' }));
-jest.mock('expo-updates', () => ({
-  useUpdates: () => ({ isDownloading: false, isUpdatePending: false }),
-}));
 jest.mock('expo-battery', () => ({
   getBatteryLevelAsync: async () => 0.02,
   addBatteryLevelListener: () => ({ remove: () => undefined }),

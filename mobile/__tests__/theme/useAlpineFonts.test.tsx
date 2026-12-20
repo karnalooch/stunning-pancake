@@ -60,8 +60,9 @@ describe('useAlpineFonts is non-blocking (R-10)', () => {
 describe('AppRoot boot gate is unchanged by the new fonts', () => {
   const appRoot = fs.readFileSync(path.resolve(__dirname, '../../src/app/AppRoot.tsx'), 'utf8');
 
-  it('splash gate still depends only on updates and the legacy fonts', () => {
-    expect(appRoot).toContain('if (isDownloading || !fontsLoaded) {');
+  it('splash gate depends only on the legacy fonts and the session, never on an update (#560)', () => {
+    expect(appRoot).toContain('if (!fontsLoaded || auth.isLoading.get()) {');
+    expect(appRoot).not.toMatch(/expo-updates|isDownloading|reloadAsync/);
   });
 
   it('result of useAlpineFonts is never read, so it cannot block or branch boot', () => {
@@ -73,6 +74,6 @@ describe('AppRoot boot gate is unchanged by the new fonts', () => {
 
   it('is called before the first early return (stable hook order)', () => {
     expect(appRoot.indexOf('useAlpineFonts();')).toBeGreaterThan(0);
-    expect(appRoot.indexOf('useAlpineFonts();')).toBeLessThan(appRoot.indexOf('if (isDownloading || !fontsLoaded)'));
+    expect(appRoot.indexOf('useAlpineFonts();')).toBeLessThan(appRoot.indexOf('if (!fontsLoaded ||'));
   });
 });

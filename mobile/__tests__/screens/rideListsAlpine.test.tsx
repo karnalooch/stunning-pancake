@@ -21,6 +21,8 @@ jest.mock('../../src/services/GpsSyncManager', () => ({
   isRideTrackingActive: () => false,
   isTrackingRecoveryPending: () => mockOverdue,
 }));
+jest.mock('../../src/services/gpsEncryptedStorage', () => ({ initializeGpsStorage: async () => ({}) }));
+jest.mock('../../src/services/gpsSyncUpload', () => ({ isGpsUploadInFlight: () => false }));
 let mockGaps: Record<number, number> = {};
 jest.mock('../../src/services/rideGaps', () => ({ getRideGapM: (id: number) => mockGaps[id] ?? 0 }));
 const mockBackground = jest.fn();
@@ -49,6 +51,7 @@ import { HistoryAlpine } from '../../src/screens/alpine/HistoryAlpine';
 import { SettingsAlpine } from '../../src/screens/alpine/SettingsAlpine';
 import { useI18n } from '../../src/i18n/useI18n';
 import { RiderPreferencesService } from '../../src/services/RiderPreferencesService';
+import { useAppUpdate } from '../../src/updates/appUpdate';
 
 const RIDE = {
   id: 7, type: 'BIKE', distance: 12400, duration: 3600, start_time: '2026-07-01T08:00:00Z',
@@ -483,6 +486,7 @@ describe('settings', () => {
       mockInstalled = undefined;
       delete mockExpoConfig.version;
       delete mockExpoConfig.extra;
+      act(() => useI18n.getState().setLocale('pl'));
     });
 
     test('"Send feedback" opens the form, during a ride it only says when', async () => {
@@ -524,6 +528,45 @@ describe('settings', () => {
       expect(text()).not.toMatch(/Numer budowy|Kod:|undefined/);
       await press('settings-build');
       expect(copy).toHaveBeenCalledWith('4VELO 0.3.14');
+    });
+
+    test.each([
+      ['pl', '4VELO 0.3.14 (poprawka 2) abcdef0'],
+      ['en', '4VELO 0.3.14 (patch 2) abcdef0'],
+    ] as const)('a fix on a build without a number is copied in words (%s)', async (locale, line) => {
+      Object.assign(mockExpoConfig, { version: '0.3.14', extra: { build: { patch: 2, sha: 'abcdef0' } } });
+      mockInstalled = '{}';
+      act(() => useI18n.getState().setLocale(locale));
+      await show(settings);
+      await press('settings-build');
+      expect(copy).toHaveBeenCalledWith(line);
+    });
+
+    test('"Copied" goes away after a while, counted from the last press', async () => {
+      await show(settings);
+      jest.useFakeTimers();
+      const value = () => find('settings-build')!.props.value;
+      const copyNow = () => act(() => find('settings-build')!.props.onPress());
+      copyNow();
+      act(() => jest.advanceTimersByTime(2_000));
+      copyNow();
+      act(() => jest.advanceTimersByTime(2_000));
+      expect(value()).toBe('Skopiowano');
+      act(() => jest.advanceTimersByTime(1_000));
+      expect(value()).toBe('Kopiuj');
+      jest.useRealTimers();
+    });
+
+    test('a fix put off can still be installed from here; during a ride it only says when', async () => {
+      await show(settings);
+      expect(find('settings-fix')).toBeUndefined();
+      act(() => useAppUpdate.setState({ fix: 2, hidden: true }));
+      expect(find('settings-fix')!.props).toMatchObject({ label: 'Jest poprawka aplikacji.', value: 'Zainstaluj teraz' });
+      expect(find('settings-fix')!.props.onPress).toBeDefined();
+      act(() => useAppUpdate.setState({ rideOpen: true }));
+      expect(find('settings-fix')!.props.onPress).toBeUndefined();
+      expect(text()).toContain('Poprawkę zainstalujesz po zakończeniu jazdy.');
+      act(() => useAppUpdate.setState({ fix: null, hidden: false, rideOpen: false }));
     });
   });
 
