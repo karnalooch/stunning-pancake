@@ -58,6 +58,7 @@
 - The same check covers the rest of the phone memory: the sign-in, feedback reports that wait and drafts, the language, the look and closed notices, and the names of the GPS store and its key (#560).
 - When waiting points are lost with a damaged record, the rest of the ride still gets to the server and can be finished: points not sent yet are numbered anew, without a gap. Damaged numbering never gives a number twice (#577).
 - The line of the route on the map follows the recorded ride more closely, also when a long ride is shown whole; its joins and ends are round (#636).
+- Every map has its sources written in the corner, "© OpenMapTiles © OpenStreetMap"; a tap opens "Map sources and licence", also in Settings, with links and the full text of the licences, also offline (#665).
 
 ### Server
 - A new e-mail address of one's own account needs the present password, in the profile and in the account form, also in the panel; an account without a password sets one first. The previous address gets a short notice of the change. The main compose file opens the database and the telemetry only on this computer. Renewing the session of a deleted account answers 401, so the app shows the sign-in screen (#667).
