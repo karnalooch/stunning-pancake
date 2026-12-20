@@ -1,12 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { observer } from '@legendapp/state/react';
-import { BackHandler, StyleSheet, View } from 'react-native';
+import { BackHandler, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import type { AuthScreenProps } from '../../bootstrap/AuthScreen';
 import type { AuthBanner } from '../../bootstrap/authBanner';
 import { isSocialLoginEnabled } from '../../bootstrap/socialLogin';
 import type { MobileCatalog } from '../../i18n/useI18n';
 import { useI18n } from '../../i18n/useI18n';
 import { ALPINE_DAY } from '../../theme/alpineIvory';
+import { EndOpenRide } from '../../updates/EndOpenRide';
 import { AlpineButton } from '../alpine/AlpineButton';
 import { AlpineText } from '../alpine/AlpineText';
 import {
@@ -41,12 +42,19 @@ export const AuthAlpine = observer(function AuthAlpine(props: AuthAlpineProps) {
   return mode === 'welcome' ? <Welcome onModeChange={props.onModeChange} /> : <AuthForm key={mode} {...props} />;
 });
 
+/** Somebody signed out, or the session expired, with a ride that was not ended. */
+function RideLeftOpen({ style }: { style?: StyleProp<ViewStyle> }) {
+  const note = useI18n((s) => s.t).entry.rideLeftOpen;
+  return <EndOpenRide testID="signed-out-end-ride" note={note} style={[styles.rideLeftOpen, style]} />;
+}
+
 function Welcome({ onModeChange }: Pick<AuthAlpineProps, 'onModeChange'>) {
   const { t } = useI18n();
   const { column, side, height } = useEntryLayout();
   return (
     <EntryScreen contentStyle={styles.welcome}>
       <EntryLogo width={column * 0.53} style={styles.welcomeLogo} />
+      <RideLeftOpen style={{ marginHorizontal: side }} />
       <EntryHero
         testID="auth-welcome-hero-alpine"
         width={column}
@@ -114,6 +122,7 @@ const AuthForm = observer(function AuthForm({
     <EntrySubmitContext.Provider value={submitRef}>
       <EntryScreen>
         <EntryBackRow label={t.auth.backToWelcome} onPress={() => onModeChange('welcome')} />
+        <RideLeftOpen />
         {text && banner?.variant === 'success' ? (
           <EntryNotice style={styles.success}>
             <AlpineText variant="label">{text.title}</AlpineText>
@@ -239,6 +248,7 @@ const AuthForm = observer(function AuthForm({
 const styles = StyleSheet.create({
   welcome: { paddingHorizontal: 0 },
   welcomeLogo: { alignSelf: 'center', marginVertical: 24 },
+  rideLeftOpen: { marginBottom: 16, paddingLeft: 12, borderLeftWidth: 4, borderLeftColor: ALPINE_DAY.label },
   welcomeText: { flexGrow: 1, justifyContent: 'center', paddingVertical: 14 },
   welcomeActions: { width: '90%', alignSelf: 'center', gap: 12 },
   form: { gap: 12 },

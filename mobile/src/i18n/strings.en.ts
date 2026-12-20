@@ -421,7 +421,9 @@ export const stringsEn = {
   entry: {
     crashTitle: 'Something went wrong',
     crashBody: 'Close the app and open it again.',
-    crashDetails: 'Error details:',
+    crashCode: 'Error code:',
+    rideLeftOpen:
+      'There is a ride on this phone that was not ended. Once ended, it stays on the phone, and the account that started it sends it after signing in.',
     heroAlt: 'Cyclist on an alpine road above a lake',
     createAccount: 'Create account',
     haveAccount: 'I have an account',

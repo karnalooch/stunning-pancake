@@ -1,6 +1,6 @@
 /** Entry screens in the new look (WEJSCIE-01, #470): copy, touch targets, labels, refusal of location. */
 import React from 'react';
-import { Alert, StyleSheet } from 'react-native';
+import { AccessibilityInfo, Alert, StyleSheet } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import { observable } from '@legendapp/state';
 import * as Location from 'expo-location';
@@ -35,7 +35,13 @@ jest.mock('../../src/services/api', () => ({
   EventService: { list: jest.fn(async () => []), join: jest.fn() },
 }));
 // The crash screen tells the updates about it; they are off here, as in every build so far (#560).
-jest.mock('../../src/services/GpsSyncManager', () => ({ getOpenRideState: () => null }));
+let mockRide: string | null = null;
+const mockEndRide = jest.fn();
+jest.mock('../../src/services/GpsSyncManager', () => ({
+  getOpenRideState: () => mockRide,
+  endOpenRideOnPhone: () => mockEndRide(),
+}));
+jest.mock('../../src/services/gpsEncryptedStorage', () => ({ initializeGpsStorage: async () => ({}) }));
 jest.mock('../../src/services/gpsSyncUpload', () => ({ isGpsUploadInFlight: () => false }));
 
 import { AuthScreen } from '../../src/bootstrap/AuthScreen';
@@ -47,6 +53,7 @@ import { LoadingScreen } from '../../src/presentation/entry/LoadingScreen';
 import { usePresentation } from '../../src/presentation/usePresentation';
 import { OnboardingScreen } from '../../src/screens/OnboardingScreen';
 import { AuthService, DepartmentService } from '../../src/services/api';
+import { __resetAppUpdateForTests } from '../../src/updates/appUpdate';
 
 let tree: TestRenderer.ReactTestRenderer | undefined;
 const unmount = () => act(() => tree?.unmount());
@@ -97,6 +104,8 @@ function authScreen(mode: AuthMode, options: { submitting?: boolean; banner?: Au
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockRide = null;
+  __resetAppUpdateForTests();
   delete process.env.EXPO_PUBLIC_SOCIAL_LOGIN;
   usePresentation.setState({ presentation: 'alpine' });
   useI18n.getState().setLocale('pl');
@@ -108,6 +117,55 @@ beforeEach(() => {
 afterEach(() => {
   unmount();
   tree = undefined;
+});
+
+describe('nobody is signed in and a ride on the phone was not ended', () => {
+  const button = () => find('signed-out-end-ride-button');
+  beforeEach(() => {
+    mockRide = 'paused';
+    mockEndRide.mockReset().mockImplementation(async () => {
+      mockRide = null;
+    });
+    jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(false);
+  });
+  const hold = async (ms: number) => {
+    jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick', 'queueMicrotask'] });
+    await act(async () => button()!.props.onPressIn());
+    await act(async () => jest.advanceTimersByTime(ms));
+    if (button()) await act(async () => button()!.props.onPressOut());
+    jest.useRealTimers();
+  };
+
+  test.each(['welcome', 'login', 'register'] as const)('%s: it can be ended by holding, and says who sends it', async (mode) => {
+    await render(authScreen(mode).element);
+    expect(text()).toContain(
+      'W telefonie jest niezakończona jazda. Po zakończeniu zostanie w telefonie, a wyśle ją konto, które ją zaczęło, gdy się zaloguje.',
+    );
+    expectAccessible();
+    await hold(899);
+    expect(mockEndRide).not.toHaveBeenCalled();
+    await hold(900);
+    expect(mockEndRide).toHaveBeenCalledTimes(1);
+    expect(button()).toBeUndefined();
+    expect(text()).toContain('Jazda zakończona i zapisana w telefonie.');
+    expect(text()).not.toContain('niezakończona jazda');
+  });
+
+  test('not saved: the ride can be ended again', async () => {
+    mockEndRide.mockRejectedValueOnce(new Error('storage'));
+    jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    await render(authScreen('welcome').element);
+    await hold(900);
+    expect(text()).toContain('Nie udało się zakończyć jazdy. Spróbuj ponownie.');
+    await hold(900);
+    expect(mockEndRide).toHaveBeenCalledTimes(2);
+  });
+
+  test.each([null, 'unknown'])('no ride is known (%s): nothing about it', async (ride) => {
+    mockRide = ride;
+    await render(authScreen('welcome').element);
+    expect(find('signed-out-end-ride')).toBeUndefined();
+  });
 });
 
 describe('loading and crash', () => {
@@ -123,11 +181,13 @@ describe('loading and crash', () => {
       useI18n.getState().setLocale(locale);
       const log = jest.spyOn(console, 'error').mockImplementation(() => undefined);
       const Broken = () => {
-        throw new Error('boom');
+        throw new Error('boom at https://example.test/5');
       };
       await render(<ErrorBoundary><Broken /></ErrorBoundary>);
       expect(text()).toContain(title);
-      expect(text()).toContain('boom');
+      // A short code instead of a technical text, which may carry an address or a position.
+      expect(text()).toMatch(/(Kod błędu|Error code): E-[0-9A-F]{4}"/);
+      expect(text()).not.toMatch(/boom|example/);
       expect(text()).not.toContain('CRITICAL ERROR');
       log.mockRestore();
     },

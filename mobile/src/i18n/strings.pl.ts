@@ -422,7 +422,9 @@ export const stringsPl = {
   entry: {
     crashTitle: 'Coś poszło nie tak',
     crashBody: 'Zamknij aplikację i otwórz ją ponownie.',
-    crashDetails: 'Szczegóły błędu:',
+    crashCode: 'Kod błędu:',
+    rideLeftOpen:
+      'W telefonie jest niezakończona jazda. Po zakończeniu zostanie w telefonie, a wyśle ją konto, które ją zaczęło, gdy się zaloguje.',
     heroAlt: 'Kolarz na alpejskiej drodze nad jeziorem',
     createAccount: 'Utwórz konto',
     haveAccount: 'Mam już konto',
