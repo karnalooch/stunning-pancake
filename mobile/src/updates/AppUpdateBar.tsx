@@ -2,7 +2,7 @@ import React from 'react';
 import { Platform, Pressable, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { useI18n } from '../i18n/useI18n';
 import { ALPINE_DAY, ALPINE_FONT_FAMILY } from '../theme/alpineIvory';
-import { checkForFix, hideFix, installFix, useAppUpdate } from './appUpdate';
+import { areUpdatesOn, checkForFix, hideFix, installFix, useAppUpdate } from './appUpdate';
 
 /**
  * "A fix is available" above the whole app: also over the sign-in, the loading and the crash
@@ -12,6 +12,7 @@ import { checkForFix, hideFix, installFix, useAppUpdate } from './appUpdate';
 export function AppUpdateBar() {
   const copy = useI18n((s) => s.t).appUpdate;
   const { fix, step, result, hidden, crashed, rideOpen } = useAppUpdate();
+  if (!areUpdatesOn()) return null;
   if (rideOpen ? !crashed : !crashed && (hidden || (fix === null && result === null))) return null;
 
   const busy = step !== 'idle';

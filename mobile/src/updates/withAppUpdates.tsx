@@ -4,6 +4,7 @@ import { LoadingScreen } from '../presentation/entry/LoadingScreen';
 import { ALPINE_DAY } from '../theme/alpineIvory';
 import { useI18n } from '../i18n/useI18n';
 import { AppUpdateBar } from './AppUpdateBar';
+import { EndRideBar } from './EndRideBar';
 import { reportCrash, useAppUpdate } from './appUpdate';
 
 class Guard extends React.Component<
@@ -63,6 +64,9 @@ export function withAppUpdates(App: React.ComponentType): React.ComponentType {
       <View style={styles.page}>
         <Guard fallback={null}>
           <AppUpdateBar />
+        </Guard>
+        <Guard fallback={null}>
+          <EndRideBar />
         </Guard>
         <Screens>
           <Guard fallback={<LastResort />} onError={reportCrash}>

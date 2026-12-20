@@ -62,6 +62,8 @@ export const stringsPl = {
     checking: 'Sprawdzam, czy jest poprawka…',
     upToDate: 'Nie ma nowej poprawki.',
     checkFailed: 'Nie udało się sprawdzić, czy jest poprawka. Sprawdź połączenie.',
+    endRide: 'Zakończ i zapisz jazdę',
+    rideEnded: 'Jazda zakończona i zapisana w telefonie. Zostanie wysłana później.',
   },
   settings: {
     title: 'Ustawienia',

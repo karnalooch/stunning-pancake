@@ -62,6 +62,8 @@ export const stringsEn = {
     checking: 'Checking for a fix…',
     upToDate: 'There is no new fix.',
     checkFailed: 'Could not check for a fix. Check the connection.',
+    endRide: 'End and save the ride',
+    rideEnded: 'The ride is ended and saved on the phone. It will be sent later.',
   },
   settings: {
     title: 'Settings',
