@@ -13,7 +13,7 @@ export interface RideFacts {
   isPaused: boolean;
   isStopping: boolean;
   gps: GpsQuality | 'on' | 'searching' | 'none';
-  /** Points really wait, as the voice and the button on this screen say (#501). */
+  /** Something waits longer than usual. During a ride only this bar says it (#556). */
   unsent: boolean;
   unsentPoints: number;
   batteryPct: number | null;

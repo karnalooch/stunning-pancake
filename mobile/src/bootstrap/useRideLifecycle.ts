@@ -132,8 +132,8 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
       setLiveCoord(stats.lastCoord ?? null);
       // Both follow the facts in both directions. Absent: the ride is paused.
       if (stats.gpsSignal !== undefined) setGpsSignal(stats.gpsSignal);
-      setGpsRecoveryVisible(stats.deliveryOverdue ?? false);
-      setUnsentPoints(stats.pendingPoints ?? 0);
+      setGpsRecoveryVisible(stats.rideUndelivered ?? false);
+      setUnsentPoints(stats.deliveryOverdue ? (stats.pendingPoints ?? 0) : 0);
     });
   }, []);
 
@@ -299,7 +299,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
     const { sameAccount } = captureView();
     setGpsRecoveryBusy(true);
     try {
-      // `runManualGpsRecovery` tells only whether anything waits too long.
+      // `runManualGpsRecovery` tells only whether a stopped ride waits.
       const waiting = () => getGpsSyncStatus().pendingPoints > 0 || isTrackingRecoveryPending();
       const hadData = waiting();
       const ok = (await runManualGpsRecovery()) && !waiting();
