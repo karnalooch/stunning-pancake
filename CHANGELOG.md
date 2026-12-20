@@ -24,6 +24,7 @@
 - Every field of the ride screen looks like the speed field, by day and by night. A low bar of icons takes the place of the title: recording, GPS, sending, sensors, battery and hour. Words come only with a problem, one at a time, and move nothing on the screen; the empty heart-rate field is gone (#502).
 - The battery level on the ride screen is read again every 30 seconds and after a return to the app; before it could stay at an old value (#502).
 - The ride time counts every second, evenly, also after a pause, a return from the background or a change of the phone clock (#499).
+- On Android a vibration with several pulses is handed to the phone whole, so it should not stop after the first one when the screen is locked (#545).
 - A point without a known altitude is sent without one; before it was sent as 0, like sea level (#523).
 - Only cycling for now: Start no longer asks for the kind of ride and every new ride is a bike ride. Earlier runs and walks stay in the history under their names (#498).
 - The voice no longer warns about unsent points during the usual sending at the end of a ride. It warns only when the button to send them is on the screen, and says that the data is safe (#501).
