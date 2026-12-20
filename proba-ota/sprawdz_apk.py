@@ -8,6 +8,7 @@ import json
 import re
 import subprocess
 import sys
+import tempfile
 import zipfile
 from pathlib import Path
 
@@ -38,6 +39,29 @@ def metadata(dump: str) -> dict[str, str]:
         dump,
     )
     return {name: text or other for name, text, other in pairs}
+
+
+def certificate(pem: str) -> dict[str, bool]:
+    """What expo-updates wants from it. A mistake here can be mended only with another APK."""
+
+    def openssl(*args: str, text: str | None = None) -> str:
+        done = subprocess.run(["openssl", *args], input=text, capture_output=True, encoding="utf-8")
+        return done.stdout if done.returncode == 0 else ""
+
+    with tempfile.TemporaryDirectory() as folder:
+        file = Path(folder) / "cert.pem"
+        file.write_text(pem, encoding="ascii")
+        names = openssl("x509", "-in", str(file), "-noout", "-subject", "-issuer").splitlines()
+        trusted = openssl("verify", "-check_ss_sig", "-CAfile", str(file), str(file))
+        usage = openssl("x509", "-in", str(file), "-noout", "-text")
+        valid = openssl("x509", "-in", str(file), "-noout", "-checkend", "0")
+    same = len(names) == 2 and names[0].split("=", 1)[1] == names[1].split("=", 1)[1]
+    return {
+        "samopodpisany": same and trusted.strip().endswith("OK"),
+        "Digital Signature": "Digital Signature" in usage,
+        "Code Signing": "Code Signing" in usage,
+        "ważny dzisiaj": "will not expire" in valid,
+    }
 
 
 def problems(apk: str, tools: str) -> list[str]:
@@ -71,6 +95,8 @@ def problems(apk: str, tools: str) -> list[str]:
     ours = (REPO / "mobile/proba/ota-cert.pem").read_text(encoding="ascii")
     inside = meta.get(META + "CODE_SIGNING_CERTIFICATE", "")
     need(letters(inside) == letters(ours), "testowy certyfikat")
+    for what, right in certificate(ours).items():
+        need(right, f"certyfikat: {what}")
     for name in (
         "CODE_SIGNING_INCLUDE_MANIFEST_RESPONSE_CERTIFICATE_CHAIN",
         "CODE_SIGNING_ALLOW_UNSIGNED_MANIFESTS",
