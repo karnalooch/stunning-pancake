@@ -5,7 +5,7 @@
  *
  * Started from index.ts and independent of the main screens, so that a fix which breaks them
  * can be replaced by the next one. With updates switched off in the build it only knows
- * about a crash and an open ride, so that the ride can still be ended (EndRideBar).
+ * about a crash and an open ride, so that the ride can still be ended (EndOpenRide).
  */
 import { AppState } from 'react-native';
 import * as Location from 'expo-location';
@@ -83,7 +83,7 @@ const refreshRide = () => {
 };
 
 /** Keeps the state of the ride known, also in a build without updates. Never throws. */
-function watchRide(): Promise<void> {
+export function watchRide(): Promise<void> {
   if (!watching) {
     watching = true;
     subscribeRideActions(refreshRide);
