@@ -40,6 +40,7 @@ export const API_PATHS = {
   usersTenantsPublic: '/users/tenants/public/',
   usersPushRegister: '/users/push/register/',
   betaFeedback: '/activities/beta-feedback/',
+  noticesActive: '/core/notices/active/',
 } as const;
 
 /** Full paths for mobile (host-root baseURL). */
@@ -81,6 +82,7 @@ export const API_PATHS_FULL = {
   usersTenantsPublic: '/api/users/tenants/public/',
   usersPushRegister: '/api/users/push/register/',
   betaFeedback: '/api/activities/beta-feedback/',
+  noticesActive: '/api/core/notices/active/',
 } as const;
 
 /** Dynamic mobile paths — keep IDs in call sites, paths in SSOT. */
