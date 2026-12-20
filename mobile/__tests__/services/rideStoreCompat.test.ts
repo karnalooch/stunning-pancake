@@ -28,7 +28,13 @@ let born = START;
 let m: Manager;
 let mgr: InstanceType<Manager['GpsSyncManager']>;
 let metres = 0;
+let altitude = 100;
 let ridden: number[] = [];
+/** What the rider sees at the end of each phase. */
+let seen: unknown[] = [];
+let running = PRESENT;
+/** Rides that released code ended or sent: it knows nothing about the ride time (#617). */
+const withReleased = new Set<number>();
 const wait = (seconds: number) => jest.setSystemTime(Date.now() + seconds * 1000);
 
 /** The process ends, if there was one, and the app starts with the given code. */
@@ -36,6 +42,7 @@ function launch(source: string): void {
   m?.stopGpsBackgroundSync();
   jest.resetModules();
   born = Date.now();
+  running = source;
   const { factories } = jest.requireActual<typeof import('./support/gpsWorld')>('./support/gpsWorld');
   const fakes: Record<string, () => unknown> = {
     gpsBackgroundProofLogging: () => ({ isGpsBackgroundProofEnabled: () => false, logGpsBackgroundProof: () => undefined }),
@@ -58,10 +65,19 @@ async function go(points: number, seconds = 2): Promise<void> {
     wait(seconds);
     metres += 10;
     const timestamp = Date.now();
-    const coords = { latitude: 52 + metres / 111_195, longitude: 21, altitude: 100, speed: 5, accuracy: 5 };
+    const coords = { latitude: 52 + metres / 111_195, longitude: 21, altitude, speed: 5, accuracy: 5 };
     await world().taskHandler!({ data: { locations: [{ coords, timestamp }] } });
     ridden.push(timestamp / 1000);
   }
+}
+/** The numbers on the ride screen, and which waiting points begin a new part of the route. */
+function look(): void {
+  mgr.setUpdateCallback((stats) => {
+    const { rideWallClockS, distanceM = 0, unrecordedM = 0, lastCoord } = stats ?? {};
+    const parts = ((stored('gps_buffer') ?? []) as { segment_break?: boolean }[]).map((p) => Boolean(p.segment_break));
+    seen.push({ rideWallClockS, distanceM: Math.round(distanceM), unrecordedM: Math.round(unrecordedM), lastCoord, parts });
+  });
+  mgr.setUpdateCallback(() => undefined);
 }
 /** One pass of sending without waiting between attempts. */
 async function send(): Promise<void> {
@@ -77,9 +93,13 @@ async function sendInVain(): Promise<void> {
 const stored = (key: string) => JSON.parse(world().mem.get(key) ?? 'null');
 const restored = (state: 'active' | 'paused' | null) => async () =>
   expect(await m.restoreRideTrackingAfterRelaunch()).toBe(state);
-async function finish(id = RIDE): Promise<void> {
+async function stop(id = RIDE): Promise<void> {
   wait(1);
+  if (running !== PRESENT) withReleased.add(id);
   await mgr.stopTracking();
+}
+async function finish(id = RIDE): Promise<void> {
+  await stop(id);
   await deliver(id);
 }
 async function deliver(id = RIDE): Promise<void> {
@@ -117,18 +137,37 @@ const RIDES: Record<string, Phase[]> = {
     },
     async () => { await restored('paused')(); await finish(); },
   ],
+  'paused, the change right after the resume': [
+    async () => { await go(3); await mgr.pauseTracking(); wait(600); metres += 2000; },
+    async () => { await restored('paused')(); wait(5); expect(await mgr.resumeTracking()).toBe(true); wait(7); },
+    async () => { await restored('active')(); await go(3); },
+    async () => { await restored('active')(); await go(2); await finish(); },
+  ],
+  // One version pauses and resumes: what it wrote about the break is all the other one has.
+  'paused and resumed, then the change': [
+    async () => {
+      await go(3);
+      await mgr.pauseTracking();
+      wait(600);
+      metres += 2000;
+      expect(await mgr.resumeTracking()).toBe(true);
+      wait(7);
+    },
+    async () => { await restored('active')(); await go(3); },
+    async () => { await restored('active')(); await go(2); await finish(); },
+  ],
   'a gap in the recording': [
     () => go(3),
     async () => { wait(600); metres += 2000; await restored('active')(); await go(3); },
     async () => { await restored('active')(); await go(2); await finish(); },
   ],
   'ended, not sent': [
-    async () => { await go(4); wait(1); await mgr.stopTracking(); wait(60); },
+    async () => { await go(4); await stop(); wait(60); },
     async () => { await restored(null)(); expect(m.hasRideWaitingToBeSent(1)).toBe(true); },
     async () => { await restored(null)(); await deliver(); },
   ],
   'ended, not sent, and the next ride': [
-    async () => { await go(4); wait(1); await mgr.stopTracking(); wait(60); },
+    async () => { await go(4); await stop(); wait(60); },
     async () => { await mgr.startTracking(NEXT); await go(3); },
     async () => { await restored('active')(); await go(2); await finish(NEXT); await deliver(RIDE); },
   ],
@@ -143,7 +182,10 @@ function begin(): void {
   for (const id of [RIDE, NEXT]) world().serverOwners.set(id, 1);
   jest.setSystemTime(START);
   metres = 0;
+  altitude = 100;
   ridden = [];
+  seen = [];
+  withReleased.clear();
 }
 
 /** Phase by phase with the versions in turn; what the server and the phone have in the end. */
@@ -152,9 +194,14 @@ async function ride(phases: Phase[], versions: Versions) {
   for (const [i, phase] of phases.entries()) {
     launch(versions[i % versions.length]!.source);
     if (i === 0) await mgr.startTracking(RIDE);
+    const sentBefore = new Set(world().finalized.keys());
     await phase();
+    look();
+    if (running !== PRESENT) {
+      for (const id of world().finalized.keys()) if (!sentBefore.has(id)) withReleased.add(id);
+    }
   }
-  return result();
+  return { ...result(), seen };
 }
 
 function result() {
@@ -213,8 +260,51 @@ describe.each(released)('$name and the present code', ({ name, commit }) => {
   test.each(Object.entries(RIDES))('%s', async (_what, phases) => {
     const expected = await ride(phases, [present]);
     expect(expected.rides.length).toBeGreaterThan(0);
+    for (const { rideSeconds } of expected.rides) expect(rideSeconds).toEqual(expect.any(Number));
     for (const versions of [[before, present], [present, before]]) {
-      expect([versions[0]!.name, await ride(phases, versions)]).toEqual([versions[0]!.name, expected]);
+      const got = await ride(phases, versions);
+      // The ride time may be missing only where released code ended or sent the ride, and is never another one.
+      const missing = got.rides.filter((r) => r.rideSeconds === undefined).map((r) => r.id);
+      expect([versions[0]!.name, missing.filter((id) => !withReleased.has(id))]).toEqual([versions[0]!.name, []]);
+      const rides = expected.rides.map((r) => (missing.includes(r.id) ? { ...r, rideSeconds: undefined } : r));
+      expect([versions[0]!.name, got]).toEqual([versions[0]!.name, { ...expected, rides }]);
+    }
+  });
+
+  // Numbers after a restart begin in a block named after the second of the first point. For two
+  // starts in one second only the note about the last number keeps them apart.
+  test('the last number of a point, when all are sent and the app starts twice in one second', async () => {
+    for (const [first, second] of [[before, present], [present, before]] as const) {
+      begin();
+      world().online = true;
+      launch(first.source);
+      await mgr.startTracking(RIDE);
+      await go(2);
+      for (const { source } of [first, second]) {
+        launch(source);
+        await restored('active')();
+        await go(1, source === first.source ? 2 : 0.6);
+        await send();
+        expect(stored('gps_buffer') ?? []).toEqual([]);
+      }
+      await finish();
+      expect([first.name, result().rides.length]).toEqual([first.name, 1]);
+    }
+  });
+
+  // Released code counts only the length of a gap (#565). Better no time than one without its gaps.
+  test('the time of two gaps is the whole one or unknown', async () => {
+    const gap = async () => { wait(600); metres += 2000; await restored('active')(); await go(2); };
+    const phases = [() => go(3), gap, gap, () => finish()];
+    const seconds = async (versions: Versions) => {
+      const { unrecordedM } = await ride(phases, versions);
+      return [unrecordedM, stored('current_stats').unrecordedS];
+    };
+    const [length, time] = await seconds([present]);
+    expect(time).toBeGreaterThan(1200);
+    // Who records the first gap, who the second one.
+    for (const versions of [[present, before, present], [before, present, before]]) {
+      expect(await seconds(versions)).toEqual([length, undefined]);
     }
   });
 
@@ -272,6 +362,29 @@ describe.each(released)('$name and the present code', ({ name, commit }) => {
       const next = new Date().toISOString();
       await m.createSessionWithDurability({ type: 'SOLO', start_time: next, owner_user_id: 1 });
       expect([...world().idPerStartTime!.keys()]).toEqual([next]);
+    }
+  });
+
+  // Released code adds every rise of the altitude and knows nothing about the state of the smoothing (#500).
+  test('the climb goes on from what the other version counted', async () => {
+    for (const versions of [[present], [before, present, before, present], [present, before, present]]) {
+      begin();
+      let sum = 0;
+      for (const [i, { source }] of versions.entries()) {
+        launch(source);
+        if (i === 0) await mgr.startTracking(RIDE);
+        else await restored('active')();
+        expect(stored('current_stats').elevationGainM).toBe(sum);
+        // 20 m up in 400 m, then flat.
+        for (let k = 1; k <= 60; k += 1) {
+          altitude = 100 + i * 20 + Math.min(20, k / 2);
+          await go(1);
+        }
+        const now = stored('current_stats').elevationGainM as number;
+        expect([source === PRESENT, now - sum > 13, now - sum < 20.1]).toEqual([source === PRESENT, true, true]);
+        sum = now;
+      }
+      await finish();
     }
   });
 

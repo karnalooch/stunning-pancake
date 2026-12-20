@@ -59,28 +59,27 @@ def retrain_ml_model() -> dict:
         logger.error("ml_retrain: scikit-learn not installed — skipping")
         return {"status": "skipped", "reason": "scikit-learn not installed"}
 
-    from activities.ml_anomaly import extract_features
+    from activities.ml_anomaly import TIME_BASE, extract_features
     from activities.models import Activity
-    from activities.signal_processing import GpsPoint
+    from activities.ride_points import recorded_points
 
     cutoff = timezone.now() - timedelta(days=LOOKBACK_DAYS)
 
     # --- Fetch clean (verified) activities ---
-    clean_qs = Activity.objects.filter(
-        is_verified=True,
-        route_path__isnull=False,
-        created_at__gte=cutoff,
-    ).only("route_path", "start_time", "end_time")[:5000]
+    clean_qs = (
+        Activity.objects.filter(
+            is_verified=True,
+            route_path__isnull=False,
+            created_at__gte=cutoff,
+        )
+        .select_related("user")
+        .defer("route_path")[:5000]
+    )
 
     clean_features: list[list[float]] = []
     for act in clean_qs:
-        if not act.route_path:
-            continue
-        coords = list(act.route_path.coords)
-        if len(coords) < 20:
-            continue
-        points = [GpsPoint(lat=c[1], lon=c[0], timestamp=float(i)) for i, c in enumerate(coords)]
-        feats = extract_features(points)
+        points = recorded_points(act)  # simulated and imported rides have none
+        feats = extract_features(points) if points else None
         if feats:
             clean_features.append(feats)
 
@@ -127,6 +126,7 @@ def retrain_ml_model() -> dict:
         "mean_score": mean_score,
         "std_score": std_score,
         "dynamic_threshold": dynamic_threshold,
+        "time_base": TIME_BASE,
     }
 
     # --- Atomic model swap (write to temp, then rename) ---

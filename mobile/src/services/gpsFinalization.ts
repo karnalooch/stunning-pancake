@@ -1,10 +1,12 @@
 export interface GpsFinalizationDeps {
-  postFinalize: (activityId: number, body: { end_time: string; distance: number }) => Promise<unknown>;
+  postFinalize: (activityId: number, body: { end_time: string; distance: number; ride_seconds?: number }) => Promise<unknown>;
   capture: (error: unknown, code: string) => void;
   sleep?: (ms: number) => Promise<void>;
   now?: () => Date;
   /** Recorded stop instant (ISO). Wins over now(). */
   endTime?: string;
+  /** Recorded ride time without the pauses. An older server leaves it out. */
+  rideSeconds?: number;
   /**
    * Checked right before every request and after every back-off wait. When it
    * turns false (the signed-in account changed) the loop stops without sending.
@@ -27,6 +29,7 @@ export async function finalizeActivityWithRetry(
       await deps.postFinalize(activityId, {
         end_time: deps.endTime ?? now().toISOString(),
         distance: distanceM,
+        ...(deps.rideSeconds === undefined ? {} : { ride_seconds: deps.rideSeconds }),
       });
       return true;
     } catch (error) {
