@@ -25,7 +25,7 @@ jest.mock('../../src/services/gpsFinalization', () => require('./support/gpsWorl
 jest.mock('../../src/services/apiClient', () => require('./support/gpsWorld').factories.apiClient());
 jest.mock('axios', () => require('./support/gpsWorld').factories.axios());
 
-type Update = [task: string, startedAtMs: number, afterMs: number[], texts: string[], show: boolean];
+type Update = [task: string, startedAtMs: number, afterMs: number[], texts: string[], ageMs: number, show: boolean];
 const mockUpdate = jest.fn((..._args: Update) => undefined);
 const mockClear = jest.fn(() => void world().events.push('numbers:off'));
 let mockModule: unknown;
@@ -89,6 +89,7 @@ test('a position gives the numbers now, and what to show when none follows', asy
     START,
     [0, 15_000, 60_000],
     ['0,1 km · 24,3 km/h', '0,1 km · — km/h', 'Brak nowych pozycji od 14:31 · 0,1 km'],
+    0,
     true,
   ]);
   setLocale('en');
@@ -102,7 +103,7 @@ test('new numbers at most every 5 s; a position in between still counts as new',
     await deliver(fix(5, 0.1));
     wait(2);
   }
-  expect(mockUpdate.mock.calls.map((c) => c[4])).toEqual([true, false, false, true, false, false, true, false]);
+  expect(mockUpdate.mock.calls.map((c) => c[5])).toEqual([true, false, false, true, false, false, true, false]);
 });
 
 test('several positions at once: only the newest is shown', async () => {
@@ -114,6 +115,54 @@ test('several positions at once: only the newest is shown', async () => {
   await deliver(...batch);
   expect(mockUpdate).toHaveBeenCalledTimes(1);
   expect(last()[3][0]).toBe('0,2 km · 10,8 km/h');
+});
+
+/** A position taken `lateS` ago, on a phone whose clock is `aheadS` ahead of the GPS time. */
+const taken = (lateS: number, aheadS = 0) => ({ ...fix(), timestamp: Date.now() - (lateS + aheadS) * 1000 });
+
+test('the age counts from the GPS time of the position, not from its arrival', async () => {
+  wait(60);
+  await deliver(taken(0));
+  wait(60);
+  await deliver(taken(40));
+  expect(last()[4]).toBe(40_000);
+  expect(last()[3][2]).toContain('Brak nowych pozycji od 14:31');
+  wait(60);
+  await deliver(taken(1));
+  expect(last()[4]).toBe(1_000);
+});
+
+test.each([-7200, -90, 90, 7200])('a phone clock wrong by %i s does not make positions old', async (aheadS) => {
+  await deliver(taken(0, aheadS));
+  const first = last()[4];
+  expect(first).toBeGreaterThanOrEqual(0);
+  expect(first).toBeLessThanOrEqual(90_000);
+  for (let i = 0; i < 3; i += 1) {
+    wait(10);
+    await deliver(taken(0, aheadS));
+    expect(last()[4]).toBe(0);
+  }
+  wait(30);
+  await deliver(taken(20, aheadS));
+  expect(last()[4]).toBe(20_000);
+});
+
+test.each([-7200, -90, 90, 7200])('the clock is set by %i s during the ride: the age soon is right', async (setS) => {
+  await deliver(taken(0));
+  const ages = [];
+  for (let i = 0; i < 6; i += 1) {
+    wait(10);
+    await deliver(taken(0, setS));
+    ages.push(last()[4]);
+  }
+  expect(Math.min(...ages)).toBeGreaterThanOrEqual(0);
+  expect(Math.max(...ages)).toBeLessThanOrEqual(90_000);
+  expect(ages.slice(4)).toEqual([0, 0]);
+});
+
+test('a first position from long ago shows no speed', async () => {
+  await deliver(taken(3600));
+  expect(last()[4]).toBe(15_000);
 });
 
 test('a position that is not recorded changes nothing', async () => {
@@ -133,7 +182,7 @@ test('a pause: the numbers end before the GPS service; after it the time goes on
   await mgr.resumeTracking();
   await deliver(fix());
   expect(last()[1]).toBe(START + 2_000);
-  expect(last()[4]).toBe(true); // at once, although 5 s have not passed
+  expect(last()[5]).toBe(true); // at once, although 5 s have not passed
 });
 
 test('the end of the ride: the numbers end before the GPS service', async () => {

@@ -1001,7 +1001,7 @@ async function recordLocations({
 
     ensureBufferSchema(storage);
 
-    let numbers: { distanceM: number; speedMs: number | null } | null = null;
+    let numbers: Parameters<typeof showRideNumbers>[3] | null = null;
     for (const loc of locations) {
       noteRecordedPosition(loc);
       const currentStats = JSON.parse(
@@ -1088,7 +1088,7 @@ async function recordLocations({
         seq,
         pendingPoints: pendingPointCount(storage),
       });
-      numbers = { distanceM: newStats.distanceM, speedMs: loc.coords.speed };
+      numbers = { distanceM: newStats.distanceM, speedMs: loc.coords.speed, gpsTimeMs: loc.timestamp };
     }
     if (numbers) showRideNumbers(LOCATION_TASK_NAME, storage, state.accumulatedPausedMs ?? 0, numbers);
   }

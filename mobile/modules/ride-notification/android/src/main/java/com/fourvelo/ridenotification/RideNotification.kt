@@ -54,17 +54,21 @@ internal object RideNotification {
     override fun onReceive(context: Context, intent: Intent) = safely { show() }
   }
 
-  /** A new position. With `show` false only its age counts; the text waits for the next one. */
-  fun update(context: Context, content: Content, show: Boolean) {
+  /**
+   * A new position, `ageMs` old already. With `show` false only its age counts; the text
+   * waits for the next one.
+   */
+  fun update(context: Context, content: Content, ageMs: Long, show: Boolean) {
     val asked = cleared
-    val now = SystemClock.elapsedRealtime()
+    // This clock cannot be set by anybody.
+    val takenAt = SystemClock.elapsedRealtime() - ageMs.coerceAtLeast(0)
     handler.post {
       safely {
         if (asked != cleared) return@safely
         this.context = context
         this.content = content
         contentOf = asked
-        positionAt = now
+        positionAt = takenAt
         listen(context)
         if (show) show() else waitForNext()
       }
