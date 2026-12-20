@@ -1,6 +1,6 @@
-"""Optional JWT gate for telemetry ingest (ADR 011 / Q-P2-1).
+"""JWT gate for telemetry ingest (ADR 011 / Q-P2-1).
 
-When ``TELEMETRY_INGEST_JWT_REQUIRED=1`` ingest POSTs must carry a Bearer JWT
+Unless ``TELEMETRY_INGEST_JWT_REQUIRED=0``, ingest POSTs must carry a Bearer JWT
 signed with ``TELEMETRY_INGEST_JWT_SECRET`` (or shared ``SECRET_KEY``). It has
 to be a ride token: ``aud == "telemetry"`` with ``activity_id`` and ``sub``
 that match the ingest payload. Only an explicit
@@ -28,18 +28,17 @@ _request_ingest_claims: ContextVar[dict | None] = ContextVar(
 )
 
 
-def _truthy(name: str) -> bool:
-    return os.getenv(name, "").strip().lower() in ("1", "true", "yes")
+def _on_unless_switched_off(name: str) -> bool:
+    """An unset, empty or mistyped value keeps the check on."""
+    return os.getenv(name, "").strip().lower() not in ("0", "false", "no", "off")
 
 
 def jwt_enforced() -> bool:
-    return _truthy("TELEMETRY_INGEST_JWT_REQUIRED")
+    return _on_unless_switched_off("TELEMETRY_INGEST_JWT_REQUIRED")
 
 
 def audience_required() -> bool:
-    # On unless switched off on purpose: an unset, empty or mistyped value keeps it on.
-    value = os.getenv("TELEMETRY_INGEST_AUDIENCE_REQUIRED", "").strip().lower()
-    return value not in ("0", "false", "no", "off")
+    return _on_unless_switched_off("TELEMETRY_INGEST_AUDIENCE_REQUIRED")
 
 
 def expected_audience() -> str:
