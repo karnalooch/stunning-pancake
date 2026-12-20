@@ -193,7 +193,7 @@ export interface PlatformNoticeDto {
 export const NoticeService = {
   getActive: (tenantId?: string) =>
     api
-      .get<{ notices: PlatformNoticeDto[] }>('/core/notices/active/', {
+      .get<{ notices: PlatformNoticeDto[] }>(API_PATHS_FULL.noticesActive, {
         params: tenantId ? { tenant_id: tenantId } : undefined,
       })
       .then((r) => r.data.notices ?? []),

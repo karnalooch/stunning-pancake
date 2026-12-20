@@ -3,7 +3,7 @@
  * A record of the ride on the phone is damaged: it may lose what it said, but it must not
  * stop the recording, a resume, STOP or the next ride. The GPS code is real.
  */
-import { resetWorld, world } from './support/gpsWorld';
+import { resetWorld, serverRoute, world } from './support/gpsWorld';
 
 jest.mock('../../src/services/gpsBackgroundProofLogging', () => ({
   isGpsBackgroundProofEnabled: () => false,
@@ -121,6 +121,7 @@ test.each([
   ['gps_outbox', '{}'],
   ['gps_outbox', '[null]'],
   ['gps_outbox', '[{}]'],
+  ['gps_outbox', '[{"points":[null]}]'],
   ['gps_point_seq_state', 'null'],
 ])('%s is damaged: %s', async (key, damaged) => {
   const failures: string[] = [];
@@ -147,4 +148,132 @@ test('the note about gaps is damaged: a gap does not stop the ride', async () =>
   await go(2000, 600);
   expect(stored('current_stats').unrecordedM).toBeGreaterThan(1000);
   await rideOnAndFinish(RIDE);
+});
+
+/** Three points wait in the queue, two later ones in the buffer, all in one block of numbers. */
+async function rideWithQueue(failure: 'ingestFailures' | 'lostAnswers' = 'ingestFailures'): Promise<void> {
+  resetWorld();
+  for (const id of [RIDE, NEXT]) world().serverOwners.set(id, 1);
+  now = START;
+  launch();
+  await mgr.startTracking(RIDE);
+  for (const metres of [0, 10, 20]) await go(metres);
+  world()[failure] = 1;
+  await m.uploadBufferSnapshot(5);
+  world()[failure] = 0;
+  world().online = false;
+  for (const metres of [30, 40]) await go(metres);
+  expect([stored('gps_outbox')[0].points, stored('gps_buffer')].map((points) => points.map((p: { seq: number }) => p.seq)))
+    .toEqual([[1, 2, 3], [4, 5]]);
+}
+/** Which points of the ride the server has, by their order in the ride; each one once. */
+const order = (t: number) => (t * 1000 - START) / 2000;
+const delivered = () =>
+  world().batches
+    .filter((b) => b.activityId === RIDE)
+    .flatMap((b) => b.times ?? [])
+    .map(order)
+    .sort((a, b) => a - b);
+
+const text = (value: unknown) => JSON.stringify(value);
+describe.each([
+  ['after a restart', true],
+  ['while the app runs', false],
+])('points are lost %s: the others keep numbers the server accepts', (_when, restart) => {
+  test.each<[string, () => void, number[]]>([
+    ['the whole queue', () => world().mem.set('gps_outbox', '[{"poi'), [4, 5, 6, 7]],
+    ['the whole buffer', () => world().mem.set('gps_buffer', 'null'), [1, 2, 3, 6, 7]],
+    ['one point of a batch', () => damagePointTwo(), [1, 3, 4, 5, 6, 7]],
+    ['one point of the buffer', () => world().mem.set('gps_buffer', text([null, stored('gps_buffer')[1]])), [1, 2, 3, 5, 6, 7]],
+    ['the queue and the numbers', () => {
+      world().mem.set('gps_outbox', 'null');
+      world().mem.set('gps_point_seq_state', '{');
+    }, [4, 5, 6, 7]],
+  ])('%s', async (_what, damage, left) => {
+    await rideWithQueue();
+    damage();
+    if (restart) {
+      launch();
+      expect(await m.restoreRideTrackingAfterRelaunch()).toBe('active');
+    }
+    await rideOnAndFinish(RIDE);
+    expect(delivered()).toEqual(left);
+    expect([stored('gps_outbox') ?? [], stored('gps_buffer') ?? []]).toEqual([[], []]);
+  });
+});
+
+/** One point of the queued batch cannot be read. */
+function damagePointTwo(): void {
+  const [entry] = stored('gps_outbox');
+  world().mem.set('gps_outbox', text([{ ...entry, points: [entry.points[0], null, entry.points[2]] }]));
+}
+// The server already has the points, and the phone does not know. They come again under new
+// numbers; the ride ends, and they are on its route once.
+describe.each([
+  ['after a restart', true],
+  ['while the app runs', false],
+])('points the server already has, %s', (_when, restart) => {
+  async function finish(): Promise<void> {
+    if (restart) {
+      launch();
+      expect(await m.restoreRideTrackingAfterRelaunch()).toBe('active');
+    }
+    await rideOnAndFinish(RIDE);
+    expect(serverRoute(RIDE).map(order)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    expect([stored('gps_outbox') ?? [], stored('gps_buffer') ?? []]).toEqual([[], []]);
+  }
+
+  test('the answer to a batch was lost and one point of it is damaged', async () => {
+    await rideWithQueue('lostAnswers');
+    damagePointTwo();
+    await finish();
+    expect(delivered()).toEqual([1, 1, 2, 3, 3, 4, 5, 6, 7]);
+  });
+
+  test('the store goes back to before the sending and its queue cannot be read', async () => {
+    await rideWithQueue();
+    const before = new Map(world().mem);
+    world().online = true;
+    await m.recoverGpsDataOnLaunch();
+    expect(delivered()).toEqual([1, 2, 3, 4, 5]);
+    world().online = false;
+    world().mem = before;
+    world().mem.set('gps_outbox', '[{"poi');
+    await finish();
+    expect(delivered()).toEqual([1, 2, 3, 4, 4, 5, 5, 6, 7]);
+  });
+});
+
+test('the process ends after a batch with a damaged point was written back', async () => {
+  await rideWithQueue();
+  const [entry] = stored('gps_outbox');
+  // All that is left can be read; only the mark tells that something is missing.
+  world().mem.set('gps_outbox', text([{ ...entry, points: [entry.points[0], entry.points[2]], incomplete: true }]));
+  launch();
+  expect(await m.restoreRideTrackingAfterRelaunch()).toBe('active');
+  await rideOnAndFinish(RIDE);
+  expect(delivered()).toEqual([1, 3, 4, 5, 6, 7]);
+  expect([stored('gps_outbox') ?? [], stored('gps_buffer') ?? []]).toEqual([[], []]);
+});
+
+test('the numbers are damaged while nothing waits to be sent: none is given twice', async () => {
+  await ride(false);
+  world().online = true;
+  await m.uploadBufferSnapshot(5);
+  expect(stored('gps_buffer') ?? []).toEqual([]);
+  world().mem.set('gps_point_seq_state', '{');
+  await rideOnAndFinish(RIDE);
+  expect(delivered()).toEqual([1, 2, 3, 4]);
+});
+
+test('the queue is lost and a first position still waits for a decision: it is recorded', async () => {
+  await ride(true);
+  world().mem.set('gps_outbox', '{');
+  launch();
+  expect(await m.restoreRideTrackingAfterRelaunch()).toBe('active');
+  await mgr.stopTracking();
+  world().online = true;
+  await m.recoverGpsDataOnLaunch();
+  expect(world().batches.flatMap((b) => b.times)).toHaveLength(1);
+  expect(world().finalized.has(RIDE)).toBe(true);
 });

@@ -5,16 +5,16 @@
  *
  * Started from index.ts and independent of the main screens, so that a fix which breaks them
  * can be replaced by the next one. With updates switched off in the build it only knows
- * about a crash and an open ride, so that the ride can still be ended (EndRideBar).
+ * about a crash and an open ride, so that the ride can still be ended (EndOpenRide).
  */
 import { AppState } from 'react-native';
 import * as Location from 'expo-location';
 import * as Updates from 'expo-updates';
 import { create } from 'zustand';
-import { getOpenRideState, LOCATION_TASK_NAME } from '../services/GpsSyncManager';
+import { endOpenRideOnPhone, getOpenRideState, LOCATION_TASK_NAME } from '../services/GpsSyncManager';
 import { initializeGpsStorage } from '../services/gpsEncryptedStorage';
 import { isGpsUploadInFlight } from '../services/gpsSyncUpload';
-import { isRideActionRunning, rideActionCount, setAppRestarting, subscribeRideActions } from '../services/rideActions';
+import { asRideAction, isRideActionRunning, rideActionCount, setAppRestarting, subscribeRideActions } from '../services/rideActions';
 import { acceptedPatch } from './acceptedPatch';
 
 export const CHECK_TIMEOUT_MS = 30_000;
@@ -37,6 +37,8 @@ export interface AppUpdateState {
   rideOpen: boolean;
   /** A ride that was not ended lies on the phone, whoever started it. */
   canEndRide: boolean;
+  /** How ending that ride goes. Kept here, because the screen may change meanwhile. */
+  endStep: 'idle' | 'ending' | 'failed' | 'ended';
 }
 const INITIAL: AppUpdateState = {
   fix: null,
@@ -46,6 +48,7 @@ const INITIAL: AppUpdateState = {
   crashed: false,
   rideOpen: false,
   canEndRide: false,
+  endStep: 'idle',
 };
 export const useAppUpdate = create<AppUpdateState>(() => ({ ...INITIAL }));
 const set = useAppUpdate.setState;
@@ -79,11 +82,14 @@ async function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
 const refreshRide = () => {
   const state = getOpenRideState();
   const canEndRide = state === 'active' || state === 'paused';
-  set({ rideOpen: isRideActionRunning() || canEndRide, canEndRide });
+  const acting = isRideActionRunning();
+  set({ rideOpen: acting || canEndRide, canEndRide });
+  // Something else is being done with a ride: what was said about the last ending is over.
+  if (acting && get().endStep !== 'ending') set({ endStep: 'idle' });
 };
 
 /** Keeps the state of the ride known, also in a build without updates. Never throws. */
-function watchRide(): Promise<void> {
+export function watchRide(): Promise<void> {
   if (!watching) {
     watching = true;
     subscribeRideActions(refreshRide);
@@ -92,6 +98,21 @@ function watchRide(): Promise<void> {
   return initializeGpsStorage()
     .catch((error) => note('ride state unknown', error))
     .then(refreshRide);
+}
+
+/** "End and save the ride" outside the ride screen. Never throws: the outcome is in `endStep`. */
+export async function endLeftRide(): Promise<void> {
+  if (get().endStep === 'ending') return;
+  set({ endStep: 'ending' });
+  try {
+    await asRideAction(endOpenRideOnPhone);
+    set({ endStep: 'ended' });
+    // During the ride nobody asked the server.
+    void checkForFix();
+  } catch (error) {
+    console.warn('[RIDE] not ended', error instanceof Error ? error.name : 'unknown');
+    set({ endStep: 'failed' });
+  }
 }
 
 /**

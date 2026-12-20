@@ -10,7 +10,9 @@ from __future__ import annotations
 
 import logging
 from bisect import bisect_left, bisect_right
-from typing import NamedTuple
+from collections.abc import Callable, Hashable, Sequence
+from datetime import datetime
+from typing import NamedTuple, TypeVar
 
 from django.contrib.gis.geos import LineString
 from django.db import DatabaseError, connection
@@ -20,6 +22,8 @@ from .models import Activity
 from .services import PrivacyService
 
 logger = logging.getLogger(__name__)
+
+Row = TypeVar("Row")
 
 
 class RouteReconciliationPending(APIException):
@@ -172,6 +176,23 @@ def _verify_points(ranges: list[ReceiptRange], seqs: list[int]) -> None:
         )
 
 
+def _without_copies(rows: Sequence[Row], recording: Callable[[Row], Hashable]) -> list[Row]:
+    """One recording, stored under two numbers, counts once: the first time it comes.
+
+    The phone cannot always know whether a batch arrived. After it lost part of its queue it
+    sends what is left under new numbers, also points stored here before (#577).
+    ``recording`` gives the time and the place of a row. A point of the same time elsewhere,
+    or of the same place at another time, is no copy.
+
+    Only after ``_verify_points``: the receipts count the copies too.
+    """
+
+    first: dict[Hashable, Row] = {}
+    for row in rows:
+        first.setdefault(recording(row), row)
+    return list(first.values())
+
+
 def _load_receipt_rows(activity: Activity) -> list[tuple]:
     """Load the receipts of every durable batch of one user's activity."""
 
@@ -199,7 +220,7 @@ def _load_receipt_rows(activity: Activity) -> list[tuple]:
         ) from exc
 
 
-def _load_durable_points(activity: Activity) -> list[tuple[int, float, float]]:
+def _load_durable_points(activity: Activity) -> list[tuple[int, float, float, datetime]]:
     """Load one owner's durable public telemetry in the order of the ride.
 
     That is the order of the numbers; when some of them repeat, it is the time.
@@ -209,7 +230,7 @@ def _load_durable_points(activity: Activity) -> list[tuple[int, float, float]]:
         with connection.cursor() as cursor:
             cursor.execute(
                 """
-                SELECT seq, lon, lat
+                SELECT seq, lon, lat, time
                 FROM gps_points
                 WHERE activity_id = %s AND user_id = %s
                 ORDER BY time ASC, seq ASC
@@ -228,8 +249,8 @@ def _load_durable_points(activity: Activity) -> list[tuple[int, float, float]]:
             "Durable telemetry is not available for route reconciliation yet.",
         ) from exc
 
-    points: list[tuple[int, float, float]] = []
-    for seq, lon, lat in rows:
+    points: list[tuple[int, float, float, datetime]] = []
+    for seq, lon, lat, moment in rows:
         if seq is None:
             raise _pending(
                 "sequence_missing",
@@ -244,9 +265,9 @@ def _load_durable_points(activity: Activity) -> list[tuple[int, float, float]]:
                 "coordinate_invalid",
                 "Durable GPS coordinates are invalid.",
             )
-        points.append((seq_int, lon_float, lat_float))
+        points.append((seq_int, lon_float, lat_float, moment))
 
-    if len({seq for seq, _, _ in points}) == len(points):
+    if len({point[0] for point in points}) == len(points):
         points.sort(key=lambda point: point[0])
     return points
 
@@ -273,12 +294,13 @@ def reconcile_activity_route(activity: Activity) -> LineString | None:
         raise _pending("telemetry_not_ready", "No durable telemetry receipts exist yet.")
 
     points = _load_durable_points(activity)
-    _verify_points(ranges, [seq for seq, _, _ in points])
+    _verify_points(ranges, [point[0] for point in points])
+    points = _without_copies(points, lambda point: point[1:])
 
     if len(points) < 2:
         return None
 
-    raw_path = LineString([(lon, lat) for _, lon, lat in points], srid=4326)
+    raw_path = LineString([(lon, lat) for _, lon, lat, _ in points], srid=4326)
     masked_path = PrivacyService.mask_track(activity.user, raw_path)
     if masked_path is None or masked_path.num_coords < 2:
         return None

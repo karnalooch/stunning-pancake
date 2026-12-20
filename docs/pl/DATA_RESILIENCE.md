@@ -74,6 +74,8 @@ Po nagłym wyłączeniu telefon może wysłać te same punkty pod nowym `client_
 
 Jazdy ze starszych aplikacji, w których jeden numer dostały dwa punkty o różnym czasie, są finalizowane tylko wtedy, gdy zapisane punkty w kolejności czasu układają się w ciągi rosnących numerów, a receipty potwierdzają każdy ciąg. W przeciwnym razie odpowiedzią jest `sequence_duplicate`.
 
+Po uszkodzeniu kolejki telefon nadaje pozostałym punktom numery z nowego bloku, także tym, których paczka dotarła bez wiedzy telefonu. Serwer zapisuje taki punkt dwa razy, ale liczy raz: po sprawdzeniu receiptów pomija w `route_path` i w GPX z czasami punkt o tym samym czasie i położeniu co wcześniejszy. Samo sprawdzenie widzi wszystkie zapisane punkty, więc kopia nigdy nie zastępuje brakującego. Serwer wdróż przed aplikacją, która nadaje numery na nowo.
+
 `sync_path`, który dotrze po ustawieniu `end_time`, nie zmienia zapisanej trasy: dostaje `200` i `path unchanged`, więc klient nie ponawia wysyłki.
 
 ## Awarie
