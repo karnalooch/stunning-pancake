@@ -23,6 +23,7 @@ MOBILE_SUITE_TESTS = {
         "__tests__/services/gpsQualityFilter.test.ts",
         "__tests__/services/gpsSyncRecovery.test.ts",
         "__tests__/services/gpsSyncStorage.test.ts",
+        "__tests__/services/rideElevation.test.ts",
         "__tests__/services/rideStoreCompat.test.ts",
     ),
     "ride_safety": (

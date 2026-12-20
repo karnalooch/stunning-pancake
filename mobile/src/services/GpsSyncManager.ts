@@ -63,6 +63,7 @@ import {
   type GpsStorageAdapter,
   type HeldPosition,
   type OutboxEntry,
+  type StoredStats,
   type TrackingStats,
 } from './gpsSyncStorage';
 import { initializeGpsStorage } from './gpsEncryptedStorage';
@@ -95,6 +96,7 @@ import {
   noteRecordedPosition,
   resetGpsSignal,
 } from './gpsSignal';
+import { countElevation, knownAltitude } from './rideElevation';
 import { saveRideGap } from './rideGaps';
 import { LocationPermissionError, requireRideLocationPermissions } from './locationPermission';
 import { clearRideNumbers, showRideNumbers } from './rideNotification';
@@ -1252,15 +1254,6 @@ function recordPosition(
 ): { state: TrackingState; numbers: RideNumbers | null } {
   const currentStats = loadCurrentStats(storage);
 
-  let elevationIncrement = 0;
-  if (
-    state.lastAltitude !== null &&
-    loc.coords.altitude !== null &&
-    loc.coords.altitude > state.lastAltitude
-  ) {
-    elevationIncrement = loc.coords.altitude - state.lastAltitude;
-  }
-
   const filterState = loadFilterState(storage, activityId);
   const prevAccepted = filterState.lastAccepted;
   const prevAcceptedTs = prevAccepted?.timestamp ?? 0;
@@ -1323,6 +1316,8 @@ function recordPosition(
         : unrecordedS + candidate.timestamp - countedTo.timestamp;
   }
 
+  // Nothing is known about the climb through a pause or a gap.
+  const climb = climbWith(currentStats, countedTo != null && !afterGap, candidate, loc);
   const newStats = {
     distanceM: currentStats.distanceM + (!afterGap && increment > 2 ? increment : 0),
     unrecordedM,
@@ -1333,7 +1328,8 @@ function recordPosition(
       accuracy_m: candidate.accuracy_m,
       timestamp: candidate.timestamp,
     } satisfies CountedPoint,
-    elevationGainM: currentStats.elevationGainM + elevationIncrement,
+    elevationGainM: climb.gainM,
+    elevation: climb.state,
     speedMs: loc.coords.speed ?? 0,
     paceSecPerKm:
       (loc.coords.speed ?? 0) > 0.5 ? 1000 / (loc.coords.speed ?? 0) : 0,
@@ -1352,7 +1348,8 @@ function recordPosition(
   state = {
     ...state,
     lastCoord: [loc.coords.longitude, loc.coords.latitude],
-    lastAltitude: loc.coords.altitude,
+    // Only for an older version of the app, which would count the way up from an unknown 0.
+    lastAltitude: knownAltitude(loc.coords.altitude) ?? state.lastAltitude,
     resumeSegmentBreakPending: false,
   };
   if (afterGap) saveRideGap(storage, { activityId, owner: state.userId, metres: unrecordedM, seconds: unrecordedS });
@@ -1368,6 +1365,22 @@ function recordPosition(
     state,
     numbers: { distanceM: newStats.distanceM, speedMs: loc.coords.speed, gpsTimeMs: loc.timestamp },
   };
+}
+
+/** The elevation gain with this position. A fault in it must not stop the recording. */
+function climbWith(stats: StoredStats, goesOn: boolean, point: GpsPoint, loc: Position): ReturnType<typeof countElevation> {
+  try {
+    return countElevation(stats.elevationGainM, goesOn ? stats.elevation : undefined, {
+      lat: point.lat,
+      lon: point.lon,
+      accuracyM: point.accuracy_m,
+      altitude: loc.coords.altitude,
+      altitudeAccuracy: loc.coords.altitudeAccuracy,
+    });
+  } catch (error) {
+    console.warn('[GPS] elevation not counted', errorName(error));
+    return { gainM: stats.elevationGainM, state: undefined };
+  }
 }
 
 function calculateDistance(p1: [number, number], p2: [number, number]): number {

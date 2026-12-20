@@ -28,6 +28,7 @@ let born = START;
 let m: Manager;
 let mgr: InstanceType<Manager['GpsSyncManager']>;
 let metres = 0;
+let altitude = 100;
 let ridden: number[] = [];
 let running = PRESENT;
 /** Rides that released code ended or sent: it knows nothing about the ride time (#617). */
@@ -62,7 +63,7 @@ async function go(points: number, seconds = 2): Promise<void> {
     wait(seconds);
     metres += 10;
     const timestamp = Date.now();
-    const coords = { latitude: 52 + metres / 111_195, longitude: 21, altitude: 100, speed: 5, accuracy: 5 };
+    const coords = { latitude: 52 + metres / 111_195, longitude: 21, altitude, speed: 5, accuracy: 5 };
     await world().taskHandler!({ data: { locations: [{ coords, timestamp }] } });
     ridden.push(timestamp / 1000);
   }
@@ -151,6 +152,7 @@ function begin(): void {
   for (const id of [RIDE, NEXT]) world().serverOwners.set(id, 1);
   jest.setSystemTime(START);
   metres = 0;
+  altitude = 100;
   ridden = [];
   withReleased.clear();
 }
@@ -291,6 +293,29 @@ describe.each(released)('$name and the present code', ({ name, commit }) => {
       const next = new Date().toISOString();
       await m.createSessionWithDurability({ type: 'SOLO', start_time: next, owner_user_id: 1 });
       expect([...world().idPerStartTime!.keys()]).toEqual([next]);
+    }
+  });
+
+  // Released code adds every rise of the altitude and knows nothing about the state of the smoothing (#500).
+  test('the climb goes on from what the other version counted', async () => {
+    for (const versions of [[present], [before, present, before, present], [present, before, present]]) {
+      begin();
+      let sum = 0;
+      for (const [i, { source }] of versions.entries()) {
+        launch(source);
+        if (i === 0) await mgr.startTracking(RIDE);
+        else await restored('active')();
+        expect(stored('current_stats').elevationGainM).toBe(sum);
+        // 20 m up in 400 m, then flat.
+        for (let k = 1; k <= 60; k += 1) {
+          altitude = 100 + i * 20 + Math.min(20, k / 2);
+          await go(1);
+        }
+        const now = stored('current_stats').elevationGainM as number;
+        expect([source === PRESENT, now - sum > 13, now - sum < 20.1]).toEqual([source === PRESENT, true, true]);
+        sum = now;
+      }
+      await finish();
     }
   });
 
