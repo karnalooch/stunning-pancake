@@ -2305,7 +2305,10 @@ describe('12. a ride without movement has a summary too (#569)', () => {
   test('the app was killed in between: the time counts from the start of the ride', async () => {
     await aStarts();
     await standFor(30);
-    await restart();
+    const now = Date.now(); // the fake clock goes back with the timers
+    kill();
+    jest.setSystemTime(now);
+    await launch();
     await pass(30_000);
     expect(env.ride.isRecording).toBe(true);
     await stop();
