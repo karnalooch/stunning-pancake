@@ -12,6 +12,8 @@ import android.os.HandlerThread
 import android.os.SystemClock
 import android.service.notification.StatusBarNotification
 import android.util.Log
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /**
  * Puts the numbers of the ride into the notification expo-location already shows
@@ -28,6 +30,10 @@ internal object RideNotification {
 
   private const val TAG = "RideNotification"
   private const val WITH_NUMBERS = "com.fourvelo.ridenotification.WITH_NUMBERS"
+  /** By then the GPS service has stopped, and Android has worked off what it was told. */
+  private const val SETTLED_MS = 1_000L
+  /** The longest time the end of a ride waits for this thread; usually it is a few ms. */
+  private const val WAIT_MS = 300L
 
   private val handler by lazy {
     Handler(HandlerThread(TAG).apply { start() }.looper)
@@ -48,6 +54,7 @@ internal object RideNotification {
   private var usual: StatusBarNotification? = null
 
   private val growOld = Runnable { safely { show() } }
+  private val lookForLeftover = Runnable { safely { showUsual() } }
 
   /** The thread may have slept together with the phone, so look again when somebody does. */
   private val screenOn = object : BroadcastReceiver() {
@@ -65,6 +72,8 @@ internal object RideNotification {
     handler.post {
       safely {
         if (asked != cleared) return@safely
+        // The ride goes on: the notification is in use again.
+        handler.removeCallbacks(lookForLeftover)
         this.context = context
         this.content = content
         contentOf = asked
@@ -76,11 +85,18 @@ internal object RideNotification {
   }
 
   /**
-   * The GPS service is about to stop, and its notification with it. The usual text comes
-   * back first: if the service does not stop, old numbers must not stay.
+   * The GPS service is about to stop, and its notification with it. Nothing may be shown at
+   * that moment: Android marks a notification as one of the service first and puts it on the
+   * list later. With the stop in between it stays without a service, and an app may not
+   * remove a notification with that mark (#576).
+   *
+   * So this comes back when the thread has finished what it was doing, and from then on shows
+   * nothing. If that takes too long, the service stops anyway: a notification may then stay
+   * until the next ride, which is better than a ride that does not end.
    */
   fun clear() {
     cleared += 1
+    val quiet = CountDownLatch(1)
     handler.post {
       safely {
         handler.removeCallbacks(growOld)
@@ -90,8 +106,11 @@ internal object RideNotification {
           context?.unregisterReceiver(screenOn)
         }
       }
-      safely { showUsual() }
+      handler.removeCallbacks(lookForLeftover)
+      handler.postDelayed(lookForLeftover, SETTLED_MS)
+      quiet.countDown()
     }
+    safely { quiet.await(WAIT_MS, TimeUnit.MILLISECONDS) }
   }
 
   private fun listen(context: Context) {
@@ -142,15 +161,18 @@ internal object RideNotification {
     if (asked != cleared) manager.cancel(shown.tag, shown.id)
   }
 
+  /**
+   * The notification is still there a while after `clear`, so the service did not stop: old
+   * numbers must not stay. If it stopped after all, while `clear` could not wait any longer,
+   * Android passes the mark of the service on to this one too and does not let it be removed.
+   */
   private fun showUsual() {
     val shown = usual ?: return
     usual = null
     val manager = context?.getSystemService(NotificationManager::class.java) ?: return
-    // Gone already: the service has stopped.
     if (manager.activeNotifications.none { it.id == shown.id && it.tag == shown.tag }) return
     put(manager, shown, shown.notification)
-    // The service may have ended meanwhile: do not leave a notification without it.
-    // The one of a running service cannot be removed this way.
+    // For a service that ended just now. The one of a running service cannot be removed.
     manager.cancel(shown.tag, shown.id)
   }
 
