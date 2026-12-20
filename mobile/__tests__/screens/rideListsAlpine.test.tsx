@@ -21,6 +21,8 @@ jest.mock('../../src/services/GpsSyncManager', () => ({
   isRideTrackingActive: () => false,
   isTrackingRecoveryPending: () => mockOverdue,
 }));
+let mockGaps: Record<number, number> = {};
+jest.mock('../../src/services/rideGaps', () => ({ getRideGapM: (id: number) => mockGaps[id] ?? 0 }));
 const mockBackground = jest.fn();
 const mockForeground = jest.fn();
 const mockBatterySaving = jest.fn();
@@ -74,6 +76,7 @@ beforeEach(() => {
   mockStats = { items: [{ ...RIDE, rejection_reason: 'Za szybko' }], loading: false, offline: false, error: false, refresh: jest.fn() };
   mockCached = null;
   mockOverdue = false;
+  mockGaps = {};
   Object.assign(mockSync, { pendingPoints: 0, ingestPaused: false, pauseUntil: 0 });
   mockGetDetail.mockReset();
   mockBackground.mockReset().mockResolvedValue({ status: 'granted' });
@@ -91,6 +94,18 @@ describe('history', () => {
     expect(text()).not.toMatch(NO_VERDICT);
     await press('training-activity-7');
     expect(onOpenActivity).toHaveBeenCalledWith(7);
+  });
+
+  test('a part of the ride without a recording is told apart from the distance (#497)', async () => {
+    mockGaps = { 7: 712 };
+    mockStats = { ...mockStats, items: [RIDE, { ...RIDE, id: 8 }] };
+    await show(<HistoryAlpine onBack={noop} onOpenActivity={noop} />);
+    expect(text()).toContain('Rower · 12,4 km');
+    expect(text().match(/ok\. 0,7 km bez zapisu/g)).toHaveLength(1);
+    expect(tree.root.findAll((n) => /ok\. 0,7 km bez zapisu/.test(n.props.accessibilityLabel ?? ''))).not.toHaveLength(0);
+    act(() => useI18n.getState().setLocale('en'));
+    expect(text()).toContain('about 0.7 km not recorded');
+    act(() => useI18n.getState().setLocale('pl'));
   });
 
   test.each([
@@ -157,6 +172,24 @@ describe('one ride', () => {
     expect(text()).toContain('12,4 km/h');
     expect(text()).not.toMatch(NO_VERDICT);
     expect(find('activity-detail-route-map')).toBeDefined();
+  });
+
+  test('a gap: its length, that it is not in the distance, and the straight line on the map (#497)', async () => {
+    mockGaps = { 7: 712 };
+    const route_coords = [[21, 52], [21.01, 52.01]];
+    mockGetDetail.mockResolvedValue({ ...RIDE, route_coords });
+    await show(<ActivityAlpine activityId={7} onBack={noop} />);
+    expect(text()).toContain('12,40 km');
+    expect(text()).toContain('ok. 0,7 km bez zapisu');
+    expect(text()).toContain('nie ma w dystansie. Na mapie łączy go prosta linia.');
+    act(() => tree.unmount());
+    mockGetDetail.mockResolvedValue({ ...RIDE, route_coords: [] });
+    await show(<ActivityAlpine activityId={7} onBack={noop} />);
+    expect(text()).not.toContain('Na mapie');
+    act(() => tree.unmount());
+    mockGaps = {};
+    await show(<ActivityAlpine activityId={7} onBack={noop} />);
+    expect(find('activity-detail-gap')).toBeUndefined();
   });
 
   test('without coverage shows the copy from the phone and says the route is missing', async () => {

@@ -9,7 +9,9 @@ export interface GpsFilterProfile {
   maxSpeedKmh: number;
   maxJumpM: number;
   minTimeDeltaS: number;
+  /** Without a point for longer than this, and moved: the recording had a gap. */
   gapBreakS: number;
+  gapMinMoveM: number;
   stationaryRadiusM: number;
   stationaryMinDeltaS: number;
   clockSkewS: number;
@@ -21,6 +23,7 @@ export const DEFAULT_GPS_FILTER_PROFILE: GpsFilterProfile = {
   maxJumpM: 400,
   minTimeDeltaS: 0.05,
   gapBreakS: 90,
+  gapMinMoveM: 50,
   stationaryRadiusM: 8,
   stationaryMinDeltaS: 15,
   clockSkewS: 2,
@@ -29,6 +32,7 @@ export const DEFAULT_GPS_FILTER_PROFILE: GpsFilterProfile = {
 export interface GpsFilterState {
   lastAccepted: GpsPoint | null;
   lastAcceptedTime: number;
+  /** The last accepted point came after a gap in the recording. */
   segmentBreak: boolean;
   droppedCount: number;
 }
@@ -57,6 +61,25 @@ export function haversineM(
       Math.cos((lat2 * Math.PI) / 180) *
       Math.sin(dLon / 2) ** 2;
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+/**
+ * Was the way between two neighbouring points left without a recording?
+ *
+ * Time alone does not tell: the phone reports a position only after some metres,
+ * so a rider who stands is silent for any time. But the first point after standing
+ * is near the last one, at most the reporting distance and the error of both away.
+ */
+export function isRecordingGap(
+  prev: Pick<GpsPoint, 'lat' | 'lon' | 'accuracy_m' | 'timestamp'>,
+  point: Pick<GpsPoint, 'lat' | 'lon' | 'accuracy_m' | 'timestamp'>,
+  profile: GpsFilterProfile = DEFAULT_GPS_FILTER_PROFILE,
+): boolean {
+  return (
+    point.timestamp - prev.timestamp > profile.gapBreakS &&
+    haversineM(prev.lat, prev.lon, point.lat, point.lon) >
+      profile.gapMinMoveM + prev.accuracy_m + point.accuracy_m
+  );
 }
 
 export type GpsFilterRejectReason =
@@ -98,9 +121,6 @@ export function evaluateGpsPoint(
   }
 
   const distM = haversineM(prev.lat, prev.lon, point.lat, point.lon);
-  if (dt > profile.gapBreakS) {
-    state.segmentBreak = true;
-  }
 
   if (dt >= profile.minTimeDeltaS) {
     const speedKmh = (distM / dt) * 3.6;
@@ -128,7 +148,7 @@ export function evaluateGpsPoint(
     return { accept: false, reason: 'stationary_dup' };
   }
 
-  return { accept: true, segmentBreak: state.segmentBreak };
+  return { accept: true, segmentBreak: isRecordingGap(prev, point, profile) };
 }
 
 export function acceptGpsPoint(

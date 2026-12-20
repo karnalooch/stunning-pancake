@@ -15,7 +15,8 @@ import {
 import { ActivityService, type ActivityDetail, type ActivityItem } from '../../services/api';
 import { isNoConnection } from '../../services/appError';
 import { OfflineCacheService } from '../../services/OfflineCacheService';
-import { activityTypeLabel, formatActivityDate, formatDecimal, formatKm } from '../../utils/activityFormat';
+import { getRideGapM } from '../../services/rideGaps';
+import { activityTypeLabel, formatActivityDate, formatDecimal, formatKm, formatRideGap } from '../../utils/activityFormat';
 import { averageSpeedKmh, formatDurationSeconds } from '../../utils/activityMetrics';
 import { GpxExport } from './GpxExport';
 
@@ -83,6 +84,8 @@ export function ActivityAlpine({ activityId, onBack }: { activityId: number; onB
 
   const { ride } = loaded;
   const route = loaded.state === 'ready' ? (loaded.ride.route_coords ?? []) : [];
+  const hasMap = route.length >= 2;
+  const gap = formatRideGap(getRideGapM(ride.id), locale, t);
   const noRoute =
     loaded.state === 'ready'
       ? copy.noRouteData
@@ -96,6 +99,13 @@ export function ActivityAlpine({ activityId, onBack }: { activityId: number; onB
       {loaded.state === 'cached' ? <OfflineNotice noConnection={loaded.noConnection} /> : null}
       <Rows>
         <Row testID="activity-detail-distance" label={copy.stats.distance} value={formatKm(ride.distance, locale, 2)} />
+        {gap ? (
+          <Row
+            testID="activity-detail-gap"
+            label={gap}
+            detail={hasMap ? `${t.rideGap.notCounted} ${t.rideGap.onMap}` : t.rideGap.notCounted}
+          />
+        ) : null}
         <Row testID="activity-detail-duration" label={copy.stats.time} value={formatDurationSeconds(ride.duration)} />
         <Row
           testID="activity-detail-avg-speed"
@@ -104,7 +114,7 @@ export function ActivityAlpine({ activityId, onBack }: { activityId: number; onB
         />
       </Rows>
       <SectionTitle>{copy.route}</SectionTitle>
-      {route.length >= 2 ? (
+      {hasMap ? (
         <RouteMap testID="activity-detail-route-map" route={route} height={280} />
       ) : (
         <AlpineText>{noRoute}</AlpineText>

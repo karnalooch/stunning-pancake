@@ -13,6 +13,11 @@ export function formatKm(meters: number | null | undefined, locale: Locale, digi
   return `${formatDecimal(Math.max(0, meters ?? 0) / 1000, locale, digits)} km`;
 }
 
+/** `ok. 0,7 km bez zapisu`; null when nothing is known to be missing. */
+export function formatRideGap(meters: number | null | undefined, locale: Locale, t: Strings): string | null {
+  return meters && meters > 0 ? t.rideGap.length.replace('{km}', formatKm(meters, locale)) : null;
+}
+
 export function activityTypeLabel(type: string, t: Strings): string {
   if (type === 'BIKE') return t.training.bike;
   if (type === 'RUN') return t.training.run;

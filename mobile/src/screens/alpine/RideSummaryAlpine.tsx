@@ -15,7 +15,7 @@ import type { RideEdgeMessage } from '../../services/apiRetry';
 import { HapticService } from '../../services/HapticService';
 import { ALPINE_LONG_TITLE_MAX_SCALE } from '../../theme/alpineIvoryParts';
 import { useAlpineFonts } from '../../theme/useAlpineFonts';
-import { formatDecimal } from '../../utils/activityFormat';
+import { formatDecimal, formatRideGap } from '../../utils/activityFormat';
 
 /**
  * ALPINE IVORY ride summary (#424 PR-11): same `RideFinishState`, sharing and way
@@ -63,6 +63,7 @@ export const RideSummaryAlpine: React.FC<RideSummaryAlpineProps> = ({
           ? [text.waitingTitle, text.waitingBody]
           : // STOP failed after it was recorded; otherwise the ride is still on the ride screen.
             [text.waitingTitle, text.retryBody];
+  const gap = formatRideGap((summary?.unrecordedKm ?? 0) * 1000, locale, t);
   const average = summary ? averageSpeedKmh(summary.distanceKm, summary.elapsedS) : null;
 
   return (
@@ -114,6 +115,13 @@ export const RideSummaryAlpine: React.FC<RideSummaryAlpineProps> = ({
         </View>
       ) : null}
 
+      {gap ? (
+        <AlpineTile testID="ride-summary-gap" style={[styles.tile, styles.gap]}>
+          <AlpineText variant="label">{gap}</AlpineText>
+          <AlpineText>{t.rideGap.notCounted}</AlpineText>
+        </AlpineTile>
+      ) : null}
+
       <View style={styles.actions}>
         {durableSuccess ? (
           <AlpineButton
@@ -145,5 +153,6 @@ const styles = StyleSheet.create({
   title: { marginBottom: 11.2 },
   tile: { padding: 14 },
   metrics: { marginTop: 18.4 },
+  gap: { marginTop: 12 },
   actions: { marginTop: 16, gap: 12 },
 });

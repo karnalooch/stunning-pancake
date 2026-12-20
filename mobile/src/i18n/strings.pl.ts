@@ -134,6 +134,11 @@ export const stringsPl = {
     avgSpeed: 'Śr. prędkość',
     noReading: 'Brak pomiaru',
   },
+  rideGap: {
+    length: 'ok. {km} bez zapisu',
+    notCounted: 'Telefon nie zapisał części trasy. Tego odcinka nie ma w dystansie.',
+    onMap: 'Na mapie łączy go prosta linia.',
+  },
   rideNumbers: { noPositionsSince: 'Brak nowych pozycji od {time}' },
   rideStatusAlpine: {
     gpsGood: 'GPS dobry',

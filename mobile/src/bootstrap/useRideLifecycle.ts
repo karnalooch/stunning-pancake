@@ -74,6 +74,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
   const [rideStopping, setRideStopping] = useState(false);
   const [liveSpeed, setLiveSpeed] = useState(0);
   const [liveDistanceKm, setLiveDistanceKm] = useState(0);
+  const [unrecordedKm, setUnrecordedKm] = useState(0);
   const [liveElevationGainM, setLiveElevationGainM] = useState(0);
   const [liveElapsedS, setLiveElapsedS] = useState(0);
   const [unsentPoints, setUnsentPoints] = useState(0);
@@ -125,6 +126,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
       }
       setLiveSpeed(stats.speedMs ?? 0);
       setLiveDistanceKm((stats.distanceM ?? 0) / 1000);
+      setUnrecordedKm((stats.unrecordedM ?? 0) / 1000);
       setLiveElevationGainM(stats.elevationGainM ?? 0);
       setLiveElapsedS(stats.rideWallClockS ?? stats.gpsActiveTimeS ?? 0);
       setLiveCoord(stats.lastCoord ?? null);
@@ -153,6 +155,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
     setRideStopping(false);
     setLiveSpeed(0);
     setLiveDistanceKm(0);
+    setUnrecordedKm(0);
     setLiveElevationGainM(0);
     setLiveElapsedS(0);
     setLiveCoord(null);
@@ -443,7 +446,9 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
     const elapsedS = liveElapsedS;
     const elevationGainM = liveElevationGainM;
     const summary: RideSummaryPayload | null =
-      distanceKm > 0 ? { distanceKm, elapsedS, elevationGainM } : null;
+      distanceKm > 0 || unrecordedKm > 0
+        ? { distanceKm, unrecordedKm, elapsedS, elevationGainM }
+        : null;
 
     let stopResult: { finalized: boolean; pendingUpload: number } | null = null;
     let errorReason: string | undefined;
@@ -531,6 +536,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
     pushEdge,
     refreshGpsRecoveryFlag,
     t,
+    unrecordedKm,
   ]);
 
   /**

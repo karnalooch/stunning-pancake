@@ -15,6 +15,7 @@ import { firebaseCapture } from './FirebaseService';
 import {
   acceptGpsPoint,
   createGpsFilterState,
+  isRecordingGap,
   type GpsFilterState,
 } from './gpsQualityFilter';
 import {
@@ -87,6 +88,7 @@ import {
   noteRecordedPosition,
   resetGpsSignal,
 } from './gpsSignal';
+import { saveRideGap } from './rideGaps';
 import { LocationPermissionError, requireRideLocationPermissions } from './locationPermission';
 import { clearRideNumbers, showRideNumbers } from './rideNotification';
 import { noteServerWait, serverWaitLeftMs } from './serverWait';
@@ -1045,14 +1047,6 @@ async function recordLocations({
           '{"distanceM":0,"elevationGainM":0,"gpsActiveTimeS":0}',
       );
 
-      let distanceIncrement = 0;
-      if (state.lastCoord) {
-        distanceIncrement = calculateDistance(state.lastCoord, [
-          loc.coords.longitude,
-          loc.coords.latitude,
-        ]);
-      }
-
       let elevationIncrement = 0;
       if (
         state.lastAltitude !== null &&
@@ -1063,7 +1057,8 @@ async function recordLocations({
       }
 
       const filterState = loadFilterState(storage, activityId);
-      const prevAcceptedTs = filterState.lastAccepted?.timestamp ?? 0;
+      const prevAccepted = filterState.lastAccepted;
+      const prevAcceptedTs = prevAccepted?.timestamp ?? 0;
       const resumeSegmentBreak = Boolean(state.resumeSegmentBreakPending);
       const seq = _numberedHere.has(activityId)
         ? peekNextPointSeq(storage, activityId)
@@ -1095,8 +1090,33 @@ async function recordLocations({
           ? Math.max(0, candidate.timestamp - prevAcceptedTs)
           : 0);
 
+      // The point up to which the ride is counted is stored together with the
+      // distance: a process that dies between two writes counts no way twice.
+      // Without a last coordinate (start, resume) there is nothing to count from.
+      const countedTo: CountedPoint | null = !state.lastCoord
+        ? null
+        : (currentStats.countedTo ?? {
+            lon: state.lastCoord[0],
+            lat: state.lastCoord[1],
+            accuracy_m: prevAccepted?.accuracy_m ?? 0,
+            timestamp: prevAccepted?.timestamp ?? candidate.timestamp,
+          });
+      const increment = countedTo
+        ? calculateDistance([countedTo.lon, countedTo.lat], [candidate.lon, candidate.lat])
+        : 0;
+      const afterGap = countedTo != null && isRecordingGap(countedTo, candidate);
+      // Nobody knows the way through a gap: it is told apart, not added to the ride.
+      const unrecordedM = (currentStats.unrecordedM ?? 0) + (afterGap ? increment : 0);
+
       const newStats = {
-        distanceM: currentStats.distanceM + (distanceIncrement > 2 ? distanceIncrement : 0),
+        distanceM: currentStats.distanceM + (!afterGap && increment > 2 ? increment : 0),
+        unrecordedM,
+        countedTo: {
+          lon: candidate.lon,
+          lat: candidate.lat,
+          accuracy_m: candidate.accuracy_m,
+          timestamp: candidate.timestamp,
+        } satisfies CountedPoint,
         elevationGainM: currentStats.elevationGainM + elevationIncrement,
         speedMs: loc.coords.speed ?? 0,
         paceSecPerKm:
@@ -1108,7 +1128,7 @@ async function recordLocations({
 
       appendToBuffer(storage, {
         ...candidate,
-        segment_break: resumeSegmentBreak || filterState.segmentBreak || undefined,
+        segment_break: resumeSegmentBreak || afterGap || undefined,
       });
       _numberedHere.add(activityId);
       commitPointSeq(storage, activityId, seq);
@@ -1119,6 +1139,7 @@ async function recordLocations({
         lastAltitude: loc.coords.altitude,
         resumeSegmentBreakPending: false,
       };
+      if (afterGap) saveRideGap(storage, { activityId, owner: state.userId, metres: unrecordedM });
       storage.set(GPS_STORAGE_KEYS.CURRENT_STATS, JSON.stringify(newStats));
       storage.set(GPS_STORAGE_KEYS.TRACKING_STATE, JSON.stringify(state));
 
@@ -1132,6 +1153,8 @@ async function recordLocations({
     if (numbers) showRideNumbers(LOCATION_TASK_NAME, storage, state.accumulatedPausedMs ?? 0, numbers);
   }
 }
+
+type CountedPoint = Pick<GpsPoint, 'lat' | 'lon' | 'accuracy_m' | 'timestamp'>;
 
 function calculateDistance(p1: [number, number], p2: [number, number]): number {
   const R = 6371e3;
@@ -1196,7 +1219,7 @@ export class GpsSyncManager {
 
   private _readStats(storage: GpsStorageAdapter): TrackingStats {
 
-    const currentStats = JSON.parse(
+    const { countedTo: _countedTo, ...currentStats } = JSON.parse(
       storage.getString(GPS_STORAGE_KEYS.CURRENT_STATS) ||
         '{"distanceM":0,"elevationGainM":0,"speedMs":0,"paceSecPerKm":0}',
     );
