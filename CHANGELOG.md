@@ -57,6 +57,7 @@
 - The same check covers the rest of the phone memory: the sign-in, feedback reports that wait and drafts, the language, the look and closed notices, and the names of the GPS store and its key (#560).
 - When waiting points are lost with a damaged record, the rest of the ride still gets to the server and can be finished: points not sent yet are numbered anew, without a gap. Damaged numbering never gives a number twice (#577).
 - The line of the route on the map follows the recorded ride more closely, also when a long ride is shown whole; its joins and ends are round (#636).
+- Every map has its sources written in the corner, "© OpenMapTiles © OpenStreetMap"; a tap opens the list with links. Settings, "About the app", has "Map sources and licence" with the full text of the licence of the map style, also offline (#665).
 
 ### Server
 - `home_lab.py ride-delivery` shows how long the points of the latest rides took to reach the server after STOP, without account names or positions (#660).
