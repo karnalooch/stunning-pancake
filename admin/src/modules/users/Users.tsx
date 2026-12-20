@@ -21,6 +21,7 @@ import {
   canTenantAdminAssignRole,
 } from './rolePolicy';
 import { AdminApi } from '../../api/client';
+import { formatFormError } from '../../api/apiErrors';
 import { notifications } from '@mantine/notifications';
 import { TenantScopeBanner } from '../../core/components/TenantScopeBanner';
 import { useTenantScope } from '../../hooks/useTenantScope';
@@ -261,7 +262,7 @@ export const Users = () => {
       } catch (err: any) {
         notifications.show({
           title: t.users.bulkStatusFailed,
-          message: err?.response?.data?.error || err.message || 'Unknown error',
+          message: formatFormError(err, 'Unknown error'),
           color: 'red',
         });
         clearInterval(intervalId);
@@ -388,7 +389,7 @@ export const Users = () => {
       setCreateForm({ username: '', email: '', password: '', role: 'ATHLETE', tenant_id: '' });
       fetchUsers();
     } catch (err: any) {
-      notifications.show({ title: t.common.error, message: err?.response?.data?.details || err?.message || t.users.createFailed, color: 'red' });
+      notifications.show({ title: t.common.error, message: formatFormError(err, t.users.createFailed), color: 'red' });
     } finally {
       setActionLoading(false);
     }
@@ -430,7 +431,7 @@ export const Users = () => {
       setSelectedUser(null);
       fetchUsers();
     } catch (err: any) {
-      notifications.show({ title: t.users.updateFailed, message: err?.response?.data?.details || err?.message || t.users.updateFailedMsg, color: 'red' });
+      notifications.show({ title: t.users.updateFailed, message: formatFormError(err, t.users.updateFailedMsg), color: 'red' });
     } finally {
       setActionLoading(false);
     }
@@ -448,7 +449,7 @@ export const Users = () => {
       });
       fetchUsers();
     } catch (err: any) {
-      notifications.show({ title: t.common.error, message: err?.message || t.users.toggleFailed, color: 'red' });
+      notifications.show({ title: t.common.error, message: formatFormError(err, t.users.toggleFailed), color: 'red' });
     }
   };
 
@@ -467,7 +468,7 @@ export const Users = () => {
       setSelectedUser(null);
       fetchUsers();
     } catch (err: any) {
-      notifications.show({ title: t.common.error, message: err?.message || t.users.deleteFailed, color: 'red' });
+      notifications.show({ title: t.common.error, message: formatFormError(err, t.users.deleteFailed), color: 'red' });
     } finally {
       setActionLoading(false);
     }
@@ -494,7 +495,7 @@ export const Users = () => {
         color: 'cyan',
       });
     } catch (err: any) {
-      notifications.show({ title: t.common.error, message: err?.message || t.users.invitationFailed, color: 'red' });
+      notifications.show({ title: t.common.error, message: formatFormError(err, t.users.invitationFailed), color: 'red' });
     } finally {
       setActionLoading(false);
     }
@@ -720,7 +721,7 @@ export const Users = () => {
                           .catch((err) => {
                             notifications.show({
                               title: t.users.bulkLockFailed,
-                              message: err?.response?.data?.error || err.message || 'Unknown error',
+                              message: formatFormError(err, 'Unknown error'),
                               color: 'red',
                             });
                           });
@@ -746,7 +747,7 @@ export const Users = () => {
                           .catch((err) => {
                             notifications.show({
                               title: t.users.bulkUnlockFailed,
-                              message: err?.response?.data?.error || err.message || 'Unknown error',
+                              message: formatFormError(err, 'Unknown error'),
                               color: 'red',
                             });
                           });
@@ -1274,7 +1275,7 @@ export const Users = () => {
                 } catch (err: any) {
                   notifications.show({
                     title: t.users.bulkRoleFailed,
-                    message: err?.response?.data?.error || err.message || 'Unknown error',
+                    message: formatFormError(err, 'Unknown error'),
                     color: 'red',
                   });
                 }
