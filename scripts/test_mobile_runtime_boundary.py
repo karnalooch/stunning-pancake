@@ -1,9 +1,14 @@
 from __future__ import annotations
 
+import os
+import subprocess
+import tempfile
 import unittest
+from pathlib import Path
 
 from scripts.validate_mobile_runtime_boundary import (
     ZERO_SHA,
+    _native_path_changes,
     _resolve_base,
     evaluate_boundary,
     is_native_runtime_dependency,
@@ -104,6 +109,35 @@ class MobileRuntimeBoundaryTests(unittest.TestCase):
         )
         self.assertTrue(result.requires_bump)
         self.assertTrue(result.bumped)
+
+    def test_change_in_own_native_module_is_noticed(self):
+        kotlin = "mobile/modules/ride-notification/android/src/main/java/A.kt"
+        plugin = "mobile/plugins/example.js"
+
+        def git(*args: str) -> str:
+            return subprocess.run(
+                ["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args],
+                check=True,
+                text=True,
+                capture_output=True,
+            ).stdout.strip()
+
+        before = os.getcwd()
+        with tempfile.TemporaryDirectory() as repo:
+            os.chdir(repo)
+            try:
+                git("init", "-q")
+                git("commit", "-q", "--allow-empty", "-m", "base")
+                base = git("rev-parse", "HEAD")
+                for name in (kotlin, plugin, "mobile/src/App.tsx"):
+                    Path(name).parent.mkdir(parents=True, exist_ok=True)
+                    Path(name).write_text("x", encoding="utf-8")
+                git("add", ".")
+                git("commit", "-q", "-m", "head")
+                changed = _native_path_changes(base, git("rev-parse", "HEAD"))
+            finally:
+                os.chdir(before)
+        self.assertEqual(changed, (kotlin, plugin))
 
 
 if __name__ == "__main__":

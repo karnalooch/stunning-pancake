@@ -53,6 +53,12 @@ class MobileNativeSmokeWorkflowTests(unittest.TestCase):
             text,
         )
 
+    def test_main_push_watches_every_native_directory(self):
+        push = workflow_text().split("  push:\n", 1)[1].split("  workflow_call:", 1)[0]
+        for directory in ("android", "ios", "plugins", "modules"):
+            with self.subTest(directory=directory):
+                self.assertIn(f'      - "mobile/{directory}/**"', push)
+
     def test_broker_dispatch_has_exact_sha_and_request_id_inputs(self):
         text = workflow_text()
         self.assertIn("run-name: Mobile Native Smoke ${{ inputs.gumball_request_id", text)
@@ -93,6 +99,12 @@ class MobileNativeSmokeWorkflowTests(unittest.TestCase):
         ):
             with self.subTest(token=token):
                 self.assertIn(token, text)
+
+    def test_oldest_supported_android_is_checked_in_the_built_apk(self):
+        text = workflow_text()
+        compiled = text.index("./gradlew assembleDebug")
+        checked = text.index("driving_apk_verify.py apk-min-sdk")
+        self.assertLess(compiled, checked)
 
     def test_scope_detection_keeps_read_only_contents_permission(self):
         text = workflow_text()

@@ -3,7 +3,15 @@ from __future__ import annotations
 import io
 import logging
 
-from core.log_redaction import REDACTED, redact_sentry_event, redact_text, redact_value
+import pytest
+
+from core.log_redaction import (
+    REDACTED,
+    install_log_redaction,
+    redact_sentry_event,
+    redact_text,
+    redact_value,
+)
 
 
 def test_redact_text_removes_secret_identity_and_gps_canaries():
@@ -60,6 +68,92 @@ def test_redact_value_scrubs_nested_sensitive_and_location_keys():
     assert redacted["telemetry"]["speed"] == 9.4
 
 
+class _Records(logging.Handler):
+    def __init__(self) -> None:
+        super().__init__()
+        self.records: list[logging.LogRecord] = []
+
+    def emit(self, record: logging.LogRecord) -> None:
+        self.records.append(record)
+
+
+@pytest.fixture
+def captured():
+    install_log_redaction()
+    handler = _Records()
+    logger = logging.getLogger("t71.redaction.records")
+    logger.setLevel(logging.INFO)
+    logger.propagate = False
+    logger.addHandler(handler)
+    yield logger, handler.records
+    logger.removeHandler(handler)
+
+
+def test_extra_fields_follow_the_same_rules_at_every_level(captured):
+    logger, records = captured
+    extra = {
+        "user_id": 99123,
+        "Device-ID": "phone-canary",
+        "attempt": 3,
+        "note": "token=text-canary",
+        "context": {
+            "items": [{"email": "a@example.invalid", "count": 2}, ("lat=52.167123",)],
+            "speed": 9.4,
+        },
+    }
+
+    logger.info("event", extra=extra)
+
+    record = records[0]
+    assert record.user_id == REDACTED
+    assert record.__dict__["Device-ID"] == REDACTED
+    assert record.attempt == 3
+    assert record.note == f"token={REDACTED}"
+    assert record.context == {
+        "items": [{"email": REDACTED, "count": 2}, (f"lat={REDACTED}",)],
+        "speed": 9.4,
+    }
+    # The caller keeps its own objects.
+    assert extra["user_id"] == 99123
+    assert extra["context"]["items"][0]["email"] == "a@example.invalid"
+
+
+def test_standard_record_fields_keep_their_values(captured):
+    logger, records = captured
+
+    logger.warning("count %s", 5, extra={"attempt": 1})
+
+    record = records[0]
+    assert record.getMessage() == "count 5"
+    assert (record.name, record.levelname) == ("t71.redaction.records", "WARNING")
+    assert record.filename == "test_log_redaction.py"
+    assert record.funcName == "test_standard_record_fields_keep_their_values"
+    assert isinstance(record.created, float)
+    assert isinstance(record.lineno, int)
+
+
+def test_logging_survives_values_that_cannot_be_rendered(captured):
+    logger, records = captured
+
+    class Broken:
+        def __str__(self) -> str:
+            raise RuntimeError("not printable")
+
+        __repr__ = __str__
+
+    cyclic: dict[str, object] = {"safe": 1}
+    cyclic["self"] = cyclic
+
+    logger.info("event", extra={"broken": Broken(), "nested": [Broken()], "cyclic": cyclic})
+    logger.info(Broken())
+
+    assert records[0].getMessage() == "event"
+    assert records[0].broken == REDACTED
+    assert records[0].nested == REDACTED
+    assert records[0].cyclic == {"safe": 1, "self": REDACTED}
+    assert records[1].getMessage() == REDACTED
+
+
 def test_sentry_before_send_uses_same_redaction_policy():
     event = {
         "request": {
@@ -88,6 +182,7 @@ def test_sentry_before_send_uses_same_redaction_policy():
 
 
 def test_installed_logging_factory_scrubs_rendered_message_and_extras():
+    install_log_redaction()
     stream = io.StringIO()
     handler = logging.StreamHandler(stream)
     handler.setFormatter(logging.Formatter("%(message)s %(coordinates)s %(context)s"))
@@ -125,3 +220,105 @@ def test_installed_logging_factory_scrubs_rendered_message_and_extras():
     ):
         assert canary not in output
     assert REDACTED in output
+
+
+def test_redact_text_removes_altitude():
+    redacted = redact_text("altitude_m=153.27 altitude: -3.51 {'altitude_m': 88.42} speed_ms=7.5")
+
+    for canary in ("153.27", "3.51", "88.42"):
+        assert canary not in redacted
+    assert redacted.count(REDACTED) == 3
+    assert "speed_ms=7.5" in redacted
+
+
+def test_redact_value_scrubs_altitude_keys():
+    point = {"altitude_m": 153.27, "altitude": 88.42, "speed_ms": 7.5}
+
+    assert redact_value({"points": [point]}) == {
+        "points": [{"altitude_m": REDACTED, "altitude": REDACTED, "speed_ms": 7.5}]
+    }
+
+
+ROW_ERROR = 'null value in column "distance" violates not-null constraint\n'
+
+
+@pytest.mark.parametrize(
+    ("message", "kept"),
+    [
+        (f"{ROW_ERROR}DETAIL:  Failing row contains (7, canary-1\ncanary-2).", ROW_ERROR),
+        (f"{ROW_ERROR}CONTEXT:  COPY rides, line 1: canary-1\ncanary-2", ROW_ERROR),
+        (f"{ROW_ERROR}HINT:  Perhaps you meant canary-1", ROW_ERROR),
+        (
+            'invalid input syntax for type uuid: "canary-1"\nLINE 1: SELECT canary-2\n       ^',
+            "invalid input syntax for type uuid:",
+        ),
+        (
+            'invalid input syntax for type uuid: "canary-1\ncanary-2"\nCONTEXT:  canary-3',
+            "invalid input syntax for type uuid:",
+        ),
+        ("could not convert string to float: 'canary-1'", "could not convert string to float:"),
+        ("GET https://api.invalid/rides?note=canary-1 failed", "https://api.invalid/rides?"),
+    ],
+)
+def test_values_repeated_by_an_error_are_removed(message, kept):
+    for text in (message, repr(ValueError(message))):
+        assert "canary" not in redact_text(text)
+    assert kept in redact_text(message)
+
+
+def test_both_errors_of_a_chain_are_logged_without_values(captured):
+    logger, records = captured
+    # Made here, because a traceback quotes the line with ``raise``.
+    cause = ValueError(f"{ROW_ERROR}DETAIL:  (canary-1\ncanary-2)\nCONTEXT:  canary-3")
+    error = RuntimeError("ride not saved\nHINT:  canary-4")
+
+    try:
+        try:
+            raise cause
+        except ValueError as first:
+            raise error from first
+    except RuntimeError:
+        logger.exception("failed")
+
+    text = records[0].exc_text
+    assert text is not None
+    assert "canary" not in text
+    assert ROW_ERROR.strip() in text
+    assert "The above exception was the direct cause" in text
+    assert "RuntimeError: ride not saved" in text
+
+
+def test_group_of_errors_is_logged_without_values(captured):
+    logger, records = captured
+    errors = [ValueError(f"{ROW_ERROR}DETAIL:  (canary-1\ncanary-2)")]
+
+    try:
+        raise ExceptionGroup("saving", errors)
+    except ExceptionGroup:
+        logger.exception("failed")
+
+    text = records[0].exc_text
+    assert text is not None
+    assert "canary" not in text
+    assert ROW_ERROR.strip() in text
+
+
+def test_task_entry_with_the_repr_of_an_error_has_no_values(captured):
+    logger, records = captured
+    error = ValueError(f"{ROW_ERROR}DETAIL:  (canary-1\ncanary-2)\nCONTEXT:  canary-3")
+
+    # The format of celery.app.trace.
+    logger.error(
+        "Task %(name)s[%(id)s] %(description)s: %(exc)s",
+        {
+            "name": "activities.save",
+            "id": "1",
+            "description": "raised unexpected",
+            "exc": repr(error),
+        },
+    )
+
+    message = records[0].getMessage()
+    assert "canary" not in message
+    assert message.startswith("Task activities.save[1] raised unexpected: ValueError(")
+    assert "violates not-null constraint" in message

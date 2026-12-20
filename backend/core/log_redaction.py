@@ -53,6 +53,8 @@ _LOCATION_KEYS = frozenset(
         "lon",
         "lng",
         "longitude",
+        "altitude",
+        "altitude_m",
         "coordinates",
         "coordinate",
         "gps",
@@ -82,11 +84,28 @@ _KEY_VALUE_RE = re.compile(
     r"cookie|set_cookie|session|sessionid|csrfmiddlewaretoken|email|username|"
     r"user_id|userid|device_id|deviceid|ip|ip_address|lat|latitude|lon|lng|"
     r"longitude|coordinates|coordinate|gps|location|position|route_path|polyline|"
-    r"gpx|geojson)"
+    r"gpx|geojson|altitude|altitude_m)"
     r"[\"']?\s*[:=]\s*[\"']?)"
     r"(?P<value>(?!\[REDACTED\])[^\s,;}\"']+)"
 )
 _GEO_URI_RE = re.compile(r"(?i)\bgeo:-?\d{1,3}(?:\.\d+)?,-?\d{1,3}(?:\.\d+)?(?:;[^\s]*)?")
+
+# PostgreSQL repeats the values of the row and of the statement in its errors.
+# Such a field may have many lines: it ends only where the next exception of a chain begins.
+_DATABASE_FIELD = r"(?:DETAIL|HINT|CONTEXT|QUERY|WHERE|LINE \d+):"
+_DATABASE_VALUES_RE = re.compile(
+    rf"(?ms)(^[ \t|]*{_DATABASE_FIELD}).*?"
+    r"(?=\n[ \t|]*\n[ \t|]*(?:The above exception|During handling)|\Z)"
+)
+# The same in the repr of an exception, where a new line is written as ``\n``.
+_DATABASE_VALUES_REPR_RE = re.compile(rf"(\\n{_DATABASE_FIELD}).*")
+# The main message may end with the refused value; a quoted one may have many lines.
+_REFUSED_VALUE_RE = re.compile(
+    r"(?i)(invalid input (?:syntax|value) for [^\n:\"']*:|could not convert string to \w+:|"
+    r"parse error[^\n:]*:)(?:[ \t]*\"[^\"]*\")?[^\n]*"
+)
+_URL_QUERY_RE = re.compile(r"(https?://[^\s?'\"]+\?)[^\s'\"]+")
+_VOUCHER_PATH_RE = re.compile(r"(/vouchers/redeem/)[^/\s]+")
 
 _INSTALLED = False
 _STANDARD_LOG_FIELDS = frozenset(logging.makeLogRecord({}).__dict__)
@@ -104,6 +123,11 @@ def redact_text(value: str) -> str:
     text = _URL_CREDENTIALS_RE.sub(r"\1[REDACTED]@", text)
     text = _EMAIL_RE.sub(REDACTED, text)
     text = _GEO_URI_RE.sub("geo:[REDACTED]", text)
+    text = _DATABASE_VALUES_REPR_RE.sub(rf"\1 {REDACTED}", text)
+    text = _REFUSED_VALUE_RE.sub(rf"\1 {REDACTED}", text)
+    text = _URL_QUERY_RE.sub(rf"\1{REDACTED}", text)
+    text = _DATABASE_VALUES_RE.sub(rf"\1 {REDACTED}", text)
+    text = _VOUCHER_PATH_RE.sub(rf"\1{REDACTED}", text)
     text = _COORDINATE_SEQUENCE_RE.sub(lambda match: f"{match.group(1)}{REDACTED}", text)
     return _KEY_VALUE_RE.sub(lambda match: f"{match.group('prefix')}{REDACTED}", text)
 
@@ -156,13 +180,30 @@ def redact_sentry_event(
     return redacted if isinstance(redacted, dict) else {}
 
 
+def _redact_custom_fields(record: logging.LogRecord) -> logging.LogRecord:
+    """Apply the key and value rules to fields outside the standard record; never raises."""
+
+    for field, value in list(record.__dict__.items()):
+        if field in _STANDARD_LOG_FIELDS:
+            continue
+        try:
+            sensitive = _normalise_key(field) in _REDACT_KEYS
+            record.__dict__[field] = REDACTED if sensitive else redact_value(value)
+        except Exception:
+            record.__dict__[field] = REDACTED
+    return record
+
+
 def _redact_log_record(record: logging.LogRecord) -> logging.LogRecord:
     """Scrub rendered text, exception output and custom structured fields."""
 
     try:
         rendered = record.getMessage()
     except Exception:
-        rendered = str(record.msg)
+        try:
+            rendered = str(record.msg)
+        except Exception:
+            rendered = REDACTED
     record.msg = redact_text(rendered)
     record.args = ()
 
@@ -174,18 +215,11 @@ def _redact_log_record(record: logging.LogRecord) -> logging.LogRecord:
     if record.stack_info:
         record.stack_info = redact_text(record.stack_info)
 
-    for field, value in list(record.__dict__.items()):
-        if field in _STANDARD_LOG_FIELDS or field in {"msg", "args", "exc_info", "exc_text"}:
-            continue
-        if _normalise_key(field) in _REDACT_KEYS:
-            record.__dict__[field] = REDACTED
-        else:
-            record.__dict__[field] = redact_value(value)
-    return record
+    return _redact_custom_fields(record)
 
 
 def install_log_redaction() -> None:
-    """Install one process-wide LogRecord factory before handlers see records."""
+    """Install process-wide redaction before handlers see records."""
 
     global _INSTALLED
     if _INSTALLED:
@@ -196,5 +230,12 @@ def install_log_redaction() -> None:
     def redacting_factory(*args: Any, **kwargs: Any) -> logging.LogRecord:
         return _redact_log_record(previous_factory(*args, **kwargs))
 
+    previous_make_record = logging.Logger.makeRecord
+
+    def redacting_make_record(self: logging.Logger, *args: Any, **kwargs: Any) -> logging.LogRecord:
+        # ``makeRecord`` adds the ``extra`` fields after the factory has returned.
+        return _redact_custom_fields(previous_make_record(self, *args, **kwargs))
+
     logging.setLogRecordFactory(redacting_factory)
+    logging.Logger.makeRecord = redacting_make_record  # type: ignore[method-assign]
     _INSTALLED = True

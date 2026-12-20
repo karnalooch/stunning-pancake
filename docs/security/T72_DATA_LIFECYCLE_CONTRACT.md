@@ -4,7 +4,7 @@ Status: implementation contract for takeover tranche T72 / DS-018, DS-019 and DS
 
 ## Retention classes
 
-- Raw privacy-filtered telemetry in `gps_points`: **30 days** from point time.
+- Raw privacy-filtered telemetry in `gps_points`, including the altitude: **30 days** from point time.
 - Durable ingest receipts: **30 days** from `acked_at`; after that they are no longer needed to prove a ride that has already passed durable finalization.
 - Finalized `Activity.route_path`: retained with the activity as the derived canonical route. It is not raw telemetry and is deleted with the owning activity/account.
 - Materialized activity GPX archives referenced by `Activity.gpx_storage_key`: retained with the activity lifecycle and physically removed when the owning account is deleted.
@@ -32,11 +32,21 @@ The RODO ZIP contains:
 
 - `profile.json`;
 - `manifest.json` describing source/retention semantics;
-- `raw_gps.json` containing privacy-filtered `gps_points` still inside the 30-day retention window;
+- `raw_gps.json` containing privacy-filtered `gps_points` still inside the 30-day retention window, with `altitude_m` (`null` when not known);
 - one metadata JSON file for every activity (no 200-activity truncation);
 - GPX only for finalized activities (`end_time` set) that have a canonical `Activity.route_path`.
 
 T63 establishes the canonical derived ride route during durable finalization before `end_time` is set. A pending activity may have provisional route state, so T72 does not label or export that provisional path as canonical GPX. Raw retained telemetry is exported separately so the archive does not silently confuse retained GPS with the derived canonical route.
+
+## GPX of one ride
+
+`GET /api/activities/sessions/{id}/gpx/` builds the file on request and stores nothing. The ride is found under the same rules as the activity detail.
+
+- **Times are only for the rider.** The owner of the ride, in their own session, gets the recorded UTC time of every point, so training services accept the file as a completed ride. Organisation staff, the platform owner and an administrator acting on the rider's account get the bare `route_path`.
+- The points come from `gps_points`, not from `route_path`, which is simplified when saved. The owner's privacy zones of today apply to both files. A place left out, points missing from the sequence and a silence longer than 90 s start a new `trkseg`, so no line is drawn across them. A shorter pause cannot be told apart, because the phone's own mark of a break is not stored.
+- `telemetry_ingest_receipts` prove that the points are complete: the rules are those of finishing a ride (`route_reconciliation.py`). The batches cover every block of numbers from its first one, and each finds in its range the points it stored. Batches may repeat or overlap. When an older app gave numbers twice, the points are in the order of time. After the 30-day purge the proof fails, the times are gone for good and are never made up: the endpoint then returns the bare `route_path`, or `410 point_times_gone` when the client asks for `?timed=1`.
+- The file carries position, time and `altitude_m`: no account, device or accuracy. A point without a known altitude has no `ele`, and the bare `route_path` has none at all.
+- Refusals with `?timed=1`: `403 times_only_for_owner`, `404 no_route`, `409 ride_not_finished`, `410 point_times_gone`, `503 point_times_unavailable`.
 
 ## Enforcement
 

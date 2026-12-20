@@ -6,7 +6,7 @@ import { AlpineButton } from '../../src/presentation/alpine/AlpineButton';
 import { AlpineChip } from '../../src/presentation/alpine/AlpineChip';
 import { AlpineText } from '../../src/presentation/alpine/AlpineText';
 import { AlpineTile } from '../../src/presentation/alpine/AlpineTile';
-import { AlpineScreen } from '../../src/presentation/alpine/AlpineScreen';
+import { AboveTabBarContext, AlpineScreen } from '../../src/presentation/alpine/AlpineScreen';
 import { ALPINE_DAY } from '../../src/theme/alpineIvory';
 import { ALPINE_START } from '../../src/theme/alpineIvoryParts';
 
@@ -25,6 +25,18 @@ function render(el: React.ReactElement) {
 const flat = (style: unknown) => Object.assign({}, ...[style].flat(Infinity).filter(Boolean));
 const findButton = (tree: TestRenderer.ReactTestRenderer) =>
   tree.root.find((n) => n.props?.accessibilityRole === 'button' && typeof n.props?.accessibilityState === 'object');
+
+test('the tab bar keeps clear of the bottom edge, so the screen above it does not (#540)', () => {
+  const edges = (tree: TestRenderer.ReactTestRenderer) => tree.root.find((n) => Array.isArray(n.props.edges)).props.edges;
+  expect(edges(render(<AlpineScreen />))).toEqual(['top', 'bottom']);
+  expect(edges(render(<AboveTabBarContext.Provider value><AlpineScreen /></AboveTabBarContext.Provider>))).toEqual(['top']);
+});
+
+test('the tails of p, y, g, j fit in the line of a title (#540)', () => {
+  const style = flat(render(<AlpineText variant="title">x</AlpineText>).root.findByType('Text' as never).props.style);
+  // Instrument Sans: ascent .97, descent .25; Android takes half of what is missing from each side.
+  expect((style.lineHeight / style.fontSize - 1.22) / 2 + 0.25).toBeGreaterThanOrEqual(0.216);
+});
 
 describe('AlpineButton', () => {
   test('exposes role, label and a touch target of at least 48 dp for every tone', () => {

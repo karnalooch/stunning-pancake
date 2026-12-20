@@ -20,7 +20,7 @@ import {
 import { useMotionPolicy } from '../../hooks/useMotionPolicy';
 import { APP_BRAND_NAME } from '../../theme/brand';
 import { ALPINE_DAY, ALPINE_FONT_FAMILY, ALPINE_RADIUS, ALPINE_TYPE } from '../../theme/alpineIvory';
-import { ALPINE_ENTRY, ALPINE_NOTICE } from '../../theme/alpineIvoryParts';
+import { ALPINE_ENTRY, ALPINE_NOTICE, ALPINE_TITLE_LINE_HEIGHT } from '../../theme/alpineIvoryParts';
 import { AlpineRevealContext, AlpineScreen } from '../alpine/AlpineScreen';
 import { AlpineText } from '../alpine/AlpineText';
 import { AlpineTile } from '../alpine/AlpineTile';
@@ -138,7 +138,7 @@ export function EntryTitle({
       variant="title"
       maxFontSizeMultiplier={maxFontSizeMultiplier}
       style={[
-        { fontSize: size, lineHeight: size * 1.12, letterSpacing: size * ALPINE_TYPE.trackingDisplay },
+        { fontSize: size, lineHeight: size * ALPINE_TITLE_LINE_HEIGHT, letterSpacing: size * ALPINE_TYPE.trackingDisplay },
         style,
       ]}
     >
@@ -211,9 +211,18 @@ export function EntryLink({
   );
 }
 
-export function EntryBackRow({ label, onPress }: { label: string; onPress: () => void }) {
+export function EntryBackRow({
+  label,
+  onPress,
+  right,
+}: {
+  label: string;
+  onPress: () => void;
+  /** Takes the place of the logo. */
+  right?: React.ReactNode;
+}) {
   return (
-    <View style={styles.top}>
+    <View style={[styles.top, right ? styles.topAsOnTabs : null]}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={label}
@@ -225,7 +234,7 @@ export function EntryBackRow({ label, onPress }: { label: string; onPress: () =>
           {label}
         </AlpineText>
       </Pressable>
-      <EntryLogo width={150} />
+      {right ?? <EntryLogo width={150} />}
     </View>
   );
 }
@@ -498,6 +507,8 @@ const styles = StyleSheet.create({
     minHeight: 56,
     marginBottom: 8,
   },
+  /** A 48 dp button here stands exactly where the headers of the tabs have it. */
+  topAsOnTabs: { paddingVertical: 12 },
   back: {
     minHeight: 48,
     minWidth: 48,

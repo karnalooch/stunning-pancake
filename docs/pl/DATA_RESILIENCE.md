@@ -40,6 +40,7 @@ flowchart LR
 
 - zaszyfrowany mobile buffer/outbox = ostatnia retryable copy przed trwałym ACK;
 - `gps_points` = trwałe publiczne punkty GPS;
+- `gps_points.altitude_m` = wysokość punktu; dzieli jego los, więc punkt odrzucony w strefie prywatności nie zostawia też wysokości. `NULL` to „nieznana”: punkty sprzed dodania kolumny, punkty bez wysokości oraz wartość `0`, którą telefony do APK 0.3.11 wysyłają, gdy jej nie znają. Odcisk paczki liczy się nadal z tego, co wysłał telefon, więc paczka przyjęta przed dodaniem kolumny jest rozpoznawana przy ponowieniu;
 - `telemetry_ingest_receipts` = trwały dowód przyjęcia/pokrycia batcha;
 - `Activity` = prawda lifecycle domeny;
 - `Activity.route_path` = dane pochodne odbudowane/rekonsyliowane z trwałej telemetrii;
@@ -66,6 +67,12 @@ Timeout, 429/503 lub samo Redis `XADD` nie upoważnia do usunięcia ostatniej ko
 Stop recordingu != zakończona aktywność.
 
 Django finalizuje Activity dopiero na podstawie trwałych danych/receiptów i odbudowuje kanoniczny `route_path`. Jeżeli pokrycie telemetrii nie jest jeszcze kompletne, stan pozostaje `pending-finalization` lub `recovery-required`; UI nie może udawać sukcesu.
+
+Po nagłym wyłączeniu telefon może wysłać te same punkty pod nowym `client_batch_id`, także w innym podziale na paczki. Punkty są zapisane raz, a każda paczka ma swój receipt. Receipty mogą się więc powtarzać i zachodzić na siebie, ale razem muszą pokryć sekwencję bez luki, a publiczne punkty każdego z nich muszą być zapisane. Zapisany już punkt z innymi współrzędnymi dostaje `409`, a różna treść tego samego zakresu blokuje finalizację.
+
+`seq` rośnie 1, 2, 3… w blokach po 1 000 000. Po ponownym uruchomieniu aplikacji w trakcie jazdy telefon zaczyna nowy blok, nazwany czasem (sekundy Unix) jego pierwszego punktu, bo po nagłym zaniku zasilania jego pamięć może być starsza niż to, co już wysłał. Dzięki temu żaden numer nie trafia do dwóch punktów, także offline. Jedna paczka zawiera numery tylko z jednego bloku, a receipty muszą pokryć każdy blok od jego pierwszego numeru bez luki.
+
+Jazdy ze starszych aplikacji, w których jeden numer dostały dwa punkty o różnym czasie, są finalizowane tylko wtedy, gdy zapisane punkty w kolejności czasu układają się w ciągi rosnących numerów, a receipty potwierdzają każdy ciąg. W przeciwnym razie odpowiedzią jest `sequence_duplicate`.
 
 `sync_path`, który dotrze po ustawieniu `end_time`, nie zmienia zapisanej trasy: dostaje `200` i `path unchanged`, więc klient nie ponawia wysyłki.
 

@@ -24,6 +24,7 @@ jest.mock('../../src/services/GpsSyncManager', () => ({
 let mockGaps: Record<number, number> = {};
 jest.mock('../../src/services/rideGaps', () => ({ getRideGapM: (id: number) => mockGaps[id] ?? 0 }));
 const mockBackground = jest.fn();
+const mockForeground = jest.fn();
 const mockBatterySaving = jest.fn();
 jest.mock('expo-battery', () => ({ isBatteryOptimizationEnabledAsync: () => mockBatterySaving() }));
 const mockNotifications = jest.fn();
@@ -33,7 +34,7 @@ jest.mock('expo-constants', () => ({
   default: { expoConfig: { android: { package: 'com.example.app' } } },
 }));
 jest.mock('expo-location', () => ({
-  getForegroundPermissionsAsync: async () => ({ status: 'granted' }),
+  getForegroundPermissionsAsync: () => mockForeground(),
   getBackgroundPermissionsAsync: () => mockBackground(),
   hasStartedLocationUpdatesAsync: async () => false,
 }));
@@ -78,6 +79,7 @@ beforeEach(() => {
   Object.assign(mockSync, { pendingPoints: 0, ingestPaused: false, pauseUntil: 0 });
   mockGetDetail.mockReset();
   mockBackground.mockReset().mockResolvedValue({ status: 'granted' });
+  mockForeground.mockReset().mockResolvedValue({ status: 'granted', android: { accuracy: 'fine' } });
   mockBatterySaving.mockReset().mockResolvedValue(false);
   mockNotifications.mockReset().mockResolvedValue({ status: 'granted' });
 });
@@ -148,6 +150,13 @@ describe('history', () => {
     await show(<HistoryAlpine onBack={noop} onOpenActivity={noop} />);
     expect(text()).toContain('Pokazujemy jazdy zapisane w telefonie.');
     expect(find('training-activity-7')).toBeDefined();
+  });
+
+  test('the server failed: saved rides, and no word about the connection', async () => {
+    mockStats = { ...mockStats, offline: true, noConnection: false };
+    await show(<HistoryAlpine onBack={noop} onOpenActivity={noop} />);
+    expect(text()).toContain('Zapisane dane');
+    expect(text()).not.toContain('Brak połączenia');
   });
 });
 
@@ -256,7 +265,7 @@ describe('GPS', () => {
 
 describe('phone settings that can interrupt a ride', () => {
   const os = Platform.OS;
-  const problems = () => ['gps-location', 'gps-battery', 'gps-notifications'].filter((id) => find(id));
+  const problems = () => ['gps-location', 'gps-precise', 'gps-battery', 'gps-notifications'].filter((id) => find(id));
   const value = (id: string) => find(id)!.props.value;
   const screen = <GpsAlpine onBack={noop} onSendUnsent={noop} />;
   beforeEach(() => {
@@ -273,7 +282,22 @@ describe('phone settings that can interrupt a ride', () => {
     expect(problems()).toEqual([]);
     expect([value('gps-battery-row'), value('gps-notifications-row')]).toEqual(['Wyłączone dla 4VELO', 'Dozwolone']);
     expect(text()).toContain('Tych ustawień aplikacja nie umie odczytać.');
-    expect(text()).toMatch(/Autostart.*Ekran blokady/);
+    expect(text()).toContain('Ekran blokady');
+  });
+
+  test.each([
+    ['Xiaomi', 'Redmi', /Autostart w tle.*brak ograniczeń/, /nigdy nie są usypiane/],
+    ['Xiaomi', 'POCO', /Autostart w tle.*brak ograniczeń/, /nigdy nie są usypiane/],
+    ['samsung', 'samsung', /nigdy nie są usypiane/, /Autostart/],
+    ['motorola', 'motorola', /Ekran blokady/, /Autostart|nigdy nie są usypiane/],
+    [undefined, undefined, /Ekran blokady/, /Autostart|nigdy nie są usypiane/],
+  ])('%s %s: steps only for this brand', async (Manufacturer, Brand, shown, hidden) => {
+    const constants = jest.spyOn(Platform, 'constants', 'get').mockReturnValue({ Manufacturer, Brand } as never);
+    await show(screen);
+    constants.mockRestore();
+    expect(text()).toMatch(shown);
+    expect(text()).not.toMatch(hidden);
+    expect(text()).toContain('mogą się trochę różnić');
   });
 
   test('battery saving: only this problem, and the way to the page of the app', async () => {
@@ -285,6 +309,35 @@ describe('phone settings that can interrupt a ride', () => {
     await press('gps-battery-open');
     expect(open).toHaveBeenCalledTimes(1);
     expect(find('gps-battery-where')).toBeUndefined();
+  });
+
+  test('only an approximate location: said in plain words, gone after it is changed in the settings', async () => {
+    mockForeground.mockResolvedValue({ status: 'granted', android: { accuracy: 'coarse' } });
+    const open = jest.spyOn(Linking, 'openSettings').mockResolvedValue(undefined);
+    await show(screen);
+    expect(problems()).toEqual(['gps-precise']);
+    expect(text()).toContain('Dokładna lokalizacja jest wyłączona|Trasa będzie niedokładna');
+    expect(value('gps-precise-row')).toBe('Wyłączona');
+    await press('gps-precise-open');
+    expect(open).toHaveBeenCalledTimes(1);
+    mockForeground.mockResolvedValue({ status: 'granted', android: { accuracy: 'fine' } });
+    await press('gps-refresh');
+    expect(problems()).toEqual([]);
+    expect(value('gps-precise-row')).toBe('Włączona');
+  });
+
+  test.each([undefined, { accuracy: 'none' }])('the phone does not tell how precise it is (%j): not called good', async (android) => {
+    mockForeground.mockResolvedValue({ status: 'granted', android });
+    await show(screen);
+    expect(problems()).toEqual([]);
+    expect(value('gps-precise-row')).toBe('Nie udało się sprawdzić');
+  });
+
+  test('no location at all: one problem, without a word about precision', async () => {
+    mockForeground.mockResolvedValue({ status: 'denied', android: { accuracy: 'none' } });
+    await show(screen);
+    expect(problems()).toEqual(['gps-location']);
+    expect(find('gps-precise-row')).toBeUndefined();
   });
 
   test.each(['denied', 'undetermined'])('notifications %s: only this problem, and the way to their page', async (status) => {

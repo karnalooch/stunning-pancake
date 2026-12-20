@@ -1,15 +1,17 @@
 import { getAppStorage } from '../bootstrap/storage';
+import { getActiveGpsOwner } from './gpsOwner';
 
 const WEIGHT_KEY = 'rider_weight_kg';
 const MAX_HR_KEY = 'rider_max_hr';
 const HAPTICS_KEY = 'haptics_enabled';
 const VOICE_CUES_KEY = 'voice_cues_enabled';
+const GPX_WARNING_KEY = 'gpx_warning_seen';
 
 const DEFAULTS = {
   weightKg: 72,
   maxHr: 192,
   haptics: true,
-  voiceCues: true,
+  voiceCues: false,
 };
 
 export const RiderPreferencesService = {
@@ -41,6 +43,17 @@ export const RiderPreferencesService = {
 
   setHapticsEnabled(enabled: boolean): void {
     getAppStorage().set(HAPTICS_KEY, enabled ? 'true' : 'false');
+  },
+
+  /** The signed-in account has read what a GPX file shows; every account reads it once. */
+  isGpxWarningSeen(): boolean {
+    const owner = getActiveGpsOwner();
+    return owner != null && getAppStorage().getString(`${GPX_WARNING_KEY}:${owner}`) === 'true';
+  },
+
+  setGpxWarningSeen(): void {
+    const owner = getActiveGpsOwner();
+    if (owner != null) getAppStorage().set(`${GPX_WARNING_KEY}:${owner}`, 'true');
   },
 
   isVoiceCuesEnabled(): boolean {

@@ -9,6 +9,9 @@ import { StyleSheet } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios';
 
+// The whole app is loaded inside the first test; on a cold transform cache that is slow.
+jest.setTimeout(30_000);
+
 jest.mock('react-native-unistyles', () => {
   const { grandPrixTheme } = jest.requireActual('../../src/theme/grandPrix');
   return {
@@ -57,14 +60,12 @@ jest.mock('expo-location', () => ({
   getForegroundPermissionsAsync: async () => ({ status: 'undetermined' }),
   requestForegroundPermissionsAsync: async () => ({ status: 'granted' }),
   requestBackgroundPermissionsAsync: async () => ({ status: 'granted' }),
+  getLastKnownPositionAsync: async () => null,
 }));
 jest.mock('@expo-google-fonts/press-start-2p', () => ({ useFonts: () => [true] }));
 jest.mock('@expo-google-fonts/silkscreen', () => ({}));
 jest.mock('@expo-google-fonts/vt323', () => ({}));
 jest.mock('../../src/theme/useAlpineFonts', () => ({ useAlpineFonts: () => undefined }));
-jest.mock('../../src/services/SoundService', () => ({
-  SoundService: { init: async () => undefined, cleanup: async () => undefined, play: async () => undefined },
-}));
 jest.mock('../../src/services/VoiceCueService', () => ({
   VoiceCueService: { setLanguage: () => undefined, setEnabled: () => undefined, speak: async () => undefined },
 }));

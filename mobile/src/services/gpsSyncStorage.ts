@@ -37,7 +37,8 @@ export interface GpsPoint {
   activity_id: number | null;
   lat: number;
   lon: number;
-  altitude_m: number;
+  /** `null`: not known. Points buffered by older versions have 0 then. */
+  altitude_m: number | null;
   speed_ms: number;
   accuracy_m: number;
   timestamp: number;
@@ -337,6 +338,32 @@ function loadPointSeqState(storage: GpsStorageAdapter): Record<string, number> {
     storage.getString(GPS_STORAGE_KEYS.POINT_SEQ_STATE),
     {},
   );
+}
+
+/**
+ * Numbers of points are given in blocks: 1, 2, 3… above a multiple of this. The server
+ * knows the size too (route_reconciliation.py) and checks each block for gaps.
+ */
+const SEQ_BLOCK = 1_000_000;
+
+/** One batch holds numbers of one block only: they have to follow each other. */
+export function sameSeqBlock(a: number | undefined, b: number | undefined): boolean {
+  return Math.floor((a ?? 0) / SEQ_BLOCK) === Math.floor((b ?? 0) / SEQ_BLOCK);
+}
+
+/**
+ * First number for a ride that another process has recorded before. After a sudden
+ * power loss the store may be older than what was already sent (#542), so the numbers
+ * that follow here may have been used. A block named after the time of the point has
+ * not: every point sent before is older.
+ */
+export function firstPointSeqOfProcess(
+  storage: GpsStorageAdapter,
+  activityId: number,
+  timestampMs: number,
+): number {
+  const known = Math.floor(peekNextPointSeq(storage, activityId) / SEQ_BLOCK);
+  return Math.max(Math.floor(timestampMs / 1000), known + 1) * SEQ_BLOCK + 1;
 }
 
 /**

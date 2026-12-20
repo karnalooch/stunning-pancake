@@ -3,7 +3,6 @@ import { Pressable, Text, View } from 'react-native';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 import { useI18n } from '../../i18n/useI18n';
 import { HapticService } from '../../services/HapticService';
-import { SoundService } from '../../services/SoundService';
 import { getSemanticColors } from '../../theme/semantic';
 import { PRODUCT_TYPOGRAPHY } from '../../theme/typography';
 
@@ -95,8 +94,7 @@ export const RideActionBar: React.FC<RideActionBarProps> = ({
     stopTimer.current = setTimeout(() => {
       stopTimer.current = null;
       setStopArmed(false);
-      void SoundService.play('ui_confirm');
-      HapticService.trigger('error');
+      HapticService.trigger('ride_end');
       onStop();
     }, STOP_HOLD_MS);
   };
@@ -114,11 +112,7 @@ export const RideActionBar: React.FC<RideActionBarProps> = ({
             },
             pressed && { opacity: 0.9 },
           ]}
-          onPress={() => {
-            HapticService.trigger('button_press');
-            void SoundService.play('ui_confirm');
-            onResume?.();
-          }}
+          onPress={() => onResume?.()}
           testID={resumeTestID}
           accessibilityRole="button"
           accessibilityLabel={t.ride.actions.resume}
@@ -139,11 +133,7 @@ export const RideActionBar: React.FC<RideActionBarProps> = ({
             },
             pressed && { opacity: 0.9 },
           ]}
-          onPress={() => {
-            HapticService.trigger('button_press');
-            void SoundService.play('ui_click');
-            onPause?.();
-          }}
+          onPress={() => onPause?.()}
           testID={pauseTestID}
           accessibilityRole="button"
           accessibilityLabel={t.ride.actions.pause}

@@ -4,7 +4,7 @@
  * background (#493). The rules of expo-task-manager that matter here are
  * modelled in `AndroidTasks`; the GPS code is real.
  */
-import { resetWorld, world } from './support/gpsWorld';
+import { resetWorld, SEQ_BLOCK, world } from './support/gpsWorld';
 
 jest.mock('../../src/services/gpsBackgroundProofLogging', () => ({
   isGpsBackgroundProofEnabled: () => false,
@@ -87,10 +87,11 @@ const point = () => {
   };
 };
 
+/** Numbers inside their blocks: a new process begins a new block (#542). */
 const seqs = () =>
   (JSON.parse(world().mem.get('gps_buffer') ?? '[]') as { activity_id: number; seq: number }[])
     .filter((p) => p.activity_id === 901)
-    .map((p) => p.seq);
+    .map((p) => p.seq % SEQ_BLOCK);
 
 async function rideThenKill(): Promise<void> {
   const android = startProcess(false);
@@ -119,8 +120,19 @@ describe('the process is killed during a ride and Android brings it back (#493)'
     expect(await m.restoreRideTrackingAfterRelaunch()).toBe('active');
     await android.deliver([point()]);
     await android.deliver([point()]);
-    expect(seqs()).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(seqs()).toEqual([1, 2, 1, 2, 3, 4]);
     expect(world().sessionCreates).toBe(0);
+  });
+
+  test('an altitude the phone does not know is sent as none, not as sea level (#523)', async () => {
+    const android = startProcess(false);
+    await new m.GpsSyncManager('dev', 1).startTracking(901);
+    for (const altitude of [153.2, 0, null, -3.5]) {
+      const next = point();
+      await android.deliver([{ ...next, coords: { ...next.coords, altitude } }]);
+    }
+    const buffer = JSON.parse(world().mem.get('gps_buffer') ?? '[]') as { altitude_m: unknown }[];
+    expect(buffer.map((p) => p.altitude_m)).toEqual([153.2, null, null, -3.5]);
   });
 
   test('an event that fails does not close the app either', async () => {
@@ -133,7 +145,7 @@ describe('the process is killed during a ride and Android brings it back (#493)'
     await android.deliver([point()]);
     world().onRead = null;
     await android.deliver([point()]);
-    expect(seqs()).toEqual([1, 2, 3]);
+    expect(seqs()).toEqual([1, 2, 1]);
   });
 
   test('opening the app starts the registered task again: only then may Android show its service', async () => {

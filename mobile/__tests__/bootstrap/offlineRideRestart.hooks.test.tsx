@@ -6,7 +6,7 @@
  * encrypted store and the native GPS. Time is faked, so waiting is explicit.
  */
 import { AxiosError, AxiosHeaders, type InternalAxiosRequestConfig } from 'axios';
-import { resetWorld, world } from '../services/support/gpsWorld';
+import { resetWorld, SEQ_BLOCK, world } from '../services/support/gpsWorld';
 
 jest.setTimeout(30_000);
 
@@ -428,6 +428,8 @@ function gate() {
 }
 const upTo = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
 const deliveredSeqs = (ride: number) => [...(server.points.get(ride) ?? [])].sort((a, b) => a - b);
+/** Numbers inside their blocks: a block begins after a restart of the app (#542). */
+const placesOf = (ride: number) => deliveredSeqs(ride).map((seq) => seq % SEQ_BLOCK);
 
 let fixes = 0;
 /** The phone reports one position, now. */
@@ -628,7 +630,7 @@ describe('3. coverage comes back', () => {
     expect(env.auth.auth.isOfflineRide.get()).toBe(false);
     expect(env.ride.isRecording).toBe(true);
     expect(env.shown.slice(renders)).not.toContain(false); // the screen never blinks
-    expect(deliveredSeqs(ride)).toEqual(upTo(8));
+    expect(placesOf(ride)).toEqual([...upTo(5), ...upTo(3)]);
     const asked = profiles();
     await pass(600_000);
     await coverage();
@@ -968,7 +970,7 @@ describe('6. nothing to show', () => {
     await coverage();
     await pass(6_000);
     expect([signedIn(), env.ride.isRecording]).toEqual([true, true]);
-    expect(deliveredSeqs(ride)).toEqual(upTo(7));
+    expect(placesOf(ride)).toEqual([...upTo(5), ...upTo(2)]);
   });
 
   test('signing in by hand wins over the stored session that is being restored', async () => {
@@ -1550,6 +1552,7 @@ describe('9. what the ride screen says during a ride (#477)', () => {
     expect(env.ride.gpsRecoveryVisible).toBe(false); // the usual wait
     await rideFor(90);
     expect(env.ride.gpsRecoveryVisible).toBe(true);
+    expect(env.ride.unsentPoints).toBeGreaterThan(10);
     expect(env.ride.gpsSignal).toBe(true);
     await back();
     await rideFor(90);
@@ -1854,6 +1857,64 @@ describe('10. a ride that does not start (#477)', () => {
     await pass(5_000);
     await start('BIKE', true);
     expect(created()).toEqual([501]);
+  });
+});
+
+describe('11. the vibration tells the result, not the touch (#540)', () => {
+  const felt = (): string[] => {
+    /* eslint-disable-next-line @typescript-eslint/no-require-imports */
+    const { HapticService } = require('../../src/services/HapticService') as typeof import('../../src/services/HapticService');
+    const out: string[] = [];
+    jest.spyOn(HapticService, 'trigger').mockImplementation((pattern) => void out.push(pattern));
+    return out;
+  };
+
+  test('start, pause and resume: one each, only once the recording has answered', async () => {
+    await login('a@x.pl');
+    const out = felt();
+    let open!: () => void;
+    world().permissionGate = new Promise<void>((r) => (open = r));
+    let starting!: Promise<boolean>;
+    await press(async () => void (starting = env.ride.handleStartRide('BIKE')));
+    expect([env.ride.isRecording, out]).toEqual([false, []]);
+    world().permissionGate = null;
+    await press(async () => {
+      open();
+      expect(await starting).toBe(true);
+    });
+    expect(out).toEqual(['ride_start']);
+    await press(() => env.ride.pause());
+    await press(() => env.ride.pause()); // already paused: nothing happened
+    await press(() => env.ride.resume());
+    expect(out).toEqual(['ride_start', 'ride_pause', 'ride_resume']);
+  });
+
+  test('a refused location never feels like a start', async () => {
+    await login('a@x.pl');
+    const out = felt();
+    world().locationDenied = true;
+    await press(async () => expect(await env.ride.handleStartRide('BIKE')).toBe(false));
+    expect(out).toEqual(['ride_warning']);
+  });
+
+  test('a failed resume warns and the ride stays paused', async () => {
+    await aRides('paused');
+    const out = felt();
+    world().locationStartFails = true;
+    await press(async () => expect(await env.ride.resume()).toBe(false));
+    expect([env.ride.ridePaused, out]).toEqual([true, ['ride_warning']]);
+  });
+
+  test('a broken vibration does not break the start', async () => {
+    await login('a@x.pl');
+    felt();
+    /* eslint-disable-next-line @typescript-eslint/no-require-imports */
+    const { HapticService } = require('../../src/services/HapticService');
+    HapticService.trigger.mockImplementation(() => {
+      throw new Error('no motor');
+    });
+    await press(async () => expect(await env.ride.handleStartRide('BIKE')).toBe(true));
+    expect(env.ride.isRecording).toBe(true);
   });
 });
 

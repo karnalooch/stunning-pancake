@@ -13,6 +13,8 @@
 - A part of the ride the phone did not record is shown apart, e.g. "about 0.7 km not recorded", in the summary, the history and the saved ride; it is no longer added to the distance. Standing still and a pause are not gaps. The gap mark sent with the points no longer stays on after the first gap (#497).
 - After a ride with a gap in the recording the summary hints that the phone may have put the app to sleep, and leads to the GPS check (#511). A ride with nothing recorded but a gap earns no points and is not counted as completed on the phone.
 - "Check GPS" also reads battery saving and the notification permission, opens the right settings or says where to look, and lists what the app cannot read. The start screen warns calmly when the phone may interrupt the recording. The notification during a ride is in the language of the app (#503).
+- "Check GPS" and Start warn when the phone gives only an approximate location: the route would be inaccurate or not recorded at all (#516).
+- "Check GPS" shows how to stop the phone from putting the app to sleep, only for the brand in hand: Xiaomi (also Redmi and POCO) or Samsung (#511).
 - "End" says from the start that it has to be held and shows the progress of the hold; at 200 % text the speed stays visible (#424).
 - Sending unsent rides says "uploaded" only when something waited and all of it arrived; otherwise it says that nothing waits, or that the data is safe on the phone. The message does not stay after sign-out; it appears right above the button, is scrolled into view and read aloud.
 - The GPS check says what really waits: nothing, how many points are on the phone, the end of a ride, or until when sending is paused.
@@ -21,10 +23,39 @@
 - Back of the phone leads from sign-in and registration to the welcome screen; nothing typed in one form is carried to the other. With the keyboard open the button that ends the form stays in view (#495).
 - Start: the logo has its right size and the buttons no longer touch. Arrows are centred, the status bar is readable, and "End" and "Resume" are not split at 200 % text (#495).
 - The buttons that lead to a ride (Start in the tab bar, "Start recording", "Start a ride") are light olive with a dark triangle and label (#424).
+- Every field of the ride screen looks like the speed field, by day and by night. A low bar of icons takes the place of the title: recording, GPS, sending, sensors, battery and hour. Words come only with a problem, one at a time, and move nothing on the screen; the empty heart-rate field is gone (#502).
+- The battery level on the ride screen is read again every 30 seconds and after a return to the app; before it could stay at an old value (#502).
 - The ride time counts every second, evenly, also after a pause, a return from the background or a change of the phone clock (#499).
+- On Android a vibration with several pulses is handed to the phone whole, so it should not stop after the first one when the screen is locked (#545).
+- After a restart of the app during a ride new points get numbers that were never used before, also offline, so a sudden power loss no longer blocks the end of the ride (#542).
+- A point without a known altitude is sent without one; before it was sent as 0, like sea level (#523).
 - Only cycling for now: Start no longer asks for the kind of ride and every new ride is a bike ride. Earlier runs and walks stay in the history under their names (#498).
 - The voice no longer warns about unsent points during the usual sending at the end of a ride. It warns only when the button to send them is on the screen, and says that the data is safe (#501).
-- Discover, Club, You and the other parts without a new design show one "Coming later" screen; links to them have a way back to Today.
+- New You tab: the account, distance and number of rides, the history and the progress counted on the phone. It loads again on every return and says when there is no ride yet, no connection or an error. Level, XP and days in a row are kept for each account separately and stay after sign-out; progress from an older version goes to the only account that used the phone, or to no one.
+- Discover, Club and the other parts without a new design show one "Coming later" screen; links to them have a way back to Today.
+- The app plays no sounds of its own. Start and resume, pause and end of a ride each have their own vibration, and so does the warning about unsent data. Start, pause and resume vibrate only once they have succeeded; a failed one gives the warning (#540). Voice cues are off until turned on in Settings; an earlier choice stays (#521).
+- Settings opens from a round button with a chainring, the same and at the same height on every screen that leads there. It stays next to the logo also at 200 % text (#530).
+- "Export GPX" in the details of a ride shares it as a file for Strava, Komoot or intervals.icu. The file is made only on request and does not stay on the phone; the app says first that it shows the exact route (#517).
+
+### Server
+- The server stores the altitude of a point when the phone knew it; 0 from older phones means "not known". The data export has it too. Run the telemetry migration (`python schema_bootstrap.py`, part of `home_lab.py up`) before the new version starts (#523).
+- The GPX file of a ride has the recorded time of every point for 30 days after the ride, so training services can take it as a completed ride. Pauses, gaps and privacy zones split the track instead of being joined by a line. Points have their altitude when the phone knew it. Only the rider gets the times; the admin panel still gets the route without them (#517).
+- Unhandled errors of the server (500) are written to the container log, with a traceback and without personal data (#532).
+- A ride whose points were sent again in new batches after an abrupt switch-off can be finished; a ride stuck on this finishes on the next retry. Gaps and differing content are still refused (#538).
+- More accurate distance calculation around zones (#534).
+- A ride in which the phone lost power, forgot points it had already sent and gave their numbers to new ones can be finished; a ride stuck on this finishes on the next retry. Deploy this version before the new app (#542).
+
+## v0.3.13-dev (2026-12-20) — Liczby na ekranie blokady (#510)
+
+### Mobile platform
+- Android: the ride time, distance and speed are in the notification on the lock screen, in the one that was there before. The speed becomes "—" after 15 s without a new position; after a minute it says since when there is none. It disappears during a pause, as before (#510).
+- Moved the numeric app/runtime boundary to `0.3.13` because the app has its first own native module (`mobile/modules/ride-notification`); the CI guards now watch that directory (#510).
+
+## v0.3.12-dev (2026-12-19) — Android 10 jako minimum (#513)
+
+### Mobile platform
+- The app needs Android 10 or newer (`minSdkVersion` 29, before 24). CI checks it in the built APK.
+- Moved the numeric app/runtime boundary to `0.3.12` because `mobile/app.config.js` changed (runtime boundary guard).
 
 ## v0.3.11-dev (2026-12-19) — Nowy wygląd wejścia (WEJSCIE-01, #470)
 

@@ -48,6 +48,12 @@ class AutoMergePolicyTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertTrue(is_risky_path(path))
 
+    def test_own_native_modules_are_risky(self):
+        self.assertTrue(
+            is_risky_path("mobile/modules/ride-notification/android/src/main/AndroidManifest.xml")
+        )
+        self.assertTrue(is_risky_path("mobile/modules/ride-notification/expo-module.config.json"))
+
     def test_normal_product_and_docs_paths_can_be_low_risk(self):
         paths = [
             "mobile/src/screens/HomeScreen.tsx",
@@ -84,6 +90,7 @@ class AutoMergePolicyTests(unittest.TestCase):
             "mobile/assets/icon.png",
             "mobile/android/app/src/main/AndroidManifest.xml",
             "mobile/plugins/withSomething.js",
+            "mobile/modules/ride-notification/android/build.gradle",
             "pnpm-lock.yaml",
         )
         for path in native_paths:

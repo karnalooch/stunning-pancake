@@ -231,7 +231,7 @@ async def ingest_batch_durable(batch: BatchPacket) -> dict:
 
     if rows:
         # Broadcast the stored row itself: rows hold only points outside privacy zones.
-        _ts, device_id, user_id, lat, lon, speed_ms, _accuracy, row_activity_id, _seq = rows[-1]
+        _ts, device_id, user_id, lat, lon, speed_ms, _accuracy, row_activity_id, *_ = rows[-1]
         await maybe_broadcast(
             {
                 "type": "position_update",

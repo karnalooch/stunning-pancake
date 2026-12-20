@@ -157,6 +157,8 @@ def _parse_row(raw: Any) -> tuple | None:
     if not isinstance(raw, (list, tuple)) or len(raw) < 8:
         return None
     seq = int(raw[8]) if len(raw) > 8 and raw[8] is not None else None
+    # Rows queued before the altitude was stored have no tenth value.
+    altitude_m = float(raw[9]) if len(raw) > 9 and raw[9] is not None else None
     return (
         float(raw[0]),
         str(raw[1]),
@@ -167,6 +169,7 @@ def _parse_row(raw: Any) -> tuple | None:
         float(raw[6]),
         raw[7],
         seq,
+        altitude_m,
     )
 
 

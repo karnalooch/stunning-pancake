@@ -335,6 +335,34 @@ async def test_db_conflict_race_different_fingerprint_raises_before_new_rows(mon
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("other_content", [False, True])
+async def test_new_batch_id_is_refused_only_when_a_stored_point_differs(monkeypatch, other_content):
+    conn = _FakeConnection(_db_existing_receipt("a" * 64))
+    conn.fetchrow = AsyncMock(return_value={"client_batch_id": "new-id"})
+    conn.fetchval = AsyncMock(return_value=other_content)
+    monkeypatch.setattr(db, "get_pool", AsyncMock(return_value=_FakePool(conn)))
+
+    async def persist() -> bool:
+        return await db.persist_direct_batch_with_receipt(
+            [ingest_service.packet_to_row(packet(1))],
+            client_batch_id="new-id",
+            activity_id=42,
+            user_id=7,
+            point_count=1,
+            dropped_privacy=0,
+            max_seq=1,
+            payload_fingerprint="a" * 64,
+        )
+
+    if other_content:
+        with pytest.raises(db.ReceiptCollisionError):
+            await persist()
+    else:
+        assert await persist() is True
+    assert conn.fetchval.await_args.args[1:] == (42, [1_700_000_001.0], [1], [52.1], [21.0])
+
+
+@pytest.mark.asyncio
 async def test_db_conflict_race_fingerprintless_receipt_fails_closed(monkeypatch):
     conn = _FakeConnection(_db_existing_receipt(None))
     monkeypatch.setattr(db, "get_pool", AsyncMock(return_value=_FakePool(conn)))
@@ -353,3 +381,23 @@ async def test_db_conflict_race_fingerprintless_receipt_fails_closed(monkeypatch
         )
 
     conn.executemany.assert_not_awaited()
+
+
+@pytest.mark.parametrize(
+    ("altitude_m", "fingerprint"),
+    [
+        (123.4, "c4c17f32622532aeb68be92e03322781e190d50326d67ea6a2a569a1985bed3c"),
+        (0, "6ebe0c97012660a44cae8b56f6a316cd7c824c63c74874a37c5bb3e5ea1be6cb"),
+        (None, "a5ecfd3110d785d8706a1c5099a0051fdb90cc85f2219dab9dcbd06273dcb426"),
+    ],
+)
+def test_fingerprint_of_a_batch_is_the_same_as_before_the_altitude_was_stored(
+    altitude_m, fingerprint
+):
+    """A batch accepted by the previous server and sent again must still be recognised."""
+    value = batch("frozen", [GpsPacket(**{**packet(1).model_dump(), "altitude_m": altitude_m})])
+
+    identity = durable_routes._activity_batch_identity(value, 42)
+
+    assert identity is not None
+    assert identity["payload_fingerprint"] == fingerprint

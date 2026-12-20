@@ -77,6 +77,18 @@ class AffectedTestPlannerTests(unittest.TestCase):
         self.assertTrue(plan["lanes"]["javascript"])
         self.assertTrue(plan["lanes"]["mobile_runtime"])
 
+    def test_own_native_module_activates_native_and_runtime_lanes(self):
+        for path in (
+            "mobile/modules/ride-notification/android/src/main/java/com/fourvelo/ridenotification/RideNotification.kt",
+            "mobile/modules/ride-notification/expo-module.config.json",
+        ):
+            with self.subTest(path=path):
+                plan = plan_from_files([path])
+                self.assertTrue(plan["lanes"]["mobile_native"])
+                self.assertTrue(plan["lanes"]["mobile_runtime"])
+        js_only = plan_from_files(["mobile/src/services/rideNotification.ts"])
+        self.assertFalse(js_only["lanes"]["mobile_native"])
+
     def test_python_backend_activates_only_python_language_lane(self):
         plan = plan_from_files(["backend/activities/gpx_export.py"])
         self.assertTrue(plan["lanes"]["python"])
@@ -120,6 +132,17 @@ class AffectedTestPlannerTests(unittest.TestCase):
         plan = plan_from_files(["backend/activities/services.py"])
         self.assertEqual(plan["backend"]["mode"], "full")
         self.assertEqual(plan["risk"], "R4")
+
+    def test_backend_ride_finalization_change_is_full(self):
+        for name in ("route_reconciliation.py", "durable_finalize.py"):
+            plan = plan_from_files([f"backend/activities/{name}"])
+            self.assertEqual(plan["backend"]["mode"], "full")
+            self.assertEqual(plan["risk"], "R4")
+
+    def test_backend_route_sync_change_keeps_the_domain_suite(self):
+        plan = plan_from_files(["backend/activities/route_sync.py"])
+        self.assertEqual(plan["backend"]["mode"], "domain")
+        self.assertIn("activity_durability", plan["backend"]["mandatorySuites"])
 
     def test_backend_migration_is_full(self):
         plan = plan_from_files(["backend/users/migrations/0024_example.py"])
