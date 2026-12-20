@@ -32,6 +32,7 @@ on:
       - "mobile/android/**"
       - "mobile/ios/**"
       - "mobile/plugins/**"
+      - "mobile/modules/**"
       - "mobile/google-services.json"
       - "mobile/GoogleService-Info.plist"
       - "mobile/assets/icon.png"

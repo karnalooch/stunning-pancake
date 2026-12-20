@@ -139,6 +139,7 @@ export const stringsEn = {
     notCounted: 'The phone did not record a part of the route. It is not included in the distance.',
     onMap: 'On the map a straight line joins it.',
   },
+  rideNumbers: { noPositionsSince: 'No new positions since {time}' },
   rideStatusAlpine: {
     gpsGood: 'Good GPS',
     gpsWeak: 'Weak GPS',

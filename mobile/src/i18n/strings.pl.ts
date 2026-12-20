@@ -139,6 +139,7 @@ export const stringsPl = {
     notCounted: 'Telefon nie zapisał części trasy. Tego odcinka nie ma w dystansie.',
     onMap: 'Na mapie łączy go prosta linia.',
   },
+  rideNumbers: { noPositionsSince: 'Brak nowych pozycji od {time}' },
   rideStatusAlpine: {
     gpsGood: 'GPS dobry',
     gpsWeak: 'Słaby GPS',
