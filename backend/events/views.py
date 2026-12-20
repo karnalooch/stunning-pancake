@@ -7,9 +7,11 @@ Includes OGC API — Moving Features compatible output (Constitution §24.4).
 
 import logging
 
+from django.db.models import Q
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -26,6 +28,39 @@ from .services import EventNormalizationService
 logger = logging.getLogger(__name__)
 
 
+def visible_events_for(user):
+    """Events the user may see; details, joining and every leaderboard use the same scope.
+
+    ``tenant_id`` null is a general event, open to everybody signed in.
+    """
+    events = Event.objects.order_by("-start_date")
+    if not user.is_authenticated:
+        return events.none()
+    if user.role == "GLOBAL_OWNER":
+        return events
+
+    open_to_riders = Q(status__in=["PUBLISHED", "ACTIVE", "COMPLETED"])
+    general = Q(tenant_id__isnull=True) & open_to_riders
+    if not user.tenant_id:
+        return events.filter(general)
+
+    own = Q(tenant_id=user.tenant_id)
+    if user.role == "TENANT_ADMIN":
+        as_opponent = Q(opponent_tenant_id=user.tenant_id) & open_to_riders
+        return events.filter(own | general | as_opponent)
+    if user.role == "TENANT_MODERATOR":
+        return events.filter(own)
+    return events.filter((own & open_to_riders) | general)
+
+
+def _manages(user, event) -> bool:
+    """General events belong to the platform owner, the others to their tenant."""
+    if user.role == "GLOBAL_OWNER":
+        return True
+    # Event.tenant_id is text, User.tenant_id is a UUID.
+    return bool(user.tenant_id) and str(event.tenant_id) == str(user.tenant_id)
+
+
 class EventViewSet(viewsets.ModelViewSet):
     """
     ViewSet for reading and managing Event data.
@@ -35,37 +70,7 @@ class EventViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
-        """Returns events scoped by permission and role."""
-        user = self.request.user
-        if not user.is_authenticated:
-            return Event.objects.none()
-
-        if user.role == "GLOBAL_OWNER":
-            return Event.objects.all().order_by("-start_date")
-
-        if user.role == "TENANT_ADMIN":
-            from django.db.models import Q
-
-            return Event.objects.filter(
-                Q(tenant_id=user.tenant_id) | Q(status__in=["PUBLISHED", "ACTIVE", "COMPLETED"])
-            ).order_by("-start_date")
-
-        if user.role == "TENANT_MODERATOR" and user.tenant_id:
-            return Event.objects.filter(tenant_id=user.tenant_id).order_by("-start_date")
-
-        # Standard user
-        if user.tenant_id:
-            from django.db.models import Q
-
-            return (
-                Event.objects.filter(Q(tenant_id=user.tenant_id) | Q(tenant_id__isnull=True))
-                .filter(status__in=["PUBLISHED", "ACTIVE", "COMPLETED"])
-                .order_by("-start_date")
-            )
-
-        return Event.objects.filter(status__in=["PUBLISHED", "ACTIVE", "COMPLETED"]).order_by(
-            "-start_date"
-        )
+        return visible_events_for(self.request.user)
 
     def get_permissions(self):
         if self.action == "partial_update":
@@ -87,6 +92,8 @@ class EventViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         user = self.request.user
         if user.role != "GLOBAL_OWNER":
+            if not user.tenant_id:
+                raise PermissionDenied("Only the platform owner creates general events.")
             serializer.save(tenant_id=user.tenant_id, created_by=user)
         else:
             serializer.save(created_by=user)
@@ -95,23 +102,16 @@ class EventViewSet(viewsets.ModelViewSet):
         user = self.request.user
         instance = self.get_object()
         if user.role != "GLOBAL_OWNER":
-            if instance.tenant_id != user.tenant_id:
-                from rest_framework.exceptions import PermissionDenied
-
+            if not _manages(user, instance):
                 raise PermissionDenied("You cannot update events outside of your tenant.")
             if user.role == "TENANT_MODERATOR" and instance.status != "DRAFT":
-                from rest_framework.exceptions import PermissionDenied
-
                 raise PermissionDenied("Moderators may only publish draft events.")
             serializer.save(tenant_id=user.tenant_id)
         else:
             serializer.save()
 
     def perform_destroy(self, instance):
-        user = self.request.user
-        if user.role != "GLOBAL_OWNER" and instance.tenant_id != user.tenant_id:
-            from rest_framework.exceptions import PermissionDenied
-
+        if not _manages(self.request.user, instance):
             raise PermissionDenied("You cannot delete events outside of your tenant.")
         instance.delete()
 
@@ -283,7 +283,7 @@ class CityHubSummaryView(APIView):
 
     def get(self, request):
         from django.contrib.auth import get_user_model
-        from django.db.models import Q, Sum
+        from django.db.models import Sum
         from django.utils import timezone
 
         from activities.leaderboards import LeaderboardService

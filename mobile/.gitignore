@@ -39,3 +39,6 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# code of released versions, taken out of git by the ride store test
+.released/

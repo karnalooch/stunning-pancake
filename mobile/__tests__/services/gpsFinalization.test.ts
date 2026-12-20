@@ -17,6 +17,17 @@ describe('finalizeActivityWithRetry', () => {
     expect(capture).not.toHaveBeenCalled();
   });
 
+  test('sends the ride time only when it is known', async () => {
+    const postFinalize = jest.fn().mockResolvedValue({});
+    const deps = { postFinalize, capture: jest.fn(), endTime: 'T' };
+    await finalizeActivityWithRetry(42, 1234, 1, { ...deps, rideSeconds: 0 });
+    await finalizeActivityWithRetry(42, 1234, 1, deps);
+    expect(postFinalize.mock.calls).toEqual([
+      [42, { end_time: 'T', distance: 1234, ride_seconds: 0 }],
+      [42, { end_time: 'T', distance: 1234 }],
+    ]);
+  });
+
   test('returns false and captures when every retry fails', async () => {
     const postFinalize = jest.fn().mockRejectedValue(new Error('still offline'));
     const capture = jest.fn();

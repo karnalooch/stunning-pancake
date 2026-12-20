@@ -53,6 +53,7 @@ import { LoadingScreen } from '../../src/presentation/entry/LoadingScreen';
 import { usePresentation } from '../../src/presentation/usePresentation';
 import { OnboardingScreen } from '../../src/screens/OnboardingScreen';
 import { AuthService, DepartmentService } from '../../src/services/api';
+import { asRideAction } from '../../src/services/rideActions';
 import { __resetAppUpdateForTests } from '../../src/updates/appUpdate';
 
 let tree: TestRenderer.ReactTestRenderer | undefined;
@@ -136,10 +137,10 @@ describe('nobody is signed in and a ride on the phone was not ended', () => {
     jest.useRealTimers();
   };
 
-  test.each(['welcome', 'login', 'register'] as const)('%s: it can be ended by holding, and says who sends it', async (mode) => {
+  test.each(['welcome', 'login', 'register'] as const)('%s: it can be ended by holding', async (mode) => {
     await render(authScreen(mode).element);
     expect(text()).toContain(
-      'W telefonie jest niezakończona jazda i może się jeszcze nagrywać. Nie musisz jej kończyć, żeby się zalogować. Po zakończeniu wyśle ją konto, które ją zaczęło.',
+      'Jazda może się jeszcze nagrywać. Nie blokuje logowania. Wyśle ją konto, które ją zaczęło.',
     );
     expectAccessible();
     await hold(899);
@@ -148,7 +149,7 @@ describe('nobody is signed in and a ride on the phone was not ended', () => {
     expect(mockEndRide).toHaveBeenCalledTimes(1);
     expect(button()).toBeUndefined();
     expect(text()).toContain('Jazda zakończona i zapisana w telefonie.');
-    expect(text()).not.toContain('niezakończona jazda');
+    expect(text()).not.toContain('może się jeszcze nagrywać');
   });
 
   test('not saved: the ride can be ended again', async () => {
@@ -159,6 +160,42 @@ describe('nobody is signed in and a ride on the phone was not ended', () => {
     expect(text()).toContain('Nie udało się zakończyć jazdy. Spróbuj ponownie.');
     await hold(900);
     expect(mockEndRide).toHaveBeenCalledTimes(2);
+  });
+
+  describe('the rider goes to another screen meanwhile', () => {
+    const open = async (mode: AuthMode) => {
+      unmount();
+      await render(authScreen(mode).element);
+    };
+
+    test('while it is being saved: the new screen says so, and then that the ride is ended', async () => {
+      let done!: () => void;
+      mockEndRide.mockReturnValue(new Promise<void>((resolve) => (done = resolve)));
+      await open('welcome');
+      await hold(900);
+      await open('login');
+      expect(text()).toContain('Kończę jazdę…');
+      expect(button()!.props.disabled).toBe(true);
+      await act(async () => {
+        mockRide = null;
+        done();
+      });
+      expect(text()).toContain('Jazda zakończona i zapisana w telefonie.');
+      await open('register');
+      expect(find('signed-out-end-ride')).toBeUndefined();
+    });
+
+    test('after a failed save: the new screen still says so, until something else is done with a ride', async () => {
+      mockEndRide.mockRejectedValueOnce(new Error('storage'));
+      jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+      await open('welcome');
+      await hold(900);
+      await open('login');
+      expect(text()).toContain('Nie udało się zakończyć jazdy. Spróbuj ponownie.');
+      await act(async () => asRideAction(async () => undefined));
+      expect(text()).not.toContain('Nie udało się');
+      expect(text()).toContain('Przytrzymaj, aby zakończyć jazdę');
+    });
   });
 
   test.each([null, 'unknown'])('no ride is known (%s): nothing about it', async (ride) => {

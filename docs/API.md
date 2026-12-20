@@ -127,6 +127,8 @@ curl -H "Authorization: Bearer <access_token>" \
 | `/password/change/` | POST | Zmiana hasła | Authenticated |
 | `/password/reset/` | POST | Żądanie resetu hasła | Public |
 | `/password/reset/confirm/` | POST | Potwierdzenie resetu hasła | Public |
+| `/mfa/setup/` | POST | Nowy sekret MFA. Gdy MFA już działa, wymaga sesji potwierdzonej MFA i pola `current_code` | Authenticated, bez impersonacji |
+| `/mfa/enable/` | POST | Włączenie MFA kodem `code` z nowego sekretu; przy wymianie działającego MFA te same warunki co wyżej | Authenticated, bez impersonacji |
 | `/all/` | GET | Lista wszystkich użytkowników | GLOBAL_OWNER, TENANT_ADMIN |
 | `/create/` | POST | Utworzenie użytkownika | GLOBAL_OWNER, TENANT_ADMIN |
 | `/<id>/update/` | PUT/PATCH | Aktualizacja użytkownika (w tym avatar, bio) | GLOBAL_OWNER; TENANT_ADMIN tylko siebie oraz konta ATHLETE, SPONSOR i TENANT_MODERATOR własnej organizacji. To samo dotyczy akcji zbiorczych |
@@ -416,7 +418,8 @@ Złe pole diagnostyki jest odrzucane, a zgłoszenie zostaje przyjęte. Nieznane 
 | DELETE | `/api/users/departments/{id}/` | `departments.delete` |
 | GET | `/api/users/departments/tree/` | `departments.view` |
 | GET | `/api/users/departments/my/` | Authenticated |
-| GET | `/api/users/departments/{id}/users/` | `departments.view_users` |
+| GET | `/api/users/departments/{id}/users/` | Operator: GLOBAL_OWNER, or TENANT_ADMIN / TENANT_MODERATOR of the same tenant; `department_moderator` only moderated departments. Fields: `id`, `username`, `email`, `role` |
+| GET | `/api/users/departments/user-departments/` | As above |
 | POST | `/api/users/departments/{id}/assign/` | `departments.assign_users` |
 | POST | `/api/users/departments/{id}/remove/` | `departments.remove_users` |
 

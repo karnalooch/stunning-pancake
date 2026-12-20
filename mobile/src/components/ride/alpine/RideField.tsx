@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
 import { AlpineText } from '../../../presentation/alpine/AlpineText';
 import { alpineGradient, alpineShadow } from '../../../presentation/alpine/styleHelpers';
 import { ALPINE_DAY, ALPINE_FONT_FAMILY, ALPINE_NIGHT_RIDE } from '../../../theme/alpineIvory';
@@ -24,6 +24,8 @@ interface RideFieldProps {
   value: string;
   unit?: string;
   note?: string | null;
+  /** Why there is only a dash. It shares the height of the number, so the fields do not move. */
+  cause?: string;
   /** Read aloud in place of all the texts above. */
   accessibilityLabel: string;
   /** Font size of the number; the unit and the limit of enlarging follow it. */
@@ -37,12 +39,16 @@ interface RideFieldProps {
   style?: StyleProp<ViewStyle>;
 }
 
+/** Numbers and what stands next to them are not enlarged more. */
+const MAX_SCALE = 1.5;
+
 /** One field of the ride screen (#502). Every field looks like this; only the size differs. */
 export function RideField({
   label,
   value,
   unit,
   note,
+  cause,
   accessibilityLabel,
   size,
   main = false,
@@ -51,6 +57,7 @@ export function RideField({
   testID,
   style,
 }: RideFieldProps) {
+  const { fontScale = 1 } = useWindowDimensions();
   const ink = night ? ALPINE_NIGHT_RIDE.ink : ALPINE_DAY.ink;
   return (
     <View
@@ -62,23 +69,38 @@ export function RideField({
       <AlpineText color={ink} style={styles.centred}>
         {label}
       </AlpineText>
-      <AlpineText
-        color={ink}
-        // The numbers are already 2 to 6 times the body text; more would push them off the screen.
-        maxFontSizeMultiplier={main ? 1.15 : 1.5}
-        style={[styles.value, { fontSize: size, lineHeight: size * (main ? 1.05 : 1.2), letterSpacing: size * -0.06 }]}
-      >
-        {value}
-        {unit ? (
+      {cause ? (
+        <View style={[styles.withCause, { height: size * 1.2 * Math.min(fontScale, MAX_SCALE) }]}>
           <AlpineText
             color={ink}
-            maxFontSizeMultiplier={1.5}
-            style={[styles.unit, main ? styles.mainUnit : null]}
+            maxFontSizeMultiplier={MAX_SCALE}
+            style={[styles.value, { fontSize: size, lineHeight: size * 1.2 - 12 }]}
           >
-            {` ${unit}`}
+            {value}
           </AlpineText>
-        ) : null}
-      </AlpineText>
+          <AlpineText testID={`${testID}-cause`} color={ink} maxFontSizeMultiplier={MAX_SCALE} style={styles.cause}>
+            {cause}
+          </AlpineText>
+        </View>
+      ) : (
+        <AlpineText
+          color={ink}
+          // The numbers are already 2 to 6 times the body text; more would push them off the screen.
+          maxFontSizeMultiplier={main ? 1.15 : MAX_SCALE}
+          style={[styles.value, { fontSize: size, lineHeight: size * (main ? 1.05 : 1.2), letterSpacing: size * -0.06 }]}
+        >
+          {value}
+          {unit ? (
+            <AlpineText
+              color={ink}
+              maxFontSizeMultiplier={MAX_SCALE}
+              style={[styles.unit, main ? styles.mainUnit : null]}
+            >
+              {` ${unit}`}
+            </AlpineText>
+          ) : null}
+        </AlpineText>
+      )}
       {note ? (
         <AlpineText variant={main ? 'body' : 'caption'} color={ink} style={styles.centred}>
           {note}
@@ -102,5 +124,8 @@ const styles = StyleSheet.create({
   value: { fontFamily: ALPINE_FONT_FAMILY.bold, fontVariant: ['tabular-nums'], textAlign: 'center' },
   unit: { fontFamily: ALPINE_FONT_FAMILY.regular, fontSize: 14, letterSpacing: 0 },
   mainUnit: { fontSize: 17.12 },
+  withCause: { alignItems: 'center' },
+  // Reaches a little into the empty edge of the field.
+  cause: { fontSize: 12.5, lineHeight: 15, textAlign: 'center' },
   centred: { textAlign: 'center' },
 });

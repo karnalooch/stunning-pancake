@@ -549,6 +549,8 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
+    // Or a long label next to it leaves the field at large text.
+    minWidth: 0,
     minHeight: 46,
     paddingVertical: ALPINE_ENTRY.fieldPad.vertical,
     paddingHorizontal: ALPINE_ENTRY.fieldPad.horizontal,

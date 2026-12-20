@@ -76,6 +76,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
   const [liveSpeed, setLiveSpeed] = useState(0);
   const [liveDistanceKm, setLiveDistanceKm] = useState(0);
   const [unrecordedKm, setUnrecordedKm] = useState(0);
+  const [unrecordedS, setUnrecordedS] = useState<number>();
   const [liveElevationGainM, setLiveElevationGainM] = useState(0);
   const [liveElapsedS, setLiveElapsedS] = useState(0);
   const [unsentPoints, setUnsentPoints] = useState(0);
@@ -128,6 +129,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
       setLiveSpeed(stats.speedMs ?? 0);
       setLiveDistanceKm((stats.distanceM ?? 0) / 1000);
       setUnrecordedKm((stats.unrecordedM ?? 0) / 1000);
+      setUnrecordedS(stats.unrecordedS);
       setLiveElevationGainM(stats.elevationGainM ?? 0);
       setLiveElapsedS(stats.rideWallClockS ?? stats.gpsActiveTimeS ?? 0);
       setLiveCoord(stats.lastCoord ?? null);
@@ -157,6 +159,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
     setLiveSpeed(0);
     setLiveDistanceKm(0);
     setUnrecordedKm(0);
+    setUnrecordedS(undefined);
     setLiveElevationGainM(0);
     setLiveElapsedS(0);
     setLiveCoord(null);
@@ -450,10 +453,10 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
     // Also without any movement (#569). STOP pressed with no ride sums up nothing.
     const summary: RideSummaryPayload | null =
       isRecording || distanceKm > 0 || unrecordedKm > 0
-        ? { distanceKm, unrecordedKm, elapsedS, elevationGainM }
+        ? { distanceKm, unrecordedKm, unrecordedS, elapsedS, elevationGainM }
         : null;
 
-    let stopResult: { finalized: boolean; pendingUpload: number } | null = null;
+    let stopResult: Awaited<ReturnType<typeof stopRideSession>> | null = null;
     let errorReason: string | undefined;
 
     // A pause/resume still waiting must not touch the view of a stopped ride.
@@ -463,6 +466,8 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
 
     try {
       stopResult = await stopRideSession(userId);
+      // The numbers on the screen may be a second older than the STOP.
+      if (summary) summary.elapsedS = stopResult.rideSeconds ?? summary.elapsedS;
     } catch (e) {
       console.warn('[GPS] stop ride failed', e);
       errorReason = e instanceof Error ? e.message : t.rideMessages.stopErrorBody;
@@ -541,6 +546,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
     refreshGpsRecoveryFlag,
     t,
     unrecordedKm,
+    unrecordedS,
   ]);
 
   /**
@@ -570,6 +576,8 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
     resume,
     liveSpeed,
     liveDistanceKm,
+    unrecordedKm,
+    unrecordedS,
     liveElevationGainM,
     liveElapsedS,
     liveCoord,
