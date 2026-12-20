@@ -110,6 +110,39 @@ export function evaluateNpmPackage(name, version, license) {
   return evaluateSpdx(license);
 }
 
+/**
+ * Files in the mobile app that no pnpm package reports: they are in the repository or come
+ * with an Android library. `file` has the text of the licence.
+ */
+export const BUNDLED_FONTS = [
+  {
+    title: 'Instrument Sans font — `mobile/assets/fonts` (OFL-1.1)',
+    note: 'Source: https://github.com/Instrument/instrument-sans. The copyright notice is the first line of the text.',
+    file: 'mobile/assets/fonts/OFL.txt',
+  },
+  {
+    title: 'Roboto Medium font, digits only — `androidx.media3:media3-ui@1.8.0` (Apache-2.0)',
+    note: 'Copyright 2011 Google Inc. All Rights Reserved. In the Android app only, as `res/font/roboto_medium_numbers.ttf` of the library used by `expo-audio`.',
+    file: 'scripts/compliance/licences/Apache-2.0.txt',
+  },
+];
+
+/** Trailing whitespace is not part of the license text; trimming it keeps the file diff-clean. */
+function licenseBlock(path) {
+  const text = readFileSync(path, 'utf8').replace(/\r\n/g, '\n').replace(/[ \t]+$/gm, '').trimEnd();
+  return ['```text', text.replace(/^\n+/, ''), '```', ''];
+}
+
+export function buildBundledFontNotices(root) {
+  return [
+    '## Bundled fonts outside pnpm packages',
+    '',
+    'Texts below are copied verbatim from the files in the repository.',
+    '',
+    ...BUNDLED_FONTS.flatMap(({ title, note, file }) => [`### ${title}`, '', note, '', ...licenseBlock(join(root, file))]),
+  ].join('\n');
+}
+
 /** Markdown section with the license texts / attributions that verified entries require. */
 export function buildVerifiedNotices(entries) {
   const lines = [
@@ -127,8 +160,7 @@ export function buildVerifiedNotices(entries) {
     for (const file of v.notice.files) {
       const full = join(e.path, file);
       if (!existsSync(full)) throw new Error(`${key}: ${file} not found in installed package`);
-      // Trailing whitespace is not part of the license text; trimming it keeps the file diff-clean.
-      lines.push('```text', readFileSync(full, 'utf8').replace(/\r\n/g, '\n').replace(/[ \t]+$/gm, '').trimEnd(), '```', '');
+      lines.push(...licenseBlock(full));
     }
     if (v.notice.attribution) {
       const pkg = JSON.parse(readFileSync(join(e.path, 'package.json'), 'utf8'));

@@ -69,7 +69,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         if env in ("production", "prod") or on_paas:
             logger.warning(
                 "TELEMETRY_INGEST_JWT_REQUIRED is off — ingest POSTs are unauthenticated. "
-                "Set TELEMETRY_INGEST_JWT_REQUIRED=1 in production."
+                "Remove TELEMETRY_INGEST_JWT_REQUIRED=0 in production."
             )
 
     logger.info("telemetry engine fully operational")
