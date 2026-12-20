@@ -170,7 +170,7 @@ Nie edytuj ręcznie `versionCode`, `buildNumber`, `mobile/package.json`, `admin/
 | Numer poprawki (OTA) | Narzędzie wydające poprawki (#560, jeszcze go nie ma) | Przy każdej poprawce: 1, 2, 3… Po nowej wersji znowu od 1. Nie zmienia wersji ani numeru budowy. Dziś zawsze „brak” |
 | Krótki SHA | Commit, z którego jest działający kod | Sam się zmienia z kodem |
 
-Wszystkie są w aplikacji: Ustawienia, sekcja „O aplikacji”; dotknięcie kopiuje np. `4VELO 0.3.14 (9) 7979510`, a z poprawką nr 2 `4VELO 0.3.14 (9.2) …`. Numer budowy jest zawsze z zainstalowanego APK, także gdy działa poprawka. Build zrobiony bez numeru (np. lokalny) pokazuje tylko to, co zna. Numer i SHA wchodzą do konfiguracji przy budowaniu (`MOBILE_BUILD_NUMBER`, `MOBILE_SOURCE_SHA`).
+Wszystkie są w aplikacji: Ustawienia, sekcja „O aplikacji”; dotknięcie kopiuje np. `4VELO 0.3.14 (9) 7979510`, a z poprawką nr 2 `4VELO 0.3.14 (9.2) …`. Numer budowy jest zawsze z zainstalowanego APK, także gdy działa poprawka. Build zrobiony bez numeru (np. lokalny) pokazuje tylko to, co zna, a poprawkę kopiuje słowem: `4VELO 0.3.14 (poprawka 2) …`. Numer i SHA wchodzą do konfiguracji przy budowaniu (`MOBILE_BUILD_NUMBER`, `MOBILE_SOURCE_SHA`).
 
 | Zmiana | Jak trafia na telefon |
 |---|---|
@@ -178,6 +178,17 @@ Wszystkie są w aplikacji: Ustawienia, sekcja „O aplikacji”; dotknięcie kop
 | Sam kod JS/TS, teksty, obrazy używane przez ekrany | Dziś też nowy APK, z tą samą wersją. Po włączeniu OTA (#560) tylko te zmiany będą mogły pójść jako poprawka |
 
 Driving APK ma OTA wyłączone, a jego weryfikacja to sprawdza. OTA wejdzie w ostatniej wersji MVP (#560). Włączenie zmieni `mobile/app.config.js`, więc wymaga nowego APK i wyższej wersji.
+
+Część aplikacji do OTA jest już w kodzie (`mobile/src/updates/`), ale przy wyłączonym OTA niczego nie sprawdza, nie pobiera ani nie uruchamia ponownie; działa tylko kończenie jazdy po awarii (niżej). Po włączeniu:
+
+- Aplikacja sama tylko sprawdza, czy jest poprawka: przy starcie i po powrocie do niej, najwyżej raz na godzinę, nigdy podczas jazdy. Nic nie zasłania ekranu.
+- „Zainstaluj teraz” pobiera poprawkę i od razu uruchamia aplikację ponownie. Nie działa podczas jazdy, pauzy ani w trakcie START i STOP; stan jazdy jest sprawdzany jeszcze raz tuż przed ponownym uruchomieniem. START działa zawsze od razu, także podczas pobierania: wtedy aplikacja się nie uruchomi ponownie, a poprawka poczeka na naciśnięcie po jeździe. Jedyny wyjątek to chwila, gdy aplikacja już się uruchamia ponownie: START jest wtedy odrzucany, zanim powstanie jazda. Na trwającą wysyłkę punktów aplikacja czeka najwyżej 20 s; punkty, które tylko czekają w telefonie, niczego nie wstrzymują.
+- Przed pobraniem aplikacja odrzuca poprawkę z innego kanału, bez numeru albo z numerem nie wyższym od obecnego. Wycofanie poprawki to wcześniejszy kod z wyższym numerem.
+- Pasek z poprawką stoi obok głównych ekranów (`index.ts`), więc działa też przed zalogowaniem i na ekranie awarii.
+- Gdy ekrany padną, a na telefonie jest niezakończona jazda, obok paska stoi „Zakończ i zapisz jazdę”; przytrzymuje się go tak jak zwykły „Zakończ”. Działa bez sieci, bez zalogowania, po ponownym uruchomieniu, także przy wyłączonym OTA. Najpierw zapisuje koniec jazdy w telefonie, potem wyłącza GPS. Jazda należy dalej do konta, które ją zaczęło, i tylko ono ją wyśle, gdy się zaloguje. Jazda wstrzymana albo porzucona przez wylogowanie kończy się w chwili, gdy zapis ustał. Ekran nie pokazuje trasy, dystansu ani konta. Nieudany zapis niczego nie kończy: można spróbować jeszcze raz. Poprawkę można zainstalować dopiero po zakończeniu jazdy.
+- Ten sam przycisk jest na ekranach wejścia, gdy nikt nie jest zalogowany, a w telefonie jest niezakończona jazda. Nad nim jest krótkie wyjaśnienie: jazda może się jeszcze nagrywać, nie trzeba jej kończyć, żeby się zalogować, a wyśle ją konto, które ją zaczęło.
+- Ekran awarii pokazuje krótki kod, np. `E-3F9A`, zamiast technicznego tekstu. Ten sam błąd daje ten sam kod; kod jest też w logach telefonu (`[APP] crash …`).
+- Znane ograniczenie: gdy Android zamknie aplikację podczas jazdy, biblioteka uruchomi najnowszą poprawkę, która jest już pobrana.
 
 ### Granica native runtime / appVersion
 

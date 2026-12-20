@@ -8,6 +8,8 @@ import React from 'react';
 import { BackHandler } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 
+// Its own tests: entryScreens.
+jest.mock('../../src/updates/EndOpenRide', () => ({ EndOpenRide: () => null }));
 jest.mock('react-native-unistyles', () => {
   const { grandPrixTheme } = jest.requireActual('../../src/theme/grandPrix');
   return {
@@ -17,10 +19,6 @@ jest.mock('react-native-unistyles', () => {
     useUnistyles: () => ({ theme: grandPrixTheme }),
   };
 });
-jest.mock('expo-updates', () => ({
-  useUpdates: () => ({ isDownloading: false, isUpdatePending: false }),
-  reloadAsync: jest.fn(),
-}));
 jest.mock('@expo-google-fonts/press-start-2p', () => ({ useFonts: () => [true] }));
 jest.mock('@expo-google-fonts/silkscreen', () => ({}));
 jest.mock('@expo-google-fonts/vt323', () => ({}));

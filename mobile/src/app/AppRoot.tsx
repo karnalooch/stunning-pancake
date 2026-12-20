@@ -1,5 +1,4 @@
 import React, { useEffect, useState, useSyncExternalStore } from 'react';
-import * as Updates from 'expo-updates';
 import { useFonts, PressStart2P_400Regular } from '@expo-google-fonts/press-start-2p';
 import { Silkscreen_700Bold } from '@expo-google-fonts/silkscreen';
 import { VT323_400Regular } from '@expo-google-fonts/vt323';
@@ -91,7 +90,6 @@ const AppContent = observer(function AppContent({
   });
   // Background load only: never gates the splash below (R-10); result unused until a screen adopts the family.
   useAlpineFonts();
-  const { isDownloading, isUpdatePending } = Updates.useUpdates();
   const { theme } = useUnistyles();
 
   useChromeNight();
@@ -109,18 +107,7 @@ const AppContent = observer(function AppContent({
 
   const authUser = auth.user.get();
 
-  useEffect(() => {
-    if (__DEV__) return;
-    if (isUpdatePending) {
-      void Updates.reloadAsync();
-    }
-  }, [isUpdatePending]);
-
-  if (isDownloading || !fontsLoaded) {
-    return <LoadingScreen updating={isDownloading} />;
-  }
-
-  if (auth.isLoading.get()) {
+  if (!fontsLoaded || auth.isLoading.get()) {
     return <LoadingScreen />;
   }
 

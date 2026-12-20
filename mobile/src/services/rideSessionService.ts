@@ -6,6 +6,7 @@ import { createAppMmkv, type AppMmkvStorage } from './mmkvStorage';
 import { ActivityService, type ActivitySportType } from './api';
 import { initializeGpsStorage } from './gpsEncryptedStorage';
 import { getGpsSessionEpoch } from './gpsOwner';
+import { AppRestartingError, asRideAction, isAppRestarting } from './rideActions';
 import { requireRideLocationPermissions } from './locationPermission';
 import { forgetOtherUnrecordedIntent } from './sessionDurability';
 import {
@@ -45,11 +46,19 @@ export function getRideGpsManager(userId: number | null): GpsSyncManager {
   return _gpsManager;
 }
 
-export async function startRideSession(options: {
+interface StartRideOptions {
   type?: ActivitySportType;
   event_id?: number;
   userId: number | null;
-}): Promise<number> {
+}
+
+export async function startRideSession(options: StartRideOptions): Promise<number> {
+  // A screen reader can reach START under the restart screen. Nothing of a ride exists yet.
+  if (isAppRestarting()) throw new AppRestartingError();
+  return asRideAction(() => startRide(options));
+}
+
+async function startRide(options: StartRideOptions): Promise<number> {
   const epoch = getGpsSessionEpoch();
   // Before anything is created: a refusal must not leave an empty ride behind.
   await requireRideLocationPermissions(() => {
@@ -79,18 +88,17 @@ export async function startRideSession(options: {
 }
 
 export async function pauseRideSession(userId: number | null): Promise<boolean> {
-  return getRideGpsManager(userId).pauseTracking();
+  return asRideAction(() => getRideGpsManager(userId).pauseTracking());
 }
 
 export async function resumeRideSession(userId: number | null): Promise<boolean> {
-  return getRideGpsManager(userId).resumeTracking();
+  return asRideAction(() => getRideGpsManager(userId).resumeTracking());
 }
 
 export async function stopRideSession(
   userId: number | null,
 ): Promise<{ finalized: boolean; pendingUpload: number }> {
-  const manager = getRideGpsManager(userId);
-  return manager.stopTracking();
+  return asRideAction(() => getRideGpsManager(userId).stopTracking());
 }
 
 /** After app relaunch — restore ACTIVE or PAUSED truth without changing activity identity. */
