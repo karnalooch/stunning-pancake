@@ -8,6 +8,7 @@ from core.rls import (
     set_tenant_context,
 )
 from users.mfa_policy import ADMIN_ROLES
+from users.token_revocation import refuse_revoked
 
 PROFILE_PATH = "/api/users/profile/"
 MFA_ENROLLMENT_PATHS = {
@@ -41,6 +42,11 @@ class MFAEnforcingJWTAuthentication(JWTAuthentication):
     """
 
     GLOBAL_OWNER_ROLE = "GLOBAL_OWNER"
+
+    def get_user(self, validated_token):
+        user = super().get_user(validated_token)
+        refuse_revoked(user, validated_token)
+        return user
 
     def authenticate(self, request):
         # The middleware already cleared both GUCs at the start of the

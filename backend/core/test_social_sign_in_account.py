@@ -161,6 +161,13 @@ def test_without_a_usable_default_tenant_the_account_has_none(configured):
         assert opened(facebook()).tenant_id is None
 
 
+def test_a_default_tenant_that_is_switched_off_is_not_given():
+    tenant = Tenant.objects.create(name="Closed City", is_active=False)
+    with patch("core.social_auth.DEFAULT_OAUTH_TENANT_ID", str(tenant.id)):
+        assert opened(google()).tenant_id is None
+        assert opened(facebook()).tenant_id is None
+
+
 def test_only_a_new_account_gets_the_default_tenant():
     tenant = Tenant.objects.create(name="City")
     anna = account()

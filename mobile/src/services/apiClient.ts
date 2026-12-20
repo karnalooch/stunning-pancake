@@ -11,6 +11,7 @@ import { subscribeActiveGpsOwner } from './gpsOwner';
 import { isMmkvFallbackActive } from './mmkvSupport';
 import { noteRefreshSettled, noteRefreshUnanswered, noteServerWait } from './serverWait';
 import { API_BASE_URL } from './apiBaseUrl';
+import { useI18n } from '../i18n/useI18n';
 
 const BASE_URL = API_BASE_URL;
 
@@ -55,6 +56,12 @@ export const api = axios.create({
   baseURL: BASE_URL,
   headers: { 'Content-Type': 'application/json' },
   timeout: 15_000,
+});
+
+// The server writes some of its messages in the language asked for here.
+api.interceptors.request.use((req) => {
+  req.headers['Accept-Language'] = useI18n.getState().locale;
+  return req;
 });
 
 type RetryableConfig = InternalAxiosRequestConfig & { _retry?: boolean };

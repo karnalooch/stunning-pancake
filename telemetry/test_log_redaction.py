@@ -7,6 +7,7 @@ import threading
 import time
 import urllib.request
 
+import pytest
 import uvicorn
 
 from log_redaction import REDACTED, install_log_redaction, redact_text
@@ -109,8 +110,22 @@ def test_uvicorn_writes_one_clean_line_for_a_request(capfd):
     assert "Logging error" not in out + err
     assert len(lines) == 1, out + err
     assert "202 Accepted" in lines[0]
+    assert "?" not in lines[0]
     for canary in ("runtime-token", "52.167123", "pilot-phone", "127.0.0.1"):
         assert canary not in lines[0]
+
+
+@pytest.mark.parametrize("client", ["192.0.2.7:5123", "('192.0.2.7', 5123)", "[2001:db8::7]:5123"])
+@pytest.mark.parametrize(("result", "args"), [("[accepted]", ()), ("403", ()), ("%d", (500,))])
+@pytest.mark.parametrize("query", ["key=abc&x=1", 'a="b"&key=abc', 'a="\nkey=abc'])
+def test_a_websocket_line_has_neither_the_address_nor_the_query(client, result, args, query):
+    install_log_redaction()
+    make = logging.getLogRecordFactory()
+    text = f'%s - "WebSocket %s" {result}'
+    path = f"/ws/telemetry/ingest?{query}"
+    record = make("uvicorn.error", logging.INFO, "", 0, text, (client, path, *args), None)
+    shown = result % args
+    assert record.getMessage() == f'{REDACTED} - "WebSocket /ws/telemetry/ingest" {shown}'
 
 
 def test_an_access_record_of_another_shape_is_rendered_and_scrubbed():

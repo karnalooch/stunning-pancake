@@ -34,6 +34,8 @@ services:
       DEBUG: 0
       SECRET_KEY: ${SECRET_KEY}
       JWT_REFRESH_REUSE_GRACE_SECONDS: ${JWT_REFRESH_REUSE_GRACE_SECONDS:-60}
+      # Proxies in front of the server; the limits read the address of the client by it.
+      TRUSTED_PROXY_COUNT: ${TRUSTED_PROXY_COUNT:-1}
       DATABASE_URL: postgres://4velo_user:${DB_PASSWORD}@db:5432/4velo_db
       REDIS_URL: redis://redis:6379/0
     depends_on:

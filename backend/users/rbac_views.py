@@ -105,20 +105,25 @@ class UserRoleViewSet(viewsets.ModelViewSet):
         return {"tenant": actor.tenant, "tenant_scoped": True}
 
     def perform_create(self, serializer):
-        serializer.save(granted_by=self.request.user, **self._tenant_admin_values(serializer))
+        values = self._tenant_admin_values(serializer)
+        self._assert_account_manageable(serializer.validated_data["user"])
+        serializer.save(granted_by=self.request.user, **values)
 
     def perform_update(self, serializer):
         """The assignment as it was and as it will be, both its role and its account."""
         assignment = serializer.instance
         self._assert_assignment_role_manageable(assignment)
-        for account in (assignment.user, serializer.validated_data.get("user", assignment.user)):
-            if not may_change_account(self.request.user, account.id, account.role):
-                raise serializers.ValidationError("Account cannot be managed by a tenant admin.")
+        self._assert_account_manageable(serializer.validated_data.get("user", assignment.user))
         serializer.save(**self._tenant_admin_values(serializer))
 
+    def _assert_account_manageable(self, account):
+        if not may_change_account(self.request.user, account.id, account.role):
+            raise serializers.ValidationError("Account cannot be managed by a tenant admin.")
+
     def _assert_assignment_role_manageable(self, assignment):
-        """Tenant admins may only mutate/revoke roles they are allowed to assign."""
+        """Tenant admins may only mutate/revoke roles they may assign, of accounts they may change."""
         actor = self.request.user
+        self._assert_account_manageable(assignment.user)
         if actor.role == "GLOBAL_OWNER":
             return
         if assignment.role.slug not in self.TENANT_ADMIN_ASSIGNABLE_ROLES:

@@ -10,12 +10,15 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import generics, permissions, status
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
-from rest_framework_simplejwt.tokens import RefreshToken
 
 from core.api_response import error, success
-from core.email_service import EmailService
-from core.throttling import AnonRateThrottle, RegisterRateThrottle
+from core.email_service import EmailService, send_in_background
+from core.exception_handler import asked_language
+from core.social_auth import unique_username
+from core.throttling import AnonRateThrottle, OldPasswordLimit, RegisterRateThrottle
 
+from . import password_reset
+from .email_change import notify_old_address
 from .mfa_policy import ADMIN_ROLES
 from .models import AuditLog, Role, Tenant, User, UserPushToken
 from .permissions import IsGlobalOwner, IsTenantAdmin
@@ -29,6 +32,7 @@ from .serializers import (
     UserSerializer,
     check_password_rules,
 )
+from .token_revocation import preview_token
 
 TENANT_ADMIN_ASSIGNABLE_ROLES = {"ATHLETE", "TENANT_MODERATOR", "SPONSOR"}
 
@@ -75,26 +79,66 @@ def _allowed_role_values() -> set[str]:
     return fallback
 
 
+def _sent_text(request, field) -> str:
+    """The text sent in ``field``; nothing, a number or a list counts as no text."""
+    value = request.data.get(field)
+    return value.strip() if isinstance(value, str) else ""
+
+
+_PRESENT_PASSWORD = {
+    "none": {
+        "pl": "To konto nie ma jeszcze hasła. Najpierw ustaw je przez reset hasła; "
+        "wiadomość przyjdzie na obecny adres e-mail.",
+        "en": "This account has no password yet. Set one first with a password reset; "
+        "the message comes to the present e-mail address.",
+    },
+    "missing": {
+        "pl": "Podaj dotychczasowe hasło.",
+        "en": "Enter your current password.",
+    },
+    "wrong": {
+        "pl": "To nie jest dotychczasowe hasło.",
+        "en": "This is not your current password.",
+    },
+}
+
+
+def _own_change_refusal(request, changed):
+    """The answer when one's own password or e-mail changes without the present password."""
+    user = request.user
+    if not ("password" in changed or changed.get("email", user.email) != user.email):
+        return None
+    given = request.data.get("old_password")
+    if not user.has_usable_password():
+        reason = "none"
+    else:
+        # The same limit as in PasswordChangeView.
+        OldPasswordLimit().count(user)
+        if isinstance(given, str) and user.check_password(given):
+            return None
+        reason = "wrong" if given else "missing"
+    return error(
+        "Validation failed",
+        details={"old_password": [_PRESENT_PASSWORD[reason][asked_language(request)]]},
+        status_code=status.HTTP_400_BAD_REQUEST,
+    )
+
+
 class PasswordResetRequestView(generics.GenericAPIView):
     """Request a password reset token via email."""
 
     permission_classes = (permissions.AllowAny,)
 
     def post(self, request):
-        email = request.data.get("email", "").strip()
+        email = _sent_text(request, "email")
         if not email:
             return error("Email is required.", status_code=status.HTTP_400_BAD_REQUEST)
-
-        import secrets
-
-        from django.core.cache import cache
 
         # Several accounts may have the same e-mail. Each gets its own token, sent to
         # the address stored in the account, never to the one typed here.
         for user in User.objects.filter(email__iexact=email):
-            token = secrets.token_urlsafe(32)
-            cache.set(f"password_reset:{token}", user.id, timeout=1800)  # 30 min
-            EmailService.send_password_reset(user.email, token)
+            # Not awaited, so the answer takes the same time with and without an account.
+            send_in_background(password_reset.send_reset, user)
         return success(message="If an account exists, a reset email has been sent.")
 
 
@@ -104,24 +148,17 @@ class PasswordResetConfirmView(generics.GenericAPIView):
     permission_classes = (permissions.AllowAny,)
 
     def post(self, request):
-        token = request.data.get("token", "").strip()
-        new_password = request.data.get("new_password", "").strip()
+        token = _sent_text(request, "token")
+        new_password = _sent_text(request, "new_password")
 
         if not token or len(new_password) < 8:
             return error(
                 "Invalid token or password too short.", status_code=status.HTTP_400_BAD_REQUEST
             )
 
-        from django.core.cache import cache
-
-        user_id = cache.get(f"password_reset:{token}")
-        if not user_id:
+        user = password_reset.account_of(token)
+        if user is None:
             return error("Invalid or expired reset token.", status_code=status.HTTP_400_BAD_REQUEST)
-
-        try:
-            user = User.objects.get(pk=user_id)
-        except User.DoesNotExist:
-            return error("User not found.", status_code=status.HTTP_404_NOT_FOUND)
         try:
             check_password_rules(new_password, user, "new_password")
         except ValidationError as exc:
@@ -129,9 +166,10 @@ class PasswordResetConfirmView(generics.GenericAPIView):
             return error(
                 "Validation failed", details=exc.detail, status_code=status.HTTP_400_BAD_REQUEST
             )
+        if not password_reset.use_up(token):
+            return error("Invalid or expired reset token.", status_code=status.HTTP_400_BAD_REQUEST)
         user.set_password(new_password)
-        user.save()
-        cache.delete(f"password_reset:{token}")
+        user.save(update_fields=["password"])
         return success(message="Password reset successful.")
 
 
@@ -177,15 +215,26 @@ class UserProfileView(generics.RetrieveUpdateAPIView):
         return success(data=UserSerializer(self.get_object()).data)
 
     def patch(self, request, *args, **kwargs):
+        return self.update(request, partial=True)
+
+    def put(self, request, *args, **kwargs):
+        return self.update(request, partial=False)
+
+    def update(self, request, *, partial):
         user = self.get_object()
-        serializer = self.get_serializer(user, data=request.data, partial=True)
+        serializer = self.get_serializer(user, data=request.data, partial=partial)
         if not serializer.is_valid():
             return error(
                 "Validation failed",
                 details=serializer.errors,
                 status_code=status.HTTP_400_BAD_REQUEST,
             )
+        refusal = _own_change_refusal(request, serializer.validated_data)
+        if refusal:
+            return refusal
+        old_email = user.email
         serializer.save()
+        notify_old_address(user, old_email)
         return success(data=serializer.data, message="Profile updated.")
 
 
@@ -209,11 +258,12 @@ class PasswordChangeView(generics.GenericAPIView):
             )
 
         user = request.user
+        OldPasswordLimit().count(user)
         if not user.check_password(serializer.validated_data["old_password"]):
             return error("Current password is incorrect.", status_code=status.HTTP_400_BAD_REQUEST)
 
         user.set_password(serializer.validated_data["new_password"])
-        user.save()
+        user.save(update_fields=["password"])
         update_session_auth_hash(request, user)
         return success(message="Password changed successfully.")
 
@@ -278,19 +328,20 @@ class ImpersonateUserView(generics.GenericAPIView):
 
     @extend_schema(
         responses={200: OpenApiTypes.OBJECT},
-        description="Returns an access and refresh token for the specified user.",
+        description=(
+            "Returns an access token for the specified user. It cannot be renewed and ends "
+            "with the session rights of either account."
+        ),
     )
     def post(self, request, target_user_id):
         try:
             target_user = User.objects.get(id=target_user_id)
-            refresh = RefreshToken.for_user(target_user)
-            refresh["impersonated"] = True
-            refresh["impersonator_id"] = request.user.id
+            access = preview_token(request.user, target_user)
             if target_user.role in ADMIN_ROLES:
                 claim = (
                     "mfa_verification_required" if target_user.mfa_enabled else "mfa_setup_required"
                 )
-                refresh[claim] = True
+                access[claim] = True
             AuditLog.objects.create(
                 impersonator=request.user,
                 target_user=target_user,
@@ -306,8 +357,7 @@ class ImpersonateUserView(generics.GenericAPIView):
             # Test suite expects `access` and friends at top-level (no `ok/data` wrapper).
             return Response(
                 {
-                    "refresh": str(refresh),
-                    "access": str(refresh.access_token),
+                    "access": str(access),
                     "impersonated_user": target_user.username,
                     "impersonated_role": target_user.role,
                 },
@@ -740,7 +790,14 @@ class UserUpdateView(generics.UpdateAPIView):
                     status_code=status.HTTP_403_FORBIDDEN,
                 )
 
+        if instance.id == requesting_user.id:
+            refusal = _own_change_refusal(request, serializer.validated_data)
+            if refusal:
+                return refusal
+
+        old_email = instance.email
         user = serializer.save()
+        notify_old_address(user, old_email)
 
         # Create audit log entry
         AuditLog.objects.create(
@@ -823,12 +880,7 @@ class InvitationTokenView(generics.GenericAPIView):
         email = form.validated_data["email"]
 
         temp_password = get_random_string(length=12)
-        username = email.split("@")[0]
-        base_username = username
-        counter = 1
-        while User.objects.filter(username__iexact=username).exists():
-            username = f"{base_username}{counter}"
-            counter += 1
+        username = unique_username(email.split("@")[0])
 
         tenant = None
         tenant_name = ""
@@ -852,12 +904,15 @@ class InvitationTokenView(generics.GenericAPIView):
             impersonator=request.user,
             target_user=user,
             tenant_id=str(tenant_id) if tenant_id else None,
-            action=f"Invited user {email} as {role} to tenant {tenant_id}",
+            # An address may be as long as the whole field; the account has it in full.
+            action=f"Invited user {email[:150]} as {role} to tenant {tenant_id}",
             ip_address=request.META.get("REMOTE_ADDR"),
             status_code=201,
         )
 
-        EmailService.send_invitation(email, username, temp_password, tenant_name)
+        send_in_background(
+            EmailService.send_invitation, email, username, temp_password, tenant_name
+        )
 
         # Test suite expects response.data to include `email`, `role`, etc. at top-level.
         return Response(
@@ -866,7 +921,7 @@ class InvitationTokenView(generics.GenericAPIView):
                 "email": email,
                 "temporary_password": temp_password,
                 "role": role,
-                "message": f"Invitation created and email sent to {email}.",
+                "message": f"Invitation created; the email to {email} is on its way.",
             },
             status=status.HTTP_201_CREATED,
         )

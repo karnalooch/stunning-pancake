@@ -608,6 +608,8 @@ export const stringsEn = {
     securityCredentials: 'Security Credentials',
     forceResetPassword: 'Force Reset Password',
     forceResetPasswordPlaceholder: 'Enter new password to force update',
+    currentPassword: 'Current password',
+    currentPasswordHint: 'Needed to change your own password or e-mail address. After a new password you will have to sign in again.',
     saveProfile: 'Save All Profile Changes',
     impersonationSandbox: 'Impersonation Sandbox',
     impersonatingUser: 'Impersonating {user}',
