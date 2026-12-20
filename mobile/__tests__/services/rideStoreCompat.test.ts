@@ -29,6 +29,9 @@ let m: Manager;
 let mgr: InstanceType<Manager['GpsSyncManager']>;
 let metres = 0;
 let ridden: number[] = [];
+let running = PRESENT;
+/** Rides that released code ended or sent: it knows nothing about the ride time (#617). */
+const withReleased = new Set<number>();
 const wait = (seconds: number) => jest.setSystemTime(Date.now() + seconds * 1000);
 
 /** The process ends, if there was one, and the app starts with the given code. */
@@ -36,6 +39,7 @@ function launch(source: string): void {
   m?.stopGpsBackgroundSync();
   jest.resetModules();
   born = Date.now();
+  running = source;
   const { factories } = jest.requireActual<typeof import('./support/gpsWorld')>('./support/gpsWorld');
   const fakes: Record<string, () => unknown> = {
     gpsBackgroundProofLogging: () => ({ isGpsBackgroundProofEnabled: () => false, logGpsBackgroundProof: () => undefined }),
@@ -77,9 +81,13 @@ async function sendInVain(): Promise<void> {
 const stored = (key: string) => JSON.parse(world().mem.get(key) ?? 'null');
 const restored = (state: 'active' | 'paused' | null) => async () =>
   expect(await m.restoreRideTrackingAfterRelaunch()).toBe(state);
-async function finish(id = RIDE): Promise<void> {
+async function stop(id = RIDE): Promise<void> {
   wait(1);
+  if (running !== PRESENT) withReleased.add(id);
   await mgr.stopTracking();
+}
+async function finish(id = RIDE): Promise<void> {
+  await stop(id);
   await deliver(id);
 }
 async function deliver(id = RIDE): Promise<void> {
@@ -123,12 +131,12 @@ const RIDES: Record<string, Phase[]> = {
     async () => { await restored('active')(); await go(2); await finish(); },
   ],
   'ended, not sent': [
-    async () => { await go(4); wait(1); await mgr.stopTracking(); wait(60); },
+    async () => { await go(4); await stop(); wait(60); },
     async () => { await restored(null)(); expect(m.hasRideWaitingToBeSent(1)).toBe(true); },
     async () => { await restored(null)(); await deliver(); },
   ],
   'ended, not sent, and the next ride': [
-    async () => { await go(4); wait(1); await mgr.stopTracking(); wait(60); },
+    async () => { await go(4); await stop(); wait(60); },
     async () => { await mgr.startTracking(NEXT); await go(3); },
     async () => { await restored('active')(); await go(2); await finish(NEXT); await deliver(RIDE); },
   ],
@@ -144,6 +152,7 @@ function begin(): void {
   jest.setSystemTime(START);
   metres = 0;
   ridden = [];
+  withReleased.clear();
 }
 
 /** Phase by phase with the versions in turn; what the server and the phone have in the end. */
@@ -152,7 +161,11 @@ async function ride(phases: Phase[], versions: Versions) {
   for (const [i, phase] of phases.entries()) {
     launch(versions[i % versions.length]!.source);
     if (i === 0) await mgr.startTracking(RIDE);
+    const sentBefore = new Set(world().finalized.keys());
     await phase();
+    if (running !== PRESENT) {
+      for (const id of world().finalized.keys()) if (!sentBefore.has(id)) withReleased.add(id);
+    }
   }
   return result();
 }
@@ -213,8 +226,14 @@ describe.each(released)('$name and the present code', ({ name, commit }) => {
   test.each(Object.entries(RIDES))('%s', async (_what, phases) => {
     const expected = await ride(phases, [present]);
     expect(expected.rides.length).toBeGreaterThan(0);
+    for (const { rideSeconds } of expected.rides) expect(rideSeconds).toEqual(expect.any(Number));
     for (const versions of [[before, present], [present, before]]) {
-      expect([versions[0]!.name, await ride(phases, versions)]).toEqual([versions[0]!.name, expected]);
+      const got = await ride(phases, versions);
+      // The ride time may be missing only where released code ended or sent the ride, and is never another one.
+      const missing = got.rides.filter((r) => r.rideSeconds === undefined).map((r) => r.id);
+      expect([versions[0]!.name, missing.filter((id) => !withReleased.has(id))]).toEqual([versions[0]!.name, []]);
+      const rides = expected.rides.map((r) => (missing.includes(r.id) ? { ...r, rideSeconds: undefined } : r));
+      expect([versions[0]!.name, got]).toEqual([versions[0]!.name, { ...expected, rides }]);
     }
   });
 

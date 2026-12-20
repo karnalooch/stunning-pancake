@@ -97,7 +97,7 @@ export async function resumeRideSession(userId: number | null): Promise<boolean>
 
 export async function stopRideSession(
   userId: number | null,
-): Promise<{ finalized: boolean; pendingUpload: number }> {
+): ReturnType<GpsSyncManager['stopTracking']> {
   return asRideAction(() => getRideGpsManager(userId).stopTracking());
 }
 
