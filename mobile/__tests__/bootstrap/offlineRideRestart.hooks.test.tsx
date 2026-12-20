@@ -151,7 +151,7 @@ const fresh = () => ({
   createGate: null as Promise<void> | null,
   owners: new Map<number, number>(),
   points: new Map<number, number[]>(),
-  finalized: new Map<number, { end_time: string; distance: number }>(),
+  finalized: new Map<number, { end_time: string; distance: number; ride_seconds?: number; elevation_gain_m?: number }>(),
 });
 let server = fresh();
 
@@ -400,7 +400,7 @@ const tracking = () =>
   } | null;
 const queued = () =>
   JSON.parse(world().mem.get('pending_finalizations') ?? '[]') as {
-    activity_id: number; owner_user_id: number; end_time: string; distance_m: number;
+    activity_id: number; owner_user_id: number; end_time: string; distance_m: number; ride_seconds?: number; elevation_gain_m?: number;
   }[];
 const press = (action: () => Promise<unknown>) =>
   env.act(async () => {
@@ -611,7 +611,12 @@ describe('2. STOP without coverage', () => {
     await coverage();
     await pass(10_000);
     expect(deliveredSeqs(ride)).toEqual(upTo(5));
-    expect(server.finalized.get(ride)).toEqual({ end_time: stop.end_time, distance: stop.distance_m });
+    expect(server.finalized.get(ride)).toEqual({
+      end_time: stop.end_time,
+      distance: stop.distance_m,
+      ride_seconds: stop.ride_seconds,
+      elevation_gain_m: stop.elevation_gain_m,
+    });
     expect(queued()).toEqual([]);
   });
 });
@@ -1147,11 +1152,18 @@ describe('8. STOP while the server does not answer (#463)', () => {
     server.tokenFailure = null;
     if (!phone().connected) await coverage();
   };
-  /** STOP keeps trying for a while on its own; time has to pass for it to return. */
+  /** The summary comes soon; the sending begun by STOP keeps trying for a while on its own (#658). */
   async function stop() {
     let done = false;
+    let shownAfterMs = 0;
+    const tracking = jest.spyOn(env.gps.GpsSyncManager.prototype, 'stopTracking');
     const pressed = env.act(async () => {
-      const stopping = env.ride.handleStopRide().then(() => void (done = true));
+      const stopping = env.ride.handleStopRide().then(async () => {
+        shownAfterMs = Date.now() - from;
+        await (await tracking.mock.results[0]!.value).sending;
+        done = true;
+      });
+      const from = Date.now();
       for (let i = 0; i < 400 && !done; i += 1) {
         await jest.advanceTimersByTimeAsync(1000);
         await tick(3);
@@ -1159,6 +1171,8 @@ describe('8. STOP while the server does not answer (#463)', () => {
       await stopping;
     });
     await pressed;
+    tracking.mockRestore();
+    expect(shownAfterMs).toBeLessThanOrEqual(2_000);
     await settle();
   }
 
@@ -1180,6 +1194,8 @@ describe('8. STOP while the server does not answer (#463)', () => {
     expect(server.finalized.get(ride)).toEqual({
       end_time: queuedStop.end_time,
       distance: queuedStop.distance_m,
+      ride_seconds: queuedStop.ride_seconds,
+      elevation_gain_m: queuedStop.elevation_gain_m,
     });
     expect(queued()).toEqual([]);
     expect(JSON.parse(world().mem.get('gps_outbox') ?? '[]')).toEqual([]);
@@ -1740,7 +1756,7 @@ describe('9. what the ride screen says during a ride (#477)', () => {
         server.ingestGate = new Promise<void>((resolve) => (release = resolve));
         return async () => release();
       },
-      [],
+      ['ended'], // the summary is there before the answer (#658)
       false,
     ],
     [
@@ -2270,7 +2286,7 @@ describe('12. a ride without movement has a summary too (#569)', () => {
       await fix({ latitude: 52.123456, speed: 0 });
     }
   };
-  const noMovement = { distanceKm: 0, unrecordedKm: 0, elevationGainM: 0 };
+  const noMovement = { distanceKm: 0, unrecordedKm: 0 };
 
   test('standing still with a network: the summary with the time, sent like any ride', async () => {
     const ride = await aStarts();
@@ -2280,6 +2296,8 @@ describe('12. a ride without movement has a summary too (#569)', () => {
     expect(env.ride.rideFinishState).toMatchObject({ kind: 'durable-success', summary: noMovement });
     expect(env.ride.rideFinishState!.summary!.elapsedS).toBeGreaterThanOrEqual(55);
     expect(server.finalized.get(ride)).toMatchObject({ distance: 0 });
+    // The summary has the climb the server got.
+    expect(env.ride.rideFinishState!.summary!.elevationGainM).toBe(server.finalized.get(ride)!.elevation_gain_m);
     expect(queued()).toEqual([]);
   });
 
@@ -2305,6 +2323,7 @@ describe('12. a ride without movement has a summary too (#569)', () => {
       kind: network === 'with' ? 'durable-success' : 'pending-finalization',
       summary: noMovement,
     });
+    expect(env.ride.rideFinishState!.summary!.elevationGainM).toBeUndefined();
     expect(env.ride.rideFinishState!.summary!.elapsedS).toBeGreaterThanOrEqual(55);
   });
 

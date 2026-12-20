@@ -2,6 +2,12 @@ from __future__ import annotations
 
 import io
 import logging
+import sys
+import threading
+import time
+import urllib.request
+
+import uvicorn
 
 from log_redaction import REDACTED, install_log_redaction, redact_text
 
@@ -71,3 +77,44 @@ def test_redact_text_removes_altitude():
         assert canary not in redacted
     assert redacted.count(REDACTED) == 3
     assert "speed_ms=7.5" in redacted
+
+
+async def _accepts_everything(scope, receive, send):
+    await send({"type": "http.response.start", "status": 202, "headers": []})
+    await send({"type": "http.response.body", "body": b""})
+
+
+def test_uvicorn_writes_one_clean_line_for_a_request(capfd):
+    """Its access formatter reads the five values of the record, not only the text."""
+    install_log_redaction()
+    config = uvicorn.Config(_accepts_everything, host="127.0.0.1", port=0, lifespan="off")
+    server = uvicorn.Server(config)
+    thread = threading.Thread(target=server.run, daemon=True)
+    thread.start()
+    try:
+        deadline = time.monotonic() + 10
+        while not server.started and time.monotonic() < deadline:
+            time.sleep(0.02)
+        port = server.servers[0].sockets[0].getsockname()[1]
+        path = "/api/telemetry/live?token=runtime-token&lat=52.167123&device_id=pilot-phone"
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}{path}") as answer:
+            assert answer.status == 202
+    finally:
+        server.should_exit = True
+        thread.join(10)
+
+    sys.stdout.flush()
+    out, err = capfd.readouterr()
+    lines = [line for line in (out + err).splitlines() if "/api/telemetry/live" in line]
+    assert "Logging error" not in out + err
+    assert len(lines) == 1, out + err
+    assert "202 Accepted" in lines[0]
+    for canary in ("runtime-token", "52.167123", "pilot-phone", "127.0.0.1"):
+        assert canary not in lines[0]
+
+
+def test_an_access_record_of_another_shape_is_rendered_and_scrubbed():
+    install_log_redaction()
+    make = logging.getLogRecordFactory()
+    record = make("uvicorn.access", logging.INFO, "", 0, "token=%s", ("abc",), None)
+    assert (record.getMessage(), record.args) == (f"token={REDACTED}", ())

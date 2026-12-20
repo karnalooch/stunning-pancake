@@ -16,7 +16,7 @@ pytestmark = pytest.mark.django_db
 
 @pytest.fixture
 def tenant(db):
-    return Tenant.objects.create(id="city-fp", name="City FP", is_active=True)
+    return Tenant.objects.create(name="City FP", is_active=True)
 
 
 def test_route_fingerprint_stable():
@@ -50,6 +50,8 @@ def test_gpx_track_distance_positive():
 
 
 def test_kinematic_speed_flag(tenant):
+    from datetime import timedelta
+
     from django.contrib.auth import get_user_model
     from django.utils import timezone
 
@@ -60,7 +62,8 @@ def test_kinematic_speed_flag(tenant):
         user=u1,
         tenant=tenant,
         type="WALK",
-        start_time=timezone.now(),
+        start_time=timezone.now() - timedelta(hours=1),
+        end_time=timezone.now(),
         distance=50_000.0,
         route_path=route,
     )

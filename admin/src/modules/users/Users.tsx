@@ -72,7 +72,6 @@ export const Users = () => {
       template,
     );
   const [searchParams] = useSearchParams();
-  const [usersList, setUsersList] = useState<UserRow[]>([]);
   const [tenantsList, setTenantsList] = useState<TenantRow[]>([]);
   const [selectedUser, setSelectedUser] = useState<UserRow | null>(null);
   const [inviteModalOpened, setInviteModalOpened] = useState(false);
@@ -110,15 +109,13 @@ export const Users = () => {
   const [cursorStack, setCursorStack] = useState<(string | null)[]>([null]);
   const [cursorIndex, setCursorIndex] = useState(0);
   const currentCursor = cursorStack[cursorIndex] ?? null;
-  const [nextCursor, setNextCursor] = useState<string | null>(null);
-  const [hasMore, setHasMore] = useState(false);
 
   // Server-side sorting
   const [sortBy, setSortBy] = useState<'id' | 'username' | 'email' | 'role' | 'status' | 'tenant'>('id');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
 
   // Bulk selection (current cursor page only).
-  const [selectedUserIds, setSelectedUserIds] = useState<number[]>([]);
+  const [checkedUserIds, setCheckedUserIds] = useState<number[]>([]);
   const [bulkRoleModalOpened, setBulkRoleModalOpened] = useState(false);
   const [bulkChangeRoleForm, setBulkChangeRoleForm] = useState<{
     role: string;
@@ -164,7 +161,7 @@ export const Users = () => {
     role: 'TENANT_MODERATOR',
   });
 
-  // Stable between renders: the effect below clears the selection whenever this changes.
+  // Stable between renders: the rows are built anew whenever this changes.
   const mapUserRow = useCallback((u: {
     id: number;
     username: string;
@@ -227,14 +224,28 @@ export const Users = () => {
     void queryClient.invalidateQueries({ queryKey: ['users', 'list'] });
   }, [queryClient]);
 
+  // Only what the current query gave: after a failed one nothing of the last filter stays.
+  const usersList = useMemo<UserRow[]>(
+    () => (usersQuery.data?.results ?? []).map(mapUserRow),
+    [usersQuery.data, mapUserRow],
+  );
+  const nextCursor = usersQuery.data?.next_cursor ?? null;
+  const hasMore = Boolean(usersQuery.data?.has_more);
+
+  // Another page, filter, search or order: nothing stays selected, also before the answer comes.
+  useEffect(() => {
+    setCheckedUserIds([]);
+    setBulkRoleModalOpened(false);
+  }, [searchQuery, usersQueryParams]);
+
+  // A user missing from a refreshed list is not selected again when it comes back.
   useEffect(() => {
     if (!usersQuery.data) return;
-    const { results, next_cursor, has_more } = usersQuery.data;
-    setUsersList(results.map(mapUserRow));
-    setSelectedUserIds([]);
-    setNextCursor(next_cursor ?? null);
-    setHasMore(Boolean(has_more));
-  }, [usersQuery.data, mapUserRow]);
+    setCheckedUserIds((prev) => {
+      const kept = prev.filter((id) => usersList.some((row) => row.id === id));
+      return kept.length === prev.length ? prev : kept;
+    });
+  }, [usersQuery.data, usersList]);
 
   // Reset cursor when filters/sorting change.
   useEffect(() => {
@@ -266,7 +277,7 @@ export const Users = () => {
             message: s.message || t.common.success,
             color: 'green',
           });
-          setSelectedUserIds([]);
+          setCheckedUserIds([]);
           setBulkRoleModalOpened(false);
           setBulkJob(null);
           fetchUsers();
@@ -478,6 +489,12 @@ export const Users = () => {
     setActionLoading(true);
     try {
       await AdminApi.deleteUser(deleteTarget.id);
+      // Gone at once, also when the list cannot be refreshed.
+      setCheckedUserIds((prev) => prev.filter((id) => id !== deleteTarget.id));
+      queryClient.setQueriesData<Awaited<ReturnType<typeof AdminApi.getUsers>>>(
+        { queryKey: ['users', 'list'] },
+        (page) => page && { ...page, results: page.results.filter((row: { id: number }) => row.id !== deleteTarget.id) },
+      );
       notifications.show({
         title: t.users.userDeleted,
         message: interpolate(t.users.userDeletedMsg, { user: deleteTarget.name }),
@@ -579,9 +596,11 @@ export const Users = () => {
     isTenantAdmin && selectedUser != null && !canTenantAdminAssignRole(selectedUser.role);
   const selectedUserIsCurrentGlobalOwner =
     selectedUser != null && isCurrentGlobalOwner(selectedUser.id);
-  const visibleSelectableUserIds = usersList
+  // While the list is loading its rows are not shown, so none of them can be acted on.
+  const visibleSelectableUserIds = (usersLoading ? [] : usersList)
     .filter((candidate) => !isCurrentGlobalOwner(candidate.id))
     .map((candidate) => candidate.id);
+  const selectedUserIds = visibleSelectableUserIds.filter((id) => checkedUserIds.includes(id));
   const allVisibleSelectableSelected =
     visibleSelectableUserIds.length > 0
     && visibleSelectableUserIds.every((id) => selectedUserIds.includes(id));
@@ -798,9 +817,9 @@ export const Users = () => {
                         onChange={(e) => {
                           const checked = e.currentTarget.checked;
                           if (checked) {
-                            setSelectedUserIds((prev) => Array.from(new Set([...prev, ...visibleSelectableUserIds])));
+                            setCheckedUserIds((prev) => Array.from(new Set([...prev, ...visibleSelectableUserIds])));
                           } else {
-                            setSelectedUserIds((prev) => prev.filter((id) => !visibleSelectableUserIds.includes(id)));
+                            setCheckedUserIds((prev) => prev.filter((id) => !visibleSelectableUserIds.includes(id)));
                           }
                         }}
                       />
@@ -823,7 +842,7 @@ export const Users = () => {
                   ) : usersList.length === 0 ? (
                     <Table.Tr>
                       <Table.Td colSpan={7} style={{ textAlign: 'center', color: 'var(--text-tertiary)' }}>
-                        {t.users.noUsers}
+                        {usersQuery.isError ? t.users.loadFailed : t.users.noUsers}
                       </Table.Td>
                     </Table.Tr>
                   ) : (
@@ -837,7 +856,7 @@ export const Users = () => {
                             onChange={(e) => {
                               if (isCurrentGlobalOwner(u.id)) return;
                               const checked = e.currentTarget.checked;
-                              setSelectedUserIds((prev) => {
+                              setCheckedUserIds((prev) => {
                                 if (checked) return Array.from(new Set([...prev, u.id]));
                                 return prev.filter((id) => id !== u.id);
                               });
@@ -1262,6 +1281,7 @@ export const Users = () => {
             </Button>
             <Button
               color="cyan"
+              disabled={selectedUserIds.length === 0}
               onClick={async () => {
                 if (selectedUserIds.length === 0) return;
                 if (isGlobalOwner && bulkChangeRoleForm.role !== 'GLOBAL_OWNER' && bulkChangeRoleForm.update_tenant) {

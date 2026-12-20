@@ -12,7 +12,7 @@ Pipeline (Milestone 2+):
       ├── Teleport detection          (>500m jump between consecutive points)
       ├── Acceleration gate           (humans can't do >6 m/s² sustained)
       ├── Motor vehicle fingerprint   (low variance, unnaturally smooth speed)
-      └── Straight-line ratio         (>92% straight = bus/tram/car)
+      └── Straight-line ratio         (>92% straight: a moderator decides)
     │ PASS
     ▼
   [2] Kalman filter (noise smoothing)
@@ -82,23 +82,32 @@ class KalmanFilter1D:
 
     def __init__(self, q: float = 0.00001, r: float = 0.0001) -> None:
         self._state = KalmanState(q=q, r=r)
+        self._started = False
 
-    def process(self, measurement: float) -> float:
+    def process(self, measurement: float, dt: float = 1.0) -> float:
         """
         Feeds one measurement into the filter and returns the smoothed estimate.
 
         Args:
             measurement: Raw GPS coordinate value (lat or lon).
+            dt: Seconds since the last measurement. The longer the silence, the less the last
+                place says about the new one.
 
         Returns:
             Smoothed coordinate value.
         """
         s = self._state
 
+        if not self._started:
+            # The first place is all that is known; a start at 0 would move the whole beginning.
+            self._started = True
+            s.x, s.p = measurement, s.r
+            return s.x
+
         # --- Predict ---
         # State prediction: position unchanged (constant-velocity model collapsed to constant position)
         x_pred = s.x
-        p_pred = s.p + s.q
+        p_pred = s.p + s.q * dt
 
         # --- Update ---
         k = p_pred / (p_pred + s.r)  # Kalman gain
@@ -135,14 +144,19 @@ class GpsKalmanSmoother:
         if not points:
             return []
 
-        # Seed filters with first observation to avoid initial transient
+        # A new track knows nothing of the last one
         self._lat_filter = KalmanFilter1D()
         self._lon_filter = KalmanFilter1D()
 
         smoothed: list[GpsPoint] = []
+        before = points[0].timestamp
         for pt in points:
-            s_lat = self._lat_filter.process(pt.lat)
-            s_lon = self._lon_filter.process(pt.lon)
+            dt = pt.timestamp - before
+            before = pt.timestamp
+            if dt <= 0:
+                dt = 1.0  # times not known
+            s_lat = self._lat_filter.process(pt.lat, dt)
+            s_lon = self._lon_filter.process(pt.lon, dt)
             smoothed.append(
                 GpsPoint(
                     lat=s_lat,
@@ -202,6 +216,62 @@ def total_distance_m(points: list[GpsPoint]) -> float:
 
 
 # ---------------------------------------------------------------------------
+# Breaks in the recording and steps long enough to measure speed
+# ---------------------------------------------------------------------------
+
+# The phone calls a longer silence a break in recording when it also moved away
+# (gapBreakS and gapMinMoveM, gpsQualityFilter.ts). Its own mark of a break is not stored,
+# and it would be the word of the checked side, so it is worked out from time and place.
+GAP_BREAK_S = 90
+GAP_MIN_MOVE_M = 50
+
+# Two neighbouring points are a second or two apart and each is a few metres off, so their
+# speed is mostly noise. Over a step this long the noise is small next to the movement.
+_STEP_S = 10
+
+
+def is_gap(a: GpsPoint, b: GpsPoint) -> bool:
+    """Nobody knows the way between these neighbours: a pause or a break in recording."""
+    return (
+        b.timestamp - a.timestamp > GAP_BREAK_S
+        and haversine_m(a.lat, a.lon, b.lat, b.lon) > GAP_MIN_MOVE_M
+    )
+
+
+def split_at_gaps(points: list[GpsPoint]) -> list[list[GpsPoint]]:
+    """The recorded parts of a ride, without the unknown ways between them."""
+    parts: list[list[GpsPoint]] = []
+    for point in points:
+        if parts and not is_gap(parts[-1][-1], point):
+            parts[-1].append(point)
+        else:
+            parts.append([point])
+    return parts
+
+
+def recorded_distance_m(points: list[GpsPoint]) -> float:
+    """The way that was recorded. A gap is left out, as the phone leaves it out."""
+    return sum(total_distance_m(part) for part in split_at_gaps(points))
+
+
+def motion_steps(points: list[GpsPoint]) -> list[GpsPoint]:
+    """The points at least ``_STEP_S`` apart, ends of every recorded part included."""
+    steps: list[GpsPoint] = []
+    for part in split_at_gaps(points):
+        kept = [part[0]]
+        for point in part[1:]:
+            if point.timestamp - kept[-1].timestamp >= _STEP_S:
+                kept.append(point)
+        if kept[-1] is not part[-1]:
+            # The rest is too short to be a step of its own: it makes the last one longer.
+            if len(kept) > 1:
+                kept.pop()
+            kept.append(part[-1])
+        steps.extend(kept)
+    return steps
+
+
+# ---------------------------------------------------------------------------
 # V-max Kinematic Heuristics (Anti-Cheat layer 2 — Milestone 2)
 # ---------------------------------------------------------------------------
 #
@@ -242,15 +312,24 @@ _VMAX_MARGIN = float(os.getenv("VMAX_MARGIN", "1.10"))  # 10% margin
 # --- Thresholds (all configurable via .env) ---
 _TELEPORT_JUMP_M = float(os.getenv("GATE_TELEPORT_M", "500"))  # >500m between consecutive pts
 _MAX_ACCEL_MS2 = float(os.getenv("GATE_MAX_ACCEL", "6.0"))  # m/s² — sprint start ≈ 4-5 m/s²
+# One wrong GPS position is no cheating, so what counts is the way gained by impossible jumps.
+_MAX_JUMP_SHARE = float(os.getenv("GATE_MAX_JUMP_SHARE", "0.10"))  # of the whole way
+_MIN_JUMP_M = 100.0  # below this it is the noise of a short ride
+_GPS_NOISE_M = 15.0  # error of two neighbouring positions together
+_MAX_TRANSPORT_MS = 100.0  # across a pause: a fast train, not a ride
 _MOTOR_VARIANCE_RATIO = float(
     os.getenv("GATE_MOTOR_VAR", "0.05")
 )  # speed σ/μ < 5% → suspiciously smooth
 _STRAIGHT_LINE_RATIO = float(
     os.getenv("GATE_STRAIGHT_RATIO", "0.92")
-)  # >92% displacement/track = bus/tram
+)  # >92% displacement/track: perhaps a bus or a tram, perhaps a straight road
 _MOTOR_MIN_SEGMENTS = int(
     os.getenv("GATE_MOTOR_MIN_SEG", "15")
 )  # need at least N segs for variance check
+
+
+def _top_speed(activity_type: str) -> float:
+    return VMAX_MS.get(activity_type.upper(), 12.0) * _VMAX_MARGIN
 
 
 def fast_rejection_gate(
@@ -264,54 +343,56 @@ def fast_rejection_gate(
     (cars, trams, buses, motorbikes) before any expensive processing.
 
     Tests:
-        1. TELEPORT: Consecutive GPS jump > 500m in one interval.
-           (Impossible for any human sport; indicates GPS spoof or vehicle)
+        1. TELEPORT: Consecutive GPS jump > 500m, faster than the top speed of the sport.
+           (Points may be a minute apart, so 500m alone is an ordinary ride.)
+           Across a gap in the recording only a speed no transport reaches counts:
+           the rider may have taken a train, and that way is not added to the ride.
 
-        2. ACCELERATION: Sustained acceleration > 6 m/s².
-           (Sprint start ≈ 4-5 m/s²; a tram accelerating is smoother but faster)
+        2. ACCELERATION: More than 10% of the way was gained by jumps that need
+           more than 6 m/s² or more than the top speed of the sport.
+           (Sprint start ≈ 4-5 m/s². One wrong position does not decide.)
 
         3. MOTOR VEHICLE FINGERPRINT: Speed coefficient of variation (σ/μ) < 5%.
            (Humans naturally vary pace; a bus/tram maintains unnaturally constant speed)
 
         4. STRAIGHT-LINE RATIO: Displacement / total track length > 92%.
-           (Running/cycling follows curves; straight-line ratio > 92% = road vehicle)
+           (A vehicle, or an honest ride along a straight road. It does not refuse the
+           ride: ``review`` says why a moderator has to decide.)
 
     Args:
-        points: Raw GPS points (pre-Kalman — cheaper to run early).
+        points: Raw GPS points with their recorded times (pre-Kalman).
         activity_type: 'RUN', 'BIKE', 'WALK', 'WHEELCHAIR'
 
     Returns:
         dict with:
             passed: bool
             reason: str | None  (None if passed)
+            review: str | None  (passed, but must not be confirmed without a moderator)
             details: dict       (per-test numeric values for logging/audit)
     """
     if len(points) < 3:
         return {"passed": True, "reason": None, "details": {}}
 
+    top_speed = _top_speed(activity_type)
     speeds: list[float] = []
-    accels: list[float] = []
-    prev_speed: float | None = None
+    prev_speed = top_speed  # the ride may begin, or go on after a gap, at any speed
     total_track_m = 0.0
+    jumped_m = 0.0
 
     for i in range(1, len(points)):
-        dt = points[i].timestamp - points[i - 1].timestamp
+        before, point = points[i - 1], points[i]
+        dt = point.timestamp - before.timestamp
         if dt <= 0:
-            prev_speed = None  # Reset to avoid stale acceleration calc
+            prev_speed = top_speed
             continue
 
-        dist = haversine_m(
-            points[i - 1].lat,
-            points[i - 1].lon,
-            points[i].lat,
-            points[i].lon,
-        )
+        dist = haversine_m(before.lat, before.lon, point.lat, point.lon)
         total_track_m += dist
         speed = dist / dt
-        speeds.append(speed)
+        gap = is_gap(before, point)
 
         # --- Test 1: TELEPORT ---
-        if dist > _TELEPORT_JUMP_M:
+        if dist > _TELEPORT_JUMP_M and speed > (_MAX_TRANSPORT_MS if gap else top_speed):
             logger.warning(
                 "gate.TELEPORT idx=%d dist=%.1fm type=%s",
                 i,
@@ -323,25 +404,30 @@ def fast_rejection_gate(
                 "reason": f"TELEPORT: {dist:.0f}m jump between points #{i - 1} and #{i}",
                 "details": {"teleport_dist_m": dist, "idx": i},
             }
+        if gap:
+            prev_speed = top_speed
+            continue
 
-        # --- Test 2: ACCELERATION ---
-        if prev_speed is not None and dt > 0:
-            accel = abs(speed - prev_speed) / dt
-            accels.append(accel)
-            if accel > _MAX_ACCEL_MS2:
-                logger.warning(
-                    "gate.ACCEL idx=%d accel=%.2f m/s² limit=%.1f type=%s",
-                    i,
-                    accel,
-                    _MAX_ACCEL_MS2,
-                    activity_type,
-                )
-                return {
-                    "passed": False,
-                    "reason": f"ACCEL: {accel:.2f} m/s² exceeds physiological limit ({_MAX_ACCEL_MS2} m/s²)",
-                    "details": {"accel_ms2": accel, "idx": i},
-                }
-        prev_speed = speed
+        # --- Test 2: ACCELERATION, how far this point is beyond what can be reached ---
+        reachable = min(prev_speed + _MAX_ACCEL_MS2 * dt, top_speed) * dt + _GPS_NOISE_M
+        jumped_m += max(0.0, dist - reachable)
+        speeds.append(speed)
+        prev_speed = min(speed, top_speed)
+
+    if jumped_m > max(_MIN_JUMP_M, _MAX_JUMP_SHARE * total_track_m):
+        share = jumped_m / total_track_m
+        logger.warning(
+            "gate.ACCEL jumped=%.0fm share=%.2f limit=%.1f type=%s",
+            jumped_m,
+            share,
+            _MAX_ACCEL_MS2,
+            activity_type,
+        )
+        return {
+            "passed": False,
+            "reason": f"ACCEL: {jumped_m:.0f}m ({share:.0%}) gained beyond {_MAX_ACCEL_MS2} m/s²",
+            "details": {"jumped_m": jumped_m, "jump_share": share},
+        }
 
     # --- Test 3: MOTOR VEHICLE FINGERPRINT (speed variance) ---
     if len(speeds) >= _MOTOR_MIN_SEGMENTS:
@@ -367,6 +453,8 @@ def fast_rejection_gate(
                 }
 
     # --- Test 4: STRAIGHT-LINE RATIO ---
+    details = {"track_m": total_track_m}
+    review = None
     if total_track_m > 200:  # only meaningful for tracks longer than 200m
         displacement_m = haversine_m(
             points[0].lat,
@@ -384,15 +472,8 @@ def fast_rejection_gate(
                 total_track_m,
                 activity_type,
             )
-            return {
-                "passed": False,
-                "reason": f"STRAIGHT_LINE: {straight_ratio:.1%} displacement ratio > {_STRAIGHT_LINE_RATIO:.0%} (vehicle pattern)",
-                "details": {
-                    "straight_ratio": straight_ratio,
-                    "displacement_m": displacement_m,
-                    "track_m": total_track_m,
-                },
-            }
+            review = f"STRAIGHT_LINE: {straight_ratio:.1%} displacement ratio > {_STRAIGHT_LINE_RATIO:.0%}"
+            details |= {"straight_ratio": straight_ratio, "displacement_m": displacement_m}
 
     logger.debug(
         "gate.PASSED type=%s points=%d track_m=%.0f",
@@ -400,7 +481,7 @@ def fast_rejection_gate(
         len(points),
         total_track_m,
     )
-    return {"passed": True, "reason": None, "details": {"track_m": total_track_m}}
+    return {"passed": True, "reason": None, "review": review, "details": details}
 
 
 def detect_speed_anomalies(
@@ -416,18 +497,18 @@ def detect_speed_anomalies(
     3. Returns indices of flagged points.
 
     Args:
-        points: Smoothed GPS track.
+        points: Steps of the ride (``motion_steps``).
         activity_type: RUN / BIKE / WALK / WHEELCHAIR.
 
     Returns:
         List of (1-indexed) flagged segment indices.
     """
-    max_speed = VMAX_MS.get(activity_type.upper(), 12.0) * _VMAX_MARGIN
+    max_speed = _top_speed(activity_type)
     flagged: list[int] = []
 
     for i in range(1, len(points)):
         dt = points[i].timestamp - points[i - 1].timestamp
-        if dt <= 0:
+        if dt <= 0 or is_gap(points[i - 1], points[i]):
             continue
         dist = haversine_m(
             points[i - 1].lat,
@@ -462,7 +543,7 @@ def analyze_anomalies(
     - Consecutive run (3+ consecutive violations → suspicious)
 
     Args:
-        points: Smoothed GPS track.
+        points: Steps of the ride (``motion_steps``).
         activity_type: Sport type string.
 
     Returns:

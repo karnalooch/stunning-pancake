@@ -190,6 +190,7 @@ Telefon łączy się z labem przez **Tailscale Serve** (prywatne HTTPS wewnątrz
    | 443 | `/api/activities/sessions/` | trasa (tworzenie/sync), domknięcie, token telemetrii, szczegóły |
    | 443 | `/api/activities/privacy-zones/` | strefy prywatności |
    | 443 | `/api/activities/beta-feedback/` | „Zgłoś uwagę”; wystawia też `list/` i `<id>/resolve/` (wyjątek poniżej) |
+   | 443 | `/api/mobile-updates/` | podpisane poprawki aplikacji (#560), tylko odczyt; 404, dopóki są wyłączone |
    | 8443 | `/api/telemetry/ingest/batch`, `/ws/telemetry/ingest`, `/api/telemetry/health` | telemetria |
 
    **Nigdy nie publikowane:** `/admin/`, `/api/docs/`, `/api/schema/`, dokumentacja/OpenAPI/endpointy kolejki telemetrii, `/health/`, baza, Redis i panel (zostają na `127.0.0.1`). Media nie są publikowane (aplikacja nie potrzebuje ich do jazdy). Aby dodać ścieżkę, dopisz ją w `SERVE_ROUTES` w `scripts/home_lab.py` wraz z testem i trzymaj allowlistę minimalną. Adres, którego aplikacja używa, a którego tu nie ma, odpowie w telefonie 404. Pilnuje tego test: każdy taki adres musi być w `SERVE_ROUTES` albo z powodem w `NOT_PUBLISHED` w `scripts/app_server_paths.py`. Po dopisaniu ścieżki uruchom na serwerze `serve-on` i `serve-check` (po usunięciu najpierw `serve-off`); samo pobranie kodu nie zmienia działającej konfiguracji.
@@ -215,7 +216,10 @@ Telefon łączy się z labem przez **Tailscale Serve** (prywatne HTTPS wewnątrz
 python scripts/home_lab.py create-tenant "Test City"                        # idempotentne, bez danych demo
 python scripts/home_lab.py create-test-account rider.one --tenant "Test City"   # dwukrotne pytanie o hasło
 python scripts/home_lab.py verify-ride rider.one                              # po jeździe z telefonu
+python scripts/home_lab.py ride-delivery --skip-user rider.one               # ile minęło od STOP do ostatniej paczki
 ```
+
+`ride-delivery` tylko czyta. Dla ostatnich 20 jazd (`--last N`) z 30 dni pokazuje numer jazdy, STOP, czas od STOP do przyjęcia ostatniej paczki punktów i to, czy serwer ma domknięcie, a na końcu medianę i najdłuższy czas. `--user NAZWA` pokazuje jedno konto, a `--skip-user NAZWA` (można powtórzyć) pomija konta testowe; nazwy kont i położenia nie ma w wyniku. Czas obejmuje też brak zasięgu, bo serwer nie odróżni go od wolnej wysyłki. Domknięcie nie ma własnego czasu przyjęcia. STOP jest według zegara telefonu, a przyjęcie według zegara serwera.
 
 `create-tenant` tworzy tylko jeden aktywny wiersz tenanta (powtórne uruchomienie zgłasza istniejący; nie dodaje danych demo ani uprawnień). `create-test-account` **wymaga `--tenant`**, odmawia nieznanego lub nieaktywnego tenanta z czytelnym komunikatem i ustawia `tenant_id` nowego konta `ATHLETE`. Hasło jest wczytywane ukrytym promptem i przekazywane do Django wyłącznie przez stdin: nie pojawia się w wierszu poleceń, pliku środowiska, repo ani logu; trzymaj je w menedżerze haseł. Sprawdzają je walidatory haseł Django. `verify-ride` wykonuje jedno zapytanie SQL **tylko do odczytu** (`default_transaction_read_only = on`), wypisuje ostatnie aktywności konta i ocenia **wyłącznie najnowszą**: musi mieć `end_time` (domknięta), `gps_points > 0` oraz `gps_points` równe liczbie potwierdzonych punktów. Starsze jazdy są tylko wypisywane i nigdy nie zastępują najnowszej; każdy błąd kończy się kodem niezerowym.
 

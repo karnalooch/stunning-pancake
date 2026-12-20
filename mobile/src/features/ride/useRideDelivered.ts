@@ -19,7 +19,8 @@ export function useRideDelivered(finishState: RideFinishState, userId: number | 
   useEffect(() => {
     if (finishState.kind === 'durable-success' || userId == null) return undefined;
     if (finishState.kind === 'recovery-required' && finishState.summary) return undefined;
-    let seenWaiting = false;
+    // The sending may end between STOP and this first look.
+    let seenWaiting = finishState.kind === 'pending-finalization' && finishState.sending === true;
     const check = () => {
       let waiting: boolean;
       try {
