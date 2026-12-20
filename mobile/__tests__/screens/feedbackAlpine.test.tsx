@@ -18,6 +18,7 @@ jest.mock('../../src/services/feedbackQueue', () => ({
   saveFeedback: (...args: unknown[]) => mockSave(...args),
   deleteFeedback: async (id: string) => mockDelete(id),
   getFeedbackReports: async () => mockReports,
+  isFeedbackHeldByServer: () => false,
   subscribeFeedback: (cb: () => void) => {
     mockChanged = cb;
     return () => undefined;

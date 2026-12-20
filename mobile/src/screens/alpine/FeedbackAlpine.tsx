@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, KeyboardAvoidingView, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, AppState, KeyboardAvoidingView, StyleSheet, View } from 'react-native';
 import { useI18n } from '../../i18n/useI18n';
 import { AlpineButton } from '../../presentation/alpine/AlpineButton';
 import { AlpineText } from '../../presentation/alpine/AlpineText';
@@ -8,10 +8,12 @@ import { Row, Rows, SectionTitle, SubScreen } from '../../presentation/alpine/Ap
 import { feedbackLines } from '../../presentation/alpine/feedbackLines';
 import { EntryChoices, EntryField, EntryLink, EntryNotice, EntrySubmitContext } from '../../presentation/entry/parts';
 import { collectDiagnostics, type FeedbackDiagnostics } from '../../services/feedbackDiagnostics';
+import { openFeedbackDraft, type FeedbackDraftKeeper } from '../../services/feedbackDraft';
 import {
   FEEDBACK_MAX_LENGTH,
   deleteFeedback,
   getFeedbackReports,
+  isFeedbackHeldByServer,
   saveFeedback,
   subscribeFeedback,
   type FeedbackCategory,
@@ -44,9 +46,47 @@ export function FeedbackAlpine({ from, isRecording, onBack }: FeedbackAlpineProp
   const [savedId, setSavedId] = useState<string | null>(null);
   /** A refused report being corrected; it goes away when the new one is saved. */
   const [corrected, setCorrected] = useState<string | null>(null);
+  /** Null until the text left last time is back on the screen; nobody writes over it. */
+  const [draft, setDraft] = useState<FeedbackDraftKeeper | null>(null);
+  const [heldByServer, setHeldByServer] = useState(isFeedbackHeldByServer);
   const submit = useRef<View>(null);
 
-  const refresh = useCallback(() => getFeedbackReports().then(setReports), []);
+  useEffect(() => {
+    let open = true;
+    let keeper: FeedbackDraftKeeper | null = null;
+    void openFeedbackDraft(owner).then((opened) => {
+      if (!open) return;
+      keeper = opened;
+      if (opened.initial) {
+        setCategory(opened.initial.category);
+        setMessage(opened.initial.message);
+        setWithDiagnostics(opened.initial.withDiagnostics);
+        setCorrected(opened.initial.corrected);
+      }
+      setDraft(opened);
+    });
+    // Android may end the app in the background without a word.
+    const background = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') keeper?.flush();
+    });
+    return () => {
+      open = false;
+      background.remove();
+      keeper?.flush();
+    };
+  }, [owner]);
+  useEffect(() => {
+    draft?.update({ category, message, withDiagnostics, corrected });
+  }, [draft, category, message, withDiagnostics, corrected]);
+
+  const refresh = useCallback(
+    () =>
+      getFeedbackReports().then((found) => {
+        setReports(found);
+        setHeldByServer(isFeedbackHeldByServer());
+      }),
+    [],
+  );
   useEffect(() => {
     void refresh();
     return subscribeFeedback(() => void refresh());
@@ -66,7 +106,7 @@ export function FeedbackAlpine({ from, isRecording, onBack }: FeedbackAlpineProp
   const saved = savedId ? reports.find((report) => report.id === savedId) : undefined;
   const result = !savedId ? null : saved?.state === 'waiting' ? 'saved' : saved ? 'refused' : 'sent';
   const [resultTitle, resultBody] =
-    result === 'sent' ? [copy.sentTitle, copy.sentBody] : [copy.savedTitle, copy.savedBody];
+    result === 'sent' ? [copy.sentTitle, copy.sentBody] : [copy.savedTitle, heldByServer ? copy.savedLaterBody : copy.savedBody];
   const done = result === 'sent' || result === 'saved';
 
   useEffect(() => {
@@ -88,6 +128,7 @@ export function FeedbackAlpine({ from, isRecording, onBack }: FeedbackAlpineProp
     if (typeof answer === 'string') {
       setProblem(answer);
     } else {
+      draft?.clear();
       if (corrected) await deleteFeedback(corrected);
       setCorrected(null);
       await refresh();
@@ -116,6 +157,14 @@ export function FeedbackAlpine({ from, isRecording, onBack }: FeedbackAlpineProp
     );
   }
 
+  if (!draft) {
+    return (
+      <SubScreen testID="feedback-screen" title={copy.title} onBack={onBack}>
+        <AlpineText>{t.common.loading}</AlpineText>
+      </SubScreen>
+    );
+  }
+
   return (
     <KeyboardAvoidingView style={styles.page} behavior="padding">
       <EntrySubmitContext.Provider value={submit}>
@@ -125,6 +174,7 @@ export function FeedbackAlpine({ from, isRecording, onBack }: FeedbackAlpineProp
               <AlpineText variant="label">{copy.refusedTitle}</AlpineText>
               <AlpineText>{copy.refusedBody}</AlpineText>
               <AlpineText style={styles.quote}>{report.message}</AlpineText>
+              {message || corrected ? <AlpineText style={styles.quote}>{copy.correctLater}</AlpineText> : null}
               <View style={styles.links}>
                 {message || corrected ? null : (
                   <EntryLink bold testID="feedback-correct" label={copy.correct} onPress={() => correct(report)} style={styles.link} />
@@ -177,6 +227,8 @@ export function FeedbackAlpine({ from, isRecording, onBack }: FeedbackAlpineProp
                 onChangeText={(text) => {
                   setMessage(text);
                   setProblem(null);
+                  // Cleared: the refused report is back on the list.
+                  if (!text) setCorrected(null);
                 }}
                 multiline
                 maxLength={FEEDBACK_MAX_LENGTH}

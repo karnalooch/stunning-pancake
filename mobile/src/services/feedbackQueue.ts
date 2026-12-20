@@ -12,6 +12,7 @@ import { startSessionRetry } from '../bootstrap/sessionRetry';
 import { api } from './apiClient';
 import { NetworkAppError } from './appError';
 import type { FeedbackDiagnostics } from './feedbackDiagnostics';
+import { deleteDraft, deleteForeignDrafts } from './feedbackDraft';
 import { openFeedbackStorage } from './feedbackStorage';
 import {
   captureGpsDeliveryContext,
@@ -26,7 +27,7 @@ import { serverWaitLeftMs } from './serverWait';
 export const FEEDBACK_MAX_LENGTH = 4000;
 /** Waiting reports of one account; more than that is not somebody reporting. */
 const MAX_WAITING = 20;
-/** Reports of an account that has not come back are not kept for ever. */
+/** Reports and drafts of an account that has not come back are not kept for ever. */
 const FOREIGN_KEPT_MS = 30 * 24 * 60 * 60_000;
 const RETRY_MAX_GAP_MS = 5 * 60_000;
 const MAX_WAIT_MS = 60 * 60_000;
@@ -66,7 +67,8 @@ function readAll(storage: AppMmkvStorage): FeedbackReport[] {
     .filter((key) => key.startsWith(PREFIX))
     .flatMap((key) => {
       try {
-        return [JSON.parse(storage.getString(key) ?? '') as FeedbackReport];
+        const report = JSON.parse(storage.getString(key) ?? 'null') as FeedbackReport | null;
+        return report ? [report] : [];
       } catch {
         return [];
       }
@@ -104,6 +106,8 @@ export async function saveFeedback(draft: FeedbackDraft, owner: number | null): 
   try {
     storage.set(PREFIX + report.id, raw);
     if (storage.getString(PREFIX + report.id) !== raw) return 'failed';
+    // In one go: the text is now a report, not a draft any more.
+    deleteDraft(storage, owner);
   } catch {
     return 'failed';
   }
@@ -137,6 +141,15 @@ const waitFor = (ms: number) => {
   return wait;
 };
 
+/** The last attempt was held by the server, not by a missing connection. */
+let heldByServer = false;
+const setHeldByServer = (held: boolean) => {
+  if (held === heldByServer) return;
+  heldByServer = held;
+  changed();
+};
+export const isFeedbackHeldByServer = () => heldByServer;
+
 /** Null: nothing left to send. A number: try again, not sooner than after so long. */
 async function sendWaiting(): Promise<number | null> {
   if (getActiveGpsOwner() == null) return null;
@@ -148,6 +161,7 @@ async function sendWaiting(): Promise<number | null> {
   for (const report of all) {
     if (report.owner !== getActiveGpsOwner() && report.savedAt < tooOld) storage.delete(PREFIX + report.id);
   }
+  deleteForeignDrafts(storage, getActiveGpsOwner(), tooOld);
   const mine = all.filter((report) => report.owner === getActiveGpsOwner() && report.state === 'waiting');
   if (mine.length === 0) return null;
   // Signed in from memory, without the server: nothing may be sent yet.
@@ -156,7 +170,10 @@ async function sendWaiting(): Promise<number | null> {
   for (const { id, category, message, screen, diagnostics } of mine) {
     if (isRideTrackingActive()) return 0;
     const wait = waitLeftMs();
-    if (wait > 0) return wait;
+    if (wait > 0) {
+      setHeldByServer(true);
+      return wait;
+    }
     // Deleted or changed meanwhile.
     if (!storage.contains(PREFIX + id)) continue;
     // Nothing may stand between this check and the request.
@@ -169,12 +186,14 @@ async function sendWaiting(): Promise<number | null> {
         screen,
         diagnostics,
       });
+      setHeldByServer(false);
       if (!isAccepted(data, id)) return 0;
       storage.delete(PREFIX + id);
       changed();
     } catch (error) {
       const context = error instanceof NetworkAppError ? error.context : undefined;
       const status = Number(context?.status);
+      setHeldByServer(status > 0);
       if (!REFUSALS.includes(status)) {
         if (NOT_HERE.includes(status)) return waitFor(MAX_WAIT_MS);
         return waitFor(Number(context?.retryAfterMs) || 0);
@@ -234,4 +253,5 @@ export function __resetFeedbackQueueForTests(): void {
   active = false;
   sending = null;
   notBefore = 0;
+  heldByServer = false;
 }
