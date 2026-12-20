@@ -22,7 +22,7 @@ export const FONT_LICENCES = [
 
 /**
  * Not ours to choose: the digits of Roboto Medium come into the Android app with
- * `androidx.media3:media3-ui`, a library of `expo-audio` (`res/font/roboto_medium_numbers.ttf`).
+ * `androidx.media3:media3-ui`, a library of the sound package (`res/font/roboto_medium_numbers.ttf`).
  */
 export const ANDROID_FONT_LICENCE = {
   name: 'Roboto Medium',
