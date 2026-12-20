@@ -68,6 +68,8 @@ Content-Type: application/json
 
 Tokeny odświeżania są rotowane: odpowiedź zawiera nowy `refresh`, a użyty trafia na czarną listę, więc klient musi zapisać nowy. Jeśli odpowiedź zginie w sieci, ponowienie z bezpośrednio poprzednim tokenem zwraca tę samą parę przez najwyżej 60 s (`JWT_REFRESH_REUSE_GRACE_SECONDS`), o ile nowy token nie został jeszcze użyty ani unieważniony. Kody 400 i 401 oznaczają odrzucenie tokena; błąd sieci, 429 i 5xx nie kończą sesji i pozwalają ponowić próbę później.
 
+Po zmianie, resecie i ustawieniu hasła przez administratora wszystkie wcześniejsze tokeny konta, dostępu i odświeżania, dają 401, także w sesji, w której hasło zmieniono. Tak samo po wyłączeniu konta, również gdy zostanie potem włączone. Trzeba zalogować się ponownie. Wydany wcześniej token telemetrii (`sessions/<id>/telemetry-token/`) działa do końca swoich 5 minut; nowego bez ważnej sesji nie ma. Zmiana hasła unieważnia też wysłany wcześniej link do resetu.
+
 ### Weryfikacja tokena```
 POST /api/auth/token/verify/
 Content-Type: application/json
@@ -116,7 +118,7 @@ curl -H "Authorization: Bearer <access_token>" \
 
 - Rejestracja, utworzenie konta przez administratora, zmiana i reset hasła stosują te same reguły z `AUTH_PASSWORD_VALIDATORS`: co najmniej 8 znaków, nie same cyfry, nie hasło z listy popularnych i niepodobne do nazwy ani e-maila. Słabe hasło daje 400 z powodem w `details`. Hasła ustawione wcześniej działają dalej.
 - Nazwa i e-mail są porównywane bez wielkości liter przy logowaniu, rejestracji, zmianie danych i resecie hasła. Istniejące konta, które różnią się tylko wielkością liter, działają dalej.
-- Po przekroczeniu limitu odpowiedź to 429 z `Retry-After`. Wartości: [Konfiguracja](CONFIGURATION.md).
+- Po przekroczeniu limitu odpowiedź to 429 z `Retry-After`, a w `detail` pełne zdanie po polsku albo po angielsku według `Accept-Language` (bez nagłówka: po polsku). Wartości: [Konfiguracja](CONFIGURATION.md).
 
 ### Rejestracja```
 POST /api/users/register/
@@ -183,10 +185,14 @@ Authorization: Bearer <token>
 ```**Odpowiedź:**```json
 {
   "access": "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9...",
-  "impersonated": true,
-  "impersonator_id": 1
+  "impersonated_user": "jan",
+  "impersonated_role": "ATHLETE"
 }
-```---
+```
+
+Odpowiedź nie zawiera tokenu `refresh`: podglądu nie można przedłużyć. Kończy się po czasie życia tokenu dostępu albo wcześniej, gdy oglądane konto lub osoba oglądająca zmieni hasło lub zostanie wyłączona, a także gdy osoba oglądająca przestanie być `GLOBAL_OWNER`.
+
+---
 
 ## 🏃 Activity Endpoints
 

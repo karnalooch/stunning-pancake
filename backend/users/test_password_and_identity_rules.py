@@ -1,12 +1,19 @@
 """One set of password rules, and names and e-mails that differ by more than letter case."""
 
+import os
 from unittest import mock
 
 import pytest
-from django.core.cache import cache
+from django.conf import settings
+from django.core.cache import cache, caches
+from django.core.cache.backends.locmem import LocMemCache
+from django.core.cache.backends.redis import RedisCache
 from django.urls import reverse
 from rest_framework.test import APIClient
 
+from core import email_service
+from core.throttling import SharedLimit
+from users import password_reset, views
 from users.models import User
 
 pytestmark = pytest.mark.django_db
@@ -47,8 +54,7 @@ def change(user, new, old=OLD_WEAK):
 
 
 def reset(user, new):
-    cache.set("password_reset:token", user.id)
-    form = {"token": "token", "new_password": new}
+    form = {"token": password_reset.new_token(user), "new_password": new}
     return client().post(reverse("password-reset-confirm"), form, format="json")
 
 
@@ -82,13 +88,77 @@ def test_good_password_is_accepted_everywhere(anna):
 
 
 def test_reset_token_survives_a_weak_password_and_works_once(anna):
-    cache.set("password_reset:token", anna.id)
+    token = password_reset.new_token(anna)
     url = reverse("password-reset-confirm")
     codes = [
-        client().post(url, {"token": "token", "new_password": p}, format="json").status_code
+        client().post(url, {"token": token, "new_password": p}, format="json").status_code
         for p in ("password", GOOD, GOOD)
     ]
     assert codes == [400, 200, 400]
+
+
+def test_one_token_does_not_set_two_passwords_at_once(anna):
+    token = password_reset.new_token(anna)
+    url = reverse("password-reset-confirm")
+    rules = views.check_password_rules
+
+    def another_request_first(*args):
+        with mock.patch.object(views, "check_password_rules", rules):
+            first = {"token": token, "new_password": GOOD}
+            assert client().post(url, first, format="json").status_code == 200
+
+    with mock.patch.object(views, "check_password_rules", another_request_first):
+        second = {"token": token, "new_password": GOOD + "x"}
+        assert client().post(url, second, format="json").status_code == 400
+    anna.refresh_from_db()
+    assert anna.check_password(GOOD)
+
+
+def test_the_stored_key_does_not_show_the_token(anna):
+    with mock.patch.object(password_reset, "caches") as stored:
+        token = password_reset.new_token(anna)
+    assert token not in str(stored.mock_calls)
+
+
+def test_without_redis_the_token_works_in_the_same_process(anna, caplog):
+    broken = mock.Mock(**dict.fromkeys(["set.side_effect", "get.side_effect"], ConnectionError()))
+    broken.delete.side_effect = ConnectionError()
+    memory = {"limits": broken, "limits_fallback": caches["limits_fallback"]}
+    with mock.patch.object(password_reset, "caches", memory):
+        assert reset(anna, GOOD).status_code == 200
+    assert "password_reset.redis_unavailable" in caplog.text
+
+
+@pytest.mark.skipif(not os.getenv("CI"), reason="only CI: a local Redis may be a running server")
+def test_a_token_of_one_process_works_once_in_another(anna):
+    processes = [
+        {
+            "limits": RedisCache(
+                settings.LIMITS_REDIS_CACHE["LOCATION"], settings.LIMITS_REDIS_CACHE
+            ),
+            "limits_fallback": LocMemCache(f"process-{n}", {}),
+        }
+        for n in range(2)
+    ]
+    with mock.patch.object(password_reset, "caches", processes[0]):
+        token = password_reset.new_token(anna)
+    for n, code in ((1, 200), (0, 400), (1, 400)):
+        with mock.patch.object(password_reset, "caches", processes[n]):
+            form = {"token": token, "new_password": GOOD}
+            answer = client().post(reverse("password-reset-confirm"), form, format="json")
+            assert answer.status_code == code
+
+
+def test_the_old_password_may_be_tried_five_times_a_minute(anna):
+    cache.clear()
+    with mock.patch.object(SharedLimit, "timer", staticmethod(lambda: 1_800_000_030.0)):
+        url = reverse("password-change")
+        wrong = {"old_password": "wrong", "new_password": GOOD}
+        codes = [client(anna).post(url, wrong, format="json").status_code for _ in range(6)]
+        assert codes == [400] * 5 + [429]
+        assert change(anna, GOOD).status_code == 429
+        other = User.objects.create_user(username="other", password=OLD_WEAK)
+        assert change(other, GOOD).status_code == 200
 
 
 def test_password_set_before_the_rules_still_signs_in(anna):
@@ -143,12 +213,11 @@ def test_profile_and_panel_cannot_take_a_name_that_differs_only_by_case(anna):
 def test_reset_email_goes_to_the_stored_addresses(anna):
     twin = User.objects.create_user(username="twin", email="anna.rower@test.com", password=GOOD)
     url = reverse("password-reset")
-    with mock.patch("users.views.EmailService.send_password_reset") as send:
+    with mock.patch("users.password_reset.EmailService.send_password_reset") as send:
         known = client().post(url, {"email": "ANNA.ROWER@test.com"}, format="json")
         unknown = client().post(url, {"email": "nobody@test.com"}, format="json")
+        email_service._background.submit(int).result(10)  # all sent before
     assert known.status_code == unknown.status_code == 200
     assert known.json() == unknown.json()
-    sent = {
-        call.args[0]: cache.get(f"password_reset:{call.args[1]}") for call in send.call_args_list
-    }
-    assert sent == {anna.email: anna.id, twin.email: twin.id}
+    sent = {call.args[0]: password_reset.account_of(call.args[2]) for call in send.call_args_list}
+    assert sent == {anna.email: anna, twin.email: twin}

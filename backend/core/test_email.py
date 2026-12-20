@@ -25,7 +25,7 @@ class TestEmailService:
             mock_instance.send.return_value.status_code = 202
             mock_sg.return_value = mock_instance
 
-            result = EmailService.send_password_reset("user@test.com", "abc123token")
+            result = EmailService.send_password_reset("user@test.com", "anna", "abc123token")
             assert result is True
             assert mock_sg.called
 
@@ -76,9 +76,10 @@ class TestEmailService:
             mock_instance.send.return_value.status_code = 202
             mock_sg.return_value = mock_instance
 
-            EmailService.send_password_reset("u@test.com", "SECRET_TOKEN_12345")
+            EmailService.send_password_reset("u@test.com", "anna<b>", "SECRET_TOKEN_12345")
             call_args = str(mock_instance.send.call_args[0][0])
             assert "SECRET_TOKEN_12345" in call_args
+            assert "anna&lt;b&gt;" in call_args
 
     def test_invitation_html_contains_credentials(self):
         with patch("core.email_service.sendgrid.SendGridAPIClient") as mock_sg:

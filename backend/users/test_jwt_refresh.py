@@ -176,13 +176,13 @@ def test_other_tokens_are_refused_as_before(login):
 
 def test_claims_and_lifetimes_stay(user):
     source = RefreshToken.for_user(user)
-    source["impersonated"] = True
+    source["mfa_verified"] = True
     first = rotated(str(source))
     again = rotated(str(source))
     for answer in (first, again):
         new = RefreshToken(answer["refresh"])
         access = AccessToken(answer["access"])
-        assert new["impersonated"] is True and access["impersonated"] is True
+        assert new["mfa_verified"] is True and access["mfa_verified"] is True
         assert new["user_id"] == access["user_id"] == str(user.id)
         assert new["exp"] - new["iat"] == RefreshToken.lifetime.total_seconds()
         assert access["exp"] - access["iat"] == AccessToken.lifetime.total_seconds()

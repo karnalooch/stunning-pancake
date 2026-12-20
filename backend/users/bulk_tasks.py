@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from celery import shared_task
 from django.db import transaction
+from django.utils import timezone
 
 from users.bulk_state import bulk_log, mark_complete, mark_error, mark_running, set_state
 
@@ -53,8 +54,12 @@ def bulk_action_task(
             if action == "set_status":
                 if desired_is_active is None:
                     raise ValueError("desired_is_active is required for set_status")
+                # ``update`` skips ``User.save``, which does the same for one account.
+                revoked = {} if desired_is_active else {"tokens_revoked_at": timezone.now()}
                 with transaction.atomic():
-                    User.objects.filter(id__in=batch).update(is_active=bool(desired_is_active))
+                    User.objects.filter(id__in=batch).update(
+                        is_active=bool(desired_is_active), **revoked
+                    )
 
             elif action == "change_role":
                 if not role:

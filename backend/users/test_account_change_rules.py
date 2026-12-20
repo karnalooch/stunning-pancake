@@ -1,5 +1,6 @@
 """Who may change whose account, one by one and in bulk."""
 
+from threading import Event
 from unittest.mock import patch
 
 import pytest
@@ -8,6 +9,7 @@ from django.urls import reverse
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
+from core import email_service
 from users.models import AuditLog, Tenant, User
 from users.rbac_models import Role, UserRole
 
@@ -259,12 +261,15 @@ def test_password_reset_gives_one_answer_for_none_one_and_several_accounts():
     User.objects.filter(pk=second.pk).update(email="Twice@Test.com")
 
     def ask(email):
-        with patch("users.views.EmailService.send_password_reset", return_value=True) as send:
+        with patch(
+            "users.password_reset.EmailService.send_password_reset", return_value=True
+        ) as send:
             answer = APIClient().post(reverse("password-reset"), {"email": email}, format="json")
+            email_service._background.submit(int).result(10)  # all sent before
         return (answer.status_code, answer.json()), [call.args for call in send.call_args_list]
 
     several, sent = ask("twice@test.com")
-    assert sorted(to for to, _token in sent) == ["Twice@Test.com", "twice@test.com"]
+    assert sorted(to for to, _name, _token in sent) == ["Twice@Test.com", "twice@test.com"]
     one, to_other = ask("other@test.com")
     none, to_nobody = ask("nobody@test.com")
     assert several == one == none
@@ -273,12 +278,79 @@ def test_password_reset_gives_one_answer_for_none_one_and_several_accounts():
 
     # Each message opens its own account.
     owners = {"twice@test.com": first, "Twice@Test.com": second}
-    for to, token in sent:
+    assert {to: name for to, name, _token in sent} == {t: u.username for t, u in owners.items()}
+    for to, _name, token in sent:
         data = {"token": token, "new_password": f"{NEW}-{to}"}
         done = APIClient().post(reverse("password-reset-confirm"), data, format="json")
         assert done.status_code == 200
         owners[to].refresh_from_db()
         assert owners[to].check_password(f"{NEW}-{to}")
+
+
+def test_the_answer_does_not_wait_for_the_message():
+    account("ATHLETE")
+    release = Event()
+    with patch(
+        "users.password_reset.EmailService.send_password_reset",
+        side_effect=lambda *_: release.wait(10),
+    ):
+        data = {"email": "target@test.com"}
+        answer = APIClient().post(reverse("password-reset"), data, format="json")
+        waited = release.is_set()
+        release.set()
+        email_service._background.submit(int).result(10)
+    assert (answer.status_code, waited) == (200, False)
+
+
+@pytest.mark.parametrize("wrong", [None, 5, ["target@test.com"], {}])
+def test_something_else_than_text_is_refused(wrong):
+    target = account("ATHLETE")
+    for view, data in (
+        ("password-reset", {"email": wrong}),
+        ("password-reset-confirm", {"token": wrong, "new_password": NEW}),
+        ("password-reset-confirm", {"token": "token", "new_password": wrong}),
+        ("register", {"username": "new_name", "email": wrong, "password": NEW}),
+    ):
+        answer = APIClient().post(reverse(view), data, format="json")
+        assert answer.status_code == 400, (view, data)
+    assert client_of(target).patch(PROFILE, {"email": wrong}, format="json").status_code == 400
+    owner = client_of(account("GLOBAL_OWNER", name="owner"))
+    assert owner.post(reverse("invitation"), {"email": wrong}, format="json").status_code == 400
+
+
+def test_invitation_to_a_very_long_address_makes_a_name_that_fits():
+    owner = client_of(account("GLOBAL_OWNER", name="owner"))
+    names = []
+    with patch("users.views.EmailService.send_invitation", return_value=True):
+        for domain in ("a.example", "b.example"):
+            data = {"email": f"{'x' * 200}@{domain}"}
+            answer = owner.post(reverse("invitation"), data, format="json")
+            assert answer.status_code == 201
+            names.append(answer.json()["username"])
+    assert names == ["x" * 140, "x" * 140 + "1"]
+    # SQLite would keep a text that PostgreSQL refuses.
+    assert all(len(entry.action) <= 255 for entry in AuditLog.objects.all())
+
+
+@pytest.mark.parametrize("by_owner", [False, True])
+def test_a_password_changed_meanwhile_stays(tenant, by_owner):
+    target = account("ATHLETE", tenant)
+    client = client_of(account("GLOBAL_OWNER", name="owner") if by_owner else target)
+    url = reverse("user-update", kwargs={"pk": target.pk}) if by_owner else PROFILE
+    save = User.save
+
+    def save_after_another_request(user, *args, **kwargs):
+        other = User.objects.get(pk=target.pk)
+        other.set_password(NEW)
+        other.is_active = False
+        save(other)
+        return save(user, *args, **kwargs)
+
+    with patch.object(User, "save", save_after_another_request):
+        assert client.patch(url, {"bio": "x"}, format="json").status_code == 200
+    target.refresh_from_db()
+    assert target.check_password(NEW)
+    assert (target.bio, target.is_active) == ("x", False)
 
 
 def role(slug):
@@ -313,6 +385,27 @@ def test_changing_an_assignment_checks_both_roles_and_both_accounts(
     assignment.refresh_from_db()
     expected = (new, new_role) if status == 200 else (old, old_role)
     assert (assignment.user, assignment.role.slug) == expected
+
+
+@pytest.mark.parametrize("target_role", ROLES)
+def test_giving_and_taking_a_role_checks_the_account(tenant, target_role):
+    admin = client_of(account("TENANT_ADMIN", tenant, "admin"))
+    target = account(target_role, tenant)
+    url = "/api/users/rbac/user-roles/"
+    allowed = target_role in BELOW
+    data = {"user_id": target.pk, "role_id": role("sponsor").pk}
+    assert admin.post(url, data, format="json").status_code == (201 if allowed else 400)
+    given = UserRole.objects.filter(user=target)
+    assert given.count() == (1 if allowed else 0)
+
+    for take in (
+        lambda pk: admin.delete(f"{url}{pk}/"),
+        lambda pk: admin.post(f"{url}{pk}/revoke/"),
+    ):
+        given.delete()
+        pk = UserRole.objects.create(user=target, role=role("sponsor"), tenant=tenant).pk
+        assert (take(pk).status_code < 300) == allowed
+        assert given.count() == (0 if allowed else 1)
 
 
 def test_a_global_owner_changes_every_assignment(tenant):

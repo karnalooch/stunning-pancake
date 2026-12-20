@@ -177,6 +177,7 @@ if os.getenv("SIM_LAB_ACCEPT_PROXY", "0").lower() in ("1", "true", "yes"):
 
 REST_FRAMEWORK = {
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+    "EXCEPTION_HANDLER": "core.exception_handler.localized_exception_handler",
     "DEFAULT_PERMISSION_CLASSES": [
         "rest_framework.permissions.IsAuthenticated",
     ],
@@ -194,6 +195,7 @@ REST_FRAMEWORK = {
         "refresh": "300/minute",
         # Per account, for all the endpoints that take a code.
         "mfa_code": "5/minute",
+        "old_password": "5/minute",
     },
     # How many proxies in front of the server add to X-Forwarded-For. The address
     # of the client is read that far from the end; the rest may be made up by it.
@@ -208,6 +210,8 @@ SIMPLE_JWT = {
     "AUTH_HEADER_TYPES": ("Bearer",),
     "USER_ID_FIELD": "id",
     "USER_ID_CLAIM": "user_id",
+    # Tokens carry a digest of the password hash and end when the password changes.
+    "CHECK_REVOKE_TOKEN": True,
     "TOKEN_REFRESH_SERIALIZER": "users.jwt_refresh.TokenRefreshSerializer",
 }
 # How long the immediately previous refresh token gets the same answer again when
@@ -340,8 +344,9 @@ else:
         ).geturl()
     _celery_broker = _redis_url
 
-# "default" stays in the memory of each process. The limits have their own cache,
-# shared by all processes; core/throttling.py tells what happens without Redis.
+# "default" stays in the memory of each process. The limits and the password reset tokens
+# have their own cache, shared by all processes; core/throttling.py and
+# users/password_reset.py tell what happens without Redis.
 _local_cache = {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}
 LIMITS_REDIS_CACHE = {
     "BACKEND": "django.core.cache.backends.redis.RedisCache",

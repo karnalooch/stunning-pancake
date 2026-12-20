@@ -3,6 +3,7 @@ import { API_PATHS } from '@4velo/api-client';
 import { resolveApiBaseUrl } from './apiBase';
 import { formatApiError, isAbsentError } from './apiErrors';
 import { useAuth } from '../core/auth/useAuth';
+import { useI18n } from '../i18n/useI18n';
 import {
   clearStoredSession,
   getStoredAccessToken,
@@ -74,6 +75,8 @@ export const apiClient = axios.create({
 
 // Prefer Zustand token; fall back to localStorage until profile hydration finishes.
 apiClient.interceptors.request.use((config) => {
+  // The language of the panel, not of the browser.
+  config.headers['Accept-Language'] = useI18n.getState().locale;
   const url = String(config.url || '');
   // Never send stale Bearer to login/refresh — causes "token not valid for any token type".
   if (isAuthApiPath(url) || (config as ApiClientRequestConfig).skipAuth) {
