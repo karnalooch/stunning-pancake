@@ -261,7 +261,9 @@ def test_password_reset_gives_one_answer_for_none_one_and_several_accounts():
     User.objects.filter(pk=second.pk).update(email="Twice@Test.com")
 
     def ask(email):
-        with patch("users.views.EmailService.send_password_reset", return_value=True) as send:
+        with patch(
+            "users.password_reset.EmailService.send_password_reset", return_value=True
+        ) as send:
             answer = APIClient().post(reverse("password-reset"), {"email": email}, format="json")
             email_service._background.submit(int).result(10)  # all sent before
         return (answer.status_code, answer.json()), [call.args for call in send.call_args_list]
@@ -289,7 +291,8 @@ def test_the_answer_does_not_wait_for_the_message():
     account("ATHLETE")
     release = Event()
     with patch(
-        "users.views.EmailService.send_password_reset", side_effect=lambda *_: release.wait(10)
+        "users.password_reset.EmailService.send_password_reset",
+        side_effect=lambda *_: release.wait(10),
     ):
         data = {"email": "target@test.com"}
         answer = APIClient().post(reverse("password-reset"), data, format="json")

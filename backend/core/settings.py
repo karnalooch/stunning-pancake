@@ -194,6 +194,7 @@ REST_FRAMEWORK = {
         "refresh": "300/minute",
         # Per account, for all the endpoints that take a code.
         "mfa_code": "5/minute",
+        "old_password": "5/minute",
     },
     # How many proxies in front of the server add to X-Forwarded-For. The address
     # of the client is read that far from the end; the rest may be made up by it.
@@ -340,8 +341,9 @@ else:
         ).geturl()
     _celery_broker = _redis_url
 
-# "default" stays in the memory of each process. The limits have their own cache,
-# shared by all processes; core/throttling.py tells what happens without Redis.
+# "default" stays in the memory of each process. The limits and the password reset tokens
+# have their own cache, shared by all processes; core/throttling.py and
+# users/password_reset.py tell what happens without Redis.
 _local_cache = {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}
 LIMITS_REDIS_CACHE = {
     "BACKEND": "django.core.cache.backends.redis.RedisCache",
