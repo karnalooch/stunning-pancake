@@ -11,6 +11,8 @@
 - A phone storage failure during STOP no longer leaves the buttons blocked or says that an ended ride goes on; a recorded ride is sent without a restart. A failed pause or resume is said on the ride screen (#489).
 - After Android kills the app during a ride, recording goes on in the same ride and the screen opens instead of staying white. While standing, the speed drops to 0, and "GPS OK" is not shown when the phone moves but recording gets nothing (#493).
 - A part of the ride the phone did not record is shown apart, e.g. "about 0.7 km not recorded", in the summary, the history, the saved ride and under the map in Discover; it is no longer added to the distance. Standing still and a pause are not gaps. The gap mark sent with the points no longer stays on after the first gap (#497).
+- A ride with a part the phone did not record has a true average speed: the time of that part does not count, just as its way does not. When that time is not known (a ride from an older version, or a gap that may have begun before the start), there is a dash and a short reason instead of a false number. A pause changes nothing (#565).
+- A ride with a pause has the same time and average speed in the summary, the ride details and the history: the phone sends the ride time without the pauses. Rides saved without it say "may include pauses" and "at least" next to the average. The note about a gap says that the average does not count its time (#617).
 - After a ride with a gap in the recording the summary hints that the phone may have put the app to sleep, and leads to the GPS check (#511). A ride with nothing recorded but a gap earns no points and is not counted as completed on the phone.
 - "Check GPS" also reads battery saving and the notification permission, opens the right settings or says where to look, and lists what the app cannot read. The start screen warns calmly when the phone may interrupt the recording. The notification during a ride is in the language of the app (#503).
 - "Check GPS" and Start warn when the phone gives only an approximate location: the route would be inaccurate or not recorded at all (#516).
@@ -46,22 +48,39 @@
 - No more false alarm about unsent points at the start of a ride. While riding, waiting points are told only by the status bar; the voice, vibration and button come only for an ended ride that did not go out (#556).
 - An old position the phone gives at the start of a ride, or after a pause, no longer adds way to the ride or a false part without a recording. If it is not certain that it is old, it is recorded as before (#561).
 - A damaged record on the phone (distance so far, waiting points, sending queue, numbering, gaps) no longer stops the recording, "End" or the next ride; what cannot be read counts as missing, so a damaged distance is counted from zero again while the points stay (#561).
+- Settings, "About the app", has "Font licences": the authors of the four fonts in the app and the full text of their licence, also offline (#529).
+- CI runs the code of the released APK and the present one in turn on the same ride store, so that a patch and its withdrawal keep a ride that is recording, paused or not sent yet (#560).
+- When waiting points are lost with a damaged record, the rest of the ride still gets to the server and can be finished: points not sent yet are numbered anew, without a gap. Damaged numbering never gives a number twice (#577).
 
 ### Server
 - Request limits are counted once for all server processes: 5 sign-in attempts a minute and 5 new accounts an hour from one address, and 5 MFA codes a minute for one account. Keeping a session alive uses up neither. Without Redis signing in goes on, each process counts on its own and the log says so. Common passwords are refused at registration, change and reset; passwords set earlier keep working. Names and e-mails are compared whatever the case of letters (#598).
 - Narrower data scope for roles: the members of a department are for operators, within their organisation or department; events follow the organisation of the account, the same for the list, details, joining and the leaderboard (#591).
+- Leaderboards have the same data scope as the events, clubs and the organisation of the account. Organisation administrators can edit and delete their own events; general events are managed by the platform owner (#604).
+- A tenant admin changes their own account and those of riders, sponsors and moderators of their organisation, also in bulk; other accounts are for the global owner, who never belongs to an organisation. The audit log says when a password was changed. An e-mail belongs to one account whatever the case of its letters, and operators change their profile after the MFA code (#608).
 - A password set by an administrator in the panel works for signing in and has to meet the password rules (#595).
+- Signing in with Google opens the account with the same confirmed e-mail; Facebook keeps its own accounts. A new account whose name is taken gets another free name. Signing in this way never changes the rights of an account, so `GLOBAL_OWNER_EMAILS` is gone (#603).
+- Replacing MFA that already works needs a session confirmed with MFA and the current code; nobody changes MFA while impersonating a user (#606).
+- Telemetry writes one line in the log for a request, without the logging error that followed each of them; the address of the client is not written (#615).
+- Approving a ride in the panel no longer ends with an error after the ride was already approved, and its GPX file is archived again. The first sign-in with Google or Facebook in the app no longer ends with an error: `DEFAULT_OAUTH_TENANT_ID` is a UUID and has no default. CI in the full mode runs every backend test file on PostGIS, and a test file that nothing runs stops it (#610).
 - The server stores the altitude of a point when the phone knew it; 0 from older phones means "not known". The data export has it too. Run the telemetry migration (`python schema_bootstrap.py`, part of `home_lab.py up`) before the new version starts (#523).
 - The GPX file of a ride has the recorded time of every point for 30 days after the ride, so training services can take it as a completed ride. Pauses, gaps and privacy zones split the track instead of being joined by a line. Points have their altitude when the phone knew it. Only the rider gets the times; the admin panel still gets the route without them (#517).
 - Unhandled errors of the server (500) are written to the container log, with a traceback and without personal data (#532).
-- CI: the Home lab checks also run when only `backend/activities/urls.py` changes, so a new address under a published prefix cannot pass without its test (#579).
+- CI: the Home lab checks also run when only `backend/activities/urls.py` changes, and the test of the published addresses is also a part of the required CI gate: a new address under `beta-feedback/` stops the merge (#579, #584).
 - A ride whose points were sent again in new batches after an abrupt switch-off can be finished; a ride stuck on this finishes on the next retry. Gaps and differing content are still refused (#538).
 - More accurate distance calculation around zones (#534).
 - A ride in which the phone lost power, forgot points it had already sent and gave their numbers to new ones can be finished; a ride stuck on this finishes on the next retry. Deploy this version before the new app (#542).
+- A point the phone sent again under a new number, after its queue was damaged, counts once in the route and the GPX file; before, the route went back over the same way. Gaps and differing content are still refused. Deploy this version before the app that renumbers points (#577).
 - Feedback reports: checked fields, up to 4000 characters, 5 an hour for one person, and a report id so that a repeated sending makes one report. Diagnostics only from a fixed list. Reports are in the data export, go away with the account and 90 days after closing. A copy in a private GitHub repository is off by default (`FEEDBACK_GITHUB_ENABLED`). Run the migration (#557).
 - Feedback reports: the number of the app update (`patch_number`), four more GPS error codes, and an unknown code no longer discards the other ones. The copy for GitHub hides positions, passwords and keys better, remembers its repository, and deleting takes every comment of the report. Run the migration (#557).
 - Feedback reports: a copy for GitHub has at most 20,000 characters, and a copy that GitHub still refuses at the fifth attempt or later is given up; the report stays on the server (#557).
+- The server can hand out signed fixes of the app to phones (#560). It is off by default, there is no fix on it, and the app does not ask yet. The server holds no key: it only passes on packages signed elsewhere, after checking the signature, the channel, the version and every file.
 - Home lab: "Send feedback" no longer answers 404 over the private address. The whole prefix is published, also the operators' list and closing, which require their role. A test compares every address the app uses with the published list (#557).
+
+## v0.3.15-dev (2026-12-20) — Powiadomienie po STOP (#576)
+
+### Mobile platform
+- Android: "ride in progress" no longer stays in the notification shade after STOP. It could stay when GPS went off just as the app was writing to the notification; now GPS goes off only when the app has finished writing, after 300 ms at the latest (#576).
+- Moved the numeric app/runtime boundary to `0.3.15` because `mobile/modules/ride-notification` changed (runtime boundary guard).
 
 ## v0.3.14-dev (2026-12-20) — Numer budowy w aplikacji (#555)
 
@@ -70,6 +89,7 @@
 - The app no longer restarts by itself or covers the screen when a patch is downloaded. It only says that there is one; "Install now" downloads it and restarts, never during a ride, and it can be reached before signing in and from the crash screen. Patches stay switched off in the driving APK, and a build without a channel takes none (#560).
 - When the screens crash during a ride, "End and save the ride" stands on the crash screen: hold it like the usual "End". The end is recorded on the phone first, also offline and with nobody signed in; the ride is sent later by the account that started it. Until then an open ride held a patch back (#560).
 - The same button is on the entry screens when nobody is signed in and a ride that was not ended lies on the phone. The crash screen shows a short error code instead of a technical text (#560).
+- "Ending the ride…" and a failed save stay visible when the rider goes to another entry screen, and a hold that was too short after a failed save says again what to do. The note above the button is shorter, the password field keeps its "Show" label inside at 200 % text, and the restart into a patch says "Restarting the app…" (#560).
 - In "About the app" the word "Copied" goes away after three seconds, and a patch on a build without a number is copied in words (#560).
 - Every driving APK has a higher Android `versionCode` than the one before: the number of its workflow run. Earlier ones all had 1, so a new APK still installs over them. The build fails when the number in the config or in the finished APK is different (#555).
 - Moved the numeric app/runtime boundary to `0.3.14` because `mobile/app.config.js` changed (runtime boundary guard).

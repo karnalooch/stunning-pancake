@@ -20,18 +20,25 @@ class UniqueIdentityMixin:
     unchanged name or e-mail is accepted.
     """
 
-    def _check_free(self, field, value, message):
+    # Addresses made by the server for accounts that sign in with Facebook.
+    RESERVED_DOMAIN = "facebook.local"
+
+    def _is_new(self, field, value):
         current = getattr(self.instance, field, "") if isinstance(self.instance, User) else ""
-        if value and value.lower() != current.lower():
-            if User.objects.filter(**{f"{field}__iexact": value}).exists():
-                raise serializers.ValidationError(message)
-        return value
+        return bool(value) and value.lower() != current.lower()
 
     def validate_username(self, value):
-        return self._check_free("username", value, "Username already taken.")
+        if self._is_new("username", value) and User.objects.filter(username__iexact=value).exists():
+            raise serializers.ValidationError("Username already taken.")
+        return value
 
     def validate_email(self, value):
-        return self._check_free("email", value, "Email already registered.")
+        """One answer for every refused address, so it does not tell why."""
+        if self._is_new("email", value):
+            reserved = value.lower().rpartition("@")[2] == self.RESERVED_DOMAIN
+            if reserved or User.objects.filter(email__iexact=value).exists():
+                raise serializers.ValidationError("This e-mail address cannot be used.")
+        return value
 
 
 class TenantSerializer(serializers.ModelSerializer):
@@ -135,6 +142,10 @@ class RegisterSerializer(UniqueIdentityMixin, serializers.ModelSerializer):
             role="ATHLETE",
         )
         return user
+
+
+class InvitationEmailSerializer(UniqueIdentityMixin, serializers.Serializer):
+    email = serializers.EmailField(max_length=254)
 
 
 class PasswordChangeSerializer(serializers.Serializer):

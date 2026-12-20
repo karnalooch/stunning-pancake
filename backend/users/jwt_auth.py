@@ -1,4 +1,5 @@
 from rest_framework.exceptions import AuthenticationFailed
+from rest_framework.permissions import SAFE_METHODS
 from rest_framework_simplejwt.authentication import JWTAuthentication
 
 from core.rls import (
@@ -8,13 +9,20 @@ from core.rls import (
 )
 from users.mfa_policy import ADMIN_ROLES
 
+PROFILE_PATH = "/api/users/profile/"
 MFA_ENROLLMENT_PATHS = {
-    "/api/users/profile/",
     "/api/users/mfa/status/",
     "/api/users/mfa/setup/",
     "/api/users/mfa/enable/",
     "/api/users/mfa/verify-session/",
 }
+
+
+def _open_before_mfa(request) -> bool:
+    """The steps of MFA itself, and reading (not changing) the own profile."""
+    if request.path == PROFILE_PATH:
+        return request.method in SAFE_METHODS
+    return request.path in MFA_ENROLLMENT_PATHS
 
 
 class MFAEnforcingJWTAuthentication(JWTAuthentication):
@@ -54,7 +62,7 @@ class MFAEnforcingJWTAuthentication(JWTAuthentication):
         # closes the role-escalation gap for an athlete token issued before the
         # account became an administrator.
         restricted = user.role in ADMIN_ROLES and not token.get("mfa_verified")
-        if restricted and request.path not in MFA_ENROLLMENT_PATHS:
+        if restricted and not _open_before_mfa(request):
             clear_all_context()
             raise AuthenticationFailed("MFA setup is required before using this session.")
 

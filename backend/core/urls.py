@@ -18,6 +18,7 @@ from core.matrix_e2ee_verify import (
     initiate_verification,
     verification_status,
 )
+from core.mobile_updates import mobile_update_asset, mobile_update_manifest
 from core.ogc_views import ogc_collection_items, ogc_collections, ogc_conformance, ogc_single_item
 from users.jwt_views import MFATokenObtainPairView, TokenRefreshView
 
@@ -71,5 +72,17 @@ urlpatterns = [
     path("api/settings/flags/", include("core.feature_urls")),
     # Platform notices (incident / campaign banners)
     path("api/core/", include("core.notice_urls")),
+    # Fixes of the mobile app (#560); 404 unless switched on. The address is built into the APK
+    # and into signed packages, so it must not change.
+    path(
+        "api/mobile-updates/<str:channel>/manifest/",
+        mobile_update_manifest,
+        name="mobile-update-manifest",
+    ),
+    path(
+        "api/mobile-updates/<str:channel>/assets/<str:digest>/",
+        mobile_update_asset,
+        name="mobile-update-asset",
+    ),
     path("health/", lambda r: HttpResponse("OK"), name="health"),
 ]

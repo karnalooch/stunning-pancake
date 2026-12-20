@@ -41,6 +41,11 @@ class Activity(models.Model):
     end_time = models.DateTimeField(null=True, blank=True)
     distance = models.FloatField(help_text="Distance in meters", default=0.0)
     duration = models.DurationField(null=True, blank=True)
+    duration_without_pauses = models.BooleanField(
+        default=False,
+        db_default=False,
+        help_text="duration is the ride time from the phone; False: it may have pauses in it",
+    )
     client_request_id = models.CharField(max_length=64, null=True, blank=True)
 
     # Anti-cheat status

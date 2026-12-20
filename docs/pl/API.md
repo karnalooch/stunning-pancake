@@ -93,20 +93,22 @@ curl -H "Authorization: Bearer <access_token>" \
 
 | Endpoint | Metoda | Opis | Wymagana rola |
 |----------|--------|------|---------------|
-| `/register/` | POST | Rejestracja nowego użytkownika | Public |
+| `/register/` | POST | Rejestracja nowego użytkownika. E-mail innego konta (bez względu na wielkość liter) i domena `facebook.local`: 400, tak samo w profilu i w `/<id>/update/` | Public |
 | `/profile/` | GET | Profil zalogowanego użytkownika | Authenticated |
-| `/profile/` | PUT/PATCH | Aktualizacja profilu | Authenticated |
+| `/profile/` | PUT/PATCH | Aktualizacja profilu | Authenticated; administratorzy i moderatorzy dopiero po kodzie MFA |
 | `/password/change/` | POST | Zmiana hasła | Authenticated |
 | `/password/reset/` | POST | Żądanie resetu hasła | Public |
 | `/password/reset/confirm/` | POST | Potwierdzenie resetu hasła | Public |
+| `/mfa/setup/` | POST | Nowy sekret MFA. Gdy MFA już działa, wymaga sesji potwierdzonej MFA i pola `current_code` | Authenticated, bez impersonacji |
+| `/mfa/enable/` | POST | Włączenie MFA kodem `code` z nowego sekretu; przy wymianie działającego MFA te same warunki co wyżej | Authenticated, bez impersonacji |
 | `/all/` | GET | Lista wszystkich użytkowników | GLOBAL_OWNER, TENANT_ADMIN |
 | `/create/` | POST | Utworzenie użytkownika | GLOBAL_OWNER, TENANT_ADMIN |
-| `/<id>/update/` | PUT/PATCH | Aktualizacja użytkownika (w tym avatar, bio) | GLOBAL_OWNER, TENANT_ADMIN |
+| `/<id>/update/` | PUT/PATCH | Aktualizacja użytkownika (w tym avatar, bio) | GLOBAL_OWNER; TENANT_ADMIN tylko siebie oraz konta ATHLETE, SPONSOR i TENANT_MODERATOR własnej organizacji. To samo dotyczy akcji zbiorczych |
 | `/<id>/delete/` | DELETE | Usunięcie użytkownika | GLOBAL_OWNER, TENANT_ADMIN |
 | `/impersonate/<id>/` | POST | Impersonacja użytkownika | GLOBAL_OWNER |
 | `/tenants/all/` | GET | Lista tenantów | Authenticated (now: IsTenantAdmin+) |
 | `/audit-log/` | GET | Logi audytowe | GLOBAL_OWNER |
-| `/invitation/` | POST | Wysłanie zaproszenia | GLOBAL_OWNER, TENANT_ADMIN |
+| `/invitation/` | POST | Wysłanie zaproszenia; e-mail według reguł rejestracji | GLOBAL_OWNER, TENANT_ADMIN |
 | `/branding/<tenant_id>/` | GET | Branding tenantu | Public |
 | `/branding/<id>/update/` | PUT/PATCH | Aktualizacja brandingu | GLOBAL_OWNER, TENANT_ADMIN |
 
@@ -231,8 +233,8 @@ Authorization: Bearer <token>
 
 | Endpoint | Metoda | Opis |
 |----------|--------|------|
-| `/leaderboard/<city_id>/` | GET | Ranking miasta |
-| `/leaderboard/<city_id>/me/` | GET | Moja pozycja w rankingu |
+| `/leaderboard/<id>/?scope=city\|event\|club` | GET | Ranking własnej organizacji (domyślnie), widocznego wydarzenia albo klubu własnej organizacji; inne id: 404 |
+| `/leaderboard/<id>/me/` | GET | Moja pozycja w rankingu, w tym samym zakresie |
 
 ### Analytics
 
@@ -349,6 +351,7 @@ Złe pole diagnostyki jest odrzucane, a zgłoszenie zostaje przyjęte. Nieznane 
 | `/roles/<id>/` | DELETE | Usunięcie roli | GLOBAL_OWNER |
 | `/user-roles/` | GET | Lista przypisań ról | TENANT_ADMIN+ |
 | `/user-roles/` | POST | Przypisanie roli | TENANT_ADMIN+ |
+| `/user-roles/<id>/` | PUT/PATCH | Zmiana przypisania; TENANT_ADMIN tylko gdy może zarządzać dotychczasową i nową rolą oraz oboma kontami | TENANT_ADMIN+ |
 | `/user-roles/<id>/` | DELETE | Usunięcie przypisania | TENANT_ADMIN+ |
 | `/user-roles/<id>/revoke/` | POST | Cofnięcie roli | TENANT_ADMIN+ |
 | `/user-roles/my_roles/` | GET | Moje role | Authenticated |
