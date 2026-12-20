@@ -164,7 +164,7 @@ Do not manually edit `versionCode`, `buildNumber`, `mobile/package.json`, `admin
 
 | Number | Where it comes from | When it grows |
 |---|---|---|
-| Version (`0.3.15`), also the `runtimeVersion` | `version.json`, through `version:set` | When the native part changes (list below) or with a new release |
+| Version (`0.3.16`), also the `runtimeVersion` | `version.json`, through `version:set` | When the native part changes (list below) or with a new release |
 | Build number (`android.versionCode`) | Driving APK: the run number of `driving-apk.yml`. Store: EAS | With every new APK, also when the version stays the same. Nobody types it in |
 | Patch number (OTA) | The tool that releases patches (#560, not there yet) | With every patch: 1, 2, 3… From 1 again after a new version. Changes neither the version nor the build number. Today always "none" |
 | Short SHA | The commit of the code that runs | Changes with the code by itself |
@@ -265,6 +265,7 @@ Do not force proof with an empty commit or by broadening a trigger. If an exact-
 | **START** | Location permission (“Allow all the time”) comes first, only then is the ride created on the server. A refusal leaves no ride behind, and the message says what to choose and where. START still needs the server |
 | **pending_session** | The START intent, saved before the POST. Another START of the same kind uses it and so gets the same ride even if only the answer was lost. Recovery does not turn it into a ride when nothing was recorded for it: it drops it |
 | **NetInfo** | On online: `flushGpsUploadQueues()` |
+| **Dead connection (Android)** | React Native sends its requests over one HTTP/2 connection, which may stop working without any sign when the network goes away. `HttpConnections.kt` in `mobile/modules/ride-notification` pings it every 20 s; without an answer the connection closes after 20–40 s and the next attempt opens a new one. It covers axios and fetch requests, not images, the map or WebSocket |
 | **AppState** | Unsubscribes NetInfo in background; on `active` — flush + subscription while the background sync runs |
 | **Sending with the screen off** | React Native stops its JS timers then, so during a ride the recording of a position starts the sending too: the point is stored on the phone first, then the sending starts and the recording does not wait for it. At most once in 2 minutes, one at a time and without repetitions; on the screen still every 30 s. A wait for a repetition ends when the screen goes off, and the batch goes back to the queue. When the answer with a renewed token was lost, the next attempt comes after 30 s already, because the server repeats it for a minute only. A request without an answer is ended by the time limit of Android's HTTP client, not by a JS timer |
 | **After STOP** | STOP ends the background sync. If points or the finalization are still queued, the app repeats the delivery by itself and then finishes the ride; no reopening and no recovery button. The gap grows from 5 s to 5 min, coverage coming back or opening the app asks sooner (never closer than 5 s), `Retry-After` is respected. The same happens after a restart. It works while the app is running and only for the confirmed account that recorded the ride |

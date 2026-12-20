@@ -13,3 +13,8 @@ android {
     versionName '1.0.0'
   }
 }
+
+// React Native itself, for HttpConnections.kt; the app has it already.
+dependencies {
+  implementation 'com.facebook.react:react-android'
+}
