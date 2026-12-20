@@ -30,10 +30,13 @@
 - A point without a known altitude is sent without one; before it was sent as 0, like sea level (#523).
 - Only cycling for now: Start no longer asks for the kind of ride and every new ride is a bike ride. Earlier runs and walks stay in the history under their names (#498).
 - The voice no longer warns about unsent points during the usual sending at the end of a ride. It warns only when the button to send them is on the screen, and says that the data is safe (#501).
-- New You tab: the account, distance and number of rides, the history and the progress counted on the phone. It loads again on every return and says when there is no ride yet, no connection or an error. Level, XP and days in a row are kept for each account separately and stay after sign-out; progress from an older version goes to the only account that used the phone, or to no one.
-- Discover, Club and the other parts without a new design show one "Coming later" screen; links to them have a way back to Today.
-- The app plays no sounds of its own. Start and resume, pause and end of a ride each have their own vibration, and so does the warning about unsent data. Start, pause and resume vibrate only once they have succeeded; a failed one gives the warning (#540). Voice cues are off until turned on in Settings; an earlier choice stays (#521).
+- New You tab: the account, distance and number of rides, the history and the progress counted on the phone. It loads again on every return and says when there is no ride yet, no connection or an error. It also says when a finished ride still waits to be sent and is not counted yet (#515). Level, XP and days in a row are kept for each account separately and stay after sign-out; progress from an older version goes to the only account that used the phone, or to no one.
+- New Discover tab: the route of the last ride on a map, with its start and end, the ride below it and the history. It says when there is no ride yet, no route, no connection or an error (#515).
 - Settings opens from a round button with a chainring, the same and at the same height on every screen that leads there. It stays next to the logo also at 200 % text (#530).
+- The app plays no sounds of its own. Start and resume, pause and end of a ride each have their own vibration, and so does the warning about unsent data. Start, pause and resume vibrate only once they have succeeded; a failed one gives the warning (#540). Voice cues are off until turned on in Settings; an earlier choice stays (#521).
+- New Club tab: the city from the account, the rider's distance and number of rides, and a note that the city ranking does not work yet (#515).
+- You, Club and Discover read the points waiting to be sent only on opening and when their sending changes, no longer every second of a ride. Discover says when a newer ride still waits and marks a ride shown from the phone. Large text no longer splits words under the results (#550).
+- The other parts without a new design show one "Coming later" screen; links to them have a way back to Today.
 - "Export GPX" in the details of a ride shares it as a file for Strava, Komoot or intervals.icu. The file is made only on request and does not stay on the phone; the app says first that it shows the exact route (#517).
 
 ### Server

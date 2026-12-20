@@ -859,6 +859,15 @@ export function loadPendingFinalizations(
   return queue;
 }
 
+/** The records `loadPendingFinalizations` returns, for a screen: nothing is written. */
+export function peekPendingFinalizations(storage: GpsStorageAdapter): PendingFinalizationPayload[] {
+  const queue = readFinalizationQueue(storage);
+  const legacy = parseJson<unknown>(storage.getString(GPS_STORAGE_KEYS.PENDING_FINALIZATION), null);
+  return isFinalizationPayload(legacy) && !queue.some((e) => e.activity_id === legacy.activity_id)
+    ? [legacy, ...queue]
+    : queue;
+}
+
 export function loadPendingFinalization(
   storage: GpsStorageAdapter,
   activityId?: number,

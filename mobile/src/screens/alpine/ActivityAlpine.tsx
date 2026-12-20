@@ -13,6 +13,7 @@ import {
   SubScreen,
 } from '../../presentation/alpine/AppParts';
 import { ActivityService, type ActivityDetail, type ActivityItem } from '../../services/api';
+import { isNoConnection } from '../../services/appError';
 import { OfflineCacheService } from '../../services/OfflineCacheService';
 import { getRideGapM } from '../../services/rideGaps';
 import { activityTypeLabel, formatActivityDate, formatDecimal, formatKm, formatRideGap } from '../../utils/activityFormat';
@@ -22,15 +23,15 @@ import { GpxExport } from './GpxExport';
 type Loaded =
   | { state: 'loading' | 'error' }
   | { state: 'ready'; ride: ActivityDetail }
-  | { state: 'cached'; ride: ActivityItem };
+  | { state: 'cached'; ride: ActivityItem; noConnection: boolean };
 
 async function loadRide(id: number): Promise<Loaded> {
   try {
     return { state: 'ready', ride: await ActivityService.getDetail(id) };
-  } catch {
+  } catch (cause) {
     // As in `ActivityDetailScreen`: the summary kept on the phone, without the route.
     const cached = OfflineCacheService.getHistory()?.find((item) => item.id === id);
-    return cached ? { state: 'cached', ride: cached } : { state: 'error' };
+    return cached ? { state: 'cached', ride: cached, noConnection: isNoConnection(cause) } : { state: 'error' };
   }
 }
 
@@ -85,11 +86,17 @@ export function ActivityAlpine({ activityId, onBack }: { activityId: number; onB
   const route = loaded.state === 'ready' ? (loaded.ride.route_coords ?? []) : [];
   const hasMap = route.length >= 2;
   const gap = formatRideGap(getRideGapM(ride.id), locale, t);
+  const noRoute =
+    loaded.state === 'ready'
+      ? copy.noRouteData
+      : loaded.noConnection
+        ? copy.routeUnavailableOffline
+        : `${t.tabsAlpine.routeError}. ${t.tabsAlpine.tryLater}`;
   const speed = averageSpeedKmh(ride.distance, ride.duration);
   return (
     <SubScreen testID="activity-screen" title={activityTypeLabel(ride.type, t)} onBack={onBack}>
       <AlpineText style={styles.date}>{formatActivityDate(ride.start_time, locale)}</AlpineText>
-      {loaded.state === 'cached' ? <OfflineNotice /> : null}
+      {loaded.state === 'cached' ? <OfflineNotice noConnection={loaded.noConnection} /> : null}
       <Rows>
         <Row testID="activity-detail-distance" label={copy.stats.distance} value={formatKm(ride.distance, locale, 2)} />
         {gap ? (
@@ -110,7 +117,7 @@ export function ActivityAlpine({ activityId, onBack }: { activityId: number; onB
       {hasMap ? (
         <RouteMap testID="activity-detail-route-map" route={route} height={280} />
       ) : (
-        <AlpineText>{loaded.state === 'ready' ? copy.noRouteData : copy.routeUnavailableOffline}</AlpineText>
+        <AlpineText>{noRoute}</AlpineText>
       )}
       {route.length >= 2 ? <GpxExport ride={ride} /> : null}
     </SubScreen>

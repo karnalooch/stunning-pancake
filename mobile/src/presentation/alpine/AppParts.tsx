@@ -221,6 +221,7 @@ export function Row({
   label,
   value,
   detail,
+  strong,
   onPress,
   checked,
   testID,
@@ -228,13 +229,15 @@ export function Row({
   label: string;
   value?: string;
   detail?: string;
+  /** What matters most in the row, under the detail. */
+  strong?: string;
   onPress?: () => void;
   /** Makes the row a switch. */
   checked?: boolean;
   testID?: string;
 }) {
   const isSwitch = checked !== undefined;
-  const spoken = [label, value, detail].filter(Boolean).join(', ');
+  const spoken = [label, value, detail, strong].filter(Boolean).join(', ');
   const tile = (
     <AlpineTile
       testID={testID}
@@ -249,6 +252,11 @@ export function Row({
           {label}
         </AlpineText>
         {detail ? <AlpineText variant="caption">{detail}</AlpineText> : null}
+        {strong ? (
+          <AlpineText variant="label" color={ALPINE_DAY.inkButton}>
+            {strong}
+          </AlpineText>
+        ) : null}
       </View>
       {value ? <AlpineText color={ALPINE_DAY.inkButton}>{value}</AlpineText> : null}
       {onPress && !isSwitch && !value ? (
