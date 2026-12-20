@@ -6,6 +6,7 @@ Celery autodiscovery imports `<app>.tasks` modules; we re-export our bulk task.
 from celery import shared_task
 from django.utils import timezone
 
+from activities.beta_feedback import purge_closed_feedback
 from activities.gpx_storage import delete_storage_uri
 
 from .bulk_tasks import bulk_action_task  # noqa: F401
@@ -20,7 +21,7 @@ from .push_tasks import (  # noqa: F401
 
 @shared_task(queue="default", name="users.tasks.enforce_data_retention", ignore_result=True)
 def enforce_data_retention() -> dict[str, int]:
-    """Purge expired exports and raw GPS while preserving retryable failures."""
+    """Purge expired exports, raw GPS and long closed feedback while preserving retryable failures."""
 
     now = timezone.now()
     exports = list(UserDataExport.objects.filter(expires_at__lte=now).only("id", "storage_uri"))
@@ -44,4 +45,5 @@ def enforce_data_retention() -> dict[str, int]:
         "telemetry_ingest_receipts": telemetry["telemetry_ingest_receipts"],
         "export_objects": removed_objects,
         "export_rows": deleted_export_rows,
+        "feedback": purge_closed_feedback(now=now),
     }

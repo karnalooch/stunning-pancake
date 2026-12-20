@@ -14,6 +14,7 @@ interface FeedbackItem {
     screen: string;
     severity: number;
     resolved: boolean;
+    diagnostics?: Record<string, unknown>;
     created_at: string;
 }
 
@@ -99,6 +100,11 @@ export const BetaFeedback: React.FC = () => {
                                     </Group>
                                     <Text size="xs" c="dimmed">{f.message}</Text>
                                     {f.screen && <Text size="xs" c="dimmed" mt={4}>Screen: {f.screen}</Text>}
+                                    {Object.keys(f.diagnostics ?? {}).length > 0 && (
+                                        <Text size="xs" c="dimmed" mt={4}>
+                                            {Object.entries(f.diagnostics ?? {}).map(([k, v]) => `${k}: ${typeof v === 'object' ? JSON.stringify(v) : v}`).join(' · ')}
+                                        </Text>
+                                    )}
                                 </Box>
                                 {f.resolved ? (
                                     <Badge color="green" variant="light" leftSection={<Check size={10} />}>{t.analytics.feedbackResolved}</Badge>

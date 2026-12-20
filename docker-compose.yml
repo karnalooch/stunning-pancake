@@ -136,6 +136,7 @@ services:
       EVENT_BURST_AUTO_MIN_PARTICIPANTS: ${EVENT_BURST_AUTO_MIN_PARTICIPANTS:-1000}
       MATRIX_HOMESERVER: ${MATRIX_HOMESERVER:-}
       MATRIX_TOKEN: ${MATRIX_TOKEN:-}
+      FEEDBACK_GITHUB_ENABLED: ${FEEDBACK_GITHUB_ENABLED:-false}
       BROUTER_URL: ${BROUTER_URL:-http://brouter:17777/brouter}
       OSRM_URL: ${OSRM_URL:-http://osrm:5000}
       SCALE_SIM_ROUTING_BACKEND: ${SCALE_SIM_ROUTING_BACKEND:-osrm}
@@ -255,6 +256,10 @@ services:
       REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
       MATRIX_HOMESERVER: ${MATRIX_HOMESERVER:-}
       MATRIX_TOKEN: ${MATRIX_TOKEN:-}
+      FEEDBACK_GITHUB_ENABLED: ${FEEDBACK_GITHUB_ENABLED:-false}
+      FEEDBACK_GITHUB_REPO: ${FEEDBACK_GITHUB_REPO:-}
+      # Only here: no other container needs the key.
+      FEEDBACK_GITHUB_TOKEN: ${FEEDBACK_GITHUB_TOKEN:-}
     volumes:
       - ./backend:/app
     depends_on:

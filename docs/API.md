@@ -304,6 +304,52 @@ Authorization: Bearer <token>
 | `/beta-feedback/list/` | GET | Lista feedbacków |
 | `/beta-feedback/<id>/resolve/` | POST | Rozwiązanie feedbacku |
 
+#### `POST /beta-feedback/`
+
+Dla każdej zalogowanej osoby. Treść w JSON:
+
+| Pole | Zasada |
+|------|--------|
+| `message` | Wymagane, 1–4000 znaków po obcięciu spacji z brzegów |
+| `category` | `BUG`, `FEATURE`, `UX`, `PERF`, `OTHER` (domyślnie) |
+| `severity` | 1–5, domyślnie 3 |
+| `screen` | Do 100 znaków |
+| `report_id` | UUID nadany przez aplikację, ten sam przy każdym ponowieniu. Bez niego ponowienie tworzy drugi wpis |
+| `diagnostics` | Obiekt albo `null`; każde pole jest opcjonalne |
+
+Diagnostyka, tylko te pola:
+
+| Pole | Wartości |
+|------|----------|
+| `app_version` | `0.3.14` albo `0.3.14-dev` (`dev`, `alpha`, `beta`, `rc`) |
+| `build_number` | 1–2100000000 |
+| `phone_model` | Do 64 znaków: litery ASCII, cyfry, spacja i `( ) + . _ / -` |
+| `android_version` | `15`, `8.1`, `8.1.0` |
+| `location_permission` | `always`, `while_using`, `denied` |
+| `precise_location`, `notifications_allowed`, `battery_saving` | `true` albo `false` |
+| `gps_accuracy_m` | 0–100000 |
+| `gps_age_s` | 0–31536000 |
+| `network` | `wifi`, `cellular`, `other`, `none` |
+| `upload_state` | `idle`, `waiting`, `paused`, `overdue` |
+| `pending_points` | 0–10000000 |
+| `recent_errors` | Do 10 pozycji `{"code", "at"}`: kod z listy w `backend/activities/feedback_diagnostics.py`, czas ISO 8601 ze strefą, nie starszy niż 90 dni |
+
+Złe pole diagnostyki jest odrzucane, a zgłoszenie zostaje przyjęte. Nieznane pola znikają bez śladu. Tekst, który wygląda na pozycję, e-mail, login osoby albo klucz, nie przechodzi.
+
+| Odpowiedź | Znaczenie |
+|-----------|-----------|
+| 201 | Przyjęte: `id`, `report_id`, `status`, `message`, `diagnostics_refused` (nazwy znanych pól o złej wartości) |
+| 200 | To `report_id` tej osoby jest już przyjęte; taka sama treść odpowiedzi, bez drugiego wpisu |
+| 400 | Złe pole zgłoszenia: `error` i `fields` z nazwami pól. Ponowienie nie pomoże |
+| 429 | Więcej niż 5 nowych zgłoszeń na godzinę; czas w sekundach w `Retry-After` i `retry_after` |
+
+#### Co dzieje się ze zgłoszeniem
+
+- `GET /beta-feedback/list/` zwraca operatorowi także `diagnostics`.
+- Zgłoszenie jest w eksporcie danych osoby (`feedback.json`) i znika razem z kontem. Zamknięte zgłoszenie znika po 90 dniach.
+- Kopia na GitHubie jest domyślnie wyłączona (`FEEDBACK_GITHUB_*` w CONFIGURATION). Wysyła ją Celery z ponawianiem, tylko do repozytorium potwierdzonego jako prywatne i z losowym kodem klienta zamiast konta.
+- Sam wpis na GitHubie jest neutralny, a treść i diagnostyka są w komentarzu. Klucz z prawem tylko do Issues nie może usunąć wpisu, ale może usunąć komentarz. Gdy zgłoszenie znika z serwera, znika też komentarz, a wpis zostaje zamknięty.
+
 ---
 
 ## 🏢 Tenant Endpoints
