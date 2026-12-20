@@ -99,7 +99,8 @@ import {
 import { saveRideGap } from './rideGaps';
 import { LocationPermissionError, requireRideLocationPermissions } from './locationPermission';
 import { clearRideNumbers, showRideNumbers } from './rideNotification';
-import { noteServerWait, serverWaitLeftMs } from './serverWait';
+import { isRefreshAnswerLost, noteServerWait, serverWaitLeftMs } from './serverWait';
+import { waitOnScreen } from './waitOnScreen';
 import { settleUnrecordedIntent } from './sessionDurability';
 import { startSessionRetry } from '../bootstrap/sessionRetry';
 import {
@@ -227,7 +228,7 @@ async function syncRoutePath(
         return;
       }
       if (!isGpsDeliveryContextCurrent(ctx) || serverWaitLeftMs() > 0) return;
-      await new Promise((r) => setTimeout(r, Math.min(2 ** attempt * 1_000, 30_000)));
+      if (!(await waitOnScreen(Math.min(2 ** attempt * 1_000, 30_000)))) return;
     }
   }
 }
@@ -1044,7 +1045,9 @@ function sendRideWhileHidden(): void {
   if (_hiddenSend || isGpsUploadInFlight()) return;
   // Negative: the device clock was moved back.
   const elapsed = Date.now() - _lastSendAt;
-  if (elapsed >= 0 && elapsed < HIDDEN_BATCH_INTERVAL_MS) return;
+  // The server repeats a lost answer with the renewed token for a minute only.
+  const gap = isRefreshAnswerLost() ? BATCH_INTERVAL_MS : HIDDEN_BATCH_INTERVAL_MS;
+  if (elapsed >= 0 && elapsed < gap) return;
   _hiddenSend = sendRide()
     .catch((error) => firebaseCapture(error, 'GPS_HIDDEN_SEND_FAILED'))
     .finally(() => {

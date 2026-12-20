@@ -245,6 +245,40 @@ test('the screen goes off during an attempt that fails: its repetition does not 
   expect(received()).toEqual([1, 2]);
 });
 
+test.each([2, 5])('the phone is locked while attempt %i waits for its turn: the ride goes on by itself', async (failures) => {
+  await position();
+  world().ingestFailures = failures - 1;
+  jest.advanceTimersByTime(30 * S);
+  await settle();
+  for (let i = 1; i < failures - 1; i += 1) {
+    jest.advanceTimersByTime(2 ** i * S + 500);
+    await settle();
+  }
+  expect(requests).toBe(failures - 1);
+  screen('background');
+  await settle();
+  expect(requests).toBe(failures - 1); // given back, not repeated at once
+  for (let i = 0; i < 180; i += 1) await positionAfter(10 * S);
+  expect(new Set([...received(), ...stored()]).size).toBe(181);
+  expect(stored().length).toBeLessThan(12);
+  expect(withoutGaps(received())).toBe(true);
+  screen('active');
+  await settle();
+  expect(stored()).toEqual([]);
+});
+
+test('the phone is locked while STOP waits to repeat the route: STOP ends', async () => {
+  await position();
+  await positionAfter(10 * S);
+  world().patchFailures = 1;
+  const stopped = ride.stopTracking();
+  await settle();
+  expect(received()).toEqual([]);
+  screen('background');
+  expect((await stopped).finalized).toBe(true);
+  expect(received()).toEqual([1, 2]);
+});
+
 test('STOP while a batch is on its way ends the ride with every point once', async () => {
   const server = silentServer();
   screen('background');

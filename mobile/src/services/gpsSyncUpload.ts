@@ -3,7 +3,6 @@
  */
 
 import axios from 'axios';
-import { AppState } from 'react-native';
 import { firebaseCapture } from './FirebaseService';
 import { getTelemetryIngestToken } from './apiClient';
 import { postTelemetryBatchViaWs, WS_INGEST_ENABLED } from './gpsWsIngest';
@@ -52,6 +51,7 @@ import {
 import { TELEMETRY_URL } from './gpsTelemetryUrl';
 import { measureAsync } from './performanceBudget';
 import { serverWaitLeftMs } from './serverWait';
+import { waitOnScreen } from './waitOnScreen';
 
 export { TELEMETRY_URL, parseIngestAck, __setGpsStorageForTests, getGpsStorage };
 export type { IngestAckResult };
@@ -197,12 +197,12 @@ async function uploadPointsWithRetryInner(
       refused = status != null && BATCH_REFUSED.has(status);
     }
     if (!isGpsDeliveryContextCurrent(ctx)) return { acked: false, inserted: 0 };
-    // Off the screen the timer of the wait may stand still and hold this batch (#650).
-    if (attempt < MAX_RETRIES && AppState.currentState !== 'background') {
+    if (attempt < MAX_RETRIES) {
       const jitter = Math.random() * 500;
       const delay = Math.min(2 ** attempt * 1_000, 30_000) + jitter;
-      await new Promise((resolve) => setTimeout(resolve, delay));
-      return uploadPointsWithRetryInner(points, clientBatchId, ctx, attempt + 1);
+      if (await waitOnScreen(delay)) {
+        return uploadPointsWithRetryInner(points, clientBatchId, ctx, attempt + 1);
+      }
     }
     // The message only: the request in the axios error holds the points.
     firebaseCapture(new Error(err instanceof Error ? err.message : 'unknown'), 'GPS_UPLOAD_FAILED');
