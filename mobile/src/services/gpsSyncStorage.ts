@@ -394,6 +394,8 @@ export function loadOutbox(storage: GpsStorageAdapter): OutboxEntry[] {
     readList(storage, GPS_STORAGE_KEYS.OUTBOX),
     (entry) => isRecord(entry) && Array.isArray(entry.points),
   ).flatMap((entry) => {
+    // Written back like this, and then the process ended: nobody numbered the rest yet.
+    if (entry.incomplete) pointsLost = true;
     const points = readable<GpsPoint>(entry.points);
     if (points.length === entry.points.length) return [entry];
     return points.length > 0 ? [{ ...entry, points, incomplete: true }] : [];
@@ -542,7 +544,8 @@ export function buildGpsPoint(
  * a gap, and the server does not finish such a ride (sequence_range_incomplete). So whatever
  * has not been sent, and all that follows, is numbered in a new block of its ride.
  *
- * Whole batches of the queue keep their numbers: the server may already have them.
+ * Whole batches of the queue keep their numbers: the server may already have them. It may also
+ * have some of the points numbered here; it counts a point of the same time and place once.
  * Written so that after a sudden end it can be done again.
  */
 export function renumberAfterLoss(storage: GpsStorageAdapter): void {

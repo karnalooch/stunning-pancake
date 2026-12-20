@@ -3,7 +3,7 @@
  * A record of the ride on the phone is damaged: it may lose what it said, but it must not
  * stop the recording, a resume, STOP or the next ride. The GPS code is real.
  */
-import { resetWorld, world } from './support/gpsWorld';
+import { resetWorld, serverRoute, world } from './support/gpsWorld';
 
 jest.mock('../../src/services/gpsBackgroundProofLogging', () => ({
   isGpsBackgroundProofEnabled: () => false,
@@ -151,27 +151,28 @@ test('the note about gaps is damaged: a gap does not stop the ride', async () =>
 });
 
 /** Three points wait in the queue, two later ones in the buffer, all in one block of numbers. */
-async function rideWithQueue(): Promise<void> {
+async function rideWithQueue(failure: 'ingestFailures' | 'lostAnswers' = 'ingestFailures'): Promise<void> {
   resetWorld();
   for (const id of [RIDE, NEXT]) world().serverOwners.set(id, 1);
   now = START;
   launch();
   await mgr.startTracking(RIDE);
   for (const metres of [0, 10, 20]) await go(metres);
-  world().ingestFailures = 1;
+  world()[failure] = 1;
   await m.uploadBufferSnapshot(5);
-  world().ingestFailures = 0;
+  world()[failure] = 0;
   world().online = false;
   for (const metres of [30, 40]) await go(metres);
   expect([stored('gps_outbox')[0].points, stored('gps_buffer')].map((points) => points.map((p: { seq: number }) => p.seq)))
     .toEqual([[1, 2, 3], [4, 5]]);
 }
 /** Which points of the ride the server has, by their order in the ride; each one once. */
+const order = (t: number) => (t * 1000 - START) / 2000;
 const delivered = () =>
   world().batches
     .filter((b) => b.activityId === RIDE)
     .flatMap((b) => b.times ?? [])
-    .map((t) => (t * 1000 - START) / 2000)
+    .map(order)
     .sort((a, b) => a - b);
 
 const text = (value: unknown) => JSON.stringify(value);
@@ -182,10 +183,7 @@ describe.each([
   test.each<[string, () => void, number[]]>([
     ['the whole queue', () => world().mem.set('gps_outbox', '[{"poi'), [4, 5, 6, 7]],
     ['the whole buffer', () => world().mem.set('gps_buffer', 'null'), [1, 2, 3, 6, 7]],
-    ['one point of a batch', () => {
-      const [entry] = stored('gps_outbox');
-      world().mem.set('gps_outbox', text([{ ...entry, points: [entry.points[0], null, entry.points[2]] }]));
-    }, [1, 3, 4, 5, 6, 7]],
+    ['one point of a batch', () => damagePointTwo(), [1, 3, 4, 5, 6, 7]],
     ['one point of the buffer', () => world().mem.set('gps_buffer', text([null, stored('gps_buffer')[1]])), [1, 2, 3, 5, 6, 7]],
     ['the queue and the numbers', () => {
       world().mem.set('gps_outbox', 'null');
@@ -202,6 +200,60 @@ describe.each([
     expect(delivered()).toEqual(left);
     expect([stored('gps_outbox') ?? [], stored('gps_buffer') ?? []]).toEqual([[], []]);
   });
+});
+
+/** One point of the queued batch cannot be read. */
+function damagePointTwo(): void {
+  const [entry] = stored('gps_outbox');
+  world().mem.set('gps_outbox', text([{ ...entry, points: [entry.points[0], null, entry.points[2]] }]));
+}
+// The server already has the points, and the phone does not know. They come again under new
+// numbers; the ride ends, and they are on its route once.
+describe.each([
+  ['after a restart', true],
+  ['while the app runs', false],
+])('points the server already has, %s', (_when, restart) => {
+  async function finish(): Promise<void> {
+    if (restart) {
+      launch();
+      expect(await m.restoreRideTrackingAfterRelaunch()).toBe('active');
+    }
+    await rideOnAndFinish(RIDE);
+    expect(serverRoute(RIDE).map(order)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    expect([stored('gps_outbox') ?? [], stored('gps_buffer') ?? []]).toEqual([[], []]);
+  }
+
+  test('the answer to a batch was lost and one point of it is damaged', async () => {
+    await rideWithQueue('lostAnswers');
+    damagePointTwo();
+    await finish();
+    expect(delivered()).toEqual([1, 1, 2, 3, 3, 4, 5, 6, 7]);
+  });
+
+  test('the store goes back to before the sending and its queue cannot be read', async () => {
+    await rideWithQueue();
+    const before = new Map(world().mem);
+    world().online = true;
+    await m.recoverGpsDataOnLaunch();
+    expect(delivered()).toEqual([1, 2, 3, 4, 5]);
+    world().online = false;
+    world().mem = before;
+    world().mem.set('gps_outbox', '[{"poi');
+    await finish();
+    expect(delivered()).toEqual([1, 2, 3, 4, 4, 5, 5, 6, 7]);
+  });
+});
+
+test('the process ends after a batch with a damaged point was written back', async () => {
+  await rideWithQueue();
+  const [entry] = stored('gps_outbox');
+  // All that is left can be read; only the mark tells that something is missing.
+  world().mem.set('gps_outbox', text([{ ...entry, points: [entry.points[0], entry.points[2]], incomplete: true }]));
+  launch();
+  expect(await m.restoreRideTrackingAfterRelaunch()).toBe('active');
+  await rideOnAndFinish(RIDE);
+  expect(delivered()).toEqual([1, 3, 4, 5, 6, 7]);
+  expect([stored('gps_outbox') ?? [], stored('gps_buffer') ?? []]).toEqual([[], []]);
 });
 
 test('the numbers are damaged while nothing waits to be sent: none is given twice', async () => {
