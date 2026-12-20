@@ -45,7 +45,7 @@ export const AuthAlpine = observer(function AuthAlpine(props: AuthAlpineProps) {
 /** Somebody signed out, or the session expired, with a ride that was not ended. */
 function RideLeftOpen({ style }: { style?: StyleProp<ViewStyle> }) {
   const note = useI18n((s) => s.t).entry.rideLeftOpen;
-  return <EndOpenRide testID="signed-out-end-ride" note={note} style={[styles.rideLeftOpen, style]} />;
+  return <EndOpenRide id="signed-out-end-ride" note={note} style={[styles.rideLeftOpen, style]} />;
 }
 
 function Welcome({ onModeChange }: Pick<AuthAlpineProps, 'onModeChange'>) {

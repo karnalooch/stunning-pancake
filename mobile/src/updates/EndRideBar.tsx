@@ -9,7 +9,7 @@ export function EndRideBar() {
   const crashed = useAppUpdate((s) => s.crashed);
   if (!crashed) return null;
   // The bar with the fix stands above and already leaves room for the status bar.
-  return <EndOpenRide testID="crash-end-ride" style={[styles.bar, areUpdatesOn() ? null : styles.underStatusBar]} />;
+  return <EndOpenRide id="crash-end-ride" style={[styles.bar, areUpdatesOn() ? null : styles.underStatusBar]} />;
 }
 
 const styles = StyleSheet.create({

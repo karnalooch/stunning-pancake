@@ -13,8 +13,9 @@ import { checkForFix, useAppUpdate, watchRide } from './appUpdate';
  * Plain React Native on purpose, like AppUpdateBar. Shows nothing about the ride: whoever
  * holds the phone may not be its owner. Without a ride there is nothing at all.
  */
-export function EndOpenRide({ testID, note, style }: {
-  testID: string;
+export function EndOpenRide({ id, note, style }: {
+  /** Beginning of the test ids inside. */
+  id: string;
   /** Said above the button. */
   note?: string;
   style?: StyleProp<ViewStyle>;
@@ -48,11 +49,11 @@ export function EndOpenRide({ testID, note, style }: {
   if (!canEnd && !ending && step !== 'ended') return null;
   const showButton = canEnd || ending;
   return (
-    <View testID={testID} style={[styles.box, style]}>
+    <View testID={id} style={[styles.box, style]}>
       {showButton && note ? <Text style={styles.text}>{note}</Text> : null}
       {showButton ? (
         <Pressable
-          testID={`${testID}-button`}
+          testID={`${id}-button`}
           accessibilityRole="button"
           accessibilityLabel={t.appUpdate.endRide}
           accessibilityHint={hold.screenReader ? copy.alpineEndReaderHint : copy.alpineEndHint}
@@ -76,7 +77,7 @@ export function EndOpenRide({ testID, note, style }: {
       {showButton && step !== 'ending' && step !== 'failed' ? (
         // The button itself tells a screen reader how to end the ride.
         <Text
-          testID={`${testID}-hint`}
+          testID={`${id}-hint`}
           accessible={false}
           importantForAccessibility="no"
           style={[styles.text, hold.holdHint ? styles.strong : null]}
@@ -86,7 +87,7 @@ export function EndOpenRide({ testID, note, style }: {
       ) : (
         <Text
           key={step}
-          testID={`${testID}-${step}`}
+          testID={`${id}-${step}`}
           accessibilityRole={step === 'failed' ? 'alert' : undefined}
           accessibilityLiveRegion={step === 'failed' ? 'assertive' : 'polite'}
           style={[styles.text, styles.strong]}
