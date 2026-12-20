@@ -127,7 +127,7 @@ export const Users = () => {
     status: string;
     progress_pct?: number;
     processed?: number;
-    total?: number;
+    total: number;
     error?: string;
     message?: string;
     action?: string;
@@ -201,6 +201,19 @@ export const Users = () => {
   useEffect(() => {
     openingRef.current += 1;
     setFormError(null);
+  }, [openWindow]);
+  // One's own password and e-mail need the present password; asked for only when they change.
+  const [savedEmail, setSavedEmail] = useState('');
+  const [oldPassword, setOldPassword] = useState('');
+  const [oldPasswordError, setOldPasswordError] = useState<string | null>(null);
+  const oldPasswordRef = useRef<HTMLInputElement>(null);
+  const refuseOldPassword = (text: string) => {
+    setOldPasswordError(text);
+    oldPasswordRef.current?.focus();
+  };
+  useEffect(() => {
+    setOldPassword('');
+    setOldPasswordError(null);
   }, [openWindow]);
   const refuseForm = (opening: number, title: string, err: unknown, fallback: string) => {
     if (openingRef.current === opening) setFormError({ title, text: formatFormError(err, fallback) });
@@ -289,8 +302,10 @@ export const Users = () => {
           fetchUsers();
         }
       } catch (err: any) {
-        showFormError(t.users.bulkStatusFailed, err, 'Unknown error');
         clearInterval(intervalId);
+        if (stopped) return;
+        showFormError(t.users.bulkStatusFailed, err, 'Unknown error');
+        setBulkJob(null); // nobody asks about it any more
       }
     }, 1500);
 
@@ -319,6 +334,7 @@ export const Users = () => {
     let cancelled = false;
 
     // Instant populate to avoid a blank drawer while we lazily fetch.
+    setSavedEmail(selectedUser.email);
     setEditForm({
       username: selectedUser.name,
       email: selectedUser.email,
@@ -334,6 +350,7 @@ export const Users = () => {
     AdminApi.getUserDetail(selectedUser.id)
       .then((details: any) => {
         if (cancelled) return;
+        setSavedEmail(details.email ?? selectedUser.email);
         setEditForm({
           username: details.username ?? selectedUser.name,
           email: details.email ?? selectedUser.email,
@@ -422,9 +439,13 @@ export const Users = () => {
     }
   };
 
+  const needsOldPassword = selectedUser != null && selectedUser.id === user?.id
+    && (editForm.password !== '' || editForm.email !== savedEmail);
+
   const handleUpdateUser = async () => {
     if (!selectedUser) return;
     setFormError(null);
+    setOldPasswordError(null);
     const opening = openingRef.current;
     setActionLoading(true);
     try {
@@ -450,6 +471,9 @@ export const Users = () => {
       if (editForm.password) {
         updatePayload.password = editForm.password;
       }
+      if (needsOldPassword) {
+        updatePayload.old_password = oldPassword;
+      }
 
       await AdminApi.updateUser(selectedUser.id, updatePayload);
       notifications.show({
@@ -460,7 +484,12 @@ export const Users = () => {
       setSelectedUser(null);
       fetchUsers();
     } catch (err: any) {
-      refuseForm(opening, t.users.updateFailed, err, t.users.updateFailedMsg);
+      const refusal = err?.response?.data?.details?.old_password;
+      if (refusal && openingRef.current === opening) {
+        refuseOldPassword([refusal].flat().join(' '));
+      } else {
+        refuseForm(opening, t.users.updateFailed, err, t.users.updateFailedMsg);
+      }
     } finally {
       setActionLoading(false);
     }
@@ -752,7 +781,7 @@ export const Users = () => {
                       onClick={() => {
                         AdminApi.bulkSetStatus({ user_ids: selectedUserIds, is_active: false })
                           .then((res) => {
-                            setBulkJob({ ...res, job_id: res.job_id, status: res.status });
+                            setBulkJob({ total: selectedUserIds.length, ...res });
                             notifications.show({
                               title: t.users.bulkLockStarted,
                               message: `Job ${res.job_id} queued.`,
@@ -774,7 +803,7 @@ export const Users = () => {
                       onClick={() => {
                         AdminApi.bulkSetStatus({ user_ids: selectedUserIds, is_active: true })
                           .then((res) => {
-                            setBulkJob({ ...res, job_id: res.job_id, status: res.status });
+                            setBulkJob({ total: selectedUserIds.length, ...res });
                             notifications.show({
                               title: t.users.bulkUnlockStarted,
                               message: `Job ${res.job_id} queued.`,
@@ -793,15 +822,16 @@ export const Users = () => {
                     </Button>
                   </Group>
                 </Group>
+              </Card>
+            )}
 
-                {bulkJob?.job_id && (bulkJob.status === 'queued' || bulkJob.status === 'running') && (
-                  <>
-                    <Text size="xs" c="dimmed" mt="sm">
-                      {t.users.bulkAction}: {bulkJob.action || bulkJob.status} - {bulkJob.progress_pct ?? 0}% - processed {bulkJob.processed ?? 0}/{bulkJob.total ?? selectedUserIds.length}
-                    </Text>
-                    <Progress value={bulkJob.progress_pct ?? 0} size="sm" mt="xs" />
-                  </>
-                )}
+            {/* Apart from the selection: a job goes on when the list changes. */}
+            {bulkJob?.job_id && (bulkJob.status === 'queued' || bulkJob.status === 'running') && (
+              <Card withBorder padding="md" style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}>
+                <Text size="xs" c="dimmed">
+                  {t.users.bulkAction}: {bulkJob.action || bulkJob.status} - {bulkJob.progress_pct ?? 0}% - processed {bulkJob.processed ?? 0}/{bulkJob.total}
+                </Text>
+                <Progress value={bulkJob.progress_pct ?? 0} size="sm" mt="xs" aria-label={t.users.bulkAction} />
               </Card>
             )}
 
@@ -1121,6 +1151,19 @@ export const Users = () => {
                     value={editForm.password}
                     onChange={(e) => setEditForm({ ...editForm, password: e.target.value })}
                   />
+                  {needsOldPassword ? (
+                    <PasswordInput
+                      ref={oldPasswordRef}
+                      label={t.users.currentPassword}
+                      description={t.users.currentPasswordHint}
+                      autoComplete="current-password"
+                      required
+                      value={oldPassword}
+                      error={oldPasswordError}
+                      aria-invalid={oldPasswordError ? true : undefined}
+                      onChange={(e) => setOldPassword(e.target.value)}
+                    />
+                  ) : null}
                 </Stack>
               </Card>
 
@@ -1305,7 +1348,7 @@ export const Users = () => {
                         ? bulkChangeRoleForm.tenant_id
                         : null,
                   });
-                  setBulkJob({ ...res, job_id: res.job_id, status: res.status });
+                  setBulkJob({ total: selectedUserIds.length, ...res });
                   setBulkRoleModalOpened(false);
                   notifications.show({
                     title: t.users.bulkRoleStarted,

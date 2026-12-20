@@ -74,6 +74,57 @@ describe('OfflineCacheService', () => {
     expect([...mockMem.values()].join()).not.toContain('late');
   });
 
+  describe('answers older than 15 minutes are deleted, not only hidden', () => {
+    const MINUTE = 60_000;
+    beforeEach(() => jest.useFakeTimers());
+    afterEach(() => jest.useRealTimers());
+    const savedAgo = (ms: number, owner = 1) =>
+      JSON.stringify({ savedAt: Date.now() - ms, owner, data: [ride(1)] });
+
+    test('a fresh one stays, at the start of the app and when read', () => {
+      mockMem.set('cache_activity_history', savedAgo(14 * MINUTE));
+      OfflineCacheService.dropExpired();
+      expect(ids()).toEqual([1]);
+      expect(mockMem.has('cache_activity_history')).toBe(true);
+    });
+
+    test.each<[string, () => string]>([
+      ['of this account', () => savedAgo(16 * MINUTE)],
+      ['of another account', () => savedAgo(16 * MINUTE, 2)],
+      ['with a damaged text', () => '{"savedAt":'],
+      ['without the time', () => '{"owner":1,"data":[]}'],
+      ['from the future, after the clock was turned back', () => savedAgo(-60 * MINUTE)],
+    ])('an old one %s: gone at the start of the app, also when nobody is signed in', (_name, old) => {
+      setActiveGpsOwner(null);
+      mockMem.clear();
+      mockMem.set('cache_activity_history', old());
+      mockMem.set('cache_city_hub', old());
+      OfflineCacheService.dropExpired();
+      expect(mockMem.size).toBe(0);
+    });
+
+    test('reading one deletes both', () => {
+      mockMem.set('cache_activity_history', savedAgo(16 * MINUTE));
+      mockMem.set('cache_city_hub', savedAgo(16 * MINUTE));
+      expect(ids()).toBeNull();
+      expect(mockMem.size).toBe(0);
+    });
+
+    test('the app stays open and reads nothing: gone by itself, a newer one in its own time', () => {
+      mockMem.clear();
+      OfflineCacheService.setHistory([ride(1)], 1);
+      OfflineCacheService.setCityHub({} as never, 1);
+      jest.advanceTimersByTime(10 * MINUTE);
+      OfflineCacheService.setHistory([ride(2)], 1);
+      jest.advanceTimersByTime(6 * MINUTE);
+      expect([...mockMem.keys()]).toEqual(['cache_activity_history']);
+      jest.advanceTimersByTime(4 * MINUTE);
+      expect(mockMem.size).toBe(1);
+      jest.advanceTimersByTime(6 * MINUTE);
+      expect(mockMem.size).toBe(0);
+    });
+  });
+
   test('an entry of an older version, without an account, is not shown', () => {
     mockMem.set('cache_city_hub', JSON.stringify({ savedAt: Date.now(), data: city('?') }));
     expect(OfflineCacheService.getCityHub()).toBeNull();

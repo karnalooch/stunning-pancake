@@ -151,6 +151,8 @@ docker compose logs db
 | celery_worker_simulation | — | Batch/live sim, `simulation` queue |
 | traccar | 8082 | Traccar (telemetry) |
 
+All ports in the table except 3001 are open only on this computer (`127.0.0.1`); the home lab also limits 3001. A phone on a cable connects with `adb reverse`: [Mobile app](operations/MOBILE.md).
+
 ### BRouter (Compose)
 
 - Image: `infrastructure/brouter/Dockerfile` (BRouter 1.7.9, preset Poland).

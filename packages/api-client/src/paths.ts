@@ -5,7 +5,6 @@
 export const API_PATHS = {
   authToken: '/auth/token/',
   authTokenRefresh: '/auth/token/refresh/',
-  authTokenVerify: '/auth/token/verify/',
   usersProfile: '/users/profile/',
   usersRegister: '/users/register/',
   activitiesSessions: '/activities/sessions/',
@@ -47,7 +46,6 @@ export const API_PATHS = {
 export const API_PATHS_FULL = {
   authToken: '/api/auth/token/',
   authTokenRefresh: '/api/auth/token/refresh/',
-  authTokenVerify: '/api/auth/token/verify/',
   usersProfile: '/api/users/profile/',
   usersRegister: '/api/users/register/',
   activitiesSessions: '/api/activities/sessions/',

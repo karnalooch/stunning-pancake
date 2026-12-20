@@ -13,6 +13,7 @@ const api = vi.hoisted(() => ({
   deleteUser: vi.fn(async () => ({})),
   bulkSetStatus: vi.fn(async () => ({ job_id: '', status: 'queued' })),
   bulkChangeRole: vi.fn(),
+  getBulkJobStatus: vi.fn(),
 }));
 vi.mock('../api/client', () => ({
   AdminApi: { ...api, getAuditLogs: async () => [], getTenants: async () => [] },
@@ -162,4 +163,37 @@ it('a refreshed list keeps only the selected users that are still on it', async 
   await refresh();
   await screen.findByText('rider2');
   expect([row(2).checked, row(3).checked]).toEqual([false, true]);
+});
+
+describe('the progress of a bulk action', () => {
+  const bar = () => screen.queryByRole('progressbar', { name: 'Bulk action' });
+  const start = async () => {
+    api.bulkSetStatus.mockResolvedValueOnce({ job_id: 'j1', status: 'queued' });
+    api.getBulkJobStatus.mockResolvedValue({ status: 'running', progress_pct: 50, processed: 1, total: 2 });
+    fireEvent.click(row(2));
+    fireEvent.click(row(3));
+    fireEvent.click(bulk('Lock')!);
+    await waitFor(() => expect(bar()).toBeTruthy());
+    expect(screen.getByText(/processed 0\/2/)).toBeTruthy();
+  };
+
+  it('stays on another page and after a refresh, until the end', async () => {
+    await start();
+    api.getUsers.mockResolvedValue(page(5, 6));
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    await screen.findByText('rider5');
+    nothingToActOn();
+    expect(bar()).toBeTruthy();
+    expect(await screen.findByText(/50% - processed 1\/2/, {}, { timeout: 3000 })).toBeTruthy();
+    await refresh();
+    expect(bar()).toBeTruthy();
+    api.getBulkJobStatus.mockResolvedValue({ status: 'complete' });
+    await waitFor(() => expect(bar()).toBeNull(), { timeout: 3000 });
+  });
+
+  it('goes away when its state cannot be read', async () => {
+    await start();
+    api.getBulkJobStatus.mockRejectedValue(new Error('off'));
+    await waitFor(() => expect(bar()).toBeNull(), { timeout: 3000 });
+  });
 });

@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # ADR 011 ingest queue + telemetry health checks (local/staging).
+# The reclaim POST sends no ride token, so it works only with a local test stack whose
+# telemetry was started with TELEMETRY_INGEST_JWT_REQUIRED=0. The other checks need no token.
 set -euo pipefail
 
 TELEMETRY_URL="${TELEMETRY_URL:-http://localhost:8001}"

@@ -195,6 +195,8 @@ docker compose logs db
 | celery_worker_simulation | — | Batch/live sim, kolejka `simulation` |
 | traccar | 8082 | Traccar (telemetria) |
 
+Wszystkie porty z tabeli oprócz 3001 są otwarte tylko na tym komputerze (`127.0.0.1`); w układzie domowym także 3001. Telefon podłączony kablem łączy się przez `adb reverse`: [Aplikacja mobilna](operations/MOBILE.md).
+
 ### BRouter (Compose)
 
 - Obraz: `infrastructure/brouter/Dockerfile` (BRouter 1.7.9, preset Polska).
