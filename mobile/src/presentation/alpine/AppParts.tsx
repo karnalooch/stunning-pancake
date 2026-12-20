@@ -5,11 +5,12 @@ import { useI18n } from '../../i18n/useI18n';
 import type { RideEdgeMessage } from '../../services/apiRetry';
 import { ALPINE_DAY } from '../../theme/alpineIvory';
 import { ALPINE_TITLE_MAX_SCALE, ALPINE_TODAY } from '../../theme/alpineIvoryParts';
-import { EntryBackRow, EntryLink, EntryNotice, EntryProgress } from '../entry/parts';
+import { EntryBackRow, EntryLink, EntryLogo, EntryNotice, EntryProgress } from '../entry/parts';
 import { AlpineButton } from './AlpineButton';
 import { AlpineRevealContext, AlpineScreen } from './AlpineScreen';
 import { AlpineText } from './AlpineText';
 import { AlpineTile } from './AlpineTile';
+import { SettingsButton } from './SettingsButton';
 import { getAlpineIcon } from './icons';
 
 export function SectionTitle({ children }: { children: string }) {
@@ -36,6 +37,32 @@ export function SubScreen({
   return (
     <AlpineScreen testID={testID} contentStyle={styles.sub}>
       <EntryBackRow label={t.auth.backToWelcome} onPress={onBack} />
+      <AlpineText variant="title" maxFontSizeMultiplier={ALPINE_TITLE_MAX_SCALE} style={styles.title}>
+        {title}
+      </AlpineText>
+      {children}
+    </AlpineScreen>
+  );
+}
+
+/** A tab: logo, its name, content. */
+export function TabScreen({
+  title,
+  onOpenSettings,
+  testID,
+  children,
+}: {
+  title: string;
+  onOpenSettings?: () => void;
+  testID: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <AlpineScreen testID={testID} contentStyle={styles.sub}>
+      <View style={styles.header}>
+        <EntryLogo width={150} />
+        {onOpenSettings ? <SettingsButton onPress={onOpenSettings} testID={`${testID}-settings`} /> : null}
+      </View>
       <AlpineText variant="title" maxFontSizeMultiplier={ALPINE_TITLE_MAX_SCALE} style={styles.title}>
         {title}
       </AlpineText>
@@ -134,22 +161,34 @@ export function UnsentNotice({
   );
 }
 
-export function LoadingNotice() {
+export function LoadingNotice({ text }: { text?: string }) {
   const { t } = useI18n();
   return (
     <EntryNotice style={styles.notice}>
-      <EntryProgress text={t.common.loading} />
+      <EntryProgress text={text ?? t.common.loading} />
     </EntryNotice>
   );
 }
 
 /** Data kept on the phone, shown without coverage (DS-06). */
-export function OfflineNotice({ testID }: { testID?: string }) {
+/** Shown above rides that come from the phone, not from the server. */
+export function OfflineNotice({
+  testID,
+  noConnection = true,
+  notCounted = false,
+}: {
+  testID?: string;
+  /** False: the server was reached but failed. */
+  noConnection?: boolean;
+  /** A ride still waits to be sent, so the results are without it. */
+  notCounted?: boolean;
+}) {
   const { t } = useI18n();
   return (
     <EntryNotice testID={testID} style={styles.notice}>
-      <AlpineText variant="label">{t.entry.offlineTitle}</AlpineText>
-      <AlpineText>{t.appAlpine.cached}</AlpineText>
+      <AlpineText variant="label">{noConnection ? t.entry.offlineTitle : t.appAlpine.savedTitle}</AlpineText>
+      <AlpineText>{noConnection ? t.appAlpine.cached : t.appAlpine.savedBody}</AlpineText>
+      {notCounted ? <AlpineText>{t.appAlpine.notCounted}</AlpineText> : null}
     </EntryNotice>
   );
 }
@@ -226,12 +265,29 @@ export function Row({
   );
 }
 
+export function HistoryRow({ onPress, testID }: { onPress: () => void; testID: string }) {
+  const { t } = useI18n();
+  return (
+    <Rows>
+      <Row testID={testID} label={t.appAlpine.history} detail={t.appAlpine.historyHint} onPress={onPress} />
+    </Rows>
+  );
+}
+
 export function Rows({ children }: { children: React.ReactNode }) {
   return <View style={styles.rows}>{children}</View>;
 }
 
 const styles = StyleSheet.create({
   sub: { paddingTop: 0 },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    minHeight: 72,
+    paddingVertical: 12,
+  },
   title: { marginBottom: 12 },
   section: { ...ALPINE_TODAY.heading, marginTop: 14.4, marginBottom: 7.2 },
   notice: { marginBottom: 12 },

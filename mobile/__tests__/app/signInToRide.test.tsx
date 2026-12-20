@@ -9,6 +9,9 @@ import { StyleSheet } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios';
 
+// The whole app is loaded inside the first test; on a cold transform cache that is slow.
+jest.setTimeout(30_000);
+
 jest.mock('react-native-unistyles', () => {
   const { grandPrixTheme } = jest.requireActual('../../src/theme/grandPrix');
   return {
