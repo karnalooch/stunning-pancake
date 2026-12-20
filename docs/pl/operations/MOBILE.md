@@ -190,6 +190,18 @@ Część aplikacji do OTA jest już w kodzie (`mobile/src/updates/`), ale przy w
 - Ekran awarii pokazuje krótki kod, np. `E-3F9A`, zamiast technicznego tekstu. Ten sam błąd daje ten sam kod; kod jest też w logach telefonu (`[APP] crash …`).
 - Znane ograniczenie: gdy Android zamknie aplikację podczas jazdy, biblioteka uruchomi najnowszą poprawkę, która jest już pobrana.
 
+### Serwer poprawek (#560)
+
+Kod jest w `backend/core/mobile_updates.py`, domyślnie wyłączony (`MOBILE_UPDATES_*` w [konfiguracji](../CONFIGURATION.md)). Serwer tylko wydaje to, co podpisano poza nim: nie ma klucza ani hasła, niczego nie podpisuje i nie przyjmuje plików.
+
+- `GET /api/mobile-updates/<kanał>/manifest/`: protokół Expo w wersji 1. Poprawka musi być dla tej samej wersji aplikacji. Zmiana kodu natywnego zawsze podnosi wersję, więc poprawka nie trafi do APK z inną częścią natywną. Gdy poprawki nie ma, odpowiedź to 204.
+- `GET /api/mobile-updates/<kanał>/assets/<sha256>/`: plik poprawki pod skrótem swojej treści.
+- Przed wydaniem serwer sprawdza podpis publicznym certyfikatem, kanał, wersję, numer poprawki oraz obecność i skrót każdego pliku. Gdy coś się nie zgadza, odpowiada 503, a powód jest tylko w logu. Telefon sprawdza podpis i skróty jeszcze raz.
+- Powrót do kodu z APK to osobne podpisane polecenie (`directive.json`). Kanał i wersja muszą być w jego podpisanej części `extra`.
+- Identyfikatora instalacji i treści błędu, które biblioteka wysyła w nagłówkach, serwer nie czyta i nie zapisuje; nie ma ich też w zgłoszeniach do Sentry.
+
+Brakuje jeszcze narzędzia wydającego, podłączenia katalogu do kontenera (tylko do odczytu) i limitu zapytań przed udostępnieniem poza prywatną siecią.
+
 ### Granica native runtime / appVersion
 
 Expo używa `runtimeVersion.policy = appVersion`. CI zatrzymuje więc zmianę, która może zmienić natywny runtime bez przesunięcia numerycznej granicy `version.json.version`.
