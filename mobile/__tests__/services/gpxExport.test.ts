@@ -44,6 +44,7 @@ jest.mock('../../src/services/apiClient', () => ({
 }));
 
 import { AuthAppError, NetworkAppError } from '../../src/services/appError';
+import { setActiveGpsOwner } from '../../src/services/gpsOwner';
 import { clearGpxExports, gpxFileName, shareRideGpx } from '../../src/services/gpxExport';
 
 const RIDE = { id: 7, start_time: '2026-12-19T10:00:00Z' };
@@ -66,6 +67,39 @@ test('asks for recorded times and shares the file as GPX', async () => {
   expect(config.params).toEqual({ timed: 1 });
   expect(mockFiles.get(FILE)).toBe(GPX);
   expect(mockShare).toHaveBeenCalledWith(FILE, expect.objectContaining({ mimeType: 'application/gpx+xml' }));
+});
+
+// Exactly what `timed_segments_to_gpx` of the server writes (backend/activities/gpx_export.py).
+const SERVER_FILE = [
+  "<?xml version='1.0' encoding='UTF-8'?>\n",
+  '<gpx version="1.1" creator="4VELO" xmlns="http://www.topografix.com/GPX/1/1">',
+  '<metadata><name>4VELO 2026-12-19</name><time>2026-12-19T10:00:00.000Z</time></metadata>',
+  '<trk><name>4VELO 2026-12-19</name><type>cycling</type><trkseg>',
+  '<trkpt lat="52.000000" lon="21.000000"><ele>112.3</ele><time>2026-12-19T10:00:00.000Z</time></trkpt>',
+  '<trkpt lat="52.000000" lon="21.001000"><ele>-1.5</ele><time>2026-12-19T10:00:02.000Z</time></trkpt>',
+  '</trkseg></trk></gpx>',
+].join('');
+
+test('a file of the server with altitude at every point is taken', async () => {
+  mockGet.mockResolvedValue({ status: 200, data: SERVER_FILE });
+  expect(await share()).toBe('shared');
+  expect(mockFiles.get(FILE)).toBe(SERVER_FILE);
+});
+
+test('altitude without a time is still a bare route', async () => {
+  mockGet.mockResolvedValue({ status: 200, data: SERVER_FILE.replace(/(<\/ele>)<time>[^<]*<\/time>/g, '$1') });
+  expect(await share()).toBe('failed');
+});
+
+test('the account changed while the file was prepared: no file and no window', async () => {
+  setActiveGpsOwner(1);
+  mockAvailable.mockImplementation(async () => {
+    setActiveGpsOwner(2);
+    return true;
+  });
+  expect(await share()).toBe('cancelled');
+  setActiveGpsOwner(null);
+  expect([files(), mockShare.mock.calls]).toEqual([[], []]);
 });
 
 test('the file name is a date, nothing else', () => {

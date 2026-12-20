@@ -1,4 +1,5 @@
 import { getAppStorage } from '../bootstrap/storage';
+import { getActiveGpsOwner } from './gpsOwner';
 
 const WEIGHT_KEY = 'rider_weight_kg';
 const MAX_HR_KEY = 'rider_max_hr';
@@ -44,13 +45,15 @@ export const RiderPreferencesService = {
     getAppStorage().set(HAPTICS_KEY, enabled ? 'true' : 'false');
   },
 
-  /** The rider has read that a GPX file shows the exact route. */
+  /** The signed-in account has read what a GPX file shows; every account reads it once. */
   isGpxWarningSeen(): boolean {
-    return getAppStorage().getString(GPX_WARNING_KEY) === 'true';
+    const owner = getActiveGpsOwner();
+    return owner != null && getAppStorage().getString(`${GPX_WARNING_KEY}:${owner}`) === 'true';
   },
 
   setGpxWarningSeen(): void {
-    getAppStorage().set(GPX_WARNING_KEY, 'true');
+    const owner = getActiveGpsOwner();
+    if (owner != null) getAppStorage().set(`${GPX_WARNING_KEY}:${owner}`, 'true');
   },
 
   isVoiceCuesEnabled(): boolean {

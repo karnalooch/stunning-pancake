@@ -180,7 +180,7 @@ export const stringsEn = {
     export: 'Export GPX',
     working: 'Preparing the file…',
     warningTitle: 'The file shows your exact route',
-    warning: 'It also has the times of the ride. Everyone you send it to will see them.',
+    warning: 'The file also shows where you start and end your ride. It has the times of the ride. Everyone you send it to will see them.',
     confirm: 'Share the file',
     cancel: 'Cancel',
     failures: {

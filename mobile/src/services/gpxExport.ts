@@ -3,6 +3,7 @@ import { Directory, File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { api } from './apiClient';
 import { NetworkAppError } from './appError';
+import { getActiveGpsOwner } from './gpsOwner';
 
 /** Why there is no file; `failed` is everything that may work later. */
 export type GpxFailure = 'offline' | 'unfinished' | 'noRoute' | 'timesGone' | 'failed';
@@ -16,13 +17,14 @@ const REFUSALS: Record<string, GpxFailure> = {
 /** Answers with a reason in them; the rest stays an error of the client. */
 const ANSWERED = [200, 404, 409, 410];
 /** Without a time at the points Strava and others do not take the file as a ride. */
-const TIMED_POINT = /<trkpt\b[^>]*>\s*<time>/;
+const TIMED_POINT = /<trkpt\b[^>]*>\s*(?:<ele>[^<]*<\/ele>\s*)?<time>/;
 
 const folder = () => new Directory(Paths.cache, 'gpx-export');
 
 /**
  * Removes the shared files. They cannot go right after sharing, because the other app may
- * still be reading, so it is done at the next export and at every start of the app.
+ * still be reading, so it is done at the next export, at every start of the app and when the
+ * account signs out or changes.
  */
 export function clearGpxExports(): void {
   try {
@@ -61,19 +63,22 @@ async function download(activityId: number): Promise<{ gpx: string } | { failure
 
 /**
  * Gets the GPX of a ride from the server and opens the share window of the phone, only on
- * the rider's request. `wanted` turns false when the rider has left the screen: then no
- * file is written and no window opens.
+ * the rider's request. `wanted` turns false when the rider has left the screen: then, as
+ * after a change of the account, no file is written and no window opens.
  */
 export async function shareRideGpx(
   ride: { id: number; start_time: string },
   wanted: () => boolean,
 ): Promise<GpxResult> {
   clearGpxExports();
+  const owner = getActiveGpsOwner();
+  const stillWanted = () => wanted() && getActiveGpsOwner() === owner;
   const answer = await download(ride.id);
-  if (!wanted()) return 'cancelled';
+  if (!stillWanted()) return 'cancelled';
   if ('failure' in answer) return answer.failure;
   try {
     if (!(await Sharing.isAvailableAsync())) return 'failed';
+    if (!stillWanted()) return 'cancelled';
     const exports = folder();
     exports.create({ intermediates: true, idempotent: true });
     const file = new File(exports, gpxFileName(ride.start_time));

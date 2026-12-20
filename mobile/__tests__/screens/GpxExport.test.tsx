@@ -44,6 +44,7 @@ afterEach(() => act(() => tree.unmount()));
 test('before the first file it says what it shows; nothing is made until the rider agrees', async () => {
   await press('gpx-export');
   expect(text()).toContain('Plik pokazuje dokładną trasę');
+  expect(text()).toContain('Plik pokazuje też, gdzie zaczynasz i kończysz jazdę.');
   await press('gpx-export-cancel');
   expect(mockShare).not.toHaveBeenCalled();
 

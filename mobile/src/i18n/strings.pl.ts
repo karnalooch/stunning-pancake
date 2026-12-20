@@ -181,7 +181,7 @@ export const stringsPl = {
     export: 'Eksportuj GPX',
     working: 'Przygotowuję plik…',
     warningTitle: 'Plik pokazuje dokładną trasę',
-    warning: 'Są w nim też godziny jazdy. Zobaczy je każdy, komu wyślesz plik.',
+    warning: 'Plik pokazuje też, gdzie zaczynasz i kończysz jazdę. Są w nim też godziny jazdy. Zobaczy je każdy, komu wyślesz plik.',
     confirm: 'Udostępnij plik',
     cancel: 'Anuluj',
     failures: {
