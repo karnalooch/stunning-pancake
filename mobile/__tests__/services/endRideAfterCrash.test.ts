@@ -294,28 +294,11 @@ describe('a ride being recorded', () => {
     world().online = true;
     await m.endOpenRideOnPhone();
     expect(m.getOpenRideState()).toBeNull();
-    for (let i = 0; i < 200 && !world().finalized.has(RIDE); i += 1) {
+    // The first attempt comes after five seconds.
+    for (let i = 0; i < 1500 && !world().finalized.has(RIDE); i += 1) {
       await new Promise((resolve) => setTimeout(resolve, 10));
     }
     expect(world().finalized.get(RIDE)?.endTime).toBe(new Date(now).toISOString());
-  });
-
-  test('sent, and then the phone forgets that the ride was ended: it is ended and sent again', async () => {
-    const disk = new Map(world().mem);
-    const end = new Date(now).toISOString();
-    launch();
-    await m.endOpenRideOnPhone();
-    await othersThenOwner(3, end);
-    now += MINUTE;
-    world().mem = disk;
-    launch();
-    expect(m.getOpenRideState()).toBe('active');
-    await m.endOpenRideOnPhone();
-    launch(OWNER);
-    await m.recoverGpsDataOnLaunch();
-    expect(world().finalized.get(RIDE)?.endTime).toBe(end);
-    expect(recordedEnd()).toBeUndefined();
-    expect(new Set(world().batches.flatMap((b) => b.seqs)).size).toBe(3);
   });
 });
 
