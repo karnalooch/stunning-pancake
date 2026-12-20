@@ -153,8 +153,8 @@ export const stringsEn = {
     noReading: 'No reading',
   },
   rideTime: {
-    withPauses: 'including pauses',
-    withPausesWhy: 'Including pauses, if there were any.',
+    withPauses: '(may include pauses)',
+    withPausesWhy: 'May include pauses.',
     atLeast: 'at least {speed}',
   },
   rideGap: {

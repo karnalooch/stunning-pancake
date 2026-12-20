@@ -14,7 +14,7 @@ export function formatKm(meters: number | null | undefined, locale: Locale, digi
   return `${formatDecimal(Math.max(0, meters ?? 0) / 1000, locale, digits)} km`;
 }
 
-/** `01:02:00`; with `razem z pauzami` when the server does not know the pauses of the ride. */
+/** `01:02:00`; with `(może z pauzami)` when the server does not know the pauses of the ride. */
 export function formatRideTime(
   ride: { duration: number | null; duration_without_pauses?: boolean },
   t: Strings,

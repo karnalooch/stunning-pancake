@@ -208,12 +208,12 @@ describe('the time and the average of a ride with a pause (#617)', () => {
     const old = { ...ride, duration: 3600, duration_without_pauses: flag };
     mockGetDetail.mockResolvedValue(old);
     await show(<ActivityAlpine activityId={7} onBack={noop} />);
-    expect(label(/^Czas/)).toBe('Czas, 01:00:00, Razem z pauzami, jeśli były.');
+    expect(label(/^Czas/)).toBe('Czas, 01:00:00, Może zawierać pauzy.');
     expect(label(/^Śr\. prędkość/)).toBe('Śr. prędkość, co najmniej 12,0 km/h');
     act(() => tree.unmount());
     mockStats = { ...mockStats, items: [old, { ...old, id: 8, duration: null }] };
     await show(<HistoryAlpine onBack={noop} onOpenActivity={noop} />);
-    expect(text()).toContain(' · 01:00:00 razem z pauzami · ok. 3,0 km');
+    expect(text()).toContain(' · 01:00:00 (może z pauzami) · ok. 3,0 km');
     expect(text()).toMatch(/ · —(\||$)/);
   });
 });

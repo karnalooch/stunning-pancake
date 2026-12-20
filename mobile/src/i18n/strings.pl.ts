@@ -153,8 +153,8 @@ export const stringsPl = {
     noReading: 'Brak pomiaru',
   },
   rideTime: {
-    withPauses: 'razem z pauzami',
-    withPausesWhy: 'Razem z pauzami, jeśli były.',
+    withPauses: '(może z pauzami)',
+    withPausesWhy: 'Może zawierać pauzy.',
     atLeast: 'co najmniej {speed}',
   },
   rideGap: {
