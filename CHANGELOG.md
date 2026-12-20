@@ -60,7 +60,7 @@
 ## v0.3.15-dev (2026-12-20) — Powiadomienie po STOP (#576)
 
 ### Mobile platform
-- Android: "ride in progress" no longer stays in the notification shade after STOP. It could stay when GPS went off just as the app was writing the usual text back; now the app writes nothing at that moment and checks a second later (#576).
+- Android: "ride in progress" no longer stays in the notification shade after STOP. It could stay when GPS went off just as the app was writing to the notification; now GPS goes off only when the app has finished writing, after 300 ms at the latest (#576).
 - Moved the numeric app/runtime boundary to `0.3.15` because `mobile/modules/ride-notification` changed (runtime boundary guard).
 
 ## v0.3.14-dev (2026-12-20) — Numer budowy w aplikacji (#555)
