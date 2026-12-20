@@ -1161,6 +1161,7 @@ SERVE_ROUTES: dict[int, tuple[str, tuple[str, ...]]] = {
             "/api/activities/sessions/",  # route create/sync, finalize, telemetry-token, detail
             "/api/activities/privacy-zones/",
             "/api/activities/beta-feedback/",  # "Send feedback"; see the exception above
+            "/api/mobile-updates/",  # signed fixes of the app; 404 while switched off
         ),
     ),
     8443: (
@@ -1192,6 +1193,9 @@ SERVE_FORBIDDEN_PATHS = (
     "/api/auth/token/..%2f..%2fadmin/",
     "/api/activities/beta-feedback/../../../admin/",
     "/api/activities/beta-feedback/%2e%2e/%2e%2e/%2e%2e/admin/",
+    "/api/mobile-updates/../../admin/",
+    "/api/mobile-updates/proby/assets/..%2f..%2f..%2f..%2fadmin/",
+    "/api/mobile-updates/proby/%2e%2e/%2e%2e/%2e%2e/admin/",
     "//admin/",
     "/api/telemetry/health/../docs",
     "/api/telemetry/health/%2e%2e/%2e%2e/api/telemetry/ingest/queue/stats",

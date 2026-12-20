@@ -56,6 +56,30 @@ def redact_text(value: str) -> str:
     )
 
 
+def _scrub_access_record(record: logging.LogRecord) -> bool:
+    """Scrub a request line of uvicorn value by value; False when it is something else.
+
+    ``uvicorn.logging.AccessFormatter`` unpacks ``args`` (client address, method, path,
+    HTTP version, status), so they cannot be rendered into the text like the others.
+    """
+
+    if record.name != "uvicorn.access":
+        return False
+    if not isinstance(record.args, tuple) or len(record.args) != 5:
+        return False
+    _client, method, path, version, status = record.args
+    if not isinstance(status, int):
+        return False
+    record.args = (
+        REDACTED,
+        redact_text(str(method)),
+        redact_text(str(path)),
+        redact_text(str(version)),
+        status,
+    )
+    return True
+
+
 def install_log_redaction() -> None:
     """Install one process-wide factory before telemetry logging is configured."""
 
@@ -67,12 +91,13 @@ def install_log_redaction() -> None:
 
     def redacting_factory(*args: Any, **kwargs: Any) -> logging.LogRecord:
         record = previous_factory(*args, **kwargs)
-        try:
-            rendered = record.getMessage()
-        except Exception:
-            rendered = str(record.msg)
-        record.msg = redact_text(rendered)
-        record.args = ()
+        if not _scrub_access_record(record):
+            try:
+                rendered = record.getMessage()
+            except Exception:
+                rendered = str(record.msg)
+            record.msg = redact_text(rendered)
+            record.args = ()
         if record.exc_info:
             try:
                 record.exc_text = redact_text("".join(traceback.format_exception(*record.exc_info)))
