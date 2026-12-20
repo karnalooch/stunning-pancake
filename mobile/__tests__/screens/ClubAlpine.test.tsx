@@ -20,6 +20,7 @@ jest.mock('../../src/hooks/useMotionPolicy', () => ({ useMotionPolicy: () => ({ 
 let mockStats: Record<string, unknown>;
 jest.mock('../../src/hooks/useRiderStats', () => ({ useRiderStats: () => mockStats }));
 jest.mock('../../src/services/GpsSyncManager', () => ({ hasRideWaitingToBeSent: () => true }));
+jest.mock('../../src/services/gpsEncryptedStorage', () => ({ getGpsStorage: () => ({}) }));
 jest.mock('../../src/services/gpsOwner', () => ({ getActiveGpsOwner: () => 1 }));
 jest.mock('../../src/services/HapticService', () => ({ HapticService: { trigger: jest.fn() } }));
 
