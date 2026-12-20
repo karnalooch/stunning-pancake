@@ -10,7 +10,6 @@ from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
 from core import email_service
-from core.throttling import SharedLimit
 from users import password_reset
 from users.models import AuditLog, Tenant, User
 from users.rbac_models import Role, UserRole
@@ -483,10 +482,7 @@ def test_password_reset_gives_one_answer_for_none_one_and_several_accounts():
 def test_three_reset_messages_an_hour_for_one_account_and_one_answer():
     target, other = account("ATHLETE"), account("ATHLETE", name="other")
     answers = []
-    with (
-        patch.object(SharedLimit, "timer", staticmethod(lambda: 1_800_000_030.0)),
-        patch("users.password_reset.EmailService.send_password_reset") as send,
-    ):
+    with patch("users.password_reset.EmailService.send_password_reset") as send:
         for user in (*[target] * 5, other):
             data = {"email": user.email}
             answer = APIClient().post(reverse("password-reset"), data, format="json")

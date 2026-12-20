@@ -13,7 +13,6 @@ from django.urls import reverse
 from rest_framework.test import APIClient
 
 from core import email_service
-from core.throttling import SharedLimit
 from users import password_reset, views
 from users.models import User
 
@@ -163,14 +162,13 @@ def test_a_token_of_one_process_works_once_in_another(anna):
 
 def test_the_old_password_may_be_tried_five_times_a_minute(anna):
     cache.clear()
-    with mock.patch.object(SharedLimit, "timer", staticmethod(lambda: 1_800_000_030.0)):
-        url = reverse("password-change")
-        wrong = {"old_password": "wrong", "new_password": GOOD}
-        codes = [client(anna).post(url, wrong, format="json").status_code for _ in range(6)]
-        assert codes == [400] * 5 + [429]
-        assert change(anna, GOOD).status_code == 429
-        other = User.objects.create_user(username="other", password=OLD_WEAK)
-        assert change(other, GOOD).status_code == 200
+    url = reverse("password-change")
+    wrong = {"old_password": "wrong", "new_password": GOOD}
+    codes = [client(anna).post(url, wrong, format="json").status_code for _ in range(6)]
+    assert codes == [400] * 5 + [429]
+    assert change(anna, GOOD).status_code == 429
+    other = User.objects.create_user(username="other", password=OLD_WEAK)
+    assert change(other, GOOD).status_code == 200
 
 
 def test_password_set_before_the_rules_still_signs_in(anna):
