@@ -241,6 +241,21 @@ describe.each(released)('$name and the present code', ({ name, commit }) => {
     }
   });
 
+  test.each(['recording', 'paused'])('a %s ride ended from the crash screen is sent by the released code', async (state) => {
+    begin();
+    launch(present.source);
+    await mgr.startTracking(RIDE);
+    await go(3);
+    if (state === 'paused') await mgr.pauseTracking();
+    const end = new Date().toISOString();
+    await m.endOpenRideOnPhone();
+    wait(60);
+    launch(before.source);
+    await restored(null)();
+    await deliver();
+    expect(result().rides).toEqual([{ id: RIDE, distance: 20, endTime: end }]);
+  });
+
   test('a START that failed without the network blocks nothing and makes no ride', async () => {
     for (const [first, second] of [[before, present], [present, before]] as const) {
       begin();

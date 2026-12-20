@@ -63,6 +63,9 @@
 
 ### Mobile platform
 - Settings have a section "About the app" with the version, the build number and the short SHA of the code; a tap copies them for a report. There is a place for the number of a patch, "none" for now (#555).
+- The app no longer restarts by itself or covers the screen when a patch is downloaded. It only says that there is one; "Install now" downloads it and restarts, never during a ride, and it can be reached before signing in and from the crash screen. Patches stay switched off in the driving APK, and a build without a channel takes none (#560).
+- When the screens crash during a ride, "End and save the ride" stands on the crash screen: hold it like the usual "End". The end is recorded on the phone first, also offline and with nobody signed in; the ride is sent later by the account that started it. Until then an open ride held a patch back (#560).
+- In "About the app" the word "Copied" goes away after three seconds, and a patch on a build without a number is copied in words (#560).
 - Every driving APK has a higher Android `versionCode` than the one before: the number of its workflow run. Earlier ones all had 1, so a new APK still installs over them. The build fails when the number in the config or in the finished APK is different (#555).
 - Moved the numeric app/runtime boundary to `0.3.14` because `mobile/app.config.js` changed (runtime boundary guard).
 

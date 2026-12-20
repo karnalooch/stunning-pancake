@@ -304,6 +304,21 @@ test('the last batch arrived, but its answer did not', async () => {
   await endRide();
 });
 
+test('ended from the crash screen and sent, then the phone forgets the end: ended and sent again', async () => {
+  await ride(5);
+  const disk = diskNow();
+  await m.endOpenRideOnPhone();
+  await m.recoverGpsDataOnLaunch();
+  expect(world().finalized.has(901)).toBe(true);
+  await losePower(disk);
+  expect(m.getOpenRideState()).toBe('active');
+  await m.endOpenRideOnPhone();
+  await m.recoverGpsDataOnLaunch();
+  expect(m.getOpenRideState()).toBeNull();
+  expect(m.hasRideWaitingToBeSent(1)).toBe(false);
+  await endRide();
+});
+
 test('points from before and after the loss never share a batch', async () => {
   world().online = false;
   await ride(3);
