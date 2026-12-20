@@ -49,6 +49,7 @@
 
 ### Server
 - Narrower data scope for roles: the members of a department are for operators, within their organisation or department; events follow the organisation of the account, the same for the list, details, joining and the leaderboard (#591).
+- Signing in with Google opens the account with the same confirmed e-mail; Facebook keeps its own accounts. A new account whose name is taken gets another free name. Signing in this way never changes the rights of an account, so `GLOBAL_OWNER_EMAILS` is gone (#603).
 - The server stores the altitude of a point when the phone knew it; 0 from older phones means "not known". The data export has it too. Run the telemetry migration (`python schema_bootstrap.py`, part of `home_lab.py up`) before the new version starts (#523).
 - The GPX file of a ride has the recorded time of every point for 30 days after the ride, so training services can take it as a completed ride. Pauses, gaps and privacy zones split the track instead of being joined by a line. Points have their altitude when the phone knew it. Only the rider gets the times; the admin panel still gets the route without them (#517).
 - Unhandled errors of the server (500) are written to the container log, with a traceback and without personal data (#532).

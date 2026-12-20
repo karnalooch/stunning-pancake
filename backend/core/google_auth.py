@@ -114,6 +114,8 @@ def google_callback(request):
 
     if not email:
         return JsonResponse({"error": "Could not get email from Google"}, status=400)
+    if user_info.get("verified_email") is not True:
+        return JsonResponse({"error": "Google has not confirmed this email"}, status=400)
 
     first_name = user_info.get("given_name") or (name.split()[0] if " " in name else name)
     last_name = user_info.get("family_name") or (name.split()[-1] if " " in name else "")
