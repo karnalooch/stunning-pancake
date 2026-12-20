@@ -3,7 +3,7 @@ import {
   Drawer, Modal, ScrollArea, Tabs, Select, PasswordInput,
   Switch, Textarea, Tooltip, Card, Checkbox, Progress, Skeleton
 } from '@mantine/core';
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useUsersList } from '../../hooks/queries/useUsersList';
 import { useSearchParams } from 'react-router-dom';
@@ -21,6 +21,9 @@ import {
   canTenantAdminAssignRole,
 } from './rolePolicy';
 import { AdminApi } from '../../api/client';
+import { formatFormError } from '../../api/apiErrors';
+import { FormError, type FormErrorContent } from '../../core/components/FormError';
+import { showFormError } from '../../utils/showFormError';
 import { notifications } from '@mantine/notifications';
 import { TenantScopeBanner } from '../../core/components/TenantScopeBanner';
 import { useTenantScope } from '../../hooks/useTenantScope';
@@ -185,6 +188,25 @@ export const Users = () => {
   }), [t]);
 
   const queryClient = useQueryClient();
+
+  // Why the form in the open window was refused. It belongs to that window only.
+  const openWindow = deleteConfirmOpened ? 'delete'
+    : createModalOpened ? 'create'
+    : inviteModalOpened ? 'invite'
+    : bulkRoleModalOpened ? 'role'
+    : selectedUser ? `edit-${selectedUser.id}`
+    : null;
+  const openingRef = useRef(0); // a window opened again is another opening
+  const [formError, setFormError] = useState<FormErrorContent | null>(null);
+  useEffect(() => {
+    openingRef.current += 1;
+    setFormError(null);
+  }, [openWindow]);
+  const refuseForm = (opening: number, title: string, err: unknown, fallback: string) => {
+    if (openingRef.current === opening) setFormError({ title, text: formatFormError(err, fallback) });
+    else showFormError(title, err, fallback); // closed before the answer came
+  };
+
   const usersQueryParams = useMemo(() => ({
     cursor: currentCursor,
     pageSize,
@@ -262,20 +284,12 @@ export const Users = () => {
         } else if (s.status === 'error') {
           clearInterval(intervalId);
           if (stopped) return;
-          notifications.show({
-            title: t.users.bulkActionFailed,
-            message: s.error || s.message || 'Unknown error',
-            color: 'red',
-          });
+          showFormError(t.users.bulkActionFailed, { response: { data: { details: s.error || s.message } } }, 'Unknown error');
           setBulkJob(null);
           fetchUsers();
         }
       } catch (err: any) {
-        notifications.show({
-          title: t.users.bulkStatusFailed,
-          message: err?.response?.data?.error || err.message || 'Unknown error',
-          color: 'red',
-        });
+        showFormError(t.users.bulkStatusFailed, err, 'Unknown error');
         clearInterval(intervalId);
       }
     }, 1500);
@@ -379,9 +393,11 @@ export const Users = () => {
 
   const handleCreateUser = async () => {
     if (!createForm.username || !createForm.email || !createForm.password) {
-      notifications.show({ title: t.users.missingFields, message: t.users.missingFieldsMsg, color: 'red' });
+      setFormError({ title: t.users.missingFields, text: t.users.missingFieldsMsg });
       return;
     }
+    setFormError(null);
+    const opening = openingRef.current;
     setActionLoading(true);
     try {
       await AdminApi.createUser({
@@ -400,7 +416,7 @@ export const Users = () => {
       setCreateForm({ username: '', email: '', password: '', role: 'ATHLETE', tenant_id: '' });
       fetchUsers();
     } catch (err: any) {
-      notifications.show({ title: t.common.error, message: err?.response?.data?.details || err?.message || t.users.createFailed, color: 'red' });
+      refuseForm(opening, t.common.error, err, t.users.createFailed);
     } finally {
       setActionLoading(false);
     }
@@ -408,6 +424,8 @@ export const Users = () => {
 
   const handleUpdateUser = async () => {
     if (!selectedUser) return;
+    setFormError(null);
+    const opening = openingRef.current;
     setActionLoading(true);
     try {
       const editingCurrentGlobalOwner = isCurrentGlobalOwner(selectedUser.id);
@@ -442,7 +460,7 @@ export const Users = () => {
       setSelectedUser(null);
       fetchUsers();
     } catch (err: any) {
-      notifications.show({ title: t.users.updateFailed, message: err?.response?.data?.details || err?.message || t.users.updateFailedMsg, color: 'red' });
+      refuseForm(opening, t.users.updateFailed, err, t.users.updateFailedMsg);
     } finally {
       setActionLoading(false);
     }
@@ -460,12 +478,14 @@ export const Users = () => {
       });
       fetchUsers();
     } catch (err: any) {
-      notifications.show({ title: t.common.error, message: err?.message || t.users.toggleFailed, color: 'red' });
+      showFormError(t.common.error, err, t.users.toggleFailed);
     }
   };
 
   const handleDeleteUser = async () => {
     if (!deleteTarget || isCurrentGlobalOwner(deleteTarget.id)) return;
+    setFormError(null);
+    const opening = openingRef.current;
     setActionLoading(true);
     try {
       await AdminApi.deleteUser(deleteTarget.id);
@@ -485,7 +505,7 @@ export const Users = () => {
       setSelectedUser(null);
       fetchUsers();
     } catch (err: any) {
-      notifications.show({ title: t.common.error, message: err?.message || t.users.deleteFailed, color: 'red' });
+      refuseForm(opening, t.common.error, err, t.users.deleteFailed);
     } finally {
       setActionLoading(false);
     }
@@ -493,9 +513,11 @@ export const Users = () => {
 
   const handleSendInvitation = async () => {
     if (!inviteForm.email) {
-      notifications.show({ title: t.users.missingEmail, message: t.users.missingEmailMsg, color: 'red' });
+      setFormError({ title: t.users.missingEmail, text: t.users.missingEmailMsg });
       return;
     }
+    setFormError(null);
+    const opening = openingRef.current;
     setActionLoading(true);
     setInviteResult(null);
     try {
@@ -512,7 +534,7 @@ export const Users = () => {
         color: 'cyan',
       });
     } catch (err: any) {
-      notifications.show({ title: t.common.error, message: err?.message || t.users.invitationFailed, color: 'red' });
+      refuseForm(opening, t.common.error, err, t.users.invitationFailed);
     } finally {
       setActionLoading(false);
     }
@@ -738,11 +760,7 @@ export const Users = () => {
                             });
                           })
                           .catch((err) => {
-                            notifications.show({
-                              title: t.users.bulkLockFailed,
-                              message: err?.response?.data?.error || err.message || 'Unknown error',
-                              color: 'red',
-                            });
+                            showFormError(t.users.bulkLockFailed, err, 'Unknown error');
                           });
                       }}
                     >
@@ -764,11 +782,7 @@ export const Users = () => {
                             });
                           })
                           .catch((err) => {
-                            notifications.show({
-                              title: t.users.bulkUnlockFailed,
-                              message: err?.response?.data?.error || err.message || 'Unknown error',
-                              color: 'red',
-                            });
+                            showFormError(t.users.bulkUnlockFailed, err, 'Unknown error');
                           });
                       }}
                     >
@@ -1112,6 +1126,7 @@ export const Users = () => {
 
               {/* Save & Impersonation Buttons */}
               <Stack gap="sm">
+                <FormError error={formError} />
                 <Button color="cyan" fullWidth onClick={handleUpdateUser} loading={actionLoading}>
                   {t.users.saveProfile}
                 </Button>
@@ -1169,6 +1184,7 @@ export const Users = () => {
           {isGlobalOwner && createForm.role !== 'GLOBAL_OWNER' && (
             <Select label={t.users.tenant} value={createForm.tenant_id} onChange={(v) => setCreateForm({ ...createForm, tenant_id: v || '' })} data={tenantsList.map((t: TenantRow) => ({ value: String(t.id), label: t.name }))} clearable />
           )}
+          <FormError error={formError} />
           <Button fullWidth onClick={handleCreateUser} color="cyan" loading={actionLoading}>{t.users.createUser}</Button>
         </Stack>
       </Modal>
@@ -1184,6 +1200,7 @@ export const Users = () => {
             onChange={(v) => setInviteForm({ ...inviteForm, role: v || 'TENANT_MODERATOR' })}
             data={inviteRoleOptions}
           />
+          <FormError error={formError} />
           {inviteResult ? (
             <Stack gap="xs" p="sm" style={{ background: 'rgba(0,255,0,0.08)', borderRadius: '6px' }}>
               <Text size="sm" c="green">{t.users.invitationCreated}</Text>
@@ -1257,6 +1274,7 @@ export const Users = () => {
             </>
           )}
 
+          <FormError error={formError} />
           <Group justify="flex-end">
             <Button variant="subtle" onClick={() => setBulkRoleModalOpened(false)}>
               {t.users.cancel}
@@ -1268,10 +1286,12 @@ export const Users = () => {
                 if (selectedUserIds.length === 0) return;
                 if (isGlobalOwner && bulkChangeRoleForm.role !== 'GLOBAL_OWNER' && bulkChangeRoleForm.update_tenant) {
                   if (!bulkChangeRoleForm.tenant_id) {
-                    notifications.show({ title: t.users.tenantRequired, message: t.users.tenantRequiredMsg, color: 'red' });
+                    setFormError({ title: t.users.tenantRequired, text: t.users.tenantRequiredMsg });
                     return;
                   }
                 }
+                setFormError(null);
+                const opening = openingRef.current;
                 try {
                   const res = await AdminApi.bulkChangeRole({
                     user_ids: selectedUserIds,
@@ -1293,11 +1313,7 @@ export const Users = () => {
                     color: 'cyan',
                   });
                 } catch (err: any) {
-                  notifications.show({
-                    title: t.users.bulkRoleFailed,
-                    message: err?.response?.data?.error || err.message || 'Unknown error',
-                    color: 'red',
-                  });
+                  refuseForm(opening, t.users.bulkRoleFailed, err, 'Unknown error');
                 }
               }}
             >
@@ -1313,6 +1329,7 @@ export const Users = () => {
           <Text size="sm">
             {interpolate(t.users.deleteConfirmDesc, { name: deleteTarget?.name || '', email: deleteTarget?.email || '' })}
           </Text>
+          <FormError error={formError} />
           <Group justify="flex-end">
             <Button variant="subtle" onClick={() => setDeleteConfirmOpened(false)}>{t.users.cancel}</Button>
             <Button color="red" onClick={handleDeleteUser} loading={actionLoading}>{t.users.delete}</Button>
