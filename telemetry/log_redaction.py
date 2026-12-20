@@ -35,6 +35,8 @@ _KEY_VALUE_RE = re.compile(
     r"(?P<value>(?!\[REDACTED\])[^\s,;}\"']+)"
 )
 _GEO_URI_RE = re.compile(r"(?i)\bgeo:-?\d{1,3}(?:\.\d+)?,-?\d{1,3}(?:\.\d+)?(?:;[^\s]*)?")
+# The text uvicorn logs when a WebSocket opens or is refused: client address, path, result.
+_WEBSOCKET_RE = re.compile(r'^.*? - "WebSocket ([^"?]*)[^"]*"')
 _INSTALLED = False
 
 
@@ -73,7 +75,7 @@ def _scrub_access_record(record: logging.LogRecord) -> bool:
     record.args = (
         REDACTED,
         redact_text(str(method)),
-        redact_text(str(path)),
+        redact_text(str(path).partition("?")[0]),
         redact_text(str(version)),
         status,
     )
@@ -96,6 +98,8 @@ def install_log_redaction() -> None:
                 rendered = record.getMessage()
             except Exception:
                 rendered = str(record.msg)
+            if record.name == "uvicorn.error":
+                rendered = _WEBSOCKET_RE.sub(rf'{REDACTED} - "WebSocket \1"', rendered)
             record.msg = redact_text(rendered)
             record.args = ()
         if record.exc_info:

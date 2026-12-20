@@ -13,6 +13,16 @@ def check_password_rules(password, user, field):
         raise serializers.ValidationError({field: exc.messages}) from exc
 
 
+class SaveSentFieldsMixin:
+    """Saves only what was sent, so a change made by another request meanwhile stays."""
+
+    def update(self, instance, validated_data):
+        for field, value in validated_data.items():
+            setattr(instance, field, value)
+        instance.save(update_fields=list(validated_data))
+        return instance
+
+
 class UniqueIdentityMixin:
     """A new name or e-mail must differ from others by more than upper and lower case.
 
@@ -86,7 +96,7 @@ class AuditLogSerializer(serializers.ModelSerializer):
         return obj.target_user_username_snapshot
 
 
-class UserSerializer(UniqueIdentityMixin, serializers.ModelSerializer):
+class UserSerializer(UniqueIdentityMixin, SaveSentFieldsMixin, serializers.ModelSerializer):
     tenant_id = serializers.PrimaryKeyRelatedField(
         source="tenant",
         queryset=Tenant.objects.filter(is_active=True),
@@ -162,7 +172,9 @@ class PasswordChangeSerializer(serializers.Serializer):
         return attrs
 
 
-class UserAdminUpdateSerializer(UniqueIdentityMixin, serializers.ModelSerializer):
+class UserAdminUpdateSerializer(
+    UniqueIdentityMixin, SaveSentFieldsMixin, serializers.ModelSerializer
+):
     password = serializers.CharField(write_only=True, required=False, min_length=8)
     tenant_id = serializers.PrimaryKeyRelatedField(
         source="tenant",
@@ -199,7 +211,8 @@ class UserAdminUpdateSerializer(UniqueIdentityMixin, serializers.ModelSerializer
         return attrs
 
     def update(self, instance, validated_data):
-        password = validated_data.pop("password", None)
+        password = validated_data.get("password")
         if password:
             instance.set_password(password)
+            validated_data = {**validated_data, "password": instance.password}
         return super().update(instance, validated_data)

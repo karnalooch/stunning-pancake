@@ -13,7 +13,8 @@ from rest_framework.response import Response
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from core.api_response import error, success
-from core.email_service import EmailService
+from core.email_service import EmailService, send_in_background
+from core.social_auth import unique_username
 from core.throttling import AnonRateThrottle, RegisterRateThrottle
 
 from .mfa_policy import ADMIN_ROLES
@@ -75,13 +76,19 @@ def _allowed_role_values() -> set[str]:
     return fallback
 
 
+def _sent_text(request, field) -> str:
+    """The text sent in ``field``; nothing, a number or a list counts as no text."""
+    value = request.data.get(field)
+    return value.strip() if isinstance(value, str) else ""
+
+
 class PasswordResetRequestView(generics.GenericAPIView):
     """Request a password reset token via email."""
 
     permission_classes = (permissions.AllowAny,)
 
     def post(self, request):
-        email = request.data.get("email", "").strip()
+        email = _sent_text(request, "email")
         if not email:
             return error("Email is required.", status_code=status.HTTP_400_BAD_REQUEST)
 
@@ -94,7 +101,8 @@ class PasswordResetRequestView(generics.GenericAPIView):
         for user in User.objects.filter(email__iexact=email):
             token = secrets.token_urlsafe(32)
             cache.set(f"password_reset:{token}", user.id, timeout=1800)  # 30 min
-            EmailService.send_password_reset(user.email, token)
+            # Not awaited, so the answer takes the same time with and without an account.
+            send_in_background(EmailService.send_password_reset, user.email, user.username, token)
         return success(message="If an account exists, a reset email has been sent.")
 
 
@@ -104,8 +112,8 @@ class PasswordResetConfirmView(generics.GenericAPIView):
     permission_classes = (permissions.AllowAny,)
 
     def post(self, request):
-        token = request.data.get("token", "").strip()
-        new_password = request.data.get("new_password", "").strip()
+        token = _sent_text(request, "token")
+        new_password = _sent_text(request, "new_password")
 
         if not token or len(new_password) < 8:
             return error(
@@ -130,7 +138,7 @@ class PasswordResetConfirmView(generics.GenericAPIView):
                 "Validation failed", details=exc.detail, status_code=status.HTTP_400_BAD_REQUEST
             )
         user.set_password(new_password)
-        user.save()
+        user.save(update_fields=["password"])
         cache.delete(f"password_reset:{token}")
         return success(message="Password reset successful.")
 
@@ -213,7 +221,7 @@ class PasswordChangeView(generics.GenericAPIView):
             return error("Current password is incorrect.", status_code=status.HTTP_400_BAD_REQUEST)
 
         user.set_password(serializer.validated_data["new_password"])
-        user.save()
+        user.save(update_fields=["password"])
         update_session_auth_hash(request, user)
         return success(message="Password changed successfully.")
 
@@ -823,12 +831,7 @@ class InvitationTokenView(generics.GenericAPIView):
         email = form.validated_data["email"]
 
         temp_password = get_random_string(length=12)
-        username = email.split("@")[0]
-        base_username = username
-        counter = 1
-        while User.objects.filter(username__iexact=username).exists():
-            username = f"{base_username}{counter}"
-            counter += 1
+        username = unique_username(email.split("@")[0])
 
         tenant = None
         tenant_name = ""

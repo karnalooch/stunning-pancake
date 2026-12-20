@@ -7,6 +7,7 @@ from django.core.cache import cache
 from django.urls import reverse
 from rest_framework.test import APIClient
 
+from core import email_service
 from users.models import User
 
 pytestmark = pytest.mark.django_db
@@ -146,9 +147,10 @@ def test_reset_email_goes_to_the_stored_addresses(anna):
     with mock.patch("users.views.EmailService.send_password_reset") as send:
         known = client().post(url, {"email": "ANNA.ROWER@test.com"}, format="json")
         unknown = client().post(url, {"email": "nobody@test.com"}, format="json")
+        email_service._background.submit(int).result(10)  # all sent before
     assert known.status_code == unknown.status_code == 200
     assert known.json() == unknown.json()
     sent = {
-        call.args[0]: cache.get(f"password_reset:{call.args[1]}") for call in send.call_args_list
+        call.args[0]: cache.get(f"password_reset:{call.args[2]}") for call in send.call_args_list
     }
     assert sent == {anna.email: anna.id, twin.email: twin.id}
