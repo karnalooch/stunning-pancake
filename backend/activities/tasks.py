@@ -58,6 +58,7 @@ def process_activity_async(self, activity_id: int) -> dict:
 
     from django.contrib.gis.geos import LineString
 
+    from activities.gpx_forensics import route_fingerprint, scan_activity_forensics
     from activities.models import Activity
     from activities.ride_points import distance_mismatch, recorded_points, thin
     from activities.services import BRouterService, PrivacyService
@@ -235,6 +236,11 @@ def process_activity_async(self, activity_id: int) -> dict:
         is_verified = False
         verification_score = min(verification_score, 0.28)
 
+    # Nothing refuses the ride, yet only a moderator may confirm it.
+    if gate.get("review"):
+        logger.info("activity.for_moderator activity_id=%d %s", activity_id, gate["review"])
+        is_verified = False
+
     # --- Step 5: Plugin-based validation (Sport specific) ---
     if is_verified:
         try:
@@ -249,11 +255,27 @@ def process_activity_async(self, activity_id: int) -> dict:
         except Exception as exc:
             logger.error("plugin_validation_error activity_id=%d err=%s", activity_id, exc)
 
+    # The last checks come before the credit: what was credited is never taken back.
+    if is_verified:
+        # Saved first, so of two copies verified at the same time at least one is noticed.
+        activity.route_fingerprint = route_fingerprint(activity.route_path)
+        undecided.update(route_fingerprint=activity.route_fingerprint)
+        activity.gpx_forensics_flags = scan_activity_forensics(activity)
+        if activity.gpx_forensics_flags:
+            logger.warning(
+                "activity.forensics activity_id=%d flags=%s",
+                activity_id,
+                activity.gpx_forensics_flags,
+            )
+            is_verified = False
+            verification_score = min(verification_score, 0.28)
+
     # --- Step 6: Persist results ---
     saved = undecided.update(
         is_verified=is_verified,
         verification_score=verification_score,
         route_path=activity.route_path,
+        gpx_forensics_flags=activity.gpx_forensics_flags,
     )
     if not saved:
         return {"status": "skipped", "reason": "moderated"}
@@ -594,12 +616,8 @@ def generate_gpx_task(activity_id: int) -> dict:
     activity.gpx_sha256 = digest
     activity.gpx_generated_at = timezone.now()
     activity.route_fingerprint = fp
+    # Only a record: the ride was confirmed and credited before, perhaps by a moderator.
     activity.gpx_forensics_flags = flags
-
-    if flags and activity.is_verified:
-        activity.verification_score = min(float(activity.verification_score or 1.0), 0.28)
-        activity.is_verified = False
-        update_fields.extend(["verification_score", "is_verified"])
 
     activity.save(update_fields=update_fields)
     return {

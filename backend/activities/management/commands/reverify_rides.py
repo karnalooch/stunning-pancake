@@ -44,11 +44,10 @@ class Command(BaseCommand):
             if points is None:
                 self.stdout.write(f"{ride.pk}: the times of the points are not stored")
                 continue
-            reason = (
-                fast_rejection_gate(points, ride.type)["reason"]
-                or analyze_anomalies(motion_steps(points), ride.type)["reason"]
-            )
-            self.stdout.write(f"{ride.pk}: {reason or 'the movement is fine'}")
+            gate = fast_rejection_gate(points, ride.type)
+            reason = gate["reason"] or analyze_anomalies(motion_steps(points), ride.type)["reason"]
+            fine = "a moderator decides" if gate.get("review") else "the movement is fine"
+            self.stdout.write(f"{ride.pk}: {reason or fine}")
             if reason or not apply:
                 continue
             process_activity_async.apply_async(
