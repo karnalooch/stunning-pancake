@@ -64,6 +64,7 @@
 - A new password, also one set by an administrator or by the reset link, and a disabled account end all earlier sessions and reset links of that account. The preview of an account cannot be renewed and ends with the rights of its viewer. The first deployment signs everybody out once; finish and send the rides before it (#618).
 - An invitation checks the e-mail like registration does, a change of a role follows the rules of editing accounts, and a password reset works when several accounts share one e-mail (#622).
 - Small account fixes: saving a profile changes only the fields that were sent, a password reset link works the same in every server process and once, its e-mail names the account, and the old password has a limit of 5 attempts a minute per account. The message about too many attempts is whole in Polish or English, and `TRUSTED_PROXY_COUNT` reaches the backend container (#652).
+- The progress of a bulk action on the Users screen of the panel stays in view after a change of the page or a refresh, until the action ends (#669).
 - Rows on the Users screen of the panel can be selected again for the bulk actions (#632).
 - The Users screen of the panel says in plain words why the server refused a change of an account, in the window where it was made; a refusal that comes after the window was closed shows as a notification (#630).
 - `home_lab.py ride-delivery` shows how long the points of the latest rides took to reach the server after STOP, without account names or positions (#660).
