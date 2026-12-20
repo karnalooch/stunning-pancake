@@ -18,13 +18,13 @@ describe('finalizeActivityWithRetry', () => {
     expect(capture).not.toHaveBeenCalled();
   });
 
-  test('sends the ride time only when it is known', async () => {
+  test('sends the ride time and the climb only when they are known', async () => {
     const postFinalize = jest.fn().mockResolvedValue({});
     const deps = { postFinalize, capture: jest.fn(), endTime: 'T' };
-    await finalizeActivityWithRetry(42, 1234, 1, { ...deps, rideSeconds: 0 });
+    await finalizeActivityWithRetry(42, 1234, 1, { ...deps, rideSeconds: 0, elevationGainM: 0 });
     await finalizeActivityWithRetry(42, 1234, 1, deps);
     expect(postFinalize.mock.calls).toEqual([
-      [42, { end_time: 'T', distance: 1234, ride_seconds: 0 }],
+      [42, { end_time: 'T', distance: 1234, ride_seconds: 0, elevation_gain_m: 0 }],
       [42, { end_time: 'T', distance: 1234 }],
     ]);
   });

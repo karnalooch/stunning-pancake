@@ -127,7 +127,7 @@ const stored = (id: number) =>
 const received = (id: number) =>
   world().batches.filter((b) => b.activityId === id).flatMap((b) => b.seqs).sort((a, b) => a - b);
 const upTo = (count: number) => Array.from({ length: count }, (_, i) => i + 1);
-const queue = () => read<{ activity_id: number; end_time: string }>('pending_finalizations');
+const queue = () => read<{ activity_id: number; end_time: string; elevation_gain_m?: number }>('pending_finalizations');
 
 /** The most requests for points on their way at the same time, and the batches asked about. */
 function watchIngest() {
@@ -179,7 +179,8 @@ test('without coverage: the result within 2 s with the ride in the phone; sent a
   expect(result.tookMs).toBeLessThanOrEqual(2 * S);
   expect(result).toMatchObject({ finalized: false, pendingUpload: 6, rideSeconds: 60 });
   expect(stored(RIDE)).toEqual(upTo(6));
-  expect(queue()).toMatchObject([{ activity_id: RIDE, end_time: pressedAt }]);
+  expect(queue()).toMatchObject([{ activity_id: RIDE, end_time: pressedAt, elevation_gain_m: 0 }]);
+  expect(result.elevationGainM).toBe(0); // the recorded one, for the summary (#638)
   expect(world().taskRegistered).toBe(false); // GPS is off
 
   await pass(60);
@@ -203,7 +204,7 @@ test('a dead connection: the result within 2 s; the same sending ends when the s
   expect(world().finalizeCalls).toEqual([]);
   connection.release();
   await settle();
-  expect(await result.sending).toMatchObject({ finalized: true, pendingUpload: 0, rideSeconds: 60 });
+  expect(await result.sending).toMatchObject({ finalized: true, pendingUpload: 0, rideSeconds: 60, elevationGainM: 0 });
   expect(received(RIDE)).toEqual(upTo(6));
   expect(world().finalizeCalls).toEqual([RIDE]);
   expect([stored(RIDE), queue()]).toEqual([[], []]);

@@ -449,11 +449,10 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
     const userId = userIdRef.current;
     const distanceKm = liveDistanceKm;
     const elapsedS = liveElapsedS;
-    const elevationGainM = liveElevationGainM;
     // Also without any movement (#569). STOP pressed with no ride sums up nothing.
     const summary: RideSummaryPayload | null =
       isRecording || distanceKm > 0 || unrecordedKm > 0
-        ? { distanceKm, unrecordedKm, unrecordedS, elapsedS, elevationGainM }
+        ? { distanceKm, unrecordedKm, unrecordedS, elapsedS }
         : null;
 
     let stopResult: Awaited<ReturnType<typeof stopRideSession>> | null = null;
@@ -467,7 +466,11 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
     try {
       stopResult = await stopRideSession(userId);
       // The numbers on the screen may be a second older than the STOP.
-      if (summary) summary.elapsedS = stopResult.rideSeconds ?? summary.elapsedS;
+      if (summary) {
+        summary.elapsedS = stopResult.rideSeconds ?? summary.elapsedS;
+        // Only the recorded one: the number on the screen may be from an older version.
+        summary.elevationGainM = stopResult.elevationGainM;
+      }
     } catch (e) {
       console.warn('[GPS] stop ride failed', e);
       errorReason = e instanceof Error ? e.message : t.rideMessages.stopErrorBody;
