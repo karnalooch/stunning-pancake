@@ -34,6 +34,9 @@ jest.mock('../../src/services/api', () => ({
   DepartmentService: { getTree: jest.fn(), selfJoin: jest.fn(async () => ({})) },
   EventService: { list: jest.fn(async () => []), join: jest.fn() },
 }));
+// The crash screen tells the updates about it; they are off here, as in every build so far (#560).
+jest.mock('../../src/services/GpsSyncManager', () => ({ getOpenRideState: () => null }));
+jest.mock('../../src/services/gpsSyncUpload', () => ({ isGpsUploadInFlight: () => false }));
 
 import { AuthScreen } from '../../src/bootstrap/AuthScreen';
 import { ErrorBoundary } from '../../src/bootstrap/ErrorBoundary';
@@ -108,11 +111,9 @@ afterEach(() => {
 });
 
 describe('loading and crash', () => {
-  test('one loading screen, also for the update download', async () => {
+  test('one loading screen', async () => {
     await render(<LoadingScreen />);
     expect(text()).toContain('Ładowanie…');
-    await act(async () => tree!.update(<LoadingScreen updating />));
-    expect(text()).toContain('Pobieranie aktualizacji…');
     expect(text()).not.toMatch(/CYKLO|Siedlce|DEPLOY/i);
   });
 

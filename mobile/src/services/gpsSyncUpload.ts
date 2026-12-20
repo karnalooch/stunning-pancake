@@ -235,6 +235,9 @@ type Delivery = { epoch: number; done: Promise<IngestAckResult> };
 /** Batches being sent right now, by client_batch_id. */
 const _inFlight = new Map<string, Delivery>();
 
+/** Is any batch on its way to the server now? */
+export const isGpsUploadInFlight = () => _inFlight.size > 0;
+
 const undelivered = (): IngestAckResult => ({ acked: false, inserted: 0 });
 
 async function sendStoredBatch(entry: OutboxEntry, firstAttempt: number): Promise<IngestAckResult> {

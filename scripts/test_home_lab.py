@@ -9,6 +9,7 @@ from contextlib import ExitStack
 from pathlib import Path
 from unittest.mock import patch
 
+import app_server_paths
 import home_lab
 from backup_crypto import decode_key
 
@@ -437,6 +438,29 @@ class HomeLabTests(unittest.TestCase):
             matching = [m for m in published if route.startswith(m)]
             if matching:
                 self.assertIn(route, published, f"{route} is exposed by prefix {matching}")
+
+    def test_feedback_prefix_exposes_exactly_three_routes(self):
+        """list/ and resolve/ are published knowingly; a new route there needs a decision."""
+        prefix = "/api/activities/beta-feedback/"
+        published = home_lab.SERVE_ROUTES[443][1]
+        self.assertIn(prefix, published)
+        self.assertFalse([p for p in published if p != prefix and prefix.startswith(p.rstrip("/") + "/")])
+        urls = (home_lab.ROOT / "backend" / "activities" / "urls.py").read_text(encoding="utf-8")
+        self.assertEqual(
+            sorted(re.findall(r'["\'](\^?beta-feedback[^"\']*/[^"\']*)["\']', urls)),
+            ["beta-feedback/", "beta-feedback/<int:feedback_id>/resolve/", "beta-feedback/list/"],
+        )
+        for path in (
+            "list/",
+            "1/resolve/",
+            "../../../admin/",
+            "%2e%2e/%2e%2e/%2e%2e/admin/",
+        ):
+            self.assertIn(prefix + path, home_lab.SERVE_FORBIDDEN_PATHS)
+
+    def test_every_address_of_the_app_is_published_or_a_known_exception(self):
+        self.assertEqual(app_server_paths.serve_routes(), home_lab.SERVE_ROUTES)
+        self.assertEqual(app_server_paths.problems(), [])
 
     def test_migrate_action_runs_the_guard_before_touching_compose(self):
         order = []
