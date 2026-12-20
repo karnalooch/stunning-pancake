@@ -285,7 +285,7 @@ class TestInvitation:
         r2 = api_client.post(
             reverse("invitation"),
             {
-                "email": "same@test.com",
+                "email": "same@other.test",
             },
             format="json",
         )

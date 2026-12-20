@@ -19,6 +19,7 @@ from .models import AuditLog, Role, Tenant, User, UserPushToken
 from .permissions import IsGlobalOwner, IsTenantAdmin
 from .serializers import (
     AuditLogSerializer,
+    InvitationEmailSerializer,
     PasswordChangeSerializer,
     RegisterSerializer,
     TenantSerializer,
@@ -29,7 +30,7 @@ from .serializers import (
 TENANT_ADMIN_ASSIGNABLE_ROLES = {"ATHLETE", "TENANT_MODERATOR", "SPONSOR"}
 
 
-def _may_change_account(requester, target_id, target_role) -> bool:
+def may_change_account(requester, target_id, target_role) -> bool:
     """Global owners change every account; a tenant admin their own and those below them."""
     if requester.role == "GLOBAL_OWNER" or target_id == requester.id:
         return True
@@ -81,20 +82,17 @@ class PasswordResetRequestView(generics.GenericAPIView):
         if not email:
             return error("Email is required.", status_code=status.HTTP_400_BAD_REQUEST)
 
-        try:
-            user = User.objects.get(email=email)
-            # Generate a simple reset token (in production, use django.contrib.auth.tokens)
-            import secrets
+        import secrets
 
+        from django.core.cache import cache
+
+        # Several accounts may have the same e-mail. Each gets its own token, sent to
+        # the address stored in the account, never to the one typed here.
+        for user in User.objects.filter(email__iexact=email):
             token = secrets.token_urlsafe(32)
-            from django.core.cache import cache
-
             cache.set(f"password_reset:{token}", user.id, timeout=1800)  # 30 min
-
-            EmailService.send_password_reset(email, token)
-            return success(message="If an account exists, a reset email has been sent.")
-        except User.DoesNotExist:
-            return success(message="If an account exists, a reset email has been sent.")
+            EmailService.send_password_reset(user.email, token)
+        return success(message="If an account exists, a reset email has been sent.")
 
 
 class PasswordResetConfirmView(generics.GenericAPIView):
@@ -369,7 +367,7 @@ def _validate_bulk_targets(
                 "You can only target users within your tenant.",
                 status_code=status.HTTP_403_FORBIDDEN,
             )
-        if not all(_may_change_account(request.user, i, r) for i, _t, r in rows):
+        if not all(may_change_account(request.user, i, r) for i, _t, r in rows):
             return None, error(
                 "Only a Global Owner can change some of these accounts.",
                 status_code=status.HTTP_403_FORBIDDEN,
@@ -677,7 +675,7 @@ class UserUpdateView(generics.UpdateAPIView):
                     "You are not authorized to edit users outside of your tenant.",
                     status_code=status.HTTP_403_FORBIDDEN,
                 )
-            if not _may_change_account(requesting_user, instance.id, instance.role):
+            if not may_change_account(requesting_user, instance.id, instance.role):
                 return error(
                     "Only a Global Owner can change this account.",
                     status_code=status.HTTP_403_FORBIDDEN,
@@ -805,6 +803,12 @@ class InvitationTokenView(generics.GenericAPIView):
 
         if not email:
             return error("Email is required.", status_code=status.HTTP_400_BAD_REQUEST)
+        form = InvitationEmailSerializer(data={"email": email})
+        if not form.is_valid():
+            return error(
+                "Validation failed", details=form.errors, status_code=status.HTTP_400_BAD_REQUEST
+            )
+        email = form.validated_data["email"]
 
         temp_password = get_random_string(length=12)
         username = email.split("@")[0]
