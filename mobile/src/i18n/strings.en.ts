@@ -434,7 +434,7 @@ export const stringsEn = {
     crashBody: 'Close the app and open it again.',
     crashCode: 'Error code:',
     rideLeftOpen:
-      'A ride may still be recording. You can still sign in. It is sent by the account that started it.',
+      'A ride may still be recording. You can still sign in. Once ended, it is sent by the account that started it.',
     heroAlt: 'Cyclist on an alpine road above a lake',
     createAccount: 'Create account',
     haveAccount: 'I have an account',
