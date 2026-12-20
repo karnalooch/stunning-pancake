@@ -1295,6 +1295,8 @@ describe('8. STOP while the server does not answer (#463)', () => {
     test.each([
       ['a number was given', { gps_point_seq_state: '{"777":5}' }],
       ['the note about the numbers is damaged', { gps_point_seq_state: '{"777":' }],
+      ['the note about this ride is empty', { gps_point_seq_state: '{"777":null}' }],
+      ['the note about this ride is not a number', { gps_point_seq_state: '{"777":"5"}' }],
       ['there is a distance', {
         pending_finalizations: JSON.stringify([{ activity_id: 777, distance_m: 40, attempts: 1, end_time: END, owner_user_id: 1 }]),
       }],
