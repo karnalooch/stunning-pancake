@@ -403,6 +403,31 @@ class GpxFromStoredPointsTest(_ExportCase):
                 self.assertEqual(self.exported(activity), (places, self.recorded(places)))
                 zone.delete()
 
+    def test_the_radius_of_a_zone_added_after_the_ride_is_in_metres(self):
+        radius = 300
+        shares = (1.3, 1.1, 0.9, -0.9, -1.1, -1.3)  # north to south through the centre
+        degree_m = math.radians(1) * 6_371_000
+        rows = [
+            TimedPoint(
+                i + 1, START + timedelta(seconds=2 * i), 21.03, 52 + s * radius / degree_m, None
+            )
+            for i, s in enumerate(shares)
+        ]
+        activity = self.make([(p.lon, p.lat) for p in rows])
+        self.store(activity, rows)
+        self.zone(21.03, radius=radius)
+        for query in ("?timed=1", ""):
+            with self.subTest(query=query):
+                root = ET.fromstring(self.get(activity, query).content)
+                places = [
+                    [
+                        round((float(p.get("lat")) - 52) * degree_m / radius, 2)
+                        for p in segment.findall("g:trkpt", NS)
+                    ]
+                    for segment in root.iterfind(".//g:trkseg", NS)
+                ]
+                self.assertEqual(places, [[1.3, 1.1], [-1.1, -1.3]])
+
     def test_a_zone_from_before_the_ride_also_when_it_is_deleted_later(self):
         """Points left out on arrival are not stored, and the gap is not joined by a line."""
         for lon, places in self.ZONES.items():
@@ -445,7 +470,13 @@ class GpxFromStoredPointsTest(_ExportCase):
         activity.refresh_from_db()
         before = activity.route_path.coords
         passed = {"passed": True, "reason": "", "details": {}}
-        calm = {"is_suspicious": False, "reason": "", "anomaly_ratio": 0.0, "flagged_indices": []}
+        calm = {
+            "is_suspicious": False,
+            "reason": "",
+            "anomaly_ratio": 0.0,
+            "max_consecutive": 0,
+            "flagged_indices": [],
+        }
         with (
             patch("core.redis_cluster.get_redis") as redis,
             patch("activities.signal_processing.fast_rejection_gate", return_value=passed),
