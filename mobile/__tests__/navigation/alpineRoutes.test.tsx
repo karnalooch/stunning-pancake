@@ -82,6 +82,7 @@ jest.mock('../../src/services/GpsSyncManager', () => ({
   isTrackingRecoveryPending: () => true,
 }));
 jest.mock('expo-location', () => ({
+  getLastKnownPositionAsync: async () => null,
   getForegroundPermissionsAsync: async () => ({ status: 'granted' }),
   getBackgroundPermissionsAsync: async () => ({ status: 'denied' }),
   hasStartedLocationUpdatesAsync: async () => false,
@@ -114,6 +115,7 @@ async function open(url: string | null, overrides: Partial<Props> = {}) {
     liveCoord: null,
     gpsSignal: false,
     gpsRecoveryVisible: false,
+    unsentPoints: 0,
     gpsRecoveryBusy: false,
     rideFinishState: null,
     startRideError: null,
