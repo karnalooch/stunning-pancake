@@ -8,6 +8,8 @@ import React from 'react';
 import { BackHandler } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 
+// Its own tests: entryScreens.
+jest.mock('../../src/updates/EndOpenRide', () => ({ EndOpenRide: () => null }));
 jest.mock('react-native-unistyles', () => {
   const { grandPrixTheme } = jest.requireActual('../../src/theme/grandPrix');
   return {

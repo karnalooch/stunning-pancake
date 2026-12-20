@@ -62,6 +62,8 @@ export const stringsEn = {
     checking: 'Checking for a fix…',
     upToDate: 'There is no new fix.',
     checkFailed: 'Could not check for a fix. Check the connection.',
+    endRide: 'End and save the ride',
+    rideEnded: 'The ride is ended and saved on the phone. It will be sent later.',
   },
   settings: {
     title: 'Settings',
@@ -419,7 +421,9 @@ export const stringsEn = {
   entry: {
     crashTitle: 'Something went wrong',
     crashBody: 'Close the app and open it again.',
-    crashDetails: 'Error details:',
+    crashCode: 'Error code:',
+    rideLeftOpen:
+      'There is a ride on this phone that was not ended, and it may still be recording. You do not have to end it to sign in. Once ended, it is sent by the account that started it.',
     heroAlt: 'Cyclist on an alpine road above a lake',
     createAccount: 'Create account',
     haveAccount: 'I have an account',

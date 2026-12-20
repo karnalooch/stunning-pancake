@@ -51,6 +51,7 @@
 - The server stores the altitude of a point when the phone knew it; 0 from older phones means "not known". The data export has it too. Run the telemetry migration (`python schema_bootstrap.py`, part of `home_lab.py up`) before the new version starts (#523).
 - The GPX file of a ride has the recorded time of every point for 30 days after the ride, so training services can take it as a completed ride. Pauses, gaps and privacy zones split the track instead of being joined by a line. Points have their altitude when the phone knew it. Only the rider gets the times; the admin panel still gets the route without them (#517).
 - Unhandled errors of the server (500) are written to the container log, with a traceback and without personal data (#532).
+- CI: the Home lab checks also run when only `backend/activities/urls.py` changes, so a new address under a published prefix cannot pass without its test (#579).
 - A ride whose points were sent again in new batches after an abrupt switch-off can be finished; a ride stuck on this finishes on the next retry. Gaps and differing content are still refused (#538).
 - More accurate distance calculation around zones (#534).
 - A ride in which the phone lost power, forgot points it had already sent and gave their numbers to new ones can be finished; a ride stuck on this finishes on the next retry. Deploy this version before the new app (#542).
@@ -64,6 +65,8 @@
 ### Mobile platform
 - Settings have a section "About the app" with the version, the build number and the short SHA of the code; a tap copies them for a report. There is a place for the number of a patch, "none" for now (#555).
 - The app no longer restarts by itself or covers the screen when a patch is downloaded. It only says that there is one; "Install now" downloads it and restarts, never during a ride, and it can be reached before signing in and from the crash screen. Patches stay switched off in the driving APK, and a build without a channel takes none (#560).
+- When the screens crash during a ride, "End and save the ride" stands on the crash screen: hold it like the usual "End". The end is recorded on the phone first, also offline and with nobody signed in; the ride is sent later by the account that started it. Until then an open ride held a patch back (#560).
+- The same button is on the entry screens when nobody is signed in and a ride that was not ended lies on the phone. The crash screen shows a short error code instead of a technical text (#560).
 - In "About the app" the word "Copied" goes away after three seconds, and a patch on a build without a number is copied in words (#560).
 - Every driving APK has a higher Android `versionCode` than the one before: the number of its workflow run. Earlier ones all had 1, so a new APK still installs over them. The build fails when the number in the config or in the finished APK is different (#555).
 - Moved the numeric app/runtime boundary to `0.3.14` because `mobile/app.config.js` changed (runtime boundary guard).

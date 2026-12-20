@@ -62,6 +62,8 @@ export const stringsPl = {
     checking: 'Sprawdzam, czy jest poprawka…',
     upToDate: 'Nie ma nowej poprawki.',
     checkFailed: 'Nie udało się sprawdzić, czy jest poprawka. Sprawdź połączenie.',
+    endRide: 'Zakończ i zapisz jazdę',
+    rideEnded: 'Jazda zakończona i zapisana w telefonie. Zostanie wysłana później.',
   },
   settings: {
     title: 'Ustawienia',
@@ -420,7 +422,9 @@ export const stringsPl = {
   entry: {
     crashTitle: 'Coś poszło nie tak',
     crashBody: 'Zamknij aplikację i otwórz ją ponownie.',
-    crashDetails: 'Szczegóły błędu:',
+    crashCode: 'Kod błędu:',
+    rideLeftOpen:
+      'W telefonie jest niezakończona jazda i może się jeszcze nagrywać. Nie musisz jej kończyć, żeby się zalogować. Po zakończeniu wyśle ją konto, które ją zaczęło.',
     heroAlt: 'Kolarz na alpejskiej drodze nad jeziorem',
     createAccount: 'Utwórz konto',
     haveAccount: 'Mam już konto',
