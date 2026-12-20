@@ -157,6 +157,8 @@ export const stringsPl = {
     notCounted: 'Telefon nie zapisał części trasy. Tego odcinka nie ma w dystansie.',
     onMap: 'Na mapie łączy go prosta linia.',
     noAverage: 'nieznana, bo telefon nie zapisał części jazdy',
+    noAverageWhy: 'Dlatego nie liczymy średniej prędkości.',
+    noAverageShort: 'przerwa w zapisie',
     hint: 'Telefon mógł uśpić 4VELO. Sprawdź ustawienia. Przyczyną mógł też być brak sygnału GPS.',
     check: 'Sprawdź GPS',
   },

@@ -76,6 +76,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
   const [liveSpeed, setLiveSpeed] = useState(0);
   const [liveDistanceKm, setLiveDistanceKm] = useState(0);
   const [unrecordedKm, setUnrecordedKm] = useState(0);
+  const [unrecordedS, setUnrecordedS] = useState<number>();
   const [liveElevationGainM, setLiveElevationGainM] = useState(0);
   const [liveElapsedS, setLiveElapsedS] = useState(0);
   const [unsentPoints, setUnsentPoints] = useState(0);
@@ -128,6 +129,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
       setLiveSpeed(stats.speedMs ?? 0);
       setLiveDistanceKm((stats.distanceM ?? 0) / 1000);
       setUnrecordedKm((stats.unrecordedM ?? 0) / 1000);
+      setUnrecordedS(stats.unrecordedS);
       setLiveElevationGainM(stats.elevationGainM ?? 0);
       setLiveElapsedS(stats.rideWallClockS ?? stats.gpsActiveTimeS ?? 0);
       setLiveCoord(stats.lastCoord ?? null);
@@ -157,6 +159,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
     setLiveSpeed(0);
     setLiveDistanceKm(0);
     setUnrecordedKm(0);
+    setUnrecordedS(undefined);
     setLiveElevationGainM(0);
     setLiveElapsedS(0);
     setLiveCoord(null);
@@ -450,7 +453,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
     // Also without any movement (#569). STOP pressed with no ride sums up nothing.
     const summary: RideSummaryPayload | null =
       isRecording || distanceKm > 0 || unrecordedKm > 0
-        ? { distanceKm, unrecordedKm, elapsedS, elevationGainM }
+        ? { distanceKm, unrecordedKm, unrecordedS, elapsedS, elevationGainM }
         : null;
 
     let stopResult: { finalized: boolean; pendingUpload: number } | null = null;
@@ -541,6 +544,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
     refreshGpsRecoveryFlag,
     t,
     unrecordedKm,
+    unrecordedS,
   ]);
 
   /**
@@ -571,6 +575,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
     liveSpeed,
     liveDistanceKm,
     unrecordedKm,
+    unrecordedS,
     liveElevationGainM,
     liveElapsedS,
     liveCoord,

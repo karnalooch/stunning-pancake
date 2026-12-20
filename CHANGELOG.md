@@ -11,7 +11,7 @@
 - A phone storage failure during STOP no longer leaves the buttons blocked or says that an ended ride goes on; a recorded ride is sent without a restart. A failed pause or resume is said on the ride screen (#489).
 - After Android kills the app during a ride, recording goes on in the same ride and the screen opens instead of staying white. While standing, the speed drops to 0, and "GPS OK" is not shown when the phone moves but recording gets nothing (#493).
 - A part of the ride the phone did not record is shown apart, e.g. "about 0.7 km not recorded", in the summary, the history, the saved ride and under the map in Discover; it is no longer added to the distance. Standing still and a pause are not gaps. The gap mark sent with the points no longer stays on after the first gap (#497).
-- A ride with a part the phone did not record shows a dash instead of a false average speed, on the ride screen, in the summary and in the details of the ride; a screen reader says why. A pause changes nothing (#565).
+- A ride with a part the phone did not record has a true average speed: the time of that part does not count, just as its way does not. When that time is not known (a ride from an older version, or a gap that may have begun before the start), there is a dash and a short reason instead of a false number. A pause changes nothing (#565).
 - After a ride with a gap in the recording the summary hints that the phone may have put the app to sleep, and leads to the GPS check (#511). A ride with nothing recorded but a gap earns no points and is not counted as completed on the phone.
 - "Check GPS" also reads battery saving and the notification permission, opens the right settings or says where to look, and lists what the app cannot read. The start screen warns calmly when the phone may interrupt the recording. The notification during a ride is in the language of the app (#503).
 - "Check GPS" and Start warn when the phone gives only an approximate location: the route would be inaccurate or not recorded at all (#516).
@@ -52,6 +52,7 @@
 - When waiting points are lost with a damaged record, the rest of the ride still gets to the server and can be finished: points not sent yet are numbered anew, without a gap. Damaged numbering never gives a number twice (#577).
 
 ### Server
+- Narrower data scope for roles: the members of a department are for operators, within their organisation or department; events follow the organisation of the account, the same for the list, details, joining and the leaderboard (#591).
 - The server stores the altitude of a point when the phone knew it; 0 from older phones means "not known". The data export has it too. Run the telemetry migration (`python schema_bootstrap.py`, part of `home_lab.py up`) before the new version starts (#523).
 - The GPX file of a ride has the recorded time of every point for 30 days after the ride, so training services can take it as a completed ride. Pauses, gaps and privacy zones split the track instead of being joined by a line. Points have their altitude when the phone knew it. Only the rider gets the times; the admin panel still gets the route without them (#517).
 - Unhandled errors of the server (500) are written to the container log, with a traceback and without personal data (#532).

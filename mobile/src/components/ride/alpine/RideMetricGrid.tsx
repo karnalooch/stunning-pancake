@@ -15,6 +15,8 @@ export interface RideMetric {
   note?: string;
   /** Read aloud in place of the value, e.g. why there is only a dash. */
   spoken?: string;
+  /** Why there is only a dash, under it; on the ride screen only. */
+  cause?: string;
   testID?: string;
   /** The running ride time; `value` is then not used. */
   clock?: { elapsedS: number; running: boolean; visible: boolean };
@@ -38,7 +40,7 @@ function MetricCell({ metric, spoken, size, field, compact, night, style }: Cell
   const { label, value, unit, note, testID } = metric;
   const accessibilityLabel = `${label}: ${spoken ?? metric.spoken ?? note ?? [value, unit].filter(Boolean).join(' ')}`;
   if (field) {
-    return <RideField {...{ label, value, unit, note, testID, accessibilityLabel, size, compact, night, style }} />;
+    return <RideField {...{ label, value, unit, note, cause: metric.cause, testID, accessibilityLabel, size, compact, night, style }} />;
   }
   const ink = night ? ALPINE_NIGHT_RIDE.ink : ALPINE_DAY.ink;
   return (

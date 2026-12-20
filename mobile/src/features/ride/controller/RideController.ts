@@ -35,6 +35,8 @@ export interface RideController {
   liveDistanceKm: number;
   /** Way the phone did not record; not a part of the distance. */
   unrecordedKm: number;
+  /** The time of it, included in `liveElapsedS`; undefined when not known. */
+  unrecordedS: number | undefined;
   liveElevationGainM: number;
   liveElapsedS: number;
   liveCoord: [number, number] | null;
