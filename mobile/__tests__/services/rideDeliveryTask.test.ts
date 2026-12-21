@@ -308,6 +308,31 @@ test('the task and the app send at the same time: every batch goes once, the rid
   expect(mockWork).toContain('run-1:true');
 });
 
+test('in a new process the rider sends by hand while the task runs: no batch goes twice', async () => {
+  await rideStoppedOffline();
+  startProcess({ screens: true });
+  online();
+  world().onIngestRequest = () => (ingestRequests += 1);
+  let release!: () => void;
+  world().gate = new Promise<void>((resolve) => (release = resolve));
+  // "Wyślij niewysłane jazdy": a batch is on its way and gets no answer yet.
+  const byHand = m.runManualGpsRecovery();
+  await pass(2);
+  expect(ingestRequests).toBe(1);
+  const run = world().deliveryTask!({ data: { runId: 'run-1' } });
+  await pass(2);
+  // The task takes the result of that request (gpsSyncUpload's _inFlight) instead of sending it again.
+  expect(ingestRequests).toBe(1);
+  world().gate = null;
+  release();
+  await pass(5);
+  await Promise.all([byHand, run]);
+  expect(received(RIDE)).toEqual(upTo(6));
+  expect(ingestRequests).toBe(world().batches.length);
+  expect(world().finalizeCalls).toEqual([RIDE]);
+  expect(mockWork).toContain('run-1:true');
+});
+
 test('when the app has sent everything, the planned sending is cancelled', async () => {
   await rideStoppedOffline();
   expect(mockWork).toContain('schedule');

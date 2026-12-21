@@ -93,12 +93,18 @@ export function suspendSession(): void {
   setAuthToken(null);
 }
 
-/** Returns the epoch of the restored session, or null when there is none to restore. */
-export async function restoreSessionFromStorage(): Promise<number | null> {
+/**
+ * Returns the epoch of the restored session, or null when there is none to restore.
+ * `yieldTo`: asked once the keystore is read, just before the session changes; true leaves
+ * it to someone else (rideDeliveryTask.ts gives way to the screens reading it at the same time).
+ */
+export async function restoreSessionFromStorage(
+  yieldTo: () => boolean = () => false,
+): Promise<number | null> {
   const epoch = getGpsSessionEpoch();
   const access = await authTokenStorage.getAccessToken();
   // Somebody signed in while the keystore was being read: theirs is the session.
-  if (!access || getGpsSessionEpoch() !== epoch) return null;
+  if (!access || getGpsSessionEpoch() !== epoch || yieldTo()) return null;
   lockGpsOwner();
   setAuthToken(access);
   return getGpsSessionEpoch();

@@ -180,7 +180,7 @@ export function useAuthSession(
           console.warn('[AUTH] ride restore after sign-in failed', errorName(e));
         }
         return null;
-      }, firstWaitMs);
+      }, firstWaitMs, { runOnRequest: true });
     };
 
     /** Show the unfinished ride of the account the stored tokens belong to. */
