@@ -12,6 +12,7 @@ from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 
 from activities.live_map_rbac import OperatorAccess
+from core.middleware import note_audit_target
 
 from .department_serializers import (
     DepartmentMemberSerializer,
@@ -171,8 +172,9 @@ class DepartmentViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=["post"])
     def assign(self, request, pk=None):
         """Assign a user to this department. Cross-tenant relations are refused."""
-        department = self.get_object()
         user_id = request.data.get("user_id")
+        note_audit_target(request, user_id)
+        department = self.get_object()
         if not user_id:
             return Response({"error": "user_id required"}, status=status.HTTP_400_BAD_REQUEST)
         try:
@@ -202,8 +204,9 @@ class DepartmentViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=["post"])
     def remove(self, request, pk=None):
         """Remove a user from this department within the same tenant scope."""
-        department = self.get_object()
         user_id = request.data.get("user_id")
+        note_audit_target(request, user_id)
+        department = self.get_object()
         if not user_id:
             return Response({"error": "user_id required"}, status=status.HTTP_400_BAD_REQUEST)
         try:
@@ -229,3 +232,24 @@ class UserDepartmentViewSet(viewsets.ModelViewSet):
             return UserDepartment.objects.none()
         qs = super().get_queryset().select_related("user", "department")
         return qs.filter(department__in=_member_departments(self.request.user))
+
+    def create(self, request, *args, **kwargs):
+        self._note_target()
+        return super().create(request, *args, **kwargs)
+
+    def update(self, request, *args, **kwargs):
+        self._note_target()
+        return super().update(request, *args, **kwargs)
+
+    def destroy(self, request, *args, **kwargs):
+        self._note_target()
+        return super().destroy(request, *args, **kwargs)
+
+    def _note_target(self):
+        """The person sent in the request, otherwise the one of the assignment itself."""
+        data = self.request.data
+        user_id = data.get("user_id") if hasattr(data, "get") else None
+        pk = self.kwargs.get("pk")
+        if user_id is None and str(pk).isdigit():
+            user_id = self.get_queryset().filter(pk=pk).values_list("user_id", flat=True).first()
+        note_audit_target(self.request, user_id)
