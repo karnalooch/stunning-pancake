@@ -3,8 +3,9 @@
 import asyncio
 
 import asyncpg
-import db
 import pytest
+
+import db
 
 
 def _run(monkeypatch, errors, wait="1"):

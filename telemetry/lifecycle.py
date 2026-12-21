@@ -11,7 +11,7 @@ from fastapi import FastAPI
 
 from bridges import traccar_redis_bridge
 from config import SKIP_BROADCAST, SKIP_DB
-from db import close_pool, flush_insert_buffer, get_pool
+from db import close_pool, flush_insert_buffer, wait_for_pool
 from ingest_queue import queue_enabled, start_drain_worker, stop_drain_worker
 from ingest_service import get_ingest_redis
 from privacy import load_zones_from_rows, privacy_zones_sync, zones
