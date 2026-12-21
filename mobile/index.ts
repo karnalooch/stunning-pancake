@@ -5,6 +5,8 @@ import './src/security/installRedaction';
 // privacy redaction bootstrap and Unistyles setup ahead of App imports so both
 // contracts are active before services/screens initialise.
 import './src/theme/unistylesSetup';
+// Defined before anything else runs: Android may start the app only for this task.
+import './src/services/rideDeliveryTask';
 
 import { registerRootComponent } from 'expo';
 

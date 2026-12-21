@@ -34,6 +34,8 @@ type OwnerListener = (
 ) => void;
 
 let activeOwner: number | null = null;
+/** The screens of the app run in this process; they decide who is signed in (useAuthSession). */
+let screensDecide = false;
 /** The server confirmed activeOwner; without that nothing may be delivered. */
 let confirmed = false;
 let epoch = 0;
@@ -69,6 +71,15 @@ export function lockGpsOwner(): void {
 export function setOfflineGpsOwner(userId: number): void {
   confirmed = false;
   changeOwner(userId, 'signed-in');
+}
+
+/** Called once the screens start: from then on no task signs in by itself (rideDeliveryTask.ts). */
+export function noteScreensDecideAccount(): void {
+  screensDecide = true;
+}
+
+export function doScreensDecideAccount(): boolean {
+  return screensDecide;
 }
 
 export function getActiveGpsOwner(): number | null {

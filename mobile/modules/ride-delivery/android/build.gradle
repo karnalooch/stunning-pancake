@@ -1,0 +1,21 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.fourvelo'
+version = '1.0.0'
+
+android {
+  namespace "com.fourvelo.ridedelivery"
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+  }
+}
+
+// WorkManager starts the sending of a stopped ride when there is a network, also after the
+// app was closed or the phone restarted. Agreed by the owner of the project on 2026-12-20.
+dependencies {
+  implementation 'androidx.work:work-runtime:2.10.5'
+}

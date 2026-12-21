@@ -133,6 +133,12 @@
 - The server also refuses a signed fix that phones would reject or silently take in another way: a certificate not made for signing code, a date in another form, a file without its extension or under a key that is not the hash of its content (#560).
 - Home lab: "Send feedback" no longer answers 404 over the private address. The whole prefix is published, also the operators' list and closing, which require their role. A test compares every address the app uses with the published list (#557).
 
+## v0.3.17-dev (2026-12-21) — Wysyłka bez otwartej aplikacji (#758)
+
+### Mobile platform
+- Android: a ride ended without coverage is sent by itself once the network is back, also with the screen off, after the app was killed and after the phone restarted; before, it waited until the app was opened. Android's WorkManager (`androidx.work`) starts the sending; the app confirms the stored session and uses the same queue, so nothing is sent twice. A failed try comes back after 1, 2, 5 and then every 15 minutes, for up to 7 days (#758).
+- Moved the numeric app/runtime boundary to `0.3.17` because `mobile/modules/ride-delivery` was added (runtime boundary guard).
+
 ## v0.3.16-dev (2026-12-20) — Wysyłka po powrocie sieci (#649)
 
 ### Mobile platform
