@@ -576,7 +576,8 @@ jobs:
         run: python -m unittest scripts/test_mobile_runtime_boundary.py -v
 
       - name: Test native build proof gate
-        run: python -m unittest discover -s scripts -p test_native_build_proof.py -v
+        working-directory: scripts
+        run: python -m unittest test_native_build_proof -v
 
       - name: Test CI aggregate policy
         run: python -m unittest scripts/test_ci_aggregate.py -v
