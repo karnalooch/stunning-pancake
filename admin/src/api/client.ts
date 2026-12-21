@@ -111,10 +111,28 @@ class SessionReplacedError extends Error {}
 /** The server refused to renew the session, or another tab signed out. */
 class SessionEndedError extends Error {}
 
+/** Another tab may be asleep and never give its turn back. */
+const TURN_WAIT_MS = 10_000;
+
 /** One tab at a time, where the browser can do it: a refresh token works once. */
-function inTurn<T>(work: () => Promise<T>): Promise<T> {
+async function inTurn(work: () => Promise<void>): Promise<void> {
   const locks = typeof navigator === 'undefined' ? undefined : navigator.locks;
-  return locks ? (locks.request('4velo-session', work) as Promise<T>) : work();
+  if (!locks) return work();
+  let started = false;
+  const waiting = new AbortController();
+  const limit = setTimeout(() => waiting.abort(), TURN_WAIT_MS);
+  try {
+    await locks.request('4velo-session', { signal: waiting.signal }, () => {
+      started = true;
+      clearTimeout(limit);
+      return work();
+    });
+  } catch (err) {
+    if (started) throw err;
+    await work(); // no turn in time: without it
+  } finally {
+    clearTimeout(limit);
+  }
 }
 
 const REFRESH_TIMEOUT_MS = 30_000;
