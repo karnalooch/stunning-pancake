@@ -1,10 +1,12 @@
 # UKLAD-JAZDY-01 · własny układ ekranu jazdy (etapy 1 i 2)
 
-21 grudnia 2026 · projekt do zatwierdzenia, bez kodu aplikacji · Refs #704
+21 grudnia 2026 · projekt, bez kodu aplikacji · Refs #704
+
+**Status: zatwierdzone przez Adama 2026-12-21**, SHA `6cf317057b544894b1b42e2aac8416d6ab604063`: układy pól, ich edycja, belka stanu, przewyższenie jako czwarte małe pole, suwak jasności i dolny rząd (słońce, „Pauza”, „Zakończ”). Warunki wdrożenia są w #704. Napis „osobne zatwierdzenie” na ekranach `j01`–`j16` pochodzi sprzed zatwierdzenia.
 
 Każdy ekran to osobny plik w [`ekrany/`](ekrany/) (360 × 800 dp, 3×). Liczby są zmyślone. Ekrany odtworzono w HTML z kodu na `main`, nie z telefonu.
 
-Dwie części można zatwierdzić i wdrożyć niezależnie:
+Dwie części można wdrożyć niezależnie:
 
 - **A. Układ pól i belki** (pliki `01`–`29`),
 - **B. Jasność ekranu** (pliki `j01`–`j16`), w MVP.
@@ -48,7 +50,7 @@ Dwie części można zatwierdzić i wdrożyć niezależnie:
 - **Czas `hh:mm:ss` jest wyjątkiem: 33 dp** w polu 159 dp (ok. 18 minut, czyli tyle co dziś), żeby miał po bokach 16 dp marginesu jak sąsiednie pola. Sekundy zostają. Od 10 godzin rozmiar jest ten sam, bo cyfry mają stałą szerokość (sprawdzone na `10:00:00` i `23:59:59`). W polu 152 dp byłoby ok. 31 dp (wyliczone, nie rysowane).
 - 96 dp mieści podpis i liczbę z marginesem. Pole dotyku jest dużo większe niż 48 dp.
 - Na 360 × 800 dp małe pola mają 159 dp szerokości i od 96 dp wysokości.
-- Na ekranie węższym niż ok. 345 dp dwie kolumny po 152 dp się nie mieszczą. Propozycja: „Sześć małych” jest tam niedostępne, a w „Duże i cztery małe” to samo ograniczenie rozstrzyga się przy wdrożeniu (nie rysowano).
+- Na ekranie węższym niż ok. 345 dp dwie kolumny po 152 dp się nie mieszczą. „Sześć małych” jest tam niedostępne, a w „Duże i cztery małe” to samo ograniczenie rozstrzyga się przy wdrożeniu (nie rysowano).
 
 ### Sześć małych: jednostka pod liczbą
 
@@ -61,7 +63,7 @@ Liczba dostaje całą szerokość kafelka z marginesem 16 dp po bokach: do 4 zna
 - Liczba zmniejsza się tylko, gdy się nie mieści, nie poniżej 40 dp (czas: 33 dp).
 - Lista danych przewija się (`28`).
 
-### Postój (propozycja)
+### Postój
 
 Edycja jest dostępna:
 
@@ -137,7 +139,7 @@ Działa także w czasie jazdy. Belka wyrasta z przycisku ze słońcem.
 
 ## Nowe ikony
 
-`ikony/`: ołówek, plus, minus, słońce. PNG 24/48/72 px, styl B z DS-04 (obrys 1,5 px). Reszta ikon pochodzi z `mobile/assets/ui/alpine`. To propozycje, nie ma ich w aplikacji.
+`ikony/`: ołówek, plus, minus, słońce. PNG 24/48/72 px, styl B z DS-04 (obrys 1,5 px). Reszta ikon pochodzi z `mobile/assets/ui/alpine`. Nie ma ich jeszcze w aplikacji.
 
 ## Nie sprawdzono
 
