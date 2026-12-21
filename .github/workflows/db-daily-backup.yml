@@ -20,6 +20,7 @@ on:
       - '.env.home.example'
       - 'telemetry/schema.py'
       - 'backend/**/migrations/**'
+      - 'docs/pl/operations/HOME_LAB.md'
       - '.github/workflows/db-daily-backup.yml'
   push:
     branches: [main]

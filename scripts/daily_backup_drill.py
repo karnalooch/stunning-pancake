@@ -74,6 +74,20 @@ def succeeded(name: str) -> str:
     return result.stdout
 
 
+def stopped_while_waiting() -> None:
+    drill.step("stopped while waiting")
+    settings(BACKUP_RIDE_WAIT_MINUTES="10")
+    run = subprocess.Popen(command("daily-backup"), cwd=home_lab.ROOT)
+    for _ in range(60):
+        if home_backup.read_status().get("waiting"):
+            break
+        time.sleep(1)
+    run.terminate()
+    check("SIGTERM ends the run with an error", run.wait(timeout=60) != 0)
+    check("check shows the SIGTERM", "Stopped by SIGTERM" in lab("check").stdout)
+    settings(BACKUP_RIDE_WAIT_MINUTES="0")
+
+
 def two_at_once() -> None:
     drill.step("two at once, while a ride is being received")
     settings(BACKUP_RIDE_WAIT_MINUTES="10")
@@ -134,7 +148,10 @@ def missed_night() -> None:
                 break
             time.sleep(2)
         check("the missed night is made up at once", len(backups()) == count + 1,
-              home_backup.read_status().get("last_error", ""))
+              f"{len(backups())} backups")
+        modes = {path.stat().st_mode & 0o777 for path in home_lab.BACKUP_DIR.glob("4velo-home-*")}
+        check("the backups are readable by their owner only",
+              modes == {0o600} and home_lab.BACKUP_DIR.stat().st_mode & 0o777 == 0o700, str(modes))
     finally:
         subprocess.run(["sudo", "systemctl", "stop", f"{UNIT}.timer"], check=False)
         subprocess.run(["sudo", "journalctl", "-u", f"{UNIT}.service", "--no-pager"], check=False)
@@ -149,13 +166,15 @@ def main() -> None:
     database = home_lab.home_env_value("POSTGRES_DB")
     home_lab.apply_migrations()
     drill.seed(database)
-    settings(BACKUP_MIN_FREE_GB="1", BACKUP_DATABASE_WAIT_MINUTES="0", BACKUP_RIDE_WAIT_MINUTES="0")
+    settings(BACKUP_MIN_FREE_GB="1", BACKUP_DATABASE_WAIT_MINUTES="0", BACKUP_RIDE_WAIT_MINUTES="0",
+             BACKUP_HOST_DISK="none")
 
     drill.step("a ride is being received")
     result = lab("daily-backup")
     check("no backup during a ride", result.returncode != 0
           and "A ride is still being received" in result.stderr and backups() == [])
 
+    stopped_while_waiting()
     two_at_once()
 
     drill.step("a good night")
@@ -171,6 +190,12 @@ def main() -> None:
         [*command("verify-restore"), str(backups()[-1])], cwd=home_lab.ROOT, capture_output=True,
         text=True, check=False).stdout)
 
+    page = (home_lab.ROOT / "docs" / "pl" / "operations" / "HOME_LAB.md").read_text("utf-8")
+    probe = next(line for line in page.splitlines() if line.startswith("processes=$(docker top"))
+    check("the documented look for pg_dump finds none after the backup", subprocess.run(
+        ["bash", "-c", probe], capture_output=True, text=True, check=False
+    ).stdout.strip() == "NO PG_DUMP")
+
     drill.step("too little space")
     settings(BACKUP_MIN_FREE_GB="1000000")
     refused("a full disk is refused", "Too little space")
@@ -179,6 +204,14 @@ def main() -> None:
     settings(BACKUP_HOST_DISK="/")
     succeeded("a mounted host disk with room is accepted")
     settings(BACKUP_HOST_DISK="")
+    refused("an unset host disk is refused", "BACKUP_HOST_DISK is not set")
+    settings(BACKUP_HOST_DISK="none")
+
+    drill.step("unfinished files")
+    half = home_lab.BACKUP_DIR / "4velo-home-half.dump.enc.partial"
+    half.touch()
+    check("check shows an unfinished file", "unfinished file(s)" in lab("check").stdout)
+    half.unlink()
 
     drill.step("a failure")
     subprocess.run(["docker", "stop", "-s", "SIGINT", home_lab.DB_CONTAINER], check=True)
