@@ -1,0 +1,72 @@
+# UKLAD-JAZDY-02 · przesuwane ekrany, mapa i własne pola
+
+21 grudnia 2026 · projekt, bez kodu aplikacji · Refs #719
+
+**Status: plansza zatwierdzona** (decyzja Doradcy z upoważnienia Adama, 2026-12-21), SHA `97fb6b5a6c6bbd817a53b579d073dc1340dcf73e`. Końcowy wygląd Adam ocenia na telefonie.
+
+Ciąg dalszy [UKLAD-JAZDY-01](../UKLAD-JAZDY-01/README.md) (zatwierdzone). Etapy 1 i 2 z #704 idą pierwsze. Każdy ekran to osobny plik w [`ekrany/`](ekrany/) (360 × 800 dp, 3×). Liczby, miejsce i trasa są zmyślone; mapa jest rysunkiem, nie obrazem z dostawcy.
+
+## Ekrany
+
+| Pliki | Co pokazują |
+|---|---|
+| `01`, `02` | ekran liczb, dzień i noc |
+| `03`, `04` | ekran mapy, dzień i noc |
+| `05`, `06` | mapa bez zasięgu: ślad na pustym tle |
+| `07`, `08` | przesuwanie i kropki, trzeci ekran |
+| `09`–`12` | przeciąganie pola krok po kroku |
+| `13`–`16` | zmiana rozmiaru i rozmiar, który się nie mieści |
+| `17`–`21` | dodanie i usunięcie ekranu |
+| `22` | edycja w nocy |
+| `23`–`26` | tekst 200% |
+
+## Zasady
+
+- **Siatka:** dwie kolumny. Pole małe (pół szerokości), szerokie (cała szerokość, ta sama wysokość) albo duże (cała szerokość, trzy razy wyższe). Układ to lista pól w kolejności; rzędy wypełniają wysokość.
+- **Przeciąganie:** zmienia tylko kolejność, reszta układa się sama. Pojedyncze małe pole zostawia pustą połowę rzędu.
+- **Rozmiar:** w oknie „Pole”, nad listą danych. Są tam też „Dodaj pole” i „Usuń pole”. Rozmiar, który się nie mieści, jest niedostępny; aplikacja sama niczego nie usuwa.
+- **Ekrany:** najwyżej trzy, domyślnie dwa (liczby; mapa z dwoma polami). Kropki pokazują, który jest otwarty. W edycji zamiast kropek: poprzedni, następny, dodaj, usuń.
+- **Stałe:** belka stanu, słońce, „Pauza” i „Zakończ” stoją w miejscu na każdym ekranie. W edycji dolny rząd to „Układ”, „Belka”, „Gotowe”, jak w UKLAD-JAZDY-01.
+- **Przesuwanie:** tylko obszar pól; zablokowane w edycji i przy otwartej belce jasności.
+- **Mapa:** rodzaj pola, tylko duże i jedno. Sama podąża, bez gestów; przycisk przełącza dwa przybliżenia („+” i „−”). Podpis „© OpenMapTiles © OpenStreetMap” jest zawsze widoczny.
+- **Edycja:** przed jazdą, na pauzie i na postoju wykrytym z GPS, według reguły z UKLAD-JAZDY-01. Napisy na ekranach `09`–`12` mówią o przeciąganiu, nie o tym, kiedy edycja jest dostępna.
+- **Czytnik ekranu:** „Ekran 1 z 2”, działania „następny ekran”, „przenieś wyżej”, „przenieś niżej”, „zmień rozmiar”.
+- **Tekst 200%:** duże pole oddaje miejsce małym; w edycji pola przewijają się (`25`).
+
+## Decyzje
+
+Każda poniżej: **decyzja Doradcy z upoważnienia Adama, 2026-12-21**.
+
+1. **Układ:** siatka z przyciąganiem, trzy rozmiary, do trzech ekranów, mapa jako jedno duże pole, dodawanie i usuwanie pól, rozciąganie rzędów.
+2. **Ślad** może znikać po ponownym uruchomieniu aplikacji. Mapa pokazuje wtedy krótką informację, że ślad rysuje się od tej chwili.
+3. **Ekran telefonu** nie gaśnie tylko na ekranie mapy; jest na to wyłącznik w Ustawieniach. Część natywna, jeśli będzie potrzebna, wchodzi w APK 9. Baterię mierzy próba 60 minut.
+4. **Edycja na postoju** wykrytym z GPS zostaje, jak zatwierdzono w UKLAD-JAZDY-01.
+5. **Nocny styl mapy:** tak; nocny wygląd (`04`, `06`) jest częścią zatwierdzonej planszy. Aplikacja ma dziś tylko styl dzienny.
+
+### Do poprawy przy wdrożeniu, bez nowej rundy
+
+- „+” i „−” obok „Ekran 1 z 2” mają mówić, że dodają i usuwają **ekran**.
+- „+” na mapie ma pokazywać, że przełącza **dwa poziomy przybliżenia**.
+
+### Mapa i dostawca OpenFreeMap: warunki Cerbera
+
+- Mapa działa tylko, gdy jej ekran jest widoczny.
+- Ma osobną granicę błędu i sama się wyłącza po awarii.
+- Niczego nie pobiera na zapas.
+- Zapytania nie zawierają identyfikatorów konta ani urządzenia.
+- Ślad jest tylko w pamięci telefonu.
+- Diagnostyka nie zawiera współrzędnych ani adresów kafelków.
+- U testerów mapa jest domyślnie wyłączona i ma przycisk „Włącz mapę”.
+- Podpis źródła jest widoczny.
+
+Ekranów z informacją o śladzie, z wyłączoną mapą („Włącz mapę”) i z ustawieniem niegasnącego ekranu plansza nie rysuje.
+
+## Czego plansza nie pokazuje i czego nie sprawdzono
+
+Ruchu (przeciąganie i przesuwanie to stopklatki), ekranu przed pierwszym odczytem GPS, awarii mapy, telefonu, React Native, TalkBack, rękawiczek, deszczu, baterii ani działania MapLibre bez zasięgu.
+
+## Odtworzenie
+
+```sh
+python skrypty/plansza.py   # playwright i zainstalowany Edge; korzysta z generatora UKLAD-JAZDY-01
+```
