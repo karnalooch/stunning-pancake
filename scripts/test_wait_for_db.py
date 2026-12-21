@@ -102,6 +102,7 @@ class HomeComposeTests(unittest.TestCase):
         for line in addresses:
             self.assertNotIn("PASSWORD", line)
         self.assertIn("stop_grace_period: 5m", home)
+        self.assertIn("stop_signal: SIGINT", home)
 
 
 if __name__ == "__main__":
