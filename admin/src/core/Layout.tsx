@@ -228,7 +228,7 @@ export const Layout = () => {
                         position: 'relative',
                         justifyContent: collapsed ? 'center' : 'flex-start',
                         background: active ? 'var(--accent-light)' : 'transparent',
-                        color: active ? 'var(--accent)' : 'var(--text-secondary)',
+                        color: active ? 'var(--accent-text)' : 'var(--text-secondary)',
                         fontWeight: active ? 600 : 500,
                         fontSize: '13.5px',
                         transition: 'background 140ms ease, color 140ms ease',
