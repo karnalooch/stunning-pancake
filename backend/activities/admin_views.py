@@ -1745,34 +1745,21 @@ class GarminSimulateView(APIView):
                 status=status.HTTP_409_CONFLICT,
             )
 
-        credentials = request.data.get("credentials") or []
-        user_count = int(request.data.get("user_count", 10))
-        schedule_config = request.data.get("schedule", {})
+        try:
+            user_count = int(request.data.get("user_count", 10))
+        except (TypeError, ValueError):
+            user_count = 0
+        if not 1 <= user_count <= 50:
+            return Response(
+                {"error": "user_count must be between 1 and 50"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        schedule_config = {**(request.data.get("schedule") or {}), "user_count": user_count}
         user_names = request.data.get("names") or []
-
-        if not isinstance(credentials, list) or len(credentials) < 1:
-            return Response(
-                {"error": "credentials must be a non-empty list of {email, password}"},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        if len(credentials) < user_count:
-            return Response(
-                {"error": f"Not enough credentials: got {len(credentials)}, need {user_count}"},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        credentials = credentials[:user_count]
-        for i, c in enumerate(credentials):
-            if not c.get("email") or not c.get("password"):
-                return Response(
-                    {"error": f"Row {i + 1}: missing email or password"},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
 
         total_rides = user_count * (schedule_config.get("weekday_rides", 3) + 1)
 
-        schedule_garmin_rides.delay(credentials, schedule_config, user_names)
+        schedule_garmin_rides.delay(schedule_config, user_names)
 
         return Response(
             {
@@ -1792,87 +1779,3 @@ class GarminSummaryClearView(APIView):
 
         clear_garmin_summary()
         return Response({"status": "cleared"})
-
-
-class GarminGenerateEmailView(APIView):
-    permission_classes = [IsGlobalOwner]
-
-    def post(self, request):
-        count = min(int(request.data.get("count", 10)), 50)
-        user_names = request.data.get("names") or []
-
-        from .garmin_mailtm import MAILTM_BASE_URL, _fetch_domain, create_account
-
-        diagnostics: list[str] = []
-        diagnostics.append(f"mailtm_url={MAILTM_BASE_URL}")
-
-        # Pre-flight: check if Mail.tm is reachable
-        domain = _fetch_domain()
-        if domain:
-            diagnostics.append(f"domain_ok={domain}")
-        else:
-            diagnostics.append("domain_fail=Mail.tm /domains unreachable")
-
-        emails = []
-        real_count = 0
-        import random
-        import string
-        import unicodedata
-
-        def clean_word(w: str) -> str:
-            normalized = unicodedata.normalize("NFD", w)
-            ascii_only = "".join(c for c in normalized if unicodedata.category(c) != "Mn")
-            return "".join(c for c in ascii_only if c.isalnum()).lower()
-
-        for i in range(count):
-            first_name = "garmin"
-            last_name = f"{i + 1:02d}"
-            if i < len(user_names):
-                nm = user_names[i]
-                first_name = nm.get("first", first_name)
-                last_name = nm.get("last", last_name)
-
-            cf = clean_word(first_name)
-            cl = clean_word(last_name)
-            salt = "".join(random.choices(string.ascii_lowercase + string.digits, k=4))
-            prefix = f"{cf}.{cl}.{salt}"
-
-            account = None
-            error_msg = ""
-            try:
-                account = create_account(email_prefix=prefix)
-            except Exception as exc:
-                error_msg = str(exc)[:120]
-
-            if account and account.email:
-                real_count += 1
-                emails.append(
-                    {
-                        "email": account.email,
-                        "password": account.password,
-                        "mailtm_token": account.token,
-                        "mailtm_id": account.account_id,
-                        "source": "mailtm",
-                    }
-                )
-            else:
-                suffix = "".join(random.choices(string.ascii_lowercase + string.digits, k=8))
-                emails.append(
-                    {
-                        "email": f"{cf}.{cl}.{suffix}@inbox.testmail.app",
-                        "password": "".join(
-                            random.choices(string.ascii_letters + string.digits + "!@#$", k=16)
-                        ),
-                        "source": "mock",
-                        "mailtm_error": error_msg if not account else "",
-                    }
-                )
-
-        diagnostics.append(f"real={real_count}/{count}")
-
-        return Response(
-            {
-                "emails": emails,
-                "diagnostics": diagnostics,
-            }
-        )

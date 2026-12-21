@@ -1016,14 +1016,20 @@ sim:live:log        List    [json_array_of_timestamp_and_message]
 sim:live:lock       String  "1" (with TTL 300)
 sim:live:abort      String  "1" (set to request abort)
 
-# Garmin Edge 530 Simulation (Siedlce)
+# Siedlce ride simulation (stored in 4VELO only)
 {sim}:garmin_batch:state    Hash    {running, progress_pct, phase, total_rides, rides_done, rides_scheduled, rides_active, error}
 {sim}:garmin_batch:log      List    [timestamp|message]
 {sim}:garmin_batch:lock     String  task_id (TTL 7200)
 {sim}:garmin_live:{ride_id}:state  Hash {status (PENDING/ACTIVE/FINISHING/COMPLETE), user_id, start_time, duration_s, progress_pct, tick, plan_json}
 {sim}:garmin_live:{ride_id}:points List [json_array_of_tick_point_data]
 {sim}:routes:cache:{hash}   String  [json_brouter_geojson_coordinates] (TTL 7 days)
-```## Dodatek B: Porównanie — przed i po
+```## Dodatek A2: symulacja siedlecka i zachowane konta Garmin
+
+Symulacja siedlecka (`activities/garmin_simulator.py`, endpoint `admin/garmin-simulate/`) tworzy jazdy tylko w 4VELO: przyjmuje liczbę użytkowników, imiona i harmonogram, wysyła pozycje na mapę na żywo i zapisuje każdą jazdę z plikiem GPX. Nazwy `garmin_*` są historyczne. Nie loguje się do Garmina, niczego tam nie wgrywa i nie zakłada skrzynek (#706). Oficjalna integracja Garmin OAuth (`activities/wearables.py`) to osobna rzecz.
+
+Tabela `activities_garminsimulatorcredential` (model `GarminSimulatorCredential`) zostaje. Zawiera loginy i hasła Garmin Connect, zaszyfrowane Fernetem, zapisane dla symulowanych użytkowników przed #706. Nic jej teraz nie czyta ani nie zapisuje; wiersze usuwa tylko zatwierdzone przez właściciela czyszczenie danych. Nie loguj się na te konta.
+
+## Dodatek B: Porównanie — przed i po
 
 | Aspekt | Przed (bieżący) | Po (tym projekcie) |
 |---|---|---|
