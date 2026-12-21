@@ -66,6 +66,7 @@
 - The list of departments opens the people of a department; an administrator finds a person of the same organization by name or e-mail and adds them there. Errors are shown on the screen (#684).
 
 ### Server
+- Home lab: the log of the GLOBAL_OWNER panel holds the path of a request without its query (#688).
 - In the home lab the GLOBAL_OWNER panel on this computer reaches the API through its own address, so it signs in and works in a browser on the same computer; `check` verifies it (#680).
 - A new e-mail address of one's own account needs the present password, in the profile and in the account form, also in the panel; an account without a password sets one first. The previous address gets a short notice of the change. The main compose file opens the database and the telemetry only on this computer. Renewing the session of a deleted account answers 401, so the app shows the sign-in screen (#667).
 - Changing one's own password in the account form asks for the present one, also in the panel. Password reset messages have a limit per account, invitations are sent in the background, the main compose file opens Redis and the backend only on this computer, and the unused `/api/auth/token/verify/` is gone (#663).
