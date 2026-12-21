@@ -44,7 +44,7 @@ Checklist for 4VELO mobile full rebuild/full vision before merge/release.
   - voice cue on GPS recovery/paused state.
 - Settings:
   - section switching (`General`, `Sensors`, `Privacy`, `Garage`),
-  - Strava/Garmin connect and manual sync trigger.
+  - Garmin connect and manual sync trigger.
 
 ## 4) Release hardening
 

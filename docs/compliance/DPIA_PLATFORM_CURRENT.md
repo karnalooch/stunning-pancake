@@ -23,7 +23,7 @@ rzeczywistymi użytkownikami obejmują:
 - dokładne ślady GPS i telemetrię aktywności;
 - strefy prywatności;
 - dane profilu i fizjologiczne, w tym opcjonalne tętno;
-- import aktywności i tokeny OAuth Strava/Garmin;
+- import aktywności i tokeny OAuth Garmin; integracja Strava jest wyłączona w kodzie, a zapisane wcześniej tokeny i jazdy Strava pozostają w bazie do decyzji właściciela;
 - scoring, wykrywanie anomalii i anti-cheat;
 - rankingi, kampanie i potencjalne nagrody;
 - moderację, audit log i odwołania;
@@ -70,7 +70,7 @@ podprocesorów.
 | Profil / fizjologia | wiek, wzrost, waga, parametry sprawności | zależne od użycia |
 | Dane dotyczące zdrowia | tętno lub metryki ujawniające stan fizyczny/zdrowotny | szczególna kategoria, jeśli spełnia art. 9 RODO |
 | Techniczne | IP, device ID, logi, tokeny push | standardowe/podwyższone |
-| OAuth / integracje | tokeny Strava/Garmin, metadata aktywności | podwyższone |
+| OAuth / integracje | tokeny Garmin (oraz nieużywane, wcześniej zapisane tokeny Strava), metadata aktywności | podwyższone |
 | Płatnicze | identyfikatory transakcji/statusy od operatora płatności | zależne od faktycznego zakresu |
 
 Wzrost, waga, wiek i tętno nie powinny być automatycznie nazywane "danymi

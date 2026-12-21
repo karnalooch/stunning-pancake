@@ -77,7 +77,6 @@ export const stringsPl = {
     voiceCues: 'Komendy głosowe',
     connected: 'Połączono',
     searching: 'Szukam…',
-    strava: 'Strava',
     garmin: 'Garmin',
     notConnected: 'Nie połączono',
     lastSync: 'Ostatnia synchronizacja',

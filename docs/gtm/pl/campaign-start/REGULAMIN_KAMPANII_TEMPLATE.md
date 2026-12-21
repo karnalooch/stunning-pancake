@@ -47,7 +47,7 @@ Naruszenie może skutkować: ostrzeżeniem, wykluczeniem aktywności z rankingu,
 
 1. Aktywności są weryfikowane automatycznie (anti-cheat 4 warstwy) i przez moderatorów.
 2. Organizator może wymagać **natywnego GPS z aplikacji 4VELO** dla aktywności liczonych do rankingu z nagrodami.
-3. Import Strava/Garmin może być dozwolony z **niższą wagą** lub wyłącznie informacyjnie — zgodnie z ustawieniami kampanii.
+3. Import Garmin może być dozwolony z **niższą wagą** lub wyłącznie informacyjnie — zgodnie z ustawieniami kampanii.
 4. Status aktywności: zweryfikowana / w kolejce / odrzucona / oflagowana — widoczny w aplikacji.
 
 ## §6 Ranking i normalizacja

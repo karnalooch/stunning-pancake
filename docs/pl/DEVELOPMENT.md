@@ -57,7 +57,7 @@ Przewodnik deweloperski platformy 4VELO — struktura projektu, standardy kodowa
 │   │   ├── admin_views.py      # Widoki admina (simulate, live-simulate)
 │   │   ├── serializers.py      # Serializery
 │   │   ├── services.py         # TelemetryService
-│   │   ├── wearables.py        # StravaService, GarminService
+│   │   ├── wearables.py        # GarminService
 │   │   ├── tasks.py            # Zadania Celery
 │   │   ├── signal_processing.py # Przetwarzanie GPS
 │   │   ├── ml_anomaly.py       # ML anomaly detection
