@@ -383,7 +383,8 @@ describe('a position from before the start is held (#561) and the power is lost 
       }
       now += 1000;
       await give(tick(age ? -40 : 0, age));
-      now += 2000;
+      // Past the first 5 s, in which a phone with a fast clock waits (#701).
+      now += 5000;
       if (then === 'STOP') {
         await new m.GpsSyncManager('dev', 1).stopTracking();
       } else if (then === 'a ride of another account') {
