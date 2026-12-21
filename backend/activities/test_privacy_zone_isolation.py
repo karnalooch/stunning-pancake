@@ -1,10 +1,13 @@
 """A privacy zone is visible and editable only by the rider who owns it."""
 
+from unittest.mock import patch
+
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
 from activities.models import PrivacyZone
+from activities.serializers import PrivacyZoneSerializer
 
 User = get_user_model()
 
@@ -74,13 +77,23 @@ class PrivacyZoneIsolationTest(TestCase):
         self.assertIn(str(self.zone.id), self.client.get(BASE).content.decode())
 
     def test_create_ignores_a_foreign_owner(self):
+        # CI has no GEOS, so a GeoJSON point cannot be parsed there. The point is
+        # replaced; what is checked is who ends up owning the saved zone.
+        def create(_serializer, validated_data):
+            fields = {k: v for k, v in validated_data.items() if k != "center"}
+            return PrivacyZone.objects.create(center="POINT(21.0 52.2)", **fields)
+
         self.client.force_authenticate(self.other)
         for payload in (
             _feature(user=self.owner.id),
             {**_feature(), "user": self.owner.id},
             {**_feature(), "id": self.zone.id},
         ):
-            response = self.client.post(BASE, payload, format="json")
+            with (
+                patch.object(PrivacyZoneSerializer, "create", create),
+                patch.object(PrivacyZoneSerializer, "data", {}),
+            ):
+                response = self.client.post(BASE, payload, format="json")
             self.assertEqual(response.status_code, 201, response.content)
         self.assertEqual(PrivacyZone.objects.filter(user=self.other).count(), 3)
         self.assertEqual(PrivacyZone.objects.filter(user=self.owner).count(), 1)
