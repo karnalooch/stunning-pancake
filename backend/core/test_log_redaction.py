@@ -322,3 +322,20 @@ def test_task_entry_with_the_repr_of_an_error_has_no_values(captured):
     assert "canary" not in message
     assert message.startswith("Task activities.save[1] raised unexpected: ValueError(")
     assert "violates not-null constraint" in message
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("a" * 10_000 + "@example.invalid", REDACTED),
+        ("x." * 5_000 + "rider@example.invalid ok", f"{REDACTED} ok"),
+        # The next address begins inside the run of characters that ends the previous one.
+        ("a@example.invalid-rider@example.invalid", REDACTED * 2),
+        # No word begins between the letter outside the list and the dot.
+        ("żjan.rider@example.invalid", f"żjan{REDACTED}"),
+        ("-rider@example.invalid", f"-{REDACTED}"),
+        ("@example.invalid rider@ rider@invalid", "@example.invalid rider@ rider@invalid"),
+    ],
+)
+def test_redact_text_hides_an_address_from_its_first_word(text, expected):
+    assert redact_text(text) == expected

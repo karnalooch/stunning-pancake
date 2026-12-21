@@ -9,7 +9,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from importlib import import_module
 from io import StringIO
-from time import monotonic
+from time import perf_counter
 from unittest import mock
 
 import requests
@@ -757,10 +757,25 @@ class RedactionTest(SimpleTestCase):
                 self.assertIn(f"\n{text}\n", feedback_github.harmless(text))
 
     def test_long_texts_do_not_hold_the_worker(self):
-        started = monotonic()
-        for piece in ("1", "1 ", "1.", "1°", "hasło ", "hasło - ", "ha", " ", "gh", "'", "\u2473"):
-            feedback_github.harmless((piece * 4000)[:4000])
-        self.assertLess(monotonic() - started, 10)
+        """The cost grows with the length: a text 8 times longer may not cost 24 times more.
+
+        Two lengths on the same machine, so its speed does not matter. A cost that grows with
+        the square of the length gives about 64 times.
+        """
+
+        def cost(text):
+            started = perf_counter()
+            feedback_github.harmless(text)
+            return perf_counter() - started
+
+        pieces = ("1", "1 ", "1.", "1°", "hasło ", "hasło - ", "ha", " ", "gh", "'", "\u2473")
+        texts = [("", piece, "") for piece in pieces] + [("", "1.", "@"), ("x@", "1.", "")]
+        for head, piece, tail in texts:
+            short, long = (head + (piece * size)[:size] + tail for size in (1_000, 8_000))
+            # A millisecond at least: the shortest times are mostly noise.
+            limit = 24 * max(min(cost(short) for _ in range(5)), 0.001)
+            # One good run is enough; a slow one may be the machine.
+            self.assertTrue(any(cost(long) < limit for _ in range(3)), (head, piece, tail))
 
 
 class DeletingTest(GitHubCase):
