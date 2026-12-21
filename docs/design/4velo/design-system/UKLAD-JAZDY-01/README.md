@@ -7,7 +7,7 @@ Każdy ekran to osobny plik w [`ekrany/`](ekrany/) (360 × 800 dp, 3×). Liczby 
 Dwie części można zatwierdzić i wdrożyć niezależnie:
 
 - **A. Układ pól i belki** (pliki `01`–`29`),
-- **B. Jasność ekranu** (pliki `j01`–`j15`), w MVP.
+- **B. Jasność ekranu** (pliki `j01`–`j16`), w MVP.
 
 ## A. Układ pól i belki
 
@@ -72,28 +72,51 @@ Reguła opiera się na dystansie, bo sama prędkość może na postoju pokazywa�
 
 ## B. Jasność ekranu (MVP)
 
-Działa także w czasie jazdy.
+Działa także w czasie jazdy. Belka wyrasta z przycisku ze słońcem.
 
 | Pliki | Co pokazują |
 |---|---|
-| `j01` | przycisk na dzisiejszym układzie (ta część nie wymaga części A) |
-| `j02`–`j05` | przycisk w spoczynku we wszystkich trzech układach |
-| `j06`, `j07` | przytrzymanie z postępem, dzień i noc |
-| `j08`–`j10`, `j13` | suwak: dzień, noc, tryb automatyczny, „Dwa duże” |
-| `j11`, `j12`, `j14`, `j15` | tekst 200%: przycisk i suwak we wszystkich trzech układach |
+| `j01` | spoczynek na dzisiejszym układzie (ta część nie wymaga części A) |
+| `j02`–`j05` | spoczynek we wszystkich trzech układach, dzień i noc |
+| `j06`, `j07` | przytrzymanie z postępem |
+| `j08` | belka w połowie wysuwania |
+| `j09`, `j10`, `j12` | belka rozwinięta: dzień, noc, „Dwa duże” |
+| `j11` | tryb „Auto”, „Sześć małych” |
+| `j13`–`j16` | tekst 200%: spoczynek i belka w trzech układach |
 
-- **Miejsce:** okrągły przycisk 56 dp w lewym dolnym rogu, pod „Pauzą”, obok podpowiedzi. Leży po przekątnej od „Zakończ”, ma inny kształt i nie zasłania pól. Kosztuje ok. 35 dp wysokości pól.
-- **Otwarcie:** przytrzymanie 0,9 s, jak przy „Zakończ”. Zwykłe dotknięcie nic nie zmienia.
-- **Belka:** staje w całości **nad rzędem „Pauza” / „Zakończ”** (odstęp 8 dp), 88 × 320 dp przy lewej krawędzi. Oba przyciski są w pełni widoczne i działają przy otwartej belce, także przy tekście 200% (belka przesuwa się w górę razem z rzędem).
-- **Uchwyt:** kółko 56 dp, równe szerokości toru, w kolorach przycisków i z obwódką, która odcina je od obu części toru. Na końcach mieści się w zaokrągleniu toru. Pole dotyku to cała belka (88 dp szerokości).
-- **Przeciąganie bez odrywania palca:** po 0,9 s przytrzymania palec przesuwa się w górę na belkę. Uchwyt doczepia się, gdy palec go minie (w trybie „Auto”: gdy wejdzie na tor), więc jasność nie przeskakuje od razu; dalej idzie za palcem w obie strony. Gest należy do przycisku ze słońcem, więc przejazd nad „Pauzą” jej nie naciska. Po puszczeniu można też przeciągać sam uchwyt albo dotknąć toru.
-- **Zamknięcie:** 3 s po ostatnim dotknięciu. Dotknięcie „Pauzy” albo „Zakończ” działa normalnie i zamyka belkę; dotknięcie w innym miejscu tylko ją zamyka.
-- **Co belka zasłania:** na chwilę część lewej strony pól. W „Duże i cztery małe” przy zwykłym tekście duża prędkość zostaje odsłonięta; przy 200% i w „Dwa duże” zakrywa początek części liczb.
-- **Minimum:** 25% w dzień, 10% w nocy. To propozycja do sprawdzenia na telefonie Adama w słońcu i po zmroku.
+### Dolny rząd
+
+- Od lewej: okrągłe słońce 64 dp, odstęp 16 dp, „Pauza”, „Zakończ” (po 119 × 64 dp; dziś 159 × 54 dp). Podpis o przytrzymaniu stoi pod rzędem. Pola tracą ok. 10 dp wysokości.
+- Belka ma szerokość słońca, więc stoi w całości obok przycisków. „Pauza” i „Zakończ” są widoczne i działają przy otwartej belce.
+- Gdy napis nie mieści się w 119 dp (szacunkowo od ok. 160% tekstu; na planszy 200%), przyciski stają jeden pod drugim w kolumnie 248 dp, a słońce zostaje w lewym dolnym rogu. „Zakończ” jest obok słońca celowo: wymaga przytrzymania, więc przypadkowe dotknięcie nic nie kończy, a „Pauza” jest dalej.
+- Na ekranie 320 dp przyciski miałyby po ok. 100 dp (wyliczone, nie rysowane).
+
+### Zachowanie
+
+- **Otwarcie:** przytrzymanie słońca 0,9 s, jak przy „Zakończ”. Zwykłe dotknięcie nic nie zmienia.
+- **Jeden kształt:** belka 64 × 372 dp, słońce zostaje na jej dole. Nad nim tor z kółkiem 56 dp, wartość i „Auto”.
+- **Od jakiej wartości:** samo rozwinięcie nigdy nie zmienia jasności. Kółko stoi na bieżącym poziomie: ostatnio ustawionym w tej jeździe, a w „Auto” odczytanym z telefonu. Palec, który został na słońcu, przesuwa się w górę; kółko doczepia się dopiero, gdy palec do niego dojdzie, i dalej idzie za nim w obie strony. Po puszczeniu można przeciągać kółko albo dotknąć toru.
+- **Odczyt w „Auto”:** trzeba sprawdzić na telefonie, czy Android podaje rzeczywisty poziom. Jeśli nie, kółka w „Auto” nie ma, a jasność zmienia dopiero świadome wejście palcem na tor.
+- **Poza zakresem:** gdy telefon świeci słabiej niż minimum, kółko stoi na dole i nic się nie zmienia, dopóki ktoś go nie ruszy.
+- **Zamknięcie:** 3 s po ostatnim dotknięciu. „Pauza” i „Zakończ” działają normalnie i zamykają belkę; dotknięcie w innym miejscu tylko ją zamyka.
+- **Minimum:** 25% w dzień, 10% w nocy, do sprawdzenia na telefonie Adama w słońcu i po zmroku.
 - **Zasięg:** tylko 4VELO. Po zakończeniu jazdy wraca ustawienie telefonu, a następna jazda zaczyna od „Auto”.
-- **Auto:** przycisk na górze belki wraca do ustawienia telefonu, razem z jego jasnością automatyczną.
-- **Czytnik ekranu:** przycisk „Jasność ekranu, automatyczna” otwiera się podwójnym dotknięciem i jest regulowany gestem w górę i w dół (co 10%). W belce są „Auto” i „Zamknij” (widoczne przy włączonym czytniku), a belka nie zamyka się sama.
-- **Biblioteka:** w `mobile/package.json` nie ma `expo-brightness` i w kodzie nie ma obsługi jasności. Trzeba ją dodać, co oznacza nowy APK (nie samą poprawkę OTA). Niczego nie instalowano. Zakładamy, że jasność okna aplikacji nie wymaga zgody użytkownika; do potwierdzenia przy wdrożeniu, razem z uprawnieniami, które biblioteka dopisuje do manifestu.
+- **Czytnik ekranu:** przycisk „Jasność ekranu, automatyczna” otwiera się podwójnym dotknięciem i jest regulowany gestem w górę i w dół (co 10%). W belce są „Auto” i „Zamknij” (przy włączonym czytniku), a belka nie zamyka się sama.
+- **Biblioteka:** w `mobile/package.json` nie ma `expo-brightness` i w kodzie nie ma obsługi jasności. Trzeba ją dodać, co oznacza nowy APK. Niczego nie instalowano. Zakładamy, że jasność okna aplikacji nie wymaga zgody użytkownika; do potwierdzenia przy wdrożeniu.
+
+### Animacja
+
+- Przytrzymanie: pierścień wokół słońca wypełnia się przez 0,9 s.
+- Wysuwanie: 180 ms, zwalniając na końcu. Dół i szerokość stoją w miejscu, koło wydłuża się w górę, zawartość pojawia się razem z nim. Krótka wibracja, jeśli wibracje są włączone.
+- Chowanie: 150 ms w dół, do słońca. Dotknięcie w trakcie zatrzymuje chowanie i otwiera z powrotem.
+- **Animacje wyłączone w telefonie:** belka pojawia się i znika od razu, a pierścień rośnie w trzech skokach zamiast płynnie. Czasy przytrzymania i 3 s zostają.
+
+### Kompromisy
+
+- „Pauza” i „Zakończ” są węższe o 40 dp, za to wyższe o 10 dp.
+- Otwarta belka na chwilę zakrywa lewą stronę pól. Duża prędkość w „Duże i cztery małe” zostaje odsłonięta, także przy 200%; w „Dwa duże” zakryty jest początek dystansu, w „Sześć małych” dwa lewe pola.
+- Żeby ściemnić ze 100%, palec musi najpierw dojść do kółka (ok. 200 dp w górę).
+- Przy tekście 200% dwa przyciski jeden pod drugim zabierają polom ok. 50 dp, a duża prędkość w „Duże i cztery małe” zmniejsza się ze 114 do 99 dp.
 
 ## Rozbieżności z kodem na `main`
 

@@ -238,25 +238,30 @@ class Screen:
         return self.layouts("C") + sheet
 
     # --- jasność (MVP, osobna sekcja) -----------------------------------------------------
-    def sun_actions(self, progress=None, paused=False):
-        ring = ""
-        finger = ""
+    def sun_actions(self, progress=None):
+        """Jeden rząd: słońce, Pauza, Zakończ. Przy dużym tekście przyciski jeden nad drugim."""
+        ring = finger = ""
+        face = "sunbtn face"
         if progress is not None:
             ring = f"background:conic-gradient(var(--ink) {progress}%, var(--line) 0);"
+            face += " inring"
             finger = '<span class="finger" style="left:50%;top:50%"></span>'
-        return (f'<div class="actions">{self.button("Pauza")}{self.button("Zakończ", "rideEnd")}'
-                f'<div class="sunrow"><div class="sunring" style="{ring}"><div class="sunbtn face">{icon("ui-sun", 30)}</div>{finger}</div>'
-                f'<div class="hint" style="font-size:{self.px(16)}">Przytrzymaj, aby zakończyć jazdę</div></div></div>')
+        pair = "pair stack" if self.s > 1 else "pair"
+        return (f'<div class="actions sun"><div class="sunring" style="{ring}"><div class="{face}">{icon("ui-sun", 30)}</div>{finger}</div>'
+                f'<div class="{pair}">{self.button("Pauza")}{self.button("Zakończ", "rideEnd")}</div>'
+                f'{self.hint("Przytrzymaj, aby zakończyć jazdę")}</div>')
 
-    def slider(self, level, auto=False):
+    def slider(self, level, auto=False, half=False):
+        """Belka wyrasta z przycisku ze słońcem; pozycję ustawia FIT na tym przycisku."""
         floor = 10 if self.night else 25
-        fill = 0 if auto else (level - floor) / (100 - floor) * 100
-        value = "Auto" if auto else f"{level}%"
-        knob = "" if auto else f'<span class="knob" style="bottom:calc((100% - 56px) * {fill / 100:.3f})"></span>'
-        level_px = f"calc((100% - 56px) * {fill / 100:.3f} + 28px)"
-        return (f'<div class="bright face"><div class="auto{" on" if auto else ""}" style="font-size:{self.px(16, 1.5)}">Auto</div>'
-                f'<b class="pct" style="font-size:{self.px(20, 1.4)}">{value}</b>'
-                f'<div class="track"><span class="rail"><span class="fill" style="height:{0 if auto else level_px}"></span></span>{knob}</div></div>')
+        fill = (level - floor) / (100 - floor)
+        at = f"(100% - 56px) * {fill:.3f}"
+        return (f'<div class="bright face{" half" if half else ""}">'
+                f'<div class="auto{" on" if auto else ""}" style="font-size:{self.px(16, 1.25)}">Auto</div>'
+                f'<b class="pct" style="font-size:{self.px(18, 1.25)}">{level}%</b>'
+                f'<div class="track"><span class="rail"><span class="fill" style="height:calc({at} + 28px)"></span></span>'
+                f'<span class="knob" style="bottom:calc({at})"></span></div>'
+                f'<div class="foot">{icon("ui-sun", 30)}</div></div>')
 
 
 CSS = """
@@ -333,14 +338,22 @@ small{display:block}
 .scrim{position:absolute;inset:0;background:#0007;z-index:6}
 .sheet{position:absolute;left:8px;right:8px;bottom:8px;border-radius:26px;padding:20px 16px;display:flex;flex-direction:column;gap:12px;z-index:7}
 .sheet .btn{flex:none;width:100%}
-.sunrow{flex-basis:100%;display:flex;align-items:center;gap:8px;padding-top:6px}
-.sunrow .hint{flex:1;flex-basis:auto}
-.sunring{position:relative;width:64px;height:64px;border-radius:32px;padding:4px;flex:none}
-.sunbtn{width:56px;height:56px;border-radius:28px;display:flex;align-items:center;justify-content:center}
-.bright{position:absolute;left:14px;top:0;width:88px;height:320px;border-radius:44px;display:flex;flex-direction:column;align-items:center;padding:8px 0 10px;gap:4px;z-index:6;box-shadow:0 8px 22px #0007!important;border:2px solid var(--mark)!important}
-.auto{width:68px;height:56px;flex:none;border-radius:28px;border:2px solid var(--line);display:flex;align-items:center;justify-content:center;font-weight:700}
+.actions.sun{column-gap:16px;align-items:flex-end}
+.sunring{position:relative;width:64px;height:64px;border-radius:32px;flex:none}
+.sunbtn{width:64px;height:64px;border-radius:32px;display:flex;align-items:center;justify-content:center}
+.sunbtn.inring{position:absolute;left:4px;top:4px;width:56px;height:56px}
+.pair{flex:1;min-width:0;display:flex;gap:8.8px}
+.pair .btn{flex:1 1 0;min-width:0;min-height:64px;padding:8px 4px}
+.pair.stack{flex-direction:column}
+.pair.stack .btn{flex:none;min-height:56px}
+.bright{position:absolute;top:0;left:0;width:64px;height:372px;border-radius:32px;border:2px solid var(--mark)!important;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-top:2px;gap:4px;z-index:6;overflow:hidden;box-shadow:0 8px 22px #0007!important}
+.bright>*{flex:none}
+.bright.half{height:212px}
+.bright.half .auto,.bright.half .pct,.bright.half .track{opacity:.55}
+.foot{width:60px;height:60px;display:flex;align-items:center;justify-content:center}
+.auto{width:56px;height:56px;border-radius:28px;border:2px solid var(--line);display:flex;align-items:center;justify-content:center;font-weight:700}
 .auto.on{background:var(--mark);color:var(--face);border-color:var(--mark)}
-.track{position:relative;width:56px;flex:1;margin-top:2px}
+.track{position:relative;width:56px;height:200px}
 .rail{position:absolute;left:0;width:56px;top:0;bottom:0;border-radius:28px;background:var(--line);overflow:hidden}
 .fill{position:absolute;left:0;right:0;bottom:0;background:var(--mark)}
 .knob{position:absolute;left:0;width:56px;height:56px;border-radius:28px;background:linear-gradient(#fff9ee,#edd8bd);border:3px solid #362514;box-shadow:inset 0 0 0 2px #fffdf9,0 2px 4px #0006}
@@ -355,6 +368,9 @@ FIT = """() => {
     const room = field.clientWidth - 8;
     let size = parseFloat(value.style.fontSize);
     while (value.getBoundingClientRect().width > room && size > +value.dataset.min) value.style.fontSize = (--size) + 'px';
+    // Duża liczba zmniejsza się też wtedy, gdy nie mieści się na wysokość (tekst 200%).
+    while (field.classList.contains('k-main') && size > 60 && value.getBoundingClientRect().bottom > field.getBoundingClientRect().bottom - 6)
+      value.style.fontSize = (--size) + 'px';
     const kind = field.className.match(/k-([a-z-]+)/)[1];
     const box = field.getBoundingClientRect();
     const now = sizes[kind] || {w: 999, h: 999, font: 999};
@@ -365,17 +381,26 @@ FIT = """() => {
       problems.push('za wysokie: ' + label.textContent);
   }
   const phone = document.querySelector('.phone').getBoundingClientRect();
-  const belt = document.querySelector('.bright');
-  if (belt) {
+  const sun = document.querySelector('.sunring');
+  if (sun) {
+    const at = sun.getBoundingClientRect();
     const buttons = [...document.querySelectorAll('.actions .btn')];
-    const top = Math.min(...buttons.map(b => b.getBoundingClientRect().top));
-    belt.style.top = (top - 8 - belt.offsetHeight - phone.top) + 'px';
-    const r = belt.getBoundingClientRect(), bar = document.querySelector('.status').getBoundingClientRect();
-    if (buttons.some(b => b.getBoundingClientRect().top < r.bottom + 6)) problems.push('belka zakrywa przycisk');
-    if (r.top < bar.bottom + 4) problems.push('belka zakrywa belkę stanu');
-    sizes.belt = {top: Math.round(r.top), bottom: Math.round(r.bottom), buttonsTop: Math.round(top)};
-    const knob = belt.querySelector('.knob');
-    if (knob) sizes.knob = Math.round(knob.getBoundingClientRect().width);
+    const boxes = buttons.map(b => b.getBoundingClientRect());
+    sizes.buttons = boxes.map(b => [Math.round(b.width), Math.round(b.height)]);
+    sizes.gap = Math.round(Math.min(...boxes.map(b => b.left)) - at.right);
+    if (buttons.some(b => b.scrollWidth > b.clientWidth + 1)) problems.push('napis nie mieści się w przycisku');
+    const belt = document.querySelector('.bright');
+    if (belt) {
+      belt.style.left = (at.left - phone.left) + 'px';
+      belt.style.top = (at.bottom - belt.offsetHeight - phone.top) + 'px';
+      const r = belt.getBoundingClientRect(), bar = document.querySelector('.status').getBoundingClientRect();
+      if (boxes.some(b => b.left < r.right + 8 && b.top < r.bottom && b.bottom > r.top)) problems.push('belka zakrywa przycisk');
+      if (r.top < bar.bottom + 4) problems.push('belka zakrywa belkę stanu');
+      if (belt.firstElementChild.getBoundingClientRect().top < r.top + 2 && !belt.classList.contains('half')) problems.push('belka za niska');
+      sizes.belt = [Math.round(r.width), Math.round(r.height), Math.round(r.top)];
+      const main = document.querySelector('.field .value').getBoundingClientRect();
+      sizes.firstNumber = [Math.round(main.left), Math.round(main.bottom)];
+    }
   }
   for (const e of document.querySelectorAll('.actions,.bottom,.rows,.panel p,.qsgrid,.sheet'))
     if (e.getBoundingClientRect().bottom > phone.bottom + 1) problems.push('poza ekranem: ' + e.className);
@@ -415,17 +440,19 @@ def screens():
     on_main = today_like(b(D, data=today_data))
     D.as_main = False
     brightness = {
-        "j01-przycisk-dzisiejszy-uklad": (D, on_main),
-        "j02-przycisk-piec-dzien": (D, b(D)), "j03-przycisk-piec-noc": (N, b(N)),
-        "j04-przycisk-dwa-dzien": (D, b(D, "B")), "j05-przycisk-szesc-noc": (N, b(N, "C")),
+        "j01-spoczynek-dzisiejszy-uklad": (D, on_main),
+        "j02-spoczynek-piec-dzien": (D, b(D)), "j03-spoczynek-piec-noc": (N, b(N)),
+        "j04-spoczynek-dwa-dzien": (D, b(D, "B")), "j05-spoczynek-szesc-noc": (N, b(N, "C")),
         "j06-przytrzymanie-dzien": (D, b(D, progress=65)), "j07-przytrzymanie-noc": (N, b(N, progress=65)),
-        "j08-suwak-dzien": (D, b(D, overlay=D.slider(70))), "j09-suwak-noc": (N, b(N, overlay=N.slider(35))),
-        "j10-suwak-auto": (D, b(D, "C", overlay=D.slider(0, auto=True))),
-        "j11-tekst200-przycisk": (BIG, b(BIG, "C")),
-        "j12-tekst200-suwak": (BIG, b(BIG, "C", overlay=BIG.slider(70))),
-        "j13-suwak-dwa-dzien": (D, b(D, "B", overlay=D.slider(70))),
-        "j14-tekst200-suwak-piec": (BIG, b(BIG, "A", overlay=BIG.slider(70))),
-        "j15-tekst200-suwak-dwa": (BIG, b(BIG, "B", overlay=BIG.slider(70))),
+        "j08-wysuwanie-polowa": (D, b(D, overlay=D.slider(70, half=True))),
+        "j09-belka-piec-dzien": (D, b(D, overlay=D.slider(70))),
+        "j10-belka-piec-noc": (N, b(N, overlay=N.slider(35))),
+        "j11-belka-auto-szesc": (D, b(D, "C", overlay=D.slider(55, auto=True))),
+        "j12-belka-dwa-dzien": (D, b(D, "B", overlay=D.slider(70))),
+        "j13-tekst200-spoczynek": (BIG, b(BIG, "C")),
+        "j14-tekst200-belka-szesc": (BIG, b(BIG, "C", overlay=BIG.slider(70))),
+        "j15-tekst200-belka-piec": (BIG, b(BIG, "A", overlay=BIG.slider(70))),
+        "j16-tekst200-belka-dwa": (BIG, b(BIG, "B", overlay=BIG.slider(70))),
     }
     out.update({name: (screen, body, idea) for name, (screen, body) in brightness.items()})
     return out
