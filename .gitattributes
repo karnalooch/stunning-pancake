@@ -6,3 +6,6 @@ celery-worker/start.sh text eol=lf
 backend/docker-entrypoint.sh text eol=lf
 scripts/home_lab.py text eol=lf
 scripts/test_home_lab.py text eol=lf
+infrastructure/home/4velo-restart-failed.sh text eol=lf
+scripts/db_outage_check.sh text eol=lf
+backend/wait_for_db.py text eol=lf

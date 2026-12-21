@@ -70,6 +70,26 @@ async def get_pool() -> asyncpg.Pool:
     return _pool
 
 
+async def wait_for_pool(sleep=asyncio.sleep) -> asyncpg.Pool:
+    """Create the pool; with WAIT_FOR_DB=1 wait out a database that is down or recovering."""
+    wait = os.getenv("WAIT_FOR_DB", "0") == "1"
+    delay = 1.0
+    waited = reported = 0.0
+    while True:
+        try:
+            return await get_pool()
+        # OSError covers a refused connection, an unknown host name and a timeout.
+        except (OSError, asyncpg.CannotConnectNowError, asyncpg.ConnectionDoesNotExistError) as exc:
+            if not wait:
+                raise
+            if waited == 0.0 or waited - reported >= 60:
+                logger.warning("db.waiting seconds=%.0f reason=%s", waited, type(exc).__name__)
+                reported = waited
+        await sleep(delay)
+        waited += delay
+        delay = min(delay * 2, 15.0)
+
+
 def _sort_rows(rows: list[tuple]) -> list[tuple]:
     return sorted(rows, key=lambda r: (r[7] or 0, r[0], r[8] or 0))
 

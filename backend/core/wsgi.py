@@ -14,3 +14,6 @@ application = get_wsgi_application()
 from core.db_role_guard import enforce_runtime_database_role_if_required  # noqa: E402
 
 enforce_runtime_database_role_if_required()
+
+# "gunicorn --preload" forks the workers after this import: they must not share a socket.
+connections.close_all()

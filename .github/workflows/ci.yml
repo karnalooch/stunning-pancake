@@ -517,7 +517,7 @@ jobs:
           ruff check scripts --config pyproject.toml --output-format=github
 
       - name: Test backend entrypoint dispatch
-        run: python -m unittest test_backend_entrypoint -v
+        run: python -m unittest test_backend_entrypoint test_wait_for_db -v
         working-directory: scripts
 
       - name: Test developer preflight doctor

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Home server
+- After a database crash the backend, telemetry and Celery wait for it, however long the recovery takes, and come back by themselves. A one-minute timer starts a container that Docker failed to restart and gave up on. To be deployed by hand (HOME_LAB.md).
+
 ### Mobile platform
 - The app always has the ALPINE IVORY look (#479). The choice of the look is gone from Settings and one stored earlier on a phone is ignored; only a build with `EXPO_PUBLIC_OLD_LOOK=true` brings the old screens back.
 - New Today, tab bar, Settings, ride history, saved ride and GPS check. Settings opens from a button on Today and holds what a rider needs: history, GPS and permissions, sending unsent rides, voice cues, haptics, language and sign-out.

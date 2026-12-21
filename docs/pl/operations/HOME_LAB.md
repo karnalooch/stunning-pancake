@@ -3,7 +3,7 @@
 |--|--|
 | **Status** | Active |
 | **Owner role** | Platform maintainer |
-| **Last reviewed** | 2026-12-20 |
+| **Last reviewed** | 2026-12-21 |
 | **Audience** | Developers and operators |
 | **lang** | pl |
 | **translation** | [English](../../en/operations/HOME_LAB.md) |
@@ -133,6 +133,36 @@ python scripts/home_lab.py verify-restore backups/home-lab/4velo-home-YYYYMMDD-H
 Artefakt jest uwierzytelnioną, zaszyfrowaną AES-256-GCM osłoną danych custom `pg_dump` bez właścicieli i ACL. Plaintext jest strumieniowany bezpośrednio do szyfrowania i nie jest zapisywany na dysku. `verify-restore` uwierzytelnia i odszyfrowuje artefakt do oddzielnej bazy `4velo_restore_check`, sprawdza tabelę migracji, a następnie usuwa bazę weryfikacyjną. Nigdy nie modyfikuje aktywnej bazy home-labu.
 
 Skrypt celowo nie ma komendy odtwarzania nad aktywną bazą.
+
+## Awaria bazy: usługi czekają i wracają same
+
+Po twardym zatrzymaniu PostgreSQL najpierw synchronizuje pliki i odtwarza dziennik. Na tym serwerze trwało to 18 minut.
+
+- `WAIT_FOR_DB=1` (tylko `docker-compose.home.yml`): backend, telemetria i Celery po starcie czekają, aż baza odpowie, bez limitu czasu. Próby co najwyżej co 15 s, w logu jedna linia na minutę.
+- Backend ładuje aplikację raz (`gunicorn --preload`). Nowy proces roboczy nie pyta wtedy bazy, więc w czasie odzyskiwania nie kończy całego serwera (kod 3, „Worker failed to boot”).
+- `healthcheck` bazy ma `start_period: 45m`, więc `up` nie uznaje odzyskiwania za awarię.
+- `restart: always` nie wystarcza: gdy sam restart się nie uda (na przeciążonym komputerze: `AlreadyExists: task ... already exists`), Docker nie próbuje ponownie. Raz na minutę skrypt `infrastructure/home/4velo-restart-failed.sh` uruchamia kontenery projektu `4velo-home` z `restart: always`, które mają błąd w `.State.Error`. Zatrzymanych ręcznie nie rusza. Jeśli kontener ma pozostać wyłączony mimo błędu, najpierw `sudo systemctl stop 4velo-restart-failed.timer`.
+
+Próba na osobnym stosie ze zmyślonymi danymi: `bash scripts/db_outage_check.sh` (workflow `db-outage.yml` trzyma bazę w odzyskiwaniu 22 minuty). Uruchamiaj ją w CI, nie obok działającego serwera. Odzyskiwanie udaje tryb standby, więc próba nie obejmuje braku pamięci na komputerze ani zawieszenia samego Dockera.
+
+### Wdrożenie
+
+Przerwa: zwykle 2–5 minut (backend, telemetria, Celery i baza tworzone od nowa). Nie wdrażaj w czasie jazdy. Baza musi być odtworzona, bo zmienia się jej `healthcheck`; wolumen `pgdata_ha` zostaje. W dystrybucji serwera, w katalogu repo:
+
+1. Zapisz bieżący commit: `git rev-parse HEAD`.
+2. Zrób i sprawdź kopię: `python3 scripts/home_lab.py backup`, potem `python3 scripts/home_lab.py verify-restore <plik>`.
+3. Pobierz zatwierdzony commit, potem `python3 scripts/home_lab.py up`.
+4. Sprawdź: `python3 scripts/home_lab.py check`.
+5. Włącz strażnika:
+
+   ```sh
+   sudo install -D -m 755 infrastructure/home/4velo-restart-failed.sh /usr/local/lib/4velo/restart-failed.sh
+   sudo install -m 644 infrastructure/home/4velo-restart-failed.service infrastructure/home/4velo-restart-failed.timer /etc/systemd/system/
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now 4velo-restart-failed.timer
+   ```
+
+Powrót: `sudo systemctl disable --now 4velo-restart-failed.timer`, `git checkout <zapisany commit>`, `python3 scripts/home_lab.py up` (ta sama przerwa). Nie ma migracji bazy, więc kopii nie trzeba odtwarzać.
 
 ## Migracja bazy sprzed poprawki
 

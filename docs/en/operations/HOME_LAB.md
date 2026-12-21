@@ -3,7 +3,7 @@
 |--|--|
 | **Status** | Active |
 | **Owner role** | Platform maintainer |
-| **Last reviewed** | 2026-12-20 |
+| **Last reviewed** | 2026-12-21 |
 | **Audience** | Developers and operators |
 | **lang** | en |
 | **translation** | [Polski](../../pl/operations/HOME_LAB.md) |
@@ -133,6 +133,36 @@ python scripts/home_lab.py verify-restore backups/home-lab/4velo-home-YYYYMMDD-H
 The artifact is an authenticated AES-256-GCM encrypted wrapper around custom `pg_dump` output without owners or ACLs. Plaintext is streamed directly into encryption and is not staged on disk. `verify-restore` authenticates/decrypts the artifact into a separate `4velo_restore_check` database, checks the migrations table, and removes the verification database. It never modifies the active home-lab database.
 
 The script intentionally has no command that restores over the active database.
+
+## Database outage: services wait and come back by themselves
+
+After a hard stop PostgreSQL first syncs its files and replays the log. On this server that took 18 minutes.
+
+- `WAIT_FOR_DB=1` (only `docker-compose.home.yml`): backend, telemetry and Celery wait after their start until the database answers, with no time limit. Tries at most every 15 s, one log line a minute.
+- The backend loads the application once (`gunicorn --preload`). A new worker then does not ask the database, so one started during a recovery no longer ends the whole server (exit code 3, "Worker failed to boot").
+- The database `healthcheck` has `start_period: 45m`, so `up` does not take a recovery for a failure.
+- `restart: always` is not enough: when the restart itself fails (on a starved host: `AlreadyExists: task ... already exists`), Docker does not try again. Once a minute `infrastructure/home/4velo-restart-failed.sh` starts the `4velo-home` containers with `restart: always` that hold an error in `.State.Error`. It leaves those stopped by hand alone. To keep a failed container off, first `sudo systemctl stop 4velo-restart-failed.timer`.
+
+Drill on a separate stack with invented data: `bash scripts/db_outage_check.sh` (the `db-outage.yml` workflow holds the database in recovery for 22 minutes). Run it in CI, not next to the running server. A standby imitates the recovery, so the drill does not cover a host out of memory or a stuck Docker.
+
+### Deployment
+
+Break: usually 2–5 minutes (backend, telemetry, Celery and the database are created anew). Do not deploy during a ride. The database has to be recreated because its `healthcheck` changes; the `pgdata_ha` volume stays. In the server distribution, in the repository:
+
+1. Note the current commit: `git rev-parse HEAD`.
+2. Make and check a backup: `python3 scripts/home_lab.py backup`, then `python3 scripts/home_lab.py verify-restore <file>`.
+3. Fetch the approved commit, then `python3 scripts/home_lab.py up`.
+4. Check: `python3 scripts/home_lab.py check`.
+5. Turn the guard on:
+
+   ```sh
+   sudo install -D -m 755 infrastructure/home/4velo-restart-failed.sh /usr/local/lib/4velo/restart-failed.sh
+   sudo install -m 644 infrastructure/home/4velo-restart-failed.service infrastructure/home/4velo-restart-failed.timer /etc/systemd/system/
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now 4velo-restart-failed.timer
+   ```
+
+Rollback: `sudo systemctl disable --now 4velo-restart-failed.timer`, `git checkout <noted commit>`, `python3 scripts/home_lab.py up` (the same break). There is no database migration, so the backup does not need restoring.
 
 ## Migrating a pre-fix database
 

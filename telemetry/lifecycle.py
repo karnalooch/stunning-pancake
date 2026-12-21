@@ -22,7 +22,7 @@ logger = logging.getLogger("telemetry")
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-    pool = await get_pool()
+    pool = await wait_for_pool()
     async with pool.acquire() as conn:
         await assert_schema_ready(conn)
 
