@@ -3,7 +3,7 @@
 |--|--|
 | **Status** | Active |
 | **Owner role** | Platform maintainer |
-| **Last reviewed** | 2026-12-21 |
+| **Last reviewed** | 2026-12-20 |
 | **Audience** | Developers and operators |
 | **lang** | en |
 | **translation** | [Polski](../../pl/operations/HOME_LAB.md) |
