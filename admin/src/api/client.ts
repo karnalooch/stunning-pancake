@@ -96,6 +96,28 @@ export const setGlobalErrorHandler = (handler: (title: string, msg: string) => v
   _notifyError = handler;
 };
 
+let refreshing: Promise<string> | null = null;
+
+/**
+ * A new access token. The server accepts a refresh token once and answers with the next one,
+ * so requests refused together share one refresh and the next token is kept at once. The
+ * stored token comes first: another tab may have renewed the session.
+ */
+function refreshSession(): Promise<string> {
+  refreshing ??= (async () => {
+    const sent = getStoredRefreshToken() || useAuth.getState().refreshToken;
+    const { data } = await axios.post(`${baseURL}${API_PATHS.authTokenRefresh}`, { refresh: sent });
+    const refresh: string = data.refresh ?? sent;
+    localStorage.setItem('access_token', data.access);
+    localStorage.setItem('refresh_token', refresh);
+    useAuth.setState({ token: data.access, refreshToken: refresh });
+    return data.access as string;
+  })().finally(() => {
+    refreshing = null;
+  });
+  return refreshing;
+}
+
 apiClient.interceptors.response.use(
   (response) => response,
   async (error) => {
@@ -113,15 +135,11 @@ apiClient.interceptors.response.use(
       if (refreshToken && !error.config._retry) {
         error.config._retry = true;
         try {
-          const res = await axios.post(`${baseURL}${API_PATHS.authTokenRefresh}`, {
-            refresh: refreshToken,
-          });
-          const { access } = res.data;
-          if (state.user) {
-            await state.login(access, refreshToken, state.user);
-          } else {
-            localStorage.setItem('access_token', access);
-            useAuth.setState({ token: access, refreshToken });
+          const startsRefresh = !refreshing;
+          const access = await refreshSession();
+          // Reads the permissions again, once for one refresh.
+          if (startsRefresh && state.user) {
+            await state.login(access, useAuth.getState().refreshToken ?? '', state.user);
           }
           error.config.headers.Authorization = `Bearer ${access}`;
           return apiClient(error.config);

@@ -156,7 +156,9 @@ if (storedToken && storedRefresh && !isLoginRoute() && !isE2eMode()) {
   apiClient.get(API_PATHS.usersProfile)
     .then(res => {
       const d = res.data?.data || res.data;
-      useAuth.getState().login(storedToken, storedRefresh, profileToAuthUser(d));
+      // This very request may have renewed the session: the tokens of now, not of the start.
+      const { token, refreshToken, login } = useAuth.getState();
+      login(token ?? storedToken, refreshToken ?? storedRefresh, profileToAuthUser(d));
     })
     .catch(() => {
       clearStoredSession();
