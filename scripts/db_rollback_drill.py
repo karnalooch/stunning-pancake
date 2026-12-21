@@ -4,14 +4,18 @@
 The way back of a deployment without restoring a backup: the old commit runs, the new one is
 deployed over its database and records rides, then the old commit is started again. One
 folder switches between the commits, as on the server. At the end the new commit is deployed
-again and gets a batch of points a second time. Invented data only; it uses the real
+again and gets a batch of points a second time. The deployment steps and the rollback with the
+volume copy are the blocks of the Polish HOME_LAB page, fed to bash as an operator pastes
+them. Invented data only; it uses the real
 home lab project, so it runs only on a GitHub Actions runner without a home lab of its own.
 """
 
 from __future__ import annotations
 
 import os
+import re
 import secrets
+import shutil
 import subprocess
 import sys
 import time
@@ -27,6 +31,12 @@ import home_lab_ride_e2e as api
 OLD_CODE = "419e85c6"
 MIGRATIONS = ("users.0024_user_tokens_revoked_at", "activities.0043_city_rankings_without_strava")
 LAB = home_lab.ROOT.parent / "rollback-lab"
+# The clone that step 8 makes next to the server folder.
+CLONE = home_lab.ROOT.parent / "4velo-deploy"
+PAGE = home_lab.ROOT / "docs" / "pl" / "operations" / "HOME_LAB.md"
+# A copy old enough for the old code to remove it: nothing here may touch it.
+PLANTED = LAB / "backups" / "home-lab" / "4velo-home-20200101-000000.dump.enc"
+BLOCK = re.compile(r"^( *)<!-- drill:([a-z0-9-]+) -->\n\1```sh\n(.*?)^\1```$", re.M | re.S)
 TENANT = "Drill City"
 USER = "rider.rollback"
 SERVICES = ("4velo_backend", "4velo_telemetry", "4velo_celery_worker", "4velo_celery_beat")
@@ -40,14 +50,162 @@ def lab(*args: str, stdin: str | None = None) -> subprocess.CompletedProcess[str
     )
 
 
-def checkout(commit: str) -> None:
-    """Deployment steps 7, 9 and 11: stop the services, then the database, then switch."""
-    drill.step(f"switch to {commit[:8]}")
+def doc_blocks(page: str) -> dict[str, str]:
+    """The marked command blocks of a HOME_LAB page, without their list indentation."""
+    return {
+        name: "".join(line[len(pad):] or "\n" for line in body.splitlines(keepends=True))
+        for pad, name, body in BLOCK.findall(page.replace("\r\n", "\n"))
+    }
+
+
+def replaced(script: str, old: str, new: str, times: int = 1) -> str:
+    """Change a name in a block for a case that has to stop; the block must hold it."""
+    if script.count(old) != times:
+        raise SystemExit(f"FAIL: {old!r} is in the block {script.count(old)} times, not {times}")
+    return script.replace(old, new)
+
+
+def paste(script: str) -> subprocess.CompletedProcess[str]:
+    """Feed blocks to one bash in the server folder, without -e, like a paste into a terminal."""
+    result = subprocess.run(["bash"], input=script, cwd=LAB, text=True, capture_output=True,
+                            check=False, errors="replace")
+    print(result.stdout + result.stderr, flush=True)
+    return result
+
+
+def said(result: subprocess.CompletedProcess[str], line: str) -> bool:
+    return line in result.stdout.splitlines()
+
+
+def stops(name: str, script: str, without: str) -> None:
+    result = paste(script)
+    check(name, said(result, "STOP") and not said(result, without), result.stdout[-200:])
+
+
+def backups() -> list[str]:
+    return sorted(path.name for path in (CLONE / "backups" / "home-lab").glob("*.dump.enc"))
+
+
+def container(service: str) -> str:
+    return subprocess.run(
+        ["docker", "ps", "-aq", "--no-trunc", "--filter", "label=com.docker.compose.project=4velo-home",
+         "--filter", f"label=com.docker.compose.service={service}"],
+        capture_output=True, text=True, check=True,
+    ).stdout.strip()
+
+
+def volumes() -> list[str]:
+    return subprocess.run(["docker", "volume", "ls", "-q"], capture_output=True, text=True,
+                          check=True).stdout.split()
+
+
+def volume_content(volume: str) -> str:
+    image = subprocess.run(["docker", "inspect", "-f", "{{.Config.Image}}", home_lab.DB_CONTAINER],
+                           capture_output=True, text=True, check=True).stdout.strip()
+    return subprocess.run(
+        ["docker", "run", "--rm", "--user", "root", "--entrypoint", "sh", "-v", f"{volume}:/v:ro", image,
+         "-c", "cd /v && find . -type f -exec sha256sum {} + | sort -k2 | sha256sum"],
+        capture_output=True, text=True, check=True,
+    ).stdout
+
+
+def stop_services() -> None:
     subprocess.run(["docker", "stop", "-t", "60", *SERVICES], check=True)
-    subprocess.run(["docker", "stop", "-s", "SIGINT", "-t", "300", home_lab.DB_CONTAINER], check=True)
+
+
+def switch(commit: str) -> None:
+    drill.step(f"switch to {commit[:8]}")
     subprocess.run(["git", "-C", str(LAB), "checkout", "-q", "--detach", commit], check=True)
     lab("up")
     lab("check")
+
+
+def checkout(commit: str) -> None:
+    """Deployment steps 7, 9 and 11: stop the services, then the database, then switch."""
+    stop_services()
+    subprocess.run(["docker", "stop", "-s", "SIGINT", "-t", "300", home_lab.DB_CONTAINER], check=True)
+    switch(commit)
+
+
+def deploy(commit: str, blocks: dict[str, str]) -> None:
+    """Steps 7 to 11 of the page, with the cases of steps 8 and 10 that have to stop."""
+    PLANTED.parent.mkdir(parents=True, exist_ok=True)
+    PLANTED.write_bytes(b"an old backup")
+    stop_services()
+
+    drill.step("step 8")
+    stops("step 8 stops for a shortened T", blocks["step8"].replace("<T>", commit[:8]),
+          "Encrypted backup")
+    check("no backup is made for a shortened T", backups() == [], str(backups()))
+    shutil.rmtree(CLONE)
+    before = (container("db"), container("redis"))
+    result = paste(
+        blocks["step8"].replace("<T>", commit)
+        + blocks["step8-verify"].replace("<plik>", '"$(ls backups/home-lab/*.dump.enc)"')
+        + blocks["step8-back"] + "pwd\n"
+    )
+    check("step 8 runs from the page", "STOP" not in result.stdout.splitlines()
+          and "Backup verified" in result.stdout, result.stderr[-300:])
+    check("step 8 leaves the backup in the clone", len(backups()) == 1, str(backups()))
+    check("step 8 recreates no container", before == (container("db"), container("redis")) and all(before))
+    check("step 8 ends in the server folder without .env.home in the clone",
+          said(result, str(LAB.resolve())) and not (CLONE / ".env.home").exists())
+    check("the old backup of the server folder is untouched", PLANTED.read_bytes() == b"an old backup")
+
+    drill.step("steps 9 and 10")
+    check("step 9 stops the database cleanly", said(paste(blocks["step9"]), "DB STOP OK"))
+    check("step 10 copies the volume", said(paste(blocks["step10"]), "COPY OK"))
+    copy = volume_content("4velo_pgdata_before_deploy")
+    stops("step 10 refuses a target that is not empty", blocks["step10"], "COPY OK")
+    check("the refused copy stays as it was", volume_content("4velo_pgdata_before_deploy") == copy)
+    stops("step 10 stops for a volume the database does not use",
+          replaced(blocks["step10"], "4velo-home_pgdata_ha", "drill_no_such_volume", 2), "COPY OK")
+    check("no empty volume appears under the wrong name", "drill_no_such_volume" not in volumes())
+    empty = replaced(blocks["step10"], "-v 4velo-home_pgdata_ha:/from", "-v drill_empty:/from")
+    stops("step 10 stops for an empty source",
+          replaced(empty, "4velo_pgdata_before_deploy", "drill_empty_copy", 2), "COPY OK")
+    switch(commit)
+
+
+def copy_from_the_existing_clone(commit: str, blocks: dict[str, str]) -> None:
+    """A backup after the rollback: the server folder holds the old code, the clone exists."""
+    drill.step("backup from the existing clone")
+    had = backups()
+    result = paste(
+        blocks["existing-clone"].replace("<T>", commit) + blocks["existing-clone-backup"]
+        + blocks["step8-verify"].replace("<plik>", '"$(ls -t backups/home-lab/*.dump.enc | head -n1)"')
+        + blocks["step8-back"]
+    )
+    check("the existing clone makes and verifies a backup", "STOP" not in result.stdout.splitlines()
+          and "Backup verified" in result.stdout and len(backups()) == len(had) + 1, result.stderr[-300:])
+    check("the old backup of the server folder is still untouched",
+          PLANTED.read_bytes() == b"an old backup")
+
+
+def volume_rollback(blocks: dict[str, str]) -> None:
+    """The second way back: the volume of before the deployment."""
+    drill.step("rollback with the volume copy")
+    stop_services()
+    check("the database stops cleanly again", said(paste(blocks["step9"]), "DB STOP OK"))
+    check("the current state is saved", said(paste(blocks["volume-save"]), "COPY OK"))
+    current = volume_content("4velo-home_pgdata_ha")
+    stops("the restore refuses a missing copy",
+          replaced(blocks["volume-restore"], "4velo_pgdata_before_deploy:/from", "drill_missing:/from"),
+          "RESTORE OK")
+    check("the refused restore deletes nothing", volume_content("4velo-home_pgdata_ha") == current)
+    check("the volume of before the deployment is restored",
+          said(paste(blocks["volume-restore"]), "RESTORE OK"))
+    switch(OLD_CODE)
+
+
+def schema_errors() -> list[str]:
+    logs = ""
+    for name in SERVICES:
+        result = subprocess.run(["docker", "logs", name], capture_output=True, text=True, check=True,
+                                errors="replace")
+        logs += result.stdout + result.stderr
+    signs = ("UndefinedColumn", "UndefinedTable", "NotNullViolation", "UndefinedFunction", "IntegrityError")
+    return [line for line in logs.splitlines() if any(sign in line for sign in signs)]
 
 
 def rows(script: str) -> list[str]:
@@ -137,8 +295,10 @@ def main() -> None:
     drill.refuse_outside_a_throwaway_runner()
     new_code = subprocess.run(["git", "rev-parse", "HEAD"], cwd=home_lab.ROOT, check=True,
                               capture_output=True, text=True).stdout.strip()
-    subprocess.run(["git", "worktree", "add", "-q", "--detach", str(LAB), OLD_CODE],
-                   cwd=home_lab.ROOT, check=True)
+    blocks = doc_blocks(PAGE.read_text(encoding="utf-8"))
+    # The server folder is an ordinary clone, as on the server.
+    subprocess.run(["git", "clone", "-q", str(home_lab.ROOT), str(LAB)], check=True)
+    subprocess.run(["git", "-C", str(LAB), "checkout", "-q", "--detach", OLD_CODE], check=True)
 
     drill.step(f"old code {OLD_CODE}")
     lab("init")
@@ -161,7 +321,8 @@ def main() -> None:
     rider.finish(first)
     check("old schema: the new migrations are absent", applied() == [], str(applied()))
 
-    checkout(new_code)
+    rides_start, points_start = rides(), points()
+    deploy(new_code, blocks)
     check("new code applied both migrations", len(applied()) == 2, str(applied()))
     rider = Rider(password)
     second = rider.start()
@@ -219,17 +380,9 @@ def main() -> None:
     rankings_old = rankings_refresh()
     check("refresh of the city rankings behaves as under the new code", rankings_old == rankings_new,
           f"new: {rankings_new} | old: {rankings_old}")
-    logs = "".join(
-        subprocess.run(["docker", "logs", name], capture_output=True, text=True, check=True,
-                       errors="replace").stdout
-        + subprocess.run(["docker", "logs", name], capture_output=True, text=True, check=True,
-                         errors="replace").stderr
-        for name in SERVICES
-    )
-    wrong = [line for line in logs.splitlines()
-             if any(sign in line for sign in ("UndefinedColumn", "UndefinedTable", "NotNullViolation",
-                                              "UndefinedFunction", "IntegrityError"))]
+    wrong = schema_errors()
     check("no schema errors in the logs of the old code", not wrong, str(wrong[:3]))
+    copy_from_the_existing_clone(new_code, blocks)
 
     # A phone whose acknowledgement got lost sends the same batch again, after the redeployment.
     kept = rider.start()
@@ -247,6 +400,18 @@ def main() -> None:
     rider.send(kept, 6)
     rider.finish(kept)
     check("the ride goes on under the new code", points()[kept].split()[0] == "10", points()[kept])
+    signal = subprocess.run(["docker", "inspect", "-f", "{{.Config.StopSignal}}", home_lab.DB_CONTAINER],
+                            capture_output=True, text=True, check=True).stdout.strip()
+    check("the database container is the one of the new code", signal == "SIGINT", signal)
+    wrong = schema_errors()
+    check("no schema errors in the logs of the new code", not wrong, str(wrong[:3]))
+
+    volume_rollback(blocks)
+    check("rides and points are those of before the deployment",
+          (rides(), points()) == (rides_start, points_start), f"{len(rides())} rides")
+    rider = Rider(password)
+    code, _ = rider.get(f"/api/activities/sessions/{first}/")
+    check("the old code reads the restored database", code == 200, str(code))
 
     drill.step("summary")
     lines = [f"| {'PASS' if ok else 'FAIL'} | {name} | {detail} |" for name, ok, detail in drill.RESULTS]
