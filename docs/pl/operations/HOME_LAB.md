@@ -170,9 +170,9 @@ Próba na osobnym stosie ze zmyślonymi danymi: `bash scripts/db_outage_check.sh
 Nie wykonuj bez dwóch czystych jazd i osobnej zgody właściciela serwera. **Każdy niespełniony warunek oznacza STOP.** `S` to commit działający na serwerze, `T` to jeden zapisany SHA z `main`. Wszystko w dystrybucji serwera, w katalogu repo. Przerwa nie została zmierzona.
 
 1. Dwie czyste jazdy z `python3 scripts/home_lab.py verify-ride <konto>` PASS i zgoda właściciela.
-2. CI na `T` zielone, razem z `DB outage recovery`, `DB restore drill` i home-lab.
+2. CI na `T` zielone, razem z `DB outage recovery`, `DB restore drill`, `DB rollback drill` i home-lab.
 3. `git rev-parse HEAD` daje znany `S`, `git status --porcelain` jest puste, `ps -p 1 -o comm=` pokazuje `systemd`, `systemctl is-active docker.service` pokazuje `active`, na dysku jest wolne miejsce.
-4. Przejrzyj `git fetch origin` i `git log --oneline S..T`. `git diff --stat S..T -- "*/migrations/*" telemetry/schema.py` musi być puste. Osobno sprawdź requirements, `.env.home.example` i Compose: czy nie ma nowych wymaganych zmiennych ani migracji z bibliotek.
+4. Przejrzyj `git fetch origin` i `git log --oneline S..T`. `git diff --stat S..T -- "*/migrations/*" telemetry/schema.py` jest puste albo pokazuje tylko `users/0024_user_tokens_revoked_at` i `activities/0043_city_rankings_without_strava` przy `S` = `419e85c6` (to sprawdza `DB rollback drill`); cokolwiek innego oznacza STOP. Osobno sprawdź requirements, `.env.home.example` i Compose: czy nie ma nowych wymaganych zmiennych ani migracji z bibliotek.
 5. Skopiuj obecne `backups/home-lab` poza komputer, zanim uruchomisz `backup`. Klucz kopii (`BACKUP_ENCRYPTION_KEY`) zapisz w menedżerze haseł.
 6. Nie trwa jazda: na każdym telefonie „Sprawdź GPS” nie pokazuje niewysłanych punktów, a otwartych jazd jest 0:
 
@@ -216,7 +216,7 @@ Nie wykonuj bez dwóch czystych jazd i osobnej zgody właściciela serwera. **Ka
     Usługa jest jednorazowa: po udanym przebiegu `status` pokazuje `inactive (dead)` i `status=0/SUCCESS`. Timer musi mieć termin w kolumnie `NEXT`.
 14. Krótka jazda telefonem, `verify-ride <konto>` PASS i `python3 scripts/home_lab.py ride-delivery --last 3` pokazuje komplet.
 
-**Powrót, gdy schemat się nie zmienił:**
+**Powrót samym kodem** (różnica z kroku 4 pusta albo tylko te dwie migracje; bazy się nie odtwarza i jazdy zapisane po wdrożeniu zostają):
 
 1. `sudo systemctl disable --now 4velo-restart-failed.timer`
 2. Usuń pliki i odśwież systemd:
@@ -229,9 +229,11 @@ Nie wykonuj bez dwóch czystych jazd i osobnej zgody właściciela serwera. **Ka
 3. Zatrzymaj usługi i bazę jak w krokach 7 i 9 wdrożenia.
 4. `git checkout <zapisany-commit>`, `python3 scripts/home_lab.py up`, potem `check`.
 
-Kopii wtedy się nie odtwarza: schemat jest ten sam, a dane zapisane po wdrożeniu zostają.
+Po powrocie na starszy kod **nie uruchamiaj z niego `backup`**: kod `419e85c6` usuwa bez pytania wszystkie kopie starsze niż 30 dni. Kopie rób z osobnego klonu na `T`, jak w kroku 8. Stary kod nie zna też wyłączenia Stravy ani unieważniania sesji (`tokens_revoked_at`): na czas powrotu przestają działać.
 
-**Powrót, gdy schemat się zmienił:** sam starszy kod nie cofa bazy. Trzeba odtworzyć kopię z kroku 8, a **dane zapisane po niej (także jazdy) nie trafią do przywróconej bazy**. Ta ścieżka nie była próbowana; przed wdrożeniem z niepustym wynikiem przećwicz ją na osobnym stosie.
+`DB rollback drill` dowodzi tej drogi na zmyślonych danych: `419e85c6` na bazie po obu migracjach startuje, czyta jazdy, przyjmuje nowe punkty, kończy jazdę rozpoczętą na nowym kodzie, a liczby jazd i punktów się zgadzają.
+
+**Druga droga: powrót z kopią** (inne migracje albo powrót samym kodem nie działa). Sam starszy kod nie cofa bazy. Trzeba odtworzyć kopię z kroku 8, a **dane zapisane po niej (także jazdy) nie trafią do przywróconej bazy**. Ta ścieżka nie była próbowana; przed wdrożeniem z niepustym wynikiem przećwicz ją na osobnym stosie.
 
 1. Wykonaj kroki 1–2 powrotu powyżej (timer wyłączony i usunięty), potem zatrzymaj tylko usługi: `docker stop -t 60 4velo_backend 4velo_telemetry 4velo_celery_worker 4velo_celery_beat`.
 2. Odtwórz kopię do nowej bazy obok bieżącej (skryptem z obecnej wersji, np. z osobnego klonu; starsze wersje odtwarzają zawodnie):
