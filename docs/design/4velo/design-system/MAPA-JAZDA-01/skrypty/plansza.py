@@ -57,11 +57,10 @@ class Screen(prev.Screen):
         title = lambda words: f'<b style="font-size:{self.px(20, 1.5)}">{words}</b>'
         icon = lambda name: "" if self.s > 1 else base.icon(name, 32)
         if self.state == "off":
-            body = (title("Mapa jest wyłączona")
+            body = (title("Mapy są wyłączone")
                     + text("Po włączeniu dostawca map OpenFreeMap zobaczy adres IP telefonu i oglądany obszar, "
                            "czyli w przybliżeniu okolicę, w której jedziesz.")
-                    + text("Mapa zapisanej trasy też pobiera dane od tego dostawcy.")
-                    + self.link() + self.button("Włącz mapę"))
+                    + self.link() + self.button("Włącz mapy"))
         elif self.paused:
             body = icon("ui-alert") + title("Mapa wyłączyła się po błędzie") + self.button("Włącz mapę ponownie")
         else:
@@ -112,15 +111,33 @@ class Screen(prev.Screen):
 
         head = lambda text: f'<h2 style="font-size:{self.px(20, 1.4)}">{text}</h2>'
         about = ("Dostawca map OpenFreeMap zobaczy adres IP telefonu i oglądany obszar, czyli w przybliżeniu "
-                 "okolicę, w której jedziesz. Mapa zapisanej trasy pobiera dane od niego także przy „Wył.”.")
+                 "okolicę, w której jedziesz.")
         # Lista przewinięta do nowej sekcji; wyżej są „Historia jazd” i „GPS i uprawnienia”.
         rides = ("" if self.s > 1 else head("Jazdy") + '<div class="rows">'
                  + row("Ekran jazdy", "Dane w polach, układ i belka stanu") + "</div>")
-        new = (head("Mapa") + '<div class="rows">' + row("Mapa w czasie jazdy", about, "Wł." if map_on else "Wył.")
+        new = (head("Mapy") + '<div class="rows">' + row("Mapy", about, "Wł." if map_on else "Wył.")
                + self.link()
                + row("Nie wygaszaj ekranu przy mapie", "Tylko na ekranie mapy. Zużywa więcej baterii.", "Wł.")
                + "</div>")
         return f'<div class="panel">{self.back()}{self.title("Ustawienia")}{rides}{new}</div>'
+
+
+    def saved_ride(self):
+        """Szczegóły jazdy (układ jak ActivityAlpine) przy wyłączonych mapach: sama linia trasy."""
+        def row(label, value):
+            stack = " stack" if self.s > 1 else ""
+            return (f'<div class="tile{stack}"><span class="grow"><b style="font-size:{self.px(16)}">{label}</b></span>'
+                    f'<span class="now" style="font-size:{self.px(16, 1.5)}">{value}</span></div>')
+
+        rows = (row("Dystans", "18,60 km") + row("Czas", "00:52:10") + row("Śr. prędkość", "21,4 km/h")
+                + row("Przewyższenie", "96 m"))
+        return (f'<div class="panel saved">{self.back()}{self.title("Jazda")}'
+                f'<p style="font-size:{self.px(15)}">Wczoraj, 17:05</p><div class="rows">{rows}</div>'
+                f'<h2 style="font-size:{self.px(20, 1.4)}">Trasa</h2>'
+                f'<div class="mapbox face line"><canvas data-draw="saved" data-zoom="1"></canvas></div>'
+                f'<p style="font-size:{self.px(16)}">Mapy są wyłączone. Po włączeniu dostawca map OpenFreeMap zobaczy '
+                f'adres IP telefonu i oglądany obszar.</p>{self.link()}'
+                f'<div class="ride sheet-like">{self.button("Włącz mapy")}</div></div>')
 
 
 CSS = prev.CSS + """
@@ -139,6 +156,13 @@ CSS = prev.CSS + """
 .more{font-weight:700;text-decoration:underline;min-height:48px;display:flex;align-items:center;justify-content:center;text-align:center}
 .panel .more{justify-content:flex-start;padding:0 13.6px}
 .mapoff p{line-height:1.3}
+.saved>*{flex:none}
+.saved .tile{min-height:44px;padding:4px 13.6px}
+.saved .rows{gap:6px;margin-top:6px}
+.saved h2{margin:8px 0 6px}
+.saved .line{height:150px;margin-bottom:8px}
+.saved .sheet-like{flex:none;padding:0}
+.saved .sheet-like .btn{flex:none;width:100%}
 .screens{margin-top:8px;flex:none}
 .screens span{gap:8px;flex-direction:row}
 .screens span.off{opacity:.38}
@@ -148,13 +172,16 @@ CSS = prev.CSS + """
 def draw_script():
     """Rysunek z UKLAD-JAZDY-02 z dwoma dodatkami: przybliżenie oraz brak śladu i pozycji."""
     changes = (
-        ("offline = c.dataset.mode === 'offline';", "offline = c.dataset.draw === 'wait' || c.dataset.draw === 'offline';"),
+        ("offline = c.dataset.mode === 'offline';", "offline = c.dataset.draw === 'wait' || c.dataset.draw === 'offline' || c.dataset.draw === 'saved';"),
         ("const X = (x) => w / 2 + x, Y = (y) => h / 2 + y;",
          "const z = +c.dataset.zoom; const X = (x) => w / 2 + x * z, Y = (y) => h / 2 + y * z;"
          " if (c.dataset.draw === 'wait') continue;"),
         ("const track = [[-130,230],[-118,170],[-62,128],[-58,82],[-10,66],[0,0]];",
          "const track = c.dataset.draw === 'restart' ? [[-14,34],[-9,14],[0,0]]"
+         " : c.dataset.draw === 'saved' ? [[-135,45],[-96,8],[-44,24],[-6,-14],[52,-6],[78,-42],[135,-46]]"
          " : [[-130,230],[-118,170],[-62,128],[-58,82],[-10,66],[0,0]];"),
+        ("g.fillStyle = col.route; g.beginPath(); g.arc(X(0), Y(0), 6, 0, 7); g.fill();",
+         "if (c.dataset.draw !== 'saved') { g.fillStyle = col.route; g.beginPath(); g.arc(X(0), Y(0), 6, 0, 7); g.fill(); }"),
         # Szerszy rysunek, żeby oddalona mapa sięgała brzegów pola.
         ("for (const y of [-200,-130,-20,40,115,190]) line([[-190,y+18],[190,y-22]], 6, col.road);",
          "for (const y of [-360,-280,-200,-130,-20,40,115,190,270,350]) line([[-380,y+38],[380,y-42]], 6, col.road);"),
@@ -205,6 +232,8 @@ def screens():
     add("26", "ustawienia-mapa-wylaczona-noc", N, N.settings(False))
     add("27", "tekst200-brak-sieci", BIG, BIG.show("offline"))
     add("28", "tekst200-pauza-po-awarii", BIG, BIG.show("crash", paused=True))
+    add("29", "zapisana-trasa-mapy-wylaczone-dzien", D, D.saved_ride())
+    add("30", "tekst200-zapisana-trasa-mapy-wylaczone", BIG, BIG.saved_ride())
     return out
 
 

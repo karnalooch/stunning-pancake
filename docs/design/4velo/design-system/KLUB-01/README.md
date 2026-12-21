@@ -23,7 +23,7 @@
 
 ## Zasady
 
-- **Kto widzi:** ranking wydarzenia (Twoja nazwa, kilometry, liczba jazd, miejsce) widzą tylko uczestnicy. Osoba spoza wydarzenia nie dostaje rankingu ani liczby uczestników. Ranking miasta działa osobno, a organizator i administrator 4VELO widzą trasy, także z jazd poza wydarzeniem. Zgoda mówi to wszystko i ma „Więcej o prywatności”.
+- **Kto widzi:** ranking wydarzenia (Twoja nazwa, kilometry, liczba jazd, miejsce) widzą tylko uczestnicy. Osoba spoza wydarzenia nie dostaje rankingu ani liczby uczestników. Ranking miasta jest osobny (zalogowani z tego miasta mogą zobaczyć nazwę i kilometry, także jeśli aplikacja jeszcze go nie pokazuje), a organizator i administrator 4VELO widzą trasy, także z jazd poza wydarzeniem. Zgoda mówi to wszystko i ma „Więcej o prywatności”.
 - **Dołączenie:** dobrowolne; „Dołączam” i „Nie teraz” wyglądają tak samo, oba są zawsze widoczne. Liczą się tylko jazdy po dołączeniu.
 - **Ranking:** kilometry, z podpisem „Ranking testowy, bez nagród”. Bez prędkości, nagród i zachęt do szybkiej jazdy.
 - **Własny wiersz:** ramka, tło i napis „Ty”, więc nie tylko kolor.
@@ -31,11 +31,10 @@
 
 ## Do decyzji
 
-1. **Ranking miasta.** Zgoda mówi „Ranking miasta działa osobno”, a zakładka Klub pokazuje dziś „Ranking miasta jeszcze nie działa.” (`20`). Przed wdrożeniem jedno z tych zdań trzeba zmienić.
-2. **Kolejność w zakładce.** Wydarzenie stoi nad miastem i wynikami. Gdy nie ma jeszcze żadnej jazdy, pod wynikami zostaje dzisiejszy przycisk startu (nie rysowano).
-3. **Przycisk na karcie** „Zobacz i dołącz” prowadzi do informacji; samo dotknięcie nie zapisuje.
-4. **Bez sieci** nie pokazujemy zapamiętanego rankingu.
-5. **Zgoda przy tekście 200%:** „Dołączam” i „Nie teraz” są widoczne, zanim cały tekst zostanie przewinięty, jak w zatwierdzonym wyjaśnieniu o lokalizacji.
+1. **Kolejność w zakładce.** Wydarzenie stoi nad miastem i wynikami. Gdy nie ma jeszcze żadnej jazdy, pod wynikami zostaje dzisiejszy przycisk startu (nie rysowano).
+2. **Przycisk na karcie** „Zobacz i dołącz” prowadzi do informacji; samo dotknięcie nie zapisuje.
+3. **Bez sieci** nie pokazujemy zapamiętanego rankingu.
+4. **Zgoda przy tekście 200%:** „Dołączam” i „Nie teraz” są widoczne, zanim cały tekst zostanie przewinięty, jak w zatwierdzonym wyjaśnieniu o lokalizacji.
 
 ## Generator
 

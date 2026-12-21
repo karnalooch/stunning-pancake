@@ -81,7 +81,7 @@ class Screen(base.Screen):
                 + self.t("<li>Twoja nazwa</li><li>kilometry</li><li>liczba jazd</li><li>miejsce</li>", 16, None, "ul")
                 + self.t("W rankingu nie ma e-maila, trasy ani mapy.", 15) + "</div>"
                 + self.t("Liczą się tylko jazdy po dołączeniu. Możesz się wypisać.", 15, None, "p", "gap")
-                + self.t("Ranking miasta działa osobno: Twoją nazwę i kilometry widzą w nim zalogowani z Twojego miasta.", 15)
+                + self.t("Ranking miasta jest osobny: Twoją nazwę i kilometry mogą w nim zobaczyć zalogowani z Twojego miasta, także jeśli aplikacja jeszcze go nie pokazuje.", 15)
                 + self.t("Organizator i administrator 4VELO widzą Twoje trasy, także z jazd poza wydarzeniem, "
                          "i mogą usunąć błędną jazdę z rankingu.", 15)
                 + self.t("Więcej o prywatności", 16, None, "span", "more"))
@@ -163,7 +163,7 @@ CSS = base.CSS + """
 .seen ul{padding-left:1.3em;align-self:stretch;columns:2 130px}
 .seen{position:relative;gap:6px;padding:12px 16px}
 .seen>.ic{position:absolute;right:12px;bottom:40px}
-.content:has(.seen){gap:6px}
+.content:has(.seen){gap:6px;padding-bottom:4px}
 .btn{flex:none;gap:10px;overflow-wrap:anywhere}
 .btn.primary{background:linear-gradient(#fff9ee,#edd8bd 47%,#d1af84);color:#362514;box-shadow:0 2px 1px #b98550,0 6px 7px #54371744;border-radius:48px}
 .btn.start{background:linear-gradient(#e6ecd8,#bccb94);color:#3e5425;box-shadow:0 2px 1px #576f34,0 6px 7px #54371744;border-radius:48px;width:100%}

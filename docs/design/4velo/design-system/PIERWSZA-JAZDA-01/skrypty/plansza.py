@@ -185,7 +185,7 @@ def event():
             + '<p class="small">W rankingu nie ma e-maila, trasy ani mapy.</p></div>')
     body = (card + seen
             + '<p class="hint">Liczą się tylko jazdy po dołączeniu. Możesz się wypisać. „Nie teraz” niczego nie blokuje.</p>'
-            + '<p class="small">Ranking miasta działa osobno: Twoją nazwę i kilometry widzą w nim zalogowani z Twojego miasta.</p>'
+            + '<p class="small">Ranking miasta jest osobny: Twoją nazwę i kilometry mogą w nim zobaczyć zalogowani z Twojego miasta, także jeśli aplikacja jeszcze go nie pokazuje.</p>'
             + '<p class="small">Organizator i administrator 4VELO widzą Twoje trasy, także z jazd poza wydarzeniem, '
             'i mogą usunąć błędną jazdę z rankingu.</p>' + link("<b>Więcej o prywatności</b>")
             + '<div class="stack">' + button("Dołączam", "secondary", False) + button("Nie teraz", "secondary", False) + "</div>")
