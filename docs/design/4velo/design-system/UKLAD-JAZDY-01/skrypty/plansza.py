@@ -252,10 +252,11 @@ class Screen:
         floor = 10 if self.night else 25
         fill = 0 if auto else (level - floor) / (100 - floor) * 100
         value = "Auto" if auto else f"{level}%"
-        thumb = "" if auto else f'<span class="knob" style="bottom:calc({fill:.0f}% - 14px)"></span><span class="finger" style="left:50%;bottom:calc({fill:.0f}% - 26px)"></span>'
-        return (f'<div class="bright face"><div class="auto{" on" if auto else ""}">Auto</div><b class="pct">{value}</b>'
-                f'<div class="track"><span class="fill" style="height:{fill:.0f}%"></span>{thumb}</div>'
-                f'<small>min. {floor}%</small><div class="sunfoot">{icon("ui-sun", 30)}</div></div>')
+        knob = "" if auto else f'<span class="knob" style="bottom:calc((100% - 56px) * {fill / 100:.3f})"></span>'
+        level_px = f"calc((100% - 56px) * {fill / 100:.3f} + 28px)"
+        return (f'<div class="bright face"><div class="auto{" on" if auto else ""}" style="font-size:{self.px(16, 1.5)}">Auto</div>'
+                f'<b class="pct" style="font-size:{self.px(20, 1.4)}">{value}</b>'
+                f'<div class="track"><span class="rail"><span class="fill" style="height:{0 if auto else level_px}"></span></span>{knob}</div></div>')
 
 
 CSS = """
@@ -295,7 +296,6 @@ small{display:block}
 .holdfill{position:absolute;left:0;top:0;bottom:0;background:var(--ink);opacity:.14}
 .finger{position:absolute;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:26px;background:#85481140;border:3px solid #854811;z-index:5}
 .night .finger{background:#ffe0a640;border-color:#ffe0a6}
-.bright .finger{margin:0 0 0 -26px}
 .actions{display:flex;flex-wrap:wrap;gap:8.8px;padding:8px 0;flex:none}
 .btn{flex:1 1 112px;min-height:54px;border-radius:16px;border:2px solid #fffdf9;display:flex;align-items:center;justify-content:center;text-align:center;font-weight:700;line-height:1.2;padding:8px 12px}
 .three .btn{flex-basis:96px;padding:8px 6px}
@@ -337,15 +337,14 @@ small{display:block}
 .sunrow .hint{flex:1;flex-basis:auto}
 .sunring{position:relative;width:64px;height:64px;border-radius:32px;padding:4px;flex:none}
 .sunbtn{width:56px;height:56px;border-radius:28px;display:flex;align-items:center;justify-content:center}
-.bright{position:absolute;left:14px;bottom:18px;width:88px;height:424px;border-radius:44px;display:flex;flex-direction:column;align-items:center;padding:8px 0;gap:6px;z-index:6;box-shadow:0 8px 22px #0007!important;border:2px solid var(--mark)!important}
-.auto{width:68px;height:56px;border-radius:28px;border:2px solid var(--line);display:flex;align-items:center;justify-content:center;font-weight:700}
+.bright{position:absolute;left:14px;top:0;width:88px;height:320px;border-radius:44px;display:flex;flex-direction:column;align-items:center;padding:8px 0 10px;gap:4px;z-index:6;box-shadow:0 8px 22px #0007!important;border:2px solid var(--mark)!important}
+.auto{width:68px;height:56px;flex:none;border-radius:28px;border:2px solid var(--line);display:flex;align-items:center;justify-content:center;font-weight:700}
 .auto.on{background:var(--mark);color:var(--face);border-color:var(--mark)}
-.pct{font-size:20px}
-.track{position:relative;width:56px;flex:1;border-radius:28px;background:var(--line)}
-.fill{position:absolute;left:0;right:0;bottom:0;border-radius:28px;background:var(--mark)}
-.knob{position:absolute;left:-6px;width:68px;height:28px;border-radius:14px;background:var(--ink)}
-.bright small{font-size:12px}
-.sunfoot{height:48px;display:flex;align-items:center}
+.track{position:relative;width:56px;flex:1;margin-top:2px}
+.rail{position:absolute;left:0;width:56px;top:0;bottom:0;border-radius:28px;background:var(--line);overflow:hidden}
+.fill{position:absolute;left:0;right:0;bottom:0;background:var(--mark)}
+.knob{position:absolute;left:0;width:56px;height:56px;border-radius:28px;background:linear-gradient(#fff9ee,#edd8bd);border:3px solid #362514;box-shadow:inset 0 0 0 2px #fffdf9,0 2px 4px #0006}
+.night .knob{background:#6a4f37;border-color:#fff5e6;box-shadow:inset 0 0 0 2px #857459,0 2px 4px #000a}
 """
 
 # Zmniejsza liczbę tylko, gdy nie mieści się w polu; zgłasza to, co i tak wystaje.
@@ -366,6 +365,18 @@ FIT = """() => {
       problems.push('za wysokie: ' + label.textContent);
   }
   const phone = document.querySelector('.phone').getBoundingClientRect();
+  const belt = document.querySelector('.bright');
+  if (belt) {
+    const buttons = [...document.querySelectorAll('.actions .btn')];
+    const top = Math.min(...buttons.map(b => b.getBoundingClientRect().top));
+    belt.style.top = (top - 8 - belt.offsetHeight - phone.top) + 'px';
+    const r = belt.getBoundingClientRect(), bar = document.querySelector('.status').getBoundingClientRect();
+    if (buttons.some(b => b.getBoundingClientRect().top < r.bottom + 6)) problems.push('belka zakrywa przycisk');
+    if (r.top < bar.bottom + 4) problems.push('belka zakrywa belkę stanu');
+    sizes.belt = {top: Math.round(r.top), bottom: Math.round(r.bottom), buttonsTop: Math.round(top)};
+    const knob = belt.querySelector('.knob');
+    if (knob) sizes.knob = Math.round(knob.getBoundingClientRect().width);
+  }
   for (const e of document.querySelectorAll('.actions,.bottom,.rows,.panel p,.qsgrid,.sheet'))
     if (e.getBoundingClientRect().bottom > phone.bottom + 1) problems.push('poza ekranem: ' + e.className);
   return {problems, sizes};
@@ -412,6 +423,9 @@ def screens():
         "j10-suwak-auto": (D, b(D, "C", overlay=D.slider(0, auto=True))),
         "j11-tekst200-przycisk": (BIG, b(BIG, "C")),
         "j12-tekst200-suwak": (BIG, b(BIG, "C", overlay=BIG.slider(70))),
+        "j13-suwak-dwa-dzien": (D, b(D, "B", overlay=D.slider(70))),
+        "j14-tekst200-suwak-piec": (BIG, b(BIG, "A", overlay=BIG.slider(70))),
+        "j15-tekst200-suwak-dwa": (BIG, b(BIG, "B", overlay=BIG.slider(70))),
     }
     out.update({name: (screen, body, idea) for name, (screen, body) in brightness.items()})
     return out

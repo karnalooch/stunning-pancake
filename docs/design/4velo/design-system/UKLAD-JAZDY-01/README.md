@@ -7,7 +7,7 @@ Każdy ekran to osobny plik w [`ekrany/`](ekrany/) (360 × 800 dp, 3×). Liczby 
 Dwie części można zatwierdzić i wdrożyć niezależnie:
 
 - **A. Układ pól i belki** (pliki `01`–`29`),
-- **B. Jasność ekranu** (pliki `j01`–`j12`), w MVP.
+- **B. Jasność ekranu** (pliki `j01`–`j15`), w MVP.
 
 ## A. Układ pól i belki
 
@@ -79,13 +79,16 @@ Działa także w czasie jazdy.
 | `j01` | przycisk na dzisiejszym układzie (ta część nie wymaga części A) |
 | `j02`–`j05` | przycisk w spoczynku we wszystkich trzech układach |
 | `j06`, `j07` | przytrzymanie z postępem, dzień i noc |
-| `j08`–`j10` | suwak: dzień, noc, tryb automatyczny |
-| `j11`, `j12` | tekst 200% |
+| `j08`–`j10`, `j13` | suwak: dzień, noc, tryb automatyczny, „Dwa duże” |
+| `j11`, `j12`, `j14`, `j15` | tekst 200%: przycisk i suwak we wszystkich trzech układach |
 
 - **Miejsce:** okrągły przycisk 56 dp w lewym dolnym rogu, pod „Pauzą”, obok podpowiedzi. Leży po przekątnej od „Zakończ”, ma inny kształt i nie zasłania pól. Kosztuje ok. 35 dp wysokości pól.
 - **Otwarcie:** przytrzymanie 0,9 s, jak przy „Zakończ”. Zwykłe dotknięcie nic nie zmienia.
-- **W ruchu i w rękawiczkach:** po otwarciu można od razu przeciągnąć w górę lub w dół, bez odrywania palca; jasność zmienia się względem ruchu, bez skoku. Cała belka (88 dp) reaguje na dotyk.
-- **Zamknięcie:** 3 s po ostatnim dotknięciu albo dotknięcie obok. To dotknięcie tylko zamyka belkę i nie trafia w „Pauzę” ani „Zakończ”. Otwarta belka na chwilę zakrywa część lewych pól i „Pauzę”.
+- **Belka:** staje w całości **nad rzędem „Pauza” / „Zakończ”** (odstęp 8 dp), 88 × 320 dp przy lewej krawędzi. Oba przyciski są w pełni widoczne i działają przy otwartej belce, także przy tekście 200% (belka przesuwa się w górę razem z rzędem).
+- **Uchwyt:** kółko 56 dp, równe szerokości toru, w kolorach przycisków i z obwódką, która odcina je od obu części toru. Na końcach mieści się w zaokrągleniu toru. Pole dotyku to cała belka (88 dp szerokości).
+- **Przeciąganie bez odrywania palca:** po 0,9 s przytrzymania palec przesuwa się w górę na belkę. Uchwyt doczepia się, gdy palec go minie (w trybie „Auto”: gdy wejdzie na tor), więc jasność nie przeskakuje od razu; dalej idzie za palcem w obie strony. Gest należy do przycisku ze słońcem, więc przejazd nad „Pauzą” jej nie naciska. Po puszczeniu można też przeciągać sam uchwyt albo dotknąć toru.
+- **Zamknięcie:** 3 s po ostatnim dotknięciu. Dotknięcie „Pauzy” albo „Zakończ” działa normalnie i zamyka belkę; dotknięcie w innym miejscu tylko ją zamyka.
+- **Co belka zasłania:** na chwilę część lewej strony pól. W „Duże i cztery małe” przy zwykłym tekście duża prędkość zostaje odsłonięta; przy 200% i w „Dwa duże” zakrywa początek części liczb.
 - **Minimum:** 25% w dzień, 10% w nocy. To propozycja do sprawdzenia na telefonie Adama w słońcu i po zmroku.
 - **Zasięg:** tylko 4VELO. Po zakończeniu jazdy wraca ustawienie telefonu, a następna jazda zaczyna od „Auto”.
 - **Auto:** przycisk na górze belki wraca do ustawienia telefonu, razem z jego jasnością automatyczną.
