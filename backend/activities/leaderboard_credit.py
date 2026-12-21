@@ -7,6 +7,7 @@ from __future__ import annotations
 import logging
 
 from activities.models import Activity
+from activities.ride_sources import is_shareable
 
 logger = logging.getLogger(__name__)
 
@@ -23,7 +24,7 @@ def credit_verified_activity(activity: Activity) -> bool:
 
     Returns True if this call newly credited the activity.
     """
-    if not activity.is_verified:
+    if not activity.is_verified or not is_shareable(activity):
         return False
 
     from core.redis_cluster import get_redis

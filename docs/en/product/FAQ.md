@@ -39,10 +39,10 @@ After collecting the appropriate number of points (XP), go to the "Rewards" tab,
 3. Put your phone away - the system works in the background.
 4. When finished, hold "STOP" and wait for syncing.
 
-### Garmin/Strava integration
+### Garmin integration
 1. Go to profile.
 2. Select "Integrations".
-3. Log in to your Garmin/Strava account and accept data transfer.
+3. Log in to your Garmin account and accept data transfer.
 4. Your new activities will automatically land in 4VELO.
 
 ### 4. I lost my GPS signal while driving - will I lose my route?
