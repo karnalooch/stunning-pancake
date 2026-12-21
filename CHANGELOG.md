@@ -60,6 +60,10 @@
 - The line of the route on the map follows the recorded ride more closely, also when a long ride is shown whole; its joins and ends are round (#636).
 - Every map has its sources written in the corner, "© OpenMapTiles © OpenStreetMap"; a tap opens "Map sources and licence", also in Settings, with links and the full text of the licences, also offline (#665).
 
+### Admin panel
+- The session of the panel is renewed as long as it is valid, also when several requests need it at once or the panel is opened again later. Signing out and changing the account apply to all tabs, and a lost connection does not sign out (#685).
+- The Users screen: names on the icon and close buttons, better contrast, a layout that fits 390 px, an error message with a visible focus and a readable progress of bulk actions. A late answer does not touch a window opened again (#682).
+
 ### Server
 - The audit log names the person added to or removed from a department, also when the change is refused (#689).
 - In the home lab the GLOBAL_OWNER panel on this computer reaches the API through its own address, so it signs in and works in a browser on the same computer; `check` verifies it (#680).
