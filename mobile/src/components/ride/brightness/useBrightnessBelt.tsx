@@ -93,7 +93,7 @@ export function useBrightnessBelt({ active, isPaused, night }: Options) {
   const inUse = active && appActive;
   const brightness = useRideBrightness(available, inUse, night);
   const enabled = inUse && available && !brightness.failed;
-  const { min } = brightness;
+  const { min, start } = brightness;
 
   const [shown, setShown] = useState(false);
   /** What the phone shows on "Auto"; null when that is not known. */
@@ -115,14 +115,15 @@ export function useBrightnessBelt({ active, isPaused, night }: Options) {
   const hold = useRef<Hold | null>(null);
   const holdTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const idleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const trackTouch = useRef<{ pageY: number; centre: number } | null>(null);
+  /** `waiting`: where the knob stands while a finger that came down elsewhere has not reached it. */
+  const trackTouch = useRef<{ pageY: number; centre: number; waiting: number | null } | null>(null);
 
   const level = brightness.level ?? phoneLevel;
-  /** Where the knob is, also between two moves of one frame. */
-  const knob = useRef<number | null>(null);
+  /** Where the knob is, also between two moves of one frame. Unknown level: the start level. */
+  const knob = useRef(start);
   useEffect(() => {
-    knob.current = level == null ? null : Math.max(level, min);
-  }, [level, min]);
+    knob.current = level == null ? start : Math.max(level, min);
+  }, [level, min, start]);
 
   const clearIdle = useCallback(() => {
     if (idleTimer.current) clearTimeout(idleTimer.current);
@@ -184,7 +185,7 @@ export function useBrightnessBelt({ active, isPaused, night }: Options) {
   const readPhone = () => void screenBrightness.read().then(setPhoneLevel);
 
   const choose = (next: number) => {
-    if (knob.current != null && Math.abs(next - knob.current) < SAME) return;
+    if (Math.abs(next - knob.current) < SAME) return;
     knob.current = next;
     brightness.setLevel(next);
   };
@@ -240,8 +241,8 @@ export function useBrightnessBelt({ active, isPaused, night }: Options) {
         return;
       }
       const up = current.bottom - TRACK_BOTTOM - KNOB / 2 - pageY;
-      // No jump: nothing changes until the finger gets to the knob. Without a knob, to the track.
-      if (!current.attached) current.attached = up >= (knob.current == null ? 0 : knobAt(knob.current, min)) - REACH;
+      // No jump: nothing changes until the finger gets to the knob.
+      if (!current.attached) current.attached = up >= knobAt(knob.current, min) - REACH;
       if (current.attached) choose(levelAt(up, min));
     },
     onResponderRelease: endHold,
@@ -255,19 +256,26 @@ export function useBrightnessBelt({ active, isPaused, night }: Options) {
       const { pageY, locationY } = event.nativeEvent;
       touched();
       // Centres are counted from the top of the track.
-      const at = knob.current == null ? null : TRACK_HEIGHT - KNOB / 2 - knobAt(knob.current, min);
-      // The knob is dragged from where it stands; a touch elsewhere on the track moves it there.
-      if (at != null && Math.abs(locationY - at) <= KNOB / 2) {
-        trackTouch.current = { pageY, centre: at };
-      } else {
-        trackTouch.current = { pageY, centre: locationY };
+      const at = TRACK_HEIGHT - KNOB / 2 - knobAt(knob.current, min);
+      // The knob is dragged from where it stands.
+      if (Math.abs(locationY - at) <= KNOB / 2) trackTouch.current = { pageY, centre: at, waiting: null };
+      // With an unknown level a touch elsewhere changes nothing until the finger reaches the knob.
+      else if (level == null) trackTouch.current = { pageY, centre: locationY, waiting: at };
+      // With a known one it moves the knob there.
+      else {
+        trackTouch.current = { pageY, centre: locationY, waiting: null };
         choose(levelAt(TRAVEL + KNOB / 2 - locationY, min));
       }
     },
     onResponderMove: (event: GestureResponderEvent) => {
-      const start = trackTouch.current;
-      if (!start) return;
-      const centre = start.centre + event.nativeEvent.pageY - start.pageY;
+      const touch = trackTouch.current;
+      if (!touch) return;
+      const centre = touch.centre + event.nativeEvent.pageY - touch.pageY;
+      if (touch.waiting != null) {
+        // Reached: the finger is on the knob or has passed it.
+        if ((touch.centre - touch.waiting) * (centre - touch.waiting) > 0) return;
+        touch.waiting = null;
+      }
       choose(levelAt(TRAVEL + KNOB / 2 - centre, min));
     },
     onResponderRelease: waitAndClose,
@@ -278,7 +286,7 @@ export function useBrightnessBelt({ active, isPaused, night }: Options) {
 
   /** Screen reader: up and down by 10 %. */
   const step = async (direction: 1 | -1) => {
-    const from = brightness.level ?? (await screenBrightness.read()) ?? 0.5;
+    const from = brightness.level ?? (await screenBrightness.read()) ?? start;
     const next = Math.min(1, Math.max(min, from + direction * READER_STEP));
     knob.current = next;
     brightness.setLevel(next);
@@ -377,13 +385,13 @@ export function useBrightnessBelt({ active, isPaused, night }: Options) {
           night={night}
           height={grow.interpolate({ inputRange: [0, 1], outputRange: [SUN, BELT_HEIGHT] })}
           level={level}
-          knobUp={level == null ? null : knobAt(level, min)}
+          knobUp={knobAt(level ?? start, min)}
           auto={brightness.level == null}
           labels={{ auto: t.brightness.auto, close: t.brightness.close }}
           onClose={screenReader ? close : undefined}
           onAuto={() => {
             brightness.setAuto();
-            knob.current = null;
+            knob.current = start;
             setPhoneLevel(null);
             readPhone();
           }}

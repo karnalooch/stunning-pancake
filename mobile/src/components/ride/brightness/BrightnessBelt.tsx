@@ -12,9 +12,12 @@ const MAX_TEXT_SCALE = 1.25;
 interface Props {
   night: boolean;
   height: Animated.AnimatedInterpolation<number>;
-  /** 0 to 1; null on "Auto" when the phone does not tell how bright it is: then there is no knob. */
+  /**
+   * 0 to 1; null on "Auto" when the phone does not tell how bright it is: then no percent is shown
+   * and the knob is only an outline, at the start level.
+   */
   level: number | null;
-  knobUp: number | null;
+  knobUp: number;
   auto: boolean;
   labels: { auto: string; close: string };
   /** Given with a screen reader, which closes the belt itself. */
@@ -93,21 +96,20 @@ export const BrightnessBelt: React.FC<Props> = ({
         </Text>
         <View testID="ride-brightness-track" collapsable={false} style={styles.track} {...track}>
           <View pointerEvents="none" style={[styles.rail, { backgroundColor: colors.rail }]}>
-            {knobUp == null ? null : (
+            {level == null ? null : (
               <View style={[styles.fill, { height: knobUp + KNOB / 2, backgroundColor: colors.mark }]} />
             )}
           </View>
-          {knobUp == null ? null : (
-            <View
-              testID="ride-brightness-knob"
-              pointerEvents="none"
-              style={[
-                styles.knob,
-                { bottom: knobUp, backgroundColor: colors.knob[0], borderColor: colors.knobEdge },
-                alpineGradient({ colors: colors.knob }),
-              ]}
-            />
-          )}
+          <View
+            testID="ride-brightness-knob"
+            pointerEvents="none"
+            style={[
+              styles.knob,
+              { bottom: knobUp, borderColor: colors.knobEdge },
+              level == null ? null : { backgroundColor: colors.knob[0] },
+              level == null ? null : alpineGradient({ colors: colors.knob }),
+            ]}
+          />
         </View>
         {onClose ? (
           <Pressable

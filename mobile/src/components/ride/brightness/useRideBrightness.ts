@@ -3,6 +3,12 @@ import { screenBrightness } from '../../../services/screenBrightness';
 
 export const MIN_DAY = 0.25;
 export const MIN_NIGHT = 0.1;
+/**
+ * Where the knob waits when the phone does not tell how bright it is (automatic brightness), by
+ * day and by night. To be tried on the phone in the sun and after dark.
+ */
+export const START_DAY = 0.8;
+export const START_NIGHT = 0.3;
 
 /** The choice of this ride, in memory only: after a crash or restart the ride starts on "Auto". */
 let chosen: number | null = null;
@@ -37,6 +43,7 @@ export function useRideBrightness(available: boolean, active: boolean, night: bo
   return {
     failed,
     min,
+    start: night ? START_NIGHT : START_DAY,
     /** null: "Auto". */
     level: chosen == null ? null : Math.max(chosen, min),
     setLevel(level: number) {

@@ -34,7 +34,7 @@ jest.mock('../../src/services/RiderPreferencesService', () => ({
   RiderPreferencesService: { isVoiceCuesEnabled: () => false },
 }));
 
-import { forgetRideBrightness } from '../../src/components/ride/brightness/useRideBrightness';
+import { START_DAY, START_NIGHT, forgetRideBrightness } from '../../src/components/ride/brightness/useRideBrightness';
 import { STOP_HOLD_MS } from '../../src/components/ride/useHoldToEnd';
 import { useI18n } from '../../src/i18n/useI18n';
 import { RideAlpine } from '../../src/screens/alpine/RideAlpine';
@@ -178,18 +178,91 @@ describe('opening', () => {
     expect(lastSet()).toBeCloseTo(0.3, 2);
   });
 
-  test('automatic phone brightness: no level is read, no knob, only reaching the track sets one', async () => {
-    mockLibrary.getSystemBrightnessModeAsync.mockImplementation(async () => 1);
-    await mount();
+});
+
+describe('automatic brightness of the phone: the level is not known', () => {
+  const track = (handler: 'Grant' | 'Move', pageY: number, locationY = 0) =>
+    touch('ride-brightness-track', `onResponder${handler}`, pageY, locationY);
+  const knobStyle = () => StyleSheet.flatten(find('ride-brightness-knob').props.style as ViewStyle);
+  /** Centre of the knob from the top of the track. */
+  const centre = (level: number, min: number) => 172 - ((level - min) / (1 - min)) * 144;
+
+  beforeEach(() => mockLibrary.getSystemBrightnessModeAsync.mockImplementation(async () => 1));
+
+  test.each([
+    ['day', false, START_DAY, 0.25],
+    ['night', true, START_NIGHT, 0.1],
+  ])('%s: an outline at the start level, and coming from below does not dim', async (_n, night, start, min) => {
+    await mount({ night });
     await openBelt();
     expect(mockLibrary.getBrightnessAsync).not.toHaveBeenCalled();
-    expect(has('ride-brightness-knob')).toBe(false);
     expect(shownValue()).toBe(' ');
-    await sun('Move', 650);
+    expect(knobStyle().bottom).toBeCloseTo(((start - min) / (1 - min)) * 144, 5);
+    expect(knobStyle().backgroundColor).toBeUndefined(); // the outline alone
+    expect(knobStyle().borderColor).toBeDefined();
+    // Up from the sun through the bottom of the track, short of the knob.
+    for (const pageY of [660, 640, yAt(start, min) + 3]) await sun('Move', pageY);
     expect(sets()).toBe(0);
-    await sun('Move', yAt(0.6));
-    expect(lastSet()).toBeCloseTo(0.6, 2);
+    await sun('Move', yAt(start, min));
+    expect(sets()).toBe(0); // reaching it is not yet a change
+    await sun('Move', yAt(start, min) - 6);
+    expect(lastSet()).toBeCloseTo(start + (6 / 144) * (1 - min), 5);
+    expect(shownValue()).toBe(`${Math.round(lastSet()! * 100)}%`);
+    expect(knobStyle().backgroundColor).toBeDefined();
   });
+
+  test('the start levels are 80 % by day and 30 % at night', () => {
+    expect([START_DAY, START_NIGHT]).toEqual([0.8, 0.3]);
+  });
+
+  test('a touch on the track beside the knob changes nothing until the finger reaches it', async () => {
+    await mount();
+    await openBelt();
+    await sun('Release');
+    const at = centre(START_DAY, 0.25);
+    await track('Grant', 500, 190); // far below the knob
+    await track('Move', 500 - (190 - at) + 5);
+    expect(sets()).toBe(0);
+    await track('Move', 500 - (190 - at) - 6);
+    expect(lastSet()).toBeCloseTo(START_DAY + (6 / 144) * 0.75, 5);
+  });
+
+  test('the knob itself is dragged from where it stands', async () => {
+    await mount({ night: true });
+    await openBelt();
+    await sun('Release');
+    await track('Grant', 500, centre(START_NIGHT, 0.1) - 10);
+    expect(sets()).toBe(0);
+    await track('Move', 520);
+    expect(lastSet()).toBeCloseTo(START_NIGHT - (20 / 144) * 0.9, 5);
+  });
+
+  test('back to "Auto": the outline again, at the start level', async () => {
+    await mount();
+    await openBelt();
+    await sun('Move', yAt(START_DAY));
+    await sun('Move', yAt(0.4));
+    await sun('Release', yAt(0.4));
+    expect(shownValue()).toBe('40%');
+    await press('ride-brightness-auto');
+    expect(shownValue()).toBe(' ');
+    expect(knobStyle().bottom).toBeCloseTo(((START_DAY - 0.25) / 0.75) * 144, 5);
+    expect(knobStyle().backgroundColor).toBeUndefined();
+    const was = sets();
+    await track('Grant', 500, 190);
+    expect(sets()).toBe(was);
+  });
+
+  test.each([
+    ['day, up', false, 'increment', START_DAY + 0.1],
+    ['night, down', true, 'decrement', START_NIGHT - 0.1],
+  ])('a screen reader starts from the start level: %s', async (_n, night, name, expected) => {
+    screenReader = true;
+    await mount({ night });
+    await action(name);
+    expect(lastSet()).toBeCloseTo(expected, 5);
+  });
+
 });
 
 describe('the open belt', () => {
@@ -364,14 +437,16 @@ describe('a brightness module that is missing or fails', () => {
     expect(onPause).toHaveBeenCalledTimes(1);
   });
 
-  test('reading fails: no knob and no error', async () => {
+  test('reading fails: the outline and no error', async () => {
     mockLibrary.getSystemBrightnessModeAsync.mockImplementation(async () => {
       throw new Error('no setting');
     });
     await mount();
     await openBelt();
     expect(has('ride-brightness-belt')).toBe(true);
-    expect(has('ride-brightness-knob')).toBe(false);
+    expect(shownValue()).toBe(' ');
+    expect(has('ride-brightness-knob')).toBe(true);
+    expect(sets()).toBe(0);
   });
 });
 
