@@ -53,6 +53,12 @@ HEALTH_ENDPOINTS = (
     ("telemetry", "http://127.0.0.1:8001/api/telemetry/health"),
     ("global_admin", "http://127.0.0.1:3001/"),
 )
+# The panel reaches the API through its own address (infrastructure/home/admin-nginx.conf.template).
+# Without that proxy the same address gives the page of the panel instead of JSON.
+PANEL_PORT = 3001
+PANEL_HOSTS = (f"127.0.0.1:{PANEL_PORT}", f"localhost:{PANEL_PORT}", "127.0.0.1", "localhost")
+PANEL_API_PROBE = "/api/users/tenants/public/"
+PANEL_CLOSED_PATHS = ("/api/docs/", "/api/schema/")
 T87_REQUIRED_EXACT_ENV = {
     "TELEMETRY_INGEST_JWT_REQUIRED": "1",
     "TELEMETRY_INGEST_AUDIENCE_REQUIRED": "1",
@@ -610,7 +616,45 @@ def check_health() -> None:
         with urllib.request.urlopen(url, timeout=5) as response:
             if response.status != 200:
                 raise SystemExit(f"Health endpoint failed: {url} returned {response.status}")
+    check_panel_api()
     print("Home lab core services and HTTP health endpoints are ready")
+
+
+def ask_panel(path: str, host: str) -> tuple[int, str, str] | None:
+    """Status, content type and redirect of the panel for this Host; None without an answer."""
+    connection = http.client.HTTPConnection("127.0.0.1", PANEL_PORT, timeout=5)
+    try:
+        connection.request("GET", path, headers={"Host": host})
+        response = connection.getresponse()
+        return (
+            response.status,
+            response.headers.get("Content-Type", ""),
+            response.headers.get("Location", ""),
+        )
+    except ConnectionResetError:  # also http.client.RemoteDisconnected
+        return None
+    finally:
+        connection.close()
+
+
+def check_panel_api() -> None:
+    """The panel passes the API on, and only the API, and only for this computer's names."""
+    for host in PANEL_HOSTS:
+        answer = ask_panel(PANEL_API_PROBE, host)
+        if answer is None or answer[0] != 200 or not answer[1].startswith("application/json"):
+            raise SystemExit(f"The panel does not reach the API as {host}: {answer}")
+    # Django adds the slash and sends back the path and the query it was given.
+    asked = f"{PANEL_API_PROBE.rstrip('/')}?probe=a%2Fb&x=1"
+    answer = ask_panel(asked, PANEL_HOSTS[0])
+    if answer is None or answer[2] != f"{PANEL_API_PROBE}?probe=a%2Fb&x=1":
+        raise SystemExit(f"The panel changes the address of an API request: {answer}")
+    for path in PANEL_CLOSED_PATHS:
+        answer = ask_panel(path, PANEL_HOSTS[0])
+        if answer is None or answer[0] != 404:
+            raise SystemExit(f"The panel must answer 404 at {path}: {answer}")
+    answer = ask_panel("/", "panel.example.invalid")
+    if answer is not None:
+        raise SystemExit(f"The panel answers a foreign host name: {answer}")
 
 
 def print_startup_diagnostics() -> None:
