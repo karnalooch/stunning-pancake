@@ -24,7 +24,6 @@ from users.models import Tenant
 User = get_user_model()
 
 
-
 @pytest.fixture(autouse=True)
 def _no_view_refresh():
     """The task queued by a recalculation; SQLite has no materialized views."""
