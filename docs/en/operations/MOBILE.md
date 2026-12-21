@@ -210,8 +210,8 @@ python scripts/mobile_update_release.py <package> --updates <MOBILE_UPDATES_DIR>
 
 - It makes the same checks as the server. It refuses a number not higher than the last one, a date not later or in the future, and a number above 1,000,000.
 - The content of a release never changes: the tool deletes nothing and can only bring back exactly what was in the package. The name of a release holds the hash of its signed content, e.g. `r5-1a2b3c4d5e6f7081`. Do not change or delete it by hand either, and do not move the file `current` back: the server then answers 503, and once a release is deleted it does not know there was one.
-- **Keep every package that was released.** When a run is broken off, or a power cut damages a release, run the tool again with the same package: it brings back missing and damaged files. Until then the server may answer 503. Putting an older release right does not change which one is handed out.
-- One run of the tool works at a time; a second one is refused.
+- **Keep every package that was released, also outside the server.** When a run is broken off, or a power cut damages a release, run the tool again with the same package: it brings back missing and damaged files. Until then the server may answer 503. Putting an older release right does not change which one is handed out. When several are damaged, start with the newest.
+- One run of the tool works at a time; a second one is refused. Always run it from the same system: Windows and WSL may not see each other's locks.
 - Rights: the server only reads the directory, and only the person who releases writes there. Directories have 755, files 644; the tool sets this on what it creates. Without the right to read the server answers 503 and the reason is in the log.
 - After every release ask the server for the manifest. It should be 200 with the new number in `patch`; after going back to the code in the APK, `rollBackToEmbedded`:
 

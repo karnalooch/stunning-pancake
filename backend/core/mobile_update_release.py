@@ -79,15 +79,25 @@ def _make_dir(folder: Path) -> None:
 def _write(path: Path, data: bytes) -> None:
     """The whole file or none, under its final name."""
     unfinished = path.with_name(f".new-{path.name}")
-    with unfinished.open("wb") as file:
+    unfinished.unlink(missing_ok=True)
+    with unfinished.open("xb") as file:  # Always a new file, never one that lay there.
         file.write(data)
+        if hasattr(os, "fchmod"):
+            os.fchmod(file.fileno(), 0o644)
         file.flush()
         os.fsync(file.fileno())
-    unfinished.chmod(0o644)
     if hashlib.sha256(unfinished.read_bytes()).digest() != hashlib.sha256(data).digest():
         raise BrokenRelease(f"{path.name} was not written properly")
     os.replace(unfinished, path)
     _sync_names(path.parent)
+
+
+def _release_dir(releases: Path, name: str) -> Path:
+    """The directory of one release: right here, not behind a link."""
+    folder = server._inside(releases, name)
+    if folder.is_symlink():
+        raise BrokenRelease(f"{name} is a link")
+    return folder
 
 
 def _put_asset(root: Path, package: Path, digest: str) -> None:
@@ -107,7 +117,7 @@ def _put_release(folder: Path, release: Release) -> None:
     files = {f"{release.kind}.json": release.body, "signature": release.signature.encode()}
     if not folder.exists():
         # The server passes over a name with a dot.
-        unfinished = folder.with_name(f".new-{folder.name}")
+        unfinished = _release_dir(folder.parent, f".new-{folder.name}")
         _make_dir(unfinished)
         for name, data in files.items():
             _write(unfinished / name, data)
@@ -124,7 +134,7 @@ def _put_release(folder: Path, release: Release) -> None:
 @contextlib.contextmanager
 def _only_run(updates: Path) -> Iterator[None]:
     """One run at a time. The system lets go of the lock also when the run is killed."""
-    with (updates / ".lock").open("ab") as file:
+    with server._inside(updates, ".lock").open("ab") as file:
         try:
             if sys.platform == "win32":
                 import msvcrt
@@ -155,8 +165,9 @@ def publish(package: Path, updates: Path, channel: str, version: str) -> Publish
 
 def _publish(package: Path, release: Release, root: Path, channel: str, version: str) -> Published:
     name = _name(release)
-    releases = server._inside(root, PLATFORM, version)
-    folder = releases / name
+    releases = server._inside(root, PLATFORM, version).resolve()
+    folder = _release_dir(releases, name)
+    _release_dir(releases, f".new-{name}")
     held_back = ""
     try:
         if releases.is_dir():

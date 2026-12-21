@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import stat
 import subprocess
 import sys
@@ -216,18 +217,21 @@ def test_a_damaged_file_of_the_good_code_does_not_stop_the_withdrawal(
 
 def test_everything_is_on_the_disk_before_it_gets_its_name(pack, releases, monkeypatch):  # noqa: F811
     package = pack(patch=4, date=day(4))
-    synced, real_sync, real_replace = set(), os.fsync, os.replace
+    synced, renamed_in, real_sync, real_replace = set(), set(), os.fsync, os.replace
 
     def sync(handle):
         synced.add(os.fstat(handle).st_ino)
+        renamed_in.discard(os.fstat(handle).st_ino)
         real_sync(handle)
 
     def replace(source, target):
         assert Path(source).stat().st_ino in synced, target
+        renamed_in.add(Path(target).parent.stat().st_ino)
         real_replace(source, target)
 
     def rename(self, target):
         assert all(path.stat().st_ino in synced for path in self.iterdir())
+        renamed_in.add(Path(target).parent.stat().st_ino)
         real_replace(self, target)
 
     monkeypatch.setattr(tool.os, "fsync", sync)
@@ -235,6 +239,62 @@ def test_everything_is_on_the_disk_before_it_gets_its_name(pack, releases, monke
     monkeypatch.setattr(Path, "rename", rename)
     tool.publish(package, releases.root, "proby", VERSION)
     assert number_now() == 4
+    if os.name != "nt":  # There a directory cannot be synced.
+        # The new names too: of files, of the release and of every directory made.
+        assert renamed_in == set()
+        made = [path for path in releases.root.rglob("*") if path.is_dir()]
+        assert {path.parent.stat().st_ino for path in made} <= synced
+
+
+@pytest.mark.parametrize("what", ["release", "unfinished", "current", "asset", "manifest", "lock"])
+def test_nothing_is_written_behind_a_link(pack, releases, tmp_path, what):  # noqa: F811
+    package = pack(patch=4, date=day(4))
+    name = tool.publish(package, releases.root, "proby", VERSION).name
+    folder = releases.root / "proby" / "android" / VERSION
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "file").write_bytes(b"stays")
+    (outside / "manifest.json").write_bytes(b"stays")
+    is_dir = what in ("release", "unfinished")
+    link = {
+        "release": folder / name,
+        "unfinished": folder / f".new-{name}",
+        "current": folder / ".new-current",
+        "asset": releases.root / "proby" / "assets" / f".new-{digest_of(BUNDLE)}",
+        "manifest": folder / name / "manifest.json",
+        "lock": releases.root / ".lock",
+    }[what]
+    if is_dir:
+        shutil.rmtree(folder / name)
+    elif what == "asset":
+        (link.parent / digest_of(BUNDLE)).unlink()
+    elif what in ("manifest", "lock"):
+        link.unlink()
+    try:
+        link.symlink_to(outside if is_dir else outside / "file", target_is_directory=is_dir)
+    except OSError:
+        pytest.skip("this system does not allow links")
+    before = {path: (path.read_bytes(), path.stat().st_mode) for path in outside.iterdir()}
+    if what in ("release", "unfinished", "lock"):
+        with pytest.raises(BrokenRelease, match="leads out"):
+            tool.publish(package, releases.root, "proby", VERSION)
+    else:
+        tool.publish(package, releases.root, "proby", VERSION)
+        assert number_now() == 4
+    assert {path: (path.read_bytes(), path.stat().st_mode) for path in outside.iterdir()} == before
+
+
+def test_a_release_behind_a_link_to_another_one_is_refused(pack, releases):  # noqa: F811
+    package = pack(patch=5, date=day(5))
+    name = tool.publish(package, releases.root, "proby", VERSION).name
+    folder = folder_of(releases, 5)
+    folder.rename(folder.with_name("other"))
+    try:
+        folder.symlink_to(folder.with_name("other"), target_is_directory=True)
+    except OSError:
+        pytest.skip("this system does not allow links")
+    with pytest.raises(BrokenRelease, match=f"{name} is a link"):
+        tool.publish(package, releases.root, "proby", VERSION)
 
 
 def test_a_file_that_was_written_badly_does_not_get_its_name(pack, releases, monkeypatch):  # noqa: F811

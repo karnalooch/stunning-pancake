@@ -211,8 +211,8 @@ python scripts/mobile_update_release.py <paczka> --updates <MOBILE_UPDATES_DIR> 
 
 - Robi te same kontrole co serwer. Odmawia numeru nie wyższego niż ostatni, daty nie nowszej albo z przyszłości i numeru powyżej 1 000 000.
 - Treść wydania jest niezmienna: narzędzie niczego nie usuwa, a przywrócić może tylko dokładnie to, co było w paczce. Nazwa wydania zawiera skrót podpisanej treści, np. `r5-1a2b3c4d5e6f7081`. Nie zmieniaj ani nie usuwaj wydań ręcznie i nie cofaj pliku `current`: serwer odpowie wtedy 503, a po usunięciu wydania nie wie, że było.
-- **Zachowaj każdą wydaną paczkę.** Gdy uruchomienie się przerwie albo zanik prądu uszkodzi wydanie, uruchom narzędzie jeszcze raz z tą samą paczką: odtworzy brakujące i uszkodzone pliki. Do tego czasu serwer może odpowiadać 503. Naprawa starszego wydania nie zmienia tego, które jest wydawane.
-- Naraz działa jedno uruchomienie narzędzia; drugie dostaje odmowę.
+- **Zachowaj każdą wydaną paczkę, także poza serwerem.** Gdy uruchomienie się przerwie albo zanik prądu uszkodzi wydanie, uruchom narzędzie jeszcze raz z tą samą paczką: odtworzy brakujące i uszkodzone pliki. Do tego czasu serwer może odpowiadać 503. Naprawa starszego wydania nie zmienia tego, które jest wydawane. Gdy uszkodzonych jest kilka, zacznij od najnowszego.
+- Naraz działa jedno uruchomienie narzędzia; drugie dostaje odmowę. Uruchamiaj je zawsze z tego samego systemu: Windows i WSL mogą nie widzieć nawzajem swoich blokad.
 - Prawa: serwer ma katalog tylko do odczytu, zapisuje w nim tylko osoba wydająca. Katalogi mają 755, pliki 644; to, co narzędzie tworzy, ustawia samo. Bez prawa do odczytu serwer odpowiada 503, a powód jest w logu.
 - Po każdym wydaniu zapytaj serwer o manifest. Ma być 200 i nowy numer w `patch`; po powrocie do kodu z APK `rollBackToEmbedded`:
 
