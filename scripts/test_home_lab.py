@@ -776,6 +776,79 @@ class HomeLabTests(unittest.TestCase):
             ["python", "manage.py", "migrate", "--check", "--no-input"],
         )
 
+    def test_home_panel_asks_its_own_address_for_the_api(self):
+        home = home_lab.HOME_COMPOSE_FILE.read_text(encoding="utf-8")
+        panel = home.split("\n  global_admin:\n", 1)[1]
+        self.assertIn("\n        - VITE_API_URL=/api\n", panel)
+        template = "infrastructure/home/admin-nginx.conf.template"
+        self.assertIn(f"./{template}:/etc/nginx/conf.d/default.conf.template:ro", panel)
+        self.assertIn('\n      - "127.0.0.1:3001:80"', panel)
+
+        nginx = (home_lab.ROOT / template).read_text(encoding="utf-8")
+        api = nginx.split("location /api/ {", 1)[1].split("}", 1)[0]
+        # Looked up again after the backend is recreated; no path, so the request is unchanged.
+        self.assertIn("resolver 127.0.0.11 valid=10s;", api)
+        self.assertIn("set $backend http://backend:8000;", api)
+        self.assertIn("proxy_pass $backend;", api)
+        self.assertIn("proxy_set_header X-Forwarded-Proto https;", api)
+        self.assertIn("proxy_set_header Host 127.0.0.1;", api)
+        # Only the API: the Django admin and the rest of the backend stay unreachable.
+        locations = re.findall(r"location\s+(?:=\s+)?(\S+)\s*\{", nginx)
+        self.assertEqual(
+            locations,
+            ["/api/docs/", "/api/schema/", "/api/", "/assets/", "/index.html", "/", "/50x.html"],
+        )
+        for path in home_lab.PANEL_CLOSED_PATHS:
+            closed = nginx.split(f"location {path} {{", 1)[1].split("}", 1)[0]
+            self.assertEqual(closed.strip(), "return 404;")
+        self.assertEqual(nginx.count("proxy_pass "), 1)
+        # The image itself (Railway, main compose file) does not pass anything on.
+        image = (home_lab.ROOT / "admin" / "nginx.conf.template").read_text(encoding="utf-8")
+        self.assertNotIn("proxy_pass", image)
+
+    def test_home_panel_answers_only_to_the_names_of_this_computer(self):
+        nginx = (home_lab.ROOT / "infrastructure/home/admin-nginx.conf.template").read_text(
+            encoding="utf-8"
+        )
+        other, panel = nginx.split("\nserver {\n")[1:]
+        self.assertEqual(
+            [line.strip() for line in other.split("}\n", 1)[0].splitlines() if line.strip()],
+            ["listen ${PORT} default_server;", "server_name _;", "return 444;"],
+        )
+        self.assertIn("server_name localhost 127.0.0.1;", panel)
+        self.assertNotIn("default_server", panel)
+
+    @staticmethod
+    def _panel(**changed):
+        """A panel that answers as it should, apart from the given answers."""
+
+        def ask(path, host):
+            if host not in home_lab.PANEL_HOSTS:
+                return changed.get("foreign")
+            if path in home_lab.PANEL_CLOSED_PATHS:
+                return changed.get("closed", (404, "text/html", ""))
+            if "?" in path:
+                return changed.get("query", (301, "text/html", path.replace("?", "/?")))
+            return changed.get(host, (200, "application/json", ""))
+
+        return patch.object(home_lab, "ask_panel", side_effect=ask)
+
+    def test_check_of_the_panel(self):
+        with self._panel():
+            home_lab.check_panel_api()
+        page = (200, "text/html", "")
+        for changed, message in (
+            ({"127.0.0.1:3001": page}, "does not reach the API"),
+            ({"localhost:3001": None}, "does not reach the API"),
+            ({"query": (301, "text/html", "/api/users/tenants/public/")}, "changes the address"),
+            ({"closed": page}, "must answer 404"),
+            ({"foreign": page}, "answers a foreign host name"),
+        ):
+            with self.subTest(changed=changed), self._panel(**changed):
+                with self.assertRaises(SystemExit) as refused:
+                    home_lab.check_panel_api()
+                self.assertIn(message, str(refused.exception))
+
     def test_health_contract_includes_global_admin_http_surface(self):
         self.assertIn(
             ("global_admin", "http://127.0.0.1:3001/"),
