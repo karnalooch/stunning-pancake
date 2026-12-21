@@ -185,7 +185,7 @@ def main() -> None:
     shown = lab("check").stdout
     check("check shows the last success", f"{rides} rides" in shown
           and "older than" not in shown)
-    check("the Windows disk is named as not checked", "BACKUP_HOST_DISK is not set" in shown)
+    check("the Windows disk is named as not checked", "BACKUP_HOST_DISK=none" in shown)
     check("the backup restores", "Backup verified" in subprocess.run(
         [*command("verify-restore"), str(backups()[-1])], cwd=home_lab.ROOT, capture_output=True,
         text=True, check=False).stdout)
