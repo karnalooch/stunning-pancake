@@ -15,6 +15,8 @@ export interface GpsFilterProfile {
   stationaryRadiusM: number;
   stationaryMinDeltaS: number;
   clockSkewS: number;
+  /** This many positions in a row that go on in order, all older than the last recorded: the clock was set back (#696). */
+  clockBackRun: number;
 }
 
 export const DEFAULT_GPS_FILTER_PROFILE: GpsFilterProfile = {
@@ -27,6 +29,7 @@ export const DEFAULT_GPS_FILTER_PROFILE: GpsFilterProfile = {
   stationaryRadiusM: 8,
   stationaryMinDeltaS: 15,
   clockSkewS: 2,
+  clockBackRun: 3,
 };
 
 export interface GpsFilterState {
@@ -35,7 +38,27 @@ export interface GpsFilterState {
   /** The last accepted point came after a gap in the recording. */
   segmentBreak: boolean;
   droppedCount: number;
+  /**
+   * Added to the time of every position since the phone clock was set back, so that the
+   * times of the ride keep rising (the server sorts the route by them) (#696).
+   */
+  timeShiftS?: number;
+  /** Older positions that go on in order; one of them alone is a stale position and is dropped. */
+  backRun?: BackRunPoint[];
+  /** The last recorded point: when it was recorded by the clock nobody can set, and in which process. */
+  lastAcceptedAt?: { perfMs: number; process: string };
+  /** The size of the set-back the last recorded point came after; absent for any other point. */
+  backS?: number;
 }
+
+export interface BackRunPoint {
+  timestamp: number;
+  lat: number;
+  lon: number;
+}
+
+/** Tells one run of the app from another: the monotonic clock begins anew with each. */
+const PROCESS = `${Date.now()}-${Math.random()}`;
 
 export function createGpsFilterState(): GpsFilterState {
   return {
@@ -82,6 +105,75 @@ export function isRecordingGap(
   );
 }
 
+/**
+ * The way between two points that is more than the error of both: not a standing rider.
+ */
+export function movedBeyondError(
+  prev: Pick<GpsPoint, 'lat' | 'lon' | 'accuracy_m'>,
+  point: Pick<GpsPoint, 'lat' | 'lon' | 'accuracy_m'>,
+  profile: GpsFilterProfile = DEFAULT_GPS_FILTER_PROFILE,
+): boolean {
+  return (
+    haversineM(prev.lat, prev.lon, point.lat, point.lon) >
+    profile.gapMinMoveM + prev.accuracy_m + point.accuracy_m
+  );
+}
+
+export interface PointTiming {
+  /** The time the point is recorded with. */
+  timestamp: number;
+  /** Set when this very point is the first one after the clock was set back: how far, in seconds. */
+  backS?: number;
+  /** The time since the previous point is measured, not guessed (the same run of the app). */
+  elapsedKnown?: boolean;
+}
+
+/**
+ * The time a position is recorded with. The phone gives a position the time of its
+ * clock, and that can be set back: then nothing is recorded until it catches up, and
+ * what is recorded later would come before points already stored (#696).
+ *
+ * One old position is a stale one and is dropped as before. Several in a row that go on
+ * in order are a clock that was set back: from them on every position gets the time
+ * shifted so that it follows the last recorded one by as long as really passed, measured
+ * by the clock nobody can set. The first position of those is recorded; the ones before
+ * it are not. Changes the filter state.
+ */
+export function timeForPoint(
+  point: Pick<GpsPoint, 'timestamp' | 'lat' | 'lon' | 'accuracy_m'>,
+  state: GpsFilterState,
+  profile: GpsFilterProfile = DEFAULT_GPS_FILTER_PROFILE,
+  perfMs: number = performance.now(),
+): PointTiming {
+  const timestamp = point.timestamp + (state.timeShiftS ?? 0);
+  const prev = state.lastAccepted;
+  if (!prev || point.accuracy_m > profile.maxAccuracyM) return { timestamp };
+  if (timestamp > prev.timestamp - profile.clockSkewS) {
+    state.backRun = undefined;
+    return { timestamp };
+  }
+
+  const before = state.backRun?.at(-1);
+  const goesOn =
+    before != null &&
+    timestamp - before.timestamp >= profile.minTimeDeltaS &&
+    (haversineM(before.lat, before.lon, point.lat, point.lon) / (timestamp - before.timestamp)) * 3.6 <=
+      profile.maxSpeedKmh;
+  const run = [...(goesOn ? state.backRun! : []), { timestamp, lat: point.lat, lon: point.lon }];
+  if (run.length < profile.clockBackRun) {
+    state.backRun = run;
+    return { timestamp };
+  }
+
+  const same = state.lastAcceptedAt?.process === PROCESS;
+  // After a restart nothing measures it: a second is all that is known.
+  const elapsedS = same ? Math.max(1, (perfMs - state.lastAcceptedAt!.perfMs) / 1000) : 1;
+  const recorded = prev.timestamp + elapsedS;
+  state.timeShiftS = (state.timeShiftS ?? 0) + recorded - timestamp;
+  state.backRun = undefined;
+  return { timestamp: recorded, backS: prev.timestamp - timestamp, elapsedKnown: same };
+}
+
 export type GpsFilterRejectReason =
   | 'accuracy'
   | 'monotonic_time'
@@ -99,6 +191,7 @@ export function evaluateGpsPoint(
   point: GpsPoint,
   state: GpsFilterState,
   profile: GpsFilterProfile = DEFAULT_GPS_FILTER_PROFILE,
+  afterClockBack = false,
 ): GpsFilterResult {
   const prev = state.lastAccepted;
   if (point.accuracy_m > profile.maxAccuracyM) {
@@ -109,6 +202,9 @@ export function evaluateGpsPoint(
   if (!prev) {
     return { accept: true, segmentBreak: false };
   }
+
+  // Nobody knows the way in the time that was lost: it is a gap, not a speed.
+  if (afterClockBack) return { accept: true, segmentBreak: true };
 
   const dt = point.timestamp - prev.timestamp;
   if (point.timestamp <= prev.timestamp - profile.clockSkewS) {
@@ -155,11 +251,14 @@ export function acceptGpsPoint(
   point: GpsPoint,
   state: GpsFilterState,
   profile?: GpsFilterProfile,
+  timing?: PointTiming,
 ): boolean {
-  const result = evaluateGpsPoint(point, state, profile);
+  const result = evaluateGpsPoint(point, state, profile, timing?.backS !== undefined);
   if (!result.accept) return false;
   state.lastAccepted = point;
   state.lastAcceptedTime = point.timestamp;
+  state.lastAcceptedAt = { perfMs: performance.now(), process: PROCESS };
   state.segmentBreak = result.segmentBreak ?? false;
+  state.backS = timing?.backS;
   return true;
 }

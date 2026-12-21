@@ -40,6 +40,10 @@ let heardAt: Position['coords'] | null = null;
 /** How much the phone clock is ahead of the GPS time (behind: negative). */
 let clockAheadMs = 0;
 let asking = false;
+let oldRun: number[] = [];
+/** Older than the newest by more than this, three times in order: the clock was set back. */
+const SET_BACK_MIN_MS = 2_000;
+const SET_BACK_RUN = 3;
 
 /** Recording (re)starts: what was seen before it says nothing. */
 export function resetGpsSignal(): void {
@@ -47,6 +51,21 @@ export function resetGpsSignal(): void {
   seenAt = null;
   speedMs = 0;
   heardAt = null;
+  oldRun = [];
+}
+
+/**
+ * Several positions in a row, in order, all older than the newest seen: the phone clock was
+ * set back, and what follows is the present (#696). One old position alone is a stale one.
+ */
+function clockSetBack(position: Position): boolean {
+  if (position.timestamp > newestPosition - SET_BACK_MIN_MS) return false;
+  const before = oldRun.at(-1);
+  oldRun = before != null && position.timestamp > before ? [...oldRun, position.timestamp] : [position.timestamp];
+  if (oldRun.length < SET_BACK_RUN) return false;
+  oldRun = [];
+  newestPosition = 0;
+  return true;
 }
 
 /** A position that reached the recording. */
@@ -57,7 +76,7 @@ export function noteRecordedPosition(position: Position): void {
 
 function notePosition(position: Position): void {
   if ((position.coords.accuracy ?? 0) > DEFAULT_GPS_FILTER_PROFILE.maxAccuracyM) return;
-  if (position.timestamp <= newestPosition) return;
+  if (position.timestamp <= newestPosition && !clockSetBack(position)) return;
   const first = newestPosition === 0;
   newestPosition = position.timestamp;
   clockAheadMs = Date.now() - position.timestamp;

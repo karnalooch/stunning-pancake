@@ -6,6 +6,7 @@ import {
   createGpsFilterState,
   evaluateGpsPoint,
   isRecordingGap,
+  timeForPoint,
 } from '../../src/services/gpsQualityFilter';
 import type { GpsPoint } from '../../src/services/gpsSyncStorage';
 
@@ -71,5 +72,50 @@ describe('gpsQualityFilter', () => {
     ['standing, 55 m within the error of both positions', 600, 0.0005, false],
   ])('gap or not: %s', (_name, seconds, moved, gap) => {
     expect(isRecordingGap(point(0, 52, 21), point(seconds, 52 + moved, 21))).toBe(gap);
+  });
+});
+
+describe('the phone clock set back (#696)', () => {
+  const timed = (ts: number, lat = 52) => ({ timestamp: ts, lat, lon: 21, accuracy_m: 10 });
+  const last = (state = createGpsFilterState()) => {
+    acceptGpsPoint(point(1000, 52, 21), state);
+    return state;
+  };
+
+  test('one or two old positions change nothing', () => {
+    const state = last();
+    expect(timeForPoint(timed(900), state, undefined, 0)).toEqual({ timestamp: 900 });
+    expect(timeForPoint(timed(901), state, undefined, 0)).toEqual({ timestamp: 901 });
+    expect(timeForPoint(timed(1001), state, undefined, 0)).toEqual({ timestamp: 1001 });
+    expect(state.backRun).toBeUndefined();
+    expect(state.timeShiftS).toBeUndefined();
+  });
+
+  test('three in order: the third is recorded after the last point by the time that passed', () => {
+    const state = last();
+    state.lastAcceptedAt!.perfMs = 10_000;
+    timeForPoint(timed(900), state, undefined, 12_000);
+    timeForPoint(timed(901), state, undefined, 13_000);
+    expect(timeForPoint(timed(902), state, undefined, 14_000)).toEqual({
+      timestamp: 1004, backS: 98, elapsedKnown: true,
+    });
+    // The next ones are shifted the same way.
+    expect(timeForPoint(timed(903), state, undefined, 15_000)).toEqual({ timestamp: 1005 });
+  });
+
+  test('not in order, or one that does not fit the speed: no run', () => {
+    const state = last();
+    for (const ts of [900, 899, 901]) timeForPoint(timed(ts), state, undefined, 0);
+    expect(timeForPoint(timed(902, 53), state, undefined, 0)).toEqual({ timestamp: 902 });
+    expect(state.timeShiftS).toBeUndefined();
+  });
+
+  test('another run of the app: the time that passed is not known, one second is taken', () => {
+    const state = last();
+    state.lastAcceptedAt = { perfMs: 0, process: 'an earlier run' };
+    for (const ts of [900, 901]) timeForPoint(timed(ts), state, undefined, 99_000);
+    expect(timeForPoint(timed(902), state, undefined, 99_000)).toEqual({
+      timestamp: 1001, backS: 98, elapsedKnown: false,
+    });
   });
 });
