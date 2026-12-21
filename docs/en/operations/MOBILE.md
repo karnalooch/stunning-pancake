@@ -267,6 +267,18 @@ The `proof:android-native-release` label is equivalent. For an open PR, the brok
 
 Pure JS/UI changes under `mobile/src/**`, mobile tests, docs/design, and other non-native changes remain covered by the normal quality lanes without Gradle. Ambiguous dependency/toolchain changes remain fail-closed in classification and may require an explicit proof; **they do not justify an automatic APK build on a PR or `main`**.
 
+#### Native build proof gate (#657)
+
+The CI job `Native build proof` compiles nothing. On a pull request with a native change it requires a successful **release** build of the exact head SHA; otherwise `Aggregate CI gate` is red. A pull request without native changes passes at once.
+
+- **Native** means `is_mobile_native_affecting_path` in `scripts/plan_affected_tests.py`: `mobile/modules/**`, `mobile/plugins/**`, committed `android/`/`ios/`, the Expo and EAS config, the files built into the APK (icons, fonts, Google Services), patches, `package.json`, `mobile/package.json`, the pnpm lock and workspace files and `version.json`. Deleted and moved files count. `mobile/app.config.ts`, `mobile/app.plugin.js` and `mobile/react-native.config.js` are native too; `mobile/babel.config.js`, `mobile/metro.config.js` and `mobile/index.ts` are outside this gate.
+- **Compared with** the default branch (merge base), not the pull request base: a pull request stacked on an unmerged native change needs a proof too. No common ancestor or a missing ref is red.
+- **Proof** is a `workflow_dispatch` run of `mobile-native-smoke.yml` whose `manifest.json` names that SHA. It must run on `main`, or on the commit itself when the pull request does not change that workflow. A debug-only run (`release=false`) does not count. A successful build from `full-release.yml` is not accepted as proof either. A newer failed build of the same SHA, a debug one too, overrides an earlier successful one.
+- **Refresh:** nothing reruns by itself. After the build run `gh run rerun <CI run id> --failed` or use "Re-run failed jobs". A new commit, also an update from `main`, needs a new build.
+- **Artifact retention** is 7 days. A check that is already green stays green; a later rerun needs the build repeated with `gh run rerun <build run id>` (the broker reuses the old successful run).
+- **Forks:** the broker does not build fork code. After review, push the same commit to a branch in this repository and build it there; the SHA is the same. Dependabot branches are in this repository, so the broker works.
+- **Merge queue** is not used. `ci.yml` has no `merge_group` trigger, so a queue would need it and a proof for the queued SHA.
+
 Do not force proof with an empty commit or by broadening a trigger. If an exact-SHA artifact has already been built and verified, reuse it instead of rebuilding the same SHA.
 
 ### Verification after build

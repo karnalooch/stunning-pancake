@@ -106,6 +106,8 @@ def _expected_set(outputs, event_name):
                     expected.update(PATH_EXPECTED[key])
         # Dependency Review is a PR-only guard and must never silently skip.
         expected.add("dependency-review")
+        # Decides by itself whether the diff needs an Android build (#657).
+        expected.add("native-build-proof")
         return expected
     return None
 
