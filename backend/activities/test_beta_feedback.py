@@ -769,6 +769,7 @@ class RedactionTest(SimpleTestCase):
             return perf_counter() - started
 
         pieces = ("1", "1 ", "1.", "1°", "hasło ", "hasło - ", "ha", " ", "gh", "'", "\u2473")
+        pieces += ("hasl", "a.", "-eyJ", "invalid input syntax for ", "parse error ", "hasło to ")
         texts = [("", piece, "") for piece in pieces] + [("", "1.", "@"), ("x@", "1.", "")]
         for head, piece, tail in texts:
             short, long = (head + (piece * size)[:size] + tail for size in (1_000, 8_000))

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import io
 import logging
+from time import perf_counter
 
 import pytest
 
@@ -338,4 +339,32 @@ def test_task_entry_with_the_repr_of_an_error_has_no_values(captured):
     ],
 )
 def test_redact_text_hides_an_address_from_its_first_word(text, expected):
+    assert redact_text(text) == expected
+
+
+@pytest.mark.parametrize("piece", ["invalid input syntax for ", "parse error "])
+def test_repeated_openings_of_a_database_message_cost_in_proportion(piece):
+    # Cheap per character, so longer texts than elsewhere: 8 times longer, at most 24 times more.
+    def cost(text):
+        started = perf_counter()
+        redact_text(text)
+        return perf_counter() - started
+
+    short, long = ((piece * size)[:size] for size in (4_000, 32_000))
+    limit = 24 * max(min(cost(short) for _ in range(5)), 0.001)
+    assert any(cost(long) < limit for _ in range(3))
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("parse error here\nparse error: x", f"parse error here\nparse error: {REDACTED}"),
+        ("parse error x parse error: y", f"parse error x parse error: {REDACTED}"),
+        (
+            "invalid input syntax for x' parse error ' : y",
+            f"invalid input syntax for x' parse error ' : {REDACTED}",
+        ),
+    ],
+)
+def test_a_message_without_its_colon_does_not_hide_a_later_one(text, expected):
     assert redact_text(text) == expected
