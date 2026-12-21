@@ -25,7 +25,7 @@ class Connection:
 
 
 class WaitTests(unittest.TestCase):
-    def wait(self, failures, message, dsn="dsn", password=None):
+    def wait(self, failures, message, server="db:5432"):
         clock, pauses, calls = [0.0], [], []
 
         def connect(dsn, connect_timeout):
@@ -41,7 +41,7 @@ class WaitTests(unittest.TestCase):
         self.out, self.err = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(self.out), contextlib.redirect_stderr(self.err):
             waited = wait_for_db.wait(
-                dsn, connect=connect, sleep=sleep, clock=lambda: clock[0], password=password
+                "dsn", connect=connect, sleep=sleep, clock=lambda: clock[0], server=server
             )
         return waited, pauses
 
@@ -57,21 +57,19 @@ class WaitTests(unittest.TestCase):
     def test_refused_credentials_are_left_to_the_caller(self):
         self.assertEqual(self.wait(5, 'password authentication failed for user "x"')[1], [])
 
-    def test_logs_the_first_line_of_the_error_without_the_password(self):
-        self.wait(1, "FATAL:  starting up p@ss p%40ss\nDETAIL:  second line", password="p@ss")
-        self.assertIn("FATAL:  starting up *** ***", self.out.getvalue())
+    def test_logs_only_the_first_line_of_the_error(self):
+        self.wait(1, "FATAL:  starting up\nDETAIL:  second line")
+        self.assertIn("FATAL:  starting up", self.out.getvalue())
         self.assertNotIn("second line", self.out.getvalue())
-        self.assertNotIn("p@ss", self.out.getvalue())
 
     def test_after_45_minutes_one_error_names_only_host_and_port(self):
-        dsn = "postgres://rider:s3cr%40t@db:5432/name"
-        self.wait(400, "connection refused", dsn=dsn, password="s3cr@t")
+        server = wait_for_db.server_of("postgres://rider@db:5432/name")
+        self.wait(400, "connection refused", server=server)
         errors = self.err.getvalue().splitlines()
         self.assertEqual(len(errors), 1)
         self.assertTrue(errors[0].startswith("ERROR: the database at db:5432 "))
         self.assertIn("45 minutes", errors[0])
-        for secret in ("s3cr", "rider"):
-            self.assertNotIn(secret, errors[0])
+        self.assertNotIn("rider", errors[0])
 
     def test_no_error_before_45_minutes(self):
         self.wait(100, "connection refused")

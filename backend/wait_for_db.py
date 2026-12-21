@@ -10,7 +10,7 @@ from __future__ import annotations
 import os
 import sys
 import time
-from urllib.parse import quote, urlsplit
+from urllib.parse import urlsplit
 
 import psycopg2
 
@@ -26,23 +26,19 @@ REPORT_EVERY = 60.0
 STUCK_AFTER = 45 * 60.0
 
 
-def server_of(dsn: str) -> str:
-    """Host and port only, never anything else of the address."""
+def server_of(address: str) -> str:
+    """Host and port only; give it the address as configured, without the password."""
     try:
-        parts = urlsplit(dsn)
+        parts = urlsplit(address)
         return f"{parts.hostname}:{parts.port or 5432}"
     except ValueError:
         return "an unreadable address"
 
 
-def first_line(error: Exception, password: str | None) -> str:
-    """The line of libpq that names the reason, with the password blotted out."""
+def first_line(error: Exception) -> str:
+    """The line of libpq that names the reason; libpq does not repeat the password."""
     lines = str(error).strip().splitlines()
-    reason = lines[0] if lines else "no answer"
-    if password:
-        for form in (password, quote(password, safe="")):
-            reason = reason.replace(form, "***")
-    return reason
+    return lines[0] if lines else "no answer"
 
 
 def wait(
@@ -50,7 +46,7 @@ def wait(
     connect=psycopg2.connect,
     sleep=time.sleep,
     clock=time.monotonic,
-    password: str | None = None,
+    server: str = "an unknown address",
 ) -> float:
     """Return the seconds spent waiting."""
     started = clock()
@@ -67,12 +63,12 @@ def wait(
                 break
             now = clock()
             if reported is None or now - reported >= REPORT_EVERY:
-                reason = first_line(error, password)
+                reason = first_line(error)
                 print(f"waiting for the database ({now - started:.0f} s): {reason}", flush=True)
                 reported = now
             if not stuck and now - started >= STUCK_AFTER:
                 print(
-                    f"ERROR: the database at {server_of(dsn)} has not answered for "
+                    f"ERROR: the database at {server} has not answered for "
                     f"{(now - started) / 60:.0f} minutes; still waiting",
                     file=sys.stderr,
                     flush=True,
@@ -87,12 +83,11 @@ def wait(
 
 
 if __name__ == "__main__":
-    password = os.environ.get("DB_PASSWORD")
-    url = with_password(os.environ.get("DATABASE_URL"), password)
-    if not url:
+    address = os.environ.get("DATABASE_URL")
+    if not address:
         sys.exit("WAIT_FOR_DB=1 needs DATABASE_URL")
     try:
-        wait(url, password=password)
+        wait(with_password(address, os.environ.get("DB_PASSWORD")), server=server_of(address))
     except psycopg2.ProgrammingError:
         # The text of this error quotes the address.
         sys.exit("DATABASE_URL is not a valid database address")

@@ -43,11 +43,11 @@ def test_without_the_switch_it_fails_at_once(monkeypatch):
 
 
 def test_after_45_minutes_one_error_names_only_host_and_port(monkeypatch, caplog):
-    monkeypatch.setattr(db, "DB_DSN", "postgres://rider:s3cr%40t@db:5432/name")
+    monkeypatch.setenv("DATABASE_URL", "postgres://rider@db:5432/name")
     _run(monkeypatch, [ConnectionRefusedError()] * 400)
     errors = [r.getMessage() for r in caplog.records if r.levelname == "ERROR"]
     assert errors == ["db.unreachable server=db:5432 minutes=45"]
-    assert "s3cr" not in caplog.text
+    assert "rider" not in caplog.text
 
 
 def test_password_is_encoded_the_same_way_as_in_the_backend():

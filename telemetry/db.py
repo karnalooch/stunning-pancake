@@ -76,9 +76,9 @@ async def get_pool() -> asyncpg.Pool:
 
 
 def _server() -> str:
-    """Host and port of the database, never anything else of the address."""
+    """Host and port of the database, from the address as configured (without the password)."""
     try:
-        parts = urlsplit(DB_DSN)
+        parts = urlsplit(os.getenv("DATABASE_URL", ""))
         return f"{parts.hostname}:{parts.port or 5432}"
     except ValueError:
         return "an unreadable address"
