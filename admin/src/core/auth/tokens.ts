@@ -1,5 +1,6 @@
 import { API_PATHS } from '@4velo/api-client';
 import { queryClient } from '../../api/queryClient';
+import { clearViewportCache } from '../../modules/analytics/live-map/engine/liveMapViewportCache';
 
 /** Read JWT tokens from localStorage (sync) — used before Zustand hydration completes. */
 export function getStoredAccessToken(): string | null {
@@ -24,7 +25,9 @@ export const currentSession = (): number => session;
 
 export function nextSession(): number {
   session += 1;
-  queryClient.clear(); // the next account must not see the lists of this one
+  // The next account must not see the lists and the live map of this one.
+  queryClient.clear();
+  clearViewportCache();
   return session;
 }
 

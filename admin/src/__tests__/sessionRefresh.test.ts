@@ -6,6 +6,7 @@ import { queryClient } from '../api/queryClient';
 import { reloadPanel } from '../core/auth/reloadPanel';
 import { currentSession } from '../core/auth/tokens';
 import { useAuth } from '../core/auth/useAuth';
+import { getViewportCache, setViewportCache, viewportCacheWriter } from '../modules/analytics/live-map/engine/liveMapViewportCache';
 
 vi.mock('../core/auth/reloadPanel', () => ({ reloadPanel: vi.fn() }));
 
@@ -388,6 +389,23 @@ describe('answers kept in the memory of the panel', () => {
     localStorage.clear();
     fromAnotherTab(null);
     expect(kept()).toBeUndefined();
+  });
+
+  it('of the live map go too, and a late one is not kept', () => {
+    const view = { positions: [], meta: null };
+    for (const end of [
+      () => useAuth.getState().logout(),
+      () => { useAuth.getState().startSession('a', 'r'); },
+    ]) {
+      setViewportCache('view', view);
+      const keep = viewportCacheWriter();
+      end();
+      expect(getViewportCache('view')).toBeUndefined();
+      keep('view', view);
+      expect(getViewportCache('view')).toBeUndefined();
+      viewportCacheWriter()('view', view);
+      expect(getViewportCache('view')).toBeTruthy();
+    }
   });
 
   it('do not come back with a late answer', async () => {
