@@ -370,7 +370,7 @@
       "category": "hero_scene",
       "priority": "P0",
       "sourceStrategy": "original_generated_and_curated",
-      "status": "verify_provenance",
+      "status": "approved",
       "replaceWithoutApproval": false,
       "acceptance": [
         "large cycling scene with canonical rider identity",
