@@ -132,7 +132,21 @@ python scripts/home_lab.py backup
 python scripts/home_lab.py verify-restore backups/home-lab/4velo-home-YYYYMMDD-HHMMSS.dump.enc
 ```
 
-Artefakt jest uwierzytelnioną, zaszyfrowaną AES-256-GCM osłoną danych custom `pg_dump` bez właścicieli i ACL. Plaintext jest strumieniowany bezpośrednio do szyfrowania i nie jest zapisywany na dysku. `verify-restore` uwierzytelnia i odszyfrowuje artefakt do oddzielnej bazy `4velo_restore_check`, sprawdza tabelę migracji, a następnie usuwa bazę weryfikacyjną. Nigdy nie modyfikuje aktywnej bazy home-labu.
+Artefakt jest uwierzytelnioną, zaszyfrowaną AES-256-GCM osłoną danych custom `pg_dump` bez właścicieli i ACL. Plaintext jest strumieniowany bezpośrednio do szyfrowania i nie jest zapisywany na dysku. `backup` pisze pod nazwą tymczasową, czyta cały artefakt z powrotem (uwierzytelnienie i wszystkie bloki archiwum) i dopiero potem nadaje mu nazwę oraz zapisuje obok `<artefakt>.manifest.enc`: zaszyfrowany skrót pliku i spis danych z tej samej migawki bazy (jazdy, punkty, potwierdzenia, sekwencje, pozostałe tabele, polityki RLS). Kopię przenoś razem z tym plikiem.
+
+**Usuwanie starych kopii.** `backup` niczego nie usuwa. `python scripts/home_lab.py prune-backups` wypisuje kandydatów z liczbą jazd, a usuwa dopiero po potwierdzeniu: `prune-backups --yes`. Kandydatem jest tylko sprawdzona kopia (ze spisem tego pliku czytelnym dla bieżącego klucza) starsza niż 30 dni (`--days`), poza 3 najnowszymi; lista jest pusta, gdy najnowsza kopia ma 0 jazd albo mniej niż poprzednia. Kopii, których nie da się sprawdzić, narzędzie nie usuwa: przegląda się je ręcznie. Kopię z jazdą, której najnowsza nie ma albo ma zapisaną inaczej, narzędzie też zostawia, z ostrzeżeniem, do ręcznej decyzji. Jak długo wolno trzymać kopie i kto to sprawdza: [T75, Retention and disposal](../../security/T75_TRANSPORT_BACKUP_CONFIDENTIALITY.md#retention-and-disposal).
+
+Po zaniku prądu w `backups/home-lab` mogą zostać niepełne pliki `*.partial` i `.4velo-backup-*.enc`. Gdy żadna kopia ani odtwarzanie nie trwa, usuń je ręcznie.
+
+`verify-restore` odtwarza artefakt do oddzielnej bazy `4velo_restore_check` (z wyłączonymi zadaniami TimescaleDB), porównuje dane ze spisem, usuwa bazę weryfikacyjną i kończy się błędem przy każdej różnicy, gdy spis należy do innego pliku albo gdy kopia ma 0 jazd. Kopia bez spisu kończy się komunikatem `NOT VERIFIED`: odtwarza się, ale nie ma z czym jej porównać. Żadne polecenie nie modyfikuje aktywnej bazy home-labu. `operator-gate` potrzebuje więc co najmniej jednej jazdy.
+
+Kopię otwiera się do własnej, **nowej** bazy. Skrypt najpierw sprawdza cały plik, odmawia, gdy baza o tej nazwie już istnieje lub jest aktywną, a po błędzie usuwa tylko bazę, którą sam utworzył:
+
+```sh
+python scripts/home_lab.py restore backups/home-lab/4velo-home-YYYYMMDD-HHMMSS.dump.enc --database 4velo_otwarta
+```
+
+Potrzebne są: działająca baza, `.env.home` z tym samym `BACKUP_ENCRYPTION_KEY` i ta wersja skryptu. Starsze wersje nie włączały trybu odtwarzania TimescaleDB i zwykle kończyły się błędem `duplicate key ... metadata_pkey`; kopie zrobione przez nie są dobre. Odtwarzanie tworzy też rolę aplikacji, jeśli jej brak (bez superusera i BYPASSRLS). W zachowanej bazie działają zadania TimescaleDB (retencja i kompresja), więc po sprawdzeniu ją usuń: `docker exec 4velo_db sh -c 'dropdb -U "$POSTGRES_USER" 4velo_otwarta'`. Próbę na zmyślonych danych wykonuje w CI `DB restore drill`.
 
 Skrypt celowo nie ma komendy odtwarzania nad aktywną bazą.
 
@@ -221,10 +235,10 @@ Kopii wtedy się nie odtwarza: schemat jest ten sam, a dane zapisane po wdrożen
 **Powrót, gdy schemat się zmienił:** sam starszy kod nie cofa bazy. Trzeba odtworzyć kopię z kroku 2, a **dane zapisane po niej (także jazdy) nie trafią do przywróconej bazy**. Ta ścieżka nie była próbowana; przed wdrożeniem z niepustym wynikiem przećwicz ją na osobnym stosie.
 
 1. Wykonaj kroki 1–2 powrotu powyżej (timer wyłączony i usunięty), potem zatrzymaj tylko usługi: `docker stop -t 60 4velo_backend 4velo_telemetry 4velo_celery_worker 4velo_celery_beat`.
-2. Odtwórz kopię do nowej bazy obok bieżącej:
+2. Odtwórz kopię do nowej bazy obok bieżącej (skryptem z obecnej wersji, np. z osobnego klonu; starsze wersje odtwarzają zawodnie):
 
    ```sh
-   python3 -c 'import sys, pathlib; sys.path.insert(0, "scripts"); import home_lab; home_lab.restore_backup(pathlib.Path(sys.argv[1]), "4velo_rollback")' <plik-kopii>
+   python3 scripts/home_lab.py restore <plik-kopii> --database 4velo_rollback
    ```
 
 3. Zamień bazy nazwami. Obecna zostaje jako `<nazwa>_after_deploy`, więc niczego nie usuwasz:
