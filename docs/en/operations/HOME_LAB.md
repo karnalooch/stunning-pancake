@@ -150,6 +150,46 @@ It needs a running database, `.env.home` with the same `BACKUP_ENCRYPTION_KEY` a
 
 The script intentionally has no command that restores over the active database.
 
+## Daily backup
+
+`python3 scripts/home_lab.py daily-backup` makes one encrypted backup with its manifest (the same as `backup`, with the whole file read back) and records the result. **The timer is off by default** and is installed by hand. It removes nothing: old backups are removed by a person (`prune-backups`, rules of T75).
+
+- **When:** every day at 03:00 in the time of the distribution. A night the computer was off is made up after the next start (`Persistent=true`). The distribution has to run: with WSL not started the timer does not fire.
+- **One at a time:** a second backup (a manual `backup` too) gets `Another backup is running` and does nothing.
+- **A ride in progress:** the backup waits while an open ride started, or the server accepted points for it, in the last 15 minutes. It looks at most every 5 minutes, for at most 3 hours, then records an error and tries again the next night. A quarter of an hour of silence ends the wait, so an abandoned open ride does not block backups. The server cannot see the ride of a phone without a network.
+- **The database after a start:** waits for it up to 45 minutes.
+- **Space:** refuses when the backup folder (and the Windows disk, if set) has less than 10 GB plus the size of the database.
+- **What you see:** `check` shows the date of the last successful backup, the number of rides and the last error, and prints `WARNING` when the successful backup is older than 48 hours. `check` does not fail because of it. Details of a run: `journalctl -u 4velo-backup.service`.
+
+Settings in `.env.home` (all optional, described in `.env.home.example`): `BACKUP_MIN_FREE_GB`, `BACKUP_HOST_DISK`, `BACKUP_SECOND_DIR`, `BACKUP_RIDE_WAIT_MINUTES`, `BACKUP_DATABASE_WAIT_MINUTES`.
+
+**The Windows disk.** `df` in the distribution shows the virtual disk. Set `BACKUP_HOST_DISK` to the mount point of the Windows disk that holds `ext4.vhdx` (for example `/mnt/c`; how to find it: deployment step 3). The backup only reads its free space. When it is not a mounted drive, no backup is made. Without the setting `check` says that the Windows disk is not checked.
+
+**The second copy.** `BACKUP_SECOND_DIR` is a folder, best on another drive, in which you create the empty file `.4velo-backup-target`. The file and its manifest are copied there and their sums compared. A missing folder or marker (a drive not attached, for example) does not stop the backup, but `check` shows a `WARNING`. `prune-backups` does not reach that folder, and the times of T75 hold for those files too. Do not point it at a folder synchronised with a cloud without a decision of the owner.
+
+Installation, from the server folder (the user needs access to Docker; no spaces in the path of the folder):
+
+```sh
+sed -e "s|@REPO@|$PWD|g" -e "s|@USER@|$USER|g" -e "s|@PYTHON@|$(command -v python3)|g" \
+  infrastructure/home/4velo-backup.service | sudo tee /etc/systemd/system/4velo-backup.service >/dev/null
+sudo install -m 644 infrastructure/home/4velo-backup.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now 4velo-backup.timer
+sudo systemctl start 4velo-backup.service
+python3 scripts/home_lab.py check </dev/null
+systemctl list-timers 4velo-backup.timer
+```
+
+`check` has to show `Daily backup: last success`. After moving the repository folder install again.
+
+**Stop the timer before a deployment, a return to older code and a restore** (`sudo systemctl stop 4velo-backup.timer`, `start` afterwards). Older code has no `daily-backup` command: for the time of a rollback remove the timer:
+
+```sh
+sudo systemctl disable --now 4velo-backup.timer
+sudo rm -f /etc/systemd/system/4velo-backup.service /etc/systemd/system/4velo-backup.timer
+sudo systemctl daemon-reload
+```
+
 ## Database outage: services wait and come back by themselves
 
 After a hard stop PostgreSQL first syncs its files and replays the log. On this server that took 18 minutes.
@@ -191,7 +231,7 @@ Do not run it without two clean rides and a separate consent of the server owner
    docker exec 4velo_db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "SELECT count(*) FROM activities_activity WHERE end_time IS NULL"'
    ```
 
-   The owner decides about abandoned open rides before the deployment; this procedure neither closes nor deletes them. Stop the timer if it is installed: `sudo systemctl stop 4velo-restart-failed.timer`.
+   The owner decides about abandoned open rides before the deployment; this procedure neither closes nor deletes them. Stop the timers if they are installed: `sudo systemctl stop 4velo-restart-failed.timer`, `sudo systemctl stop 4velo-backup.timer`.
 **On the day of deployment and of a rollback** do not run the Garmin simulator or `prune-backups --yes`. **After a STOP in steps 7–10** start the database, wait until it is ready, then the stopped services (`docker start 4velo_backend 4velo_telemetry 4velo_celery_worker 4velo_celery_beat`, the profile containers and the timer) and only then look for the cause. After a STOP in steps 11–13 take the way described at that step.
 
 7. Stop the services: `docker stop -t 60 4velo_backend 4velo_telemetry 4velo_celery_worker 4velo_celery_beat`, and the containers of the `simulation` and `tracking` profiles if they run.
@@ -282,7 +322,7 @@ Do not run it without two clean rides and a separate consent of the server owner
 
 **Rollback by code alone** (the diff of step 4 is empty or only those two migrations; the database is not restored and rides saved after the deployment stay):
 
-1. `sudo systemctl disable --now 4velo-restart-failed.timer`
+1. `sudo systemctl disable --now 4velo-restart-failed.timer`; the daily backup timer too (`sudo systemctl disable --now 4velo-backup.timer`).
 2. Remove the files and reload systemd:
 
    ```sh

@@ -15,6 +15,7 @@ on:
       - 'scripts/requirements-home-lab.txt'
       - 'scripts/db_restore_drill.py'
       - 'scripts/backup_crypto.py'
+      - 'scripts/home_backup.py'
       - 'infrastructure/home/**'
       # The drill runs the command blocks of this page.
       - 'docs/pl/operations/HOME_LAB.md'

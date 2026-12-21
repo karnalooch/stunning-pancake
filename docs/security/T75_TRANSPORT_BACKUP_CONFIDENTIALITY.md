@@ -39,6 +39,8 @@ Optional routing/simulation/tracking/all-admin profiles are not part of this pho
 
 `backup` never deletes anything. `prune-backups` lists removal candidates and deletes only after a person confirms (`--yes`). The tool keeps the 3 newest checked copies and never removes copies it cannot check (no manifest, unreadable manifest, another key); those are reviewed by hand. It also leaves for a manual decision a copy holding a ride that the newest checked copy does not hold as it is; the maximum age still applies to such a copy, so a person must review it in time, for example when the difference comes from a deleted account. These limits are an operating rule, not enforced by the tool.
 
+The optional nightly backup of the home lab (`daily-backup`, off by default) deletes nothing either. Its optional second folder holds copies too: the limits below apply to them, and `prune-backups` does not reach them.
+
 - **Maximum age, every location and every copy:** 90 days while the data belongs only to the project owner; 35 days once any other person's data is included.
 - **Review:** the project owner, monthly while alone and every 7 days once others are included: make a new backup, run `verify-restore` on it, check the ride count against what is expected, then list and confirm removal. An unexplained drop means nothing is removed.
 - **Last full copy:** never remove the newest verified full copy. If no newer verified copy exists, keep it past the limit, record why, and replace it within 7 days.

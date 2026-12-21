@@ -13,3 +13,5 @@ backend/database_url.py text eol=lf
 scripts/db_stop_check.sh text eol=lf
 scripts/db_restore_drill.py text eol=lf
 scripts/db_rollback_drill.py text eol=lf
+infrastructure/home/4velo-backup.* text eol=lf
+scripts/daily_backup_drill.py text eol=lf
