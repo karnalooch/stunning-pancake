@@ -1,4 +1,5 @@
 import { API_PATHS } from '@4velo/api-client';
+import { queryClient } from '../../api/queryClient';
 
 /** Read JWT tokens from localStorage (sync) — used before Zustand hydration completes. */
 export function getStoredAccessToken(): string | null {
@@ -23,6 +24,7 @@ export const currentSession = (): number => session;
 
 export function nextSession(): number {
   session += 1;
+  queryClient.clear(); // the next account must not see the lists of this one
   return session;
 }
 
