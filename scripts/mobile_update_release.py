@@ -30,11 +30,14 @@ def main() -> int:
     from core.mobile_updates import BrokenRelease
 
     try:
-        name = publish(asked.package, asked.updates, asked.channel, asked.version)
+        done = publish(asked.package, asked.updates, asked.channel, asked.version)
     except (BrokenRelease, OSError) as error:
         print(f"Refused: {error}", file=sys.stderr)
         return 1
-    print(f"Released: {asked.channel}, {asked.version}, {name}")
+    if done.held_back:
+        print(f"Put right, but not handed out: {done.name}: {done.held_back}")
+    else:
+        print(f"Released: {asked.channel}, {asked.version}, {done.name}")
     return 0
 
 

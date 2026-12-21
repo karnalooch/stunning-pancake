@@ -209,8 +209,16 @@ python scripts/mobile_update_release.py <package> --updates <MOBILE_UPDATES_DIR>
 ```
 
 - It makes the same checks as the server. It refuses a number not higher than the last one, a date not later or in the future, and a number above 1,000,000.
-- Releases never change: the tool overwrites and deletes nothing. Do not do it by hand either, and do not move the file `current` back: the server then answers 503, and once a release is deleted it does not know there was one.
-- Repeat a run that was broken off with the same package. Until then the server may answer 503.
+- The content of a release never changes: the tool deletes nothing and can only bring back exactly what was in the package. The name of a release holds the hash of its signed content, e.g. `r5-1a2b3c4d5e6f7081`. Do not change or delete it by hand either, and do not move the file `current` back: the server then answers 503, and once a release is deleted it does not know there was one.
+- **Keep every package that was released.** When a run is broken off, or a power cut damages a release, run the tool again with the same package: it brings back missing and damaged files. Until then the server may answer 503. Putting an older release right does not change which one is handed out.
+- One run of the tool works at a time; a second one is refused.
+- Rights: the server only reads the directory, and only the person who releases writes there. Directories have 755, files 644; the tool sets this on what it creates. Without the right to read the server answers 503 and the reason is in the log.
+- After every release ask the server for the manifest. It should be 200 with the new number in `patch`; after going back to the code in the APK, `rollBackToEmbedded`:
+
+```bash
+curl -sS -i -H 'expo-protocol-version: 1' -H 'expo-platform: android' -H 'expo-runtime-version: 0.4.0' https://<server address>/api/mobile-updates/proby/manifest/
+```
+
 - **Withdrawing a fix:** release the earlier code as a new package, with a higher number and a later date. When no. 5 is broken, the good code of no. 4 goes out as no. 6. Going back to the code in the APK (`directive.json`) needs a date later than all releases; the next fix after it still has a higher number.
 
 Known limit: the phone refuses a fix of another channel or with a lower number only after downloading it, and at the next start the library picks the one with the latest date from what is downloaded. So when the server fails and hands out such a package signed with our key, the phone cannot defend itself: it runs at the next start. A package without our signature is always refused by the phone.

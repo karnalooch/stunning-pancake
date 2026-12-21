@@ -348,11 +348,11 @@ def _is_handed_out(root: Path, channel: str, digest: str) -> bool:
         names = [path.name for path in platform.iterdir()] if platform.is_dir() else []
     except OSError as error:
         raise BrokenRelease("the list of versions cannot be read") from error
-    broken = None
+    broken: Exception | None = None
     for version in filter(_VERSION.fullmatch, names):
         try:
             release = _current_release(root, channel, version)
-        except BrokenRelease as error:
+        except (BrokenRelease, OSError) as error:
             broken = error  # Another version can still have the file.
             continue
         if release and digest in release.files:
@@ -369,7 +369,7 @@ def _answer(response: HttpResponse) -> HttpResponse:
     return response
 
 
-def _unavailable(root: Path, error: BrokenRelease) -> HttpResponse:
+def _unavailable(root: Path, error: Exception) -> HttpResponse:
     logger.error("Mobile update on channel %s is not handed out: %s", root.name, error)
     return HttpResponse("Update unavailable", status=503, content_type="text/plain")
 
@@ -387,7 +387,7 @@ def mobile_update_manifest(request: HttpRequest, channel: str) -> HttpResponse:
         return HttpResponse("Unsupported request", status=400, content_type="text/plain")
     try:
         release = _current_release(root, channel, version)
-    except BrokenRelease as error:
+    except (BrokenRelease, OSError) as error:  # OSError: no right to read there.
         return _unavailable(root, error)
     if release is None:
         return _answer(HttpResponse(status=204))
@@ -419,10 +419,11 @@ def mobile_update_asset(request: HttpRequest, channel: str, digest: str) -> Http
         stored = _asset(root, digest)
         if stored is not None and not _is_handed_out(root, channel, digest):
             stored = None
-    except BrokenRelease as error:
+        file = stored[0].open("rb") if stored else None
+    except (BrokenRelease, OSError) as error:
         return _unavailable(root, error)
-    if stored is None:
+    if file is None:
         raise Http404
-    response = FileResponse(stored[0].open("rb"), content_type="application/octet-stream")
+    response = FileResponse(file, content_type="application/octet-stream")
     response["Cache-Control"] = "private, max-age=31536000, immutable"
     return response
