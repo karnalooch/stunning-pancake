@@ -74,9 +74,17 @@ _LOCATION_KEYS = frozenset(
 _REDACT_KEYS = _SENSITIVE_KEYS | _LOCATION_KEYS
 
 _BEARER_RE = re.compile(r"(?i)\bbearer\s+[A-Za-z0-9._~+/=-]+")
-_JWT_RE = re.compile(r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b")
+# A token and the scheme of an address are looked for from the start of their run of characters,
+# at the first place where they can begin. Every later place in the run ends the same way, and
+# a search that tried each would read the rest of the run again.
+_JWT_RE = re.compile(
+    r"(?<![A-Za-z0-9_-])((?:(?!\beyJ)[A-Za-z0-9_-])*+)"
+    r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b"
+)
 _EMAIL_RE = re.compile(r"(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b")
-_URL_CREDENTIALS_RE = re.compile(r"(?i)(\b[a-z][a-z0-9+.-]*://)[^\s/@:]+:[^\s/@]+@")
+_URL_CREDENTIALS_RE = re.compile(
+    r"(?i)(?<![a-z0-9+.-])((?:(?!\b[a-z])[a-z0-9+.-])*+\b[a-z][a-z0-9+.-]*://)[^\s/@:]+:[^\s/@]+@"
+)
 _COORDINATE_SEQUENCE_RE = re.compile(
     r"(?i)([\"']?(?:coordinates?|gps|location|position|route_path|polyline|gpx|geojson)"
     r"[\"']?\s*[:=]\s*)"
@@ -93,6 +101,9 @@ _KEY_VALUE_RE = re.compile(
     r"[\"']?\s*[:=]\s*[\"']?)"
     r"(?P<value>(?!\[REDACTED\])[^\s,;}\"']+)"
 )
+# What may stand before the "@" of an address, and where a search for one could begin.
+_EMAIL_LOCAL_RE = re.compile(r"(?i)[A-Z0-9._%+-]")
+_WORD_BOUNDARY_RE = re.compile(r"\b")
 _GEO_URI_RE = re.compile(r"(?i)\bgeo:-?\d{1,3}(?:\.\d+)?,-?\d{1,3}(?:\.\d+)?(?:;[^\s]*)?")
 
 # PostgreSQL repeats the values of the row and of the statement in its errors.
@@ -109,6 +120,11 @@ _REFUSED_VALUE_RE = re.compile(
     r"(?i)(invalid input (?:syntax|value) for [^\n:\"']*:|could not convert string to \w+:|"
     r"parse error[^\n:]*:)(?:[ \t]*\"[^\"]*\")?[^\n]*"
 )
+# Where a search for such a message could begin, and what ends it before its colon.
+_REFUSED_START_RE = re.compile(
+    r"(?i)(invalid input (?:syntax|value) for )|(could not convert string to )|(parse error)"
+)
+_REFUSED_STOPS = {1: re.compile(r"[\n:\"']"), 3: re.compile(r"[\n:]")}
 _URL_QUERY_RE = re.compile(r"(https?://[^\s?'\"]+\?)[^\s'\"]+")
 _VOUCHER_PATH_RE = re.compile(r"(/vouchers/redeem/)[^/\s]+")
 
@@ -120,16 +136,61 @@ def _normalise_key(key: object) -> str:
     return str(key).strip().lower().replace("-", "_")
 
 
+def _redact_emails(text: str) -> str:
+    """The same as ``_EMAIL_RE.sub``, in a time that grows with the length of the text.
+
+    A search tries every position and reads on from each one. An address can only begin at
+    the first word boundary of the run of allowed characters before an "@".
+    """
+
+    parts: list[str] = []
+    done = 0
+    at = text.find("@")
+    while at != -1:
+        start = at
+        while start > done and _EMAIL_LOCAL_RE.match(text, start - 1):
+            start -= 1
+        while start < at and not _WORD_BOUNDARY_RE.match(text, start):
+            start += 1
+        if start < at and (found := _EMAIL_RE.match(text, start)):
+            parts += (text[done:start], REDACTED)
+            done = found.end()
+        at = text.find("@", max(at + 1, done))
+    parts.append(text[done:])
+    return "".join(parts)
+
+
+def _redact_refused_values(text: str) -> str:
+    """The same as ``_REFUSED_VALUE_RE.sub``, in a time that grows with the length of the text."""
+
+    parts: list[str] = []
+    done = 0
+    # Per kind of message: no colon closes one that starts before this position.
+    open_until: dict[int, int] = {}
+    for start in _REFUSED_START_RE.finditer(text):
+        kind = start.lastindex
+        if start.start() < done or start.start() < open_until.get(kind, 0):
+            continue
+        if found := _REFUSED_VALUE_RE.match(text, start.start()):
+            parts += (text[done : start.start()], f"{found.group(1)} {REDACTED}")
+            done = found.end()
+        elif kind in _REFUSED_STOPS:
+            stop = _REFUSED_STOPS[kind].search(text, start.end())
+            open_until[kind] = stop.start() if stop else len(text)
+    parts.append(text[done:])
+    return "".join(parts)
+
+
 def redact_text(value: str) -> str:
     """Remove common secret, identity and precise-location canaries from text."""
 
     text = _BEARER_RE.sub("Bearer [REDACTED]", value)
-    text = _JWT_RE.sub(REDACTED, text)
+    text = _JWT_RE.sub(rf"\1{REDACTED}", text)
     text = _URL_CREDENTIALS_RE.sub(r"\1[REDACTED]@", text)
-    text = _EMAIL_RE.sub(REDACTED, text)
+    text = _redact_emails(text)
     text = _GEO_URI_RE.sub("geo:[REDACTED]", text)
     text = _DATABASE_VALUES_REPR_RE.sub(rf"\1 {REDACTED}", text)
-    text = _REFUSED_VALUE_RE.sub(rf"\1 {REDACTED}", text)
+    text = _redact_refused_values(text)
     text = _URL_QUERY_RE.sub(rf"\1{REDACTED}", text)
     text = _DATABASE_VALUES_RE.sub(rf"\1 {REDACTED}", text)
     text = _VOUCHER_PATH_RE.sub(rf"\1{REDACTED}", text)
