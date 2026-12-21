@@ -15,7 +15,7 @@ Dwie części można zatwierdzić i wdrożyć niezależnie:
 
 | Pliki | Co pokazują |
 |---|---|
-| `01`, `02` | ekran jazdy dziś, dzień i noc |
+| `01`, `02` | ekran jazdy dziś, dzień i noc (bez zmian w dolnym rzędzie) |
 | `03`–`05` | przytrzymanie pola i tryb edycji |
 | `06`, `07` | pozycja „Ekran jazdy” w Ustawieniach i edycja przed startem |
 | `08`, `09` | lista danych dla pola |
@@ -30,28 +30,35 @@ Dwie części można zatwierdzić i wdrożyć niezależnie:
 ### Zachowanie
 
 - **Wejście:** przytrzymanie pola albo belki (ok. 0,6 s) lub Ustawienia → Jazdy → „Ekran jazdy”. Przed startem pól nie ma na ekranie, więc wtedy zostają Ustawienia (tam zamiast liczb są kreski).
-- **Tryb edycji:** pola nie zmieniają miejsca. Dostają przerywaną ramkę i ołówek, a „Pauza” i „Zakończ” ustępują przyciskom „Układ”, „Belka”, „Gotowe”. „Gotowe” tylko zamyka: zmiany zapisują się od razu, w telefonie. Zapis jazdy trwa bez zmian.
+- **Tryb edycji:** pola nie zmieniają miejsca. Dostają przerywaną ramkę i ołówek, a „Pauza” i „Zakończ” ustępują przyciskom „Układ”, „Belka”, „Gotowe” (obok słońca, po 77 × 64 dp). „Gotowe” tylko zamyka: zmiany zapisują się od razu, w telefonie. Zapis jazdy trwa bez zmian.
 - **Dane:** prędkość, średnia, dystans, czas jazdy, przewyższenie, godzina, bateria. Wybranie danej, która jest już w innym polu, zamienia pola miejscami. Tętno, kadencja i moc nie pojawiają się, dopóki nie ma czujnika.
 - **Układy:** każdy pamięta swoje dane. Domyślnie:
   - Duże i cztery małe: prędkość; dystans, czas jazdy, średnia, przewyższenie.
   - Dwa duże: prędkość, dystans.
   - Sześć małych: prędkość, dystans, czas jazdy, średnia, przewyższenie, godzina.
-- **Belka:** kafelki dodaje się i zdejmuje, kolejność jest stała. „Zapis jazdy” zostaje zawsze. Ostrzeżenia (brak GPS, czekająca wysyłka, słaba bateria) pokazują się także po zdjęciu ikony.
+- **Dolny rząd:** ekrany jazdy tej części (poza `01` i `02`) mają ten sam rząd co część B: słońce, „Pauza”, „Zakończ”. Słońce i belkę jasności opisuje część B. Edycja przed startem w Ustawieniach (`07`) nie jest ekranem jazdy i słońca nie ma.
+- **Przewyższenie** zostaje czwartym małym polem. Nowy układ domyślny wchodzi razem z poprawką zawyżonego przewyższenia albo po niej, nie wcześniej.
+- **Belka:** kafelki dodaje się i zdejmuje, kolejność jest stała; zmiana kolejności przyjdzie w ostatnim etapie, razem ze swobodnym przesuwaniem pól. „Zapis jazdy” zostaje zawsze. Ostrzeżenia (brak GPS, czekająca wysyłka, słaba bateria) pokazują się także po zdjęciu ikony.
 - **Domyślny układ:** przycisk na dole ekranu „Układ”, z pytaniem. Przywraca układ, dane wszystkich układów i belkę. Nie rusza jasności.
 - **Czytnik ekranu:** zamiast przytrzymania działanie „Zmień dane” na polu.
 
-### Najmniejsze pole: 152 × 96 dp, liczba 40 dp, podpis 16 dp
+### Najmniejsze pole: 152 × 96 dp, liczba 40 dp, czas 33 dp, podpis 16 dp
 
 - Liczba 40 dp ma cyfry ok. 4,4 mm. Z 70 cm to ok. 22 minuty kątowe. Dla wyświetlaczy w pojazdach przyjmuje się ok. 20 (ISO 15008, wartość z pamięci, niesprawdzona w normie). Dzisiejsze małe liczby (34 dp) dają ok. 18.
-- 152 dp to szerokość potrzebna na `01:24:36` przy 40 dp. 96 dp mieści podpis i liczbę z marginesem. Pole dotyku jest dużo większe niż 48 dp.
-- Na 360 × 800 dp pola mają 159 × 96 do 188 dp.
-- Na ekranie węższym niż ok. 345 dp dwie kolumny po 152 dp się nie mieszczą. Propozycja: „Sześć małych” jest tam niedostępne, a w „Duże i cztery małe” obowiązuje to samo ograniczenie do rozstrzygnięcia przy wdrożeniu (nie rysowano).
+- **Czas `hh:mm:ss` jest wyjątkiem: 33 dp** w polu 159 dp (ok. 18 minut, czyli tyle co dziś), żeby miał po bokach 16 dp marginesu jak sąsiednie pola. Sekundy zostają. Od 10 godzin rozmiar jest ten sam, bo cyfry mają stałą szerokość (sprawdzone na `10:00:00` i `23:59:59`). W polu 152 dp byłoby ok. 31 dp (wyliczone, nie rysowane).
+- 96 dp mieści podpis i liczbę z marginesem. Pole dotyku jest dużo większe niż 48 dp.
+- Na 360 × 800 dp małe pola mają 159 dp szerokości i od 96 dp wysokości.
+- Na ekranie węższym niż ok. 345 dp dwie kolumny po 152 dp się nie mieszczą. Propozycja: „Sześć małych” jest tam niedostępne, a w „Duże i cztery małe” to samo ograniczenie rozstrzyga się przy wdrożeniu (nie rysowano).
+
+### Sześć małych: jednostka pod liczbą
+
+Liczba dostaje całą szerokość kafelka z marginesem 16 dp po bokach: do 4 znaków 66 dp (tekst 200%: 61 dp), 5 znaków (godzina, `132,4`) 51 dp, czas 33 dp. Liczby stoją w jednej linii, a czas jest mniejszy, bo ogranicza go szerokość.
 
 ### Tekst 200%
 
 - Sześć pól zostaje w dwóch kolumnach (dzisiejszy kod przechodzi na jedną, więc trzeba by przewijać).
 - Podpisy w małych polach rosną najwyżej 1,5 raza i mają krótkie formy: „Czas”, „Średnia”, „Przewyższ.”.
-- Liczba zmniejsza się tylko, gdy się nie mieści, nigdy poniżej 40 dp.
+- Liczba zmniejsza się tylko, gdy się nie mieści, nie poniżej 40 dp (czas: 33 dp).
 - Lista danych przewija się (`28`).
 
 ### Postój (propozycja)
@@ -59,12 +66,12 @@ Dwie części można zatwierdzić i wdrożyć niezależnie:
 Edycja jest dostępna:
 
 1. przed startem,
-2. na pauzie,
+2. **na pauzie: zawsze, od razu, także bez GPS**,
 3. w czasie zapisu, gdy GPS działa i przez 8 s przybyło mniej niż 6 m (poniżej ok. 3 km/h).
 
 Edycja zamyka się, gdy prędkość wynosi co najmniej 5 km/h przez 3 s. Bez GPS w czasie zapisu nie wiadomo, czy rower stoi, więc edycja jest tylko po pauzie.
 
-Reguła opiera się na dystansie, bo sama prędkość może na postoju pokazywać ostatni odczyt: pozycje przychodzą dopiero po 2 m ruchu (`GpsSyncManager.ts`, `gpsSignal.ts`). Reguła tylko czyta dane ekranu, nie zmienia zapisu ani wysyłki. Progi trzeba sprawdzić w terenie.
+Reguła opiera się na dystansie, bo sama prędkość może na postoju pokazywać ostatni odczyt: pozycje przychodzą dopiero po 2 m ruchu (`GpsSyncManager.ts`, `gpsSignal.ts`). Reguła tylko czyta dane ekranu, nie zmienia zapisu ani wysyłki. **Progi (6 m, 8 s, 5 km/h, 3 s) są do sprawdzenia na jeździe.**
 
 **Próba w czasie jazdy:** nic się nie zmienia, pod przyciskami przez 5 s: „Układ zmienisz na postoju albo na pauzie.”
 
@@ -86,7 +93,7 @@ Działa także w czasie jazdy. Belka wyrasta z przycisku ze słońcem.
 
 ### Dolny rząd
 
-- Od lewej: okrągłe słońce 64 dp, odstęp 16 dp, „Pauza”, „Zakończ” (po 119 × 64 dp; dziś 159 × 54 dp). Podpis o przytrzymaniu stoi pod rzędem. Pola tracą ok. 10 dp wysokości.
+- Od lewej: wąskie, okrągłe słońce 64 dp, odstęp 16 dp, „Pauza”, „Zakończ” (równe, po 119 × 64 dp; dziś 159 × 54 dp). Podpis o przytrzymaniu stoi pod rzędem. Pola tracą ok. 10 dp wysokości.
 - Belka ma szerokość słońca, więc stoi w całości obok przycisków. „Pauza” i „Zakończ” są widoczne i działają przy otwartej belce.
 - Gdy napis nie mieści się w 119 dp (szacunkowo od ok. 160% tekstu; na planszy 200%), przyciski stają jeden pod drugim w kolumnie 248 dp, a słońce zostaje w lewym dolnym rogu. „Zakończ” jest obok słońca celowo: wymaga przytrzymania, więc przypadkowe dotknięcie nic nie kończy, a „Pauza” jest dalej.
 - Na ekranie 320 dp przyciski miałyby po ok. 100 dp (wyliczone, nie rysowane).
@@ -98,7 +105,7 @@ Działa także w czasie jazdy. Belka wyrasta z przycisku ze słońcem.
 - **Od jakiej wartości:** samo rozwinięcie nigdy nie zmienia jasności. Kółko stoi na bieżącym poziomie: ostatnio ustawionym w tej jeździe, a w „Auto” odczytanym z telefonu. Palec, który został na słońcu, przesuwa się w górę; kółko doczepia się dopiero, gdy palec do niego dojdzie, i dalej idzie za nim w obie strony. Po puszczeniu można przeciągać kółko albo dotknąć toru.
 - **Odczyt w „Auto”:** trzeba sprawdzić na telefonie, czy Android podaje rzeczywisty poziom. Jeśli nie, kółka w „Auto” nie ma, a jasność zmienia dopiero świadome wejście palcem na tor.
 - **Poza zakresem:** gdy telefon świeci słabiej niż minimum, kółko stoi na dole i nic się nie zmienia, dopóki ktoś go nie ruszy.
-- **Zamknięcie:** 3 s po ostatnim dotknięciu. „Pauza” i „Zakończ” działają normalnie i zamykają belkę; dotknięcie w innym miejscu tylko ją zamyka.
+- **Zamknięcie:** belka chowa się sama 3 s po ostatnim dotknięciu. „Pauza” i „Zakończ” działają normalnie i zamykają belkę; dotknięcie w innym miejscu tylko ją zamyka.
 - **Minimum:** 25% w dzień, 10% w nocy, do sprawdzenia na telefonie Adama w słońcu i po zmroku.
 - **Zasięg:** tylko 4VELO. Po zakończeniu jazdy wraca ustawienie telefonu, a następna jazda zaczyna od „Auto”.
 - **Czytnik ekranu:** przycisk „Jasność ekranu, automatyczna” otwiera się podwójnym dotknięciem i jest regulowany gestem w górę i w dół (co 10%). W belce są „Auto” i „Zamknij” (przy włączonym czytniku), a belka nie zamyka się sama.
@@ -114,6 +121,7 @@ Działa także w czasie jazdy. Belka wyrasta z przycisku ze słońcem.
 ### Kompromisy
 
 - „Pauza” i „Zakończ” są węższe o 40 dp, za to wyższe o 10 dp.
+- W trybie edycji trzy przyciski obok słońca mają po 77 dp szerokości.
 - Otwarta belka na chwilę zakrywa lewą stronę pól. Duża prędkość w „Duże i cztery małe” zostaje odsłonięta, także przy 200%; w „Dwa duże” zakryty jest początek dystansu, w „Sześć małych” dwa lewe pola.
 - Żeby ściemnić ze 100%, palec musi najpierw dojść do kółka (ok. 200 dp w górę).
 - Przy tekście 200% dwa przyciski jeden pod drugim zabierają polom ok. 50 dp, a duża prędkość w „Duże i cztery małe” zmniejsza się ze 114 do 99 dp.

@@ -107,6 +107,13 @@ class Screen:
             hold = f'<span class="holdfill" style="width:{held}%"></span><span class="finger" style="left:62%;top:58%"></span>'
         # Liczba w polu pełnej szerokości albo małym zmniejsza się tylko, gdy się nie mieści (min. 40).
         floor = 28 if self.as_main else 40
+        if self.as_main:
+            cls += " main-look"
+        if kind == "six":
+            # Jednostka pod liczbą; pusta linia w czasie i godzinie wyrównuje kafelki.
+            return (f'<div class="{cls}">{hold}<span class="label" style="font-size:{label_size}">{label}</span>'
+                    f'<span class="value" data-key="{key}" style="font-size:96px;line-height:1.05;letter-spacing:-.06em">{value}</span>'
+                    f'<span class="under" style="font-size:{unit_size}">{unit or "&nbsp;"}</span>{pen}</div>')
         return (f'<div class="{cls}">{hold}<span class="label" style="font-size:{label_size}">{label}</span>'
                 f'<span class="value" data-min="{floor}" style="font-size:{size:.1f}px;line-height:{lh};letter-spacing:-.06em">'
                 f'{value}{unit_html}</span>{pen}</div>')
@@ -130,16 +137,29 @@ class Screen:
     def actions(self, hint=None, strong=False, paused=False):
         hint = hint or "Przytrzymaj, aby zakończyć jazdę"
         first = "Wznów" if paused else "Pauza"
-        return (f'<div class="actions">{self.button(first)}{self.button("Zakończ", "rideEnd")}'
-                f'{self.hint(hint, strong)}</div>')
+        buttons = f'{self.button(first)}{self.button("Zakończ", "rideEnd")}'
+        if self.as_main:  # ekrany "dziś": tak jak na main, bez słońca
+            return f'<div class="actions">{buttons}{self.hint(hint, strong)}</div>'
+        return self.sun_row(buttons, hint, strong)
+
+    def sun_row(self, buttons, hint, strong=False, progress=None, stack=True):
+        """Jeden rząd: słońce i przyciski. Przy dużym tekście przyciski jeden nad drugim."""
+        ring = finger = ""
+        face = "sunbtn face"
+        if progress is not None:
+            ring = f"background:conic-gradient(var(--ink) {progress}%, var(--line) 0);"
+            face += " inring"
+            finger = '<span class="finger" style="left:50%;top:50%"></span>'
+        pair = "pair stack" if stack and self.s > 1 else "pair"
+        return (f'<div class="actions sun"><div class="sunring" style="{ring}"><div class="{face}">{icon("ui-sun", 30)}</div>{finger}</div>'
+                f'<div class="{pair}">{buttons}</div>{self.hint(hint, strong)}</div>')
 
     def hint(self, text, strong=False):
         cls = "hint strong" if strong else "hint"
         return f'<div class="{cls}" style="font-size:{self.px(16)}">{text}</div>'
 
     def edit_actions(self, hint="Dotknij pole albo belkę, aby zmienić."):
-        return (f'<div class="actions three">{self.button("Układ")}{self.button("Belka")}'
-                f'{self.button("Gotowe")}{self.hint(hint)}</div>')
+        return self.sun_row(f'{self.button("Układ")}{self.button("Belka")}{self.button("Gotowe")}', hint)
 
     def ride(self, layout="A", bluetooth=True, edit=False, held=None, footer=None, data=None, overlay=""):
         footer = footer or (self.edit_actions() if edit else self.actions())
@@ -239,17 +259,8 @@ class Screen:
 
     # --- jasność (MVP, osobna sekcja) -----------------------------------------------------
     def sun_actions(self, progress=None):
-        """Jeden rząd: słońce, Pauza, Zakończ. Przy dużym tekście przyciski jeden nad drugim."""
-        ring = finger = ""
-        face = "sunbtn face"
-        if progress is not None:
-            ring = f"background:conic-gradient(var(--ink) {progress}%, var(--line) 0);"
-            face += " inring"
-            finger = '<span class="finger" style="left:50%;top:50%"></span>'
-        pair = "pair stack" if self.s > 1 else "pair"
-        return (f'<div class="actions sun"><div class="sunring" style="{ring}"><div class="{face}">{icon("ui-sun", 30)}</div>{finger}</div>'
-                f'<div class="{pair}">{self.button("Pauza")}{self.button("Zakończ", "rideEnd")}</div>'
-                f'{self.hint("Przytrzymaj, aby zakończyć jazdę")}</div>')
+        buttons = f'{self.button("Pauza")}{self.button("Zakończ", "rideEnd")}'
+        return self.sun_row(buttons, "Przytrzymaj, aby zakończyć jazdę", progress=progress)
 
     def slider(self, level, auto=False, half=False):
         """Belka wyrasta z przycisku ze słońcem; pozycję ustawia FIT na tym przycisku."""
@@ -292,6 +303,7 @@ small{display:block}
 .field{position:relative;border-radius:26px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6px 4px;min-width:0;min-height:96px;text-align:center}
 .value{font-variant-numeric:tabular-nums;white-space:nowrap}
 .label{white-space:nowrap}
+.under{line-height:1.2}
 .unit{font-weight:400;letter-spacing:0}
 .status .pen{right:50%;margin-right:-14px;top:-14px}
 .tile.stack{flex-wrap:wrap}.stack .grow{flex-basis:100%}.stack .now{flex:1}
@@ -363,18 +375,47 @@ small{display:block}
 # Zmniejsza liczbę tylko, gdy nie mieści się w polu; zgłasza to, co i tak wystaje.
 FIT = """() => {
   const problems = [], sizes = {};
-  for (const field of document.querySelectorAll('.field')) {
+  // Boczny margines liczby w małym polu; ekrany "dziś" zostają jak na main.
+  const SIDE = 16;
+  const fields = [...document.querySelectorAll('.field')];
+  const width = (e) => e.getBoundingClientRect().width;
+  const six = [];
+  for (const field of fields) {
     const value = field.querySelector('.value'), label = field.querySelector('.label');
-    const room = field.clientWidth - 8;
+    const kind = field.className.match(/k-([a-z-]+)/)[1];
+    const small = (kind === 'a-small' || kind === 'six') && !field.classList.contains('main-look');
+    // Czas (8 znaków) i sześć pól trzymają boczny margines; reszta jak dotąd.
+    const wide = small && (kind === 'six' || value.firstChild.textContent.trim().length >= 8);
+    const room = field.clientWidth - (wide ? 2 * SIDE : 8);
     let size = parseFloat(value.style.fontSize);
-    while (value.getBoundingClientRect().width > room && size > +value.dataset.min) value.style.fontSize = (--size) + 'px';
+    const floor = wide ? 24 : +value.dataset.min;
+    while (width(value) > room && size > floor) value.style.fontSize = (--size) + 'px';
+    if (kind === 'six') {
+      const used = () => label.offsetHeight + value.offsetHeight + field.querySelector('.under').offsetHeight;
+      while (used() > field.clientHeight - 12 && size > floor) value.style.fontSize = (--size) + 'px';
+      six.push({field, value, size, short: value.textContent.trim().length <= 4});
+    }
+  }
+  // Wszystkie liczby w sześciu polach są najwyżej tak duże jak czteroznakowe; linia liczby ma jedną wysokość.
+  const cap = Math.min(...six.filter(f => f.short).map(f => f.size), 999);
+  for (const f of six) {
+    f.value.style.fontSize = Math.min(f.size, cap) + 'px';
+    f.value.style.lineHeight = Math.round(Math.min(cap, 96) * 1.05) + 'px';
+  }
+  for (const field of fields) {
+    const value = field.querySelector('.value'), label = field.querySelector('.label');
+    let size = parseFloat(value.style.fontSize);
     // Duża liczba zmniejsza się też wtedy, gdy nie mieści się na wysokość (tekst 200%).
     while (field.classList.contains('k-main') && size > 60 && value.getBoundingClientRect().bottom > field.getBoundingClientRect().bottom - 6)
       value.style.fontSize = (--size) + 'px';
     const kind = field.className.match(/k-([a-z-]+)/)[1];
     const box = field.getBoundingClientRect();
-    const now = sizes[kind] || {w: 999, h: 999, font: 999};
-    sizes[kind] = {w: Math.min(now.w, Math.round(box.width)), h: Math.min(now.h, Math.round(box.height)), font: Math.min(now.font, Math.round(size))};
+    const now = sizes[kind] || {w: 999, h: 999, font: {}};
+    now.w = Math.min(now.w, Math.round(box.width));
+    now.h = Math.min(now.h, Math.round(box.height));
+    const chars = (value.firstChild.textContent || '').trim().length;
+    now.font[chars] = Math.round(size);
+    sizes[kind] = now;
     for (const text of [value, label])
       if (text.getBoundingClientRect().width > field.clientWidth - 4) problems.push('za szerokie: ' + text.textContent);
     if (field.scrollHeight > field.clientHeight + 1 && !field.classList.contains('held') && !field.querySelector('.pen'))
