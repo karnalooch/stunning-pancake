@@ -78,6 +78,8 @@ python scripts/home_lab.py check
 python scripts/home_lab.py down
 ```
 
+Na serwerze z timerem codziennej kopii przed ręcznym `up` [zatrzymaj codzienną kopię](#codzienna-kopia), a po pracy włącz ją z powrotem.
+
 `check` wymaga uruchomienia wszystkich usług rdzenia oraz sprawdza HTTP backendu, telemetrii i panelu GLOBAL_OWNER. `down` zatrzymuje kontenery, lecz zachowuje wolumen bazy (`pgdata_ha`). Nie używaj `docker compose down -v`, jeżeli nie chcesz usunąć lokalnych danych.
 
 ## Panel GLOBAL_OWNER na tym komputerze
@@ -123,7 +125,7 @@ T87 ma status **DONE**: operator gate wykonano na docelowym home-labie pilota dl
 
 ## Backup i próba odtworzenia
 
-Jeśli timer `4velo-restart-failed` jest zainstalowany, przed kopią i odtwarzaniem bazy **najpierw zatrzymaj timer**: `sudo systemctl stop 4velo-restart-failed.timer`; po pracy `sudo systemctl start 4velo-restart-failed.timer`. Inaczej może uruchomić kontener w środku operacji.
+Jeśli timer `4velo-restart-failed` jest zainstalowany, przed kopią i odtwarzaniem bazy **najpierw zatrzymaj timer**: `sudo systemctl stop 4velo-restart-failed.timer`; po pracy `sudo systemctl start 4velo-restart-failed.timer`. Inaczej może uruchomić kontener w środku operacji. Gdy zainstalowany jest timer codziennej kopii, przed odtwarzaniem wykonaj też [zatrzymanie codziennej kopii](#codzienna-kopia).
 
 Pojedyncze prymitywy backup/restore nadal są dostępne:
 
@@ -157,15 +159,21 @@ Skrypt celowo nie ma komendy odtwarzania nad aktywną bazą.
 - **Kiedy:** codziennie o 03:00 czasu dystrybucji. Noc, w której komputer był wyłączony, jest nadrabiana po następnym starcie (`Persistent=true`). Dystrybucja musi działać: gdy WSL nie jest uruchomiony, timer nie ruszy.
 - **Jedna naraz:** druga kopia (także ręczny `backup`) dostaje `Another backup is running` i nic nie robi.
 - **Trwająca jazda:** kopia czeka, gdy otwarta jazda zaczęła się lub serwer przyjął dla niej punkty w ostatnich 15 minutach. Sprawdza co najwyżej co 5 minut, najdłużej 3 godziny, potem zapisuje błąd i próbuje dopiero następnej nocy. Kwadrans ciszy to koniec czekania, więc porzucona otwarta jazda nie blokuje kopii. Jazdy telefonu bez zasięgu serwer nie widzi.
-- **Baza po starcie:** czeka na nią do 45 minut.
+- **Baza po starcie:** czeka na nią do 45 minut, liczonych od pierwszego z kolejnych błędów, i zapisuje przyczynę bez sekretów.
 - **Miejsce:** odmawia, gdy w katalogu kopii (i na dysku Windows, jeśli ustawiony) jest mniej niż 10 GB plus rozmiar bazy.
-- **Widok:** `check` pokazuje datę ostatniej udanej kopii, liczbę jazd i ostatni błąd, a gdy udana kopia ma ponad 48 godzin, wypisuje `WARNING`. Sam `check` nie kończy się przez to błędem. Szczegóły przebiegu: `journalctl -u 4velo-backup.service`.
+- **Widok:** `check` pokazuje datę ostatniej udanej kopii, liczbę jazd i ostatni błąd, a gdy udana kopia ma ponad 48 godzin, wypisuje `WARNING`. Sam `check` nie kończy się przez to błędem. `WARNING` pojawia się też przy 0 jazd i gdy jazd jest mniej niż kiedyś (zostaje, aż liczba wróci; po wyjaśnionym spadku usuń `backups/home-lab/daily-backup-status.json` i uruchom kopię), po przerwaniu przez SIGTERM oraz gdy zostały niepełne pliki. Szczegóły przebiegu: `journalctl -u 4velo-backup.service`. Kopie, spisy i status czyta tylko ich właściciel (600, katalogi 700).
 
-Ustawienia w `.env.home` (wszystkie nieobowiązkowe, opis w `.env.home.example`): `BACKUP_MIN_FREE_GB`, `BACKUP_HOST_DISK`, `BACKUP_SECOND_DIR`, `BACKUP_RIDE_WAIT_MINUTES`, `BACKUP_DATABASE_WAIT_MINUTES`.
+Ustawienia w `.env.home` (opis w `.env.home.example`; obowiązkowe jest tylko `BACKUP_HOST_DISK`): `BACKUP_MIN_FREE_GB`, `BACKUP_HOST_DISK`, `BACKUP_SECOND_DIR`, `BACKUP_RIDE_WAIT_MINUTES`, `BACKUP_DATABASE_WAIT_MINUTES`.
 
-**Dysk Windows.** `df` w dystrybucji pokazuje dysk wirtualny. Ustaw `BACKUP_HOST_DISK` na punkt montowania dysku Windows, na którym leży `ext4.vhdx` (np. `/mnt/c`; jak go znaleźć: krok 3 wdrożenia). Kopia tylko czyta z niego ilość wolnego miejsca. Gdy to nie jest zamontowany dysk, kopia nie powstaje. Bez tego ustawienia `check` mówi, że dysk Windows nie jest sprawdzany.
+**Dysk Windows (obowiązkowe).** `df` w dystrybucji pokazuje dysk wirtualny. `BACKUP_HOST_DISK` to punkt montowania (`/mnt/<litera>`) dysku Windows, czyli dysku, na którym leży `ext4.vhdx` tej dystrybucji. Literę pokazuje w PowerShellu `(Get-Item $base).PSDrive.Name` po dwóch pierwszych poleceniach z kroku 3 wdrożenia. Kopia tylko czyta z niego ilość wolnego miejsca. Puste ustawienie albo dysk niezamontowany oznacza odmowę. Świadome pominięcie kontroli wymaga wpisania `none`; `check` o tym mówi.
 
-**Druga kopia.** `BACKUP_SECOND_DIR` to katalog, najlepiej na innym dysku, w którym utworzysz pusty plik `.4velo-backup-target`. Plik i spis są tam kopiowane i porównywane sumami. Brak katalogu lub znacznika (np. odłączony dysk) nie zatrzymuje kopii, ale `check` pokazuje `WARNING`. `prune-backups` nie sięga do tego katalogu, a terminy T75 dotyczą też tych plików. Nie wskazuj katalogu synchronizowanego z chmurą bez decyzji właściciela.
+**Druga kopia.** `BACKUP_SECOND_DIR` to katalog, najlepiej na innym dysku, w którym utworzysz pusty plik `.4velo-backup-target`. Plik i spis są tam kopiowane i porównywane sumami. Brak katalogu lub znacznika (np. odłączony dysk) nie zatrzymuje kopii, ale `check` pokazuje `WARNING`. `prune-backups` nie sięga do tego katalogu, a terminy T75 dotyczą też tych plików: z tego katalogu człowiek usuwa ręcznie, parami (kopia i spis), według daty z nazwy, nigdy najnowszej sprawdzonej. Spis, którego brakuje przy wcześniejszej drugiej kopii, jest uzupełniany przy następnej. Nie wskazuj katalogu synchronizowanego z chmurą bez decyzji właściciela.
+
+**Przegląd kopii** według wiersza Review w [T75](../../security/T75_TRANSPORT_BACKUP_CONFIDENTIALITY.md#retention-and-disposal); gdy w bazie są dane testerów: `python3 scripts/home_lab.py prune-backups --days 28`.
+
+**Gdy `ext4.vhdx` nie maleje po usunięciu kopii.** Tak działa dysk wirtualny WSL: zwolnione miejsce wykorzystają następne kopie, ale Windows go nie odzyskuje, więc kontrola dysku Windows może dalej odmawiać. Odzyskanie wymaga zatrzymania dystrybucji, więc tylko w zaplanowanym oknie, za zgodą właściciela i po skopiowaniu sprawdzonej kopii poza komputer. Tej drogi nie próbowaliśmy. Zatrzymaj codzienną kopię (niżej) i timer strażnika, potem bazę (`docker stop -s SIGINT -t 300 4velo_db`), w dystrybucji `sudo fstrim -v /`, a na Windows `wsl --terminate <dystrybucja>` i w PowerShellu administratora `diskpart`: `select vdisk file="<pełna ścieżka>\ext4.vhdx"`, `attach vdisk readonly`, `compact vdisk`, `detach vdisk`. Gdy Windows mówi, że plik jest w użyciu: STOP, niczego nie wymuszaj. Na koniec uruchom dystrybucję, usługi i timery.
+
+**Przed włączeniem timera** ustaw w `.env.home` `BACKUP_HOST_DISK` (wyżej).
 
 Instalacja, z katalogu serwera (użytkownik musi mieć dostęp do Dockera; ścieżka katalogu bez spacji):
 
@@ -182,10 +190,23 @@ systemctl list-timers 4velo-backup.timer
 
 `check` ma pokazać `Daily backup: last success`. Po zmianie katalogu repo zainstaluj jeszcze raz.
 
-**Wyłącz timer przed wdrożeniem, powrotem na starszy kod i odtwarzaniem bazy** (`sudo systemctl stop 4velo-backup.timer`, po pracy `start`). Starszy kod nie ma polecenia `daily-backup`: na czas powrotu usuń timer:
+**Zatrzymanie codziennej kopii** (gdy timer jest zainstalowany) przed wdrożeniem, powrotem na starszy kod, odtwarzaniem bazy i ręcznym `up`. Samo zatrzymanie timera nie przerywa kopii, która już trwa, a `stop` bez `disable` nie przeżywa restartu:
 
 ```sh
 sudo systemctl disable --now 4velo-backup.timer
+sudo systemctl stop 4velo-backup.service
+processes=$(docker top 4velo_db -eo pid,args) && ! echo "$processes" | grep -q pg_dump && echo "NO PG_DUMP" || echo "STOP"
+```
+
+`STOP` oznacza, że `pg_dump` jeszcze działa w bazie: poczekaj i powtórz ostatnie polecenie, niczego dalej nie rób. Gdy kontener bazy nie działa (`docker ps` go nie pokazuje), `docker top` kończy się błędem, a `pg_dump` w nim nie ma. Na koniec pracy włącz timer (zaległa noc ruszy od razu):
+
+```sh
+sudo systemctl enable --now 4velo-backup.timer
+```
+
+Starszy kod nie ma polecenia `daily-backup`: **po powrocie na niego nie włączaj timera**, tylko usuń jego pliki:
+
+```sh
 sudo rm -f /etc/systemd/system/4velo-backup.service /etc/systemd/system/4velo-backup.timer
 sudo systemctl daemon-reload
 ```
@@ -231,8 +252,8 @@ Nie wykonuj bez dwóch czystych jazd i osobnej zgody właściciela serwera. **Ka
    docker exec 4velo_db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "SELECT count(*) FROM activities_activity WHERE end_time IS NULL"'
    ```
 
-   O porzuconych otwartych jazdach decyduje właściciel przed wdrożeniem; ta procedura ich nie zamyka ani nie usuwa. Zatrzymaj timery, jeśli są zainstalowane: `sudo systemctl stop 4velo-restart-failed.timer`, `sudo systemctl stop 4velo-backup.timer`.
-**W dniu wdrożenia i powrotu** nie uruchamiaj symulatora Garmin ani `prune-backups --yes`. **Po STOP w krokach 7–10** uruchom bazę, poczekaj na gotowość, potem zatrzymane usługi (`docker start 4velo_backend 4velo_telemetry 4velo_celery_worker 4velo_celery_beat`, kontenery profili i timer) i dopiero wtedy wyjaśniaj przyczynę. Po STOP w krokach 11–13 idź drogą opisaną przy danym kroku.
+   O porzuconych otwartych jazdach decyduje właściciel przed wdrożeniem; ta procedura ich nie zamyka ani nie usuwa. Zatrzymaj timer strażnika, jeśli jest zainstalowany: `sudo systemctl stop 4velo-restart-failed.timer`. Wykonaj [zatrzymanie codziennej kopii](#codzienna-kopia) (wymagane `NO PG_DUMP`).
+**W dniu wdrożenia i powrotu** nie uruchamiaj symulatora Garmin ani `prune-backups --yes`. **Po STOP w krokach 7–10** uruchom bazę, poczekaj na gotowość, potem zatrzymane usługi (`docker start 4velo_backend 4velo_telemetry 4velo_celery_worker 4velo_celery_beat`, kontenery profili, timer strażnika i timer codziennej kopii) i dopiero wtedy wyjaśniaj przyczynę. Po STOP w krokach 11–13 idź drogą opisaną przy danym kroku.
 
 7. Zatrzymaj usługi: `docker stop -t 60 4velo_backend 4velo_telemetry 4velo_celery_worker 4velo_celery_beat`, a także kontenery profili `simulation` i `tracking`, jeśli działają.
 8. Kopia i dowód odtworzenia, tylko w tym oknie. **`verify-restore` z kodu działającego na serwerze jest zawodny (odtwarzanie zwykle kończy się błędem i porównuje tylko migracje) i nie może być dowodem, dopóki serwer nie ma #716.** Dowodem jest narzędzie z #716 uruchomione na osobnej bazie, z osobnego klonu repo na `T` z kopią `.env.home` (`T` musi zawierać #716, inaczej STOP):
@@ -319,10 +340,11 @@ Nie wykonuj bez dwóch czystych jazd i osobnej zgody właściciela serwera. **Ka
 
     Usługa jest jednorazowa: po udanym przebiegu `status` pokazuje `inactive (dead)` i `status=0/SUCCESS`. Timer musi mieć termin w kolumnie `NEXT`. Inaczej STOP: `sudo systemctl disable --now 4velo-restart-failed.timer`, usuń pliki strażnika (krok 2 powrotu samym kodem); wdrożenie zostaje, przyczynę trzeba poprawić przed ponowną instalacją.
 14. Krótka jazda telefonem, `verify-ride <konto>` PASS i `python3 scripts/home_lab.py ride-delivery --last 3` pokazuje komplet. Przed jazdą zaloguj się na telefonie ponownie.
+15. Gdy timer codziennej kopii był zainstalowany, włącz go: `sudo systemctl enable --now 4velo-backup.timer`.
 
 **Powrót samym kodem** (różnica z kroku 4 pusta albo tylko te dwie migracje; bazy się nie odtwarza i jazdy zapisane po wdrożeniu zostają):
 
-1. `sudo systemctl disable --now 4velo-restart-failed.timer`; timer codziennej kopii też (`sudo systemctl disable --now 4velo-backup.timer`).
+1. `sudo systemctl disable --now 4velo-restart-failed.timer`; wykonaj też [zatrzymanie codziennej kopii](#codzienna-kopia) i po powrocie jej nie włączaj.
 2. Usuń pliki i odśwież systemd:
 
    ```sh
@@ -411,7 +433,7 @@ Potem `verify-restore` i powrót do katalogu serwera jak w kroku 8.
 
 **Trzecia droga: powrót z kopią z kroku 8** (nie ma kopii wolumenu). Sam starszy kod nie cofa bazy. Trzeba odtworzyć kopię z kroku 8, a **dane zapisane po niej (także jazdy) nie trafią do przywróconej bazy**. Ta ścieżka nie była próbowana; przed wdrożeniem z migracjami innymi niż `users/0024` i `activities/0043` przećwicz ją na osobnym stosie.
 
-1. Wykonaj kroki 1–2 powrotu powyżej (timer wyłączony i usunięty), potem zatrzymaj tylko usługi: `docker stop -t 60 4velo_backend 4velo_telemetry 4velo_celery_worker 4velo_celery_beat`.
+1. Wykonaj kroki 1–2 powrotu powyżej (codzienna kopia zatrzymana, jej timera nie włączaj), potem zatrzymaj tylko usługi: `docker stop -t 60 4velo_backend 4velo_telemetry 4velo_celery_worker 4velo_celery_beat`.
 2. Odtwórz kopię do nowej bazy obok bieżącej (skryptem z klonu, po bloku „Istniejący klon”; starsze wersje odtwarzają zawodnie):
 
    ```sh
