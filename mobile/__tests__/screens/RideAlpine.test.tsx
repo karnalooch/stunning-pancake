@@ -92,6 +92,16 @@ test('the time of the gap is known: the true average, without that time (#565)',
   expect(label('ride-metric-average')).toContain('nieznana');
 });
 
+test.each([
+  [21, 0.023, '—'],
+  [59, 0.3, '—'],
+  [120, 0.19, '—'],
+  [60, 0.2, '12,0'],
+])('after %i s and %s km the average reads %s (#701)', (liveElapsedS, liveDistanceKm, value) => {
+  mount({ liveElapsedS, liveDistanceKm });
+  expect(label('ride-metric-average')).toBe(`Śr. prędkość: ${value} km/h`);
+});
+
 test('riding: measured numbers, a bar without words and both actions', () => {
   mount();
   expect(label('ride-speed')).toBe('Prędkość: 31,4 km/h');
