@@ -15,6 +15,12 @@ services:
     # 0.0.0.0 binding is replaced rather than retained alongside loopback.
     ports: !override
       - "127.0.0.1:5432:5432"
+    # A recovery after a crash has taken 18 minutes here. Failures inside start_period
+    # do not mark the database unhealthy, so "up" keeps waiting; a success ends it at once.
+    healthcheck:
+      start_period: 45m
+    # A stop by Compose gives a database 10 s; killed, it recovers for many minutes.
+    stop_grace_period: 5m
 
   # T73 bootstrap: POSTGRES_USER remains the local migration/backup owner,
   # while all application runtimes connect through a distinct role that is
@@ -94,7 +100,9 @@ services:
     # The one-shot bootstrap is the only Home Lab consumer of the privileged
     # database owner. Runtime services never receive this credential.
     environment:
-      DATABASE_URL: postgres://${POSTGRES_USER:?err_POSTGRES_USER_not_set}:${DB_PASSWORD:?err_DB_PASSWORD_not_set}@db:5432/${POSTGRES_DB:?err_POSTGRES_DB_not_set}
+      # The password goes apart: the code encodes it into the address.
+      DATABASE_URL: postgres://${POSTGRES_USER:?err_POSTGRES_USER_not_set}@db:5432/${POSTGRES_DB:?err_POSTGRES_DB_not_set}
+      DB_PASSWORD: ${DB_PASSWORD:?err_DB_PASSWORD_not_set}
     depends_on:
       db_runtime_role_init:
         condition: service_completed_successfully
@@ -104,7 +112,9 @@ services:
     # migrations, but the long-running telemetry service receives only the
     # non-privileged runtime role below.
     environment:
-      DATABASE_URL: postgres://${POSTGRES_USER:?err_POSTGRES_USER_not_set}:${DB_PASSWORD:?err_DB_PASSWORD_not_set}@db:5432/${POSTGRES_DB:?err_POSTGRES_DB_not_set}
+      # The password goes apart: the code encodes it into the address.
+      DATABASE_URL: postgres://${POSTGRES_USER:?err_POSTGRES_USER_not_set}@db:5432/${POSTGRES_DB:?err_POSTGRES_DB_not_set}
+      DB_PASSWORD: ${DB_PASSWORD:?err_DB_PASSWORD_not_set}
     depends_on:
       db_runtime_role_init:
         condition: service_completed_successfully
@@ -113,6 +123,7 @@ services:
     # The backend issues the activity-scoped telemetry JWT, so it MUST use
     # the same signing key as the telemetry verifier in this isolated pilot.
     environment:
+      WAIT_FOR_DB: "1"
       # Never defaults to "*": an empty/missing value stops Compose before anything starts.
       # Must list the exact Tailscale Serve host plus loopback/service names (HOME_LAB.md).
       ALLOWED_HOSTS: ${ALLOWED_HOSTS:?err_ALLOWED_HOSTS_not_set_see_HOME_LAB_md}
@@ -120,7 +131,9 @@ services:
       SECURE_REDIRECT_EXEMPT_HEALTH: "1"
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?err_ADMIN_PASSWORD_not_set}
       TELEMETRY_INGEST_JWT_SECRET: ${TELEMETRY_INGEST_JWT_SECRET:?err_TELEMETRY_INGEST_JWT_SECRET_not_set}
-      DATABASE_URL: postgres://${APP_DB_USER:-4velo_runtime}:${DB_PASSWORD:?err_DB_PASSWORD_not_set}@db:5432/${POSTGRES_DB:?err_POSTGRES_DB_not_set}
+      # The password goes apart: the code encodes it into the address.
+      DATABASE_URL: postgres://${APP_DB_USER:-4velo_runtime}@db:5432/${POSTGRES_DB:?err_POSTGRES_DB_not_set}
+      DB_PASSWORD: ${DB_PASSWORD:?err_DB_PASSWORD_not_set}
       RLS_RUNTIME_ROLE_GUARD: "1"
     depends_on:
       db_runtime_role_init:
@@ -133,7 +146,10 @@ services:
     # durable database. Redis Stream queue admission is not an ACK boundary
     # until Redis persistence/replay/restart durability is separately proven.
     environment:
-      DATABASE_URL: postgres://${APP_DB_USER:-4velo_runtime}:${DB_PASSWORD:?err_DB_PASSWORD_not_set}@db:5432/${POSTGRES_DB:?err_POSTGRES_DB_not_set}
+      WAIT_FOR_DB: "1"
+      # The password goes apart: the code encodes it into the address.
+      DATABASE_URL: postgres://${APP_DB_USER:-4velo_runtime}@db:5432/${POSTGRES_DB:?err_POSTGRES_DB_not_set}
+      DB_PASSWORD: ${DB_PASSWORD:?err_DB_PASSWORD_not_set}
       TELEMETRY_INGEST_JWT_REQUIRED: "1"
       TELEMETRY_INGEST_AUDIENCE_REQUIRED: "1"
       TELEMETRY_INGEST_QUEUE: "0"
@@ -145,7 +161,10 @@ services:
 
   celery_worker:
     environment:
-      DATABASE_URL: postgres://${APP_DB_USER:-4velo_runtime}:${DB_PASSWORD:?err_DB_PASSWORD_not_set}@db:5432/${POSTGRES_DB:?err_POSTGRES_DB_not_set}
+      WAIT_FOR_DB: "1"
+      # The password goes apart: the code encodes it into the address.
+      DATABASE_URL: postgres://${APP_DB_USER:-4velo_runtime}@db:5432/${POSTGRES_DB:?err_POSTGRES_DB_not_set}
+      DB_PASSWORD: ${DB_PASSWORD:?err_DB_PASSWORD_not_set}
       RLS_RUNTIME_ROLE_GUARD: "1"
     depends_on:
       db_runtime_role_init:
@@ -153,7 +172,10 @@ services:
 
   celery_beat:
     environment:
-      DATABASE_URL: postgres://${APP_DB_USER:-4velo_runtime}:${DB_PASSWORD:?err_DB_PASSWORD_not_set}@db:5432/${POSTGRES_DB:?err_POSTGRES_DB_not_set}
+      WAIT_FOR_DB: "1"
+      # The password goes apart: the code encodes it into the address.
+      DATABASE_URL: postgres://${APP_DB_USER:-4velo_runtime}@db:5432/${POSTGRES_DB:?err_POSTGRES_DB_not_set}
+      DB_PASSWORD: ${DB_PASSWORD:?err_DB_PASSWORD_not_set}
       RLS_RUNTIME_ROLE_GUARD: "1"
     depends_on:
       db_runtime_role_init:
@@ -161,7 +183,10 @@ services:
 
   celery_worker_simulation:
     environment:
-      DATABASE_URL: postgres://${APP_DB_USER:-4velo_runtime}:${DB_PASSWORD:?err_DB_PASSWORD_not_set}@db:5432/${POSTGRES_DB:?err_POSTGRES_DB_not_set}
+      WAIT_FOR_DB: "1"
+      # The password goes apart: the code encodes it into the address.
+      DATABASE_URL: postgres://${APP_DB_USER:-4velo_runtime}@db:5432/${POSTGRES_DB:?err_POSTGRES_DB_not_set}
+      DB_PASSWORD: ${DB_PASSWORD:?err_DB_PASSWORD_not_set}
       RLS_RUNTIME_ROLE_GUARD: "1"
     depends_on:
       db_runtime_role_init:

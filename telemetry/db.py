@@ -5,8 +5,10 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+import time
 from datetime import UTC, datetime
 from typing import Any
+from urllib.parse import urlsplit
 
 import asyncpg
 
@@ -27,6 +29,9 @@ DRAIN_USE_COPY = os.getenv("TELEMETRY_DRAIN_USE_COPY", "").strip().lower() in (
 )
 
 logger = logging.getLogger("telemetry")
+
+# Longer than any recovery seen on the home server (18 minutes).
+DB_STUCK_AFTER = 45 * 60.0
 
 # INSERT_SQL keeps the point that is already stored. A batch sent again under a new id may
 # repeat it (#538), but must not be confirmed when it says something else.
@@ -68,6 +73,40 @@ async def get_pool() -> asyncpg.Pool:
             INGEST_BATCH_SIZE,
         )
     return _pool
+
+
+def _server() -> str:
+    """Host and port of the database, from the address as configured (without the password)."""
+    try:
+        parts = urlsplit(os.getenv("DATABASE_URL", ""))
+        return f"{parts.hostname}:{parts.port or 5432}"
+    except ValueError:
+        return "an unreadable address"
+
+
+async def wait_for_pool(sleep=asyncio.sleep, clock=time.monotonic) -> asyncpg.Pool:
+    """Create the pool; with WAIT_FOR_DB=1 wait out a database that is down or recovering."""
+    wait = os.getenv("WAIT_FOR_DB", "0") == "1"
+    delay = 1.0
+    started = clock()
+    reported = None
+    stuck = False
+    while True:
+        try:
+            return await get_pool()
+        # OSError covers a refused connection, an unknown host name and a timeout.
+        except (OSError, asyncpg.CannotConnectNowError, asyncpg.ConnectionDoesNotExistError) as exc:
+            if not wait:
+                raise
+            waited = clock() - started
+            if reported is None or waited - reported >= 60:
+                logger.warning("db.waiting seconds=%.0f reason=%s", waited, type(exc).__name__)
+                reported = waited
+            if not stuck and waited >= DB_STUCK_AFTER:
+                logger.error("db.unreachable server=%s minutes=%.0f", _server(), waited / 60)
+                stuck = True
+        await sleep(delay)
+        delay = min(delay * 2, 15.0)
 
 
 def _sort_rows(rows: list[tuple]) -> list[tuple]:

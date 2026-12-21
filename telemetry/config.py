@@ -3,8 +3,21 @@
 from __future__ import annotations
 
 import os
+from urllib.parse import quote, urlsplit, urlunsplit
 
-DB_DSN = os.environ["DATABASE_URL"]
+
+def with_password(url: str, password: str | None) -> str:
+    """Put DB_PASSWORD into an address without one, percent-encoded (as the backend does)."""
+    if not password:
+        return url
+    parts = urlsplit(url)
+    user, at, host = parts.netloc.rpartition("@")
+    if not at or ":" in user:
+        return url
+    return urlunsplit(parts._replace(netloc=f"{user}:{quote(password, safe='')}@{host}"))
+
+
+DB_DSN = with_password(os.environ["DATABASE_URL"], os.getenv("DB_PASSWORD"))
 REDIS_URL = os.getenv("REDIS_URL", "redis://redis:6379/0")
 TRACCAR_CHANNEL = os.getenv("TRACCAR_REDIS_CHANNEL", "traccar:positions")
 ZONE_UPDATE_CHANNEL = "privacy_zones:updates"

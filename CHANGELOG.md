@@ -6,6 +6,12 @@
 - Strava is switched off in code (#702): an account cannot be connected and rides cannot be imported; the OAuth and callback addresses are gone and stored tokens are no longer read or refreshed. Nothing stored is deleted. GPX export and the Garmin OAuth stay.
 - Rides already imported from Strava count in no leaderboard, event score, reward, statistic, heatmap or model training; their owner still sees them. Migration 0043 rebuilds `city_rankings_mv` (see `docs/en/operations/STRAVA_DATA.md`).
 
+### Home server
+- After a database crash the backend, telemetry and Celery wait for it, however long the recovery takes, and come back by themselves. A database gets up to 5 minutes to stop, a password with special characters no longer breaks its address, and a database silent for 45 minutes is logged as an error. A one-minute timer starts a container that Docker failed to restart and gave up on. To be deployed by hand (HOME_LAB.md).
+
+### CI
+- A pull request with a native change cannot merge without a successful release build of its exact SHA; nothing is built automatically (#657).
+
 ### Mobile platform
 - The app always has the ALPINE IVORY look (#479). The choice of the look is gone from Settings and one stored earlier on a phone is ignored; only a build with `EXPO_PUBLIC_OLD_LOOK=true` brings the old screens back.
 - New Today, tab bar, Settings, ride history, saved ride and GPS check. Settings opens from a button on Today and holds what a rider needs: history, GPS and permissions, sending unsent rides, voice cues, haptics, language and sign-out.

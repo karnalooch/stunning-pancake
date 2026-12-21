@@ -204,6 +204,10 @@ def _realistic_partial_needs(active_outputs, overrides=None):
         "result": overrides.get("dependency-review", "success"),
         "outputs": {},
     }
+    needs["native-build-proof"] = {
+        "result": overrides.get("native-build-proof", "success"),
+        "outputs": {},
+    }
     return needs
 
 
@@ -270,6 +274,7 @@ class WorkflowStructureTests(unittest.TestCase):
             "security",
             "codeql",
             "dependency-review",
+            "native-build-proof",
             "trivy",
             "e2e",
         }
@@ -620,6 +625,7 @@ class AggregateScriptTests(unittest.TestCase):
         for job in FULL_JOB_NAMES:
             needs[job] = {"result": "success", "outputs": {}}
         needs["dependency-review"] = {"result": "success", "outputs": {}}
+        needs["native-build-proof"] = {"result": "success", "outputs": {}}
         ok, reasons = self._eval(needs, "pull_request")
         self.assertTrue(ok, reasons)
 
@@ -629,6 +635,7 @@ class AggregateScriptTests(unittest.TestCase):
         for job in FULL_JOB_NAMES:
             needs[job] = {"result": "success", "outputs": {}}
         needs["dependency-review"] = {"result": "success", "outputs": {}}
+        needs["native-build-proof"] = {"result": "success", "outputs": {}}
         ok, reasons = self._eval(needs, "pull_request")
         self.assertTrue(ok, reasons)
 
@@ -637,6 +644,16 @@ class AggregateScriptTests(unittest.TestCase):
         ok, reasons = self._eval(needs, "pull_request")
         self.assertFalse(ok)
         self.assertTrue(any("dependency-review" in r for r in reasons), reasons)
+
+    def test_native_build_proof_is_required_on_pull_request(self):
+        for result in ("failure", "skipped", "cancelled"):
+            with self.subTest(result=result):
+                needs = _realistic_partial_needs(
+                    {"docs": "true"}, overrides={"native-build-proof": result}
+                )
+                ok, reasons = self._eval(needs, "pull_request")
+                self.assertFalse(ok)
+                self.assertTrue(any("native-build-proof" in r for r in reasons), reasons)
 
     def test_full_mode_push_with_full_true_pass(self):
         needs = _realistic_full_needs()
