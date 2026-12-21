@@ -1,3 +1,4 @@
+import argparse
 import io
 import json
 import os
@@ -5,7 +6,7 @@ import re
 import tempfile
 import time
 import unittest
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from unittest.mock import patch
 
@@ -1085,11 +1086,171 @@ class HomeLabTests(unittest.TestCase):
                 patch.object(home_lab, "home_env_value", return_value="test-key"),
                 patch.object(home_lab.subprocess, "Popen", return_value=FakeProcess()),
                 patch.object(home_lab, "decrypt_file_to_stream"),
+                patch.object(home_lab, "verify_file"),
+                patch.object(home_lab, "create_restore_database"),
                 patch.object(home_lab, "grant_runtime_role") as grant_mock,
             ):
                 home_lab.restore_backup(source)
 
         grant_mock.assert_called_once_with(home_lab.RECOVERY_DATABASE)
+
+    def test_backup_and_prune_without_confirmation_remove_nothing(self):
+        @contextmanager
+        def snapshot(database):
+            yield "snapshot", []
+
+        with tempfile.TemporaryDirectory() as folder:
+            old = [self._stamped(folder, days) for days in (90, 80, 70, 60)]
+            for path in old:
+                path.write_bytes(b"encrypted")
+            with (
+                patch.object(home_lab, "BACKUP_DIR", Path(folder)),
+                patch.object(home_lab, "require_environment"),
+                patch.object(home_lab, "held_snapshot", snapshot),
+                patch.object(
+                    home_lab, "dump_database", side_effect=lambda path, _: path.write_bytes(b"new")
+                ),
+                patch.object(home_lab, "check_artifact"),
+                patch.object(
+                    home_lab, "write_manifest", side_effect=lambda path, *_: path.write_bytes(b"m")
+                ),
+                patch.object(home_lab, "manifest_records", return_value={"ride 1 x"}),
+            ):
+                home_lab.backup()
+                self.assertEqual(len(home_lab.prune_backups()), 2)
+            self.assertTrue(all(path.exists() for path in old))
+
+    def test_a_copy_that_does_not_match_its_manifest_cannot_be_checked(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "4velo-home-a.dump.enc"
+            path.write_bytes(b"changed since")
+            manifest = {"sha256": "of the original", "lines": ["ride 1 x", "receipts 1 y"]}
+            with patch.object(home_lab, "read_manifest", return_value=manifest):
+                self.assertIsNone(home_lab.manifest_records(path))
+                manifest["sha256"] = home_lab.file_sha256(path)
+                self.assertEqual(home_lab.manifest_records(path), {"ride 1 x"})
+            # An unreadable file, or a record in an earlier format, is not an error.
+            with patch.object(home_lab, "read_manifest", return_value=["ride 1 x"]):
+                self.assertIsNone(home_lab.manifest_records(path))
+            with (
+                patch.object(home_lab, "read_manifest", return_value=manifest),
+                patch.object(home_lab, "file_sha256", side_effect=OSError("unreadable")),
+            ):
+                self.assertIsNone(home_lab.manifest_records(path))
+
+    def test_restore_command_refuses_the_verification_database(self):
+        args = argparse.Namespace(
+            action="restore", path=Path("b.dump.enc"), database=home_lab.RECOVERY_DATABASE
+        )
+        with (
+            patch.object(home_lab, "parse_args", return_value=args),
+            patch.object(home_lab, "restore_backup") as restore,
+            self.assertRaises(SystemExit),
+        ):
+            home_lab.main()
+        restore.assert_not_called()
+
+    def test_drop_database_compares_with_the_live_database(self):
+        with patch.object(home_lab, "run") as run:
+            home_lab.drop_database("4velo_restore_check")
+        self.assertIn('[ "$1" != "$POSTGRES_DB" ]', run.call_args.args[0][-3])
+
+    def test_failed_backup_removes_only_what_it_wrote(self):
+        with tempfile.TemporaryDirectory() as folder:
+            backup_dir = Path(folder)
+            old = backup_dir / "4velo-home-old.dump.enc"
+            old.write_bytes(b"encrypted")
+            os.utime(old, (0, 0))
+
+            @contextmanager
+            def snapshot(database):
+                yield "snapshot", []
+
+            with (
+                patch.object(home_lab, "require_environment"),
+                patch.object(home_lab, "home_env_value", return_value="value"),
+                patch.object(home_lab, "BACKUP_DIR", backup_dir),
+                patch.object(home_lab, "held_snapshot", snapshot),
+                patch.object(
+                    home_lab, "dump_database", side_effect=lambda path, _: path.write_bytes(b"new")
+                ),
+                patch.object(home_lab, "check_artifact", side_effect=RuntimeError("damaged")),
+                self.assertRaises(RuntimeError),
+            ):
+                home_lab.backup()
+
+            self.assertEqual(list(backup_dir.iterdir()), [old])
+
+    def test_data_differences_names_changed_missing_and_lagging_rows(self):
+        recorded = ["ride 1 aa", "points 1 n=3 x", "receipts 1 n=1 y", "sequence public.s 5"]
+        self.assertEqual(home_lab.data_differences(recorded, recorded), [])
+        self.assertEqual(
+            home_lab.data_differences(recorded, recorded[:3] + ["sequence public.s 9"]), []
+        )
+        self.assertEqual(
+            home_lab.data_differences(recorded, ["ride 1 bb", recorded[2], "sequence public.s 4"]),
+            ["points 1", "ride 1", "sequence public.s"],
+        )
+
+    def test_verify_restore_passes_only_matching_rides_of_the_same_file(self):
+        cases = (
+            (["ride 1 restored"], {"sha256": "s", "lines": ["ride 1 recorded"]}, "ride 1"),
+            (["ride 1 restored"], None, "NOT VERIFIED"),
+            (["ride 1 restored"], {"sha256": "other", "lines": []}, "another file"),
+            ([], {"sha256": "s", "lines": []}, "0 rides"),
+        )
+        for restored, manifest, message in cases:
+
+            @contextmanager
+            def snapshot(database, restored=restored):
+                yield "snapshot", restored
+
+            with (
+                patch.object(home_lab, "require_environment"),
+                patch.object(home_lab, "validate_backup", return_value=Path("b.dump.enc")),
+                patch.object(home_lab, "read_manifest", return_value=manifest),
+                patch.object(home_lab, "file_sha256", return_value="s"),
+                patch.object(home_lab, "restore_backup"),
+                patch.object(home_lab, "held_snapshot", snapshot),
+                patch.object(home_lab, "drop_database"),
+                self.assertRaises(SystemExit) as failure,
+            ):
+                home_lab.verify_restore(Path("b.dump.enc"))
+            self.assertIn(message, str(failure.exception))
+
+    def test_restore_checks_the_file_before_it_touches_any_database(self):
+        with (
+            patch.object(home_lab, "require_environment"),
+            patch.object(home_lab, "validate_backup", return_value=Path("b.dump.enc")),
+            patch.object(home_lab, "home_env_value", return_value="key"),
+            patch.object(home_lab, "verify_file", side_effect=ValueError("damaged")),
+            patch.object(home_lab, "create_restore_database") as create,
+            patch.object(home_lab, "drop_database") as drop,
+            self.assertRaises(ValueError),
+        ):
+            home_lab.restore_backup(Path("b.dump.enc"), "kept")
+        create.assert_not_called()
+        drop.assert_not_called()
+
+    def test_restore_that_cannot_create_its_database_removes_nothing(self):
+        refused = home_lab.subprocess.CalledProcessError(1, "createdb")
+        with (
+            patch.object(home_lab, "require_environment"),
+            patch.object(home_lab, "validate_backup", return_value=Path("b.dump.enc")),
+            patch.object(home_lab, "home_env_value", return_value="key"),
+            patch.object(home_lab, "verify_file"),
+            patch.object(home_lab, "run", side_effect=refused) as run,
+            patch.object(home_lab, "drop_database") as drop,
+        ):
+            for name in ("4velo_home_after_deploy", "postgres", "x; drop"):
+                with self.assertRaises(SystemExit):
+                    home_lab.restore_backup(Path("b.dump.enc"), name)
+        drop.assert_not_called()
+        run.assert_called_once()
+        # The live name is compared where Compose set it, not with the text of .env.home.
+        command = run.call_args.args[0]
+        self.assertIn('[ "$1" != "$POSTGRES_DB" ]', command[-4])
+        self.assertEqual(command[-2:], ["4velo_home_after_deploy", "new"])
 
     def test_validate_backup_accepts_encrypted_artifact_only(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -1106,24 +1267,66 @@ class HomeLabTests(unittest.TestCase):
             encrypted.write_bytes(b"encrypted")
             self.assertEqual(home_lab.validate_backup(encrypted), encrypted.resolve())
 
-    def test_prune_backups_enforces_thirty_day_policy_for_canonical_artifacts(self):
+    @staticmethod
+    def _stamped(folder, days, second=0):
+        taken = time.gmtime(time.time() - days * 24 * 60 * 60 - second)
+        return Path(folder) / f"4velo-home-{time.strftime('%Y%m%d-%H%M%S', taken)}.dump.enc"
+
+    def _prune(self, backups, **options):
+        """backups: (label, age in days, rides or records or None). Returns the labels kept."""
         with tempfile.TemporaryDirectory() as folder:
             backup_dir = Path(folder)
-            old = backup_dir / "4velo-home-old.dump.enc"
-            recent = backup_dir / "4velo-home-recent.dump.enc"
-            unrelated = backup_dir / "manual.dump.enc"
-            for path in (old, recent, unrelated):
+            paths, records = {}, {}
+            for position, (label, days, held) in enumerate(backups):
+                # Listed later means newer among equal ages; the file date says nothing.
+                path = self._stamped(folder, days, second=len(backups) - position)
                 path.write_bytes(b"encrypted")
-            old_epoch = time.time() - 31 * 24 * 60 * 60
-            os.utime(old, (old_epoch, old_epoch))
-
-            with patch.object(home_lab, "BACKUP_DIR", backup_dir):
-                removed = home_lab.prune_backups()
-
-            self.assertEqual(removed, [old])
-            self.assertFalse(old.exists())
-            self.assertTrue(recent.exists())
+                paths[label] = path
+                if isinstance(held, int):
+                    held = {f"ride {number} same" for number in range(held)}
+                records[path.name] = held
+            unrelated = backup_dir / "manual.dump.enc"
+            unnamed = backup_dir / "4velo-home-copy.dump.enc"
+            for path in (unrelated, unnamed):
+                path.write_bytes(b"encrypted")
+                os.utime(path, (0, 0))
+            with (
+                patch.object(home_lab, "BACKUP_DIR", backup_dir),
+                patch.object(home_lab, "manifest_records", lambda path: records[path.name]),
+            ):
+                home_lab.prune_backups(delete=True, **options)
             self.assertTrue(unrelated.exists())
+            self.assertTrue(unnamed.exists())
+            return {label for label, path in paths.items() if path.exists()}
+
+    def test_prune_removes_only_old_checked_backups_beyond_the_last_three(self):
+        backups = [("legacy", 99, None), ("a", 90, 5), ("b", 80, 5), ("c", 70, 5), ("d", 60, 6)]
+        self.assertEqual(self._prune(backups), {"b", "c", "d", "legacy"})
+        self.assertEqual(self._prune(backups[1:4]), {"a", "b", "c"})
+
+    def test_prune_keeps_everything_after_an_empty_or_smaller_backup(self):
+        old = [("a", 90, 5), ("b", 80, 5), ("c", 70, 5), ("d", 60, 5)]
+        for rides in (0, 4):
+            self.assertEqual(self._prune([*old, ("new", 0, rides)]), {"a", "b", "c", "d", "new"})
+        self.assertEqual(self._prune([("legacy", 99, None), ("new", 0, 0)]), {"legacy", "new"})
+
+    def test_prune_keeps_a_copy_with_rides_the_newest_does_not_hold(self):
+        poor = [("p1", 0, 2), ("p2", 0, 2), ("p3", 0, 2)]
+        self.assertIn("full", self._prune([("full", 31, 5), *poor]))
+        # As many rides, but one of them is another one or is written differently.
+        for changed in ("ride 9 same", "ride 1 other"):
+            later = [(name, 0, {"ride 0 same", changed}) for name in ("p1", "p2", "p3")]
+            self.assertIn("full", self._prune([("full", 31, 2), *later]))
+
+    def test_prune_compares_points_only_while_the_live_database_keeps_them(self):
+        full = {"ride 1 same", "points 1 n=9 all"}
+        poor = [(name, 0, {"ride 1 same", "points 1 n=2 less"}) for name in ("p1", "p2", "p3")]
+        self.assertIn("full", self._prune([("full", 5, full), *poor], retention_days=1))
+        self.assertNotIn("full", self._prune([("full", 31, full), *poor]))
+
+    def test_prune_never_removes_a_backup_without_a_manifest(self):
+        backups = [("legacy", 99, None), ("a", 0, 5), ("b", 0, 5), ("c", 0, 5), ("d", 0, 5)]
+        self.assertIn("legacy", self._prune(backups))
 
     def test_parse_compose_ps_accepts_json_array(self):
         output = '[{"Service":"db","State":"running"},{"Service":"redis","State":"running"}]'
