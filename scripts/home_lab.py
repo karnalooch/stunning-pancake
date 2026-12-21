@@ -7,6 +7,7 @@ import argparse
 import getpass
 import hashlib
 import http.client
+import io
 import json
 import os
 import re
@@ -19,6 +20,8 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -39,6 +42,20 @@ DB_CONTAINER = "4velo_db"
 DB_DATA_PATH = "/home/postgres/pgdata/data"
 BACKUP_RETENTION_DAYS = 30
 BACKUP_SUFFIX = ".dump.enc"
+# Written after the artifact has been read back: what the database held at the moment of the dump.
+MANIFEST_SUFFIX = ".manifest.enc"
+# One line per ride and kind of data, so that one ride cannot make up for another.
+FINGERPRINT_SQL = """
+SELECT 'ride ' || id || ' ' || md5(a::text) FROM activities_activity a ORDER BY id;
+SELECT 'points ' || coalesce(activity_id::text, '-') || ' n=' || count(*) || ' ' || min(time)
+       || ' ' || max(time) || ' ' || md5(string_agg(p::text, '|' ORDER BY time, seq, device_id))
+  FROM gps_points p GROUP BY activity_id ORDER BY activity_id;
+SELECT 'receipts ' || activity_id || ' n=' || count(*) || ' max_seq=' || max(max_seq) || ' '
+       || md5(string_agg(r::text, '|' ORDER BY client_batch_id))
+  FROM telemetry_ingest_receipts r GROUP BY activity_id ORDER BY activity_id;
+SELECT 'sequence ' || schemaname || '.' || sequencename || ' ' || coalesce(last_value::text, '-')
+  FROM pg_sequences WHERE schemaname = 'public' ORDER BY 1;
+"""
 CORE_SERVICES = (
     "db",
     "redis",
@@ -783,34 +800,123 @@ def validate_backup(path: Path) -> Path:
     return resolved
 
 
+def manifest_path(artifact: Path) -> Path:
+    return artifact.with_name(artifact.name + MANIFEST_SUFFIX)
+
+
 def prune_backups(retention_days: int = BACKUP_RETENTION_DAYS) -> list[Path]:
-    """Delete only canonical encrypted artifacts older than the retention policy."""
+    """Delete canonical artifacts older than the retention policy.
+
+    Nothing is deleted until a checked backup (one with a manifest) exists, and the newest
+    checked backup is never deleted, however old it is.
+    """
     if retention_days < 1:
         raise ValueError("backup retention must be at least one day")
     if not BACKUP_DIR.exists():
         return []
 
+    artifacts = [path for path in BACKUP_DIR.glob("4velo-home-*.dump.enc") if path.is_file()]
+    checked = [path for path in artifacts if manifest_path(path).is_file()]
+    if not checked:
+        return []
+    last_good = max(checked, key=lambda path: path.stat().st_mtime)
+
     cutoff = time.time() - retention_days * 24 * 60 * 60
     removed: list[Path] = []
-    for artifact in BACKUP_DIR.glob("4velo-home-*.dump.enc"):
-        if artifact.is_file() and artifact.stat().st_mtime < cutoff:
+    for artifact in artifacts:
+        if artifact != last_good and artifact.stat().st_mtime < cutoff:
             artifact.unlink()
+            manifest_path(artifact).unlink(missing_ok=True)
             removed.append(artifact)
     return removed
 
 
-def backup() -> Path:
+@contextmanager
+def held_snapshot(database: str) -> Iterator[tuple[str, list[str]]]:
+    """Yield a snapshot id and the fingerprint of the data as that snapshot sees it.
+
+    The transaction stays open inside the block, so ``pg_dump --snapshot`` reads exactly the
+    fingerprinted rows even while points keep arriving.
+    """
+    shell = 'PGTZ=UTC exec psql -X -q -At -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$1" -f -'
+    command = compose_command("exec", "-T", "db", "sh", "-c", shell, "sh", database)
+    process = subprocess.Popen(
+        command, cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+        text=True, encoding="utf-8",
+    )
+    try:
+        process.stdin.write(
+            "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;\n"
+            "SELECT pg_export_snapshot();\n"
+            f"{FINGERPRINT_SQL}SELECT 'end';\n"
+        )
+        process.stdin.flush()
+        lines: list[str] = []
+        while (line := process.stdout.readline().rstrip("\n")) != "end":
+            if not line:
+                raise RuntimeError("Could not read the data of the database; see the error above")
+            lines.append(line)
+        yield lines[0], lines[1:]
+    finally:
+        process.stdin.close()
+        process.stdout.close()
+        process.wait()
+
+
+def data_differences(expected: list[str], actual: list[str]) -> list[str]:
+    """Names (kind and ride id) of what the restored database does not hold as recorded."""
+
+    def keyed(lines: list[str]) -> dict[str, str]:
+        return {" ".join(line.split()[:2]): " ".join(line.split()[2:]) for line in lines}
+
+    before, after = keyed(expected), keyed(actual)
+    differences = []
+    for name in sorted(before.keys() | after.keys()):
+        old, new = before.get(name), after.get(name)
+        if old == new:
+            continue
+        # A sequence may move while pg_dump runs; only falling behind loses anything.
+        if name.startswith("sequence ") and old is not None and new is not None:
+            if old == "-" or (new != "-" and int(new) >= int(old)):
+                continue
+        differences.append(name)
+    return differences
+
+
+def read_manifest(artifact: Path) -> list[str] | None:
+    manifest = manifest_path(artifact)
+    if not manifest.is_file():
+        return None
+    content = io.BytesIO()
+
+    decrypt_file_to_stream(manifest, content, home_env_value("BACKUP_ENCRYPTION_KEY"))
+    return json.loads(content.getvalue().decode("utf-8"))
+
+
+def check_artifact(artifact: Path) -> None:
+    """Read the whole new artifact back: authentication, then every data block of the archive."""
+    shell = "exec pg_restore --exit-on-error --file=/dev/null"
+    command = compose_command("exec", "-T", "db", "sh", "-c", shell)
+    process = subprocess.Popen(command, cwd=ROOT, stdin=subprocess.PIPE)
+    try:
+        decrypt_file_to_stream(artifact, process.stdin, home_env_value("BACKUP_ENCRYPTION_KEY"))
+        process.stdin.close()
+    except Exception:
+        process.kill()
+        process.wait()
+        raise
+    if (return_code := process.wait()) != 0:
+        raise subprocess.CalledProcessError(return_code, command)
+
+
+def dump_database(destination: Path, snapshot: str) -> None:
     """Stream pg_dump directly into AES-256-GCM without plaintext staging."""
-    require_environment()
-    BACKUP_DIR.mkdir(parents=True, exist_ok=True)
-    stamp = time.strftime("%Y%m%d-%H%M%S", time.gmtime())
-    destination = BACKUP_DIR / f"4velo-home-{stamp}{BACKUP_SUFFIX}"
     key = home_env_value("BACKUP_ENCRYPTION_KEY")
     dump = (
-        'exec pg_dump --format=custom --no-owner --no-acl '
+        'exec pg_dump --format=custom --no-owner --no-acl --snapshot="$1" '
         '--username="$POSTGRES_USER" "$POSTGRES_DB"'
     )
-    command = compose_command("exec", "-T", "db", "sh", "-c", dump)
+    command = compose_command("exec", "-T", "db", "sh", "-c", dump, "sh", snapshot)
     process = subprocess.Popen(command, cwd=ROOT, stdout=subprocess.PIPE)
     if process.stdout is None:
         process.kill()
@@ -820,7 +926,6 @@ def backup() -> Path:
     try:
         encrypt_stream(process.stdout, destination, key)
     except Exception:
-        destination.unlink(missing_ok=True)
         if process.poll() is None:
             process.terminate()
         process.wait()
@@ -830,20 +935,51 @@ def backup() -> Path:
 
     return_code = process.wait()
     if return_code != 0:
-        destination.unlink(missing_ok=True)
         raise subprocess.CalledProcessError(return_code, command)
 
+
+def backup() -> Path:
+    """Write an encrypted backup and its manifest; prune older ones only after both are good."""
+    require_environment()
+    BACKUP_DIR.mkdir(parents=True, exist_ok=True)
+    stamp = time.strftime("%Y%m%d-%H%M%S", time.gmtime())
+    destination = BACKUP_DIR / f"4velo-home-{stamp}{BACKUP_SUFFIX}"
+    if destination.exists():
+        raise SystemExit(f"{destination.name} already exists; run the backup again")
+    manifest = manifest_path(destination)
+    try:
+        with held_snapshot(home_env_value("POSTGRES_DB")) as (snapshot, fingerprint):
+            dump_database(destination, snapshot)
+        check_artifact(destination)
+        encrypt_stream(
+            io.BytesIO(json.dumps(fingerprint).encode("utf-8")),
+            manifest,
+            home_env_value("BACKUP_ENCRYPTION_KEY"),
+        )
+    except BaseException:
+        destination.unlink(missing_ok=True)
+        manifest.unlink(missing_ok=True)
+        raise
+
     removed = prune_backups()
-    print(f"Encrypted backup created: {destination}")
+    print(f"Encrypted backup created and read back: {destination}")
     if removed:
         print(f"Pruned {len(removed)} encrypted backup(s) older than {BACKUP_RETENTION_DAYS} days")
     return destination
 
 
 def grant_runtime_role(database: str) -> None:
-    """Reapply application-role grants omitted intentionally from ACL-free backups."""
+    """Create the application role if missing and reapply the grants ACL-free backups omit.
+
+    The password is the database password the container already holds (DB_PASSWORD in Compose).
+    """
     app_user = home_env_value("APP_DB_USER", "4velo_runtime")
-    grants = r'''psql --username="$POSTGRES_USER" --dbname="$1" --set=ON_ERROR_STOP=1 --set=app_user="$2" <<'SQL'
+    grants = r'''psql --username="$POSTGRES_USER" --dbname="$1" --set=ON_ERROR_STOP=1 --set=app_user="$2" --set=app_password="$POSTGRES_PASSWORD" <<'SQL'
+SELECT format(
+  'CREATE ROLE %I LOGIN PASSWORD %L NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS',
+  :'app_user', :'app_password'
+)
+WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = :'app_user') \gexec
 SELECT format('GRANT CONNECT ON DATABASE %I TO %I', current_database(), :'app_user') \gexec
 SELECT format('GRANT USAGE, CREATE ON SCHEMA public TO %I', :'app_user') \gexec
 SELECT format(
@@ -890,14 +1026,26 @@ SQL'''
 
 
 def restore_backup(path: Path, database: str = RECOVERY_DATABASE) -> None:
-    """Authenticate and stream-decrypt an encrypted artifact into isolated pg_restore."""
+    """Authenticate and stream-decrypt an encrypted artifact into isolated pg_restore.
+
+    TimescaleDB needs its restore mode around pg_restore (no parallel jobs): without it the
+    extension's own workers write catalog rows that collide with the ones in the dump.
+    """
     require_environment()
+    if not re.fullmatch(r"[a-z0-9_]+", database) or database in (
+        home_env_value("POSTGRES_DB"), "postgres", "template0", "template1",
+    ):
+        raise SystemExit("Restore only into a separate database (letters, digits, underscore)")
     source = validate_backup(path)
     key = home_env_value("BACKUP_ENCRYPTION_KEY")
     restore = '''dropdb --if-exists --force --username="$POSTGRES_USER" "$1"
 createdb --username="$POSTGRES_USER" "$1"
-exec pg_restore --exit-on-error --no-owner --no-acl --username="$POSTGRES_USER" --dbname="$1"'''
-    command = compose_command("exec", "-T", "db", "sh", "-c", restore, "sh", database)
+sql() { psql -X -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$1" -c "$2" >/dev/null; }
+sql "$1" "CREATE EXTENSION IF NOT EXISTS timescaledb"
+sql "$1" "SELECT timescaledb_pre_restore()"
+pg_restore --exit-on-error --no-owner --no-acl --username="$POSTGRES_USER" --dbname="$1"
+sql "$1" "SELECT timescaledb_post_restore()"'''
+    command = compose_command("exec", "-T", "db", "sh", "-ec", restore, "sh", database)
     process = subprocess.Popen(command, cwd=ROOT, stdin=subprocess.PIPE)
     if process.stdin is None:
         process.kill()
@@ -1031,18 +1179,30 @@ def verify_restored_critical_path(database: str) -> None:
 
 
 def verify_restore(path: Path) -> None:
+    """Restore into a throwaway database and compare rides, points, receipts and sequences."""
     source = validate_backup(path)
+    require_environment()
+    expected = read_manifest(source)
     restore_backup(source, RECOVERY_DATABASE)
-    check = 'psql --username="$POSTGRES_USER" --dbname="$1" --tuples-only --command="SELECT count(*) FROM django_migrations;"'
     try:
-        run(
-            compose_command(
-                "exec", "-T", "db", "sh", "-c", check, "sh", RECOVERY_DATABASE
-            )
-        )
-        print("Backup restored successfully into an isolated verification database")
+        with held_snapshot(RECOVERY_DATABASE) as (_, actual):
+            pass
     finally:
         drop_database(RECOVERY_DATABASE)
+
+    counts = ", ".join(
+        f"{sum(line.startswith(kind + ' ') for line in actual)} {label}"
+        for kind, label in (("ride", "rides"), ("points", "sets of points"), ("receipts", "sets of receipts"))
+    )
+    if expected is None:
+        raise SystemExit(
+            f"Restored ({counts}), but NOT VERIFIED: this backup has no {MANIFEST_SUFFIX} "
+            "file to compare with"
+        )
+    if differences := data_differences(expected, actual):
+        shown = "; ".join(differences[:20])
+        raise SystemExit(f"Restored data differs from the backup in {len(differences)} place(s): {shown}")
+    print(f"Backup verified in an isolated database: {counts} match")
 
 
 def operator_gate() -> Path:
@@ -1698,8 +1858,10 @@ def parse_args() -> argparse.Namespace:
     sub.add_parser("backup")
     prune = sub.add_parser("prune-backups")
     prune.add_argument("--days", type=int, default=BACKUP_RETENTION_DAYS)
-    restore = sub.add_parser("verify-restore")
+    sub.add_parser("verify-restore").add_argument("path", type=Path)
+    restore = sub.add_parser("restore", help="open a backup in a separate database and keep it")
     restore.add_argument("path", type=Path)
+    restore.add_argument("--database", required=True, help="new database; never the live one")
     sub.add_parser("operator-gate")
     sub.add_parser("p3-recovery-drill")
     sub.add_parser("cold-start-smoke")
@@ -1756,6 +1918,9 @@ def main() -> None:
         print(f"Pruned {len(removed)} encrypted backup(s)")
     elif args.action == "verify-restore":
         verify_restore(args.path)
+    elif args.action == "restore":
+        restore_backup(args.path, args.database)
+        print(f"Restored into database {args.database}")
     elif args.action == "operator-gate":
         operator_gate()
     elif args.action == "p3-recovery-drill":

@@ -10,6 +10,7 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+import time
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -198,6 +199,58 @@ def restore(label: str, artifact: Path, source: list[str], rights: list[str], se
     home_lab.drop_database(RESTORED)
 
 
+def verify_fails(name: str, artifact: Path, *wanted: str) -> None:
+    try:
+        home_lab.verify_restore(artifact)
+    except SystemExit as exc:
+        message = str(exc)
+        check(name, all(part in message for part in wanted), message[:200])
+    else:
+        check(name, False, "verify-restore passed")
+
+
+def comparison(database: str) -> None:
+    """verify-restore passes a good backup and rejects deliberately spoiled data."""
+    step("verify-restore")
+    before = home_lab.backup()
+    try:
+        home_lab.verify_restore(before)
+        check("verify-restore accepts a good backup", True)
+    except SystemExit as exc:
+        check("verify-restore accepts a good backup", False, str(exc)[:200])
+
+    ride = sql(database, "SELECT min(id) FROM activities_activity;")[0]
+    spoil = {
+        "a moved point": f"""UPDATE gps_points SET lat = lat + 0.0001 WHERE (time, activity_id, seq) =
+            (SELECT time, activity_id, seq FROM gps_points WHERE activity_id = {ride} LIMIT 1);""",
+        "a lost receipt": f"""DELETE FROM telemetry_ingest_receipts WHERE client_batch_id =
+            (SELECT min(client_batch_id) FROM telemetry_ingest_receipts WHERE activity_id = {ride});""",
+        "a changed ride": f"UPDATE activities_activity SET external_id = 'spoiled' WHERE id = {ride};",
+    }
+    for script in spoil.values():
+        sql(database, script)
+    time.sleep(1.1)
+    after = home_lab.backup()
+    home_lab.manifest_path(after).write_bytes(home_lab.manifest_path(before).read_bytes())
+    verify_fails(
+        "verify-restore rejects " + ", ".join(spoil), after,
+        f"points {ride}", f"receipts {ride}", f"ride {ride}",
+    )
+
+    # A backup made before manifests existed: not verifiable, but it opens with this command.
+    home_lab.manifest_path(after).unlink()
+    verify_fails("verify-restore does not pass a backup without a manifest", after, "NOT VERIFIED")
+    expected = sql(database, DATA_SQL)
+    opened = subprocess.run(
+        [sys.executable, str(home_lab.ROOT / "scripts" / "home_lab.py"), "restore", str(after),
+         "--database", RESTORED],
+        cwd=home_lab.ROOT, check=False,
+    )
+    found = differences(expected, sql(RESTORED, DATA_SQL)) if opened.returncode == 0 else "failed"
+    check("a backup without a manifest opens with 'home_lab.py restore'", not found, found)
+    home_lab.drop_database(RESTORED)
+
+
 def fresh_server() -> None:
     compose("down", "-v", "--remove-orphans", profiles=(home_lab.BOOTSTRAP_PROFILE,))
     compose("up", "-d", "--wait", "db")
@@ -226,6 +279,10 @@ def main() -> None:
     source_live = sql(database, DATA_SQL)
     second = home_lab.backup()
     restore("B same server, compressed live positions", second, source_live, rights, seen)
+    comparison(database)
+    # The spoiled rows are part of the data from here on.
+    source_live = sql(database, DATA_SQL)
+    second = home_lab.backup()
 
     fresh_server()
     restore("C new server without the application role", second, source_live, rights, seen)

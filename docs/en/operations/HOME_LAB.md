@@ -132,7 +132,17 @@ python scripts/home_lab.py backup
 python scripts/home_lab.py verify-restore backups/home-lab/4velo-home-YYYYMMDD-HHMMSS.dump.enc
 ```
 
-The artifact is an authenticated AES-256-GCM encrypted wrapper around custom `pg_dump` output without owners or ACLs. Plaintext is streamed directly into encryption and is not staged on disk. `verify-restore` authenticates/decrypts the artifact into a separate `4velo_restore_check` database, checks the migrations table, and removes the verification database. It never modifies the active home-lab database.
+The artifact is an authenticated AES-256-GCM encrypted wrapper around custom `pg_dump` output without owners or ACLs. Plaintext is streamed directly into encryption and is not staged on disk. After writing, `backup` reads the whole artifact back (authentication and every data block of the archive) and only then writes `<artifact>.manifest.enc` next to it: an encrypted record of rides, points, receipts and sequences taken from the same database snapshot as the dump. Move the backup together with that file. Backups older than 30 days are removed only after a new backup succeeded, and the newest checked backup is never removed.
+
+`verify-restore` restores the artifact into a separate `4velo_restore_check` database, compares every ride, its points (count, time range, hash), receipts and sequences with the manifest, removes the verification database and fails on any difference. A backup without a manifest (an older one) ends with `NOT VERIFIED`: it restores, but there is nothing to compare it with. No command modifies the active home-lab database.
+
+A backup is opened into a new database of its own (a database with that name is replaced; the script refuses the active one):
+
+```sh
+python scripts/home_lab.py restore backups/home-lab/4velo-home-YYYYMMDD-HHMMSS.dump.enc --database 4velo_opened
+```
+
+It needs a running database, `.env.home` with the same `BACKUP_ENCRYPTION_KEY` and this version of the script. Older versions did not switch TimescaleDB into restore mode and usually failed with `duplicate key ... metadata_pkey`; the backups they made are good. Restoring also creates the application role when it is missing (no superuser, no BYPASSRLS). CI proves this on invented data in `DB restore drill`.
 
 The script intentionally has no command that restores over the active database.
 
@@ -221,10 +231,10 @@ The backup is not restored then: the schema is the same and the data saved after
 **Rollback when the schema changed:** older code alone does not take the database back. The backup from step 2 has to be restored, and **data saved after it (rides too) will not be in the restored database**. This path has not been tried; before deploying with a non-empty diff, rehearse it on a separate stack.
 
 1. Do rollback steps 1–2 above (timer disabled and removed), then stop only the services: `docker stop -t 60 4velo_backend 4velo_telemetry 4velo_celery_worker 4velo_celery_beat`.
-2. Restore the backup into a new database next to the current one:
+2. Restore the backup into a new database next to the current one (with the script of the current version, e.g. from a separate clone; older versions restore unreliably):
 
    ```sh
-   python3 -c 'import sys, pathlib; sys.path.insert(0, "scripts"); import home_lab; home_lab.restore_backup(pathlib.Path(sys.argv[1]), "4velo_rollback")' <backup-file>
+   python3 scripts/home_lab.py restore <backup-file> --database 4velo_rollback
    ```
 
 3. Swap the database names. The current one stays as `<name>_after_deploy`, so nothing is deleted:

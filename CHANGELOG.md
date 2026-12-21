@@ -4,6 +4,7 @@
 
 ### Home server
 - After a database crash the backend, telemetry and Celery wait for it, however long the recovery takes, and come back by themselves. A database gets up to 5 minutes to stop, a password with special characters no longer breaks its address, and a database silent for 45 minutes is logged as an error. A one-minute timer starts a container that Docker failed to restart and gave up on. To be deployed by hand (HOME_LAB.md).
+- A backup of the database restores reliably again: restoring usually failed before (the backups themselves are good). `verify-restore` compares every ride, its points and receipts and fails on a difference, `home_lab.py restore` opens a backup in a separate database, and older backups are removed only after a new one was read back (#715).
 
 ### CI
 - A pull request with a native change cannot merge without a successful release build of its exact SHA; nothing is built automatically (#657).

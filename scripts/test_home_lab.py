@@ -5,7 +5,7 @@ import re
 import tempfile
 import time
 import unittest
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from unittest.mock import patch
 
@@ -1091,6 +1091,84 @@ class HomeLabTests(unittest.TestCase):
 
         grant_mock.assert_called_once_with(home_lab.RECOVERY_DATABASE)
 
+    def test_prune_backups_keeps_the_last_checked_backup_however_old(self):
+        with tempfile.TemporaryDirectory() as folder:
+            only = Path(folder) / "4velo-home-only.dump.enc"
+            for path in (only, home_lab.manifest_path(only)):
+                path.write_bytes(b"encrypted")
+            os.utime(only, (0, 0))
+            with patch.object(home_lab, "BACKUP_DIR", Path(folder)):
+                self.assertEqual(home_lab.prune_backups(), [])
+            self.assertTrue(only.exists())
+
+    def test_failed_backup_removes_only_what_it_wrote(self):
+        with tempfile.TemporaryDirectory() as folder:
+            backup_dir = Path(folder)
+            old = backup_dir / "4velo-home-old.dump.enc"
+            old.write_bytes(b"encrypted")
+            os.utime(old, (0, 0))
+
+            @contextmanager
+            def snapshot(database):
+                yield "snapshot", []
+
+            with (
+                patch.object(home_lab, "require_environment"),
+                patch.object(home_lab, "home_env_value", return_value="value"),
+                patch.object(home_lab, "BACKUP_DIR", backup_dir),
+                patch.object(home_lab, "held_snapshot", snapshot),
+                patch.object(
+                    home_lab, "dump_database", side_effect=lambda path, _: path.write_bytes(b"new")
+                ),
+                patch.object(home_lab, "check_artifact", side_effect=RuntimeError("damaged")),
+                self.assertRaises(RuntimeError),
+            ):
+                home_lab.backup()
+
+            self.assertEqual(list(backup_dir.iterdir()), [old])
+
+    def test_data_differences_names_changed_missing_and_lagging_rows(self):
+        recorded = ["ride 1 aa", "points 1 n=3 x", "receipts 1 n=1 y", "sequence public.s 5"]
+        self.assertEqual(home_lab.data_differences(recorded, recorded), [])
+        self.assertEqual(
+            home_lab.data_differences(recorded, recorded[:3] + ["sequence public.s 9"]), []
+        )
+        self.assertEqual(
+            home_lab.data_differences(recorded, ["ride 1 bb", recorded[2], "sequence public.s 4"]),
+            ["points 1", "ride 1", "sequence public.s"],
+        )
+
+    def test_verify_restore_fails_on_difference_and_without_manifest(self):
+        @contextmanager
+        def snapshot(database):
+            yield "snapshot", ["ride 1 restored"]
+
+        for recorded, message in ((["ride 1 recorded"], "ride 1"), (None, "NOT VERIFIED")):
+            with (
+                patch.object(home_lab, "require_environment"),
+                patch.object(home_lab, "validate_backup", return_value=Path("b.dump.enc")),
+                patch.object(home_lab, "read_manifest", return_value=recorded),
+                patch.object(home_lab, "restore_backup"),
+                patch.object(home_lab, "held_snapshot", snapshot),
+                patch.object(home_lab, "drop_database") as drop,
+                self.assertRaises(SystemExit) as failure,
+            ):
+                home_lab.verify_restore(Path("b.dump.enc"))
+            self.assertIn(message, str(failure.exception))
+            drop.assert_called_once_with(home_lab.RECOVERY_DATABASE)
+
+    def test_restore_backup_refuses_the_live_database(self):
+        with (
+            patch.object(home_lab, "require_environment"),
+            patch.object(home_lab, "validate_backup", return_value=Path("b.dump.enc")),
+            patch.object(home_lab, "home_env_value", return_value="4velo_home"),
+            patch.object(home_lab.subprocess, "Popen") as popen,
+        ):
+            for name in ("4velo_home", "postgres", "x; drop"):
+                with self.assertRaises(SystemExit):
+                    home_lab.restore_backup(Path("b.dump.enc"), name)
+        popen.assert_not_called()
+
     def test_validate_backup_accepts_encrypted_artifact_only(self):
         with tempfile.TemporaryDirectory() as folder:
             folder_path = Path(folder)
@@ -1112,16 +1190,22 @@ class HomeLabTests(unittest.TestCase):
             old = backup_dir / "4velo-home-old.dump.enc"
             recent = backup_dir / "4velo-home-recent.dump.enc"
             unrelated = backup_dir / "manual.dump.enc"
-            for path in (old, recent, unrelated):
+            for path in (old, recent, unrelated, home_lab.manifest_path(old)):
                 path.write_bytes(b"encrypted")
             old_epoch = time.time() - 31 * 24 * 60 * 60
             os.utime(old, (old_epoch, old_epoch))
+
+            # No newer checked backup: the old one stays.
+            with patch.object(home_lab, "BACKUP_DIR", backup_dir):
+                self.assertEqual(home_lab.prune_backups(), [])
+            home_lab.manifest_path(recent).write_bytes(b"encrypted")
 
             with patch.object(home_lab, "BACKUP_DIR", backup_dir):
                 removed = home_lab.prune_backups()
 
             self.assertEqual(removed, [old])
             self.assertFalse(old.exists())
+            self.assertFalse(home_lab.manifest_path(old).exists())
             self.assertTrue(recent.exists())
             self.assertTrue(unrelated.exists())
 
