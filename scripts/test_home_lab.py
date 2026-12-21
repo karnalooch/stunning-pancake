@@ -1,3 +1,4 @@
+import argparse
 import io
 import json
 import os
@@ -1093,6 +1094,60 @@ class HomeLabTests(unittest.TestCase):
 
         grant_mock.assert_called_once_with(home_lab.RECOVERY_DATABASE)
 
+    def test_backup_and_prune_without_confirmation_remove_nothing(self):
+        @contextmanager
+        def snapshot(database):
+            yield "snapshot", []
+
+        with tempfile.TemporaryDirectory() as folder:
+            old = [Path(folder) / f"4velo-home-{name}.dump.enc" for name in "abcd"]
+            for path in old:
+                path.write_bytes(b"encrypted")
+                os.utime(path, (0, 0))
+            with (
+                patch.object(home_lab, "BACKUP_DIR", Path(folder)),
+                patch.object(home_lab, "require_environment"),
+                patch.object(home_lab, "held_snapshot", snapshot),
+                patch.object(
+                    home_lab, "dump_database", side_effect=lambda path, _: path.write_bytes(b"new")
+                ),
+                patch.object(home_lab, "check_artifact"),
+                patch.object(
+                    home_lab, "write_manifest", side_effect=lambda path, *_: path.write_bytes(b"m")
+                ),
+                patch.object(home_lab, "manifest_rides", return_value=5),
+            ):
+                home_lab.backup()
+                self.assertEqual(len(home_lab.prune_backups()), 2)
+            self.assertTrue(all(path.exists() for path in old))
+
+    def test_a_copy_that_does_not_match_its_manifest_cannot_be_checked(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "4velo-home-a.dump.enc"
+            path.write_bytes(b"changed since")
+            manifest = {"sha256": "of the original", "lines": ["ride 1 x"]}
+            with patch.object(home_lab, "read_manifest", return_value=manifest):
+                self.assertIsNone(home_lab.manifest_rides(path))
+                manifest["sha256"] = home_lab.file_sha256(path)
+                self.assertEqual(home_lab.manifest_rides(path), 1)
+
+    def test_restore_command_refuses_the_verification_database(self):
+        args = argparse.Namespace(
+            action="restore", path=Path("b.dump.enc"), database=home_lab.RECOVERY_DATABASE
+        )
+        with (
+            patch.object(home_lab, "parse_args", return_value=args),
+            patch.object(home_lab, "restore_backup") as restore,
+            self.assertRaises(SystemExit),
+        ):
+            home_lab.main()
+        restore.assert_not_called()
+
+    def test_drop_database_compares_with_the_live_database(self):
+        with patch.object(home_lab, "run") as run:
+            home_lab.drop_database("4velo_restore_check")
+        self.assertIn('[ "$1" != "$POSTGRES_DB" ]', run.call_args.args[0][-3])
+
     def test_failed_backup_removes_only_what_it_wrote(self):
         with tempfile.TemporaryDirectory() as folder:
             backup_dir = Path(folder)
@@ -1223,7 +1278,7 @@ class HomeLabTests(unittest.TestCase):
                 patch.object(home_lab, "BACKUP_DIR", backup_dir),
                 patch.object(home_lab, "manifest_rides", lambda path: rides_of[path.name]),
             ):
-                home_lab.prune_backups()
+                home_lab.prune_backups(delete=True)
             self.assertTrue(unrelated.exists())
             return {
                 name for name, _, _ in backups

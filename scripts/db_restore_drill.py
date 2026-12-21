@@ -316,6 +316,9 @@ def refusals(database: str, artifact: Path) -> None:
         except SystemExit:
             check(f"restore refuses the existing database {target}", sql(database, databases) == existing)
     sql(database, "DROP DATABASE drill_kept;")
+    existing = sql(database, databases)
+    home_lab.drop_database(database)
+    check("cleanup never drops the live database", sql(database, databases) == existing)
 
 
 def old_code_backup(database: str) -> None:

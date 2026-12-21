@@ -830,22 +830,25 @@ def manifest_path(artifact: Path) -> Path:
 
 
 def manifest_rides(artifact: Path) -> int | None:
-    """Rides recorded for a checked backup; None without a manifest this key can read."""
+    """Rides recorded for a checked backup; None when the copy cannot be checked."""
     try:
         manifest = read_manifest(artifact)
     except Exception:  # damaged, or written with another key: never a reason to delete
         return None
-    if manifest is None:
+    if manifest is None or manifest["sha256"] != file_sha256(artifact):
         return None
     return sum(line.startswith("ride ") for line in manifest["lines"])
 
 
-def prune_backups(retention_days: int = BACKUP_RETENTION_DAYS) -> list[Path]:
-    """Delete checked backups older than the retention policy, and only those.
+def prune_backups(
+    retention_days: int = BACKUP_RETENTION_DAYS, *, delete: bool = False
+) -> list[Path]:
+    """List the old checked backups that may be removed; remove them only with ``delete``.
 
-    A backup without a readable manifest is never deleted here. The newest checked backups
-    stay however old they are, and nothing is deleted when the newest one has no rides or
-    fewer rides than the one before it.
+    A backup that cannot be checked (no readable manifest of this file) is never listed. The
+    newest checked backups stay however old they are, and nothing is listed when the newest
+    one has no rides or fewer rides than the one before it. The rules for how long a copy may
+    be kept are in T75 and are for a person to apply.
     """
     if retention_days < 1:
         raise ValueError("backup retention must be at least one day")
@@ -866,18 +869,20 @@ def prune_backups(retention_days: int = BACKUP_RETENTION_DAYS) -> list[Path]:
     newest = checked[0][1]
     if newest == 0 or (len(checked) > 1 and newest < checked[1][1]):
         print(
-            f"Nothing pruned: the newest checked backup has {newest} rides. "
-            "Find out why before removing older ones by hand."
+            f"Nothing to prune: the newest checked backup has {newest} rides. "
+            "Find out why before removing any older copy."
         )
         return []
 
-    removed: list[Path] = []
-    for artifact, _ in checked[CHECKED_BACKUPS_KEPT:]:
+    due: list[Path] = []
+    for artifact, rides in checked[CHECKED_BACKUPS_KEPT:]:
         if artifact.stat().st_mtime < cutoff:
-            artifact.unlink()
-            manifest_path(artifact).unlink(missing_ok=True)
-            removed.append(artifact)
-    return removed
+            print(f"{'Removing' if delete else 'Old backup'}: {artifact.name}, {rides} rides")
+            if delete:
+                artifact.unlink()
+                manifest_path(artifact).unlink(missing_ok=True)
+            due.append(artifact)
+    return due
 
 
 @contextmanager
@@ -995,7 +1000,7 @@ def dump_database(destination: Path, snapshot: str) -> None:
 
 
 def backup() -> Path:
-    """Write an encrypted backup and its manifest; prune older ones only after both are good.
+    """Write an encrypted backup and its manifest. A backup never removes another one.
 
     Both are written under temporary names and renamed when complete, so a lost power
     supply never leaves a half file under the name of a backup.
@@ -1028,10 +1033,9 @@ def backup() -> Path:
         manifest_partial.unlink(missing_ok=True)
         raise
 
-    removed = prune_backups()
     print(f"Encrypted backup created and read back: {destination}")
-    if removed:
-        print(f"Pruned {len(removed)} encrypted backup(s) older than {BACKUP_RETENTION_DAYS} days")
+    if prune_backups():  # lists only
+        print("Nothing was removed. Check the list, then: home_lab.py prune-backups --yes")
     return destination
 
 
@@ -1174,7 +1178,10 @@ sql "$1" "SELECT timescaledb_post_restore()"'''
 
 
 def drop_database(database: str = RECOVERY_DATABASE) -> None:
-    cleanup = 'dropdb --if-exists --force --username="$POSTGRES_USER" "$1"'
+    cleanup = (
+        '[ "$1" != "$POSTGRES_DB" ] || { echo "$1 is the live database" >&2; exit 1; }; '
+        'dropdb --if-exists --force --username="$POSTGRES_USER" "$1"'
+    )
     run(
         compose_command("exec", "-T", "db", "sh", "-c", cleanup, "sh", database),
         check=False,
@@ -1423,7 +1430,7 @@ def p3_recovery_drill() -> Path:
         "backup_sha256": backup_digest,
         "backup_encryption": "AES-256-GCM",
         "backup_plaintext_staged": False,
-        "backup_retention_days": BACKUP_RETENTION_DAYS,
+        "backup_removal": "by hand, after confirmation",
         "backup_started_at_utc": backup_started_at.isoformat(),
         "backup_completed_at_utc": backup_completed_at.isoformat(),
         "newest_recoverable_gps_epoch": newest_gps_epoch,
@@ -1965,6 +1972,7 @@ def parse_args() -> argparse.Namespace:
     sub.add_parser("backup")
     prune = sub.add_parser("prune-backups")
     prune.add_argument("--days", type=int, default=BACKUP_RETENTION_DAYS)
+    prune.add_argument("--yes", action="store_true", help="delete; without it only list")
     sub.add_parser("verify-restore").add_argument("path", type=Path)
     restore = sub.add_parser("restore", help="open a backup in a separate database and keep it")
     restore.add_argument("path", type=Path)
@@ -2021,11 +2029,14 @@ def main() -> None:
     elif args.action == "backup":
         backup()
     elif args.action == "prune-backups":
-        removed = prune_backups(args.days)
-        print(f"Pruned {len(removed)} encrypted backup(s)")
+        removed = prune_backups(args.days, delete=args.yes)
+        print(f"{'Pruned' if args.yes else 'Would prune'} {len(removed)} encrypted backup(s)")
     elif args.action == "verify-restore":
         verify_restore(args.path)
     elif args.action == "restore":
+        if args.database == RECOVERY_DATABASE:
+            # The next verify-restore would replace it without a word.
+            raise SystemExit(f"{RECOVERY_DATABASE} is for verify-restore only; choose another name")
         restore_backup(args.path, args.database)
         print(f"Restored into database {args.database}")
     elif args.action == "operator-gate":
