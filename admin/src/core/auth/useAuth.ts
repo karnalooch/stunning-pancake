@@ -65,7 +65,7 @@ interface AuthState {
   startSession: (token: string, refresh: string) => number;
   /** Signs the account in; false when the session ended meanwhile. */
   openSession: (session: number, user: User) => Promise<boolean>;
-  /** The next tokens of the same session; false, and nothing kept, when it ended meanwhile. */
+  /** The next tokens of the same session; false, and nothing kept, when it ended meanwhile, also in another tab. */
   renewTokens: (session: number, token: string, refresh: string) => boolean;
   /** Reads the permissions of the signed-in account again. */
   refreshPermissions: () => Promise<void>;
@@ -129,6 +129,10 @@ export const useAuth = create<AuthState>((set, get) => ({
   },
   renewTokens: (session, token, refresh) => {
     if (currentSession() !== session) return false;
+    const stored = getStoredRefreshToken();
+    if (!stored) return false;
+    const { user } = get();
+    if (user && [stored, token].some((t) => tokenUserId(t) !== String(user.id))) return false;
     localStorage.setItem('access_token', token);
     localStorage.setItem('refresh_token', refresh);
     set({ token, refreshToken: refresh });
