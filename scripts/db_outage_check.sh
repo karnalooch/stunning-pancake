@@ -15,11 +15,13 @@ ENV_FILE="$WORK/env"
 GIVEUP="$PROJECT-giveup"
 STOPPED="$PROJECT-stopped"
 APPS=(backend telemetry celery_worker celery_beat)
+# Invented. Every character here would break an address that is not encoded.
+PASSWORD='Kestrel@Harbor:Juniper/Meadow#Lantern?Quartz%Orchid'
 
 cat > "$ENV_FILE" <<ENV
 POSTGRES_DB=outagetest
 POSTGRES_USER=outage_owner
-DB_PASSWORD=invented-outage-test-password
+DB_PASSWORD='$PASSWORD'
 DB_PGDATA_MIGRATED=1
 DEBUG=0
 SECRET_KEY=invented-outage-test-secret-key-0123456789-0123456789-0123456789
@@ -130,6 +132,14 @@ compose stop celery_beat >/dev/null
 [ "$(state celery_beat '{{.State.ExitCode}}')" = 143 ] || fail "unexpected exit code of the stopped waiter"
 # Not "compose start": that would first wait for the database to be healthy.
 docker start "$(cid celery_beat)" >/dev/null
+
+say "no part of the database password in any log"
+# Into a file first: in a pipe "grep -q" can hide its own hit under "pipefail".
+compose logs >"$WORK/logs" 2>&1
+for part in Kestrel Harbor Juniper Meadow Lantern Quartz Orchid; do
+    if grep -q "$part" "$WORK/logs"; then fail "a log holds a part of the password"; fi
+done
+[ "$(docker inspect -f '{{.Config.StopTimeout}}' "$(cid db)")" = 300 ] || fail "database stop timeout"
 
 say "database returns"
 released_at=$SECONDS

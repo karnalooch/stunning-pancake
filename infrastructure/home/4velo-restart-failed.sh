@@ -6,9 +6,11 @@ set -eu
 
 project="${1:-4velo-home}"
 
-docker ps -aq --filter "label=com.docker.compose.project=$project" \
-    --filter status=exited --filter status=created |
-while read -r id; do
+# Apart from the loop: in a pipe a failed "docker ps" would end with success.
+ids=$(docker ps -aq --filter "label=com.docker.compose.project=$project" \
+    --filter status=exited --filter status=created)
+
+for id in $ids; do
     info=$(docker inspect -f '{{.HostConfig.RestartPolicy.Name}}|{{if .State.Error}}failed{{end}}|{{.Name}}' "$id") || continue
     case "$info" in
         "always|failed|"*)

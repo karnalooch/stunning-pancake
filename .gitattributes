@@ -9,3 +9,4 @@ scripts/test_home_lab.py text eol=lf
 infrastructure/home/4velo-restart-failed.sh text eol=lf
 scripts/db_outage_check.sh text eol=lf
 backend/wait_for_db.py text eol=lf
+backend/database_url.py text eol=lf
