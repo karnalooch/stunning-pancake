@@ -351,7 +351,7 @@ def fresh_server() -> None:
     compose("up", "-d", "--wait", "db")
 
 
-def main() -> None:
+def refuse_outside_a_throwaway_runner() -> None:
     if os.environ.get("GITHUB_ACTIONS") != "true" or home_lab.ENV_FILE.exists():
         raise SystemExit("Only for a GitHub Actions runner without a home lab of its own")
     # "down -v" below removes the data: never where a home lab of any checkout exists.
@@ -359,6 +359,10 @@ def main() -> None:
                   ["docker", "volume", "ls", "-q", "--filter", "name=^4velo-home_pgdata_ha$"]):
         if subprocess.run(probe, capture_output=True, text=True, check=True).stdout.strip():
             raise SystemExit("A home lab database exists on this machine; the drill refuses to run")
+
+
+def main() -> None:
+    refuse_outside_a_throwaway_runner()
     home_lab.initialize()
     database = home_lab.home_env_value("POSTGRES_DB")
     home_lab.apply_migrations()

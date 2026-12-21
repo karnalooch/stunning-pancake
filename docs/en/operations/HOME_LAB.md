@@ -170,9 +170,9 @@ Drill on a separate stack with invented data: `bash scripts/db_outage_check.sh` 
 Do not run it without two clean rides and a separate consent of the server owner. **Any condition that is not met means STOP.** `S` is the commit running on the server, `T` is one recorded SHA of `main`. Everything in the server distribution, in the repository folder. The outage has not been measured.
 
 1. Two clean rides with `python3 scripts/home_lab.py verify-ride <account>` PASS, and the owner's consent.
-2. CI on `T` is green, including `DB outage recovery`, `DB restore drill` and the home lab.
+2. CI on `T` is green, including `DB outage recovery`, `DB restore drill`, `DB rollback drill` and the home lab.
 3. `git rev-parse HEAD` gives the known `S`, `git status --porcelain` is empty, `ps -p 1 -o comm=` shows `systemd`, `systemctl is-active docker.service` shows `active`, the disk has free space.
-4. Review `git fetch origin` and `git log --oneline S..T`. `git diff --stat S..T -- "*/migrations/*" telemetry/schema.py` must be empty. Check requirements, `.env.home.example` and Compose apart: no new required variables and no migrations from libraries.
+4. Review `git fetch origin` and `git log --oneline S..T`. `git diff --stat S..T -- "*/migrations/*" telemetry/schema.py` is empty, or shows only `users/0024_user_tokens_revoked_at` and `activities/0043_city_rankings_without_strava` with `S` = `419e85c6` (what `DB rollback drill` proves); anything else means STOP. Check requirements, `.env.home.example` and Compose apart: no new required variables and no migrations from libraries.
 5. Copy the existing `backups/home-lab` off the computer before running `backup`. Keep the backup key (`BACKUP_ENCRYPTION_KEY`) in a password manager.
 6. No ride in progress: "Check GPS" on every phone shows no unsent points, and there are 0 open rides:
 
@@ -216,7 +216,7 @@ Do not run it without two clean rides and a separate consent of the server owner
     The service is a one-shot: after a successful run `status` shows `inactive (dead)` and `status=0/SUCCESS`. The timer must have a date in the `NEXT` column.
 14. A short ride with a phone, `verify-ride <account>` PASS, and `python3 scripts/home_lab.py ride-delivery --last 3` shows everything delivered.
 
-**Rollback when the schema did not change:**
+**Rollback by code alone** (the diff of step 4 is empty or only those two migrations; the database is not restored and rides saved after the deployment stay):
 
 1. `sudo systemctl disable --now 4velo-restart-failed.timer`
 2. Remove the files and reload systemd:
@@ -229,9 +229,11 @@ Do not run it without two clean rides and a separate consent of the server owner
 3. Stop the services and the database as in deployment steps 7 and 9.
 4. `git checkout <noted-commit>`, `python3 scripts/home_lab.py up`, then `check`.
 
-The backup is not restored then: the schema is the same and the data saved after the deployment stays.
+After going back to the older code **do not run `backup` from it**: `419e85c6` removes every backup older than 30 days without asking. Make backups from a separate clone at `T`, as in step 8.
 
-**Rollback when the schema changed:** older code alone does not take the database back. The backup from step 8 has to be restored, and **data saved after it (rides too) will not be in the restored database**. This path has not been tried; before deploying with a non-empty diff, rehearse it on a separate stack.
+`DB rollback drill` proves this way on invented data: `419e85c6` on a database with both migrations starts, reads the rides, takes new points, finishes a ride started under the new code, and the numbers of rides and points agree.
+
+**Second way: rollback with the backup** (other migrations, or the rollback by code does not work). Older code alone does not take the database back. The backup from step 8 has to be restored, and **data saved after it (rides too) will not be in the restored database**. This path has not been tried; before deploying with a non-empty diff, rehearse it on a separate stack.
 
 1. Do rollback steps 1–2 above (timer disabled and removed), then stop only the services: `docker stop -t 60 4velo_backend 4velo_telemetry 4velo_celery_worker 4velo_celery_beat`.
 2. Restore the backup into a new database next to the current one (with the script of the current version, e.g. from a separate clone; older versions restore unreliably):
