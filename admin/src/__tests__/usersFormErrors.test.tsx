@@ -251,6 +251,36 @@ it('a late answer is not shown in the window opened again', async () => {
   expect(screen.queryByRole('alert')).toBeNull();
 });
 
+it('a late success does not close the window opened again nor clear what is typed there', async () => {
+  let succeed = () => {};
+  api.createUser.mockImplementationOnce(
+    () => new Promise((resolve) => { succeed = () => resolve({}); }),
+  );
+  press('Create User');
+  const form = await dialog();
+  fill(form, /Username/, 'jan');
+  fill(form, /Email/, 'jan@example.invalid');
+  fill(form, /^Password/, 'x');
+  press('Create User', form as unknown as typeof screen);
+  fireEvent.keyDown(document.body, { key: 'Escape' });
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  press('Create User');
+  const again = await dialog();
+  fill(again, /Username/, 'ola');
+  succeed();
+  await waitFor(() => expect(show).toHaveBeenCalledWith(expect.objectContaining({ color: 'green' })));
+  expect(screen.getByRole('dialog')).toBeTruthy();
+  expect(again.getByLabelText<HTMLInputElement>(/Username/).value).toBe('ola');
+});
+
+it('the windows and the buttons with an icon have names', async () => {
+  for (const name of ['Edit Profile / Telemetry rider2', 'Delete User rider2', 'Lock Account rider2']) {
+    expect(screen.getByRole('button', { name })).toBeTruthy();
+  }
+  press('Create User');
+  expect((await dialog()).getByRole('button', { name: 'Close' })).toBeTruthy();
+});
+
 it('a refusal outside a window stays until it is closed', async () => {
   icon('lock');
   await notified();

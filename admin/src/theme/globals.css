@@ -37,12 +37,14 @@
 
   /* Text */
   --text-primary: #111827;
-  --text-secondary: #6B7280;
-  --text-tertiary: #9CA3AF;
+  --text-secondary: #4B5563;
+  --text-tertiary: #6B7280;
   --text-disabled: #D1D5DB;
 
   /* Accent */
   --accent: #6366F1;
+  /* The accent as text on its light background: contrast at least 4.5:1. */
+  --accent-text: #4F46E5;
   --accent-hover: #4F46E5;
   --accent-active: #4338CA;
   --accent-light: rgba(99, 102, 241, 0.08);
@@ -111,11 +113,12 @@
   --border-subtle: #1E293B;
 
   --text-primary: #F1F5F9;
-  --text-secondary: #94A3B8;
-  --text-tertiary: #475569;
+  --text-secondary: #CBD5E1;
+  --text-tertiary: #94A3B8;
   --text-disabled: #334155;
 
   --accent: #818CF8;
+  --accent-text: #A5B4FC;
   --accent-hover: #6366F1;
   --accent-active: #4F46E5;
   --accent-light: rgba(129, 140, 248, 0.12);
@@ -361,4 +364,23 @@ body {
 
 .trend-flat {
   color: var(--text-tertiary);
+}
+/* Secondary text and the mark of a required field: contrast at least 4.5:1 (WCAG AA). */
+html:root[data-mantine-color-scheme='light'] {
+  --mantine-color-dimmed: #5C636A;
+}
+html:root[data-mantine-color-scheme='dark'] {
+  --mantine-color-dimmed: #ADB5BD;
+}
+html:root[data-mantine-color-scheme='light'] .mantine-InputWrapper-required {
+  color: var(--mantine-color-red-9);
+}
+html:root[data-mantine-color-scheme='dark'] .mantine-InputWrapper-required {
+  color: var(--mantine-color-red-3);
+}
+
+/* A refusal takes the focus from code; Firefox shows no ring for that by itself. */
+.form-error:focus {
+  outline: 2px solid var(--mantine-color-red-filled);
+  outline-offset: 2px;
 }
