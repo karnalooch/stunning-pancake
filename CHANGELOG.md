@@ -4,6 +4,7 @@
 
 ### Integrations
 - Strava is switched off in code (#702): an account cannot be connected and rides cannot be imported; the OAuth and callback addresses are gone and stored tokens are no longer read or refreshed. Nothing stored is deleted. GPX export and the Garmin OAuth stay.
+- Rides already imported from Strava count in no leaderboard, event score, reward, statistic, heatmap or model training; their owner still sees them. Migration 0043 rebuilds `city_rankings_mv` (see `docs/en/operations/STRAVA_DATA.md`).
 
 ### Mobile platform
 - The app always has the ALPINE IVORY look (#479). The choice of the look is gone from Settings and one stored earlier on a phone is ignored; only a build with `EXPO_PUBLIC_OLD_LOOK=true` brings the old screens back.

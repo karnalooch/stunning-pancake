@@ -1137,6 +1137,7 @@ def generate_insights(request_user=None):
     from activities.admin_stats import _scoped_tenant_id, get_cached_dashboard_stats
 
     from .models import Activity
+    from .ride_sources import shareable_q
 
     cached = get_cached_dashboard_stats(request_user) if request_user is not None else None
     if cached:
@@ -1146,7 +1147,7 @@ def generate_insights(request_user=None):
         pct = round(verified / max(total, 1) * 100, 1)
     else:
         scoped_tid = _scoped_tenant_id(request_user) if request_user is not None else None
-        qs = Activity.objects.all()
+        qs = Activity.objects.filter(shareable_q())
         if scoped_tid:
             qs = qs.filter(tenant_id=scoped_tid)
         totals = qs.aggregate(

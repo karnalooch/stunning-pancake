@@ -62,12 +62,14 @@ def retrain_ml_model() -> dict:
     from activities.ml_anomaly import TIME_BASE, extract_features
     from activities.models import Activity
     from activities.ride_points import recorded_points
+    from activities.ride_sources import shareable_q
 
     cutoff = timezone.now() - timedelta(days=LOOKBACK_DAYS)
 
     # --- Fetch clean (verified) activities ---
     clean_qs = (
         Activity.objects.filter(
+            shareable_q(),
             is_verified=True,
             route_path__isnull=False,
             created_at__gte=cutoff,
@@ -195,6 +197,7 @@ def calibrate_ml_from_sim() -> dict:
 
     from activities.ml_anomaly import extract_features
     from activities.models import Activity
+    from activities.ride_sources import shareable_q
     from activities.signal_processing import GpsPoint
 
     # 1. Fetch Golden Dataset (Clean Garmin rides)
@@ -220,6 +223,7 @@ def calibrate_ml_from_sim() -> dict:
             len(clean_features),
         )
         fallback_qs = Activity.objects.filter(
+            shareable_q(),
             is_verified=True,
             route_path__isnull=False,
         ).only("route_path")[:1000]
@@ -243,6 +247,7 @@ def calibrate_ml_from_sim() -> dict:
 
     # 2. Fetch Anomaly Validation Dataset (Simulator cheaters)
     cheater_qs = Activity.objects.filter(
+        shareable_q(),
         is_verified=False,
         route_path__isnull=False,
     ).only("route_path")[:1000]

@@ -327,6 +327,7 @@ def recalculate_city_leaderboard(city_id: str = "") -> None:
 
     from activities.leaderboards import LeaderboardService
     from activities.models import Activity
+    from activities.ride_sources import shareable_q
 
     if city_id:
         cities = [city_id]
@@ -340,14 +341,15 @@ def recalculate_city_leaderboard(city_id: str = "") -> None:
     for cid in cities:
         if not cid:
             continue
-        qs = (
-            Activity.objects.filter(is_verified=True, user__tenant_id=cid)
-            .values("user_id")
-            .annotate(total_km=Sum("distance"))
-        )
+        rides = Activity.objects.filter(is_verified=True, user__tenant_id=cid)
+        qs = rides.filter(shareable_q()).values("user_id").annotate(total_km=Sum("distance"))
         scores = {row["user_id"]: round((row["total_km"] or 0) / 1000.0, 3) for row in qs}
         if scores:
             LeaderboardService.batch_recalculate(cid, scores)
+            refresh_city_rankings_mv.delay()
+        elif rides.exists():
+            # Every ride of the city is left out: the old sums must not stay.
+            LeaderboardService.reset(cid, scope="city")
             refresh_city_rankings_mv.delay()
 
 
