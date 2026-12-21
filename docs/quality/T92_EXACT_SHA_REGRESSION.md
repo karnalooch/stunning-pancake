@@ -1,6 +1,6 @@
 # T92 — exact-SHA full pre-pilot regression
 
-**Status:** BLOCKED — implementation merged in PR #331; execution requires T58 PASS and T91 real-device PASS — issue #330  
+**Status:** BLOCKED — implementation merged in PR #331; execution requires T58 PASS and T91 real-device PASS — tracked in #157 (milestone v0.4.0); #330 was closed as not planned on 2026-12-21, without a T92 PASS  
 **Prerequisites:** T58 PASS on the same candidate and T91 real-device PASS  
 **Scope:** one exact candidate SHA reachable from protected `main`
 
