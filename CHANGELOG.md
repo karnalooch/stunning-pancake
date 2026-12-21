@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### CI
+- A pull request with a native change cannot merge without a successful release build of its exact SHA; nothing is built automatically (#657).
+
 ### Mobile platform
 - The ride screen has a sun button next to “Pause” and “End” (Android): held, it opens a brightness slider with “Auto”. It changes only the 4VELO window, needs no permission and gives the phone its brightness back after the ride, on leaving the screen and in the background. It needs a new APK (#704).
 - The app always has the ALPINE IVORY look (#479). The choice of the look is gone from Settings and one stored earlier on a phone is ignored; only a build with `EXPO_PUBLIC_OLD_LOOK=true` brings the old screens back.
