@@ -309,7 +309,7 @@ Do not run it without two clean rides and a separate consent of the server owner
 
     When the block refuses because `4velo_pgdata_before_deploy` was left by an interrupted deployment: remove that volume (`docker volume rm 4velo_pgdata_before_deploy`) only when the database runs on the old code, the data is whole and the code was not switched to `T`. Otherwise STOP.
 
-    This volume holds **the database without encryption**. It stays on this computer; remove it (`docker volume rm 4velo_pgdata_before_deploy`, after a rollback also `4velo_pgdata_after_deploy`) only after the deployment is confirmed and a further checked backup exists.
+    This volume holds **the database without encryption**. It stays on this computer. Remove `4velo_pgdata_before_deploy` only after the deployment is confirmed and a further checked backup exists. `4velo_pgdata_after_deploy` may be the only copy of the rides recorded after the deployment, and later database backups do not hold them: do not remove it without a separate decision of Adam.
 
 11. Switch the code to `T` (same terminal; otherwise set `T` again):
 
