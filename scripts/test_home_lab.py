@@ -1100,10 +1100,9 @@ class HomeLabTests(unittest.TestCase):
             yield "snapshot", []
 
         with tempfile.TemporaryDirectory() as folder:
-            old = [Path(folder) / f"4velo-home-{name}.dump.enc" for name in "abcd"]
+            old = [self._stamped(folder, days) for days in (90, 80, 70, 60)]
             for path in old:
                 path.write_bytes(b"encrypted")
-                os.utime(path, (0, 0))
             with (
                 patch.object(home_lab, "BACKUP_DIR", Path(folder)),
                 patch.object(home_lab, "require_environment"),
@@ -1115,7 +1114,7 @@ class HomeLabTests(unittest.TestCase):
                 patch.object(
                     home_lab, "write_manifest", side_effect=lambda path, *_: path.write_bytes(b"m")
                 ),
-                patch.object(home_lab, "manifest_rides", return_value=5),
+                patch.object(home_lab, "manifest_records", return_value={"ride 1 x"}),
             ):
                 home_lab.backup()
                 self.assertEqual(len(home_lab.prune_backups()), 2)
@@ -1125,11 +1124,19 @@ class HomeLabTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "4velo-home-a.dump.enc"
             path.write_bytes(b"changed since")
-            manifest = {"sha256": "of the original", "lines": ["ride 1 x"]}
+            manifest = {"sha256": "of the original", "lines": ["ride 1 x", "receipts 1 y"]}
             with patch.object(home_lab, "read_manifest", return_value=manifest):
-                self.assertIsNone(home_lab.manifest_rides(path))
+                self.assertIsNone(home_lab.manifest_records(path))
                 manifest["sha256"] = home_lab.file_sha256(path)
-                self.assertEqual(home_lab.manifest_rides(path), 1)
+                self.assertEqual(home_lab.manifest_records(path), {"ride 1 x"})
+            # An unreadable file, or a record in an earlier format, is not an error.
+            with patch.object(home_lab, "read_manifest", return_value=["ride 1 x"]):
+                self.assertIsNone(home_lab.manifest_records(path))
+            with (
+                patch.object(home_lab, "read_manifest", return_value=manifest),
+                patch.object(home_lab, "file_sha256", side_effect=OSError("unreadable")),
+            ):
+                self.assertIsNone(home_lab.manifest_records(path))
 
     def test_restore_command_refuses_the_verification_database(self):
         args = argparse.Namespace(
@@ -1260,41 +1267,62 @@ class HomeLabTests(unittest.TestCase):
             encrypted.write_bytes(b"encrypted")
             self.assertEqual(home_lab.validate_backup(encrypted), encrypted.resolve())
 
-    def _prune(self, backups):
-        """backups: (name, age in days, rides or None for no manifest). Returns what stays."""
+    @staticmethod
+    def _stamped(folder, days, second=0):
+        taken = time.gmtime(time.time() - days * 24 * 60 * 60 - second)
+        return Path(folder) / f"4velo-home-{time.strftime('%Y%m%d-%H%M%S', taken)}.dump.enc"
+
+    def _prune(self, backups, **options):
+        """backups: (label, age in days, rides or records or None). Returns the labels kept."""
         with tempfile.TemporaryDirectory() as folder:
             backup_dir = Path(folder)
-            rides_of = {}
-            for name, days, rides in backups:
-                path = backup_dir / f"4velo-home-{name}.dump.enc"
+            paths, records = {}, {}
+            for position, (label, days, held) in enumerate(backups):
+                # Listed later means newer among equal ages; the file date says nothing.
+                path = self._stamped(folder, days, second=len(backups) - position)
                 path.write_bytes(b"encrypted")
-                epoch = time.time() - days * 24 * 60 * 60
-                os.utime(path, (epoch, epoch))
-                rides_of[path.name] = rides
+                paths[label] = path
+                if isinstance(held, int):
+                    held = {f"ride {number} same" for number in range(held)}
+                records[path.name] = held
             unrelated = backup_dir / "manual.dump.enc"
-            unrelated.write_bytes(b"encrypted")
-            os.utime(unrelated, (0, 0))
+            unnamed = backup_dir / "4velo-home-copy.dump.enc"
+            for path in (unrelated, unnamed):
+                path.write_bytes(b"encrypted")
+                os.utime(path, (0, 0))
             with (
                 patch.object(home_lab, "BACKUP_DIR", backup_dir),
-                patch.object(home_lab, "manifest_rides", lambda path: rides_of[path.name]),
+                patch.object(home_lab, "manifest_records", lambda path: records[path.name]),
             ):
-                home_lab.prune_backups(delete=True)
+                home_lab.prune_backups(delete=True, **options)
             self.assertTrue(unrelated.exists())
-            return {
-                name for name, _, _ in backups
-                if (backup_dir / f"4velo-home-{name}.dump.enc").exists()
-            }
+            self.assertTrue(unnamed.exists())
+            return {label for label, path in paths.items() if path.exists()}
 
     def test_prune_removes_only_old_checked_backups_beyond_the_last_three(self):
-        backups = [("a", 90, 5), ("b", 80, 5), ("c", 70, 5), ("d", 60, 6), ("legacy", 99, None)]
+        backups = [("legacy", 99, None), ("a", 90, 5), ("b", 80, 5), ("c", 70, 5), ("d", 60, 6)]
         self.assertEqual(self._prune(backups), {"b", "c", "d", "legacy"})
-        self.assertEqual(self._prune(backups[:3]), {"a", "b", "c"})
+        self.assertEqual(self._prune(backups[1:4]), {"a", "b", "c"})
 
     def test_prune_keeps_everything_after_an_empty_or_smaller_backup(self):
         old = [("a", 90, 5), ("b", 80, 5), ("c", 70, 5), ("d", 60, 5)]
         for rides in (0, 4):
             self.assertEqual(self._prune([*old, ("new", 0, rides)]), {"a", "b", "c", "d", "new"})
         self.assertEqual(self._prune([("legacy", 99, None), ("new", 0, 0)]), {"legacy", "new"})
+
+    def test_prune_keeps_a_copy_with_rides_the_newest_does_not_hold(self):
+        poor = [("p1", 0, 2), ("p2", 0, 2), ("p3", 0, 2)]
+        self.assertIn("full", self._prune([("full", 31, 5), *poor]))
+        # As many rides, but one of them is another one or is written differently.
+        for changed in ("ride 9 same", "ride 1 other"):
+            later = [(name, 0, {"ride 0 same", changed}) for name in ("p1", "p2", "p3")]
+            self.assertIn("full", self._prune([("full", 31, 2), *later]))
+
+    def test_prune_compares_points_only_while_the_live_database_keeps_them(self):
+        full = {"ride 1 same", "points 1 n=9 all"}
+        poor = [(name, 0, {"ride 1 same", "points 1 n=2 less"}) for name in ("p1", "p2", "p3")]
+        self.assertIn("full", self._prune([("full", 5, full), *poor], retention_days=1))
+        self.assertNotIn("full", self._prune([("full", 31, full), *poor]))
 
     def test_prune_never_removes_a_backup_without_a_manifest(self):
         backups = [("legacy", 99, None), ("a", 0, 5), ("b", 0, 5), ("c", 0, 5), ("d", 0, 5)]

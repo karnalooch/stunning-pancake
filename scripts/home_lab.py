@@ -47,6 +47,8 @@ DB_CONTAINER = "4velo_db"
 # PGDATA of the pinned timescaledb-ha image; the named volume must be mounted exactly here.
 DB_DATA_PATH = "/home/postgres/pgdata/data"
 BACKUP_RETENTION_DAYS = 30
+# The live database drops raw points and receipts after this many days (T72).
+RAW_POINTS_DAYS = 30
 BACKUP_SUFFIX = ".dump.enc"
 # Written after the artifact has been read back: what the database held at the moment of the dump.
 MANIFEST_SUFFIX = ".manifest.enc"
@@ -829,15 +831,24 @@ def manifest_path(artifact: Path) -> Path:
     return artifact.with_name(artifact.name + MANIFEST_SUFFIX)
 
 
-def manifest_rides(artifact: Path) -> int | None:
-    """Rides recorded for a checked backup; None when the copy cannot be checked."""
+def manifest_records(artifact: Path) -> set[str] | None:
+    """Rides and their points recorded for a checked backup; None when it cannot be checked."""
     try:
         manifest = read_manifest(artifact)
-    except Exception:  # damaged, or written with another key: never a reason to delete
+        if manifest is None or manifest["sha256"] != file_sha256(artifact):
+            return None
+        return {line for line in manifest["lines"] if line.startswith(("ride ", "points "))}
+    except Exception:  # unreadable, another key or format: never a reason to delete
         return None
-    if manifest is None or manifest["sha256"] != file_sha256(artifact):
+
+
+def artifact_time(artifact: Path) -> float | None:
+    """When the backup was made, from its name: a copied file gets a new file date."""
+    stamp = artifact.name.removeprefix("4velo-home-").removesuffix(BACKUP_SUFFIX)
+    try:
+        return datetime.strptime(stamp, "%Y%m%d-%H%M%S").replace(tzinfo=UTC).timestamp()
+    except ValueError:
         return None
-    return sum(line.startswith("ride ") for line in manifest["lines"])
 
 
 def prune_backups(
@@ -847,7 +858,8 @@ def prune_backups(
 
     A backup that cannot be checked (no readable manifest of this file) is never listed. The
     newest checked backups stay however old they are, and nothing is listed when the newest
-    one has no rides or fewer rides than the one before it. The rules for how long a copy may
+    one has no rides or fewer rides than the one before it. A copy holding a ride the newest
+    one does not hold as it is stays too, with a warning. The rules for how long a copy may
     be kept are in T75 and are for a person to apply.
     """
     if retention_days < 1:
@@ -856,18 +868,25 @@ def prune_backups(
         return []
 
     artifacts = sorted(
-        (path for path in BACKUP_DIR.glob("4velo-home-*.dump.enc") if path.is_file()),
-        key=lambda path: (path.stat().st_mtime, path.name),
+        (path for path in BACKUP_DIR.glob("4velo-home-*.dump.enc")
+         if path.is_file() and artifact_time(path) is not None),
+        key=lambda path: path.name,
         reverse=True,
     )
-    cutoff = time.time() - retention_days * 24 * 60 * 60
-    if not any(path.stat().st_mtime < cutoff for path in artifacts):
+    now = time.time()
+    cutoff = now - retention_days * 24 * 60 * 60
+    if not any(artifact_time(path) < cutoff for path in artifacts):
         return []
-    checked = [(path, rides) for path in artifacts if (rides := manifest_rides(path)) is not None]
+    checked = [(path, held) for path in artifacts if (held := manifest_records(path)) is not None]
     if not checked:
         return []
-    newest = checked[0][1]
-    if newest == 0 or (len(checked) > 1 and newest < checked[1][1]):
+
+    def rides(records: set[str]) -> int:
+        return sum(line.startswith("ride ") for line in records)
+
+    newest_copy, latest = checked[0]
+    newest = rides(latest)
+    if newest == 0 or (len(checked) > 1 and newest < rides(checked[1][1])):
         print(
             f"Nothing to prune: the newest checked backup has {newest} rides. "
             "Find out why before removing any older copy."
@@ -875,13 +894,26 @@ def prune_backups(
         return []
 
     due: list[Path] = []
-    for artifact, rides in checked[CHECKED_BACKUPS_KEPT:]:
-        if artifact.stat().st_mtime < cutoff:
-            print(f"{'Removing' if delete else 'Old backup'}: {artifact.name}, {rides} rides")
-            if delete:
-                artifact.unlink()
-                manifest_path(artifact).unlink(missing_ok=True)
-            due.append(artifact)
+    for artifact, records in checked[CHECKED_BACKUPS_KEPT:]:
+        taken = artifact_time(artifact)
+        if taken >= cutoff:
+            continue
+        # Older points are gone from the live database anyway; younger ones must match too.
+        young = taken > now - RAW_POINTS_DAYS * 24 * 60 * 60
+        only_here = {
+            line.split()[1] for line in records - latest if young or line.startswith("ride ")
+        }
+        if only_here:
+            print(
+                f"WARNING, not removed: {artifact.name} holds {len(only_here)} of {rides(records)} "
+                f"rides that {newest_copy.name} does not hold as they are. Review it by hand."
+            )
+            continue
+        print(f"{'Removing' if delete else 'Old backup'}: {artifact.name}, {rides(records)} rides")
+        if delete:
+            artifact.unlink()
+            manifest_path(artifact).unlink(missing_ok=True)
+        due.append(artifact)
     return due
 
 

@@ -37,7 +37,7 @@ Optional routing/simulation/tracking/all-admin profiles are not part of this pho
 
 ## Retention and disposal
 
-`backup` never deletes anything. `prune-backups` lists removal candidates and deletes only after a person confirms (`--yes`). The tool keeps the 3 newest checked copies and never removes copies it cannot check (no manifest, unreadable manifest, another key); those are reviewed by hand. These limits are an operating rule, not enforced by the tool.
+`backup` never deletes anything. `prune-backups` lists removal candidates and deletes only after a person confirms (`--yes`). The tool keeps the 3 newest checked copies and never removes copies it cannot check (no manifest, unreadable manifest, another key); those are reviewed by hand. It also leaves for a manual decision a copy holding a ride that the newest checked copy does not hold as it is; the maximum age still applies to such a copy, so a person must review it in time, for example when the difference comes from a deleted account. These limits are an operating rule, not enforced by the tool.
 
 - **Maximum age, every location and every copy:** 90 days while the data belongs only to the project owner; 35 days once any other person's data is included.
 - **Review:** the project owner, monthly while alone and every 7 days once others are included: make a new backup, run `verify-restore` on it, check the ride count against what is expected, then list and confirm removal. An unexplained drop means nothing is removed.
