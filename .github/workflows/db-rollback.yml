@@ -14,6 +14,10 @@ on:
       - 'scripts/home_lab_ride_e2e.py'
       - 'scripts/requirements-home-lab.txt'
       - 'scripts/db_restore_drill.py'
+      - 'scripts/backup_crypto.py'
+      - 'infrastructure/home/**'
+      # The drill runs the command blocks of this page.
+      - 'docs/pl/operations/HOME_LAB.md'
       - 'docker-compose.yml'
       - 'docker-compose.home.yml'
       - 'scripts/db_rollback_drill.py'
@@ -29,7 +33,7 @@ jobs:
   rollback:
     name: Database rollback drill
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:

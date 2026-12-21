@@ -11,6 +11,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import app_server_paths
+import db_rollback_drill
 import home_lab
 from backup_crypto import decode_key
 
@@ -1427,6 +1428,45 @@ class HomeLabTests(unittest.TestCase):
             env.write_text("POSTGRES_DB=4velo_home\nSECRET_KEY=do-not-print\n", encoding="utf-8")
             with patch.object(home_lab, "ENV_FILE", env):
                 self.assertEqual(home_lab.home_env_value("POSTGRES_DB"), "4velo_home")
+
+
+class DeploymentPageTests(unittest.TestCase):
+    """The rollback drill runs the Polish blocks, so the English page has to hold the same ones."""
+
+    def _blocks(self, language):
+        page = home_lab.ROOT / "docs" / language / "operations" / "HOME_LAB.md"
+        return {
+            name: re.sub(r"<[^<>\n]*>", "<>", script)
+            for name, script in db_rollback_drill.doc_blocks(page.read_text(encoding="utf-8")).items()
+        }
+
+    def test_both_languages_hold_the_same_commands(self):
+        polish = self._blocks("pl")
+        self.assertEqual(
+            sorted(polish),
+            ["existing-clone", "existing-clone-backup", "step10", "step11", "step8", "step8-back",
+             "step8-verify", "step9", "volume-restore", "volume-save"],
+        )
+        self.assertEqual(polish, self._blocks("en"))
+
+    def test_the_rollback_drill_runs_for_what_it_uses_and_skips_the_rest(self):
+        workflow = (home_lab.ROOT / ".github" / "workflows" / "db-rollback.yml").read_text(encoding="utf-8")
+        listed = workflow[workflow.index("paths: &paths"):workflow.index("  push:")]
+        patterns = re.findall(r"- '([^']+)'", listed)
+
+        def runs(path):
+            return any(
+                path.startswith(pattern[:-2]) if pattern.endswith("/**") else path == pattern
+                for pattern in patterns
+            )
+
+        for used in ("scripts/db_rollback_drill.py", "scripts/db_restore_drill.py", "scripts/home_lab.py",
+                     "scripts/backup_crypto.py", "scripts/home_lab_ride_e2e.py",
+                     "infrastructure/home/admin-nginx.conf.template", "docs/pl/operations/HOME_LAB.md",
+                     "backend/users/migrations/0024_user_tokens_revoked_at.py", "docker-compose.home.yml"):
+            self.assertTrue(runs(used), used)
+        for unrelated in ("mobile/App.tsx", "admin/src/main.tsx", "docs/README.md"):
+            self.assertFalse(runs(unrelated), unrelated)
 
 
 if __name__ == "__main__":
