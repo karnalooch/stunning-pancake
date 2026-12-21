@@ -73,6 +73,19 @@ def check(changed, github):
     return gate.check(changed=changed, github=github, head_sha=HEAD, default_branch="main")
 
 
+def make_git(root):
+    def git(*args):
+        return subprocess.run(
+            ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args],
+            cwd=root,
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
+
+    return git
+
+
 class GateTests(unittest.TestCase):
     def test_native_change_without_a_build_is_red(self):
         ok, message = check([MODULE], FakeGitHub())
@@ -116,6 +129,28 @@ class GateTests(unittest.TestCase):
         unnamed = run(display_title="Mobile Native Smoke 1")
         ok, message = check([MODULE], FakeGitHub([unnamed], {1: manifest()}))
         self.assertTrue(ok, message)
+
+    def test_runs_without_an_artifact_do_not_use_up_the_manifest_limit(self):
+        unnamed = {"display_title": "Mobile Native Smoke 1"}
+        newer = [run(i, **unnamed) for i in range(2, 2 + gate.MAX_UNNAMED_MANIFESTS)]
+        github = FakeGitHub([run(1, **unnamed), *newer], {1: manifest()})
+        ok, message = check([MODULE], github)
+        self.assertTrue(ok, message)
+
+    def test_unnamed_runs_are_read_and_looked_up_within_limits(self):
+        unnamed = {"display_title": "Mobile Native Smoke 1"}
+        for limit, others in (
+            (gate.MAX_UNNAMED_MANIFESTS, manifest),
+            (gate.MAX_UNNAMED_LOOKUPS, None),
+        ):
+            with self.subTest(limit=limit):
+                newer = range(2, 2 + limit)
+                manifests = {i: others(i, OTHER) for i in newer} if others else {}
+                manifests[1] = manifest()
+                runs = [run(1, **unnamed)] + [
+                    run(i, **unnamed, created_at=f"2026-12-21T{i:04d}") for i in newer
+                ]
+                self.assertFalse(check([MODULE], FakeGitHub(runs, manifests))[0])
 
     def test_dispatch_from_the_pr_branch_counts_while_the_workflow_is_untouched(self):
         own = run(head_branch="fix/x", head_sha=HEAD, display_title="Mobile Native Smoke 1")
@@ -166,6 +201,9 @@ class NativePathTests(unittest.TestCase):
             MODULE,
             "mobile/plugins/withThing.js",
             "mobile/app.config.js",
+            "mobile/app.config.ts",
+            "mobile/app.plugin.js",
+            "mobile/react-native.config.js",
             "mobile/package.json",
             "pnpm-lock.yaml",
             "pnpm-workspace.yaml",
@@ -184,19 +222,39 @@ class NativePathTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertTrue(is_mobile_native_affecting_path(f"mobile/{path}"))
 
+    def test_pr_stacked_on_a_native_branch_is_compared_with_the_default_branch(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            git = make_git(root)
+
+            def commit(path):
+                target = root / path
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text(path, encoding="utf-8")
+                git("add", ".")
+                git("commit", "-qm", path)
+                return git("rev-parse", "HEAD")
+
+            git("init", "-q")
+            main = commit("README.md")
+            git("update-ref", "refs/remotes/origin/main", main)
+            parent = commit(MODULE)
+            head = commit("mobile/src/a.ts")
+
+            self.assertNotIn(MODULE, gate.changed_files(parent, head, root))
+            self.assertIn(MODULE, gate.changed_files("origin/main", head, root))
+
+            with self.assertRaises(gate.ProofReadError):
+                gate.changed_files("origin/missing", head, root)
+            git("checkout", "-q", "--orphan", "unrelated")
+            unrelated = commit("other.txt")
+            with self.assertRaises(gate.ProofReadError):
+                gate.changed_files("origin/main", unrelated, root)
+
     def test_deleted_and_renamed_native_files_are_seen(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-
-            def git(*args):
-                return subprocess.run(
-                    ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args],
-                    cwd=root,
-                    check=True,
-                    capture_output=True,
-                    text=True,
-                ).stdout.strip()
-
+            git = make_git(root)
             git("init", "-q")
             modules = root / "mobile" / "modules"
             modules.mkdir(parents=True)
@@ -226,6 +284,9 @@ class WorkflowWiringTests(unittest.TestCase):
         self.assertNotIn("write", job)
         self.assertNotIn("secrets.", job)
         self.assertIn("python scripts/check_native_build_proof.py", job)
+        self.assertIn("fetch-depth: 0", job)
+        self.assertIn("CI_BASE_SHA: origin/${{ github.event.repository.default_branch }}", job)
+        self.assertNotIn("pull_request.base", job)
         self.assertNotIn("pull_request_target", text)
         aggregate = text.split("\n  aggregate:\n", 1)[1]
         self.assertIn("native-build-proof]", aggregate)

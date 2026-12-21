@@ -25,8 +25,11 @@ WORKFLOW_FILE = "mobile-native-smoke.yml"
 WORKFLOW_PATH = f".github/workflows/{WORKFLOW_FILE}"
 BROKER_PROOF = "android-native-release"
 # Manual dispatches on the default branch do not name their SHA in the title, so
-# each one has to be downloaded to be read. Only the newest ones are.
-MAX_UNNAMED_DOWNLOADS = 10
+# each one has to be downloaded to be read. Only the newest ones are: at most
+# MAX_UNNAMED_MANIFESTS manifests read, out of MAX_UNNAMED_LOOKUPS runs looked at
+# (a run without a release artifact costs a listing, not a download).
+MAX_UNNAMED_MANIFESTS = 10
+MAX_UNNAMED_LOOKUPS = 50
 
 
 class ProofReadError(RuntimeError):
@@ -42,7 +45,10 @@ def _run(command: list[str]) -> str:
 
 
 def changed_files(base_sha: str, head_sha: str, repo_root: Path | None = None) -> list[str]:
-    """Every path the pull request touches, deletions and both ends of a rename included."""
+    """Every path changed since the merge base, deletions and both ends of a rename included.
+
+    A missing base ref or no common ancestor is a ``ProofReadError``.
+    """
     completed = subprocess.run(
         ["git", "diff", "--name-only", "--no-renames", "-z", f"{base_sha}...{head_sha}"],
         cwd=repo_root,
@@ -103,7 +109,8 @@ def find_proof(
     workflow_changed: bool,
 ) -> tuple[bool, str]:
     """Return (proven, explanation). The newest finished run that names the SHA decides."""
-    unnamed_downloads = 0
+    unnamed_lookups = 0
+    unnamed_manifests = 0
     notes: list[str] = []
     runs = sorted(github.runs(), key=lambda run: run.get("created_at") or "", reverse=True)
     for run in runs:
@@ -133,11 +140,17 @@ def find_proof(
                 notes.append(f"nie liczy się (definicja workflow spoza {default_branch}): {url}")
             continue
         if not matches:
-            if "gb-" in title or unnamed_downloads >= MAX_UNNAMED_DOWNLOADS:
+            if (
+                "gb-" in title
+                or unnamed_manifests >= MAX_UNNAMED_MANIFESTS
+                or unnamed_lookups >= MAX_UNNAMED_LOOKUPS
+            ):
                 continue
-            unnamed_downloads += 1
+            unnamed_lookups += 1
 
         manifest = github.manifest(int(run["id"]))
+        if manifest is not None and not matches:
+            unnamed_manifests += 1
         if manifest is None:
             if matches:
                 notes.append(f"brak artefaktu release (release=false albo wygasł): {url}")
