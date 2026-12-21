@@ -11,3 +11,4 @@ scripts/db_outage_check.sh text eol=lf
 backend/wait_for_db.py text eol=lf
 backend/database_url.py text eol=lf
 scripts/db_stop_check.sh text eol=lf
+scripts/db_restore_drill.py text eol=lf

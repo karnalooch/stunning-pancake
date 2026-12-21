@@ -58,6 +58,7 @@
 | [KUBERNETES.md](./KUBERNETES.md) | Manifesty k8s |
 | [PRE_RELEASE_VERIFICATION.md](./PRE_RELEASE_VERIFICATION.md) | Gate przed release |
 | [HOME_LAB.md](./HOME_LAB.md) | Izolowana ścieżka operatora pilota: config, health, migracje, zaszyfrowany backup/restore evidence |
+| [STRAVA_DATA.md](./STRAVA_DATA.md) | Wyłączona Strava: co nie liczy jazd i co sprawdzić w starej bazie |
 | [MOBILE.md](./MOBILE.md) | EAS build, env, GPS recovery |
 | [MOBILE_FULL_VISION_VERIFICATION.md](./MOBILE_FULL_VISION_VERIFICATION.md) | Brama testów i release dla mobile full vision |
 | [MOBILE_STARTUP_HARDENING_PLAYBOOK.md](./MOBILE_STARTUP_HARDENING_PLAYBOOK.md) | Prewencyjny playbook startu przebudowy mobile |

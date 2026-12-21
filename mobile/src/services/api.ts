@@ -247,14 +247,11 @@ export const POIService = {
 };
 
 export const WearableService = {
-  getStravaAuthUrl: () =>
-    api.get<{ auth_url: string }>(API_PATHS_FULL.wearablesStravaAuth).then((r) => r.data),
   getGarminAuthUrl: () =>
     api.get<{ auth_url: string }>(API_PATHS_FULL.wearablesGarminAuth).then((r) => r.data),
   getStatus: () =>
     api
       .get<{
-        strava: { connected: boolean; last_sync?: string };
         garmin: { connected: boolean; last_sync?: string };
       }>(API_PATHS_FULL.wearablesSync)
       .then((r) => r.data),

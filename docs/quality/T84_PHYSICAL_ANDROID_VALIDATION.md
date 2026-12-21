@@ -1,7 +1,7 @@
 # T84 — Physical Android Frozen UI validation
 
 **Status:** BLOCKED until real-device execution  
-**Issue:** #300  
+**Issue:** #157 (milestone v0.4.0); #300 was closed as not planned on 2026-12-21, without a T84 PASS  
 **Applies to:** exact pilot Android build after T83 Frozen UI repo completion
 
 ## Purpose
@@ -132,4 +132,4 @@ T84 may be marked DONE only when the exact candidate artifact has:
 1. `AUTOMATION_PASS`; and
 2. a completed `physical-signoff.md` with **PASS**.
 
-This physical acceptance does not automatically close T76 chaos/restart evidence or T91 (#323) exact-RC validation. T91 may reference this evidence only when the exact SHA, APK hash, device identity and captured scenarios satisfy the separate T91 contract.
+This physical acceptance does not automatically close T76 chaos/restart evidence or T91 exact-RC validation (both now tracked in #157). T91 may reference this evidence only when the exact SHA, APK hash, device identity and captured scenarios satisfy the separate T91 contract.

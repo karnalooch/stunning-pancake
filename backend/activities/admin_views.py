@@ -21,6 +21,7 @@ from users.permissions import IsAdminOrModerator, IsGlobalOwner, IsTenantAdmin
 from . import simulator_state as sim
 from .garmin_simulator_tasks import schedule_garmin_rides
 from .models import Activity
+from .ride_sources import shareable_q
 from .serializers import ActivitySerializer
 from .sim_lab_proxy import (
     assert_prod_heavy_sim_allowed,
@@ -462,7 +463,7 @@ class ExportDataView(APIView):
             verified = cached.get("verified_total", 0)
             verified_pct = cached.get("verified_pct", 0.0)
         else:
-            act_qs = self._tenant_scope_qs(request, Activity.objects.all())
+            act_qs = self._tenant_scope_qs(request, Activity.objects.filter(shareable_q()))
             user_qs = self._tenant_scope_qs(request, get_user_model().objects.all())
             total_activities = act_qs.count()
             total_users = user_qs.count()
