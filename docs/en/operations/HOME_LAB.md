@@ -145,7 +145,10 @@ After a hard stop PostgreSQL first syncs its files and replays the log. On this 
 - After 45 minutes of waiting the log holds one `ERROR` line with the host and port of the database, without the password. The wait goes on.
 - The password is not part of the address in Compose: it goes apart in `DB_PASSWORD`, and the code encodes it into the address.
 - The database has `stop_grace_period: 5m`. Stopped with less, it is killed and then recovers for a long time.
+<<<<<<< HEAD
 - The database has `stop_signal: SIGINT` (fast shutdown): it ends open connections instead of waiting for the clients to leave. Before shutting down Windows, stop the services first (`docker stop -t 60 4velo_backend 4velo_telemetry 4velo_celery_worker 4velo_celery_beat`), then the database (`docker stop -t 300 4velo_db`).
+=======
+>>>>>>> origin/main
 - The database `healthcheck` has `start_period: 45m`, so `up` does not take a recovery for a failure.
 - `restart: always` is not enough: when the restart itself fails (on a starved host: `AlreadyExists: task ... already exists`), Docker does not try again. Once a minute `infrastructure/home/4velo-restart-failed.sh` starts the `4velo-home` containers with `restart: always` that hold an error in `.State.Error`. It leaves those stopped by hand alone. To keep a failed container off, first `sudo systemctl stop 4velo-restart-failed.timer`.
 
@@ -153,6 +156,7 @@ Drill on a separate stack with invented data: `bash scripts/db_outage_check.sh` 
 
 ### Deployment
 
+<<<<<<< HEAD
 Do not run it without two clean rides and a separate consent of the server owner. **Any condition that is not met means STOP.** `S` is the commit running on the server, `T` is one recorded SHA of `main`. Everything in the server distribution, in the repository folder. The outage has not been measured.
 
 1. Two clean rides with `python3 scripts/home_lab.py verify-ride <account>` PASS, and the owner's consent.
@@ -201,6 +205,58 @@ Do not run it without two clean rides and a separate consent of the server owner
 
     The service is a one-shot: after a successful run `status` shows `inactive (dead)` and `status=0/SUCCESS`. The timer must have a date in the `NEXT` column.
 14. A short ride with a phone, `verify-ride <account>` PASS, and `python3 scripts/home_lab.py ride-delivery --last 3` shows everything delivered.
+=======
+Break: an estimated 2–5 minutes, not measured (backend, telemetry, Celery and the database are created anew). The `pgdata_ha` volume stays. Everything in the server distribution, in the repository.
+
+**Before the break** — every point has to pass, otherwise do not deploy:
+
+1. No ride is in progress. This read-only query has to give `0`:
+
+   ```sh
+   docker exec 4velo_db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "SELECT count(*) FROM activities_activity WHERE end_time IS NULL AND start_time > now() - interval '"'"'12 hours'"'"'"'
+   ```
+
+2. On every test phone no ride is in progress and "Check GPS" says that nothing waits to be sent. The server does not see a ride started without a connection.
+3. `python3 scripts/home_lab.py verify-ride <account>` passes.
+4. `ps -p 1 -o comm=` shows `systemd` and `systemctl is-active docker.service` shows `active`.
+5. Note the current commit: `git rev-parse HEAD`. Fetch the new one without switching: `git fetch origin`.
+6. Check for migrations between them:
+
+   ```sh
+   git diff --stat <server-commit>..<new-commit> -- "*/migrations/*" telemetry/schema.py
+   ```
+
+   Empty: the rollback is the code alone. Not empty: "Rollback when the schema changed" applies; read it before going on.
+
+**Deployment:**
+
+1. If the timer is already installed, stop it first: `sudo systemctl stop 4velo-restart-failed.timer`.
+2. Make and check a backup: `python3 scripts/home_lab.py backup`, then `python3 scripts/home_lab.py verify-restore <file>`.
+3. Stop the services that use the database, only then the database. The current database container has just 10 s for that, and with clients connected it does not make it:
+
+   ```sh
+   docker stop -t 60 4velo_backend 4velo_telemetry 4velo_celery_worker 4velo_celery_beat
+   docker stop -t 300 4velo_db
+   ```
+
+   If the `simulation` or `tracking` profiles run too, stop their containers with the first group.
+4. `git checkout <new-commit>`, then `python3 scripts/home_lab.py up`.
+5. Check: `python3 scripts/home_lab.py check`.
+6. Install the guard and check it:
+
+   ```sh
+   sudo install -D -m 755 infrastructure/home/4velo-restart-failed.sh /usr/local/lib/4velo/restart-failed.sh
+   sudo install -m 644 infrastructure/home/4velo-restart-failed.service infrastructure/home/4velo-restart-failed.timer /etc/systemd/system/
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now 4velo-restart-failed.timer
+   sudo systemctl start 4velo-restart-failed.service
+   systemctl status 4velo-restart-failed.service --no-pager
+   systemctl list-timers 4velo-restart-failed.timer
+   ```
+
+   The service runs once: after a good run `status` shows `inactive (dead)` and `status=0/SUCCESS`. The timer has to have a time in the `NEXT` column.
+7. Make a short test ride with a phone and run `verify-ride <account>` again.
+>>>>>>> origin/main
 
 **Rollback when the schema did not change:**
 
@@ -212,12 +268,20 @@ Do not run it without two clean rides and a separate consent of the server owner
    sudo systemctl daemon-reload
    ```
 
+<<<<<<< HEAD
 3. Stop the services and the database as in deployment steps 7 and 9.
+=======
+3. Stop the services and the database as in deployment step 3.
+>>>>>>> origin/main
 4. `git checkout <noted-commit>`, `python3 scripts/home_lab.py up`, then `check`.
 
 The backup is not restored then: the schema is the same and the data saved after the deployment stays.
 
+<<<<<<< HEAD
 **Rollback when the schema changed:** older code alone does not take the database back. The backup from step 8 has to be restored, and **data saved after it (rides too) will not be in the restored database**. This path has not been tried; before deploying with a non-empty diff, rehearse it on a separate stack.
+=======
+**Rollback when the schema changed:** older code alone does not take the database back. The backup from step 2 has to be restored, and **data saved after it (rides too) will not be in the restored database**. This path has not been tried; before deploying with a non-empty diff, rehearse it on a separate stack.
+>>>>>>> origin/main
 
 1. Do rollback steps 1–2 above (timer disabled and removed), then stop only the services: `docker stop -t 60 4velo_backend 4velo_telemetry 4velo_celery_worker 4velo_celery_beat`.
 2. Restore the backup into a new database next to the current one:
@@ -237,6 +301,7 @@ The backup is not restored then: the schema is the same and the data saved after
    SQL
    ```
 
+<<<<<<< HEAD
    **An interrupted swap** (an error or a lost session halfway): check the state first, delete nothing:
 
    ```sh
@@ -249,6 +314,8 @@ The backup is not restored then: the schema is the same and the data saved after
 
    If `<name>` exists but has `datallowconn = f` (no rename happened), allow connections again. If `<name>` is missing and `<name>_after_deploy` exists, give it its name and connections back. Then repeat step 3. These commands have not been tried.
 
+=======
+>>>>>>> origin/main
 4. `docker stop -t 300 4velo_db`, `git checkout <noted-commit>`, `python3 scripts/home_lab.py up`, `check`, a test ride.
 
 ## Migrating a pre-fix database

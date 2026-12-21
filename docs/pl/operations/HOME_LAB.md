@@ -145,7 +145,10 @@ Po twardym zatrzymaniu PostgreSQL najpierw synchronizuje pliki i odtwarza dzienn
 - Po 45 minutach czekania w logu jest jedna linia `ERROR` z hostem i portem bazy, bez hasła. Czekanie trwa dalej.
 - Hasło nie jest częścią adresu w Compose: idzie osobno w `DB_PASSWORD`, a kod koduje je w adresie.
 - Baza ma `stop_grace_period: 5m`. Krócej zatrzymywana jest zabijana i potem długo się odzyskuje.
+<<<<<<< HEAD
 - Baza ma `stop_signal: SIGINT` (szybkie zamknięcie): zrywa otwarte połączenia zamiast czekać, aż klienci się rozłączą. Przed wyłączeniem Windows najpierw zatrzymaj usługi (`docker stop -t 60 4velo_backend 4velo_telemetry 4velo_celery_worker 4velo_celery_beat`), potem bazę (`docker stop -t 300 4velo_db`).
+=======
+>>>>>>> origin/main
 - `healthcheck` bazy ma `start_period: 45m`, więc `up` nie uznaje odzyskiwania za awarię.
 - `restart: always` nie wystarcza: gdy sam restart się nie uda (na przeciążonym komputerze: `AlreadyExists: task ... already exists`), Docker nie próbuje ponownie. Raz na minutę skrypt `infrastructure/home/4velo-restart-failed.sh` uruchamia kontenery projektu `4velo-home` z `restart: always`, które mają błąd w `.State.Error`. Zatrzymanych ręcznie nie rusza. Jeśli kontener ma pozostać wyłączony mimo błędu, najpierw `sudo systemctl stop 4velo-restart-failed.timer`.
 
@@ -153,6 +156,7 @@ Próba na osobnym stosie ze zmyślonymi danymi: `bash scripts/db_outage_check.sh
 
 ### Wdrożenie
 
+<<<<<<< HEAD
 Nie wykonuj bez dwóch czystych jazd i osobnej zgody właściciela serwera. **Każdy niespełniony warunek oznacza STOP.** `S` to commit działający na serwerze, `T` to jeden zapisany SHA z `main`. Wszystko w dystrybucji serwera, w katalogu repo. Przerwa nie została zmierzona.
 
 1. Dwie czyste jazdy z `python3 scripts/home_lab.py verify-ride <konto>` PASS i zgoda właściciela.
@@ -201,6 +205,58 @@ Nie wykonuj bez dwóch czystych jazd i osobnej zgody właściciela serwera. **Ka
 
     Usługa jest jednorazowa: po udanym przebiegu `status` pokazuje `inactive (dead)` i `status=0/SUCCESS`. Timer musi mieć termin w kolumnie `NEXT`.
 14. Krótka jazda telefonem, `verify-ride <konto>` PASS i `python3 scripts/home_lab.py ride-delivery --last 3` pokazuje komplet.
+=======
+Przerwa: szacunkowo 2–5 minut, niezmierzona (backend, telemetria, Celery i baza tworzone od nowa). Wolumen `pgdata_ha` zostaje. Wszystko w dystrybucji serwera, w katalogu repo.
+
+**Przed przerwą** — każdy punkt musi przejść, inaczej nie wdrażaj:
+
+1. Nie trwa jazda. Zapytanie tylko do odczytu ma dać `0`:
+
+   ```sh
+   docker exec 4velo_db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "SELECT count(*) FROM activities_activity WHERE end_time IS NULL AND start_time > now() - interval '"'"'12 hours'"'"'"'
+   ```
+
+2. Na każdym telefonie testowym nie trwa jazda, a „Sprawdź GPS” pokazuje, że nic nie czeka na wysłanie. Serwer nie widzi jazdy zaczętej bez zasięgu.
+3. `python3 scripts/home_lab.py verify-ride <konto>` przechodzi.
+4. `ps -p 1 -o comm=` pokazuje `systemd`, a `systemctl is-active docker.service` pokazuje `active`.
+5. Zapisz bieżący commit: `git rev-parse HEAD`. Pobierz nowy bez przełączania: `git fetch origin`.
+6. Sprawdź migracje między nimi:
+
+   ```sh
+   git diff --stat <commit-serwera>..<nowy-commit> -- "*/migrations/*" telemetry/schema.py
+   ```
+
+   Pusty wynik: powrót to sam kod. Niepusty: obowiązuje „Powrót, gdy zmienił się schemat”; przeczytaj go przed dalszymi krokami.
+
+**Wdrożenie:**
+
+1. Jeśli timer jest już zainstalowany, najpierw go zatrzymaj: `sudo systemctl stop 4velo-restart-failed.timer`.
+2. Zrób i sprawdź kopię: `python3 scripts/home_lab.py backup`, potem `python3 scripts/home_lab.py verify-restore <plik>`.
+3. Zatrzymaj usługi korzystające z bazy, dopiero potem bazę. Obecny kontener bazy ma na to tylko 10 s, a z podłączonymi klientami nie zdąży:
+
+   ```sh
+   docker stop -t 60 4velo_backend 4velo_telemetry 4velo_celery_worker 4velo_celery_beat
+   docker stop -t 300 4velo_db
+   ```
+
+   Jeśli działają też profile `simulation` lub `tracking`, zatrzymaj ich kontenery razem z pierwszą grupą.
+4. `git checkout <nowy-commit>`, potem `python3 scripts/home_lab.py up`.
+5. Sprawdź: `python3 scripts/home_lab.py check`.
+6. Zainstaluj i sprawdź strażnika:
+
+   ```sh
+   sudo install -D -m 755 infrastructure/home/4velo-restart-failed.sh /usr/local/lib/4velo/restart-failed.sh
+   sudo install -m 644 infrastructure/home/4velo-restart-failed.service infrastructure/home/4velo-restart-failed.timer /etc/systemd/system/
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now 4velo-restart-failed.timer
+   sudo systemctl start 4velo-restart-failed.service
+   systemctl status 4velo-restart-failed.service --no-pager
+   systemctl list-timers 4velo-restart-failed.timer
+   ```
+
+   Usługa jest jednorazowa: po udanym przebiegu `status` pokazuje `inactive (dead)` i `status=0/SUCCESS`. Timer musi mieć termin w kolumnie `NEXT`.
+7. Zrób krótką jazdę próbną telefonem i ponownie `verify-ride <konto>`.
+>>>>>>> origin/main
 
 **Powrót, gdy schemat się nie zmienił:**
 
@@ -212,12 +268,20 @@ Nie wykonuj bez dwóch czystych jazd i osobnej zgody właściciela serwera. **Ka
    sudo systemctl daemon-reload
    ```
 
+<<<<<<< HEAD
 3. Zatrzymaj usługi i bazę jak w krokach 7 i 9 wdrożenia.
+=======
+3. Zatrzymaj usługi i bazę jak w kroku 3 wdrożenia.
+>>>>>>> origin/main
 4. `git checkout <zapisany-commit>`, `python3 scripts/home_lab.py up`, potem `check`.
 
 Kopii wtedy się nie odtwarza: schemat jest ten sam, a dane zapisane po wdrożeniu zostają.
 
+<<<<<<< HEAD
 **Powrót, gdy schemat się zmienił:** sam starszy kod nie cofa bazy. Trzeba odtworzyć kopię z kroku 8, a **dane zapisane po niej (także jazdy) nie trafią do przywróconej bazy**. Ta ścieżka nie była próbowana; przed wdrożeniem z niepustym wynikiem przećwicz ją na osobnym stosie.
+=======
+**Powrót, gdy schemat się zmienił:** sam starszy kod nie cofa bazy. Trzeba odtworzyć kopię z kroku 2, a **dane zapisane po niej (także jazdy) nie trafią do przywróconej bazy**. Ta ścieżka nie była próbowana; przed wdrożeniem z niepustym wynikiem przećwicz ją na osobnym stosie.
+>>>>>>> origin/main
 
 1. Wykonaj kroki 1–2 powrotu powyżej (timer wyłączony i usunięty), potem zatrzymaj tylko usługi: `docker stop -t 60 4velo_backend 4velo_telemetry 4velo_celery_worker 4velo_celery_beat`.
 2. Odtwórz kopię do nowej bazy obok bieżącej:
@@ -237,6 +301,7 @@ Kopii wtedy się nie odtwarza: schemat jest ten sam, a dane zapisane po wdrożen
    SQL
    ```
 
+<<<<<<< HEAD
    **Przerwana zamiana nazw** (błąd lub zerwana sesja w środku): najpierw sprawdź stan, niczego nie usuwaj:
 
    ```sh
@@ -249,6 +314,8 @@ Kopii wtedy się nie odtwarza: schemat jest ten sam, a dane zapisane po wdrożen
 
    Jeśli `<nazwa>` istnieje, ale ma `datallowconn = f` (zmiana nazw się nie zaczęła), włącz połączenia. Jeśli `<nazwa>` nie istnieje, a `<nazwa>_after_deploy` istnieje, przywróć jej nazwę i połączenia. Potem powtórz krok 3. Te polecenia nie były próbowane.
 
+=======
+>>>>>>> origin/main
 4. `docker stop -t 300 4velo_db`, `git checkout <zapisany-commit>`, `python3 scripts/home_lab.py up`, `check`, jazda próbna.
 
 ## Migracja bazy sprzed poprawki

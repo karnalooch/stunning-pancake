@@ -92,7 +92,9 @@ hold_database
 kill_web_workers
 restarted() { [ "$(state backend '{{.RestartCount}}')" -gt 0 ]; }
 wait_for 90 "backend exits without the fix" restarted
-compose logs backend | grep -m1 "Worker failed to boot" || fail "expected 'Worker failed to boot'"
+# Into a file first: "grep -m1" closing a pipe early fails it under "pipefail".
+compose logs backend >"$WORK/boot" 2>&1
+grep -m1 "Worker failed to boot" "$WORK/boot" || fail "expected 'Worker failed to boot'"
 echo "reproduced: RestartCount=$(state backend '{{.RestartCount}}')"
 release_database
 wait_for 120 "database back" compose exec -T db sh -c 'pg_isready -q'

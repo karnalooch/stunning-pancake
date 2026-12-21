@@ -25,7 +25,10 @@ on:
       - 'telemetry/lifecycle.py'
       - 'infrastructure/home/**'
       - 'scripts/db_outage_check.sh'
+<<<<<<< HEAD
       - 'scripts/db_stop_check.sh'
+=======
+>>>>>>> origin/main
       - '.github/workflows/db-outage.yml'
   push:
     branches: [main]
@@ -48,6 +51,7 @@ jobs:
         env:
           HOLD_SECONDS: ${{ inputs.hold_seconds || '1320' }}
         run: bash scripts/db_outage_check.sh
+<<<<<<< HEAD
 
   stop:
     name: Database stops cleanly
@@ -59,3 +63,5 @@ jobs:
           persist-credentials: false
       - name: Stop a database with a client in the middle of a query
         run: bash scripts/db_stop_check.sh
+=======
+>>>>>>> origin/main
