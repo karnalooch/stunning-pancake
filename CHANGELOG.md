@@ -4,10 +4,7 @@
 
 ### Home server
 - After a database crash the backend, telemetry and Celery wait for it, however long the recovery takes, and come back by themselves. A database gets up to 5 minutes to stop, a password with special characters no longer breaks its address, and a database silent for 45 minutes is logged as an error. A one-minute timer starts a container that Docker failed to restart and gave up on. To be deployed by hand (HOME_LAB.md).
-<<<<<<< HEAD
 - The database now stops in seconds also with clients connected, instead of waiting for them and being killed; the deployment steps in HOME_LAB.md are stricter.
-=======
->>>>>>> origin/main
 
 ### CI
 - A pull request with a native change cannot merge without a successful release build of its exact SHA; nothing is built automatically (#657).

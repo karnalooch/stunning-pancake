@@ -21,11 +21,8 @@ services:
       start_period: 45m
     # A stop by Compose gives a database 10 s; killed, it recovers for many minutes.
     stop_grace_period: 5m
-<<<<<<< HEAD
     # Fast shutdown: ends open connections instead of waiting for the clients to leave.
     stop_signal: SIGINT
-=======
->>>>>>> origin/main
 
   # T73 bootstrap: POSTGRES_USER remains the local migration/backup owner,
   # while all application runtimes connect through a distinct role that is
