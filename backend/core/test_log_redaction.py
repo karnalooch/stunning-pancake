@@ -342,7 +342,7 @@ def test_redact_text_hides_an_address_from_its_first_word(text, expected):
     assert redact_text(text) == expected
 
 
-@pytest.mark.parametrize("piece", ["invalid input syntax for ", "parse error "])
+@pytest.mark.parametrize("piece", ["invalid input syntax for ", "parse error ", "http://"])
 def test_repeated_openings_of_a_database_message_cost_in_proportion(piece):
     # Cheap per character, so longer texts than elsewhere: 8 times longer, at most 24 times more.
     def cost(text):
@@ -367,4 +367,19 @@ def test_repeated_openings_of_a_database_message_cost_in_proportion(piece):
     ],
 )
 def test_a_message_without_its_colon_does_not_hide_a_later_one(text, expected):
+    assert redact_text(text) == expected
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("see http://a.invalid/x?token=1 now", f"see http://a.invalid/x?{REDACTED} now"),
+        ("xhttp://a?b", f"xhttp://a?{REDACTED}"),
+        ("http://http://a?b http://c?d", f"http://http://a?{REDACTED} http://c?{REDACTED}"),
+        ("http://?a http://b?c", f"http://?a http://b?{REDACTED}"),
+        ("http://a'b?c", "http://a'b?c"),
+        ("http://a http://b", "http://a http://b"),
+    ],
+)
+def test_the_query_of_an_address_is_hidden(text, expected):
     assert redact_text(text) == expected
