@@ -234,22 +234,21 @@ class UserDepartmentViewSet(viewsets.ModelViewSet):
         return qs.filter(department__in=_member_departments(self.request.user))
 
     def create(self, request, *args, **kwargs):
-        self._note_target()
+        data = request.data
+        note_audit_target(request, data.get("user_id") if hasattr(data, "get") else None)
         return super().create(request, *args, **kwargs)
 
     def update(self, request, *args, **kwargs):
-        self._note_target()
+        self._note_assigned_person()
         return super().update(request, *args, **kwargs)
 
     def destroy(self, request, *args, **kwargs):
-        self._note_target()
+        self._note_assigned_person()
         return super().destroy(request, *args, **kwargs)
 
-    def _note_target(self):
-        """The person sent in the request, otherwise the one of the assignment itself."""
-        data = self.request.data
-        user_id = data.get("user_id") if hasattr(data, "get") else None
-        pk = self.kwargs.get("pk")
-        if user_id is None and str(pk).isdigit():
-            user_id = self.get_queryset().filter(pk=pk).values_list("user_id", flat=True).first()
-        note_audit_target(self.request, user_id)
+    def _note_assigned_person(self):
+        """The person of the assignment itself, whatever the request says."""
+        pk = str(self.kwargs.get("pk"))
+        if pk.isdecimal():
+            person = self.get_queryset().filter(pk=pk).values_list("user_id", flat=True).first()
+            note_audit_target(self.request, person)

@@ -103,3 +103,49 @@ def test_the_list_of_assignments_names_the_person_too(org):
     assert client.delete(f"{UD_URL}{link.id}/").status_code == 204
     rows = AuditLog.objects.order_by("id").values_list("target_user_id", "status_code")
     assert list(rows) == [(org.rider.id, 201), (None, 400), (org.rider.id, 204)]
+
+
+@pytest.fixture
+def link(org):
+    return UserDepartment.objects.create(user=org.rider, department=org.dept)
+
+
+def test_a_removed_assignment_names_its_own_person(org, link):
+    another = _user("rider_c", tenant=org.dept.tenant)
+    response = _client(org.admin).delete(
+        f"{UD_URL}{link.id}/", {"user_id": another.id}, format="json"
+    )
+    assert response.status_code == 204
+    assert not UserDepartment.objects.exists()
+    assert _row(org.admin, 204).target_user == org.rider
+
+
+@pytest.mark.parametrize("method", ["patch", "put"])
+def test_the_person_of_an_assignment_cannot_be_changed(org, link, method):
+    another = _user("rider_c", tenant=org.dept.tenant)
+    body = {"user_id": another.id, "department_id": org.dept.id}
+    response = getattr(_client(org.admin), method)(f"{UD_URL}{link.id}/", body, format="json")
+    assert response.status_code == 400
+    assert "user_id" in str(response.json())
+    link.refresh_from_db()
+    assert link.user == org.rider
+    assert _row(org.admin, 400).target_user == org.rider
+
+
+@pytest.mark.parametrize("method", ["patch", "put"])
+def test_the_department_of_an_assignment_can_be_changed(org, link, method):
+    dept = Department.objects.create(name="Dept A2", tenant=org.dept.tenant)
+    body = {"user_id": org.rider.id, "department_id": dept.id}
+    response = getattr(_client(org.admin), method)(f"{UD_URL}{link.id}/", body, format="json")
+    assert response.status_code == 200
+    link.refresh_from_db()
+    assert (link.user, link.department) == (org.rider, dept)
+    assert _row(org.admin, 200).target_user == org.rider
+
+
+@pytest.mark.parametrize("method", ["patch", "put", "delete"])
+@pytest.mark.parametrize("pk", ["²", "x"])
+def test_an_unreadable_assignment_is_not_found(org, method, pk):
+    response = getattr(_client(org.admin), method)(f"{UD_URL}{pk}/", {}, format="json")
+    assert response.status_code == 404
+    assert _row(org.admin, 404).target_user_id is None
