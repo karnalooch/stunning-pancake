@@ -6,7 +6,7 @@
 
 Ekrany to osobne pliki w [`ekrany/`](ekrany/) (szerokość 360 dp, 3×). Dane są zmyślone. Ekrany „jest” odtworzono w HTML z kodu na `main` (`9efc4f74`), nie z telefonu.
 
-**Oznaczenia:** napis na górze mówi, czy ekran jest, czy jest nowy. Przerywana ramka to element, którego nie ma dziś w aplikacji. Ekran dłuższy niż 800 dp zapisano w całości; kreski przy bokach pokazują koniec pierwszego widoku.
+**Oznaczenia:** napis na górze mówi, czy ekran jest, czy jest nowy. Przerywana ramka to element, którego nie ma dziś w aplikacji. Ekran dłuższy niż 800 dp zapisano w całości; kreski przy bokach pokazują koniec pierwszego widoku. Ekrany lokalizacji mają przyciski przypięte na dole; `19` to pierwszy widok, a `19-…-calosc` cała treść.
 
 ## Droga
 
@@ -15,12 +15,13 @@ Powitanie → rejestracja → (pytanie o powiadomienia, jest) → miasto → eki
 | Pliki | Co pokazują | Stan |
 |---|---|---|
 | `01` | powitanie | jest |
-| `02`, `03` | rejestracja, dzień i noc | pola są; nowe: zasady hasła, miejsce na Regulamin i Politykę prywatności (robocze), noc |
+| `02`, `03` | rejestracja, dzień i noc | pola są; nowe: zdanie o nazwie, zasady hasła, miejsce na Regulamin i Politykę prywatności (robocze), noc |
 | `04`–`07` | adres zajęty, słabe hasło, za dużo prób, brak sieci | brak sieci i tekst o próbach są; nowe: błąd przy polu i tytuł |
 | `08` | słabe hasło, tekst 200% | |
 | `09` | miasto | jest; nowe: zdanie o rankingu |
 | `10`, `11` | ekipa („dział”), dzień i noc | jest; nowe: zdanie o rankingu, noc |
 | `12`–`14` | dołączenie do wydarzenia: dzień, noc, 200% | **nowy ekran, do decyzji** |
+| `14b` | wypisanie z wydarzenia | **propozycja** |
 | `15` | gotowe | jest; nowe: wiersz „Wydarzenie”, 4 kroki zamiast 3 |
 | `16`–`19` | lokalizacja w tle: PL, EN, noc, 200% | **nowy ekran** |
 | `20` | „Zezwalaj zawsze” przed otwarciem ustawień | nowy |
@@ -33,6 +34,7 @@ Powitanie → rejestracja → (pytanie o powiadomienia, jest) → miasto → eki
 ### Rejestracja
 
 - Pola jak dziś: nazwa zawodnika (co najmniej 3 znaki), e-mail, hasło, potwierdzenie.
+- Pod nazwą zawodnika: „Tę nazwę zobaczą inni w rankingach. Nie musi to być imię i nazwisko, nie wpisuj e-maila.”
 - Zasady hasła jak na serwerze: co najmniej 8 znaków, nie same cyfry, nie popularne, niepodobne do nazwy ani e-maila.
 - Błąd serwera o nazwie, adresie albo haśle stoi przy swoim polu i po polsku. Wpisane dane zostają.
 - Odmowa adresu ma jeden tekst i nie mówi, dlaczego (tak odpowiada serwer).
@@ -41,12 +43,24 @@ Powitanie → rejestracja → (pytanie o powiadomienia, jest) → miasto → eki
 
 - Nic nie jest zaznaczone z góry. „Dołączam” i „Nie teraz” wyglądają tak samo.
 - Ekran mówi, co inni zobaczą w rankingu wydarzenia: nazwę zawodnika, kilometry, liczbę jazd i miejsce.
+- Ranking wydarzenia ogólnego widzą zalogowane osoby ze wszystkich miast i ekran mówi to wprost. Dla wydarzenia jednego miasta zdanie będzie inne (nie rysowano).
+- Z wydarzenia można się później wypisać.
 - Gdy nie ma trwającego wydarzenia, krok się nie pokazuje (kroków jest wtedy 3).
 - Gdy jest kilka wydarzeń, pokazują się jedno pod drugim z tymi samymi dwoma przyciskami (nie rysowano).
-- **Sam ekran nie wystarczy:** serwer musi przestać dopisywać do wydarzenia bez dołączenia (niżej).
+- Ekran wymaga zmian na serwerze (niżej).
+
+### Wypisanie z wydarzenia (`14b`, propozycja)
+
+Po „Wypisz się” aplikacja pyta o potwierdzenie. Proponowany skutek: zawodnik znika z rankingu wydarzenia, jego kilometry przestają się w nim liczyć, jazdy i rankingi miasta i ekipy zostają, a po ponownym dołączeniu liczenie zaczyna się od zera. Miejsce, z którego otwiera się ten ekran, jest do ustalenia.
+
+### Rankingi miasta i ekipy
+
+Wystarcza zdanie na ekranach `09` i `10`, bez osobnej zgody.
 
 ### Lokalizacja
 
+- Część „Dokąd trafia” ma trzy krótkie bloki: „W czasie jazdy”, „Po jeździe” i „Inni uczestnicy”. Nie obiecuje terminu usunięcia danych.
+- Przyciski są przypięte na dole i widać je bez przewijania, także przy tekście 200% (napis na nich rośnie najwyżej 1,3 raza).
 - Wyjaśnienie pokazuje się **przed** pytaniem telefonu. Język ekranu to język aplikacji (polski albo angielski).
 - Zgodą jest tylko przycisk „Zgadzam się, dalej”. „Wróć”, Wstecz i „Nie zgadzam się” nie pytają telefonu i prowadzą do ekranu `23`.
 - To samo wyjaśnienie musi pokazać się przy „Rozpocznij zapis” i w „Sprawdź GPS”, jeśli zgody jeszcze nie ma. Dziś zapis pyta o lokalizację od razu.
@@ -70,15 +84,15 @@ Po zamknięciu aplikacji w połowie otwiera się pierwszy niedokończony krok. Z
 - [Prośba o lokalizację w tle, Android](https://developer.android.com/develop/sensors-and-location/location/permissions/background): od Androida 11 „Zezwalaj zawsze” włącza się w ustawieniach, nie w oknie z pytaniem.
 - [Uprawnienia lokalizacji, Android](https://developer.android.com/develop/sensors-and-location/location/permissions): można przyznać tylko przybliżoną; aplikacja ma wtedy dalej działać.
 
-Teksty wyjaśnienia są robocze. Przed wysłaniem do Google trzeba sprawdzić na telefonie, że zdanie „także gdy aplikacja jest zamknięta” jest prawdziwe, i potwierdzić, kto widzi pozycję na żywo.
+Teksty wyjaśnienia są robocze. Przed wysłaniem do Google trzeba sprawdzić na telefonie, że zdanie „także gdy aplikacja jest zamknięta” jest prawdziwe.
 
 ## Czego brakuje
 
 **Na serwerze**
 
 - Na serwerze domowym nie działają jeszcze: rejestracja, lista i wybór ekipy, lista wydarzeń i dołączenie, rejestracja powiadomień (#578).
-- Po zaliczonej jeździe serwer sam dopisuje zawodnika do trwających wydarzeń, które go obejmują. Bez zmiany „Nie teraz” nie byłoby prawdą.
-- Nie ma wypisania się z wydarzenia.
+- Udział w wydarzeniu tylko po świadomym dołączeniu.
+- Wypisanie z wydarzenia.
 
 **Poza serwerem**
 
@@ -86,16 +100,13 @@ Teksty wyjaśnienia są robocze. Przed wysłaniem do Google trzeba sprawdzić na
 - Wejście „dołącz później”: dziś aplikacja dołącza do wydarzenia tylko przy pierwszym uruchomieniu.
 - Deklaracja i film w Play Console, opis lokalizacji w sklepie i na stronie.
 
-## Rozbieżności z kodem na `main`
+## Różnice względem dzisiejszej aplikacji
 
 1. „Dział” w serwerze to w aplikacji „Ekipa”; przed nim jest jeszcze wybór miasta.
-2. Potwierdzone: po „Wchodzę do 4VELO” aplikacja sama dołącza do pierwszego trwającego wydarzenia z listy (`OnboardingScreen.tsx`).
-3. Ranking miasta i ekipy pokazuje nazwę i kilometry niezależnie od wydarzeń.
-4. Błąd rejestracji (adres, nazwa, hasło) aplikacja pokazuje ogólnym „Validation failed” pod tytułem „Logowanie nie powiodło się”; powodów przy polach nie czyta.
-5. O lokalizację w tle aplikacja pyta zaraz po lokalizacji przy używaniu, bez wyjaśnienia. Odmowę tła pomija i wpuszcza dalej bez słowa.
-6. Po przerwaniu pierwsze uruchomienie zaczyna się od miasta.
-7. Nieudany zapis miasta albo ekipy jest pomijany po cichu.
-8. Gdy konto powstanie, a logowanie zaraz po nim się nie uda, ponowne „Utwórz konto” powie, że adresu nie można użyć.
+2. Dziś do wydarzenia nie ma osobnego kroku ani pytania.
+3. Dziś o lokalizację w tle aplikacja pyta bez osobnego ekranu z wyjaśnieniem.
+4. Błędy rejestracji nie stoją dziś przy polach.
+5. Po przerwaniu pierwsze uruchomienie zaczyna się od miasta.
 
 ## Nie sprawdzono
 

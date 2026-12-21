@@ -5,7 +5,8 @@ Edge, jednej przeglądarki, i ją zamyka). Kolory, fonty, grafiki i wymiary poch
 na main (theme/alpineIvory*.ts, presentation/entry, AlpineButton, AlpineTabBar).
 Dane na ekranach są zmyślone. HTML powstaje tylko w pamięci, bez sieci.
 Ekran dłuższy niż 800 dp jest zapisany w całości; kreski przy bokach pokazują koniec
-pierwszego widoku.
+pierwszego widoku. Ekran z przyciskami przypiętymi na dole pokazuje pierwszy widok, a gdy treść
+się przewija, drugi plik „-calosc” pokazuje ją całą.
 """
 import base64
 import json
@@ -147,7 +148,8 @@ def register(name="ola_na_kole", email="ola@example.com", password="••••
     return (back() + top + heading("Dołącz do 4VELO", "Załóż konto. Miasto wybierzesz za chwilę.",
                                    "Jedź. Rywalizuj. Bądź częścią.")
             + '<div class="stack">'
-            + f("name", "Nazwa zawodnika", name)
+            + f("name", "Nazwa zawodnika", name, hint=new('<p class="hint">Tę nazwę zobaczą inni w rankingach. '
+                                                  'Nie musi to być imię i nazwisko, nie wpisuj e-maila.</p>', "nowe: nazwa"))
             + f("email", "E-mail", email)
             + f("password", "Hasło", password, trailing="Pokaż", hint=hint)
             + f("confirm", "Potwierdź hasło", confirm)
@@ -176,16 +178,33 @@ def team():
 
 def event():
     card = ('<div class="tile ev"><b class="evname">Wiosna na dwóch kołach</b>'
-            '<span>1 marca – 31 maja · Przykładów</span></div>')
+            '<span>1 marca – 31 maja · wydarzenie ogólne</span></div>')
     seen = ('<div class="tile see">'
             + row_icon("ui-eye", "Inni zobaczą w rankingu wydarzenia",
                        "nazwę zawodnika, kilometry, liczbę jazd i miejsce")
-            + '<p class="small">W tym rankingu nie ma e-maila, trasy ani mapy.</p></div>')
+            + '<p class="small"><b>Ranking wydarzenia ogólnego widzą zalogowane osoby ze wszystkich miast.</b> '
+            'W tym rankingu nie ma e-maila, trasy ani mapy.</p></div>')
     body = (card + seen
-            + '<p class="hint">Ranking miasta i ekipy jest osobny. „Nie teraz” go nie zmienia i niczego nie blokuje.</p>'
+            + '<p class="hint">Z wydarzenia można się później wypisać. Ranking miasta i ekipy jest osobny. „Nie teraz” go nie zmienia i niczego nie blokuje.</p>'
             + '<div class="stack">' + button("Dołączam", "secondary", False) + button("Nie teraz", "secondary", False) + "</div>")
     return (steps(3, "Wydarzenie") + new(heading("Dołączyć do wydarzenia?", "Wybór należy do Ciebie.")
                                          + body, "nowy ekran"))
+
+
+def leave():
+    page = (back() + '<div class="tile ev"><b class="evname">Wiosna na dwóch kołach</b>'
+            '<span>1 marca – 31 maja · wydarzenie ogólne</span></div>'
+            + rows([("Twój udział", "od 3 marca"), ("Kilometry w wydarzeniu", "124 km")])
+            + button("Wypisz się", "secondary", False))
+    sheet = ('<div class="scrim"></div><div class="sheet">'
+             + new('<h2>Wypisać się z wydarzenia?</h2>'
+                   '<p>Znikniesz z rankingu tego wydarzenia, a <b>124 km</b> przestanie się w nim liczyć.</p>'
+                   '<p>Twoje jazdy zostają. Rankingi miasta i ekipy się nie zmieniają.</p>'
+                   '<p>Po ponownym dołączeniu kilometry w wydarzeniu liczą się od zera.</p>'
+                   '<div class="stack">' + button("Wypisz się", "primary", False)
+                   + button("Zostaję", "secondary", False) + "</div>", "propozycja")
+             + "</div>")
+    return page + sheet
 
 
 def ready():
@@ -201,27 +220,45 @@ def disclosure(lang="pl"):
         "pl": dict(back="Wróć", title="Lokalizacja w tle",
                    lead="<b>4VELO zbiera dane o lokalizacji, aby zapisywać trasę, dystans i prędkość Twojej jazdy, "
                         "także gdy aplikacja działa w tle, jest zamknięta lub ekran jest wygaszony.</b>",
-                   when=("Kiedy", "Tylko od „Rozpocznij zapis” do „Zakończ”."),
-                   who=("Dokąd trafia", "Na serwer 4VELO. Obsługa organizatora może widzieć Twoją pozycję w czasie jazdy."),
+                   when="<b>Kiedy:</b> tylko od „Rozpocznij zapis” do „Zakończ”.",
+                   who="Dokąd trafia",
+                   parts=[("W czasie jazdy", ["Na serwer 4VELO, już w czasie jazdy.",
+                                              "Obsługa organizatora może wtedy widzieć Twoją pozycję."]),
+                          ("Po jeździe", ["Administratorzy i moderatorzy organizatora z Twojego miasta oraz "
+                                          "administrator 4VELO widzą Twoją nazwę, całą trasę (także początek "
+                                          "i koniec, np. przy domu), czas i dystans.",
+                                          "Mogą trasę pobrać.", "Trasa zostaje na serwerze."]),
+                          ("Inni uczestnicy", ["Nie widzą Twojej trasy.",
+                                               "Może ona zasilać zbiorczą mapę popularnych dróg, bez nazw."])],
                    next="Telefon zapyta teraz o lokalizację, a potem o ustawienie „Zezwalaj zawsze”.",
                    yes="Zgadzam się, dalej", no="Nie zgadzam się",
                    legal="Tekst roboczy. <u>Polityka prywatności</u> (w przygotowaniu)."),
         "en": dict(back="Back", title="Location in the background",
                    lead="<b>4VELO collects location data to record the route, distance and speed of your ride, "
                         "even when the app is in the background, closed or the screen is off.</b>",
-                   when=("When", "Only from “Start recording” until you finish the ride."),
-                   who=("Where it goes", "To the 4VELO server. The organiser’s staff may see your position during a ride."),
+                   when="<b>When:</b> only from “Start recording” until you finish the ride.",
+                   who="Where it goes",
+                   parts=[("During the ride", ["To the 4VELO server, already during the ride.",
+                                               "The organiser’s staff may see your position then."]),
+                          ("After the ride", ["The organiser’s administrators and moderators for your city and "
+                                              "the 4VELO administrator can see your name, the whole route "
+                                              "(including where it starts and ends, e.g. at home), time and distance.",
+                                              "They can download the route.", "The route stays on the server."]),
+                          ("Other riders", ["They cannot see your route.",
+                                            "It may feed a combined map of popular roads, without names."])],
                    next="Your phone will now ask about location, then about the “Allow all the time” setting.",
                    yes="I agree, continue", no="I don’t agree",
                    legal="Draft text. <u>Privacy policy</u> (in preparation)."),
     }[lang]
-    body = (f'<div class="bigicon">{icon("ui-location", 40, "var(--mark)")}</div>'
-            + heading(t["title"]) + f'<p class="lead">{t["lead"]}</p>'
-            + row_icon("ride-recording", *t["when"]) + row_icon("ui-eye", *t["who"])
-            + f'<p class="hint">{t["next"]}</p>'
-            + '<div class="stack">' + button(t["yes"], "primary", False) + button(t["no"], "secondary", False) + "</div>"
-            + f'<p class="legal"><em>{t["legal"]}</em></p>')
-    return back(t["back"]) + new(body, "nowy ekran" if lang == "pl" else "new · English")
+    parts = "".join(f'<h3>{head}</h3>{bullets(items)}' for head, items in t["parts"])
+    scroll = (heading(t["title"]) + f'<p class="lead">{t["lead"]}</p><p class="when">{t["when"]}</p>'
+              + f'<h2>{t["who"]}</h2>' + parts + f'<p class="hint">{t["next"]}</p>'
+              + f'<p class="legal"><em>{t["legal"]}</em></p>')
+    buttons = button(t["yes"], "primary", False) + button(t["no"], "secondary", False)
+    label = "nowy ekran" if lang == "pl" else "new · English"
+    # Treść się przewija, przyciski stoją zawsze na dole.
+    return (back(t["back"]) + f'<div class="scroll">{new(scroll, label)}</div>'
+            + f'<div class="footer">{buttons}</div>')
 
 
 def always():
@@ -331,6 +368,7 @@ def screens():
     add("12-wydarzenie", event(), NOWY + " · do decyzji")
     add("13-wydarzenie-noc", event(), NOWY + " · NOC", night=True)
     add("14-wydarzenie-tekst200", event(), BIG_TEXT + NOWY, scale=2)
+    add("14b-wypisz-sie", leave(), NOWY + " · PROPOZYCJA")
     add("15-gotowe", ready(), MIX)
     add("16-lokalizacja-pl", disclosure(), NOWY + " · przed pytaniem telefonu")
     add("17-lokalizacja-en", disclosure("en"), "NEW SCREEN · English")
@@ -411,8 +449,8 @@ body[style] .link{line-height:1.35;padding:8px 0}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
 .stack+.stack,.stack+.new,.new+.stack{margin-top:14px}
 .fw{display:block}
-.ev{padding:12px 14px;margin-bottom:12px}.ev span{display:block}.evname{font-size:calc(18px*var(--s))}
-.see{padding:12px 14px}
+.ev{padding:9px 14px;margin-bottom:6px}.ev span{display:block}.evname{font-size:calc(18px*var(--s))}
+.see{padding:10px 14px}
 .irow{display:flex;gap:12px;align-items:flex-start;margin-bottom:10px}.irow .ic{margin-top:2px}
 .sum{padding:0 16px;margin:4px 0 12px}
 .srow{display:flex;flex-wrap:wrap;justify-content:space-between;column-gap:16px;padding:12px 0;border-bottom:1px solid var(--line)}
@@ -422,6 +460,23 @@ body[style] .link{line-height:1.35;padding:8px 0}
 .hero i{position:absolute;inset:0;background:linear-gradient(var(--paper),transparent 10%,transparent 85%,var(--paper))}
 .bleed{margin:-10px 0 8px}
 .bigicon{margin:4px 0 10px}
+h2{font-size:calc(17px*min(var(--s),1.5));line-height:1.25;margin:0 0 4px}
+h3{font-size:calc(14px*var(--s));margin:4px 0 0;color:var(--mark)}
+ul{padding-left:1.25em;font-size:calc(14px*var(--s));line-height:1.3}
+.when{font-size:calc(14px*var(--s));margin-bottom:8px}
+.phone.pinned{height:800px;padding-bottom:10px}
+.pinned .top{flex:none;margin-bottom:0;min-height:48px}
+.scroll{flex:1;min-height:0;overflow:hidden;margin:0 -10px;padding:0 10px}
+.scroll .heading{margin-bottom:6px}.scroll .heading h1{font-size:calc(26px*min(var(--s),1.3))}
+.scroll .lead{margin-bottom:6px;font-size:calc(15px*var(--s));line-height:1.3}
+.scroll .hint{margin:8px 0 4px}
+.scroll .new{margin-top:8px;margin-bottom:0;padding-top:6px}
+body:not([style]) .scroll ul{line-height:1.25}body:not([style]) .scroll h3{margin-top:2px}body:not([style]) .scroll .hint{margin-top:5px;font-size:13px}
+.footer{flex:none;display:flex;flex-direction:column;gap:8px;padding-top:8px;border-top:1px solid var(--line)}
+.footer .btn{min-height:48px;padding:6px 16px;font-size:calc(18.4px*min(var(--s),1.3))}
+.scrim{position:absolute;left:0;right:0;top:28px;bottom:0;background:#0008}
+.sheet{position:absolute;left:8px;right:8px;bottom:8px;border-radius:24px;background:var(--paper);padding:8px 14px 10px}
+.sheet h2{font-size:calc(20px*var(--s));margin:4px 0 10px}.sheet p{margin-bottom:10px}
 .lead{margin-bottom:14px}
 .sys{border:1px solid var(--line);border-radius:14px;background:#f1f1f4;color:#1b1b1f;padding:12px 14px;margin:4px 0 6px;font-family:system-ui}
 .sys small{display:block;font-size:11px;color:#555;margin-bottom:4px}
@@ -469,7 +524,8 @@ def main():
                 style = f' style="--s:{scale}"' if scale != 1 else ""
                 page.set_content(
                     f'<!doctype html><meta charset="utf-8"><style>{fonts}{CSS}{masks}</style>'
-                    f'<body class="{"night" if night else ""}"{style}><div class="phone{" tabbed" if tab else ""}">'
+                    f'<body class="{"night" if night else ""}"{style}><div class="phone{" tabbed" if tab else ""}'
+                    f'{" pinned" if "class=\"scroll\"" in body else ""}">'
                     f'<div class="tag">{tag}</div><div class="sbar"><span>9:41</span><span>LTE 84%</span></div>'
                     f'{body}{tabs() if tab else ""}</div>', wait_until="load")
                 page.evaluate("document.fonts.ready")
@@ -479,6 +535,11 @@ def main():
                                   "'<div class=\"fold\"></div>')")
                 report[name] = {"height": height, "outside": page.evaluate(FIT)}
                 page.screenshot(path=OUT / f"{name}.png", full_page=True)
+                hidden = page.evaluate("(e => e ? e.scrollHeight - e.clientHeight : 0)(document.querySelector('.scroll'))")
+                report[name]["scroll"] = hidden
+                if hidden > 0:  # drugi obraz: cała treść rozwinięta, przyciski pod nią
+                    page.add_style_tag(content=".phone.pinned{height:auto}.scroll{flex:none;overflow:visible}")
+                    page.screenshot(path=OUT / f"{name}-calosc.png", full_page=True)
         finally:
             browser.close()
     for name, result in report.items():
