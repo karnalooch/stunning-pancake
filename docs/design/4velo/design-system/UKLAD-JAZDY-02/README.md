@@ -1,6 +1,8 @@
 # UKLAD-JAZDY-02 · przesuwane ekrany, mapa i własne pola
 
-21 grudnia 2026 · **projekt do zatwierdzenia**, bez kodu aplikacji
+21 grudnia 2026 · projekt, bez kodu aplikacji · Refs #719
+
+**Status: plansza zatwierdzona** (decyzja Doradcy z upoważnienia Adama, 2026-12-21), SHA `97fb6b5a6c6bbd817a53b579d073dc1340dcf73e`. Końcowy wygląd Adam ocenia na telefonie.
 
 Ciąg dalszy [UKLAD-JAZDY-01](../UKLAD-JAZDY-01/README.md) (zatwierdzone). Etapy 1 i 2 z #704 idą pierwsze. Każdy ekran to osobny plik w [`ekrany/`](ekrany/) (360 × 800 dp, 3×). Liczby, miejsce i trasa są zmyślone; mapa jest rysunkiem, nie obrazem z dostawcy.
 
@@ -27,15 +29,37 @@ Ciąg dalszy [UKLAD-JAZDY-01](../UKLAD-JAZDY-01/README.md) (zatwierdzone). Etapy
 - **Stałe:** belka stanu, słońce, „Pauza” i „Zakończ” stoją w miejscu na każdym ekranie. W edycji dolny rząd to „Układ”, „Belka”, „Gotowe”, jak w UKLAD-JAZDY-01.
 - **Przesuwanie:** tylko obszar pól; zablokowane w edycji i przy otwartej belce jasności.
 - **Mapa:** rodzaj pola, tylko duże i jedno. Sama podąża, bez gestów; przycisk przełącza dwa przybliżenia („+” i „−”). Podpis „© OpenMapTiles © OpenStreetMap” jest zawsze widoczny.
-- **Edycja:** przed jazdą i na pauzie.
+- **Edycja:** przed jazdą, na pauzie i na postoju wykrytym z GPS, według reguły z UKLAD-JAZDY-01. Napisy na ekranach `09`–`12` mówią o przeciąganiu, nie o tym, kiedy edycja jest dostępna.
 - **Czytnik ekranu:** „Ekran 1 z 2”, działania „następny ekran”, „przenieś wyżej”, „przenieś niżej”, „zmień rozmiar”.
 - **Tekst 200%:** duże pole oddaje miejsce małym; w edycji pola przewijają się (`25`).
 
-## Do rozstrzygnięcia
+## Decyzje
 
-1. **Edycja na postoju:** UKLAD-JAZDY-01 (zatwierdzone) pozwala edytować także na postoju wykrytym z GPS; tu jest tylko „przed jazdą i na pauzie”. Która reguła zostaje?
-2. **Nocna mapa:** aplikacja ma dziś tylko dzienny styl mapy. Ekran `04` wymaga drugiego stylu.
-3. **Ślad:** w pierwszej wersji ginie po ponownym uruchomieniu aplikacji (telefon nie przechowuje dziś pełnej trasy).
+Każda poniżej: **decyzja Doradcy z upoważnienia Adama, 2026-12-21**.
+
+1. **Układ:** siatka z przyciąganiem, trzy rozmiary, do trzech ekranów, mapa jako jedno duże pole, dodawanie i usuwanie pól, rozciąganie rzędów.
+2. **Ślad** może znikać po ponownym uruchomieniu aplikacji. Mapa pokazuje wtedy krótką informację, że ślad rysuje się od tej chwili.
+3. **Ekran telefonu** nie gaśnie tylko na ekranie mapy; jest na to wyłącznik w Ustawieniach. Część natywna, jeśli będzie potrzebna, wchodzi w APK 9. Baterię mierzy próba 60 minut.
+4. **Edycja na postoju** wykrytym z GPS zostaje, jak zatwierdzono w UKLAD-JAZDY-01.
+5. **Nocny styl mapy:** tak; nocny wygląd (`04`, `06`) jest częścią zatwierdzonej planszy. Aplikacja ma dziś tylko styl dzienny.
+
+### Do poprawy przy wdrożeniu, bez nowej rundy
+
+- „+” i „−” obok „Ekran 1 z 2” mają mówić, że dodają i usuwają **ekran**.
+- „+” na mapie ma pokazywać, że przełącza **dwa poziomy przybliżenia**.
+
+### Mapa i dostawca OpenFreeMap: warunki Cerbera
+
+- Mapa działa tylko, gdy jej ekran jest widoczny.
+- Ma osobną granicę błędu i sama się wyłącza po awarii.
+- Niczego nie pobiera na zapas.
+- Zapytania nie zawierają identyfikatorów konta ani urządzenia.
+- Ślad jest tylko w pamięci telefonu.
+- Diagnostyka nie zawiera współrzędnych ani adresów kafelków.
+- U testerów mapa jest domyślnie wyłączona i ma przycisk „Włącz mapę”.
+- Podpis źródła jest widoczny.
+
+Ekranów z informacją o śladzie, z wyłączoną mapą („Włącz mapę”) i z ustawieniem niegasnącego ekranu plansza nie rysuje.
 
 ## Czego plansza nie pokazuje i czego nie sprawdzono
 
