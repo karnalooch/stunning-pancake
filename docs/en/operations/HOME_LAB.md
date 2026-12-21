@@ -229,7 +229,7 @@ Do not run it without two clean rides and a separate consent of the server owner
 3. Stop the services and the database as in deployment steps 7 and 9.
 4. `git checkout <noted-commit>`, `python3 scripts/home_lab.py up`, then `check`.
 
-After going back to the older code **do not run `backup` from it**: `419e85c6` removes every backup older than 30 days without asking. Make backups from a separate clone at `T`, as in step 8. The older code also knows neither that Strava is switched off nor the revoking of sessions (`tokens_revoked_at`): both stop working while you are back.
+After going back to the older code **do not run `backup` from it**: `419e85c6` removes every backup older than 30 days without asking. Make backups from a separate clone at `T`, as in step 8.
 
 `DB rollback drill` proves this way on invented data: `419e85c6` on a database with both migrations starts, reads the rides, takes new points, finishes a ride started under the new code, and the numbers of rides and points agree.
 

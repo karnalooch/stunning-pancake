@@ -229,7 +229,7 @@ Nie wykonuj bez dwóch czystych jazd i osobnej zgody właściciela serwera. **Ka
 3. Zatrzymaj usługi i bazę jak w krokach 7 i 9 wdrożenia.
 4. `git checkout <zapisany-commit>`, `python3 scripts/home_lab.py up`, potem `check`.
 
-Po powrocie na starszy kod **nie uruchamiaj z niego `backup`**: kod `419e85c6` usuwa bez pytania wszystkie kopie starsze niż 30 dni. Kopie rób z osobnego klonu na `T`, jak w kroku 8. Stary kod nie zna też wyłączenia Stravy ani unieważniania sesji (`tokens_revoked_at`): na czas powrotu przestają działać.
+Po powrocie na starszy kod **nie uruchamiaj z niego `backup`**: kod `419e85c6` usuwa bez pytania wszystkie kopie starsze niż 30 dni. Kopie rób z osobnego klonu na `T`, jak w kroku 8.
 
 `DB rollback drill` dowodzi tej drogi na zmyślonych danych: `419e85c6` na bazie po obu migracjach startuje, czyta jazdy, przyjmuje nowe punkty, kończy jazdę rozpoczętą na nowym kodzie, a liczby jazd i punktów się zgadzają.
 

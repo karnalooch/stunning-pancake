@@ -5,20 +5,10 @@ import { DEFAULT_GARMIN_SCHEDULE } from '../api/types';
 import { generatePolishNames } from './polishNames';
 import { loadGarminDraft } from '../utils/draftStorage';
 
-export interface GarminCredentialRow {
-    email: string;
-    password: string;
-}
-
 export interface GarminFormValues {
     userCount: number;
-    credentials: GarminCredentialRow[];
     names: Array<{ first: string; last: string; display: string }>;
     schedule: GarminSimScheduleConfig;
-}
-
-function emptyCredentials(count: number): GarminCredentialRow[] {
-    return Array.from({ length: count }, () => ({ email: '', password: '' }));
 }
 
 function buildInitialValues(): GarminFormValues {
@@ -27,31 +17,15 @@ function buildInitialValues(): GarminFormValues {
     const names = draft?.names?.length
         ? draft.names.slice(0, userCount)
         : generatePolishNames(userCount);
-    const credentials = emptyCredentials(userCount);
-    if (draft?.emails?.length) {
-        draft.emails.slice(0, userCount).forEach((email, i) => {
-            credentials[i] = { email, password: '' };
-        });
-    }
     return {
         userCount,
-        credentials,
         names,
         schedule: draft?.schedule ?? { ...DEFAULT_GARMIN_SCHEDULE },
     };
 }
 
-export function validateGarminCredentials(values: GarminFormValues): Record<string, string> {
+export function validateGarminAthletes(values: GarminFormValues): Record<string, string> {
     const errors: Record<string, string> = {};
-    for (let i = 0; i < values.userCount; i += 1) {
-        const row = values.credentials[i];
-        if (!row?.email?.trim()) {
-            errors[`credentials.${i}.email`] = 'Email required';
-        }
-        if (!row?.password?.trim()) {
-            errors[`credentials.${i}.password`] = 'Password required';
-        }
-    }
     if (values.userCount < 1 || values.userCount > 50) {
         errors.userCount = 'User count must be between 1 and 50';
     }
@@ -80,7 +54,7 @@ export function validateGarminSchedule(values: GarminFormValues): Record<string,
 }
 
 export function validateGarminForm(values: GarminFormValues): Record<string, string> {
-    return { ...validateGarminCredentials(values), ...validateGarminSchedule(values) };
+    return { ...validateGarminAthletes(values), ...validateGarminSchedule(values) };
 }
 
 export const GARMIN_STEP_FIELDS: Record<number, string[]> = {
@@ -98,23 +72,14 @@ export function useGarminForm() {
 
     const resizeForUserCount = (count: number) => {
         const clamped = Math.max(1, Math.min(50, count));
-        const credentials = [...form.values.credentials];
-        while (credentials.length < clamped) {
-            credentials.push({ email: '', password: '' });
-        }
-        const names = generatePolishNames(clamped);
-        form.setValues({
-            userCount: clamped,
-            credentials: credentials.slice(0, clamped),
-            names,
-        });
+        form.setValues({ userCount: clamped, names: generatePolishNames(clamped) });
     };
 
     const validateStep = (step: number): boolean => {
         if (step === 0) {
-            const credErrors = validateGarminCredentials(form.values);
-            form.setErrors(credErrors);
-            return Object.keys(credErrors).length === 0;
+            const athleteErrors = validateGarminAthletes(form.values);
+            form.setErrors(athleteErrors);
+            return Object.keys(athleteErrors).length === 0;
         }
         if (step === 1) {
             const schedErrors = validateGarminSchedule(form.values);

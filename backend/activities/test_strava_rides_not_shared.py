@@ -2,6 +2,7 @@
 
 import importlib
 from datetime import timedelta
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
@@ -192,6 +193,62 @@ def test_model_calibration_never_reads_a_strava_ride(rider):
     with patch("activities.ml_anomaly.extract_features", return_value=None) as read:
         calibrate_ml_from_sim()
     assert {call.args[0][0].lat for call in read.call_args_list} == {52.1}
+
+
+@pytest.mark.django_db
+def test_statistics_export_of_an_organisation(city, rides):
+    client = APIClient()
+    client.force_authenticate(_user(city, "boss", role="TENANT_ADMIN"))
+    data = client.get("/api/activities/export/statistics/").json()["data"]
+    assert data["total_activities"] == 2
+    assert data["total_distance_km"] == 15.0
+    assert data["verified_count"] == 2
+
+
+@pytest.mark.django_db
+def test_department_analytics(city, rider):
+    department = Department.objects.create(tenant=city, name="Works")
+    department.members.add(rider)
+    client = APIClient()
+    client.force_authenticate(_user(city, "viewer", role="ATHLETE"))
+    url = f"/api/activities/analytics/?department={department.id}"
+    Activity.objects.filter(pk=_ride(rider, 5_000).pk).update(type="RUN")
+    before = client.get(url).json()
+    assert before["race_predictions"]
+
+    # longer, so it would set the predictions and the load if it were counted
+    Activity.objects.filter(pk=_ride(rider, 30_000, "STRAVA").pk).update(type="RUN")
+    assert client.get(url).json() == before
+
+
+@pytest.mark.django_db
+def test_calibration_takes_no_strava_ride_for_a_cheat(rider, tmp_path):
+    from activities.ml_retrain import calibrate_ml_from_sim
+
+    clean = [_ride_with_route(rider, 52.0 + i / 100) for i in range(10)]
+    cheat = _ride_with_route(rider, 53.0, verified=False)
+    _ride_with_route(rider, 53.1, "STRAVA", verified=False)
+
+    # A route that says which ride it is, also where GEOS is replaced (run_pytest.py).
+    route = property(
+        lambda ride: SimpleNamespace(coords=[(22.0, float(ride.pk))] * 25),
+        lambda ride, value: None,
+    )
+    with (
+        patch.object(Activity, "route_path", route),
+        patch(
+            "activities.ml_anomaly.extract_features",
+            side_effect=lambda points: [points[0].lat] * 8,
+        ) as read,
+        patch("activities.ml_retrain.MODEL_PATH", tmp_path / "model.pkl"),
+    ):
+        result = calibrate_ml_from_sim()
+
+    assert result["status"] == "ok"
+    assert result["anomalous_samples_validated"] == 1
+    assert {call.args[0][0].lat for call in read.call_args_list} == {
+        float(ride.pk) for ride in [*clean, cheat]
+    }
 
 
 def _view_rows():
