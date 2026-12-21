@@ -29,7 +29,7 @@ const personLabel = (person: Person) => (person.email ? `${person.username} (${p
 export const DepartmentUsers: React.FC = () => {
     const { id } = useParams<{ id: string }>();
     const { t } = useI18n();
-    const hasPermission = useAuth((s) => s.hasPermission);
+    const role = useAuth((s) => s.user?.role);
     const [department, setDepartment] = useState<Department | null>(null);
     const [members, setMembers] = useState<Person[]>([]);
     const [loading, setLoading] = useState(true);
@@ -49,8 +49,8 @@ export const DepartmentUsers: React.FC = () => {
     // Only the newest read of the members is shown.
     const readRef = useRef(0);
 
-    const canAssign = hasPermission('departments.assign_users');
-    const canRemove = hasPermission('departments.remove_users');
+    // The rule of the server (DepartmentAccessPermission): it goes by the role of the account.
+    const canChange = role === 'GLOBAL_OWNER' || role === 'TENANT_ADMIN';
 
     const load = useCallback(async () => {
         const read = ++readRef.current;
@@ -187,7 +187,7 @@ export const DepartmentUsers: React.FC = () => {
                 <>
                     <Group justify="space-between" my="md">
                         <Title order={2}>{department.name}: {t.departments.people}</Title>
-                        {canAssign && (
+                        {canChange && (
                             <Button leftSection={<IconUserPlus size={16} />} onClick={openAssign}>
                                 {t.departments.addPerson}
                             </Button>
@@ -202,7 +202,7 @@ export const DepartmentUsers: React.FC = () => {
                                         <Table.Th>{t.departments.person}</Table.Th>
                                         <Table.Th>{t.departments.email}</Table.Th>
                                         <Table.Th>{t.departments.role}</Table.Th>
-                                        {canRemove && <Table.Th>{t.departments.actions}</Table.Th>}
+                                        {canChange && <Table.Th>{t.departments.actions}</Table.Th>}
                                     </Table.Tr>
                                 </Table.Thead>
                                 <Table.Tbody>
@@ -213,7 +213,7 @@ export const DepartmentUsers: React.FC = () => {
                                             <Table.Td>
                                                 <Badge variant="default">{t.roles[person.role as keyof typeof t.roles] ?? person.role}</Badge>
                                             </Table.Td>
-                                            {canRemove && (
+                                            {canChange && (
                                                 <Table.Td>
                                                     <Button
                                                         variant="default"
