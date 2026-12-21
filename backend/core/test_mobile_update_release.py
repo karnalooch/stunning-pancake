@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import stat
 import subprocess
 import sys
 from pathlib import Path
@@ -237,7 +238,11 @@ def test_everything_is_on_the_disk_before_it_gets_its_name(pack, releases, monke
 
 
 def test_a_file_that_was_written_badly_does_not_get_its_name(pack, releases, monkeypatch):  # noqa: F811
-    monkeypatch.setattr(tool.os, "fsync", lambda handle: os.ftruncate(handle, 3))
+    def damage(handle):
+        if stat.S_ISREG(os.fstat(handle).st_mode):  # Directories are synced too.
+            os.ftruncate(handle, 3)
+
+    monkeypatch.setattr(tool.os, "fsync", damage)
     with pytest.raises(BrokenRelease, match="was not written properly"):
         pack.publish(patch=4, date=day(4))
     assert all(path.name.startswith(".new-") for path in everything(releases.root))
