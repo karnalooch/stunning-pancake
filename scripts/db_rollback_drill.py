@@ -52,10 +52,12 @@ def lab(*args: str, stdin: str | None = None) -> subprocess.CompletedProcess[str
 
 def doc_blocks(page: str) -> dict[str, str]:
     """The marked command blocks of a HOME_LAB page, without their list indentation."""
-    return {
-        name: "".join(line[len(pad):] or "\n" for line in body.splitlines(keepends=True))
-        for pad, name, body in BLOCK.findall(page.replace("\r\n", "\n"))
-    }
+    blocks: dict[str, str] = {}
+    for pad, name, body in BLOCK.findall(page.replace("\r\n", "\n")):
+        if name in blocks:
+            raise ValueError(f"two blocks are marked {name}")
+        blocks[name] = "".join(line[len(pad):] or "\n" for line in body.splitlines(keepends=True))
+    return blocks
 
 
 def replaced(script: str, old: str, new: str, times: int = 1) -> str:
@@ -77,9 +79,11 @@ def said(result: subprocess.CompletedProcess[str], line: str) -> bool:
     return line in result.stdout.splitlines()
 
 
-def stops(name: str, script: str, without: str) -> None:
+def stops(name: str, script: str, without: str, reason: str = "") -> None:
+    """The block prints STOP, no line starting with `without`, and says why."""
     result = paste(script)
-    check(name, said(result, "STOP") and not said(result, without), result.stdout[-200:])
+    went_on = any(line.startswith(without) for line in result.stdout.splitlines())
+    check(name, said(result, "STOP") and not went_on and reason in result.stderr, result.stdout[-200:])
 
 
 def backups() -> list[str]:
@@ -109,6 +113,25 @@ def volume_content(volume: str) -> str:
     ).stdout
 
 
+def in_volume(volume: str, script: str) -> None:
+    """Change a volume to set up a case."""
+    image = subprocess.run(["docker", "inspect", "-f", "{{.Config.Image}}", home_lab.DB_CONTAINER],
+                           capture_output=True, text=True, check=True).stdout.strip()
+    subprocess.run(["docker", "run", "--rm", "--user", "root", "--entrypoint", "sh", "-v", f"{volume}:/v",
+                    image, "-c", script], check=True)
+
+
+def start_database() -> None:
+    subprocess.run(["docker", "start", home_lab.DB_CONTAINER], check=True)
+    for _ in range(150):
+        ready = subprocess.run(["docker", "exec", home_lab.DB_CONTAINER, "sh", "-c",
+                                'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"'], check=False)
+        if ready.returncode == 0:
+            return
+        time.sleep(2)
+    raise SystemExit("FAIL: the database did not start")
+
+
 def stop_services() -> None:
     subprocess.run(["docker", "stop", "-t", "60", *SERVICES], check=True)
 
@@ -131,6 +154,9 @@ def deploy(commit: str, blocks: dict[str, str]) -> None:
     """Steps 7 to 11 of the page, with the cases of steps 8 and 10 that have to stop."""
     PLANTED.parent.mkdir(parents=True, exist_ok=True)
     PLANTED.write_bytes(b"an old backup")
+    # The old code removes by the time of the file, not by the date in its name.
+    old = time.time() - 40 * 86400
+    os.utime(PLANTED, (old, old))
     stop_services()
 
     drill.step("step 8")
@@ -150,14 +176,17 @@ def deploy(commit: str, blocks: dict[str, str]) -> None:
     check("step 8 recreates no container", before == (container("db"), container("redis")) and all(before))
     check("step 8 ends in the server folder without .env.home in the clone",
           said(result, str(LAB.resolve())) and not (CLONE / ".env.home").exists())
-    check("the old backup of the server folder is untouched", PLANTED.read_bytes() == b"an old backup")
+    check("no backup is made or removed in the server folder", list(PLANTED.parent.iterdir()) == [PLANTED])
 
     drill.step("steps 9 and 10")
     check("step 9 stops the database cleanly", said(paste(blocks["step9"]), "DB STOP OK"))
     check("step 10 copies the volume", said(paste(blocks["step10"]), "COPY OK"))
+    # A file the source does not have: a second copy over the first one would show.
+    in_volume("4velo_pgdata_before_deploy", "echo kept > /v/drill-mark")
     copy = volume_content("4velo_pgdata_before_deploy")
-    stops("step 10 refuses a target that is not empty", blocks["step10"], "COPY OK")
+    stops("step 10 refuses a target that is not empty", blocks["step10"], "COPY OK", "not empty")
     check("the refused copy stays as it was", volume_content("4velo_pgdata_before_deploy") == copy)
+    in_volume("4velo_pgdata_before_deploy", "rm /v/drill-mark")
     stops("step 10 stops for a volume the database does not use",
           replaced(blocks["step10"], "4velo-home_pgdata_ha", "drill_no_such_volume", 2), "COPY OK")
     check("no empty volume appears under the wrong name", "drill_no_such_volume" not in volumes())
@@ -178,8 +207,8 @@ def copy_from_the_existing_clone(commit: str, blocks: dict[str, str]) -> None:
     )
     check("the existing clone makes and verifies a backup", "STOP" not in result.stdout.splitlines()
           and "Backup verified" in result.stdout and len(backups()) == len(had) + 1, result.stderr[-300:])
-    check("the old backup of the server folder is still untouched",
-          PLANTED.read_bytes() == b"an old backup")
+    check("still no backup is made or removed in the server folder",
+          list(PLANTED.parent.iterdir()) == [PLANTED])
 
 
 def volume_rollback(blocks: dict[str, str]) -> None:
@@ -188,13 +217,33 @@ def volume_rollback(blocks: dict[str, str]) -> None:
     stop_services()
     check("the database stops cleanly again", said(paste(blocks["step9"]), "DB STOP OK"))
     check("the current state is saved", said(paste(blocks["volume-save"]), "COPY OK"))
-    current = volume_content("4velo-home_pgdata_ha")
-    stops("the restore refuses a missing copy",
-          replaced(blocks["volume-restore"], "4velo_pgdata_before_deploy:/from", "drill_missing:/from"),
-          "RESTORE OK")
-    check("the refused restore deletes nothing", volume_content("4velo-home_pgdata_ha") == current)
-    check("the volume of before the deployment is restored",
-          said(paste(blocks["volume-restore"]), "RESTORE OK"))
+    restore = blocks["volume-restore"]
+
+    def refuses(name: str, script: str, reason: str) -> None:
+        current = volume_content("4velo-home_pgdata_ha")
+        stops(name, script, "RESTORE OK", reason)
+        check(f"{name}: nothing is deleted", volume_content("4velo-home_pgdata_ha") == current)
+
+    in_volume("4velo_pgdata_after_deploy", "mv /v/.copy_ok /v/.copy_off")
+    refuses("the restore refuses a copy without its mark", restore, "missing or incomplete")
+    in_volume("4velo_pgdata_after_deploy", "mv /v/.copy_off /v/.copy_ok")
+
+    start_database()
+    before = rides()
+    stops("the restore refuses a running database", restore, "RESTORE OK")
+    check("the running database keeps its rides", rides() == before)
+    check("the database stops after running", said(paste(blocks["step9"]), "DB STOP OK"))
+    refuses("the restore refuses a copy older than the database", restore, "older than the database")
+
+    subprocess.run(["docker", "volume", "rm", "4velo_pgdata_after_deploy"], check=True)
+    check("the current state is saved again", said(paste(blocks["volume-save"]), "COPY OK"))
+    refuses("the restore refuses a missing copy",
+            replaced(restore, "4velo_pgdata_before_deploy:/from", "drill_missing:/from"),
+            "missing or incomplete")
+    check("the volume of before the deployment is restored", said(paste(restore), "RESTORE OK"))
+    check("the restore can be repeated", said(paste(restore), "RESTORE OK"))
+    in_volume("4velo-home_pgdata_ha", "rm /v/global/pg_control")
+    check("an interrupted restore can be finished", said(paste(restore), "RESTORE OK"))
     switch(OLD_CODE)
 
 
@@ -409,6 +458,7 @@ def main() -> None:
     volume_rollback(blocks)
     check("rides and points are those of before the deployment",
           (rides(), points()) == (rides_start, points_start), f"{len(rides())} rides")
+    check("the restored database has the schema of before", applied() == [], str(applied()))
     rider = Rider(password)
     code, _ = rider.get(f"/api/activities/sessions/{first}/")
     check("the old code reads the restored database", code == 200, str(code))
