@@ -389,14 +389,14 @@
         "promptNotes": "polecenie bez marek, prawdziwych osób i nazwisk artystów; motyw celowo podobny do poprzedniej grafiki (anonimowy kolarz szosowy z tyłu, alpejska droga, jezioro, góry; wariant B); opis powstał po obejrzeniu poprzedniej grafiki, której nie wgrano do generatora",
         "sourceSha256": "8c16ab9d0c12d3b761e688c992ab2714c675b9a939049356800eb4780a4f3f4e",
         "sourceDimensions": "1536x1024",
-        "processing": "zmniejszono do 908x606 (Lanczos) i zapisano jako PNG z paletą 256 kolorów, bez dodawania elementów",
+        "processing": "zmniejszono do 908x606 (Lanczos), kolory zaokrąglone do kroku 6 na kanał (pełny kolor RGB, bez palety; błąd najwyżej 3/255), zapisano jako PNG 440 011 B, bez dodawania elementów",
         "terms": "OpenAI Terms of Use (Europa), wersja z 2026-01-16",
         "rightsStatus": "dopuszczone do użycia publicznego i komercyjnego według oceny Mecenasa z 2026-12-21 (nie jest to opinia radcy prawnego): OpenAI przenosi na użytkownika swoje prawa do obrazu, o ile jakieś ma; bez gwarancji wyłączności, ochrony prawnoautorskiej i braku roszczeń osób trzecich",
         "unconfirmed": [
           "dokładny model obrazu użyty przez generator",
           "czy polecenie w repozytorium jest dosłownym tekstem wysłanym do generatora"
         ],
-        "sha256": "e5d8fdcb41da28b8692ae113b71280d9b284b3e289c86f1f4b0a089f22b32628",
+        "sha256": "158a97914fa2d11e3ba5e9f092109dd2ee1e492b546686c1c4f03574466e6fcc",
         "createdAt": "2026-12-21",
         "addedToRepository": "2026-12-15",
         "replacedInRepository": "2026-12-21"
