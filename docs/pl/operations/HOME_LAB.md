@@ -347,9 +347,9 @@ Potem `verify-restore` i powrót do katalogu serwera jak w kroku 8.
      cp -a /from/. /to/ && test -f /to/PG_VERSION && list /from > /tmp/from && list /to > /tmp/to && cmp /tmp/from /tmp/to && (cd /from && sha256sum global/pg_control) > /to/.copy_ok && echo "COPY OK"' || echo "STOP"
    ```
 
-   Gdy blok odmawia, bo `4velo_pgdata_after_deploy` już istnieje: usuń go (`docker volume rm 4velo_pgdata_after_deploy`) tylko wtedy, gdy w tym podejściu nie uruchamiano jeszcze przywracania, więc baza ma całe dane. Kopia z wcześniejszego powrotu to starsze dane: o jej usunięciu decyduje właściciel.
+   Gdy blok odmawia, bo `4velo_pgdata_after_deploy` już istnieje, obowiązuje ta sama zasada co po odmowie w kroku 3. Kopia z wcześniejszego powrotu może być jedyną kopią nowszych jazd: nie usuwaj jej bez decyzji właściciela.
 
-3. Tylko po `COPY OK`: przywróć kopię sprzed wdrożenia. Blok kasuje zawartość `4velo-home_pgdata_ha`, a odmawia, gdy baza nie stoi, gdy brakuje którejś z kopii albo znacznika i gdy kopia jest starsza niż baza (po kopii baza była uruchamiana). Wymagane `RESTORE OK`; po błędzie w trakcie przywracania powtórz tylko ten blok. Po odmowie z powodu starszej kopii usuń `4velo_pgdata_after_deploy` i wróć do kroku 2:
+3. Tylko po `COPY OK`: przywróć kopię sprzed wdrożenia. Blok kasuje zawartość `4velo-home_pgdata_ha`, a odmawia, gdy baza nie stoi, gdy brakuje którejś z kopii albo znacznika i gdy kopia jest starsza niż baza (po kopii baza była uruchamiana). Wymagane `RESTORE OK`; po błędzie w trakcie przywracania powtórz tylko ten blok. Po odmowie z powodu starszej kopii niczego nie usuwaj: `4velo_pgdata_after_deploy` może być jedyną kopią nowszych jazd. Wolno ją usunąć i zapisać od nowa tylko wtedy, gdy od jej utworzenia blok przywracania ani razu nie zaczął kasować (nie było `RESTORE OK` ani przerwanego przywracania). W każdym innym przypadku STOP i wezwij koordynatora.
 
    <!-- drill:volume-restore -->
    ```sh

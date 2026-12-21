@@ -347,9 +347,9 @@ Then `verify-restore` and the return to the server folder as in step 8.
      cp -a /from/. /to/ && test -f /to/PG_VERSION && list /from > /tmp/from && list /to > /tmp/to && cmp /tmp/from /tmp/to && (cd /from && sha256sum global/pg_control) > /to/.copy_ok && echo "COPY OK"' || echo "STOP"
    ```
 
-   When the block refuses because `4velo_pgdata_after_deploy` already exists: remove it (`docker volume rm 4velo_pgdata_after_deploy`) only when no restore was started in this attempt, so the database still holds all the data. A copy of an earlier rollback is older data: the owner decides about removing it.
+   When the block refuses because `4velo_pgdata_after_deploy` already exists, the same rule applies as after the refusal in step 3. A copy of an earlier rollback may be the only copy of newer rides: do not remove it without the owner's decision.
 
-3. Only after `COPY OK`: put the copy from before the deployment back. The block deletes the content of `4velo-home_pgdata_ha`, and refuses when the database is not stopped, when one of the copies or the mark is missing, and when the copy is older than the database (the database was started after the copy). `RESTORE OK` is required; after an error during the restore repeat only this block. After a refusal for an older copy remove `4velo_pgdata_after_deploy` and go back to step 2:
+3. Only after `COPY OK`: put the copy from before the deployment back. The block deletes the content of `4velo-home_pgdata_ha`, and refuses when the database is not stopped, when one of the copies or the mark is missing, and when the copy is older than the database (the database was started after the copy). `RESTORE OK` is required; after an error during the restore repeat only this block. After a refusal for an older copy delete nothing: `4velo_pgdata_after_deploy` may be the only copy of the newer rides. It may be removed and saved again only when the restore block has not started deleting since it was made (no `RESTORE OK` and no interrupted restore). Otherwise STOP and call the coordinator.
 
    <!-- drill:volume-restore -->
    ```sh
