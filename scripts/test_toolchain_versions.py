@@ -60,7 +60,7 @@ class ToolchainVersionContractTests(unittest.TestCase):
             "'electron@44.9.1': true",
             "'electron-winstaller@5.4.0': true",
             "'esbuild@0.25.12 || 0.28.1': false",
-            "'protobufjs@7.6.5': false",
+            "'protobufjs@7.6.6': false",
             "'unrs-resolver@1.12.2': false",
         )
         self.assertRegex(workspace, r"(?m)^allowBuilds:\s*$")
