@@ -9,6 +9,7 @@ import email.policy
 import hashlib
 import json
 import logging
+from pathlib import Path
 
 import pytest
 from cryptography import x509
@@ -514,6 +515,23 @@ def test_a_release_with_both_kinds_or_none_is_refused(releases, caplog):
 def test_the_directory_is_missing(releases, caplog, settings):
     settings.MOBILE_UPDATES_DIR += "-gone"
     assert_refused(ask(), caplog, "directory with updates is missing")
+
+
+@pytest.mark.parametrize("call", ["is_dir", "is_file", "exists", "iterdir", "open", "stat"])
+def test_without_the_right_to_read_there_is_no_answer_but_503(releases, caplog, monkeypatch, call):
+    releases.publish(releases.manifest())
+    path = f"/api/mobile-updates/proby/assets/{digest_of(BUNDLE)}/"
+    real = getattr(Path, call)
+
+    def refuse(self, *args, **kwargs):
+        if self.is_relative_to(releases.root):
+            raise PermissionError(13, "Permission denied", str(self))
+        return real(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, call, refuse)
+    assert_refused(ask(), caplog, "")
+    assert_refused(fetch(path), caplog, "")
+    assert caplog.text.count("is not handed out") == 2
 
 
 def test_nothing_outside_the_directory_can_be_read(releases, caplog, tmp_path):

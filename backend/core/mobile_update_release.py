@@ -9,14 +9,21 @@ It makes the same checks as the server and refuses a number not higher or a date
 that of any release so far. Nothing that lies there is changed or deleted. To withdraw a fix,
 release the earlier code under a higher number.
 
-A run that was broken off can be repeated with the same package.
+The name of a release holds the hash of its signed bytes. So a run that was broken off, or a
+release damaged by a power cut, is put right by the same package: keep every one that went out.
+Files get to the disk before they get their final names.
 """
 
 from __future__ import annotations
 
+import contextlib
 import datetime
+import hashlib
 import os
+import sys
+from collections.abc import Iterator
 from pathlib import Path
+from typing import NamedTuple
 
 from django.utils import timezone
 
@@ -26,11 +33,18 @@ from core.mobile_updates import PLATFORM, BrokenRelease, Release
 MAX_NUMBER = 1_000_000
 
 
+class Published(NamedTuple):
+    name: str
+    held_back: str = ""  # Why the server does not hand it out; empty when it does.
+
+
 def _name(release: Release) -> str:
-    """Comes from the signed part, so one number is always one directory."""
+    """Comes from the signed bytes, so other content is always another directory."""
     if release.rank.number is not None:
-        return f"r{release.rank.number}"
-    return "back-" + "".join(sign for sign in release.rank.date if sign.isalnum())
+        name = f"r{release.rank.number}"
+    else:
+        name = "back-" + "".join(sign for sign in release.rank.date if sign.isalnum())
+    return f"{name}-{hashlib.sha256(release.body).hexdigest()[:16]}"
 
 
 def _check_limits(release: Release) -> None:
@@ -42,56 +56,138 @@ def _check_limits(release: Release) -> None:
         raise BrokenRelease("the date is in the future")
 
 
+def _sync_names(folder: Path) -> None:
+    """Makes the names in a directory outlast a power cut."""
+    if sys.platform == "win32":
+        return  # Windows cannot do it; NTFS keeps a journal of the names.
+    handle = os.open(folder, os.O_RDONLY)
+    try:
+        os.fsync(handle)
+    finally:
+        os.close(handle)
+
+
+def _make_dir(folder: Path) -> None:
+    if folder.is_dir():
+        return
+    _make_dir(folder.parent)
+    folder.mkdir()
+    folder.chmod(0o755)  # The server reads as another user.
+    _sync_names(folder.parent)
+
+
 def _write(path: Path, data: bytes) -> None:
     """The whole file or none, under its final name."""
     unfinished = path.with_name(f".new-{path.name}")
-    unfinished.write_bytes(data)
+    unfinished.unlink(missing_ok=True)
+    with unfinished.open("xb") as file:  # Always a new file, never one that lay there.
+        file.write(data)
+        if hasattr(os, "fchmod"):
+            os.fchmod(file.fileno(), 0o644)
+        file.flush()
+        os.fsync(file.fileno())
+    if hashlib.sha256(unfinished.read_bytes()).digest() != hashlib.sha256(data).digest():
+        raise BrokenRelease(f"{path.name} was not written properly")
     os.replace(unfinished, path)
+    _sync_names(path.parent)
 
 
-def _same(folder: Path, release: Release) -> bool:
-    """Is it this very release, left by a run that was broken off?"""
+def _release_dir(releases: Path, name: str) -> Path:
+    """The directory of one release: right here, not behind a link."""
+    folder = server._inside(releases, name)
+    if folder.is_symlink():
+        raise BrokenRelease(f"{name} is a link")
+    return folder
+
+
+def _put_asset(root: Path, package: Path, digest: str) -> None:
+    """Under the hash of the content only one content is right, so a damaged file is replaced."""
+    try:
+        if server._asset(root, digest) is not None:
+            return
+    except BrokenRelease:
+        pass
+    data = (package / "assets" / digest).read_bytes()
+    if hashlib.sha256(data).hexdigest() != digest:
+        raise BrokenRelease("an asset does not match its hash")
+    _write(server._inside(root, "assets", digest), data)
+
+
+def _put_release(folder: Path, release: Release) -> None:
     files = {f"{release.kind}.json": release.body, "signature": release.signature.encode()}
-    return {path.name for path in folder.iterdir()} == set(files) and all(
-        (folder / name).read_bytes() == data for name, data in files.items()
-    )
+    if not folder.exists():
+        # The server passes over a name with a dot.
+        unfinished = _release_dir(folder.parent, f".new-{folder.name}")
+        _make_dir(unfinished)
+        for name, data in files.items():
+            _write(unfinished / name, data)
+        unfinished.rename(folder)
+        _sync_names(folder.parent)
+        return
+    # Its name says what has to be inside: anything else is damage.
+    for name, data in files.items():
+        path = folder / name
+        if not path.is_file() or path.read_bytes() != data:
+            _write(path, data)
 
 
-def publish(package: Path, updates: Path, channel: str, version: str) -> str:
-    """The name of the release that is handed out from now on; BrokenRelease when refused."""
+@contextlib.contextmanager
+def _only_run(updates: Path) -> Iterator[None]:
+    """One run at a time. The system lets go of the lock also when the run is killed."""
+    with server._inside(updates, ".lock").open("ab") as file:
+        try:
+            if sys.platform == "win32":
+                import msvcrt
+
+                file.seek(0)
+                msvcrt.locking(file.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as error:
+            raise BrokenRelease("another run of the release tool is not finished") from error
+        yield
+
+
+def publish(package: Path, updates: Path, channel: str, version: str) -> Published:
+    """Releases a package, or puts its release right; BrokenRelease when refused."""
     if not server._CHANNEL.fullmatch(channel) or not server._VERSION.fullmatch(version):
         raise BrokenRelease("the channel or the version has another form")
     if not updates.is_dir():
         raise BrokenRelease("the directory with updates is missing")
-    package, root = package.resolve(), updates.resolve() / channel
+    package, updates = package.resolve(), updates.resolve()
     release = server._check_release(package, channel, version)
     _check_limits(release)
+    with _only_run(updates):
+        return _publish(package, release, updates / channel, channel, version)
 
+
+def _publish(package: Path, release: Release, root: Path, channel: str, version: str) -> Published:
     name = _name(release)
-    releases = server._inside(root, PLATFORM, version)
-    folder = releases / name
-    if folder.exists() and not _same(folder, release):
-        raise BrokenRelease(f"release {name} is already there and stays as it is")
-    if releases.is_dir():
-        server._check_newest(root, releases, name, release.rank)
+    releases = server._inside(root, PLATFORM, version).resolve()
+    folder = _release_dir(releases, name)
+    _release_dir(releases, f".new-{name}")
+    held_back = ""
+    try:
+        if releases.is_dir():
+            server._check_newest(root, releases, name, release.rank)
+    except BrokenRelease as error:
+        # One that is there already is put right also when it is not the newest.
+        if not folder.exists():
+            raise
+        held_back = str(error)
 
     # Files first, then the release, then the pointer to it.
-    assets = server._inside(root, "assets")
-    assets.mkdir(parents=True, exist_ok=True)
-    for digest in release.files:
-        # One that is there already is used by other releases; a damaged one raises.
-        if server._asset(root, digest) is None:
-            _write(assets / digest, (package / "assets" / digest).read_bytes())
-            server._asset(root, digest)
-    if not folder.exists():
-        # The server passes over a name with a dot.
-        unfinished = releases / f".new-{name}"
-        unfinished.mkdir(parents=True, exist_ok=True)
-        (unfinished / f"{release.kind}.json").write_bytes(release.body)
-        (unfinished / "signature").write_bytes(release.signature.encode())
-        unfinished.rename(folder)
-    _write(releases / "current", f"{name}\n".encode())
-
-    if server._current_release(root, channel, version) != release:
-        raise BrokenRelease("the server would hand out something else")
-    return name
+    _make_dir(server._inside(root, "assets"))
+    for digest in sorted(release.files):
+        _put_asset(root, package, digest)
+    _make_dir(releases)
+    _put_release(folder, release)
+    if server._check_release(root, channel, version, PLATFORM, version, name) != release:
+        raise BrokenRelease("the release is not what the package holds")
+    if not held_back:
+        _write(releases / "current", f"{name}\n".encode())
+        if server._current_release(root, channel, version) != release:
+            raise BrokenRelease("the server would hand out something else")
+    return Published(name, held_back)
