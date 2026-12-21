@@ -52,8 +52,8 @@ Powitanie → rejestracja → (pytanie o powiadomienia, jest) → miasto → eki
 ### Wydarzenie
 
 - Nic nie jest zaznaczone z góry. „Dołączam” i „Nie teraz” wyglądają tak samo.
-- Ekran mówi, co inni zobaczą w rankingu wydarzenia: nazwę zawodnika, kilometry, liczbę jazd i miejsce.
-- Ranking wydarzenia ogólnego widzą zalogowane osoby ze wszystkich miast i ekran mówi to wprost. Dla wydarzenia jednego miasta zdanie będzie inne (nie rysowano).
+- **Zmiana decyzji z 2026-12-21** (tekst zgody jak w [KLUB-01](../KLUB-01/README.md), sprawdzony przez Cerbera; dotyczy ekranów `12`–`14`, zastępuje wersję zatwierdzoną pod SHA `090c862d`): ranking wydarzenia zobaczą tylko uczestnicy (Twoja nazwa, kilometry, liczba jazd, miejsce), a nie, jak wcześniej, zalogowane osoby ze wszystkich miast.
+- Ekran mówi też, że ranking miasta działa osobno (nazwę i kilometry widzą w nim zalogowani z tego miasta) oraz że organizator i administrator 4VELO widzą trasy, także z jazd poza wydarzeniem, i mogą usunąć błędną jazdę z rankingu. Jest odnośnik „Więcej o prywatności”.
 - Z wydarzenia można się później wypisać.
 - Gdy nie ma trwającego wydarzenia, krok się nie pokazuje (kroków jest wtedy 3).
 - Gdy jest kilka wydarzeń, pokazują się jedno pod drugim z tymi samymi dwoma przyciskami (nie rysowano).

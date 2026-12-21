@@ -21,7 +21,7 @@ MAP = prev.MAP
 
 
 class Screen(prev.Screen):
-    state, zoom = "live", "near"
+    state, zoom, paused = "live", "near", False
 
     def map(self, edit=False, mode="live"):
         if self.state in ("off", "crash"):
@@ -29,9 +29,10 @@ class Screen(prev.Screen):
         pen = f'<span class="pen">{base.icon("ui-pencil", 16, "var(--face)")}</span>' if edit else ""
         note = toggle = ""
         marker = f'<img class="marker" src="{prev.MARKER}">'
-        if self.state == "restart":
-            note = (f'<span class="mapnote low" style="font-size:{self.px(15, 1.5)}">'
-                    'Ślad rysuje się od tej chwili. Jazda jest zapisana.</span>')
+        notes = {"restart": "Ślad rysuje się od tej chwili. Zapis jazdy trwa dalej.",
+                 "offline": "Brak sieci. Widać sam ślad."}
+        if self.state in notes:
+            note = f'<span class="mapnote low" style="font-size:{self.px(15, 1.5)}">{notes[self.state]}</span>'
         if self.state == "wait":
             marker = ""
             note = (f'<span class="waiting" style="font-size:{self.px(20, 1.5)}">'
@@ -44,24 +45,29 @@ class Screen(prev.Screen):
         credit = f'<span class="credit" style="font-size:{self.px(11, 1.3)}">© OpenMapTiles © OpenStreetMap</span>'
         cls = "mapbox face" + (" editing" if edit else "")
         zoom = 0.55 if self.zoom == "far" else 1
-        draw = "wait" if self.state == "wait" else "restart" if self.state == "restart" else "live"
+        draw = self.state
         return (f'<div class="{cls}"><canvas data-draw="{draw}" data-zoom="{zoom}"></canvas>'
                 f'{marker}{note}{toggle}{credit}{pen}</div>')
 
+    def link(self):
+        return f'<span class="more" style="font-size:{self.px(16)}">Więcej o prywatności</span>'
+
     def placeholder(self):
+        text = lambda words: f'<p style="font-size:{self.px(16)}">{words}</p>'
+        title = lambda words: f'<b style="font-size:{self.px(20, 1.5)}">{words}</b>'
+        icon = lambda name: "" if self.s > 1 else base.icon(name, 32)
         if self.state == "off":
-            title, text, action = ("Mapa jest wyłączona",
-                                   "Po włączeniu dostawca OpenFreeMap zobaczy adres IP telefonu i oglądany obszar.",
-                                   "Włącz mapę")
+            body = (title("Mapa jest wyłączona")
+                    + text("Po włączeniu dostawca map OpenFreeMap zobaczy adres IP telefonu i oglądany obszar, "
+                           "czyli w przybliżeniu okolicę, w której jedziesz.")
+                    + text("Mapa zapisanej trasy też pobiera dane od tego dostawcy.")
+                    + self.link() + self.button("Włącz mapę"))
+        elif self.paused:
+            body = icon("ui-alert") + title("Mapa wyłączyła się po błędzie") + self.button("Włącz mapę ponownie")
         else:
-            title, text, action = ("Mapa wyłączyła się po błędzie", "Zapis jazdy trwa dalej.", "Włącz mapę ponownie")
-        icon = base.icon("ui-alert" if self.state == "crash" else "nav-map", 40)
-        head = f'{icon}<b style="font-size:{self.px(20, 1.5)}">{title}</b>'
-        # Przy dużym tekście zdanie i przycisk muszą się zmieścić: bez ikony, a przy wyłączonej także bez tytułu.
-        if self.s > 1:
-            head = "" if self.state == "off" else f'<b style="font-size:{self.px(20, 1.5)}">{title}</b>'
-        return (f'<div class="mapbox face mapoff">{head}'
-                f'<p style="font-size:{self.px(16)}">{text}</p>{self.button(action)}</div>')
+            body = (icon("ui-alert") + title("Mapa wyłączyła się po błędzie") + text("Zapis jazdy trwa dalej.")
+                    + text("Włączysz ją na pauzie."))
+        return f'<div class="mapbox face mapoff">{body}</div>'
 
     def grid(self, fields, edit=False, states=None, mode="live"):
         html = super().grid(fields, edit, states)
@@ -70,13 +76,16 @@ class Screen(prev.Screen):
             html = html.replace('class="lay-new big-text', 'class="lay-new big-text scrolls off200', 1)
         return html
 
-    def show(self, state="live", zoom="near"):
-        self.state, self.zoom = state, zoom
-        html = self.page(MAP, 1)
+    def show(self, state="live", zoom="near", paused=False):
+        self.state, self.zoom, self.paused = state, zoom, paused
+        html = self.page(MAP, 1, paused=paused)
+        if paused:
+            base.icon("ride-paused")
+            html = html.replace("i-ride-recording", "i-ride-paused")
         if state == "wait":
             base.icon("gps-searching")
             html = html.replace("i-gps-good", "i-gps-searching").replace(">27,5<span", ">—<span").replace(">32,4<span", ">0,0<span")
-        self.state, self.zoom = "live", "near"
+        self.state, self.zoom, self.paused = "live", "near", False
         return html
 
     def pager(self, active=0, count=2, can_add=True, can_remove=True, pressed=None):
@@ -93,7 +102,7 @@ class Screen(prev.Screen):
                 f'<div class="pole-actions screens" style="font-size:{self.px(15, 1.3)}">'
                 f'{word("ui-plus", "Dodaj ekran", can_add)}{word("ui-minus", "Usuń ekran", can_remove)}</div>')
 
-    def settings(self):
+    def settings(self, map_on=True):
         def row(label, detail="", value=""):
             detail_html = f'<small style="font-size:{self.px(15.04)}">{detail}</small>' if detail else ""
             side = f'<span class="now" style="font-size:{self.px(16, 1.5)}">{value}</span>' if value else base.icon("ui-arrow-right", 24)
@@ -102,16 +111,16 @@ class Screen(prev.Screen):
                     f'{detail_html}</span>{side}</div>')
 
         head = lambda text: f'<h2 style="font-size:{self.px(20, 1.4)}">{text}</h2>'
-        new = (head("Mapa") + '<div class="rows">'
-               + row("Mapa w czasie jazdy", "Dostawca OpenFreeMap widzi adres IP telefonu i oglądany obszar.", "Wł.")
+        about = ("Dostawca map OpenFreeMap zobaczy adres IP telefonu i oglądany obszar, czyli w przybliżeniu "
+                 "okolicę, w której jedziesz. Mapa zapisanej trasy pobiera dane od niego także przy „Wył.”.")
+        # Lista przewinięta do nowej sekcji; wyżej są „Historia jazd” i „GPS i uprawnienia”.
+        rides = ("" if self.s > 1 else head("Jazdy") + '<div class="rows">'
+                 + row("Ekran jazdy", "Dane w polach, układ i belka stanu") + "</div>")
+        new = (head("Mapa") + '<div class="rows">' + row("Mapa w czasie jazdy", about, "Wł." if map_on else "Wył.")
+               + self.link()
                + row("Nie wygaszaj ekranu przy mapie", "Tylko na ekranie mapy. Zużywa więcej baterii.", "Wł.")
                + "</div>")
-        rides = (head("Jazdy") + '<div class="rows">' + row("Historia jazd", "Zapisane jazdy i ich trasy")
-                 + row("GPS i uprawnienia", "Sprawdź, czy telefon zapisze jazdę")
-                 + row("Ekran jazdy", "Dane w polach, układ i belka stanu") + "</div>")
-        # Przy dużym tekście pokazany jest ten fragment listy, który ma nowe wiersze.
-        body = new if self.s > 1 else rides + new
-        return f'<div class="panel">{self.back()}{self.title("Ustawienia")}{body}</div>'
+        return f'<div class="panel">{self.back()}{self.title("Ustawienia")}{rides}{new}</div>'
 
 
 CSS = prev.CSS + """
@@ -121,12 +130,15 @@ CSS = prev.CSS + """
 .night .levels b.on{color:#272e33}
 .mapnote.low{top:auto;bottom:30px;right:8px;max-width:none;text-align:center}
 .waiting{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;font-weight:700;text-align:center}
-.mapoff{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:14px;text-align:center}
+.mapoff{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:10px 14px;text-align:center}
 .mapoff>*{flex:none}
 .big-text .mapoff{padding:10px;gap:8px}
 .big-text .mapoff p{line-height:1.25}
 .mapoff .btn{width:100%}
 .scrolls.off200 .row.tall{height:auto}
+.more{font-weight:700;text-decoration:underline;min-height:48px;display:flex;align-items:center;justify-content:center;text-align:center}
+.panel .more{justify-content:flex-start;padding:0 13.6px}
+.mapoff p{line-height:1.3}
 .screens{margin-top:8px;flex:none}
 .screens span{gap:8px;flex-direction:row}
 .screens span.off{opacity:.38}
@@ -136,10 +148,10 @@ CSS = prev.CSS + """
 def draw_script():
     """Rysunek z UKLAD-JAZDY-02 z dwoma dodatkami: przybliżenie oraz brak śladu i pozycji."""
     changes = (
-        ("offline = c.dataset.mode === 'offline';", "offline = c.dataset.draw === 'wait';"),
+        ("offline = c.dataset.mode === 'offline';", "offline = c.dataset.draw === 'wait' || c.dataset.draw === 'offline';"),
         ("const X = (x) => w / 2 + x, Y = (y) => h / 2 + y;",
          "const z = +c.dataset.zoom; const X = (x) => w / 2 + x * z, Y = (y) => h / 2 + y * z;"
-         " if (offline) continue;"),
+         " if (c.dataset.draw === 'wait') continue;"),
         ("const track = [[-130,230],[-118,170],[-62,128],[-58,82],[-10,66],[0,0]];",
          "const track = c.dataset.draw === 'restart' ? [[-14,34],[-9,14],[0,0]]"
          " : [[-130,230],[-118,170],[-62,128],[-58,82],[-10,66],[0,0]];"),
@@ -185,6 +197,14 @@ def screens():
     add("18", "tekst200-ustawienia", BIG, BIG.settings())
     add("19", "tekst200-przyciski-ekranu", BIG, BIG.editing(MAP, 1, 2, hint="Przytrzymaj i przeciągnij."))
     add("20", "tekst200-mapa-po-awarii", BIG, BIG.show("crash"))
+    add("21", "pauza-mapa-po-awarii-dzien", D, D.show("crash", paused=True))
+    add("22", "pauza-mapa-po-awarii-noc", N, N.show("crash", paused=True))
+    add("23", "brak-sieci-dzien", D, D.show("offline"))
+    add("24", "brak-sieci-noc", N, N.show("offline"))
+    add("25", "ustawienia-mapa-wylaczona-dzien", D, D.settings(False))
+    add("26", "ustawienia-mapa-wylaczona-noc", N, N.settings(False))
+    add("27", "tekst200-brak-sieci", BIG, BIG.show("offline"))
+    add("28", "tekst200-pauza-po-awarii", BIG, BIG.show("crash", paused=True))
     return out
 
 
@@ -214,7 +234,17 @@ def main():
                 result = page.evaluate(base.FIT)
                 page.evaluate(draw)
                 page.screenshot(path=OUT / f"{name}.png")
-                print(name, json.dumps(result["problems"], ensure_ascii=False))
+                # Drugi obraz, gdy przy dużym tekście coś jest dopiero po przewinięciu.
+                hidden = page.evaluate("""() => {
+                    const box = document.querySelector('.off200, .panel');
+                    if (!box || !document.querySelector('.phone').textContent) return 0;
+                    const end = box.classList.contains('off200') ? box.querySelector('.mapoff') : box.lastElementChild;
+                    const over = Math.ceil(end.getBoundingClientRect().bottom - Math.min(box.getBoundingClientRect().bottom, 794));
+                    if (over > 4) { box.style.overflow = 'hidden'; box.scrollTop = over; }
+                    return over > 4 ? over : 0; }""")
+                if hidden:
+                    page.screenshot(path=OUT / f"{name}-przewiniete.png")
+                print(name, hidden, json.dumps(result["problems"], ensure_ascii=False))
         finally:
             browser.close()
 

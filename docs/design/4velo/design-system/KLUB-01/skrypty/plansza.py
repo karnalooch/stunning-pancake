@@ -77,11 +77,14 @@ class Screen(base.Screen):
         body = (self.back() + self.t("Dołączyć do wydarzenia?", 30, 1.3, "h1")
                 + self.t(f"<b>{EVENT}</b><br>{DATES}", 16, None, "p", "gap")
                 + f'<div class="tile block seen">{base.icon("ui-eye", 28)}'
-                + self.t("Te dane zobaczą tylko uczestnicy wydarzenia:", 16, None, "b")
-                + self.t("<li>nazwa zawodnika</li><li>kilometry</li><li>liczba jazd</li><li>miejsce</li>", 16, None, "ul")
+                + self.t("Ranking wydarzenia zobaczą tylko uczestnicy:", 16, None, "b")
+                + self.t("<li>Twoja nazwa</li><li>kilometry</li><li>liczba jazd</li><li>miejsce</li>", 16, None, "ul")
                 + self.t("W rankingu nie ma e-maila, trasy ani mapy.", 15) + "</div>"
                 + self.t("Liczą się tylko jazdy po dołączeniu. Możesz się wypisać.", 15, None, "p", "gap")
-                + self.t("Organizator może usunąć błędną jazdę z rankingu.", 15, None, "p", "gap"))
+                + self.t("Ranking miasta działa osobno: Twoją nazwę i kilometry widzą w nim zalogowani z Twojego miasta.", 15)
+                + self.t("Organizator i administrator 4VELO widzą Twoje trasy, także z jazd poza wydarzeniem, "
+                         "i mogą usunąć błędną jazdę z rankingu.", 15)
+                + self.t("Więcej o prywatności", 16, None, "span", "more"))
         buttons = self.button("Dołączam", "secondary") + self.button("Nie teraz", "secondary")
         return self.page(body, footer=buttons)
 
@@ -95,7 +98,7 @@ class Screen(base.Screen):
                        f'{self.t(f"{km} km", 20, 1.5, "b", "km")}</div>')
         return "".join(out)
 
-    def joined(self, empty=False, overlay=""):
+    def joined(self, empty=False, overlay="", rest=""):
         caption = self.t("Ranking testowy, bez nagród", 15, None, "p", "mark-line")
         if empty:
             ranking = (f'<div class="tile block">{self.t("Ranking jest jeszcze pusty", 18, 1.5, "b")}'
@@ -103,12 +106,21 @@ class Screen(base.Screen):
         else:
             ranking = f'<div class="list">{self.rows()}</div>'
         return self.club(self.event_tile(self.t("Bierzesz udział.")) + caption + ranking
-                         + self.button("Wypisz się", "secondary"), overlay)
+                         + self.button("Wypisz się", "secondary") + rest, overlay)
+
+    def whole_tab(self):
+        """Zakładka z tym, co jest w niej dziś (ClubAlpine): miasto, wyniki i napis o rankingu miasta."""
+        figure = lambda value, label: f'<div>{self.t(value, 20, None, "b")}{self.t(label, 14)}</div>'
+        today = (self.city() + self.head("Twoje wyniki")
+                 + f'<div class="tile figures">{figure("86,8 km", "dystans")}{figure("6", "aktywności")}</div>'
+                 + self.t("Ranking miasta jeszcze nie działa.", 16, None, "p", "notice-line"))
+        return self.joined(rest=today)
 
     def leave(self):
         sheet = (f'<div class="scrim"></div><div class="sheet face">{self.t("Wypisać się z wydarzenia?", 22, 1.4, "h2")}'
-                 + self.t("Twoje kilometry przestaną się liczyć i znikniesz z rankingu.")
-                 + self.t("Jazdy zostają zapisane. Po ponownym dołączeniu liczysz od zera.")
+                 + self.t("Twoje kilometry przestaną się liczyć i znikniesz z rankingu wydarzenia. "
+                          "Jazdy zostają zapisane na serwerze. Ranking miasta się nie zmienia. "
+                          "Po ponownym dołączeniu liczysz od zera.")
                  + self.button("Wypisz się", "secondary") + self.button("Zostaję", "secondary") + "</div>")
         return self.joined(overlay=sheet)
 
@@ -148,12 +160,19 @@ CSS = base.CSS + """
 .backrow{min-height:48px}
 .content>h1{margin:0}
 .mark-line{border-left:3px solid var(--mark);padding:2px 10px;font-weight:700}
-.seen ul{padding-left:1.3em}
+.seen ul{padding-left:1.3em;align-self:stretch;columns:2 130px}
+.seen{position:relative;gap:6px;padding:12px 16px}
+.seen>.ic{position:absolute;right:12px;bottom:40px}
+.content:has(.seen){gap:6px}
 .btn{flex:none;gap:10px;overflow-wrap:anywhere}
 .btn.primary{background:linear-gradient(#fff9ee,#edd8bd 47%,#d1af84);color:#362514;box-shadow:0 2px 1px #b98550,0 6px 7px #54371744;border-radius:48px}
 .btn.start{background:linear-gradient(#e6ecd8,#bccb94);color:#3e5425;box-shadow:0 2px 1px #576f34,0 6px 7px #54371744;border-radius:48px;width:100%}
 .night .btn.primary,.night .btn.secondary{background:#6a4f37!important;color:#fff5e6!important;border-color:#857459!important}
 .night .btn.start{background:#30412b;color:#def1bd;border-color:#857459}
+.more{display:flex;align-items:center;min-height:48px;font-weight:700;text-decoration:underline}
+.figures{justify-content:flex-start;gap:16px;flex-wrap:wrap;padding:12px 16px}
+.figures>div{flex:1 1 40%}
+.notice-line{border-left:3px solid var(--mark);padding:6px 12px}
 .list{display:flex;flex-direction:column;gap:8px}
 .rank{gap:10px}
 .rank .place{width:1.6em;flex:none}
@@ -214,6 +233,7 @@ def screens():
     for name, make in (("przed-dolaczeniem", states[1][1]), ("ranking", states[2][1]), ("wypisz-sie", states[4][1])):
         out[f"{number:02}-tekst200-{name}"] = (BIG, make(BIG))
         number += 1
+    out[f"{number:02}-cala-zakladka-klub"] = (D, D.whole_tab())
     return out
 
 

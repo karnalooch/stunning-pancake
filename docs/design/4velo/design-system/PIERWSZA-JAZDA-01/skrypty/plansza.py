@@ -180,12 +180,14 @@ def event():
     card = ('<div class="tile ev"><b class="evname">Wiosna na dwóch kołach</b>'
             '<span>1 marca – 31 maja · wydarzenie ogólne</span></div>')
     seen = ('<div class="tile see">'
-            + row_icon("ui-eye", "Inni zobaczą w rankingu wydarzenia",
-                       "nazwę zawodnika, kilometry, liczbę jazd i miejsce")
-            + '<p class="small"><b>Ranking wydarzenia ogólnego widzą zalogowane osoby ze wszystkich miast.</b> '
-            'W tym rankingu nie ma e-maila, trasy ani mapy.</p></div>')
+            + row_icon("ui-eye", "Ranking wydarzenia zobaczą tylko uczestnicy:",
+                       "Twoja nazwa, kilometry, liczba jazd, miejsce")
+            + '<p class="small">W rankingu nie ma e-maila, trasy ani mapy.</p></div>')
     body = (card + seen
-            + '<p class="hint">Z wydarzenia można się później wypisać. Ranking miasta i ekipy jest osobny. „Nie teraz” go nie zmienia i niczego nie blokuje.</p>'
+            + '<p class="hint">Liczą się tylko jazdy po dołączeniu. Możesz się wypisać. „Nie teraz” niczego nie blokuje.</p>'
+            + '<p class="small">Ranking miasta działa osobno: Twoją nazwę i kilometry widzą w nim zalogowani z Twojego miasta.</p>'
+            + '<p class="small">Organizator i administrator 4VELO widzą Twoje trasy, także z jazd poza wydarzeniem, '
+            'i mogą usunąć błędną jazdę z rankingu.</p>' + link("<b>Więcej o prywatności</b>")
             + '<div class="stack">' + button("Dołączam", "secondary", False) + button("Nie teraz", "secondary", False) + "</div>")
     return (steps(3, "Wydarzenie") + new(heading("Dołączyć do wydarzenia?", "Wybór należy do Ciebie.")
                                          + body, "nowy ekran"))
