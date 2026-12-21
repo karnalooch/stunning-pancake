@@ -2,7 +2,7 @@
 
 21 grudnia 2026 · projekt, bez kodu aplikacji i serwera · Refs #613
 
-**Status: do oceny.** Zakres z komentarza w #613 (Klub, etap 2). Każdy ekran to osobny plik w [`ekrany/`](ekrany/) (360 × 800 dp, 3×). **Nazwa i daty wydarzenia są przykładowe**; miasto, nazwy i liczby są zmyślone. Plik „-calosc” pokazuje całą treść ekranu, który się przewija.
+**Status: zatwierdzone przez Doradcę 21.12.2026 w ramach stałego upoważnienia.** Zakres z komentarza w #613 (Klub, etap 2). Każdy ekran to osobny plik w [`ekrany/`](ekrany/) (360 × 800 dp, 3×). **Nazwa i daty wydarzenia są przykładowe**; miasto, nazwy i liczby są zmyślone. Plik „-calosc” pokazuje całą treść ekranu, który się przewija.
 
 ## Ekrany
 
@@ -29,12 +29,14 @@
 - **Własny wiersz:** ramka, tło i napis „Ty”, więc nie tylko kolor.
 - **Wypisanie:** kilometry przestają się liczyć, osoba znika z rankingu wydarzenia, jazdy zostają zapisane na serwerze, ranking miasta się nie zmienia; po ponownym dołączeniu liczenie od zera.
 
-## Do decyzji
+## Ustalone
 
 1. **Kolejność w zakładce.** Wydarzenie stoi nad miastem i wynikami. Gdy nie ma jeszcze żadnej jazdy, pod wynikami zostaje dzisiejszy przycisk startu (nie rysowano).
 2. **Przycisk na karcie** „Zobacz i dołącz” prowadzi do informacji; samo dotknięcie nie zapisuje.
 3. **Bez sieci** nie pokazujemy zapamiętanego rankingu.
 4. **Zgoda przy tekście 200%:** „Dołączam” i „Nie teraz” są widoczne, zanim cały tekst zostanie przewinięty, jak w zatwierdzonym wyjaśnieniu o lokalizacji.
+5. **Nocne kolory** Klubu i Dzisiaj są odłożone.
+6. **Wydarzenie testowe:** prawdziwą nazwę i daty podaje właściciel przed wdrożeniem wydarzenia; „Zimowe kilometry” to przykład.
 
 ## Generator
 

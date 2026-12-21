@@ -2,7 +2,7 @@
 
 21 grudnia 2026 · projekt, bez kodu aplikacji · Refs #719
 
-**Status: do oceny.** Uzupełnienie zatwierdzonej planszy [UKLAD-JAZDY-02](../UKLAD-JAZDY-02/README.md); zasady i warunki dla mapy z tamtej planszy obowiązują bez zmian. Każdy ekran to osobny plik w [`ekrany/`](ekrany/) (360 × 800 dp, 3×). Liczby, miejsce i trasa są zmyślone.
+**Status: zatwierdzone przez Doradcę 21.12.2026 w ramach stałego upoważnienia.** Uzupełnienie zatwierdzonej planszy [UKLAD-JAZDY-02](../UKLAD-JAZDY-02/README.md); zasady i warunki dla mapy z tamtej planszy obowiązują bez zmian. Każdy ekran to osobny plik w [`ekrany/`](ekrany/) (360 × 800 dp, 3×). Liczby, miejsce i trasa są zmyślone.
 
 ## Ekrany
 
@@ -37,7 +37,7 @@
 - **Ustawienia:** sekcja „Mapy” z wierszami „Mapy” i „Nie wygaszaj ekranu przy mapie” oraz „Więcej o prywatności”.
 - **Tekst 200%:** przy wyłączonej mapie pole się przewija; przycisk „Włącz mapy” stoi po całym tekście (`17`).
 
-## Do decyzji
+## Ustalone
 
 1. Napisy „Blisko” i „Daleko” zamiast „+” i „−”.
 2. Osobny rząd na „Dodaj ekran” i „Usuń ekran” (mapa jest przez to niższa w edycji).
