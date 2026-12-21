@@ -184,9 +184,9 @@ def retrain_ml_model() -> dict:
 )
 def calibrate_ml_from_sim() -> dict:
     """
-    Calibrates the IsolationForest model using Garmin Edge simulator activities
-    as clean positive samples (Golden Dataset) and mass simulator cheater activities
-    as negative anomalous samples.
+    Calibrates the IsolationForest model using rides imported from Garmin as clean
+    positive samples (Golden Dataset), falling back to all verified rides when there
+    are too few of them. Unverified rides are the negative anomalous samples.
     """
     try:
         import numpy as np

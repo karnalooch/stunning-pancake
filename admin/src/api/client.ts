@@ -604,10 +604,9 @@ export const SimulatorApi = {
     return data;
   },
 
-  // Garmin Simulation (Siedlce 10-user wizard)
+  // Siedlce ride simulation (rides stay in 4VELO)
   startGarminSimulation: async (params: {
     user_count: number;
-    credentials: Array<{ email: string; password: string }>;
     schedule: Record<string, unknown>;
     names?: Array<{ first: string; last: string; display: string }>;
   }) => {
@@ -626,10 +625,6 @@ export const SimulatorApi = {
   },
   clearGarminSummary: async () => {
     const { data } = await apiClient.post('/activities/admin/garmin-summary-clear/');
-    return data;
-  },
-  generateGarminEmails: async (params: { count: number; names: Array<{ first: string; last: string; display: string }> }): Promise<{ emails: Array<{ email: string; password: string; name: string }> }> => {
-    const { data } = await apiClient.post('/activities/admin/garmin-generate-emails/', params);
     return data;
   },
 

@@ -192,7 +192,7 @@ export const SimulatorMonitor: React.FC = () => {
         <Box p="md">
             <PageHeader
                 title="📡 Simulation Monitor"
-                subtitle="Live status for batch, map telemetry, and Garmin Edge simulator"
+                subtitle="Live status for batch, map telemetry, and Siedlce simulator"
             />
 
             <Group mb="md" justify="space-between">
@@ -200,7 +200,7 @@ export const SimulatorMonitor: React.FC = () => {
                     <Badge variant="light" color={statusBadge.color}>{statusBadge.label}</Badge>
                     {isBatchRunning && <Badge color="violet">Batch</Badge>}
                     {isLiveRunning && <Badge color="teal">Live</Badge>}
-                    {isGarminRunning && <Badge color="cyan">Garmin</Badge>}
+                    {isGarminRunning && <Badge color="cyan">Siedlce</Badge>}
                 </Group>
                 <Group gap="xs">
                     <Button variant="light" size="xs" leftSection={<RefreshCw size={14} />} onClick={() => void refreshStatus()}>
@@ -339,7 +339,7 @@ export const SimulatorMonitor: React.FC = () => {
                                 <Text fw={700} size="lg">{batchStatus?.users_created?.toLocaleString() ?? '—'}</Text>
                             </Card>
                             <Card withBorder padding="xs" bg="var(--surface-secondary)">
-                                <Text size="2xs" c="dimmed">Garmin rides</Text>
+                                <Text size="2xs" c="dimmed">Siedlce rides</Text>
                                 <Group gap={4}>
                                     <Bike size={14} />
                                     <Text fw={700} size="lg">
