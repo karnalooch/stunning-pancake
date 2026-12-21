@@ -370,7 +370,7 @@
       "category": "hero_scene",
       "priority": "P0",
       "sourceStrategy": "original_generated_and_curated",
-      "status": "verify_provenance",
+      "status": "approved",
       "replaceWithoutApproval": false,
       "acceptance": [
         "large cycling scene with canonical rider identity",
@@ -381,11 +381,25 @@
       "provenance": {
         "sourceType": "original_generated_and_curated",
         "sourceReference": "mobile/assets/ui/alpine/hero.png",
-        "origin": "Wygenerowane przez AI na prośbę właściciela (potwierdzone przez właściciela 2026-12-19).",
-        "generatorTool": "do uzupełnienia przed publicznym wydaniem",
-        "rightsStatus": "do uzupełnienia przed publicznym wydaniem",
-        "sha256": "55259711649db344b92ede7bb33c5a1b7ddb1207aa5891fe65f7704eb503ff05",
-        "addedToRepository": "2026-12-15"
+        "origin": "Wygenerowane przez AI 2026-12-21 na prośbę właściciela; nie jest to praca człowieka. Zastępuje grafikę z 2026-12-15 (suma 55259711649db344b92ede7bb33c5a1b7ddb1207aa5891fe65f7704eb503ff05).",
+        "generatorTool": "generator obrazów w Codex CLI 0.179.0",
+        "conversationModel": "gpt-6.3-astra",
+        "account": "konto ChatGPT właściciela projektu",
+        "generatorInput": "wyłącznie tekst; bez wgranych obrazów i bez obrazów odniesienia",
+        "promptNotes": "polecenie bez marek, prawdziwych osób i nazwisk artystów; motyw celowo podobny do poprzedniej grafiki (anonimowy kolarz szosowy z tyłu, alpejska droga, jezioro, góry; wariant B); opis powstał po obejrzeniu poprzedniej grafiki, której nie wgrano do generatora",
+        "sourceSha256": "8c16ab9d0c12d3b761e688c992ab2714c675b9a939049356800eb4780a4f3f4e",
+        "sourceDimensions": "1536x1024",
+        "processing": "zmniejszono do 908x606 (Lanczos), kolory zaokrąglone do kroku 6 na kanał (pełny kolor RGB, bez palety; błąd najwyżej 3/255), zapisano jako PNG 440 011 B, bez dodawania elementów",
+        "terms": "OpenAI Terms of Use (Europa), wersja z 2026-01-16",
+        "rightsStatus": "dopuszczone do użycia publicznego i komercyjnego według oceny Mecenasa z 2026-12-21 (nie jest to opinia radcy prawnego): OpenAI przenosi na użytkownika swoje prawa do obrazu, o ile jakieś ma; bez gwarancji wyłączności, ochrony prawnoautorskiej i braku roszczeń osób trzecich",
+        "unconfirmed": [
+          "dokładny model obrazu użyty przez generator",
+          "czy polecenie w repozytorium jest dosłownym tekstem wysłanym do generatora"
+        ],
+        "sha256": "158a97914fa2d11e3ba5e9f092109dd2ee1e492b546686c1c4f03574466e6fcc",
+        "createdAt": "2026-12-21",
+        "addedToRepository": "2026-12-15",
+        "replacedInRepository": "2026-12-21"
       },
       "dimensions": "908x606"
     },
