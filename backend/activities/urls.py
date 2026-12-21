@@ -8,7 +8,6 @@ from .admin_views import (
     DepartmentAnalyticsView,
     DiskAuditListView,
     ExportDataView,
-    GarminGenerateEmailView,
     GarminSimulateView,
     GarminSummaryClearView,
     GlobalActivityListView,
@@ -194,11 +193,6 @@ urlpatterns = [
         "admin/garmin-summary-clear/",
         GarminSummaryClearView.as_view(),
         name="admin-garmin-summary-clear",
-    ),
-    path(
-        "admin/garmin-generate-emails/",
-        GarminGenerateEmailView.as_view(),
-        name="admin-garmin-generate-emails",
     ),
     # Data Wipe — delete all except GLOBAL_OWNER
     path("admin/wipe-data/", WipeDataView.as_view(), name="admin-wipe-data"),

@@ -29,7 +29,6 @@ export const GarminSummaryTable: React.FC<GarminSummaryTableProps> = ({
                         <Table.Tr>
                             <Table.Th>#</Table.Th>
                             <Table.Th>Name</Table.Th>
-                            <Table.Th>Email</Table.Th>
                             <Table.Th>User ID</Table.Th>
                         </Table.Tr>
                     </Table.Thead>
@@ -38,7 +37,6 @@ export const GarminSummaryTable: React.FC<GarminSummaryTableProps> = ({
                             <Table.Tr key={u.index}>
                                 <Table.Td>{u.index}</Table.Td>
                                 <Table.Td><Text fw={500}>{u.display_name}</Text></Table.Td>
-                                <Table.Td><Text ff="monospace">{u.email}</Text></Table.Td>
                                 <Table.Td>{u.user_id}</Table.Td>
                             </Table.Tr>
                         ))}

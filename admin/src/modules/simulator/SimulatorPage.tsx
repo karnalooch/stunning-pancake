@@ -126,7 +126,7 @@ export const SimulatorPage: React.FC = () => {
                         Masowy Symulator (Active Cities)
                     </Tabs.Tab>
                     <Tabs.Tab value="garmin" leftSection={<Bike size={16} />}>
-                        Precyzyjny Kolarz Garmin (Edge 530)
+                        Precyzyjny Kolarz (Siedlce)
                     </Tabs.Tab>
                 </Tabs.List>
 
@@ -138,9 +138,9 @@ export const SimulatorPage: React.FC = () => {
 
                 <Tabs.Panel value="garmin" pt="md">
                     <Card withBorder radius="md" p="xl">
-                        <Text fw={700} size="lg" mb="xs">Garmin Edge 530 Simulation — Siedlce</Text>
+                        <Text fw={700} size="lg" mb="xs">Siedlce Ride Simulation</Text>
                         <Text size="sm" c="dimmed" mb="lg">
-                            Generate realistic rides around Siedlce and upload to Garmin Connect accounts.
+                            Generate realistic rides around Siedlce. Rides stay in 4VELO.
                         </Text>
                         <GarminSimWizard step={tab === 'garmin' ? step : 0} setStep={setStep} />
                     </Card>

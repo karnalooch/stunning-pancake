@@ -996,48 +996,6 @@ class AnomalyListView(generics.GenericAPIView):
         return Response(anomalies)
 
 
-class LeaderboardView(generics.GenericAPIView):
-    """
-    Returns ranking of users based on total distance or points.
-    Can be filtered by tenant (city).
-    """
-
-    permission_classes = (permissions.IsAuthenticated,)
-
-    def get(self, request):
-
-        from django.contrib.auth import get_user_model
-        from django.db.models import Q, Sum
-
-        User = get_user_model()
-
-        scope = self.request.query_params.get("scope", "CITY")
-
-        qs = User.objects.filter(role="ATHLETE")
-        if scope == "CITY" and self.request.user.tenant_id:
-            qs = qs.filter(tenant_id=self.request.user.tenant_id)
-
-        ranking = qs.annotate(
-            total_distance=Sum(
-                "activity__distance",
-                filter=Q(activity__is_verified=True),
-            )
-        ).order_by("-total_distance")[:100]
-
-        result = []
-        for i, u in enumerate(ranking):
-            result.append(
-                {
-                    "rank": i + 1,
-                    "username": u.username,
-                    "points": int((u.total_distance or 0) / 10),  # 1 XP per 10m
-                    "is_me": u.id == self.request.user.id,
-                }
-            )
-
-        return Response(result)
-
-
 class POIViewSet(viewsets.ModelViewSet):
     """
     ViewSet for retrieving and managing sponsor POIs.

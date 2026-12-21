@@ -1,7 +1,7 @@
 """Tests for Garmin Simulator v2 — schedule, GPX, routes, live tick chain."""
 
 from datetime import date, datetime, timedelta
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 from django.test import SimpleTestCase, TestCase, override_settings
 
@@ -419,10 +419,9 @@ class GarminLiveSimulatorTests(TestCase):
     def test_schedule_rides_success(self, mock_apply_async):
         from activities.garmin_simulator import ScheduleConfig, schedule_rides
 
-        credentials = [{"email": "test1@garmin.local", "password": "pwd"}]
         config = ScheduleConfig(user_count=1, weekday_rides=1)
 
-        res = schedule_rides(credentials, config, task_id="test_task_123")
+        res = schedule_rides(config, task_id="test_task_123")
         self.assertEqual(res["status"], "scheduled")
         self.assertEqual(res["total_rides"], 2)  # 1 weekday + 1 weekend
         self.assertTrue(mock_apply_async.called)
@@ -497,10 +496,8 @@ class GarminLiveSimulatorTests(TestCase):
 
         mock_finish_delay.assert_called_once_with(ride_id)
 
-    @patch("activities.models.Activity.objects.create")
-    @patch("activities.garmin_upload.GarminUploadService.upload_for_user")
     @patch("activities.gpx_storage.store_gpx")
-    def test_finish_garmin_ride_success(self, mock_store_gpx, mock_upload, mock_activity_create):
+    def test_finish_garmin_ride_success(self, mock_store_gpx):
         import json
         from datetime import date, datetime
 
@@ -512,6 +509,7 @@ class GarminLiveSimulatorTests(TestCase):
             push_ride_point,
             set_ride_state,
         )
+        from activities.models import Activity
         from users.models import Tenant
 
         User = get_user_model()
@@ -561,11 +559,11 @@ class GarminLiveSimulatorTests(TestCase):
             },
         )
 
-        mock_upload.return_value = 99999
-        mock_activity_create.return_value = MagicMock()
-
         res = finish_garmin_ride(ride_id)
 
         self.assertEqual(res["status"], "complete")
-        self.assertEqual(res["garmin_id"], 99999)
-        self.assertTrue(mock_activity_create.called)
+        activity = Activity.objects.get(user=user)
+        self.assertIsNone(activity.external_source)
+        self.assertIsNone(activity.external_id)
+        self.assertEqual(activity.distance, 10000.0)
+        self.assertEqual(activity.gpx_storage_key, mock_store_gpx.call_args.args[0])
