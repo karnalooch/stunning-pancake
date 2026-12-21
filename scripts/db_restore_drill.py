@@ -216,8 +216,10 @@ def verify_fails(name: str, artifact: Path, *wanted: str) -> None:
         check(name, False, "verify-restore passed")
 
 
-def rejects_spoiled(database: str, good: list[str], name: str, script: str, *wanted: str) -> None:
-    """Back up spoiled data, give it the record of the good data, expect these differences."""
+def rejects_spoiled(database: str, name: str, script: str, *wanted: str) -> None:
+    """Back up spoiled data with the record of the data just before, expect these differences."""
+    with home_lab.held_snapshot("") as (_, good):
+        pass
     sql(database, script)
     time.sleep(1.1)
     spoiled = home_lab.backup()
@@ -236,38 +238,38 @@ def comparison(database: str) -> None:
         check("verify-restore accepts a good backup", True)
     except SystemExit as exc:
         check("verify-restore accepts a good backup", False, str(exc)[:200])
-    good = home_lab.read_manifest(before)["lines"]
 
     ride = sql(database, "SELECT min(id) FROM activities_activity;")[0]
     open_ride = sql(database, "SELECT max(id) FROM activities_activity WHERE end_time IS NULL;")[0]
     one_point = f"(SELECT time, seq FROM gps_points WHERE activity_id = {ride} ORDER BY time, seq LIMIT 1)"
-    rejects_spoiled(database, good, "a moved point",
+    rejects_spoiled(database, "a moved point",
         f"UPDATE gps_points SET lat = lat + 0.0001 WHERE activity_id = {ride} AND (time, seq) = {one_point};",
         f"points {ride}")
-    rejects_spoiled(database, good, "a lost point",
+    rejects_spoiled(database, "a lost point",
         f"DELETE FROM gps_points WHERE activity_id = {ride} AND (time, seq) = {one_point};",
         f"points {ride}")
-    rejects_spoiled(database, good, "a lost receipt",
+    rejects_spoiled(database, "a lost receipt",
         f"""DELETE FROM telemetry_ingest_receipts WHERE client_batch_id =
             (SELECT min(client_batch_id) FROM telemetry_ingest_receipts WHERE activity_id = {ride});""",
         f"receipts {ride}")
-    rejects_spoiled(database, good, "a changed ride",
+    rejects_spoiled(database, "a changed ride",
         f"UPDATE activities_activity SET external_id = 'spoiled' WHERE id = {ride};", f"ride {ride}")
-    rejects_spoiled(database, good, "a whole lost ride",
+    rejects_spoiled(database, "a whole lost ride",
         f"""DELETE FROM gps_points WHERE activity_id = {open_ride};
             DELETE FROM telemetry_ingest_receipts WHERE activity_id = {open_ride};
             DELETE FROM activities_activity WHERE id = {open_ride};""",
         f"ride {open_ride}", f"points {open_ride}")
     sequence = "public.activities_activity_id_seq"
     last = sql(database, f"SELECT last_value FROM {sequence};")[0]
-    rejects_spoiled(database, good, "a sequence set back",
+    rejects_spoiled(database, "a sequence set back",
         f"SELECT setval('{sequence}', 1);", f"sequence {sequence}")
     sql(database, f"SELECT setval('{sequence}', {last});")
     table, policy = sql(database,
         "SELECT tablename || ' ' || policyname FROM pg_policies ORDER BY 1 LIMIT 1;")[0].split()
-    rejects_spoiled(database, good, "a missing policy",
-        f'DROP POLICY "{policy}" ON public."{table}";', f"policy public.{table}.{policy}")
-    rejects_spoiled(database, good, "a lost row of another table",
+    rejects_spoiled(database, "a missing policy",
+        f'ALTER POLICY "{policy}" ON public."{table}" RENAME TO drill_gone;', f"policy public.{table}.{policy}")
+    sql(database, f'ALTER POLICY drill_gone ON public."{table}" RENAME TO "{policy}";')
+    rejects_spoiled(database, "a lost row of another table",
         "DELETE FROM django_migrations WHERE id = (SELECT max(id) FROM django_migrations);",
         "table public.django_migrations")
 
