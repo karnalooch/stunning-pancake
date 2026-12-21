@@ -64,21 +64,28 @@ class Releases:
         url = f"https://updates.test/api/mobile-updates/{channel}/assets/{digest_of(content)}/"
         return {"key": key_of(content), "hash": raw, "url": url, **more}
 
-    def manifest(self, channel="proby", version=VERSION, patch=2) -> dict:
+    def manifest(
+        self,
+        channel="proby",
+        version=VERSION,
+        patch=2,
+        date="2026-12-20T12:00:00.000Z",
+        code=BUNDLE,
+    ) -> dict:
         return {
             "id": "00000000-0000-4000-8000-000000000002",
-            "createdAt": "2026-12-20T12:00:00.000Z",
+            "createdAt": date,
             "runtimeVersion": version,
-            "launchAsset": self.file(BUNDLE, channel, contentType="application/javascript"),
+            "launchAsset": self.file(code, channel, contentType="application/javascript"),
             "assets": [self.file(IMAGE, channel, contentType="image/png", fileExtension=".png")],
             "metadata": {},
             "extra": {"expoClient": {"extra": {"build": {"patch": patch, "channel": channel}}}},
         }
 
-    def directive(self, channel="proby", version=VERSION) -> dict:
+    def directive(self, channel="proby", version=VERSION, date="2026-12-20T13:00:00.000Z") -> dict:
         return {
             "type": "rollBackToEmbedded",
-            "parameters": {"commitTime": "2026-12-20T13:00:00.000Z"},
+            "parameters": {"commitTime": date},
             "extra": {"channel": channel, "runtimeVersion": version},
         }
 
@@ -400,6 +407,84 @@ def test_a_signed_manifest_the_phone_could_not_use_is_refused(releases, change):
     change(manifest)
     releases.publish(manifest)
     assert ask().status_code == 503
+
+
+def day(number: int) -> str:
+    return f"2026-12-{number:02}T12:00:00.000Z"
+
+
+def test_only_a_higher_and_later_fix_replaces_the_last_one(releases, caplog):
+    releases.publish(releases.manifest(patch=4, date=day(4), code=b"four"), name="r4")
+    assert ask().status_code == 200
+    for patch, date, reason in (
+        (3, day(5), "number is not higher"),
+        (4, day(5), "number is not higher"),
+        (5, day(3), "date is not later"),
+        (5, day(4), "date is not later"),
+    ):
+        caplog.clear()
+        releases.publish(releases.manifest(patch=patch, date=date, code=b"another"), name="x")
+        assert_refused(ask(), caplog, reason)
+        # Its files do not go out either.
+        path = f"/api/mobile-updates/proby/assets/{digest_of(b'another')}/"
+        assert_refused(fetch(path), caplog, reason)
+    # Higher and later: this one goes out, and the files of the one before do not.
+    body = releases.publish(releases.manifest(patch=5, date=day(5), code=b"another"), name="x")
+    assert part_of(ask())[1] == body
+    assert fetch(path).status_code == 200
+    assert fetch(f"/api/mobile-updates/proby/assets/{digest_of(b'four')}/").status_code == 404
+
+
+def test_the_pointer_moved_back_hands_out_nothing(releases, caplog):
+    releases.publish(releases.manifest(patch=4, date=day(4)), name="r4")
+    releases.publish(releases.manifest(patch=5, date=day(5)), name="r5")
+    assert ask().status_code == 200
+    (releases.root / "proby" / "android" / VERSION / "current").write_text("r4")
+    assert_refused(ask(), caplog, "not later than that of release r5")
+
+
+def test_a_way_back_goes_by_its_date_alone(releases, caplog):
+    releases.publish(releases.manifest(patch=4, date=day(4)), name="r4")
+    for date in (day(3), day(4)):
+        caplog.clear()
+        releases.publish(releases.directive(date=date), kind="directive", name="back")
+        assert_refused(ask(), caplog, "date is not later")
+    releases.publish(releases.directive(date=day(5)), kind="directive", name="back")
+    assert part_of(ask())[0] == "directive"
+    # After it the numbers go on.
+    releases.publish(releases.manifest(patch=5, date=day(4)), name="r5")
+    assert_refused(ask(), caplog, "date is not later")
+    releases.publish(releases.manifest(patch=5, date=day(6)), name="r5")
+    assert part_of(ask())[0] == "manifest"
+    releases.publish(releases.manifest(patch=3, date=day(7)), name="r6")
+    assert_refused(ask(), caplog, "number is not higher")
+
+
+def test_versions_and_channels_are_counted_apart(releases):
+    releases.publish(releases.manifest(patch=9, date=day(9)))
+    releases.publish(releases.manifest(patch=1, date=day(1), version="0.4.1"), version="0.4.1")
+    releases.publish(releases.manifest("wszyscy", patch=1, date=day(1)), channel="wszyscy")
+    assert ask().status_code == 200
+    assert ask(**{"expo-runtime-version": "0.4.1"}).status_code == 200
+    assert ask("wszyscy").status_code == 200
+
+
+def test_files_of_one_version_do_not_depend_on_another(releases, caplog):
+    releases.publish(releases.manifest(version="0.3.9"), version="0.3.9", signature="none")
+    releases.publish(releases.manifest(code=b"good"))
+    start = "/api/mobile-updates/proby/assets/"
+    assert fetch(f"{start}{digest_of(b'good')}/").status_code == 200
+    assert_refused(fetch(f"{start}{digest_of(BUNDLE)}/"), caplog, "no signature")
+
+
+def test_a_release_that_cannot_be_compared_stops_the_others(releases, caplog):
+    releases.publish(releases.manifest(), name="r2")
+    folder = releases.root / "proby" / "android" / VERSION
+    # Not finished by the release tool: passed over.
+    (folder / ".new-r3").mkdir()
+    assert ask().status_code == 200
+    (folder / "r3").mkdir()
+    assert_refused(ask(), caplog, "release r3 cannot be compared")
 
 
 def test_a_directive_other_than_the_way_back_is_refused(releases, caplog):

@@ -68,6 +68,7 @@
 - The list of departments opens the people of a department; an administrator finds a person of the same organization by name or e-mail and adds them there. Errors are shown on the screen (#684).
 
 ### Server
+- The update server hands out only the newest release of a version in a channel: the highest number and the latest date; otherwise 503, also for its files. `scripts/mobile_update_release.py` puts a signed package on the server, and releases never change (#697).
 - Home lab: the log of the GLOBAL_OWNER panel holds the path of a request without its query (#688).
 - The audit log names the person added to or removed from a department, also when the change is refused (#689).
 - In the home lab the GLOBAL_OWNER panel on this computer reaches the API through its own address, so it signs in and works in a browser on the same computer; `check` verifies it (#680).

@@ -167,7 +167,7 @@ Nie edytuj ręcznie `versionCode`, `buildNumber`, `mobile/package.json`, `admin/
 |---|---|---|
 | Wersja (`0.3.16`), zarazem `runtimeVersion` | `version.json`, poleceniem `version:set` | Gdy zmienia się część natywna (lista niżej) albo przy nowym wydaniu |
 | Numer budowy (`android.versionCode`) | Driving APK: numer uruchomienia `driving-apk.yml`. Sklep: EAS | Przy każdym nowym APK, także gdy wersja zostaje ta sama. Nikt nie wpisuje go ręcznie |
-| Numer poprawki (OTA) | Narzędzie wydające poprawki (#560, jeszcze go nie ma) | Przy każdej poprawce: 1, 2, 3… Po nowej wersji znowu od 1. Nie zmienia wersji ani numeru budowy. Dziś zawsze „brak” |
+| Numer poprawki (OTA) | Paczka przed podpisem (#560); `scripts/mobile_update_release.py` pilnuje, że rośnie | Przy każdej poprawce: 1, 2, 3… Po nowej wersji znowu od 1. Nie zmienia wersji ani numeru budowy. Dziś zawsze „brak” |
 | Krótki SHA | Commit, z którego jest działający kod | Sam się zmienia z kodem |
 
 Wszystkie są w aplikacji: Ustawienia, sekcja „O aplikacji”; dotknięcie kopiuje np. `4VELO 0.3.14 (9) 7979510`, a z poprawką nr 2 `4VELO 0.3.14 (9.2) …`. Numer budowy jest zawsze z zainstalowanego APK, także gdy działa poprawka. Build zrobiony bez numeru (np. lokalny) pokazuje tylko to, co zna, a poprawkę kopiuje słowem: `4VELO 0.3.14 (poprawka 2) …`. Numer i SHA wchodzą do konfiguracji przy budowaniu (`MOBILE_BUILD_NUMBER`, `MOBILE_SOURCE_SHA`).
@@ -183,7 +183,7 @@ Część aplikacji do OTA jest już w kodzie (`mobile/src/updates/`), ale przy w
 
 - Aplikacja sama tylko sprawdza, czy jest poprawka: przy starcie i po powrocie do niej, najwyżej raz na godzinę, nigdy podczas jazdy. Nic nie zasłania ekranu.
 - „Zainstaluj teraz” pobiera poprawkę i od razu uruchamia aplikację ponownie. Nie działa podczas jazdy, pauzy ani w trakcie START i STOP; stan jazdy jest sprawdzany jeszcze raz tuż przed ponownym uruchomieniem. START działa zawsze od razu, także podczas pobierania: wtedy aplikacja się nie uruchomi ponownie, a poprawka poczeka na naciśnięcie po jeździe. Jedyny wyjątek to chwila, gdy aplikacja już się uruchamia ponownie: START jest wtedy odrzucany, zanim powstanie jazda. Na trwającą wysyłkę punktów aplikacja czeka najwyżej 20 s; punkty, które tylko czekają w telefonie, niczego nie wstrzymują.
-- Przed pobraniem aplikacja odrzuca poprawkę z innego kanału, bez numeru albo z numerem nie wyższym od obecnego. Wycofanie poprawki to wcześniejszy kod z wyższym numerem.
+- Przed pobraniem aplikacja odrzuca poprawkę z innego kanału, bez numeru albo z numerem nie wyższym od obecnego.
 - Pasek z poprawką stoi obok głównych ekranów (`index.ts`), więc działa też przed zalogowaniem i na ekranie awarii.
 - Gdy ekrany padną, a na telefonie jest niezakończona jazda, obok paska stoi „Zakończ i zapisz jazdę”; przytrzymuje się go tak jak zwykły „Zakończ”. Działa bez sieci, bez zalogowania, po ponownym uruchomieniu, także przy wyłączonym OTA. Najpierw zapisuje koniec jazdy w telefonie, potem wyłącza GPS. Jazda należy dalej do konta, które ją zaczęło, i tylko ono ją wyśle, gdy się zaloguje. Jazda wstrzymana albo porzucona przez wylogowanie kończy się w chwili, gdy zapis ustał. Ekran nie pokazuje trasy, dystansu ani konta. Nieudany zapis niczego nie kończy: można spróbować jeszcze raz. Poprawkę można zainstalować dopiero po zakończeniu jazdy.
 - Ten sam przycisk jest na ekranach wejścia, gdy nikt nie jest zalogowany, a w telefonie jest niezakończona jazda. Nad nim jest krótkie wyjaśnienie: jazda może się jeszcze nagrywać, nie trzeba jej kończyć, żeby się zalogować, a po zakończeniu wyśle ją konto, które ją zaczęło. „Kończę jazdę…” i błąd zapisu zostają widoczne po przejściu na inny ekran wejścia.
@@ -195,12 +195,28 @@ Część aplikacji do OTA jest już w kodzie (`mobile/src/updates/`), ale przy w
 Kod jest w `backend/core/mobile_updates.py`, domyślnie wyłączony (`MOBILE_UPDATES_*` w [konfiguracji](../CONFIGURATION.md)). Serwer tylko wydaje to, co podpisano poza nim: nie ma klucza ani hasła, niczego nie podpisuje i nie przyjmuje plików.
 
 - `GET /api/mobile-updates/<kanał>/manifest/`: protokół Expo w wersji 1. Poprawka musi być dla tej samej wersji aplikacji. Zmiana kodu natywnego zawsze podnosi wersję, więc poprawka nie trafi do APK z inną częścią natywną. Gdy poprawki nie ma, odpowiedź to 204.
-- `GET /api/mobile-updates/<kanał>/assets/<sha256>/`: plik poprawki pod skrótem swojej treści.
+- `GET /api/mobile-updates/<kanał>/assets/<sha256>/`: plik poprawki pod skrótem swojej treści. Tylko pliki poprawki, którą serwer teraz wydaje; innych odpowiedź to 404.
+- Serwer wydaje wskazaną poprawkę tylko wtedy, gdy ma najwyższy numer i najnowszą datę ze wszystkich wydań tej wersji w kanale. Powrót do kodu z APK nie ma numeru, więc liczy się sama data. Inaczej 503, także gdy któregoś wydania nie da się odczytać. Sprawdza to przy każdej odpowiedzi, też przy pobieraniu plików.
 - Przed wydaniem serwer sprawdza podpis publicznym certyfikatem i jego daty ważności, kanał, wersję, numer poprawki oraz obecność i skrót każdego pliku. Odrzuca też paczkę, której telefon by nie przyjął albo przyjął po cichu inaczej: certyfikat bez Digital Signature i Code Signing, datę inną niż w postaci `2026-12-20T13:00:00.000Z`, plik bez `fileExtension` (poza głównym plikiem kodu, gdzie nie jest wymagane) i plik, którego `key` nie jest skrótem MD5 jego treści. MD5 to klucz, pod którym budowa zapisuje pliki wbudowane w APK, więc telefon nie pobiera ich drugi raz. Treści pilnuje SHA-256. Gdy coś się nie zgadza, odpowiada 503, a powód jest tylko w logu. Telefon sprawdza podpis i skróty jeszcze raz.
 - Powrót do kodu z APK to osobne podpisane polecenie (`directive.json`). Kanał i wersja muszą być w jego podpisanej części `extra`.
 - Identyfikatora instalacji i treści błędu, które biblioteka wysyła w nagłówkach, serwer nie czyta i nie zapisuje; nie ma ich też w zgłoszeniach do Sentry.
 
-Brakuje jeszcze narzędzia wydającego, podłączenia katalogu do kontenera (tylko do odczytu) i limitu zapytań przed udostępnieniem poza prywatną siecią.
+#### Wydanie i wycofanie poprawki
+
+Podpisaną paczkę (`manifest.json` albo `directive.json`, `signature`, `assets/<sha256>`) wydaje:
+
+```bash
+python scripts/mobile_update_release.py <paczka> --updates <MOBILE_UPDATES_DIR> --certificate <certyfikat.pem> --channel proby --version 0.4.0
+```
+
+- Robi te same kontrole co serwer. Odmawia numeru nie wyższego niż ostatni, daty nie nowszej albo z przyszłości i numeru powyżej 1 000 000.
+- Wydania są niezmienne: narzędzie niczego nie nadpisuje i nie usuwa. Nie rób tego też ręcznie i nie cofaj pliku `current`: serwer odpowie wtedy 503, a po usunięciu wydania nie wie, że było.
+- Przerwane uruchomienie powtórz z tą samą paczką. Do tego czasu serwer może odpowiadać 503.
+- **Wycofanie poprawki:** wydaj wcześniejszy kod jako nową paczkę, z wyższym numerem i nowszą datą. Gdy zepsuta jest nr 5, dobry kod z nr 4 wychodzi jako nr 6. Powrót do kodu z APK (`directive.json`) wymaga nowszej daty niż wszystkie wydania; następna poprawka po nim ma dalej wyższy numer.
+
+Znane ograniczenie: telefon odrzuca poprawkę z innego kanału albo z niższym numerem dopiero po pobraniu, a biblioteka przy następnym uruchomieniu wybiera spośród pobranych tę z najnowszą datą. Dlatego gdy serwer zawiedzie i wyda taką paczkę podpisaną naszym kluczem, telefon się nie obroni: ruszy ona przy następnym uruchomieniu. Paczki bez naszego podpisu telefon odrzuca zawsze.
+
+Brakuje jeszcze przygotowania i podpisania paczki, podłączenia katalogu do kontenera (tylko do odczytu) i limitu zapytań przed udostępnieniem poza prywatną siecią.
 
 ### Zgodność zapisu jazdy
 

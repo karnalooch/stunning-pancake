@@ -166,7 +166,7 @@ Do not manually edit `versionCode`, `buildNumber`, `mobile/package.json`, `admin
 |---|---|---|
 | Version (`0.3.16`), also the `runtimeVersion` | `version.json`, through `version:set` | When the native part changes (list below) or with a new release |
 | Build number (`android.versionCode`) | Driving APK: the run number of `driving-apk.yml`. Store: EAS | With every new APK, also when the version stays the same. Nobody types it in |
-| Patch number (OTA) | The tool that releases patches (#560, not there yet) | With every patch: 1, 2, 3… From 1 again after a new version. Changes neither the version nor the build number. Today always "none" |
+| Patch number (OTA) | The package, before it is signed (#560); `scripts/mobile_update_release.py` makes sure it grows | With every patch: 1, 2, 3… From 1 again after a new version. Changes neither the version nor the build number. Today always "none" |
 | Short SHA | The commit of the code that runs | Changes with the code by itself |
 
 All are in the app: Settings, section "About the app"; a tap copies e.g. `4VELO 0.3.14 (9) 7979510`, and with patch 2 `4VELO 0.3.14 (9.2) …`. The build number is always that of the installed APK, also when a patch runs. A build made without a number (e.g. a local one) shows only what it knows, and copies a patch in words: `4VELO 0.3.14 (patch 2) …`. The number and the SHA enter the config at build time (`MOBILE_BUILD_NUMBER`, `MOBILE_SOURCE_SHA`).
@@ -182,7 +182,7 @@ The app's part of OTA is already in the code (`mobile/src/updates/`), but with O
 
 - By itself the app only checks whether there is a patch: at the start and after a return to the app, at most once an hour, never during a ride. Nothing covers the screen.
 - "Install now" downloads the patch and restarts the app at once. It does not work during a ride, a pause, or while START or STOP is being done; the state of the ride is checked again right before the restart. START always works at once, also during a download: then the app does not restart, and the patch waits for a press after the ride. The only exception is the moment when the app is already restarting: START is then refused before a ride is created. The app waits at most 20 s for points that are being sent; points that only wait on the phone hold nothing back.
-- Before downloading the app refuses a patch from another channel, without a number, or with a number not higher than the current one. Withdrawing a patch means the earlier code with a higher number.
+- Before downloading the app refuses a patch from another channel, without a number, or with a number not higher than the current one.
 - The bar with the patch stands next to the main screens (`index.ts`), so it works before signing in and on the crash screen too.
 - When the screens have crashed and a ride that was not ended lies on the phone, "End and save the ride" stands next to the bar; it is held like the usual "End". It works without the network, with nobody signed in, after a restart, and with OTA off. First it records the end of the ride on the phone, then it turns GPS off. The ride still belongs to the account that started it, and only that account sends it once it signs in. A paused ride, or one left by a sign-out, ends at the moment when recording ceased. The screen shows no route, distance or account. A failed write ends nothing: it can be tried again. The patch can be installed only after the ride has been ended.
 - The same button is on the entry screens when nobody is signed in and a ride that was not ended lies on the phone. Above it a short note says that the ride may still be recording, that it need not be ended to sign in, and that once ended it is sent by the account that started it. "Ending the ride…" and a failed save stay visible on another entry screen.
@@ -194,12 +194,28 @@ The app's part of OTA is already in the code (`mobile/src/updates/`), but with O
 The code is in `backend/core/mobile_updates.py`, off by default (`MOBILE_UPDATES_*` in the [configuration](../CONFIGURATION.md)). The server only hands out what was signed elsewhere: it has no key and no password, signs nothing and takes no files.
 
 - `GET /api/mobile-updates/<channel>/manifest/`: the Expo protocol, version 1. The fix has to be for the same version of the app. A change of native code always raises the version, so a fix cannot reach an APK with another native part. Without a fix the answer is 204.
-- `GET /api/mobile-updates/<channel>/assets/<sha256>/`: a file of a fix, under the hash of its content.
+- `GET /api/mobile-updates/<channel>/assets/<sha256>/`: a file of a fix, under the hash of its content. Only files of the fix that is handed out now; others give 404.
+- The server hands out the chosen fix only when it has the highest number and the latest date of all releases of that version in the channel. Going back to the code in the APK has no number, so only its date counts. Otherwise it answers 503, also when one of the releases cannot be read. This is checked with every answer, also when files are downloaded.
 - Before handing a fix out the server checks its signature with the public certificate and the dates of that certificate, the channel, the version, the number of the fix, and that every file is there and matches its hash. It also refuses a package the phone would not take or would silently take in another way: a certificate without Digital Signature and Code Signing, a date in a form other than `2026-12-20T13:00:00.000Z`, a file without `fileExtension` (except the main code file, where it is not required) and a file whose `key` is not the MD5 of its content. MD5 is the key under which the build keeps the files inside the APK, so the phone does not download them again. SHA-256 guards the content. If anything is wrong it answers 503 and the reason is only in the log. The phone checks the signature and the hashes again.
 - Going back to the code in the APK is a separate signed directive (`directive.json`). The channel and the version have to be in its signed `extra` part.
 - The id of the installation and the text of the error, which the library sends in headers, are neither read nor stored by the server; they are not in reports to Sentry either.
 
-Still missing: the release tool, the directory mounted into the container (read-only), and a limit of requests before it is opened beyond the private network.
+#### Releasing and withdrawing a fix
+
+A signed package (`manifest.json` or `directive.json`, `signature`, `assets/<sha256>`) is released by:
+
+```bash
+python scripts/mobile_update_release.py <package> --updates <MOBILE_UPDATES_DIR> --certificate <certificate.pem> --channel proby --version 0.4.0
+```
+
+- It makes the same checks as the server. It refuses a number not higher than the last one, a date not later or in the future, and a number above 1,000,000.
+- Releases never change: the tool overwrites and deletes nothing. Do not do it by hand either, and do not move the file `current` back: the server then answers 503, and once a release is deleted it does not know there was one.
+- Repeat a run that was broken off with the same package. Until then the server may answer 503.
+- **Withdrawing a fix:** release the earlier code as a new package, with a higher number and a later date. When no. 5 is broken, the good code of no. 4 goes out as no. 6. Going back to the code in the APK (`directive.json`) needs a date later than all releases; the next fix after it still has a higher number.
+
+Known limit: the phone refuses a fix of another channel or with a lower number only after downloading it, and at the next start the library picks the one with the latest date from what is downloaded. So when the server fails and hands out such a package signed with our key, the phone cannot defend itself: it runs at the next start. A package without our signature is always refused by the phone.
+
+Still missing: making and signing the package, the directory mounted into the container (read-only), and a limit of requests before it is opened beyond the private network.
 
 ### Compatibility of the ride store
 

@@ -1,0 +1,180 @@
+"""The tool that puts signed fixes of the mobile app on the server (#560)."""
+
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from core import mobile_update_release as tool
+from core.mobile_updates import BrokenRelease
+from core.test_mobile_updates import (  # noqa: F401  (key and releases are fixtures)
+    BUNDLE,
+    VERSION,
+    ask,
+    day,
+    digest_of,
+    key,
+    new_key,
+    part_of,
+    releases,
+    signature_of,
+)
+
+pytestmark = pytest.mark.django_db
+
+
+@pytest.fixture(autouse=True)
+def today(monkeypatch):
+    import datetime
+
+    now = datetime.datetime(2026, 12, 21, tzinfo=datetime.UTC)
+    monkeypatch.setattr(tool.timezone, "now", lambda: now)
+
+
+@pytest.fixture
+def pack(releases, tmp_path):  # noqa: F811
+    """Makes a signed package and returns its directory."""
+    maker = type(releases)(tmp_path / "work", releases.key)
+    made = iter(range(100))
+
+    def make(kind="manifest", by=None, **content) -> Path:
+        folder = tmp_path / "packages" / str(next(made))
+        maker.root = folder / "work"
+        body = json.dumps(getattr(maker, kind)(**content)).encode()
+        (folder / "work").mkdir(parents=True, exist_ok=True)
+        assets = folder / "work" / content.get("channel", "proby") / "assets"
+        if assets.is_dir():
+            assets.rename(folder / "assets")
+        (folder / f"{kind}.json").write_bytes(body)
+        (folder / "signature").write_text(signature_of(body, by or releases.key))
+        return folder
+
+    make.publish = lambda *args, **content: tool.publish(
+        make(*args, **content), releases.root, "proby", VERSION
+    )
+    return make
+
+
+def everything(root: Path) -> dict:
+    return {path: path.read_bytes() for path in root.rglob("*") if path.is_file()}
+
+
+def number_now() -> int:
+    manifest = json.loads(part_of(ask())[1])
+    return manifest["extra"]["expoClient"]["extra"]["build"]["patch"]
+
+
+def test_one_fix_after_another(pack):
+    for number in (4, 5, 6):
+        assert pack.publish(patch=number, date=day(number), code=b"%d" % number) == f"r{number}"
+        assert number_now() == number
+
+
+def test_what_is_not_newer_is_refused_and_changes_nothing(pack, releases):  # noqa: F811
+    pack.publish(patch=4, date=day(4))
+    before = everything(releases.root)
+    for content, reason in (
+        ({"patch": 3, "date": day(5)}, "number is not higher"),
+        ({"patch": 4, "date": day(5)}, "already there"),
+        ({"patch": 5, "date": day(3)}, "date is not later"),
+        ({"patch": 5, "date": day(4)}, "date is not later"),
+        ({"patch": 5, "date": day(22)}, "in the future"),
+        ({"patch": 1_000_001, "date": day(5)}, "higher than"),
+        ({"patch": 5, "date": day(5), "channel": "wszyscy"}, "another channel"),
+        ({"patch": 5, "date": day(5), "version": "0.4.1"}, "another version"),
+        ({"patch": 5, "date": day(5), "by": new_key()}, "signature does not match"),
+        ({"kind": "directive", "date": day(3)}, "date is not later"),
+        ({"kind": "directive", "date": day(22)}, "in the future"),
+    ):
+        with pytest.raises(BrokenRelease, match=reason):
+            pack.publish(**content)
+        assert everything(releases.root) == before, content
+
+
+def test_a_fix_is_withdrawn_by_the_earlier_code_under_a_higher_number(pack, releases):  # noqa: F811
+    pack.publish(patch=4, date=day(4), code=b"good")
+    pack.publish(patch=5, date=day(5), code=b"bad")
+    before = everything(releases.root)
+    pack.publish(patch=6, date=day(6), code=b"good")
+    assert number_now() == 6
+    pointer = releases.root / "proby" / "android" / VERSION / "current"
+    after = everything(releases.root)
+    assert {path: after[path] for path in before if path != pointer} == {
+        path: data for path, data in before.items() if path != pointer
+    }
+
+
+def test_the_way_back_and_a_fix_after_it(pack):
+    pack.publish(patch=4, date=day(4))
+    assert pack.publish("directive", date=day(5)) == "back-20261205T120000000Z"
+    assert part_of(ask())[0] == "directive"
+    with pytest.raises(BrokenRelease, match="number is not higher"):
+        pack.publish(patch=3, date=day(6))
+    pack.publish(patch=5, date=day(6))
+    assert number_now() == 5
+
+
+@pytest.mark.parametrize("step", ["rename", "current"])
+def test_a_run_broken_off_can_be_repeated(pack, releases, monkeypatch, step):  # noqa: F811
+    pack.publish(patch=4, date=day(4))
+    package = pack(patch=5, date=day(5), code=b"five")
+    with monkeypatch.context() as patched:
+        if step == "rename":
+
+            def stop(*_):
+                raise OSError("stopped")
+
+            patched.setattr(Path, "rename", stop)
+        else:
+            write = tool._write
+
+            def stop_at_current(path, data):
+                if path.name == "current":
+                    raise OSError("stopped")
+                write(path, data)
+
+            patched.setattr(tool, "_write", stop_at_current)
+        with pytest.raises(OSError, match="stopped"):
+            tool.publish(package, releases.root, "proby", VERSION)
+    # Before the release is there the last one goes out; then nothing, until it is finished.
+    assert ask().status_code == (200 if step == "rename" else 503)
+    tool.publish(package, releases.root, "proby", VERSION)
+    assert number_now() == 5
+
+
+def test_a_package_that_is_not_whole_is_refused(pack, releases):  # noqa: F811
+    package = pack()
+    (package / "assets" / digest_of(BUNDLE)).unlink()
+    with pytest.raises(BrokenRelease, match="an asset is missing"):
+        tool.publish(package, releases.root, "proby", VERSION)
+    with pytest.raises(BrokenRelease, match="another form"):
+        tool.publish(package, releases.root, "../proby", VERSION)
+    with pytest.raises(BrokenRelease, match="directory with updates is missing"):
+        tool.publish(package, releases.root / "gone", "proby", VERSION)
+    assert everything(releases.root) == {}
+
+
+def test_the_command_needs_no_settings_of_the_server(pack, releases, settings):  # noqa: F811
+    script = Path(tool.__file__).parents[2] / "scripts" / "mobile_update_release.py"
+
+    def run(package):
+        return subprocess.run(
+            [sys.executable, script, package]
+            + ["--updates", releases.root, "--certificate", settings.MOBILE_UPDATES_CERTIFICATE]
+            + ["--channel", "proby", "--version", VERSION],
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+
+    # The command looks at the real clock, so the dates are long gone.
+    done = run(pack(patch=1, date="2020-01-01T12:00:00.000Z"))
+    assert (done.returncode, done.stdout) == (0, f"Released: proby, {VERSION}, r1\n"), done.stderr
+    done = run(pack(patch=2, date="2020-01-01T12:00:00.000Z"))
+    assert (done.returncode, done.stdout) == (1, "")
+    assert done.stderr == "Refused: the date is not later than that of release r1\n"
+    assert number_now() == 1
