@@ -2,7 +2,17 @@
 
 21 grudnia 2026 · projekt, bez kodu aplikacji i serwera · Refs #423, #578
 
-**Status: propozycja, czeka na decyzję Adama.** Droga nowej osoby od instalacji do ekranu „Start”.
+**Status: zatwierdzone przez Adama 2026-12-21**, SHA `090c862d22d9dcb83056b91694d25e16ec614f77`: dołączanie do wydarzenia tylko przez „Dołączam” z możliwością wypisania się, wygląd i teksty nowych ekranów; noc na ekranach wejścia i Start później. Napisy „do decyzji” i „propozycja” na ekranach pochodzą sprzed zatwierdzenia. Wdrożenie: #713.
+
+Droga nowej osoby od instalacji do ekranu „Start”.
+
+## Warunki wdrożenia
+
+- Kod po dwóch czystych jazdach na 0.3.16.
+- Świadome dołączanie razem w aplikacji i na serwerze.
+- Ekrany `02` i `16` trafiają do innych osób dopiero z gotową polityką prywatności i regulaminem, bez napisów „Tekst roboczy”.
+- Tekst o lokalizacji zostanie skrócony razem z polityką.
+- Na start konta zakłada właściciel, a rejestracja pozostaje zamknięta.
 
 Ekrany to osobne pliki w [`ekrany/`](ekrany/) (szerokość 360 dp, 3×). Dane są zmyślone. Ekrany „jest” odtworzono w HTML z kodu na `main` (`9efc4f74`), nie z telefonu.
 
@@ -20,8 +30,8 @@ Powitanie → rejestracja → (pytanie o powiadomienia, jest) → miasto → eki
 | `08` | słabe hasło, tekst 200% | |
 | `09` | miasto | jest; nowe: zdanie o rankingu |
 | `10`, `11` | ekipa („dział”), dzień i noc | jest; nowe: zdanie o rankingu, noc |
-| `12`–`14` | dołączenie do wydarzenia: dzień, noc, 200% | **nowy ekran, do decyzji** |
-| `14b` | wypisanie z wydarzenia | **propozycja** |
+| `12`–`14` | dołączenie do wydarzenia: dzień, noc, 200% | **nowy ekran** |
+| `14b` | wypisanie z wydarzenia | **nowy ekran** |
 | `15` | gotowe | jest; nowe: wiersz „Wydarzenie”, 4 kroki zamiast 3 |
 | `16`–`19` | lokalizacja w tle: PL, EN, noc, 200% | **nowy ekran** |
 | `20` | „Zezwalaj zawsze” przed otwarciem ustawień | nowy |
@@ -49,9 +59,9 @@ Powitanie → rejestracja → (pytanie o powiadomienia, jest) → miasto → eki
 - Gdy jest kilka wydarzeń, pokazują się jedno pod drugim z tymi samymi dwoma przyciskami (nie rysowano).
 - Ekran wymaga zmian na serwerze (niżej).
 
-### Wypisanie z wydarzenia (`14b`, propozycja)
+### Wypisanie z wydarzenia (`14b`)
 
-Po „Wypisz się” aplikacja pyta o potwierdzenie. Proponowany skutek: zawodnik znika z rankingu wydarzenia, jego kilometry przestają się w nim liczyć, jazdy i rankingi miasta i ekipy zostają, a po ponownym dołączeniu liczenie zaczyna się od zera. Miejsce, z którego otwiera się ten ekran, jest do ustalenia.
+Po „Wypisz się” aplikacja pyta o potwierdzenie. Skutek: zawodnik znika z rankingu wydarzenia, jego kilometry przestają się w nim liczyć, jazdy i rankingi miasta i ekipy zostają, a po ponownym dołączeniu liczenie zaczyna się od zera. Miejsce, z którego otwiera się ten ekran, jest do ustalenia.
 
 ### Rankingi miasta i ekipy
 
@@ -74,7 +84,7 @@ Po zamknięciu aplikacji w połowie otwiera się pierwszy niedokończony krok. Z
 
 ### Noc i duży tekst
 
-- Noc na ekranach wejścia i na „Start” to **propozycja**: dziś nocne kolory ma tylko ekran jazdy.
+- Noc na ekranach wejścia i na „Start” wejdzie **później**, nie w pierwszym wdrożeniu: dziś nocne kolory ma tylko ekran jazdy.
 - Przy 200% ekrany przewijają się, nic nie jest ucięte w bok. Tytuły na planszy rosną najwyżej 1,3 raza, jak na „Start” w kodzie; na ekranach wejścia dziś takiego limitu nie ma.
 
 ## Wymagania Google (sprawdzone 21.12.2026)
