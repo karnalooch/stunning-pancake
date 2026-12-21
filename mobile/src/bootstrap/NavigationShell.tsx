@@ -23,6 +23,7 @@ import { HistoryAlpine } from '../screens/alpine/HistoryAlpine';
 import { InPreparation } from '../screens/alpine/InPreparation';
 import { SettingsAlpine } from '../screens/alpine/SettingsAlpine';
 import { RideAlpine } from '../screens/alpine/RideAlpine';
+import { forgetRideBrightness } from '../components/ride/brightness/useRideBrightness';
 import { RideSummaryAlpine } from '../screens/alpine/RideSummaryAlpine';
 import { StartAlpine } from '../screens/alpine/StartAlpine';
 import { TodayAlpine } from '../screens/alpine/TodayAlpine';
@@ -135,6 +136,9 @@ function RideTab(props: React.ComponentProps<typeof RideAlpine>) {
   const visible = useIsFocused();
   const [ending, setEnding] = useState<{ ride: typeof props; left: boolean } | null>(null);
   const going = props.isRecording || props.isPaused;
+  useEffect(() => {
+    if (!going) forgetRideBrightness();
+  }, [going]);
   if (going && props.isStopping && ending?.ride.liveElapsedS !== props.liveElapsedS) {
     setEnding({ ride: props, left: false });
   } else if (ending && (going ? !props.isStopping : visible && ending.left)) {

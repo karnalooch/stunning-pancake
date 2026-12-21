@@ -152,6 +152,15 @@ export const stringsPl = {
     avgSpeed: 'Śr. prędkość',
     noReading: 'Brak pomiaru',
   },
+  brightness: {
+    label: 'Jasność ekranu',
+    automatic: 'automatyczna',
+    unavailable: 'niedostępna',
+    auto: 'Auto',
+    close: 'Zamknij',
+    hint: 'Przytrzymaj, aby ustawić jasność.',
+    open: 'Otwórz suwak jasności',
+  },
   rideTime: {
     withPauses: '(może z pauzami)',
     withPausesWhy: 'Może zawierać pauzy.',

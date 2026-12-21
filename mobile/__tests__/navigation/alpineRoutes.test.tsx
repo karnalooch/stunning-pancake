@@ -94,6 +94,7 @@ jest.mock('expo-location', () => ({
 }));
 
 import { NavigationShell } from '../../src/bootstrap/NavigationShell';
+import * as brightness from '../../src/components/ride/brightness/useRideBrightness';
 import { ROUTE_PATHS } from '../../src/navigation/routeContract';
 import { usePresentation } from '../../src/presentation/usePresentation';
 import { useI18n } from '../../src/i18n/useI18n';
@@ -515,4 +516,14 @@ test('the old look, with the build flag only, keeps its own screens', async () =
   usePresentation.setState({ presentation: 'legacy' });
   await open(null);
   expect(oldLook()).toEqual(expect.arrayContaining(['old-look-RideDashboardScreen', 'old-look-ProductTabBar']));
+});
+
+test('a ride that ends takes its brightness choice with it (#704)', async () => {
+  const forget = jest.spyOn(brightness, 'forgetRideBrightness');
+  const props = await open(RIDE_LINK, { isRecording: true });
+  forget.mockClear();
+  await act(async () => tree.update(<NavigationShell {...props} ridePaused liveElapsedS={60} />));
+  expect(forget).not.toHaveBeenCalled(); // a pause is the same ride
+  await act(async () => tree.update(<NavigationShell {...props} isRecording={false} />));
+  expect(forget).toHaveBeenCalled();
 });

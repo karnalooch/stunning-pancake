@@ -152,6 +152,15 @@ export const stringsEn = {
     avgSpeed: 'Avg. speed',
     noReading: 'No reading',
   },
+  brightness: {
+    label: 'Screen brightness',
+    automatic: 'automatic',
+    unavailable: 'not available',
+    auto: 'Auto',
+    close: 'Close',
+    hint: 'Hold to set the brightness.',
+    open: 'Open the brightness slider',
+  },
   rideTime: {
     withPauses: '(may include pauses)',
     withPausesWhy: 'May include pauses.',
