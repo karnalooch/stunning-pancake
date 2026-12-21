@@ -170,11 +170,11 @@ Drill on a separate stack with invented data: `bash scripts/db_outage_check.sh` 
 Do not run it without two clean rides and a separate consent of the server owner. **Any condition that is not met means STOP.** `S` is the commit running on the server, `T` is one recorded SHA of `main`. Everything in the server distribution, in the repository folder. The outage has not been measured.
 
 1. Two clean rides with `python3 scripts/home_lab.py verify-ride <account>` PASS, and the owner's consent.
-2. CI on `T` is green, including `DB outage recovery`, `DB restore drill`, `DB rollback drill` and the home lab.
+2. CI on `T` is green, including `DB outage recovery`, `DB restore drill`, `DB rollback drill` and the home lab. The drills have path filters and may not exist on `T`: run them by hand (`gh workflow run db-outage.yml --ref main`, the same for `db-restore.yml` and `db-rollback.yml`), and the run has to show a SHA equal to `T`. No run means STOP.
 3. `git rev-parse HEAD` gives the known `S`, `git status --porcelain` is empty, `ps -p 1 -o comm=` shows `systemd`, `systemctl is-active docker.service` shows `active`, the disk has free space.
-4. Review `git fetch origin` and `git log --oneline S..T`. `git diff --stat S..T -- "*/migrations/*" telemetry/schema.py` is empty, or shows only `users/0024_user_tokens_revoked_at` and `activities/0043_city_rankings_without_strava` with `S` = `419e85c6` (what `DB rollback drill` proves); anything else means STOP. Check requirements, `.env.home.example` and Compose apart: no new required variables and no migrations from libraries.
-5. Copy the existing `backups/home-lab` off the computer before running `backup`. Keep the backup key (`BACKUP_ENCRYPTION_KEY`) in a password manager.
-6. No ride in progress: "Check GPS" on every phone shows no unsent points, and there are 0 open rides:
+4. Review `git fetch origin` and `git log --oneline S..T`. `git diff --stat S..T -- "*/migrations/*" telemetry/schema.py` is empty, or shows only `users/0024_user_tokens_revoked_at` and `activities/0043_city_rankings_without_strava` with `S` = `419e85c6` (what `DB rollback drill` proves); anything else means STOP. Check requirements, `.env.home.example` and Compose apart: no new required variables and no migrations from libraries. **The first deployment signs everybody out (#618):** the owner has to know their password before it.
+5. Copy the existing `backups/home-lab` off the computer before running `backup`. Keep the backup key (`BACKUP_ENCRYPTION_KEY`) in a password manager. Compare the sums on both sides: `(cd backups/home-lab && sha256sum *)` and the same on the copy (in PowerShell `Get-FileHash -Algorithm SHA256`). A missing file or a different sum means STOP.
+6. Before you start, no phone holds an unsent ride, and after the deployment one has to sign in once again. No ride in progress: "Check GPS" on every phone shows no unsent points, and there are 0 open rides:
 
    ```sh
    docker exec 4velo_db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "SELECT count(*) FROM activities_activity WHERE end_time IS NULL"'
@@ -185,18 +185,34 @@ Do not run it without two clean rides and a separate consent of the server owner
 8. Backup and proof that it restores, only within this window. **`verify-restore` of the code running on the server is unreliable (the restore usually fails and only migrations are checked) and cannot be the proof until the server has #716.** The proof is the tool of #716 run on a separate database, from a separate clone of the repository at `T` with a copy of `.env.home` (`T` must contain #716, otherwise STOP):
 
    ```sh
-   python3 scripts/home_lab.py backup
-   python3 scripts/home_lab.py verify-restore <file>
+   server=$PWD
+   T=<T>
+   git clone -q --no-checkout . ../4velo-deploy &&
+     git -C ../4velo-deploy checkout -q --detach "$T" &&
+     cp .env.home ../4velo-deploy/ &&
+     cd ../4velo-deploy &&
+     [ "$(git rev-parse HEAD)" = "$T" ] &&
+     python3 scripts/home_lab.py backup
    ```
 
-   `verify-restore` restores into the `4velo_restore_check` database, not into the active one. Move the file and `<file>.manifest.enc` off the computer, compare SHA-256, then delete the copy of `.env.home` from the clone.
-9. `docker stop -s SIGINT -t 300 4velo_db`. Required: it ends well before 300 s, `docker inspect -f '{{.State.Status}} {{.State.ExitCode}}' 4velo_db` gives `exited 0`, and `docker logs --since 10m 4velo_db` contains `database system is shut down`. Otherwise do not recreate the container: `docker start 4velo_db`, wait until it is ready and find the cause.
-10. Copy the volume while the database is stopped, with the source read-only, into a new empty volume:
+   The `&&` chain stops before `backup` when the clone is not exactly at `T` (`T` is the full 40-character SHA). **Never run `backup` in the server folder:** the old code removes copies older than 30 days without asking. Then, still in the clone:
+
+   ```sh
+   [ "$(git rev-parse HEAD)" = "$T" ] && python3 scripts/home_lab.py verify-restore <file>
+   ```
+
+   `verify-restore` restores into the `4velo_restore_check` database, not into the active one. Copy the file and `<file>.manifest.enc` off the computer, compare SHA-256, remove the copy of `.env.home` from the clone and go back to the server folder: `cd "$server" && rm ../4velo-deploy/.env.home`.
+9. `time docker stop -s SIGINT -t 300 4velo_db` (note the time). Required: it ends well before 300 s, `docker inspect -f '{{.State.Status}} {{.State.ExitCode}}' 4velo_db` gives `exited 0`, and `docker logs --since 10m 4velo_db` contains `database system is shut down`. Otherwise do not recreate the container: `docker start 4velo_db`, wait until it is ready, start the stopped services (`docker start 4velo_backend 4velo_telemetry 4velo_celery_worker 4velo_celery_beat`, plus the profile containers and the timer if you stopped them) and only then look for the cause.
+10. Copy the volume while the database is stopped, with the source read-only, into a new empty volume. The command refuses when the container does not use `4velo-home_pgdata_ha` (with a wrong name Docker would create an empty volume), and after the copy it compares sums, permissions and owners. `COPY OK` is required, otherwise STOP:
 
     ```sh
     image=$(docker inspect -f '{{.Config.Image}}' 4velo_db)
-    docker volume create 4velo_pgdata_before_deploy
-    docker run --rm --user root --entrypoint sh -v 4velo-home_pgdata_ha:/from:ro -v 4velo_pgdata_before_deploy:/to "$image" -c '[ -z "$(ls -A /to)" ] || { echo "target volume is not empty - refusing" >&2; exit 1; }; cp -a /from/. /to/'
+    docker inspect -f '{{range .Mounts}}{{.Name}}{{"\n"}}{{end}}' 4velo_db | grep -qx 4velo-home_pgdata_ha &&
+      docker volume create 4velo_pgdata_before_deploy &&
+      docker run --rm --user root --entrypoint sh -v 4velo-home_pgdata_ha:/from:ro -v 4velo_pgdata_before_deploy:/to "$image" -c '
+        [ -z "$(ls -A /to)" ] || { echo "target volume is not empty - refusing" >&2; exit 1; }
+        list() { cd "$1" && find . -type f -exec sha256sum {} + | sort -k2 && find . -exec ls -ldn {} + | awk "{print \$1, \$3, \$4, \$NF}" | sort -k4; }
+        cp -a /from/. /to/ && test -f /to/PG_VERSION && list /from > /tmp/from && list /to > /tmp/to && cmp /tmp/from /tmp/to && echo "COPY OK"'
     ```
 
 11. `git checkout T`, `python3 scripts/home_lab.py up`, `python3 scripts/home_lab.py check`, `python3 scripts/home_lab.py serve-check`.
@@ -214,7 +230,7 @@ Do not run it without two clean rides and a separate consent of the server owner
     ```
 
     The service is a one-shot: after a successful run `status` shows `inactive (dead)` and `status=0/SUCCESS`. The timer must have a date in the `NEXT` column.
-14. A short ride with a phone, `verify-ride <account>` PASS, and `python3 scripts/home_lab.py ride-delivery --last 3` shows everything delivered.
+14. A short ride with a phone, `verify-ride <account>` PASS, and `python3 scripts/home_lab.py ride-delivery --last 3` shows everything delivered. Sign in on the phone again before the ride.
 
 **Rollback by code alone** (the diff of step 4 is empty or only those two migrations; the database is not restored and rides saved after the deployment stay):
 
@@ -228,10 +244,18 @@ Do not run it without two clean rides and a separate consent of the server owner
 
 3. Stop the services and the database as in deployment steps 7 and 9.
 4. `git checkout <noted-commit>`, `python3 scripts/home_lab.py up`, then `check`.
+5. Sign in on the phone, ride a short ride and check that `python3 scripts/home_lab.py verify-ride <account>` is PASS.
 
-After going back to the older code **do not run `backup` from it**: `419e85c6` removes every backup older than 30 days without asking. Make backups from a separate clone at `T`, as in step 8.
+After going back to the older code:
 
-`DB rollback drill` proves this way on invented data: `419e85c6` on a database with both migrations starts, reads the rides, takes new points, finishes a ride started under the new code, and the numbers of rides and points agree.
+- **Do not run `backup`, `operator-gate` or `p3-recovery-drill` from it:** in `419e85c6` each of them makes a backup and removes without asking all that are older than 30 days. Make backups from a separate clone at `T`, as in step 8.
+- The old Compose recreates the database container without `stop_signal` and `stop_grace_period`. Always stop the database with `docker stop -s SIGINT -t 300 4velo_db` and do not use `down`; the same before shutting Windows down. There is also no waiting for the database and no watchdog.
+- Features the new code removed are back (Strava, Garmin and Mail.tm sign-in with a password): do not use them.
+- After deploying again, whoever signed in while you were back signs in once more.
+- Do not re-enable disabled accounts. Before going back remove every lost device from Tailscale, and return to the new code as soon as possible.
+- Do not change `SECRET_KEY`.
+
+`DB rollback drill` proves this way on invented data: `419e85c6` on a database with both migrations starts, reads the rides, takes new points, finishes a ride started under the new code, and the numbers of rides and points agree. It then returns to the new code and sends the same batch of points a second time: it is accepted without duplicates.
 
 **Second way: rollback with the backup** (other migrations, or the rollback by code does not work). Older code alone does not take the database back. The backup from step 8 has to be restored, and **data saved after it (rides too) will not be in the restored database**. This path has not been tried; before deploying with a non-empty diff, rehearse it on a separate stack.
 
@@ -265,7 +289,7 @@ After going back to the older code **do not run `backup` from it**: `419e85c6` r
 
    If `<name>` exists but has `datallowconn = f` (no rename happened), allow connections again. If `<name>` is missing and `<name>_after_deploy` exists, give it its name and connections back. Then repeat step 3. These commands have not been tried.
 
-4. `docker stop -t 300 4velo_db`, `git checkout <noted-commit>`, `python3 scripts/home_lab.py up`, `check`, a test ride.
+4. `docker stop -s SIGINT -t 300 4velo_db`, `git checkout <noted-commit>`, `python3 scripts/home_lab.py up`, `check`, a test ride.
 
 ## Migrating a pre-fix database
 

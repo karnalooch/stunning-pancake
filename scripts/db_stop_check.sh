@@ -33,6 +33,8 @@ trap cleanup EXIT
 
 compose up -d --wait db
 db=$(compose ps -q db)
+signal=$(docker inspect -f '{{.Config.StopSignal}}' "$db")
+[ "$signal" = "SIGINT" ] || fail "stop signal of the container: '$signal'"
 compose exec -d db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT pg_sleep(600)"'
 running() {
     compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc \
@@ -52,5 +54,6 @@ echo "stop took ${took}s: $result"
 [ "$result" = "exited 0" ] || fail "unexpected state: $result"
 logs=$(docker logs --since "$since" "$db" 2>&1)
 echo "$logs" | tail -n 8
+[[ "$logs" == *"received fast shutdown request"* ]] || fail "not a fast shutdown"
 [[ "$logs" == *"database system is shut down"* ]] || fail "no clean shutdown in the log"
 echo "PASS: clean stop in ${took}s with a client connected"
