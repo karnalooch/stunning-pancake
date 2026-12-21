@@ -54,18 +54,24 @@ _BLANK = re.compile("[\u034f\u115f\u1160\u17b4\u17b5\u2800\ufe00-\ufe0f]")
 _N = r"\d+(?:[.,]\d+)?"
 _DEGREE = r"(?:°|(?i:deg(?:rees?)?\b\.?|st(?:opni\w*|\.)))"
 _MARK = r"(?:['\"`‘’“”′]+|(?i:min|sek|sec)\w*\.?)"
+# A number is looked for only where its digits begin: tried from every digit of a long run,
+# the search would read the rest of the run each time.
 _DEGREES = re.compile(
+    r"(?<!\d)(?:"
     # Degrees with minutes and perhaps seconds; a number before a degree sign is the next one.
     rf"{_N}\s*{_DEGREE}\s*{_N}(?:\s*{_MARK}(?:\s*{_N}(?![\d.,]|\s*{_DEGREE})(?:\s*{_MARK})?)?)?"
     # A fraction of a degree, but not a temperature; whole degrees with a direction.
     rf"|\d+[.,]\d+\s*{_DEGREE}(?!\s*[CF]\b)"
     rf"|\d+\s*{_DEGREE}\s*[NSEW]\b"
+    ")"
 )
 # Three decimals of a degree are about 100 m. One such number may be a distance, two may be
 # a position, whatever stands between them: a comma, a word, a part of a link.
-_DECIMAL = re.compile(r"[-+]?\d+[.,]\d{3,}")
+_DECIMAL = re.compile(r"(?:[-+]|(?<!\d))\d+[.,]\d{3,}")
+# The whole word is taken from its start and never given back: a search that began at every
+# "hasł" inside a long word would read the rest of the word each time, and find the same.
 _PASSWORD = re.compile(
-    r"(?i)(ha[sś][lł]\w*)(?:"
+    r"(?i)(?<!\w)((?:(?!ha[sś][lł])\w)*+ha[sś][lł]\w*+)(?:"
     r"[^\n:=]{0,40}[:=]\s*[^\n]+"
     r"|(?:\s+(?:to|jest|brzmi)\b|\s*[-–—])+\s*[^\n]+"
     r"|\s+(?=\S*\d)\S+"
