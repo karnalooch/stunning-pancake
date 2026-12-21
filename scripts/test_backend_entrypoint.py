@@ -9,7 +9,7 @@ ENTRYPOINT = Path(__file__).resolve().parents[1] / "backend/docker-entrypoint.sh
 
 
 class EntrypointTests(unittest.TestCase):
-    def run_entrypoint(self, args=(), seed="0", fail_migrate=False):
+    def run_entrypoint(self, args=(), seed="0", fail_migrate=False, wait="0"):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             log = root / "calls"
@@ -19,7 +19,7 @@ class EntrypointTests(unittest.TestCase):
                                 'if [ "${FAIL_MIGRATE:-0}" = 1 ] && [ "${2:-}" = migrate ]; then exit 7; fi\n')
                 stub.chmod(0o755)
             env = {**os.environ, "PATH": str(root) + ":" + os.environ["PATH"],
-                   "CALL_LOG": str(log), "RUN_DEMO_SEED": seed,
+                   "CALL_LOG": str(log), "RUN_DEMO_SEED": seed, "WAIT_FOR_DB": wait,
                    "FAIL_MIGRATE": "1" if fail_migrate else "0"}
             result = subprocess.run(["sh", str(ENTRYPOINT), *args], env=env, capture_output=True)
             return result.returncode, log.read_text().splitlines() if log.exists() else []
@@ -43,6 +43,16 @@ class EntrypointTests(unittest.TestCase):
         )
         self.assertTrue(calls[4].startswith("gunicorn "))
         self.assertEqual(len(calls), 5)
+
+    def test_home_lab_waits_for_the_database_and_loads_the_app_once(self):
+        code, calls = self.run_entrypoint(wait="1")
+        self.assertEqual(code, 0)
+        self.assertEqual(calls[0], "python wait_for_db.py")
+        self.assertTrue(calls[-1].startswith("gunicorn --preload "))
+
+    def test_home_lab_worker_waits_too(self):
+        code, calls = self.run_entrypoint(("celery", "-A", "core", "worker"), wait="1")
+        self.assertEqual((code, calls), (0, ["python wait_for_db.py", "celery -A core worker"]))
 
     def test_demo_is_opt_in(self):
         code, calls = self.run_entrypoint(seed="1")
