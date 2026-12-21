@@ -61,10 +61,13 @@
 - Every map has its sources written in the corner, "© OpenMapTiles © OpenStreetMap"; a tap opens "Map sources and licence", also in Settings, with links and the full text of the licences, also offline (#665).
 
 ### Admin panel
+- What the panel keeps in memory goes together with the session, and a tab waits at most 10 seconds for its turn to renew it (#692).
 - The session of the panel is renewed as long as it is valid, also when several requests need it at once or the panel is opened again later. Signing out and changing the account apply to all tabs, and a lost connection does not sign out (#685).
 - The Users screen: names on the icon and close buttons, better contrast, a layout that fits 390 px, an error message with a visible focus and a readable progress of bulk actions. A late answer does not touch a window opened again (#682).
+- The list of departments opens the people of a department; an administrator finds a person of the same organization by name or e-mail and adds them there. Errors are shown on the screen (#684).
 
 ### Server
+- Home lab: the log of the GLOBAL_OWNER panel holds the path of a request without its query (#688).
 - The audit log names the person added to or removed from a department, also when the change is refused (#689).
 - In the home lab the GLOBAL_OWNER panel on this computer reaches the API through its own address, so it signs in and works in a browser on the same computer; `check` verifies it (#680).
 - A new e-mail address of one's own account needs the present password, in the profile and in the account form, also in the panel; an account without a password sets one first. The previous address gets a short notice of the change. The main compose file opens the database and the telemetry only on this computer. Renewing the session of a deleted account answers 401, so the app shows the sign-in screen (#667).

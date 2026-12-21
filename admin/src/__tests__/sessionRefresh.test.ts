@@ -2,7 +2,9 @@
 import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiClient } from '../api/client';
+import { queryClient } from '../api/queryClient';
 import { reloadPanel } from '../core/auth/reloadPanel';
+import { currentSession } from '../core/auth/tokens';
 import { useAuth } from '../core/auth/useAuth';
 
 vi.mock('../core/auth/reloadPanel', () => ({ reloadPanel: vi.fn() }));
@@ -151,12 +153,38 @@ describe('the session is renewed', () => {
   });
 
   it('one tab at a time where the browser has locks', async () => {
-    const request = vi.fn((_name: string, work: () => Promise<unknown>) => work());
+    const request = vi.fn((_name: string, _options: unknown, work: () => Promise<unknown>) => work());
     vi.stubGlobal('navigator', { ...navigator, locks: { request } });
     server.expire();
     await apiClient.get('/a/');
     expect(request).toHaveBeenCalledTimes(1);
+    // A refusal in one's own turn is not asked for again.
+    server.expire();
+    server.refusal = 401;
+    await expect(apiClient.get('/a/')).rejects.toThrow();
+    expect(server.refreshes).toBe(2);
     vi.unstubAllGlobals();
+  });
+
+  it('without a turn when another tab does not give it back in time', async () => {
+    const request = vi.fn((_name: string, { signal }: { signal: AbortSignal }) => new Promise((_, reject) => {
+      signal.addEventListener('abort', () => reject(signal.reason));
+    }));
+    vi.stubGlobal('navigator', { ...navigator, locks: { request } });
+    vi.useFakeTimers();
+    try {
+      server.expire();
+      const answered = apiClient.get('/a/');
+      await vi.advanceTimersByTimeAsync(9_000);
+      expect(server.refreshes).toBe(0);
+      await vi.advanceTimersByTimeAsync(1_500);
+      expect((await answered).status).toBe(200);
+      expect(server.refreshes).toBe(1);
+      signedInAs(1);
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
   });
 });
 
@@ -303,6 +331,73 @@ describe('another tab', () => {
     localStorage.clear();
     fromAnotherTab(null);
     signedOut();
+  });
+});
+
+describe('tokens given after turning MFA on', () => {
+  it('are kept in the same session', () => {
+    const next = server.issue(1);
+    expect(useAuth.getState().renewTokens(currentSession(), next.access, next.refresh)).toBe(true);
+    expect(stored()).toEqual([next.access, next.refresh]);
+    signedInAs(1);
+  });
+
+  it('are dropped when another tab has signed out, or signed in to another account', () => {
+    const next = server.issue(1);
+    const second = server.issue(2);
+    for (const left of [null, second]) {
+      localStorage.clear();
+      if (left) store(left);
+      const kept = stored();
+      expect(useAuth.getState().renewTokens(currentSession(), next.access, next.refresh)).toBe(false);
+      expect(stored()).toEqual(kept);
+      expect(useAuth.getState().token).not.toBe(next.access);
+    }
+  });
+});
+
+describe('answers kept in the memory of the panel', () => {
+  const keep = () => queryClient.setQueryData(['users'], ['of the first account']);
+  const kept = () => queryClient.getQueryData(['users']);
+
+  it('stay when the session is renewed', async () => {
+    keep();
+    server.expire();
+    await apiClient.get('/a/');
+    await settle();
+    expect(kept()).toBeTruthy();
+  });
+
+  it('go with a sign-out, a sign-in and a change of account in another tab', async () => {
+    keep();
+    useAuth.getState().logout();
+    expect(kept()).toBeUndefined();
+
+    keep();
+    const second = server.issue(2);
+    await useAuth.getState().login(second.access, second.refresh, account(2));
+    expect(kept()).toBeUndefined();
+
+    keep();
+    store(server.issue(1));
+    fromAnotherTab();
+    expect(kept()).toBeUndefined();
+
+    await useAuth.getState().login(second.access, second.refresh, account(2));
+    keep();
+    localStorage.clear();
+    fromAnotherTab(null);
+    expect(kept()).toBeUndefined();
+  });
+
+  it('do not come back with a late answer', async () => {
+    const { wait, go } = later();
+    const asked = queryClient.fetchQuery({ queryKey: ['users'], queryFn: () => wait.then(() => ['late']) });
+    asked.catch(() => {});
+    useAuth.getState().logout();
+    go();
+    await settle();
+    expect(kept()).toBeUndefined();
   });
 });
 

@@ -813,10 +813,33 @@ class HomeLabTests(unittest.TestCase):
         other, panel = nginx.split("\nserver {\n")[1:]
         self.assertEqual(
             [line.strip() for line in other.split("}\n", 1)[0].splitlines() if line.strip()],
-            ["listen ${PORT} default_server;", "server_name _;", "return 444;"],
+            [
+                "listen ${PORT} default_server;",
+                "server_name _;",
+                "access_log /var/log/nginx/access.log path_only;",
+                "return 444;",
+            ],
         )
         self.assertIn("server_name localhost 127.0.0.1;", panel)
         self.assertNotIn("default_server", panel)
+
+    def test_home_panel_logs_no_query(self):
+        nginx = (home_lab.ROOT / "infrastructure/home/admin-nginx.conf.template").read_text(
+            encoding="utf-8"
+        )
+        # One format, used by every server; none of its variables holds the query.
+        (name, form), = re.findall(r"log_format (\S+) '([^']*)';", nginx)
+        self.assertEqual(
+            set(re.findall(r"\$(\w+)", form)),
+            {"remote_addr", "time_local", "request_method", "uri", "status", "body_bytes_sent"},
+        )
+        logs = re.findall(r"access_log ([^;]+);", nginx)
+        self.assertEqual(logs, [f"/var/log/nginx/access.log {name}"] * 2)
+        for server in nginx.split("\nserver {\n")[1:]:
+            self.assertIn("access_log ", server.split("location", 1)[0])
+        # A message about a backend that does not answer would hold the whole address.
+        api = nginx.split("location /api/ {", 1)[1].split("}", 1)[0]
+        self.assertIn("error_log /var/log/nginx/error.log crit;", api)
 
     @staticmethod
     def _panel(**changed):
