@@ -3,7 +3,8 @@
 
 The way back of a deployment without restoring a backup: the old commit runs, the new one is
 deployed over its database and records rides, then the old commit is started again. One
-folder switches between the commits, as on the server. Invented data only; it uses the real
+folder switches between the commits, as on the server. At the end the new commit is deployed
+again and gets a batch of points a second time. Invented data only; it uses the real
 home lab project, so it runs only on a GitHub Actions runner without a home lab of its own.
 """
 
@@ -92,10 +93,8 @@ class Rider:
         check("start a ride", code == 201, f"{code}")
         return body["id"]
 
-    def send(self, ride: int, first_seq: int) -> None:
-        code, issued = api.call(
-            "POST", f"{api.BACKEND}/api/activities/sessions/{ride}/telemetry-token/", token=self.access
-        )
+    def send(self, ride: int, first_seq: int) -> dict:
+        """Send five new points; returns the batch, so it can be sent once more."""
         now = time.time()
         packets = [
             {"device_id": "drill-phone", "user_id": self.user_id, "lat": 52 + seq * 5e-5,
@@ -103,13 +102,18 @@ class Rider:
              "timestamp": now + seq, "seq": seq, "altitude_m": 100 + seq}
             for seq in range(first_seq, first_seq + 5)
         ]
-        code, answer = api.call(
-            "POST", f"{api.TELEMETRY}/api/telemetry/ingest/batch",
-            {"packets": packets, "client_batch_id": str(uuid.uuid4()), "point_count": 5,
-             "max_seq": first_seq + 4, "activity_id": ride},
-            issued.get("token"), proxied=False,
-        )
+        batch = {"packets": packets, "client_batch_id": str(uuid.uuid4()), "point_count": 5,
+                 "max_seq": first_seq + 4, "activity_id": ride}
+        code, _ = self.post(ride, batch)
         check(f"points of ride {ride} acknowledged", code in (201, 202), f"{code}")
+        return batch
+
+    def post(self, ride: int, batch: dict):
+        _, issued = api.call(
+            "POST", f"{api.BACKEND}/api/activities/sessions/{ride}/telemetry-token/", token=self.access
+        )
+        return api.call("POST", f"{api.TELEMETRY}/api/telemetry/ingest/batch", batch,
+                        issued.get("token"), proxied=False)
 
     def finish(self, ride: int) -> None:
         code, answer = api.call(
@@ -226,6 +230,23 @@ def main() -> None:
              if any(sign in line for sign in ("UndefinedColumn", "UndefinedTable", "NotNullViolation",
                                               "UndefinedFunction", "IntegrityError"))]
     check("no schema errors in the logs of the old code", not wrong, str(wrong[:3]))
+
+    # A phone whose acknowledgement got lost sends the same batch again, after the redeployment.
+    kept = rider.start()
+    batch = rider.send(kept, 1)
+    rides_old, points_old = rides(), points()
+    checkout(new_code)
+    drill.step("new code again")
+    check("rides and points survive the second deployment", (rides(), points()) == (rides_old, points_old),
+          f"{len(rides())} rides")
+    rider = Rider(password)
+    code, answer = rider.post(kept, batch)
+    check("the same batch is accepted again", code == 202 and answer.get("deduped") is True,
+          f"{code} deduped={answer.get('deduped')}")
+    check("the repeated batch adds no points", points() == points_old)
+    rider.send(kept, 6)
+    rider.finish(kept)
+    check("the ride goes on under the new code", points()[kept].split()[0] == "10", points()[kept])
 
     drill.step("summary")
     lines = [f"| {'PASS' if ok else 'FAIL'} | {name} | {detail} |" for name, ok, detail in drill.RESULTS]

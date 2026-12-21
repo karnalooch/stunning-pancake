@@ -3,13 +3,17 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# Narrow filter: what can stop the old code from working on the new database.
+# What can stop the old code from working on the new database, and what the drill runs on.
 on:
   workflow_dispatch:
   pull_request:
     paths: &paths
-      - 'backend/**/migrations/**'
-      - 'telemetry/schema.py'
+      - 'backend/**'
+      - 'telemetry/**'
+      - 'scripts/home_lab.py'
+      - 'scripts/home_lab_ride_e2e.py'
+      - 'scripts/requirements-home-lab.txt'
+      - 'scripts/db_restore_drill.py'
       - 'docker-compose.yml'
       - 'docker-compose.home.yml'
       - 'scripts/db_rollback_drill.py'
