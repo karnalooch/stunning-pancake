@@ -266,6 +266,17 @@ Równoważnie można użyć etykiety `proof:android-native-release`. Dla otwarte
 
 Czyste zmiany JS/UI w `mobile/src/**`, testy mobile, dokumentacja/design i inne zmiany bez wpływu native nadal przechodzą zwykłe lane'y jakości bez Gradle. Niejednoznaczne zmiany zależności/toolchainu pozostają fail-closed w klasyfikacji i mogą wymagać jawnego proofa; **nie są powodem do automatycznego APK builda na PR lub `main`**.
 
+#### Bramka dowodu budowy natywnej (#657)
+
+Job CI `Native build proof` niczego nie kompiluje. Dla pull requestu ze zmianą natywną wymaga udanej budowy **release** dokładnie tego head SHA; inaczej `Aggregate CI gate` jest czerwony. Pull request bez zmian natywnych przechodzi od razu.
+
+- **Natywne** to `is_mobile_native_affecting_path` w `scripts/plan_affected_tests.py`: `mobile/modules/**`, `mobile/plugins/**`, commitowane `android/`/`ios/`, konfiguracja Expo i EAS, pliki wbudowywane w APK (ikony, czcionki, Google Services), łatki, `package.json`, `mobile/package.json`, plik blokady i workspace pnpm oraz `version.json`. Pliki usunięte i przeniesione też się liczą.
+- **Dowód** to przebieg `workflow_dispatch` przepływu `mobile-native-smoke.yml`, którego `manifest.json` wskazuje to SHA. Musi działać na `main` albo na samym commicie, gdy pull request nie zmienia tego przepływu. Przebieg tylko debug (`release=false`) się nie liczy.
+- **Odświeżenie:** nic nie uruchamia się samo. Po budowie wykonaj `gh run rerun <id przebiegu CI> --failed` albo „Re-run failed jobs”. Nowy commit, także aktualizacja z `main`, wymaga nowej budowy.
+- **Artefakt** żyje 7 dni. Zielona kontrola zostaje zielona; późniejsze ponowienie wymaga powtórzenia budowy przez `gh run rerun <id budowy>` (broker użyje starego udanego przebiegu).
+- **Forki:** broker nie buduje kodu z forka. Po przeglądzie wypchnij ten sam commit na gałąź w tym repozytorium i zbuduj go tam; SHA jest to samo. Gałęzie Dependabota są w tym repozytorium, więc broker działa.
+- **Kolejka scalania** nie jest używana. `ci.yml` nie ma wyzwalacza `merge_group`, więc kolejka wymagałaby go oraz dowodu dla SHA z kolejki.
+
 Nie wymuszaj proofa pustym commitem ani zmianą triggera. Jeśli exact-SHA artefakt został już poprawnie zbudowany i zweryfikowany, użyj go ponownie zamiast przebudowywać ten sam SHA.
 
 ### Exact-SHA visual proof w Maestro

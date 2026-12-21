@@ -233,6 +233,10 @@ MOBILE_NATIVE_PREFIXES = (
     "mobile/ios/",
     "mobile/plugins/",
     "mobile/modules/",
+    # expo-font builds these into the APK; patches change installed native code.
+    "mobile/assets/fonts/",
+    "patches/",
+    "mobile/patches/",
 )
 
 JS_TS_SUFFIXES = {".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs"}
