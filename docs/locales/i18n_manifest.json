@@ -773,6 +773,12 @@
     },
     {
       "mode": "paired",
+      "canonical": "docs/pl/operations/STRAVA_DATA.md",
+      "pl": "docs/pl/operations/STRAVA_DATA.md",
+      "en": "docs/en/operations/STRAVA_DATA.md"
+    },
+    {
+      "mode": "paired",
       "canonical": "docs/en/operations/HOME_LAB.md",
       "en": "docs/en/operations/HOME_LAB.md",
       "pl": "docs/pl/operations/HOME_LAB.md"

@@ -281,9 +281,6 @@ python manage.py reverify_rides --apply    # verify again; numbers of rides may 
 | `SENDGRID_API_KEY` | SendGrid API Key (emails) |
 | `FROM_EMAIL` | Email sender address |
 | `FROM_NAME` | Email sender name |
-| `STRAVA_CLIENT_ID` | Client ID Strava OAuth |
-| `STRAVA_CLIENT_SECRET` | Client Secret Strava OAuth |
-| `STRAVA_REDIRECT_URI` | Redirect URI Strava |
 | `GARMIN_CLIENT_ID` | Client ID Garmin OAuth |
 | `GARMIN_CLIENT_SECRET` | Client Secret Garmin OAuth |
 | `GARMIN_REDIRECT_URI` | Redirect URI Garmin |

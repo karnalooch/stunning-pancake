@@ -340,17 +340,11 @@ message = Mail(
 sg.send(message)
 ```---
 
-## 🔗 OAuth (Strava, Garmin) Setup
+## 🔗 OAuth (Garmin) Setup
 
-### Strava OAuth
+> Strava is not supported: an account cannot be connected, rides cannot be imported, and no environment variable turns it on.
 
-1. Register the app on [strava.com/settings/api](https://www.strava.com/settings/api)
-2. Copy the Client ID and Client Secret
-3. Set the redirect URI```bash
-STRAVA_CLIENT_ID=12345
-STRAVA_CLIENT_SECRET=abcdef...
-STRAVA_REDIRECT_URI=https://sport-platform.com/api/activities/wearables/strava/callback/
-```### Garmin OAuth
+### Garmin OAuth
 
 1. Register the application at [developer.garmin.com](https://developer.garmin.com)
 2. Copy Consumer Key and Consumer Secret
@@ -362,8 +356,6 @@ GARMIN_REDIRECT_URI=https://sport-platform.com/api/activities/wearables/garmin/c
 
 | Endpoint | Opis |
 |----------|------|
-| `/api/activities/wearables/strava/auth/` | URL autoryzacji Strava |
-| `/api/activities/wearables/strava/callback/` | Callback Strava |
 | `/api/activities/wearables/garmin/auth/` | URL autoryzacji Garmin |
 | `/api/activities/wearables/garmin/callback/` | Callback Garmin |
 | `/api/activities/wearables/sync/` | Manualna synchronizacja |

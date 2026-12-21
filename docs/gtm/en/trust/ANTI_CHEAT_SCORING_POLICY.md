@@ -52,7 +52,7 @@ Every activity passes automatic verification in layers:
 | **3 — Route validation** | Route vs road/path network | Unroutable track, large GPS vs topology distance mismatch |
 | **4 — Verification score** | Combined trust score 0–1 | Low score → moderation queue or rejection |
 
-Additionally **forensics** (batch analysis): duplicate route fingerprint, metadata distance mismatch, wearable import (Strava/Garmin), simulated activity.
+Additionally **forensics** (batch analysis): duplicate route fingerprint, metadata distance mismatch, wearable import (Garmin), simulated activity.
 
 ---
 
@@ -68,7 +68,7 @@ Additionally **forensics** (batch analysis): duplicate route fingerprint, metada
 
 ### Moderation flag (soft flag)
 
-- Import from external source (Strava/Garmin) — may have lower weight in prize leaderboards.
+- Import from external source (Garmin) — may have lower weight in prize leaderboards.
 - Suspected nordic walking vs running (long segments >4 m/s with WALK type).
 - Low `verification_score` without clear hard reject.
 - Unusual but possible speed profile (e.g. downhill).
@@ -118,7 +118,7 @@ Tenant moderator operational target: **<60 s** to review a single case in the pa
 |---------|------------|-----------|
 | V-max / teleport rejection | Yes | Can reverse (false positive) |
 | Anti-cheat SOC queue | Prioritized by `verification_score` | Review and decision |
-| Strava/Garmin import | Default flag | Can accept with justification |
+| Garmin import | Default flag | Can accept with justification |
 | Disputes between participants | — | Decision per rules + data |
 | Event / account ban | Per auto_ban rule (if enabled) | Always available manually |
 
@@ -128,7 +128,7 @@ Platform operator (GLOBAL_OWNER) has access to full moderation audit log.
 
 ## 8. External integrations
 
-Import from **Strava** or **Garmin** is technically allowed, but:
+Import from **Garmin** is technically allowed, but:
 
 - Imported activity may be **flagged** (`wearable_imported`).
 - In prize leagues, organizer may require **native GPS from the 4VELO app** for leaderboard eligibility.

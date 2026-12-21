@@ -73,7 +73,7 @@ Tak — zalecane przy długich trasach rowerowych.
 
 ## Integracje
 
-### Strava / Garmin
+### Garmin
 
 Możesz połączyć konto w profilu. Importowane aktywności mogą być **oflagowane** — w kampaniach z nagrodami organizator może wymagać nagrywania w aplikacji 4VELO.
 

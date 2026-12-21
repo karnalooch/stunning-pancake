@@ -151,6 +151,7 @@ def department_leaderboard(request: Request, department_id: int) -> Response:
     from django.shortcuts import get_object_or_404
 
     from activities.models import Activity
+    from activities.ride_sources import shareable_q
     from users.departments import Department
 
     department = get_object_or_404(Department, id=department_id)
@@ -162,6 +163,7 @@ def department_leaderboard(request: Request, department_id: int) -> Response:
     user_ids = department.members.values_list("id", flat=True)
     qs = (
         Activity.objects.filter(
+            shareable_q(),
             user_id__in=user_ids,
             is_verified=True,
         )
