@@ -195,14 +195,14 @@ Nie wykonuj bez dwóch czystych jazd i osobnej zgody właściciela serwera. **Ka
      cp .env.home ../4velo-deploy/ &&
      cd ../4velo-deploy &&
      [ "$(git rev-parse HEAD)" = "$T" ] &&
-     python3 scripts/home_lab.py backup || echo "STOP"
+     python3 scripts/home_lab.py backup </dev/null || echo "STOP"
    ```
 
-   W miejsce `<T>` wpisz pełny, 40-znakowy SHA. Łańcuch `&&` wypisuje `STOP` i nie dochodzi do `backup`, gdy klon nie stoi dokładnie na `T`. **Nigdy nie uruchamiaj `backup` w katalogu serwera:** stary kod kasuje bez pytania kopie starsze niż 30 dni. Przed powtórzeniem bloku wróć do katalogu serwera (`cd "$server"`); gdy klon już istnieje, użyj bloku „Istniejący klon” niżej. Kopia leży w klonie, w `../4velo-deploy/backups/home-lab`. Potem, nadal w klonie:
+   W miejsce `<T>` wpisz pełny, 40-znakowy SHA. Łańcuch `&&` wypisuje `STOP` i nie dochodzi do `backup`, gdy klon nie stoi dokładnie na `T`. **Nigdy nie uruchamiaj `backup` w katalogu serwera:** stary kod kasuje bez pytania kopie starsze niż 30 dni. Przed powtórzeniem bloku wróć do katalogu serwera (`cd "$server"`); gdy klon już istnieje, użyj bloku „Istniejący klon” niżej. Kopia leży w klonie, w `../4velo-deploy/backups/home-lab`. `</dev/null` przy poleceniach narzędzia zostaw: bez tego połyka ono linie wklejone po sobie. Potem, nadal w klonie:
 
    <!-- drill:step8-verify -->
    ```sh
-   [ "$(git rev-parse HEAD)" = "$T" ] && python3 scripts/home_lab.py verify-restore <plik> || echo "STOP"
+   [ "$(git rev-parse HEAD)" = "$T" ] && python3 scripts/home_lab.py verify-restore <plik> </dev/null || echo "STOP"
    ```
 
    `verify-restore` odtwarza do bazy `4velo_restore_check`, a nie do aktywnej. Skopiuj plik i `<plik>.manifest.enc` poza komputer i porównaj SHA-256. Potem usuń kopię `.env.home` z klonu i wróć do katalogu serwera:
@@ -243,8 +243,8 @@ Nie wykonuj bez dwóch czystych jazd i osobnej zgody właściciela serwera. **Ka
     <!-- drill:step11 -->
     ```sh
     git checkout "$T" && [ "$(git rev-parse HEAD)" = "$T" ] &&
-      python3 scripts/home_lab.py up && python3 scripts/home_lab.py check &&
-      python3 scripts/home_lab.py serve-check || echo "STOP"
+      python3 scripts/home_lab.py up </dev/null && python3 scripts/home_lab.py check </dev/null &&
+      python3 scripts/home_lab.py serve-check </dev/null || echo "STOP"
     ```
 
 12. `docker inspect -f '{{.Config.StopTimeout}} {{.Config.StopSignal}}' 4velo_db` daje `300 SIGINT`, usługi się nie restartują, w logach nie ma błędów bazy.
@@ -309,7 +309,7 @@ Po `CLONE READY` kopia:
 
 <!-- drill:existing-clone-backup -->
 ```sh
-[ "$(git rev-parse HEAD)" = "$T" ] && python3 scripts/home_lab.py backup || echo "STOP"
+[ "$(git rev-parse HEAD)" = "$T" ] && python3 scripts/home_lab.py backup </dev/null || echo "STOP"
 ```
 
 Potem `verify-restore` i powrót do katalogu serwera jak w kroku 8.
