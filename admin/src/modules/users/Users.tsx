@@ -140,6 +140,8 @@ export const Users = () => {
     action?: string;
     /** Who the job was started for: only they stop being selected at its end. */
     user_ids?: number[];
+    /** `processed` when the present tenth began: a screen reader hears only whole tenths. */
+    processed_aloud?: number;
   }>(null);
 
   // Create user form state
@@ -206,9 +208,11 @@ export const Users = () => {
     : selectedUser ? `edit-${selectedUser.id}`
     : null;
   const openingRef = useRef(0); // a window opened again is another opening
+  const openWindowRef = useRef<string | null>(null);
   const [formError, setFormError] = useState<FormErrorContent | null>(null);
   useEffect(() => {
     openingRef.current += 1;
+    openWindowRef.current = openWindow;
     setFormError(null);
   }, [openWindow]);
   // One's own password and e-mail need the present password; asked for only when they change.
@@ -224,6 +228,9 @@ export const Users = () => {
     setOldPassword('');
     setOldPasswordError(null);
   }, [openWindow]);
+  /** A late answer may touch the form of its own opening or of a closed window, not one opened again. */
+  const mayTouchForm = (opening: number, name: string) =>
+    openingRef.current === opening || openWindowRef.current !== name;
   const refuseForm = (opening: number, title: string, err: unknown, fallback: string) => {
     if (openingRef.current === opening) setFormError({ title, text: formatFormError(err, fallback) });
     else showFormError(title, err, fallback); // closed before the answer came
@@ -291,7 +298,10 @@ export const Users = () => {
 
         setBulkJob((prev) => {
           if (!prev || prev.job_id !== jobId) return prev;
-          return { ...prev, ...s, job_id: jobId };
+          const next = { ...prev, ...s, job_id: jobId };
+          const tenth = (job: typeof prev) => Math.floor((job.progress_pct ?? 0) / 10);
+          const sameTenth = prev.status !== 'queued' && tenth(prev) === tenth(next);
+          return { ...next, processed_aloud: sameTenth ? prev.processed_aloud : next.processed };
         });
 
         if (s.status === 'complete') {
@@ -443,8 +453,8 @@ export const Users = () => {
         message: interpolate(t.users.userCreatedMsg, { user: createForm.username }),
         color: 'green',
       });
-      // A window opened again after the request is another form: it stays as it is.
-      if (openingRef.current === opening) {
+      // Also after the window was closed: nothing typed, above all the password, waits there.
+      if (mayTouchForm(opening, 'create')) {
         setCreateModalOpened(false);
         setCreateForm({ username: '', email: '', password: '', role: 'ATHLETE', tenant_id: '' });
       }
@@ -575,7 +585,8 @@ export const Users = () => {
         role: inviteForm.role,
         tenant_id: user?.tenantId || undefined,
       });
-      setInviteResult(result);
+      // The sign-in data belong to the address they were made for.
+      if (mayTouchForm(opening, 'invite')) setInviteResult(result);
       notifications.show({
         title: t.users.invitationSent,
         message: interpolate(t.users.invitationSentMsg, { email: inviteForm.email }),
@@ -594,16 +605,14 @@ export const Users = () => {
     if (action === 'change_role') return t.users.bulkActionChangeRole;
     return t.users.bulkAction;
   };
-  const bulkProgressText = (
-    job: { action?: string | null; status?: string; progress_pct?: number; processed?: number; total: number },
-    step = 1,
-  ) => {
+  const bulkProgressText = (job: NonNullable<typeof bulkJob>, aloud = false) => {
+    const step = aloud ? 10 : 1;
     const action = bulkActionName(job);
     if (job.status === 'queued') return `${action}: ${t.users.bulkQueued}`;
     return interpolate(t.users.bulkProgress, {
       action,
       percent: Math.floor((job.progress_pct ?? 0) / step) * step,
-      done: (job.processed ?? 0).toLocaleString(),
+      done: ((aloud ? job.processed_aloud : job.processed) ?? 0).toLocaleString(),
       total: job.total.toLocaleString(),
     });
   };
@@ -871,7 +880,7 @@ export const Users = () => {
                 <Text size="xs" c="dimmed" aria-hidden>{bulkProgressText(bulkJob)}</Text>
                 <Progress value={bulkJob.progress_pct ?? 0} size="sm" mt="xs" aria-label={t.users.bulkAction} />
                 {/* Read out in steps of a tenth, not at every answer. */}
-                <VisuallyHidden role="status">{bulkProgressText(bulkJob, 10)}</VisuallyHidden>
+                <VisuallyHidden role="status">{bulkProgressText(bulkJob, true)}</VisuallyHidden>
               </Card>
             )}
 

@@ -200,7 +200,17 @@ describe('the progress of a bulk action', () => {
     expect(bar()).toBeTruthy();
     // A screen reader hears it in steps of a tenth.
     expect(screen.getByRole('status').textContent).toBe(`Lock or unlock: 30%, 750 of ${(2000).toLocaleString()}`);
-  }, 10000);
+    // Not a word of it changes before the next tenth.
+    const next = (progress_pct: number, processed: number) => api.getBulkJobStatus.mockResolvedValue({
+      status: 'running:set_status', action: 'set_status', progress_pct, processed, total: 2000,
+    });
+    next(39, 780);
+    await screen.findByText(/39%, 780 of/, { selector: 'p' }, { timeout: 5000 });
+    expect(screen.getByRole('status').textContent).toBe(`Lock or unlock: 30%, 750 of ${(2000).toLocaleString()}`);
+    next(42, 840);
+    await screen.findByText(/42%, 840 of/, { selector: 'p' }, { timeout: 5000 });
+    expect(screen.getByRole('status').textContent).toBe(`Lock or unlock: 40%, 840 of ${(2000).toLocaleString()}`);
+  }, 20000);
 
   it('one lost answer does not end it, three in a row do', async () => {
     await start();
