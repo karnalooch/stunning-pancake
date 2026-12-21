@@ -25,61 +25,9 @@ from .serializers import (
     RiderActivityDetailSerializer,
 )
 from .social import SocialSharingService
-from .wearables import GarminService, StravaService, _resolve_oauth_state
+from .wearables import GarminService, _resolve_oauth_state
 
 logger = logging.getLogger(__name__)
-
-
-class StravaAuthView(views.APIView):
-    """
-    Returns the Strava OAuth authorization URL.
-    """
-
-    permission_classes = (permissions.IsAuthenticated,)
-
-    def get(self, request):
-        url = StravaService.get_auth_url(request.user.id)
-        return Response({"auth_url": url})
-
-
-class StravaCallbackView(views.APIView):
-    """
-    Handles the Strava OAuth callback.
-    """
-
-    permission_classes = (permissions.AllowAny,)
-
-    def get(self, request):
-        code = request.query_params.get("code")
-        nonce = request.query_params.get("state")
-
-        if not code or not nonce:
-            return Response({"error": "missing code or state"}, status=status.HTTP_400_BAD_REQUEST)
-
-        user_id = _resolve_oauth_state(nonce)
-        if not user_id:
-            return Response(
-                {"error": "invalid or expired state"}, status=status.HTTP_400_BAD_REQUEST
-            )
-
-        from django.contrib.auth import get_user_model
-
-        User = get_user_model()
-        try:
-            user = User.objects.get(pk=user_id)
-            integration = StravaService.exchange_code(user, code)
-            if integration:
-                # In a real app, redirect back to the mobile app using deep linking
-                return Response(
-                    {
-                        "status": "success",
-                        "message": "Strava connected. Your activities will sync soon.",
-                    }
-                )
-        except User.DoesNotExist:
-            pass
-
-        return Response({"error": "connection failed"}, status=status.HTTP_400_BAD_REQUEST)
 
 
 class GarminAuthView(views.APIView):
@@ -139,10 +87,7 @@ class WearableSyncView(views.APIView):
         integrations = request.user.wearables.filter(is_active=True)
         results = {}
         for integration in integrations:
-            if integration.service == "STRAVA":
-                count = StravaService.sync_activities(integration)
-                results["STRAVA"] = count
-            elif integration.service == "GARMIN":
+            if integration.service == "GARMIN":
                 count = GarminService.sync_activities(integration)
                 results["GARMIN"] = count
         return Response({"status": "sync complete", "results": results})
@@ -151,7 +96,6 @@ class WearableSyncView(views.APIView):
         """Returns wearable connection status for all services."""
         return Response(
             {
-                "strava": StravaService.get_status(request.user),
                 "garmin": GarminService.get_status(request.user),
             }
         )
@@ -1052,48 +996,6 @@ class AnomalyListView(generics.GenericAPIView):
         return Response(anomalies)
 
 
-class LeaderboardView(generics.GenericAPIView):
-    """
-    Returns ranking of users based on total distance or points.
-    Can be filtered by tenant (city).
-    """
-
-    permission_classes = (permissions.IsAuthenticated,)
-
-    def get(self, request):
-
-        from django.contrib.auth import get_user_model
-        from django.db.models import Q, Sum
-
-        User = get_user_model()
-
-        scope = self.request.query_params.get("scope", "CITY")
-
-        qs = User.objects.filter(role="ATHLETE")
-        if scope == "CITY" and self.request.user.tenant_id:
-            qs = qs.filter(tenant_id=self.request.user.tenant_id)
-
-        ranking = qs.annotate(
-            total_distance=Sum(
-                "activity__distance",
-                filter=Q(activity__is_verified=True),
-            )
-        ).order_by("-total_distance")[:100]
-
-        result = []
-        for i, u in enumerate(ranking):
-            result.append(
-                {
-                    "rank": i + 1,
-                    "username": u.username,
-                    "points": int((u.total_distance or 0) / 10),  # 1 XP per 10m
-                    "is_me": u.id == self.request.user.id,
-                }
-            )
-
-        return Response(result)
-
-
 class POIViewSet(viewsets.ModelViewSet):
     """
     ViewSet for retrieving and managing sponsor POIs.
@@ -1193,6 +1095,7 @@ def generate_insights(request_user=None):
     from activities.admin_stats import _scoped_tenant_id, get_cached_dashboard_stats
 
     from .models import Activity
+    from .ride_sources import shareable_q
 
     cached = get_cached_dashboard_stats(request_user) if request_user is not None else None
     if cached:
@@ -1202,7 +1105,7 @@ def generate_insights(request_user=None):
         pct = round(verified / max(total, 1) * 100, 1)
     else:
         scoped_tid = _scoped_tenant_id(request_user) if request_user is not None else None
-        qs = Activity.objects.all()
+        qs = Activity.objects.filter(shareable_q())
         if scoped_tid:
             qs = qs.filter(tenant_id=scoped_tid)
         totals = qs.aggregate(

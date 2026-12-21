@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Integrations
+- Strava is switched off in code (#702): an account cannot be connected and rides cannot be imported; the OAuth and callback addresses are gone and stored tokens are no longer read or refreshed. Nothing stored is deleted. GPX export and the Garmin OAuth stay.
+- Rides already imported from Strava count in no leaderboard, event score, reward, statistic, heatmap or model training; their owner still sees them. Migration 0043 rebuilds `city_rankings_mv` (see `docs/en/operations/STRAVA_DATA.md`).
+
+### Home server
+- After a database crash the backend, telemetry and Celery wait for it, however long the recovery takes, and come back by themselves. A database gets up to 5 minutes to stop, a password with special characters no longer breaks its address, and a database silent for 45 minutes is logged as an error. A one-minute timer starts a container that Docker failed to restart and gave up on. To be deployed by hand (HOME_LAB.md).
+
+### CI
+- A pull request with a native change cannot merge without a successful release build of its exact SHA; nothing is built automatically (#657).
+
 ### Simulator
 - Removed Garmin Connect password sign-in, the upload of simulated rides to Garmin and temporary Mail.tm mailboxes, with their endpoint, panel fields and the `garminconnect` library (#706). The Siedlce simulation still creates rides in 4VELO and needs no accounts; it now creates the number of athletes chosen in the panel. Simulated rides are no longer marked as coming from Garmin. Accounts saved earlier stay in the database, unused.
 

@@ -48,8 +48,6 @@ from .views import (
     LiveMapWebhookTestView,
     POIViewSet,
     PrivacyZoneViewSet,
-    StravaAuthView,
-    StravaCallbackView,
     TelemetryConfigView,
     TelemetryLiveAggregateView,
     TelemetryLiveAuditView,
@@ -130,8 +128,6 @@ urlpatterns = [
     path("telemetry/anomalies/", AnomalyListView.as_view(), name="telemetry-anomalies"),
     path("telemetry/config/", TelemetryConfigView.as_view(), name="telemetry-config"),
     # Wearables (Milestone 4)
-    path("wearables/strava/auth/", StravaAuthView.as_view(), name="strava-auth"),
-    path("wearables/strava/callback/", StravaCallbackView.as_view(), name="strava-callback"),
     path("wearables/garmin/auth/", GarminAuthView.as_view(), name="garmin-auth"),
     path("wearables/garmin/callback/", GarminCallbackView.as_view(), name="garmin-callback"),
     path("wearables/sync/", WearableSyncView.as_view(), name="wearable-sync"),

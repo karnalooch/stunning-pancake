@@ -59,6 +59,7 @@ Polish canonical runbooks: [../../pl/operations/](../../pl/operations/). Legacy 
 | [KUBERNETES.md](./KUBERNETES.md) | k8s manifests |
 | [HOME_LAB.md](./HOME_LAB.md) | Isolated pilot operator flow: config, health, migrations, encrypted backup/restore evidence |
 | [PRE_RELEASE_VERIFICATION.md](./PRE_RELEASE_VERIFICATION.md) | Pre-release gate |
+| [STRAVA_DATA.md](./STRAVA_DATA.md) | Strava switched off: where its rides do not count and what to check in an old database |
 | [MOBILE.md](./MOBILE.md) | EAS build, env, GPS recovery |
 | [MOBILE_FULL_VISION_VERIFICATION.md](./MOBILE_FULL_VISION_VERIFICATION.md) | Full-vision mobile verification gate |
 | [MOBILE_STARTUP_HARDENING_PLAYBOOK.md](./MOBILE_STARTUP_HARDENING_PLAYBOOK.md) | Preventive startup hardening playbook |

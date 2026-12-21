@@ -212,6 +212,9 @@ MOBILE_NATIVE_EXACT = {
     "pnpm-workspace.yaml",
     "version.json",
     "mobile/app.config.js",
+    "mobile/app.config.ts",
+    "mobile/app.plugin.js",
+    "mobile/react-native.config.js",
     "mobile/app.json",
     "mobile/eas.json",
     "mobile/package.json",
@@ -233,6 +236,10 @@ MOBILE_NATIVE_PREFIXES = (
     "mobile/ios/",
     "mobile/plugins/",
     "mobile/modules/",
+    # expo-font builds these into the APK; patches change installed native code.
+    "mobile/assets/fonts/",
+    "patches/",
+    "mobile/patches/",
 )
 
 JS_TS_SUFFIXES = {".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs"}

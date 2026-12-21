@@ -32,7 +32,7 @@
 | 3 | `[Push provider]` | Powiadomienia push mobile | Device token, treść powiadomienia | `[ ]` | `[ ]` | FCM / APNs via Expo |
 | 4 | OpenStreetMap / tile provider | Mapy bazowe, heatmapy | Agregaty lokalizacji (nie PII w warstwie kafelków) | Global CDN | N/A / licencja | Zob. MAP_BASEMAP_LICENSING |
 | 5 | `[Matrix / chat — jeśli włączony]` | Czat klubu/eventu | Wiadomości, ID użytkownika | `[ ]` | `[ ]` | Opcjonalny moduł |
-| 6 | Strava / Garmin (API) | Import aktywności użytkownika | OAuth token, metadane aktywności | USA | Zgoda użytkownika | Tylko gdy user łączy konto |
+| 6 | Garmin (API) | Import aktywności użytkownika | OAuth token, metadane aktywności | USA | Zgoda użytkownika | Tylko gdy user łączy konto |
 | 7 | `[Stripe — jeśli płatności]` | Płatności / nagrody | Dane płatnicze | `[ ]` | `[ ]` | Tylko przy module nagród płatnych |
 | 8 | `[Datadog / monitoring — jeśli prod]` | Metryki, logi operacyjne | Logi zanonimizowane, metryki | `[ ]` | `[ ]` | Bez treści PII w logach |
 

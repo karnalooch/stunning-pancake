@@ -58,7 +58,7 @@ Pełna lista use-case’ów GPX (żeby nic nie umknęło): **§2.3**.
 | **F3** | Anty-cheat (batch) | Re-verify, fingerprint, kinematyka, metadane | Nie zastępuje live BRouter/pluginów |
 | **F4** | Forensics / CI | OOM replay, golden GPX, routing failures | Overlap z ops + release gate |
 | **F5** | Bulk export RODO | `GET /api/users/me/export/` → ZIP | [CONSTITUTION.md](../../CONSTITUTION.md) §8.3 |
-| **F6** | Import upload | GPX → nowa aktywność (Strava/Garmin-style) | **Opcjonalny P2+** — osobny produkt |
+| **F6** | Import upload | GPX → nowa aktywność (Garmin-style) | **Opcjonalny P2+** — osobny produkt |
 
 #### Faza 1 — on-demand download (MVP)
 
@@ -90,7 +90,7 @@ GPX **nie zastępuje** live anty-cheatu (BRouter + pluginy) — to **archiwum do
 | Duplicate route fingerprint | Hash polyline / fingerprint — bot farm, copy-paste GPX |
 | Kinematic anomalies | Prędkość między `<trkpt>`, teleporty, nierealistyczne przyspieszenia — uzupełnienie `ml_anomaly` |
 | Metadata mismatch | Dystans GPX vs `Activity.distance` vs BRouter vs czas → flaga moderatora |
-| Wearables cross-check | `external_id` Strava/Garmin vs wygenerowany GPX |
+| Wearables cross-check | `external_id` Garmin vs wygenerowany GPX |
 | Sim vs real | `simulated=true` — sim GPX **nigdy** w rankingu athlete bez jawnej etykiety |
 
 **Powiązane:** moduł Anti-Cheat SOC w admin · [RBAC.md](../../RBAC.md).
@@ -122,7 +122,7 @@ Runbooki: [operations/SIMULATOR.md](../../operations/SIMULATOR.md) · [reports/R
 
 | Element | Spec |
 |---------|------|
-| Scope | Upload GPX z zewnętrznego źródła → nowa `Activity` (import Strava/Garmin) |
+| Scope | Upload GPX z zewnętrznego źródła → nowa `Activity` (import Garmin) |
 | Status | **Nie** w core P2 F1–F5; osobny tor produktowy po stabilnym eksporcie |
 | Non-goal | Upload **nie** jako warunek `finish` jazdy w aplikacji |
 
@@ -142,7 +142,7 @@ Checklist z rozmowy produktowej (2026-06-03). Kolumna **Faza** wskazuje domyśln
 | ☐ | Anomalie kinematyczne | Prędkość między trackpointami, teleport, nierealistyczne przyspieszenie — **uzupełnienie** `ml_anomaly`, nie duplikat | F3 |
 | ☐ | Duplikat trasy (fingerprint) | Hash polyline / fingerprint — bot farmy, copy-paste GPX między kontami | F3 |
 | ☐ | Niespójność metadanych | Dystans GPX vs `Activity.distance` vs BRouter vs duration → flaga do kolejki moderatora | F3 · [Paczka 5](./P1_ROADMAP.md#4-paczki-36-skrót) |
-| ☐ | Cross-check wearables | `external_id` Strava/Garmin vs GPX wygenerowany z `route_path` | F3 |
+| ☐ | Cross-check wearables | `external_id` Garmin vs GPX wygenerowany z `route_path` | F3 |
 | ☐ | Simulator vs real | `simulated=true` w metadanych GPX / `Activity`; **nigdy** ranking athlete bez jawnej etykiety | F2–F3 |
 
 #### 2.3.2 Awarie systemu / debug
@@ -186,7 +186,7 @@ Checklist z rozmowy produktowej (2026-06-03). Kolumna **Faza** wskazuje domyśln
 | GPX wymagany do `finish` jazdy | `route_path` + live pipeline wystarczą; GPX artefakt pochodny |
 | `route_path` nie jest źródłem prawdy | **Źródło prawdy:** PostGIS `route_path` + weryfikacja BRouter |
 | GPX co tick (surowa telemetria) | Brak per-second storage; retencja zgodnie z [CONSTITUTION.md](../../CONSTITUTION.md) §8.2 |
-| Import GPX w core P2 | F6 — osobny tor P2+ (Strava/Garmin import) |
+| Import GPX w core P2 | F6 — osobny tor P2+ (Garmin import) |
 
 ---
 
