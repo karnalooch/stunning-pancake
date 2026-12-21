@@ -1,0 +1,24 @@
+diff --git a/android/src/main/java/expo/modules/location/taskConsumers/LocationTaskConsumer.kt b/android/src/main/java/expo/modules/location/taskConsumers/LocationTaskConsumer.kt
+index b4f6c06ab28e48d377e7ae7e63f334792b2c9633..0048bca5922181740c4c5f870674f9df64cf06b8 100644
+--- a/android/src/main/java/expo/modules/location/taskConsumers/LocationTaskConsumer.kt
++++ b/android/src/main/java/expo/modules/location/taskConsumers/LocationTaskConsumer.kt
+@@ -253,7 +253,8 @@ class LocationTaskConsumer(context: Context, taskManagerUtils: TaskManagerUtilsI
+       val timestamp = location.time
+       // Some devices may broadcast the same location multiple times (mostly twice)
+       // so we're filtering out these locations.
+-      if (timestamp > sLastTimestamp) {
++      // 4VELO #696: only a repeated position is skipped; an older one (the phone clock was set back) is passed on.
++      if (timestamp != sLastTimestamp) {
+         val bundle = LocationResponse(location).toBundle(PersistableBundle::class.java)
+         data.add(bundle)
+         sLastTimestamp = timestamp
+@@ -289,7 +290,8 @@ class LocationTaskConsumer(context: Context, taskManagerUtils: TaskManagerUtilsI
+ 
+       // Some devices may broadcast the same location multiple times (mostly twice) so we're filtering out these locations,
+       // so only one location at the specific timestamp can schedule a job.
+-      if (timestamp > sLastTimestamp) {
++      // 4VELO #696: only a repeated position is skipped; an older one (the phone clock was set back) is passed on.
++      if (timestamp != sLastTimestamp) {
+         val bundle = LocationResponse(location).toBundle(PersistableBundle::class.java)
+         data.add(bundle)
+         sLastTimestamp = timestamp
