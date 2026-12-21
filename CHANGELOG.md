@@ -7,12 +7,20 @@
 - Rides already imported from Strava count in no leaderboard, event score, reward, statistic, heatmap or model training; their owner still sees them. Migration 0043 rebuilds `city_rankings_mv` (see `docs/en/operations/STRAVA_DATA.md`).
 
 ### Home server
+- A nightly backup by a systemd timer, off by default: one at a time, waits for a ride to end, refuses without enough free space, can keep a second copy, and `check` warns when the last good one is older than 48 hours (#726, HOME_LAB.md).
+- Before the nightly backup is enabled: it now refuses until `BACKUP_HOST_DISK` names the Windows disk (or `none`), records the cause of an error without secrets and a stop by SIGTERM, shows unfinished files and a drop of rides in `check`, keeps its files readable by their owner only, and the deployment and rollback steps stop a backup that is running (#726).
 - After a database crash the backend, telemetry and Celery wait for it, however long the recovery takes, and come back by themselves. A database gets up to 5 minutes to stop, a password with special characters no longer breaks its address, and a database silent for 45 minutes is logged as an error. A one-minute timer starts a container that Docker failed to restart and gave up on. To be deployed by hand (HOME_LAB.md).
+- The database now stops in seconds also with clients connected, instead of waiting for them and being killed; the deployment steps in HOME_LAB.md are stricter.
+- A backup of the database restores reliably again: restoring usually failed before (the backups themselves are good). `verify-restore` compares every ride, its points and receipts and fails on a difference, `home_lab.py restore` opens a backup in a new database and never overwrites one. A backup no longer removes older ones; `prune-backups` lists them and deletes only with `--yes` (#715).
 
 ### CI
 - A pull request with a native change cannot merge without a successful release build of its exact SHA; nothing is built automatically (#657).
 
+### Simulator
+- Removed Garmin Connect password sign-in, the upload of simulated rides to Garmin and temporary Mail.tm mailboxes, with their endpoint, panel fields and the `garminconnect` library (#706). The Siedlce simulation still creates rides in 4VELO and needs no accounts; it now creates the number of athletes chosen in the panel. Simulated rides are no longer marked as coming from Garmin. Accounts saved earlier stay in the database, unused.
+
 ### Mobile platform
+- The picture on Welcome, Ready and Today is replaced by a new AI-generated one (variant B, 908x606, smaller file); its provenance entry is updated and records the rights assessment (public and commercial use cleared by the lawyer's assessment, not a legal opinion); the artist signed it off and its status is `approved`.
 - The app always has the ALPINE IVORY look (#479). The choice of the look is gone from Settings and one stored earlier on a phone is ignored; only a build with `EXPO_PUBLIC_OLD_LOOK=true` brings the old screens back.
 - New Today, tab bar, Settings, ride history, saved ride and GPS check. Settings opens from a button on Today and holds what a rider needs: history, GPS and permissions, sending unsent rides, voice cues, haptics, language and sign-out.
 - New ride screen, pause and ride summary (#424). Nothing is made up: no speed without GPS, no heart rate. An open summary stops saying "waiting" once the app has sent the ride itself (#476).

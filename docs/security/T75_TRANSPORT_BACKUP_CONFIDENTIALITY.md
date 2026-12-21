@@ -37,11 +37,17 @@ Optional routing/simulation/tracking/all-admin profiles are not part of this pho
 
 ## Retention and disposal
 
-Canonical home-lab backup artifacts (`4velo-home-*.dump.enc`) have a maximum local retention of **30 days**. Every successful backup prunes older canonical encrypted artifacts. Unrelated files are never deleted by this cleanup.
+`backup` never deletes anything. `prune-backups` lists removal candidates and deletes only after a person confirms (`--yes`). The tool keeps the 3 newest checked copies and never removes copies it cannot check (no manifest, unreadable manifest, another key); those are reviewed by hand. It also leaves for a manual decision a copy holding a ride that the newest checked copy does not hold as it is; the maximum age still applies to such a copy, so a person must review it in time, for example when the difference comes from a deleted account. These limits are an operating rule, not enforced by the tool.
 
-This aligns with the T72 lifecycle boundary: active deletion/retention does not retroactively rewrite historical backups. A restored backup is first restored into the isolated verification database. Before any future procedure promotes restored data into a live service, the active T72 deletion and retention policy must be re-applied.
+The optional nightly backup of the home lab (`daily-backup`, off by default) deletes nothing either. Its optional second folder holds copies too: the limits below apply to them, and `prune-backups` does not reach them. From the second folder a person removes copies by hand, in pairs (backup and manifest), by the date in the name, never the newest checked one.
 
-Provider-managed production backups are outside the home-lab implementation. Their encryption-at-rest, access control, retention and disposal must be verified against the chosen provider before a production release can claim that evidence.
+- **Maximum age, every location and every copy:** 90 days while the data belongs only to the project owner; 35 days once any other person's data is included.
+- **Review:** the project owner, monthly while alone and every 7 days once others are included: make a new backup, run `verify-restore` on it, check the ride count against what is expected, then list and confirm removal. An unexplained drop means nothing is removed. Once others are included, list and remove with `prune-backups --days 28`, so that no copy passes 35 days between two reviews.
+- **Last full copy:** never remove the newest verified full copy. If no newer verified copy exists, keep it past the limit, record why, and replace it within 7 days.
+- **Deleted accounts:** older copies keep the data until they expire; copies are not edited. A list of deleted account IDs and deletion dates is kept outside the database for at least as long as the oldest copy. Before restored data is promoted into a live service, re-apply those deletions and the T72 retention policy. Until then it stays isolated.
+- **Older copies and key changes:** existing copies are removed only with the owner's explicit consent. An old key is kept, separately from the copies, as long as any copy needs it. If a key may be exposed, make and verify a new backup under a new key first, then remove the old copies with the owner's consent.
+
+Unrelated files are never deleted. Provider-managed production backups are outside the home-lab implementation; their encryption, access control, retention and disposal must be verified against the chosen provider before a production release can claim that evidence.
 
 ## Verification
 
@@ -53,7 +59,7 @@ Repository gates cover:
 - private creation of the generated `.env.home` secret file on POSIX;
 - generation of an independent backup key;
 - rejection of plaintext `.dump` files by the restore path;
-- 30-day canonical backup pruning;
+- backup removes nothing; pruning deletes only with confirmation;
 - loopback-only pilot core port bindings;
 - Django application-side HTTPS/HSTS/secure-cookie settings;
 - Compose validation for base and optional home-lab profiles.
