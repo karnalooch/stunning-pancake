@@ -15,6 +15,12 @@ on:
       - 'backend/**/migrations/**'
       - 'docker-compose.yml'
       - 'docker-compose.home.yml'
+      - '.env.home.example'
+      - 'scripts/requirements-home-lab.txt'
+      - 'telemetry/schema_bootstrap.py'
+      - 'telemetry/Dockerfile'
+      - 'backend/Dockerfile'
+      - 'backend/requirements*.txt'
       - '.github/workflows/db-restore.yml'
   push:
     branches: [main]
@@ -32,6 +38,8 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+          # The drill also makes a backup with an earlier version of the script.
+          fetch-depth: 0
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.12'

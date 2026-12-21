@@ -132,17 +132,19 @@ python scripts/home_lab.py backup
 python scripts/home_lab.py verify-restore backups/home-lab/4velo-home-YYYYMMDD-HHMMSS.dump.enc
 ```
 
-Artefakt jest uwierzytelnioną, zaszyfrowaną AES-256-GCM osłoną danych custom `pg_dump` bez właścicieli i ACL. Plaintext jest strumieniowany bezpośrednio do szyfrowania i nie jest zapisywany na dysku. Po zapisaniu `backup` czyta cały artefakt z powrotem (uwierzytelnienie i wszystkie bloki archiwum), a dopiero potem zapisuje obok niego `<artefakt>.manifest.enc`: zaszyfrowany spis jazd, punktów, potwierdzeń i sekwencji z tej samej migawki bazy co kopia. Kopię przenoś razem z tym plikiem. Kopie starsze niż 30 dni są usuwane dopiero po udanej nowej kopii, a najnowsza sprawdzona kopia nie jest usuwana nigdy.
+Artefakt jest uwierzytelnioną, zaszyfrowaną AES-256-GCM osłoną danych custom `pg_dump` bez właścicieli i ACL. Plaintext jest strumieniowany bezpośrednio do szyfrowania i nie jest zapisywany na dysku. `backup` pisze pod nazwą tymczasową, czyta cały artefakt z powrotem (uwierzytelnienie i wszystkie bloki archiwum) i dopiero potem nadaje mu nazwę oraz zapisuje obok `<artefakt>.manifest.enc`: zaszyfrowany skrót pliku i spis danych z tej samej migawki bazy (jazdy, punkty, potwierdzenia, sekwencje, pozostałe tabele, polityki RLS). Kopię przenoś razem z tym plikiem.
 
-`verify-restore` odtwarza artefakt do oddzielnej bazy `4velo_restore_check`, porównuje z manifestem każdą jazdę, jej punkty (liczba, zakres czasu, skrót), potwierdzenia oraz sekwencje, usuwa bazę weryfikacyjną i kończy się błędem przy różnicy. Kopia bez manifestu (starsza) kończy się komunikatem `NOT VERIFIED`: odtwarza się, ale nie ma z czym jej porównać. Żadne polecenie nie modyfikuje aktywnej bazy home-labu.
+**Usuwanie starych kopii.** Automat usuwa tylko sprawdzone kopie (ze spisem czytelnym dla bieżącego klucza) starsze niż 30 dni, zawsze zostawia 3 najnowsze i nie usuwa niczego, gdy najnowsza ma 0 jazd albo mniej niż poprzednia. Kopii bez spisu (starszych) nie usuwa nigdy: usuń je ręcznie, gdy nie są już potrzebne.
 
-Kopię otwiera się do własnej, nowej bazy (baza o tej nazwie jest zastępowana, aktywnej skrypt odmawia):
+`verify-restore` odtwarza artefakt do oddzielnej bazy `4velo_restore_check` (z wyłączonymi zadaniami TimescaleDB), porównuje dane ze spisem, usuwa bazę weryfikacyjną i kończy się błędem przy każdej różnicy, gdy spis należy do innego pliku albo gdy kopia ma 0 jazd. Kopia bez spisu kończy się komunikatem `NOT VERIFIED`: odtwarza się, ale nie ma z czym jej porównać. Żadne polecenie nie modyfikuje aktywnej bazy home-labu. `operator-gate` potrzebuje więc co najmniej jednej jazdy.
+
+Kopię otwiera się do własnej, **nowej** bazy. Skrypt najpierw sprawdza cały plik, odmawia, gdy baza o tej nazwie już istnieje lub jest aktywną, a po błędzie usuwa tylko bazę, którą sam utworzył:
 
 ```sh
 python scripts/home_lab.py restore backups/home-lab/4velo-home-YYYYMMDD-HHMMSS.dump.enc --database 4velo_otwarta
 ```
 
-Potrzebne są: działająca baza, `.env.home` z tym samym `BACKUP_ENCRYPTION_KEY` i ta wersja skryptu. Starsze wersje nie włączały trybu odtwarzania TimescaleDB i zwykle kończyły się błędem `duplicate key ... metadata_pkey`; kopie zrobione przez nie są dobre. Odtwarzanie tworzy też rolę aplikacji, jeśli jej brak (bez superusera i BYPASSRLS). Próbę na zmyślonych danych wykonuje w CI `DB restore drill`.
+Potrzebne są: działająca baza, `.env.home` z tym samym `BACKUP_ENCRYPTION_KEY` i ta wersja skryptu. Starsze wersje nie włączały trybu odtwarzania TimescaleDB i zwykle kończyły się błędem `duplicate key ... metadata_pkey`; kopie zrobione przez nie są dobre. Odtwarzanie tworzy też rolę aplikacji, jeśli jej brak (bez superusera i BYPASSRLS). W zachowanej bazie działają zadania TimescaleDB (retencja i kompresja), więc po sprawdzeniu ją usuń: `docker exec 4velo_db sh -c 'dropdb -U "$POSTGRES_USER" 4velo_otwarta'`. Próbę na zmyślonych danych wykonuje w CI `DB restore drill`.
 
 Skrypt celowo nie ma komendy odtwarzania nad aktywną bazą.
 

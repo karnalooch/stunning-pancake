@@ -132,17 +132,19 @@ python scripts/home_lab.py backup
 python scripts/home_lab.py verify-restore backups/home-lab/4velo-home-YYYYMMDD-HHMMSS.dump.enc
 ```
 
-The artifact is an authenticated AES-256-GCM encrypted wrapper around custom `pg_dump` output without owners or ACLs. Plaintext is streamed directly into encryption and is not staged on disk. After writing, `backup` reads the whole artifact back (authentication and every data block of the archive) and only then writes `<artifact>.manifest.enc` next to it: an encrypted record of rides, points, receipts and sequences taken from the same database snapshot as the dump. Move the backup together with that file. Backups older than 30 days are removed only after a new backup succeeded, and the newest checked backup is never removed.
+The artifact is an authenticated AES-256-GCM encrypted wrapper around custom `pg_dump` output without owners or ACLs. Plaintext is streamed directly into encryption and is not staged on disk. `backup` writes under a temporary name, reads the whole artifact back (authentication and every data block of the archive) and only then gives it its name and writes `<artifact>.manifest.enc` next to it: an encrypted hash of the file and a record of the data taken from the same database snapshot (rides, points, receipts, sequences, the other tables, RLS policies). Move the backup together with that file.
 
-`verify-restore` restores the artifact into a separate `4velo_restore_check` database, compares every ride, its points (count, time range, hash), receipts and sequences with the manifest, removes the verification database and fails on any difference. A backup without a manifest (an older one) ends with `NOT VERIFIED`: it restores, but there is nothing to compare it with. No command modifies the active home-lab database.
+**Removing old backups.** The script removes only checked backups (with a record the current key can read) older than 30 days, always keeps the 3 newest and removes nothing when the newest one has 0 rides or fewer than the one before. It never removes a backup without a record (an older one): delete those by hand once they are no longer needed.
 
-A backup is opened into a new database of its own (a database with that name is replaced; the script refuses the active one):
+`verify-restore` restores the artifact into a separate `4velo_restore_check` database (with TimescaleDB jobs off), compares the data with the record, removes the verification database and fails on any difference, when the record belongs to another file, or when the backup holds 0 rides. A backup without a record ends with `NOT VERIFIED`: it restores, but there is nothing to compare it with. No command modifies the active home-lab database. `operator-gate` therefore needs at least one ride.
+
+A backup is opened into a **new** database of its own. The script checks the whole file first, refuses when a database of that name exists or is the active one, and after a failure removes only the database it created:
 
 ```sh
 python scripts/home_lab.py restore backups/home-lab/4velo-home-YYYYMMDD-HHMMSS.dump.enc --database 4velo_opened
 ```
 
-It needs a running database, `.env.home` with the same `BACKUP_ENCRYPTION_KEY` and this version of the script. Older versions did not switch TimescaleDB into restore mode and usually failed with `duplicate key ... metadata_pkey`; the backups they made are good. Restoring also creates the application role when it is missing (no superuser, no BYPASSRLS). CI proves this on invented data in `DB restore drill`.
+It needs a running database, `.env.home` with the same `BACKUP_ENCRYPTION_KEY` and this version of the script. Older versions did not switch TimescaleDB into restore mode and usually failed with `duplicate key ... metadata_pkey`; the backups they made are good. Restoring also creates the application role when it is missing (no superuser, no BYPASSRLS). TimescaleDB jobs (retention and compression) run in a kept database, so remove it after checking: `docker exec 4velo_db sh -c 'dropdb -U "$POSTGRES_USER" 4velo_opened'`. CI proves this on invented data in `DB restore drill`.
 
 The script intentionally has no command that restores over the active database.
 

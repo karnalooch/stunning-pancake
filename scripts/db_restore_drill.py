@@ -19,6 +19,8 @@ import home_lab
 ROLE = "4velo_runtime"
 TENANT_A = "5a7cba35-33d2-4f89-9ca8-621fdd06a001"
 RESTORED = "drill_restored"
+# What the home server ran when its backup was made.
+OLD_CODE = "419e85c6"
 RESULTS: list[tuple[str, bool, str]] = []
 
 
@@ -156,6 +158,11 @@ def writes_after_restore(database: str) -> None:
     try:
         lines = sql(database, """
 SELECT 'restoring ' || current_setting('timescaledb.restoring');
+SET ROLE "4velo_runtime";
+SET app.is_global_owner = 'true';
+INSERT INTO gps_points (time, device_id, user_id, lat, lon, activity_id, seq)
+SELECT start_time, 'after-restore-old', user_id, 52, 21, id, 999998
+  FROM activities_activity ORDER BY id LIMIT 1;
 INSERT INTO gps_points (time, device_id, user_id, lat, lon, activity_id, seq)
 SELECT now() + interval '30 days', 'after-restore', user_id, 52, 21, id, 999999
   FROM activities_activity ORDER BY id LIMIT 1;
@@ -209,6 +216,17 @@ def verify_fails(name: str, artifact: Path, *wanted: str) -> None:
         check(name, False, "verify-restore passed")
 
 
+def rejects_spoiled(database: str, good: list[str], name: str, script: str, *wanted: str) -> None:
+    """Back up spoiled data, give it the record of the good data, expect these differences."""
+    sql(database, script)
+    time.sleep(1.1)
+    spoiled = home_lab.backup()
+    home_lab.write_manifest(home_lab.manifest_path(spoiled), spoiled, good)
+    verify_fails(f"verify-restore rejects {name}", spoiled, *wanted)
+    spoiled.unlink()
+    home_lab.manifest_path(spoiled).unlink()
+
+
 def comparison(database: str) -> None:
     """verify-restore passes a good backup and rejects deliberately spoiled data."""
     step("verify-restore")
@@ -218,37 +236,109 @@ def comparison(database: str) -> None:
         check("verify-restore accepts a good backup", True)
     except SystemExit as exc:
         check("verify-restore accepts a good backup", False, str(exc)[:200])
+    good = home_lab.read_manifest(before)["lines"]
 
     ride = sql(database, "SELECT min(id) FROM activities_activity;")[0]
-    spoil = {
-        "a moved point": f"""UPDATE gps_points SET lat = lat + 0.0001 WHERE (time, activity_id, seq) =
-            (SELECT time, activity_id, seq FROM gps_points WHERE activity_id = {ride} LIMIT 1);""",
-        "a lost receipt": f"""DELETE FROM telemetry_ingest_receipts WHERE client_batch_id =
+    open_ride = sql(database, "SELECT max(id) FROM activities_activity WHERE end_time IS NULL;")[0]
+    one_point = f"(SELECT time, seq FROM gps_points WHERE activity_id = {ride} ORDER BY time, seq LIMIT 1)"
+    rejects_spoiled(database, good, "a moved point",
+        f"UPDATE gps_points SET lat = lat + 0.0001 WHERE activity_id = {ride} AND (time, seq) = {one_point};",
+        f"points {ride}")
+    rejects_spoiled(database, good, "a lost point",
+        f"DELETE FROM gps_points WHERE activity_id = {ride} AND (time, seq) = {one_point};",
+        f"points {ride}")
+    rejects_spoiled(database, good, "a lost receipt",
+        f"""DELETE FROM telemetry_ingest_receipts WHERE client_batch_id =
             (SELECT min(client_batch_id) FROM telemetry_ingest_receipts WHERE activity_id = {ride});""",
-        "a changed ride": f"UPDATE activities_activity SET external_id = 'spoiled' WHERE id = {ride};",
-    }
-    for script in spoil.values():
-        sql(database, script)
-    time.sleep(1.1)
-    after = home_lab.backup()
-    home_lab.manifest_path(after).write_bytes(home_lab.manifest_path(before).read_bytes())
-    verify_fails(
-        "verify-restore rejects " + ", ".join(spoil), after,
-        f"points {ride}", f"receipts {ride}", f"ride {ride}",
-    )
+        f"receipts {ride}")
+    rejects_spoiled(database, good, "a changed ride",
+        f"UPDATE activities_activity SET external_id = 'spoiled' WHERE id = {ride};", f"ride {ride}")
+    rejects_spoiled(database, good, "a whole lost ride",
+        f"""DELETE FROM gps_points WHERE activity_id = {open_ride};
+            DELETE FROM telemetry_ingest_receipts WHERE activity_id = {open_ride};
+            DELETE FROM activities_activity WHERE id = {open_ride};""",
+        f"ride {open_ride}", f"points {open_ride}")
+    sequence = "public.activities_activity_id_seq"
+    last = sql(database, f"SELECT last_value FROM {sequence};")[0]
+    rejects_spoiled(database, good, "a sequence set back",
+        f"SELECT setval('{sequence}', 1);", f"sequence {sequence}")
+    sql(database, f"SELECT setval('{sequence}', {last});")
+    table, policy = sql(database,
+        "SELECT tablename || ' ' || policyname FROM pg_policies ORDER BY 1 LIMIT 1;")[0].split()
+    rejects_spoiled(database, good, "a missing policy",
+        f'DROP POLICY "{policy}" ON public."{table}";', f"policy public.{table}.{policy}")
+    rejects_spoiled(database, good, "a lost row of another table",
+        "DELETE FROM django_migrations WHERE id = (SELECT max(id) FROM django_migrations);",
+        "table public.django_migrations")
 
-    # A backup made before manifests existed: not verifiable, but it opens with this command.
-    home_lab.manifest_path(after).unlink()
-    verify_fails("verify-restore does not pass a backup without a manifest", after, "NOT VERIFIED")
+    time.sleep(1.1)
+    other = home_lab.backup()
+    home_lab.manifest_path(other).write_bytes(home_lab.manifest_path(before).read_bytes())
+    verify_fails("verify-restore rejects the record of another file", other, "another file")
+    other.unlink()
+    home_lab.manifest_path(other).unlink()
+
+
+def refusals(database: str, artifact: Path) -> None:
+    """A bad file or an existing database: an error, and nothing created or removed."""
+    step("refusals")
+    databases = "SELECT datname FROM pg_database ORDER BY 1;"
+    existing = sql(database, databases)
+    content = artifact.read_bytes()
+    changed = bytearray(content)
+    changed[len(changed) // 2] ^= 1
+    key = home_lab.home_env_value("BACKUP_ENCRYPTION_KEY")
+    cases = [("a changed file", bytes(changed), key), ("a truncated file", content[:-100], key),
+             ("a wrong key", content, home_lab.generate_key())]
+    original = home_lab.home_env_value
+    damaged = artifact.with_name("damaged.dump.enc")
+    for name, data, used in cases:
+        damaged.write_bytes(data)
+        home_lab.home_env_value = (
+            lambda n, d=None, used=used: used if n == "BACKUP_ENCRYPTION_KEY" else original(n, d))
+        try:
+            home_lab.restore_backup(damaged, "drill_refused")
+            check(f"restore refuses {name}", False, "restored")
+        except Exception as exc:
+            check(f"restore refuses {name}", sql(database, databases) == existing, type(exc).__name__)
+        finally:
+            home_lab.home_env_value = original
+    damaged.unlink()
+
+    sql(database, "CREATE DATABASE drill_kept;")
+    existing = sql(database, databases)
+    for target in ("drill_kept", database):
+        try:
+            home_lab.restore_backup(artifact, target)
+            check(f"restore refuses the existing database {target}", False, "restored")
+        except SystemExit:
+            check(f"restore refuses the existing database {target}", sql(database, databases) == existing)
+    sql(database, "DROP DATABASE drill_kept;")
+
+
+def old_code_backup(database: str) -> None:
+    """A backup made by the code the home server runs: it must open, but proves nothing."""
+    step("backup made by the old code")
+    old = home_lab.ROOT.parent / "drill-old-code"
+    subprocess.run(["git", "worktree", "add", "--detach", str(old), OLD_CODE], cwd=home_lab.ROOT, check=True)
+    (old / ".env.home").write_bytes(home_lab.ENV_FILE.read_bytes())
+    subprocess.run([sys.executable, "scripts/home_lab.py", "backup"], cwd=old, check=True)
+    artifact = next((old / "backups" / "home-lab").glob("*.dump.enc"))
     expected = sql(database, DATA_SQL)
-    opened = subprocess.run(
-        [sys.executable, str(home_lab.ROOT / "scripts" / "home_lab.py"), "restore", str(after),
+    opened = open_with_command(artifact)
+    found = differences(expected, sql(RESTORED, DATA_SQL)) if opened else "restore failed"
+    check("a backup of the old code opens with 'home_lab.py restore' and holds every ride",
+          not found, found)
+    home_lab.drop_database(RESTORED)
+    verify_fails("verify-restore does not pass a backup of the old code", artifact, "NOT VERIFIED")
+
+
+def open_with_command(artifact: Path) -> bool:
+    return subprocess.run(
+        [sys.executable, str(home_lab.ROOT / "scripts" / "home_lab.py"), "restore", str(artifact),
          "--database", RESTORED],
         cwd=home_lab.ROOT, check=False,
-    )
-    found = differences(expected, sql(RESTORED, DATA_SQL)) if opened.returncode == 0 else "failed"
-    check("a backup without a manifest opens with 'home_lab.py restore'", not found, found)
-    home_lab.drop_database(RESTORED)
+    ).returncode == 0
 
 
 def fresh_server() -> None:
@@ -259,6 +349,11 @@ def fresh_server() -> None:
 def main() -> None:
     if os.environ.get("GITHUB_ACTIONS") != "true" or home_lab.ENV_FILE.exists():
         raise SystemExit("Only for a GitHub Actions runner without a home lab of its own")
+    # "down -v" below removes the data: never where a home lab of any checkout exists.
+    for probe in (["docker", "ps", "-aq", "--filter", f"name=^{home_lab.DB_CONTAINER}$"],
+                  ["docker", "volume", "ls", "-q", "--filter", "name=^4velo-home_pgdata_ha$"]):
+        if subprocess.run(probe, capture_output=True, text=True, check=True).stdout.strip():
+            raise SystemExit("A home lab database exists on this machine; the drill refuses to run")
     home_lab.initialize()
     database = home_lab.home_env_value("POSTGRES_DB")
     home_lab.apply_migrations()
@@ -276,15 +371,24 @@ def main() -> None:
     restore("A same server, no live positions", first, source, rights, seen)
 
     add_live_positions(database)
+    packed = sql(database, "SELECT count(*) FROM timescaledb_information.chunks WHERE is_compressed;")
+    check("source: live positions are compressed", packed != ["0"], str(packed))
     source_live = sql(database, DATA_SQL)
     second = home_lab.backup()
     restore("B same server, compressed live positions", second, source_live, rights, seen)
     comparison(database)
+    old_code_backup(database)
     # The spoiled rows are part of the data from here on.
     source_live = sql(database, DATA_SQL)
+    rights = sql(database, RIGHTS_SQL)
+    seen = sql(database, ISOLATION_SQL)
+    time.sleep(1.1)
     second = home_lab.backup()
+    refusals(database, second)
 
     fresh_server()
+    absent = sql("postgres", f"SELECT count(*) FROM pg_roles WHERE rolname = '{ROLE}';")
+    check("new server: the application role does not exist yet", absent == ["0"], str(absent))
     restore("C new server without the application role", second, source_live, rights, seen)
 
     fresh_server()
