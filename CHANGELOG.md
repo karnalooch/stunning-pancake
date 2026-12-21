@@ -63,6 +63,7 @@
 ### Admin panel
 - The session of the panel is renewed as long as it is valid, also when several requests need it at once or the panel is opened again later. Signing out and changing the account apply to all tabs, and a lost connection does not sign out (#685).
 - The Users screen: names on the icon and close buttons, better contrast, a layout that fits 390 px, an error message with a visible focus and a readable progress of bulk actions. A late answer does not touch a window opened again (#682).
+- The list of departments opens the people of a department; an administrator finds a person of the same organization by name or e-mail and adds them there. Errors are shown on the screen (#684).
 
 ### Server
 - In the home lab the GLOBAL_OWNER panel on this computer reaches the API through its own address, so it signs in and works in a browser on the same computer; `check` verifies it (#680).
