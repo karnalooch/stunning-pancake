@@ -1031,7 +1031,32 @@ def dump_database(destination: Path, snapshot: str) -> None:
         raise subprocess.CalledProcessError(return_code, command)
 
 
+@contextmanager
+def backup_lock() -> Iterator[None]:
+    """One backup of this folder at a time; the system frees the lock when the process ends."""
+    BACKUP_DIR.mkdir(parents=True, exist_ok=True)
+    with open(BACKUP_DIR / ".backup.lock", "a", encoding="ascii") as handle:
+        try:
+            if os.name == "nt":
+                import msvcrt
+
+                handle.seek(0)
+                msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as exc:
+            raise SystemExit("Another backup is running; nothing was done") from exc
+        yield
+
+
 def backup() -> Path:
+    with backup_lock():
+        return write_backup()
+
+
+def write_backup() -> Path:
     """Write an encrypted backup and its manifest. A backup never removes another one.
 
     Both are written under temporary names and renamed when complete, so a lost power
@@ -2002,6 +2027,7 @@ def parse_args() -> argparse.Namespace:
     sub.add_parser("status")
     sub.add_parser("down")
     sub.add_parser("backup")
+    sub.add_parser("daily-backup", help="the backup of the nightly timer")
     prune = sub.add_parser("prune-backups")
     prune.add_argument("--days", type=int, default=BACKUP_RETENTION_DAYS)
     prune.add_argument("--yes", action="store_true", help="delete; without it only list")
@@ -2050,7 +2076,13 @@ def main() -> None:
         guard_legacy_database()
         apply_migrations()
     elif args.action == "check":
-        check_health()
+        import home_backup
+
+        try:
+            check_health()
+        finally:
+            # Also when the server is not healthy: that is when it matters.
+            home_backup.print_status()
     elif args.action == "status":
         require_environment()
         run(compose_command("ps"))
@@ -2060,6 +2092,10 @@ def main() -> None:
         run(compose_command("down"))
     elif args.action == "backup":
         backup()
+    elif args.action == "daily-backup":
+        import home_backup
+
+        home_backup.daily_backup()
     elif args.action == "prune-backups":
         removed = prune_backups(args.days, delete=args.yes)
         print(f"{'Pruned' if args.yes else 'Would prune'} {len(removed)} encrypted backup(s)")

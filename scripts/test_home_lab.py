@@ -1180,7 +1180,8 @@ class HomeLabTests(unittest.TestCase):
             ):
                 home_lab.backup()
 
-            self.assertEqual(list(backup_dir.iterdir()), [old])
+            # The lock file of the backup stays; it holds nothing.
+            self.assertEqual([p for p in backup_dir.iterdir() if p.name != ".backup.lock"], [old])
 
     def test_data_differences_names_changed_missing_and_lagging_rows(self):
         recorded = ["ride 1 aa", "points 1 n=3 x", "receipts 1 n=1 y", "sequence public.s 5"]
@@ -1461,7 +1462,7 @@ class DeploymentPageTests(unittest.TestCase):
             )
 
         for used in ("scripts/db_rollback_drill.py", "scripts/db_restore_drill.py", "scripts/home_lab.py",
-                     "scripts/backup_crypto.py", "scripts/home_lab_ride_e2e.py",
+                     "scripts/backup_crypto.py", "scripts/home_lab_ride_e2e.py", "scripts/home_backup.py",
                      "infrastructure/home/admin-nginx.conf.template", "docs/pl/operations/HOME_LAB.md",
                      "backend/users/migrations/0024_user_tokens_revoked_at.py", "docker-compose.home.yml"):
             self.assertTrue(runs(used), used)

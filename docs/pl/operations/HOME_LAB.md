@@ -150,6 +150,46 @@ Potrzebne są: działająca baza, `.env.home` z tym samym `BACKUP_ENCRYPTION_KEY
 
 Skrypt celowo nie ma komendy odtwarzania nad aktywną bazą.
 
+## Codzienna kopia
+
+`python3 scripts/home_lab.py daily-backup` robi jedną zaszyfrowaną kopię ze spisem (tę samą co `backup`, z odczytem sprawdzającym całego pliku) i zapisuje wynik. **Timer jest domyślnie wyłączony** i instaluje się go ręcznie. Niczego nie usuwa: stare kopie usuwa człowiek (`prune-backups`, zasady T75).
+
+- **Kiedy:** codziennie o 03:00 czasu dystrybucji. Noc, w której komputer był wyłączony, jest nadrabiana po następnym starcie (`Persistent=true`). Dystrybucja musi działać: gdy WSL nie jest uruchomiony, timer nie ruszy.
+- **Jedna naraz:** druga kopia (także ręczny `backup`) dostaje `Another backup is running` i nic nie robi.
+- **Trwająca jazda:** kopia czeka, gdy otwarta jazda zaczęła się lub serwer przyjął dla niej punkty w ostatnich 15 minutach. Sprawdza co najwyżej co 5 minut, najdłużej 3 godziny, potem zapisuje błąd i próbuje dopiero następnej nocy. Kwadrans ciszy to koniec czekania, więc porzucona otwarta jazda nie blokuje kopii. Jazdy telefonu bez zasięgu serwer nie widzi.
+- **Baza po starcie:** czeka na nią do 45 minut.
+- **Miejsce:** odmawia, gdy w katalogu kopii (i na dysku Windows, jeśli ustawiony) jest mniej niż 10 GB plus rozmiar bazy.
+- **Widok:** `check` pokazuje datę ostatniej udanej kopii, liczbę jazd i ostatni błąd, a gdy udana kopia ma ponad 48 godzin, wypisuje `WARNING`. Sam `check` nie kończy się przez to błędem. Szczegóły przebiegu: `journalctl -u 4velo-backup.service`.
+
+Ustawienia w `.env.home` (wszystkie nieobowiązkowe, opis w `.env.home.example`): `BACKUP_MIN_FREE_GB`, `BACKUP_HOST_DISK`, `BACKUP_SECOND_DIR`, `BACKUP_RIDE_WAIT_MINUTES`, `BACKUP_DATABASE_WAIT_MINUTES`.
+
+**Dysk Windows.** `df` w dystrybucji pokazuje dysk wirtualny. Ustaw `BACKUP_HOST_DISK` na punkt montowania dysku Windows, na którym leży `ext4.vhdx` (np. `/mnt/c`; jak go znaleźć: krok 3 wdrożenia). Kopia tylko czyta z niego ilość wolnego miejsca. Gdy to nie jest zamontowany dysk, kopia nie powstaje. Bez tego ustawienia `check` mówi, że dysk Windows nie jest sprawdzany.
+
+**Druga kopia.** `BACKUP_SECOND_DIR` to katalog, najlepiej na innym dysku, w którym utworzysz pusty plik `.4velo-backup-target`. Plik i spis są tam kopiowane i porównywane sumami. Brak katalogu lub znacznika (np. odłączony dysk) nie zatrzymuje kopii, ale `check` pokazuje `WARNING`. `prune-backups` nie sięga do tego katalogu, a terminy T75 dotyczą też tych plików. Nie wskazuj katalogu synchronizowanego z chmurą bez decyzji właściciela.
+
+Instalacja, z katalogu serwera (użytkownik musi mieć dostęp do Dockera; ścieżka katalogu bez spacji):
+
+```sh
+sed -e "s|@REPO@|$PWD|g" -e "s|@USER@|$USER|g" -e "s|@PYTHON@|$(command -v python3)|g" \
+  infrastructure/home/4velo-backup.service | sudo tee /etc/systemd/system/4velo-backup.service >/dev/null
+sudo install -m 644 infrastructure/home/4velo-backup.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now 4velo-backup.timer
+sudo systemctl start 4velo-backup.service
+python3 scripts/home_lab.py check </dev/null
+systemctl list-timers 4velo-backup.timer
+```
+
+`check` ma pokazać `Daily backup: last success`. Po zmianie katalogu repo zainstaluj jeszcze raz.
+
+**Wyłącz timer przed wdrożeniem, powrotem na starszy kod i odtwarzaniem bazy** (`sudo systemctl stop 4velo-backup.timer`, po pracy `start`). Starszy kod nie ma polecenia `daily-backup`: na czas powrotu usuń timer:
+
+```sh
+sudo systemctl disable --now 4velo-backup.timer
+sudo rm -f /etc/systemd/system/4velo-backup.service /etc/systemd/system/4velo-backup.timer
+sudo systemctl daemon-reload
+```
+
 ## Awaria bazy: usługi czekają i wracają same
 
 Po twardym zatrzymaniu PostgreSQL najpierw synchronizuje pliki i odtwarza dziennik. Na tym serwerze trwało to 18 minut.
@@ -191,7 +231,7 @@ Nie wykonuj bez dwóch czystych jazd i osobnej zgody właściciela serwera. **Ka
    docker exec 4velo_db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "SELECT count(*) FROM activities_activity WHERE end_time IS NULL"'
    ```
 
-   O porzuconych otwartych jazdach decyduje właściciel przed wdrożeniem; ta procedura ich nie zamyka ani nie usuwa. Zatrzymaj timer, jeśli jest zainstalowany: `sudo systemctl stop 4velo-restart-failed.timer`.
+   O porzuconych otwartych jazdach decyduje właściciel przed wdrożeniem; ta procedura ich nie zamyka ani nie usuwa. Zatrzymaj timery, jeśli są zainstalowane: `sudo systemctl stop 4velo-restart-failed.timer`, `sudo systemctl stop 4velo-backup.timer`.
 **W dniu wdrożenia i powrotu** nie uruchamiaj symulatora Garmin ani `prune-backups --yes`. **Po STOP w krokach 7–10** uruchom bazę, poczekaj na gotowość, potem zatrzymane usługi (`docker start 4velo_backend 4velo_telemetry 4velo_celery_worker 4velo_celery_beat`, kontenery profili i timer) i dopiero wtedy wyjaśniaj przyczynę. Po STOP w krokach 11–13 idź drogą opisaną przy danym kroku.
 
 7. Zatrzymaj usługi: `docker stop -t 60 4velo_backend 4velo_telemetry 4velo_celery_worker 4velo_celery_beat`, a także kontenery profili `simulation` i `tracking`, jeśli działają.
@@ -282,7 +322,7 @@ Nie wykonuj bez dwóch czystych jazd i osobnej zgody właściciela serwera. **Ka
 
 **Powrót samym kodem** (różnica z kroku 4 pusta albo tylko te dwie migracje; bazy się nie odtwarza i jazdy zapisane po wdrożeniu zostają):
 
-1. `sudo systemctl disable --now 4velo-restart-failed.timer`
+1. `sudo systemctl disable --now 4velo-restart-failed.timer`; timer codziennej kopii też (`sudo systemctl disable --now 4velo-backup.timer`).
 2. Usuń pliki i odśwież systemd:
 
    ```sh

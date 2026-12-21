@@ -1,0 +1,13 @@
+# Installed by hand, off by default: docs/pl/operations/HOME_LAB.md, "Codzienna kopia".
+[Unit]
+Description=4VELO: nightly encrypted database backup
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=@USER@
+WorkingDirectory=@REPO@
+ExecStart=@PYTHON@ @REPO@/scripts/home_lab.py daily-backup
+# Longer than the longest waits for the database and for a ride together.
+TimeoutStartSec=8h

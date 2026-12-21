@@ -7,6 +7,7 @@
 - Rides already imported from Strava count in no leaderboard, event score, reward, statistic, heatmap or model training; their owner still sees them. Migration 0043 rebuilds `city_rankings_mv` (see `docs/en/operations/STRAVA_DATA.md`).
 
 ### Home server
+- A nightly backup by a systemd timer, off by default: one at a time, waits for a ride to end, refuses without enough free space, can keep a second copy, and `check` warns when the last good one is older than 48 hours (#726, HOME_LAB.md).
 - After a database crash the backend, telemetry and Celery wait for it, however long the recovery takes, and come back by themselves. A database gets up to 5 minutes to stop, a password with special characters no longer breaks its address, and a database silent for 45 minutes is logged as an error. A one-minute timer starts a container that Docker failed to restart and gave up on. To be deployed by hand (HOME_LAB.md).
 - The database now stops in seconds also with clients connected, instead of waiting for them and being killed; the deployment steps in HOME_LAB.md are stricter.
 - A backup of the database restores reliably again: restoring usually failed before (the backups themselves are good). `verify-restore` compares every ride, its points and receipts and fails on a difference, `home_lab.py restore` opens a backup in a new database and never overwrites one. A backup no longer removes older ones; `prune-backups` lists them and deletes only with `--yes` (#715).
