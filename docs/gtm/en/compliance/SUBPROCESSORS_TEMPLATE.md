@@ -32,7 +32,7 @@
 | 3 | `[Push provider]` | Mobile push notifications | Device token, notification body | `[ ]` | `[ ]` | FCM / APNs via Expo |
 | 4 | OpenStreetMap / tile provider | Basemaps, heatmaps | Location aggregates (no PII in tile layer) | Global CDN | N/A / license | See MAP_BASEMAP_LICENSING |
 | 5 | `[Matrix / chat — if enabled]` | Club/event chat | Messages, user ID | `[ ]` | `[ ]` | Optional module |
-| 6 | Strava / Garmin (API) | User activity import | OAuth token, activity metadata | USA | User consent | Only when user connects account |
+| 6 | Garmin (API) | User activity import | OAuth token, activity metadata | USA | User consent | Only when user connects account |
 | 7 | `[Stripe — if payments]` | Payments / rewards | Payment data | `[ ]` | `[ ]` | Only with paid rewards module |
 | 8 | `[Datadog / monitoring — if prod]` | Metrics, operational logs | Anonymized logs, metrics | `[ ]` | `[ ]` | No PII content in logs |
 

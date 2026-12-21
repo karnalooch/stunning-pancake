@@ -34,7 +34,6 @@ NOT_PUBLISHED: dict[str, str] = {
     "/api/rewards/redeem/{}/": "Old screens only: marketplace.",
     "/api/activities/pois/": "Old screens only: map.",
     "/api/activities/wearables/sync/": "Old screens only: settings.",
-    "/api/activities/wearables/strava/auth/": "Old screens only: settings.",
     "/api/activities/wearables/garmin/auth/": "Old screens only: settings.",
     "/api/llm/proxy/": "Voice coach; no screen starts it.",
     "/chat/completions": "Not our server: direct coach call, only with a key given in tests.",

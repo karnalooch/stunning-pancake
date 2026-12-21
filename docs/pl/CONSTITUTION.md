@@ -188,7 +188,7 @@ Pięć filarów, na których opiera się platforma 4VELO. Żaden kompromis nie j
 
 | Dane | Metoda |
 |---|---|
-| OAuth tokeny (Strava, Garmin) | Fernet (symmetric encryption) w bazie danych |
+| OAuth tokeny (Garmin) | Fernet (symmetric encryption) w bazie danych |
 | Hasła użytkowników | Django `make_password()` (PBKDF2 + SHA-256) |
 | Komunikacja | TLS 1.3, HSTS |
 | Backupy bazy danych | Szyfrowane AES-256 przed transferem |

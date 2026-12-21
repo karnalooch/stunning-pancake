@@ -47,7 +47,7 @@ Violations may result in: warning, activity exclusion, campaign exclusion, loss 
 
 1. Activities verified automatically (4-layer anti-cheat) and by moderators.
 2. Organizer may require **native GPS from 4VELO app** for prize leaderboard eligibility.
-3. Strava/Garmin import may be allowed with **lower weight** or informational only.
+3. Garmin import may be allowed with **lower weight** or informational only.
 4. Activity status: verified / in queue / rejected / flagged — visible in app.
 
 ## §6 Leaderboard and normalization

@@ -288,6 +288,7 @@ class CityHubSummaryView(APIView):
 
         from activities.leaderboards import LeaderboardService
         from activities.models import POI, Activity
+        from activities.ride_sources import shareable_q
         from users.models import Tenant
 
         user = request.user
@@ -393,7 +394,7 @@ class CityHubSummaryView(APIView):
 
         city_of_week = None
         tenant_scores = (
-            Activity.objects.filter(is_verified=True, user__tenant_id__isnull=False)
+            Activity.objects.filter(shareable_q(), is_verified=True, user__tenant_id__isnull=False)
             .values("user__tenant_id")
             .annotate(total_distance=Sum("distance"))
             .order_by("-total_distance")

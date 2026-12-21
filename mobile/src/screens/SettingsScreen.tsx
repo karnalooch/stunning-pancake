@@ -130,7 +130,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ embedded = false
   const { enabled: immersiveEnabled, toggle: toggleImmersive } = useImmersiveTheme();
   const [section, setSection] = useState<SettingsSection>('general');
   const [wearables, setWearables] = useState<{
-    strava: { connected: boolean; last_sync?: string };
     garmin: { connected: boolean; last_sync?: string };
   } | null>(null);
   const [privacyZoneCount, setPrivacyZoneCount] = useState<number | null>(null);
@@ -154,12 +153,9 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ embedded = false
     return t.settings.connected;
   };
 
-  const openWearableAuth = async (provider: 'strava' | 'garmin') => {
+  const openGarminAuth = async () => {
     try {
-      const payload =
-        provider === 'strava'
-          ? await WearableService.getStravaAuthUrl()
-          : await WearableService.getGarminAuthUrl();
+      const payload = await WearableService.getGarminAuthUrl();
       if (payload?.auth_url) {
         await Linking.openURL(payload.auth_url);
       }
@@ -267,16 +263,10 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ embedded = false
 
       {[
         {
-          key: 'strava',
-          label: t.settings.strava,
-          status: wearables?.strava,
-          onConnect: () => void openWearableAuth('strava'),
-        },
-        {
           key: 'garmin',
           label: t.settings.garmin,
           status: wearables?.garmin,
-          onConnect: () => void openWearableAuth('garmin'),
+          onConnect: () => void openGarminAuth(),
         },
       ].map((item) => (
         <ProductCard key={item.key}>
