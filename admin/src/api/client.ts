@@ -6,10 +6,14 @@ import { useAuth } from '../core/auth/useAuth';
 import { useI18n } from '../i18n/useI18n';
 import {
   clearStoredSession,
+  currentSession,
   getStoredAccessToken,
   getStoredRefreshToken,
   isAuthApiPath,
+  nextSession,
+  tokenUserId,
 } from '../core/auth/tokens';
+import { reloadPanel } from '../core/auth/reloadPanel';
 
 /** sim-lab = proxied wipe (sim data). prod-local = prod Postgres (dashboard KPIs). */
 export type WipeTarget = 'sim-lab' | 'prod-local';
@@ -66,6 +70,11 @@ export type ApiClientRequestConfig = import('axios').InternalAxiosRequestConfig 
   skipAuth?: boolean;
   /** Suppress global error toast (expected 403 / background polling). */
   skipGlobalError?: boolean;
+  /** This request reads the permissions, so renewing the session for it does not read them again. */
+  readsPermissions?: boolean;
+  /** The session of this tab the request was sent in. */
+  _session?: number;
+  _retry?: boolean;
 };
 
 export const apiClient = axios.create({
@@ -77,6 +86,7 @@ export const apiClient = axios.create({
 apiClient.interceptors.request.use((config) => {
   // The language of the panel, not of the browser.
   config.headers['Accept-Language'] = useI18n.getState().locale;
+  (config as ApiClientRequestConfig)._session = currentSession();
   const url = String(config.url || '');
   // Never send stale Bearer to login/refresh — causes "token not valid for any token type".
   if (isAuthApiPath(url) || (config as ApiClientRequestConfig).skipAuth) {
@@ -96,50 +106,118 @@ export const setGlobalErrorHandler = (handler: (title: string, msg: string) => v
   _notifyError = handler;
 };
 
+/** The browser now holds a session other than the one this tab shows. */
+class SessionReplacedError extends Error {}
+/** The server refused to renew the session, or another tab signed out. */
+class SessionEndedError extends Error {}
+
+/** One tab at a time, where the browser can do it: a refresh token works once. */
+function inTurn<T>(work: () => Promise<T>): Promise<T> {
+  const locks = typeof navigator === 'undefined' ? undefined : navigator.locks;
+  return locks ? (locks.request('4velo-session', work) as Promise<T>) : work();
+}
+
+const REFRESH_TIMEOUT_MS = 30_000;
+
+async function renewSession(session: number): Promise<void> {
+  // Only the browser storage counts: without a token there another tab has signed out.
+  const storedNow = () => {
+    if (currentSession() !== session) throw new Error('This tab has another session now.');
+    const stored = getStoredRefreshToken();
+    if (!stored) throw new SessionEndedError();
+    return stored;
+  };
+  const mustBeShown = (token: string) => {
+    const { user } = useAuth.getState();
+    if (user && tokenUserId(token) !== String(user.id)) throw new SessionReplacedError();
+  };
+
+  const sent = storedNow();
+  mustBeShown(sent);
+  let data: { access: string; refresh?: string };
+  try {
+    ({ data } = await axios.post(
+      `${baseURL}${API_PATHS.authTokenRefresh}`,
+      { refresh: sent },
+      { timeout: REFRESH_TIMEOUT_MS },
+    ));
+  } catch (err) {
+    if (storedNow() !== sent) throw new SessionReplacedError();
+    // No connection or a busy server says nothing about the session.
+    if (axios.isAxiosError(err) && err.response?.status === 401) throw new SessionEndedError();
+    throw err;
+  }
+  // Another tab that renewed at the same moment may have been given and kept the same pair.
+  if (![sent, data.refresh].includes(storedNow())) throw new SessionReplacedError();
+  mustBeShown(data.access);
+  useAuth.getState().renewTokens(session, data.access, data.refresh ?? sent);
+}
+
+let renewal: { session: number; done: Promise<void> } | null = null;
+
+/** Requests of one session refused together share one renewal. */
+function shareRenewal(session: number): Promise<void> {
+  if (renewal?.session !== session) {
+    const mine = {
+      session,
+      done: inTurn(() => renewSession(session)).finally(() => {
+        if (renewal === mine) renewal = null;
+      }),
+    };
+    renewal = mine;
+  }
+  return renewal!.done;
+}
+
 apiClient.interceptors.response.use(
   (response) => response,
   async (error) => {
     if (error.response?.status === 401) {
-      const reqUrl = String(error.config?.url || '');
-      const state = useAuth.getState();
-      const refreshToken = state.refreshToken || getStoredRefreshToken();
-      const isProfileBootstrap = reqUrl.includes(API_PATHS.usersProfile);
-      const isAuthRequest = isAuthApiPath(reqUrl);
-
-      if (isAuthRequest) {
+      const request = error.config as ApiClientRequestConfig;
+      const reqUrl = String(request?.url || '');
+      if (isAuthApiPath(reqUrl)) {
+        return Promise.reject(error);
+      }
+      // Refused in a session that is over: the present one has nothing to do with it.
+      const session = request?._session ?? currentSession();
+      if (currentSession() !== session) {
         return Promise.reject(error);
       }
 
-      if (refreshToken && !error.config._retry) {
-        error.config._retry = true;
+      if (getStoredRefreshToken() && !request._retry) {
+        request._retry = true;
+        const startsRenewal = renewal?.session !== session;
+        let failure: unknown;
         try {
-          const res = await axios.post(`${baseURL}${API_PATHS.authTokenRefresh}`, {
-            refresh: refreshToken,
-          });
-          const { access } = res.data;
-          if (state.user) {
-            await state.login(access, refreshToken, state.user);
-          } else {
-            localStorage.setItem('access_token', access);
-            useAuth.setState({ token: access, refreshToken });
-          }
-          error.config.headers.Authorization = `Bearer ${access}`;
-          return apiClient(error.config);
-        } catch {
-          clearStoredSession();
-          if (!isProfileBootstrap) {
-            state.logout();
-          } else {
-            useAuth.setState({ token: null, refreshToken: null });
-          }
+          await shareRenewal(session);
+        } catch (reason) {
+          failure = reason;
+        }
+        if (currentSession() !== session) {
           return Promise.reject(error);
         }
+        if (!failure) {
+          if (startsRenewal && !request.readsPermissions) void useAuth.getState().refreshPermissions();
+          return apiClient(request);
+        }
+        if (failure instanceof SessionReplacedError) {
+          // What is stored belongs to that other session and stays.
+          nextSession();
+          reloadPanel();
+          return Promise.reject(error);
+        }
+        if (!(failure instanceof SessionEndedError)) {
+          return Promise.reject(error);
+        }
+      } else if (request.readsPermissions) {
+        return Promise.reject(error); // the permissions known so far stay
       }
-      clearStoredSession();
-      if (!isProfileBootstrap) {
-        state.logout();
-      } else {
+
+      if (reqUrl.includes(API_PATHS.usersProfile)) {
+        clearStoredSession();
         useAuth.setState({ token: null, refreshToken: null });
+      } else {
+        useAuth.getState().logout();
       }
       return Promise.reject(error);
     }

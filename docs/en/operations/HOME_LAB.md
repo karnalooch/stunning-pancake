@@ -3,7 +3,7 @@
 |--|--|
 | **Status** | Active |
 | **Owner role** | Platform maintainer |
-| **Last reviewed** | 2026-09-29 |
+| **Last reviewed** | 2026-12-20 |
 | **Audience** | Developers and operators |
 | **lang** | en |
 | **translation** | [Polski](../../pl/operations/HOME_LAB.md) |
@@ -79,6 +79,16 @@ python scripts/home_lab.py down
 ```
 
 `check` requires all core services to be running and verifies backend, telemetry, and GLOBAL_OWNER admin HTTP. `down` preserves the database volume (`pgdata_ha`). Avoid `docker compose down -v` unless deleting local data is intentional.
+
+## The GLOBAL_OWNER panel on this computer
+
+The panel runs only on this computer, at `http://localhost:3001`. Neither Tailscale Serve nor the local network can reach it. When the lab runs in WSL, a Windows browser on the same computer opens this address directly: WSL passes `localhost` ports on to Windows. No SSH tunnel is needed.
+
+The panel asks for the API on its own address (`/api/`) and its nginx (`infrastructure/home/admin-nginx.conf.template`) passes these requests to the backend. Other backend addresses, such as `/admin/`, are not reachable through the panel. Neither is the API documentation (`/api/docs/`, `/api/schema/`), so its link in the panel settings answers 404 here. The panel answers only to the names `localhost` and `127.0.0.1`. `check` verifies all this and that the panel gets an API answer. The change applies after `up`, which rebuilds the panel.
+
+First sign-in: the `global_owner` account and `ADMIN_PASSWORD` from `.env.home`. Administrative accounts set up an MFA code right after signing in.
+
+Do not publish port 3001 on the network or through Serve. The panel proxy tells the backend that the request came over HTTPS, which is safe only on this computer.
 
 ## T87 pilot operator gate
 
