@@ -1,4 +1,5 @@
 import logging
+from datetime import datetime
 
 from django.db import transaction
 from django.db.models import Q
@@ -59,6 +60,7 @@ class EventProgressService:
         cls,
         user,
         km: float,
+        ridden_at: datetime,
         elevation_m: float = 0.0,
         tenant_id: str | None = None,
         club_id: int | None = None,
@@ -66,11 +68,15 @@ class EventProgressService:
         activity_type: str | None = None,
     ) -> list[int]:
         """
-        Updates all active events the user qualifies for.
+        Updates the events that were on when the ride started and the user qualifies for.
+
+        The ride may be verified later, so a completed event still counts it, but only for
+        those who already take part.
 
         Args:
             user: The Django User instance.
             km: Verified kilometres from the activity.
+            ridden_at: Start of the ride.
             elevation_m: Elevation gain in metres.
             tenant_id: User's city/company for INTER_TENANT events.
             club_id: User's club for CLUB_BATTLE events.
@@ -79,18 +85,14 @@ class EventProgressService:
         Returns:
             Ids of the participations the ride was added to.
         """
-        from django.utils import timezone
-
-        now = timezone.now()
-
-        active_events = Event.objects.filter(
-            status="ACTIVE",
-            start_date__lte=now,
-            end_date__gte=now,
+        events = Event.objects.filter(
+            status__in=("ACTIVE", "COMPLETED"),
+            start_date__lte=ridden_at,
+            end_date__gte=ridden_at,
         ).select_for_update(skip_locked=True)
 
         credited: list[int] = []
-        for event in active_events:
+        for event in events:
             if not cls._user_qualifies(event, tenant_id, club_id):
                 continue
             if activity_type and not activity_matches_sport_filter(
@@ -98,10 +100,15 @@ class EventProgressService:
             ):
                 continue
 
-            participation, _ = Participation.objects.get_or_create(
-                event=event,
-                user=user,
-            )
+            if event.status == "COMPLETED":
+                participation = Participation.objects.filter(event=event, user=user).first()
+                if not participation:
+                    continue
+            else:
+                participation, _ = Participation.objects.get_or_create(
+                    event=event,
+                    user=user,
+                )
             participation.update_score(km, elevation_m)
             credited.append(participation.pk)
 
@@ -112,7 +119,7 @@ class EventProgressService:
             "event_progress.recorded user=%s km=%.2f events=%d activity_id=%s",
             user.username,
             km,
-            active_events.count(),
+            events.count(),
             activity_id,
         )
         return credited
