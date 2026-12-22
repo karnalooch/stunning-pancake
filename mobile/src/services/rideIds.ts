@@ -13,7 +13,13 @@ import { firebaseCapture } from './FirebaseService';
 import { getAppBuild } from './appBuild';
 import { captureGpsDeliveryContext, isGpsDeliveryContextCurrent } from './gpsOwner';
 import { noteServerWait } from './serverWait';
-import type { GpsStorageAdapter } from './gpsSyncStorage';
+import {
+  loadBuffer,
+  loadOutbox,
+  loadPendingFinalization,
+  loadTrackingState,
+  type GpsStorageAdapter,
+} from './gpsSyncStorage';
 
 const KEY = 'ride_server_ids';
 /** What could not be read is kept here, once, before anything is written over it. */
@@ -25,6 +31,8 @@ const REFUSED_RETRY_MS = 60 * 60_000;
 /** After this many refusals the phone asks rarely, but never stops: the server may be fixed. */
 const MAX_REFUSALS = 5;
 const REFUSED_SLOW_RETRY_MS = 24 * 60 * 60_000;
+/** A wait longer than this was set by a clock that has gone back; it is not a wait. */
+const REFUSED_MAX_WAIT_MS = 25 * 60 * 60_000;
 
 export interface LocalRide {
   owner: number;
@@ -74,10 +82,59 @@ const MAX_DAMAGED_COPIES = 3;
  * (a read alone writes nothing), never twice with the same content and at most three times.
  */
 function keepUnreadable(storage: GpsStorageAdapter, raw: string): void {
-  const keys = Array.from({ length: MAX_DAMAGED_COPIES }, (_, i) => (i === 0 ? DAMAGED_KEY : `${DAMAGED_KEY}_${i}`));
+  const keys = damagedKeys();
   if (keys.some((key) => storage.getString(key) === raw)) return;
   const free = keys.find((key) => storage.getString(key) == null);
   if (free) storage.set(free, raw);
+  // The report says only that the copies are full: the table holds an account number and times.
+  else firebaseCapture(new Error('No free place for a copy of the damaged ride table'), 'LOCAL_RIDE_TABLE_COPIES_FULL');
+}
+
+const damagedKeys = () =>
+  Array.from({ length: MAX_DAMAGED_COPIES }, (_, i) => (i === 0 ? DAMAGED_KEY : `${DAMAGED_KEY}_${i}`));
+
+/** The copies hold an account number and times: they go with the account's data (sign-out). */
+export function discardUnreadableRideCopies(storage: GpsStorageAdapter): void {
+  for (const key of damagedKeys()) {
+    try {
+      storage.delete(key);
+    } catch {
+      // Nothing more can be done here.
+    }
+  }
+}
+
+/** A ride of the phone that exists: it has a recording state, points or a recorded end. */
+function rideExists(storage: GpsStorageAdapter, id: number): boolean {
+  try {
+    if (loadTrackingState(storage)?.activityId === id) return true;
+    if (loadBuffer(storage).some((p) => p.activity_id === id)) return true;
+    if (loadOutbox(storage).some((e) => (e.activity_id ?? e.points[0]?.activity_id) === id)) return true;
+    return loadPendingFinalization(storage, id) != null;
+  } catch {
+    return true;
+  }
+}
+
+/** Rides of this account that were started without a number and have not got one yet. */
+export function rideNumbersWaiting(storage: GpsStorageAdapter, owner: number | null): number {
+  if (owner == null) return 0;
+  return Object.entries(tryLoad(storage)).filter(
+    ([id, ride]) => ride.owner === owner && ride.serverId == null && !ride.finished && rideExists(storage, Number(id)),
+  ).length;
+}
+
+/** The row of a ride that never began (the process died, the account changed, GPS did not start). */
+export function forgetUnstartedLocalRide(storage: GpsStorageAdapter, id: number): void {
+  if (!isLocalRideId(id) || rideExists(storage, id)) return;
+  try {
+    const table = load(storage);
+    if (!table[String(id)]) return;
+    delete table[String(id)];
+    save(storage, table);
+  } catch {
+    // Unreadable: nothing is written over it.
+  }
 }
 
 const tryLoad = (storage: GpsStorageAdapter): Table => {
@@ -104,6 +161,10 @@ function pruned(table: Table): Table {
   return next;
 }
 
+/** Numbers registered by this run of the app: their rows are not left by a dead process. */
+const registeredHere = new Set<number>();
+export const isRegisteredInThisRun = (id: number): boolean => registeredHere.has(id);
+
 /**
  * A new local number and the request that creates the ride on the server when there is a network.
  * Only for a signed-in account: a ride nobody owns could never be sent.
@@ -115,15 +176,15 @@ export function registerLocalRide(
   },
   now: number = Date.now(),
 ): number | null {
-  // Starting a ride must never wait for this: without an owner or a readable table the ride goes
-  // on without a number, as it did before, and nothing here throws.
+  // Nothing here throws: without an owner or a usable table it returns null, and then no ride is
+  // made on the phone and START fails (startWithoutNetwork).
   if (request.owner == null) return null;
   let table: Table;
   try {
     table = load(storage);
   } catch (error) {
     // Only a table that was read and is not one is replaced, after a copy of it is kept. Any other
-    // failure (the storage itself) leaves everything as it is and the ride starts without a number.
+    // failure (the storage itself) leaves everything as it is and no number is given.
     if (!(error instanceof RideTableUnreadable)) return null;
     firebaseCapture(error, 'LOCAL_RIDE_TABLE_UNREADABLE');
     try {
@@ -142,7 +203,13 @@ export function registerLocalRide(
     firebaseCapture(error, 'LOCAL_RIDE_TABLE_UNWRITABLE');
     return null;
   }
+  registeredHere.add(id);
   return id;
+}
+
+/** Every row of the table, for the sweep at launch. */
+export function localRideRows(storage: GpsStorageAdapter): Array<[number, LocalRide]> {
+  return Object.entries(tryLoad(storage)).map(([id, ride]) => [Number(id), ride]);
 }
 
 export function localRideOf(storage: GpsStorageAdapter, id: number): LocalRide | undefined {
@@ -210,7 +277,7 @@ const isPermanentRefusal = (status: number | undefined): status is number =>
 function mayAskAgain(refused: NonNullable<LocalRide['refused']>, now: number): boolean {
   if (refused.appVersion !== getAppBuild().version) return true;
   // A clock set far back must not hold the question for years: later than a day is not a wait.
-  return now >= refused.nextTryAt || refused.nextTryAt - now > REFUSED_SLOW_RETRY_MS;
+  return now >= refused.nextTryAt || refused.nextTryAt - now > REFUSED_MAX_WAIT_MS;
 }
 
 const creating = new Map<number, Promise<number | null>>();

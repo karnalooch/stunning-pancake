@@ -558,6 +558,14 @@ class HomeLabTests(unittest.TestCase):
         ):
             self.assertIn(prefix + path, home_lab.SERVE_FORBIDDEN_PATHS)
 
+    def test_departments_are_published_only_as_the_tree(self):
+        """The whole viewset would expose changes and member lists."""
+        published = home_lab.SERVE_ROUTES[443][1]
+        self.assertEqual(
+            [p for p in published if p.startswith("/api/users/departments")],
+            ["/api/users/departments/tree/"],
+        )
+
     def test_updates_prefix_exposes_exactly_two_routes(self):
         """Only reading: the manifest and the files of a fix (#560)."""
         prefix = "/api/mobile-updates/"
