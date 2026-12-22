@@ -26,6 +26,8 @@ export const ELEVATION = {
   /** With a worse altitude than this the smoothing gets longer, up to four times. */
   GOOD_ACCURACY_M: 10,
   MAX_SMOOTHING: 4,
+  /** With an altitude on less of the distance than this the climb would be too low: not known. */
+  KNOWN_PART: 0.9,
 } as const;
 
 /** Kept with the numbers of the ride. Lost (an older version, damage) it simply begins anew. */
