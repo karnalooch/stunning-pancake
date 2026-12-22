@@ -35,6 +35,8 @@ type StartAlpineProps = {
   /** Navigates back to Today (prototype: "Wróć do Dzisiaj"). */
   onBackToToday?: () => void;
   gpsRecoveryVisible?: boolean;
+  /** The ride of that notice has been sent meanwhile: its place stays empty, so the buttons do not move. */
+  gpsRecoverySent?: boolean;
   gpsRecoveryBusy?: boolean;
   onGpsRecoveryPress?: () => void;
   startRideError?: string | null;
@@ -78,6 +80,7 @@ export const StartAlpine: React.FC<StartAlpineProps> = ({
   onOpenGpsWizard,
   onBackToToday,
   gpsRecoveryVisible = false,
+  gpsRecoverySent = false,
   gpsRecoveryBusy = false,
   onGpsRecoveryPress,
   startRideError,
@@ -167,7 +170,14 @@ export const StartAlpine: React.FC<StartAlpineProps> = ({
         />
       ) : null}
 
-      <UnsentNotice visible={gpsRecoveryVisible} busy={gpsRecoveryBusy} onPress={onGpsRecoveryPress} />
+      <View
+        style={gpsRecoverySent ? styles.emptyPlace : null}
+        pointerEvents={gpsRecoverySent ? 'none' : 'auto'}
+        accessibilityElementsHidden={gpsRecoverySent}
+        importantForAccessibility={gpsRecoverySent ? 'no-hide-descendants' : 'auto'}
+      >
+        <UnsentNotice visible={gpsRecoveryVisible} busy={gpsRecoveryBusy} onPress={onGpsRecoveryPress} />
+      </View>
 
       {isRecording ? null : (
         <>
@@ -231,6 +241,7 @@ const styles = StyleSheet.create({
     backgroundColor: ALPINE_DAY.bgTop,
     gap: 4,
   },
+  emptyPlace: { opacity: 0 },
   noticeError: { borderLeftColor: ALPINE_DAY.error },
   dismiss: { minHeight: 48, justifyContent: 'center' },
   dismissText: {
