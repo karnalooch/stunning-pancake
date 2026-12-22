@@ -97,6 +97,10 @@ class DurableActivityFinalizeView(views.APIView):
             if locked.start_time:
                 total = locked.end_time - locked.start_time
                 without_pauses = ride_time(request.data.get("ride_seconds"), total)
+                # A ride that was never recorded and is closed later by the app, without its
+                # ride time: it is not as long as the days it waited.
+                if no_points and without_pauses is None:
+                    without_pauses = timedelta(0)
                 locked.duration = total if without_pauses is None else without_pauses
                 locked.duration_without_pauses = without_pauses is not None
             locked.save()
