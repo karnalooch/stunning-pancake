@@ -3,7 +3,6 @@
 ## Unreleased
 
 ### Integrations
-- The time of a gap after the phone clock was set back counts the time the phone sleeps (#773): it is measured with Android `elapsedRealtime` (native, `RideNotification` module), not `performance.now`. Needs a native build.
 - Strava is switched off in code (#702): an account cannot be connected and rides cannot be imported; the OAuth and callback addresses are gone and stored tokens are no longer read or refreshed. Nothing stored is deleted. GPX export and the Garmin OAuth stay.
 - Rides already imported from Strava count in no leaderboard, event score, reward, statistic, heatmap or model training; their owner still sees them. Migration 0043 rebuilds `city_rankings_mv` (see `docs/en/operations/STRAVA_DATA.md`).
 
@@ -135,6 +134,12 @@
 - The server can hand out signed fixes of the app to phones (#560). It is off by default, there is no fix on it, and the app does not ask yet. The server holds no key: it only passes on packages signed elsewhere, after checking the signature, the channel, the version and every file.
 - The server also refuses a signed fix that phones would reject or silently take in another way: a certificate not made for signing code, a date in another form, a file without its extension or under a key that is not the hash of its content (#560).
 - Home lab: "Send feedback" no longer answers 404 over the private address. The whole prefix is published, also the operators' list and closing, which require their role. A test compares every address the app uses with the published list (#557).
+
+## v0.3.19-dev (2026-12-22) — Przerwa po cofniętym zegarze liczy uśpienie (#773)
+
+### Mobile platform
+- The time of a gap after the phone clock was set back counts the time the phone sleeps (#773): it is measured with Android `elapsedRealtime` (native, `RideNotification` module), not `performance.now`. Needs a native build.
+- Moved the numeric app/runtime boundary to `0.3.19` because the native module `RideNotification` gained `elapsedRealtimeMs` (runtime boundary guard).
 
 ## v0.3.18-dev (2026-12-22) — Jasność na ekranie jazdy (#704)
 
