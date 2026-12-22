@@ -108,6 +108,17 @@ import {
 } from './gpsSignal';
 import { countElevation, ELEVATION, knownAltitude } from './rideElevation';
 import { saveRideGap } from './rideGaps';
+import {
+  ensureServerId,
+  forgetUnstartedLocalRide,
+  isLocalRideId,
+  localRideOf,
+  isRegisteredInThisRun,
+  localRideRows,
+  markLocalRideFinished,
+  resetRefusedLocalRides,
+} from './rideIds';
+import { isRideActionRunning } from './rideActions';
 import { LocationPermissionError, requireRideLocationPermissions } from './locationPermission';
 import { clearRideNumbers, showRideNumbers } from './rideNotification';
 import { cancelRideDelivery, scheduleRideDelivery } from './rideDeliveryWork';
@@ -215,8 +226,20 @@ function routePathHash(coords: [number, number][]): string {
   return `h${Math.abs(hash)}`;
 }
 
+/**
+ * The server's number of a ride numbered only on the phone so far (#788); the ride is created on
+ * the server on the way. Null: not now (no answer, another account), the caller keeps what it has.
+ */
+async function resolveServerId(activityId: number, ctx: GpsDeliveryContext | null): Promise<number | null> {
+  if (!isLocalRideId(activityId)) return activityId;
+  const storage = getGpsStorage();
+  if (!storage || !isGpsDeliveryContextCurrent(ctx)) return null;
+  const serverId = await ensureServerId(storage, activityId, ctx?.owner ?? null);
+  return serverId != null && isGpsDeliveryContextCurrent(ctx) ? serverId : null;
+}
+
 async function syncRoutePath(
-  activityId: number,
+  localActivityId: number,
   points: GpsPoint[],
   ctx: GpsDeliveryContext | null,
   existingRoute?: [number, number][] | null,
@@ -224,6 +247,10 @@ async function syncRoutePath(
   const incoming = buildRouteCoordinates(points);
   const merged = mergeRouteCoordinates(existingRoute, incoming);
   if (merged.length < 2) return;
+  // The server builds the route from the points after the ride ends: without its number the
+  // route is left to that.
+  const activityId = await resolveServerId(localActivityId, ctx);
+  if (activityId == null) return;
 
   const pathHash = routePathHash(merged);
   for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
@@ -264,7 +291,9 @@ async function finalizeActivity(
     canProceed: () => isGpsDeliveryContextCurrent(ctx) && serverWaitLeftMs() === 0,
     postFinalize: async (id, body) => {
       try {
-        return await api.post(mobileActivityPaths.sessionFinalize(id), body);
+        const serverId = await resolveServerId(id, ctx);
+        if (serverId == null) throw new Error('The ride has no number on the server yet');
+        return await api.post(mobileActivityPaths.sessionFinalize(serverId), body);
       } catch (error) {
         noteServerWait(error);
         throw error;
@@ -460,6 +489,10 @@ function takeRideSlot(
   storage.set(GPS_STORAGE_KEYS.TRACKING_STATE, JSON.stringify(state));
 }
 
+const hasPointsOf = (storage: GpsStorageAdapter, id: number): boolean =>
+  loadBuffer(storage).some((p) => p.activity_id === id) ||
+  loadOutbox(storage).some((e) => (e.activity_id ?? e.points[0]?.activity_id) === id);
+
 /**
  * The server created a ride that was never recorded (the account changed, or
  * GPS could not start). It is left for its owner to finalize.
@@ -468,7 +501,13 @@ export function queueUnrecordedRide(
   storage: GpsStorageAdapter,
   activityId: number,
   owner: number | null,
+  force = false,
 ): void {
+  // A ride of the phone with no point has no end worth sending: it never began, so sending it would
+  // only make an empty ride on the server (the server can close one when the phone says `no_points`,
+  // but a ride that never began should not exist there at all). It is discarded instead
+  // (discardUnstartedLocalRide).
+  if (!force && isLocalRideId(activityId) && !hasPointsOf(storage, activityId)) return;
   if (!loadPendingFinalization(storage, activityId)) {
     savePendingFinalization(storage, {
       activity_id: activityId,
@@ -478,6 +517,50 @@ export function queueUnrecordedRide(
     });
   }
   setRecoveryPending(storage, true);
+}
+
+/**
+ * A ride of the phone whose recording never began (GPS refused, the account changed): with no point
+ * behind it there is nothing to send, so the waiting end, the recording state and the row of its
+ * number go, and no empty ride appears on the server when the network is back.
+ */
+export function discardUnstartedLocalRide(storage: GpsStorageAdapter, id: number): void {
+  if (!isLocalRideId(id)) return;
+  try {
+    if (hasPointsOf(storage, id)) return;
+    const row = localRideOf(storage, id);
+    if (row?.serverId != null) {
+      // The server already has this ride: it is closed, not forgotten.
+      queueUnrecordedRide(storage, id, row.owner, true);
+      if (loadTrackingState(storage)?.activityId === id) storage.delete(GPS_STORAGE_KEYS.TRACKING_STATE);
+      return;
+    }
+    removePendingFinalization(storage, id);
+    if (loadTrackingState(storage)?.activityId === id) storage.delete(GPS_STORAGE_KEYS.TRACKING_STATE);
+  } catch {
+    return; // Unreadable: nothing is removed on a guess.
+  }
+  forgetUnstartedLocalRide(storage, id);
+}
+
+/**
+ * At launch: rows left by a start that was cut short (the process died between the row and the
+ * first point). No point, no end the rider pressed, no recording, no number from the server.
+ */
+function sweepUnstartedLocalRides(storage: GpsStorageAdapter): void {
+  // A START that is on its way has its row and no point yet: it is alive, not cut short.
+  if (isRideActionRunning()) return;
+  try {
+    const state = loadTrackingState(storage);
+    for (const [id, ride] of localRideRows(storage)) {
+      if (ride.finished || ride.serverId != null || isRegisteredInThisRun(id)) continue;
+      if (state?.activityId === id && (state.isTracking || state.isPaused)) continue;
+      if (loadPendingFinalization(storage, id)?.end_time) continue;
+      discardUnstartedLocalRide(storage, id);
+    }
+  } catch {
+    // Left for the next launch.
+  }
 }
 
 export async function retryPendingSessionCreate(): Promise<number | null> {
@@ -593,6 +676,7 @@ async function drainPendingFinalizations(maxRetries: number): Promise<boolean> {
     }
 
     removePendingFinalization(storage, pending.activity_id);
+    markLocalRideFinished(storage, pending.activity_id);
     clearPointSeq(storage, pending.activity_id);
     _filterStateByActivity.delete(pending.activity_id);
     const state = loadTrackingState(storage);
@@ -619,6 +703,7 @@ export async function recoverGpsDataOnLaunch(): Promise<RecoveryResult> {
 
   ensureBufferSchema(storage);
   normalizeStopIntent(storage);
+  sweepUnstartedLocalRides(storage);
   await retryPendingSessionCreate();
   await processGpsOutbox();
   await uploadBufferSnapshot();
@@ -920,10 +1005,14 @@ export async function deliverWaitingRides(): Promise<boolean> {
   return !hasUndeliveredRide(storage, owner);
 }
 
-export async function runManualGpsRecovery(): Promise<boolean> {
+/** `resetRefused`: the rider pressed "send now"; the background delivery never sets it. */
+export async function runManualGpsRecovery(options: { resetRefused?: boolean } = {}): Promise<boolean> {
   if (!(await initializeGpsStorage())) return false;
   // STOP is still sending: its result first, not a second sending next to it.
   if (_stopSending?.epoch === getGpsSessionEpoch()) await _stopSending.done;
+  // "Send now" starts the count of refused rides over (#788): the rider asked for it.
+  const early = getGpsStorage();
+  if (early && options.resetRefused) resetRefusedLocalRides(early, getActiveGpsOwner());
   await retryPendingSessionCreate();
   await processGpsOutbox();
   await uploadBufferSnapshot();

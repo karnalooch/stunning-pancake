@@ -364,6 +364,8 @@ export const stringsEn = {
     pausedUntil: 'Sending paused until',
     waitingPoints: 'Points waiting on the phone',
     waitingEnd: 'The end of a ride waits on the phone',
+    waitingForNumber: 'A ride started without coverage waits for its number from the server',
+    refusedRides: 'Rides the server did not accept (will try again; "Send now" checks at once)',
     nothingWaits: 'Nothing is waiting',
     refresh: 'Check again',
     unknown: 'Could not be checked',

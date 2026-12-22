@@ -42,6 +42,8 @@ import { isVisionFixtures } from './visionFixtures';
 import { authFailureReason, type AuthBanner } from './authBanner';
 import { useI18n } from '../i18n/useI18n';
 import { buildRegistrationPayload } from './authRegistration';
+import { initializeGpsStorage } from '../services/gpsEncryptedStorage';
+import { discardUnreadableRideCopies } from '../services/rideIds';
 
 // Resolve via the robust path (process.env -> Constants.expoConfig.extra) so the
 // flag survives release bundles where Metro does not inline `process.env`.
@@ -454,6 +456,8 @@ export function useAuthSession(
     // Everything on screen changes before the await; after it the app may
     // already belong to the next account.
     const cleared = clearSession();
+    // The copies of a damaged table of local rides hold an account number and times.
+    void initializeGpsStorage().then((gps) => (gps ? discardUnreadableRideCopies(gps) : undefined)).catch(() => undefined);
     OfflineCacheService.clear();
     clearGpxExports();
     auth.user.set(null);
