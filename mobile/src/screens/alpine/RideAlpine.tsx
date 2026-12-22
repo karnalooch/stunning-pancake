@@ -55,6 +55,7 @@ interface RideAlpineProps {
   unrecordedS?: number;
   /** Standing without a pause, left out of the average. */
   stoppedS?: number;
+  stoppedM?: number;
   liveElapsedS?: number;
   liveCoord?: [number, number] | null;
   /** The phone receives GPS now. Points waiting to be sent have their own banner. */
@@ -95,6 +96,7 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
   unrecordedKm = 0,
   unrecordedS,
   stoppedS = 0,
+  stoppedM = 0,
   liveElapsedS = 0,
   liveCoord = null,
   gpsSignal,
@@ -180,7 +182,7 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
   const noAverage = unrecordedKm > 0 && recordedS == null;
   // Right after the start a few metres of GPS error make a false average (#701).
   const settled = recordedS != null && recordedS >= AVERAGE_AFTER_S && liveDistanceKm >= AVERAGE_AFTER_KM;
-  const average = measured && settled ? averageSpeedKmh(liveDistanceKm, recordedS - stoppedS) : null;
+  const average = measured && settled ? averageSpeedKmh(Math.max(0, liveDistanceKm - stoppedM / 1000), recordedS - stoppedS) : null;
   const measuring = !isPaused && !isStopping;
   const searching = measuring && !gpsSignal;
   const speed =
