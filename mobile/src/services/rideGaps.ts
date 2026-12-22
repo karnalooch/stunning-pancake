@@ -5,6 +5,7 @@
 import { getGpsStorage } from './gpsEncryptedStorage';
 import { getActiveGpsOwner } from './gpsOwner';
 import type { GpsStorageAdapter } from './gpsSyncStorage';
+import { localIdOfServerId } from './rideIds';
 
 const KEY = 'ride_gaps';
 /** The newest rides with a gap; a ride without one takes no place. */
@@ -38,7 +39,11 @@ export function getRideGap(activityId: number): { metres: number; seconds?: numb
     const storage = getGpsStorage();
     const owner = getActiveGpsOwner();
     if (!storage || owner == null) return { metres: 0 };
-    const gap = load(storage).find((entry) => entry.activityId === activityId && entry.owner === owner);
+    // A ride recorded before the server numbered it keeps its gap under the number of the phone (#788).
+    const localId = localIdOfServerId(storage, activityId);
+    const gap = load(storage).find(
+      (entry) => (entry.activityId === activityId || entry.activityId === localId) && entry.owner === owner,
+    );
     if (!gap || !Number.isFinite(gap.metres)) return { metres: 0 };
     return { metres: gap.metres, seconds: Number.isFinite(gap.seconds) && gap.seconds! >= 0 ? gap.seconds : undefined };
   } catch {
