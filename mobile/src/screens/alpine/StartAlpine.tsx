@@ -119,6 +119,9 @@ export const StartAlpine: React.FC<StartAlpineProps> = ({
 
   const text = t.startAlpine;
   const risk = useRideRisk();
+  // "Send now" worked: its answer takes the place of the notice with that button, no less and no more.
+  const answered = gpsRecoverySent && rideEdgeMessage?.variant === 'success';
+  const [noticesHeight, setNoticesHeight] = useState(0);
 
   return (
     <AlpineScreen testID="start-ride-screen">
@@ -144,39 +147,47 @@ export const StartAlpine: React.FC<StartAlpineProps> = ({
 
       <DevEnvironmentBanner />
 
-      <NewMessage message={rideEdgeMessage}>
-        {rideEdgeMessage ? (
+      <View
+        testID="start-ride-notices"
+        style={answered ? { minHeight: noticesHeight } : null}
+        onLayout={answered ? undefined : (e) => setNoticesHeight(e.nativeEvent.layout.height)}
+      >
+        <NewMessage message={rideEdgeMessage} still={answered}>
+          {rideEdgeMessage ? (
+            <Notice
+              testID="start-ride-edge-message"
+              alert={rideEdgeMessage.variant !== 'success'}
+              tone={rideEdgeMessage.variant === 'error' ? 'error' : 'neutral'}
+              title={rideEdgeMessage.title}
+              message={rideEdgeMessage.message}
+              onDismiss={onDismissRideEdgeMessage}
+              closeLabel={t.common.close}
+            />
+          ) : null}
+        </NewMessage>
+
+        {startRideError ? (
           <Notice
-            testID="start-ride-edge-message"
-            alert={rideEdgeMessage.variant !== 'success'}
-            tone={rideEdgeMessage.variant === 'error' ? 'error' : 'neutral'}
-            title={rideEdgeMessage.title}
-            message={rideEdgeMessage.message}
-            onDismiss={onDismissRideEdgeMessage}
+            alert
+            tone="error"
+            testID="start-ride-error"
+            message={t.errors.startRide}
+            detail={startRideError}
+            onDismiss={onDismissStartRideError}
             closeLabel={t.common.close}
           />
         ) : null}
-      </NewMessage>
 
-      {startRideError ? (
-        <Notice
-          alert
-          tone="error"
-          testID="start-ride-error"
-          message={t.errors.startRide}
-          detail={startRideError}
-          onDismiss={onDismissStartRideError}
-          closeLabel={t.common.close}
-        />
-      ) : null}
-
-      <View
-        style={gpsRecoverySent ? styles.emptyPlace : null}
-        pointerEvents={gpsRecoverySent ? 'none' : 'auto'}
-        accessibilityElementsHidden={gpsRecoverySent}
-        importantForAccessibility={gpsRecoverySent ? 'no-hide-descendants' : 'auto'}
-      >
-        <UnsentNotice visible={gpsRecoveryVisible} busy={gpsRecoveryBusy} onPress={onGpsRecoveryPress} />
+        {answered ? null : (
+          <View
+            style={gpsRecoverySent ? styles.emptyPlace : null}
+            pointerEvents={gpsRecoverySent ? 'none' : 'auto'}
+            accessibilityElementsHidden={gpsRecoverySent}
+            importantForAccessibility={gpsRecoverySent ? 'no-hide-descendants' : 'auto'}
+          >
+            <UnsentNotice visible={gpsRecoveryVisible} busy={gpsRecoveryBusy} onPress={onGpsRecoveryPress} />
+          </View>
+        )}
       </View>
 
       {isRecording ? null : (

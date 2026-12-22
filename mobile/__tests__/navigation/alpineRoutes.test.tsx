@@ -580,6 +580,32 @@ describe('START touched just as an earlier ride is being sent (#828)', () => {
     await press('tab-start-ride');
     expect(last((p) => p.testID === 'gps-recovery').props.disabled).toBe(false);
   });
+
+  const FAILED = { title: 'Część danych GPS nadal czeka', message: 'Dane jazdy są bezpieczne w telefonie.', variant: 'warning' } as const;
+  const SENT = { title: 'Punkty GPS wysłane', message: 'Punkty GPS wysłane', variant: 'success' } as const;
+  // The ride goes out first, or together with the answer; an earlier try may have failed.
+  test.each([
+    ['', null, true],
+    [' with the ride', null, false],
+    [' after a try that failed', FAILED, true],
+  ] as const)('"Send now" worked: the answer%s takes the very place of what stood there', async (_name, earlier, sentFirst) => {
+    const waiting = { gpsRecoveryVisible: true, rideEdgeMessage: earlier };
+    const props = await open(null, waiting);
+    await press('tab-start-ride');
+    const notices = () =>
+      tree.root.findAll((n) => (n.type as unknown) === 'View' && n.props.testID === 'start-ride-notices')[0]!;
+    const layOut = (height: number) =>
+      act(async () => notices().props.onLayout?.({ nativeEvent: { layout: { height } } }));
+    await layOut(300);
+    if (sentFirst) await update({ ...props, gpsRecoveryVisible: false });
+    await update({ ...props, gpsRecoveryVisible: false, rideEdgeMessage: SENT });
+    await layOut(142); // the answer alone is lower; that must not count
+    expect(StyleSheet.flatten(notices().props.style)).toEqual({ minHeight: 300 });
+    expect(notices().findAllByProps({ testID: 'gps-recovery' })).toEqual([]);
+    expect(notices().findAllByProps({ testID: 'start-ride-edge-message' }).length).toBeGreaterThan(0);
+    await press('start-ride-primary');
+    expect(props.onStartRide).toHaveBeenCalledTimes(1);
+  });
 });
 
 test('nothing unsent: no such message', async () => {
