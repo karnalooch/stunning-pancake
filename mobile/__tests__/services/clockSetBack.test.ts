@@ -212,3 +212,74 @@ test('the first position from the future: recording does not stop when the prese
   expect(rising(times())).toBe(true);
   expect(await finish()).toHaveLength(4);
 });
+
+/** Positions delivered together, each `age` seconds old. */
+async function batch(list: [metres: number, age: number][]): Promise<void> {
+  const at = ([metres, age]: [number, number]) => ({
+    coords: { latitude: 52 + metres / 111_195, longitude: 21, altitude: 100, speed: SPEED, accuracy: 5 },
+    timestamp: now + ahead - age * 1000,
+  });
+  await world().taskHandler!({ data: { locations: list.map(at) } });
+}
+
+describe('a pause after the clock was set back (#696)', () => {
+  test.each([5, 3600])('%i s back, a pause, a resume: the times keep rising and nothing is lost', async (back) => {
+    await start();
+    for (const m of [0, 10, 20]) await go(m);
+    await setBack(back);
+    for (const m of [30, 40, 50, 60, 70]) await go(m);
+    const before = buffered().length;
+    await mgr.pauseTracking();
+    now += 30_000;
+    await mgr.resumeTracking();
+    now += 1000;
+    for (const m of [500, 510, 520]) await go(m);
+    expect(buffered()).toHaveLength(before + 3);
+    expect(rising(times())).toBe(true);
+    // The way of the pause is not counted.
+    expect(numbers()).toEqual({ counted: 90, gap: 0, noted: 0 });
+    expect(await finish()).toHaveLength(before + 3);
+  });
+
+  test('the clock set back during the pause: the ride goes on after the last point', async () => {
+    await start();
+    for (const m of [0, 10, 20]) await go(m);
+    await mgr.pauseTracking();
+    now += 30_000;
+    await setBack(3600);
+    await mgr.resumeTracking();
+    now += 1000;
+    for (const m of [500, 510, 520]) await go(m);
+    expect(metresOf(buffered())).toEqual([0, 10, 20, 500, 510, 520]);
+    expect(rising(times())).toBe(true);
+    expect(numbers()).toEqual({ counted: 40, gap: 0, noted: 0 });
+    expect(await finish()).toHaveLength(6);
+  });
+});
+
+describe('positions delivered twice or late are not a clock set back (#696)', () => {
+  test('the same batch twice: each position once', async () => {
+    await start();
+    now += 6000;
+    const same: [number, number][] = [0, 1, 2, 3, 4, 5].map((i) => [i * 10, 5 - i]);
+    await batch(same);
+    await batch(same);
+    await batch(same);
+    expect(metresOf(buffered())).toEqual([0, 10, 20, 30, 40, 50]);
+    expect(numbers().counted).toBe(50);
+    expect(buffered().some((p) => p.segment_break)).toBe(false);
+    expect(await finish()).toHaveLength(6);
+  });
+
+  test('an older batch after a newer one is left out', async () => {
+    await start();
+    now += 12_000;
+    await batch([0, 1, 2, 3, 4, 5].map((i) => [100 + i * 10, 5 - i] as [number, number]));
+    await batch([0, 1, 2, 3, 4, 5].map((i) => [i * 10, 11 - i] as [number, number]));
+    expect(metresOf(buffered())).toEqual([100, 110, 120, 130, 140, 150]);
+    expect(numbers()).toEqual({ counted: 50, gap: 0, noted: 0 });
+    await go(160);
+    expect(metresOf(buffered()).at(-1)).toBe(160);
+    expect(rising(times())).toBe(true);
+  });
+});

@@ -15,6 +15,8 @@ import { firebaseCapture } from './FirebaseService';
 import {
   acceptGpsPoint,
   createGpsFilterState,
+  gpsFilterStateAfterPause,
+  gpsFilterStateForHeld,
   DEFAULT_GPS_FILTER_PROFILE,
   isRecordingGap,
   movedBeyondError,
@@ -1321,7 +1323,7 @@ function settleHeldPosition(storage: GpsStorageAdapter, state: TrackingState): T
     return rest;
   }
   // It may know the next position, whose record the end of the process prevented.
-  _filterStateByActivity.set(activityId, createGpsFilterState());
+  _filterStateByActivity.set(activityId, gpsFilterStateForHeld(loadFilterState(storage, activityId)));
   const asHeld = {
     ...rest,
     resumeSegmentBreakPending: held.segmentBreak ?? rest.resumeSegmentBreakPending,
@@ -1790,7 +1792,7 @@ export class GpsSyncManager {
 
     // Reset local point comparison so the pause interval is excluded from
     // gpsActiveTime and the first resumed point cannot create a distance jump.
-    _filterStateByActivity.set(activityId, createGpsFilterState());
+    _filterStateByActivity.set(activityId, gpsFilterStateAfterPause(loadFilterState(storage, activityId)));
     persistFilterStates(storage);
 
     const activeState: TrackingState = {

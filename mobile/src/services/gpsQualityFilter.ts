@@ -45,16 +45,66 @@ export interface GpsFilterState {
   timeShiftS?: number;
   /** Older positions that go on in order; one of them alone is a stale position and is dropped. */
   backRun?: BackRunPoint[];
-  /** The last recorded point: when it was recorded by the clock nobody can set, and in which process. */
-  lastAcceptedAt?: { perfMs: number; process: string };
+  /**
+   * The last recorded point: when it was processed by the clock nobody can set, in which
+   * process, and how late it was then by the phone clock (absent when that is not known).
+   */
+  lastAcceptedAt?: { perfMs: number; process: string; delayMs?: number };
+  /** Raw times and places of the latest recorded positions: a repeated one is not a new one. */
+  recent?: RecentPosition[];
+  /**
+   * After a pause: the time of the last point before it. The ride goes on after it
+   * whatever the clock did meanwhile, and nothing is counted from there (#696).
+   */
+  floorS?: number;
   /** The size of the set-back the last recorded point came after; absent for any other point. */
   backS?: number;
 }
 
 export interface BackRunPoint {
   timestamp: number;
+  raw: number;
   lat: number;
   lon: number;
+  perfMs: number;
+}
+
+export interface RecentPosition {
+  raw: number;
+  lat: number;
+  lon: number;
+}
+
+const RECENT_POSITIONS = 20;
+/** The same time and a place this close: the same position delivered again. */
+const REPEAT_WITHIN_M = 5;
+/** A run must last this long by the clock nobody can set: a batch is delivered at once. */
+const RUN_MIN_REAL_MS = 1_000;
+/** Raw time and real time of a run may differ by this much, or by half of it. */
+const RUN_TOLERANCE_MS = 2_000;
+/** A point that was late by more than this when processed tells nothing about the time that passed. */
+const KNOWN_DELAY_MAX_MS = 3_000;
+
+/**
+ * The state to record a held position (a first one, #561) afresh: whatever came after it
+ * is forgotten, but the shift of time stays, as the held position has its raw time.
+ */
+export function gpsFilterStateForHeld(state: GpsFilterState): GpsFilterState {
+  return { ...createGpsFilterState(), timeShiftS: state.timeShiftS, floorS: state.floorS };
+}
+
+/**
+ * The state for the first position after a pause: nothing is compared with the point
+ * before it, but the shift of time and the time of that point are kept (#696).
+ */
+export function gpsFilterStateAfterPause(state: GpsFilterState): GpsFilterState {
+  return {
+    ...createGpsFilterState(),
+    timeShiftS: state.timeShiftS,
+    floorS: state.lastAccepted?.timestamp ?? state.floorS,
+    recent: state.recent,
+    backS: undefined,
+  };
 }
 
 /** Tells one run of the app from another: the monotonic clock begins anew with each. */
@@ -122,9 +172,13 @@ export function movedBeyondError(
 export interface PointTiming {
   /** The time the point is recorded with. */
   timestamp: number;
+  /** The time the phone gave it, without any shift. */
+  raw: number;
+  /** How late it was by the phone clock when processed, in ms (only a clock that was not set says). */
+  delayMs?: number;
   /** Set when this very point is the first one after the clock was set back: how far, in seconds. */
   backS?: number;
-  /** The time since the previous point is measured, not guessed (the same run of the app). */
+  /** The time since the previous point is measured, not guessed. */
   elapsedKnown?: boolean;
 }
 
@@ -133,25 +187,46 @@ export interface PointTiming {
  * clock, and that can be set back: then nothing is recorded until it catches up, and
  * what is recorded later would come before points already stored (#696).
  *
- * One old position is a stale one and is dropped as before. Several in a row that go on
- * in order are a clock that was set back: from them on every position gets the time
- * shifted so that it follows the last recorded one by as long as really passed, measured
- * by the clock nobody can set. The first position of those is recorded; the ones before
- * it are not. Changes the filter state.
+ * One old position is a stale one and is dropped as before; so is a position delivered
+ * again, and so is a late batch of positions after a newer one: they come all at once,
+ * while a clock that was set back goes on in real time. Only positions that go on in
+ * order and last as long by the clock nobody can set as by their own times are a clock
+ * set back: from them on every position gets the time shifted so that it follows the
+ * last recorded one by as long as really passed. The first position of those is
+ * recorded; the ones before it are not. Changes the filter state.
  */
 export function timeForPoint(
   point: Pick<GpsPoint, 'timestamp' | 'lat' | 'lon' | 'accuracy_m'>,
   state: GpsFilterState,
   profile: GpsFilterProfile = DEFAULT_GPS_FILTER_PROFILE,
   perfMs: number = performance.now(),
+  nowMs: number = Date.now(),
 ): PointTiming {
-  const timestamp = point.timestamp + (state.timeShiftS ?? 0);
+  const raw = point.timestamp;
+  const timestamp = raw + (state.timeShiftS ?? 0);
+  const delayMs = nowMs - raw * 1000;
   const prev = state.lastAccepted;
-  if (!prev || point.accuracy_m > profile.maxAccuracyM) return { timestamp };
+  if (point.accuracy_m > profile.maxAccuracyM) return { timestamp, raw };
+
+  if (!prev) {
+    // After a pause the ride goes on after the point before it, also when the clock
+    // was set back meanwhile: nothing is counted from there, so one second is enough.
+    if (state.floorS !== undefined && timestamp <= state.floorS) {
+      const recorded = state.floorS + 1;
+      state.timeShiftS = (state.timeShiftS ?? 0) + recorded - timestamp;
+      return { timestamp: recorded, raw, backS: state.floorS - timestamp, elapsedKnown: false };
+    }
+    return { timestamp, raw, delayMs };
+  }
   if (timestamp > prev.timestamp - profile.clockSkewS) {
     state.backRun = undefined;
-    return { timestamp };
+    return { timestamp, raw, delayMs };
   }
+  // Delivered again: it is not a new position, whatever the clock says.
+  const again = state.recent?.some(
+    (p) => p.raw === raw && haversineM(p.lat, p.lon, point.lat, point.lon) <= REPEAT_WITHIN_M,
+  );
+  if (again) return { timestamp, raw };
 
   const before = state.backRun?.at(-1);
   const goesOn =
@@ -159,19 +234,29 @@ export function timeForPoint(
     timestamp - before.timestamp >= profile.minTimeDeltaS &&
     (haversineM(before.lat, before.lon, point.lat, point.lon) / (timestamp - before.timestamp)) * 3.6 <=
       profile.maxSpeedKmh;
-  const run = [...(goesOn ? state.backRun! : []), { timestamp, lat: point.lat, lon: point.lon }];
-  if (run.length < profile.clockBackRun) {
-    state.backRun = run;
-    return { timestamp };
+  const run = [...(goesOn ? state.backRun! : []), { timestamp, raw, lat: point.lat, lon: point.lon, perfMs }].slice(-8);
+  state.backRun = run;
+  if (run.length < profile.clockBackRun) return { timestamp, raw };
+
+  const realMs = perfMs - run[0]!.perfMs;
+  const ownMs = (raw - run[0]!.raw) * 1000;
+  // Still arriving all at once: a late batch, or one that has not lasted yet.
+  if (realMs < RUN_MIN_REAL_MS) return { timestamp, raw };
+  if (Math.abs(ownMs - realMs) > Math.max(RUN_TOLERANCE_MS, realMs / 2)) {
+    state.backRun = [run.at(-1)!];
+    return { timestamp, raw };
   }
 
-  const same = state.lastAcceptedAt?.process === PROCESS;
-  // After a restart nothing measures it: a second is all that is known.
-  const elapsedS = same ? Math.max(1, (perfMs - state.lastAcceptedAt!.perfMs) / 1000) : 1;
+  const last = state.lastAcceptedAt;
+  // The gap is counted from when the last point was processed; that says how long it was
+  // only when neither it nor this run was delivered late, and in the same run of the app.
+  const known =
+    last?.process === PROCESS && last.delayMs !== undefined && Math.abs(last.delayMs) <= KNOWN_DELAY_MAX_MS;
+  const elapsedS = known ? Math.max(1, (perfMs - last!.perfMs) / 1000) : 1;
   const recorded = prev.timestamp + elapsedS;
   state.timeShiftS = (state.timeShiftS ?? 0) + recorded - timestamp;
   state.backRun = undefined;
-  return { timestamp: recorded, backS: prev.timestamp - timestamp, elapsedKnown: same };
+  return { timestamp: recorded, raw, backS: prev.timestamp - timestamp, elapsedKnown: known };
 }
 
 export type GpsFilterRejectReason =
@@ -257,8 +342,13 @@ export function acceptGpsPoint(
   if (!result.accept) return false;
   state.lastAccepted = point;
   state.lastAcceptedTime = point.timestamp;
-  state.lastAcceptedAt = { perfMs: performance.now(), process: PROCESS };
+  state.lastAcceptedAt = { perfMs: performance.now(), process: PROCESS, delayMs: timing?.delayMs };
   state.segmentBreak = result.segmentBreak ?? false;
   state.backS = timing?.backS;
+  state.floorS = undefined;
+  state.recent = [
+    ...(state.recent ?? []),
+    { raw: timing?.raw ?? point.timestamp - (state.timeShiftS ?? 0), lat: point.lat, lon: point.lon },
+  ].slice(-RECENT_POSITIONS);
   return true;
 }
