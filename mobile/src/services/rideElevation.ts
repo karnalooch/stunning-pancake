@@ -38,8 +38,10 @@ export interface ElevationState {
   smooth?: number;
   turn?: number;
   climbing?: boolean;
-  /** Set by a pause on the spot: the next altitude may stand on another level. */
+  /** Set by a pause on the spot: the next altitudes may stand on another level. */
   resumed?: boolean;
+  /** The altitudes since that pause, until there are enough to tell the level. */
+  after?: number[];
 }
 
 export interface AltitudeSample {
@@ -63,6 +65,7 @@ function readState(value: unknown): ElevationState | undefined {
   if (!state || ![state.lat, state.lon].every(isNumber)) return undefined;
   if (!Array.isArray(state.recent) || !state.recent.length || !state.recent.every(isNumber)) return undefined;
   const levels = [state.median, state.smooth, state.turn];
+  if (state.after !== undefined && !(Array.isArray(state.after) && state.after.every(isNumber))) return undefined;
   return levels.every(isNumber) || levels.every((level) => level === undefined) ? state : undefined;
 }
 
@@ -70,6 +73,22 @@ function medianOf(values: number[]): number {
   const sorted = [...values].sort((a, b) => a - b);
   const middle = sorted.length >> 1;
   return sorted.length % 2 ? sorted[middle]! : (sorted[middle - 1]! + sorted[middle]!) / 2;
+}
+
+/**
+ * How far the level moved over a pause: 0, unless the altitudes on both sides stay apart also
+ * without the one nearest the other side, by more than a jump and than the road itself was
+ * changing before the pause. So one wild value, noise and a steep road that just goes on move
+ * nothing.
+ */
+function levelShift(before: number[], after: number[]): number {
+  const low = [...before].sort((a, b) => a - b);
+  const high = [...after].sort((a, b) => a - b);
+  const spare = (values: number[]) => (values.length > 2 ? 1 : 0);
+  const up = high[spare(high)]! - low[low.length - 1 - spare(low)]!;
+  const down = low[spare(low)]! - high[high.length - 1 - spare(high)]!;
+  const road = low[low.length - 1 - spare(low)]! - low[spare(low)]!;
+  return Math.max(up, down) > ELEVATION.JUMP_M + road ? medianOf(after) - medianOf(before) : 0;
 }
 
 /** The next accepted position. `previous` is what was stored, or undefined to begin anew. */
@@ -80,14 +99,24 @@ export function countElevation(gainM: number, previous: unknown, at: AltitudeSam
   const { lat, lon } = at;
   if (!state) return { gainM, state: { lat, lon, recent: [altitude] } };
 
-  // A change of level over a pause is not a climb; what was begun before it stays.
-  const { resumed, ...kept } = state;
-  const off = resumed ? altitude - state.recent[state.recent.length - 1]! : 0;
-  const shift = Math.abs(off) > ELEVATION.JUMP_M ? off : 0;
+  // A change of level over a pause is not a climb; what was begun before it stays. The level is
+  // told by several altitudes on each side: nothing is counted until they are there.
+  const { resumed, after, ...kept } = state;
+  let shift = 0;
+  let before = state.recent;
+  let added = [altitude];
+  if (resumed || after) {
+    // Another pause before there are enough: those on the same level are kept with the ones
+    // before, the others cannot be told and are left out. Then they are collected anew.
+    if (resumed && after && !levelShift(before, after)) before = [...before, ...after].slice(-ELEVATION.MEDIAN_OF);
+    added = [...(resumed ? [] : after!), altitude];
+    if (added.length < ELEVATION.MEDIAN_OF) return { gainM, state: { ...kept, recent: before, after: added } };
+    shift = levelShift(before, added);
+  }
   const moved = (level: number | undefined) => (level === undefined ? undefined : level + shift);
   const base = { ...kept, median: moved(state.median), smooth: moved(state.smooth), turn: moved(state.turn) };
 
-  const recent = [...state.recent.map((value) => value + shift), altitude].slice(-ELEVATION.MEDIAN_OF);
+  const recent = [...before.map((value) => value + shift), ...added].slice(-ELEVATION.MEDIAN_OF);
   const way = haversineM(state.lat, state.lon, lat, lon);
   // One wild value among two cannot be told.
   if (recent.length < 3 || way < Math.max(ELEVATION.STEP_M, 2 * at.accuracyM)) {

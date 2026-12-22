@@ -382,7 +382,7 @@ describe('the climb (#500)', () => {
     expect(climbed()).toBe(0);
   });
 
-  // The phone may come back from a pause on another level (the first altitude over the 5 m threshold).
+  // The phone may come back from a pause on another level (more than JUMP_M, 3 m).
   test.each([6, 8, 10])('a pause on the flat with the altitude %i m higher after it adds nothing', async (shift) => {
     await road(0);
     await mgr.pauseTracking();
@@ -404,6 +404,90 @@ describe('the climb (#500)', () => {
     }
     await road(0);
     await road(0);
+    expect(climbed()).toBe(0);
+  });
+
+  const pause = async () => {
+    await mgr.pauseTracking();
+    at += 600;
+    await mgr.resumeTracking();
+  };
+  /** A position every 10 m at these altitudes, and a pause after the listed ones. */
+  const along = async (altitudes: number[], pauses: number[]) => {
+    for (let i = 0; i < altitudes.length; i += 1) {
+      altitude = altitudes[i]!;
+      await go(10, 2);
+      if (pauses.includes(i)) await pause();
+    }
+  };
+  /** 200 m flat, `up` metres at this slope, 200 m flat. */
+  const hill = (up: number, slope = 0.05) => {
+    const way = Math.round(up / (10 * slope));
+    return Array.from({ length: 40 + way }, (_, i) => 100 + up * Math.min(1, Math.max(0, (i - 19) / way)));
+  };
+
+  test.each([
+    ['the first altitude after it 8 m low', 30, -8],
+    ['the last altitude before it 8 m high', 29, 8],
+    ['the first altitude after it 8 m high', 30, 8],
+    ['the last altitude before it 8 m low', 29, -8],
+  ])('one wild value at a pause, %s, moves nothing', async (_what, bad, by) => {
+    const flat = Array.from({ length: 60 }, (_, i) => 100 + (i === bad ? by : 0));
+    await along(flat, [29]);
+    expect(climbed()).toBe(0);
+    // And in the middle of a climb of 20 m.
+    const up = hill(20);
+    up[bad + 10]! += by;
+    await along([...up, ...Array<number>(20).fill(120)], [bad + 10]);
+    expect(climbed()).toBe(20);
+  });
+
+  test('20 pauses on a noisy flat add next to nothing', async () => {
+    let seed = 7;
+    const noise = () => {
+      seed = (seed * 1_664_525 + 1_013_904_223) % 4_294_967_296;
+      return (seed / 4_294_967_296 - 0.5) * 8;
+    };
+    await along(Array.from({ length: 220 }, () => 100 + noise()), Array.from({ length: 20 }, (_, k) => 9 + k * 10));
+    expect(climbed()).toBeLessThan(3);
+  });
+
+  test.each([0.05, 0.1, 0.15, 0.2])('20 m up at a slope of %f with a pause half way stays whole', async (slope) => {
+    await along(hill(20, slope), [19 + Math.round(1 / slope)]);
+    expect(climbed()).toBeGreaterThanOrEqual(19);
+    expect(climbed()).toBeLessThanOrEqual(20);
+  });
+
+  test('a climb goes on through pauses with hardly any way between them', async () => {
+    await along(hill(20), [39, 40, 41, 42, 43, 44]);
+    expect(climbed()).toBe(20);
+  });
+
+  test('a pause before there are enough altitudes leaves out those on another level', async () => {
+    await along(Array.from({ length: 80 }, (_, i) => (i >= 30 && i < 36 && i % 2 ? 108 : 100)), [29, 30, 31, 32, 33, 34, 35]);
+    expect(climbed()).toBe(0);
+  });
+
+  test('another level after a pause is told also with one altitude still on the old one', async () => {
+    await along(Array.from({ length: 60 }, (_, i) => (i < 30 || i === 32 ? 100 : 108)), [29]);
+    expect(climbed()).toBe(0);
+  });
+
+  test('a climb of 20 m stays when the level falls by 8 m over a pause', async () => {
+    await along(hill(20).map((value, i) => (i > 39 ? value - 8 : value)), [39]);
+    expect(climbed()).toBeGreaterThan(16);
+    expect(climbed()).toBeLessThanOrEqual(20);
+  });
+
+  test('a climb with a pause every 30 m stays', async () => {
+    await along(hill(20), Array.from({ length: 14 }, (_, k) => 19 + k * 3));
+    expect(climbed()).toBeGreaterThanOrEqual(19);
+    expect(climbed()).toBeLessThanOrEqual(20);
+  });
+
+  test('another level after a pause is left out also with a pause every 30 m after it', async () => {
+    const level = Array.from({ length: 80 }, (_, i) => (i < 30 ? 100 : 108));
+    await along(level, Array.from({ length: 8 }, (_, k) => 29 + k * 3));
     expect(climbed()).toBe(0);
   });
 
