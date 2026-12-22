@@ -923,13 +923,14 @@ export async function deliverWaitingRides(): Promise<boolean> {
   return !hasUndeliveredRide(storage, owner);
 }
 
-export async function runManualGpsRecovery(): Promise<boolean> {
+/** `resetRefused`: the rider pressed "send now"; the background delivery never sets it. */
+export async function runManualGpsRecovery(options: { resetRefused?: boolean } = {}): Promise<boolean> {
   if (!(await initializeGpsStorage())) return false;
   // STOP is still sending: its result first, not a second sending next to it.
   if (_stopSending?.epoch === getGpsSessionEpoch()) await _stopSending.done;
   // "Send now" starts the count of refused rides over (#788): the rider asked for it.
   const early = getGpsStorage();
-  if (early) resetRefusedLocalRides(early, getActiveGpsOwner());
+  if (early && options.resetRefused) resetRefusedLocalRides(early, getActiveGpsOwner());
   await retryPendingSessionCreate();
   await processGpsOutbox();
   await uploadBufferSnapshot();

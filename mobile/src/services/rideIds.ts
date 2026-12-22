@@ -46,7 +46,7 @@ export const isLocalRideId = (id: number | null | undefined): id is number => id
 
 /** The table cannot be read: it is never replaced by an empty one. */
 export class RideTableUnreadable extends Error {
-  constructor() {
+  constructor(readonly raw: string) {
     super('The table of local rides cannot be read');
   }
 }
@@ -61,16 +61,23 @@ function load(storage: GpsStorageAdapter): Table {
     parsed = undefined;
   }
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    keepUnreadable(storage, raw);
-    throw new RideTableUnreadable();
+    throw new RideTableUnreadable(raw);
   }
   return parsed as Table;
 }
 
-/** What could not be read stays for a look; a second damage does not overwrite the first. */
+/** Copies of a damaged table that are kept; the first ones stay, none is overwritten. */
+const MAX_DAMAGED_COPIES = 3;
+
+/**
+ * What could not be read is kept for a look, only just before a new table is written over it
+ * (a read alone writes nothing), never twice with the same content and at most three times.
+ */
 function keepUnreadable(storage: GpsStorageAdapter, raw: string): void {
-  const key = storage.getString(DAMAGED_KEY) == null ? DAMAGED_KEY : `${DAMAGED_KEY}_${Date.now()}`;
-  storage.set(key, raw);
+  const keys = Array.from({ length: MAX_DAMAGED_COPIES }, (_, i) => (i === 0 ? DAMAGED_KEY : `${DAMAGED_KEY}_${i}`));
+  if (keys.some((key) => storage.getString(key) === raw)) return;
+  const free = keys.find((key) => storage.getString(key) == null);
+  if (free) storage.set(free, raw);
 }
 
 const tryLoad = (storage: GpsStorageAdapter): Table => {
@@ -114,9 +121,16 @@ export function registerLocalRide(
   let table: Table;
   try {
     table = load(storage);
-  } catch {
-    // The damaged table is kept aside by `load`; a new one lets this ride (and the next) start.
-    firebaseCapture(new RideTableUnreadable(), 'LOCAL_RIDE_TABLE_UNREADABLE');
+  } catch (error) {
+    // Only a table that was read and is not one is replaced, after a copy of it is kept. Any other
+    // failure (the storage itself) leaves everything as it is and the ride starts without a number.
+    if (!(error instanceof RideTableUnreadable)) return null;
+    firebaseCapture(error, 'LOCAL_RIDE_TABLE_UNREADABLE');
+    try {
+      keepUnreadable(storage, error.raw);
+    } catch {
+      return null;
+    }
     table = {};
   }
   let id = -Math.floor(now / 1000);
@@ -195,7 +209,8 @@ const isPermanentRefusal = (status: number | undefined): status is number =>
 /** Whether a refused ride may be asked about again: hourly at first, daily after many, and after an update. */
 function mayAskAgain(refused: NonNullable<LocalRide['refused']>, now: number): boolean {
   if (refused.appVersion !== getAppBuild().version) return true;
-  return now >= refused.nextTryAt;
+  // A clock set far back must not hold the question for years: later than a day is not a wait.
+  return now >= refused.nextTryAt || refused.nextTryAt - now > REFUSED_SLOW_RETRY_MS;
 }
 
 const creating = new Map<number, Promise<number | null>>();
@@ -220,7 +235,7 @@ export function ensureServerId(
   try {
     table = load(storage);
   } catch {
-    firebaseCapture(new RideTableUnreadable(), 'LOCAL_RIDE_TABLE_UNREADABLE');
+    firebaseCapture(new RideTableUnreadable(''), 'LOCAL_RIDE_TABLE_UNREADABLE');
     return Promise.resolve(null);
   }
   const ride = table[String(id)];

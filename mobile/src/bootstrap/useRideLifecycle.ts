@@ -306,7 +306,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
       // `runManualGpsRecovery` tells only whether a stopped ride waits.
       const waiting = () => getGpsSyncStatus().pendingPoints > 0 || isTrackingRecoveryPending();
       const hadData = waiting();
-      const ok = (await runManualGpsRecovery()) && !waiting();
+      const ok = (await runManualGpsRecovery({ resetRefused: true })) && !waiting();
       if (!sameAccount()) return;
       if (ok) {
         setGpsRecoveryVisible(false);

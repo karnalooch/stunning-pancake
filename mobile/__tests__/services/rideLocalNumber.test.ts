@@ -370,10 +370,26 @@ describe('what the server may answer (#788)', () => {
     await m.recoverGpsDataOnLaunch();
     expect(m.getGpsSyncStatus().refusedRides).toBe(1);
     world().onSessionCreate = null;
-    // Still within the hour: only the rider's request asks again.
-    await m.runManualGpsRecovery();
+    // Still within the hour: the background delivery asks nothing, only the rider's request does.
+    const asked = world().sessionCreateAttempts;
+    await m.deliverWaitingRides();
+    expect(world().sessionCreateAttempts).toBe(asked);
+    expect(m.getGpsSyncStatus().refusedRides).toBe(1);
+    await m.runManualGpsRecovery({ resetRefused: true });
     expect(m.getGpsSyncStatus().refusedRides).toBe(0);
     expect(ids.knownServerId(await storage(), local)).toBeGreaterThan(0);
+  });
+
+  test('a clock set far back does not hold the question for years', async () => {
+    const local = await startOffline();
+    world().online = true;
+    const s = await storage();
+    world().onSessionCreate = refuse(400);
+    await ids.ensureServerId(s, local, OWNER);
+    const asked = world().sessionCreateAttempts;
+    now -= 365 * 86_400_000;
+    expect(await ids.ensureServerId(s, local, OWNER)).toBeNull();
+    expect(world().sessionCreateAttempts).toBe(asked + 1);
   });
 
   test('an answer for another moment is not this ride even when its number is new to the phone', async () => {
@@ -405,22 +421,42 @@ describe('what the server may answer (#788)', () => {
 });
 
 describe('the table of local rides', () => {
-  test('an unreadable table is kept aside, and a new ride still starts', async () => {
+  test('an unreadable table is read many times without a copy; a new ride keeps one copy and starts', async () => {
     const s = await storage();
     const ride = await startOffline();
     world().mem.set('ride_server_ids', '{broken');
-    const started = ids.registerLocalRide(s, { owner: OWNER, type: 'BIKE', start_time: 'x' });
-    expect(started).toBeLessThan(0);
-    expect(world().mem.get('ride_server_ids_unreadable')).toBe('{broken');
-    // A second damage does not overwrite the first one that was kept.
-    world().mem.set('ride_server_ids', '[1]');
-    expect(ids.registerLocalRide(s, { owner: OWNER, type: 'BIKE', start_time: 'y' })).toBeLessThan(0);
-    expect(world().mem.get('ride_server_ids_unreadable')).toBe('{broken');
-    expect([...world().mem.keys()].filter((k) => k.startsWith('ride_server_ids_unreadable_'))).toHaveLength(1);
-    // The ride that was in the damaged table has no known number: nothing is asked for it.
+    for (let i = 0; i < 20; i += 1) m.getGpsSyncStatus();
     world().online = true;
     expect(await ids.ensureServerId(s, ride, OWNER)).toBeNull();
     expect(world().sessionCreateAttempts).toBe(0);
+    const copies = () => [...world().mem.keys()].filter((k) => k.startsWith('ride_server_ids_unreadable'));
+    expect(copies()).toEqual([]);
+    expect(world().mem.get('ride_server_ids')).toBe('{broken');
+
+    const started = ids.registerLocalRide(s, { owner: OWNER, type: 'BIKE', start_time: 'x' });
+    expect(started).toBeLessThan(0);
+    expect(copies()).toEqual(['ride_server_ids_unreadable']);
+    expect(world().mem.get('ride_server_ids_unreadable')).toBe('{broken');
+  });
+
+  test('a copy of a damaged table is not repeated, none is overwritten, and there are at most three', async () => {
+    const s = await storage();
+    const copies = () => [...world().mem.keys()].filter((k) => k.startsWith('ride_server_ids_unreadable')).sort();
+    for (const damaged of ['{1', '{1', '[2]', '{3', '{4', '{5']) {
+      world().mem.set('ride_server_ids', damaged);
+      expect(ids.registerLocalRide(s, { owner: OWNER, type: 'BIKE', start_time: damaged })).toBeLessThan(0);
+    }
+    expect(copies()).toHaveLength(3);
+    expect(world().mem.get('ride_server_ids_unreadable')).toBe('{1');
+    expect(copies().map((k) => world().mem.get(k)).sort()).toEqual(['[2]', '{1', '{3']);
+  });
+
+  test('a storage that fails to read leaves the table alone and the ride starts without a number', async () => {
+    const s = await storage();
+    const failing = { ...s, getString: (key: string) => { if (key === 'ride_server_ids') throw new Error('storage'); return s.getString(key); } } as typeof s;
+    world().mem.set('ride_server_ids', '{"keep":1}');
+    expect(ids.registerLocalRide(failing, { owner: OWNER, type: 'BIKE', start_time: 'x' })).toBeNull();
+    expect(world().mem.get('ride_server_ids')).toBe('{"keep":1}');
   });
 
   test('a ride that cannot be written down or has no owner starts without a number and throws nothing', async () => {
