@@ -68,10 +68,10 @@ class EventProgressService:
         activity_type: str | None = None,
     ) -> list[int]:
         """
-        Updates the events that were on when the ride started and the user qualifies for.
+        Adds the ride to the events the user has joined. It never joins anybody.
 
-        The ride may be verified later, so a completed event still counts it, but only for
-        those who already take part.
+        A ride counts when the event was on at its start, the start is not before joining and
+        the user still qualifies. It may be verified later, after the event has ended.
 
         Args:
             user: The Django User instance.
@@ -85,14 +85,23 @@ class EventProgressService:
         Returns:
             Ids of the participations the ride was added to.
         """
-        events = Event.objects.filter(
-            status__in=("ACTIVE", "COMPLETED"),
-            start_date__lte=ridden_at,
-            end_date__gte=ridden_at,
-        ).select_for_update(skip_locked=True)
+        # Locked, so that leaving an event at the same time cannot bring the row back.
+        participations = (
+            Participation.objects.select_for_update(of=("self",))
+            .filter(
+                user=user,
+                joined_at__lte=ridden_at,
+                event__status__in=("ACTIVE", "COMPLETED"),
+                event__start_date__lte=ridden_at,
+                event__end_date__gte=ridden_at,
+            )
+            .select_related("event")
+            .order_by("pk")
+        )
 
         credited: list[int] = []
-        for event in events:
+        for participation in participations:
+            event = participation.event
             if not cls._user_qualifies(event, tenant_id, club_id):
                 continue
             if activity_type and not activity_matches_sport_filter(
@@ -100,15 +109,6 @@ class EventProgressService:
             ):
                 continue
 
-            if event.status == "COMPLETED":
-                participation = Participation.objects.filter(event=event, user=user).first()
-                if not participation:
-                    continue
-            else:
-                participation, _ = Participation.objects.get_or_create(
-                    event=event,
-                    user=user,
-                )
             participation.update_score(km, elevation_m)
             credited.append(participation.pk)
 
@@ -119,7 +119,7 @@ class EventProgressService:
             "event_progress.recorded user=%s km=%.2f events=%d activity_id=%s",
             user.username,
             km,
-            events.count(),
+            len(credited),
             activity_id,
         )
         return credited
@@ -133,14 +133,16 @@ class EventProgressService:
             participation.revoke_score(km)
 
     @staticmethod
-    def _user_qualifies(event: Event, tenant_id: str | None, club_id: int | None) -> bool:
+    def _user_qualifies(event: Event, tenant_id, club_id: int | None) -> bool:
         """Returns True if user's tenant/club matches the event scope."""
+        # User.tenant_id is a UUID, Event.tenant_id is text.
+        tenant = str(tenant_id) if tenant_id else None
         if event.event_type == "INTER_TENANT":
-            return tenant_id in (event.tenant_id, event.opponent_tenant_id)
+            return tenant in (event.tenant_id, event.opponent_tenant_id)
         if event.event_type == "CLUB_BATTLE":
             return club_id in (event.club_id, event.opponent_club_id)
         if event.tenant_id:
-            return tenant_id == event.tenant_id
+            return tenant == event.tenant_id
         return True  # Open / global event
 
     @staticmethod

@@ -167,6 +167,25 @@ class EventViewSet(viewsets.ModelViewSet):
         return Response(data, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
 
     @extend_schema(
+        summary="Leave event",
+        description=(
+            "Removes the authenticated user's own participation and its result. Idempotent. "
+            "Joining again starts from zero."
+        ),
+        request=None,
+        responses={204: None},
+    )
+    @action(detail=True, methods=["post"], url_path="leave")
+    def leave(self, request, pk=None):
+        """Leave an event; also one that is over or no longer visible to the user."""
+        removed = 0
+        if str(pk).isdigit():
+            removed, _ = Participation.objects.filter(event_id=pk, user=request.user).delete()
+        if not removed:
+            self.get_object()  # 404 for an event the user neither takes part in nor sees
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+    @extend_schema(
         summary="Get event leaderboard",
         description="Returns the top-N participants ranked by normalized score.",
         parameters=[

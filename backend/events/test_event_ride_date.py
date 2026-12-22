@@ -32,6 +32,12 @@ def general_event(status, starts_days_ago, ends_days_ago):
     )
 
 
+def join(event, user, days_ago=10):
+    row = Participation.objects.create(event=event, user=user)
+    joined_at = timezone.now() - timedelta(days=days_ago)
+    Participation.objects.filter(pk=row.pk).update(joined_at=joined_at)
+
+
 def verify_ride(user, days_ago):
     ride = Activity.objects.create(
         user=user,
@@ -56,7 +62,7 @@ def km_in(event, user):
 
 def test_a_ride_from_before_the_event_does_not_count(rider):
     event = general_event("ACTIVE", starts_days_ago=2, ends_days_ago=-2)
-    Participation.objects.create(event=event, user=rider)
+    join(event, rider)
 
     verify_ride(rider, days_ago=3)
 
@@ -66,7 +72,7 @@ def test_a_ride_from_before_the_event_does_not_count(rider):
 @pytest.mark.parametrize("status", ["ACTIVE", "COMPLETED"])
 def test_a_ride_from_the_event_counts_when_verified_after_its_end(status, rider):
     event = general_event(status, starts_days_ago=5, ends_days_ago=2)
-    Participation.objects.create(event=event, user=rider)
+    join(event, rider)
 
     verify_ride(rider, days_ago=3)
 
