@@ -6,6 +6,8 @@ export type RideSummaryPayload = {
   unrecordedS?: number;
   /** Standing without a pause, included in `elapsedS`; only the average leaves it out. */
   stoppedS?: number;
+  /** The part of `distanceKm` counted then, in metres; left out of the average with it. */
+  stoppedM?: number;
   elapsedS: number;
   /** As recorded with the end of the ride; absent when not known. */
   elevationGainM?: number;

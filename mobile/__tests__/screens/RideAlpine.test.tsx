@@ -519,4 +519,8 @@ test('standing without a pause does not count in the average; distance and time 
   // Together with a gap of a known time.
   update({ liveDistanceKm: 10, liveElapsedS: 2700, stoppedS: 300, unrecordedKm: 0.7, unrecordedS: 600 });
   expect(label('ride-metric-average')).toBe('Śr. prędkość: 20,0 km/h');
+  // The way counted while standing leaves the average with its time, not the distance.
+  update({ liveDistanceKm: 10, liveElapsedS: 2100, stoppedS: 300, stoppedM: 500 });
+  expect(label('ride-metric-average')).toBe('Śr. prędkość: 19,0 km/h');
+  expect(label('ride-metric-distance')).toBe('Dystans: 10,0 km');
 });
