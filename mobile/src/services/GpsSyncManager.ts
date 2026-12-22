@@ -105,7 +105,13 @@ import {
 } from './gpsSignal';
 import { countElevation, knownAltitude } from './rideElevation';
 import { saveRideGap } from './rideGaps';
-import { ensureServerId, isLocalRideId, markLocalRideFinished, resetRefusedLocalRides } from './rideIds';
+import {
+  ensureServerId,
+  forgetUnstartedLocalRide,
+  isLocalRideId,
+  markLocalRideFinished,
+  resetRefusedLocalRides,
+} from './rideIds';
 import { LocationPermissionError, requireRideLocationPermissions } from './locationPermission';
 import { clearRideNumbers, showRideNumbers } from './rideNotification';
 import { cancelRideDelivery, scheduleRideDelivery } from './rideDeliveryWork';
@@ -491,6 +497,24 @@ export function queueUnrecordedRide(
     });
   }
   setRecoveryPending(storage, true);
+}
+
+/**
+ * A ride of the phone whose recording never began (GPS refused, the account changed): with no point
+ * behind it there is nothing to send, so the waiting end, the recording state and the row of its
+ * number go, and no empty ride appears on the server when the network is back.
+ */
+export function discardUnstartedLocalRide(storage: GpsStorageAdapter, id: number): void {
+  if (!isLocalRideId(id)) return;
+  try {
+    if (loadBuffer(storage).some((p) => p.activity_id === id)) return;
+    if (loadOutbox(storage).some((e) => (e.activity_id ?? e.points[0]?.activity_id) === id)) return;
+    removePendingFinalization(storage, id);
+    if (loadTrackingState(storage)?.activityId === id) storage.delete(GPS_STORAGE_KEYS.TRACKING_STATE);
+  } catch {
+    return; // Unreadable: nothing is removed on a guess.
+  }
+  forgetUnstartedLocalRide(storage, id);
 }
 
 export async function retryPendingSessionCreate(): Promise<number | null> {

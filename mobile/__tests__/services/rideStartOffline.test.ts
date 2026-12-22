@@ -329,6 +329,21 @@ describe('START without a network (#796)', () => {
     expect(ids.knownServerId(await storage(), local)).toBe(6001);
   });
 
+  test('an old START that got no answer is not the ride of a new press (W1 age)', async () => {
+    const s = await storage();
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { savePendingSession } = require('../../src/services/gpsSyncStorage');
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { sameRideStartTime } = require('../../src/services/sessionDurability');
+    const request = { type: 'BIKE', start_time: new Date().toISOString(), owner_user_id: OWNER };
+    const old = new Date(new Date().getTime() - 7 * 60 * 60 * 1000).toISOString();
+    savePendingSession(s, { type: 'BIKE', start_time: old, created_at: 0, attempts: 0, owner_user_id: OWNER });
+    expect(await sameRideStartTime(request)).toBeNull();
+    const recent = new Date(new Date().getTime() - 60 * 1000).toISOString();
+    savePendingSession(s, { type: 'BIKE', start_time: recent, created_at: 0, attempts: 0, owner_user_id: OWNER });
+    expect(await sameRideStartTime(request)).toBe(recent);
+  });
+
   test('a ride that did not begin leaves no row that counts as waiting (D1)', async () => {
     noNetwork();
     jest.spyOn(m.GpsSyncManager.prototype, 'startTracking').mockRejectedValue(new Error('GPS did not start'));
@@ -339,6 +354,22 @@ describe('START without a network (#796)', () => {
     // A row with nothing behind it (the process died after it was written) is not counted either.
     ids.registerLocalRide(s, { owner: OWNER, type: 'BIKE', start_time: new Date(now).toISOString() });
     expect(m.getGpsSyncStatus().ridesWaitingForNumber).toBe(0);
+  });
+
+  test('GPS refuses to start after a ride of the phone was made: no waiting end, no state, no row, no empty ride later (U1)', async () => {
+    noNetwork();
+    world().locationStartFails = true;
+    await expect(press()).rejects.toThrow('app in the background');
+    world().locationStartFails = false;
+    const s = await storage();
+    expect(JSON.parse(world().mem.get('ride_server_ids') ?? '{}')).toEqual({});
+    expect(m.getGpsSyncStatus().ridesWaitingForNumber).toBe(0);
+    expect(JSON.parse(s.getString('pending_finalizations') ?? '[]')).toEqual([]);
+    expect(m.getOpenRideState()).toBeNull();
+    expect(s.getString('tracking_state')).toBeUndefined();
+    networkBack();
+    await m.recoverGpsDataOnLaunch();
+    expect(world().sessionCreates).toBe(0);
   });
 
   test('a START the server refused, then another kind of ride: the second is not held by the first (D2)', async () => {

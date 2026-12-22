@@ -21,6 +21,9 @@ import { NetworkAppError } from './appError';
 
 type SessionRequest = Omit<PendingSessionPayload, 'created_at' | 'attempts'>;
 
+/** How long a START that got no answer may still be the same ride as the next one. */
+const SAME_RIDE_MAX_AGE_MS = 6 * 60 * 60 * 1000;
+
 const sameRide = (a: SessionRequest, b: SessionRequest) =>
   a.type === b.type && (a.event_id ?? null) === (b.event_id ?? null);
 
@@ -76,7 +79,11 @@ export async function sameRideStartTime(request: SessionRequest): Promise<string
   const owner = request.owner_user_id ?? null;
   if (!storage || owner == null) return null;
   const intent = loadPendingSession(storage, owner);
-  return intent && sameRide(intent, request) ? intent.start_time : null;
+  if (!intent || !sameRide(intent, request)) return null;
+  // An old intent is not the ride of this press: the server will not have it by now.
+  // Same clock as the one that wrote start_time (new Date()).
+  const age = new Date().getTime() - Date.parse(intent.start_time);
+  return Number.isFinite(age) && age >= 0 && age <= SAME_RIDE_MAX_AGE_MS ? intent.start_time : null;
 }
 
 /** The rider starts something else than the START that failed before. */

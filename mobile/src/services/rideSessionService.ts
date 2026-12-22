@@ -15,6 +15,7 @@ import { forgetUnstartedLocalRide, isLocalRideId, registerLocalRide } from './ri
 import {
   GpsSyncManager,
   PollingResolution,
+  discardUnstartedLocalRide,
   queueUnrecordedRide,
   restoreRideTrackingAfterRelaunch,
 } from './GpsSyncManager';
@@ -104,7 +105,7 @@ async function startRide(options: StartRideOptions): Promise<number> {
     // A ride of the phone that did not start leaves no row that counts as waiting for a number.
     if (isLocalRideId(activityId)) {
       const storage = await initializeGpsStorage();
-      if (storage) forgetUnstartedLocalRide(storage, activityId);
+      if (storage) discardUnstartedLocalRide(storage, activityId);
     }
     throw error;
   }
