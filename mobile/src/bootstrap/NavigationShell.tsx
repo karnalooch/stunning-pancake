@@ -493,7 +493,7 @@ export function NavigationShell(props: NavigationShellProps) {
       const message = [
         `Ride: ${shareData.type}`,
         `Distance: ${shareData.distance_km} km`,
-        getRideGapM(latest.id) > 0 ? null : `Avg speed: ${shareData.avg_speed} km/h`,
+        getRideGapM(latest.id) > 0 ? null : `${mt.activityDetail.stats.avgSpeed}: ${shareData.avg_speed} km/h`,
         `Date: ${shareData.date}`,
       ]
         .filter(Boolean)

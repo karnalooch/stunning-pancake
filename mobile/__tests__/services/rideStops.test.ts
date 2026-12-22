@@ -4,7 +4,8 @@
  * the ride time stay as they are. The GPS code is real; all places are made up.
  */
 import { resetWorld, world } from './support/gpsWorld';
-import type { TrackingStats } from '../../src/services/gpsSyncStorage';
+import type { StoredStats, TrackingState, TrackingStats } from '../../src/services/gpsSyncStorage';
+import { isStop, openStopS } from '../../src/services/rideStops';
 
 jest.mock('../../src/services/gpsBackgroundProofLogging', () => ({
   isGpsBackgroundProofEnabled: () => false,
@@ -145,6 +146,49 @@ test('STOP after standing without a pause: the summary gets the stop too', async
   const result = await mgr.stopTracking();
   expect(result.stoppedSeconds).toBe(300);
   expect(result.rideSeconds).toBe(420);
+});
+
+test('the limits: slower than 0.7 m/s is standing, from 10 s on', () => {
+  expect(isStop(7, 10)).toBe(false); // exactly 0.7 m/s
+  expect(isStop(6.9, 10)).toBe(true);
+  expect(isStop(7.1, 10)).toBe(false);
+  expect(isStop(0, 10)).toBe(true);
+  expect(isStop(0, 9.999)).toBe(false);
+});
+
+test('a stop still going on: from 10 s, and in a pause only up to it', () => {
+  const stats = { countedAtMs: START } as StoredStats;
+  const riding = { isPaused: false, pausedAtMs: null } as TrackingState;
+  const paused = { isPaused: true, pausedAtMs: START + 40_000 } as TrackingState;
+  expect(openStopS(stats, riding, START + 9_999)).toBe(0);
+  expect(openStopS(stats, riding, START + 10_000)).toBe(10);
+  expect(openStopS(stats, paused, START + 600_000)).toBe(40);
+});
+
+test('a slow gap is still a gap, not a stop as well', async () => {
+  await ride(120);
+  stand(300);
+  metres += 100; // 0.33 m/s on the straight line, but more than the error: not recorded
+  await at(metres, 1);
+  expect(read().unrecordedM).toBeGreaterThan(90);
+  expect(read().stoppedS).toBe(0);
+});
+
+test('the point after the clock was set back tells no stop', async () => {
+  await ride(60);
+  stand(300);
+  const setBackS = 3600;
+  // Three positions in order, in two deliveries at least 1 s apart: the third is recorded.
+  for (let i = 0; i < 3; i++) {
+    now += 1000;
+    const coords = { latitude: 52 + ((metres + i) / 6371e3) * (180 / Math.PI), longitude: 21, altitude: 100, speed: 1, accuracy: 5 };
+    jest.mocked(Date.now).mockImplementation(() => now - setBackS * 1000);
+    await world().taskHandler!({ data: { locations: [{ coords, timestamp: now - setBackS * 1000 }] } });
+  }
+  const times = (JSON.parse(world().mem.get('gps_buffer')!) as { timestamp: number }[]).map((p) => p.timestamp);
+  expect(times).toHaveLength(62); // the start, 60 of the ride, and the one after the set-back
+  expect(times.at(-1)! - times.at(-2)!).toBeGreaterThan(290);
+  expect(read().stoppedS).toBe(0);
 });
 
 test('a gap in the recording is told apart, not counted as a stop as well', async () => {
