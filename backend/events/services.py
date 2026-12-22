@@ -25,11 +25,16 @@ def event_ranking(event_id, limit: int) -> list[dict]:
     rows = (
         Participation.objects.filter(event_id=event_id)
         .order_by(*_RANKING_ORDER)
-        .values_list("user_id", "score")[:limit]
+        .values_list("user_id", "score", "activity_count")[:limit]
     )
     return [
-        {"user_id": str(user_id), "score_km": round(score, 3), "rank": rank}
-        for rank, (user_id, score) in enumerate(rows, start=1)
+        {
+            "user_id": str(user_id),
+            "score_km": round(score, 3),
+            "rank": rank,
+            "activity_count": rides,
+        }
+        for rank, (user_id, score, rides) in enumerate(rows, start=1)
     ]
 
 

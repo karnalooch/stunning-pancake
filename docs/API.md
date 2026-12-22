@@ -265,7 +265,7 @@ Odpowiedź nie zawiera tokenu `refresh`: podglądu nie można przedłużyć. Ko�
 | `/leaderboard/<city_id>/` | GET | Ranking miasta |
 | `/leaderboard/<city_id>/me/` | GET | Moja pozycja w rankingu |
 
-Udział w wydarzeniu powstaje tylko przez `POST /api/events/<id>/join/`; `POST /api/events/<id>/leave/` usuwa własny udział i wynik (204, także powtórzone; ponowne dołączenie od zera). Liczą się jazdy rozpoczęte po dołączeniu.
+Udział w wydarzeniu powstaje tylko przez `POST /api/events/<id>/join/`; `POST /api/events/<id>/leave/` usuwa własny udział i wynik (204, także powtórzone; ponowne dołączenie od zera). Liczą się jazdy rozpoczęte po dołączeniu. `GET /api/events/city-hub/` podaje w `participating`, czy zalogowana osoba bierze udział w `active_event`; wiersze rankingu wydarzenia mają `activity_count` (liczba policzonych jazd).
 
 Ranking wydarzenia (`?scope=event`), `/api/events/<id>/leaderboard/` i `tenant-standing` są tylko dla uczestników wydarzenia (pozostali: 403); zob. [pl/API.md](pl/API.md).
 

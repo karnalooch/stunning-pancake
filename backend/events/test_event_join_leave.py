@@ -143,3 +143,17 @@ def test_leaving_needs_a_login_and_an_event_the_user_knows(home):
     for pk in (foreign.id, 999_999, "x", "²"):  # "²" is a digit that int() refuses
         assert client.post(f"/api/events/{pk}/leave/").status_code == 404, pk
     assert APIClient().post(f"/api/events/{foreign.id}/leave/").status_code == 401
+
+
+def test_the_hub_says_whether_the_user_takes_part(home):
+    event = make_event()
+    _, client = rider("me", home)
+    hub = "/api/events/city-hub/"
+
+    assert client.get(hub).data["participating"] is False
+    assert client.post(f"/api/events/{event.id}/join/").status_code == 201
+    joined = client.get(hub).data
+    assert joined["participating"] is True
+    assert [row["activity_count"] for row in joined["leaderboard"]] == [0]
+    client.post(f"/api/events/{event.id}/leave/")
+    assert client.get(hub).data["participating"] is False
