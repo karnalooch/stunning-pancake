@@ -1,7 +1,7 @@
 {
   "name": "admin",
   "private": true,
-  "version": "0.3.16-dev",
+  "version": "0.3.17-dev",
   "type": "module",
   "main": "electron-main.cjs",
   "scripts": {

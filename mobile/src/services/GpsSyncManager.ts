@@ -103,6 +103,7 @@ import { countElevation, knownAltitude } from './rideElevation';
 import { saveRideGap } from './rideGaps';
 import { LocationPermissionError, requireRideLocationPermissions } from './locationPermission';
 import { clearRideNumbers, showRideNumbers } from './rideNotification';
+import { cancelRideDelivery, scheduleRideDelivery } from './rideDeliveryWork';
 import { isRefreshAnswerLost, noteServerWait, serverWaitLeftMs } from './serverWait';
 import { waitOnScreen } from './waitOnScreen';
 import { settleUnrecordedIntent } from './sessionDurability';
@@ -756,6 +757,7 @@ export async function endOpenRideOnPhone(): Promise<void> {
     try {
       normalizeStopIntent(storage);
       setRecoveryPending(storage, true);
+      scheduleRideDelivery();
     } catch (error) {
       console.warn('[GPS] ended ride not tidied up', errorName(error));
     }
@@ -882,6 +884,21 @@ export function clearTrackingRecoveryPending(): void {
   if (storage) setRecoveryPending(storage, false);
 }
 
+/**
+ * One sending for WorkManager (rideDeliveryTask.ts), with the code of the app. True when nothing
+ * waits any more that the signed-in account could send; the rides of other accounts wait for
+ * them, and a later sign-in plans the sending again.
+ */
+export async function deliverWaitingRides(): Promise<boolean> {
+  const storage = await initializeGpsStorage();
+  if (!storage) return false;
+  const owner = getActiveGpsOwner();
+  if (owner == null) return true;
+  // Not confirmed by the server yet (no coverage at the start): nothing may be sent now.
+  if (captureGpsDeliveryContext()) await runManualGpsRecovery();
+  return !hasUndeliveredRide(storage, owner);
+}
+
 export async function runManualGpsRecovery(): Promise<boolean> {
   if (!(await initializeGpsStorage())) return false;
   // STOP is still sending: its result first, not a second sending next to it.
@@ -1006,8 +1023,16 @@ function isRunningRideLate(storage: GpsStorageAdapter, { buffered, batches }: Un
  */
 function continueDelivery(): void {
   const storage = getGpsStorage();
+  if (!storage) return;
+  // WorkManager goes on with it when the app is closed, also before the server has confirmed
+  // the account (a ride stopped without coverage).
+  const owner = getActiveGpsOwner();
+  if (owner != null) {
+    if (hasUndeliveredRide(storage, owner)) scheduleRideDelivery();
+    else cancelRideDelivery();
+  }
   const ctx = captureGpsDeliveryContext();
-  if (!storage || !ctx || !hasUndeliveredRide(storage, ctx.owner)) return;
+  if (!ctx || !hasUndeliveredRide(storage, ctx.owner)) return;
   if (_deliveryRetry?.epoch === ctx.epoch) return;
   _deliveryRetry?.stop();
 
@@ -1027,6 +1052,7 @@ function continueDelivery(): void {
         if (isGpsDeliveryContextCurrent(ctx)) {
           if (hasUndeliveredRide(storage, ctx.owner)) return serverWait();
           clearRecoveryFlagIfDone(storage);
+          cancelRideDelivery();
           _deliveredListeners.forEach((cb) => cb());
         }
         if (_deliveryRetry === retry) _deliveryRetry = null;
@@ -1134,6 +1160,17 @@ const _numberedHere = new Map<number, number>();
 /** Was the task started by this very process, and not brought back by Android? */
 let _taskStartedHere = false;
 let _keepsAppOpen = false;
+
+/**
+ * For a task of an app that Android started without a screen: may this event stay unfinished,
+ * so that the app is not closed under the rider (see the location task below, #493)? Only one
+ * event, of whichever task, is held.
+ */
+export function holdAppStartedInBackground(): boolean {
+  if (Platform.OS !== 'android' || _keepsAppOpen) return false;
+  _keepsAppOpen = true;
+  return true;
+}
 
 /**
  * Android may start the app in the background only to hand over a position. Two
@@ -1891,6 +1928,8 @@ export class GpsSyncManager {
         elevation_gain_m: elevationGainM,
         owner_user_id: firstStop?.owner_user_id ?? rideOwner,
       });
+      // Before anything is sent: the app may be closed at any moment from now on.
+      scheduleRideDelivery();
     }
     if (state) {
       storage.set(

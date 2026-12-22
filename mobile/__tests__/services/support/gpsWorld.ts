@@ -51,6 +51,8 @@ export type World = {
   gets: number[];
   events: string[];
   taskHandler: ((arg: { data?: unknown; error?: unknown }) => Promise<void>) | null;
+  /** The task WorkManager runs to send waiting rides (rideDeliveryTask.ts). */
+  deliveryTask: ((arg: { data?: unknown; error?: unknown }) => Promise<void>) | null;
   locationStarts: number;
   /** What the phone shows during the ride: title and text. */
   notification: string[];
@@ -111,6 +113,7 @@ function fresh(): World {
     gets: [],
     events: [],
     taskHandler: null,
+    deliveryTask: null,
     locationStarts: 0,
     notification: [],
     locationStops: 0,
@@ -225,8 +228,9 @@ export const factories = {
     },
   }),
   taskManager: () => ({
-    defineTask: (_n: string, fn: World['taskHandler']) => {
-      world().taskHandler = fn;
+    defineTask: (name: string, fn: World['taskHandler']) => {
+      if (name === '4velo-ride-delivery') world().deliveryTask = fn;
+      else world().taskHandler = fn;
     },
   }),
   netInfo: () => ({
