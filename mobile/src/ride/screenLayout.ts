@@ -102,7 +102,7 @@ export function rowsOf(fields: readonly Field[]): Field[][] {
 }
 
 const isLargeRow = (row: Field[]) => row[0]?.size === 'large';
-const minRowHeight = (row: Field[]) => (isLargeRow(row) ? MIN_LARGE_ROW_HEIGHT_DP : MIN_ROW_HEIGHT_DP);
+const minRowHeight = (row: Field[]): number => (isLargeRow(row) ? MIN_LARGE_ROW_HEIGHT_DP : MIN_ROW_HEIGHT_DP);
 
 export function minGridHeight(fields: readonly Field[]): number {
   const rows = rowsOf(fields);
