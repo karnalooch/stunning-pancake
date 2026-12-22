@@ -25,7 +25,12 @@ import { registerDevicePushToken } from '../services/PushNotificationService';
 import { setOnSessionExpired } from '../services/apiClient';
 import { errorName, isTemporaryNetworkError, type NetworkAppError } from '../services/appError';
 import { startSessionRetry } from './sessionRetry';
-import { getActiveGpsOwner, getGpsSessionEpoch, lockGpsOwner } from '../services/gpsOwner';
+import {
+  getActiveGpsOwner,
+  getGpsSessionEpoch,
+  lockGpsOwner,
+  noteScreensDecideAccount,
+} from '../services/gpsOwner';
 import {
   isOnboardingCompleteForUser,
   isOnboardingCompleteGlobal,
@@ -120,6 +125,7 @@ export function useAuthSession(
   }, [auth]);
 
   useEffect(() => {
+    noteScreensDecideAccount();
     initFirebase();
     setOnSessionExpired(handleSessionExpired);
     let unmounted = false;
@@ -174,7 +180,7 @@ export function useAuthSession(
           console.warn('[AUTH] ride restore after sign-in failed', errorName(e));
         }
         return null;
-      }, firstWaitMs);
+      }, firstWaitMs, { runOnRequest: true });
     };
 
     /** Show the unfinished ride of the account the stored tokens belong to. */
