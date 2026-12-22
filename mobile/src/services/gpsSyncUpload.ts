@@ -5,7 +5,7 @@
 import axios from 'axios';
 import { firebaseCapture } from './FirebaseService';
 import { getTelemetryIngestToken } from './apiClient';
-import { ensureServerId, isLocalRideId } from './rideIds';
+import { ensureServerId, isLocalRideId, refusedLocalRides } from './rideIds';
 import { postTelemetryBatchViaWs, WS_INGEST_ENABLED } from './gpsWsIngest';
 import {
   appendToOutbox,
@@ -97,9 +97,12 @@ export function getGpsSyncStatus(): {
   ingestPaused: boolean;
   pauseUntil: number;
   lastAckAt: number | null;
+  /** Rides of this account the server refused to number; they are asked about again later. */
+  refusedRides: number;
 } {
   const storage = getGpsStorage();
   return {
+    refusedRides: storage ? refusedLocalRides(storage, getActiveGpsOwner()).length : 0,
     pendingPoints: storage ? pendingPointCountForOwner(storage, getActiveGpsOwner()) : 0,
     ingestPaused: isGlobalIngestPaused(),
     pauseUntil: Math.max(_ingestPauseUntil, storage ? getIngestPauseUntil(storage) : 0),

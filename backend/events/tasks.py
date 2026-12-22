@@ -107,7 +107,9 @@ def start_event_session_async(
     from django.db import IntegrityError, transaction
 
     from activities.models import Activity
+    from core.sport_scope import normalize_activity_type
     from events.burst import (
+        _first,
         clear_active_session,
         get_active_session_activity_id,
         resolve_event_for_session,
@@ -153,7 +155,9 @@ def start_event_session_async(
         if request_id:
             replay = Activity.objects.filter(user=user, client_request_id=request_id).first()
             if replay:
-                set_active_session(event_id, user_id, replay.id)
+                # A ride that is over does not take the slot of the open one.
+                if replay.end_time is None:
+                    set_active_session(event_id, user_id, replay.id)
                 return replay.id
 
         existing_id = get_active_session_activity_id(event_id, user_id)
@@ -171,7 +175,7 @@ def start_event_session_async(
                 activity = Activity.objects.create(
                     user=user,
                     tenant=user.tenant,
-                    type=data.get("type", "RUN"),
+                    type=normalize_activity_type(_first(data.get("type")), default="RUN"),
                     start_time=requested_start or timezone.now(),
                     client_request_id=request_id,
                 )

@@ -31,7 +31,10 @@ jest.mock('../../src/services/rideDeliveryWork', () => ({
   reportRideDeliveryRun: () => undefined,
 }));
 
-jest.setTimeout(30_000);
+// The version of the app is the only thing a test of "after an update" changes.
+let mockAppVersion = '0.4.0';
+jest.mock('../../src/services/appBuild', () => ({ getAppBuild: () => ({ version: mockAppVersion }) }));
+
 jest.setTimeout(30_000);
 
 const START = 1_700_000_000_000;
@@ -66,7 +69,7 @@ async function startOffline(owner = OWNER): Promise<number> {
     owner,
     type: 'BIKE',
     start_time: new Date(now).toISOString(),
-  });
+  })!;
   await mgr.startTracking(local);
   m.stopGpsBackgroundSync();
   now += 1000;
@@ -95,6 +98,7 @@ beforeEach(() => {
   resetWorld();
   world().idPerStartTime = new Map();
   now = START;
+  mockAppVersion = '0.4.0';
   jest.spyOn(Date, 'now').mockImplementation(() => now);
   jest.spyOn(console, 'error').mockImplementation(() => undefined);
   jest.spyOn(console, 'warn').mockImplementation(() => undefined);
@@ -281,7 +285,7 @@ describe('what the server may answer (#788)', () => {
       throw Object.assign(new Error('no'), { context: { status: 400 } });
     };
     expect(await ids.ensureServerId(s, local, OWNER)).toBeNull();
-    expect(ids.refusedLocalRides(s)).toEqual([{ id: local, status: 400 }]);
+    expect(ids.refusedLocalRides(s)).toEqual([{ id: local, status: 400, count: 1 }]);
     const attempts = world().sessionCreateAttempts;
     // Not asked again within the hour; asked again after it.
     expect(await ids.ensureServerId(s, local, OWNER)).toBeNull();
@@ -290,6 +294,98 @@ describe('what the server may answer (#788)', () => {
     now += 61 * 60_000;
     expect(await ids.ensureServerId(s, local, OWNER)).toBeGreaterThan(0);
     expect(ids.refusedLocalRides(s)).toEqual([]);
+  });
+
+  const refuse = (status: number) => () => {
+    throw Object.assign(new Error('no'), { context: { status } });
+  };
+
+  test('after five refusals the phone asks once a day, and the sixth ask comes', async () => {
+    const local = await startOffline();
+    world().online = true;
+    const s = await storage();
+    world().onSessionCreate = refuse(400);
+    for (let i = 0; i < 5; i += 1) {
+      expect(await ids.ensureServerId(s, local, OWNER)).toBeNull();
+      now += 61 * 60_000;
+    }
+    expect(world().sessionCreateAttempts).toBe(5);
+    expect(ids.refusedLocalRides(s)).toEqual([{ id: local, status: 400, count: 5 }]);
+    // The fifth refusal moved the next ask a day away: the hours in between ask nothing.
+    now -= 61 * 60_000;
+    now += 23 * 60 * 60_000;
+    expect(await ids.ensureServerId(s, local, OWNER)).toBeNull();
+    expect(world().sessionCreateAttempts).toBe(5);
+    // The sixth ask comes after a day, and when the server was fixed the ride is numbered.
+    now += 2 * 60 * 60_000;
+    world().onSessionCreate = null;
+    expect(await ids.ensureServerId(s, local, OWNER)).toBeGreaterThan(0);
+    expect(world().sessionCreateAttempts).toBe(6);
+    expect(ids.refusedLocalRides(s)).toEqual([]);
+  });
+
+  test('an update of the app asks again at once, "Send now" starts the count over, 401 is never counted', async () => {
+    const local = await startOffline();
+    world().online = true;
+    const s = await storage();
+    world().onSessionCreate = refuse(400);
+    for (let i = 0; i < 5; i += 1) {
+      await ids.ensureServerId(s, local, OWNER);
+      now += 61 * 60_000;
+    }
+    const attempts = world().sessionCreateAttempts;
+    expect(await ids.ensureServerId(s, local, OWNER)).toBeNull();
+    expect(world().sessionCreateAttempts).toBe(attempts);
+    mockAppVersion = '0.4.1';
+    await ids.ensureServerId(s, local, OWNER);
+    expect(world().sessionCreateAttempts).toBe(attempts + 1);
+    // Refused again by the new version: it waits, and only the rider's "Send now" cuts the wait.
+    expect(await ids.ensureServerId(s, local, OWNER)).toBeNull();
+    expect(world().sessionCreateAttempts).toBe(attempts + 1);
+    expect(ids.refusedLocalRides(s, OWNER)).toHaveLength(1);
+    expect(ids.refusedLocalRides(s, 2)).toEqual([]);
+    ids.resetRefusedLocalRides(s, 2);
+    expect(ids.refusedLocalRides(s)).toHaveLength(1);
+    ids.resetRefusedLocalRides(s, OWNER);
+    expect(ids.refusedLocalRides(s)).toEqual([]);
+    expect(await ids.ensureServerId(s, local, OWNER)).toBeNull();
+    expect(world().sessionCreateAttempts).toBe(attempts + 2);
+
+    // 401 is the sign-in, not the ride: nothing is counted and the next ask is not held back.
+    ids.resetRefusedLocalRides(s, OWNER);
+    const before = world().sessionCreateAttempts;
+    world().onSessionCreate = refuse(401);
+    expect(await ids.ensureServerId(s, local, OWNER)).toBeNull();
+    expect(ids.refusedLocalRides(s)).toEqual([]);
+    world().onSessionCreate = null;
+    expect(await ids.ensureServerId(s, local, OWNER)).toBeGreaterThan(0);
+    expect(world().sessionCreateAttempts).toBe(before + 2);
+  });
+
+  test('the manual "Send now" asks about a refused ride at once and shows it while it is refused', async () => {
+    const local = await startOffline();
+    for (const metres of [0, 10]) await go(metres);
+    world().online = true;
+    world().onSessionCreate = refuse(400);
+    await m.recoverGpsDataOnLaunch();
+    expect(m.getGpsSyncStatus().refusedRides).toBe(1);
+    world().onSessionCreate = null;
+    // Still within the hour: only the rider's request asks again.
+    await m.runManualGpsRecovery();
+    expect(m.getGpsSyncStatus().refusedRides).toBe(0);
+    expect(ids.knownServerId(await storage(), local)).toBeGreaterThan(0);
+  });
+
+  test('an answer for another moment is not this ride even when its number is new to the phone', async () => {
+    const local = await startOffline();
+    world().online = true;
+    const s = await storage();
+    world().sessionAnswer = (body) => ({
+      id: 4242,
+      start_time: new Date(Date.parse(String(body.start_time)) + 60_000).toISOString(),
+    });
+    expect(await ids.ensureServerId(s, local, OWNER)).toBeNull();
+    expect(ids.knownServerId(s, local)).toBeUndefined();
   });
 
   test('the account changes while the server creates the ride: the answer is not used for the other one', async () => {
@@ -309,22 +405,33 @@ describe('what the server may answer (#788)', () => {
 });
 
 describe('the table of local rides', () => {
-  test('an unreadable table is kept as it is, and no ride starts over it', async () => {
+  test('an unreadable table is kept aside, and a new ride still starts', async () => {
     const s = await storage();
     const ride = await startOffline();
     world().mem.set('ride_server_ids', '{broken');
-    expect(() => ids.registerLocalRide(s, { owner: OWNER, type: 'BIKE', start_time: 'x' })).toThrow();
-    expect(world().mem.get('ride_server_ids')).toBe('{broken');
+    const started = ids.registerLocalRide(s, { owner: OWNER, type: 'BIKE', start_time: 'x' });
+    expect(started).toBeLessThan(0);
     expect(world().mem.get('ride_server_ids_unreadable')).toBe('{broken');
+    // A second damage does not overwrite the first one that was kept.
+    world().mem.set('ride_server_ids', '[1]');
+    expect(ids.registerLocalRide(s, { owner: OWNER, type: 'BIKE', start_time: 'y' })).toBeLessThan(0);
+    expect(world().mem.get('ride_server_ids_unreadable')).toBe('{broken');
+    expect([...world().mem.keys()].filter((k) => k.startsWith('ride_server_ids_unreadable_'))).toHaveLength(1);
+    // The ride that was in the damaged table has no known number: nothing is asked for it.
     world().online = true;
     expect(await ids.ensureServerId(s, ride, OWNER)).toBeNull();
     expect(world().sessionCreateAttempts).toBe(0);
-    expect(ids.knownServerId(s, ride)).toBeUndefined();
   });
 
-  test('a ride without an owner is not registered, and the number of one account is not given to another', async () => {
+  test('a ride that cannot be written down or has no owner starts without a number and throws nothing', async () => {
     const s = await storage();
-    expect(() => ids.registerLocalRide(s, { owner: null, type: 'BIKE', start_time: 'x' })).toThrow();
+    expect(ids.registerLocalRide(s, { owner: null, type: 'BIKE', start_time: 'x' })).toBeNull();
+    const broken = { ...s, set: () => { throw new Error('disk full'); } } as typeof s;
+    expect(ids.registerLocalRide(broken, { owner: OWNER, type: 'BIKE', start_time: 'x' })).toBeNull();
+  });
+
+  test('the number of one account is not given to another', async () => {
+    const s = await storage();
     const local = await startOffline();
     world().online = true;
     const server = await ids.ensureServerId(s, local, OWNER);
@@ -336,10 +443,10 @@ describe('the table of local rides', () => {
   test('only the rows of rides the server has finished are cut, the oldest first, at 200', async () => {
     const s = await storage();
     const request = { owner: OWNER, type: 'BIKE' };
-    const open = ids.registerLocalRide(s, { ...request, start_time: new Date(START - 10 * 86_400_000).toISOString() }, START);
+    const open = ids.registerLocalRide(s, { ...request, start_time: new Date(START - 10 * 86_400_000).toISOString() }, START)!;
     const finished: number[] = [];
     for (let i = 0; i < 205; i += 1) {
-      const id = ids.registerLocalRide(s, { ...request, start_time: new Date(START + i * 1000).toISOString() }, START + i * 1000);
+      const id = ids.registerLocalRide(s, { ...request, start_time: new Date(START + i * 1000).toISOString() }, START + i * 1000)!;
       ids.markLocalRideFinished(s, id);
       finished.push(id);
     }
@@ -357,8 +464,8 @@ describe('the numbers of the phone', () => {
   test('are negative, never repeat and a number of the server is its own', async () => {
     const s = await storage();
     const request = { owner: OWNER, type: 'BIKE', start_time: 'x' };
-    const a = ids.registerLocalRide(s, request, START);
-    const b = ids.registerLocalRide(s, request, START);
+    const a = ids.registerLocalRide(s, request, START)!;
+    const b = ids.registerLocalRide(s, request, START)!;
     expect(a).toBeLessThan(0);
     expect(b).not.toBe(a);
     expect(ids.isLocalRideId(a)).toBe(true);

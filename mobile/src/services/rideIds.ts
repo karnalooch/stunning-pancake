@@ -10,6 +10,7 @@
 import { API_PATHS_FULL } from '@4velo/api-client';
 import { api } from './apiClient';
 import { firebaseCapture } from './FirebaseService';
+import { getAppBuild } from './appBuild';
 import { captureGpsDeliveryContext, isGpsDeliveryContextCurrent } from './gpsOwner';
 import { noteServerWait } from './serverWait';
 import type { GpsStorageAdapter } from './gpsSyncStorage';
@@ -21,7 +22,9 @@ const DAMAGED_KEY = 'ride_server_ids_unreadable';
 const MAX_FINISHED_RIDES = 200;
 /** A refusal that will not change by asking again at once. */
 const REFUSED_RETRY_MS = 60 * 60_000;
+/** After this many refusals the phone asks rarely, but never stops: the server may be fixed. */
 const MAX_REFUSALS = 5;
+const REFUSED_SLOW_RETRY_MS = 24 * 60 * 60_000;
 
 export interface LocalRide {
   owner: number;
@@ -32,7 +35,7 @@ export interface LocalRide {
   serverId?: number;
   attempts: number;
   /** The server answered no to the request itself (not a network or a wait). */
-  refused?: { status: number; count: number; nextTryAt: number };
+  refused?: { status: number; count: number; nextTryAt: number; appVersion?: string };
   /** The server finished the ride; its row may go when there are too many. */
   finished?: boolean;
 }
@@ -58,10 +61,16 @@ function load(storage: GpsStorageAdapter): Table {
     parsed = undefined;
   }
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    if (storage.getString(DAMAGED_KEY) == null) storage.set(DAMAGED_KEY, raw);
+    keepUnreadable(storage, raw);
     throw new RideTableUnreadable();
   }
   return parsed as Table;
+}
+
+/** What could not be read stays for a look; a second damage does not overwrite the first. */
+function keepUnreadable(storage: GpsStorageAdapter, raw: string): void {
+  const key = storage.getString(DAMAGED_KEY) == null ? DAMAGED_KEY : `${DAMAGED_KEY}_${Date.now()}`;
+  storage.set(key, raw);
 }
 
 const tryLoad = (storage: GpsStorageAdapter): Table => {
@@ -98,13 +107,27 @@ export function registerLocalRide(
     owner: number | null;
   },
   now: number = Date.now(),
-): number {
-  if (request.owner == null) throw new Error('A ride without an owner has no number');
-  const table = load(storage);
+): number | null {
+  // Starting a ride must never wait for this: without an owner or a readable table the ride goes
+  // on without a number, as it did before, and nothing here throws.
+  if (request.owner == null) return null;
+  let table: Table;
+  try {
+    table = load(storage);
+  } catch {
+    // The damaged table is kept aside by `load`; a new one lets this ride (and the next) start.
+    firebaseCapture(new RideTableUnreadable(), 'LOCAL_RIDE_TABLE_UNREADABLE');
+    table = {};
+  }
   let id = -Math.floor(now / 1000);
   while (table[String(id)]) id -= 1;
   table[String(id)] = { ...request, owner: request.owner, attempts: 0 };
-  save(storage, pruned(table));
+  try {
+    save(storage, pruned(table));
+  } catch (error) {
+    firebaseCapture(error, 'LOCAL_RIDE_TABLE_UNWRITABLE');
+    return null;
+  }
   return id;
 }
 
@@ -138,10 +161,41 @@ export function markLocalRideFinished(storage: GpsStorageAdapter, id: number): v
 }
 
 /** A ride the server refused for good, for the screens and the log. */
-export function refusedLocalRides(storage: GpsStorageAdapter): { id: number; status: number }[] {
+export function refusedLocalRides(
+  storage: GpsStorageAdapter,
+  owner?: number | null,
+): { id: number; status: number; count: number }[] {
   return Object.entries(tryLoad(storage))
-    .filter(([, ride]) => ride.refused && ride.serverId == null)
-    .map(([id, ride]) => ({ id: Number(id), status: ride.refused!.status }));
+    .filter(([, ride]) => ride.refused && ride.serverId == null && (owner === undefined || ride.owner === owner))
+    .map(([id, ride]) => ({ id: Number(id), status: ride.refused!.status, count: ride.refused!.count }));
+}
+
+/** "Send now": the rider asked, so the count of refusals starts over and the next ask is at once. */
+export function resetRefusedLocalRides(storage: GpsStorageAdapter, owner: number | null): void {
+  if (owner == null) return;
+  try {
+    const table = load(storage);
+    let changed = false;
+    for (const [id, ride] of Object.entries(table)) {
+      if (ride.owner === owner && ride.refused && ride.serverId == null) {
+        table[id] = { ...ride, refused: undefined };
+        changed = true;
+      }
+    }
+    if (changed) save(storage, table);
+  } catch {
+    // Unreadable: nothing is written over it.
+  }
+}
+
+/** 401 means the sign-in, not the ride: it is asked again after signing in, never counted. */
+const isPermanentRefusal = (status: number | undefined): status is number =>
+  status != null && status >= 400 && status < 500 && status !== 401 && status !== 408 && status !== 429;
+
+/** Whether a refused ride may be asked about again: hourly at first, daily after many, and after an update. */
+function mayAskAgain(refused: NonNullable<LocalRide['refused']>, now: number): boolean {
+  if (refused.appVersion !== getAppBuild().version) return true;
+  return now >= refused.nextTryAt;
 }
 
 const creating = new Map<number, Promise<number | null>>();
@@ -173,9 +227,7 @@ export function ensureServerId(
   // The owner decides first: the number of another account's ride is not for this one.
   if (!ride || owner == null || ride.owner !== owner) return Promise.resolve(null);
   if (ride.serverId != null) return Promise.resolve(ride.serverId);
-  if (ride.refused && (ride.refused.count >= MAX_REFUSALS || Date.now() < ride.refused.nextTryAt)) {
-    return Promise.resolve(null);
-  }
+  if (ride.refused && !mayAskAgain(ride.refused, Date.now())) return Promise.resolve(null);
   const ctx = captureGpsDeliveryContext();
   if (!ctx || ctx.owner !== owner) return Promise.resolve(null);
   const running = creating.get(id);
@@ -211,7 +263,7 @@ export function ensureServerId(
       // A wait the server asked for (Retry-After) holds every sender, not only this one.
       noteServerWait(error);
       const status = statusOf(error);
-      const permanent = status != null && status >= 400 && status < 500 && status !== 408 && status !== 429;
+      const permanent = isPermanentRefusal(status);
       firebaseCapture(error, permanent ? 'LOCAL_RIDE_REFUSED' : 'LOCAL_RIDE_NUMBER_FAILED');
       try {
         const current = load(storage);
@@ -221,7 +273,13 @@ export function ensureServerId(
             ...row,
             attempts: row.attempts + 1,
             refused: permanent
-              ? { status, count: (row.refused?.count ?? 0) + 1, nextTryAt: Date.now() + REFUSED_RETRY_MS }
+              ? {
+                  status,
+                  count: (row.refused?.count ?? 0) + 1,
+                  nextTryAt:
+                    Date.now() + ((row.refused?.count ?? 0) + 1 >= MAX_REFUSALS ? REFUSED_SLOW_RETRY_MS : REFUSED_RETRY_MS),
+                  appVersion: getAppBuild().version,
+                }
               : row.refused,
           } as LocalRide;
           save(storage, current);

@@ -282,7 +282,13 @@ class ActivityViewSet(viewsets.ModelViewSet):
             and response.status_code in (200, 201)
         ):
             activity_id = response.data.get("id")
-            if activity_id:
+            # Only an open ride holds the slot: a repeated start of one that ended does not.
+            if (
+                activity_id
+                and Activity.objects.filter(
+                    pk=activity_id, user=request.user, end_time__isnull=True
+                ).exists()
+            ):
                 set_active_session(event.id, request.user.id, int(activity_id))
 
         return response

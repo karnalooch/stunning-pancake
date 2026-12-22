@@ -5,7 +5,7 @@ one after another must stay two rides, in the burst path of the API and in the q
 """
 
 from contextlib import nullcontext
-from datetime import timedelta
+from datetime import UTC, timedelta
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -120,11 +120,12 @@ def test_a_client_that_names_no_moment_still_gets_the_open_ride(rider, api, burs
 
 
 def test_session_is_this_request_rules():
-    activity = MagicMock(client_request_id="start:2026-01-01T10:00:00+01:00", start_time="t")
+    moment = timezone.now()
+    activity = MagicMock(client_request_id="start:2026-01-01T10:00:00+01:00", start_time=moment)
     assert session_is_this_request(activity, None, None)
     assert session_is_this_request(activity, "start:2026-01-01T10:00:00+01:00", None)
-    assert session_is_this_request(activity, None, "t")
-    assert not session_is_this_request(activity, "start:other", "other")
+    assert session_is_this_request(activity, None, moment)
+    assert not session_is_this_request(activity, "start:other", moment + timedelta(hours=1))
 
 
 @pytest.fixture
@@ -151,3 +152,66 @@ def test_queued_start_does_not_take_the_open_ride_of_another_start(rider, queued
     second = start_event_session_async(rider.id, 7, {"type": "BIKE", "start_time": _start(5)})
     assert second != first
     assert Activity.objects.filter(user=rider).count() == 2
+
+
+# The last Sunday of October: Warsaw goes from +02:00 to +01:00 and 02:00-03:00 happens twice,
+# which is 00:00-02:00 UTC. Two starts an hour apart have the same wall clock there.
+FIRST_PASS = "2027-10-31T00:30:00Z"
+SECOND_PASS = "2027-10-31T01:30:00Z"
+
+
+def test_the_hour_that_repeats_gives_two_rides_and_each_is_replayed(rider, api, burst):
+    first = api.post(URL, {"type": "BIKE", "start_time": FIRST_PASS}, format="json")
+    second = api.post(URL, {"type": "BIKE", "start_time": SECOND_PASS}, format="json")
+    assert first.status_code == 201 and second.status_code == 201
+    assert first.data["id"] != second.data["id"]
+    for moment, expected in ((FIRST_PASS, first), (SECOND_PASS, second)):
+        again = api.post(URL, {"type": "BIKE", "start_time": moment}, format="json")
+        assert again.status_code in (200, 201), again.data
+        assert again.data["id"] == expected.data["id"]
+    assert Activity.objects.filter(user=rider).count() == 2
+
+
+def test_moments_are_compared_as_instants():
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    from core.moments import same_moment
+
+    warsaw = ZoneInfo("Europe/Warsaw")
+    early = datetime(2027, 10, 31, 2, 30, tzinfo=warsaw, fold=0)
+    late = datetime(2027, 10, 31, 2, 30, tzinfo=warsaw, fold=1)
+    # Python itself calls these equal; they are an hour apart.
+    assert early == late
+    assert not same_moment(early, late)
+    assert same_moment(early, early.astimezone(UTC))
+    assert same_moment(None, None) and not same_moment(None, early)
+    activity = MagicMock(client_request_id=None, start_time=early)
+    assert not session_is_this_request(activity, None, late)
+    assert session_is_this_request(activity, None, early.astimezone(UTC))
+
+
+def test_queued_start_takes_the_canonical_type(rider, queued):
+    activity_id = start_event_session_async(
+        rider.id, 7, {"type": ["cycling"], "start_time": _start(9)}
+    )
+    assert Activity.objects.get(pk=activity_id).type == "BIKE"
+
+
+def test_queued_replay_of_a_ride_that_ended_does_not_take_the_slot(rider, queued):
+    moment = _start(30)
+    ended = start_event_session_async(rider.id, 7, {"type": "BIKE", "start_time": moment})
+    Activity.objects.filter(pk=ended).update(end_time=timezone.now())
+    queued["active"] = None
+    assert start_event_session_async(rider.id, 7, {"type": "BIKE", "start_time": moment}) == ended
+    assert queued["active"] is None
+
+
+def test_api_replay_of_a_ride_that_ended_does_not_take_the_slot(rider, api, burst):
+    moment = _start(30)
+    ended = api.post(URL, {"type": "BIKE", "start_time": moment}, format="json").data["id"]
+    Activity.objects.filter(pk=ended).update(end_time=timezone.now())
+    burst["active"] = None
+    again = api.post(URL, {"type": "BIKE", "start_time": moment}, format="json")
+    assert again.data["id"] == ended
+    assert burst["active"] is None

@@ -105,7 +105,7 @@ import {
 } from './gpsSignal';
 import { countElevation, knownAltitude } from './rideElevation';
 import { saveRideGap } from './rideGaps';
-import { ensureServerId, isLocalRideId, markLocalRideFinished } from './rideIds';
+import { ensureServerId, isLocalRideId, markLocalRideFinished, resetRefusedLocalRides } from './rideIds';
 import { LocationPermissionError, requireRideLocationPermissions } from './locationPermission';
 import { clearRideNumbers, showRideNumbers } from './rideNotification';
 import { cancelRideDelivery, scheduleRideDelivery } from './rideDeliveryWork';
@@ -927,6 +927,9 @@ export async function runManualGpsRecovery(): Promise<boolean> {
   if (!(await initializeGpsStorage())) return false;
   // STOP is still sending: its result first, not a second sending next to it.
   if (_stopSending?.epoch === getGpsSessionEpoch()) await _stopSending.done;
+  // "Send now" starts the count of refused rides over (#788): the rider asked for it.
+  const early = getGpsStorage();
+  if (early) resetRefusedLocalRides(early, getActiveGpsOwner());
   await retryPendingSessionCreate();
   await processGpsOutbox();
   await uploadBufferSnapshot();

@@ -16,6 +16,7 @@ from typing import Any
 
 from django.utils import timezone
 
+from core.moments import same_moment
 from core.redis_cluster import get_redis
 
 from .models import Event, Participation
@@ -328,7 +329,7 @@ def session_is_this_request(activity: Any, request_id: str | None, start: Any) -
     if request_id is None and start is None:
         return True
     return (request_id is not None and activity.client_request_id == request_id) or (
-        start is not None and activity.start_time == start
+        start is not None and same_moment(activity.start_time, start)
     )
 
 
