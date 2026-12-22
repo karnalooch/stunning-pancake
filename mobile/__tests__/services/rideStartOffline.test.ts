@@ -464,6 +464,34 @@ describe('START without a network (#796)', () => {
     expect(JSON.parse(s.getString('pending_finalizations') ?? '[]')).toHaveLength(1);
   });
 
+  test.each(['buffer', 'outbox'])(
+    'a ride of the phone that has a point (%s) is never discarded: its end is queued and nothing is removed (U1)',
+    async (where) => {
+      const s = await storage();
+      const id = ids.registerLocalRide(s, { owner: OWNER, type: 'BIKE', start_time: new Date(now).toISOString() })!;
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const store = require('../../src/services/gpsSyncStorage');
+      const point = {
+        device_id: 'dev', user_id: OWNER, activity_id: id, lat: 52, lon: 21, altitude_m: 100,
+        speed_ms: 5, accuracy_m: 5, timestamp: now, seq: 1,
+      };
+      if (where === 'buffer') store.appendToBuffer(s, point);
+      else {
+        store.saveOutbox(s, [
+          { client_batch_id: 'b1', points: [point], created_at: now, attempts: 0, state: 'pending', activity_id: id },
+        ]);
+      }
+      // The ride has a recording state, as one that began has.
+      s.set('tracking_state', JSON.stringify({ isTracking: false, activityId: id, userId: OWNER }));
+      m.queueUnrecordedRide(s, id, OWNER);
+      expect(JSON.parse(s.getString('pending_finalizations') ?? '[]')).toHaveLength(1);
+      m.discardUnstartedLocalRide(s, id);
+      expect(ids.localRideOf(s, id)).toBeDefined();
+      expect(JSON.parse(s.getString('pending_finalizations') ?? '[]')).toHaveLength(1);
+      expect(JSON.parse(s.getString('tracking_state') ?? 'null')?.activityId).toBe(id);
+    },
+  );
+
   test('the age limit of a START: just inside 6 h and a clock that was set back keep it (N3)', async () => {
     const s = await storage();
     // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -476,6 +504,10 @@ describe('START without a network (#796)', () => {
       savePendingSession(s, { type: 'BIKE', start_time: start, created_at: 0, attempts: 0, owner_user_id: OWNER });
       expect(await sameRideStartTime(request)).toBe(start);
     }
+    // Just over 6 h: dropped.
+    const over = new Date(new Date().getTime() - (6 * 3600_000 + 5000)).toISOString();
+    savePendingSession(s, { type: 'BIKE', start_time: over, created_at: 0, attempts: 0, owner_user_id: OWNER });
+    expect(await sameRideStartTime(request)).toBeNull();
   });
 
   test('a START the server refused, then another kind of ride: the second is not held by the first (D2)', async () => {
