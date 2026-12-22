@@ -149,3 +149,27 @@ export const ALPINE_NAV = {
     { x: 0, y: 1, blur: 1, color: '#83552844' },
   ],
 } as const;
+
+/** Brightness belt of the ride screen (UKLAD-JAZDY-01, part B): day and night. */
+export const ALPINE_BRIGHTNESS = {
+  day: {
+    ink: '#171d21',
+    face: ['#fffbf6', '#efe2cf'],
+    edge: '#fffdf9',
+    mark: '#854811',
+    markInk: '#fffbf6',
+    rail: '#d5c2ab',
+    knob: ['#fff9ee', '#edd8bd'],
+    knobEdge: '#362514',
+  },
+  night: {
+    ink: '#fff5e6',
+    face: ['#272e33', '#272e33'],
+    edge: '#4b514e',
+    mark: '#ffe0a6',
+    markInk: '#272e33',
+    rail: '#555c56',
+    knob: ['#6a4f37', '#6a4f37'],
+    knobEdge: '#fff5e6',
+  },
+} as const;

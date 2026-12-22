@@ -1,0 +1,10 @@
+[Unit]
+Description=4VELO: nightly encrypted database backup
+
+[Timer]
+OnCalendar=*-*-* 03:00
+# A night the computer was off is made up after the next start.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

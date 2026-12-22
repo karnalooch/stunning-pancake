@@ -1,5 +1,5 @@
 """
-P1 Tests — StravaService & GarminService
+P1 Tests — GarminService, and Strava switched off
 ===========================================
 RC v0.2: OAuth token exchange, activity sync, status, token refresh.
 """
@@ -11,9 +11,11 @@ from urllib.parse import urlparse
 import pytest
 from django.contrib.auth import get_user_model
 from django.utils import timezone
+from rest_framework.test import APIClient
 
+from activities import wearables
 from activities.models import Activity, WearableIntegration
-from activities.wearables import GarminService, StravaService
+from activities.wearables import GarminService
 from users.models import Tenant
 
 User = get_user_model()
@@ -21,7 +23,7 @@ User = get_user_model()
 
 @pytest.fixture
 def user(db):
-    tenant = Tenant.objects.create(id="test-wear", name="Wearable City", is_active=True)
+    tenant = Tenant.objects.create(name="Wearable City", is_active=True)
     return User.objects.create_user(
         username="wearer",
         email="wear@test.com",
@@ -57,143 +59,57 @@ def garmin_integration(db, user):
 
 
 # ---------------------------------------------------------------------------
-# StravaService
+# Strava is switched off
 # ---------------------------------------------------------------------------
 
 
 @pytest.mark.django_db
-class TestStravaService:
-    def test_get_auth_url(self):
-        with (
-            patch("activities.wearables.STRAVA_CLIENT_ID", "client_123"),
-            patch("activities.wearables._store_oauth_state", return_value="mock_nonce_abc"),
-        ):
-            url = StravaService.get_auth_url(user_id=42)
-            assert "strava.com/oauth/authorize" in url
-            assert "client_id=client_123" in url
-            assert "state=mock_nonce_abc" in url
-            assert "scope=read" in url
+class TestStravaIsOff:
+    """No way to connect or import, even with the old settings in the environment."""
 
-    def test_exchange_code_creates_integration(self, user):
-        with patch("requests.post") as mock_post:
-            mock_post.return_value.status_code = 200
-            mock_post.return_value.json.return_value = {
-                "access_token": "new_access",
-                "refresh_token": "new_refresh",
-                "expires_in": 21600,
-                "athlete": {"id": 12345},
-            }
-            integration = StravaService.exchange_code(user, "auth_code_xyz")
-            assert integration is not None
-            assert integration.decrypted_access_token == "new_access"
-            assert integration.external_id == "12345"
-            assert integration.is_active is True
+    @pytest.fixture(autouse=True)
+    def _old_settings(self, monkeypatch):
+        monkeypatch.setenv("STRAVA_CLIENT_ID", "client_123")
+        monkeypatch.setenv("STRAVA_CLIENT_SECRET", "secret_123")
+        monkeypatch.setenv("STRAVA_REDIRECT_URI", "https://example.test/callback/")
 
-    def test_exchange_code_failure(self, user):
-        with patch("requests.post") as mock_post:
-            mock_post.return_value.status_code = 400
-            mock_post.return_value.text = "Bad request"
-            result = StravaService.exchange_code(user, "bad_code")
-            assert result is None
+    @pytest.mark.parametrize(
+        "path",
+        [
+            "/api/activities/wearables/strava/auth/",
+            "/api/activities/wearables/strava/callback/?code=abc&state=def",
+        ],
+    )
+    def test_oauth_routes_do_not_exist(self, user, path):
+        client = APIClient()
+        client.force_authenticate(user)
+        assert client.get(path).status_code == 404
 
-    def test_get_status_connected(self, user, strava_integration):
-        status = StravaService.get_status(user)
-        assert status["connected"] is True
-        assert status["external_id"] == "strava_athlete_42"
+    def test_no_strava_client_in_the_code(self):
+        assert not hasattr(wearables, "StravaService")
 
-    def test_get_status_not_connected(self, user):
-        status = StravaService.get_status(user)
-        assert status["connected"] is False
-
-    def test_refresh_token_when_not_expired(self, strava_integration):
-        token = StravaService.refresh_token(strava_integration)
-        assert token == "access_123"
-
-    def test_refresh_token_when_expired(self, strava_integration):
+    def test_sync_leaves_a_stored_connection_alone(self, user, strava_integration):
+        """An expired token is neither refreshed nor used, and it is not deleted."""
         strava_integration.expires_at = timezone.now() - timedelta(hours=1)
         strava_integration.save()
-        with patch("requests.post") as mock_post:
-            mock_post.return_value.status_code = 200
-            mock_post.return_value.json.return_value = {
-                "access_token": "refreshed_access",
-                "refresh_token": "refreshed_refresh",
-                "expires_in": 21600,
-            }
-            token = StravaService.refresh_token(strava_integration)
-            assert token == "refreshed_access"
-            strava_integration.refresh_from_db()
-            assert strava_integration.decrypted_access_token == "refreshed_access"
+        before = WearableIntegration.objects.values().get(pk=strava_integration.pk)
+        client = APIClient()
+        client.force_authenticate(user)
 
-    def test_refresh_token_failure_deactivates(self, strava_integration):
-        strava_integration.expires_at = timezone.now() - timedelta(hours=1)
-        strava_integration.save()
-        with patch("requests.post") as mock_post:
-            mock_post.return_value.status_code = 400
-            token = StravaService.refresh_token(strava_integration)
-            assert token is None
-            strava_integration.refresh_from_db()
-            assert strava_integration.is_active is False
+        with patch("requests.get") as mock_get, patch("requests.post") as mock_post:
+            response = client.post("/api/activities/wearables/sync/")
 
-    def test_sync_activities_imports_runs(self, user, strava_integration):
-        with (
-            patch.object(StravaService, "refresh_token", return_value="valid_token"),
-            patch("activities.wearables._finalize_imported_activity"),
-        ):
-            with patch("requests.get") as mock_get:
-                mock_get.return_value.status_code = 200
-                mock_get.return_value.json.return_value = [
-                    {
-                        "id": 1001,
-                        "type": "Run",
-                        "start_date": "2026-05-01T10:00:00Z",
-                        "distance": 8500,
-                        "moving_time": 2400,
-                        "elapsed_time": 2500,
-                    },
-                    {
-                        "id": 1002,
-                        "type": "Ride",
-                        "start_date": "2026-05-01T14:00:00Z",
-                        "distance": 32000,
-                        "moving_time": 3600,
-                        "elapsed_time": 3800,
-                    },
-                ]
-                count = StravaService.sync_activities(strava_integration)
-                assert count == 2
-                assert Activity.objects.filter(user=user, type="RUN").exists()
-                assert Activity.objects.filter(user=user, type="BIKE").exists()
+        assert response.status_code == 200
+        assert response.json()["results"] == {}
+        mock_get.assert_not_called()
+        mock_post.assert_not_called()
+        assert WearableIntegration.objects.values().get(pk=strava_integration.pk) == before
+        assert not Activity.objects.filter(user=user).exists()
 
-    def test_sync_activities_skips_duplicates(self, user, strava_integration):
-        Activity.objects.create(
-            user=user,
-            tenant=user.tenant,
-            type="RUN",
-            start_time="2026-05-01T10:00:00+00:00",
-            distance=8500,
-            external_source="STRAVA",
-            external_id="555",
-            is_verified=True,
-            verification_score=1.0,
-        )
-        with (
-            patch.object(StravaService, "refresh_token", return_value="valid_token"),
-            patch("activities.wearables._finalize_imported_activity"),
-        ):
-            with patch("requests.get") as mock_get:
-                mock_get.return_value.status_code = 200
-                mock_get.return_value.json.return_value = [
-                    {
-                        "id": 555,
-                        "type": "Run",
-                        "start_date": "2026-05-01T10:00:00Z",
-                        "distance": 8500,
-                        "moving_time": 2400,
-                        "elapsed_time": 2500,
-                    },
-                ]
-                count = StravaService.sync_activities(strava_integration)
-                assert count == 0
+    def test_status_does_not_offer_strava(self, user, strava_integration):
+        client = APIClient()
+        client.force_authenticate(user)
+        assert set(client.get("/api/activities/wearables/sync/").json()) == {"garmin"}
 
 
 # ---------------------------------------------------------------------------

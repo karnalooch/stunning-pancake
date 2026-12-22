@@ -1,15 +1,11 @@
-"""Optional JWT gate for telemetry ingest (ADR 011 / Q-P2-1).
+"""JWT gate for telemetry ingest (ADR 011 / Q-P2-1).
 
-When ``TELEMETRY_INGEST_JWT_REQUIRED=1`` ingest POSTs must carry a Bearer JWT
-signed with ``TELEMETRY_INGEST_JWT_SECRET`` (or shared ``SECRET_KEY``). When
-``TELEMETRY_INGEST_AUDIENCE_REQUIRED=1`` (default OFF — opt-in) the token
-must also carry ``aud == "telemetry"`` so a Django access token cannot be
-replayed against the telemetry service.
-
-Per-activity tokens additionally carry ``activity_id`` and ``sub``. Whenever
-those claims are present they are enforced against the ingest payload; when
-audience enforcement is enabled they are required. This prevents a valid token
-for one ride/user from writing GPS rows into another activity.
+Unless ``TELEMETRY_INGEST_JWT_REQUIRED=0``, ingest POSTs must carry a Bearer JWT
+signed with ``TELEMETRY_INGEST_JWT_SECRET`` (or shared ``SECRET_KEY``). It has
+to be a ride token: ``aud == "telemetry"`` with ``activity_id`` and ``sub``
+that match the ingest payload. Only an explicit
+``TELEMETRY_INGEST_AUDIENCE_REQUIRED=0`` switches the audience check off; the
+``activity_id`` and ``sub`` claims are then compared only when present.
 """
 
 from __future__ import annotations
@@ -32,19 +28,17 @@ _request_ingest_claims: ContextVar[dict | None] = ContextVar(
 )
 
 
-def _truthy(name: str) -> bool:
-    return os.getenv(name, "").strip().lower() in ("1", "true", "yes")
+def _on_unless_switched_off(name: str) -> bool:
+    """An unset, empty or mistyped value keeps the check on."""
+    return os.getenv(name, "").strip().lower() not in ("0", "false", "no", "off")
 
 
 def jwt_enforced() -> bool:
-    return _truthy("TELEMETRY_INGEST_JWT_REQUIRED")
+    return _on_unless_switched_off("TELEMETRY_INGEST_JWT_REQUIRED")
 
 
 def audience_required() -> bool:
-    # Default False so existing deployments do not silently reject telemetry
-    # batches the day the backend ships — mobile must opt in by sending a
-    # JWT with aud='telemetry'. Operators flip this after mobile rollout.
-    return _truthy("TELEMETRY_INGEST_AUDIENCE_REQUIRED")
+    return _on_unless_switched_off("TELEMETRY_INGEST_AUDIENCE_REQUIRED")
 
 
 def expected_audience() -> str:

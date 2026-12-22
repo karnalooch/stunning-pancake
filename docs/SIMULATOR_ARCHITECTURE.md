@@ -1100,7 +1100,7 @@ sim:live:log        List    [json_array_of_timestamp_and_message]
 sim:live:lock       String  "1" (with TTL 300)
 sim:live:abort      String  "1" (set to request abort)
 
-# Garmin Edge 530 Simulation (Siedlce)
+# Siedlce ride simulation (stored in 4VELO only)
 {sim}:garmin_batch:state    Hash    {running, progress_pct, phase, total_rides, rides_done, rides_scheduled, rides_active, error}
 {sim}:garmin_batch:log      List    [timestamp|message]
 {sim}:garmin_batch:lock     String  task_id (TTL 7200)
@@ -1108,6 +1108,12 @@ sim:live:abort      String  "1" (set to request abort)
 {sim}:garmin_live:{ride_id}:points List [json_array_of_tick_point_data]
 {sim}:routes:cache:{hash}   String  [json_brouter_geojson_coordinates] (TTL 7 days)
 ```
+
+## Appendix A2: Siedlce simulation and retained Garmin accounts
+
+The Siedlce simulation (`activities/garmin_simulator.py`, endpoint `admin/garmin-simulate/`) creates rides inside 4VELO only: it takes a user count, names and a schedule, pushes positions to the live map and saves each ride with its GPX. The `garmin_*` names are historical. It does not sign in to Garmin, upload anything or create mailboxes (#706). The official Garmin OAuth integration (`activities/wearables.py`) is separate.
+
+The table `activities_garminsimulatorcredential` (model `GarminSimulatorCredential`) is retained. It holds Garmin Connect logins and passwords, Fernet-encrypted, saved for simulated users before #706. Nothing reads or writes it now; only the owner-approved data wipe deletes its rows. Do not sign in with these accounts.
 
 ## Appendix B: Comparison — Before vs After
 

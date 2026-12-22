@@ -15,6 +15,7 @@ from django.db.models.functions import TruncDay
 from django.utils import timezone
 
 from activities.models import Activity
+from activities.ride_sources import shareable_q
 from users.models import Tenant
 
 logger = logging.getLogger(__name__)
@@ -45,6 +46,7 @@ def _weekly_activity_breakdown(tenant_id: str | None) -> list[dict]:
 
     rows = (
         Activity.objects.filter(
+            shareable_q(),
             tenant_id=tenant_id,
             is_verified=True,
             start_time__date__gte=start,
@@ -379,7 +381,7 @@ def _per_tenant_breakdown(*, tenant_id: str | None = None) -> list[dict]:
     try:
         activity_by_tenant = {
             row["tenant_id"]: row
-            for row in Activity.objects.filter(tenant_id__in=tenant_ids)
+            for row in Activity.objects.filter(shareable_q(), tenant_id__in=tenant_ids)
             .values("tenant_id")
             .annotate(
                 activities=Count("id", distinct=True),
@@ -437,7 +439,7 @@ def _per_department_breakdown(request_user) -> list[dict]:
     rows: list[dict] = []
     for dept in Department.objects.filter(tenant_id=request_user.tenant_id, is_active=True):
         try:
-            dept_agg = Activity.objects.filter(user__departments=dept).aggregate(
+            dept_agg = Activity.objects.filter(shareable_q(), user__departments=dept).aggregate(
                 act_count=Count("id"),
                 dist=Sum("distance", filter=Q(is_verified=True)),
                 verified=Count("id", filter=Q(is_verified=True)),
@@ -494,7 +496,7 @@ def build_dashboard_stats(
     seven_days_ago = now - timedelta(days=7)
     today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
 
-    activity_qs = Activity.objects.all()
+    activity_qs = Activity.objects.filter(shareable_q())
     user_qs = User.objects.all()
     if scoped_tid:
         activity_qs = activity_qs.filter(tenant_id=scoped_tid)
@@ -625,7 +627,7 @@ def build_department_analytics(request_user, *, refresh: bool = False) -> list[d
     try:
         activity_stats = {
             row["user__departments"]: row
-            for row in Activity.objects.filter(user__departments__in=dept_ids)
+            for row in Activity.objects.filter(shareable_q(), user__departments__in=dept_ids)
             .values("user__departments")
             .annotate(
                 activities=Count("id", distinct=True),

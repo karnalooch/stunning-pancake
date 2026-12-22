@@ -10,6 +10,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 
+import { MapSourcesButton } from '../components/MapSourcesButton';
 import { PrimaryButton, ProductCard } from '../components/product';
 import { SkeletonBlock } from '../components/ui/SkeletonBlock';
 import { useI18n } from '../i18n/useI18n';
@@ -225,7 +226,7 @@ export const ExploreMapScreen: React.FC<{ onOpenMarketplace?: () => void }> = ({
                 style={s.map}
                 mapStyle={mapStyle}
                 logo={false}
-                attribution
+                attribution={false}
                 touchZoom
                 dragPan
                 touchPitch={false}
@@ -246,6 +247,7 @@ export const ExploreMapScreen: React.FC<{ onOpenMarketplace?: () => void }> = ({
                   />
                 </GeoJSONSource>
               </Map>
+              <MapSourcesButton />
             </View>
           ) : null}
         </View>

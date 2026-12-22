@@ -103,8 +103,10 @@ def _scoped_heatmap_activities(scope, *, activity_type=None):
     Filters operate on ``Activity.tenant_id`` — never on ``user__tenant_id``.
     """
     from activities.models import Activity
+    from activities.ride_sources import shareable_q
 
     qs = Activity.objects.filter(
+        shareable_q(),
         is_verified=True,
         route_path__isnull=False,
     )
@@ -417,12 +419,15 @@ def analytics_summary_view(request: Request) -> Response:
         return error
     today = date.today()
 
+    from activities.ride_sources import shareable_q
+
+    # A rider's own figures keep every ride; a department's are seen by others.
     if department is None:
         activity_scope = Q(user=user)
     else:
         # Department membership is paired with the canonical ``Activity.tenant_id``
         # filter to defeat inconsistent historical relations across tenants.
-        activity_scope = Q(
+        activity_scope = shareable_q() & Q(
             user__departments__id=department.id,
             tenant_id=department.tenant_id,
         )

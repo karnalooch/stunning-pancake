@@ -167,7 +167,7 @@ Pięć filarów, na których opiera się platforma 4VELO. Żaden kompromis nie j
 | **JWT Access Token** | 60 minut ważności, podpisany RS256 |
 | **JWT Refresh Token** | 7 dni ważności, rotacja + blacklisting przy wylogowaniu |
 | **Token blacklist** | Redis `blacklist:<jti>` z TTL = czas ważności tokenu |
-| **Rate limiting** | 5 prób logowania / minutę / IP, blokada na 15 min po przekroczeniu |
+| **Rate limiting** | 5 prób logowania / minutę / IP, 5 nowych kont / godzinę / IP; wspólne dla wszystkich procesów |
 
 ### 4.2 Autoryzacja (Authorization)
 
@@ -188,7 +188,7 @@ Pięć filarów, na których opiera się platforma 4VELO. Żaden kompromis nie j
 
 | Dane | Metoda |
 |---|---|
-| OAuth tokeny (Strava, Garmin) | Fernet (symmetric encryption) w bazie danych |
+| OAuth tokeny (Garmin) | Fernet (symmetric encryption) w bazie danych |
 | Hasła użytkowników | Django `make_password()` (PBKDF2 + SHA-256) |
 | Komunikacja | TLS 1.3, HSTS |
 | Backupy bazy danych | Szyfrowane AES-256 przed transferem |

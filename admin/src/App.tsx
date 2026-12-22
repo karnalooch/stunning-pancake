@@ -57,7 +57,7 @@ import { useAuth, profileToAuthUser } from './core/auth/useAuth';
 import axios from 'axios';
 import { API_PATHS } from '@4velo/api-client';
 import { apiClient } from './api/client';
-import { clearStoredSession } from './core/auth/tokens';
+import { clearStoredSession, currentSession } from './core/auth/tokens';
 import { E2EAuthBootstrap } from './core/auth/E2EAuthBootstrap';
 import { useI18n } from './i18n/useI18n';
 const LiveMapPage = lazy(() => import('./modules/analytics/live-map/LiveMap').then(m => ({ default: m.LiveMap })));
@@ -162,14 +162,16 @@ export default function App() {
       });
       const { access, refresh } = res.data;
 
-      localStorage.setItem('access_token', access);
-      localStorage.setItem('refresh_token', refresh);
-      useAuth.setState({ token: access, refreshToken: refresh });
+      const { startSession, openSession } = useAuth.getState();
+      const session = startSession(access, refresh);
 
       const profileRes = await apiClient.get(API_PATHS.usersProfile);
       const profileData = profileRes.data?.data || profileRes.data;
 
-      await login(access, refresh, profileToAuthUser(profileData));
+      // Signed out meanwhile, also in another tab.
+      if (currentSession() !== session || !(await openSession(session, profileToAuthUser(profileData)))) {
+        throw new Error(t.app.loginFailedDefault);
+      }
       if (res.data.mfa_setup_required) window.location.hash = '#/owner/settings';
     } catch (error: any) {
       const data = error?.response?.data;

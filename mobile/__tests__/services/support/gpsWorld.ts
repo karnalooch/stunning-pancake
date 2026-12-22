@@ -51,6 +51,8 @@ export type World = {
   gets: number[];
   events: string[];
   taskHandler: ((arg: { data?: unknown; error?: unknown }) => Promise<void>) | null;
+  /** The task WorkManager runs to send waiting rides (rideDeliveryTask.ts). */
+  deliveryTask: ((arg: { data?: unknown; error?: unknown }) => Promise<void>) | null;
   locationStarts: number;
   /** What the phone shows during the ride: title and text. */
   notification: string[];
@@ -61,6 +63,8 @@ export type World = {
   locationStartFails: boolean;
   /** While set, every telemetry/finalize request waits for it (a slow network). */
   gate: Promise<void> | null;
+  /** The same for sending the route. */
+  patchGate: Promise<void> | null;
   /** The location permission prompt is answered "denied". */
   locationDenied: boolean;
   /** "Only while using the app": the background permission is refused. */
@@ -109,12 +113,14 @@ function fresh(): World {
     gets: [],
     events: [],
     taskHandler: null,
+    deliveryTask: null,
     locationStarts: 0,
     notification: [],
     locationStops: 0,
     taskRegistered: false,
     locationStartFails: false,
     gate: null,
+    patchGate: null,
     locationDenied: false,
     backgroundDenied: false,
     lastKnown: null,
@@ -222,8 +228,9 @@ export const factories = {
     },
   }),
   taskManager: () => ({
-    defineTask: (_n: string, fn: World['taskHandler']) => {
-      world().taskHandler = fn;
+    defineTask: (name: string, fn: World['taskHandler']) => {
+      if (name === '4velo-ride-delivery') world().deliveryTask = fn;
+      else world().taskHandler = fn;
     },
   }),
   netInfo: () => ({
@@ -264,6 +271,7 @@ export const factories = {
       patch: async (path: string, body: { route_path: [number, number][] }) => {
         const w = world();
         w.onPatchRequest?.();
+        if (w.patchGate) await w.patchGate;
         if (w.patchFailures > 0) {
           w.patchFailures -= 1;
           throw new Error('patch failed');

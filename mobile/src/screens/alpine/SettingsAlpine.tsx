@@ -24,6 +24,7 @@ interface SettingsAlpineProps {
   /** Opens "Send feedback"; missing during a ride. */
   onReport?: () => void;
   onOpenFontLicences: () => void;
+  onOpenMapLicence: () => void;
   rideEdgeMessage?: RideEdgeMessage | null;
   onDismissRideEdgeMessage?: () => void;
   onLogout: () => void;
@@ -133,6 +134,7 @@ export function SettingsAlpine(props: SettingsAlpineProps) {
             AccessibilityInfo.announceForAccessibility(copy.copied);
           }}
         />
+        <Row testID="settings-map-licence" label={copy.mapLicence} onPress={props.onOpenMapLicence} />
         <Row testID="settings-font-licences" label={copy.fontLicences} onPress={props.onOpenFontLicences} />
       </Rows>
 

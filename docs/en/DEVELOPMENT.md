@@ -53,7 +53,7 @@
 │   │   ├── admin_views.py      # Widoki admina (simulate, live-simulate)
 │   │   ├── serializers.py      # Serializery
 │   │   ├── services.py         # TelemetryService
-│   │   ├── wearables.py        # StravaService, GarminService
+│   │   ├── wearables.py        # GarminService
 │   │   ├── tasks.py            # Zadania Celery
 │   │   ├── signal_processing.py # Przetwarzanie GPS
 │   │   ├── ml_anomaly.py       # ML anomaly detection
@@ -249,10 +249,10 @@ After the 10k load test, **do not** run the full `pytest` or `manage.py test act
 | Purpose | Command |
 |-----|-----------|
 | Quick sim tests (mock broker/FSM) | `cd backend && python run_pytest.py activities/test_simulator_backpressure.py activities/test_simulator_status_views.py -m simulator_light -v` |
-| Redis isolation locally | `REDIS_URL=redis://localhost:6379/15` (separate database) before `run_pytest.py` |
+| Redis isolation locally | default: `run_pytest.py` uses an address where nothing listens. Outside CI the tests stop at once when a server answers at `REDIS_URL` or `DATABASE_URL`; set `PYTEST_ALLOW_SHARED_REDIS=1` only for a Redis and a database started for the tests |
 | CI | job Backend - "Simulator light tests" step; `REDIS_URL` db **15** |
 
-`run_pytest.py` mocks GDAL, forces Redis db **15** (or `FakeRedis` in-memory) and rebinding `get_redis` in `simulator_state` - safe on laptop. Markers: `simulator_light` (dev/CI default), `simulator_integration` (requires `PYTEST_ALLOW_SHARED_REDIS=1` on db/0).
+`run_pytest.py` mocks GDAL, does not connect to Redis (it uses the in-memory `FakeRedis`) and rebinding `get_redis` in `simulator_state` - safe on laptop. Markers: `simulator_light` (dev/CI default), `simulator_integration` (requires `PYTEST_ALLOW_SHARED_REDIS=1` on db/0).
 
 ### Frontend (Admin)```bash
 cd admin

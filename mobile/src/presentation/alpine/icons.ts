@@ -116,3 +116,6 @@ export const ALPINE_TAB_ICON_NAMES = {
 export function getAlpineIcon(theme: AlpineIconTheme, name: AlpineIconName): ImageSourcePropType {
   return ALPINE_ICONS[theme][name];
 }
+
+/** Sun of the brightness button (UKLAD-JAZDY-01). One file for day and night: always tinted. */
+export const RIDE_SUN_ICON: ImageSourcePropType = require('../../../assets/ui/alpine/status/ui-sun.png');

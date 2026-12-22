@@ -60,7 +60,7 @@ Pełna lista use-case’ów GPX (żeby nic nie umknęło): **§2.3**.
 | **F3** | Anty-cheat (batch) | Re-verify, fingerprint, kinematyka, metadane | Nie zastępuje live BRouter/pluginów |
 | **F4** | Forensics / CI | OOM replay, golden GPX, routing failures | Overlap z ops + release gate |
 | **F5** | Bulk export RODO | `GET /api/users/me/export/` → ZIP | [CONSTITUTION.md](../CONSTITUTION.md) §8.3 |
-| **F6** | Import upload | GPX → nowa aktywność (Strava/Garmin-style) | **Opcjonalny P2+** — osobny produkt |
+| **F6** | Import upload | GPX → nowa aktywność (Garmin-style) | **Opcjonalny P2+** — osobny produkt |
 
 #### Faza 1 — on-demand download (MVP) ✅
 
@@ -125,7 +125,7 @@ Runbooki: [operations/SIMULATOR.md](../operations/SIMULATOR.md) · [reports/RELI
 
 | Element | Spec |
 |---------|------|
-| Scope | Upload GPX z zewnętrznego źródła → nowa `Activity` (import Strava/Garmin) |
+| Scope | Upload GPX z zewnętrznego źródła → nowa `Activity` (import Garmin) |
 | Status | **Nie** w core P2 F1–F5; osobny tor produktowy po stabilnym eksporcie |
 | Non-goal | Upload **nie** jako warunek `finish` jazdy w aplikacji |
 
@@ -191,7 +191,7 @@ Checklist z rozmowy produktowej (2026-06-03). Kolumna **Faza** wskazuje domyśln
 | GPX wymagany do `finish` jazdy | `route_path` + live pipeline wystarczą; GPX artefakt pochodny |
 | `route_path` nie jest źródłem prawdy | **Źródło prawdy:** PostGIS `route_path` + weryfikacja BRouter |
 | GPX co tick (surowa telemetria) | Brak per-second storage; retencja zgodnie z [CONSTITUTION.md](../CONSTITUTION.md) §8.2 |
-| Import GPX w core P2 | F6 — osobny tor P2+ (Strava/Garmin import) |
+| Import GPX w core P2 | F6 — osobny tor P2+ (Garmin import) |
 
 ---
 

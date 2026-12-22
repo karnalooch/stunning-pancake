@@ -8,6 +8,7 @@ jest.mock('../../src/theme/unistylesSetup', () => ({}));
 jest.mock('../../App', () => ({ __esModule: true, default: 'App' }));
 jest.mock('../../src/updates/appUpdate', () => ({ startAppUpdates: () => mockStart() }));
 jest.mock('../../src/updates/withAppUpdates', () => ({ withAppUpdates: (app: unknown) => ['with updates', app] }));
+jest.mock('../../src/services/rideDeliveryTask', () => ({}));
 jest.mock('../../src/services/gpxExport', () => ({ clearGpxExports: () => undefined }));
 jest.mock('../../src/bootstrap/e2eGpsLostKeyHarness', () => ({ runE2eGpsLostKeyHarnessIfEnabled: async () => undefined }));
 jest.mock('../../src/bootstrap/e2eGpsBackgroundHarness', () => ({

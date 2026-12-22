@@ -22,6 +22,7 @@ SIMULATOR_LIGHT = (
 
 P1_CRITICAL = (
     "activities/test_tenant_moderator_scope.py",
+    "activities/test_no_unofficial_garmin_access.py",
     "activities/test_anomaly_queue.py",
     "activities/test_sim_lab_proxy.py",
     "activities/test_gpx_export.py",
@@ -34,6 +35,8 @@ P1_CRITICAL = (
     "core/test_oauth_state.py",
     "core/test_log_redaction.py",
     "core/test_error_logging.py",
+    "core/test_mobile_updates.py",
+    "core/test_mobile_update_release.py",
     "test_openapi_schema.py",
     "activities/test_live_map_webhooks.py",
     "users/test_department_tenant_scope.py",
@@ -112,6 +115,25 @@ BACKEND_SUITE_TESTS = {
 }
 
 
+# The names pytest looks for, as in backend/pyproject.toml.
+TEST_FILE_NAMES = ("tests.py", "test_*.py", "*_tests.py")
+
+# Named like tests, but run by hand. `run_tests.py` starts `manage.py test` and replaces
+# GDAL with a mock when imported; the other one talks to a running server.
+NOT_TEST_FILES = {"run_tests.py", "test_live_simulation.py"}
+
+
+def all_test_files(root: Path = BACKEND_ROOT) -> list[str]:
+    """Every backend test file, read from the disk: a new one needs no list."""
+    found = {
+        path.relative_to(root).as_posix()
+        for name in TEST_FILE_NAMES
+        for path in root.rglob(name)
+        if not any(part.startswith(".") or part in {"venv", "node_modules"} for part in path.parts)
+    }
+    return sorted(found - NOT_TEST_FILES)
+
+
 def _backend_relative(path: str) -> str:
     return path[len("backend/") :] if path.startswith("backend/") else path
 
@@ -131,7 +153,19 @@ def commands_for_plan(plan: dict[str, Any]) -> list[list[str]]:
         return [
             ["python", "run_pytest.py", *SIMULATOR_LIGHT, "-m", "simulator_light", "-v"],
             ["python", "-m", "pytest", "test_rls.py", "-v"],
-            ["python", "run_pytest.py", *P1_CRITICAL, "-q"],
+            # `manage.py test` collects only TestCase classes, so pytest runs every file,
+            # on the real PostGIS. DEBUG=1, because without it each request is sent to https.
+            [
+                "env",
+                "DEBUG=1",
+                "python",
+                "-m",
+                "pytest",
+                *(path for path in all_test_files() if path != "test_rls.py"),
+                # Cancels the -q of pyproject.toml, so the log names every file that ran.
+                "-v",
+                "--durations=15",
+            ],
         ]
 
     if mode != "domain":
