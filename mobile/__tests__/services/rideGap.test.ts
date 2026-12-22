@@ -98,8 +98,10 @@ beforeEach(async () => {
   await mgr.startTracking(RIDE);
   await ride(3); // 20 m
 });
-afterEach(() => {
+afterEach(async () => {
   m.stopGpsBackgroundSync();
+  // What the last call started (a retry of the sending) ends before the environment does.
+  await new Promise<void>((resolve) => setTimeout(resolve, 50));
   jest.restoreAllMocks();
 });
 

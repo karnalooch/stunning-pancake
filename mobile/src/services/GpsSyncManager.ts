@@ -288,7 +288,7 @@ function normalizeStopIntent(
   if (!loadPendingFinalization(storage, state.activityId)) return;
   storage.set(
     GPS_STORAGE_KEYS.TRACKING_STATE,
-    JSON.stringify({ ...state, isTracking: false, isPaused: false, pausedAtMs: null }),
+    JSON.stringify({ ...state, isTracking: false, isPaused: false, pausedAtMs: null, pausedWallMs: null }),
   );
 }
 
@@ -1679,6 +1679,7 @@ export class GpsSyncManager {
       isTracking,
       isPaused: false,
       pausedAtMs: null,
+      pausedWallMs: null,
       accumulatedPausedMs: 0,
       resumeSegmentBreakPending: false,
       activityId,
@@ -1750,7 +1751,7 @@ export class GpsSyncManager {
       if (state?.activityId === activityId) {
         storage.set(
           GPS_STORAGE_KEYS.TRACKING_STATE,
-          JSON.stringify({ ...state, isTracking: false, isPaused: false, pausedAtMs: null }),
+          JSON.stringify({ ...state, isTracking: false, isPaused: false, pausedAtMs: null, pausedWallMs: null }),
         );
       }
       await retryPendingFinalization();
@@ -2002,7 +2003,7 @@ export class GpsSyncManager {
     if (state) {
       storage.set(
         GPS_STORAGE_KEYS.TRACKING_STATE,
-        JSON.stringify({ ...state, isTracking: false, isPaused: false, pausedAtMs: null }),
+        JSON.stringify({ ...state, isTracking: false, isPaused: false, pausedAtMs: null, pausedWallMs: null }),
       );
     }
     this._stopBackgroundWork();
