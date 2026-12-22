@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { AccessibilityInfo, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AlpineRideActions, type RideAction } from '../../components/ride/alpine/AlpineRideActions';
+import { useBrightnessBelt } from '../../components/ride/brightness/useBrightnessBelt';
 import { RideField } from '../../components/ride/alpine/RideField';
 import { RideMetricGrid } from '../../components/ride/alpine/RideMetricGrid';
 import { RideStatus } from '../../components/ride/alpine/RideStatus';
@@ -141,6 +142,12 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
     if (isStopping) AccessibilityInfo.announceForAccessibility(ending);
   }, [isStopping, ending]);
 
+  const brightness = useBrightnessBelt({
+    active: visible && (isRecording || isPaused) && !isStopping,
+    isPaused,
+    night,
+  });
+
   if (!isRecording && !isPaused) {
     return (
       <AlpineScreen testID="ride-none">
@@ -195,85 +202,93 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
         style={[styles.column, { paddingHorizontal: column * 0.045 }]}
         edges={['top', 'bottom']}
       >
-        <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
-          <RideStatus
-            isPaused={isPaused}
-            isStopping={isStopping}
-            gpsSignal={gpsSignal}
-            unsent={unsentOnScreen || unsentPoints > 0}
-            unsentPoints={unsentPoints}
-            shown={visible}
-            night={night}
-          />
-
-          <RideField
-            testID="ride-speed"
-            main
-            compact={compact}
-            label={text.speed}
-            value={speed}
-            unit="km/h"
-            accessibilityLabel={[`${text.speed}: ${speed === NO_VALUE ? text.noReading : `${speed} km/h`}`, speedNote]
-              .filter(Boolean)
-              .join('. ')}
-            // A fifth character next to an enlarged unit would push the unit to another line.
-            size={fontScale > 1 && speed.length > 4 ? speedSize * 0.84 : speedSize}
-            night={night}
-            style={[
-              styles.speed,
-              compact ? styles.speedCompact : { minHeight: Math.min(Math.max(140, column * 0.48), 208) },
-            ]}
-          />
-
-          <View testID="active-ride-metrics" style={styles.metrics}>
-            <RideMetricGrid
-              fields
-              compact={compact}
-              numbers={numbers}
+        {/* No padding here: the belt is placed by where the sun button is. */}
+        <View style={styles.scroll}>
+          <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
+            <RideStatus
+              isPaused={isPaused}
+              isStopping={isStopping}
+              gpsSignal={gpsSignal}
+              unsent={unsentOnScreen || unsentPoints > 0}
+              unsentPoints={unsentPoints}
+              shown={visible}
               night={night}
-              metrics={[
-                {
-                  label: text.distance,
-                  value: measured ? formatDecimal(liveDistanceKm, locale) : NO_VALUE,
-                  unit: 'km',
-                  testID: 'ride-metric-distance',
-                },
-                {
-                  label: text.time,
-                  value: '',
-                  clock: { elapsedS: liveElapsedS, running: measuring, visible },
-                  testID: 'ride-metric-time',
-                },
-                {
-                  label: text.avgSpeed,
-                  value: average == null ? NO_VALUE : formatDecimal(average, locale),
-                  unit: 'km/h',
-                  spoken: noAverage ? t.rideGap.noAverage : undefined,
-                  cause: noAverage ? t.rideGap.noAverageShort : undefined,
-                  testID: 'ride-metric-average',
-                },
+            />
+
+            <RideField
+              testID="ride-speed"
+              main
+              compact={compact}
+              label={text.speed}
+              value={speed}
+              unit="km/h"
+              accessibilityLabel={[`${text.speed}: ${speed === NO_VALUE ? text.noReading : `${speed} km/h`}`, speedNote]
+                .filter(Boolean)
+                .join('. ')}
+              // A fifth character next to an enlarged unit would push the unit to another line.
+              size={fontScale > 1 && speed.length > 4 ? speedSize * 0.84 : speedSize}
+              night={night}
+              style={[
+                styles.speed,
+                compact ? styles.speedCompact : { minHeight: Math.min(Math.max(140, column * 0.48), 208) },
               ]}
             />
-          </View>
 
-          {/* The status bar says it first; the numbers stay where they are. */}
-          {unsentOnScreen ? (
-            <View style={styles.unsent}>
-              <UnsentNotice visible busy={gpsRecoveryBusy} onPress={onGpsRecoveryPress} />
+            <View testID="active-ride-metrics" style={styles.metrics}>
+              <RideMetricGrid
+                fields
+                compact={compact}
+                numbers={numbers}
+                night={night}
+                metrics={[
+                  {
+                    label: text.distance,
+                    value: measured ? formatDecimal(liveDistanceKm, locale) : NO_VALUE,
+                    unit: 'km',
+                    testID: 'ride-metric-distance',
+                  },
+                  {
+                    label: text.time,
+                    value: '',
+                    clock: { elapsedS: liveElapsedS, running: measuring, visible },
+                    testID: 'ride-metric-time',
+                  },
+                  {
+                    label: text.avgSpeed,
+                    value: average == null ? NO_VALUE : formatDecimal(average, locale),
+                    unit: 'km/h',
+                    spoken: noAverage ? t.rideGap.noAverage : undefined,
+                    cause: noAverage ? t.rideGap.noAverageShort : undefined,
+                    testID: 'ride-metric-average',
+                  },
+                ]}
+              />
             </View>
-          ) : null}
-        </ScrollView>
-        <AlpineRideActions
-          isPaused={isPaused}
-          stopping={isStopping}
-          failed={failedAction}
-          night={night}
-          onPause={onPause}
-          onResume={onResume}
-          onStop={() => onStop?.()}
-          resumeTestID="ride-paused-resume"
-          stopTestID={isPaused ? 'ride-paused-stop' : 'ride-stop-button'}
-        />
+
+            {/* The status bar says it first; the numbers stay where they are. */}
+            {unsentOnScreen ? (
+              <View style={styles.unsent}>
+                <UnsentNotice visible busy={gpsRecoveryBusy} onPress={onGpsRecoveryPress} />
+              </View>
+            ) : null}
+          </ScrollView>
+          {brightness.backdrop}
+          <AlpineRideActions
+            sun={brightness.sun}
+            onRowLayout={brightness.onRowLayout}
+            onActionTouch={brightness.close}
+            isPaused={isPaused}
+            stopping={isStopping}
+            failed={failedAction}
+            night={night}
+            onPause={onPause}
+            onResume={onResume}
+            onStop={() => onStop?.()}
+            resumeTestID="ride-paused-resume"
+            stopTestID={isPaused ? 'ride-paused-stop' : 'ride-stop-button'}
+          />
+          {brightness.belt}
+        </View>
       </SafeAreaView>
     </View>
   );

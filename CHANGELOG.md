@@ -135,6 +135,12 @@
 - The server also refuses a signed fix that phones would reject or silently take in another way: a certificate not made for signing code, a date in another form, a file without its extension or under a key that is not the hash of its content (#560).
 - Home lab: "Send feedback" no longer answers 404 over the private address. The whole prefix is published, also the operators' list and closing, which require their role. A test compares every address the app uses with the published list (#557).
 
+## v0.3.18-dev (2026-12-22) — Jasność na ekranie jazdy (#704)
+
+### Mobile platform
+- The ride screen has a sun button next to “Pause” and “End” (Android): held, it opens a brightness slider with “Auto”. It changes only the 4VELO window, needs no permission and gives the phone its brightness back after the ride, on leaving the screen and in the background. It needs a new APK (#704).
+- Moved the numeric app/runtime boundary to `0.3.18` because the native dependency `expo-brightness` was added (runtime boundary guard).
+
 ## v0.3.17-dev (2026-12-21) — Wysyłka bez otwartej aplikacji (#758)
 
 ### Mobile platform
