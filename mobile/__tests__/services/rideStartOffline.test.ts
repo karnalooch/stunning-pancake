@@ -305,7 +305,8 @@ describe('START without a network (#796)', () => {
       if (key === 'ride_server_ids') throw new Error('disk full');
       original(key, value);
     }) as typeof real.set);
-    await expect(press()).rejects.toThrow();
+    // Not said as "needs the internet": the phone could not keep the ride.
+    await expect(press()).rejects.toThrow('could not be saved on the phone');
     expect(m.getOpenRideState()).toBeNull();
   });
 
@@ -442,9 +443,13 @@ describe('START without a network (#796)', () => {
   });
 
   test('the network returns and the account is confirmed while START is still being put on the phone: the ride is not swept (U1 live)', async () => {
-    noNetwork();
     let release!: () => void;
-    world().nativeStartGate = new Promise<void>((resolve) => (release = resolve));
+    // The first question about the permissions is answered before the server is asked; the second
+    // (in startTracking, after the ride of the phone has its row) waits.
+    world().onSessionCreate = () => {
+      world().permissionGate = new Promise<void>((resolve) => (release = resolve));
+      throw new NetworkAppError('Brak połączenia');
+    };
     const starting = press();
     // START has its row and waits for the phone to start the GPS.
     for (let i = 0; i < 40; i += 1) await new Promise<void>((resolve) => setImmediate(resolve));
@@ -452,7 +457,7 @@ describe('START without a network (#796)', () => {
     networkBack();
     await m.recoverGpsDataOnLaunch();
     expect(Object.keys(JSON.parse(world().mem.get('ride_server_ids') ?? '{}'))).toHaveLength(1);
-    world().nativeStartGate = null;
+    world().permissionGate = null;
     release();
     const local = await starting;
     expect(local).toBeLessThan(0);

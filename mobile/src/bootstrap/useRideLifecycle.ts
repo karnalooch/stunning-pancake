@@ -27,7 +27,7 @@ import { getGpsSessionEpoch, subscribeActiveGpsOwner } from '../services/gpsOwne
 import { errorName, isNoConnection } from '../services/appError';
 import { HapticService } from '../services/HapticService';
 import { LocationPermissionError } from '../services/locationPermission';
-import { AppRestartingError } from '../services/rideActions';
+import { AppRestartingError, LocalRideNotSavedError } from '../services/rideActions';
 import { recordRideComplete } from '../game/progression';
 import { syncRideQuestProgress } from '../game/quests';
 import type { RideEdgeMessage } from '../services/apiRetry';
@@ -379,6 +379,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
             e.missing === 'background' ? t.rideMessages.locationAlways : t.rideMessages.locationOff;
         }
         if (e instanceof AppRestartingError) msg = t.appUpdate.restarting;
+        if (e instanceof LocalRideNotSavedError) msg = t.errors.startRide;
         if (isNoConnection(e)) {
           msg = (await isPhoneOffline()) ? t.rideMessages.startNeedsInternet : t.rideMessages.startNoAnswer;
           if (!sameAccount()) return false;

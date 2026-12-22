@@ -1066,6 +1066,8 @@ describe('6. no unfinished ride', () => {
     await press(() => env.ride.handleStopRide());
     await coverage();
     await pass(10_000);
+    // One ride, closed once, on the server.
+    expect(server.finalized.size).toBe(1);
     const [served] = [...server.finalized.keys()];
     expect(served).toBeGreaterThan(0);
     expect(deliveredSeqs(served!)).toEqual(upTo(3));

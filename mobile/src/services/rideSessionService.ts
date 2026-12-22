@@ -6,7 +6,7 @@ import { createAppMmkv, type AppMmkvStorage } from './mmkvStorage';
 import { ActivityService, type ActivitySportType } from './api';
 import { initializeGpsStorage } from './gpsEncryptedStorage';
 import { getGpsSessionEpoch } from './gpsOwner';
-import { AppRestartingError, asRideAction, isAppRestarting } from './rideActions';
+import { AppRestartingError, asRideAction, isAppRestarting, LocalRideNotSavedError } from './rideActions';
 import { requireRideLocationPermissions } from './locationPermission';
 import { dropStartIntent, forgetOtherUnrecordedIntent, sameRideStartTime } from './sessionDurability';
 import { isTemporaryNetworkError } from './appError';
@@ -141,7 +141,8 @@ async function startWithoutNetwork(
     start_time: startTime,
     event_id: request.event_id,
   });
-  if (id == null) return null;
+  // Not "needs the internet": the phone could not keep the ride.
+  if (id == null) throw new LocalRideNotSavedError();
   await dropStartIntent(owner, startTime);
   // The account changed while the intent was dropped: no ride, no row left behind.
   if (getGpsSessionEpoch() !== epoch) {
