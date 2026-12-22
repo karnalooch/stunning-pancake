@@ -149,6 +149,21 @@ describe('a position from before the start', () => {
     expect(await finish()).toHaveLength(4);
   });
 
+  test('the remembered position handed over again with a fresh time (#701): not a ride point, no way, no average', async () => {
+    await start();
+    await position(-300, 60);
+    expect(isHeld()).toBe(true);
+    // The same place, now with the time of the delivery: it does not say the first one is true.
+    await position(-300, 0);
+    expect(isHeld()).toBe(true);
+    expect(buffered()).toEqual([]);
+    await go(0);
+    await go(10);
+    expect(numbers()).toEqual({ counted: 10, gap: 0, noted: 0 });
+    expect(metresOf(buffered())).toEqual([0, 10]);
+    expect(await finish()).toHaveLength(2);
+  });
+
   test('both positions come at once', async () => {
     await start();
     const at = (metres: number, age: number) => ({

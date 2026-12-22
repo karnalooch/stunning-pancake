@@ -1244,7 +1244,7 @@ async function recordLocations({
       if (held) {
         // It decides only if it can be recorded itself: a ride never ends without a point.
         if (!isAccurateEnough(loc) || loc.timestamp <= held.position.timestamp) continue;
-        if (tooSoonToDecide(state, loc)) continue;
+        if (tooSoonToDecide(state, loc, held)) continue;
         // Left out together with the record of this position, in one write.
         if (wasBeforeStart(state, held, loc)) state = { ...state, heldPosition: undefined };
         else state = settleHeldPosition(storage, state);
@@ -1310,15 +1310,16 @@ function isSameClock(since: ClockReading, now: ClockReading): boolean {
  * time (#701): the second must not make the first one look true. A phone with a fast
  * clock loses nothing but these first seconds, and the way is counted from the held one.
  */
-function tooSoonToDecide(state: TrackingState, loc: Position): boolean {
+function tooSoonToDecide(state: TrackingState, loc: Position, held: HeldPosition): boolean {
   const since = state.recordingSince;
   if (!since) return false;
   const now = readClock();
-  return (
-    isSameClock(since, now) &&
-    now.wallMs - since.wallMs < OLD_POSITIONS_MS &&
-    since.wallMs - loc.timestamp > BEFORE_START_MS
-  );
+  if (!isSameClock(since, now) || now.wallMs - since.wallMs >= OLD_POSITIONS_MS) return false;
+  // The same place again, with a newer time, is the remembered position handed over twice (#701).
+  const samePlace =
+    loc.coords.latitude === held.position.coords.latitude &&
+    loc.coords.longitude === held.position.coords.longitude;
+  return samePlace || since.wallMs - loc.timestamp > BEFORE_START_MS;
 }
 
 /**
