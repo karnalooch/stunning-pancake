@@ -382,6 +382,31 @@ describe('the climb (#500)', () => {
     expect(climbed()).toBe(0);
   });
 
+  // The phone may come back from a pause on another level (the first altitude over the 5 m threshold).
+  test.each([6, 8, 10])('a pause on the flat with the altitude %i m higher after it adds nothing', async (shift) => {
+    await road(0);
+    await mgr.pauseTracking();
+    at += 600;
+    altitude! += shift;
+    await mgr.resumeTracking();
+    await road(0);
+    await road(0);
+    expect(climbed()).toBe(0);
+  });
+
+  test('six pauses with the level 0, +8, 0, +8 on the flat add nothing', async () => {
+    for (let i = 0; i < 6; i += 1) {
+      altitude = 100 + (i % 2) * 8;
+      await road(0);
+      await mgr.pauseTracking();
+      at += 600;
+      await mgr.resumeTracking();
+    }
+    await road(0);
+    await road(0);
+    expect(climbed()).toBe(0);
+  });
+
   // Small enough to be a road, so only beginning anew leaves it out.
   test.each([
     ['a pause', async () => { await mgr.pauseTracking(); metres += 90; at += 600; await mgr.resumeTracking(); }],

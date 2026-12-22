@@ -1482,7 +1482,14 @@ function recordPosition(
     ? !afterGap
     : before != null &&
       calculateDistance([before.lon, before.lat], [candidate.lon, candidate.lat]) < ELEVATION.STEP_M;
-  const climb = climbWith(currentStats, sameRoad, candidate, loc);
+  // After a pause on the spot the first altitude may stand on another level: that is not a climb.
+  const resumed = countedTo == null && sameRoad && currentStats.elevation;
+  const climb = climbWith(
+    resumed ? { ...currentStats, elevation: { ...currentStats.elevation!, resumed: true } } : currentStats,
+    sameRoad,
+    candidate,
+    loc,
+  );
   const newStats = {
     distanceM: currentStats.distanceM + (!afterGap && increment > 2 ? increment : 0),
     unrecordedM,

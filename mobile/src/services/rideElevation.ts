@@ -38,6 +38,8 @@ export interface ElevationState {
   smooth?: number;
   turn?: number;
   climbing?: boolean;
+  /** Set by a pause on the spot: the next altitude may stand on another level. */
+  resumed?: boolean;
 }
 
 export interface AltitudeSample {
@@ -78,18 +80,25 @@ export function countElevation(gainM: number, previous: unknown, at: AltitudeSam
   const { lat, lon } = at;
   if (!state) return { gainM, state: { lat, lon, recent: [altitude] } };
 
-  const recent = [...state.recent, altitude].slice(-ELEVATION.MEDIAN_OF);
+  // A change of level over a pause is not a climb; what was begun before it stays.
+  const { resumed, ...kept } = state;
+  const off = resumed ? altitude - state.recent[state.recent.length - 1]! : 0;
+  const shift = Math.abs(off) > ELEVATION.JUMP_M ? off : 0;
+  const moved = (level: number | undefined) => (level === undefined ? undefined : level + shift);
+  const base = { ...kept, median: moved(state.median), smooth: moved(state.smooth), turn: moved(state.turn) };
+
+  const recent = [...state.recent.map((value) => value + shift), altitude].slice(-ELEVATION.MEDIAN_OF);
   const way = haversineM(state.lat, state.lon, lat, lon);
   // One wild value among two cannot be told.
   if (recent.length < 3 || way < Math.max(ELEVATION.STEP_M, 2 * at.accuracyM)) {
-    return { gainM, state: { ...state, recent } };
+    return { gainM, state: { ...base, recent } };
   }
   const median = medianOf(recent);
   const next = { lat, lon, recent, median };
-  if (state.median === undefined) return { gainM, state: { ...next, smooth: median, turn: median, climbing: false } };
+  if (base.median === undefined) return { gainM, state: { ...next, smooth: median, turn: median, climbing: false } };
 
-  let { smooth, turn, climbing } = state as Required<ElevationState>;
-  const change = median - state.median;
+  let { smooth, turn, climbing } = base as Required<ElevationState>;
+  const change = median - base.median;
   if (Math.abs(change) > ELEVATION.JUMP_M + ELEVATION.JUMP_SLOPE * way) {
     smooth += change;
     turn += change;
