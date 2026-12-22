@@ -66,6 +66,19 @@ export async function dropStartIntent(owner: number, startTime: string): Promise
   if (intent?.start_time === startTime && !creating.has(startTime)) clearPendingSession(storage, owner);
 }
 
+/**
+ * The start time of the START that did not end (its intent is stored) when this one is the same
+ * ride (type, event): the server may already have made that ride, and a second START without a
+ * network must be the same ride, not a new one with a new time (#796). Otherwise null.
+ */
+export async function sameRideStartTime(request: SessionRequest): Promise<string | null> {
+  const storage = await initializeGpsStorage();
+  const owner = request.owner_user_id ?? null;
+  if (!storage || owner == null) return null;
+  const intent = loadPendingSession(storage, owner);
+  return intent && sameRide(intent, request) ? intent.start_time : null;
+}
+
 /** The rider starts something else than the START that failed before. */
 export async function forgetOtherUnrecordedIntent(request: SessionRequest): Promise<void> {
   const storage = await initializeGpsStorage();

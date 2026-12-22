@@ -13,7 +13,13 @@ import { firebaseCapture } from './FirebaseService';
 import { getAppBuild } from './appBuild';
 import { captureGpsDeliveryContext, isGpsDeliveryContextCurrent } from './gpsOwner';
 import { noteServerWait } from './serverWait';
-import type { GpsStorageAdapter } from './gpsSyncStorage';
+import {
+  loadBuffer,
+  loadOutbox,
+  loadPendingFinalization,
+  loadTrackingState,
+  type GpsStorageAdapter,
+} from './gpsSyncStorage';
 
 const KEY = 'ride_server_ids';
 /** What could not be read is kept here, once, before anything is written over it. */
@@ -98,11 +104,37 @@ export function discardUnreadableRideCopies(storage: GpsStorageAdapter): void {
   }
 }
 
+/** A ride of the phone that exists: it has a recording state, points or a recorded end. */
+function rideExists(storage: GpsStorageAdapter, id: number): boolean {
+  try {
+    if (loadTrackingState(storage)?.activityId === id) return true;
+    if (loadBuffer(storage).some((p) => p.activity_id === id)) return true;
+    if (loadOutbox(storage).some((e) => (e.activity_id ?? e.points[0]?.activity_id) === id)) return true;
+    return loadPendingFinalization(storage, id) != null;
+  } catch {
+    return true;
+  }
+}
+
 /** Rides of this account that were started without a number and have not got one yet. */
 export function rideNumbersWaiting(storage: GpsStorageAdapter, owner: number | null): number {
   if (owner == null) return 0;
-  return Object.values(tryLoad(storage)).filter((ride) => ride.owner === owner && ride.serverId == null && !ride.finished)
-    .length;
+  return Object.entries(tryLoad(storage)).filter(
+    ([id, ride]) => ride.owner === owner && ride.serverId == null && !ride.finished && rideExists(storage, Number(id)),
+  ).length;
+}
+
+/** The row of a ride that never began (the process died, the account changed, GPS did not start). */
+export function forgetUnstartedLocalRide(storage: GpsStorageAdapter, id: number): void {
+  if (!isLocalRideId(id) || rideExists(storage, id)) return;
+  try {
+    const table = load(storage);
+    if (!table[String(id)]) return;
+    delete table[String(id)];
+    save(storage, table);
+  } catch {
+    // Unreadable: nothing is written over it.
+  }
 }
 
 const tryLoad = (storage: GpsStorageAdapter): Table => {

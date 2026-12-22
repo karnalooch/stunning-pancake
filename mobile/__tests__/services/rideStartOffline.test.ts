@@ -105,8 +105,9 @@ beforeEach(() => {
   launch();
 });
 afterEach(async () => {
-  m.stopGpsBackgroundSync();
+  // Recovery starts the sync again: stop it last, or its interval outlives the environment.
   await m.recoverGpsDataOnLaunch().catch(() => undefined);
+  m.stopGpsBackgroundSync();
   await new Promise<void>((resolve) => setImmediate(resolve));
   jest.restoreAllMocks();
 });
@@ -273,6 +274,8 @@ describe('START without a network (#796)', () => {
     expect(m.getOpenRideState()).toBeNull();
     expect(world().mem.get('pending_finalizations')).toBeUndefined();
     expect(world().mem.get('pending_finalization')).toBeUndefined();
+    // The row written a moment before is gone too: nothing counts as waiting for a number.
+    expect(JSON.parse(world().mem.get('ride_server_ids') ?? '{}')).toEqual({});
   });
 
   test('an account that is only the last one signed in (not confirmed by the server) may start, and is not claimed', async () => {
@@ -302,5 +305,87 @@ describe('START without a network (#796)', () => {
     }) as typeof real.set);
     await expect(press()).rejects.toThrow();
     expect(m.getOpenRideState()).toBeNull();
+  });
+
+  test('a START the server saved but answered without a number: the next START without a network is that very ride (W1)', async () => {
+    const starts: string[] = [];
+    world().sessionAnswer = (body) => {
+      starts.push(String(body.start_time));
+      return starts.length === 1 ? ({} as { id: number }) : { id: 6001, start_time: body.start_time };
+    };
+    await expect(press()).rejects.toThrow();
+    expect(starts).toHaveLength(1);
+    now += 5000;
+    noNetwork();
+    const local = await press();
+    expect(local).toBeLessThan(0);
+    // Not a new ride with a new time: the one the server may already have.
+    expect(ids.localRideOf(await storage(), local)?.start_time).toBe(starts[0]);
+    for (const metres of [0, 10]) await go(metres);
+    await stopOffline();
+    networkBack();
+    await m.recoverGpsDataOnLaunch();
+    expect(new Set(starts)).toEqual(new Set([starts[0]]));
+    expect(ids.knownServerId(await storage(), local)).toBe(6001);
+  });
+
+  test('a ride that did not begin leaves no row that counts as waiting (D1)', async () => {
+    noNetwork();
+    jest.spyOn(m.GpsSyncManager.prototype, 'startTracking').mockRejectedValue(new Error('GPS did not start'));
+    await expect(press()).rejects.toThrow('GPS did not start');
+    const s = await storage();
+    expect(m.getGpsSyncStatus().ridesWaitingForNumber).toBe(0);
+    expect(JSON.parse(world().mem.get('ride_server_ids') ?? '{}')).toEqual({});
+    // A row with nothing behind it (the process died after it was written) is not counted either.
+    ids.registerLocalRide(s, { owner: OWNER, type: 'BIKE', start_time: new Date(now).toISOString() });
+    expect(m.getGpsSyncStatus().ridesWaitingForNumber).toBe(0);
+  });
+
+  test('a START the server refused, then another kind of ride: the second is not held by the first (D2)', async () => {
+    world().onSessionCreate = () => {
+      throw new NetworkAppError('refused', { status: 400 });
+    };
+    await expect(press()).rejects.toThrow();
+    world().onSessionCreate = null;
+    now += 2000;
+    const id = await svc.startRideSession({ type: 'RUN', userId: OWNER });
+    expect(id).toBeGreaterThan(0);
+    expect(m.getOpenRideState()).toBe('active');
+  });
+
+  test('the account changes and comes back while the server is asked: no ride on the phone, no row (M1)', async () => {
+    world().onSessionCreate = () => {
+      owners.setActiveGpsOwner(2);
+      owners.setActiveGpsOwner(OWNER);
+      throw new NetworkAppError('Brak połączenia');
+    };
+    await expect(press()).rejects.toThrow('Signed-in account changed');
+    expect(m.getOpenRideState()).toBeNull();
+    expect(JSON.parse(world().mem.get('ride_server_ids') ?? '{}')).toEqual({});
+  });
+
+  test('sign-out and another account signing in while the request fails: nothing starts for either (U4)', async () => {
+    world().onSessionCreate = () => {
+      owners.setActiveGpsOwner(null);
+      owners.setActiveGpsOwner(2);
+      throw new NetworkAppError('Brak połączenia');
+    };
+    await expect(press()).rejects.toThrow('Signed-in account changed');
+    expect(m.getOpenRideState()).toBeNull();
+    expect(JSON.parse(world().mem.get('ride_server_ids') ?? '{}')).toEqual({});
+    expect(world().mem.get('pending_finalizations')).toBeUndefined();
+  });
+
+  test('only the intent of that very start is dropped (M5)', async () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const durability = require('../../src/services/sessionDurability') as typeof import('../../src/services/sessionDurability');
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const gps = require('../../src/services/gpsSyncStorage') as typeof import('../../src/services/gpsSyncStorage');
+    const s = await storage();
+    gps.savePendingSession(s, { type: 'BIKE', start_time: '2026-12-22T10:00:00.000Z', owner_user_id: OWNER, created_at: 1, attempts: 0 });
+    await durability.dropStartIntent(OWNER, '2026-12-22T11:00:00.000Z');
+    expect(gps.loadPendingSession(s, OWNER)).not.toBeNull();
+    await durability.dropStartIntent(OWNER, '2026-12-22T10:00:00.000Z');
+    expect(gps.loadPendingSession(s, OWNER)).toBeNull();
   });
 });
