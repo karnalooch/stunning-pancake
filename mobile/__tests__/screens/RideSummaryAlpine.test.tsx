@@ -14,12 +14,15 @@ jest.mock('expo-haptics', () => ({
   ImpactFeedbackStyle: { Medium: 'medium', Heavy: 'heavy' },
 }));
 jest.mock('../../src/theme/useAlpineFonts', () => ({ useAlpineFonts: () => undefined }));
-jest.mock('../../src/services/GpsSyncManager', () => ({ hasRideWaitingToBeSent: jest.fn(() => false) }));
+jest.mock('../../src/services/GpsSyncManager', () => ({
+  hasRideWaitingToBeSent: jest.fn(() => false),
+  isRideWaitingToBeSent: jest.fn(() => false),
+}));
 
 import type { RideFinishState } from '../../src/features/ride/model/RideFinishState';
 import { DELIVERY_CHECK_MS } from '../../src/features/ride/useRideDelivered';
 import { useI18n } from '../../src/i18n/useI18n';
-import { hasRideWaitingToBeSent } from '../../src/services/GpsSyncManager';
+import { hasRideWaitingToBeSent, isRideWaitingToBeSent } from '../../src/services/GpsSyncManager';
 import { RiderPreferencesService } from '../../src/services/RiderPreferencesService';
 import { RideSummaryAlpine } from '../../src/screens/alpine/RideSummaryAlpine';
 
@@ -63,7 +66,7 @@ test('confirmed by the server: sent, celebrated once, can be shared', () => {
   expect(find('ride-summary-distance')!.props.accessibilityLabel).toBe('Dystans: 19,6 km');
   expect(find('ride-summary-time')!.props.accessibilityLabel).toBe('Czas jazdy: 00:42:18');
   expect(find('ride-summary-average')!.props.accessibilityLabel).toBe('Śr. prędkość: 27,8 km/h');
-  expect(find('ride-summary-elevation')!.props.accessibilityLabel).toBe('Przewyższenie: 145 m');
+  expect(find('ride-summary-elevation')!.props.accessibilityLabel).toBe('Przewyższenie: około 145 metrów');
   act(() => find('ride-summary-share')!.props.onPress());
   act(() => find('ride-summary-back-home')!.props.onPress());
   expect(onShare).toHaveBeenCalledTimes(1);
@@ -180,12 +183,24 @@ test.each([
 });
 
 test('sent between STOP and the first look of the summary: it does not go on waiting (#658)', () => {
-  mount({ ...PENDING, sending: true });
+  mount({ ...PENDING, rideId: 502 });
   expect(text()).toContain('Jazda wysłana');
   act(() => tree.unmount());
   mount(PENDING); // nobody knows that it was in the queue
   later();
   expect(text()).not.toContain('Jazda wysłana');
+});
+
+test('an earlier ride of the account goes on waiting: the summary tells about its own ride (#443)', () => {
+  waiting.mockReturnValue(true);
+  const thisOne = jest.mocked(isRideWaitingToBeSent).mockReturnValue(true);
+  mount({ ...PENDING, rideId: 502 });
+  later();
+  expect(text()).toContain('Czeka na wysłanie');
+  thisOne.mockReturnValue(false);
+  later();
+  expect(thisOne).toHaveBeenLastCalledWith(502);
+  expect(text()).toContain('Jazda wysłana');
 });
 
 test('STOP failed: another ride of the account being sent does not make this one sent', () => {
@@ -249,6 +264,12 @@ test('the next ride on an open summary starts from its own state', () => {
   waiting.mockReturnValue(true);
   act(() => tree.update(<RideSummaryAlpine finishState={{ ...PENDING }} userId={7} />));
   expect(text()).toContain('Czeka na wysłanie');
+});
+
+test('the summary average leaves out the way counted while standing too', () => {
+  mount({ ...PENDING, summary: { distanceKm: 10, elapsedS: 2100, stoppedS: 300, stoppedM: 500 } });
+  expect(find('ride-summary-average')!.props.accessibilityLabel).toBe('Śr. prędkość: 19,0 km/h');
+  expect(find('ride-summary-distance')!.props.accessibilityLabel).toBe('Dystans: 10,0 km');
 });
 
 test('the summary average leaves out standing; distance and ride time are whole (item 141)', () => {

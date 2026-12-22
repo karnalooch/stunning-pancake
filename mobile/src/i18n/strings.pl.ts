@@ -365,6 +365,8 @@ export const stringsPl = {
     pausedUntil: 'Wysyłanie wstrzymane do',
     waitingPoints: 'Punkty czekające w telefonie',
     waitingEnd: 'Koniec jazdy czeka w telefonie',
+    waitingForNumber: 'Jazda zaczęta bez zasięgu czeka na numer z serwera',
+    refusedRides: 'Jazdy, których serwer nie przyjął (spróbuję ponownie, „Wyślij teraz” sprawdza od razu)',
     nothingWaits: 'Nic nie czeka',
     refresh: 'Sprawdź ponownie',
     unknown: 'Nie udało się sprawdzić',
@@ -408,7 +410,7 @@ export const stringsPl = {
     weekDistance: 'Dystans w tym tygodniu',
     noWeekRides: 'W tym tygodniu nie ma jeszcze zapisanych jazd.',
     historyErrorTitle: 'Historia jazd niedostępna',
-    historyErrorBody: 'Nie udało się pobrać historii jazd. Nagrywanie jazdy nadal jest dostępne.',
+    historyErrorBody: 'Nie udało się pobrać historii jazd.',
     gpsWizard: 'Kreator GPS',
   },
   auth: {
@@ -534,6 +536,9 @@ export const stringsPl = {
     stopErrorBody: 'Jazda jest zapisana w telefonie. Aplikacja będzie ponawiać wysyłanie.',
     pauseError: 'Nie udało się wstrzymać jazdy',
     pauseErrorBody: 'Nagrywanie GPS nie przeszło bezpiecznie w stan pauzy.',
+    startNoAnswer: 'Nie ma jeszcze odpowiedzi serwera, spróbuj za chwilę.',
+    startNeedsInternet:
+      'Do rozpoczęcia jazdy potrzebny jest internet. Jazda zaczęta w zasięgu zapisuje się dalej także bez niego.',
     locationOff:
       '4VELO nie może zapisać trasy bez dostępu do lokalizacji. Otwórz Ustawienia telefonu → Aplikacje → 4VELO → Uprawnienia → Lokalizacja i wybierz „Zawsze zezwalaj”. Potem naciśnij START jeszcze raz.',
     locationAlways:
@@ -623,6 +628,9 @@ export const stringsPl = {
       distance: 'Dystans',
       time: 'Czas',
       elevation: 'Przewyższenie',
+      about: 'ok. {m}',
+      aboutOneSpoken: 'około {m} metra',
+      aboutSpoken: 'około {m} metrów',
       noData: 'brak danych',
       avgSpeed: 'Śr. z postojami',
       distanceUnit: 'km',

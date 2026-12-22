@@ -86,6 +86,7 @@ export type NavigationShellProps = {
   unrecordedKm: number;
   unrecordedS?: number;
   stoppedS?: number;
+  stoppedM?: number;
   liveElevationGainM: number;
   liveElapsedS: number;
   liveCoord: [number, number] | null;
@@ -163,6 +164,7 @@ function MainTabs({
   unrecordedKm,
   unrecordedS,
   stoppedS,
+  stoppedM,
   liveElevationGainM,
   liveElapsedS,
   liveCoord,
@@ -231,6 +233,7 @@ function MainTabs({
           presentation === 'alpine' ? (
             <TodayAlpine
               tenantId={shellUser?.tenant_id ?? null}
+              accountConfirmed={shellUser?.username != null}
               isRecording={isRecording}
               liveSpeed={liveSpeed * 3.6}
               liveDistance={liveDistanceKm}
@@ -391,6 +394,7 @@ function MainTabs({
                 unrecordedKm={unrecordedKm}
                 unrecordedS={unrecordedS}
                 stoppedS={stoppedS}
+                stoppedM={stoppedM}
                 failedAction={failedAction}
                 night={night}
                 onBackToToday={() => navRef.current?.navigate('MainTabs', { screen: 'Today' })}
@@ -423,6 +427,7 @@ export function NavigationShell(props: NavigationShellProps) {
     unrecordedKm,
     unrecordedS,
     stoppedS,
+    stoppedM,
     liveElevationGainM,
     liveElapsedS,
     liveCoord,
@@ -541,6 +546,7 @@ export function NavigationShell(props: NavigationShellProps) {
                 unrecordedKm={unrecordedKm}
                 unrecordedS={unrecordedS}
                 stoppedS={stoppedS}
+                stoppedM={stoppedM}
                 liveElevationGainM={liveElevationGainM}
                 liveElapsedS={liveElapsedS}
                 liveCoord={liveCoord}

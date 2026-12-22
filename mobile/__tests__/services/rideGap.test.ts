@@ -63,11 +63,12 @@ async function killAndReturn(): Promise<void> {
 let metres = 0;
 let at = 0;
 let altitude: number | null = 100;
+let altitudeAccuracy = 5;
 async function go(distance: number, seconds: number): Promise<void> {
   metres += distance;
   at += seconds;
   const coords = {
-    latitude: 52 + (metres / 6371e3) * (180 / Math.PI), longitude: 21, altitude, speed: 5, accuracy: 5,
+    latitude: 52 + (metres / 6371e3) * (180 / Math.PI), longitude: 21, altitude, altitudeAccuracy, speed: 5, accuracy: 5,
   };
   await world().taskHandler!({ data: { locations: [{ coords, timestamp: at * 1000 }] } });
 }
@@ -91,6 +92,7 @@ beforeEach(async () => {
   world().serverOwners.set(RIDE, 1);
   metres = 0;
   altitude = 100;
+  altitudeAccuracy = 5;
   at = 1_900_000_000;
   jest.spyOn(console, 'error').mockImplementation(() => undefined);
   jest.spyOn(console, 'warn').mockImplementation(() => undefined);
@@ -353,6 +355,158 @@ describe('the climb (#500)', () => {
     expect(climbed()).toBeLessThan(22);
   });
 
+  /** A climb of 2 % with a pause at the traffic lights every so many metres. */
+  const uphill = async (length: number, every: number) => {
+    for (let way = 10; way <= length; way += 10) {
+      altitude = 100 + way / 50;
+      await go(10, 2);
+      if (way % every) continue;
+      await mgr.pauseTracking();
+      at += 60;
+      await mgr.resumeTracking();
+    }
+    await road(0);
+  };
+  test.each([300, 100, 1000])('100 m up with a pause every %i m, the phone stays where it was', async (every) => {
+    await uphill(5000, every);
+    expect(climbed()).toBeGreaterThan(95);
+    expect(climbed()).toBeLessThan(102);
+  });
+
+  test('a pause on the flat adds nothing, also when the altitude wanders meanwhile', async () => {
+    for (let i = 0; i < 10; i += 1) {
+      altitude = 100 + (i % 2) * 3;
+      await road(0);
+      await mgr.pauseTracking();
+      at += 600;
+      await mgr.resumeTracking();
+    }
+    expect(climbed()).toBe(0);
+  });
+
+  // The phone may come back from a pause on another level (more than JUMP_M, 3 m).
+  test.each([6, 8, 10])('a pause on the flat with the altitude %i m higher after it adds nothing', async (shift) => {
+    await road(0);
+    await mgr.pauseTracking();
+    at += 600;
+    altitude! += shift;
+    await mgr.resumeTracking();
+    await road(0);
+    await road(0);
+    expect(climbed()).toBe(0);
+  });
+
+  test('six pauses with the level 0, +8, 0, +8 on the flat add nothing', async () => {
+    for (let i = 0; i < 6; i += 1) {
+      altitude = 100 + (i % 2) * 8;
+      await road(0);
+      await mgr.pauseTracking();
+      at += 600;
+      await mgr.resumeTracking();
+    }
+    await road(0);
+    await road(0);
+    expect(climbed()).toBe(0);
+  });
+
+  const pause = async () => {
+    await mgr.pauseTracking();
+    at += 600;
+    await mgr.resumeTracking();
+  };
+  /** A position every 10 m at these altitudes, and a pause after the listed ones. */
+  const along = async (altitudes: number[], pauses: number[]) => {
+    for (let i = 0; i < altitudes.length; i += 1) {
+      altitude = altitudes[i]!;
+      await go(10, 2);
+      if (pauses.includes(i)) await pause();
+    }
+  };
+  /** 200 m flat, `up` metres at this slope, 200 m flat. */
+  const hill = (up: number, slope = 0.05) => {
+    const way = Math.round(up / (10 * slope));
+    return Array.from({ length: 40 + way }, (_, i) => 100 + up * Math.min(1, Math.max(0, (i - 19) / way)));
+  };
+
+  test.each([
+    ['the first altitude after it 8 m low', 30, -8],
+    ['the last altitude before it 8 m high', 29, 8],
+    ['the first altitude after it 8 m high', 30, 8],
+    ['the last altitude before it 8 m low', 29, -8],
+  ])('one wild value at a pause, %s, moves nothing', async (_what, bad, by) => {
+    const flat = Array.from({ length: 60 }, (_, i) => 100 + (i === bad ? by : 0));
+    await along(flat, [29]);
+    expect(climbed()).toBe(0);
+    // And in the middle of a climb of 20 m.
+    const up = hill(20);
+    up[bad + 10]! += by;
+    await along([...up, ...Array<number>(20).fill(120)], [bad + 10]);
+    expect(climbed()).toBe(20);
+  });
+
+  test('20 pauses on a noisy flat add next to nothing', async () => {
+    let seed = 7;
+    const noise = () => {
+      seed = (seed * 1_664_525 + 1_013_904_223) % 4_294_967_296;
+      return (seed / 4_294_967_296 - 0.5) * 8;
+    };
+    await along(Array.from({ length: 220 }, () => 100 + noise()), Array.from({ length: 20 }, (_, k) => 9 + k * 10));
+    expect(climbed()).toBeLessThan(3);
+  });
+
+  test.each([0.05, 0.1, 0.15, 0.2])('20 m up at a slope of %f with a pause half way stays whole', async (slope) => {
+    await along(hill(20, slope), [19 + Math.round(1 / slope)]);
+    expect(climbed()).toBeGreaterThanOrEqual(19);
+    expect(climbed()).toBeLessThanOrEqual(20);
+  });
+
+  test('a climb goes on through pauses with hardly any way between them', async () => {
+    await along(hill(20), [39, 40, 41, 42, 43, 44]);
+    expect(climbed()).toBe(20);
+  });
+
+  test('a pause before there are enough altitudes leaves out those on another level', async () => {
+    await along(Array.from({ length: 80 }, (_, i) => (i >= 30 && i < 36 && i % 2 ? 108 : 100)), [29, 30, 31, 32, 33, 34, 35]);
+    expect(climbed()).toBe(0);
+  });
+
+  test('another level after a pause is told also with one altitude still on the old one', async () => {
+    await along(Array.from({ length: 60 }, (_, i) => (i < 30 || i === 32 ? 100 : 108)), [29]);
+    expect(climbed()).toBe(0);
+  });
+
+  test('a climb of 20 m stays when the level falls by 8 m over a pause', async () => {
+    await along(hill(20).map((value, i) => (i > 39 ? value - 8 : value)), [39]);
+    expect(climbed()).toBeGreaterThan(16);
+    expect(climbed()).toBeLessThanOrEqual(20);
+  });
+
+  test('a climb with a pause every 30 m stays', async () => {
+    await along(hill(20), Array.from({ length: 14 }, (_, k) => 19 + k * 3));
+    expect(climbed()).toBeGreaterThanOrEqual(19);
+    expect(climbed()).toBeLessThanOrEqual(20);
+  });
+
+  test('another level after a pause is left out also with a pause every 30 m after it', async () => {
+    const level = Array.from({ length: 80 }, (_, i) => (i < 30 ? 100 : 108));
+    await along(level, Array.from({ length: 8 }, (_, k) => 29 + k * 3));
+    expect(climbed()).toBe(0);
+  });
+
+  // Small enough to be a road, so only beginning anew leaves it out.
+  test.each([
+    ['a pause', async () => { await mgr.pauseTracking(); metres += 90; at += 600; await mgr.resumeTracking(); }],
+    ['a gap', async () => { metres += 290; at += 600; }],
+  ])('the way up through %s is not counted', async (_what, away) => {
+    for (let i = 0; i < 5; i += 1) {
+      await road(0);
+      await away();
+      altitude! += 8;
+    }
+    await road(0);
+    expect(climbed()).toBe(0);
+  });
+
   test.each([0, null])('180, %p, 180 adds nothing, also for an older version after it', async (unknown) => {
     altitude = 180;
     await road(0);
@@ -407,7 +561,7 @@ describe('the climb (#500)', () => {
       const gain = climbed();
       world().online = false;
       expect(await mgr.stopTracking()).toMatchObject({ finalized: false, elevationGainM: gain });
-      world().mem.set('current_stats', '{"distanceM":0,"elevationGainM":900,"climbKnown":true}');
+      world().mem.set('current_stats', '{"distanceM":0,"elevationGainM":900,"climbKnown":true,"climbMissedM":0}');
       launch();
       expect(await mgr.stopTracking()).toMatchObject({ elevationGainM: gain });
       world().online = true;
@@ -433,6 +587,48 @@ describe('the climb (#500)', () => {
       expect(queued()).toMatchObject([{ activity_id: RIDE, elevation_gain_m: gain }]);
     });
 
+    // beforeEach has gone 20 m with an altitude.
+    test.each([
+      [980, 100, true], [980, 120, false],
+      [0, 0, true], [0, 10, false],
+    ])('%i m more with an altitude and %i m without it: known = %p', async (withIt, without, known) => {
+      const go10 = async (way: number) => { for (let i = 0; i < way; i += 10) await go(10, 2); };
+      await go10(withIt / 2);
+      altitude = null;
+      await go10(without);
+      altitude = 100;
+      await go10(withIt / 2);
+      const result = await mgr.stopTracking();
+      expect([result.finalized, result.elevationGainM, toServer()]).toEqual([true, known ? 0 : undefined, known ? 0 : undefined]);
+    });
+
+    test('a ride of 0 m with an altitude is known', async () => {
+      await mgr.stopTracking();
+      world().serverOwners.set(902, 1);
+      await mgr.startTracking(902);
+      for (let i = 0; i < 5; i += 1) await go(0, 5);
+      expect(await mgr.stopTracking()).toMatchObject({ finalized: true, elevationGainM: 0 });
+    });
+
+    test('a poor altitude is an altitude', async () => {
+      altitudeAccuracy = 90;
+      await road(0);
+      expect(await mgr.stopTracking()).toMatchObject({ finalized: true, elevationGainM: 0 });
+    });
+
+    test('the way without an altitude outlives a pause and a kill', async () => {
+      altitude = null;
+      await go(10, 2);
+      await mgr.pauseTracking();
+      await killAndReturn();
+      await mgr.resumeTracking();
+      await go(10, 2);
+      await killAndReturn();
+      await go(10, 2);
+      // Nothing is counted between the last position before a pause and the first one after it.
+      expect(stored('current_stats').climbMissedM).toBeCloseTo(20);
+    });
+
     const setStats = (change: object) =>
       world().mem.set('current_stats', JSON.stringify({ ...stored('current_stats'), ...change }));
     test.each<[string, () => unknown]>([
@@ -446,6 +642,7 @@ describe('the climb (#500)', () => {
       }],
       ['a part counted by an older version', async () => { await hill(); setStats({ climbKnown: undefined }); await hill(); }],
       ['a damaged gain', async () => { await hill(); setStats({ elevationGainM: 'x' }); }],
+      ['a damaged way without an altitude', async () => { await hill(); setStats({ climbMissedM: 'x' }); }],
       ['a damaged mark', async () => { await hill(); setStats({ climbKnown: 1 }); }],
       ['damaged numbers', async () => { await hill(); world().mem.set('current_stats', '{broken'); }],
     ])('not known after %s; the ride ends and is sent without it', async (_what, happens) => {
