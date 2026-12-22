@@ -2660,8 +2660,10 @@ describe('13. WorkManager sends next to the screens (#758)', () => {
     await press(() => env.ride.handleStopRide());
     await restart();
     loadTask();
-    // The session is not confirmed; the screens wait for coverage on a timer that does not run.
-    expect(owner()).toBeNull();
+    // The screens show the remembered account without the server (#673), but nothing is sent
+    // until the server confirms it; they wait for coverage on a timer that does not run.
+    expect(owner()).toBe(1);
+    expect(server.finalized.has(ride)).toBe(false);
     server.down = null;
     phone().connected = true;
     await runTask('r1');
