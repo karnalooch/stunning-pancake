@@ -241,8 +241,21 @@ const IDLE = { isRecording: false, ridePaused: false, distance: 0, coord: null, 
 
 const stopBackground = (env: Env) => env.gps.stopGpsBackgroundSync();
 
+// The 2 s heartbeat of the ride statistics (GpsSyncManager.startStatsUpdates) outlives a test that
+// ends without STOP: it fired after the environment was gone ("Cannot log after tests are done").
+const heartbeats: ReturnType<typeof setInterval>[] = [];
+beforeEach(() => {
+  const real = globalThis.setInterval;
+  jest.spyOn(globalThis, 'setInterval').mockImplementation(((...args: Parameters<typeof setInterval>) => {
+    const timer = real(...args);
+    heartbeats.push(timer);
+    return timer;
+  }) as typeof setInterval);
+});
 afterEach(() => {
   world().gate = null;
+  heartbeats.splice(0).forEach((timer) => clearInterval(timer));
+  jest.mocked(globalThis.setInterval).mockRestore();
 });
 
 describe('account change without an app restart (real hooks)', () => {
