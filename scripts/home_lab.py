@@ -1533,6 +1533,8 @@ SERVE_ROUTES: dict[int, tuple[str, tuple[str, ...]]] = {
             "/api/users/tenants/public/",
             "/api/users/branding/",
             "/api/users/preferences/",
+            # Only the tree of departments for the first start, not the whole viewset.
+            "/api/users/departments/tree/",
             "/api/core/notices/active/",  # app start
             "/api/activities/sessions/",  # route create/sync, finalize, telemetry-token, detail
             "/api/activities/privacy-zones/",
