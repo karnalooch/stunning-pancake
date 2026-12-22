@@ -217,6 +217,9 @@ export default ({ config }) => {
         "FOREGROUND_SERVICE",
         "FOREGROUND_SERVICE_LOCATION"
       ],
+      // The brightness slider changes only the window of the app (#704). The config plugin of
+      // expo-brightness would ask to write the settings of the phone; it must not get in.
+      "blockedPermissions": ["android.permission.WRITE_SETTINGS"],
     },
     "web": {
       "favicon": "./assets/favicon.png"
