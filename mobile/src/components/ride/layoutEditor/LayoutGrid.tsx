@@ -1,5 +1,8 @@
-/** The fields of one screen in the editor: tap, drag to move, drag the corner to resize. */
-import React, { useMemo, useState } from 'react';
+/**
+ * The fields of one screen in the editor: tap, drag to move, drag the corner to resize.
+ * Swiping between screens is off while editing; the arrows change the screen.
+ */
+import React, { useState } from 'react';
 import { Image, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useI18n } from '../../../i18n/useI18n';
@@ -22,8 +25,6 @@ import { ALPINE_RIDE_SPEED_DAY } from '../../../theme/alpineIvoryParts';
 
 /** How long a finger rests on a field before it lifts. */
 export const LIFT_AFTER_MS = 300;
-/** A swipe across the fields this long changes the screen. */
-export const SWIPE_DP = 60;
 const HANDLE_DP = 48;
 
 /** Made-up numbers: the editor never reads the ride. */
@@ -55,7 +56,6 @@ interface LayoutGridProps {
   grid: GridSize;
   onChange: (layout: ScreenLayout) => void;
   onOpenField: (index: number) => void;
-  onSwipe: (step: -1 | 1) => void;
 }
 
 /** The layout a drag would leave behind; the unchanged one when it is not allowed. */
@@ -69,26 +69,13 @@ function dragged(layout: ScreenLayout, screen: number, grid: GridSize, drag: Dra
   return moveField(layout, screen, drag.index, dropIndex(fields, drag.index, point, grid));
 }
 
-export function LayoutGrid({ layout, screen, grid, onChange, onOpenField, onSwipe }: LayoutGridProps) {
+export function LayoutGrid({ layout, screen, grid, onChange, onOpenField }: LayoutGridProps) {
   const [drag, setDrag] = useState<Drag | null>(null);
   const fields = layout.screens[screen]!.fields;
   const preview = drag ? dragged(layout, screen, grid, drag) : layout;
   const previewFields = preview.screens[screen]!.fields;
   const rects = placeFields(previewFields, grid);
   const height = Math.max(grid.height, ...rects.map((r) => r.y + r.height));
-
-  const swipe = useMemo(
-    () =>
-      Gesture.Pan()
-        .withTestId('layout-swipe')
-        .runOnJS(true)
-        .activeOffsetX([-24, 24])
-        .failOffsetY([-16, 16])
-        .onEnd((e) => {
-          if (Math.abs(e.translationX) >= SWIPE_DP) onSwipe(e.translationX < 0 ? 1 : -1);
-        }),
-    [onSwipe],
-  );
 
   const pan = (mode: Drag['mode'], index: number, data: FieldData) => {
     const base = Gesture.Pan().withTestId(`layout-${mode}-${data}`).runOnJS(true);
@@ -103,38 +90,36 @@ export function LayoutGrid({ layout, screen, grid, onChange, onOpenField, onSwip
   };
 
   return (
-    <GestureDetector gesture={swipe}>
-      <View testID="layout-grid" collapsable={false} style={{ width: grid.width, height }}>
-        {fields.map((field, index) => {
-          const moving = drag?.mode === 'move' && drag.index === index;
-          let rect = rects.find((r) => r.data === field.data)!;
-          if (moving) {
-            // The lifted field follows the finger; the others already make room.
-            const start = placeFields(fields, grid)[index]!;
-            rect = { ...start, x: start.x + drag.x, y: start.y + drag.y };
-          }
-          const shown = previewFields.find((f) => f.data === field.data)!;
-          return (
-            <React.Fragment key={field.data}>
-              <GestureDetector gesture={pan('move', index, field.data)}>
-                <View collapsable={false} style={[styles.slot, place(rect), moving ? styles.lifted : null]}>
-                  <Cell
-                    field={shown}
-                    index={index}
-                    count={fields.length}
-                    onPress={() => onOpenField(index)}
-                    onStep={(step) => onChange(moveField(layout, screen, index, index + step))}
-                  />
-                </View>
-              </GestureDetector>
-              {field.data === 'map' || moving ? null : (
-                <ResizeHandle gesture={pan('resize', index, field.data)} rect={rect} data={field.data} />
-              )}
-            </React.Fragment>
-          );
-        })}
-      </View>
-    </GestureDetector>
+    <View testID="layout-grid" style={{ width: grid.width, height }}>
+      {fields.map((field, index) => {
+        const moving = drag?.mode === 'move' && drag.index === index;
+        let rect = rects.find((r) => r.data === field.data)!;
+        if (moving) {
+          // The lifted field follows the finger; the others already make room.
+          const start = placeFields(fields, grid)[index]!;
+          rect = { ...start, x: start.x + drag.x, y: start.y + drag.y };
+        }
+        const shown = previewFields.find((f) => f.data === field.data)!;
+        return (
+          <React.Fragment key={field.data}>
+            <GestureDetector gesture={pan('move', index, field.data)}>
+              <View collapsable={false} style={[styles.slot, place(rect), moving ? styles.lifted : null]}>
+                <Cell
+                  field={shown}
+                  index={index}
+                  count={fields.length}
+                  onPress={() => onOpenField(index)}
+                  onStep={(step) => onChange(moveField(layout, screen, index, index + step))}
+                />
+              </View>
+            </GestureDetector>
+            {field.data === 'map' || moving ? null : (
+              <ResizeHandle gesture={pan('resize', index, field.data)} rect={rect} data={field.data} />
+            )}
+          </React.Fragment>
+        );
+      })}
+    </View>
   );
 }
 
@@ -194,10 +179,15 @@ function Cell({
         copy.sizes[field.size],
       ].join(', ')}
       accessibilityActions={[
+        // Opens the field panel, where the size is chosen without a finger drag.
+        { name: 'resize', label: copy.resize },
         ...(index > 0 ? [{ name: 'earlier', label: copy.moveEarlier }] : []),
         ...(index < count - 1 ? [{ name: 'later', label: copy.moveLater }] : []),
       ]}
-      onAccessibilityAction={(e) => onStep(e.nativeEvent.actionName === 'earlier' ? -1 : 1)}
+      onAccessibilityAction={(e) => {
+        if (e.nativeEvent.actionName === 'resize') onPress();
+        else onStep(e.nativeEvent.actionName === 'earlier' ? -1 : 1);
+      }}
       onPress={onPress}
       style={styles.cell}
     >

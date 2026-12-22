@@ -3,7 +3,7 @@ import 'react-native-gesture-handler/jestSetup';
 import { readFileSync, readdirSync } from 'fs';
 import { join } from 'path';
 import React from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { BackHandler, StyleSheet, Text } from 'react-native';
 import { State } from 'react-native-gesture-handler';
 import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 import TestRenderer, { act } from 'react-test-renderer';
@@ -83,8 +83,14 @@ const centre = (index: number) => {
   return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
 };
 
+/** The system "Back": the newest listener answers. */
+let back: () => unknown;
 beforeEach(() => {
   jest.clearAllMocks();
+  jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_event, listener) => {
+    back = () => listener();
+    return { remove: jest.fn() };
+  });
   stored = undefined;
   mockWindow = { width: 360, height: 800, scale: 3, fontScale: 1 };
   act(() => useI18n.getState().setLocale('pl'));
@@ -120,14 +126,32 @@ describe('gestures', () => {
     expect(storage.set).not.toHaveBeenCalled();
   });
 
-  it('swipes between the screens, but not past the last one', () => {
+  it.each([
+    [20, 10, 'small'],
+    [300, 20, 'wide'],
+    [300, 900, 'small'],
+    [-300, -300, 'small'],
+  ])('snaps a corner dragged by %d, %d to one of the three sizes', (x, y, size) => {
     mount();
-    gesture('layout-swipe', -120, 0);
+    gesture('layout-resize-distance', x, y);
+    press('layout-done');
+    const layout = parseScreenLayout(stored);
+    expect(layout.screens[0]!.fields.find((f) => f.data === 'distance')!.size).toBe(size);
+  });
+
+  it('has no swiping between screens while editing', () => {
+    mount();
+    expect(() => getByGestureTestId('layout-swipe')).toThrow();
+  });
+
+  it('changes the screen with the arrows, not past the ends', () => {
+    mount();
+    expect(disabled('layout-previous')).toBe(true);
+    press('layout-next');
     expect(text()).toContain('Ekran 2 z 2');
     expect(text()).toContain('Tutaj będzie mapa.');
-    gesture('layout-swipe', -120, 0);
-    expect(text()).toContain('Ekran 2 z 2');
-    gesture('layout-swipe', 120, 0);
+    expect(disabled('layout-next')).toBe(true);
+    press('layout-previous');
     expect(text()).toContain('Ekran 1 z 2');
   });
 });
@@ -148,6 +172,16 @@ describe('the same changes with buttons', () => {
       pressable('layout-field-distance')!.props.onAccessibilityAction({ nativeEvent: { actionName: 'later' } }),
     );
     expect(saved()).toEqual(['speed:large', 'time:small', 'distance:small', 'avgSpeed:wide']);
+  });
+
+  it('opens the field panel from the screen reader to choose a size', () => {
+    mount();
+    act(() =>
+      pressable('layout-field-distance')!.props.onAccessibilityAction({ nativeEvent: { actionName: 'resize' } }),
+    );
+    press('layout-size-wide');
+    press('layout-back');
+    expect(saved()).toContain('distance:wide');
   });
 
   it('refuses a size that does not fit and says why', () => {
@@ -183,12 +217,69 @@ describe('the same changes with buttons', () => {
 });
 
 describe('draft', () => {
-  it('writes nothing on cancel', () => {
+  const leave = {
+    cancel: () => press('layout-cancel'),
+    'system back': () => act(() => void back()),
+  };
+  const ways = Object.keys(leave) as (keyof typeof leave)[];
+
+  it.each(ways)('closes at once on %s when nothing changed', (way) => {
+    mount();
+    leave[way]();
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(storage.set).not.toHaveBeenCalled();
+  });
+
+  it.each(ways)('asks before %s drops changes', (way) => {
     mount();
     gesture('layout-resize-distance', 130, 0);
-    press('layout-cancel');
-    expect(storage.set).not.toHaveBeenCalled();
+    leave[way]();
+    expect(text()).toContain('Odrzucić zmiany?');
+    expect(onClose).not.toHaveBeenCalled();
+    press('layout-dismiss');
+    expect(text()).toContain('Ekran 1 z 2');
+    leave[way]();
+    press('layout-confirm');
     expect(onClose).toHaveBeenCalledTimes(1);
+    expect(storage.set).not.toHaveBeenCalled();
+  });
+
+  it('goes back to the editor on system back while asking', () => {
+    mount();
+    gesture('layout-resize-distance', 130, 0);
+    leave['system back']();
+    leave['system back']();
+    expect(text()).toContain('Ekran 1 z 2');
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('does not ask after a change that was taken back', () => {
+    mount();
+    press('layout-field-distance');
+    press('layout-later');
+    press('layout-earlier');
+    press('layout-back');
+    press('layout-cancel');
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the last saved layout when the app is killed while editing', () => {
+    stored = serializeScreenLayout(createDefaultScreenLayout());
+    const before = stored;
+    mount();
+    gesture('layout-resize-distance', 130, 0);
+    // Killed: the draft is only in memory. The next start reads what was saved.
+    act(() => tree.unmount());
+    mount();
+    expect(stored).toBe(before);
+    expect(parseScreenLayout(stored)).toEqual(createDefaultScreenLayout());
+  });
+
+  it('writes the layout and nothing else', () => {
+    mount();
+    gesture('layout-resize-distance', 130, 0);
+    press('layout-done');
+    expect(storage.set.mock.calls.map(([key]) => key)).toEqual([SCREEN_LAYOUT_STORAGE_KEY]);
   });
 
   it('restores the default only after a confirmation, and saves it on done', () => {

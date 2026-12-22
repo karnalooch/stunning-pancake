@@ -43,6 +43,13 @@ Każda poniżej: **decyzja Doradcy z upoważnienia Adama, 2026-12-21**.
 4. **Edycja na postoju** wykrytym z GPS zostaje, jak zatwierdzono w UKLAD-JAZDY-01.
 5. **Nocny styl mapy:** tak; nocny wygląd (`04`, `06`) jest częścią zatwierdzonej planszy. Aplikacja ma dziś tylko styl dzienny.
 
+### Zmiany przy wdrożeniu edytora
+
+Zmiana zatwierdzona przez Doradcę 23.12.2026.
+
+1. **Zapis:** zmiany są szkicem. Zapisuje je dopiero „Gotowe”, „Anuluj” je odrzuca (dla edytora układu zastępuje to „zmiany zapisują się od razu” z [UKLAD-JAZDY-01](../UKLAD-JAZDY-01/README.md)). Systemowe „Wstecz” działa jak „Anuluj”; przy niezapisanych zmianach oba najpierw pytają. Ubicie aplikacji w trakcie edycji zostawia ostatni zapisany układ. Edycja nie dotyka zapisu jazdy.
+2. **Rozmiar za róg:** pole można też rozciągnąć palcem za prawy dolny róg; przeskakuje tylko między trzema rozmiarami (małe, szerokie, duże). Okno „Pole” zostaje jako druga droga, także dla czytnika ekranu.
+
 ### Do poprawy przy wdrożeniu, bez nowej rundy
 
 - „+” i „−” obok „Ekran 1 z 2” mają mówić, że dodają i usuwają **ekran**.

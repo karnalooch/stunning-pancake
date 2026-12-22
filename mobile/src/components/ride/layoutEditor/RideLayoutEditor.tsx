@@ -1,17 +1,20 @@
 /**
  * Editor of the ride screen layout (UKLAD-JAZDY-02, MAPA-JAZDA-01), on sample data.
  *
- * Not reachable from the app yet: nothing imports it. Changes live in a draft;
- * only "Done" saves them, "Cancel" drops them. It never opens during a ride.
+ * Not reachable from the app yet: nothing imports it. Changes live in a draft in
+ * memory; only "Done" saves them, so a killed app keeps the last saved layout.
+ * "Cancel" and system "Back" drop them, after asking. It never opens during a
+ * ride and writes nothing but the layout.
  */
 import React, { useCallback, useEffect, useState } from 'react';
-import { BackHandler, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { BackHandler, Image, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { getAppStorage } from '../../../bootstrap/storage';
 import { useI18n } from '../../../i18n/useI18n';
 import { AlpineButton } from '../../../presentation/alpine/AlpineButton';
 import { AlpineScreen } from '../../../presentation/alpine/AlpineScreen';
 import { AlpineText } from '../../../presentation/alpine/AlpineText';
 import { Row, Rows, SectionTitle } from '../../../presentation/alpine/AppParts';
+import { getAlpineIcon } from '../../../presentation/alpine/icons';
 import { alpineColumnWidth } from '../../../presentation/alpine/styleHelpers';
 import {
   GRID_HEIGHT_BUDGET_DP,
@@ -25,18 +28,20 @@ import {
   removeScreen,
   resizeField,
   saveScreenLayout,
+  serializeScreenLayout,
   setFieldData,
   type FieldData,
   type FieldSize,
   type ScreenKind,
   type ScreenLayout,
 } from '../../../ride/screenLayout';
+import { ALPINE_DAY } from '../../../theme/alpineIvory';
 import { ALPINE_SCREEN_PADDING } from '../../../theme/alpineIvoryParts';
 import { LayoutGrid, sampleText } from './LayoutGrid';
 
 const SIZES: FieldSize[] = ['small', 'wide', 'large'];
 const DATA: FieldData[] = ['speed', 'distance', 'time', 'avgSpeed', 'elevation', 'clock', 'battery', 'map'];
-type Question = 'reset' | 'remove' | 'add';
+type Question = 'reset' | 'remove' | 'add' | 'discard';
 
 export interface RideLayoutEditorProps {
   /** True while a ride is recording or paused: the editor then closes at once. */
@@ -74,24 +79,43 @@ function Editor({ onClose, storage = getAppStorage() }: RideLayoutEditorProps) {
     height: GRID_HEIGHT_BUDGET_DP * Math.min(Math.max(fontScale, 1), 1.4),
   };
 
-  const swipe = useCallback(
-    (step: -1 | 1) => setPage((p) => Math.max(0, Math.min(count - 1, p + step))),
-    [count],
-  );
+  // Compared by content: a change that was taken back is not asked about.
+  const changed = serializeScreenLayout(draft) !== serializeScreenLayout(saved);
+  const cancel = useCallback(() => {
+    if (changed) setQuestion('discard');
+    else onClose();
+  }, [changed, onClose]);
 
   useEffect(() => {
     const back = BackHandler.addEventListener('hardwareBackPress', () => {
       if (question) setQuestion(null);
       else if (selected !== null) setSelected(null);
-      else onClose();
+      else cancel();
       return true;
     });
     return () => back.remove();
-  }, [question, selected, onClose]);
+  }, [question, selected, cancel]);
+
+  const arrow = (testID: string, step: -1 | 1, label: string) => {
+    const off = step < 0 ? screen === 0 : screen === count - 1;
+    return (
+      <Pressable
+        testID={testID}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityState={{ disabled: off }}
+        disabled={off}
+        onPress={() => setPage(screen + step)}
+        style={[styles.arrow, off ? styles.arrowOff : null]}
+      >
+        <Image accessible={false} source={getAlpineIcon('day', step < 0 ? 'ui-arrow-left' : 'ui-arrow-right')} style={styles.icon} />
+      </Pressable>
+    );
+  };
 
   const done = () => {
     // Nothing changed, nothing written: a layout of a newer app version stays.
-    if (draft !== saved) {
+    if (changed) {
       try {
         saveScreenLayout(storage, draft);
       } catch {
@@ -134,10 +158,18 @@ function Editor({ onClose, storage = getAppStorage() }: RideLayoutEditorProps) {
             ? copy.newScreen
             : question === 'reset'
               ? copy.resetTitle
-              : copy.removeScreenTitle.replace('{n}', String(screen + 1))}
+              : question === 'discard'
+                ? copy.discardTitle
+                : copy.removeScreenTitle.replace('{n}', String(screen + 1))}
         </AlpineText>
         {question === 'add' ? null : (
-          <AlpineText style={styles.gap}>{question === 'reset' ? copy.resetBody : copy.removeScreenBody}</AlpineText>
+          <AlpineText style={styles.gap}>
+            {question === 'reset'
+              ? copy.resetBody
+              : question === 'discard'
+                ? copy.discardBody
+                : copy.removeScreenBody}
+          </AlpineText>
         )}
         <View style={styles.stack}>
           {question === 'add' ? (
@@ -147,12 +179,16 @@ function Editor({ onClose, storage = getAppStorage() }: RideLayoutEditorProps) {
             </>
           ) : question === 'reset' ? (
             button('layout-confirm', copy.restore, () => answer(createDefaultScreenLayout(), 0))
+          ) : question === 'discard' ? (
+            button('layout-confirm', copy.discard, onClose)
           ) : (
             button('layout-confirm', copy.remove, () =>
               answer(removeScreen(draft, screen), Math.max(0, screen - 1)),
             )
           )}
-          {button('layout-dismiss', copy.cancel, () => setQuestion(null))}
+          {button('layout-dismiss', question === 'discard' ? copy.keepEditing : copy.cancel, () =>
+            setQuestion(null),
+          )}
         </View>
       </AlpineScreen>
     );
@@ -262,16 +298,15 @@ function Editor({ onClose, storage = getAppStorage() }: RideLayoutEditorProps) {
         grid={grid}
         onChange={setDraft}
         onOpenField={setSelected}
-        onSwipe={swipe}
       />
       <View style={styles.stack}>
-        <AlpineText variant="label" accessibilityLiveRegion="polite" style={styles.centred}>
-          {copy.screenOf.replace('{n}', String(screen + 1)).replace('{count}', String(count))}
-        </AlpineText>
-        {pair(
-          button('layout-previous', copy.previous, () => swipe(-1), screen === 0),
-          button('layout-next', copy.next, () => swipe(1), screen === count - 1),
-        )}
+        <View style={styles.pager}>
+          {arrow('layout-previous', -1, copy.previous)}
+          <AlpineText variant="label" accessibilityLiveRegion="polite" style={styles.pagerText}>
+            {copy.screenOf.replace('{n}', String(screen + 1)).replace('{count}', String(count))}
+          </AlpineText>
+          {arrow('layout-next', 1, copy.next)}
+        </View>
         {pair(
           button('layout-add-screen', copy.addScreen, () => setQuestion('add'), count >= MAX_SCREENS),
           button('layout-remove-screen', copy.removeScreen, () => setQuestion('remove'), count <= 1),
@@ -279,7 +314,7 @@ function Editor({ onClose, storage = getAppStorage() }: RideLayoutEditorProps) {
         <AlpineText>{copy.hint}</AlpineText>
         {button('layout-reset', copy.reset, () => setQuestion('reset'))}
         {failed ? <AlpineText accessibilityLiveRegion="assertive">{copy.saveFailed}</AlpineText> : null}
-        {button('layout-cancel', copy.cancel, onClose)}
+        {button('layout-cancel', copy.cancel, cancel)}
         <AlpineButton testID="layout-done" arrow={false} label={copy.done} onPress={done} />
       </View>
     </AlpineScreen>
@@ -288,7 +323,19 @@ function Editor({ onClose, storage = getAppStorage() }: RideLayoutEditorProps) {
 
 const styles = StyleSheet.create({
   gap: { marginBottom: 12 },
-  centred: { textAlign: 'center' },
+  pager: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  pagerText: { flex: 1, textAlign: 'center' },
+  arrow: {
+    width: 48,
+    height: 48,
+    borderRadius: 16,
+    borderWidth: 2,
+    borderColor: ALPINE_DAY.label,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  arrowOff: { opacity: 0.38 },
+  icon: { width: 24, height: 24 },
   stack: { gap: 10, marginTop: 12, marginBottom: 12 },
   pair: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   // Side by side when the words fit, otherwise one under the other.
