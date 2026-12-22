@@ -161,14 +161,14 @@ function pruned(table: Table): Table {
   return next;
 }
 
-/**
- * A new local number and the request that creates the ride on the server when there is a network.
- * Only for a signed-in account: a ride nobody owns could never be sent.
- */
 /** Numbers registered by this run of the app: their rows are not left by a dead process. */
 const registeredHere = new Set<number>();
 export const isRegisteredInThisRun = (id: number): boolean => registeredHere.has(id);
 
+/**
+ * A new local number and the request that creates the ride on the server when there is a network.
+ * Only for a signed-in account: a ride nobody owns could never be sent.
+ */
 export function registerLocalRide(
   storage: GpsStorageAdapter,
   request: Omit<LocalRide, 'serverId' | 'attempts' | 'refused' | 'finished' | 'owner'> & {
@@ -176,15 +176,15 @@ export function registerLocalRide(
   },
   now: number = Date.now(),
 ): number | null {
-  // Starting a ride must never wait for this: without an owner or a usable table the ride goes
-  // on without a number, as it did before, and nothing here throws.
+  // Nothing here throws: without an owner or a usable table it returns null, and then no ride is
+  // made on the phone and START fails (startWithoutNetwork).
   if (request.owner == null) return null;
   let table: Table;
   try {
     table = load(storage);
   } catch (error) {
     // Only a table that was read and is not one is replaced, after a copy of it is kept. Any other
-    // failure (the storage itself) leaves everything as it is and the ride starts without a number.
+    // failure (the storage itself) leaves everything as it is and no number is given.
     if (!(error instanceof RideTableUnreadable)) return null;
     firebaseCapture(error, 'LOCAL_RIDE_TABLE_UNREADABLE');
     try {
