@@ -107,7 +107,7 @@ export function ActivityAlpine({ activityId, onBack }: { activityId: number; onB
   // A time with pauses in it gives only the lowest possible average.
   const withPauses = ride.duration != null && !ride.duration_without_pauses;
   const average = speed == null ? '—' : `${formatDecimal(speed, locale)} km/h`;
-  const climb = formatClimb(ride.elevation_gain_m);
+  const climb = formatClimb(ride.elevation_gain_m, t);
   return (
     <SubScreen testID="activity-screen" title={activityTypeLabel(ride.type, t)} onBack={onBack}>
       <AlpineText style={styles.date}>{formatActivityDate(ride.start_time, locale)}</AlpineText>
@@ -143,8 +143,8 @@ export function ActivityAlpine({ activityId, onBack }: { activityId: number; onB
         <Row
           testID="activity-detail-elevation"
           label={copy.stats.elevation}
-          value={climb == null ? '—' : `${climb} ${copy.stats.elevationUnit}`}
-          spokenValue={climb == null ? copy.stats.noData : undefined}
+          value={[climb.value, climb.unit].filter(Boolean).join(' ')}
+          spokenValue={climb.spoken}
         />
       </Rows>
       <SectionTitle>{copy.route}</SectionTitle>
