@@ -2,7 +2,7 @@
  * Adds the Gradle plugin Licensee (app.cash.licensee, Apache-2.0, sends nothing anywhere)
  * to the Android project. `./gradlew :app:licenseeAndroidRelease` then lists every library
  * of the release with its licence; CI compares it with
- * scripts/compliance/native-licences.json. It does not change the APK.
+ * scripts/compliance/licences/native/native.json. It does not change the APK.
  */
 const { withAppBuildGradle, withProjectBuildGradle } = require('expo/config-plugins');
 
