@@ -20,8 +20,8 @@ export type RideFinishState =
       kind: 'pending-finalization';
       summary: RideSummaryPayload;
       pendingUpload: number;
-      /** STOP is still sending it; the ride is in the queue for sure. */
-      sending?: true;
+      /** Its end was recorded, so this very ride is in the queue until the server has it. */
+      rideId?: number;
     }
   | {
       kind: 'recovery-required';
@@ -31,7 +31,7 @@ export type RideFinishState =
 
 export function classifyRideFinishState(
   summary: RideSummaryPayload | null,
-  result: { finalized: boolean; pendingUpload: number; sending?: unknown } | null,
+  result: { finalized: boolean; pendingUpload: number; rideId?: number } | null,
   errorReason?: string,
 ): RideFinishState | null {
   if (!summary) return null;
@@ -47,7 +47,7 @@ export function classifyRideFinishState(
       kind: 'pending-finalization',
       summary,
       pendingUpload: result?.pendingUpload ?? 0,
-      ...(result?.sending ? { sending: true as const } : {}),
+      ...(result?.rideId === undefined ? {} : { rideId: result.rideId }),
     };
   }
   return {

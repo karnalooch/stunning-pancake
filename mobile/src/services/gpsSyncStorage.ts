@@ -240,6 +240,8 @@ export type StoredStats = Pick<
    * `elevationGainM` is not the climb of the ride.
    */
   climbKnown?: boolean;
+  /** The part of `distanceM` without an altitude. */
+  climbMissedM?: number;
 };
 
 /**
@@ -266,6 +268,7 @@ export function loadCurrentStats(storage: GpsStorageAdapter): StoredStats {
     gpsActiveTimeS: known(stored.gpsActiveTimeS),
     climbKnown:
       known(stored.elevationGainM) !== undefined && typeof stored.climbKnown === 'boolean' ? stored.climbKnown : undefined,
+    climbMissedM: known(stored.climbMissedM),
     countedTo: [countedTo?.lat, countedTo?.lon, countedTo?.timestamp, countedTo?.accuracy_m].every(Number.isFinite)
       ? countedTo
       : undefined,
@@ -523,6 +526,18 @@ export function peekNextPointSeq(storage: GpsStorageAdapter, activityId: number)
     }
   }
   return maxSeq + 1;
+}
+
+/**
+ * Was no point of this ride ever recorded, for sure? Numbers are kept until the server has
+ * the ride; when the note about them, or only about this ride, is damaged, nobody knows.
+ */
+export function hasNoPoints(storage: GpsStorageAdapter, ride: PendingFinalizationPayload): boolean {
+  const numbers = parseJson<unknown>(storage.getString(GPS_STORAGE_KEYS.POINT_SEQ_STATE) ?? '{}', null);
+  if (!isRecord(numbers)) return false;
+  const last = numbers[String(ride.activity_id)];
+  if (last !== undefined && !Number.isFinite(last)) return false;
+  return !(ride.distance_m > 0) && peekNextPointSeq(storage, ride.activity_id) === 1;
 }
 
 /**

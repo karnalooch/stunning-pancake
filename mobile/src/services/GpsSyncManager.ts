@@ -52,6 +52,7 @@ import {
   rideElapsedSeconds,
   commitPointSeq,
   firstPointSeqOfProcess,
+  hasNoPoints,
   peekNextPointSeq,
   renumberAfterLoss,
   parseJson,
@@ -252,6 +253,7 @@ async function finalizeActivity(
   distanceM: number,
   endTime: string | undefined,
   recorded: PendingFinalizationPayload,
+  hasNoPoints: () => boolean,
   ctx: GpsDeliveryContext | null,
   maxRetries: number,
 ): Promise<boolean> {
@@ -259,6 +261,7 @@ async function finalizeActivity(
     endTime,
     rideSeconds: recorded.ride_seconds,
     elevationGainM: recorded.elevation_gain_m,
+    hasNoPoints,
     canProceed: () => isGpsDeliveryContextCurrent(ctx) && serverWaitLeftMs() === 0,
     postFinalize: async (id, body) => {
       try {
@@ -398,8 +401,9 @@ function currentDistanceM(storage: GpsStorageAdapter): number {
 /** The climb of the ride in the slot, in whole metres; undefined when it is not known (#638). */
 function currentClimbM(storage: GpsStorageAdapter): number | undefined {
   try {
-    const { climbKnown, elevationGainM } = loadCurrentStats(storage);
-    return climbKnown ? Math.round(elevationGainM) : undefined;
+    const { climbKnown, climbMissedM, distanceM, elevationGainM } = loadCurrentStats(storage);
+    const enough = climbMissedM !== undefined && climbMissedM <= (1 - ELEVATION.KNOWN_PART) * distanceM;
+    return climbKnown && enough ? Math.round(elevationGainM) : undefined;
   } catch {
     return undefined;
   }
@@ -451,7 +455,7 @@ function takeRideSlot(
   queueUnstoppedRide(storage, state.activityId);
   storage.set(
     GPS_STORAGE_KEYS.CURRENT_STATS,
-    JSON.stringify({ distanceM: 0, elevationGainM: 0, climbKnown: false, speedMs: 0, paceSecPerKm: 0 }),
+    JSON.stringify({ distanceM: 0, elevationGainM: 0, climbKnown: false, climbMissedM: 0, speedMs: 0, paceSecPerKm: 0 }),
   );
   storage.set('ride_wall_start_ms', String(Date.now()));
   storage.set(GPS_STORAGE_KEYS.TRACKING_STATE, JSON.stringify(state));
@@ -574,6 +578,7 @@ async function drainPendingFinalizations(maxRetries: number): Promise<boolean> {
       pending.distance_m,
       pending.end_time,
       pending,
+      () => hasNoPoints(storage, pending),
       finalizeCtx,
       maxRetries,
     );
@@ -679,6 +684,16 @@ export function hasRideWaitingToBeSent(owner: number): boolean {
   return (
     storage == null ||
     hasUndeliveredRide(storage, owner, undeliveredOf(storage, owner), peekPendingFinalizations(storage))
+  );
+}
+
+/** Read-only: the same about one stopped ride. */
+export function isRideWaitingToBeSent(rideId: number): boolean {
+  const storage = getGpsStorage();
+  return (
+    storage == null ||
+    peekPendingFinalizations(storage).some((e) => e.activity_id === rideId) ||
+    pendingPointCountForActivity(storage, rideId) > 0
   );
 }
 
@@ -1491,8 +1506,9 @@ function recordPosition(
     candidate,
     loc,
   );
+  const way = !afterGap && increment > 2 ? increment : 0;
   const newStats = {
-    distanceM: currentStats.distanceM + (!afterGap && increment > 2 ? increment : 0),
+    distanceM: currentStats.distanceM + way,
     unrecordedM,
     unrecordedS,
     stoppedS: (currentStats.stoppedS ?? 0) + (stood ? sinceCountedS : 0),
@@ -1509,6 +1525,10 @@ function recordPosition(
       climb.failed || currentStats.climbKnown === undefined
         ? undefined
         : currentStats.climbKnown || climb.state !== undefined,
+    climbMissedM:
+      currentStats.climbMissedM === undefined
+        ? undefined
+        : currentStats.climbMissedM + (knownAltitude(loc.coords.altitude) === null ? way : 0),
     speedMs: loc.coords.speed ?? 0,
     paceSecPerKm:
       (loc.coords.speed ?? 0) > 0.5 ? 1000 / (loc.coords.speed ?? 0) : 0,
@@ -1581,6 +1601,8 @@ export type { GpsPoint, TrackingStats } from './gpsSyncStorage';
 type StopResult = {
   finalized: boolean;
   pendingUpload: number;
+  /** The ride whose end was recorded. */
+  rideId?: number;
   /** The ride time recorded with the STOP; the server gets the same one. */
   rideSeconds?: number;
   /** The same sending still going on; its result, null when it failed. Never rejects. */
@@ -2014,7 +2036,7 @@ export class GpsSyncManager {
     await stopProducerIfIdle(storage, 'GPS_LOCATION_STOP_FAILED');
 
     // The ride is ended and stored. The rest needs the server, which may not answer for minutes.
-    const recorded = { rideSeconds, elevationGainM, stoppedSeconds };
+    const recorded = { rideId: activityId ?? undefined, rideSeconds, elevationGainM, stoppedSeconds };
     const sending = this._sendStoppedRide(storage, ctx, activityId, rideOwner, recorded);
     let timer: ReturnType<typeof setTimeout> | undefined;
     const tooLong = new Promise<null>((resolve) => {
@@ -2043,7 +2065,7 @@ export class GpsSyncManager {
     ctx: GpsDeliveryContext | null,
     activityId: number | null,
     rideOwner: number | null,
-    recorded: Pick<StopResult, 'rideSeconds' | 'elevationGainM' | 'stoppedSeconds'>,
+    recorded: Pick<StopResult, 'rideId' | 'rideSeconds' | 'elevationGainM' | 'stoppedSeconds'>,
   ): Promise<StopResult> {
     if (activityId != null) {
       // The buffer is shared by every ride/account on the device: only this
