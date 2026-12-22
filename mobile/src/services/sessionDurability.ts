@@ -24,6 +24,16 @@ type SessionRequest = Omit<PendingSessionPayload, 'created_at' | 'attempts'>;
 /** How long a START that got no answer may still be the same ride as the next one. */
 const SAME_RIDE_MAX_AGE_MS = 6 * 60 * 60 * 1000;
 
+/**
+ * Too old to hold the next START to it. The ride may exist on the server (it may have been saved at
+ * the first START); after this long it is left alone rather than reused. Same clock as the one that
+ * wrote start_time (new Date()).
+ */
+const isStale = (intent: { start_time: string }) => {
+  const age = new Date().getTime() - Date.parse(intent.start_time);
+  return !Number.isFinite(age) || age > SAME_RIDE_MAX_AGE_MS;
+};
+
 const sameRide = (a: SessionRequest, b: SessionRequest) =>
   a.type === b.type && (a.event_id ?? null) === (b.event_id ?? null);
 
@@ -79,11 +89,12 @@ export async function sameRideStartTime(request: SessionRequest): Promise<string
   const owner = request.owner_user_id ?? null;
   if (!storage || owner == null) return null;
   const intent = loadPendingSession(storage, owner);
-  if (!intent || !sameRide(intent, request)) return null;
-  // An old intent is not the ride of this press: the server will not have it by now.
-  // Same clock as the one that wrote start_time (new Date()).
-  const age = new Date().getTime() - Date.parse(intent.start_time);
-  return Number.isFinite(age) && age >= 0 && age <= SAME_RIDE_MAX_AGE_MS ? intent.start_time : null;
+  if (!intent) return null;
+  if (isStale(intent)) {
+    settleUnrecordedIntent(storage, owner);
+    return null;
+  }
+  return sameRide(intent, request) ? intent.start_time : null;
 }
 
 /** The rider starts something else than the START that failed before. */
@@ -92,7 +103,7 @@ export async function forgetOtherUnrecordedIntent(request: SessionRequest): Prom
   const owner = request.owner_user_id ?? null;
   if (!storage || owner == null) return;
   const intent = loadPendingSession(storage, owner);
-  if (intent && !sameRide(intent, request)) settleUnrecordedIntent(storage, owner);
+  if (intent && (!sameRide(intent, request) || isStale(intent))) settleUnrecordedIntent(storage, owner);
 }
 
 export async function createSessionWithDurability(payload: SessionRequest): Promise<number> {

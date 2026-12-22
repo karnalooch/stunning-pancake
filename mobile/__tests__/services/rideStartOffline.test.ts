@@ -47,6 +47,8 @@ let NetworkAppError: typeof import('../../src/services/appError').NetworkAppErro
 let owners: typeof import('../../src/services/gpsOwner');
 
 function launch(owner: number | null = OWNER): void {
+  // The old environment's sync interval must not outlive it.
+  m?.stopGpsBackgroundSync();
   jest.resetModules();
   world().taskHandler = null;
   world().deliveryTask = null;
@@ -339,9 +341,27 @@ describe('START without a network (#796)', () => {
     const old = new Date(new Date().getTime() - 7 * 60 * 60 * 1000).toISOString();
     savePendingSession(s, { type: 'BIKE', start_time: old, created_at: 0, attempts: 0, owner_user_id: OWNER });
     expect(await sameRideStartTime(request)).toBeNull();
+    // The old intent is gone: a START with a network does not reuse its date either.
+    expect(world().mem.get('pending_sessions')).toBeUndefined();
     const recent = new Date(new Date().getTime() - 60 * 1000).toISOString();
     savePendingSession(s, { type: 'BIKE', start_time: recent, created_at: 0, attempts: 0, owner_user_id: OWNER });
     expect(await sameRideStartTime(request)).toBe(recent);
+  });
+
+  test('an old START that got no answer: the next START with a network gets a new date (W1 age)', async () => {
+    const s = await storage();
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { savePendingSession } = require('../../src/services/gpsSyncStorage');
+    const old = new Date(new Date().getTime() - 7 * 60 * 60 * 1000).toISOString();
+    savePendingSession(s, { type: 'BIKE', start_time: old, created_at: 0, attempts: 0, owner_user_id: OWNER });
+    const starts: string[] = [];
+    world().sessionAnswer = (body) => {
+      starts.push(String(body.start_time));
+      return { id: 6002, start_time: body.start_time };
+    };
+    await press();
+    expect(starts).toHaveLength(1);
+    expect(starts[0]).not.toBe(old);
   });
 
   test('a ride that did not begin leaves no row that counts as waiting (D1)', async () => {
@@ -393,6 +413,8 @@ describe('START without a network (#796)', () => {
     await expect(press()).rejects.toThrow('Signed-in account changed');
     expect(m.getOpenRideState()).toBeNull();
     expect(JSON.parse(world().mem.get('ride_server_ids') ?? '{}')).toEqual({});
+    // The intent stays: the next START without a network is still the same ride (W1).
+    expect(world().mem.get('pending_sessions')).toBeDefined();
   });
 
   test('sign-out and another account signing in while the request fails: nothing starts for either (U4)', async () => {
