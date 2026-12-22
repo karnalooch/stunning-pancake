@@ -77,8 +77,8 @@ function defaultScreen(kind: ScreenKind): RideScreen {
           { data: 'speed', size: 'large' },
           small('distance'),
           small('time'),
-          small('avgSpeed'),
-          small('elevation'),
+          // Elevation joins the default only after its fix is confirmed on a phone (#820).
+          { data: 'avgSpeed', size: 'wide' },
         ],
       };
 }
@@ -212,6 +212,21 @@ export function dropIndex(
     }
   }
   return best;
+}
+
+/** How far a finger has to pull a corner before the field changes its size. */
+export const RESIZE_STEP_DP = 48;
+
+/**
+ * Snapping while resizing: the size asked for by a corner dragged by `by`.
+ * Down makes a field large, up makes it low again; right makes it full width,
+ * left halves it. Whether it fits is for `resizeField` to say.
+ */
+export function sizeForDrag(current: FieldSize, by: { x: number; y: number }, gridWidth: number): FieldSize {
+  const large = current === 'large' ? by.y > -RESIZE_STEP_DP : by.y > RESIZE_STEP_DP;
+  if (large) return 'large';
+  const quarter = gridWidth / 4;
+  return (current === 'small' ? by.x > quarter : by.x > -quarter) ? 'wide' : 'small';
 }
 
 /** A size that does not fit is refused; no other field is removed or shrunk. */

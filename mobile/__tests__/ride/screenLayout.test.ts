@@ -21,6 +21,7 @@ import {
   saveScreenLayout,
   serializeScreenLayout,
   setFieldData,
+  sizeForDrag,
   type Field,
   type FieldData,
   type FieldSize,
@@ -53,9 +54,14 @@ describe('default layout', () => {
     expect(names(layout, 1)).toEqual(['map:large', 'speed:small', 'distance:small']);
   });
 
+  it('leaves elevation out until its fix is confirmed on a phone', () => {
+    const data = createDefaultScreenLayout().screens.flatMap((s) => s.fields.map((field) => field.data));
+    expect(data).not.toContain('elevation');
+  });
+
   it('is a fresh copy every time', () => {
     createDefaultScreenLayout().screens[0]!.fields.pop();
-    expect(createDefaultScreenLayout().screens[0]!.fields).toHaveLength(5);
+    expect(createDefaultScreenLayout().screens[0]!.fields).toHaveLength(4);
   });
 });
 
@@ -169,6 +175,21 @@ describe('resizing', () => {
     const layout = createDefaultScreenLayout();
     expect(resizeField(layout, 1, 0, 'small')).toBe(layout);
     expect(addField(one(f('speed')), 0, f('map', 'wide')).screens[0]!.fields).toHaveLength(1);
+  });
+});
+
+describe('resizing by finger', () => {
+  it.each<[FieldSize, number, number, FieldSize]>([
+    ['small', 0, 0, 'small'],
+    ['small', 90, 10, 'wide'],
+    ['small', 0, 60, 'large'],
+    ['wide', -90, 0, 'small'],
+    ['wide', 0, 60, 'large'],
+    ['large', -90, 0, 'large'],
+    ['large', 0, -60, 'wide'],
+    ['large', -90, -60, 'small'],
+  ])('%s dragged by %d, %d snaps to %s', (from, x, y, to) => {
+    expect(sizeForDrag(from, { x, y }, 328)).toBe(to);
   });
 });
 
