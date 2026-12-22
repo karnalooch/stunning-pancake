@@ -113,20 +113,24 @@ def key_usage(**on) -> x509.KeyUsage:
 
 SIGNS = key_usage(digital_signature=True)
 CODE = x509.ExtendedKeyUsage([ExtendedKeyUsageOID.CODE_SIGNING])
+# Fixed dates, not days from now: the tests of the release tool stop the clock on a day of their own,
+# and a certificate made "yesterday" would begin after that day.
+ALWAYS = (
+    datetime.datetime(2000, 1, 1, tzinfo=datetime.UTC),
+    datetime.datetime(9999, 1, 1, tzinfo=datetime.UTC),
+)
 
 
-def write_certificate(path, key, first_day, last_day, marks=(SIGNS, CODE)) -> None:
-    """Days are counted from now."""
+def write_certificate(path, key, dates=ALWAYS, marks=(SIGNS, CODE)) -> None:
     name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "test")])
-    now = datetime.datetime.now(datetime.UTC)
     builder = (
         x509.CertificateBuilder()
         .subject_name(name)
         .issuer_name(name)
         .public_key(key.public_key())
         .serial_number(1)
-        .not_valid_before(now + datetime.timedelta(days=first_day))
-        .not_valid_after(now + datetime.timedelta(days=last_day))
+        .not_valid_before(dates[0])
+        .not_valid_after(dates[1])
     )
     for mark in marks:
         builder = builder.add_extension(mark, critical=True)
@@ -136,7 +140,7 @@ def write_certificate(path, key, first_day, last_day, marks=(SIGNS, CODE)) -> No
 
 @pytest.fixture
 def releases(tmp_path, settings, key):
-    write_certificate(tmp_path / "cert.pem", key, -1, 3650)
+    write_certificate(tmp_path / "cert.pem", key)
     root = tmp_path / "updates"
     root.mkdir()
     settings.MOBILE_UPDATES_ENABLED = True
@@ -241,7 +245,9 @@ def test_outside_the_dates_of_the_certificate_nothing_goes_out(
 ):
     releases.publish(getattr(releases, kind)(), kind=kind)
     assert ask().status_code == 200
-    write_certificate(tmp_path / "cert.pem", key, first_day, last_day)
+    now = datetime.datetime.now(datetime.UTC)
+    dates = [now + datetime.timedelta(days=days) for days in (first_day, last_day)]
+    write_certificate(tmp_path / "cert.pem", key, dates)
     assert_refused(ask(), caplog, reason)
 
 
@@ -260,7 +266,7 @@ def test_with_a_certificate_not_made_for_signing_code_nothing_goes_out(
     releases, caplog, tmp_path, key, kind, marks
 ):
     releases.publish(getattr(releases, kind)(), kind=kind)
-    write_certificate(tmp_path / "cert.pem", key, -1, 10, marks)
+    write_certificate(tmp_path / "cert.pem", key, marks=marks)
     assert_refused(ask(), caplog, "the public certificate")
 
 
