@@ -106,7 +106,7 @@ import {
   resetGpsSignal,
 } from './gpsSignal';
 import { anchorRideClock, rideNowMs } from './rideClock';
-import { countElevation, knownAltitude } from './rideElevation';
+import { countElevation, ELEVATION, knownAltitude } from './rideElevation';
 import { saveRideGap } from './rideGaps';
 import { LocationPermissionError, requireRideLocationPermissions } from './locationPermission';
 import { clearRideNumbers, showRideNumbers } from './rideNotification';
@@ -399,8 +399,9 @@ function currentDistanceM(storage: GpsStorageAdapter): number {
 /** The climb of the ride in the slot, in whole metres; undefined when it is not known (#638). */
 function currentClimbM(storage: GpsStorageAdapter): number | undefined {
   try {
-    const { climbKnown, elevationGainM } = loadCurrentStats(storage);
-    return climbKnown ? Math.round(elevationGainM) : undefined;
+    const { climbKnown, climbMissedM, distanceM, elevationGainM } = loadCurrentStats(storage);
+    const enough = climbMissedM !== undefined && climbMissedM <= (1 - ELEVATION.KNOWN_PART) * distanceM;
+    return climbKnown && enough ? Math.round(elevationGainM) : undefined;
   } catch {
     return undefined;
   }
@@ -452,7 +453,7 @@ function takeRideSlot(
   queueUnstoppedRide(storage, state.activityId);
   storage.set(
     GPS_STORAGE_KEYS.CURRENT_STATS,
-    JSON.stringify({ distanceM: 0, elevationGainM: 0, climbKnown: false, speedMs: 0, paceSecPerKm: 0 }),
+    JSON.stringify({ distanceM: 0, elevationGainM: 0, climbKnown: false, climbMissedM: 0, speedMs: 0, paceSecPerKm: 0 }),
   );
   storage.set('ride_wall_start_ms', String(Date.now()));
   anchorRideClock(storage);
@@ -1480,10 +1481,23 @@ function recordPosition(
   const sinceCountedS = countedTo ? candidate.timestamp - countedTo.timestamp : 0;
   const stood = !afterGap && !afterBack && isStop(increment, sinceCountedS);
 
-  // Nothing is known about the climb through a pause or a gap.
-  const climb = climbWith(currentStats, countedTo != null && !afterGap, candidate, loc);
+  // Nothing is known about the climb through a gap, or a pause in which the phone went on.
+  const before = currentStats.countedTo;
+  const sameRoad = countedTo
+    ? !afterGap
+    : before != null &&
+      calculateDistance([before.lon, before.lat], [candidate.lon, candidate.lat]) < ELEVATION.STEP_M;
+  // After a pause on the spot the first altitude may stand on another level: that is not a climb.
+  const resumed = countedTo == null && sameRoad && currentStats.elevation;
+  const climb = climbWith(
+    resumed ? { ...currentStats, elevation: { ...currentStats.elevation!, resumed: true } } : currentStats,
+    sameRoad,
+    candidate,
+    loc,
+  );
+  const way = !afterGap && increment > 2 ? increment : 0;
   const newStats = {
-    distanceM: currentStats.distanceM + (!afterGap && increment > 2 ? increment : 0),
+    distanceM: currentStats.distanceM + way,
     unrecordedM,
     unrecordedS,
     stoppedS: (currentStats.stoppedS ?? 0) + (stood ? sinceCountedS : 0),
@@ -1500,6 +1514,10 @@ function recordPosition(
       climb.failed || currentStats.climbKnown === undefined
         ? undefined
         : currentStats.climbKnown || climb.state !== undefined,
+    climbMissedM:
+      currentStats.climbMissedM === undefined
+        ? undefined
+        : currentStats.climbMissedM + (knownAltitude(loc.coords.altitude) === null ? way : 0),
     speedMs: loc.coords.speed ?? 0,
     paceSecPerKm:
       (loc.coords.speed ?? 0) > 0.5 ? 1000 / (loc.coords.speed ?? 0) : 0,

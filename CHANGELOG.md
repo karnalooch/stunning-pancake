@@ -32,11 +32,13 @@
 - A part of the ride the phone did not record is shown apart, e.g. "about 0.7 km not recorded", in the summary, the history, the saved ride and under the map in Discover; it is no longer added to the distance. Standing still and a pause are not gaps. The gap mark sent with the points no longer stays on after the first gap (#497).
 - A ride with a part the phone did not record has a true average speed: the time of that part does not count, just as its way does not. When that time is not known (a ride from an older version, or a gap that may have begun before the start), there is a dash and a short reason instead of a false number. A pause changes nothing (#565).
 - The elevation gain of a ride no longer adds up GPS noise: the altitude is smoothed along the way and only climbs of 5 m or more count. An unknown altitude no longer adds the whole height above sea level (#500).
-- The ride details show the elevation gain, the same as in the summary. When it is not known, as in rides saved earlier, there is a dash and a screen reader says "no data" (#638).
+- The ride details show the elevation gain, the same as in the summary, as "about 103 m". When it is not known, as in rides saved earlier, there is a dash and a screen reader says "no data" (#638).
+- When the phone knew the altitude on less than 90% of the distance of a ride, the elevation gain is a dash instead of a number (#648). After a pause on the spot a clear change of the GPS altitude level is not counted as a climb, and one wrong altitude at a pause changes nothing; small or noisy changes of the level may still count (#641).
 - A ride with a pause has the same time and average speed in the summary, the ride details and the history: the phone sends the ride time without the pauses. Rides saved without it say "may include pauses" and "at least" next to the average. The note about a gap says that the average does not count its time (#617).
 - After a ride with a gap in the recording the summary hints that the phone may have put the app to sleep, and leads to the GPS check (#511). A ride with nothing recorded but a gap earns no points and is not counted as completed on the phone.
 - A ride is sent also while the screen is off, at most once in 2 minutes: before, the sending could stand still until the app was opened again. Recording does not wait for it (#650).
 - The summary is shown within 2 seconds of STOP also without a connection, from what is on the phone; the sending goes on in the background. "No ride is in progress" no longer flashes before it (#658).
+- Opened without coverage, the app no longer looks signed out: Today opens for the last signed-in account and says when a ride waits to be sent. Starting a new ride still needs the internet, and Start now says so (#673).
 - The ride history and city data kept for use without coverage are deleted after 15 minutes; before they were only no longer shown (#676).
 - "Check GPS" also reads battery saving and the notification permission, opens the right settings or says where to look, and lists what the app cannot read. The start screen warns calmly when the phone may interrupt the recording. The notification during a ride is in the language of the app (#503).
 - "Check GPS" and Start warn when the phone gives only an approximate location: the route would be inaccurate or not recorded at all (#516).
@@ -139,7 +141,7 @@
 
 ### Mobile platform
 - The time of a gap after the phone clock was set back counts the time the phone sleeps (#773): it is measured with Android `elapsedRealtime` (native, `RideNotification` module), not `performance.now`. Needs a native build.
-- The ride time and the end of a ride come from the ride's own clock (#772): a phone clock set back by more than the ride is long no longer gives `ride_seconds` 0 and an end before the start. The server saves no negative duration. Needs deploying to the home server (with Adam's consent).
+- The ride time and the end of a ride come from the ride's own clock (#772): a phone clock set back by more than the ride is long no longer gives `ride_seconds` 0 and an end before the start, while the app runs and, after it was killed, on Android with the native clock. After a restart of the phone with the clock still set back the ride time can still be 0. A pause after a set-back no longer adds the set-back time to the stops. The server saves no negative duration. Needs deploying to the home server (with Adam's consent).
 - Moved the numeric app/runtime boundary to `0.3.19` because the native module `RideNotification` gained `elapsedRealtimeMs` (runtime boundary guard).
 
 ## v0.3.18-dev (2026-12-22) — Jasność na ekranie jazdy (#704)

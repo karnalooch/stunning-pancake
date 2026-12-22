@@ -246,6 +246,8 @@ export type StoredStats = Pick<
    * `elevationGainM` is not the climb of the ride.
    */
   climbKnown?: boolean;
+  /** The part of `distanceM` without an altitude. */
+  climbMissedM?: number;
 };
 
 /**
@@ -272,6 +274,7 @@ export function loadCurrentStats(storage: GpsStorageAdapter): StoredStats {
     gpsActiveTimeS: known(stored.gpsActiveTimeS),
     climbKnown:
       known(stored.elevationGainM) !== undefined && typeof stored.climbKnown === 'boolean' ? stored.climbKnown : undefined,
+    climbMissedM: known(stored.climbMissedM),
     countedTo: [countedTo?.lat, countedTo?.lon, countedTo?.timestamp, countedTo?.accuracy_m].every(Number.isFinite)
       ? countedTo
       : undefined,

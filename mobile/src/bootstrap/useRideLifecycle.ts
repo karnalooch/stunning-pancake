@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import NetInfo from '@react-native-community/netinfo';
 
 import {
   getRideGpsManager,
@@ -20,11 +21,10 @@ import {
   subscribeGpsDelivered,
   setActiveGpsOwner,
   setOfflineGpsOwner,
-  lockGpsOwner,
   type TrackingStats,
 } from '../services/GpsSyncManager';
 import { getGpsSessionEpoch, subscribeActiveGpsOwner } from '../services/gpsOwner';
-import { errorName } from '../services/appError';
+import { errorName, isNoConnection } from '../services/appError';
 import { HapticService } from '../services/HapticService';
 import { LocationPermissionError } from '../services/locationPermission';
 import { AppRestartingError } from '../services/rideActions';
@@ -38,7 +38,7 @@ import {
   type RideFinishState,
   type RideSummaryPayload,
 } from '../features/ride/model/RideFinishState';
-import type { OfflineRideResult, RideStopResult } from '../features/ride/controller/RideController';
+import type { OfflineAccountResult, RideStopResult } from '../features/ride/controller/RideController';
 import { applyDurableRideCompletionEffects } from '../features/ride/controller/applyRideCompletionEffects';
 import { runE2eGpsRecoveryHarnessIfEnabled } from './e2eGpsRecoveryHarness';
 import { e2eConfig } from './e2eConfig';
@@ -58,6 +58,16 @@ function vibrate(pattern: 'ride_start' | 'ride_pause' | 'ride_resume' | 'ride_wa
     HapticService.trigger(pattern);
   } catch (e) {
     console.warn('[ride] vibration failed', errorName(e));
+  }
+}
+
+/** Only when the phone says so: otherwise the server may just be slow or down. */
+async function isPhoneOffline(): Promise<boolean> {
+  try {
+    const { isConnected, isInternetReachable } = await NetInfo.fetch();
+    return isConnected === false || isInternetReachable === false;
+  } catch {
+    return false;
   }
 }
 
@@ -234,23 +244,27 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
 
   /**
    * The stored tokens belong to `uid`, but the server cannot be asked now. Show
-   * this account's unfinished ride with pause and STOP; nothing is delivered
-   * until onUserSessionReady confirms the account. Anyone else's ride (or none)
-   * changes nothing: the session stays locked.
+   * this account's unfinished ride with pause and STOP, or only that a stopped one
+   * waits; nothing is delivered until onUserSessionReady confirms the account.
+   * While somebody else's ride is being recorded (or the store cannot be read) the
+   * session stays locked: signing in would pause that ride.
    */
   const onOfflineAccount = useCallback(
-    async (uid: number): Promise<OfflineRideResult> => {
+    async (uid: number, rideOnly: boolean): Promise<OfflineAccountResult> => {
       const locked = captureView();
       const own = await hasUnfinishedRideOf(uid);
       if (!locked.sameAccount()) return 'superseded';
-      if (!own) return 'no-ride';
+      if (!own) {
+        const open = getOpenRideState();
+        if (rideOnly || open === 'active' || open === 'unknown') return 'locked';
+      }
       userIdRef.current = uid;
       setOfflineGpsOwner(uid);
       const { sameAccount } = captureView();
       wireGpsStatsCallback(uid);
       let restored: 'active' | 'paused' | null = null;
       try {
-        restored = await restoreRideSessionIfNeeded(uid);
+        if (own) restored = await restoreRideSessionIfNeeded(uid);
       } catch (e) {
         // Only the native GPS start of an active ride can fail here. The ride is
         // still this account's and unfinished: pause and STOP must be available.
@@ -259,8 +273,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
       }
       if (!sameAccount()) return 'superseded';
       if (applyRestoredRideState(restored)) return 'shown';
-      lockGpsOwner();
-      return 'no-ride';
+      return 'signed-in';
     },
     [applyRestoredRideState, captureView, wireGpsStatsCallback],
   );
@@ -363,6 +376,10 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
             e.missing === 'background' ? t.rideMessages.locationAlways : t.rideMessages.locationOff;
         }
         if (e instanceof AppRestartingError) msg = t.appUpdate.restarting;
+        if (isNoConnection(e)) {
+          msg = (await isPhoneOffline()) ? t.rideMessages.startNeedsInternet : t.rideMessages.startNoAnswer;
+          if (!sameAccount()) return false;
+        }
         vibrate('ride_warning');
         options.onStartRideError?.(msg);
         refreshGpsRecoveryFlag();
