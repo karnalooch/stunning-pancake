@@ -892,6 +892,9 @@ jobs:
           # Real repo data only: the test-seam root override must never reach the gate.
           unset THIRD_PARTY_NOTICES_ROOT
           node scripts/compliance/generate-third-party-notices.mjs --check
+          # Open source notices shipped in the app: a missing licence text fails.
+          node --test scripts/compliance/app-licences.test.mjs
+          node scripts/compliance/generate-app-licences.mjs --check
 
   # ──────────────────────────────────────────
   # Trivy: Container & Filesystem CVE Scan (Milestone 3)

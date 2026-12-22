@@ -1,6 +1,13 @@
+const { execFileSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const { getDefaultConfig } = require('expo/metro-config');
+
+// Open source notices go into every bundle, the one in the APK and the one of an
+// over-the-air fix, so they are written here. A missing licence text stops the build.
+execFileSync(process.execPath, [path.join(__dirname, '../scripts/compliance/generate-app-licences.mjs')], {
+  stdio: ['ignore', 'ignore', 'inherit'],
+});
 
 /** @type {import('expo/metro-config').MetroConfig} */
 const config = getDefaultConfig(__dirname);
