@@ -41,7 +41,11 @@ def verify_ride(user, days_ago):
         distance=10000.0,
         is_verified=True,
     )
-    with patch("activities.leaderboards.LeaderboardService.update_score"):
+    # The "already credited" lock is keyed by the ride id, which tests may reuse.
+    with (
+        patch("core.redis_cluster.get_redis"),
+        patch("activities.leaderboards.LeaderboardService.update_score"),
+    ):
         assert credit_verified_activity(ride) is True
 
 
