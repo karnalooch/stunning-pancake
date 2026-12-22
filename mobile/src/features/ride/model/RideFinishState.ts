@@ -4,6 +4,8 @@ export type RideSummaryPayload = {
   unrecordedKm?: number;
   /** The time of those gaps, included in `elapsedS`; absent when not known. */
   unrecordedS?: number;
+  /** Standing without a pause, included in `elapsedS`; only the average leaves it out. */
+  stoppedS?: number;
   elapsedS: number;
   /** As recorded with the end of the ride; absent when not known. */
   elevationGainM?: number;
