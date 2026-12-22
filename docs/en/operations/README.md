@@ -61,6 +61,7 @@ Polish canonical runbooks: [../../pl/operations/](../../pl/operations/). Legacy 
 | [PRE_RELEASE_VERIFICATION.md](./PRE_RELEASE_VERIFICATION.md) | Pre-release gate |
 | [STRAVA_DATA.md](./STRAVA_DATA.md) | Strava switched off: where its rides do not count and what to check in an old database |
 | [MOBILE.md](./MOBILE.md) | EAS build, env, GPS recovery |
+| [DRIVING_APK.md](./DRIVING_APK.md) | Manual, encrypted release APK for the owner's test ride |
 | [MOBILE_FULL_VISION_VERIFICATION.md](./MOBILE_FULL_VISION_VERIFICATION.md) | Full-vision mobile verification gate |
 | [MOBILE_STARTUP_HARDENING_PLAYBOOK.md](./MOBILE_STARTUP_HARDENING_PLAYBOOK.md) | Preventive startup hardening playbook |
 | [MOBILE_FIX_FORWARD_PLAYBOOK.md](./MOBILE_FIX_FORWARD_PLAYBOOK.md) | Fix-forward and hotfix response playbook |
