@@ -104,8 +104,12 @@ async function startRide(options: StartRideOptions): Promise<number> {
   } catch (error) {
     // A ride of the phone that did not start leaves no row that counts as waiting for a number.
     if (isLocalRideId(activityId)) {
-      const storage = await initializeGpsStorage();
-      if (storage) discardUnstartedLocalRide(storage, activityId);
+      try {
+        const storage = await initializeGpsStorage();
+        if (storage) discardUnstartedLocalRide(storage, activityId);
+      } catch {
+        // The error of the start stays the one the rider sees; the sweep at launch cleans up.
+      }
     }
     throw error;
   }

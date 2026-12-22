@@ -109,6 +109,8 @@ import {
   ensureServerId,
   forgetUnstartedLocalRide,
   isLocalRideId,
+  localRideOf,
+  localRideRows,
   markLocalRideFinished,
   resetRefusedLocalRides,
 } from './rideIds';
@@ -479,6 +481,10 @@ function takeRideSlot(
   storage.set(GPS_STORAGE_KEYS.TRACKING_STATE, JSON.stringify(state));
 }
 
+const hasPointsOf = (storage: GpsStorageAdapter, id: number): boolean =>
+  loadBuffer(storage).some((p) => p.activity_id === id) ||
+  loadOutbox(storage).some((e) => (e.activity_id ?? e.points[0]?.activity_id) === id);
+
 /**
  * The server created a ride that was never recorded (the account changed, or
  * GPS could not start). It is left for its owner to finalize.
@@ -487,7 +493,11 @@ export function queueUnrecordedRide(
   storage: GpsStorageAdapter,
   activityId: number,
   owner: number | null,
+  force = false,
 ): void {
+  // A ride of the phone with no point has no end worth sending, and sending it would make an empty
+  // ride on the server that nothing can finish: it is discarded instead (discardUnstartedLocalRide).
+  if (!force && isLocalRideId(activityId) && !hasPointsOf(storage, activityId)) return;
   if (!loadPendingFinalization(storage, activityId)) {
     savePendingFinalization(storage, {
       activity_id: activityId,
@@ -507,14 +517,38 @@ export function queueUnrecordedRide(
 export function discardUnstartedLocalRide(storage: GpsStorageAdapter, id: number): void {
   if (!isLocalRideId(id)) return;
   try {
-    if (loadBuffer(storage).some((p) => p.activity_id === id)) return;
-    if (loadOutbox(storage).some((e) => (e.activity_id ?? e.points[0]?.activity_id) === id)) return;
+    if (hasPointsOf(storage, id)) return;
+    const row = localRideOf(storage, id);
+    if (row?.serverId != null) {
+      // The server already has this ride: it is closed, not forgotten.
+      queueUnrecordedRide(storage, id, row.owner, true);
+      if (loadTrackingState(storage)?.activityId === id) storage.delete(GPS_STORAGE_KEYS.TRACKING_STATE);
+      return;
+    }
     removePendingFinalization(storage, id);
     if (loadTrackingState(storage)?.activityId === id) storage.delete(GPS_STORAGE_KEYS.TRACKING_STATE);
   } catch {
     return; // Unreadable: nothing is removed on a guess.
   }
   forgetUnstartedLocalRide(storage, id);
+}
+
+/**
+ * At launch: rows left by a start that was cut short (the process died between the row and the
+ * first point). No point, no end the rider pressed, no recording, no number from the server.
+ */
+function sweepUnstartedLocalRides(storage: GpsStorageAdapter): void {
+  try {
+    const state = loadTrackingState(storage);
+    for (const [id, ride] of localRideRows(storage)) {
+      if (ride.finished || ride.serverId != null) continue;
+      if (state?.activityId === id && (state.isTracking || state.isPaused)) continue;
+      if (loadPendingFinalization(storage, id)?.end_time) continue;
+      discardUnstartedLocalRide(storage, id);
+    }
+  } catch {
+    // Left for the next launch.
+  }
 }
 
 export async function retryPendingSessionCreate(): Promise<number | null> {
@@ -656,6 +690,7 @@ export async function recoverGpsDataOnLaunch(): Promise<RecoveryResult> {
 
   ensureBufferSchema(storage);
   normalizeStopIntent(storage);
+  sweepUnstartedLocalRides(storage);
   await retryPendingSessionCreate();
   await processGpsOutbox();
   await uploadBufferSnapshot();

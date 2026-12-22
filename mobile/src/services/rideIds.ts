@@ -202,6 +202,11 @@ export function registerLocalRide(
   return id;
 }
 
+/** Every row of the table, for the sweep at launch. */
+export function localRideRows(storage: GpsStorageAdapter): Array<[number, LocalRide]> {
+  return Object.entries(tryLoad(storage)).map(([id, ride]) => [Number(id), ride]);
+}
+
 export function localRideOf(storage: GpsStorageAdapter, id: number): LocalRide | undefined {
   return tryLoad(storage)[String(id)];
 }

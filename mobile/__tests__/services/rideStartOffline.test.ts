@@ -392,6 +392,92 @@ describe('START without a network (#796)', () => {
     expect(world().sessionCreates).toBe(0);
   });
 
+  const nothingOnServer = async () => {
+    expect(world().sessionCreates).toBe(0);
+    expect(world().finalizeCalls).toEqual([]);
+    expect(JSON.parse(world().mem.get('ride_server_ids') ?? '{}')).toEqual({});
+    expect(JSON.parse((await storage()).getString('pending_finalizations') ?? '[]')).toEqual([]);
+    await m.recoverGpsDataOnLaunch();
+    expect(world().sessionCreates).toBe(0);
+    expect(world().finalizeCalls).toEqual([]);
+  };
+
+  test('the network is back when GPS fails to start: no empty ride is made on the server (U1 B1)', async () => {
+    world().onSessionCreate = (n) => {
+      if (n === 1) throw new NetworkAppError('Brak połączenia');
+    };
+    world().locationStartFails = true;
+    await expect(press()).rejects.toThrow('app in the background');
+    world().locationStartFails = false;
+    await nothingOnServer();
+  });
+
+  test('the network is back when the permission is refused at start: no empty ride on the server (U1 B1)', async () => {
+    world().onSessionCreate = (n) => {
+      if (n === 1) {
+        world().backgroundDenied = true;
+        throw new NetworkAppError('Brak połączenia');
+      }
+    };
+    await expect(press()).rejects.toThrow();
+    world().backgroundDenied = false;
+    await nothingOnServer();
+  });
+
+  test('the app dies after the start was cut short: the sweep at launch removes the row and the waiting end (U1 C, N1)', async () => {
+    const s = await storage();
+    const id = ids.registerLocalRide(s, { owner: OWNER, type: 'BIKE', start_time: new Date(now).toISOString() })!;
+    // What an older build left: an end with nothing recorded, no recording state.
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    require('../../src/services/gpsSyncStorage').savePendingFinalization(s, {
+      activity_id: id,
+      distance_m: 0,
+      attempts: 0,
+      owner_user_id: OWNER,
+    });
+    launch();
+    await m.recoverGpsDataOnLaunch();
+    await nothingOnServer();
+    expect(m.getGpsSyncStatus().ridesWaitingForNumber).toBe(0);
+  });
+
+  test('the sweep at launch leaves a ride that was stopped without a point (#662)', async () => {
+    noNetwork();
+    const local = await press();
+    await stopOffline();
+    launch();
+    await m.recoverGpsDataOnLaunch();
+    expect(ids.localRideOf(await storage(), local)).toBeDefined();
+    networkBack();
+    await m.recoverGpsDataOnLaunch();
+    expect(world().sessionCreates).toBe(1);
+  });
+
+  test('a ride that has a number from the server is closed, not forgotten (U1 B1)', async () => {
+    const s = await storage();
+    const id = ids.registerLocalRide(s, { owner: OWNER, type: 'BIKE', start_time: new Date(now).toISOString() })!;
+    const table = JSON.parse(world().mem.get('ride_server_ids')!);
+    table[String(id)].serverId = 777;
+    s.set('ride_server_ids', JSON.stringify(table));
+    m.discardUnstartedLocalRide(s, id);
+    expect(ids.knownServerId(s, id)).toBe(777);
+    expect(JSON.parse(s.getString('pending_finalizations') ?? '[]')).toHaveLength(1);
+  });
+
+  test('the age limit of a START: just inside 6 h and a clock that was set back keep it (N3)', async () => {
+    const s = await storage();
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { savePendingSession } = require('../../src/services/gpsSyncStorage');
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { sameRideStartTime } = require('../../src/services/sessionDurability');
+    const request = { type: 'BIKE', start_time: new Date().toISOString(), owner_user_id: OWNER };
+    for (const ms of [6 * 3600_000 - 5000, -3600_000]) {
+      const start = new Date(new Date().getTime() - ms).toISOString();
+      savePendingSession(s, { type: 'BIKE', start_time: start, created_at: 0, attempts: 0, owner_user_id: OWNER });
+      expect(await sameRideStartTime(request)).toBe(start);
+    }
+  });
+
   test('a START the server refused, then another kind of ride: the second is not held by the first (D2)', async () => {
     world().onSessionCreate = () => {
       throw new NetworkAppError('refused', { status: 400 });
