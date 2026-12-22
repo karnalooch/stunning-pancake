@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Rides
+- Pusta jazda bez żadnej pozycji, domknięta później przez aplikację bez czasu jazdy, ma w historii czas 0, a nie czas od startu do domknięcia (uzupełnienie #662). Do wdrożenia na serwerze.
+
 ### Ride screen
 - Średnia prędkość na ekranie jazdy i w podsumowaniu nie jest już zawyżona przy wolnej jeździe i tuż po Starcie: z postojem odpada teraz także droga policzona w jego czasie, a trwająca cisza liczy się jako postój dopiero od 15 s. Dystans, czas jazdy i zapis trasy bez zmian.
 
