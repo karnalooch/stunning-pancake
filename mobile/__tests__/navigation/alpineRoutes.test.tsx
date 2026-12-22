@@ -67,14 +67,12 @@ const mockShareData = jest.fn(async (_id: number) => ({ type: 'BIKE', distance_k
 const mockRide = {
   id: 7, type: 'BIKE', distance: 12400, duration: 2730, start_time: '2026-07-01T08:00:00Z', is_verified: true,
 };
-jest.mock('../../src/hooks/useRiderStats', () => {
-  const refresh = async () => undefined;
-  return {
-    useRiderStats: () => ({
-      items: [mockRide], latest: mockRide, loading: false, offline: false, error: false, refresh,
-    }),
-  };
-});
+const mockRefresh = jest.fn(async () => undefined);
+jest.mock('../../src/hooks/useRiderStats', () => ({
+  useRiderStats: () => ({
+    items: [mockRide], latest: mockRide, loading: false, offline: false, error: false, refresh: mockRefresh,
+  }),
+}));
 jest.mock('../../src/services/api', () => ({
   ActivityService: { getDetail: async () => ({ ...mockRide, route_coords: mockRoute }), getHistory: async () => [{ ...mockRide, id: 3, start_time: '2026-06-01T08:00:00Z' }, mockRide], getShareData: (id: number) => mockShareData(id) },
 }));
@@ -172,6 +170,18 @@ afterEach(() => {
   act(() => tree.unmount());
   usePresentation.setState({ presentation: 'alpine' });
   useI18n.getState().setLocale('pl');
+});
+
+test('Today reads the history by itself when the server confirms an account that was shown without it (#673)', async () => {
+  // Opened without coverage: only the id of the remembered account is known.
+  const props = await open(null, { user: { id: 1, tenant_id: null } as Props['user'] });
+  expect(has('today-screen')).toBe(true);
+  const before = mockRefresh.mock.calls.length;
+  await act(async () => {
+    tree.update(<NavigationShell {...props} user={{ id: 1, username: 'rider', tenant_id: null } as Props['user']} />);
+  });
+  await settle();
+  expect(mockRefresh.mock.calls.length).toBe(before + 1);
 });
 
 test('Today and all five tabs', async () => {
