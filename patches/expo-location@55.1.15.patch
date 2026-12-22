@@ -81,7 +81,7 @@ index 4b30e78..2edb52c 100644
        .setSmallIcon(iconsResId)
        .build()
    }
-@@ -117,12 +125,30 @@ class LocationTaskService : Service() {
+@@ -117,12 +125,31 @@ class LocationTaskService : Service() {
      val appName = applicationInfo.loadLabel(packageManager).toString()
      var channel = notificationManager.getNotificationChannel(id)
      if (channel == null) {
@@ -104,8 +104,9 @@ index 4b30e78..2edb52c 100644
 +      ?: return
 +    try {
 +      notificationManager.deleteNotificationChannel(id)
-+    } catch (e: SecurityException) {
-+      // Still used by a running service: the next start of a ride removes it.
++    } catch (e: Exception) {
++      // Still used by a running service, or any other fault of the phone: cleaning up never takes
++      // the GPS service down, the next start of a ride tries again.
 +      android.util.Log.w("expo-location", "Old notification channel kept", e)
 +    }
 +  }

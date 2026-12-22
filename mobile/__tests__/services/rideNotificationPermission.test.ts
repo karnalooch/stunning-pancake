@@ -1,7 +1,7 @@
 /** The question about notifications at START, and the notification itself in the patch. */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { askForRideNotification } from '../../src/services/rideNotificationPermission';
+import { askForRideNotification, NOTIFICATION_ANSWER_WAIT_MS } from '../../src/services/rideNotificationPermission';
 
 const mockGet = jest.fn();
 const mockRequest = jest.fn();
@@ -31,6 +31,19 @@ test('a fault of the question does not reach the start of the ride', async () =>
   await expect(askForRideNotification()).resolves.toBeUndefined();
 });
 
+test('a question left without an answer lets the ride start after a while', async () => {
+  jest.useFakeTimers();
+  mockGet.mockResolvedValue({ status: 'denied', canAskAgain: true });
+  mockRequest.mockReturnValue(new Promise(() => undefined));
+  const done = jest.fn();
+  void askForRideNotification().then(done);
+  await jest.advanceTimersByTimeAsync(NOTIFICATION_ANSWER_WAIT_MS - 1);
+  expect(done).not.toHaveBeenCalled();
+  await jest.advanceTimersByTimeAsync(1);
+  expect(done).toHaveBeenCalled();
+  jest.useRealTimers();
+});
+
 test('the patched service makes a new, silent channel shown on the lock screen', () => {
   const patch = readFileSync(join(__dirname, '../../../patches/expo-location@55.1.15.patch'), 'utf8');
   const added = patch.split('\n').filter((line) => line.startsWith('+')).join('\n');
@@ -41,4 +54,7 @@ test('the patched service makes a new, silent channel shown on the lock screen',
   expect(added).toContain('channel.enableVibration(false)');
   expect(added).toContain('.setVisibility(Notification.VISIBILITY_PUBLIC)');
   expect(added).toContain('deleteNotificationChannel(id)');
+  // Any fault of the cleaning up, not only a refusal: the GPS service goes on.
+  expect(added).toContain('catch (e: Exception)');
+  expect(added).not.toContain('catch (e: SecurityException)');
 });
