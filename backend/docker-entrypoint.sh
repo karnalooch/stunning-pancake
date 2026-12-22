@@ -1,6 +1,17 @@
 #!/bin/sh
 set -eu
 
+# Home lab: every command waits for the database instead of failing while it recovers.
+# depends_on only orders "compose up"; a restart by Docker or a reboot ignores it.
+if [ "${WAIT_FOR_DB:-0}" = "1" ]; then
+    python wait_for_db.py &
+    waiter=$!
+    # This shell is PID 1: without the trap "docker stop" would only end with SIGKILL.
+    trap 'kill "$waiter" 2>/dev/null; exit 143' TERM INT
+    wait "$waiter"
+    trap - TERM INT
+fi
+
 # Explicit commands (workers, beat, maintenance) must not start the web server.
 if [ "$#" -gt 0 ]; then
     exec "$@"
@@ -23,7 +34,14 @@ fi
 
 python manage.py collectstatic --no-input
 
-exec gunicorn \
+# With WAIT_FOR_DB the application is loaded once, in the master. Otherwise every new
+# worker asks the database for its role, and one that starts during a recovery fails to
+# boot and takes the whole server down with exit code 3.
+if [ "${WAIT_FOR_DB:-0}" = "1" ]; then
+    set -- --preload
+fi
+
+exec gunicorn "$@" \
     --bind "0.0.0.0:${PORT:-8000}" \
     --workers "${GUNICORN_WORKERS:-3}" \
     core.wsgi:application

@@ -45,8 +45,9 @@ Special sections in `.env.example`:
 |------------|---------|------|
 | `SECRET_KEY` | Env var | Cryptographic key for session and JWT |
 | `JWT_REFRESH_REUSE_GRACE_SECONDS` | `60` (0–60) | How long the immediately previous refresh token gets the same answer again when the first one was lost on the network; `0` switches it off |
-| `TELEMETRY_INGEST_JWT_SECRET` | empty | Key of the ride tokens. The same value in the backend, which signs them, and in telemetry, which checks them. The main and the home compose files pass it to both services. When empty, `SECRET_KEY` is used |
-| `TELEMETRY_INGEST_AUDIENCE_REQUIRED` | `1` | Telemetry accepts points only with a ride token, for the ride and the account in that token. Only an explicit `0`, `false`, `no` or `off` switches this off. Applies when `TELEMETRY_INGEST_JWT_REQUIRED=1`, as in the main and the home compose files |
+| `TELEMETRY_INGEST_JWT_SECRET` | empty | Key of the ride tokens. The same value in the backend, which signs them, and in telemetry, which checks them. The main and the home compose files pass it to both services. After changing the key or updating the main compose file recreate both together: `docker compose up -d --force-recreate backend telemetry`; otherwise telemetry refuses ride tokens. When empty, `SECRET_KEY` is used |
+| `TELEMETRY_INGEST_AUDIENCE_REQUIRED` | `1` | Telemetry accepts points only with a ride token, for the ride and the account in that token. Only an explicit `0`, `false`, `no` or `off` switches this off. Applies while `TELEMETRY_INGEST_JWT_REQUIRED` is on |
+| `TELEMETRY_INGEST_JWT_REQUIRED` | `1` | Telemetry accepts points only with a signed token. Only an explicit `0`, `false`, `no` or `off` switches this off. Without a key it answers 503 |
 | `FEEDBACK_GITHUB_ENABLED` | `false` | Copies new reports from the app to a private GitHub repository. Reports received while it is off do not go out later either |
 | `FEEDBACK_GITHUB_REPO` | empty | `owner/name`. Before every sending the server checks that the repository is private; without a confirmation nothing is sent. A copy remembers its repository. After a change of the name the server does not delete copies from the previous one and says so in the log; it deletes them once the previous value is back |
 | `FEEDBACK_GITHUB_TOKEN` | empty | A key only for Issues (read and write) in that one repository, with an expiry date. Letters, digits and underscores only; with any other character copying and deleting stand still and the log says why. Needed only in `celery_worker`. Keep it after switching the sending off as long as copies exist: deleting them needs it too |
@@ -151,7 +152,6 @@ SIMPLE_JWT = {
 |----------|--------|------|
 | `/api/auth/token/` | POST | Obtaining a token (access + refresh) |
 | `/api/auth/token/refresh/` | POST | Refreshing the access token |
-| `/api/auth/token/verify/` | POST | Token verification |
 
 ---
 
@@ -239,9 +239,13 @@ The count is in Redis (`CACHES["limits"]`), shared by all server processes.
 | `login` | 5 per minute | client address, every sign-in attempt |
 | `register` | 5 per hour | client address, only accounts created |
 | `refresh` | 300 per minute | client address, session refresh; uses up none of the other limits |
-| `mfa_code` | 5 per minute | account; every MFA code given, right or wrong, at sign-in and at `mfa/verify-session/`, `mfa/enable/` and `mfa/disable/` together |
+| `mfa_code` | 5 per minute | account; every MFA code given, right or wrong, at sign-in and at `mfa/verify-session/`, `mfa/setup/`, `mfa/enable/` and `mfa/disable/` together |
+| `old_password` | 5 per minute | account; every present password given to change the password or one's own e-mail address, in the profile and in the account form together |
+| `password_reset` | 3 per hour | account; messages with a password reset link. Over the limit none is sent and the answer is the same |
 
 When Redis does not answer, signing in goes on and each process counts in its own memory, so the limit is at most as many times higher as there are processes. The server then logs the error `limits.redis_unavailable`, tries Redis every 30 seconds and logs `limits.redis_back` once it is back. In the Redis cluster mode (`REDIS_CLUSTER_NODES`) the shared count is not supported and the same substitute applies.
+
+Password reset tokens, valid for 30 minutes, are in the same place, so a token works in every server process. Without Redis it works only in the process that made it, and the log has the error `password_reset.redis_unavailable`.
 
 ### Leaderboard (Sorted Sets)```python
 # Klucz leaderboardu
@@ -336,17 +340,11 @@ message = Mail(
 sg.send(message)
 ```---
 
-## 🔗 OAuth (Strava, Garmin) Setup
+## 🔗 OAuth (Garmin) Setup
 
-### Strava OAuth
+> Strava is not supported: an account cannot be connected, rides cannot be imported, and no environment variable turns it on.
 
-1. Register the app on [strava.com/settings/api](https://www.strava.com/settings/api)
-2. Copy the Client ID and Client Secret
-3. Set the redirect URI```bash
-STRAVA_CLIENT_ID=12345
-STRAVA_CLIENT_SECRET=abcdef...
-STRAVA_REDIRECT_URI=https://sport-platform.com/api/activities/wearables/strava/callback/
-```### Garmin OAuth
+### Garmin OAuth
 
 1. Register the application at [developer.garmin.com](https://developer.garmin.com)
 2. Copy Consumer Key and Consumer Secret
@@ -358,8 +356,6 @@ GARMIN_REDIRECT_URI=https://sport-platform.com/api/activities/wearables/garmin/c
 
 | Endpoint | Opis |
 |----------|------|
-| `/api/activities/wearables/strava/auth/` | URL autoryzacji Strava |
-| `/api/activities/wearables/strava/callback/` | Callback Strava |
 | `/api/activities/wearables/garmin/auth/` | URL autoryzacji Garmin |
 | `/api/activities/wearables/garmin/callback/` | Callback Garmin |
 | `/api/activities/wearables/sync/` | Manualna synchronizacja |

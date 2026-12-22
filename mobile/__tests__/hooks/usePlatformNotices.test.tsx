@@ -5,7 +5,8 @@ import { API_PATHS, API_PATHS_FULL, mobileActivityPaths } from '@4velo/api-clien
 const mockStore = new Map<string, string>();
 jest.mock('../../src/services/mmkvStorage', () => ({
   createAppMmkv: () => ({
-    getString: (key: string) => mockStore.get(key),
+    // The language is read while this file is still being loaded.
+    getString: (key: string) => mockStore?.get(key),
     set: (key: string, value: string) => void mockStore.set(key, value),
     remove: (key: string) => void mockStore.delete(key),
   }),

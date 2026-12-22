@@ -184,7 +184,7 @@ Five pillars on which the 4VELO platform is based. No compromise is allowed in t
 
 | Data | Method |
 |---|---|
-| OAuth tokens (Strava, Garmin) | Fernet (symmetric encryption) in database |
+| OAuth tokens (Garmin) | Fernet (symmetric encryption) in database |
 | User passwords | Django `make_password()` (PBKDF2 + SHA-256) |
 | Communication | TLS 1.3, HSTS |
 | Database backups | AES-256 encrypted before transfer |

@@ -18,11 +18,23 @@ const MAX_GAP_MS = 60_000;
 /** Null: finished, for whatever reason. A number: not yet, wait at least this long. */
 export type SessionRetryAttempt = () => Promise<number | null>;
 
+/** Retries a task may run at once (runSessionRetriesNow). */
+const onRequest = new Set<() => Promise<void>>();
+
+/**
+ * Runs at once the retries started with `onRequest` and waits for them. Android may keep the
+ * timers of an app in the background frozen also while its task runs (rideDeliveryTask.ts),
+ * so a sign-in waiting for coverage would wait until the app is opened.
+ */
+export async function runSessionRetriesNow(): Promise<void> {
+  await Promise.all([...onRequest].map((runNow) => runNow()));
+}
+
 /** Returns a function that ends the retries. */
 export function startSessionRetry(
   attempt: SessionRetryAttempt,
   firstWaitMs = 0,
-  { label = '[AUTH] session retry', maxGapMs = MAX_GAP_MS } = {},
+  { label = '[AUTH] session retry', maxGapMs = MAX_GAP_MS, runOnRequest = false } = {},
 ): () => void {
   let stopped = false;
   let running = false;
@@ -40,8 +52,14 @@ export function startSessionRetry(
     (timer as unknown as { unref?: () => void }).unref?.();
   };
 
-  const run = async () => {
-    if (stopped || running) return;
+  let current: Promise<void> = Promise.resolve();
+  /** One attempt; while one runs, that one. */
+  const run = (): Promise<void> => {
+    if (stopped || running) return current;
+    current = runOnce();
+    return current;
+  };
+  const runOnce = async () => {
     running = true;
     let wait: number | null;
     try {
@@ -85,8 +103,11 @@ export function startSessionRetry(
     if (next === 'active') wake();
   });
 
+  if (runOnRequest) onRequest.add(run);
+
   function stop(): void {
     stopped = true;
+    onRequest.delete(run);
     if (timer) clearTimeout(timer);
     unsubscribeNetInfo();
     appState?.remove();

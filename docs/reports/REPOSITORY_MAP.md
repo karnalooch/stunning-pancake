@@ -212,13 +212,12 @@ flowchart LR
 | Stripe | Płatności (subskrypcje/webhooki). | `activities/payments.py`, `rewards/stripe_service.py`, `STRIPE_*` |
 | SendGrid | E-mail (digest, powiadomienia). | `core/email_service.py`, `SENDGRID_API_KEY` |
 | Strava | OAuth2 + synchronizacja aktywności. | `activities/wearables.py`, `STRAVA_*` |
-| Garmin | OAuth2 + upload aktywności (`garminconnect`). | `activities/wearables.py`, `activities/garmin_upload.py` |
+| Garmin | Wyłącznie oficjalne OAuth2 + synchronizacja aktywności. | `activities/wearables.py` |
 | OpenAI / LLM (kompatybilne) | Trener-avatar, inteligencja systemowa (proxy z fallback + circuit breaker). | `core/llm_proxy.py`, `mobile AvatarTrainerService`, `LLM_*` |
 | Matrix | Powiadomienia/chat (opcjonalne). | `core/matrix_provisioner.py`, `MATRIX_*` |
 | Sentry | Obserwowalność błędów. | `core/sentry.py`, `SENTRY_DSN` |
 | Firebase | Push + Crashlytics (mobile). | `mobile/package.json`, `FirebaseService.ts` |
 | Google OAuth | Social login. | `core/google_auth.py`, `settings.py` (allauth google) |
-| Mail.tm | Testowa skrzynka e-mail (symulator Garmin). | `activities/garmin_mailtm.py`, `MAILTM_BASE_URL` |
 | Expo EAS | OTA deploy + build mobile. | `app.config.js`, `eas.json`, `README.md` |
 | Railway | Hosting produkcyjny (usługi + wolumeny). | `*/railway.json` |
 | Kubernetes | Alternatywny model wdrożenia. | `infrastructure/k8s/` |

@@ -14,6 +14,12 @@ Files under ``MOBILE_UPDATES_DIR``, written by the release tool::
 A release that takes the app back to the code in the APK has ``directive.json`` instead of
 ``manifest.json``. ``current`` is written last, so a half-copied release is never seen.
 
+Releases are never changed or deleted, and only the newest one goes out: the one with the
+highest number and the latest date of its version and channel. Anything else in ``current``
+gives 503, also when its files are asked for. The phone keeps all it has downloaded and starts
+the latest of it, so an older fix must not reach it. ``core.mobile_update_release`` puts a
+release here.
+
 The version is the one of the APK. A change of native code always raises it, so a fix of one
 version cannot reach an app with other native code.
 
@@ -25,6 +31,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+import datetime
 import functools
 import hashlib
 import json
@@ -32,16 +39,16 @@ import logging
 import re
 import secrets
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 from urllib.parse import urlsplit
 
 from cryptography import x509
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
+from cryptography.x509.oid import ExtendedKeyUsageOID
 from django.conf import settings
 from django.http import FileResponse, Http404, HttpRequest, HttpResponse
-from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_safe
 
@@ -55,11 +62,28 @@ _DIGEST = re.compile(r"[0-9a-f]{64}")
 _SIGNATURE = re.compile(
     r'sig="(?P<sig>[A-Za-z0-9+/]+={0,2})", keyid="[A-Za-z0-9_-]{1,64}", alg="rsa-v1_5-sha256"'
 )
+_EXTENSION = re.compile(r"\.?[A-Za-z0-9]{1,16}")
+_DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z")
 _MAX_TEXT = 1_000_000
 
 
 class BrokenRelease(Exception):
     """What lies on the server must not be handed out. The message goes to the log."""
+
+
+class Rank(NamedTuple):
+    """The place of a release among the others."""
+
+    number: int | None  # None: the way back to the code in the APK
+    date: str  # In the one form that sorts as text.
+
+
+class Release(NamedTuple):
+    kind: str  # "manifest" or "directive", also the name of the part in the answer
+    body: bytes  # exactly the signed bytes
+    signature: str
+    files: frozenset[str]  # SHA-256 of the files it needs
+    rank: Rank
 
 
 def _channel_dir(asked: str) -> Path:
@@ -105,25 +129,46 @@ def _read(path: Path) -> bytes:
 
 
 @functools.lru_cache(maxsize=4096)
-def _sha256(path: Path, _size: int, _mtime_ns: int) -> str:
+def _hashes(path: Path, _size: int, _mtime_ns: int) -> tuple[str, str]:
+    """SHA-256 of a file, and the key under which the phone has to keep it.
+
+    The key is the MD5 that the build gives to the files inside the APK, so the phone does not
+    download again what it has. It only tells files apart; SHA-256 guards the content.
+    """
+    sha256, key = hashlib.sha256(), hashlib.md5(usedforsecurity=False)
     with path.open("rb") as file:
-        return hashlib.file_digest(file, "sha256").hexdigest()
+        while part := file.read(1 << 20):
+            sha256.update(part)
+            key.update(part)
+    return sha256.hexdigest(), key.hexdigest()
 
 
-def _asset(channel_dir: Path, digest: str) -> Path | None:
-    """The file with this content. None when there is none."""
+def _asset(channel_dir: Path, digest: str) -> tuple[Path, str] | None:
+    """The file with this content and its key. None when there is none."""
     path = _inside(channel_dir, "assets", digest)
     if not path.is_file():
         return None
     try:
         stat = path.stat()
         # Counted once for each state of the file, not with every request.
-        found = _sha256(path, stat.st_size, stat.st_mtime_ns)
+        found, key = _hashes(path, stat.st_size, stat.st_mtime_ns)
     except OSError as error:
         raise BrokenRelease("an asset cannot be read") from error
     if found != digest:
         raise BrokenRelease("an asset does not match its hash")
-    return path
+    return path, key
+
+
+def _check_use(certificate: x509.Certificate) -> None:
+    """Without these two marks the phone refuses every fix."""
+    try:
+        marks = certificate.extensions
+        signs = marks.get_extension_for_class(x509.KeyUsage).value.digital_signature
+        uses = marks.get_extension_for_class(x509.ExtendedKeyUsage).value
+    except (x509.ExtensionNotFound, x509.DuplicateExtension, ValueError) as error:
+        raise BrokenRelease("the public certificate does not say what it is for") from error
+    if not signs or ExtendedKeyUsageOID.CODE_SIGNING not in uses:
+        raise BrokenRelease("the public certificate is not for signing code")
 
 
 def _check_signature(body: bytes, header: str) -> None:
@@ -142,6 +187,7 @@ def _check_signature(body: bytes, header: str) -> None:
         raise BrokenRelease("the public certificate is not valid yet")
     if timezone.now() > certificate.not_valid_after_utc:
         raise BrokenRelease("the public certificate has expired")
+    _check_use(certificate)
     if not isinstance(key, rsa.RSAPublicKey):
         raise BrokenRelease("the public certificate has another kind of key")
     try:
@@ -151,18 +197,41 @@ def _check_signature(body: bytes, header: str) -> None:
         raise BrokenRelease("the signature does not match") from error
 
 
-def _check_manifest(content: dict[str, Any], channel: str, version: str, root: Path) -> None:
+def _date(text: Any) -> str:
+    """The phone reads another form as "now" or not at all, and by the date it picks a fix."""
+    if not isinstance(text, str) or not _DATE.fullmatch(text):
+        raise BrokenRelease("a date in another form")
+    datetime.datetime.strptime(text, "%Y-%m-%dT%H:%M:%S.%fZ")  # No 13th month.
+    return text
+
+
+def _rank(kind: str, content: dict[str, Any]) -> Rank:
+    if kind == "directive":
+        return Rank(None, _date(content["parameters"]["commitTime"]))
+    number = content["extra"]["expoClient"]["extra"]["build"].get("patch")
+    if type(number) is not int or number < 1:
+        raise BrokenRelease("no number of the fix")
+    return Rank(number, _date(content["createdAt"]))
+
+
+def _check_manifest(
+    content: dict[str, Any], channel: str, version: str, root: Path
+) -> frozenset[str]:
+    """SHA-256 of the files of the fix."""
     if content.get("runtimeVersion") != version:
         raise BrokenRelease("signed for another version")
     build = content["extra"]["expoClient"]["extra"]["build"]
     if build.get("channel") != channel:
         raise BrokenRelease("signed for another channel")
-    patch = build.get("patch")
-    if type(patch) is not int or patch < 1:
-        raise BrokenRelease("no number of the fix")
     # The phone can choose fixes by it, so a filter could hold a later one back.
     if content.get("metadata") != {}:
         raise BrokenRelease("metadata is not empty")
+    for asset in content["assets"]:
+        # The phone leaves such a file out without a word.
+        extension = asset.get("fileExtension")
+        if not isinstance(extension, str) or not _EXTENSION.fullmatch(extension):
+            raise BrokenRelease("an asset without a file extension")
+    files = set()
     for asset in [content["launchAsset"], *content["assets"]]:
         raw = base64.urlsafe_b64decode(asset["hash"] + "=")
         # The phone compares the text, so it has to be written in the one usual way.
@@ -170,15 +239,21 @@ def _check_manifest(content: dict[str, Any], channel: str, version: str, root: P
             raise BrokenRelease("an asset without a proper hash")
         digest = raw.hex()
         url = urlsplit(asset["url"])
-        own = reverse("mobile-update-asset", args=[channel, digest])
+        own = f"/api/mobile-updates/{channel}/assets/{digest}/"
         if url.scheme != "https" or url.path != own or url.query or url.fragment:
             raise BrokenRelease("the address of an asset is not the one of its hash")
-        if _asset(root, digest) is None:
+        stored = _asset(root, digest)
+        if stored is None:
             raise BrokenRelease("an asset is missing")
+        # The phone does not download a file whose key it knows, whatever is inside.
+        if asset.get("key") != stored[1]:
+            raise BrokenRelease("an asset without the key of its content")
+        files.add(digest)
+    return frozenset(files)
 
 
 def _check_directive(content: dict[str, Any], channel: str, version: str) -> None:
-    if content.get("type") != "rollBackToEmbedded" or not content["parameters"]["commitTime"]:
+    if content.get("type") != "rollBackToEmbedded":
         raise BrokenRelease("an unknown directive")
     # The protocol ties a directive to nothing. Without this one signed for the trial
     # channel could be put on another one.
@@ -187,8 +262,69 @@ def _check_directive(content: dict[str, Any], channel: str, version: str) -> Non
         raise BrokenRelease("a directive signed for another channel or version")
 
 
-def _current_release(root: Path, channel: str, version: str) -> tuple[str, bytes, str] | None:
-    """(name of the part, signed bytes, signature), or None when there is no fix."""
+def _read_release(root: Path, *folder: str) -> tuple[str, bytes, dict[str, Any], Rank]:
+    """(kind, bytes, content, rank) of a release, before any check of who signed it."""
+    kinds = [
+        kind
+        for kind in ("manifest", "directive")
+        if _inside(root, *folder, f"{kind}.json").is_file()
+    ]
+    if len(kinds) != 1:
+        raise BrokenRelease("a release needs either a manifest or a directive")
+    kind = kinds[0]
+    body = _read(_inside(root, *folder, f"{kind}.json"))
+    try:
+        content = json.loads(body)
+        return kind, body, content, _rank(kind, content)
+    except (KeyError, TypeError, ValueError, AttributeError) as error:
+        raise BrokenRelease(f"the {kind} has another shape") from error
+
+
+def _check_release(root: Path, channel: str, version: str, *folder: str) -> Release:
+    """A release fit for the phone: signed by us, for this channel and version, and whole."""
+    kind, body, content, rank = _read_release(root, *folder)
+    signature_file = _inside(root, *folder, "signature")
+    if not signature_file.is_file():
+        raise BrokenRelease("no signature")
+    signature = _read(signature_file).decode("ascii", "replace").strip()
+    _check_signature(body, signature)
+    files: frozenset[str] = frozenset()
+    try:
+        if kind == "manifest":
+            files = _check_manifest(content, channel, version, root)
+        else:
+            _check_directive(content, channel, version)
+    except (KeyError, TypeError, ValueError, AttributeError) as error:
+        raise BrokenRelease(f"the {kind} has another shape") from error
+    return Release(kind, body, signature, files, rank)
+
+
+def _check_newest(root: Path, releases: Path, name: str, rank: Rank) -> None:
+    """Higher in number and later in date than every other release of the version.
+
+    A way back has no number, so only its date counts. A release that cannot be read stops the
+    others: nobody knows whether it is newer.
+    """
+    try:
+        others = [path.name for path in releases.iterdir() if path.is_dir()]
+    except OSError as error:
+        raise BrokenRelease("the list of releases cannot be read") from error
+    for other in others:
+        # Under another name lies only what the release tool has not finished.
+        if other == name or not _RELEASE.fullmatch(other):
+            continue
+        try:
+            number, date = _read_release(root, PLATFORM, releases.name, other)[3]
+        except BrokenRelease as error:
+            raise BrokenRelease(f"release {other} cannot be compared: {error}") from error
+        if rank.date <= date:
+            raise BrokenRelease(f"the date is not later than that of release {other}")
+        if rank.number is not None and number is not None and rank.number <= number:
+            raise BrokenRelease(f"the number is not higher than that of release {other}")
+
+
+def _current_release(root: Path, channel: str, version: str) -> Release | None:
+    """What is handed out now, or None when there is no fix."""
     if not root.parent.is_dir():
         raise BrokenRelease("the directory with updates is missing")
     releases = _version_dir(root, version)
@@ -200,29 +336,30 @@ def _current_release(root: Path, channel: str, version: str) -> tuple[str, bytes
     name = _read(pointer).decode("ascii", "replace").strip()
     if not _RELEASE.fullmatch(name):
         raise BrokenRelease("the name of the release is not valid")
-    kinds = [
-        kind
-        for kind in ("manifest", "directive")
-        if _inside(root, PLATFORM, releases.name, name, f"{kind}.json").is_file()
-    ]
-    if len(kinds) != 1:
-        raise BrokenRelease("a release needs either a manifest or a directive")
-    kind = kinds[0]
-    body = _read(_inside(root, PLATFORM, releases.name, name, f"{kind}.json"))
-    signature_file = _inside(root, PLATFORM, releases.name, name, "signature")
-    if not signature_file.is_file():
-        raise BrokenRelease("no signature")
-    signature = _read(signature_file).decode("ascii", "replace").strip()
-    _check_signature(body, signature)
+    release = _check_release(root, channel, releases.name, PLATFORM, releases.name, name)
+    _check_newest(root, releases, name, release.rank)
+    return release
+
+
+def _is_handed_out(root: Path, channel: str, digest: str) -> bool:
+    """Does the file belong to a fix that is handed out now, for any version of the app?"""
     try:
-        content = json.loads(body)
-        if kind == "manifest":
-            _check_manifest(content, channel, version, root)
-        else:
-            _check_directive(content, channel, version)
-    except (KeyError, TypeError, ValueError, AttributeError) as error:
-        raise BrokenRelease(f"the {kind} has another shape") from error
-    return kind, body, signature
+        platform = _inside(root, PLATFORM)
+        names = [path.name for path in platform.iterdir()] if platform.is_dir() else []
+    except OSError as error:
+        raise BrokenRelease("the list of versions cannot be read") from error
+    broken: Exception | None = None
+    for version in filter(_VERSION.fullmatch, names):
+        try:
+            release = _current_release(root, channel, version)
+        except (BrokenRelease, OSError) as error:
+            broken = error  # Another version can still have the file.
+            continue
+        if release and digest in release.files:
+            return True
+    if broken:
+        raise broken
+    return False
 
 
 def _answer(response: HttpResponse) -> HttpResponse:
@@ -232,7 +369,7 @@ def _answer(response: HttpResponse) -> HttpResponse:
     return response
 
 
-def _unavailable(root: Path, error: BrokenRelease) -> HttpResponse:
+def _unavailable(root: Path, error: Exception) -> HttpResponse:
     logger.error("Mobile update on channel %s is not handed out: %s", root.name, error)
     return HttpResponse("Update unavailable", status=503, content_type="text/plain")
 
@@ -250,22 +387,21 @@ def mobile_update_manifest(request: HttpRequest, channel: str) -> HttpResponse:
         return HttpResponse("Unsupported request", status=400, content_type="text/plain")
     try:
         release = _current_release(root, channel, version)
-    except BrokenRelease as error:
+    except (BrokenRelease, OSError) as error:  # OSError: no right to read there.
         return _unavailable(root, error)
     if release is None:
         return _answer(HttpResponse(status=204))
 
-    kind, body, signature = release
     boundary = f"4velo-{secrets.token_hex(16)}"
     head = (
         f"--{boundary}\r\n"
-        f'Content-Disposition: form-data; name="{kind}"\r\n'
+        f'Content-Disposition: form-data; name="{release.kind}"\r\n'
         "Content-Type: application/json; charset=utf-8\r\n"
-        f"expo-signature: {signature}\r\n\r\n"
+        f"expo-signature: {release.signature}\r\n\r\n"
     )
     return _answer(
         HttpResponse(
-            head.encode() + body + f"\r\n--{boundary}--\r\n".encode(),
+            head.encode() + release.body + f"\r\n--{boundary}--\r\n".encode(),
             content_type=f"multipart/mixed; boundary={boundary}",
         )
     )
@@ -273,17 +409,21 @@ def mobile_update_manifest(request: HttpRequest, channel: str) -> HttpResponse:
 
 @require_safe
 def mobile_update_asset(request: HttpRequest, channel: str, digest: str) -> HttpResponse:
-    """A file of a fix, under the hash of its content."""
+    """A file of a fix that is handed out now, under the hash of its content."""
     root = _channel_dir(channel)
     if not _DIGEST.fullmatch(digest):
         raise Http404
     try:
         # A number written out again: the text of the request does not go into the path.
-        path = _asset(root, f"{int(digest, 16):064x}")
-    except BrokenRelease as error:
+        digest = f"{int(digest, 16):064x}"
+        stored = _asset(root, digest)
+        if stored is not None and not _is_handed_out(root, channel, digest):
+            stored = None
+        file = stored[0].open("rb") if stored else None
+    except (BrokenRelease, OSError) as error:
         return _unavailable(root, error)
-    if path is None:
+    if file is None:
         raise Http404
-    response = FileResponse(path.open("rb"), content_type="application/octet-stream")
+    response = FileResponse(file, content_type="application/octet-stream")
     response["Cache-Control"] = "private, max-age=31536000, immutable"
     return response

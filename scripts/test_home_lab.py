@@ -1,3 +1,4 @@
+import argparse
 import io
 import json
 import os
@@ -5,11 +6,12 @@ import re
 import tempfile
 import time
 import unittest
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from unittest.mock import patch
 
 import app_server_paths
+import db_rollback_drill
 import home_lab
 from backup_crypto import decode_key
 
@@ -85,6 +87,41 @@ class HomeLabTests(unittest.TestCase):
     def _guard(self, acknowledged, **docker):
         with self._env(acknowledged), self._docker(**docker):
             return home_lab.guard_legacy_database()
+
+    def test_the_number_of_proxies_reaches_the_backend_container(self):
+        text = (home_lab.ROOT / "docker-compose.yml").read_text(encoding="utf-8")
+        backend = text.split("\n  backend:\n", 1)[1].split("\n    depends_on:", 1)[0]
+        self.assertIn("\n      TRUSTED_PROXY_COUNT: ${TRUSTED_PROXY_COUNT:-1}\n", backend)
+
+    def test_main_compose_publishes_the_server_only_on_this_computer(self):
+        text = (home_lab.ROOT / "docker-compose.yml").read_text(encoding="utf-8")
+        ports = {"db": "5432", "redis": "6379", "backend": "8000", "telemetry": "8001"}
+        for service, port in ports.items():
+            section = re.split(r"\n  \w", text.split(f"\n  {service}:\n", 1)[1], maxsplit=1)[0]
+            published = re.findall(r'(?m)^      - "([\d.:]+)"$', section)
+            self.assertEqual(published, [f"127.0.0.1:{port}:{port}"])
+
+    def test_optional_services_are_published_only_on_this_computer(self):
+        # The home lab adds its file to the main one, so it needs both.
+        published = {}
+        for path in (home_lab.ROOT / "docker-compose.yml", home_lab.HOME_COMPOSE_FILE):
+            text = path.read_text(encoding="utf-8")
+            published[path.name] = re.findall(r'(?m)^      - "([\d.:-]+(?:/udp)?)"$', text)
+        main = published["docker-compose.yml"]
+        for port in (
+            "17777:17777",
+            "5000:5000",
+            "8082:8082",
+            "5000-5150:5000-5150",
+            "5000-5150:5000-5150/udp",
+            "3002:80",
+            "3003:80",
+        ):
+            self.assertIn(f"127.0.0.1:{port}", main)
+        everywhere = [port for port in main if not port.startswith("127.0.0.1:")]
+        self.assertEqual(everywhere, ["3001:80"])
+        for port in published["docker-compose.home.yml"]:
+            self.assertTrue(port.startswith("127.0.0.1:"), port)
 
     def test_variable_alone_never_lets_a_legacy_container_through(self):
         # A fresh .env.home always contains DB_PGDATA_MIGRATED=1: no volume => refuse.
@@ -402,6 +439,69 @@ class HomeLabTests(unittest.TestCase):
         self.assertIn("default_transaction_read_only = on", home_lab.RIDE_SQL)
         self.assertNotRegex(home_lab.RIDE_SQL.upper(), r"\b(INSERT|UPDATE|DELETE|DROP|ALTER)\b")
 
+    def _ride_delivery(self, output, *arguments):
+        """What the command prints for ``output`` of psql, and the call it made."""
+        env = {"POSTGRES_USER": "u", "POSTGRES_DB": "d"}
+        with (
+            patch.object(home_lab, "require_environment"),
+            patch.object(home_lab, "read_home_environment", return_value=env),
+            patch.object(home_lab.sys, "argv", ["home_lab.py", "ride-delivery", *arguments]),
+            patch.object(
+                home_lab.subprocess, "run", return_value=subprocess_completed(0, output)
+            ) as run,
+            patch("sys.stdout", new_callable=io.StringIO) as shown,
+        ):
+            home_lab.main()
+        return shown.getvalue(), run.call_args
+
+    def test_ride_delivery_counts_the_time_from_stop_to_the_last_batch(self):
+        shown, _call = self._ride_delivery(
+            "SET\n"
+            "ride|9|2026-12-20 10:00:00|8\n"
+            "ride|8|2026-12-20 09:00:00|70\n"
+            "ride|7|2026-12-20 08:00:00|7260\n"
+            "ride|6|2026-12-20 07:00:00|-40\n"
+            "ride|5|2026-12-20 06:00:00|\n"
+            "ride|4||\n"
+        )
+        lines = shown.splitlines()
+        self.assertEqual(lines[1], "9 | 2026-12-20 10:00:00 | 8 s | received")
+        self.assertIn("| 1 min 10 s |", lines[2])
+        self.assertIn("| 2 h 1 min |", lines[3])
+        self.assertIn("40 s BEFORE STOP, not counted", lines[4])
+        self.assertIn("| no batch |", lines[5])
+        self.assertEqual(lines[6], "4 | - | - | NOT received")
+        self.assertEqual(lines[7], "Counted 3 of 6 rides: median 1 min 10 s, longest 2 h 1 min")
+        self.assertIn("phone clock is ahead", lines[8])
+        self.assertIn("Counted 0 of 0 rides", self._ride_delivery("SET\n")[0])
+
+    def test_ride_delivery_chooses_accounts_and_does_not_show_them(self):
+        ride = "SET\nride|9|2026-12-20 10:00:00|8\n"
+        for arguments, only, skip in (
+            ((), "", ""),
+            (("--user", "Rider.One"), "Rider.One", ""),
+            (("--skip-user", "emulator", "--skip-user", "test2"), "", "emulator,test2"),
+        ):
+            shown, call = self._ride_delivery(ride, *arguments)
+            for variable in (f"only={only}", f"skip={skip}", "last=20"):
+                self.assertIn(variable, call.args[0])
+            for name in ("Rider.One", "emulator", "test2"):
+                self.assertNotIn(name, shown)
+        with self.assertRaisesRegex(SystemExit, "No such account"):
+            self._ride_delivery("SET\nunknown|emulatr||\n" + ride, "--skip-user", "emulatr")
+        for wrong in (("--user", "a,b"), ("--user", "a'b"), ("--last", "0")):
+            with self.assertRaises(SystemExit):
+                self._ride_delivery(ride, *wrong)
+
+    def test_ride_delivery_only_reads_and_takes_no_position_or_name(self):
+        sql = home_lab.DELIVERY_SQL
+        self.assertIn("default_transaction_read_only = on", sql)
+        self.assertNotRegex(sql.upper(), r"\b(INSERT|UPDATE|DELETE|DROP|ALTER)\b")
+        self.assertNotRegex(sql, r"\b(gps_points|route_path|lat|lon|email|first_name)\b")
+        help_text = " ".join(home_lab.DELIVERY_HELP.split())
+        self.assertIn("includes any lack of coverage", help_text)
+        self.assertIn("no time of arrival of its own", help_text)
+
     def test_serve_check_revalidates_debug_and_allowed_hosts(self):
         bad_env = {"DEBUG": "1", "ALLOWED_HOSTS": f"127.0.0.1,{self.NODE}"}
         with (
@@ -678,6 +778,102 @@ class HomeLabTests(unittest.TestCase):
             ["python", "manage.py", "migrate", "--check", "--no-input"],
         )
 
+    def test_home_panel_asks_its_own_address_for_the_api(self):
+        home = home_lab.HOME_COMPOSE_FILE.read_text(encoding="utf-8")
+        panel = home.split("\n  global_admin:\n", 1)[1]
+        self.assertIn("\n        - VITE_API_URL=/api\n", panel)
+        template = "infrastructure/home/admin-nginx.conf.template"
+        self.assertIn(f"./{template}:/etc/nginx/conf.d/default.conf.template:ro", panel)
+        self.assertIn('\n      - "127.0.0.1:3001:80"', panel)
+
+        nginx = (home_lab.ROOT / template).read_text(encoding="utf-8")
+        api = nginx.split("location /api/ {", 1)[1].split("}", 1)[0]
+        # Looked up again after the backend is recreated; no path, so the request is unchanged.
+        self.assertIn("resolver 127.0.0.11 valid=10s;", api)
+        self.assertIn("set $backend http://backend:8000;", api)
+        self.assertIn("proxy_pass $backend;", api)
+        self.assertIn("proxy_set_header X-Forwarded-Proto https;", api)
+        self.assertIn("proxy_set_header Host 127.0.0.1;", api)
+        # Only the API: the Django admin and the rest of the backend stay unreachable.
+        locations = re.findall(r"location\s+(?:=\s+)?(\S+)\s*\{", nginx)
+        self.assertEqual(
+            locations,
+            ["/api/docs/", "/api/schema/", "/api/", "/assets/", "/index.html", "/", "/50x.html"],
+        )
+        for path in home_lab.PANEL_CLOSED_PATHS:
+            closed = nginx.split(f"location {path} {{", 1)[1].split("}", 1)[0]
+            self.assertEqual(closed.strip(), "return 404;")
+        self.assertEqual(nginx.count("proxy_pass "), 1)
+        # The image itself (Railway, main compose file) does not pass anything on.
+        image = (home_lab.ROOT / "admin" / "nginx.conf.template").read_text(encoding="utf-8")
+        self.assertNotIn("proxy_pass", image)
+
+    def test_home_panel_answers_only_to_the_names_of_this_computer(self):
+        nginx = (home_lab.ROOT / "infrastructure/home/admin-nginx.conf.template").read_text(
+            encoding="utf-8"
+        )
+        other, panel = nginx.split("\nserver {\n")[1:]
+        self.assertEqual(
+            [line.strip() for line in other.split("}\n", 1)[0].splitlines() if line.strip()],
+            [
+                "listen ${PORT} default_server;",
+                "server_name _;",
+                "access_log /var/log/nginx/access.log path_only;",
+                "return 444;",
+            ],
+        )
+        self.assertIn("server_name localhost 127.0.0.1;", panel)
+        self.assertNotIn("default_server", panel)
+
+    def test_home_panel_logs_no_query(self):
+        nginx = (home_lab.ROOT / "infrastructure/home/admin-nginx.conf.template").read_text(
+            encoding="utf-8"
+        )
+        # One format, used by every server; none of its variables holds the query.
+        (name, form), = re.findall(r"log_format (\S+) '([^']*)';", nginx)
+        self.assertEqual(
+            set(re.findall(r"\$(\w+)", form)),
+            {"remote_addr", "time_local", "request_method", "uri", "status", "body_bytes_sent"},
+        )
+        logs = re.findall(r"access_log ([^;]+);", nginx)
+        self.assertEqual(logs, [f"/var/log/nginx/access.log {name}"] * 2)
+        for server in nginx.split("\nserver {\n")[1:]:
+            self.assertIn("access_log ", server.split("location", 1)[0])
+        # A message about a backend that does not answer would hold the whole address.
+        api = nginx.split("location /api/ {", 1)[1].split("}", 1)[0]
+        self.assertIn("error_log /var/log/nginx/error.log crit;", api)
+
+    @staticmethod
+    def _panel(**changed):
+        """A panel that answers as it should, apart from the given answers."""
+
+        def ask(path, host):
+            if host not in home_lab.PANEL_HOSTS:
+                return changed.get("foreign")
+            if path in home_lab.PANEL_CLOSED_PATHS:
+                return changed.get("closed", (404, "text/html", ""))
+            if "?" in path:
+                return changed.get("query", (301, "text/html", path.replace("?", "/?")))
+            return changed.get(host, (200, "application/json", ""))
+
+        return patch.object(home_lab, "ask_panel", side_effect=ask)
+
+    def test_check_of_the_panel(self):
+        with self._panel():
+            home_lab.check_panel_api()
+        page = (200, "text/html", "")
+        for changed, message in (
+            ({"127.0.0.1:3001": page}, "does not reach the API"),
+            ({"localhost:3001": None}, "does not reach the API"),
+            ({"query": (301, "text/html", "/api/users/tenants/public/")}, "changes the address"),
+            ({"closed": page}, "must answer 404"),
+            ({"foreign": page}, "answers a foreign host name"),
+        ):
+            with self.subTest(changed=changed), self._panel(**changed):
+                with self.assertRaises(SystemExit) as refused:
+                    home_lab.check_panel_api()
+                self.assertIn(message, str(refused.exception))
+
     def test_health_contract_includes_global_admin_http_surface(self):
         self.assertIn(
             ("global_admin", "http://127.0.0.1:3001/"),
@@ -891,11 +1087,172 @@ class HomeLabTests(unittest.TestCase):
                 patch.object(home_lab, "home_env_value", return_value="test-key"),
                 patch.object(home_lab.subprocess, "Popen", return_value=FakeProcess()),
                 patch.object(home_lab, "decrypt_file_to_stream"),
+                patch.object(home_lab, "verify_file"),
+                patch.object(home_lab, "create_restore_database"),
                 patch.object(home_lab, "grant_runtime_role") as grant_mock,
             ):
                 home_lab.restore_backup(source)
 
         grant_mock.assert_called_once_with(home_lab.RECOVERY_DATABASE)
+
+    def test_backup_and_prune_without_confirmation_remove_nothing(self):
+        @contextmanager
+        def snapshot(database):
+            yield "snapshot", []
+
+        with tempfile.TemporaryDirectory() as folder:
+            old = [self._stamped(folder, days) for days in (90, 80, 70, 60)]
+            for path in old:
+                path.write_bytes(b"encrypted")
+            with (
+                patch.object(home_lab, "BACKUP_DIR", Path(folder)),
+                patch.object(home_lab, "require_environment"),
+                patch.object(home_lab, "held_snapshot", snapshot),
+                patch.object(
+                    home_lab, "dump_database", side_effect=lambda path, _: path.write_bytes(b"new")
+                ),
+                patch.object(home_lab, "check_artifact"),
+                patch.object(
+                    home_lab, "write_manifest", side_effect=lambda path, *_: path.write_bytes(b"m")
+                ),
+                patch.object(home_lab, "manifest_records", return_value={"ride 1 x"}),
+            ):
+                home_lab.backup()
+                self.assertEqual(len(home_lab.prune_backups()), 2)
+            self.assertTrue(all(path.exists() for path in old))
+
+    def test_a_copy_that_does_not_match_its_manifest_cannot_be_checked(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "4velo-home-a.dump.enc"
+            path.write_bytes(b"changed since")
+            manifest = {"sha256": "of the original", "lines": ["ride 1 x", "receipts 1 y"]}
+            with patch.object(home_lab, "read_manifest", return_value=manifest):
+                self.assertIsNone(home_lab.manifest_records(path))
+                manifest["sha256"] = home_lab.file_sha256(path)
+                self.assertEqual(home_lab.manifest_records(path), {"ride 1 x"})
+            # An unreadable file, or a record in an earlier format, is not an error.
+            with patch.object(home_lab, "read_manifest", return_value=["ride 1 x"]):
+                self.assertIsNone(home_lab.manifest_records(path))
+            with (
+                patch.object(home_lab, "read_manifest", return_value=manifest),
+                patch.object(home_lab, "file_sha256", side_effect=OSError("unreadable")),
+            ):
+                self.assertIsNone(home_lab.manifest_records(path))
+
+    def test_restore_command_refuses_the_verification_database(self):
+        args = argparse.Namespace(
+            action="restore", path=Path("b.dump.enc"), database=home_lab.RECOVERY_DATABASE
+        )
+        with (
+            patch.object(home_lab, "parse_args", return_value=args),
+            patch.object(home_lab, "restore_backup") as restore,
+            self.assertRaises(SystemExit),
+        ):
+            home_lab.main()
+        restore.assert_not_called()
+
+    def test_drop_database_compares_with_the_live_database(self):
+        with patch.object(home_lab, "run") as run:
+            home_lab.drop_database("4velo_restore_check")
+        self.assertIn('[ "$1" != "$POSTGRES_DB" ]', run.call_args.args[0][-3])
+
+    def test_failed_backup_removes_only_what_it_wrote(self):
+        with tempfile.TemporaryDirectory() as folder:
+            backup_dir = Path(folder)
+            old = backup_dir / "4velo-home-old.dump.enc"
+            old.write_bytes(b"encrypted")
+            os.utime(old, (0, 0))
+
+            @contextmanager
+            def snapshot(database):
+                yield "snapshot", []
+
+            with (
+                patch.object(home_lab, "require_environment"),
+                patch.object(home_lab, "home_env_value", return_value="value"),
+                patch.object(home_lab, "BACKUP_DIR", backup_dir),
+                patch.object(home_lab, "held_snapshot", snapshot),
+                patch.object(
+                    home_lab, "dump_database", side_effect=lambda path, _: path.write_bytes(b"new")
+                ),
+                patch.object(home_lab, "check_artifact", side_effect=RuntimeError("damaged")),
+                self.assertRaises(RuntimeError),
+            ):
+                home_lab.backup()
+
+            # The lock file of the backup stays; it holds nothing.
+            self.assertEqual([p for p in backup_dir.iterdir() if p.name != ".backup.lock"], [old])
+
+    def test_data_differences_names_changed_missing_and_lagging_rows(self):
+        recorded = ["ride 1 aa", "points 1 n=3 x", "receipts 1 n=1 y", "sequence public.s 5"]
+        self.assertEqual(home_lab.data_differences(recorded, recorded), [])
+        self.assertEqual(
+            home_lab.data_differences(recorded, recorded[:3] + ["sequence public.s 9"]), []
+        )
+        self.assertEqual(
+            home_lab.data_differences(recorded, ["ride 1 bb", recorded[2], "sequence public.s 4"]),
+            ["points 1", "ride 1", "sequence public.s"],
+        )
+
+    def test_verify_restore_passes_only_matching_rides_of_the_same_file(self):
+        cases = (
+            (["ride 1 restored"], {"sha256": "s", "lines": ["ride 1 recorded"]}, "ride 1"),
+            (["ride 1 restored"], None, "NOT VERIFIED"),
+            (["ride 1 restored"], {"sha256": "other", "lines": []}, "another file"),
+            ([], {"sha256": "s", "lines": []}, "0 rides"),
+        )
+        for restored, manifest, message in cases:
+
+            @contextmanager
+            def snapshot(database, restored=restored):
+                yield "snapshot", restored
+
+            with (
+                patch.object(home_lab, "require_environment"),
+                patch.object(home_lab, "validate_backup", return_value=Path("b.dump.enc")),
+                patch.object(home_lab, "read_manifest", return_value=manifest),
+                patch.object(home_lab, "file_sha256", return_value="s"),
+                patch.object(home_lab, "restore_backup"),
+                patch.object(home_lab, "held_snapshot", snapshot),
+                patch.object(home_lab, "drop_database"),
+                self.assertRaises(SystemExit) as failure,
+            ):
+                home_lab.verify_restore(Path("b.dump.enc"))
+            self.assertIn(message, str(failure.exception))
+
+    def test_restore_checks_the_file_before_it_touches_any_database(self):
+        with (
+            patch.object(home_lab, "require_environment"),
+            patch.object(home_lab, "validate_backup", return_value=Path("b.dump.enc")),
+            patch.object(home_lab, "home_env_value", return_value="key"),
+            patch.object(home_lab, "verify_file", side_effect=ValueError("damaged")),
+            patch.object(home_lab, "create_restore_database") as create,
+            patch.object(home_lab, "drop_database") as drop,
+            self.assertRaises(ValueError),
+        ):
+            home_lab.restore_backup(Path("b.dump.enc"), "kept")
+        create.assert_not_called()
+        drop.assert_not_called()
+
+    def test_restore_that_cannot_create_its_database_removes_nothing(self):
+        refused = home_lab.subprocess.CalledProcessError(1, "createdb")
+        with (
+            patch.object(home_lab, "require_environment"),
+            patch.object(home_lab, "validate_backup", return_value=Path("b.dump.enc")),
+            patch.object(home_lab, "home_env_value", return_value="key"),
+            patch.object(home_lab, "verify_file"),
+            patch.object(home_lab, "run", side_effect=refused) as run,
+            patch.object(home_lab, "drop_database") as drop,
+        ):
+            for name in ("4velo_home_after_deploy", "postgres", "x; drop"):
+                with self.assertRaises(SystemExit):
+                    home_lab.restore_backup(Path("b.dump.enc"), name)
+        drop.assert_not_called()
+        run.assert_called_once()
+        # The live name is compared where Compose set it, not with the text of .env.home.
+        command = run.call_args.args[0]
+        self.assertIn('[ "$1" != "$POSTGRES_DB" ]', command[-4])
+        self.assertEqual(command[-2:], ["4velo_home_after_deploy", "new"])
 
     def test_validate_backup_accepts_encrypted_artifact_only(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -912,24 +1269,66 @@ class HomeLabTests(unittest.TestCase):
             encrypted.write_bytes(b"encrypted")
             self.assertEqual(home_lab.validate_backup(encrypted), encrypted.resolve())
 
-    def test_prune_backups_enforces_thirty_day_policy_for_canonical_artifacts(self):
+    @staticmethod
+    def _stamped(folder, days, second=0):
+        taken = time.gmtime(time.time() - days * 24 * 60 * 60 - second)
+        return Path(folder) / f"4velo-home-{time.strftime('%Y%m%d-%H%M%S', taken)}.dump.enc"
+
+    def _prune(self, backups, **options):
+        """backups: (label, age in days, rides or records or None). Returns the labels kept."""
         with tempfile.TemporaryDirectory() as folder:
             backup_dir = Path(folder)
-            old = backup_dir / "4velo-home-old.dump.enc"
-            recent = backup_dir / "4velo-home-recent.dump.enc"
-            unrelated = backup_dir / "manual.dump.enc"
-            for path in (old, recent, unrelated):
+            paths, records = {}, {}
+            for position, (label, days, held) in enumerate(backups):
+                # Listed later means newer among equal ages; the file date says nothing.
+                path = self._stamped(folder, days, second=len(backups) - position)
                 path.write_bytes(b"encrypted")
-            old_epoch = time.time() - 31 * 24 * 60 * 60
-            os.utime(old, (old_epoch, old_epoch))
-
-            with patch.object(home_lab, "BACKUP_DIR", backup_dir):
-                removed = home_lab.prune_backups()
-
-            self.assertEqual(removed, [old])
-            self.assertFalse(old.exists())
-            self.assertTrue(recent.exists())
+                paths[label] = path
+                if isinstance(held, int):
+                    held = {f"ride {number} same" for number in range(held)}
+                records[path.name] = held
+            unrelated = backup_dir / "manual.dump.enc"
+            unnamed = backup_dir / "4velo-home-copy.dump.enc"
+            for path in (unrelated, unnamed):
+                path.write_bytes(b"encrypted")
+                os.utime(path, (0, 0))
+            with (
+                patch.object(home_lab, "BACKUP_DIR", backup_dir),
+                patch.object(home_lab, "manifest_records", lambda path: records[path.name]),
+            ):
+                home_lab.prune_backups(delete=True, **options)
             self.assertTrue(unrelated.exists())
+            self.assertTrue(unnamed.exists())
+            return {label for label, path in paths.items() if path.exists()}
+
+    def test_prune_removes_only_old_checked_backups_beyond_the_last_three(self):
+        backups = [("legacy", 99, None), ("a", 90, 5), ("b", 80, 5), ("c", 70, 5), ("d", 60, 6)]
+        self.assertEqual(self._prune(backups), {"b", "c", "d", "legacy"})
+        self.assertEqual(self._prune(backups[1:4]), {"a", "b", "c"})
+
+    def test_prune_keeps_everything_after_an_empty_or_smaller_backup(self):
+        old = [("a", 90, 5), ("b", 80, 5), ("c", 70, 5), ("d", 60, 5)]
+        for rides in (0, 4):
+            self.assertEqual(self._prune([*old, ("new", 0, rides)]), {"a", "b", "c", "d", "new"})
+        self.assertEqual(self._prune([("legacy", 99, None), ("new", 0, 0)]), {"legacy", "new"})
+
+    def test_prune_keeps_a_copy_with_rides_the_newest_does_not_hold(self):
+        poor = [("p1", 0, 2), ("p2", 0, 2), ("p3", 0, 2)]
+        self.assertIn("full", self._prune([("full", 31, 5), *poor]))
+        # As many rides, but one of them is another one or is written differently.
+        for changed in ("ride 9 same", "ride 1 other"):
+            later = [(name, 0, {"ride 0 same", changed}) for name in ("p1", "p2", "p3")]
+            self.assertIn("full", self._prune([("full", 31, 2), *later]))
+
+    def test_prune_compares_points_only_while_the_live_database_keeps_them(self):
+        full = {"ride 1 same", "points 1 n=9 all"}
+        poor = [(name, 0, {"ride 1 same", "points 1 n=2 less"}) for name in ("p1", "p2", "p3")]
+        self.assertIn("full", self._prune([("full", 5, full), *poor], retention_days=1))
+        self.assertNotIn("full", self._prune([("full", 31, full), *poor]))
+
+    def test_prune_never_removes_a_backup_without_a_manifest(self):
+        backups = [("legacy", 99, None), ("a", 0, 5), ("b", 0, 5), ("c", 0, 5), ("d", 0, 5)]
+        self.assertIn("legacy", self._prune(backups))
 
     def test_parse_compose_ps_accepts_json_array(self):
         output = '[{"Service":"db","State":"running"},{"Service":"redis","State":"running"}]'
@@ -1030,6 +1429,45 @@ class HomeLabTests(unittest.TestCase):
             env.write_text("POSTGRES_DB=4velo_home\nSECRET_KEY=do-not-print\n", encoding="utf-8")
             with patch.object(home_lab, "ENV_FILE", env):
                 self.assertEqual(home_lab.home_env_value("POSTGRES_DB"), "4velo_home")
+
+
+class DeploymentPageTests(unittest.TestCase):
+    """The rollback drill runs the Polish blocks, so the English page has to hold the same ones."""
+
+    def _blocks(self, language):
+        page = home_lab.ROOT / "docs" / language / "operations" / "HOME_LAB.md"
+        return {
+            name: re.sub(r"<[^<>\n]*>", "<>", script)
+            for name, script in db_rollback_drill.doc_blocks(page.read_text(encoding="utf-8")).items()
+        }
+
+    def test_both_languages_hold_the_same_commands(self):
+        polish = self._blocks("pl")
+        self.assertEqual(
+            sorted(polish),
+            ["existing-clone", "existing-clone-backup", "step10", "step11", "step8", "step8-back",
+             "step8-verify", "step9", "volume-restore", "volume-save"],
+        )
+        self.assertEqual(polish, self._blocks("en"))
+
+    def test_the_rollback_drill_runs_for_what_it_uses_and_skips_the_rest(self):
+        workflow = (home_lab.ROOT / ".github" / "workflows" / "db-rollback.yml").read_text(encoding="utf-8")
+        listed = workflow[workflow.index("paths: &paths"):workflow.index("  push:")]
+        patterns = re.findall(r"- '([^']+)'", listed)
+
+        def runs(path):
+            return any(
+                path.startswith(pattern[:-2]) if pattern.endswith("/**") else path == pattern
+                for pattern in patterns
+            )
+
+        for used in ("scripts/db_rollback_drill.py", "scripts/db_restore_drill.py", "scripts/home_lab.py",
+                     "scripts/backup_crypto.py", "scripts/home_lab_ride_e2e.py", "scripts/home_backup.py",
+                     "infrastructure/home/admin-nginx.conf.template", "docs/pl/operations/HOME_LAB.md",
+                     "backend/users/migrations/0024_user_tokens_revoked_at.py", "docker-compose.home.yml"):
+            self.assertTrue(runs(used), used)
+        for unrelated in ("mobile/App.tsx", "admin/src/main.tsx", "docs/README.md"):
+            self.assertFalse(runs(unrelated), unrelated)
 
 
 if __name__ == "__main__":

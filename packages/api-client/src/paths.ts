@@ -5,7 +5,6 @@
 export const API_PATHS = {
   authToken: '/auth/token/',
   authTokenRefresh: '/auth/token/refresh/',
-  authTokenVerify: '/auth/token/verify/',
   usersProfile: '/users/profile/',
   usersRegister: '/users/register/',
   activitiesSessions: '/activities/sessions/',
@@ -30,7 +29,6 @@ export const API_PATHS = {
   rewardsBalance: '/rewards/balance/',
   rewardsPools: '/rewards/pools/',
   wearablesSync: '/activities/wearables/sync/',
-  wearablesStravaAuth: '/activities/wearables/strava/auth/',
   wearablesGarminAuth: '/activities/wearables/garmin/auth/',
   authGoogleLogin: '/auth/google/login/',
   authFacebookLogin: '/auth/facebook/login/',
@@ -47,7 +45,6 @@ export const API_PATHS = {
 export const API_PATHS_FULL = {
   authToken: '/api/auth/token/',
   authTokenRefresh: '/api/auth/token/refresh/',
-  authTokenVerify: '/api/auth/token/verify/',
   usersProfile: '/api/users/profile/',
   usersRegister: '/api/users/register/',
   activitiesSessions: '/api/activities/sessions/',
@@ -72,7 +69,6 @@ export const API_PATHS_FULL = {
   rewardsBalance: '/api/rewards/balance/',
   rewardsPools: '/api/rewards/pools/',
   wearablesSync: '/api/activities/wearables/sync/',
-  wearablesStravaAuth: '/api/activities/wearables/strava/auth/',
   wearablesGarminAuth: '/api/activities/wearables/garmin/auth/',
   authGoogleLogin: '/api/auth/google/login/',
   authFacebookLogin: '/api/auth/facebook/login/',

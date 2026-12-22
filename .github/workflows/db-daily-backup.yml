@@ -1,0 +1,47 @@
+name: Daily backup drill
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Narrow filter: the nightly backup, its timer, and what it reads in the database.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: &paths
+      - 'scripts/home_backup.py'
+      - 'scripts/home_lab.py'
+      - 'scripts/backup_crypto.py'
+      - 'scripts/daily_backup_drill.py'
+      - 'scripts/db_restore_drill.py'
+      - 'scripts/requirements-home-lab.txt'
+      - 'infrastructure/home/4velo-backup.*'
+      - 'docker-compose.yml'
+      - 'docker-compose.home.yml'
+      - '.env.home.example'
+      - 'telemetry/schema.py'
+      - 'backend/**/migrations/**'
+      - 'docs/pl/operations/HOME_LAB.md'
+      - '.github/workflows/db-daily-backup.yml'
+  push:
+    branches: [main]
+    paths: *paths
+
+permissions:
+  contents: read
+
+jobs:
+  daily-backup:
+    name: Daily backup drill
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Install home-lab dependencies
+        run: python -m pip install -r scripts/requirements-home-lab.txt
+      - name: Run the nightly backup on invented rides
+        run: python scripts/daily_backup_drill.py

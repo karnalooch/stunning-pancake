@@ -9,8 +9,9 @@ import { AuthAppError, NetworkAppError, telemetryContext, toAppError } from './a
 import { firebaseCapture } from './FirebaseService';
 import { subscribeActiveGpsOwner } from './gpsOwner';
 import { isMmkvFallbackActive } from './mmkvSupport';
-import { noteServerWait } from './serverWait';
+import { noteRefreshSettled, noteRefreshUnanswered, noteServerWait } from './serverWait';
 import { API_BASE_URL } from './apiBaseUrl';
+import { useI18n } from '../i18n/useI18n';
 
 const BASE_URL = API_BASE_URL;
 
@@ -57,6 +58,12 @@ export const api = axios.create({
   timeout: 15_000,
 });
 
+// The server writes some of its messages in the language asked for here.
+api.interceptors.request.use((req) => {
+  req.headers['Accept-Language'] = useI18n.getState().locale;
+  return req;
+});
+
 type RetryableConfig = InternalAxiosRequestConfig & { _retry?: boolean };
 
 let onSessionExpired: (() => void) | null = null;
@@ -90,6 +97,7 @@ subscribeActiveGpsOwner((next, previous, change) => {
   if (change === 'signed-out') unsaved = null;
   if (next != null && previous == null) return;
   credentialSession += 1;
+  noteRefreshSettled();
   sessionAccessTokens.clear();
 });
 
@@ -163,6 +171,7 @@ async function refreshAccessToken(session: number): Promise<RefreshOutcome> {
   if (!refresh) return endSession();
 
   let data: Partial<TokenRefreshResponse> | undefined;
+  const askedAt = Date.now();
   try {
     const res = await axios.post<TokenRefreshResponse>(
       `${BASE_URL}${API_PATHS_FULL.authTokenRefresh}`,
@@ -170,9 +179,12 @@ async function refreshAccessToken(session: number): Promise<RefreshOutcome> {
       { headers: { 'Content-Type': 'application/json' }, timeout: 15_000 },
     );
     data = res.data;
+    if (!superseded()) noteRefreshSettled();
   } catch (err) {
     if (superseded()) return { kind: 'superseded' };
     const status = axios.isAxiosError(err) ? err.response?.status : undefined;
+    if (status === undefined) noteRefreshUnanswered(askedAt);
+    else noteRefreshSettled();
     if (status === 400 || status === 401) {
       // Only the status: the axios error carries the refresh token in its request.
       firebaseCapture(

@@ -179,6 +179,15 @@ test.each([
   expect(waiting).toHaveBeenCalledTimes(asked);
 });
 
+test('sent between STOP and the first look of the summary: it does not go on waiting (#658)', () => {
+  mount({ ...PENDING, sending: true });
+  expect(text()).toContain('Jazda wysłana');
+  act(() => tree.unmount());
+  mount(PENDING); // nobody knows that it was in the queue
+  later();
+  expect(text()).not.toContain('Jazda wysłana');
+});
+
 test('STOP failed: another ride of the account being sent does not make this one sent', () => {
   waiting.mockReturnValue(true);
   mount(FAILED);
@@ -240,4 +249,11 @@ test('the next ride on an open summary starts from its own state', () => {
   waiting.mockReturnValue(true);
   act(() => tree.update(<RideSummaryAlpine finishState={{ ...PENDING }} userId={7} />));
   expect(text()).toContain('Czeka na wysłanie');
+});
+
+test('the summary average leaves out standing; distance and ride time are whole (item 141)', () => {
+  mount({ ...PENDING, summary: { distanceKm: 10, elapsedS: 2100, stoppedS: 300 } });
+  expect(find('ride-summary-average')!.props.accessibilityLabel).toBe('Śr. prędkość: 20,0 km/h');
+  expect(find('ride-summary-distance')!.props.accessibilityLabel).toBe('Dystans: 10,0 km');
+  expect(find('ride-summary-time')!.props.accessibilityLabel).toBe('Czas jazdy: 00:35:00');
 });

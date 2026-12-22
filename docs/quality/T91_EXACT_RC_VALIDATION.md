@@ -1,7 +1,7 @@
 # T91 — Final exact-RC mobile validation
 
 **Status:** BLOCKED until real-device execution  
-**Issue:** #323  
+**Issue:** #157 (milestone v0.4.0); #323 was closed as not planned on 2026-12-21, without a T91 PASS  
 **Prerequisite:** T90 is DONE and the canonical Home Lab reaches `DEV ENV READY`  
 **Applies to:** one exact pilot release-candidate SHA and its exact Android artifact
 

@@ -145,6 +145,10 @@ class UserDepartmentSerializer(serializers.ModelSerializer):
             self.fields["department_id"].queryset = Department.objects.none()
 
     def validate(self, attrs):
+        if self.instance and attrs.get("user", self.instance.user) != self.instance.user:
+            raise serializers.ValidationError(
+                {"user_id": "The person of an assignment cannot be changed."}
+            )
         user = attrs.get("user") or getattr(self.instance, "user", None)
         department = attrs.get("department") or getattr(self.instance, "department", None)
         if user is not None and department is not None:

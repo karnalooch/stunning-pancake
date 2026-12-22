@@ -16,7 +16,6 @@ export interface GarminDraft {
     userCount: number;
     schedule: GarminSimScheduleConfig;
     names: Array<{ first: string; last: string; display: string }>;
-    emails: string[];
 }
 
 export function loadMassDraft(): Partial<MassDraft> | null {
@@ -58,6 +57,5 @@ export function defaultGarminDraft(userCount = 10): GarminDraft {
         userCount,
         schedule: { ...DEFAULT_GARMIN_SCHEDULE },
         names: [],
-        emails: Array.from({ length: userCount }, () => ''),
     };
 }

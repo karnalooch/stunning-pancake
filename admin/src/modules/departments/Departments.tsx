@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { Box, Title, Table, Button, Modal, TextInput, Select, Text, Badge, ActionIcon, Group, Stack, Tree, Paper, Skeleton } from '@mantine/core';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../../core/auth/useAuth';
+import { useI18n } from '../../i18n/useI18n';
 import { apiClient } from '../../api/client';
 import { IconPlus, IconEdit, IconTrash, IconUsers } from '@tabler/icons-react';
 import { TenantScopeBanner } from '../../core/components/TenantScopeBanner';
@@ -32,6 +34,7 @@ interface DepartmentTreeNode {
 
 export const Departments: React.FC = () => {
     const { hasPermission } = useAuth();
+    const { t } = useI18n();
     const [stats, setStats] = useState<{ scoped_tenant_id?: string; per_tenant?: Array<{ tenant_id: string; tenant_name: string }> } | null>(null);
     const tenantScope = useTenantScope(stats);
     const [departments, setDepartments] = useState<Department[]>([]);
@@ -162,10 +165,16 @@ export const Departments: React.FC = () => {
                                         <Badge>{typeLabels[dept.department_type] || dept.department_type}</Badge>
                                     </Table.Td>
                                     <Table.Td>
-                                        <Group gap={4}>
-                                            <IconUsers size={16} />
-                                            <Text size="sm">{dept.member_count}</Text>
-                                        </Group>
+                                        <Button
+                                            component={Link}
+                                            to={`${dept.id}/users`}
+                                            variant="default"
+                                            size="xs"
+                                            leftSection={<IconUsers size={16} />}
+                                            aria-label={`${t.departments.showPeople.replace('{name}', dept.name)}: ${dept.member_count}`}
+                                        >
+                                            {dept.member_count}
+                                        </Button>
                                     </Table.Td>
                                     <Table.Td>{dept.moderator_name || '—'}</Table.Td>
                                     <Table.Td>{dept.parent_name || '—'}</Table.Td>

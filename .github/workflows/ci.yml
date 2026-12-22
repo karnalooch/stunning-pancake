@@ -517,7 +517,7 @@ jobs:
           ruff check scripts --config pyproject.toml --output-format=github
 
       - name: Test backend entrypoint dispatch
-        run: python -m unittest test_backend_entrypoint -v
+        run: python -m unittest test_backend_entrypoint test_wait_for_db test_restart_failed -v
         working-directory: scripts
 
       - name: Test developer preflight doctor
@@ -574,6 +574,10 @@ jobs:
 
       - name: Test mobile runtime/appVersion boundary
         run: python -m unittest scripts/test_mobile_runtime_boundary.py -v
+
+      - name: Test native build proof gate
+        working-directory: scripts
+        run: python -m unittest test_native_build_proof -v
 
       - name: Test CI aggregate policy
         run: python -m unittest scripts/test_ci_aggregate.py -v
@@ -1146,6 +1150,39 @@ jobs:
           retention-days: 7
 
   # ──────────────────────────────────────────
+  # #657: a native change needs a successful Android build of this exact head SHA.
+  # Nothing is compiled here; the script reads the manually dispatched proof.
+  # ──────────────────────────────────────────
+  native-build-proof:
+    name: Native build proof
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Require an Android build of this SHA for native changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # Always the default branch, not the PR base: a PR stacked on an unmerged native
+          # change stays native, and retargeting it to main does not rerun CI.
+          CI_BASE_SHA: origin/${{ github.event.repository.default_branch }}
+          CI_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          CI_PR_NUMBER: ${{ github.event.pull_request.number }}
+          CI_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: python scripts/check_native_build_proof.py
+
+  # ──────────────────────────────────────────
   # Aggregate gate: single required CI signal (T22)
   # ──────────────────────────────────────────
   aggregate:
@@ -1153,7 +1190,7 @@ jobs:
     runs-on: ubuntu-latest
     if: always()
     timeout-minutes: 15
-    needs: [changes, affected-test-plan, backend, telemetry, mobile, mobile-visual-contract, scripts-python, repo-assets, docs-links, admin, audit, security, codeql, dependency-review, trivy, e2e]
+    needs: [changes, affected-test-plan, backend, telemetry, mobile, mobile-visual-contract, scripts-python, repo-assets, docs-links, admin, audit, security, codeql, dependency-review, trivy, e2e, native-build-proof]
     env:
       CI_NEEDS_JSON: ${{ toJson(needs) }}
       CI_EVENT_NAME: ${{ github.event_name }}

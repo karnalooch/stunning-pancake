@@ -1,12 +1,17 @@
 """
-Wearable Hub — Strava & Garmin Integration (Milestone 4)
+Wearable Hub — Garmin Integration (Milestone 4)
 ======================================================
 Constitution §18.2: Wearable Ecosystem
 
 Handles:
-- OAuth2 flows for Strava and Garmin.
+- OAuth2 flow for Garmin.
 - Activity synchronization from external APIs.
 - Token refresh and error handling.
+
+Strava is not supported: its API agreement forbids showing a user's data to
+others and its API policy forbids AI/ML use. Do not bring it back behind an
+environment switch. Rows already stored (rides, tokens) stay in the database
+and nothing reads the tokens.
 """
 
 import logging
@@ -24,12 +29,6 @@ from .models import Activity, WearableIntegration
 
 User = get_user_model()
 logger = logging.getLogger(__name__)
-
-STRAVA_CLIENT_ID = os.getenv("STRAVA_CLIENT_ID")
-STRAVA_CLIENT_SECRET = os.getenv("STRAVA_CLIENT_SECRET")
-STRAVA_REDIRECT_URI = os.getenv(
-    "STRAVA_REDIRECT_URI", "https://sport-platform.com/api/activities/wearables/strava/callback/"
-)
 
 GARMIN_CLIENT_ID = os.getenv("GARMIN_CLIENT_ID")
 GARMIN_CLIENT_SECRET = os.getenv("GARMIN_CLIENT_SECRET")
@@ -87,165 +86,6 @@ def _resolve_oauth_state(nonce):
     except Exception:
         logger.warning("Redis unavailable for OAuth state resolution — rejecting for security.")
         return None
-
-
-class StravaService:
-    @staticmethod
-    def get_auth_url(user_id):
-        nonce = _store_oauth_state(user_id)
-        return (
-            f"https://www.strava.com/oauth/authorize?"
-            f"client_id={STRAVA_CLIENT_ID}&"
-            f"response_type=code&"
-            f"redirect_uri={STRAVA_REDIRECT_URI}&"
-            f"scope=read,activity:read_all&"
-            f"state={nonce}&"
-            f"approval_prompt=force"
-        )
-
-    @staticmethod
-    def exchange_code(user, code):
-        response = requests.post(
-            "https://www.strava.com/oauth/token",
-            data={
-                "client_id": STRAVA_CLIENT_ID,
-                "client_secret": STRAVA_CLIENT_SECRET,
-                "code": code,
-                "grant_type": "authorization_code",
-            },
-            timeout=15,
-        )
-
-        if response.status_code == 200:
-            data = response.json()
-            expires_at = timezone.now() + timedelta(seconds=data["expires_in"])
-
-            integration, _ = WearableIntegration.objects.update_or_create(
-                user=user,
-                service="STRAVA",
-                defaults={
-                    "access_token": data["access_token"],
-                    "refresh_token": data["refresh_token"],
-                    "expires_at": expires_at,
-                    "external_id": str(data["athlete"]["id"]),
-                    "is_active": True,
-                },
-            )
-            return integration
-        else:
-            logger.error(f"Strava token exchange failed: {response.text}")
-            return None
-
-    @staticmethod
-    def refresh_token(integration):
-        if integration.expires_at and integration.expires_at > timezone.now() + timedelta(
-            minutes=5
-        ):
-            return integration.decrypted_access_token
-
-        response = requests.post(
-            "https://www.strava.com/oauth/token",
-            data={
-                "client_id": STRAVA_CLIENT_ID,
-                "client_secret": STRAVA_CLIENT_SECRET,
-                "refresh_token": integration.decrypted_refresh_token,
-                "grant_type": "refresh_token",
-            },
-            timeout=15,
-        )
-
-        if response.status_code == 200:
-            data = response.json()
-            integration.access_token = data["access_token"]
-            if "refresh_token" in data:
-                integration.refresh_token = data["refresh_token"]
-            integration.expires_at = timezone.now() + timedelta(seconds=data["expires_in"])
-            integration.save()
-            return integration.decrypted_access_token
-        else:
-            logger.error(f"Strava token refresh failed for user {integration.user.id}")
-            integration.is_active = False
-            integration.save()
-            return None
-
-    @classmethod
-    def sync_activities(cls, integration):
-        token = cls.refresh_token(integration)
-        if not token:
-            return 0
-
-        after = int(integration.last_sync.timestamp()) if integration.last_sync else 0
-        response = requests.get(
-            "https://www.strava.com/api/v3/athlete/activities",
-            headers={"Authorization": f"Bearer {token}"},
-            params={"after": after, "per_page": 100},
-            timeout=30,
-        )
-
-        if response.status_code != 200:
-            logger.error(f"Strava API error: {response.status_code}")
-            return 0
-
-        activities = response.json()
-        count = 0
-        for act in activities:
-            s_type = act.get("type", "")
-            if s_type in ["Ride", "VirtualRide"]:
-                sport_type = "BIKE"
-            elif s_type == "Run":
-                sport_type = "RUN"
-            elif s_type in ["Walk", "Hike"]:
-                sport_type = "WALK"
-            else:
-                continue
-
-            start_time = timezone.datetime.fromisoformat(act["start_date"].replace("Z", "+00:00"))
-            ext_id = str(act["id"])
-
-            if Activity.objects.filter(
-                user=integration.user,
-                external_source="STRAVA",
-                external_id=ext_id,
-            ).exists():
-                continue
-
-            tenant = integration.user.tenant
-            activity = Activity.objects.create(
-                user=integration.user,
-                tenant=tenant,
-                type=sport_type,
-                start_time=start_time,
-                end_time=start_time + timedelta(seconds=act["elapsed_time"]),
-                distance=float(act.get("distance") or 0),
-                duration=timedelta(seconds=act["moving_time"]),
-                external_source="STRAVA",
-                external_id=ext_id,
-                is_verified=True,
-                verification_score=1.0,
-            )
-            _finalize_imported_activity(activity)
-            count += 1
-
-        integration.last_sync = timezone.now()
-        integration.save()
-        logger.info(f"Strava sync: imported {count} activities for user {integration.user.id}")
-        return count
-
-    @classmethod
-    def get_status(cls, user):
-        """Returns the connection status for a user."""
-        try:
-            integration = WearableIntegration.objects.get(user=user, service="STRAVA")
-            return {
-                "connected": integration.is_active,
-                "last_sync": integration.last_sync.isoformat() if integration.last_sync else None,
-                "external_id": integration.external_id,
-                "expires_at": integration.expires_at.isoformat()
-                if integration.expires_at
-                else None,
-            }
-        except WearableIntegration.DoesNotExist:
-            return {"connected": False}
 
 
 class GarminService:
