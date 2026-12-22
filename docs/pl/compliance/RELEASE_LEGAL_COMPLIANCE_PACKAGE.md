@@ -176,3 +176,5 @@ W aplikacji pokazuje je Ustawienia, „Licencje open source” (offline). Czcion
 Listę bibliotek Maven wydania podaje wtyczka Gradle Licensee (`app.cash.licensee`, Apache-2.0, bez wysyłania danych), dodawana przez `mobile/plugins/withLicensee.js`; nie zmienia APK. `scripts/compliance/check-native-licences.mjs` porównuje jej raport z listą w `mobile-native-smoke.yml` i `driving-apk.yml`: nowa biblioteka, inna wersja albo biblioteka już nieużywana zatrzymują budowę. Po takim zatrzymaniu: pobrać `artifacts.json`, poprawić `maven` i, jeśli trzeba, teksty.
 
 Lista C++ nie jest sprawdzana automatycznie: przy zmianie React Native, Hermes, Skia, MapLibre, MMKV albo Crashlytics trzeba porównać ją z plikami `.so` w APK i z licencjami nowych wersji. Teksty C++ pochodzą z bieżących gałęzi źródłowych projektów, nie z dokładnych tagów.
+
+Nowa biblioteka albo wersja: przeszukać jej artefakt (JAR/AAR, także archiwa w środku) pod kątem plików `NOTICE`; taki plik dołącza się do jej wpisu (Apache-2.0, pkt 4d), a licencję porównuje z POM i z plikiem w repozytorium. Kontrola budowy tego nie robi. Przy zmianie Skia zaktualizować rok FreeType w `freetype-credit.txt`.
