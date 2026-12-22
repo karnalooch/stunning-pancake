@@ -17,11 +17,13 @@ import { ClubAlpine } from '../screens/alpine/ClubAlpine';
 import { DiscoverAlpine } from '../screens/alpine/DiscoverAlpine';
 import { FeedbackAlpine } from '../screens/alpine/FeedbackAlpine';
 import { FontLicencesAlpine } from '../screens/alpine/FontLicencesAlpine';
+import { MapLicenceAlpine } from '../screens/alpine/MapLicenceAlpine';
 import { GpsAlpine } from '../screens/alpine/GpsAlpine';
 import { HistoryAlpine } from '../screens/alpine/HistoryAlpine';
 import { InPreparation } from '../screens/alpine/InPreparation';
 import { SettingsAlpine } from '../screens/alpine/SettingsAlpine';
 import { RideAlpine } from '../screens/alpine/RideAlpine';
+import { forgetRideBrightness } from '../components/ride/brightness/useRideBrightness';
 import { RideSummaryAlpine } from '../screens/alpine/RideSummaryAlpine';
 import { StartAlpine } from '../screens/alpine/StartAlpine';
 import { TodayAlpine } from '../screens/alpine/TodayAlpine';
@@ -83,6 +85,7 @@ export type NavigationShellProps = {
   liveDistanceKm: number;
   unrecordedKm: number;
   unrecordedS?: number;
+  stoppedS?: number;
   liveElevationGainM: number;
   liveElapsedS: number;
   liveCoord: [number, number] | null;
@@ -134,6 +137,9 @@ function RideTab(props: React.ComponentProps<typeof RideAlpine>) {
   const visible = useIsFocused();
   const [ending, setEnding] = useState<{ ride: typeof props; left: boolean } | null>(null);
   const going = props.isRecording || props.isPaused;
+  useEffect(() => {
+    if (!going) forgetRideBrightness();
+  }, [going]);
   if (going && props.isStopping && ending?.ride.liveElapsedS !== props.liveElapsedS) {
     setEnding({ ride: props, left: false });
   } else if (ending && (going ? !props.isStopping : visible && ending.left)) {
@@ -156,6 +162,7 @@ function MainTabs({
   liveDistanceKm,
   unrecordedKm,
   unrecordedS,
+  stoppedS,
   liveElevationGainM,
   liveElapsedS,
   liveCoord,
@@ -383,6 +390,7 @@ function MainTabs({
                 unsentPoints={unsentPoints}
                 unrecordedKm={unrecordedKm}
                 unrecordedS={unrecordedS}
+                stoppedS={stoppedS}
                 failedAction={failedAction}
                 night={night}
                 onBackToToday={() => navRef.current?.navigate('MainTabs', { screen: 'Today' })}
@@ -414,6 +422,7 @@ export function NavigationShell(props: NavigationShellProps) {
     liveDistanceKm,
     unrecordedKm,
     unrecordedS,
+    stoppedS,
     liveElevationGainM,
     liveElapsedS,
     liveCoord,
@@ -484,7 +493,7 @@ export function NavigationShell(props: NavigationShellProps) {
       const message = [
         `Ride: ${shareData.type}`,
         `Distance: ${shareData.distance_km} km`,
-        getRideGapM(latest.id) > 0 ? null : `Avg speed: ${shareData.avg_speed} km/h`,
+        getRideGapM(latest.id) > 0 ? null : `${mt.activityDetail.stats.avgSpeed}: ${shareData.avg_speed} km/h`,
         `Date: ${shareData.date}`,
       ]
         .filter(Boolean)
@@ -531,6 +540,7 @@ export function NavigationShell(props: NavigationShellProps) {
                 liveDistanceKm={liveDistanceKm}
                 unrecordedKm={unrecordedKm}
                 unrecordedS={unrecordedS}
+                stoppedS={stoppedS}
                 liveElevationGainM={liveElevationGainM}
                 liveElapsedS={liveElapsedS}
                 liveCoord={liveCoord}
@@ -565,6 +575,7 @@ export function NavigationShell(props: NavigationShellProps) {
                   onSendUnsent={onGpsRecoveryPress}
                   onReport={isRecording ? undefined : () => navigation.navigate('Feedback', { from: 'settings' })}
                   onOpenFontLicences={() => navigation.navigate('FontLicences')}
+                  onOpenMapLicence={() => navigation.navigate('MapLicence')}
                   rideEdgeMessage={rideEdgeMessage}
                   onDismissRideEdgeMessage={clearRideEdgeMessage}
                   onLogout={onLogout}
@@ -619,6 +630,9 @@ export function NavigationShell(props: NavigationShellProps) {
           </Stack.Screen>
           <Stack.Screen name="FontLicences">
             {({ navigation }: RootScreenProps<'FontLicences'>) => <FontLicencesAlpine onBack={() => leave(navigation)} />}
+          </Stack.Screen>
+          <Stack.Screen name="MapLicence">
+            {({ navigation }: RootScreenProps<'MapLicence'>) => <MapLicenceAlpine onBack={() => leave(navigation)} />}
           </Stack.Screen>
           <Stack.Screen name="Clubs">
             {({ navigation }: RootScreenProps<'Clubs'>) =>

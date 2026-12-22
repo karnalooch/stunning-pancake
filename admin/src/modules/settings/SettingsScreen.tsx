@@ -5,6 +5,7 @@ import { Bell, PaintBucket, Shield, Zap, Trash2, AlertTriangle } from 'lucide-re
 import { notifications } from '@mantine/notifications';
 import { PageHeader } from '../../core/components/PageHeader';
 import { useAuth } from '../../core/auth/useAuth';
+import { currentSession } from '../../core/auth/tokens';
 import { WipeProgressBar } from '../analytics/SimulationProgressBar';
 import {
   formatApiError,
@@ -83,11 +84,10 @@ export const SettingsScreen: React.FC = () => {
 
   const confirmMfa = async () => {
     try {
+      const session = currentSession();
       const { data } = await apiClient.post('/users/mfa/enable/', { code: mfaCode });
       if (data.access && data.refresh) {
-        localStorage.setItem('access_token', data.access);
-        localStorage.setItem('refresh_token', data.refresh);
-        useAuth.setState({ token: data.access, refreshToken: data.refresh });
+        useAuth.getState().renewTokens(session, data.access, data.refresh);
       }
       setMfaEnabled(true);
       setMfaSetupUri(null);

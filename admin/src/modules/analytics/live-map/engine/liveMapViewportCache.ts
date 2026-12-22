@@ -12,6 +12,7 @@ export type ViewportCacheEntry = {
 
 const MAX_ENTRIES = 24;
 const cache = new Map<string, ViewportCacheEntry>();
+let clears = 0;
 
 /** Stable cache key: detail + bbox + filter params. */
 export function viewportCacheKey(
@@ -45,6 +46,15 @@ export function deleteViewportCache(key: string): void {
     cache.delete(key);
 }
 
+/** Take it before asking the server: an answer that comes after a clearing is not kept. */
+export function viewportCacheWriter(): typeof setViewportCache {
+    const taken = clears;
+    return (key, entry) => {
+        if (taken === clears) setViewportCache(key, entry);
+    };
+}
+
 export function clearViewportCache(): void {
+    clears += 1;
     cache.clear();
 }

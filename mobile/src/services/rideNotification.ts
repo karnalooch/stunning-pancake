@@ -34,6 +34,9 @@ type RideNotificationModule = {
 let shownAt: number | null = null;
 /** Phone clock minus GPS time, at the arrival of the latest positions. */
 let delays: number[] = [];
+let lastGpsTimeMs: number | null = null;
+/** An older position by more than this than the one before is not a late one. */
+const CLOCK_SET_BACK_MS = 2_000;
 
 const native = () => requireOptionalNativeModule<RideNotificationModule>('RideNotification');
 
@@ -44,6 +47,14 @@ const native = () => requireOptionalNativeModule<RideNotificationModule>('RideNo
  */
 function positionAge(gpsTimeMs: number, now: number): number {
   const delay = now - gpsTimeMs;
+  // Positions do not come back in time: this is a clock that was set back (#696), and what
+  // came before says nothing about the new one. The position just arrived is the present.
+  const wentBack = lastGpsTimeMs != null && gpsTimeMs < lastGpsTimeMs - CLOCK_SET_BACK_MS;
+  lastGpsTimeMs = gpsTimeMs;
+  if (wentBack) {
+    delays = [delay];
+    return 0;
+  }
   const first = delays.length === 0;
   delays = [...delays, delay].slice(-CLOCK_POSITIONS);
   const age = first ? Math.max(0, delay) : delay - Math.min(...delays);

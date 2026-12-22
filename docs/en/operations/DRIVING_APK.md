@@ -3,12 +3,12 @@
 |--|--|
 | **Status** | Active |
 | **Owner role** | Platform maintainer |
-| **Last reviewed** | 2026-12-18 |
+| **Last reviewed** | 2026-12-22 |
 | **Audience** | Operator |
 | **lang** | en |
 | **translation** | [Polski](../../pl/operations/DRIVING_APK.md) |
 | **translation_status** | reviewed |
-| **translation_reviewed** | 2026-12-18 |
+| **translation_reviewed** | 2026-12-22 |
 | **canonical_path** | docs/en/operations/DRIVING_APK.md |
 
 ---
@@ -77,6 +77,24 @@ The owner's key is fixed, so a newer APK installs **over** the old one and keeps
 Android does not install an APK with a lower number over a higher one. To go back to earlier code, revert the change on `main` and build a new APK. A re-run of the same run keeps its number and SHA. Do not rename `driving-apk.yml`: GitHub would count from 1 again and the new APK would not install over the old one. The build checks the number in the config and in the finished APK; it is also in the run summary, `manifest.json` and the app (Settings, "About the app").
 
 Keep a backup of `signing-key`: if lost, the app must be reinstalled.
+
+## Test ride 0.3.18
+
+Known limitations and the list of changes are in the [CHANGELOG](../../../CHANGELOG.md), section `v0.3.18-dev`.
+
+Before installing over 0.3.16:
+
+1. Open the old app with a connection and send the unsent rides. This is a precaution: install-over was not tested on a phone yet.
+2. **Do not uninstall** the old app: that deletes the rides stored on the phone.
+3. Install the new APK. If Android refuses (another signature or a lower number), stop and report it; do not uninstall.
+4. In Settings, "About the app", check version `0.3.18` and the build number of the run. Check that you are still signed in and the history is there.
+
+The ride:
+
+- **Do not change the time of the phone by hand during a ride.**
+- Open "Check GPS" before the start.
+- After Start ride at least one minute before the first pause.
+- Check: standing without a pause (the average does not drop), pause and resume, the sun button, ending without a connection and the ride being sent by itself once the network is back with the app closed.
 
 ## What the APK has
 

@@ -25,9 +25,7 @@ PASSWORD = "Przerzutka-7395"
 def fresh_limits():
     throttling._redis_down_until = 0.0
     caches["limits_fallback"].clear()
-    # The middle of a window, so that no test runs over its end.
-    with mock.patch.object(throttling.SharedLimit, "timer", staticmethod(lambda: 1_800_000_030.0)):
-        yield
+    yield
     throttling._redis_down_until = 0.0
 
 
@@ -77,6 +75,7 @@ def test_sign_in_five_times_a_minute_per_address(rider):
     refused = sign_in()
     assert refused.status_code == 429
     assert int(refused["Retry-After"]) == 30
+    assert refused.json() == {"detail": "Za dużo prób. Spróbuj ponownie za 30 sekund."}
     assert sign_in(address="203.0.113.8").status_code == 200
 
 

@@ -74,3 +74,6 @@ packages:
 
 minimumReleaseAgeExclude:
   - expo-updates@55.0.32 || 55.0.33
+
+patchedDependencies:
+  expo-location@55.1.15: patches/expo-location@55.1.15.patch

@@ -151,6 +151,8 @@ docker compose logs db
 | celery_worker_simulation | — | Batch/live sim, `simulation` queue |
 | traccar | 8082 | Traccar (telemetry) |
 
+All ports in the table except 3001 are open only on this computer (`127.0.0.1`); the home lab also limits 3001. A phone on a cable connects with `adb reverse`: [Mobile app](operations/MOBILE.md).
+
 ### BRouter (Compose)
 
 - Image: `infrastructure/brouter/Dockerfile` (BRouter 1.7.9, preset Poland).
@@ -253,13 +255,15 @@ railway run python manage.py seed_rbac
 | `GATE_MAX_ACCEL` | 6.0 | Max acceleration (m/s²) |
 | `GATE_MAX_JUMP_SHARE` | 0.10 | Max part of the way gained by jumps beyond that limit |
 | `GATE_MOTOR_VAR` | 0.05 | Max σ/μ motor fingerprint |
-| `GATE_STRAIGHT_RATIO` | 0.92 | Min ratio of the straight line to the route |
+| `GATE_STRAIGHT_RATIO` | 0.92 | Max ratio of the straight line to the route; above it a moderator decides |
 | `GATE_MOTOR_MIN_SEG` | 15 | Min segments for motor check |
 | `VMAX_ANOMALY_RATIO` | 0.20 | Max anomaly ratio |
 | `VMAX_CONSECUTIVE` | 3 | Max consecutive violations |
 | `VMAX_MARGIN` | 1.10 | Speed ​​Margin |
 
-The server works out the speed of a ride from the recorded times of its points (`gps_points`, 30 days). A ride without them is neither confirmed nor refused by the server: a moderator decides. A part without a recording (over 90 s of silence and 50 m of way) does not count to the distance.
+The server works out the speed of a ride from the recorded times of its points (`gps_points`, 30 days). A ride without them is neither confirmed nor refused by the server: a moderator decides. The same applies to a ride along an almost straight line. A part without a recording (over 90 s of silence and 50 m of way) does not count to the distance.
+
+All checks come before the kilometres are credited. The GPX file stored later only adds warnings and does not undo the confirmation of a ride.
 
 Rides that are not confirmed and have no moderator's decision can be checked again while their points are stored:
 
@@ -277,9 +281,6 @@ python manage.py reverify_rides --apply    # verify again; numbers of rides may 
 | `SENDGRID_API_KEY` | SendGrid API Key (emails) |
 | `FROM_EMAIL` | Email sender address |
 | `FROM_NAME` | Email sender name |
-| `STRAVA_CLIENT_ID` | Client ID Strava OAuth |
-| `STRAVA_CLIENT_SECRET` | Client Secret Strava OAuth |
-| `STRAVA_REDIRECT_URI` | Redirect URI Strava |
 | `GARMIN_CLIENT_ID` | Client ID Garmin OAuth |
 | `GARMIN_CLIENT_SECRET` | Client Secret Garmin OAuth |
 | `GARMIN_REDIRECT_URI` | Redirect URI Garmin |

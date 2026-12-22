@@ -22,6 +22,7 @@ SIMULATOR_LIGHT = (
 
 P1_CRITICAL = (
     "activities/test_tenant_moderator_scope.py",
+    "activities/test_no_unofficial_garmin_access.py",
     "activities/test_anomaly_queue.py",
     "activities/test_sim_lab_proxy.py",
     "activities/test_gpx_export.py",
@@ -35,6 +36,7 @@ P1_CRITICAL = (
     "core/test_log_redaction.py",
     "core/test_error_logging.py",
     "core/test_mobile_updates.py",
+    "core/test_mobile_update_release.py",
     "test_openapi_schema.py",
     "activities/test_live_map_webhooks.py",
     "users/test_department_tenant_scope.py",

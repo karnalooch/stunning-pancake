@@ -84,6 +84,14 @@ jest.mock('../../src/game/quests', () => ({ syncRideQuestProgress: jest.fn() }))
 jest.mock('../../src/features/ride/controller/applyRideCompletionEffects', () => ({
   applyDurableRideCompletionEffects: () => undefined,
 }));
+// WorkManager is native; here only the answers of the runs of its task are kept (#758).
+jest.mock('../../src/services/rideDeliveryWork', () => ({
+  RIDE_DELIVERY_TASK: '4velo-ride-delivery',
+  scheduleRideDelivery: () => undefined,
+  cancelRideDelivery: () => undefined,
+  reportRideDeliveryRun: (runId: string, done: boolean) =>
+    (globalThis as unknown as { __phone461: Phone }).__phone461.runs.push(`${runId}:${done}`),
+}));
 jest.mock('../../src/bootstrap/e2eGpsRecoveryHarness', () => ({
   runE2eGpsRecoveryHarnessIfEnabled: async () => undefined,
 }));
@@ -108,6 +116,8 @@ type Phone = {
   storeGate: Promise<void> | null;
   oauth: { access: string; refresh: string } | null;
   logged: string[];
+  /** What the runs of the WorkManager task answered: `<run>:<nothing waits>`. */
+  runs: string[];
 };
 const phone = () => (globalThis as unknown as { __phone461: Phone }).__phone461;
 const ACCESS = '4velo.auth.access';
@@ -294,8 +304,9 @@ const pass = (ms: number) =>
     await tick();
   });
 
-async function launch(): Promise<void> {
-  jest.resetModules();
+/** `reset: false` keeps the process: what already runs in it (a task) goes on. */
+async function launch({ reset = true } = {}): Promise<void> {
+  if (reset) jest.resetModules();
   world().taskHandler = null;
   phone().netListeners.clear();
   /* eslint-disable @typescript-eslint/no-require-imports */
@@ -489,7 +500,7 @@ beforeEach(async () => {
   server = fresh();
   (globalThis as unknown as { __phone461: Phone }).__phone461 = {
     keystore: new Map(), netListeners: new Set(), connected: true, readGate: null, storeGate: null, oauth: null,
-    logged: [],
+    logged: [], runs: [],
   };
   await launch();
 });
@@ -2444,5 +2455,120 @@ describe('12. a ride without movement has a summary too (#569)', () => {
     await login('a@x.pl');
     await stop();
     expect(env.ride.rideFinishState).toBeNull();
+  });
+});
+
+describe('13. WorkManager sends next to the screens (#758)', () => {
+  /** The process dies; Android starts it again only for the task, without screens. */
+  async function taskStartsTheApp(): Promise<void> {
+    kill();
+    jest.resetModules();
+    phone().netListeners.clear();
+    /* eslint-disable @typescript-eslint/no-require-imports */
+    require('axios').defaults.adapter = adapter;
+    env.gps = require('../../src/services/GpsSyncManager');
+    require('../../src/services/rideDeliveryTask');
+    /* eslint-enable @typescript-eslint/no-require-imports */
+    env.unmount = () => undefined;
+  }
+  /** index.ts loads the task in every process of the app. */
+  const loadTask = () => {
+    /* eslint-disable-next-line @typescript-eslint/no-require-imports */
+    require('../../src/services/rideDeliveryTask');
+  };
+  /** One run of the task; it is not awaited, as an app started for it is kept open. */
+  const runTask = (runId: string) =>
+    env.act(async () => {
+      void world().deliveryTask!({ data: { runId } });
+      await tick();
+    });
+  /* eslint-disable-next-line @typescript-eslint/no-require-imports */
+  const owner = () => (require('../../src/services/gpsOwner') as typeof import('../../src/services/gpsOwner')).getActiveGpsOwner();
+
+  test('the screens open while the task reads the stored session: the screens keep it', async () => {
+    await login('a@x.pl');
+    await taskStartsTheApp();
+    const read = gate();
+    phone().readGate = { key: ACCESS, wait: read.wait };
+    await runTask('r1');
+    await launch({ reset: false });
+    read.open();
+    phone().readGate = null;
+    await settle();
+    await settle();
+    expect([signedIn(), shownUser(), owner()]).toEqual([true, 1, 1]);
+    // The task did not take the session; it tries again later.
+    expect(phone().runs).toEqual(['r1:false']);
+  });
+
+  test('the screens open while the task asks the server: the screens keep the session', async () => {
+    await login('a@x.pl');
+    await taskStartsTheApp();
+    const answer = gate();
+    server.profileGate = answer.wait;
+    await runTask('r1');
+    await launch({ reset: false });
+    const changes: string[] = [];
+    /* eslint-disable-next-line @typescript-eslint/no-require-imports */
+    (require('../../src/services/gpsOwner') as typeof import('../../src/services/gpsOwner'))
+      .subscribeActiveGpsOwner((next, _previous, change) => void changes.push(`${change}:${next}`));
+    server.profileGate = null;
+    answer.open();
+    await pass(10_000);
+    expect([signedIn(), shownUser(), owner()]).toEqual([true, 1, 1]);
+    // The task gave way: it did not lock the session the screens had just confirmed.
+    expect(changes).toEqual(['signed-in:1']);
+    expect(phone().runs).toEqual(['r1:false']);
+  });
+
+  test('opened without coverage after STOP, then in the background: the ride goes when coverage is back', async () => {
+    const ride = await aRides();
+    offline();
+    await restart();
+    await press(() => env.ride.handleStopRide());
+    await restart();
+    loadTask();
+    // The session is not confirmed; the screens wait for coverage on a timer that does not run.
+    expect(owner()).toBeNull();
+    server.down = null;
+    phone().connected = true;
+    await runTask('r1');
+    await settle();
+    expect(server.finalized.has(ride)).toBe(true);
+    expect(phone().runs).toEqual(['r1:true']);
+    expect([signedIn(), shownUser(), owner()]).toEqual([true, 1, 1]);
+  });
+
+  test('not confirmed and still no server: the task does not end, it tries again', async () => {
+    await aRides();
+    offline();
+    await restart();
+    await press(() => env.ride.handleStopRide());
+    await restart();
+    loadTask();
+    await runTask('r1');
+    expect(phone().runs).toEqual(['r1:false']);
+  });
+
+  test('the server refuses the session while the task sends: it stops for good', async () => {
+    const ride = await aRides();
+    offline();
+    await restart();
+    await press(() => env.ride.handleStopRide());
+    await taskStartsTheApp();
+    server.down = null;
+    phone().connected = true;
+    server.tokenFailure = REFUSED;
+    server.refreshFailure = REFUSED;
+    await runTask('r1');
+    await settle();
+    expect(phone().keystore.has(ACCESS)).toBe(false);
+    expect(owner()).toBeNull();
+    expect(phone().runs).toEqual(['r1:true']);
+    expect(server.finalized.has(ride)).toBe(false);
+    const before = server.requests.length;
+    await runTask('r2');
+    expect(server.requests.length).toBe(before);
+    expect(phone().runs).toEqual(['r1:true', 'r2:true']);
   });
 });

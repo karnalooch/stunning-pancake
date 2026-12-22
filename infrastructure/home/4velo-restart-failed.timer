@@ -1,0 +1,9 @@
+[Unit]
+Description=4VELO: check once a minute for containers that Docker failed to restart
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=1min
+
+[Install]
+WantedBy=timers.target

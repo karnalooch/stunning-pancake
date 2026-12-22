@@ -275,7 +275,13 @@ class WearableIntegration(models.Model):
 
 
 class GarminSimulatorCredential(models.Model):
-    """Stores Garmin Connect login+password for simulated users (Fernet-encrypted)."""
+    """Retained data only: nothing in 4VELO writes or signs in with these rows.
+
+    Holds Garmin Connect login+password (Fernet-encrypted) saved for simulated users
+    before password access to Garmin was removed (#706). Some addresses may be
+    temporary mailboxes. The table stays until the owner decides what to do with it; only the
+    owner-approved data wipe deletes rows.
+    """
 
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL,

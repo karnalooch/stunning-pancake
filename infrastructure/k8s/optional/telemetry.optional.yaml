@@ -35,6 +35,9 @@ spec:
           ports:
             - containerPort: 8001
               name: http
+          env:
+            - name: TELEMETRY_INGEST_JWT_REQUIRED
+              value: "1"
           envFrom:
             - configMapRef:
                 name: sport-app-config

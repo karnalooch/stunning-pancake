@@ -29,7 +29,7 @@ import {
 import {
     deleteViewportCache,
     getViewportCache,
-    setViewportCache,
+    viewportCacheWriter,
     viewportCacheKey,
 } from './engine/liveMapViewportCache';
 import { maskRiderName } from './engine/liveMapPrivacy';
@@ -612,6 +612,7 @@ export const LiveMap: React.FC = () => {
         if (cached && cached.positions.length > 0 && opts?.paint !== false) {
             applyPrefetchPayloadRef.current(slug, cached.positions, cached.meta, detail);
         }
+        const keep = viewportCacheWriter();
         try {
             const data = await TelemetryApi.getLivePositions({
                 limit: progressiveLimitForZoom(zoom),
@@ -630,7 +631,7 @@ export const LiveMap: React.FC = () => {
             const list = data?.positions ?? [];
             const meta = (data?.meta ?? null) as Record<string, unknown> | null;
             if (data?.etag) viewportEtagRef.current[cacheKey] = data.etag;
-            setViewportCache(cacheKey, { positions: list, meta, etag: data?.etag ?? null });
+            keep(cacheKey, { positions: list, meta, etag: data?.etag ?? null });
             if (opts?.paint !== false) {
                 applyPrefetchPayloadRef.current(slug, list, meta, detail);
             }
@@ -1102,6 +1103,7 @@ export const LiveMap: React.FC = () => {
                 void fetchAggregateLayer('', bbox);
             }
 
+            const keep = viewportCacheWriter();
             const data = await TelemetryApi.getLivePositions(params, {
                 signal: ac.signal,
                 silent: true,
@@ -1130,7 +1132,7 @@ export const LiveMap: React.FC = () => {
             const meta = data?.meta;
             if (data?.etag) viewportEtagRef.current[swrKey] = data.etag;
             if (Array.isArray(list)) {
-                setViewportCache(swrKey, {
+                keep(swrKey, {
                     positions: list,
                     meta: (meta as Record<string, unknown> | null) ?? null,
                     etag: data?.etag ?? null,

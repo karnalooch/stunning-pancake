@@ -90,6 +90,11 @@ class ProductionComposeBackendBuildContractTests(unittest.TestCase):
             "production web entrypoint must hand off to Gunicorn",
         )
 
+    def test_the_number_of_proxies_reaches_the_backend_container(self):
+        text = COMPOSE.read_text(encoding="utf-8")
+        backend = text.split("\n  backend:\n", 1)[1].split("\n    depends_on:", 1)[0]
+        self.assertIn("\n      TRUSTED_PROXY_COUNT: ${TRUSTED_PROXY_COUNT:-1}\n", backend)
+
     def test_historical_missing_production_dockerfile_reference_does_not_return(self):
         text = COMPOSE.read_text(encoding="utf-8")
         self.assertNotIn(

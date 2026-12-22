@@ -1,0 +1,21 @@
+# Only for scripts/db_outage_check.sh: the home lab files without their fixed container
+# names and ports, so that the test stack never touches a running lab.
+services:
+  db:
+    container_name: !reset null
+    ports: !reset []
+  redis:
+    container_name: !reset null
+    ports: !reset []
+  backend:
+    container_name: !reset null
+    ports: !reset []
+    environment:
+      WAIT_FOR_DB: "${OUTAGE_TEST_WAIT:-1}"
+  telemetry:
+    container_name: !reset null
+    ports: !reset []
+  celery_worker:
+    container_name: !reset null
+  celery_beat:
+    container_name: !reset null

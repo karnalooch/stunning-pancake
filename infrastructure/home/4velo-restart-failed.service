@@ -1,0 +1,8 @@
+[Unit]
+Description=4VELO: start containers that Docker failed to restart
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh /usr/local/lib/4velo/restart-failed.sh 4velo-home

@@ -150,7 +150,8 @@ def normalize_client(raw: str | None) -> str:
     return "mobile" if raw == "mobile" else "admin"
 
 
-def _unique_username(base: str) -> str:
+def unique_username(base: str) -> str:
+    """A free name made of ``base``, never longer than the field."""
     User = get_user_model()
     base = (base or "user").strip()[:140] or "user"
     if not User.objects.filter(username__iexact=base).exists():
@@ -163,7 +164,7 @@ def _unique_username(base: str) -> str:
 
 
 def _default_tenant_id() -> uuid.UUID | None:
-    """The tenant of ``DEFAULT_OAUTH_TENANT_ID``; without one the rider chooses in the app."""
+    """The active tenant of ``DEFAULT_OAUTH_TENANT_ID``; without one the rider chooses in the app."""
     if not DEFAULT_OAUTH_TENANT_ID:
         return None
     from users.models import Tenant
@@ -173,7 +174,7 @@ def _default_tenant_id() -> uuid.UUID | None:
     except ValueError:
         logger.warning("oauth.default_tenant_is_not_a_uuid")
         return None
-    return tenant_id if Tenant.objects.filter(pk=tenant_id).exists() else None
+    return tenant_id if Tenant.objects.filter(pk=tenant_id, is_active=True).exists() else None
 
 
 def find_or_create_oauth_user(
@@ -209,7 +210,7 @@ def find_or_create_oauth_user(
     created = not found
     if created:
         user = User.objects.create_user(
-            username=_unique_username(username_base),
+            username=unique_username(username_base),
             email=email,
             first_name=first_name or "",
             last_name=last_name or "",
@@ -223,15 +224,18 @@ def find_or_create_oauth_user(
             # Registered with a password, so not made by signing in with Facebook.
             raise ValueError("The account does not come from Facebook")
 
+    changed = []
     if created and client == "mobile":
         user.tenant_id = _default_tenant_id()
-
+        changed.append("tenant")
     if first_name and not user.first_name:
         user.first_name = first_name
+        changed.append("first_name")
     if last_name and not user.last_name:
         user.last_name = last_name
+        changed.append("last_name")
 
-    user.save()
+    user.save(update_fields=changed)
     logger.info(
         "oauth.%s user_id=%s created=%s provider_id=%s", provider, user.id, created, provider_id
     )

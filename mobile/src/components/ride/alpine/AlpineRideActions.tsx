@@ -1,12 +1,18 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 import { useI18n } from '../../../i18n/useI18n';
 import { AlpineButton } from '../../../presentation/alpine/AlpineButton';
+import { alpineColumnWidth } from '../../../presentation/alpine/styleHelpers';
 import { ALPINE_DAY, ALPINE_FONT_FAMILY, ALPINE_NIGHT_RIDE } from '../../../theme/alpineIvory';
 import { ALPINE_NOTICE } from '../../../theme/alpineIvoryParts';
+import { SUN } from '../brightness/beltGeometry';
 import { useHoldToEnd } from '../useHoldToEnd';
 
 export type RideAction = 'stop' | 'pause' | 'resume';
+
+/** The longest word of the two buttons at 100 % text, and their padding and border. */
+const WORD_WIDTH = 70;
+const WORD_SPACE = 12;
 
 /**
  * ALPINE IVORY ride actions (424 PR-09): Pause / Resume / End.
@@ -32,6 +38,11 @@ interface AlpineRideActionsProps {
   stopTestID?: string;
   /** Night RIDE palette. */
   night?: boolean;
+  /** The sun button, left of the actions. Without it the row is as it was. */
+  sun?: React.ReactNode;
+  onRowLayout?: (event: LayoutChangeEvent) => void;
+  /** A finger came down on one of the two actions. */
+  onActionTouch?: () => void;
 }
 
 export const AlpineRideActions: React.FC<AlpineRideActionsProps> = ({
@@ -45,8 +56,16 @@ export const AlpineRideActions: React.FC<AlpineRideActionsProps> = ({
   resumeTestID = 'ride-resume-button',
   stopTestID = 'ride-stop-button',
   night = false,
+  sun,
+  onRowLayout,
+  onActionTouch,
 }) => {
   const { t } = useI18n();
+  const { width, fontScale = 1 } = useWindowDimensions();
+  // Next to the sun a word that does not fit puts the buttons one above the other.
+  const beside = (alpineColumnWidth(width) * (1 - 2 * 0.045) - SUN - styles.withSun.columnGap - styles.pair.gap) / 2;
+  const stacked = sun != null && WORD_WIDTH * fontScale + WORD_SPACE > beside;
+  const item = sun == null ? styles.item : [styles.sunItem, stacked ? styles.stackedItem : null];
   const { press, progress, holdHint, screenReader } = useHoldToEnd({
     onEnd: onStop,
     blocked: stopping,
@@ -60,13 +79,13 @@ export const AlpineRideActions: React.FC<AlpineRideActionsProps> = ({
     pause: t.ride.actions.alpinePauseFailed,
     resume: t.ride.actions.alpineResumeFailed,
   };
-  return (
-    <View style={styles.row}>
+  const buttons = (
+    <>
       {isPaused ? (
         <AlpineButton
           tone="ride"
           night={night}
-          style={styles.item}
+          style={item}
           busy={stopping}
           label={t.ride.actions.alpineResume}
           testID={resumeTestID}
@@ -76,7 +95,7 @@ export const AlpineRideActions: React.FC<AlpineRideActionsProps> = ({
         <AlpineButton
           tone="ride"
           night={night}
-          style={styles.item}
+          style={item}
           busy={stopping}
           label={t.ride.actions.alpinePause}
           testID={pauseTestID}
@@ -86,7 +105,7 @@ export const AlpineRideActions: React.FC<AlpineRideActionsProps> = ({
       <AlpineButton
         tone="rideEnd"
         night={night}
-        style={styles.item}
+        style={item}
         busy={stopping}
         label={t.ride.actions.alpineEnd}
         progress={progress}
@@ -95,6 +114,20 @@ export const AlpineRideActions: React.FC<AlpineRideActionsProps> = ({
         testID={stopTestID}
         {...press}
       />
+    </>
+  );
+  return (
+    <View style={[styles.row, sun == null ? null : styles.withSun]} onLayout={onRowLayout}>
+      {sun == null ? (
+        buttons
+      ) : (
+        <>
+          {sun}
+          <View style={[styles.pair, stacked ? styles.stacked : null]} onTouchStart={onActionTouch}>
+            {buttons}
+          </View>
+        </>
+      )}
       {stopping || (failed && !holdHint) ? (
         <Text
           key={stopping ? 'ending' : failed}
@@ -141,6 +174,11 @@ const styles = StyleSheet.create({
     // Room for the whole word at 200 % text on a 360 px screen.
     paddingHorizontal: 12,
   },
+  withSun: { columnGap: 16, alignItems: 'flex-end' },
+  pair: { flex: 1, minWidth: 0, flexDirection: 'row', gap: 8.8 },
+  stacked: { flexDirection: 'column' },
+  sunItem: { width: 'auto', flex: 1, minWidth: 0, minHeight: SUN, paddingHorizontal: 4 },
+  stackedItem: { flex: 0, minHeight: 56 },
   strong: { fontFamily: ALPINE_FONT_FAMILY.bold },
   hint: {
     flexBasis: '100%',
