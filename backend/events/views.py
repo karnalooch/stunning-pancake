@@ -179,7 +179,7 @@ class EventViewSet(viewsets.ModelViewSet):
     def leave(self, request, pk=None):
         """Leave an event; also one that is over or no longer visible to the user."""
         removed = 0
-        if str(pk).isdigit():
+        if str(pk).isdecimal():
             removed, _ = Participation.objects.filter(event_id=pk, user=request.user).delete()
         if not removed:
             self.get_object()  # 404 for an event the user neither takes part in nor sees

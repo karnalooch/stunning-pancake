@@ -140,6 +140,6 @@ def test_leaving_needs_a_login_and_an_event_the_user_knows(home):
     foreign = make_event(tenant=Tenant.objects.create(name="Tenant B"))
     _, client = rider("me", home)
 
-    for pk in (foreign.id, 999_999, "x"):
+    for pk in (foreign.id, 999_999, "x", "²"):  # "²" is a digit that int() refuses
         assert client.post(f"/api/events/{pk}/leave/").status_code == 404, pk
     assert APIClient().post(f"/api/events/{foreign.id}/leave/").status_code == 401
