@@ -113,6 +113,7 @@ import { cancelRideDelivery, scheduleRideDelivery } from './rideDeliveryWork';
 import { isRefreshAnswerLost, noteServerWait, serverWaitLeftMs } from './serverWait';
 import { waitOnScreen } from './waitOnScreen';
 import { settleUnrecordedIntent } from './sessionDurability';
+import { monotonicNowMs } from './monotonicClock';
 import { startSessionRetry } from '../bootstrap/sessionRetry';
 import {
   isGpsBackgroundProofEnabled,
@@ -1381,7 +1382,7 @@ function newDelivery(locations: Position[]): PointDelivery {
   // The last one, not the greatest: after a clock set back in the middle of a batch the greatest
   // time is from before it, and the next delivery would not follow it.
   const newest = locations.length ? locations[locations.length - 1]!.timestamp : 0;
-  return { id: ++_deliveryCounter, newestRaw: newest / 1000, perfMs: performance.now() };
+  return { id: ++_deliveryCounter, newestRaw: newest / 1000, perfMs: monotonicNowMs() };
 }
 
 function recordPosition(
