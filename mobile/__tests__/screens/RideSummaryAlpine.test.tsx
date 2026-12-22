@@ -66,7 +66,7 @@ test('confirmed by the server: sent, celebrated once, can be shared', () => {
   expect(find('ride-summary-distance')!.props.accessibilityLabel).toBe('Dystans: 19,6 km');
   expect(find('ride-summary-time')!.props.accessibilityLabel).toBe('Czas jazdy: 00:42:18');
   expect(find('ride-summary-average')!.props.accessibilityLabel).toBe('Śr. prędkość: 27,8 km/h');
-  expect(find('ride-summary-elevation')!.props.accessibilityLabel).toBe('Przewyższenie: 145 m');
+  expect(find('ride-summary-elevation')!.props.accessibilityLabel).toBe('Przewyższenie: około 145 metrów');
   act(() => find('ride-summary-share')!.props.onPress());
   act(() => find('ride-summary-back-home')!.props.onPress());
   expect(onShare).toHaveBeenCalledTimes(1);

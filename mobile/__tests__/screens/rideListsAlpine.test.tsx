@@ -226,14 +226,20 @@ describe('the climb (#638)', () => {
     summary: { distanceKm: 12.4, elapsedS: 3600, elevationGainM },
   });
 
-  test.each([103, 0])('%i m: the same in the summary and the saved ride', async (climb) => {
+  test.each([
+    [103, 'około 103 metrów'],
+    [0, 'około 0 metrów'],
+    [1, 'około 1 metra'],
+    [2, 'około 2 metrów'],
+  ])('%i m: the same in the summary and the saved ride', async (climb, spoken) => {
     await show(<RideSummaryAlpine finishState={summaryOf(climb)} userId={7} />);
-    expect(label('ride-summary-elevation')).toBe(`Przewyższenie: ${climb} m`);
+    expect(label('ride-summary-elevation')).toBe(`Przewyższenie: ${spoken}`);
+    expect(text()).toContain(`ok. ${climb}`);
     act(() => tree.unmount());
     mockGetDetail.mockResolvedValue({ ...RIDE, elevation_gain_m: climb });
     await show(<ActivityAlpine activityId={7} onBack={noop} />);
-    expect(label('activity-detail-elevation')).toBe(`Przewyższenie, ${climb} m`);
-    expect(text()).toContain(`${climb} m`);
+    expect(label('activity-detail-elevation')).toBe(`Przewyższenie, ${spoken}`);
+    expect(text()).toContain(`ok. ${climb} m`);
   });
 
   test.each([undefined, null, 'x' as never])('not known (%p): a dash, read aloud as no data', async (climb) => {
@@ -243,6 +249,7 @@ describe('the climb (#638)', () => {
     mockGetDetail.mockResolvedValue({ ...RIDE, elevation_gain_m: climb });
     await show(<ActivityAlpine activityId={7} onBack={noop} />);
     expect(label('activity-detail-elevation')).toBe('Przewyższenie, brak danych');
+    expect(text()).not.toContain('ok. ');
   });
 });
 

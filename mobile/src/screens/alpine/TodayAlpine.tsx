@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import {
   getVisionActivityHistoryFixture,
@@ -33,6 +33,8 @@ import { activityTypeLabel, formatActivityDate, formatDecimal, formatKm, formatR
 
 interface TodayAlpineProps {
   tenantId: string | null;
+  /** False: the app was opened without coverage and the server has not answered yet. */
+  accountConfirmed?: boolean;
   isRecording: boolean;
   /** km/h */
   liveSpeed: number;
@@ -71,7 +73,7 @@ function useLastRide() {
  * screens) and the weekly chart (not in the design), decision P3 = A of the #424 plan.
  * While a ride is recorded this is a way back to it.
  */
-export function TodayAlpine(props: TodayAlpineProps) {
+export function TodayAlpine({ accountConfirmed = true, ...props }: TodayAlpineProps) {
   const { t, locale } = useI18n();
   const copy = t.appAlpine;
   const { column, narrow } = useEntryLayout();
@@ -80,6 +82,12 @@ export function TodayAlpine(props: TodayAlpineProps) {
   const side = { paddingHorizontal: column * ALPINE_SCREEN_PADDING };
 
   useRefreshOnFocus(refresh);
+  // Opened without coverage: what could not be loaded then is loaded once the server answers.
+  const wasConfirmed = useRef(accountConfirmed);
+  useEffect(() => {
+    if (accountConfirmed && !wasConfirmed.current) void refresh();
+    wasConfirmed.current = accountConfirmed;
+  }, [accountConfirmed, refresh]);
 
   return (
     <AlpineScreen testID="today-screen" contentStyle={styles.page}>

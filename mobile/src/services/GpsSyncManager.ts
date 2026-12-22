@@ -400,8 +400,9 @@ function currentDistanceM(storage: GpsStorageAdapter): number {
 /** The climb of the ride in the slot, in whole metres; undefined when it is not known (#638). */
 function currentClimbM(storage: GpsStorageAdapter): number | undefined {
   try {
-    const { climbKnown, elevationGainM } = loadCurrentStats(storage);
-    return climbKnown ? Math.round(elevationGainM) : undefined;
+    const { climbKnown, climbMissedM, distanceM, elevationGainM } = loadCurrentStats(storage);
+    const enough = climbMissedM !== undefined && climbMissedM <= (1 - ELEVATION.KNOWN_PART) * distanceM;
+    return climbKnown && enough ? Math.round(elevationGainM) : undefined;
   } catch {
     return undefined;
   }
@@ -453,7 +454,7 @@ function takeRideSlot(
   queueUnstoppedRide(storage, state.activityId);
   storage.set(
     GPS_STORAGE_KEYS.CURRENT_STATS,
-    JSON.stringify({ distanceM: 0, elevationGainM: 0, climbKnown: false, speedMs: 0, paceSecPerKm: 0 }),
+    JSON.stringify({ distanceM: 0, elevationGainM: 0, climbKnown: false, climbMissedM: 0, speedMs: 0, paceSecPerKm: 0 }),
   );
   storage.set('ride_wall_start_ms', String(Date.now()));
   storage.set(GPS_STORAGE_KEYS.TRACKING_STATE, JSON.stringify(state));
@@ -1504,8 +1505,9 @@ function recordPosition(
     candidate,
     loc,
   );
+  const way = !afterGap && increment > 2 ? increment : 0;
   const newStats = {
-    distanceM: currentStats.distanceM + (!afterGap && increment > 2 ? increment : 0),
+    distanceM: currentStats.distanceM + way,
     unrecordedM,
     unrecordedS,
     stoppedS: (currentStats.stoppedS ?? 0) + (stood ? sinceCountedS : 0),
@@ -1522,6 +1524,10 @@ function recordPosition(
       climb.failed || currentStats.climbKnown === undefined
         ? undefined
         : currentStats.climbKnown || climb.state !== undefined,
+    climbMissedM:
+      currentStats.climbMissedM === undefined
+        ? undefined
+        : currentStats.climbMissedM + (knownAltitude(loc.coords.altitude) === null ? way : 0),
     speedMs: loc.coords.speed ?? 0,
     paceSecPerKm:
       (loc.coords.speed ?? 0) > 0.5 ? 1000 / (loc.coords.speed ?? 0) : 0,
