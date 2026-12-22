@@ -537,6 +537,7 @@ The phone reaches the lab through **Tailscale Serve** (private HTTPS inside the 
    |---|---|---|
    | 443 | `/api/auth/token/` | login, token refresh, verify |
    | 443 | `/api/users/profile/`, `/api/users/tenants/public/`, `/api/users/branding/`, `/api/users/preferences/`, `/api/core/notices/active/` | app start |
+   | 443 | `/api/users/departments/tree/` | first start: the list of departments (the tree only; joining is not published) |
    | 443 | `/api/activities/sessions/` | create/sync route, finalize, telemetry token, detail |
    | 443 | `/api/activities/privacy-zones/` | privacy zones |
    | 443 | `/api/activities/beta-feedback/` | "Send feedback"; also exposes `list/` and `<id>/resolve/` (exception below) |
