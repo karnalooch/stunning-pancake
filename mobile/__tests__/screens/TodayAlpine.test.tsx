@@ -105,6 +105,13 @@ describe('Today', () => {
     expect(refresh).toHaveBeenCalledTimes(1);
   });
 
+  test('opened without coverage: loads again once, when the server confirms the account', () => {
+    const { tree, props } = today({ accountConfirmed: false });
+    expect(refresh).not.toHaveBeenCalled();
+    for (let i = 0; i < 2; i += 1) act(() => tree.update(<TodayAlpine {...props} accountConfirmed />));
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
   test('a retry shows loading at once, with nothing to press twice', () => {
     mockStats = { ...mockStats, latest: null, error: true, loading: true };
     const { text, has } = today();
