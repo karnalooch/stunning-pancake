@@ -85,6 +85,7 @@ export type NavigationShellProps = {
   liveDistanceKm: number;
   unrecordedKm: number;
   unrecordedS?: number;
+  stoppedS?: number;
   liveElevationGainM: number;
   liveElapsedS: number;
   liveCoord: [number, number] | null;
@@ -161,6 +162,7 @@ function MainTabs({
   liveDistanceKm,
   unrecordedKm,
   unrecordedS,
+  stoppedS,
   liveElevationGainM,
   liveElapsedS,
   liveCoord,
@@ -389,6 +391,7 @@ function MainTabs({
                 unsentPoints={unsentPoints}
                 unrecordedKm={unrecordedKm}
                 unrecordedS={unrecordedS}
+                stoppedS={stoppedS}
                 failedAction={failedAction}
                 night={night}
                 onBackToToday={() => navRef.current?.navigate('MainTabs', { screen: 'Today' })}
@@ -420,6 +423,7 @@ export function NavigationShell(props: NavigationShellProps) {
     liveDistanceKm,
     unrecordedKm,
     unrecordedS,
+    stoppedS,
     liveElevationGainM,
     liveElapsedS,
     liveCoord,
@@ -490,7 +494,7 @@ export function NavigationShell(props: NavigationShellProps) {
       const message = [
         `Ride: ${shareData.type}`,
         `Distance: ${shareData.distance_km} km`,
-        getRideGapM(latest.id) > 0 ? null : `Avg speed: ${shareData.avg_speed} km/h`,
+        getRideGapM(latest.id) > 0 ? null : `${mt.activityDetail.stats.avgSpeed}: ${shareData.avg_speed} km/h`,
         `Date: ${shareData.date}`,
       ]
         .filter(Boolean)
@@ -537,6 +541,7 @@ export function NavigationShell(props: NavigationShellProps) {
                 liveDistanceKm={liveDistanceKm}
                 unrecordedKm={unrecordedKm}
                 unrecordedS={unrecordedS}
+                stoppedS={stoppedS}
                 liveElevationGainM={liveElevationGainM}
                 liveElapsedS={liveElapsedS}
                 liveCoord={liveCoord}

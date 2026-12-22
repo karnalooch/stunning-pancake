@@ -41,6 +41,8 @@ export interface RideController {
   unrecordedKm: number;
   /** The time of it, included in `liveElapsedS`; undefined when not known. */
   unrecordedS: number | undefined;
+  /** Standing without a pause, included in `liveElapsedS`. */
+  stoppedS: number;
   liveElevationGainM: number;
   liveElapsedS: number;
   liveCoord: [number, number] | null;

@@ -560,7 +560,7 @@ export const stringsEn = {
     lastActivities: 'Last 8 activities',
     rollingLoad: 'Rolling load',
     avgSpeed: 'Avg speed',
-    computedFromRideTime: 'Computed from elapsed ride time',
+    computedFromRideTime: 'Avg. with stops',
   },
   compete: {
     leaderboard: 'City leaderboard',
@@ -626,7 +626,7 @@ export const stringsEn = {
       time: 'Time',
       elevation: 'Elevation gain',
       noData: 'no data',
-      avgSpeed: 'Avg Speed',
+      avgSpeed: 'Avg. with stops',
       distanceUnit: 'km',
       elevationUnit: 'm',
       speedUnit: 'km/h',
