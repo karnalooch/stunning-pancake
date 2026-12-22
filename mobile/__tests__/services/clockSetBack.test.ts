@@ -322,3 +322,84 @@ describe.each([15, 20, 60])('positions come in batches of %i, a second apart (#6
     expect(rising(times())).toBe(true);
   });
 });
+
+describe('batches of different sizes, one after another (#774)', () => {
+  /** A batch of `n` positions, the newest taken now, five metres apart; the next comes `n` s later. */
+  let metres = 0;
+  const send = async (n: number, extraAge = (_i: number) => 0) => {
+    now += n * 1000;
+    await batch(Array.from({ length: n }, (_, i): [number, number] => [(metres += 5), n - 1 - i + extraAge(i)]));
+  };
+  beforeEach(() => {
+    metres = 0;
+  });
+
+  test.each([
+    [5, 15],
+    [10, 30],
+    [3, 8],
+  ])('alternating %i and %i: at most two deliveries are lost after a set-back', async (small, big) => {
+    await start();
+    for (const n of [small, big, small, big]) await send(n);
+    const before = buffered().length;
+    expect(before).toBe(2 * (small + big));
+    await setBack(600);
+    const sizes = [small, big, small, big, small, big];
+    for (const n of sizes) await send(n);
+    const lost = sizes.slice(0, 2).reduce((a, b) => a + b, 0);
+    expect(buffered().length).toBeGreaterThanOrEqual(before + sizes.reduce((a, b) => a + b, 0) - lost);
+    expect(rising(times())).toBe(true);
+    expect(buffered().filter((p) => p.segment_break)).toHaveLength(1);
+  });
+
+  test('the clock set back in the middle of a batch: the times still rise, the rest is recorded', async () => {
+    await start();
+    await send(10);
+    await send(10);
+    const before = buffered().length;
+    // The clock is set back after the 5th position of the next batch.
+    now += 10_000;
+    const list: [number, number][] = Array.from({ length: 10 }, (_, i) => [(metres += 5), 9 - i + (i >= 5 ? 600 : 0)]);
+    await batch(list);
+    await setBack(600);
+    for (let i = 0; i < 4; i += 1) await send(10);
+    expect(rising(times())).toBe(true);
+    expect(buffered().filter((p) => p.segment_break).length).toBeLessThanOrEqual(1);
+    // Two batches, and the part of the broken one, are the most that is lost.
+    expect(buffered().length).toBeGreaterThanOrEqual(before + 5 + 20 - 10);
+  });
+
+  test.each([5, 20, 60])('set back in the middle of batches of %i: the next delivery is not lost whole (B1)', async (n) => {
+    await start();
+    await send(n);
+    await send(n);
+    // The clock goes back in the middle of this batch: its greatest time is from before it.
+    now += n * 1000;
+    const half = Math.floor(n / 2);
+    await batch(
+      Array.from({ length: n }, (_, i): [number, number] => [(metres += 5), n - 1 - i + (i >= half ? 600 : 0)]),
+    );
+    await setBack(600);
+    for (let i = 0; i < 4; i += 1) await send(n);
+    expect(rising(times())).toBe(true);
+    // About half of the broken batch is lost, not the next delivery too: 3, 10 and 30 of 7 batches.
+    expect(7 * n - buffered().length).toBeLessThanOrEqual(Math.ceil(n / 2) + 1);
+  });
+
+  test('one long batch that is processed slowly is a late batch, not a clock set back', async () => {
+    await start();
+    await send(10);
+    const base = performance.now();
+    let slow = 0;
+    const spy = jest.spyOn(performance, 'now').mockImplementation(() => base + (slow += 150));
+    try {
+      // 20 positions older than the last one, processed in about 3 s: one delivery.
+      now += 1000;
+      await batch(Array.from({ length: 20 }, (_, i): [number, number] => [i, 40 - i]));
+    } finally {
+      spy.mockRestore();
+    }
+    expect(buffered().some((p) => p.segment_break)).toBe(false);
+    expect(buffered()).toHaveLength(10);
+  });
+});

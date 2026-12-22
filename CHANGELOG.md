@@ -138,6 +138,23 @@
 
 ## v0.3.18-dev (2026-12-22) — Jasność na ekranie jazdy (#704)
 
+### Dla Adama: co nowego od APK 0.3.16
+- Jazda zakończona bez zasięgu wysyła się sama, gdy sieć wróci, także przy zamkniętej aplikacji i po restarcie telefonu (#758).
+- Średnia na ekranie jazdy i w podsumowaniu nie liczy postojów bez pauzy (światła, odpoczynek). Dystans i czas jazdy bez zmian. Historia pokazuje „Śr. z postojami” (#779).
+- Średnia pokazuje „—” przez pierwsze 60 s i 200 m, a prędkość szybciej spada do zera, gdy stoisz (#701).
+- Mniej starych pozycji GPS liczonych na starcie jako droga (#701). Nie wszystkie przypadki: patrz niżej.
+- Zapis jazdy trwa, gdy zegar telefonu się cofnie (#696). Nadal nie zmieniaj godziny ręcznie (patrz niżej).
+- Na ekranie jazdy jest przycisk ze słońcem: przytrzymaj, żeby ustawić jasność lub „Auto”. Po jeździe telefon wraca do swojej jasności (#704).
+- Nowy obrazek na ekranie powitalnym.
+
+### Znane ograniczenia tego APK
+- **Nie zmieniaj ręcznie godziny w telefonie podczas jazdy.** Po cofnięciu zegara jazda może mieć czas 0 i koniec wcześniejszy niż początek (#772).
+- Stara pozycja GPS podana po 5–8 s od Startu może wejść do jazdy i zepsuć dystans na początku (#780).
+- Gdy zegar telefonu spieszy się o co najmniej 16 s, pauza lub zakończenie 2–5 s po Starcie może zgubić do ok. 40 m (#781).
+- Po cofnięciu zegara może zginąć więcej punktów, gdy telefon poda starą pozycję (#787).
+- Przewyższenia: bez zmian.
+- Ekran blokady (punkt 220): bez zmian.
+
 ### Mobile platform
 - The ride screen has a sun button next to “Pause” and “End” (Android): held, it opens a brightness slider with “Auto”. It changes only the 4VELO window, needs no permission and gives the phone its brightness back after the ride, on leaving the screen and in the background. It needs a new APK (#704).
 - Moved the numeric app/runtime boundary to `0.3.18` because the native dependency `expo-brightness` was added (runtime boundary guard).

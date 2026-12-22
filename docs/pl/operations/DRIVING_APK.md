@@ -3,12 +3,12 @@
 |--|--|
 | **Status** | Active |
 | **Owner role** | Platform maintainer |
-| **Last reviewed** | 2026-12-18 |
+| **Last reviewed** | 2026-12-22 |
 | **Audience** | Operator |
 | **lang** | pl |
 | **translation** | [English](../../en/operations/DRIVING_APK.md) |
 | **translation_status** | reviewed |
-| **translation_reviewed** | 2026-12-18 |
+| **translation_reviewed** | 2026-12-22 |
 | **canonical_path** | docs/pl/operations/DRIVING_APK.md |
 
 ---
@@ -77,6 +77,24 @@ Klucz właściciela jest stały, więc nowszy APK instaluje się **nad** starym 
 Android nie zainstaluje APK z niższym numerem nad wyższym. Żeby wrócić do wcześniejszego kodu, cofnij zmianę na `main` i zbuduj nowy APK. Ponowienie tego samego uruchomienia zachowuje numer i SHA. Nie zmieniaj nazwy pliku `driving-apk.yml`: GitHub zacząłby liczyć od 1, a nowy APK nie zainstalowałby się nad starym. Budowa sprawdza numer w konfiguracji i w gotowym APK; numer jest też w podsumowaniu uruchomienia, `manifest.json` i w aplikacji (Ustawienia, „O aplikacji”).
 
 Zrób kopię `signing-key`: po jej utracie trzeba przeinstalować aplikację.
+
+## Jazda próbna 0.3.18
+
+Znane ograniczenia i lista zmian są w [CHANGELOG](../../../CHANGELOG.md), sekcja `v0.3.18-dev`.
+
+Przed instalacją nad 0.3.16:
+
+1. Otwórz starą aplikację z siecią i wyślij niewysłane jazdy. To zabezpieczenie, bo instalacja nad starą nie była jeszcze sprawdzona na telefonie.
+2. **Nie odinstalowuj** starej aplikacji: to kasuje jazdy zapisane w telefonie.
+3. Zainstaluj nowy APK. Gdy Android odmówi (inny podpis lub niższy numer), przerwij i zgłoś to; nie odinstalowuj.
+4. W Ustawieniach, „O aplikacji”, sprawdź wersję `0.3.18` i numer budowy zgodny z uruchomieniem. Sprawdź, czy nadal jesteś zalogowany i czy historia jest na miejscu.
+
+Jazda:
+
+- **Nie zmieniaj ręcznie godziny w telefonie podczas jazdy.**
+- Przed startem otwórz „Sprawdź GPS”.
+- Po Starcie przejedź co najmniej minutę przed pierwszą pauzą.
+- Sprawdź: postój bez pauzy (średnia nie spada), pauzę i wznowienie, przycisk ze słońcem, zakończenie bez sieci i samoczynne wysłanie po powrocie sieci przy zamkniętej aplikacji.
 
 ## Co ma APK
 
