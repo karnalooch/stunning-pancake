@@ -52,6 +52,7 @@ import {
   rideElapsedSeconds,
   commitPointSeq,
   firstPointSeqOfProcess,
+  hasNoPoints,
   peekNextPointSeq,
   renumberAfterLoss,
   parseJson,
@@ -251,6 +252,7 @@ async function finalizeActivity(
   distanceM: number,
   endTime: string | undefined,
   recorded: PendingFinalizationPayload,
+  hasNoPoints: () => boolean,
   ctx: GpsDeliveryContext | null,
   maxRetries: number,
 ): Promise<boolean> {
@@ -258,6 +260,7 @@ async function finalizeActivity(
     endTime,
     rideSeconds: recorded.ride_seconds,
     elevationGainM: recorded.elevation_gain_m,
+    hasNoPoints,
     canProceed: () => isGpsDeliveryContextCurrent(ctx) && serverWaitLeftMs() === 0,
     postFinalize: async (id, body) => {
       try {
@@ -574,6 +577,7 @@ async function drainPendingFinalizations(maxRetries: number): Promise<boolean> {
       pending.distance_m,
       pending.end_time,
       pending,
+      () => hasNoPoints(storage, pending),
       finalizeCtx,
       maxRetries,
     );
@@ -679,6 +683,16 @@ export function hasRideWaitingToBeSent(owner: number): boolean {
   return (
     storage == null ||
     hasUndeliveredRide(storage, owner, undeliveredOf(storage, owner), peekPendingFinalizations(storage))
+  );
+}
+
+/** Read-only: the same about one stopped ride. */
+export function isRideWaitingToBeSent(rideId: number): boolean {
+  const storage = getGpsStorage();
+  return (
+    storage == null ||
+    peekPendingFinalizations(storage).some((e) => e.activity_id === rideId) ||
+    pendingPointCountForActivity(storage, rideId) > 0
   );
 }
 
@@ -1587,6 +1601,8 @@ export type { GpsPoint, TrackingStats } from './gpsSyncStorage';
 type StopResult = {
   finalized: boolean;
   pendingUpload: number;
+  /** The ride whose end was recorded. */
+  rideId?: number;
   /** The ride time recorded with the STOP; the server gets the same one. */
   rideSeconds?: number;
   /** The same sending still going on; its result, null when it failed. Never rejects. */
@@ -2025,7 +2041,7 @@ export class GpsSyncManager {
     await stopProducerIfIdle(storage, 'GPS_LOCATION_STOP_FAILED');
 
     // The ride is ended and stored. The rest needs the server, which may not answer for minutes.
-    const recorded = { rideSeconds, elevationGainM, stoppedSeconds, stoppedMeters };
+    const recorded = { rideId: activityId ?? undefined, rideSeconds, elevationGainM, stoppedSeconds, stoppedMeters };
     const sending = this._sendStoppedRide(storage, ctx, activityId, rideOwner, recorded);
     let timer: ReturnType<typeof setTimeout> | undefined;
     const tooLong = new Promise<null>((resolve) => {
@@ -2054,7 +2070,7 @@ export class GpsSyncManager {
     ctx: GpsDeliveryContext | null,
     activityId: number | null,
     rideOwner: number | null,
-    recorded: Pick<StopResult, 'rideSeconds' | 'elevationGainM' | 'stoppedSeconds' | 'stoppedMeters'>,
+    recorded: Pick<StopResult, 'rideId' | 'rideSeconds' | 'elevationGainM' | 'stoppedSeconds' | 'stoppedMeters'>,
   ): Promise<StopResult> {
     if (activityId != null) {
       // The buffer is shared by every ride/account on the device: only this

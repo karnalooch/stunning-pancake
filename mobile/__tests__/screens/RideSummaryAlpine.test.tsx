@@ -14,12 +14,15 @@ jest.mock('expo-haptics', () => ({
   ImpactFeedbackStyle: { Medium: 'medium', Heavy: 'heavy' },
 }));
 jest.mock('../../src/theme/useAlpineFonts', () => ({ useAlpineFonts: () => undefined }));
-jest.mock('../../src/services/GpsSyncManager', () => ({ hasRideWaitingToBeSent: jest.fn(() => false) }));
+jest.mock('../../src/services/GpsSyncManager', () => ({
+  hasRideWaitingToBeSent: jest.fn(() => false),
+  isRideWaitingToBeSent: jest.fn(() => false),
+}));
 
 import type { RideFinishState } from '../../src/features/ride/model/RideFinishState';
 import { DELIVERY_CHECK_MS } from '../../src/features/ride/useRideDelivered';
 import { useI18n } from '../../src/i18n/useI18n';
-import { hasRideWaitingToBeSent } from '../../src/services/GpsSyncManager';
+import { hasRideWaitingToBeSent, isRideWaitingToBeSent } from '../../src/services/GpsSyncManager';
 import { RiderPreferencesService } from '../../src/services/RiderPreferencesService';
 import { RideSummaryAlpine } from '../../src/screens/alpine/RideSummaryAlpine';
 
@@ -180,12 +183,24 @@ test.each([
 });
 
 test('sent between STOP and the first look of the summary: it does not go on waiting (#658)', () => {
-  mount({ ...PENDING, sending: true });
+  mount({ ...PENDING, rideId: 502 });
   expect(text()).toContain('Jazda wysłana');
   act(() => tree.unmount());
   mount(PENDING); // nobody knows that it was in the queue
   later();
   expect(text()).not.toContain('Jazda wysłana');
+});
+
+test('an earlier ride of the account goes on waiting: the summary tells about its own ride (#443)', () => {
+  waiting.mockReturnValue(true);
+  const thisOne = jest.mocked(isRideWaitingToBeSent).mockReturnValue(true);
+  mount({ ...PENDING, rideId: 502 });
+  later();
+  expect(text()).toContain('Czeka na wysłanie');
+  thisOne.mockReturnValue(false);
+  later();
+  expect(thisOne).toHaveBeenLastCalledWith(502);
+  expect(text()).toContain('Jazda wysłana');
 });
 
 test('STOP failed: another ride of the account being sent does not make this one sent', () => {

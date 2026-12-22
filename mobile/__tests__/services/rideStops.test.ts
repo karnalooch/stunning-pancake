@@ -247,3 +247,37 @@ test('walking with a position every 14 s: the silence in between is not taken of
   await move(10, 14);
   expect(average()).toBeCloseTo(before, 1);
 });
+
+test('STOP gives the summary the way counted while standing', async () => {
+  await ride(60);
+  await move(10, 40);
+  const result = await mgr.stopTracking();
+  expect(result.stoppedMeters).toBeCloseTo(10, 0);
+  expect(result.stoppedSeconds).toBeCloseTo(40, 0);
+});
+
+test('after a restart the way of the stops is read back; a damaged one counts as none', async () => {
+  await ride(60);
+  await move(10, 40);
+  const reopened = new m.GpsSyncManager('dev', 1);
+  reopened.setUpdateCallback((next) => {
+    stats = next!;
+  });
+  reopened.startStatsUpdates();
+  expect(stats.stoppedM).toBeCloseTo(10, 0);
+  // NaN is written to the store as null.
+  const stored = JSON.parse(world().mem.get('current_stats')!) as object;
+  world().mem.set('current_stats', JSON.stringify({ ...stored, stoppedM: NaN }));
+  reopened.startStatsUpdates();
+  expect(stats.stoppedM).toBe(0);
+  await move(10, 40);
+  expect(read().stoppedM).toBeCloseTo(10, 0);
+});
+
+test('a pause after a silence of 10 to 15 s keeps no stop', async () => {
+  await ride(60);
+  stand(14);
+  await mgr.pauseTracking();
+  expect(read().stoppedS).toBe(0);
+  expect(movingS()).toBe(74);
+});
