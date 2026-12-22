@@ -514,6 +514,23 @@ describe('START without a network (#796)', () => {
     await expect(press()).rejects.toThrow('app in the background');
   });
 
+  test('a row of an earlier run is left alone while a ride action is running, and swept after it (isRideActionRunning)', async () => {
+    const s = await storage();
+    // A row this run did not register (as a dead process leaves it): written to the table directly.
+    s.set(
+      'ride_server_ids',
+      JSON.stringify({ '-7001': { owner: OWNER, type: 'BIKE', start_time: new Date(now).toISOString(), attempts: 0 } }),
+    );
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { asRideAction } = require('../../src/services/rideActions');
+    await asRideAction(async () => {
+      await m.recoverGpsDataOnLaunch();
+    });
+    expect(ids.localRideOf(s, -7001)).toBeDefined();
+    await m.recoverGpsDataOnLaunch();
+    expect(ids.localRideOf(s, -7001)).toBeUndefined();
+  });
+
   test('the sweep at launch leaves a ride that was stopped without a point (#662)', async () => {
     noNetwork();
     const local = await press();

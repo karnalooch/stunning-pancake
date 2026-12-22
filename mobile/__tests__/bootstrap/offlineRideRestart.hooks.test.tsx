@@ -1068,9 +1068,41 @@ describe('6. no unfinished ride', () => {
     await pass(10_000);
     // One ride, closed once, on the server.
     expect(server.finalized.size).toBe(1);
+    expect(server.owners.size).toBe(1);
     const [served] = [...server.finalized.keys()];
     expect(served).toBeGreaterThan(0);
     expect(deliveredSeqs(served!)).toEqual(upTo(3));
+  });
+
+  describe('what Start says when no ride can be made on the phone', () => {
+    const failWith = async (make: () => Error) => {
+      await login('a@x.pl');
+      jest.spyOn(env.svc, 'startRideSession').mockRejectedValue(make());
+      await press(async () => expect(await env.ride.handleStartRide('BIKE')).toBe(false));
+      return env.messages.at(-1);
+    };
+
+    test('the phone could not keep the ride: "Nie udało się rozpocząć jazdy", not "needs the internet"', async () => {
+      const message = await failWith(() => {
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        const { LocalRideNotSavedError } = require('../../src/services/rideActions');
+        return new LocalRideNotSavedError();
+      });
+      expect(message).toBe('Nie udało się rozpocząć jazdy');
+    });
+
+    test.each([
+      ['the phone says it is offline', false, 'Do rozpoczęcia jazdy potrzebny jest internet. Jazda zaczęta w zasięgu zapisuje się dalej także bez niego.'],
+      ['the network works, the server does not answer', true, 'Nie ma jeszcze odpowiedzi serwera, spróbuj za chwilę.'],
+    ])('no active owner of the GPS, %s: the old message', async (_n, connected, expected) => {
+      phone().connected = connected;
+      const message = await failWith(() => {
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        const { NetworkAppError } = require('../../src/services/appError');
+        return new NetworkAppError('no connection');
+      });
+      expect(message).toBe(expected);
+    });
   });
 
   test('the connection is lost after signing in: Start starts on the phone (a server that does not answer, 5xx: rideStartOffline)', async () => {
