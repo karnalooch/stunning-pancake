@@ -365,6 +365,7 @@ export const stringsPl = {
     pausedUntil: 'Wysyłanie wstrzymane do',
     waitingPoints: 'Punkty czekające w telefonie',
     waitingEnd: 'Koniec jazdy czeka w telefonie',
+    refusedRides: 'Jazdy, których serwer nie przyjął (spróbuję ponownie, „Wyślij teraz” sprawdza od razu)',
     nothingWaits: 'Nic nie czeka',
     refresh: 'Sprawdź ponownie',
     unknown: 'Nie udało się sprawdzić',
