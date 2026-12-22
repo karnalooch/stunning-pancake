@@ -69,3 +69,15 @@ test('every listed copy is there, and the fonts have their texts', () => {
   assert.deepEqual(fonts.map((f) => [f.name, f.license]), [['Instrument Sans font', 'OFL-1.1'], ['Roboto Medium font', 'Apache-2.0']]);
   assert.match(fonts[0].text, /SIL OPEN FONT LICENSE/);
 });
+
+test('an exception for one version stops at another, also with a licence file of its own', () => {
+  const pinned = { package: { a: { file: 'copy.txt', license: 'MIT', version: '1.0.0' } }, repository: {} };
+  const same = buildAppLicences([pkg({})], { sources: pinned, sourcesDir });
+  assert.deepEqual(same.problems, []);
+  for (const files of [{}, { LICENSE: MIT }]) {
+    const next = buildAppLicences([{ ...pkg(files), version: '1.0.1' }], { sources: pinned, sourcesDir });
+    assert.match(next.problems[0], /a@1\.0\.1: the exception in sources\.json is for 1\.0\.0 only/);
+  }
+  assert.equal(readSources().package['@expo/xcpretty'].version, '4.4.4');
+});
+

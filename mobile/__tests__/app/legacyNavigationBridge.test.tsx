@@ -9,7 +9,7 @@ import { LegacyNavigationBridge } from '../../src/app/navigation/LegacyNavigatio
 import type { RideController } from '../../src/features/ride/controller/RideController';
 
 test('the time stood without a pause is passed on to the screens', () => {
-  const ride = { stoppedS: 300 } as RideController;
+  const ride = { stoppedS: 300, stoppedM: 120 } as RideController;
   const noop = () => undefined;
   let tree!: TestRenderer.ReactTestRenderer;
   act(() => {
@@ -27,6 +27,6 @@ test('the time stood without a pause is passed on to the screens', () => {
       />,
     );
   });
-  expect(mockShell.mock.lastCall![0]).toMatchObject({ stoppedS: 300 });
+  expect(mockShell.mock.lastCall![0]).toMatchObject({ stoppedS: 300, stoppedM: 120 });
   act(() => tree.unmount());
 });

@@ -1153,7 +1153,7 @@ describe('review round 5: whoever awaited may only touch their own ride and scre
       await env.probe.ride.handleStopRide();
     });
     expect(env.probe.ride).toMatchObject({ isRecording: false, rideStopping: false, gpsRecoveryVisible: true });
-    expect(env.probe.ride.rideFinishState).toMatchObject({ kind: 'pending-finalization', pendingUpload: points, sending: true });
+    expect(env.probe.ride.rideFinishState).toMatchObject({ kind: 'pending-finalization', pendingUpload: points, rideId: id });
     expect(completionEffects().mock.calls.map(([state]) => state?.kind)).toEqual(['pending-finalization']);
     return { id, answer: async () => { world().gate = null; g.open(); await settle(env, 80); } };
   }

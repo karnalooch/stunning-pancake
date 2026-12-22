@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import NetInfo from '@react-native-community/netinfo';
 
 import {
   getRideGpsManager,
@@ -20,14 +21,13 @@ import {
   subscribeGpsDelivered,
   setActiveGpsOwner,
   setOfflineGpsOwner,
-  lockGpsOwner,
   type TrackingStats,
 } from '../services/GpsSyncManager';
 import { getGpsSessionEpoch, subscribeActiveGpsOwner } from '../services/gpsOwner';
-import { errorName } from '../services/appError';
+import { errorName, isNoConnection } from '../services/appError';
 import { HapticService } from '../services/HapticService';
 import { LocationPermissionError } from '../services/locationPermission';
-import { AppRestartingError } from '../services/rideActions';
+import { AppRestartingError, LocalRideNotSavedError } from '../services/rideActions';
 import { recordRideComplete } from '../game/progression';
 import { syncRideQuestProgress } from '../game/quests';
 import type { RideEdgeMessage } from '../services/apiRetry';
@@ -38,7 +38,7 @@ import {
   type RideFinishState,
   type RideSummaryPayload,
 } from '../features/ride/model/RideFinishState';
-import type { OfflineRideResult, RideStopResult } from '../features/ride/controller/RideController';
+import type { OfflineAccountResult, RideStopResult } from '../features/ride/controller/RideController';
 import { applyDurableRideCompletionEffects } from '../features/ride/controller/applyRideCompletionEffects';
 import { runE2eGpsRecoveryHarnessIfEnabled } from './e2eGpsRecoveryHarness';
 import { e2eConfig } from './e2eConfig';
@@ -61,6 +61,16 @@ function vibrate(pattern: 'ride_start' | 'ride_pause' | 'ride_resume' | 'ride_wa
   }
 }
 
+/** Only when the phone says so: otherwise the server may just be slow or down. */
+async function isPhoneOffline(): Promise<boolean> {
+  try {
+    const { isConnected, isInternetReachable } = await NetInfo.fetch();
+    return isConnected === false || isInternetReachable === false;
+  } catch {
+    return false;
+  }
+}
+
 export function useRideLifecycle(options: RideLifecycleOptions = {}) {
   const { t } = useI18n();
   const userIdRef = useRef<number | null>(null);
@@ -78,6 +88,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
   const [unrecordedKm, setUnrecordedKm] = useState(0);
   const [unrecordedS, setUnrecordedS] = useState<number>();
   const [stoppedS, setStoppedS] = useState(0);
+  const [stoppedM, setStoppedM] = useState(0);
   const [liveElevationGainM, setLiveElevationGainM] = useState(0);
   const [liveElapsedS, setLiveElapsedS] = useState(0);
   const [unsentPoints, setUnsentPoints] = useState(0);
@@ -132,6 +143,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
       setUnrecordedKm((stats.unrecordedM ?? 0) / 1000);
       setUnrecordedS(stats.unrecordedS);
       setStoppedS(stats.stoppedS ?? 0);
+      setStoppedM(stats.stoppedM ?? 0);
       setLiveElevationGainM(stats.elevationGainM ?? 0);
       setLiveElapsedS(stats.rideWallClockS ?? stats.gpsActiveTimeS ?? 0);
       setLiveCoord(stats.lastCoord ?? null);
@@ -163,6 +175,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
     setUnrecordedKm(0);
     setUnrecordedS(undefined);
     setStoppedS(0);
+    setStoppedM(0);
     setLiveElevationGainM(0);
     setLiveElapsedS(0);
     setLiveCoord(null);
@@ -234,23 +247,27 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
 
   /**
    * The stored tokens belong to `uid`, but the server cannot be asked now. Show
-   * this account's unfinished ride with pause and STOP; nothing is delivered
-   * until onUserSessionReady confirms the account. Anyone else's ride (or none)
-   * changes nothing: the session stays locked.
+   * this account's unfinished ride with pause and STOP, or only that a stopped one
+   * waits; nothing is delivered until onUserSessionReady confirms the account.
+   * While somebody else's ride is being recorded (or the store cannot be read) the
+   * session stays locked: signing in would pause that ride.
    */
   const onOfflineAccount = useCallback(
-    async (uid: number): Promise<OfflineRideResult> => {
+    async (uid: number, rideOnly: boolean): Promise<OfflineAccountResult> => {
       const locked = captureView();
       const own = await hasUnfinishedRideOf(uid);
       if (!locked.sameAccount()) return 'superseded';
-      if (!own) return 'no-ride';
+      if (!own) {
+        const open = getOpenRideState();
+        if (rideOnly || open === 'active' || open === 'unknown') return 'locked';
+      }
       userIdRef.current = uid;
       setOfflineGpsOwner(uid);
       const { sameAccount } = captureView();
       wireGpsStatsCallback(uid);
       let restored: 'active' | 'paused' | null = null;
       try {
-        restored = await restoreRideSessionIfNeeded(uid);
+        if (own) restored = await restoreRideSessionIfNeeded(uid);
       } catch (e) {
         // Only the native GPS start of an active ride can fail here. The ride is
         // still this account's and unfinished: pause and STOP must be available.
@@ -259,8 +276,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
       }
       if (!sameAccount()) return 'superseded';
       if (applyRestoredRideState(restored)) return 'shown';
-      lockGpsOwner();
-      return 'no-ride';
+      return 'signed-in';
     },
     [applyRestoredRideState, captureView, wireGpsStatsCallback],
   );
@@ -309,7 +325,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
       // `runManualGpsRecovery` tells only whether a stopped ride waits.
       const waiting = () => getGpsSyncStatus().pendingPoints > 0 || isTrackingRecoveryPending();
       const hadData = waiting();
-      const ok = (await runManualGpsRecovery()) && !waiting();
+      const ok = (await runManualGpsRecovery({ resetRefused: true })) && !waiting();
       if (!sameAccount()) return;
       if (ok) {
         setGpsRecoveryVisible(false);
@@ -363,6 +379,11 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
             e.missing === 'background' ? t.rideMessages.locationAlways : t.rideMessages.locationOff;
         }
         if (e instanceof AppRestartingError) msg = t.appUpdate.restarting;
+        if (e instanceof LocalRideNotSavedError) msg = t.errors.startRide;
+        if (isNoConnection(e)) {
+          msg = (await isPhoneOffline()) ? t.rideMessages.startNeedsInternet : t.rideMessages.startNoAnswer;
+          if (!sameAccount()) return false;
+        }
         vibrate('ride_warning');
         options.onStartRideError?.(msg);
         refreshGpsRecoveryFlag();
@@ -455,7 +476,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
     // Also without any movement (#569). STOP pressed with no ride sums up nothing.
     const summary: RideSummaryPayload | null =
       isRecording || distanceKm > 0 || unrecordedKm > 0
-        ? { distanceKm, unrecordedKm, unrecordedS, stoppedS, elapsedS }
+        ? { distanceKm, unrecordedKm, unrecordedS, stoppedS, stoppedM, elapsedS }
         : null;
 
     let stopResult: Awaited<ReturnType<typeof stopRideSession>> | null = null;
@@ -474,6 +495,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
         // Only the recorded one: the number on the screen may be from an older version.
         summary.elevationGainM = stopResult.elevationGainM;
         summary.stoppedS = stopResult.stoppedSeconds ?? summary.stoppedS;
+        summary.stoppedM = stopResult.stoppedMeters ?? summary.stoppedM;
       }
     } catch (e) {
       console.warn('[GPS] stop ride failed', e);
@@ -559,6 +581,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
     unrecordedKm,
     unrecordedS,
     stoppedS,
+    stoppedM,
   ]);
 
   /**
@@ -591,6 +614,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
     unrecordedKm,
     unrecordedS,
     stoppedS,
+    stoppedM,
     liveElevationGainM,
     liveElapsedS,
     liveCoord,

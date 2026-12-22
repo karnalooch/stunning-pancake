@@ -4,7 +4,7 @@ import TestRenderer, { act } from 'react-test-renderer';
 import type { TrackingStats } from '../../src/services/gpsSyncStorage';
 
 let mockUpdate: (stats: TrackingStats) => void = () => undefined;
-let mockStop: { stoppedSeconds?: number };
+let mockStop: { stoppedSeconds?: number; stoppedMeters?: number };
 jest.mock('../../src/services/rideSessionService', () => ({
   getRideGpsManager: () => ({
     setUpdateCallback: (cb: (stats: TrackingStats) => void) => {
@@ -55,7 +55,7 @@ async function riding(): Promise<void> {
   });
   await act(async () => ride.onUserSessionReady(1));
   await act(async () =>
-    mockUpdate({ distanceM: 10_000, rideWallClockS: 2100, stoppedS: 300 } as TrackingStats),
+    mockUpdate({ distanceM: 10_000, rideWallClockS: 2100, stoppedS: 300, stoppedM: 120 } as TrackingStats),
   );
 }
 afterEach(() => act(() => tree.unmount()));
@@ -63,18 +63,22 @@ afterEach(() => act(() => tree.unmount()));
 test('the screen gets it from the recording', async () => {
   await riding();
   expect(ride.stoppedS).toBe(300);
+  expect(ride.stoppedM).toBe(120);
 });
 
 test('the summary gets the one on the screen when STOP gives none, and the view is cleared', async () => {
   await riding();
   await act(async () => void (await ride.handleStopRide()));
   expect(ride.rideFinishState?.summary?.stoppedS).toBe(300);
+  expect(ride.rideFinishState?.summary?.stoppedM).toBe(120);
   expect(ride.stoppedS).toBe(0);
+  expect(ride.stoppedM).toBe(0);
 });
 
 test('the summary gets the one recorded with STOP', async () => {
   await riding();
-  mockStop = { stoppedSeconds: 400 };
+  mockStop = { stoppedSeconds: 400, stoppedMeters: 150 };
   await act(async () => void (await ride.handleStopRide()));
   expect(ride.rideFinishState?.summary?.stoppedS).toBe(400);
+  expect(ride.rideFinishState?.summary?.stoppedM).toBe(150);
 });
