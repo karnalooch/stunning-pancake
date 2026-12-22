@@ -5,7 +5,7 @@
 | **Status** | ✅ Active |
 | **Document class** | REFERENCE |
 | **Owner role** | Mobile Lead / Platform Lead |
-| **Last reviewed** | 2026-09-30 |
+| **Last reviewed** | 2026-12-22 |
 | **Audience** | Mobile, backend, telemetry, reviewers |
 | **lang** | en |
 | **translation** | [Polski](pl/DATA_RESILIENCE.md) |
@@ -74,6 +74,16 @@ Important invariants:
 - Only a server response that satisfies the critical ACK contract allows local deletion.
 
 Accepted runtime evidence for encrypted storage, lost-key fail-closed behavior and locked/background producer continuity is tracked by the mobile recovery lane; see [MOBILE_RUNTIME_ACCEPTANCE_V1](quality/MOBILE_RUNTIME_ACCEPTANCE_V1.md).
+
+### 3.1 Start without the server
+
+When the server cannot be asked (no network, a rate limit, a 5xx failure, or an account signed in offline only), START records the ride under a local negative number. It works only for the signed-in account that was confirmed before; a 4xx refusal still stops START.
+
+- All records of the ride (points, queue, state, gaps) stay under the local number until the ride ends.
+- The server number is asked for only where something leaves the phone: before a batch, `finalize-durable` or the route.
+- The request is stored (`ride_server_ids`, `mobile/src/services/rideIds.ts`) and repeated with the same `start_time`, so a lost answer, a restart or two senders do not create a second ride.
+
+The full contract is in the [Mobile runbook](pl/operations/MOBILE.md). Server prerequisites must be deployed before an app that does this.
 
 ## 4. Activity-scoped telemetry authentication
 
@@ -157,6 +167,10 @@ The Ride UI contract therefore distinguishes:
 - `pending-finalization`;
 - `recovery-required`.
 
+**Ride without any point.** The server ends it only when the phone states `no_points: true` and the server itself has neither a point nor a receipt of that ride; otherwise it answers `409 points_exist`.
+
+**Sending without the app open (Android).** A stopped ride that waits for the server is also sent by WorkManager (`mobile/modules/ride-delivery/`) once there is a network, also after the app was closed or the phone restarted. It runs the same sending code; the ride does not leave the app store for it.
+
 ## 7. Failure behavior
 
 | Failure | Required behavior |
@@ -178,10 +192,10 @@ These are deliberately separate product properties.
 |---|---|
 | background/locked GPS recording durability | Proven by the mobile physical recovery chain |
 | local recovery after process death | Proven for the accepted recovery path |
-| eventual upload after connectivity returns | Durable outbox design |
+| eventual upload after connectivity returns | Durable outbox; on Android also WorkManager for a stopped ride |
 | remote live position freshness while screen-off | **Not implied by recording durability**; requires its own SLO/runtime proof |
-| offline Ride start | Product/lifecycle decision; do not infer from outbox durability alone |
-| PAUSE semantics | Separate Ride lifecycle contract; must not be inferred from UI state alone |
+| offline Ride start | Supported: local ride number, server number later (§3.1) |
+| PAUSE semantics | Persisted lifecycle state (§12) |
 
 A JS upload timer running while the app is active is not evidence of a background live-delivery guarantee.
 
@@ -236,5 +250,7 @@ Tracked separately, not papered over here:
 1. product SLO for background live-delivery freshness;
 2. fail-closed production authority for telemetry auth/signing configuration;
 3. whether Redis is ever promoted to a qualified durable journal for critical Activity telemetry.
+
+Known open defects in timing after the phone clock is changed: #772, #773, #776, #799. A ride finished with `distance` that is not a finite non-negative number is still accepted (#804), and on burst protection a second phone can end the first phone's ride as empty (#806).
 
 Until those decisions land, the conservative durability rule wins: **preserve the last retryable copy rather than acknowledge data whose durable authority is unproven.**
