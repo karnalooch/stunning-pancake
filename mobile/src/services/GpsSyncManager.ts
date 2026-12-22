@@ -1377,7 +1377,9 @@ function settleHeldPosition(storage: GpsStorageAdapter, state: TrackingState): T
 let _deliveryCounter = 0;
 /** The positions of one call are one delivery: the filter compares deliveries, not positions. */
 function newDelivery(locations: Position[]): PointDelivery {
-  const newest = locations.reduce((m, l) => Math.max(m, l.timestamp), 0);
+  // The last one, not the greatest: after a clock set back in the middle of a batch the greatest
+  // time is from before it, and the next delivery would not follow it.
+  const newest = locations.length ? locations[locations.length - 1]!.timestamp : 0;
   return { id: ++_deliveryCounter, newestRaw: newest / 1000, perfMs: performance.now() };
 }
 

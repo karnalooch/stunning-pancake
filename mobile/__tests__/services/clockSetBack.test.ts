@@ -369,6 +369,23 @@ describe('batches of different sizes, one after another (#774)', () => {
     expect(buffered().length).toBeGreaterThanOrEqual(before + 5 + 20 - 10);
   });
 
+  test.each([5, 20, 60])('set back in the middle of batches of %i: the next delivery is not lost whole (B1)', async (n) => {
+    await start();
+    await send(n);
+    await send(n);
+    // The clock goes back in the middle of this batch: its greatest time is from before it.
+    now += n * 1000;
+    const half = Math.floor(n / 2);
+    await batch(
+      Array.from({ length: n }, (_, i): [number, number] => [(metres += 5), n - 1 - i + (i >= half ? 600 : 0)]),
+    );
+    await setBack(600);
+    for (let i = 0; i < 4; i += 1) await send(n);
+    expect(rising(times())).toBe(true);
+    // About half of the broken batch is lost, not the next delivery too: 3, 10 and 30 of 7 batches.
+    expect(7 * n - buffered().length).toBeLessThanOrEqual(Math.ceil(n / 2) + 1);
+  });
+
   test('one long batch that is processed slowly is a late batch, not a clock set back', async () => {
     await start();
     await send(10);

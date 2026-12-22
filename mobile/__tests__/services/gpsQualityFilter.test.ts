@@ -91,6 +91,33 @@ describe('the phone clock set back (#696)', () => {
     return out[2]!;
   };
 
+  test('deliveries are told by their number: positions of one delivery are never a run', () => {
+    const state = last();
+    // Processed over 2 s, but one delivery: its time is the time it began.
+    const out = [900, 901, 902, 903].map((ts, i) =>
+      timeForPoint(timed(ts), state, undefined, 12_000 + i * 700, NOW, { id: 1, newestRaw: 903, perfMs: 12_000 }),
+    );
+    expect(out.every((o) => o.backS === undefined)).toBe(true);
+    expect(state.timeShiftS).toBeUndefined();
+    // The same positions in deliveries one second apart, as they came, are a clock set back.
+    const other = last();
+    const got = [900, 901, 902].map((ts, i) =>
+      timeForPoint(timed(ts), other, undefined, 12_000 + i * 1000, NOW, {
+        id: i + 1,
+        newestRaw: ts,
+        perfMs: 12_000 + i * 1000,
+      }),
+    );
+    expect(got[2]!.backS).toBeDefined();
+  });
+
+  test('a position of a batch is taken as long before the batch as it is older than its newest one', () => {
+    const state = last();
+    const t = timeForPoint(timed(900), state, undefined, 20_000, NOW, { id: 1, newestRaw: 910, perfMs: 20_000 });
+    expect(t.capturePerfMs).toBe(10_000);
+    expect(timeForPoint(timed(900), last(), undefined, 20_000, NOW).capturePerfMs).toBe(20_000);
+  });
+
   test('one or two old positions change nothing', () => {
     const state = last();
     expect(timeForPoint(timed(900), state, undefined, 0, NOW)).toMatchObject({ timestamp: 900 });
