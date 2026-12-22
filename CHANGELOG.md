@@ -33,7 +33,7 @@
 - A ride with a part the phone did not record has a true average speed: the time of that part does not count, just as its way does not. When that time is not known (a ride from an older version, or a gap that may have begun before the start), there is a dash and a short reason instead of a false number. A pause changes nothing (#565).
 - The elevation gain of a ride no longer adds up GPS noise: the altitude is smoothed along the way and only climbs of 5 m or more count. An unknown altitude no longer adds the whole height above sea level (#500).
 - The ride details show the elevation gain, the same as in the summary. When it is not known, as in rides saved earlier, there is a dash and a screen reader says "no data" (#638).
-- When the phone knew the altitude on less than 90% of the distance of a ride, the elevation gain is a dash instead of a number (#648). A pause on the spot does not turn a change of GPS altitude level into a climb (#641).
+- When the phone knew the altitude on less than 90% of the distance of a ride, the elevation gain is a dash instead of a number (#648). After a pause on the spot a clear change of the GPS altitude level is not counted as a climb, and one wrong altitude at a pause changes nothing; small or noisy changes of the level may still count (#641).
 - A ride with a pause has the same time and average speed in the summary, the ride details and the history: the phone sends the ride time without the pauses. Rides saved without it say "may include pauses" and "at least" next to the average. The note about a gap says that the average does not count its time (#617).
 - After a ride with a gap in the recording the summary hints that the phone may have put the app to sleep, and leads to the GPS check (#511). A ride with nothing recorded but a gap earns no points and is not counted as completed on the phone.
 - A ride is sent also while the screen is off, at most once in 2 minutes: before, the sending could stand still until the app was opened again. Recording does not wait for it (#650).
@@ -137,6 +137,23 @@
 - Home lab: "Send feedback" no longer answers 404 over the private address. The whole prefix is published, also the operators' list and closing, which require their role. A test compares every address the app uses with the published list (#557).
 
 ## v0.3.18-dev (2026-12-22) — Jasność na ekranie jazdy (#704)
+
+### Dla Adama: co nowego od APK 0.3.16
+- Jazda zakończona bez zasięgu wysyła się sama, gdy sieć wróci, także przy zamkniętej aplikacji i po restarcie telefonu (#758).
+- Średnia na ekranie jazdy i w podsumowaniu nie liczy postojów bez pauzy (światła, odpoczynek). Dystans i czas jazdy bez zmian. Historia pokazuje „Śr. z postojami” (#779).
+- Średnia pokazuje „—” przez pierwsze 60 s i 200 m, a prędkość szybciej spada do zera, gdy stoisz (#701).
+- Mniej starych pozycji GPS liczonych na starcie jako droga (#701). Nie wszystkie przypadki: patrz niżej.
+- Zapis jazdy trwa, gdy zegar telefonu się cofnie (#696). Nadal nie zmieniaj godziny ręcznie (patrz niżej).
+- Na ekranie jazdy jest przycisk ze słońcem: przytrzymaj, żeby ustawić jasność lub „Auto”. Po jeździe telefon wraca do swojej jasności (#704).
+- Nowy obrazek na ekranie powitalnym.
+
+### Znane ograniczenia tego APK
+- **Nie zmieniaj ręcznie godziny w telefonie podczas jazdy.** Po cofnięciu zegara jazda może mieć czas 0 i koniec wcześniejszy niż początek (#772).
+- Stara pozycja GPS podana po 5–8 s od Startu może wejść do jazdy i zepsuć dystans na początku (#780).
+- Gdy zegar telefonu spieszy się o co najmniej 16 s, pauza lub zakończenie 2–5 s po Starcie może zgubić do ok. 40 m (#781).
+- Po cofnięciu zegara może zginąć więcej punktów, gdy telefon poda starą pozycję (#787).
+- Przewyższenia: bez zmian.
+- Ekran blokady (punkt 220): bez zmian.
 
 ### Mobile platform
 - The ride screen has a sun button next to “Pause” and “End” (Android): held, it opens a brightness slider with “Auto”. It changes only the 4VELO window, needs no permission and gives the phone its brightness back after the ride, on leaving the screen and in the background. It needs a new APK (#704).
