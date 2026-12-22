@@ -23,7 +23,12 @@ from .serializers import (
     EventSerializer,
     ParticipationSerializer,
 )
-from .services import EventNormalizationService
+from .services import (
+    EventNormalizationService,
+    event_position,
+    event_ranking,
+    is_participant,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -51,6 +56,12 @@ def visible_events_for(user):
     if user.role == "TENANT_MODERATOR":
         return events.filter(own)
     return events.filter((own & open_to_riders) | general)
+
+
+def require_participant(user, event_id) -> None:
+    """403 for someone who may see the event and has not joined it."""
+    if not is_participant(user, event_id):
+        raise PermissionDenied("Join the event to see its ranking.")
 
 
 def _manages(user, event) -> bool:
@@ -166,12 +177,13 @@ class EventViewSet(viewsets.ModelViewSet):
     def leaderboard(self, request, pk=None):
         """Returns top participants for an event sorted by score."""
         event = self.get_object()
+        require_participant(request.user, event.id)
         top_n = int(request.query_params.get("top_n", 20))
 
         participations = (
             Participation.objects.filter(event=event)
             .select_related("user")
-            .order_by("-score")[:top_n]
+            .order_by("-score", "joined_at", "pk")[:top_n]
         )
 
         data = [
@@ -199,6 +211,7 @@ class EventViewSet(viewsets.ModelViewSet):
     def tenant_standing(self, request, pk=None):
         """Normalized city vs city / company vs company score."""
         event = self.get_object()
+        require_participant(request.user, event.id)
         if event.event_type != "INTER_TENANT":
             return Response(
                 {"detail": "Only available for INTER_TENANT events."},
@@ -306,8 +319,10 @@ class CityHubSummaryView(APIView):
             )
 
         now = timezone.now()
+        # The same scope as details and joining, so the hub shows nothing that answers 404.
         active_event = (
-            Event.objects.filter(
+            visible_events_for(user)
+            .filter(
                 status="ACTIVE",
                 start_date__lte=now,
                 end_date__gte=now,
@@ -322,8 +337,10 @@ class CityHubSummaryView(APIView):
             else None
         )
 
+        joined = bool(active_event) and is_participant(user, active_event.id)
+
         city_wars_payload = None
-        if active_event and active_event.event_type == "INTER_TENANT":
+        if joined and active_event.event_type == "INTER_TENANT":
             score_a = EventNormalizationService.get_tenant_score(
                 active_event, active_event.tenant_id
             )
@@ -362,9 +379,10 @@ class CityHubSummaryView(APIView):
 
         leaderboard_scope = "event" if active_event else "city"
         leaderboard_entity = str(active_event.id) if active_event else tenant_id
-        top = LeaderboardService.get_top_users(
-            leaderboard_entity, limit=10, scope=leaderboard_scope
-        )
+        if not active_event:
+            top = LeaderboardService.get_top_users(tenant_id, limit=10, scope="city")
+        else:
+            top = event_ranking(active_event.id, 10) if joined else []
         user_ids = [entry["user_id"] for entry in top]
         users_map = {
             str(u.id): u.username
@@ -385,12 +403,11 @@ class CityHubSummaryView(APIView):
                 }
             )
 
-        my_rank = LeaderboardService.get_user_rank(
-            leaderboard_entity, user.id, scope=leaderboard_scope
-        )
-        my_score = LeaderboardService.get_user_score(
-            leaderboard_entity, user.id, scope=leaderboard_scope
-        )
+        if active_event:
+            my_rank, my_score = event_position(active_event.id, user)
+        else:
+            my_rank = LeaderboardService.get_user_rank(tenant_id, user.id, scope="city")
+            my_score = LeaderboardService.get_user_score(tenant_id, user.id, scope="city")
 
         city_of_week = None
         tenant_scores = (

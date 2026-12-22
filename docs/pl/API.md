@@ -223,7 +223,7 @@ Odpowiedź nie zawiera tokenu `refresh`: podglądu nie można przedłużyć. Ko�
 
 | Endpoint | Metoda | Opis |
 |----------|--------|------|
-| `/leaderboard/<id>/?scope=city\|event\|club` | GET | Ranking własnej organizacji (domyślnie), widocznego wydarzenia albo klubu własnej organizacji; inne id: 404 |
+| `/leaderboard/<id>/?scope=city\|event\|club` | GET | Ranking własnej organizacji (domyślnie), wydarzenia, do którego się dołączyło (widoczne bez dołączenia: 403), albo klubu własnej organizacji; inne id: 404. Ranking wydarzenia jest czytany z bazy, a pusty ranking wydarzenia lub klubu to 200 z pustą listą |
 | `/leaderboard/<id>/me/` | GET | Moja pozycja w rankingu, w tym samym zakresie |
 
 ### Analytics

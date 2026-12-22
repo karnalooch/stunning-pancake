@@ -1,13 +1,48 @@
 import logging
 
 from django.db import transaction
+from django.db.models import Q
 
-from activities.leaderboards import LeaderboardService
 from core.sport_scope import activity_matches_sport_filter
 
 from .models import Achievement, Event, Participation
 
 logger = logging.getLogger(__name__)
+
+# The ranking of an event is read from Participation, with no copy in Redis: whoever is
+# removed from the event is gone from the ranking at once.
+_RANKING_ORDER = ("-score", "joined_at", "pk")
+
+
+def is_participant(user, event_id) -> bool:
+    """The ranking of an event is for those who take part in it."""
+    return Participation.objects.filter(event_id=event_id, user=user).exists()
+
+
+def event_ranking(event_id, limit: int) -> list[dict]:
+    """Top rows of an event, in the shape of ``LeaderboardService.get_top_users``."""
+    rows = (
+        Participation.objects.filter(event_id=event_id)
+        .order_by(*_RANKING_ORDER)
+        .values_list("user_id", "score")[:limit]
+    )
+    return [
+        {"user_id": str(user_id), "score_km": round(score, 3), "rank": rank}
+        for rank, (user_id, score) in enumerate(rows, start=1)
+    ]
+
+
+def event_position(event_id, user) -> tuple[int | None, float]:
+    """(rank, score) of the user in an event; (None, 0.0) outside of it."""
+    mine = Participation.objects.filter(event_id=event_id, user=user).first()
+    if not mine:
+        return None, 0.0
+    ahead = Participation.objects.filter(event_id=event_id).filter(
+        Q(score__gt=mine.score)
+        | Q(score=mine.score, joined_at__lt=mine.joined_at)
+        | Q(score=mine.score, joined_at=mine.joined_at, pk__lt=mine.pk)
+    )
+    return ahead.count() + 1, mine.score
 
 
 class EventProgressService:
@@ -70,9 +105,6 @@ class EventProgressService:
             participation.update_score(km, elevation_m)
             credited.append(participation.pk)
 
-            # Update Redis leaderboard
-            cls._update_redis_leaderboard(event, user, participation.score)
-
             # Check milestone achievements
             cls._check_achievements(user, event, participation)
 
@@ -103,15 +135,6 @@ class EventProgressService:
         if event.tenant_id:
             return tenant_id == event.tenant_id
         return True  # Open / global event
-
-    @staticmethod
-    def _update_redis_leaderboard(event: Event, user, score: float) -> None:
-        """Pushes score to per-event Redis Sorted Set."""
-        try:
-            key_suffix = f"event:{event.id}"
-            LeaderboardService.update_score(user.id, key_suffix, score)
-        except Exception as e:
-            logger.warning("redis_leaderboard_update_failed event=%d err=%s", event.id, e)
 
     @staticmethod
     def _check_achievements(user, event: Event, participation: Participation) -> None:
