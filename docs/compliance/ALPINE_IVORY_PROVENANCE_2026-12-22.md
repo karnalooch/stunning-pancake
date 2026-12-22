@@ -37,6 +37,22 @@ Godziny oznaczają zapis w Bibliotece 14 grudnia 2026 r. według czasu polskiego
 
 W pięciu PNG odczytano identyfikatory C2PA. Podpisy pozostają niezweryfikowane. Archiwum zawiera fragmenty wskazówek projektowych odtworzone z historii. Pełne prompty i przypisanie wiadomości do obrazów wymagają potwierdzenia w eksporcie źródłowej rozmowy.
 
-Do sprawdzenia pozostaje powiązanie konkretnej ilustracji powitalnej w aplikacji z planszą źródłową. Rejestr służy do porównania plików. Nie przesądza o prawach do grafik, nie stanowi kwalifikowanego znacznika czasu i nie zmienia specyfikacji UI.
+Do sprawdzenia pozostaje powiązanie konkretnej ilustracji powitalnej w aplikacji z planszą źródłową (wstępne porównanie opisano niżej). Rejestr służy do porównania plików. Nie przesądza o prawach do grafik, nie stanowi kwalifikowanego znacznika czasu i nie zmienia specyfikacji UI.
+
+## Ustalenia o pochodzeniu — wstępna ocena
+
+Poniższe ustalenia z 22 grudnia 2026 r. są wstępną oceną, nie opinią radcy prawnego.
+
+### Dawna grafika powitalna
+
+Dawna grafika powitalna (SHA-256 `55259711649db344b92ede7bb33c5a1b7ddb1207aa5891fe65f7704eb503ff05`, 908x606) nie jest wycinkiem żadnej z plansz w archiwum. Porównanie wzrokowe wskazuje, że to osobne opracowanie na wzór „Alpejskiej jazdy z 4VELO” (SHA-256 `635f2c05fd2d7a9359cdd827457e88e6eb14eebdc6cda2a50374b251f5e1ca93`). Ta sama ilustracja widnieje na planszy przeglądowej E3 03.6 z 14.12.2026. Narzędzie, polecenie i plik źródłowy: nieustalone. Plik nie zawiera metadanych C2PA. Status: wycofana z aplikacji 21.12.2026, zastąpiona wariantem B; nie używać ponownie bez uzupełnienia pochodzenia.
+
+### Plansze 01–03
+
+Metadane wskazują na ChatGPT i obraz wygenerowany przez AI, podpisy niezweryfikowane. Właściciel projektu oświadczył, że nie wgrywał zdjęć ani cudzych wzorów; do potwierdzenia w źródle. Warunki: OpenAI Terms of Use (Europa), wersja z 16.01.2026. Status: materiał projektowy; przed publikacją usunąć przypadkowe znaki i sprawdzić podobieństwo.
+
+### E3 ASSEMBLY_01
+
+Podgląd zestawu SVG, bez C2PA; źródło ikon i czcionki do ustalenia.
 
 Archiwum, identyfikatory rozmowy, treść wypowiedzi i materiały dla prawnika pozostają poza publicznym repozytorium.
