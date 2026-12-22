@@ -1662,7 +1662,7 @@ export class GpsSyncManager {
       ingestPaused: isGlobalIngestPaused(),
       lastAckAt: getLastAckAt(),
       rideWallClockS,
-      stoppedS: foreignRide ? undefined : (stored.stoppedS ?? 0) + openStopS(stored, tracking, rideNowMs(storage)),
+      stoppedS: foreignRide ? undefined : (stored.stoppedS ?? 0) + openStopS(stored, tracking, Date.now()),
       gpsActiveTimeS: foreignRide ? undefined : currentStats.gpsActiveTimeS,
       lastCoord: foreignRide ? null : (tracking?.lastCoord ?? null),
       headingDeg: null,
@@ -1816,7 +1816,7 @@ export class GpsSyncManager {
     storage.set(GPS_STORAGE_KEYS.TRACKING_STATE, JSON.stringify(pausedState));
 
     try {
-      const currentStats = closeStop(loadCurrentStats(storage), pausedState, rideNowMs(storage));
+      const currentStats = closeStop(loadCurrentStats(storage), pausedState, Date.now());
       storage.set(
         GPS_STORAGE_KEYS.CURRENT_STATS,
         JSON.stringify({ ...currentStats, speedMs: 0, paceSecPerKm: 0 }),
@@ -1856,7 +1856,7 @@ export class GpsSyncManager {
     const now = rideNowMs(storage);
     // A ride suspended without pauseTracking (sign-out) still has its stop to keep.
     try {
-      storage.set(GPS_STORAGE_KEYS.CURRENT_STATS, JSON.stringify(closeStop(loadCurrentStats(storage), state, now)));
+      storage.set(GPS_STORAGE_KEYS.CURRENT_STATS, JSON.stringify(closeStop(loadCurrentStats(storage), state, Date.now())));
     } catch (error) {
       console.warn('[GPS] stops not saved', errorName(error));
     }
@@ -1943,6 +1943,9 @@ export class GpsSyncManager {
       this._stopBackgroundWork();
       throw new Error('Durable encrypted GPS storage unavailable while stopping ride');
     }
+    // Stops are counted against the times of the points, on the phone clock; the end and the ride
+    // time are on the ride's own clock (#772).
+    const stopWallMs = Date.now();
     const stopRequestedMs = rideNowMs(storage, pressedMono);
 
     let state = loadTrackingState(storage);
@@ -1971,7 +1974,7 @@ export class GpsSyncManager {
     let stoppedSeconds: number | undefined;
     try {
       const stats = loadCurrentStats(storage);
-      stoppedSeconds = (stats.stoppedS ?? 0) + openStopS(stats, state, stopRequestedMs);
+      stoppedSeconds = (stats.stoppedS ?? 0) + openStopS(stats, state, stopWallMs);
     } catch (error) {
       // Only the average on the summary. The ride must still end.
       console.warn('[GPS] stops not counted', errorName(error));
