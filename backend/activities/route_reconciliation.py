@@ -272,7 +272,7 @@ def _load_durable_points(activity: Activity) -> list[tuple[int, float, float, da
     return points
 
 
-def reconcile_activity_route(activity: Activity) -> LineString | None:
+def reconcile_activity_route(activity: Activity, *, no_points: bool = False) -> LineString | None:
     """Build the privacy-safe canonical ``route_path`` for a completed ride.
 
     ``telemetry_ingest_receipts`` proves that every acknowledged client point
@@ -287,9 +287,17 @@ def reconcile_activity_route(activity: Activity) -> LineString | None:
     finalizes with ``route_path=None``. This deliberately removes any earlier
     raw mobile ``sync_path`` rather than retaining coordinates that should be
     private.
+
+    ``no_points``: the phone says that it recorded no point at all (#443). Only then may a
+    ride without receipts end, and only when nothing of it is stored here either; with
+    anything stored the phone is wrong, and points may still be on their way.
     """
 
     ranges = _summarize_receipt_rows(_load_receipt_rows(activity))
+    if no_points:
+        if ranges or _load_durable_points(activity):
+            raise _pending("points_exist", "Telemetry of this ride exists.")
+        return None
     if not ranges:
         raise _pending("telemetry_not_ready", "No durable telemetry receipts exist yet.")
 
