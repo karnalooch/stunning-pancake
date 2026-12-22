@@ -15,8 +15,12 @@ import { firebaseCapture } from './FirebaseService';
 import {
   acceptGpsPoint,
   createGpsFilterState,
+  gpsFilterStateAfterPause,
+  gpsFilterStateForHeld,
   DEFAULT_GPS_FILTER_PROFILE,
   isRecordingGap,
+  movedBeyondError,
+  timeForPoint,
   type GpsFilterState,
 } from './gpsQualityFilter';
 import {
@@ -54,6 +58,7 @@ import {
   pendingPointCountForActivity,
   pendingPointCountForOwner,
   readClock,
+  type ClockReading,
   removePendingFinalization,
   savePendingFinalization,
   savePendingSession,
@@ -102,6 +107,7 @@ import { countElevation, knownAltitude } from './rideElevation';
 import { saveRideGap } from './rideGaps';
 import { LocationPermissionError, requireRideLocationPermissions } from './locationPermission';
 import { clearRideNumbers, showRideNumbers } from './rideNotification';
+import { cancelRideDelivery, scheduleRideDelivery } from './rideDeliveryWork';
 import { isRefreshAnswerLost, noteServerWait, serverWaitLeftMs } from './serverWait';
 import { waitOnScreen } from './waitOnScreen';
 import { settleUnrecordedIntent } from './sessionDurability';
@@ -755,6 +761,7 @@ export async function endOpenRideOnPhone(): Promise<void> {
     try {
       normalizeStopIntent(storage);
       setRecoveryPending(storage, true);
+      scheduleRideDelivery();
     } catch (error) {
       console.warn('[GPS] ended ride not tidied up', errorName(error));
     }
@@ -881,6 +888,21 @@ export function clearTrackingRecoveryPending(): void {
   if (storage) setRecoveryPending(storage, false);
 }
 
+/**
+ * One sending for WorkManager (rideDeliveryTask.ts), with the code of the app. True when nothing
+ * waits any more that the signed-in account could send; the rides of other accounts wait for
+ * them, and a later sign-in plans the sending again.
+ */
+export async function deliverWaitingRides(): Promise<boolean> {
+  const storage = await initializeGpsStorage();
+  if (!storage) return false;
+  const owner = getActiveGpsOwner();
+  if (owner == null) return true;
+  // Not confirmed by the server yet (no coverage at the start): nothing may be sent now.
+  if (captureGpsDeliveryContext()) await runManualGpsRecovery();
+  return !hasUndeliveredRide(storage, owner);
+}
+
 export async function runManualGpsRecovery(): Promise<boolean> {
   if (!(await initializeGpsStorage())) return false;
   // STOP is still sending: its result first, not a second sending next to it.
@@ -1005,8 +1027,16 @@ function isRunningRideLate(storage: GpsStorageAdapter, { buffered, batches }: Un
  */
 function continueDelivery(): void {
   const storage = getGpsStorage();
+  if (!storage) return;
+  // WorkManager goes on with it when the app is closed, also before the server has confirmed
+  // the account (a ride stopped without coverage).
+  const owner = getActiveGpsOwner();
+  if (owner != null) {
+    if (hasUndeliveredRide(storage, owner)) scheduleRideDelivery();
+    else cancelRideDelivery();
+  }
   const ctx = captureGpsDeliveryContext();
-  if (!storage || !ctx || !hasUndeliveredRide(storage, ctx.owner)) return;
+  if (!ctx || !hasUndeliveredRide(storage, ctx.owner)) return;
   if (_deliveryRetry?.epoch === ctx.epoch) return;
   _deliveryRetry?.stop();
 
@@ -1026,6 +1056,7 @@ function continueDelivery(): void {
         if (isGpsDeliveryContextCurrent(ctx)) {
           if (hasUndeliveredRide(storage, ctx.owner)) return serverWait();
           clearRecoveryFlagIfDone(storage);
+          cancelRideDelivery();
           _deliveredListeners.forEach((cb) => cb());
         }
         if (_deliveryRetry === retry) _deliveryRetry = null;
@@ -1135,6 +1166,17 @@ let _taskStartedHere = false;
 let _keepsAppOpen = false;
 
 /**
+ * For a task of an app that Android started without a screen: may this event stay unfinished,
+ * so that the app is not closed under the rider (see the location task below, #493)? Only one
+ * event, of whichever task, is held.
+ */
+export function holdAppStartedInBackground(): boolean {
+  if (Platform.OS !== 'android' || _keepsAppOpen) return false;
+  _keepsAppOpen = true;
+  return true;
+}
+
+/**
  * Android may start the app in the background only to hand over a position. Two
  * seconds after the last event is finished expo-task-manager then closes that
  * app, also when the rider has opened it meanwhile: the screen stays white, or
@@ -1200,6 +1242,7 @@ async function recordLocations({
       if (held) {
         // It decides only if it can be recorded itself: a ride never ends without a point.
         if (!isAccurateEnough(loc) || loc.timestamp <= held.position.timestamp) continue;
+        if (tooSoonToDecide(state, loc)) continue;
         // Left out together with the record of this position, in one write.
         if (wasBeforeStart(state, held, loc)) state = { ...state, heldPosition: undefined };
         else state = settleHeldPosition(storage, state);
@@ -1235,6 +1278,8 @@ type Position = HeldPosition['position'];
 const BEFORE_START_MS = 10_000;
 /** Less than the margin above, so that a clock changed meanwhile cannot decide. */
 const CLOCK_CHANGED_MS = 5_000;
+/** For this long after a start, a second position from before it does not decide either (#701). */
+const OLD_POSITIONS_MS = 5_000;
 
 function isAccurateEnough(loc: Position): boolean {
   return (loc.coords.accuracy ?? 5) <= DEFAULT_GPS_FILTER_PROFILE.maxAccuracyM;
@@ -1252,6 +1297,28 @@ function mayBeFromBeforeStart(storage: GpsStorageAdapter, state: TrackingState, 
   );
 }
 
+/** The phone clock and the other one still tell the same as at the start or resume. */
+function isSameClock(since: ClockReading, now: ClockReading): boolean {
+  // Also false after a restart of the app: the other clock then begins anew.
+  return Math.abs(now.offsetMs - since.offsetMs) <= CLOCK_CHANGED_MS;
+}
+
+/**
+ * The phone may hand over two remembered positions in a row, or one twice with a newer
+ * time (#701): the second must not make the first one look true. A phone with a fast
+ * clock loses nothing but these first seconds, and the way is counted from the held one.
+ */
+function tooSoonToDecide(state: TrackingState, loc: Position): boolean {
+  const since = state.recordingSince;
+  if (!since) return false;
+  const now = readClock();
+  return (
+    isSameClock(since, now) &&
+    now.wallMs - since.wallMs < OLD_POSITIONS_MS &&
+    since.wallMs - loc.timestamp > BEFORE_START_MS
+  );
+}
+
 /**
  * Nobody receives a position before it is taken, so the phone clock is fast by at most
  * the delay of the next one. What the held one is older than the start beyond that is true.
@@ -1260,8 +1327,7 @@ function wasBeforeStart(state: TrackingState, held: HeldPosition, next: Position
   const since = state.recordingSince;
   if (!since) return false;
   const now = readClock();
-  // Also after a restart of the app: the other clock then begins anew.
-  if (!(Math.abs(now.offsetMs - since.offsetMs) <= CLOCK_CHANGED_MS)) return false;
+  if (!isSameClock(since, now)) return false;
   const fastAtMost = now.wallMs - next.timestamp;
   return since.wallMs - held.position.timestamp - fastAtMost > BEFORE_START_MS;
 }
@@ -1294,7 +1360,7 @@ function settleHeldPosition(storage: GpsStorageAdapter, state: TrackingState): T
     return rest;
   }
   // It may know the next position, whose record the end of the process prevented.
-  _filterStateByActivity.set(activityId, createGpsFilterState());
+  _filterStateByActivity.set(activityId, gpsFilterStateForHeld(loadFilterState(storage, activityId)));
   const asHeld = {
     ...rest,
     resumeSegmentBreakPending: held.segmentBreak ?? rest.resumeSegmentBreakPending,
@@ -1321,6 +1387,16 @@ function recordPosition(
   const seq = lastHere != null
     ? Math.max(peekNextPointSeq(storage, activityId), lastHere + 1)
     : firstPointSeqOfProcess(storage, activityId, loc.timestamp);
+  // The phone clock set back (#696): the times of the ride go on from the last point.
+  const timing = timeForPoint(
+    {
+      timestamp: loc.timestamp / 1000,
+      lat: loc.coords.latitude,
+      lon: loc.coords.longitude,
+      accuracy_m: loc.coords.accuracy ?? 5,
+    },
+    filterState,
+  );
   const candidate = buildGpsPoint(
     {
       device_id: state.deviceId,
@@ -1332,11 +1408,11 @@ function recordPosition(
       altitude_m: loc.coords.altitude || null,
       speed_ms: loc.coords.speed ?? 0,
       accuracy_m: loc.coords.accuracy ?? 5,
-      timestamp: loc.timestamp / 1000,
+      timestamp: timing.timestamp,
     },
     seq,
   );
-  if (!acceptGpsPoint(candidate, filterState)) {
+  if (!acceptGpsPoint(candidate, filterState, undefined, timing)) {
     persistFilterStates(storage);
     return { state, numbers: null };
   }
@@ -1362,7 +1438,10 @@ function recordPosition(
   const increment = countedTo
     ? calculateDistance([countedTo.lon, countedTo.lat], [candidate.lon, candidate.lat])
     : 0;
-  const afterGap = countedTo != null && isRecordingGap(countedTo, candidate);
+  const afterBack = timing.backS !== undefined;
+  // After a set-back the way is a gap whatever the time: it is not known how long it took.
+  const afterGap =
+    countedTo != null && (isRecordingGap(countedTo, candidate) || (afterBack && movedBeyondError(countedTo, candidate)));
   // Nobody knows the way through a gap: it is told apart, not added to the ride.
   const unrecordedM = (currentStats.unrecordedM ?? 0) + (afterGap ? increment : 0);
   // An earlier gap without a time (an older version) leaves the whole time unknown.
@@ -1370,7 +1449,8 @@ function recordPosition(
   if (afterGap && unrecordedS !== undefined) {
     // The first position may be from before the start: then the gap is longer than the ride.
     unrecordedS =
-      (state.recordingSince?.wallMs ?? 0) - countedTo.timestamp * 1000 > BEFORE_START_MS
+      (state.recordingSince?.wallMs ?? 0) - countedTo.timestamp * 1000 > BEFORE_START_MS ||
+      (afterBack && !timing.elapsedKnown)
         ? undefined
         : unrecordedS + candidate.timestamp - countedTo.timestamp;
   }
@@ -1403,10 +1483,11 @@ function recordPosition(
 
   appendToBuffer(storage, {
     ...candidate,
-    segment_break: resumeSegmentBreak || afterGap || undefined,
+    segment_break: resumeSegmentBreak || afterGap || afterBack || undefined,
   });
   _numberedHere.set(activityId, seq);
   commitPointSeq(storage, activityId, seq);
+  if (afterBack) logGpsBackgroundProof('CLOCK_SET_BACK', { activityId, backS: Math.round(timing.backS!) });
 
   state = {
     ...state,
@@ -1748,7 +1829,7 @@ export class GpsSyncManager {
 
     // Reset local point comparison so the pause interval is excluded from
     // gpsActiveTime and the first resumed point cannot create a distance jump.
-    _filterStateByActivity.set(activityId, createGpsFilterState());
+    _filterStateByActivity.set(activityId, gpsFilterStateAfterPause(loadFilterState(storage, activityId)));
     persistFilterStates(storage);
 
     const activeState: TrackingState = {
@@ -1866,6 +1947,8 @@ export class GpsSyncManager {
         elevation_gain_m: elevationGainM,
         owner_user_id: firstStop?.owner_user_id ?? rideOwner,
       });
+      // Before anything is sent: the app may be closed at any moment from now on.
+      scheduleRideDelivery();
     }
     if (state) {
       storage.set(

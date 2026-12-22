@@ -77,7 +77,6 @@ export const stringsEn = {
     voiceCues: 'Voice Cues',
     connected: 'Connected',
     searching: 'Searching…',
-    strava: 'Strava',
     garmin: 'Garmin',
     notConnected: 'Not connected',
     lastSync: 'Last sync',

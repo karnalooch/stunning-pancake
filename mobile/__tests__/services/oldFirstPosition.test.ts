@@ -171,6 +171,51 @@ describe('a position from before the start', () => {
     expect(metresOf(buffered())).toEqual([0]);
   });
 
+  test.each([
+    ['another remembered one', -300, 40],
+    ['the same one with a time newer by 20 ms', -700, 101.98],
+  ])('two old positions in a row, %s: neither is recorded (#701)', async (_what, metres, age) => {
+    await start();
+    await position(-700, 102);
+    if (age > 100) now += 1;
+    else now += 2000;
+    await position(metres, age);
+    expect(buffered()).toEqual([]);
+    expect(isHeld()).toBe(true);
+    await go(0);
+    await go(10);
+    expect(metresOf(buffered())).toEqual([0, 10]);
+    expect(numbers()).toEqual({ counted: 10, gap: 0, noted: 0 });
+  });
+
+  test('two old positions after a resume (#701)', async () => {
+    await start();
+    await go(0);
+    await go(10);
+    await mgr.pauseTracking();
+    now += 600_000;
+    await mgr.resumeTracking();
+    now += 1000;
+    await position(4300, 102);
+    now += 1000;
+    await position(4700, 40);
+    await go(5000);
+    await go(5010);
+    expect(metresOf(buffered())).toEqual([0, 10, 5000, 5010]);
+    expect(numbers()).toEqual({ counted: 20, gap: 0, noted: 0 });
+  });
+
+  test('killed with two old positions seen: the first one is recorded, the ride goes on', async () => {
+    await start();
+    await position(-700, 102);
+    now += 2000;
+    await position(-300, 40);
+    await killAndReturn();
+    await go(0);
+    expect(metresOf(buffered())).toEqual([-700, 0]);
+    expect(await finish()).toHaveLength(2);
+  });
+
   test('up to 10 s it is recorded at once', async () => {
     await start();
     await position(-20, 11); // it arrives a second after the start
@@ -200,11 +245,23 @@ describe('a phone with a wrong clock', () => {
     ahead = wrong * 1000;
     await start();
     await position(-700, 102);
-    await go(0);
+    await go(0, 5);
     await go(10);
     await go(20);
     expect(metresOf(buffered())).toEqual([0, 10, 20]);
     expect(numbers()).toEqual({ counted: 20, gap: 0, noted: 0 });
+  });
+
+  // The price of #701: such a phone records nothing more in the first 5 s.
+  test('3600 s fast: the first seconds after the start wait, the way is still counted', async () => {
+    ahead = 3600_000;
+    await start();
+    await position(0);
+    await go(10);
+    expect(buffered()).toEqual([]);
+    await go(30, 5);
+    expect(metresOf(buffered())).toEqual([0, 30]);
+    expect(numbers()).toEqual({ counted: 30, gap: 0, noted: 0 });
   });
 
   test('slow by more than the position is old: recorded as before', async () => {
@@ -228,7 +285,7 @@ describe('a phone with a wrong clock', () => {
   test('the second one is as late as the first: both are recorded', async () => {
     await start();
     await position(-300, 60);
-    now += 2000;
+    now += 5000;
     await position(-290, 60);
     expect(metresOf(buffered())).toEqual([-300, -290]);
   });
@@ -236,7 +293,7 @@ describe('a phone with a wrong clock', () => {
   test('the second one is fresher, but from before the start too: the third one decides', async () => {
     await start();
     await position(-700, 102);
-    now += 2000;
+    now += 5000;
     await position(-300, 40);
     expect(isHeld()).toBe(true);
     await go(0);
@@ -406,7 +463,7 @@ describe('killed at any write', () => {
     'the old position': [() => position(-700, 102)],
     'the fresh one that leaves it out': [() => go(0)],
     'the fresh one, and no other comes': [() => go(0), 0, true],
-    'the next one on a phone with a fast clock': [() => go(0), 3600],
+    'the next one on a phone with a fast clock': [() => go(0, 5), 3600],
     STOP: [() => mgr.stopTracking()],
     pause: [() => mgr.pauseTracking()],
     resume: [async () => { await mgr.pauseTracking(); await mgr.resumeTracking(); }],

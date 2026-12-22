@@ -1,0 +1,35 @@
+diff --git a/android/src/main/java/expo/modules/location/taskConsumers/LocationTaskConsumer.kt b/android/src/main/java/expo/modules/location/taskConsumers/LocationTaskConsumer.kt
+index b4f6c06ab28e48d377e7ae7e63f334792b2c9633..75c666f6a5b205786b626aef10f2f0a4609bc9a0 100644
+--- a/android/src/main/java/expo/modules/location/taskConsumers/LocationTaskConsumer.kt
++++ b/android/src/main/java/expo/modules/location/taskConsumers/LocationTaskConsumer.kt
+@@ -253,7 +253,8 @@ class LocationTaskConsumer(context: Context, taskManagerUtils: TaskManagerUtilsI
+       val timestamp = location.time
+       // Some devices may broadcast the same location multiple times (mostly twice)
+       // so we're filtering out these locations.
+-      if (timestamp > sLastTimestamp) {
++      // 4VELO #696: only a repeated position is skipped; an older one (the phone clock was set back) is passed on.
++      if (timestamp != sLastTimestamp) {
+         val bundle = LocationResponse(location).toBundle(PersistableBundle::class.java)
+         data.add(bundle)
+         sLastTimestamp = timestamp
+@@ -289,7 +290,8 @@ class LocationTaskConsumer(context: Context, taskManagerUtils: TaskManagerUtilsI
+ 
+       // Some devices may broadcast the same location multiple times (mostly twice) so we're filtering out these locations,
+       // so only one location at the specific timestamp can schedule a job.
+-      if (timestamp > sLastTimestamp) {
++      // 4VELO #696: only a repeated position is skipped; an older one (the phone clock was set back) is passed on.
++      if (timestamp != sLastTimestamp) {
+         val bundle = LocationResponse(location).toBundle(PersistableBundle::class.java)
+         data.add(bundle)
+         sLastTimestamp = timestamp
+@@ -319,7 +321,9 @@ class LocationTaskConsumer(context: Context, taskManagerUtils: TaskManagerUtilsI
+     val newestLocation = mDeferredLocations[mDeferredLocations.size - 1]
+     val distance = (task.options["deferredUpdatesDistance"] as? Number)?.toDouble() ?: 0.0
+     val interval = (task.options["deferredUpdatesInterval"] as? Number)?.toLong() ?: 0L
+-    return newestLocation.time - oldestLocation.time >= interval && mDeferredDistance >= distance
++    // 4VELO #696: the time of a position is the phone clock, which can be set back; the time since boot cannot.
++    val elapsedMs = (newestLocation.elapsedRealtimeNanos - oldestLocation.elapsedRealtimeNanos) / 1_000_000
++    return elapsedMs >= interval && mDeferredDistance >= distance
+   }
+ 
+   private fun preparePendingIntent(): PendingIntent {

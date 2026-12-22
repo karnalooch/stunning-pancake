@@ -349,9 +349,6 @@ python manage.py reverify_rides --apply    # ponowna weryfikacja; można podać 
 | `SENDGRID_API_KEY` | Klucz API SendGrid (emaile) |
 | `FROM_EMAIL` | Adres nadawcy emaili |
 | `FROM_NAME` | Nazwa nadawcy emaili |
-| `STRAVA_CLIENT_ID` | Client ID Strava OAuth |
-| `STRAVA_CLIENT_SECRET` | Client Secret Strava OAuth |
-| `STRAVA_REDIRECT_URI` | Redirect URI Strava |
 | `GARMIN_CLIENT_ID` | Client ID Garmin OAuth |
 | `GARMIN_CLIENT_SECRET` | Client Secret Garmin OAuth |
 | `GARMIN_REDIRECT_URI` | Redirect URI Garmin |

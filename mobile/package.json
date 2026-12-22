@@ -1,6 +1,6 @@
 {
   "name": "@4velo/mobile",
-  "version": "0.3.16-dev",
+  "version": "0.3.18-dev",
   "main": "index",
   "scripts": {
     "start": "expo start --dev-client",
@@ -99,5 +99,14 @@
     "tsx": "^4.21.0",
     "typescript": "~5.9.3"
   },
-  "private": true
+  "private": true,
+  "expo": {
+    "autolinking": {
+      "android": {
+        "buildFromSource": [
+          "expo-location"
+        ]
+      }
+    }
+  }
 }

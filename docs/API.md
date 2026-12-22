@@ -244,8 +244,6 @@ Odpowiedź nie zawiera tokenu `refresh`: podglądu nie można przedłużyć. Ko�
 
 | Endpoint | Metoda | Opis |
 |----------|--------|------|
-| `/wearables/strava/auth/` | GET | URL autoryzacji Strava |
-| `/wearables/strava/callback/` | GET | Callback Strava OAuth |
 | `/wearables/garmin/auth/` | GET | URL autoryzacji Garmin |
 | `/wearables/garmin/callback/` | GET | Callback Garmin OAuth |
 | `/wearables/sync/` | POST | Manualna synchronizacja |

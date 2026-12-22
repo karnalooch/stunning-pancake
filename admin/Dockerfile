@@ -10,6 +10,7 @@ WORKDIR /app
 
 # Workspace manifests (layer cache)
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+COPY patches/ ./patches/
 COPY admin/package.json ./admin/
 COPY mobile/package.json ./mobile/
 COPY packages/tokens/package.json ./packages/tokens/

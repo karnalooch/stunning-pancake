@@ -1,0 +1,61 @@
+name: DB outage recovery
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Narrow filter: only what decides how the home services live through a database outage.
+on:
+  workflow_dispatch:
+    inputs:
+      hold_seconds:
+        description: "How long the database stays in recovery"
+        default: "1320"
+        type: string
+  pull_request:
+    paths: &paths
+      - 'docker-compose.yml'
+      - 'docker-compose.home.yml'
+      - 'backend/docker-entrypoint.sh'
+      - 'backend/wait_for_db.py'
+      - 'backend/database_url.py'
+      - 'backend/core/settings.py'
+      - 'telemetry/config.py'
+      - 'backend/core/wsgi.py'
+      - 'telemetry/db.py'
+      - 'telemetry/lifecycle.py'
+      - 'infrastructure/home/**'
+      - 'scripts/db_outage_check.sh'
+      - 'scripts/db_stop_check.sh'
+      - '.github/workflows/db-outage.yml'
+  push:
+    branches: [main]
+    paths: *paths
+
+permissions:
+  contents: read
+
+jobs:
+  outage:
+    name: Database outage recovery
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      # Longer than the 20 minutes a real recovery has to be survived.
+      - name: Break and recover the database of a throwaway stack
+        env:
+          HOLD_SECONDS: ${{ inputs.hold_seconds || '1320' }}
+        run: bash scripts/db_outage_check.sh
+
+  stop:
+    name: Database stops cleanly
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Stop a database with a client in the middle of a query
+        run: bash scripts/db_stop_check.sh

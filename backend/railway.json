@@ -26,9 +26,6 @@
     "FROM_EMAIL": "no-reply@4velo.app",
     "FROM_NAME": "4VELO Platform",
     "GLOBAL_OWNER_PASSWORD": "CHANGE_ME_in_Railway_Dashboard",
-    "STRAVA_CLIENT_ID": "REPLACE_ME_in_Railway_Dashboard",
-    "STRAVA_CLIENT_SECRET": "REPLACE_ME_in_Railway_Dashboard",
-    "STRAVA_REDIRECT_URI": "https://sport-platform.com/api/activities/wearables/strava/callback/",
     "GARMIN_CLIENT_ID": "REPLACE_ME_in_Railway_Dashboard",
     "GARMIN_CLIENT_SECRET": "REPLACE_ME_in_Railway_Dashboard",
     "GARMIN_REDIRECT_URI": "https://sport-platform.com/api/activities/wearables/garmin/callback/",
@@ -92,7 +89,6 @@
     "PRIVACY_DENSITY_BOOST_THRESHOLD": "3",
     "PRIVACY_DENSITY_BOOST_FACTOR": "1.5",
     "REDIS_CLUSTER_NODES": "",
-    "CITUS_SHARD_COUNT": "32",
-    "MAILTM_BASE_URL": "https://api.mail.tm"
+    "CITUS_SHARD_COUNT": "32"
   }
 }

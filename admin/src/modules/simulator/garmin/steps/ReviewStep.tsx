@@ -1,6 +1,6 @@
 import React from 'react';
 import { Alert, Button, Group, SimpleGrid, Stack, Text } from '@mantine/core';
-import { ArrowLeft, Database, Upload } from 'lucide-react';
+import { ArrowLeft, Database, Play } from 'lucide-react';
 import type { UseFormReturnType } from '@mantine/form';
 import type { SimTargetInfo } from '../../../../api/client';
 import type { GarminFormValues } from '../garminForm';
@@ -30,7 +30,7 @@ export const GarminReviewStep: React.FC<ReviewStepProps> = ({
         <Stack gap="lg" mt="xl" style={{ maxWidth: 700 }}>
             {simTarget?.prod_heavy_sim_guard && simTarget.mode !== 'sim-lab-proxy' && (
                 <Alert color="orange" title="Heavy sim guard">
-                    Garmin simulation may be blocked on this backend. Use sim-lab proxy if needed.
+                    This simulation may be blocked on this backend. Use sim-lab proxy if needed.
                 </Alert>
             )}
 
@@ -62,12 +62,12 @@ export const GarminReviewStep: React.FC<ReviewStepProps> = ({
                 <Button
                     size="md"
                     color="teal"
-                    rightSection={<Upload size={16} />}
+                    rightSection={<Play size={16} />}
                     onClick={onLaunch}
                     loading={launching}
                     disabled={conflictBlocked}
                 >
-                    Launch Garmin Simulation
+                    Launch Simulation
                 </Button>
             </Group>
         </Stack>

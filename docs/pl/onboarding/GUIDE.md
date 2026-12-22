@@ -45,7 +45,7 @@ Opcjonalnie: symulator obciążeniowy — [operations/SIMULATOR.md](../operation
 Aplikacja mobilna prowadzi użytkownika przez 7-krokowy proces incepcji:
 1. **Splash**: logo 4VELO na kości słoniowej, potem to samo logo z tekstem „Ładowanie…” (albo „Pobieranie aktualizacji…”).
 2. **Permissions**: GPS (Always), Motion, Bluetooth.
-3. **Integrations**: Strava/Garmin OAuth.
+3. **Integrations**: Garmin OAuth.
 4. **Biometrics**: Wzrost, waga, płeć (Auto-sync lub Manual).
 5. **Anti-Cheat**: Kalibracja i akceptacja zasad uczciwości.
 6. **Legal**: Akceptacja RODO i Regulaminu.

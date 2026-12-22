@@ -7,6 +7,7 @@ from redis.backoff import NoBackoff
 from redis.retry import Retry
 
 from core.sentry import init_sentry
+from database_url import with_password
 
 init_sentry()  # Phase 10: Observability
 
@@ -137,7 +138,7 @@ WSGI_APPLICATION = "core.wsgi.application"
 
 import dj_database_url
 
-_database_url = os.getenv("DATABASE_URL")
+_database_url = with_password(os.getenv("DATABASE_URL"), os.getenv("DB_PASSWORD"))
 if not _database_url:
     raise RuntimeError(
         "DATABASE_URL environment variable is required. "

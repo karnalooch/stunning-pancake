@@ -52,7 +52,7 @@ Każda aktywność przechodzi automatyczną weryfikację w warstwach:
 | **3 — Walidacja trasy** | Zgodność trasy z siecią dróg/ścieżek | Trasa nieroutowalna, duży mismatch dystansu GPS vs topologia |
 | **4 — Score weryfikacyjny** | Łączny wynik zaufania 0–1 | Niski score → kolejka moderacji lub odrzucenie |
 
-Dodatkowo **forensics** (analiza batch): duplikat fingerprint trasy, mismatch metadanych dystansu, import z wearables (Strava/Garmin), aktywność symulowana.
+Dodatkowo **forensics** (analiza batch): duplikat fingerprint trasy, mismatch metadanych dystansu, import z wearables (Garmin), aktywność symulowana.
 
 ---
 
@@ -68,7 +68,7 @@ Dodatkowo **forensics** (analiza batch): duplikat fingerprint trasy, mismatch me
 
 ### Flaga do moderacji (soft flag)
 
-- Import z zewnętrznego źródła (Strava/Garmin) — może mieć niższą wagę w rankingu z nagrodami.
+- Import z zewnętrznego źródła (Garmin) — może mieć niższą wagę w rankingu z nagrodami.
 - Podejrzenie nordic walking vs bieg (długie odcinki >4 m/s przy typie WALK).
 - Niski `verification_score` bez jednoznacznego hard reject.
 - Nietypowy, ale możliwy profil prędkości (np. zjazd górski).
@@ -118,7 +118,7 @@ Cel operacyjny moderatora tenanta: **<60 s** na przejrzenie pojedynczego case w 
 |---------|---------|-----------|
 | Odrzucenie V-max / teleport | Tak | Może cofnąć (false positive) |
 | Kolejka anti-cheat SOC | Priorytetyzacja po `verification_score` | Przegląd i decyzja |
-| Import Strava/Garmin | Flaga domyślna | Może zaakceptować z uzasadnieniem |
+| Import Garmin | Flaga domyślna | Może zaakceptować z uzasadnieniem |
 | Spór między uczestnikami | — | Decyzja na podstawie regulaminu + danych |
 | Ban z eventu / konta | Po regule auto_ban (jeśli włączone) | Zawsze możliwy ręcznie |
 
@@ -128,7 +128,7 @@ Operator platformy (GLOBAL_OWNER) ma dostęp do pełnego audit logu decyzji mode
 
 ## 8. Integracje zewnętrzne
 
-Import z **Strava** lub **Garmin** jest dozwolony technicznie, ale:
+Import z **Garmin** jest dozwolony technicznie, ale:
 
 - Aktywność importowana może być **oflagowana** (`wearable_imported`).
 - W ligach z nagrodami organizator może wymagać **natywnego GPS z aplikacji 4VELO** jako warunku liczenia do rankingu.

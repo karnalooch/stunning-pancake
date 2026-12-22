@@ -1,6 +1,7 @@
 """
 Garmin Simulator — Live-first ride simulation around Siedlce.
-Architecture: schedule rides → live tick chain (1 tick/sec) → finish GPX → upload.
+Architecture: schedule rides → live tick chain (1 tick/sec) → finish GPX.
+Rides stay in 4VELO: nothing here signs in to or sends data to an outside service.
 
 Live map visibility: each tick pushes position to Redis via TelemetryService.
 GPX: 1-second density matching Garmin Edge 530 Smart Recording (1:1).
@@ -864,7 +865,6 @@ def generate_gpx_from_live_points(
 
 # ── NEW: Schedule rides (replaces run_batch) ─────────────────────
 def schedule_rides(
-    credentials: list[dict[str, str]],
     config: ScheduleConfig,
     task_id: str = "",
     user_names: list[dict[str, str]] | None = None,
@@ -893,7 +893,7 @@ def schedule_rides(
         garmin_batch_log("Starting Garmin live simulation schedule")
 
         garmin_batch_log(f"Creating {config.user_count} users...")
-        users = _create_sim_users(credentials, config.user_count, user_names)
+        users = _create_sim_users(config.user_count, user_names)
         garmin_batch_log(f"Created {len(users)} users")
 
         garmin_batch_log("Generating ride schedules...")
@@ -1062,7 +1062,7 @@ def incr_active_rides(delta: int) -> None:
         pass
 
 
-# ── NEW: Finish ride (GPX, upload, Activity) ─────────────────────
+# ── NEW: Finish ride (GPX, Activity) ─────────────────────────────
 def finish_garmin_ride(ride_id: str) -> dict:
     r = get_redis()
 
@@ -1092,14 +1092,6 @@ def finish_garmin_ride(ride_id: str) -> dict:
     if not user:
         remove_ride_keys(ride_id)
         return {"status": "error", "message": f"user {user_id} not found"}
-
-    try:
-        from activities.garmin_upload import GarminUploadService
-
-        garmin_activity_id = GarminUploadService.upload_for_user(user, gpx_xml, _ride_name(plan))
-    except Exception as exc:
-        garmin_batch_log(f"WARNING: Garmin upload failed for ride {ride_id}: {exc}")
-        garmin_activity_id = None
 
     route_path = None
     try:
@@ -1133,8 +1125,6 @@ def finish_garmin_ride(ride_id: str) -> dict:
         end_time=end_time,
         distance=distance_m,
         duration=timedelta(seconds=duration_s),
-        external_source="GARMIN" if garmin_activity_id else None,
-        external_id=str(garmin_activity_id) if garmin_activity_id else None,
         is_verified=True,
         verification_score=1.0,
         route_path=route_path,
@@ -1155,7 +1145,6 @@ def finish_garmin_ride(ride_id: str) -> dict:
     garmin_batch_log(
         f"Ride {ride_id}: FINISHED — {len(points)} points, "
         f"{plan.distance_km}km, GPX={len(gpx_xml)}B"
-        + (f", GarminID={garmin_activity_id}" if garmin_activity_id else "")
     )
 
     remove_ride_keys(ride_id)
@@ -1163,17 +1152,13 @@ def finish_garmin_ride(ride_id: str) -> dict:
         "status": "complete",
         "ride_id": ride_id,
         "points": len(points),
-        "garmin_id": garmin_activity_id,
     }
 
 
 # ── User utilities ───────────────────────────────────────────────
-def _create_sim_users(
-    credentials: list[dict[str, str]], count: int, user_names: list[dict[str, str]] | None = None
-) -> list[Any]:
+def _create_sim_users(count: int, user_names: list[dict[str, str]] | None = None) -> list[Any]:
     from django.contrib.auth import get_user_model
 
-    from activities.models import GarminSimulatorCredential
     from users.models import Tenant
 
     User = get_user_model()
@@ -1193,15 +1178,10 @@ def _create_sim_users(
             first_name = nm.get("first", first_name)
             last_name = nm.get("last", last_name)
             display_name = nm.get("display", f"{first_name} {last_name}")
-        cred = (
-            credentials[i]
-            if i < len(credentials)
-            else {"email": f"sim{i + 1:02d}@test.local", "password": ""}
-        )
         user, created = User.objects.get_or_create(
             username=username,
             defaults={
-                "email": cred.get("email", f"sim{i + 1:02d}@test.local"),
+                "email": f"sim{i + 1:02d}@test.local",
                 "first_name": first_name,
                 "last_name": last_name,
                 "tenant": tenant,
@@ -1213,17 +1193,8 @@ def _create_sim_users(
             user.last_name = last_name
             user.tenant = tenant
             user.is_active = True
-            user.email = cred.get("email", user.email)
-            user.save(update_fields=["first_name", "last_name", "tenant", "is_active", "email"])
+            user.save(update_fields=["first_name", "last_name", "tenant", "is_active"])
 
-        GarminSimulatorCredential.objects.update_or_create(
-            user=user,
-            defaults={
-                "garmin_email": cred.get("email", ""),
-                "garmin_password": cred.get("password", ""),
-                "is_active": True,
-            },
-        )
         users.append(user)
         users_summary.append(
             {
@@ -1232,7 +1203,6 @@ def _create_sim_users(
                 "display_name": display_name,
                 "first_name": first_name,
                 "last_name": last_name,
-                "email": cred.get("email", ""),
                 "user_id": user.id,
             }
         )

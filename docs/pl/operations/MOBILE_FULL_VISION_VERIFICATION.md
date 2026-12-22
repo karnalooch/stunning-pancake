@@ -32,7 +32,7 @@ Checklist dla przebudowy mobile 4VELO (full rebuild/full vision) przed merge/rel
   - voice cue przy GPS recovery/paused.
 - Settings:
   - sekcje (`Ogólne`, `Sensory`, `Prywatność`, `Garaż`),
-  - connect Strava/Garmin i ręczna synchronizacja.
+  - connect Garmin i ręczna synchronizacja.
 
 ## 4) Release hardening
 

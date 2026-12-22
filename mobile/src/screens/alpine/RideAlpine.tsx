@@ -71,6 +71,9 @@ interface RideAlpineProps {
 }
 
 const NO_VALUE = '—';
+/** The average is shown from this much ride time and way on. */
+const AVERAGE_AFTER_S = 60;
+const AVERAGE_AFTER_KM = 0.2;
 /** Below this height, or with a large text, every field gives up some room around its number. */
 const COMPACT_BELOW_HEIGHT = 700;
 /** From this height the numbers grow together with their fields. */
@@ -172,7 +175,9 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
   // The ride time has the gap in it and the distance does not.
   const recordedS = recordedSeconds(liveElapsedS, unrecordedKm, unrecordedS);
   const noAverage = unrecordedKm > 0 && recordedS == null;
-  const average = measured && recordedS != null ? averageSpeedKmh(liveDistanceKm, recordedS) : null;
+  // Right after the start a few metres of GPS error make a false average (#701).
+  const settled = recordedS != null && recordedS >= AVERAGE_AFTER_S && liveDistanceKm >= AVERAGE_AFTER_KM;
+  const average = measured && settled ? averageSpeedKmh(liveDistanceKm, recordedS) : null;
   const measuring = !isPaused && !isStopping;
   const searching = measuring && !gpsSignal;
   const speed =
