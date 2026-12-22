@@ -2673,6 +2673,27 @@ describe('13. WorkManager sends next to the screens (#758)', () => {
     expect([signedIn(), shownUser(), owner()]).toEqual([true, 1, 1]);
   });
 
+  test('the server is reachable but answers 503 to the profile: the remembered account sends nothing', async () => {
+    const ride = await aRides();
+    offline();
+    await restart();
+    await press(() => env.ride.handleStopRide());
+    server.down = { status: 503, data: {} };
+    phone().connected = true;
+    await restart();
+    loadTask();
+    expect(owner()).toBe(1);
+    server.requests = [];
+    await runTask('r1');
+    await settle();
+    // Only reads, never a write: no points, no finish, no token, no report.
+    expect(server.requests.length).toBeGreaterThan(0);
+    expect(server.requests.every((r) => r.method === 'get')).toBe(true);
+    expect(server.finalized.has(ride)).toBe(false);
+    expect(phone().runs).toEqual(['r1:false']);
+    expect(owner()).toBe(1);
+  });
+
   test('not confirmed and still no server: the task does not end, it tries again', async () => {
     await aRides();
     offline();
