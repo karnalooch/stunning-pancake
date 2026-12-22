@@ -1,8 +1,26 @@
 diff --git a/android/src/main/java/expo/modules/location/taskConsumers/LocationTaskConsumer.kt b/android/src/main/java/expo/modules/location/taskConsumers/LocationTaskConsumer.kt
-index b4f6c06ab28e48d377e7ae7e63f334792b2c9633..75c666f6a5b205786b626aef10f2f0a4609bc9a0 100644
+index b4f6c06ab28e48d377e7ae7e63f334792b2c9633..150b19e7fa0ca7d9644b6e776de5c726a8930b41 100644
 --- a/android/src/main/java/expo/modules/location/taskConsumers/LocationTaskConsumer.kt
 +++ b/android/src/main/java/expo/modules/location/taskConsumers/LocationTaskConsumer.kt
-@@ -253,7 +253,8 @@ class LocationTaskConsumer(context: Context, taskManagerUtils: TaskManagerUtilsI
+@@ -83,15 +83,9 @@ class LocationTaskConsumer(context: Context, taskManagerUtils: TaskManagerUtilsI
+     val result = LocationResult.extractResult(intent)
+     if (result != null) {
+       handleLocationUpdate(result.locations)
+-    } else {
+-      try {
+-        mLocationClient.lastLocation.addOnCompleteListener { task ->
+-          task.result?.let { handleLocationUpdate(listOf(it)) }
+-        }
+-      } catch (e: SecurityException) {
+-        Log.e(TAG, "Cannot get last location: " + e.message)
+-      }
+     }
++    // 4VELO #701: without a result there is nothing new. The last known location the library
++    // used to hand over here may be from before the start of the ride, with an old time.
+   }
+ 
+   /**
+@@ -253,7 +247,8 @@ class LocationTaskConsumer(context: Context, taskManagerUtils: TaskManagerUtilsI
        val timestamp = location.time
        // Some devices may broadcast the same location multiple times (mostly twice)
        // so we're filtering out these locations.
@@ -12,7 +30,7 @@ index b4f6c06ab28e48d377e7ae7e63f334792b2c9633..75c666f6a5b205786b626aef10f2f0a4
          val bundle = LocationResponse(location).toBundle(PersistableBundle::class.java)
          data.add(bundle)
          sLastTimestamp = timestamp
-@@ -289,7 +290,8 @@ class LocationTaskConsumer(context: Context, taskManagerUtils: TaskManagerUtilsI
+@@ -289,7 +284,8 @@ class LocationTaskConsumer(context: Context, taskManagerUtils: TaskManagerUtilsI
  
        // Some devices may broadcast the same location multiple times (mostly twice) so we're filtering out these locations,
        // so only one location at the specific timestamp can schedule a job.
@@ -22,7 +40,7 @@ index b4f6c06ab28e48d377e7ae7e63f334792b2c9633..75c666f6a5b205786b626aef10f2f0a4
          val bundle = LocationResponse(location).toBundle(PersistableBundle::class.java)
          data.add(bundle)
          sLastTimestamp = timestamp
-@@ -319,7 +321,9 @@ class LocationTaskConsumer(context: Context, taskManagerUtils: TaskManagerUtilsI
+@@ -319,7 +315,9 @@ class LocationTaskConsumer(context: Context, taskManagerUtils: TaskManagerUtilsI
      val newestLocation = mDeferredLocations[mDeferredLocations.size - 1]
      val distance = (task.options["deferredUpdatesDistance"] as? Number)?.toDouble() ?: 0.0
      val interval = (task.options["deferredUpdatesInterval"] as? Number)?.toLong() ?: 0L

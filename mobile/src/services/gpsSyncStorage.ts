@@ -628,18 +628,33 @@ export function renumberAfterLoss(storage: GpsStorageAdapter): void {
   pointsLost = false;
 }
 
+/**
+ * The longest a pause after 429/503 may last from now. It is stored by the phone clock, so a
+ * clock set back would make it as much longer (#776); nothing that the server asks for is longer.
+ */
+export const MAX_INGEST_PAUSE_MS = 15 * 60_000;
+
+/** A pause, never longer from now than the longest there is. */
+export function cappedIngestPause(untilMs: number, now: number = Date.now()): number {
+  return Math.min(untilMs, now + MAX_INGEST_PAUSE_MS);
+}
+
 export function getIngestPauseUntil(storage: GpsStorageAdapter): number {
   const raw = storage.getString(GPS_STORAGE_KEYS.INGEST_PAUSE_UNTIL);
   if (!raw) return 0;
   const n = parseInt(raw, 10);
-  return Number.isFinite(n) ? n : 0;
+  if (!Number.isFinite(n)) return 0;
+  const capped = cappedIngestPause(n);
+  // Kept as cut: measured from a later "now" it would never end.
+  if (capped !== n) storage.set(GPS_STORAGE_KEYS.INGEST_PAUSE_UNTIL, String(capped));
+  return capped;
 }
 
 export function setIngestPauseUntil(storage: GpsStorageAdapter, untilMs: number): void {
   if (untilMs <= Date.now()) {
     storage.delete(GPS_STORAGE_KEYS.INGEST_PAUSE_UNTIL);
   } else {
-    storage.set(GPS_STORAGE_KEYS.INGEST_PAUSE_UNTIL, String(untilMs));
+    storage.set(GPS_STORAGE_KEYS.INGEST_PAUSE_UNTIL, String(cappedIngestPause(untilMs)));
   }
 }
 

@@ -21,6 +21,7 @@ import {
   isRecordingGap,
   movedBeyondError,
   timeForPoint,
+  type PointDelivery,
   type GpsFilterState,
 } from './gpsQualityFilter';
 import { closeStop, isStop, openStopS } from './rideStops';
@@ -1238,13 +1239,14 @@ async function recordLocations({
     ensureBufferSchema(storage);
 
     let numbers: RideNumbers | null = null;
+    const delivery = newDelivery(locations);
     for (const loc of locations) {
       noteRecordedPosition(loc);
       const held = state.heldPosition;
       if (held) {
         // It decides only if it can be recorded itself: a ride never ends without a point.
         if (!isAccurateEnough(loc) || loc.timestamp <= held.position.timestamp) continue;
-        if (tooSoonToDecide(state, loc)) continue;
+        if (tooSoonToDecide(state, loc, held)) continue;
         // Left out together with the record of this position, in one write.
         if (wasBeforeStart(state, held, loc)) state = { ...state, heldPosition: undefined };
         else state = settleHeldPosition(storage, state);
@@ -1253,7 +1255,7 @@ async function recordLocations({
         state = holdPosition(storage, state, loc);
         continue;
       }
-      const recorded = recordPosition(storage, state, activityId, loc);
+      const recorded = recordPosition(storage, state, activityId, loc, delivery);
       state = recorded.state;
       numbers = recorded.numbers ?? numbers;
     }
@@ -1310,15 +1312,16 @@ function isSameClock(since: ClockReading, now: ClockReading): boolean {
  * time (#701): the second must not make the first one look true. A phone with a fast
  * clock loses nothing but these first seconds, and the way is counted from the held one.
  */
-function tooSoonToDecide(state: TrackingState, loc: Position): boolean {
+function tooSoonToDecide(state: TrackingState, loc: Position, held: HeldPosition): boolean {
   const since = state.recordingSince;
   if (!since) return false;
   const now = readClock();
-  return (
-    isSameClock(since, now) &&
-    now.wallMs - since.wallMs < OLD_POSITIONS_MS &&
-    since.wallMs - loc.timestamp > BEFORE_START_MS
-  );
+  if (!isSameClock(since, now) || now.wallMs - since.wallMs >= OLD_POSITIONS_MS) return false;
+  // The same place again, with a newer time, is the remembered position handed over twice (#701).
+  const samePlace =
+    loc.coords.latitude === held.position.coords.latitude &&
+    loc.coords.longitude === held.position.coords.longitude;
+  return samePlace || since.wallMs - loc.timestamp > BEFORE_START_MS;
 }
 
 /**
@@ -1373,11 +1376,21 @@ function settleHeldPosition(storage: GpsStorageAdapter, state: TrackingState): T
 }
 
 /** One position of the ride in the slot: filtered, numbered, counted and stored. */
+let _deliveryCounter = 0;
+/** The positions of one call are one delivery: the filter compares deliveries, not positions. */
+function newDelivery(locations: Position[]): PointDelivery {
+  // The last one, not the greatest: after a clock set back in the middle of a batch the greatest
+  // time is from before it, and the next delivery would not follow it.
+  const newest = locations.length ? locations[locations.length - 1]!.timestamp : 0;
+  return { id: ++_deliveryCounter, newestRaw: newest / 1000, perfMs: performance.now() };
+}
+
 function recordPosition(
   storage: GpsStorageAdapter,
   state: TrackingState,
   activityId: number,
   loc: Position,
+  delivery?: PointDelivery,
 ): { state: TrackingState; numbers: RideNumbers | null } {
   const currentStats = loadCurrentStats(storage);
 
@@ -1398,6 +1411,10 @@ function recordPosition(
       accuracy_m: loc.coords.accuracy ?? 5,
     },
     filterState,
+    undefined,
+    undefined,
+    undefined,
+    delivery,
   );
   const candidate = buildGpsPoint(
     {
@@ -1466,7 +1483,14 @@ function recordPosition(
     ? !afterGap
     : before != null &&
       calculateDistance([before.lon, before.lat], [candidate.lon, candidate.lat]) < ELEVATION.STEP_M;
-  const climb = climbWith(currentStats, sameRoad, candidate, loc);
+  // After a pause on the spot the first altitude may stand on another level: that is not a climb.
+  const resumed = countedTo == null && sameRoad && currentStats.elevation;
+  const climb = climbWith(
+    resumed ? { ...currentStats, elevation: { ...currentStats.elevation!, resumed: true } } : currentStats,
+    sameRoad,
+    candidate,
+    loc,
+  );
   const way = !afterGap && increment > 2 ? increment : 0;
   const newStats = {
     distanceM: currentStats.distanceM + way,
