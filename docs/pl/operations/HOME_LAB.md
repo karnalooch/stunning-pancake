@@ -539,6 +539,7 @@ Telefon łączy się z labem przez **Tailscale Serve** (prywatne HTTPS wewnątrz
    |---|---|---|
    | 443 | `/api/auth/token/` | logowanie, odświeżanie tokenu, weryfikacja |
    | 443 | `/api/users/profile/`, `/api/users/tenants/public/`, `/api/users/branding/`, `/api/users/preferences/`, `/api/core/notices/active/` | start aplikacji |
+   | 443 | `/api/users/departments/tree/` | pierwszy start: lista ekip (tylko drzewo; dołączanie nie jest wystawione) |
    | 443 | `/api/activities/sessions/` | trasa (tworzenie/sync), domknięcie, token telemetrii, szczegóły |
    | 443 | `/api/activities/privacy-zones/` | strefy prywatności |
    | 443 | `/api/activities/beta-feedback/` | „Zgłoś uwagę”; wystawia też `list/` i `<id>/resolve/` (wyjątek poniżej) |

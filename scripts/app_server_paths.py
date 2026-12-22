@@ -22,7 +22,6 @@ NOT_PUBLISHED: dict[str, str] = {
     "/api/auth/google/login/": "Sign-in with Google, switched off in the test builds.",
     "/api/auth/facebook/login/": "Sign-in with Facebook, switched off in the test builds.",
     "/api/users/push/register/": "Push token after signing in, no screen; a failure is silent.",
-    "/api/users/departments/tree/": "First start: choosing a department.",
     "/api/users/departments/{}/self-join/": "First start: joining a department.",
     "/api/events/": "First start: joining the current event.",
     "/api/events/{}/join/": "First start: joining the current event.",
