@@ -23,6 +23,13 @@ jest.mock('../../src/services/gpsEncryptedStorage', () => require('./support/gps
 jest.mock('../../src/services/gpsFinalization', () => require('./support/gpsWorld').factories.finalization());
 jest.mock('../../src/services/apiClient', () => require('./support/gpsWorld').factories.apiClient());
 jest.mock('axios', () => require('./support/gpsWorld').factories.axios());
+// The plan of the background task is a native edge; the real one reads the platform after the test ended.
+jest.mock('../../src/services/rideDeliveryWork', () => ({
+  RIDE_DELIVERY_TASK: 'ride-delivery',
+  scheduleRideDelivery: () => undefined,
+  cancelRideDelivery: () => undefined,
+  reportRideDeliveryRun: () => undefined,
+}));
 
 jest.setTimeout(30_000);
 jest.setTimeout(30_000);
@@ -93,8 +100,12 @@ beforeEach(() => {
   jest.spyOn(console, 'warn').mockImplementation(() => undefined);
   launch();
 });
-afterEach(() => {
+afterEach(async () => {
   m.stopGpsBackgroundSync();
+  // What a STOP left running (sending, the schedule of the background task) ends before the
+  // environment goes: nothing may import a file after that.
+  await m.recoverGpsDataOnLaunch().catch(() => undefined);
+  await new Promise<void>((resolve) => setImmediate(resolve));
   jest.restoreAllMocks();
 });
 
@@ -176,6 +187,7 @@ describe('a ride that starts without coverage (#788)', () => {
     const local = await startOffline();
     for (const metres of [0, 10, 20]) await go(metres);
     const stopped = await mgr.stopTracking();
+    await stopped.sending;
     expect(stopped.finalized).toBe(false);
     expect(stopped.pendingUpload).toBe(3);
     expect(world().finalized.size).toBe(0);
@@ -193,7 +205,7 @@ describe('a ride that starts without coverage (#788)', () => {
   test('another account signed in: its phone does not send, number or finish the ride of the first', async () => {
     const local = await startOffline();
     for (const metres of [0, 10, 20]) await go(metres);
-    await mgr.stopTracking();
+    await (await mgr.stopTracking()).sending;
     world().online = true;
     launch(2);
     await m.recoverGpsDataOnLaunch();
@@ -222,6 +234,122 @@ describe('a ride that starts without coverage (#788)', () => {
     const local = await startOffline();
     expect(await ids.ensureServerId(await storage(), local, 2)).toBeNull();
     expect(world().sessionCreateAttempts).toBe(0);
+  });
+});
+
+describe('what the server may answer (#788)', () => {
+  test('a ride the server hands back for another start is not this ride, and a number is never shared', async () => {
+    const first = await startOffline();
+    now += 60_000;
+    const second = await startOffline();
+    world().online = true;
+    const s = await storage();
+    const firstId = await ids.ensureServerId(s, first, OWNER);
+    expect(firstId).toBeGreaterThan(0);
+    // The burst path gave the second start the open ride of the first: same number, other moment.
+    const firstMoment = ids.localRideOf(s, first)!.start_time;
+    world().sessionAnswer = () => ({ id: firstId!, start_time: firstMoment });
+    expect(await ids.ensureServerId(s, second, OWNER)).toBeNull();
+    expect(ids.knownServerId(s, second)).toBeUndefined();
+    // The right answer, later, numbers it.
+    world().sessionAnswer = (body) => ({ id: 9001, start_time: body.start_time });
+    expect(await ids.ensureServerId(s, second, OWNER)).toBe(9001);
+  });
+
+  test('the same number for another ride of the phone is refused even when the moment is right', async () => {
+    const first = await startOffline();
+    const second = await startOffline();
+    world().online = true;
+    const s = await storage();
+    world().sessionAnswer = (body) => ({ id: 777, start_time: body.start_time });
+    expect(await ids.ensureServerId(s, first, OWNER)).toBe(777);
+    expect(await ids.ensureServerId(s, second, OWNER)).toBeNull();
+  });
+
+  test('a wait the server asks for holds the senders; a refusal is kept and not asked again at once', async () => {
+    const local = await startOffline();
+    world().online = true;
+    const s = await storage();
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const wait = require('../../src/services/serverWait') as typeof import('../../src/services/serverWait');
+    world().onSessionCreate = () => {
+      throw Object.assign(new Error('busy'), { context: { status: 429, retryAfterMs: 20_000 } });
+    };
+    expect(await ids.ensureServerId(s, local, OWNER)).toBeNull();
+    expect(wait.serverWaitLeftMs()).toBeGreaterThan(0);
+    world().onSessionCreate = () => {
+      throw Object.assign(new Error('no'), { context: { status: 400 } });
+    };
+    expect(await ids.ensureServerId(s, local, OWNER)).toBeNull();
+    expect(ids.refusedLocalRides(s)).toEqual([{ id: local, status: 400 }]);
+    const attempts = world().sessionCreateAttempts;
+    // Not asked again within the hour; asked again after it.
+    expect(await ids.ensureServerId(s, local, OWNER)).toBeNull();
+    expect(world().sessionCreateAttempts).toBe(attempts);
+    world().onSessionCreate = null;
+    now += 61 * 60_000;
+    expect(await ids.ensureServerId(s, local, OWNER)).toBeGreaterThan(0);
+    expect(ids.refusedLocalRides(s)).toEqual([]);
+  });
+
+  test('the account changes while the server creates the ride: the answer is not used for the other one', async () => {
+    const local = await startOffline();
+    for (const metres of [0, 10]) await go(metres);
+    world().online = true;
+    world().onSessionCreate = () => m.setActiveGpsOwner(2);
+    await m.recoverGpsDataOnLaunch();
+    expect(ids.knownServerId(await storage(), local)).toBeUndefined();
+    expect(world().batches).toEqual([]);
+    // Back with the first account: the same request gives the ride, the points go.
+    world().onSessionCreate = null;
+    launch(OWNER);
+    await m.recoverGpsDataOnLaunch();
+    expectOnlyServerNumbers(ids.knownServerId(await storage(), local)!, 2);
+  });
+});
+
+describe('the table of local rides', () => {
+  test('an unreadable table is kept as it is, and no ride starts over it', async () => {
+    const s = await storage();
+    const ride = await startOffline();
+    world().mem.set('ride_server_ids', '{broken');
+    expect(() => ids.registerLocalRide(s, { owner: OWNER, type: 'BIKE', start_time: 'x' })).toThrow();
+    expect(world().mem.get('ride_server_ids')).toBe('{broken');
+    expect(world().mem.get('ride_server_ids_unreadable')).toBe('{broken');
+    world().online = true;
+    expect(await ids.ensureServerId(s, ride, OWNER)).toBeNull();
+    expect(world().sessionCreateAttempts).toBe(0);
+    expect(ids.knownServerId(s, ride)).toBeUndefined();
+  });
+
+  test('a ride without an owner is not registered, and the number of one account is not given to another', async () => {
+    const s = await storage();
+    expect(() => ids.registerLocalRide(s, { owner: null, type: 'BIKE', start_time: 'x' })).toThrow();
+    const local = await startOffline();
+    world().online = true;
+    const server = await ids.ensureServerId(s, local, OWNER);
+    expect(server).toBeGreaterThan(0);
+    expect(await ids.ensureServerId(s, local, 2)).toBeNull();
+    expect(await ids.ensureServerId(s, local, null)).toBeNull();
+  });
+
+  test('only the rows of rides the server has finished are cut, the oldest first, at 200', async () => {
+    const s = await storage();
+    const request = { owner: OWNER, type: 'BIKE' };
+    const open = ids.registerLocalRide(s, { ...request, start_time: new Date(START - 10 * 86_400_000).toISOString() }, START);
+    const finished: number[] = [];
+    for (let i = 0; i < 205; i += 1) {
+      const id = ids.registerLocalRide(s, { ...request, start_time: new Date(START + i * 1000).toISOString() }, START + i * 1000);
+      ids.markLocalRideFinished(s, id);
+      finished.push(id);
+    }
+    // One more row makes the table prune.
+    ids.registerLocalRide(s, { ...request, start_time: new Date(START + 999_000).toISOString() }, START + 999_000);
+    expect(ids.localRideOf(s, open)).toBeDefined();
+    expect(ids.localRideOf(s, finished[0]!)).toBeUndefined();
+    expect(ids.localRideOf(s, finished[204]!)).toBeDefined();
+    const kept = finished.filter((id) => ids.localRideOf(s, id)).length;
+    expect(kept).toBe(200);
   });
 });
 

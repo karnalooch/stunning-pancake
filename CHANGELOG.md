@@ -87,6 +87,7 @@
 - The list of departments opens the people of a department; an administrator finds a person of the same organization by name or e-mail and adds them there. Errors are shown on the screen (#684).
 
 ### Server
+- A ride start is found by the moment it names (#788): the burst mode of event rides no longer hands back an open ride for a start with another `start_time`, and a start queued after a 429 gets the same request identity as the API. Needs deploying to the home server (with Adam's consent).
 - Releases of mobile fixes are synced to the disk before they get their names, one run of the tool works at a time, and the same package puts a damaged release right. Without the right to read the directory the update server answers 503 (#699).
 - The update server hands out only the newest release of a version in a channel: the highest number and the latest date; otherwise 503, also for its files. `scripts/mobile_update_release.py` puts a signed package on the server, and releases never change (#697).
 - Home lab: the log of the GLOBAL_OWNER panel holds the path of a request without its query (#688).

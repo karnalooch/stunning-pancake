@@ -104,12 +104,15 @@ def start_event_session_async(
 ) -> int | None:
     """Create an activity session on behalf of a queued user (burst deferral path)."""
     from django.contrib.auth import get_user_model
+    from django.db import IntegrityError, transaction
 
     from activities.models import Activity
     from events.burst import (
         clear_active_session,
         get_active_session_activity_id,
         resolve_event_for_session,
+        session_is_this_request,
+        session_request_identity,
         session_start_rate_limit,
         set_active_session,
     )
@@ -144,19 +147,37 @@ def start_event_session_async(
             queue_session_start(event_id, user_id, payload or {})
             return None
 
+        data = payload or {}
+        # The same identity as the API gives a start: the one the phone sent, or its moment.
+        request_id, requested_start = session_request_identity(data)
+        if request_id:
+            replay = Activity.objects.filter(user=user, client_request_id=request_id).first()
+            if replay:
+                set_active_session(event_id, user_id, replay.id)
+                return replay.id
+
         existing_id = get_active_session_activity_id(event_id, user_id)
         if existing_id:
-            if Activity.objects.filter(pk=existing_id, user=user, end_time__isnull=True).exists():
+            open_ride = Activity.objects.filter(
+                pk=existing_id, user=user, end_time__isnull=True
+            ).first()
+            if open_ride and session_is_this_request(open_ride, request_id, requested_start):
                 return existing_id
-            clear_active_session(event_id, user_id)
+            if not open_ride:
+                clear_active_session(event_id, user_id)
 
-        data = payload or {}
-        activity = Activity.objects.create(
-            user=user,
-            tenant=user.tenant,
-            type=data.get("type", "RUN"),
-            start_time=data.get("start_time") or timezone.now(),
-        )
+        try:
+            with transaction.atomic():
+                activity = Activity.objects.create(
+                    user=user,
+                    tenant=user.tenant,
+                    type=data.get("type", "RUN"),
+                    start_time=requested_start or timezone.now(),
+                    client_request_id=request_id,
+                )
+        except IntegrityError:
+            # The same start came twice at once: the other one made the ride.
+            activity = Activity.objects.get(user=user, client_request_id=request_id)
         set_active_session(event_id, user_id, activity.id)
         logger.info(
             "event.session_started_async user_id=%s event_id=%s activity_id=%s",

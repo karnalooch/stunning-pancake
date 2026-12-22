@@ -105,7 +105,7 @@ import {
 } from './gpsSignal';
 import { countElevation, knownAltitude } from './rideElevation';
 import { saveRideGap } from './rideGaps';
-import { ensureServerId, isLocalRideId } from './rideIds';
+import { ensureServerId, isLocalRideId, markLocalRideFinished } from './rideIds';
 import { LocationPermissionError, requireRideLocationPermissions } from './locationPermission';
 import { clearRideNumbers, showRideNumbers } from './rideNotification';
 import { cancelRideDelivery, scheduleRideDelivery } from './rideDeliveryWork';
@@ -605,6 +605,7 @@ async function drainPendingFinalizations(maxRetries: number): Promise<boolean> {
     }
 
     removePendingFinalization(storage, pending.activity_id);
+    markLocalRideFinished(storage, pending.activity_id);
     clearPointSeq(storage, pending.activity_id);
     _filterStateByActivity.delete(pending.activity_id);
     const state = loadTrackingState(storage);

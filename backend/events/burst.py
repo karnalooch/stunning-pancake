@@ -294,6 +294,44 @@ def active_session_redis_key(event_id: int, user_id: int) -> str:
     return f"{burst_keys(event_id)['active_session']}:{user_id}"
 
 
+def _first(value: Any) -> Any:
+    """A form post gives lists, a JSON post the values themselves."""
+    return value[0] if isinstance(value, (list, tuple)) and value else value
+
+
+def session_request_identity(data: Any) -> tuple[str | None, Any]:
+    """The identity of a session-start request: its request id and the moment it names.
+
+    The same one the serializer gives the row (``start:<start_time in the server's zone>``),
+    so a start can be found by it before anything is created (#788).
+    """
+    from rest_framework import serializers
+
+    start = None
+    raw = _first(data.get("start_time")) if data else None
+    if raw:
+        try:
+            start = serializers.DateTimeField().to_internal_value(raw)
+        except Exception:
+            start = None
+    explicit = _first(data.get("client_request_id")) if data else None
+    request_id = explicit or (f"start:{start.isoformat()}" if start is not None else None)
+    return request_id, start
+
+
+def session_is_this_request(activity: Any, request_id: str | None, start: Any) -> bool:
+    """Only the session this very request asked for may be handed back as its own.
+
+    Two rides started without coverage and sent later name two moments: neither may be given
+    the number of the other. A client that names no moment gets the open session, as before.
+    """
+    if request_id is None and start is None:
+        return True
+    return (request_id is not None and activity.client_request_id == request_id) or (
+        start is not None and activity.start_time == start
+    )
+
+
 def get_active_session_activity_id(event_id: int, user_id: int) -> int | None:
     try:
         raw = get_redis().get(active_session_redis_key(event_id, user_id))

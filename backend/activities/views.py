@@ -204,6 +204,8 @@ class ActivityViewSet(viewsets.ModelViewSet):
             is_burst_enabled_for_event,
             queue_session_start,
             resolve_event_for_session,
+            session_is_this_request,
+            session_request_identity,
             session_start_rate_limit,
             set_active_session,
         )
@@ -242,10 +244,14 @@ class ActivityViewSet(viewsets.ModelViewSet):
                     user=request.user,
                     end_time__isnull=True,
                 ).first()
-                if existing:
+                request_id, requested_start = session_request_identity(request.data)
+                if existing and session_is_this_request(existing, request_id, requested_start):
                     serializer = ActivitySerializer(existing)
                     return Response(serializer.data, status=status.HTTP_200_OK)
-                clear_active_session(event.id, request.user.id)
+                # An open ride that another start named is not this one: a ride started without
+                # coverage must not take the number (and the points) of an earlier one (#788).
+                if not existing:
+                    clear_active_session(event.id, request.user.id)
 
             allowed, _, retry_after = session_start_rate_limit(event.id)
             if not allowed:
