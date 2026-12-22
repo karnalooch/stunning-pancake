@@ -67,7 +67,8 @@ describe('ALPINE icons (PNG, style B)', () => {
 
   it('status bar of the ride: one tinted set, every file used, 1x/2x/3x = 24/48/72 px RGBA', () => {
     const names = Object.keys(RIDE_STATUS_ICONS);
-    const used = [...names, ...Object.keys(ALPINE_STATUS_ICONS).map((n) => `ui-${n}`)];
+    // `ui-sun`: the brightness button of the ride screen, tinted like the bar.
+    const used = [...names, ...Object.keys(ALPINE_STATUS_ICONS).map((n) => `ui-${n}`), 'ui-sun'];
     const files = used.flatMap((n) => SIZES.map(([s]) => `${n}${s}.png`)).sort();
     expect(fs.readdirSync(path.join(DIR, 'status')).sort()).toEqual(files);
     for (const name of names) {

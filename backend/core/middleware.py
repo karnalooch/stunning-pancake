@@ -32,7 +32,7 @@ from core.rls import (
     set_global_owner_context,
     set_tenant_context,
 )
-from users.models import AuditLog
+from users.models import AuditLog, User
 
 GLOBAL_OWNER_ROLE = "GLOBAL_OWNER"
 
@@ -119,6 +119,24 @@ class TenantRLSMiddleware:
             request.user_permissions = set()
 
 
+def note_audit_target(request, user_id) -> None:
+    """Name the person an admin action concerns in its audit row, also when it is refused.
+
+    The admins of the actor's tenant read the row, so a person outside that tenant is left
+    out, just like one that does not exist. A row without a tenant is for GLOBAL_OWNER only.
+    """
+    people = User.objects.all()
+    tenant_id = getattr(request.user, "tenant_id", None)
+    if tenant_id:
+        people = people.filter(tenant_id=tenant_id)
+    try:
+        target = people.filter(pk=user_id).values_list("pk", flat=True).first()
+    except (TypeError, ValueError):
+        return
+    # The middleware sees Django's request, not the one of REST framework.
+    getattr(request, "_request", request).audit_target_user_id = target
+
+
 class ImpersonationAuditMiddleware:
     """
     Detects if the incoming request is performed via an impersonated token
@@ -190,7 +208,8 @@ class ImpersonationAuditMiddleware:
             if not skip_self_delete_audit:
                 AuditLog.objects.create(
                     impersonator_id=request.user.id,
-                    target_user_id=None,
+                    # A view may say whom the action concerned (note_audit_target).
+                    target_user_id=getattr(request, "audit_target_user_id", None),
                     action=action,
                     ip_address=self.get_client_ip(request),
                     status_code=response.status_code,

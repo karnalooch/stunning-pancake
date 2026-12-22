@@ -52,7 +52,12 @@ jest.mock('expo-sharing', () => ({
 }));
 jest.mock('../../src/theme/useAlpineFonts', () => ({ useAlpineFonts: () => undefined }));
 jest.mock('../../src/components/DevEnvironmentBanner', () => ({ DevEnvironmentBanner: () => null }));
-jest.mock('../../src/components/RideMapView', () => ({ RideMapView: () => null }));
+jest.mock('../../src/components/RideMapView', () => {
+  const { createElement } = jest.requireActual('react');
+  const { MapSourcesButton } = jest.requireActual('../../src/components/MapSourcesButton');
+  return { RideMapView: () => createElement(MapSourcesButton) };
+});
+let mockRoute: [number, number][] = [];
 jest.mock('../../src/hooks/useMotionPolicy', () => ({ useMotionPolicy: () => ({ allowSpriteAnim: false }) }));
 jest.mock('../../src/hooks/usePlatformNotices', () => ({
   usePlatformNotices: () => ({ notice: null, dismiss: () => undefined }),
@@ -70,7 +75,7 @@ jest.mock('../../src/hooks/useRiderStats', () => {
   };
 });
 jest.mock('../../src/services/api', () => ({
-  ActivityService: { getDetail: async () => ({ ...mockRide, route_coords: [] }), getHistory: async () => [{ ...mockRide, id: 3, start_time: '2026-06-01T08:00:00Z' }, mockRide], getShareData: (id: number) => mockShareData(id) },
+  ActivityService: { getDetail: async () => ({ ...mockRide, route_coords: mockRoute }), getHistory: async () => [{ ...mockRide, id: 3, start_time: '2026-06-01T08:00:00Z' }, mockRide], getShareData: (id: number) => mockShareData(id) },
 }));
 jest.mock('../../src/services/OfflineCacheService', () => ({ OfflineCacheService: { getHistory: () => null } }));
 jest.mock('../../src/services/HapticService', () => ({ HapticService: { trigger: () => undefined, medium: () => undefined, success: () => undefined, heavy: () => undefined } }));
@@ -89,6 +94,7 @@ jest.mock('expo-location', () => ({
 }));
 
 import { NavigationShell } from '../../src/bootstrap/NavigationShell';
+import * as brightness from '../../src/components/ride/brightness/useRideBrightness';
 import { ROUTE_PATHS } from '../../src/navigation/routeContract';
 import { usePresentation } from '../../src/presentation/usePresentation';
 import { useI18n } from '../../src/i18n/useI18n';
@@ -271,6 +277,39 @@ test.each([
   await pressBack(back);
   expect(has('settings-screen')).toBe(true);
   expect(has('font-licences-screen')).toBe(false);
+});
+
+test.each([
+  ['pl', 'Źródła i licencja mapy', 'Wróć'],
+  ['en', 'Map sources and licence', 'Back'],
+] as const)('Settings, sources of the map and back (%s)', async (locale, title, back) => {
+  act(() => useI18n.getState().setLocale(locale));
+  await open(`fourvelo://${ROUTE_PATHS.settings}`);
+  await press('settings-map-licence');
+  expect(has('map-licence-screen')).toBe(true);
+  const shown = tree.root.findAllByType('Text' as never).map((n) => [n.props.children].flat().join(''));
+  for (const words of [title, '© OpenMapTiles', '© OpenStreetMap', 'Mapbox Open Styles are copyright (c) 2014, Mapbox, all rights reserved.'])
+    expect(shown).toContain(words);
+  const link = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+  await press('map-source-OpenStreetMap');
+  expect(link).toHaveBeenCalledWith('https://www.openstreetmap.org/copyright');
+  link.mockRestore();
+  expect(oldLook()).toEqual([]);
+  await pressBack(back);
+  expect(has('settings-screen')).toBe(true);
+});
+
+test('a tap on the sources written on a map opens their links, and back returns to the map', async () => {
+  mockRoute = [[1, 1], [1.01, 1.01]];
+  act(() => useI18n.getState().setLocale('pl'));
+  await open(`fourvelo://${ROUTE_PATHS.discover}`);
+  await press('map-sources');
+  expect(has('map-licence-screen')).toBe(true);
+  expect(has('map-source-OpenMapTiles')).toBe(true);
+  await pressBack('Wróć');
+  expect(has('map-licence-screen')).toBe(false);
+  expect(has('discover-screen')).toBe(true);
+  mockRoute = [];
 });
 
 test('the ride screen knows that a part of the ride was not recorded (#565)', async () => {
@@ -477,4 +516,14 @@ test('the old look, with the build flag only, keeps its own screens', async () =
   usePresentation.setState({ presentation: 'legacy' });
   await open(null);
   expect(oldLook()).toEqual(expect.arrayContaining(['old-look-RideDashboardScreen', 'old-look-ProductTabBar']));
+});
+
+test('a ride that ends takes its brightness choice with it (#704)', async () => {
+  const forget = jest.spyOn(brightness, 'forgetRideBrightness');
+  const props = await open(RIDE_LINK, { isRecording: true });
+  forget.mockClear();
+  await act(async () => tree.update(<NavigationShell {...props} ridePaused liveElapsedS={60} />));
+  expect(forget).not.toHaveBeenCalled(); // a pause is the same ride
+  await act(async () => tree.update(<NavigationShell {...props} isRecording={false} />));
+  expect(forget).toHaveBeenCalled();
 });

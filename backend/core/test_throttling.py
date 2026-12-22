@@ -25,9 +25,7 @@ PASSWORD = "Przerzutka-7395"
 def fresh_limits():
     throttling._redis_down_until = 0.0
     caches["limits_fallback"].clear()
-    # The middle of a window, so that no test runs over its end.
-    with mock.patch.object(throttling.SharedLimit, "timer", staticmethod(lambda: 1_800_000_030.0)):
-        yield
+    yield
     throttling._redis_down_until = 0.0
 
 

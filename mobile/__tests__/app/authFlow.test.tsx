@@ -37,8 +37,9 @@ jest.mock('../../src/services/BrandingService', () => ({ BrandingService: { fetc
 jest.mock('../../src/services/PushNotificationService', () => ({
   registerDevicePushToken: async () => undefined,
 }));
+const mockDropExpired = jest.fn();
 jest.mock('../../src/services/OfflineCacheService', () => ({
-  OfflineCacheService: { clear: () => undefined },
+  OfflineCacheService: { clear: () => undefined, dropExpired: () => mockDropExpired() },
 }));
 jest.mock('../../src/services/apiClient', () => ({ setOnSessionExpired: () => undefined }));
 jest.mock('../../src/services/api', () => ({ AuthService: {} }));
@@ -99,6 +100,10 @@ describe.each(['legacy', 'alpine'] as const)('%s look', (look) => {
     expect(has('auth-welcome-login')).toBe(true);
   });
   afterEach(() => act(() => tree.unmount()));
+
+  test('the start deletes kept answers that expired, also without a sign-in', () => {
+    expect(mockDropExpired).toHaveBeenCalledTimes(1);
+  });
 
   test('"MAM JUŻ KONTO" opens the sign-in form', async () => {
     await press('auth-welcome-login');

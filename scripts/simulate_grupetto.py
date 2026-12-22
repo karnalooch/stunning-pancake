@@ -5,6 +5,9 @@ import time
 
 import httpx
 
+# The points carry no ride token, so telemetry answers 401. Only for a local test stack:
+# start telemetry with TELEMETRY_INGEST_JWT_REQUIRED=0.
+
 # Configuration
 TELEMETRY_URL = os.getenv("TELEMETRY_URL", "http://localhost:8001/api/telemetry/ingest")
 NUM_ATHLETES = 10

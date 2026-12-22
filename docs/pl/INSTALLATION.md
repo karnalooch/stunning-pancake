@@ -195,6 +195,8 @@ docker compose logs db
 | celery_worker_simulation | — | Batch/live sim, kolejka `simulation` |
 | traccar | 8082 | Traccar (telemetria) |
 
+Wszystkie porty z tabeli oprócz 3001 są otwarte tylko na tym komputerze (`127.0.0.1`); w układzie domowym także 3001. Telefon podłączony kablem łączy się przez `adb reverse`: [Aplikacja mobilna](operations/MOBILE.md).
+
 ### BRouter (Compose)
 
 - Obraz: `infrastructure/brouter/Dockerfile` (BRouter 1.7.9, preset Polska).
@@ -347,9 +349,6 @@ python manage.py reverify_rides --apply    # ponowna weryfikacja; można podać 
 | `SENDGRID_API_KEY` | Klucz API SendGrid (emaile) |
 | `FROM_EMAIL` | Adres nadawcy emaili |
 | `FROM_NAME` | Nazwa nadawcy emaili |
-| `STRAVA_CLIENT_ID` | Client ID Strava OAuth |
-| `STRAVA_CLIENT_SECRET` | Client Secret Strava OAuth |
-| `STRAVA_REDIRECT_URI` | Redirect URI Strava |
 | `GARMIN_CLIENT_ID` | Client ID Garmin OAuth |
 | `GARMIN_CLIENT_SECRET` | Client Secret Garmin OAuth |
 | `GARMIN_REDIRECT_URI` | Redirect URI Garmin |

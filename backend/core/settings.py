@@ -7,6 +7,7 @@ from redis.backoff import NoBackoff
 from redis.retry import Retry
 
 from core.sentry import init_sentry
+from database_url import with_password
 
 init_sentry()  # Phase 10: Observability
 
@@ -137,7 +138,7 @@ WSGI_APPLICATION = "core.wsgi.application"
 
 import dj_database_url
 
-_database_url = os.getenv("DATABASE_URL")
+_database_url = with_password(os.getenv("DATABASE_URL"), os.getenv("DB_PASSWORD"))
 if not _database_url:
     raise RuntimeError(
         "DATABASE_URL environment variable is required. "
@@ -196,6 +197,7 @@ REST_FRAMEWORK = {
         # Per account, for all the endpoints that take a code.
         "mfa_code": "5/minute",
         "old_password": "5/minute",
+        "password_reset": "3/hour",
     },
     # How many proxies in front of the server add to X-Forwarded-For. The address
     # of the client is read that far from the end; the rest may be made up by it.

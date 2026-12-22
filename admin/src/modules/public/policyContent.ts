@@ -50,7 +50,7 @@ Rankingi mogą uwzględniać **normalizację**, aby porównywać uczestników o 
 
 ### Flaga do moderacji
 
-- Import Strava/Garmin — może mieć niższą wagę w rankingu z nagrodami.
+- Import z Garmina — może mieć niższą wagę w rankingu z nagrodami.
 - Podejrzenie nordic walking vs bieg (odcinki >4 m/s przy typie WALK).
 - Niski verification_score bez jednoznacznego hard reject.
 
@@ -93,7 +93,7 @@ Automat odrzuca V-max i teleport. Moderator może cofnąć false positive, zaakc
 
 ## 8. Integracje zewnętrzne
 
-Import Strava/Garmin może być oflagowany. W ligach z nagrodami organizator może wymagać natywnego GPS z aplikacji 4VELO.
+Import z Garmina może być oflagowany. W ligach z nagrodami organizator może wymagać natywnego GPS z aplikacji 4VELO.
 
 ---
 
@@ -152,7 +152,7 @@ Leaderboards may use **normalization** to compare participants with different fi
 
 ### Moderation flag
 
-- Strava/Garmin import — may have lower weight in prize leaderboards.
+- Garmin import — may have lower weight in prize leaderboards.
 - Suspected nordic walking vs running (segments >4 m/s with WALK type).
 - Low verification_score without clear hard reject.
 
@@ -195,7 +195,7 @@ Automation rejects V-max and teleport. Moderator can reverse false positives, ac
 
 ## 8. External integrations
 
-Strava/Garmin import may be flagged. Prize leagues may require native GPS from the 4VELO app.
+Garmin import may be flagged. Prize leagues may require native GPS from the 4VELO app.
 
 ---
 

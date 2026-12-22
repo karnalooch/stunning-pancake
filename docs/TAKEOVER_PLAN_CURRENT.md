@@ -158,7 +158,7 @@ These retain their original IDs. Only statuses/notes below are refreshed where l
 | T73 | Database runtime-role + worker tenant-context hardening | DONE | PR #111. |
 | T74 | Critical-write idempotency inventory | DONE | PR #112. Critical retries use durable request identities/constraints where business effects could duplicate. |
 | T75 | TLS/transport + backup confidentiality verification | DONE | PR #113. Loopback-only pilot transport plus AES-256-GCM backup confidentiality/retention are repo-gated; no external TLS/provider claim is inferred. |
-| T76 | Android/home-lab chaos and restart matrix | PARTIAL | #344 owns the remaining physical matrix. Harness foundation exists and #259 accepts locked/background GPS durability plus activity-identity recovery after process death. The residual harness requires the exact CI `mobile-runtime` artifact and verifies the SHA-256 of the APK actually installed on the device before evidence can finalize. Remaining PASS evidence is still physical: offline, screen-off, kill/restart and finish/finalization/commit-response scenarios not already proven by #256/#258/#259. |
+| T76 | Android/home-lab chaos and restart matrix | PARTIAL | #157 (milestone v0.4.0) tracks the remaining physical scenarios; #344 was closed as not planned on 2026-12-21 and the T76 evidence stays PARTIAL. Harness foundation exists and #259 accepts locked/background GPS durability plus activity-identity recovery after process death. The residual harness requires the exact CI `mobile-runtime` artifact and verifies the SHA-256 of the APK actually installed on the device before evidence can finalize. Remaining PASS evidence is still physical: offline, screen-off, kill/restart and finish/finalization/commit-response scenarios not already proven by #256/#258/#259. |
 
 **Data-safety exit:** repo-side implementation is complete through T76 and T57 runtime recovery evidence is now accepted. Final exit still requires external evidence for T68 (owner signing-key rotation/revocation proof) and T76 (physical Android/home-lab matrix). Already-DONE T57 and T60–T75 are retained as evidence, not reopened mechanically.
 
@@ -201,7 +201,7 @@ Required behavior:
 | T81 | Ride Summary implementation/polish | DONE | #286 is merged on `main`: product typography/cards/actions with durable-success vs pending/recovery separation preserved. The old stacked implementation is reconciled and no further native release build is required merely because later JS/UI work touches adjacent screens. |
 | T82 | History + Activity Detail implementation/polish | DONE | #288 is merged on `main`: numeric duration contract, canonical detail endpoint, real `route_coords` map, truthful average speed, no static achievement/route placeholders, and explicit empty/error/offline behavior. |
 | T83 | Profile + remaining pilot mobile surfaces | DONE | #292 Profile, #294 Explore, #296 Compete/City Hub and #298 final secondary-surface sweep are merged. Production screens are repo-complete for Frozen UI v1.2; fake segment/KOM production fixtures are removed; shared edge-state feedback and error/offline/empty semantics are reconciled. Evidence: `design/FROZEN_UI_V1_2_PRODUCTION_SCREEN_AUDIT_2026-09-27.md`. Physical Android acceptance remains T84. |
-| T84 | Physical Android UI/UX validation | BLOCKED | ENVIRONMENT REQUIRED. #300 owns the physical validation. Exact pilot build, real data, first-use without explanation, outdoor/readability + one-handed check and truthful offline/GPS/sync/summary states are required. `scripts/mobile-runtime-acceptance.ps1` prepares exact-artifact evidence and `physical-signoff.md`; automation alone cannot close T84. |
+| T84 | Physical Android UI/UX validation | BLOCKED | ENVIRONMENT REQUIRED. #157 (milestone v0.4.0) tracks the physical validation; #300 was closed as not planned on 2026-12-21, without a T84 PASS. Exact pilot build, real data, first-use without explanation, outdoor/readability + one-handed check and truthful offline/GPS/sync/summary states are required. `scripts/mobile-runtime-acceptance.ps1` prepares exact-artifact evidence and `physical-signoff.md`; automation alone cannot close T84. |
 
 UI is not considered complete because screenshots look good. It must be truthful under real error/offline/synchronization states.
 
@@ -222,8 +222,8 @@ Security inventory work keeps its original IDs `T28–T30`; release gate/RC keep
 | T88 | DX0: fix/verify home-lab Compose layering + one canonical startup path | DONE | #313 closed / PR #314 merged (`2b6feffe`). `home_lab.py` is now the single explicit local/pilot Compose control path; CI runs `init` + canonical `config` (including optional profiles) through that same entrypoint; T76 reuses the shared Compose builder; tests lock exactly base `docker-compose.yml` + `docker-compose.home.yml` and exclude implicit `docker-compose.override.yml`. Home Lab validation, Scripts, Backend, Mobile, Admin, Telemetry, E2E/Audit, CodeQL/Trivy and required Aggregate CI were GREEN. |
 | T89 | DX0: doctor/preflight + init/up + dev env/toolchain contract | DONE | #317 closed / PR #318 merged (`e8843766`). Read-only `scripts/dev_doctor.py` validates the repo/toolchain/host prerequisites and emits actionable remediation; EN/PL onboarding is reconciled to Node 24.21.0 + pnpm 12.4.2 + Python 3.12. Runtime readiness remains owned by T90. |
 | T90 | DX0: cold-start smoke → `DEV ENV READY` | DONE | #319 closed / PR #320 merged (`458d3f39`). Reconciled exact head `7ccf337f` passed Home Lab #145, Full / Release #33 and normal CI #2335 with required `Aggregate CI gate` GREEN. `Cold-start smoke to DEV ENV READY` and exact-SHA evidence upload both passed; artifact `t90-dev-env-ready-36398169101` proves the canonical Home Lab runtime path. Android was correctly skipped because T90 changed no native inputs. Fresh-bootstrap PostGIS ownership and Compose `$...` shell-variable escaping are regression-tested. |
-| T91 | Final UI validation on exact pilot candidate | BLOCKED | ENVIRONMENT REQUIRED. #323 owns the real-device exact-RC sign-off. Use the canonical exact-SHA mobile runtime acceptance harness, then repeat the critical mobile flow and required real failure states on one real Android. T84 evidence may be reused only when SHA/APK/device and covered scenarios are identical. |
-| T92 | Full pre-pilot regression on exact SHA | BLOCKED | #330 owns the manual exact-SHA gate. The repo implementation binds T58 preflight, reusable Full Release (Android release artifact + Home Lab + K8s) and a non-selective deep Django/Admin regression to one 40-character candidate SHA, then emits secret-free T92 evidence. Execution remains blocked until T58 PASS and T91 real-device PASS exist for the candidate; T94 selective PR execution never substitutes for T92. |
+| T91 | Final UI validation on exact pilot candidate | BLOCKED | ENVIRONMENT REQUIRED. #157 (milestone v0.4.0) tracks the real-device exact-RC sign-off; #323 was closed as not planned on 2026-12-21, without a T91 PASS. Use the canonical exact-SHA mobile runtime acceptance harness, then repeat the critical mobile flow and required real failure states on one real Android. T84 evidence may be reused only when SHA/APK/device and covered scenarios are identical. |
+| T92 | Full pre-pilot regression on exact SHA | BLOCKED | #157 (milestone v0.4.0) is the successor of the manual exact-SHA gate; #330 was closed as not planned on 2026-12-21, without a T92 PASS. The repo implementation binds T58 preflight, reusable Full Release (Android release artifact + Home Lab + K8s) and a non-selective deep Django/Admin regression to one 40-character candidate SHA, then emits secret-free T92 evidence. Execution remains blocked until T58 PASS and T91 real-device PASS exist for the candidate; T94 selective PR execution never substitutes for T92. |
 
 Large Node/pnpm major upgrades are **not** automatic pilot blockers. Do them before pilot only when T28–T30 or DX0 proves they are required for security/reproducibility; otherwise schedule after pilot in a dedicated PR with full CI.
 
@@ -250,7 +250,7 @@ This is the only short sequence worth remembering:
 2. close remaining mobile release trust:
    #156 T80-E is DONE
    runtimeVersion/appVersion boundary is landed
-   #157 exact-artifact absolute-zero proof remains
+   #157 final MVP trials (v0.4.0) remain open
 
 3. preserve landed Home / Active Ride implementation:
    T79/T80 code is on main
@@ -258,7 +258,7 @@ This is the only short sequence worth remembering:
    reopen implementation only for a concrete regression
 
 4. finish pilot mobile UI:
-   T81 DONE -> T82 DONE -> T83 DONE -> T84 physical Android validation (#300)
+   T81 DONE -> T82 DONE -> T83 DONE -> T84 physical Android validation (#157)
 
 5. panels/operations:
    T85 PARTIAL (#302/#303/#304) -> T86 PARTIAL (#305/#306) -> T87 DONE (#308/#309/#310)

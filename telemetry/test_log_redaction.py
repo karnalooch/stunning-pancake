@@ -6,6 +6,7 @@ import sys
 import threading
 import time
 import urllib.request
+from time import perf_counter
 
 import pytest
 import uvicorn
@@ -117,11 +118,12 @@ def test_uvicorn_writes_one_clean_line_for_a_request(capfd):
 
 @pytest.mark.parametrize("client", ["192.0.2.7:5123", "('192.0.2.7', 5123)", "[2001:db8::7]:5123"])
 @pytest.mark.parametrize(("result", "args"), [("[accepted]", ()), ("403", ()), ("%d", (500,))])
-def test_a_websocket_line_has_neither_the_address_nor_the_query(client, result, args):
+@pytest.mark.parametrize("query", ["key=abc&x=1", 'a="b"&key=abc', 'a="\nkey=abc'])
+def test_a_websocket_line_has_neither_the_address_nor_the_query(client, result, args, query):
     install_log_redaction()
     make = logging.getLogRecordFactory()
     text = f'%s - "WebSocket %s" {result}'
-    path = "/ws/telemetry/ingest?key=abc&x=1"
+    path = f"/ws/telemetry/ingest?{query}"
     record = make("uvicorn.error", logging.INFO, "", 0, text, (client, path, *args), None)
     shown = result % args
     assert record.getMessage() == f'{REDACTED} - "WebSocket /ws/telemetry/ingest" {shown}'
@@ -132,3 +134,40 @@ def test_an_access_record_of_another_shape_is_rendered_and_scrubbed():
     make = logging.getLogRecordFactory()
     record = make("uvicorn.access", logging.INFO, "", 0, "token=%s", ("abc",), None)
     assert (record.getMessage(), record.args) == (f"token={REDACTED}", ())
+
+
+@pytest.mark.parametrize(
+    ("head", "piece", "tail"),
+    [
+        ("", "1.", "@"),
+        ("", "a.", ""),
+        ("", "-eyJ", ""),
+        ("x@", "1.", ""),
+        ("", "a@", ""),
+    ],
+)
+def test_long_texts_cost_in_proportion_to_their_length(head, piece, tail):
+    # Two lengths on the same machine, so its speed does not matter. A text 8 times longer may
+    # not cost 24 times more; a cost that grows with the square of the length gives about 64.
+    def cost(text):
+        started = perf_counter()
+        redact_text(text)
+        return perf_counter() - started
+
+    short, long = (head + (piece * size)[:size] + tail for size in (1_000, 8_000))
+    # A millisecond at least: the shortest times are mostly noise.
+    limit = 24 * max(min(cost(short) for _ in range(5)), 0.001)
+    # One good run is enough; a slow one may be the machine.
+    assert any(cost(long) < limit for _ in range(3))
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("a" * 10_000 + "@example.invalid", REDACTED),
+        ("a@example.invalid-rider@example.invalid", REDACTED * 2),
+        ("żjan.rider@example.invalid", f"żjan{REDACTED}"),
+    ],
+)
+def test_redact_text_hides_an_address_from_its_first_word(text, expected):
+    assert redact_text(text) == expected

@@ -5,7 +5,7 @@ export function isGpsBackgroundProofEnabled(): boolean {
 }
 
 export function logGpsBackgroundProof(
-  event: 'STARTED' | 'POINT_ACCEPTED' | 'RESUMED',
+  event: 'STARTED' | 'POINT_ACCEPTED' | 'RESUMED' | 'CLOCK_SET_BACK',
   fields: Record<string, string | number | boolean>,
 ): void {
   if (!isGpsBackgroundProofEnabled()) return;

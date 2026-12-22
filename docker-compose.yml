@@ -19,7 +19,7 @@ services:
       # migrating (or for a fresh install / disposable data): HOME_LAB.md.
       com.4velo.pgdata-layout: "${DB_PGDATA_MIGRATED:?DB_PGDATA_MIGRATED is not set. The db volume layout changed (pgdata_ha mounted at PGDATA). An EXISTING database must be migrated first or it is silently replaced by an empty one - see docs/en/operations/HOME_LAB.md section Migrating a pre-fix database. Fresh installs - set DB_PGDATA_MIGRATED=1 (see .env.example).}"
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - pgdata_ha:/home/postgres/pgdata/data
     healthcheck:
@@ -34,7 +34,7 @@ services:
     container_name: 4velo_redis
     restart: always
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -50,7 +50,7 @@ services:
     container_name: 4velo_brouter
     restart: always
     ports:
-      - "17777:17777"
+      - "127.0.0.1:17777:17777"
     volumes:
       - ./infrastructure/brouter/segments4:/brouter/segments4:ro
 
@@ -63,7 +63,7 @@ services:
     container_name: 4velo_osrm
     restart: unless-stopped
     ports:
-      - "5000:5000"
+      - "127.0.0.1:5000:5000"
     volumes:
       - osrm_data:/data
     environment:
@@ -76,9 +76,9 @@ services:
     container_name: 4velo_traccar
     restart: always
     ports:
-      - "8082:8082"
-      - "5000-5150:5000-5150"
-      - "5000-5150:5000-5150/udp"
+      - "127.0.0.1:8082:8082"
+      - "127.0.0.1:5000-5150:5000-5150"
+      - "127.0.0.1:5000-5150:5000-5150/udp"
     volumes:
       - ./infrastructure/traccar/conf/traccar.xml:/opt/traccar/conf/traccar.xml:ro
     environment:
@@ -146,7 +146,8 @@ services:
       SCALE_SIM_ROUTING_BACKEND: ${SCALE_SIM_ROUTING_BACKEND:-osrm}
       TRACCAR_URL: ${TRACCAR_URL:-http://traccar:8082}
     ports:
-      - "8000:8000"
+      # This computer only; a phone on a cable reaches it with "adb reverse".
+      - "127.0.0.1:8000:8000"
     volumes:
       - ./backend:/app
     depends_on:
@@ -167,7 +168,7 @@ services:
     container_name: 4velo_telemetry
     restart: always
     ports:
-      - "8001:8001"
+      - "127.0.0.1:8001:8001"
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER}:${DB_PASSWORD}@db:5432/${POSTGRES_DB}
       REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
@@ -223,7 +224,7 @@ services:
     environment:
       PORT: "80"
     ports:
-      - "3002:80"
+      - "127.0.0.1:3002:80"
     depends_on:
       - backend
 
@@ -244,7 +245,7 @@ services:
     environment:
       PORT: "80"
     ports:
-      - "3003:80"
+      - "127.0.0.1:3003:80"
     depends_on:
       - backend
 

@@ -6,6 +6,7 @@ Constitution §19: Communication Channels
 Handles:
 - Password reset emails
 - User invitation emails
+- Notices of a changed account address
 - Beta feedback confirmation
 - System alerts to admins
 """
@@ -77,10 +78,24 @@ class EmailService:
         return cls.send(to_email, subject, body)
 
     @classmethod
+    def send_email_changed(cls, to_email: str, username: str) -> bool:
+        """To the address the account had before; the new one is not named."""
+        name = escape(username)
+        body = f"""
+        <div style="font-family: monospace; max-width: 600px; margin: 0 auto; padding: 20px; background: #0B1D33; color: #F5E6CC;">
+            <p>Adres e-mail konta <strong>{name}</strong> w 4VELO został zmieniony. Ten adres nie jest już z nim połączony. Jeśli to pomyłka, napisz do administratora.</p>
+            <hr style="border-color: #D4A373;">
+            <p>The e-mail address of the 4VELO account <strong>{name}</strong> was changed. This address no longer belongs to it. If this is a mistake, contact an administrator.</p>
+        </div>
+        """
+        return cls.send(to_email, "4VELO — zmiana adresu e-mail / e-mail address changed", body)
+
+    @classmethod
     def send_invitation(
         cls, to_email: str, username: str, temp_password: str, tenant_name: str = ""
     ) -> bool:
         subject = f"4VELO Platform — Invitation{f' to {tenant_name}' if tenant_name else ''}"
+        username, tenant_name = escape(username), escape(tenant_name)
         body = f"""
         <div style="font-family: monospace; max-width: 600px; margin: 0 auto; padding: 20px; background: #0B1D33; color: #F5E6CC;">
             <h1 style="color: #D4A373; font-size: 24px;">YOU HAVE BEEN RECRUITED</h1>

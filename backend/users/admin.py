@@ -2,6 +2,7 @@ from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.utils.translation import gettext_lazy as _
 
+from .email_change import notify_old_address
 from .models import AuditLog, Tenant, User
 
 
@@ -32,6 +33,11 @@ class UserAdmin(BaseUserAdmin):
             },
         ),
     )
+
+    def save_model(self, request, obj, form, change):
+        old_email = User.objects.get(pk=obj.pk).email if change else ""
+        super().save_model(request, obj, form, change)
+        notify_old_address(obj, old_email)
 
 
 @admin.register(Tenant)

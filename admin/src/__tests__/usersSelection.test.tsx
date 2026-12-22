@@ -13,6 +13,7 @@ const api = vi.hoisted(() => ({
   deleteUser: vi.fn(async () => ({})),
   bulkSetStatus: vi.fn(async () => ({ job_id: '', status: 'queued' })),
   bulkChangeRole: vi.fn(),
+  getBulkJobStatus: vi.fn(),
 }));
 vi.mock('../api/client', () => ({
   AdminApi: { ...api, getAuditLogs: async () => [], getTenants: async () => [] },
@@ -162,4 +163,75 @@ it('a refreshed list keeps only the selected users that are still on it', async 
   await refresh();
   await screen.findByText('rider2');
   expect([row(2).checked, row(3).checked]).toEqual([false, true]);
+});
+
+describe('the progress of a bulk action', () => {
+  const bar = () => screen.queryByRole('progressbar', { name: 'Bulk action' });
+  const start = async () => {
+    api.bulkSetStatus.mockResolvedValueOnce({ job_id: 'j1', status: 'queued' });
+    api.getBulkJobStatus.mockResolvedValue({ status: 'running', progress_pct: 50, processed: 1, total: 2 });
+    fireEvent.click(row(2));
+    fireEvent.click(row(3));
+    fireEvent.click(bulk('Lock')!);
+    await waitFor(() => expect(bar()).toBeTruthy());
+    expect(screen.getByText('Lock or unlock: Queued', { selector: 'p' })).toBeTruthy();
+  };
+
+  it('stays on another page and after a refresh, until the end', async () => {
+    await start();
+    api.getUsers.mockResolvedValue(page(5, 6));
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    await screen.findByText('rider5');
+    nothingToActOn();
+    expect(bar()).toBeTruthy();
+    expect(await screen.findByText('Lock or unlock: 50%, 1 of 2', { selector: 'p' }, { timeout: 3000 })).toBeTruthy();
+    await refresh();
+    expect(bar()).toBeTruthy();
+    api.getBulkJobStatus.mockResolvedValue({ status: 'complete' });
+    await waitFor(() => expect(bar()).toBeNull(), { timeout: 3000 });
+  });
+
+  it('stays while the server writes the state of each part of a large job', async () => {
+    await start();
+    api.getBulkJobStatus.mockResolvedValue({
+      status: 'running:set_status', action: 'set_status', progress_pct: 37.5, processed: 750, total: 2000,
+    });
+    expect(await screen.findByText(`Lock or unlock: 37%, 750 of ${(2000).toLocaleString()}`, { selector: 'p' }, { timeout: 5000 })).toBeTruthy();
+    expect(bar()).toBeTruthy();
+    // A screen reader hears it in steps of a tenth.
+    expect(screen.getByRole('status').textContent).toBe(`Lock or unlock: 30%, 750 of ${(2000).toLocaleString()}`);
+    // Not a word of it changes before the next tenth.
+    const next = (progress_pct: number, processed: number) => api.getBulkJobStatus.mockResolvedValue({
+      status: 'running:set_status', action: 'set_status', progress_pct, processed, total: 2000,
+    });
+    next(39, 780);
+    await screen.findByText(/39%, 780 of/, { selector: 'p' }, { timeout: 5000 });
+    expect(screen.getByRole('status').textContent).toBe(`Lock or unlock: 30%, 750 of ${(2000).toLocaleString()}`);
+    next(42, 840);
+    await screen.findByText(/42%, 840 of/, { selector: 'p' }, { timeout: 5000 });
+    expect(screen.getByRole('status').textContent).toBe(`Lock or unlock: 40%, 840 of ${(2000).toLocaleString()}`);
+  }, 20000);
+
+  it('one lost answer does not end it, three in a row do', async () => {
+    await start();
+    api.getBulkJobStatus.mockRejectedValueOnce(new Error('off'));
+    api.getBulkJobStatus.mockResolvedValueOnce({ status: 'running', progress_pct: 75, processed: 3, total: 4 });
+    expect(await screen.findByText(/75%, 3 of 4/, { selector: 'p' }, { timeout: 5000 })).toBeTruthy();
+    api.getBulkJobStatus.mockRejectedValue(new Error('off'));
+    await waitFor(() => expect(bar()).toBeNull(), { timeout: 6000 });
+  }, 15000);
+
+  it('at its end only its own accounts stop being selected and an open window stays', async () => {
+    await start();
+    api.getUsers.mockResolvedValue(page(5, 6));
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    await screen.findByText('rider5');
+    fireEvent.click(row(5));
+    fireEvent.click(bulk('Change Role')!);
+    await screen.findByRole('dialog');
+    api.getBulkJobStatus.mockResolvedValue({ status: 'complete' });
+    await waitFor(() => expect(bar()).toBeNull(), { timeout: 3000 });
+    expect(row(5).checked).toBe(true);
+    expect(screen.getByRole('dialog')).toBeTruthy();
+  });
 });

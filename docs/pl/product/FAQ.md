@@ -41,10 +41,10 @@ Po zebraniu odpowiedniej liczby punktów (XP), przejdź do zakładki "Rewards", 
 3. Schowaj telefon — system działa w tle.
 4. Po zakończeniu przytrzymaj "STOP" i poczekaj na synchronizację.
 
-### Integracja z Garmin/Strava
+### Integracja z Garmin
 1. Przejdź do profilu.
 2. Wybierz "Integrations".
-3. Zaloguj się do swojego konta Garmin/Strava i zaakceptuj przesyłanie danych.
+3. Zaloguj się do swojego konta Garmin i zaakceptuj przesyłanie danych.
 4. Twoje nowe aktywności będą automatycznie lądować w 4VELO.
 
 ### 4. Zgubiłem sygnał GPS w trakcie jazdy — czy stracę trasę?

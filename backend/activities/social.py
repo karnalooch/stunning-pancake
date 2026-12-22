@@ -4,7 +4,7 @@
 class SocialSharingService:
     """
     Service for generating data for dynamic Social Cards.
-    Used for sharing activities on Instagram, Strava, etc.
+    Used for sharing activities on social networks.
     """
 
     @classmethod

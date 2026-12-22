@@ -36,11 +36,13 @@ def limit_message(wait, language: str) -> str:
     return f"Too many attempts. Try again {f'in {time}' if time else 'later'}."
 
 
+def asked_language(request) -> str:
+    """Polish unless the client asks for another language; we have Polish and English."""
+    return "pl" if get_language_from_request(request).split("-")[0] == "pl" else "en"
+
+
 def localized_exception_handler(exc, context):
     response = exception_handler(exc, context)
     if response is not None and isinstance(exc, Throttled):
-        # Polish unless the client asks for another language; we have Polish and English.
-        asked = get_language_from_request(context["request"])
-        language = "pl" if asked.split("-")[0] == "pl" else "en"
-        response.data = {"detail": limit_message(exc.wait, language)}
+        response.data = {"detail": limit_message(exc.wait, asked_language(context["request"]))}
     return response
