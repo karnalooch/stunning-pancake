@@ -90,7 +90,8 @@ class DurableActivityFinalizeView(views.APIView):
                 locked.distance = distance
             locked.elevation_gain_m = elevation_gain(request.data.get("elevation_gain_m"))
             if locked.start_time:
-                total = locked.end_time - locked.start_time
+                # An end before the start (a phone clock set back, #772) is no negative time.
+                total = max(locked.end_time - locked.start_time, timedelta(0))
                 without_pauses = ride_time(request.data.get("ride_seconds"), total)
                 locked.duration = total if without_pauses is None else without_pauses
                 locked.duration_without_pauses = without_pauses is not None
