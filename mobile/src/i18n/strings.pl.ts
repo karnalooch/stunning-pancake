@@ -558,7 +558,7 @@ export const stringsPl = {
     lastActivities: 'Ostatnie 8 aktywności',
     rollingLoad: 'Obciążenie kroczące',
     avgSpeed: 'Śr. prędkość',
-    computedFromRideTime: 'Liczone na podstawie czasu jazdy',
+    computedFromRideTime: 'Śr. z postojami',
   },
   compete: {
     leaderboard: 'Ranking miasta',
@@ -624,7 +624,7 @@ export const stringsPl = {
       time: 'Czas',
       elevation: 'Przewyższenie',
       noData: 'brak danych',
-      avgSpeed: 'Śr. prędkość',
+      avgSpeed: 'Śr. z postojami',
       distanceUnit: 'km',
       elevationUnit: 'm',
       speedUnit: 'km/h',

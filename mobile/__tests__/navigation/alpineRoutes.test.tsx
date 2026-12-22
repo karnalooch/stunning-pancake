@@ -3,7 +3,7 @@
  * and all public links. No old screen may appear and none may be a dead end.
  */
 import React from 'react';
-import { Linking, StatusBar } from 'react-native';
+import { Linking, Share, StatusBar } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 
 /** Each old screen is replaced by a marker, so showing one is visible at once. */
@@ -46,8 +46,9 @@ jest.mock('react-native-unistyles', () => ({
 const mockCapture = jest.fn();
 jest.mock('react-native-view-shot', () => ({ captureRef: (view: unknown) => mockCapture(view) }));
 const mockShareFile = jest.fn();
+let mockSharingAvailable = true;
 jest.mock('expo-sharing', () => ({
-  isAvailableAsync: async () => true,
+  isAvailableAsync: async () => mockSharingAvailable,
   shareAsync: (uri: string) => mockShareFile(uri),
 }));
 jest.mock('../../src/theme/useAlpineFonts', () => ({ useAlpineFonts: () => undefined }));
@@ -322,6 +323,14 @@ test('the ride screen knows that a part of the ride was not recorded (#565)', as
   expect(average()).toContain('7,5 km/h');
 });
 
+test('the ride screen leaves standing out of the average (item 141)', async () => {
+  const average = () => tree.root.findAllByProps({ testID: 'ride-metric-average' })[0]!.props.accessibilityLabel;
+  const props = await open(RIDE_LINK, { isRecording: true, liveElapsedS: 600, liveCoord: [21, 52] });
+  expect(average()).toContain('7,5 km/h');
+  await act(async () => tree.update(<NavigationShell {...props} stoppedS={300} />));
+  expect(average()).toContain('15,0 km/h');
+});
+
 test('link to the ride without a ride: it says so and leads back, nothing to pause or end', async () => {
   await open(RIDE_LINK);
   expect(has('ride-none')).toBe(true);
@@ -449,6 +458,16 @@ describe('sharing from the summary', () => {
     expect(mockShareData).toHaveBeenLastCalledWith(7);
     expect(mockShareFile).toHaveBeenCalledWith('file:///ride.png');
     expect(props.setRideEdgeMessage).not.toHaveBeenCalled();
+  });
+
+  test('without a picture the text says the server average has the stops in it (item 141)', async () => {
+    mockSharingAvailable = false;
+    const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' });
+    await summary();
+    await press('ride-summary-share');
+    expect(share).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringContaining('Śr. z postojami: 16 km/h') }));
+    share.mockRestore();
+    mockSharingAvailable = true;
   });
 
   test('a failure is said on the summary and ends with it', async () => {

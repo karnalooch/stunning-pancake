@@ -24,6 +24,7 @@ import {
   type PointDelivery,
   type GpsFilterState,
 } from './gpsQualityFilter';
+import { closeStop, isStop, openStopS } from './rideStops';
 import {
   appendToBuffer,
   buildGpsPoint,
@@ -1472,12 +1473,17 @@ function recordPosition(
         : unrecordedS + candidate.timestamp - countedTo.timestamp;
   }
 
+  const sinceCountedS = countedTo ? candidate.timestamp - countedTo.timestamp : 0;
+  const stood = !afterGap && !afterBack && isStop(increment, sinceCountedS);
+
   // Nothing is known about the climb through a pause or a gap.
   const climb = climbWith(currentStats, countedTo != null && !afterGap, candidate, loc);
   const newStats = {
     distanceM: currentStats.distanceM + (!afterGap && increment > 2 ? increment : 0),
     unrecordedM,
     unrecordedS,
+    stoppedS: (currentStats.stoppedS ?? 0) + (stood ? sinceCountedS : 0),
+    countedAtMs: Date.now(),
     countedTo: {
       lon: candidate.lon,
       lat: candidate.lat,
@@ -1568,6 +1574,8 @@ type StopResult = {
   sending?: Promise<StopResult | null>;
   /** Recorded with the end of the ride, so the summary shows what the server gets. */
   elevationGainM?: number;
+  /** Standing without a pause, in ride seconds; only the summary's average needs it. */
+  stoppedSeconds?: number;
 };
 
 /** The sending begun by STOP that is still going on, and the session it belongs to. */
@@ -1621,7 +1629,8 @@ export class GpsSyncManager {
 
   private _readStats(storage: GpsStorageAdapter): TrackingStats {
 
-    const { countedTo: _countedTo, ...currentStats } = loadCurrentStats(storage);
+    const stored = loadCurrentStats(storage);
+    const { countedTo: _countedTo, countedAtMs: _countedAtMs, ...currentStats } = stored;
     const tracking = loadTrackingState(storage);
     // The ride in the single tracking slot may belong to another account (or to
     // nobody known): its distance and position are not the signed-in rider's.
@@ -1649,6 +1658,7 @@ export class GpsSyncManager {
       ingestPaused: isGlobalIngestPaused(),
       lastAckAt: getLastAckAt(),
       rideWallClockS,
+      stoppedS: foreignRide ? undefined : (stored.stoppedS ?? 0) + openStopS(stored, tracking, Date.now()),
       gpsActiveTimeS: foreignRide ? undefined : currentStats.gpsActiveTimeS,
       lastCoord: foreignRide ? null : (tracking?.lastCoord ?? null),
       headingDeg: null,
@@ -1802,7 +1812,7 @@ export class GpsSyncManager {
     storage.set(GPS_STORAGE_KEYS.TRACKING_STATE, JSON.stringify(pausedState));
 
     try {
-      const currentStats = loadCurrentStats(storage);
+      const currentStats = closeStop(loadCurrentStats(storage), pausedState, Date.now());
       storage.set(
         GPS_STORAGE_KEYS.CURRENT_STATS,
         JSON.stringify({ ...currentStats, speedMs: 0, paceSecPerKm: 0 }),
@@ -1840,6 +1850,12 @@ export class GpsSyncManager {
     state = settleHeldPosition(storage, state);
     const activityId = state.activityId!;
     const now = Date.now();
+    // A ride suspended without pauseTracking (sign-out) still has its stop to keep.
+    try {
+      storage.set(GPS_STORAGE_KEYS.CURRENT_STATS, JSON.stringify(closeStop(loadCurrentStats(storage), state, now)));
+    } catch (error) {
+      console.warn('[GPS] stops not saved', errorName(error));
+    }
     const pauseStarted = state.pausedAtMs ?? now;
     const resolution =
       (state.resolution as PollingResolution) ?? PollingResolution.BALANCED;
@@ -1947,6 +1963,14 @@ export class GpsSyncManager {
     if (state) state = settleHeldPosition(storage, state);
     let rideSeconds: number | undefined;
     let elevationGainM: number | undefined;
+    let stoppedSeconds: number | undefined;
+    try {
+      const stats = loadCurrentStats(storage);
+      stoppedSeconds = (stats.stoppedS ?? 0) + openStopS(stats, state, stopRequestedMs);
+    } catch (error) {
+      // Only the average on the summary. The ride must still end.
+      console.warn('[GPS] stops not counted', errorName(error));
+    }
     if (activityId != null) {
       // The first recorded STOP is authoritative: a repeated STOP (after a
       // restart that found the intent) never moves the end time.
@@ -1977,7 +2001,7 @@ export class GpsSyncManager {
     await stopProducerIfIdle(storage, 'GPS_LOCATION_STOP_FAILED');
 
     // The ride is ended and stored. The rest needs the server, which may not answer for minutes.
-    const recorded = { rideSeconds, elevationGainM };
+    const recorded = { rideSeconds, elevationGainM, stoppedSeconds };
     const sending = this._sendStoppedRide(storage, ctx, activityId, rideOwner, recorded);
     let timer: ReturnType<typeof setTimeout> | undefined;
     const tooLong = new Promise<null>((resolve) => {
@@ -2006,7 +2030,7 @@ export class GpsSyncManager {
     ctx: GpsDeliveryContext | null,
     activityId: number | null,
     rideOwner: number | null,
-    recorded: Pick<StopResult, 'rideSeconds' | 'elevationGainM'>,
+    recorded: Pick<StopResult, 'rideSeconds' | 'elevationGainM' | 'stoppedSeconds'>,
   ): Promise<StopResult> {
     if (activityId != null) {
       // The buffer is shared by every ride/account on the device: only this

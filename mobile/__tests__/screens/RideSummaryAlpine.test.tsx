@@ -250,3 +250,10 @@ test('the next ride on an open summary starts from its own state', () => {
   act(() => tree.update(<RideSummaryAlpine finishState={{ ...PENDING }} userId={7} />));
   expect(text()).toContain('Czeka na wysłanie');
 });
+
+test('the summary average leaves out standing; distance and ride time are whole (item 141)', () => {
+  mount({ ...PENDING, summary: { distanceKm: 10, elapsedS: 2100, stoppedS: 300 } });
+  expect(find('ride-summary-average')!.props.accessibilityLabel).toBe('Śr. prędkość: 20,0 km/h');
+  expect(find('ride-summary-distance')!.props.accessibilityLabel).toBe('Dystans: 10,0 km');
+  expect(find('ride-summary-time')!.props.accessibilityLabel).toBe('Czas jazdy: 00:35:00');
+});
