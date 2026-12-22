@@ -101,8 +101,14 @@ def test_two_rides_without_coverage_stay_two_rides_in_any_order(rider, api, burs
     b = api.post(URL, {"type": "BIKE", "start_time": newer}, format="json")
     assert a.data["id"] != b.data["id"]
     # Each one is found again by its own moment, whichever is open.
-    assert api.post(URL, {"type": "BIKE", "start_time": older}, format="json").data["id"] == a.data["id"]
-    assert api.post(URL, {"type": "BIKE", "start_time": newer}, format="json").data["id"] == b.data["id"]
+    assert (
+        api.post(URL, {"type": "BIKE", "start_time": older}, format="json").data["id"]
+        == a.data["id"]
+    )
+    assert (
+        api.post(URL, {"type": "BIKE", "start_time": newer}, format="json").data["id"]
+        == b.data["id"]
+    )
     assert Activity.objects.filter(user=rider).count() == 2
 
 
@@ -133,7 +139,10 @@ def test_queued_start_after_429_has_the_identity_of_the_api(rider, queued):
     request_id, _ = session_request_identity({"start_time": moment})
     assert Activity.objects.get(pk=activity_id).client_request_id == request_id
     # The same payload again (the queue ran twice): the same ride, none new.
-    assert start_event_session_async(rider.id, 7, {"type": "BIKE", "start_time": moment}) == activity_id
+    assert (
+        start_event_session_async(rider.id, 7, {"type": "BIKE", "start_time": moment})
+        == activity_id
+    )
     assert Activity.objects.filter(user=rider).count() == 1
 
 
