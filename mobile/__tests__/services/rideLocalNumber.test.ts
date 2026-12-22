@@ -392,6 +392,30 @@ describe('what the server may answer (#788)', () => {
     expect(world().sessionCreateAttempts).toBe(asked + 1);
   });
 
+  test('a wait of up to 25 hours stands, a longer one is a clock set back', async () => {
+    const local = await startOffline();
+    world().online = true;
+    const s = await storage();
+    world().onSessionCreate = refuse(400);
+    for (let i = 0; i < 5; i += 1) {
+      await ids.ensureServerId(s, local, OWNER);
+      now += 61 * 60_000;
+    }
+    const asked = world().sessionCreateAttempts;
+    // The next ask is a day after the fifth refusal; the loop left 23 h of it.
+    now -= 60 * 60_000;
+    await ids.ensureServerId(s, local, OWNER);
+    expect(world().sessionCreateAttempts).toBe(asked);
+    // The clock went back by one more hour: 24 h 59 min of wait, still the app's own wait.
+    now -= 60 * 60_000;
+    await ids.ensureServerId(s, local, OWNER);
+    expect(world().sessionCreateAttempts).toBe(asked);
+    // Half an hour more: over 25 h, which a day-long wait cannot be.
+    now -= 30 * 60_000;
+    await ids.ensureServerId(s, local, OWNER);
+    expect(world().sessionCreateAttempts).toBe(asked + 1);
+  });
+
   test('an answer for another moment is not this ride even when its number is new to the phone', async () => {
     const local = await startOffline();
     world().online = true;
@@ -449,6 +473,23 @@ describe('the table of local rides', () => {
     expect(copies()).toHaveLength(3);
     expect(world().mem.get('ride_server_ids_unreadable')).toBe('{1');
     expect(copies().map((k) => world().mem.get(k)).sort()).toEqual(['[2]', '{1', '{3']);
+  });
+
+  test('when the three copies are full the report says so without the table, and the copies go with sign-out', async () => {
+    const s = await storage();
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const capture = require('../../src/services/FirebaseService').firebaseCapture as jest.Mock;
+    for (const damaged of ['{"owner":42,"a":1', '{"owner":42,"b":2', '{"owner":42,"c":3', '{"owner":42,"d":4']) {
+      world().mem.set('ride_server_ids', damaged);
+      ids.registerLocalRide(s, { owner: OWNER, type: 'BIKE', start_time: 'x' });
+    }
+    const full = capture.mock.calls.filter((call) => call[1] === 'LOCAL_RIDE_TABLE_COPIES_FULL');
+    expect(full).toHaveLength(1);
+    expect(JSON.stringify(full[0])).not.toContain('42');
+    const copies = () => [...world().mem.keys()].filter((k) => k.startsWith('ride_server_ids_unreadable'));
+    expect(copies()).toHaveLength(3);
+    ids.discardUnreadableRideCopies(s);
+    expect(copies()).toEqual([]);
   });
 
   test('a storage that fails to read leaves the table alone and the ride starts without a number', async () => {

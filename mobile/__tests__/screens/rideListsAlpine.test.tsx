@@ -15,7 +15,7 @@ jest.mock('../../src/services/api', () => ({ ActivityService: { getDetail: (id: 
 let mockCached: unknown[] | null = null;
 jest.mock('../../src/services/OfflineCacheService', () => ({ OfflineCacheService: { getHistory: () => mockCached } }));
 let mockOverdue = false;
-const mockSync = { pendingPoints: 0, ingestPaused: false, pauseUntil: 0 };
+const mockSync = { pendingPoints: 0, ingestPaused: false, pauseUntil: 0, ridesWaitingForNumber: 0, refusedRides: 0 };
 jest.mock('../../src/services/GpsSyncManager', () => ({
   getGpsSyncStatus: () => ({ ...mockSync }),
   isRideTrackingActive: () => false,
@@ -89,7 +89,7 @@ beforeEach(() => {
   mockOverdue = false;
   mockGaps = {};
   mockGapS = undefined;
-  Object.assign(mockSync, { pendingPoints: 0, ingestPaused: false, pauseUntil: 0 });
+  Object.assign(mockSync, { pendingPoints: 0, ingestPaused: false, pauseUntil: 0, ridesWaitingForNumber: 0, refusedRides: 0 });
   mockGetDetail.mockReset();
   mockBackground.mockReset().mockResolvedValue({ status: 'granted' });
   mockForeground.mockReset().mockResolvedValue({ status: 'granted', android: { accuracy: 'fine' } });
@@ -316,6 +316,12 @@ describe('one ride', () => {
     expect(find('activity-detail-distance')).toBeDefined();
   });
 
+  test('a ride that has only a number of the phone is never opened from the history', async () => {
+    await show(<ActivityAlpine activityId={-1_700_000_000} onBack={noop} />);
+    expect(text()).toContain('Szczegóły aktywności są niedostępne.');
+    expect(mockGetDetail).not.toHaveBeenCalled();
+  });
+
   test('a damaged link asks the server for nothing', async () => {
     await show(<ActivityAlpine activityId={NaN} onBack={noop} />);
     expect(text()).toContain('Szczegóły aktywności są niedostępne.');
@@ -345,6 +351,10 @@ describe('GPS', () => {
 
   test.each([
     ['nothing waits', {}, false, 'Nic nie czeka'],
+    ['a ride started without coverage waits for its number', { ridesWaitingForNumber: 1 }, false,
+      'Nic nie czeka. Jazda zaczęta bez zasięgu czeka na numer z serwera'],
+    ['the server refused a ride', { refusedRides: 2 }, false,
+      'Nic nie czeka. Jazdy, których serwer nie przyjął (spróbuję ponownie, „Wyślij teraz” sprawdza od razu): 2'],
     ['points wait', { pendingPoints: 12 }, true, 'Punkty czekające w telefonie: 12'],
     ['only the end of a ride waits', {}, true, 'Koniec jazdy czeka w telefonie'],
     ['sending is paused', { pendingPoints: 12, ingestPaused: true, pauseUntil: new Date(2026, 6, 1, 12, 40).getTime() }, true,

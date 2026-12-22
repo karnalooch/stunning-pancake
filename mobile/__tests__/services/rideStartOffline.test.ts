@@ -1,0 +1,306 @@
+/* eslint-env jest */
+/**
+ * START without coverage (#796): the real START (rideSessionService) falls back to a ride of the
+ * phone when the server cannot be asked. The GPS code is real; the server is the fake of gpsWorld.
+ */
+import { KILLED, resetWorld, world } from './support/gpsWorld';
+
+jest.mock('../../src/services/gpsBackgroundProofLogging', () => ({
+  isGpsBackgroundProofEnabled: () => false,
+  logGpsBackgroundProof: () => undefined,
+}));
+jest.mock('@react-native-community/netinfo', () => require('./support/gpsWorld').factories.netInfo());
+jest.mock('expo-location', () => require('./support/gpsWorld').factories.location());
+jest.mock('expo-task-manager', () => require('./support/gpsWorld').factories.taskManager());
+jest.mock('../../src/services/FirebaseService', () => ({ firebaseCapture: jest.fn(), setAnalyticsEvent: jest.fn() }));
+jest.mock('../../src/services/gpsLocalExport', () => ({ saveLocalRideSnapshot: async () => null }));
+jest.mock('../../src/services/gpsWsIngest', () => ({
+  WS_INGEST_ENABLED: false,
+  postTelemetryBatchViaWs: async () => null,
+}));
+jest.mock('../../src/services/gpsTelemetryUrl', () => ({ TELEMETRY_URL: 'http://telemetry.test' }));
+jest.mock('../../src/services/gpsEncryptedStorage', () => require('./support/gpsWorld').factories.encryptedStorage());
+jest.mock('../../src/services/gpsFinalization', () => require('./support/gpsWorld').factories.finalization());
+jest.mock('../../src/services/apiClient', () => require('./support/gpsWorld').factories.apiClient());
+jest.mock('axios', () => require('./support/gpsWorld').factories.axios());
+// The plan of the background task is a native edge; the real one reads the platform after the test ended.
+jest.mock('../../src/services/rideDeliveryWork', () => ({
+  RIDE_DELIVERY_TASK: 'ride-delivery',
+  scheduleRideDelivery: () => undefined,
+  cancelRideDelivery: () => undefined,
+  reportRideDeliveryRun: () => undefined,
+}));
+
+// The version of the app is the only thing a test of "after an update" changes.
+let mockAppVersion = '0.4.0';
+jest.mock('../../src/services/appBuild', () => ({ getAppBuild: () => ({ version: mockAppVersion }) }));
+
+jest.setTimeout(30_000);
+
+const START = 1_700_000_000_000;
+const OWNER = 1;
+let now = START;
+let m: typeof import('../../src/services/GpsSyncManager');
+let ids: typeof import('../../src/services/rideIds');
+let svc: typeof import('../../src/services/rideSessionService');
+let NetworkAppError: typeof import('../../src/services/appError').NetworkAppError;
+let owners: typeof import('../../src/services/gpsOwner');
+
+function launch(owner: number | null = OWNER): void {
+  jest.resetModules();
+  world().taskHandler = null;
+  world().deliveryTask = null;
+  /* eslint-disable @typescript-eslint/no-require-imports */
+  m = require('../../src/services/GpsSyncManager');
+  ids = require('../../src/services/rideIds');
+  svc = require('../../src/services/rideSessionService');
+  NetworkAppError = require('../../src/services/appError').NetworkAppError;
+  owners = require('../../src/services/gpsOwner');
+  /* eslint-enable @typescript-eslint/no-require-imports */
+  if (owner != null) m.setActiveGpsOwner(owner);
+}
+const storage = async () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  return (await require('../../src/services/gpsEncryptedStorage').initializeGpsStorage())!;
+};
+/** The server cannot be asked: what the API client makes of a missing network. */
+const noNetwork = () => {
+  world().online = false;
+  world().onSessionCreate = () => {
+    throw new NetworkAppError('Brak połączenia');
+  };
+};
+const networkBack = () => {
+  world().online = true;
+  world().onSessionCreate = null;
+};
+const press = (owner: number | null = OWNER) => svc.startRideSession({ type: 'BIKE', userId: owner });
+async function go(metres: number): Promise<void> {
+  now += 1000;
+  const coords = { latitude: 52 + metres / 111_195, longitude: 21, altitude: 100, speed: 5, accuracy: 5 };
+  await world().taskHandler!({ data: { locations: [{ coords, timestamp: now }] } });
+}
+const allSeqs = (id: number) =>
+  world().batches.filter((b) => b.activityId === id).flatMap((b) => b.seqs).sort((a, b) => a - b);
+/** What the server got: only its own numbers, each point once. */
+function expectOnlyServerNumbers(server: number, count: number): void {
+  const sent = world().batches;
+  expect(sent.length).toBeGreaterThan(0);
+  expect(sent.every((b) => b.activityId === server && b.pointActivityIds.every((a) => a === server))).toBe(true);
+  expect(allSeqs(server)).toEqual(Array.from({ length: count }, (_, i) => i + 1));
+}
+const stopOffline = async () => {
+  const stopped = await svc.stopRideSession(OWNER);
+  await stopped.sending;
+  return stopped;
+};
+
+beforeEach(() => {
+  resetWorld();
+  world().idPerStartTime = new Map();
+  now = START;
+  jest.spyOn(Date, 'now').mockImplementation(() => now);
+  jest.spyOn(console, 'error').mockImplementation(() => undefined);
+  jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+  launch();
+});
+afterEach(async () => {
+  m.stopGpsBackgroundSync();
+  await m.recoverGpsDataOnLaunch().catch(() => undefined);
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  jest.restoreAllMocks();
+});
+
+describe('START without a network (#796)', () => {
+  test('the ride starts on the phone; STOP offline; the network returns: one ride, every point once', async () => {
+    noNetwork();
+    const local = await press();
+    expect(local).toBeLessThan(0);
+    expect(ids.isLocalRideId(local)).toBe(true);
+    // The request of the start lives in the table of local rides only: a stored intent could make a
+    // second ride of the same start on the way back.
+    expect(world().mem.get('pending_sessions')).toBeUndefined();
+    expect(world().mem.get('pending_session')).toBeUndefined();
+    expect(ids.localRideOf(await storage(), local)).toMatchObject({ owner: OWNER, type: 'BIKE' });
+    expect(m.getGpsSyncStatus().ridesWaitingForNumber).toBe(1);
+    expect(m.getOpenRideState()).toBe('active');
+    for (const metres of [0, 10, 20, 30]) await go(metres);
+    const stopped = await stopOffline();
+    expect(stopped.finalized).toBe(false);
+    expect(world().sessionCreates).toBe(0);
+    expect(world().finalized.size).toBe(0);
+
+    networkBack();
+    await m.recoverGpsDataOnLaunch();
+    const server = ids.knownServerId(await storage(), local)!;
+    expect(server).toBeGreaterThan(0);
+    expect(world().sessionCreates).toBe(1);
+    expectOnlyServerNumbers(server, 4);
+    expect(world().finalizeCalls).toEqual([server]);
+    expect(m.getGpsSyncStatus().ridesWaitingForNumber).toBe(0);
+    // Nothing stays of the start request: no second ride appears by the old intent.
+    expect(world().sessionCreates).toBe(1);
+  });
+
+  test('the app and the phone restart before the network returns: nothing is lost, one ride', async () => {
+    noNetwork();
+    const local = await press();
+    for (const metres of [0, 10, 20]) await go(metres);
+    launch();
+    await m.recoverGpsDataOnLaunch();
+    expect(m.getOpenRideState()).toBe('active');
+    expect(world().sessionCreates).toBe(0);
+    for (const metres of [30, 40]) await go(metres);
+    await stopOffline();
+    launch();
+    networkBack();
+    await m.recoverGpsDataOnLaunch();
+    const server = ids.knownServerId(await storage(), local)!;
+    expect(world().sessionCreates).toBe(1);
+    // A restart of the process numbers the points after it from its own base, as for any ride.
+    const sent = world().batches;
+    expect(sent.every((b) => b.activityId === server && b.pointActivityIds.every((id) => id === server))).toBe(true);
+    const seqs = allSeqs(server);
+    expect(seqs).toHaveLength(5);
+    expect(new Set(seqs).size).toBe(5);
+    expect(world().finalizeCalls).toEqual([server]);
+  });
+
+  test('two rides in a row without a network are two rides on the server', async () => {
+    noNetwork();
+    const first = await press();
+    for (const metres of [0, 10]) await go(metres);
+    await stopOffline();
+    now += 5000;
+    const second = await press();
+    expect(second).not.toBe(first);
+    for (const metres of [100, 110, 120]) await go(metres);
+    await stopOffline();
+    networkBack();
+    await m.recoverGpsDataOnLaunch();
+    const s = await storage();
+    const a = ids.knownServerId(s, first)!;
+    const b = ids.knownServerId(s, second)!;
+    expect(a).not.toBe(b);
+    expect(world().sessionCreates).toBe(2);
+    expect(allSeqs(a)).toEqual([1, 2]);
+    expect(allSeqs(b)).toEqual([1, 2, 3]);
+    expect(new Set(world().finalizeCalls)).toEqual(new Set([a, b]));
+  });
+
+  test('a ride without any point (#662) is numbered once; the finish is asked of the server as for any ride', async () => {
+    noNetwork();
+    const local = await press();
+    await stopOffline();
+    networkBack();
+    await m.recoverGpsDataOnLaunch();
+    const server = ids.knownServerId(await storage(), local)!;
+    expect(server).toBeGreaterThan(0);
+    expect(world().sessionCreates).toBe(1);
+    // The fake server refuses to finish a ride of no points (409), as the real one does for an online
+    // ride; that is the business of #662. What matters here: the ride is the server's one, never a second.
+    expect(world().finalizeCalls.every((id) => id === server)).toBe(true);
+    await m.recoverGpsDataOnLaunch();
+    expect(world().sessionCreates).toBe(1);
+  });
+
+  test('another account signs in meanwhile: it sends nothing of the first; the first account gets everything back', async () => {
+    noNetwork();
+    const local = await press();
+    for (const metres of [0, 10, 20]) await go(metres);
+    await stopOffline();
+    networkBack();
+    launch(2);
+    await m.recoverGpsDataOnLaunch();
+    expect(world().sessionCreates).toBe(0);
+    expect(world().batches).toEqual([]);
+    launch(OWNER);
+    await m.recoverGpsDataOnLaunch();
+    const server = ids.knownServerId(await storage(), local)!;
+    expectOnlyServerNumbers(server, 3);
+    expect(world().finalizeCalls).toEqual([server]);
+  });
+
+  test('the background delivery (WorkManager) numbers and sends the ride', async () => {
+    noNetwork();
+    const local = await press();
+    for (const metres of [0, 10, 20]) await go(metres);
+    await stopOffline();
+    launch();
+    networkBack();
+    await m.deliverWaitingRides();
+    const server = ids.knownServerId(await storage(), local)!;
+    expect(server).toBeGreaterThan(0);
+    expectOnlyServerNumbers(server, 3);
+    expect(world().finalizeCalls).toEqual([server]);
+  });
+
+  test('the server refusing the start is a refusal: no ride on the phone', async () => {
+    world().onSessionCreate = () => {
+      throw new NetworkAppError('refused', { status: 400 });
+    };
+    await expect(press()).rejects.toThrow();
+    expect(m.getOpenRideState()).toBeNull();
+    expect(ids.localRideOf(await storage(), -1)).toBeUndefined();
+    expect(m.getGpsSyncStatus().ridesWaitingForNumber).toBe(0);
+  });
+
+  test('a server that does not answer (5xx) starts the ride on the phone as well', async () => {
+    world().onSessionCreate = () => {
+      throw new NetworkAppError('down', { status: 503 });
+    };
+    expect(await press()).toBeLessThan(0);
+  });
+
+  test('nobody signed in, or another account than the one that pressed START: no ride on the phone', async () => {
+    noNetwork();
+    owners.setActiveGpsOwner(null);
+    await expect(press(null)).rejects.toThrow();
+    owners.setActiveGpsOwner(2);
+    await expect(press(OWNER)).rejects.toThrow();
+    expect(m.getOpenRideState()).toBeNull();
+  });
+
+  test('the account changes while the start is being put on the phone: no ride, nothing queued for the next account', async () => {
+    noNetwork();
+    const real = await storage();
+    const original = real.delete.bind(real);
+    jest.spyOn(real, 'delete').mockImplementation(((key: string) => {
+      if (key.startsWith('pending_session')) owners.setActiveGpsOwner(2);
+      original(key);
+    }) as typeof real.delete);
+    await expect(press()).rejects.toThrow('Signed-in account changed');
+    expect(m.getOpenRideState()).toBeNull();
+    expect(world().mem.get('pending_finalizations')).toBeUndefined();
+    expect(world().mem.get('pending_finalization')).toBeUndefined();
+  });
+
+  test('an account that is only the last one signed in (not confirmed by the server) may start, and is not claimed', async () => {
+    noNetwork();
+    owners.lockGpsOwner();
+    owners.setOfflineGpsOwner(OWNER);
+    const local = await press();
+    expect(local).toBeLessThan(0);
+    for (const metres of [0, 10]) await go(metres);
+    await stopOffline();
+    expect(world().sessionCreates).toBe(0);
+    expect(world().batches).toEqual([]);
+    networkBack();
+    owners.setActiveGpsOwner(OWNER);
+    await m.recoverGpsDataOnLaunch();
+    const server = ids.knownServerId(await storage(), local)!;
+    expectOnlyServerNumbers(server, 2);
+  });
+
+  test('a table that cannot be written does not stop the start: it fails as it did before', async () => {
+    noNetwork();
+    const real = await storage();
+    const original = real.set.bind(real);
+    jest.spyOn(real, 'set').mockImplementation(((key: string, value: string) => {
+      if (key === 'ride_server_ids') throw new Error('disk full');
+      original(key, value);
+    }) as typeof real.set);
+    await expect(press()).rejects.toThrow();
+    expect(m.getOpenRideState()).toBeNull();
+  });
+});

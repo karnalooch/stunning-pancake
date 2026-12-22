@@ -55,6 +55,17 @@ export function settleUnrecordedIntent(
   return null;
 }
 
+/**
+ * A START without a network became a ride of the phone (#796): the table of local rides holds the
+ * same request and asks the server for the same ride later, so the stored intent must not.
+ */
+export async function dropStartIntent(owner: number, startTime: string): Promise<void> {
+  const storage = await initializeGpsStorage();
+  if (!storage) return;
+  const intent = loadPendingSession(storage, owner);
+  if (intent?.start_time === startTime && !creating.has(startTime)) clearPendingSession(storage, owner);
+}
+
 /** The rider starts something else than the START that failed before. */
 export async function forgetOtherUnrecordedIntent(request: SessionRequest): Promise<void> {
   const storage = await initializeGpsStorage();

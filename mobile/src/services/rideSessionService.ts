@@ -8,7 +8,10 @@ import { initializeGpsStorage } from './gpsEncryptedStorage';
 import { getGpsSessionEpoch } from './gpsOwner';
 import { AppRestartingError, asRideAction, isAppRestarting } from './rideActions';
 import { requireRideLocationPermissions } from './locationPermission';
-import { forgetOtherUnrecordedIntent } from './sessionDurability';
+import { dropStartIntent, forgetOtherUnrecordedIntent } from './sessionDurability';
+import { isTemporaryNetworkError } from './appError';
+import { isActiveGpsOwner } from './gpsOwner';
+import { isLocalRideId, registerLocalRide } from './rideIds';
 import {
   GpsSyncManager,
   PollingResolution,
@@ -73,8 +76,17 @@ async function startRide(options: StartRideOptions): Promise<number> {
     owner_user_id: options.userId,
   };
   await forgetOtherUnrecordedIntent(request);
-  const activityId = await ActivityService.createSession(request);
+  let activityId: number;
+  try {
+    activityId = await ActivityService.createSession(request);
+  } catch (error) {
+    const local = await startWithoutNetwork(options, request, error, epoch);
+    if (local == null) throw error;
+    activityId = local;
+  }
   if (getGpsSessionEpoch() !== epoch) {
+    // A ride of the phone has nothing on the server yet and nothing recorded: nothing to queue.
+    if (isLocalRideId(activityId)) throw new Error('Signed-in account changed before the ride started');
     // The account changed while the session was being created. The ride exists
     // on the server and stays queued for the account that started it; nothing
     // starts recording, and the shared manager keeps the new account.
@@ -85,6 +97,34 @@ async function startRide(options: StartRideOptions): Promise<number> {
   const manager = getRideGpsManager(options.userId);
   await manager.startTracking(activityId, PollingResolution.BALANCED);
   return activityId;
+}
+
+/**
+ * The server cannot be asked (no network, a wait, an outage): the ride starts on the phone, under a
+ * negative number of its own, and the server numbers it when it can (#796). Only for the account
+ * that was signed in and confirmed before: its credentials are the phone's, the server's answer
+ * to the same request is the same ride. A refusal of the server is a refusal, never a local ride.
+ */
+async function startWithoutNetwork(
+  options: StartRideOptions,
+  request: { type: string; start_time: string; event_id?: number },
+  error: unknown,
+  epoch: number,
+): Promise<number | null> {
+  const owner = options.userId;
+  if (!isTemporaryNetworkError(error) || owner == null || !isActiveGpsOwner(owner)) return null;
+  if (getGpsSessionEpoch() !== epoch) return null;
+  const storage = await initializeGpsStorage();
+  if (!storage) return null;
+  const id = registerLocalRide(storage, {
+    owner,
+    type: request.type,
+    start_time: request.start_time,
+    event_id: request.event_id,
+  });
+  if (id == null) return null;
+  await dropStartIntent(owner, request.start_time);
+  return id;
 }
 
 export async function pauseRideSession(userId: number | null): Promise<boolean> {

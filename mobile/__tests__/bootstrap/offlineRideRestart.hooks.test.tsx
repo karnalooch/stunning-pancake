@@ -219,7 +219,8 @@ async function answer(path: string, token: string, body: any): Promise<Failure> 
     server.owners.set(id, user);
     if (server.createGate) await server.createGate;
     if (server.createReplyLost) return 'timeout';
-    return { status: 201, data: { id } };
+    // The real server answers with the ride it made, and its start_time (#788).
+    return { status: 201, data: { id, start_time: body.start_time } };
   }
   if (server.owners.get(ride) !== user) return { status: 404, data: {} };
   if (path.includes('telemetry-token')) {
@@ -586,13 +587,15 @@ describe('1. restart without coverage during a ride', () => {
     expect(env.ride.isRecording).toBe(false);
   });
 
-  test('starting a new ride says there is no connection and leaves nothing behind', async () => {
+  test('starting a new ride without coverage starts it on the phone (#796), under a number of its own', async () => {
     await aRides();
     offline();
     await restart();
     await press(() => env.ride.handleStopRide());
-    await press(async () => expect(await env.ride.handleStartRide('BIKE')).toBe(false));
-    expect(env.messages.at(-1)).toMatch(/Brak połączenia/);
+    await press(async () => expect(await env.ride.handleStartRide('BIKE')).toBe(true));
+    expect(env.ride.isRecording).toBe(true);
+    expect(tracking()).toMatchObject({ isTracking: true, userId: 1 });
+    expect(tracking()!.activityId).toBeLessThan(0);
     expect(world().mem.get('pending_sessions')).toBeUndefined();
     expect(signedIn()).toBe(true);
   });
@@ -1954,40 +1957,54 @@ describe('10. a ride that does not start (#477)', () => {
     expect(created()).toEqual([501]);
   });
 
-  test.each<[string, () => Promise<unknown>]>([
-    ['reopening the app', () => restart()],
-    ['the button', () => press(() => env.ride.handleGpsRecoveryPress())],
-  ])('START without coverage leaves no ride behind after coverage is back (%s)', async (_n, recover) => {
-    await login('a@x.pl');
-    offline();
-    await start('BIKE', false);
-    expect(env.ride.gpsRecoveryVisible).toBe(false); // nothing was recorded
+  /** A ride that started on the phone, ended, and whose network came back is one ride of the server. */
+  const numbered = async (recover: () => Promise<unknown>) => {
+    await press(() => env.ride.handleStopRide());
     await coverage();
     await recover();
     await pass(120_000);
-    expect(created()).toEqual([]);
-    await start('RUN', true);
-    expect(created()).toEqual([501]);
-  });
+  };
 
-  test('another kind of ride can be started right after a failed START', async () => {
+  test.each<[string, () => Promise<unknown>]>([
+    ['reopening the app', () => restart()],
+    ['the button', () => press(() => env.ride.handleGpsRecoveryPress())],
+  ])('START without coverage (#796) is one ride of the server after coverage is back (%s)', async (_n, recover) => {
     await login('a@x.pl');
     offline();
-    await start('BIKE', false);
-    await coverage();
-    await start('RUN', true);
+    await start('BIKE', true);
+    expect(tracking()!.activityId).toBeLessThan(0);
+    await record(5);
+    await numbered(recover);
     expect(created()).toEqual([501]);
+    expect(tracking()).toMatchObject({ isTracking: false });
   });
 
-  test('the server created the ride but the answer was lost: START again records that very ride', async () => {
+  test('another kind of ride can be started right after one that started on the phone', async () => {
+    await login('a@x.pl');
+    offline();
+    await start('BIKE', true);
+    await record(3);
+    await press(() => env.ride.handleStopRide());
+    await coverage();
+    // Two starts in the same millisecond are one start to the server; the rider cannot press that fast.
+    await pass(1_000);
+    await start('RUN', true);
+    await record(3);
+    await press(() => env.ride.handleStopRide());
+    await press(() => env.ride.handleGpsRecoveryPress());
+    await pass(120_000);
+    expect(created()).toEqual([501, 502]);
+  });
+
+  test('the server created the ride but the answer was lost: the ride on the phone is that very ride', async () => {
     await login('a@x.pl');
     server.createReplyLost = true;
-    await start('BIKE', false);
+    await start('BIKE', true);
+    await record(3);
     server.createReplyLost = false;
     await pass(5_000);
-    await start('BIKE', true);
+    await numbered(() => restart());
     expect(created()).toEqual([501]);
-    expect(tracking()).toMatchObject({ activityId: 501, isTracking: true });
   });
 
   test('recovery running during a START does not take away its identity', async () => {
@@ -2000,10 +2017,11 @@ describe('10. a ride that does not start (#477)', () => {
     await settle();
     await press(() => env.gps.recoverGpsDataOnLaunch());
     g.open();
-    await press(async () => expect(await starting).toBe(false));
+    await press(async () => expect(await starting).toBe(true));
+    await record(3);
     Object.assign(server, { createReplyLost: false, createGate: null });
     await pass(5_000);
-    await start('BIKE', true);
+    await numbered(() => restart());
     expect(created()).toEqual([501]);
   });
 });

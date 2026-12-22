@@ -25,6 +25,8 @@ const REFUSED_RETRY_MS = 60 * 60_000;
 /** After this many refusals the phone asks rarely, but never stops: the server may be fixed. */
 const MAX_REFUSALS = 5;
 const REFUSED_SLOW_RETRY_MS = 24 * 60 * 60_000;
+/** A wait longer than this was set by a clock that has gone back; it is not a wait. */
+const REFUSED_MAX_WAIT_MS = 25 * 60 * 60_000;
 
 export interface LocalRide {
   owner: number;
@@ -74,10 +76,33 @@ const MAX_DAMAGED_COPIES = 3;
  * (a read alone writes nothing), never twice with the same content and at most three times.
  */
 function keepUnreadable(storage: GpsStorageAdapter, raw: string): void {
-  const keys = Array.from({ length: MAX_DAMAGED_COPIES }, (_, i) => (i === 0 ? DAMAGED_KEY : `${DAMAGED_KEY}_${i}`));
+  const keys = damagedKeys();
   if (keys.some((key) => storage.getString(key) === raw)) return;
   const free = keys.find((key) => storage.getString(key) == null);
   if (free) storage.set(free, raw);
+  // The report says only that the copies are full: the table holds an account number and times.
+  else firebaseCapture(new Error('No free place for a copy of the damaged ride table'), 'LOCAL_RIDE_TABLE_COPIES_FULL');
+}
+
+const damagedKeys = () =>
+  Array.from({ length: MAX_DAMAGED_COPIES }, (_, i) => (i === 0 ? DAMAGED_KEY : `${DAMAGED_KEY}_${i}`));
+
+/** The copies hold an account number and times: they go with the account's data (sign-out). */
+export function discardUnreadableRideCopies(storage: GpsStorageAdapter): void {
+  for (const key of damagedKeys()) {
+    try {
+      storage.delete(key);
+    } catch {
+      // Nothing more can be done here.
+    }
+  }
+}
+
+/** Rides of this account that were started without a number and have not got one yet. */
+export function rideNumbersWaiting(storage: GpsStorageAdapter, owner: number | null): number {
+  if (owner == null) return 0;
+  return Object.values(tryLoad(storage)).filter((ride) => ride.owner === owner && ride.serverId == null && !ride.finished)
+    .length;
 }
 
 const tryLoad = (storage: GpsStorageAdapter): Table => {
@@ -115,7 +140,7 @@ export function registerLocalRide(
   },
   now: number = Date.now(),
 ): number | null {
-  // Starting a ride must never wait for this: without an owner or a readable table the ride goes
+  // Starting a ride must never wait for this: without an owner or a usable table the ride goes
   // on without a number, as it did before, and nothing here throws.
   if (request.owner == null) return null;
   let table: Table;
@@ -210,7 +235,7 @@ const isPermanentRefusal = (status: number | undefined): status is number =>
 function mayAskAgain(refused: NonNullable<LocalRide['refused']>, now: number): boolean {
   if (refused.appVersion !== getAppBuild().version) return true;
   // A clock set far back must not hold the question for years: later than a day is not a wait.
-  return now >= refused.nextTryAt || refused.nextTryAt - now > REFUSED_SLOW_RETRY_MS;
+  return now >= refused.nextTryAt || refused.nextTryAt - now > REFUSED_MAX_WAIT_MS;
 }
 
 const creating = new Map<number, Promise<number | null>>();
