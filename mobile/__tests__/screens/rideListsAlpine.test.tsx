@@ -195,7 +195,7 @@ describe('the time and the average of a ride with a pause (#617)', () => {
     mockGetDetail.mockResolvedValue(saved);
     await show(<ActivityAlpine activityId={7} onBack={noop} />);
     expect(label(/^Czas/)).toBe('Czas, 00:40:00');
-    expect(label(/^Śr\. prędkość/)).toBe('Śr. prędkość, 20,0 km/h');
+    expect(label(/^Śr\. z postojami/)).toBe('Śr. z postojami, 20,0 km/h');
     expect(text()).toContain('Średnia nie liczy czasu tej przerwy.');
     act(() => tree.unmount());
 
@@ -209,7 +209,7 @@ describe('the time and the average of a ride with a pause (#617)', () => {
     mockGetDetail.mockResolvedValue(old);
     await show(<ActivityAlpine activityId={7} onBack={noop} />);
     expect(label(/^Czas/)).toBe('Czas, 01:00:00, Może zawierać pauzy.');
-    expect(label(/^Śr\. prędkość/)).toBe('Śr. prędkość, co najmniej 12,0 km/h');
+    expect(label(/^Śr\. z postojami/)).toBe('Śr. z postojami, co najmniej 12,0 km/h');
     act(() => tree.unmount());
     mockStats = { ...mockStats, items: [old, { ...old, id: 8, duration: null }] };
     await show(<HistoryAlpine onBack={noop} onOpenActivity={noop} />);
@@ -226,14 +226,20 @@ describe('the climb (#638)', () => {
     summary: { distanceKm: 12.4, elapsedS: 3600, elevationGainM },
   });
 
-  test.each([103, 0])('%i m: the same in the summary and the saved ride', async (climb) => {
+  test.each([
+    [103, 'około 103 metrów'],
+    [0, 'około 0 metrów'],
+    [1, 'około 1 metra'],
+    [2, 'około 2 metrów'],
+  ])('%i m: the same in the summary and the saved ride', async (climb, spoken) => {
     await show(<RideSummaryAlpine finishState={summaryOf(climb)} userId={7} />);
-    expect(label('ride-summary-elevation')).toBe(`Przewyższenie: ${climb} m`);
+    expect(label('ride-summary-elevation')).toBe(`Przewyższenie: ${spoken}`);
+    expect(text()).toContain(`ok. ${climb}`);
     act(() => tree.unmount());
     mockGetDetail.mockResolvedValue({ ...RIDE, elevation_gain_m: climb });
     await show(<ActivityAlpine activityId={7} onBack={noop} />);
-    expect(label('activity-detail-elevation')).toBe(`Przewyższenie, ${climb} m`);
-    expect(text()).toContain(`${climb} m`);
+    expect(label('activity-detail-elevation')).toBe(`Przewyższenie, ${spoken}`);
+    expect(text()).toContain(`ok. ${climb} m`);
   });
 
   test.each([undefined, null, 'x' as never])('not known (%p): a dash, read aloud as no data', async (climb) => {
@@ -243,6 +249,7 @@ describe('the climb (#638)', () => {
     mockGetDetail.mockResolvedValue({ ...RIDE, elevation_gain_m: climb });
     await show(<ActivityAlpine activityId={7} onBack={noop} />);
     expect(label('activity-detail-elevation')).toBe('Przewyższenie, brak danych');
+    expect(text()).not.toContain('ok. ');
   });
 });
 
@@ -267,7 +274,7 @@ describe('one ride', () => {
     expect(text()).toContain('12,40 km');
     expect(text()).toContain('ok. 0,7 km bez zapisu');
     const average = () =>
-      tree.root.findAll((n) => /^Śr\. prędkość/.test(n.props.accessibilityLabel ?? ''))[0]!.props.accessibilityLabel as string;
+      tree.root.findAll((n) => /^Śr\. z postojami/.test(n.props.accessibilityLabel ?? ''))[0]!.props.accessibilityLabel as string;
     expect(average()).toMatch(/, nieznana, bo telefon nie zapisał części jazdy$/);
     expect(text()).not.toContain('km/h');
     expect(text()).toContain('nie ma w dystansie. Dlatego nie liczymy średniej prędkości. Na mapie łączy go prosta linia.');

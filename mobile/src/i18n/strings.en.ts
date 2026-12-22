@@ -407,7 +407,7 @@ export const stringsEn = {
     weekDistance: 'Distance this week',
     noWeekRides: 'No rides recorded this week yet.',
     historyErrorTitle: 'Ride history unavailable',
-    historyErrorBody: 'We could not load your ride history. Ride recording is still available.',
+    historyErrorBody: 'We could not load your ride history.',
     gpsWizard: 'GPS check wizard',
   },
   auth: {
@@ -533,6 +533,9 @@ export const stringsEn = {
     stopErrorBody: 'The ride is saved on this phone. The app will keep trying to send it.',
     pauseError: 'Could not pause ride',
     pauseErrorBody: 'GPS recording could not enter a safe paused state.',
+    startNoAnswer: 'No answer from the server yet, try again in a moment.',
+    startNeedsInternet:
+      'Starting a ride needs the internet. A ride started with coverage keeps recording without it.',
     locationOff:
       '4VELO cannot record your route without location access. Open phone Settings → Apps → 4VELO → Permissions → Location and choose “Allow all the time”. Then press START again.',
     locationAlways:
@@ -557,7 +560,7 @@ export const stringsEn = {
     lastActivities: 'Last 8 activities',
     rollingLoad: 'Rolling load',
     avgSpeed: 'Avg speed',
-    computedFromRideTime: 'Computed from elapsed ride time',
+    computedFromRideTime: 'Avg. with stops',
   },
   compete: {
     leaderboard: 'City leaderboard',
@@ -622,8 +625,11 @@ export const stringsEn = {
       distance: 'Distance',
       time: 'Time',
       elevation: 'Elevation gain',
+      about: 'about {m}',
+      aboutOneSpoken: 'about {m} meter',
+      aboutSpoken: 'about {m} meters',
       noData: 'no data',
-      avgSpeed: 'Avg Speed',
+      avgSpeed: 'Avg. with stops',
       distanceUnit: 'km',
       elevationUnit: 'm',
       speedUnit: 'km/h',

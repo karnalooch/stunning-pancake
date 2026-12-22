@@ -11,6 +11,7 @@ import {
   appendToOutbox,
   createClientBatchId,
   ensureBufferSchema,
+  cappedIngestPause,
   getIngestPauseUntil,
   GpsPoint,
   isIngestPaused,
@@ -77,12 +78,13 @@ function applyGlobalIngestPause(headers: Record<string, unknown> | undefined): v
         : 0;
   if (!retrySec || !Number.isFinite(retrySec)) return;
   const until = Date.now() + retrySec * 1000;
-  _ingestPauseUntil = Math.max(_ingestPauseUntil, until);
+  _ingestPauseUntil = Math.max(cappedIngestPause(_ingestPauseUntil), cappedIngestPause(until));
   const storage = getGpsStorage();
   if (storage) setIngestPauseUntil(storage, until);
 }
 
 export function isGlobalIngestPaused(): boolean {
+  _ingestPauseUntil = cappedIngestPause(_ingestPauseUntil);
   if (_ingestPauseUntil > Date.now()) return true;
   const storage = getGpsStorage();
   return storage ? isIngestPaused(storage) : false;
@@ -99,6 +101,7 @@ export function getGpsSyncStatus(): {
   lastAckAt: number | null;
 } {
   const storage = getGpsStorage();
+  _ingestPauseUntil = cappedIngestPause(_ingestPauseUntil);
   return {
     pendingPoints: storage ? pendingPointCountForOwner(storage, getActiveGpsOwner()) : 0,
     ingestPaused: isGlobalIngestPaused(),

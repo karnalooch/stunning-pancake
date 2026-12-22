@@ -35,7 +35,7 @@ export function useDeterministicRideController(
     // Deterministic mode deliberately owns no auth/GPS/storage side effects.
   }, []);
 
-  const onOfflineAccount = useCallback(async () => 'no-ride' as const, []);
+  const onOfflineAccount = useCallback(async () => 'locked' as const, []);
 
   const handleGpsRecoveryPress = useCallback(async () => {
     // Recovery does not exist in deterministic vision/smoke mode.
@@ -68,6 +68,8 @@ export function useDeterministicRideController(
     rideStopping: false,
     unrecordedKm: 0,
     unrecordedS: 0,
+    stoppedS: 0,
+    stoppedM: 0,
     gpsSignal: state.liveCoord != null,
     gpsRecoveryVisible: false,
     unsentPoints: 0,
