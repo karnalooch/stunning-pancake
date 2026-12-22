@@ -300,6 +300,33 @@ test.each([
   expect(has('settings-screen')).toBe(true);
 });
 
+test.each([
+  ['pl', 'Licencje open source', 'Wróć'],
+  ['en', 'Open source licences', 'Back'],
+] as const)('Settings, open source licences, one of them and back (%s)', async (locale, title, back) => {
+  act(() => useI18n.getState().setLocale(locale));
+  await open(`fourvelo://${ROUTE_PATHS.settings}`);
+  await press('settings-licences');
+  expect(has('licences-screen')).toBe(true);
+  const shown = () => tree.root.findAllByType('Text' as never).map((n) => [n.props.children].flat().join(''));
+  // Every entry with its version and licence, as a button a screen reader can name.
+  for (const words of [title, 'react', '19.0.0 · MIT', 'some-library', '2.1.0 · Apache-2.0', 'Instrument Sans font', 'OFL-1.1'])
+    expect(shown()).toContain(words);
+  const row = tree.root.findAll((n) => typeof n.type === 'string' && n.props.testID === 'licence-1')[0]!;
+  expect(row.props.accessibilityLabel).toBe('some-library, 2.1.0 · Apache-2.0');
+  await press('licence-1');
+  // The whole of both texts of it, paragraph by paragraph.
+  for (const words of ['some-library', 'Apache License', 'TERMS AND CONDITIONS', 'NOTICE\nThis product includes work of Someone.'])
+    expect(shown()).toContain(words);
+  expect(shown()).not.toContain('Permission is hereby granted.');
+  expect(oldLook()).toEqual([]);
+  await pressBack(back);
+  expect(has('licences-screen')).toBe(true);
+  expect(has('licence-screen')).toBe(false);
+  await pressBack(back);
+  expect(has('settings-screen')).toBe(true);
+});
+
 test('a tap on the sources written on a map opens their links, and back returns to the map', async () => {
   mockRoute = [[1, 1], [1.01, 1.01]];
   act(() => useI18n.getState().setLocale('pl'));
