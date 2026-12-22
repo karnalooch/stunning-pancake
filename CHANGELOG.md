@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Rides
+- Pusta jazda bez żadnej pozycji, domknięta później przez aplikację bez czasu jazdy, ma w historii czas 0, a nie czas od startu do domknięcia (uzupełnienie #662). Do wdrożenia na serwerze.
+
+### Ride screen
+- Średnia prędkość na ekranie jazdy i w podsumowaniu nie jest już zawyżona przy wolnej jeździe i tuż po Starcie: z postojem odpada teraz także droga policzona w jego czasie, a trwająca cisza liczy się jako postój dopiero od 15 s. Dystans, czas jazdy i zapis trasy bez zmian.
+
 ### Integrations
 - Strava is switched off in code (#702): an account cannot be connected and rides cannot be imported; the OAuth and callback addresses are gone and stored tokens are no longer read or refreshed. Nothing stored is deleted. GPX export and the Garmin OAuth stay.
 - Rides already imported from Strava count in no leaderboard, event score, reward, statistic, heatmap or model training; their owner still sees them. Migration 0043 rebuilds `city_rankings_mv` (see `docs/en/operations/STRAVA_DATA.md`).
@@ -20,6 +26,8 @@
 - Removed Garmin Connect password sign-in, the upload of simulated rides to Garmin and temporary Mail.tm mailboxes, with their endpoint, panel fields and the `garminconnect` library (#706). The Siedlce simulation still creates rides in 4VELO and needs no accounts; it now creates the number of athletes chosen in the panel. Simulated rides are no longer marked as coming from Garmin. Accounts saved earlier stay in the database, unused.
 
 ### Mobile platform
+- A ride may be numbered only on the phone (#788): points, finish and route go to the server under its number, asked for where they leave the phone, once and without a second ride or point.
+- A ride can be started without coverage (#796): when the server cannot be asked, START begins the ride on the phone under its own number and the server numbers it when the network returns (one ride, every point once, also after a restart, with two rides in a row, after a change of account and from the background delivery). The GPS screen shows rides waiting for a number, History does not open them, and the copies of a damaged ride table go with sign-out. A refusal of the server still stops START.
 - The average speed on the ride screen and in the ride summary leaves out standing without a pause (lights, a rest), not only pauses and known gaps; the distance and the ride time do not change. The server and the ride details in History still count the whole ride time, and the app labels that average “Avg. with stops” (item 141).
 - The picture on Welcome, Ready and Today is replaced by a new AI-generated one (variant B, 908x606, smaller file); its provenance entry is updated and records the rights assessment (public and commercial use cleared by the lawyer's assessment, not a legal opinion); the artist signed it off and its status is `approved`.
 - The app always has the ALPINE IVORY look (#479). The choice of the look is gone from Settings and one stored earlier on a phone is ignored; only a build with `EXPO_PUBLIC_OLD_LOOK=true` brings the old screens back.
@@ -40,7 +48,7 @@
 - The summary is shown within 2 seconds of STOP also without a connection, from what is on the phone; the sending goes on in the background. "No ride is in progress" no longer flashes before it (#658).
 - A ride without a single recorded point ends by itself instead of waiting to be sent forever, also one left by an older version. The server ends it only when the phone says that nothing was recorded and the server has no point of it either (#443).
 - The summary tells about its own ride: another ride that still waits no longer keeps it at "waiting" (#443).
-- Opened without coverage, the app no longer looks signed out: Today opens for the last signed-in account and says when a ride waits to be sent. Starting a new ride still needs the internet, and Start now says so (#673).
+- Opened without coverage, the app no longer looks signed out: Today opens for the last signed-in account and says when a ride waits to be sent.
 - The ride history and city data kept for use without coverage are deleted after 15 minutes; before they were only no longer shown (#676).
 - "Check GPS" also reads battery saving and the notification permission, opens the right settings or says where to look, and lists what the app cannot read. The start screen warns calmly when the phone may interrupt the recording. The notification during a ride is in the language of the app (#503).
 - "Check GPS" and Start warn when the phone gives only an approximate location: the route would be inaccurate or not recorded at all (#516).
@@ -91,6 +99,8 @@
 - The list of departments opens the people of a department; an administrator finds a person of the same organization by name or e-mail and adds them there. Errors are shown on the screen (#684).
 
 ### Server
+- A ride start is found by the moment it names (#788): the burst mode of event rides no longer hands back an open ride for a start with another `start_time`, and a start queued after a 429 gets the same request identity as the API. Needs deploying to the home server (with Adam's consent).
+- Start identity (#788) compares `start_time` as an instant in UTC (the repeated hour at the end of daylight saving time no longer gives `idempotency_conflict`), a queued start takes the canonical sport type, and a replay of an already ended ride does not take the active-session slot. The app asks about a refused ride daily after five refusals (and after an update), "Send now" resets the count, 401 is not a refusal, and an unreadable ride table or a missing owner no longer blocks a ride start. Needs deploying to the home server (with Adam's consent).
 - Releases of mobile fixes are synced to the disk before they get their names, one run of the tool works at a time, and the same package puts a damaged release right. Without the right to read the directory the update server answers 503 (#699).
 - The update server hands out only the newest release of a version in a channel: the highest number and the latest date; otherwise 503, also for its files. `scripts/mobile_update_release.py` puts a signed package on the server, and releases never change (#697).
 - Home lab: the log of the GLOBAL_OWNER panel holds the path of a request without its query (#688).
