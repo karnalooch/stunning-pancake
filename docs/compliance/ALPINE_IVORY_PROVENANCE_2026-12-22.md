@@ -47,7 +47,17 @@ Poniższe ustalenia z 22 grudnia 2026 r. są wstępną oceną, nie opinią radcy
 
 Dawna grafika powitalna (SHA-256 `55259711649db344b92ede7bb33c5a1b7ddb1207aa5891fe65f7704eb503ff05`, 908x606) nie jest wycinkiem żadnej z plansz w archiwum. Porównanie wzrokowe wskazuje, że to osobne opracowanie na wzór „Alpejskiej jazdy z 4VELO” (SHA-256 `635f2c05fd2d7a9359cdd827457e88e6eb14eebdc6cda2a50374b251f5e1ca93`). Ta sama ilustracja widnieje na planszy przeglądowej E3 03.6 z 14.12.2026. Narzędzie, polecenie i plik źródłowy: nieustalone. Plik nie zawiera metadanych C2PA. Status: wycofana z aplikacji 21.12.2026, zastąpiona wariantem B; nie używać ponownie bez uzupełnienia pochodzenia.
 
+Wcześniejszy wpis rejestru zasobów mówił o grafice wygenerowanej przez AI na prośbę właściciela, potwierdzonej 19.12.2026; nowe ustalenia tego nie zmieniają ani nie potwierdzają narzędzia.
+
 ### Plansze 01–03
+
+Dopasowanie jest wnioskiem z tego dokumentu: C2PA odczytano w pięciu z sześciu plików, a E3 ASSEMBLY_01 go nie ma, więc plansze to trzy różne obrazy z tabeli PNG:
+
+- „4VELO Alpine Edition – Rywalizacja górska.png” (12:04:56),
+- „Aplikacja rowerowa 4VELO w alpejskim stylu.png” (12:05:00),
+- „Alpejska jazda z 4VELO.png” (12:25:41) oraz jej identyczne kopie „4VELO_ALPINE_IVORY_FROZEN_REFERENCE.png” (12:34:18) i „4VELO_ALPINE_IVORY_FROZEN_REFERENCE(1).png” (13:04:34).
+
+Przypisanie numerów 01, 02 i 03 do poszczególnych obrazów pozostaje nieustalone.
 
 Metadane wskazują na ChatGPT i obraz wygenerowany przez AI, podpisy niezweryfikowane. Właściciel projektu oświadczył, że nie wgrywał zdjęć ani cudzych wzorów; do potwierdzenia w źródle. Warunki: OpenAI Terms of Use (Europa), wersja z 16.01.2026. Status: materiał projektowy; przed publikacją usunąć przypadkowe znaki i sprawdzić podobieństwo.
 
