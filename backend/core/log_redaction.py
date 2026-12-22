@@ -125,7 +125,11 @@ _REFUSED_START_RE = re.compile(
     r"(?i)(invalid input (?:syntax|value) for )|(could not convert string to )|(parse error)"
 )
 _REFUSED_STOPS = {1: re.compile(r"[\n:\"']"), 3: re.compile(r"[\n:]")}
-_URL_QUERY_RE = re.compile(r"(https?://[^\s?'\"]+\?)[^\s'\"]+")
+# From the start of the run of characters before a "?", at the first "http://": every later one
+# in the run ends the same way, and a search that tried each would read the rest of the run again.
+_URL_QUERY_RE = re.compile(
+    r"(?<![^\s?'\"])((?:(?!https?://)[^\s?'\"])*+https?://[^\s?'\"]+\?)[^\s'\"]+"
+)
 _VOUCHER_PATH_RE = re.compile(r"(/vouchers/redeem/)[^/\s]+")
 
 _INSTALLED = False
