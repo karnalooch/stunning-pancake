@@ -105,6 +105,7 @@ import {
 } from './gpsSignal';
 import { countElevation, knownAltitude } from './rideElevation';
 import { saveRideGap } from './rideGaps';
+import { ensureServerId, isLocalRideId } from './rideIds';
 import { LocationPermissionError, requireRideLocationPermissions } from './locationPermission';
 import { clearRideNumbers, showRideNumbers } from './rideNotification';
 import { cancelRideDelivery, scheduleRideDelivery } from './rideDeliveryWork';
@@ -212,8 +213,20 @@ function routePathHash(coords: [number, number][]): string {
   return `h${Math.abs(hash)}`;
 }
 
+/**
+ * The server's number of a ride numbered only on the phone so far (#788); the ride is created on
+ * the server on the way. Null: not now (no answer, another account), the caller keeps what it has.
+ */
+async function resolveServerId(activityId: number, ctx: GpsDeliveryContext | null): Promise<number | null> {
+  if (!isLocalRideId(activityId)) return activityId;
+  const storage = getGpsStorage();
+  if (!storage || !isGpsDeliveryContextCurrent(ctx)) return null;
+  const serverId = await ensureServerId(storage, activityId, ctx?.owner ?? null);
+  return serverId != null && isGpsDeliveryContextCurrent(ctx) ? serverId : null;
+}
+
 async function syncRoutePath(
-  activityId: number,
+  localActivityId: number,
   points: GpsPoint[],
   ctx: GpsDeliveryContext | null,
   existingRoute?: [number, number][] | null,
@@ -221,6 +234,10 @@ async function syncRoutePath(
   const incoming = buildRouteCoordinates(points);
   const merged = mergeRouteCoordinates(existingRoute, incoming);
   if (merged.length < 2) return;
+  // The server builds the route from the points after the ride ends: without its number the
+  // route is left to that.
+  const activityId = await resolveServerId(localActivityId, ctx);
+  if (activityId == null) return;
 
   const pathHash = routePathHash(merged);
   for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
@@ -259,7 +276,9 @@ async function finalizeActivity(
     canProceed: () => isGpsDeliveryContextCurrent(ctx) && serverWaitLeftMs() === 0,
     postFinalize: async (id, body) => {
       try {
-        return await api.post(mobileActivityPaths.sessionFinalize(id), body);
+        const serverId = await resolveServerId(id, ctx);
+        if (serverId == null) throw new Error('The ride has no number on the server yet');
+        return await api.post(mobileActivityPaths.sessionFinalize(serverId), body);
       } catch (error) {
         noteServerWait(error);
         throw error;

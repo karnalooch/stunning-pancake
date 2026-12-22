@@ -5,6 +5,7 @@
 import axios from 'axios';
 import { firebaseCapture } from './FirebaseService';
 import { getTelemetryIngestToken } from './apiClient';
+import { ensureServerId, isLocalRideId } from './rideIds';
 import { postTelemetryBatchViaWs, WS_INGEST_ENABLED } from './gpsWsIngest';
 import {
   appendToOutbox,
@@ -118,6 +119,20 @@ async function postTelemetryBatch(
       console.warn('[GPS] Missing EXPO_PUBLIC_TELEMETRY_URL, skipping telemetry ingest.');
     }
     return { acked: false, inserted: 0 };
+  }
+  // A ride the server has not numbered yet is numbered here, where it leaves the phone (#788):
+  // the points stay as they are stored, the ones sent carry the server's number and key.
+  const localId = points[0]?.activity_id;
+  if (isLocalRideId(localId)) {
+    const storage = getGpsStorage();
+    if (!storage || serverWaitLeftMs() > 0) return notAcked;
+    const serverId = await ensureServerId(storage, localId, ctx?.owner ?? null);
+    if (serverId == null || !isGpsDeliveryContextCurrent(ctx)) return notAcked;
+    points = points.map((p) => ({
+      ...p,
+      activity_id: serverId,
+      idempotency_key: `${serverId}:${p.timestamp}:${p.seq ?? 'na'}`,
+    }));
   }
   const activityId = points[0]?.activity_id ?? null;
   const maxSeq = points.reduce(
