@@ -75,8 +75,7 @@ export const RideSummaryAlpine: React.FC<RideSummaryAlpineProps> = ({
   const noMovement = summary != null && !(summary.distanceKm > 0) && !gap;
   // The ride time has the gap in it and the distance does not.
   const recordedS = summary ? recordedSeconds(summary.elapsedS, summary.unrecordedKm ?? 0, summary.unrecordedS) : null;
-  const average = summary && recordedS != null ? averageSpeedKmh(summary.distanceKm, recordedS) : null;
-  const climb = formatClimb(summary?.elevationGainM);
+  const average = summary && recordedS != null ? averageSpeedKmh(summary.distanceKm, recordedS - (summary.stoppedS ?? 0)) : null;
   const noAverage = gap != null && recordedS == null;
 
   return (
@@ -120,9 +119,7 @@ export const RideSummaryAlpine: React.FC<RideSummaryAlpineProps> = ({
               },
               {
                 label: text.elevation,
-                value: climb ?? '—',
-                unit: climb == null ? undefined : 'm',
-                spoken: climb == null ? t.activityDetail.stats.noData : undefined,
+                ...formatClimb(summary.elevationGainM, t),
                 testID: 'ride-summary-elevation',
               },
             ]}
