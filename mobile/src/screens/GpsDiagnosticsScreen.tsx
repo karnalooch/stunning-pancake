@@ -209,7 +209,7 @@ export const GpsDiagnosticsScreen: React.FC<{
             label={recovering ? 'RECOVERING…' : 'RUN GPS RECOVERY'}
             onPress={() => {
               setRecovering(true);
-              void runManualGpsRecovery().finally(() => {
+              void runManualGpsRecovery({ resetRefused: true }).finally(() => {
                 setRecovering(false);
                 void refresh();
               });

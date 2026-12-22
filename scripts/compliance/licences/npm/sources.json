@@ -97,12 +97,13 @@
     "react-native-unistyles": {
       "file": "unistyles.txt",
       "license": "MIT",
-      "note": "Neither the package nor its repository has a licence file; README says MIT. Standard MIT text; to be confirmed by the lawyer."
+      "note": "Neither the package nor its repository has a licence file; README says MIT. Standard MIT text with the author named on npm, Jacek Pudysz; reviewed by the Mecenas bot on 2026-12-22, not by a lawyer."
     },
     "@expo/xcpretty": {
       "file": "xcpretty.txt",
       "license": "BSD-3-Clause",
-      "note": "No licence file found; standard BSD-3-Clause text. Build tool, not in the app; to be confirmed by the lawyer."
+      "version": "4.4.4",
+      "note": "No licence file found; standard BSD-3-Clause text. Build tool, not in the app; reviewed by the Mecenas bot on 2026-12-22, not by a lawyer, for this version only (4.4.7 says MIT)."
     },
     "@react-native/debugger-frontend": {
       "file": "debugger-frontend.txt",

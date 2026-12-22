@@ -57,7 +57,10 @@ export function licenceFromReadme(readme) {
 }
 
 /** The texts of one installed package, or null when there is none. */
-export function textsOfPackage({ name, license, path }, sources, sourcesDir = SOURCES_DIR) {
+export function textsOfPackage({ name, version, license, path }, sources, sourcesDir = SOURCES_DIR) {
+  // An exception accepted for one version says nothing about another: it has to be looked at again.
+  const pinned = sources.package[name]?.version;
+  if (pinned && pinned !== version) return null;
   const files = readdirSync(path, { withFileTypes: true })
     .filter((entry) => entry.isFile())
     .map((entry) => entry.name)
@@ -92,7 +95,12 @@ export function buildAppLicences(entries, { sources = readSources(), sourcesDir 
     }
     const found = textsOfPackage(entry, sources, sourcesDir);
     if (!found) {
-      problems.push(`${id}: no licence text (${entry.license}); add it to scripts/compliance/licences/npm/sources.json`);
+      const pinned = sources.package[entry.name]?.version;
+      problems.push(
+        pinned && pinned !== entry.version
+          ? `${id}: the exception in sources.json is for ${pinned} only; check the licence of this version`
+          : `${id}: no licence text (${entry.license}); add it to scripts/compliance/licences/npm/sources.json`,
+      );
       continue;
     }
     packages.push({ name: entry.name, version: entry.version, license: entry.license, texts: found.map(index) });

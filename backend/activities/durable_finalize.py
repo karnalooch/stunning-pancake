@@ -62,7 +62,9 @@ class DurableActivityFinalizeView(views.APIView):
         if activity.end_time:
             return Response(ActivitySerializer(activity).data, status=status.HTTP_200_OK)
 
-        canonical_route = reconcile_activity_route(activity)
+        # Only a plain true: a ride whose points were lost on the way must stay open.
+        no_points = request.data.get("no_points") is True
+        canonical_route = reconcile_activity_route(activity, no_points=no_points)
 
         end_raw = request.data.get("end_time")
         end_time = parse_datetime(end_raw) if end_raw else timezone.now()
@@ -70,7 +72,8 @@ class DurableActivityFinalizeView(views.APIView):
             end_time = timezone.make_aware(end_time, timezone.get_current_timezone())
         resolved_end = end_time or timezone.now()
 
-        distance_raw = request.data.get("distance")
+        # Nothing was recorded, so whatever else the request says, there is no way and no climb.
+        distance_raw = 0 if no_points else request.data.get("distance")
         try:
             distance = float(distance_raw) if distance_raw is not None else None
         except (TypeError, ValueError):
@@ -88,10 +91,16 @@ class DurableActivityFinalizeView(views.APIView):
             locked.end_time = resolved_end
             if distance is not None:
                 locked.distance = distance
-            locked.elevation_gain_m = elevation_gain(request.data.get("elevation_gain_m"))
+            locked.elevation_gain_m = (
+                None if no_points else elevation_gain(request.data.get("elevation_gain_m"))
+            )
             if locked.start_time:
                 total = locked.end_time - locked.start_time
                 without_pauses = ride_time(request.data.get("ride_seconds"), total)
+                # A ride that was never recorded and is closed later by the app, without its
+                # ride time: it is not as long as the days it waited.
+                if no_points and without_pauses is None:
+                    without_pauses = timedelta(0)
                 locked.duration = total if without_pauses is None else without_pauses
                 locked.duration_without_pauses = without_pauses is not None
             locked.save()

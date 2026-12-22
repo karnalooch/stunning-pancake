@@ -76,6 +76,8 @@ export type World = {
   /** Awaited by the n-th session-create request before it is answered; may throw. */
   onSessionCreate: ((n: number) => Promise<void> | void) | null;
   sessionCreateAttempts: number;
+  /** What the server answers a session create instead of a ride of its own (a burst start). */
+  sessionAnswer: ((body: { start_time?: string }) => { id: number; start_time?: string }) | null;
   /** Like the backend: one activity id per request identity (start_time). */
   idPerStartTime: Map<string, number> | null;
   /** Slow native edges. Each call waits for the gate that is set when it is made. */
@@ -127,6 +129,7 @@ function fresh(): World {
     sessionCreates: 0,
     onSessionCreate: null,
     sessionCreateAttempts: 0,
+    sessionAnswer: null,
     idPerStartTime: null,
     permissionGate: null,
     nativeStartGate: null,
@@ -287,13 +290,14 @@ export const factories = {
           if (w.onSessionCreate) await w.onSessionCreate(w.sessionCreateAttempts);
           if (!w.online || w.sessionCreateFails) throw new Error('session create failed');
           w.sessionCreates += 1;
+          if (w.sessionAnswer) return { data: w.sessionAnswer(body) };
           if (w.idPerStartTime) {
             const key = body.start_time ?? '';
             const id = w.idPerStartTime.get(key) ?? w.nextSessionId + w.idPerStartTime.size;
             w.idPerStartTime.set(key, id);
-            return { data: { id } };
+            return { data: { id, start_time: body.start_time } };
           }
-          return { data: { id: w.nextSessionId } };
+          return { data: { id: w.nextSessionId, start_time: body.start_time } };
         }
         const m = /sessions\/(\d+)\/finalize-durable/.exec(path);
         if (!m) throw new Error(`unexpected post ${path}`);

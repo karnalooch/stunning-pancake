@@ -23,9 +23,19 @@ export function formatRideTime(
   return ride.duration == null || ride.duration_without_pauses ? time : `${time} ${t.rideTime.withPauses}`;
 }
 
-/** `103`, whole metres; null when the climb of the ride is not known. */
-export function formatClimb(meters: number | null | undefined): string | null {
-  return typeof meters === 'number' && Number.isFinite(meters) ? String(Math.round(meters)) : null;
+/**
+ * `ok. 103` (the unit is apart) and `około 103 metrów`: GPS altitude gives no exact climb.
+ * A dash and `brak danych` without a unit when it is not known.
+ */
+export function formatClimb(meters: number | null | undefined, t: Strings): { value: string; unit?: string; spoken: string } {
+  const text = t.activityDetail.stats;
+  if (typeof meters !== 'number' || !Number.isFinite(meters)) return { value: '—', spoken: text.noData };
+  const m = String(Math.round(meters));
+  return {
+    value: text.about.replace('{m}', m),
+    unit: text.elevationUnit,
+    spoken: (m === '1' ? text.aboutOneSpoken : text.aboutSpoken).replace('{m}', m),
+  };
 }
 
 /** `ok. 0,7 km bez zapisu`; null when nothing is known to be missing. */
