@@ -60,7 +60,7 @@ def process_activity_async(self, activity_id: int) -> dict:
 
     from activities.gpx_forensics import route_fingerprint, scan_activity_forensics
     from activities.models import Activity
-    from activities.ride_points import distance_mismatch, recorded_points, thin
+    from activities.ride_points import recorded_points, thin
     from activities.services import BRouterService, PrivacyService
     from activities.signal_processing import (
         ProcessingResult,
@@ -68,10 +68,10 @@ def process_activity_async(self, activity_id: int) -> dict:
         fast_rejection_gate,
         motion_steps,
         process_gps_track,
-        recorded_distance_m,
         split_at_gaps,
         total_distance_m,
     )
+    from activities.start_fix import start_fix_mismatch
     from core.redis_cluster import get_redis
 
     # Fetch dynamic config
@@ -230,7 +230,7 @@ def process_activity_async(self, activity_id: int) -> dict:
         is_verified = ratio < tolerance
 
     # The credited kilometres are the ones the phone sent, so they must have been recorded.
-    mismatch = distance_mismatch(activity.distance, recorded_distance_m(raw_points))
+    mismatch = start_fix_mismatch(activity, raw_points)
     if mismatch is not None:
         logger.warning(
             "activity.distance_mismatch activity_id=%d ratio=%.2f", activity_id, mismatch

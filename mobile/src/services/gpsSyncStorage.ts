@@ -2,6 +2,7 @@
  * GPS sync persistence — pure helpers + MMKV keys (testable without native MMKV).
  */
 
+import type { StartFix } from './rideStartFix';
 import type { LocationObject } from 'expo-location';
 import type { ElevationState } from './rideElevation';
 
@@ -232,6 +233,8 @@ export type StoredStats = Pick<
   'distanceM' | 'elevationGainM' | 'speedMs' | 'paceSecPerKm' | 'batteryPct' | 'pendingPoints' | 'unrecordedM' | 'unrecordedS' | 'stoppedS' | 'stoppedM' | 'gpsActiveTimeS'
 > & {
   countedTo?: CountedPoint;
+  /** Present while the ride waits for its first accurate position (#701). */
+  startFix?: StartFix;
   /** When, by the phone clock, the ride was last counted: a stop still going on is told by it. */
   countedAtMs?: number;
   /** Where the counting of the climb stands. Absent after an older version of the app. */
@@ -254,7 +257,7 @@ export function loadCurrentStats(storage: GpsStorageAdapter): StoredStats {
   const raw = parseJson<unknown>(storage.getString(GPS_STORAGE_KEYS.CURRENT_STATS), null);
   const stored = (isRecord(raw) ? raw : {}) as Partial<StoredStats>;
   const known = (value: unknown) => (Number.isFinite(value) ? (value as number) : undefined);
-  const { countedTo } = stored;
+  const { countedTo, startFix } = stored;
   return {
     ...stored,
     distanceM: known(stored.distanceM) ?? 0,
@@ -275,6 +278,7 @@ export function loadCurrentStats(storage: GpsStorageAdapter): StoredStats {
     countedTo: [countedTo?.lat, countedTo?.lon, countedTo?.timestamp, countedTo?.accuracy_m].every(Number.isFinite)
       ? countedTo
       : undefined,
+    startFix: Number.isFinite(startFix?.heldM) ? startFix : undefined,
   };
 }
 

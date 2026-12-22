@@ -6,6 +6,7 @@
 - Pusta jazda bez żadnej pozycji, domknięta później przez aplikację bez czasu jazdy, ma w historii czas 0, a nie czas od startu do domknięcia (uzupełnienie #662). Do wdrożenia na serwerze.
 
 ### Ride screen
+- Dystans i średnia liczą się od pierwszej dokładnej pozycji GPS (do 20 m), a nie od pierwszej jakiejkolwiek; zapis i czas ruszają od razu po Starcie, po 60 s bez dokładnej pozycji liczy się od pierwszej, żaden punkt nie ginie (#701). Kontrola dystansu na serwerze przyjmuje starszą i nową aplikację; do wdrożenia na serwerze.
 - Średnia prędkość na ekranie jazdy i w podsumowaniu nie jest już zawyżona przy wolnej jeździe i tuż po Starcie: z postojem odpada teraz także droga policzona w jego czasie, a trwająca cisza liczy się jako postój dopiero od 15 s. Dystans, czas jazdy i zapis trasy bez zmian.
 
 ### Integrations
