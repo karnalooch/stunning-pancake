@@ -33,6 +33,14 @@ export class AppRestartingError extends Error {
   }
 }
 
+/** A START without the server could not put the ride on the phone (the table of numbers cannot be written). */
+export class LocalRideNotSavedError extends Error {
+  constructor() {
+    super('The ride could not be saved on the phone');
+    this.name = 'LocalRideNotSavedError';
+  }
+}
+
 /** Set together with the last look at the ride, so that no ride can begin in between. */
 export const setAppRestarting = (now: boolean) => {
   restarting = now;

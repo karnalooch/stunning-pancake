@@ -6,12 +6,16 @@ import { createAppMmkv, type AppMmkvStorage } from './mmkvStorage';
 import { ActivityService, type ActivitySportType } from './api';
 import { initializeGpsStorage } from './gpsEncryptedStorage';
 import { getGpsSessionEpoch } from './gpsOwner';
-import { AppRestartingError, asRideAction, isAppRestarting } from './rideActions';
+import { AppRestartingError, asRideAction, isAppRestarting, LocalRideNotSavedError } from './rideActions';
 import { requireRideLocationPermissions } from './locationPermission';
-import { forgetOtherUnrecordedIntent } from './sessionDurability';
+import { dropStartIntent, forgetOtherUnrecordedIntent, sameRideStartTime } from './sessionDurability';
+import { isTemporaryNetworkError } from './appError';
+import { isActiveGpsOwner } from './gpsOwner';
+import { forgetUnstartedLocalRide, isLocalRideId, registerLocalRide } from './rideIds';
 import {
   GpsSyncManager,
   PollingResolution,
+  discardUnstartedLocalRide,
   queueUnrecordedRide,
   restoreRideTrackingAfterRelaunch,
 } from './GpsSyncManager';
@@ -73,8 +77,20 @@ async function startRide(options: StartRideOptions): Promise<number> {
     owner_user_id: options.userId,
   };
   await forgetOtherUnrecordedIntent(request);
-  const activityId = await ActivityService.createSession(request);
+  let activityId: number;
+  try {
+    activityId = await ActivityService.createSession(request);
+  } catch (error) {
+    const local = await startWithoutNetwork(options, request, error, epoch);
+    if (local == null) {
+      if (getGpsSessionEpoch() !== epoch) throw new Error('Signed-in account changed before the ride started');
+      throw error;
+    }
+    activityId = local;
+  }
   if (getGpsSessionEpoch() !== epoch) {
+    // A ride of the phone has nothing on the server yet and nothing recorded: nothing to queue.
+    if (isLocalRideId(activityId)) throw new Error('Signed-in account changed before the ride started');
     // The account changed while the session was being created. The ride exists
     // on the server and stays queued for the account that started it; nothing
     // starts recording, and the shared manager keeps the new account.
@@ -83,8 +99,57 @@ async function startRide(options: StartRideOptions): Promise<number> {
     throw new Error('Signed-in account changed before the ride started');
   }
   const manager = getRideGpsManager(options.userId);
-  await manager.startTracking(activityId, PollingResolution.BALANCED);
+  try {
+    await manager.startTracking(activityId, PollingResolution.BALANCED);
+  } catch (error) {
+    // A ride of the phone that did not start leaves no row that counts as waiting for a number.
+    if (isLocalRideId(activityId)) {
+      try {
+        const storage = await initializeGpsStorage();
+        if (storage) discardUnstartedLocalRide(storage, activityId);
+      } catch {
+        // The error of the start stays the one the rider sees; the sweep at launch cleans up.
+      }
+    }
+    throw error;
+  }
   return activityId;
+}
+
+/**
+ * The server cannot be asked (no network, a wait, an outage): the ride starts on the phone, under a
+ * negative number of its own, and the server numbers it when it can (#796). Only for the account
+ * that was signed in and confirmed before: its credentials are the phone's, the server's answer
+ * to the same request is the same ride. A refusal of the server is a refusal, never a local ride.
+ */
+async function startWithoutNetwork(
+  options: StartRideOptions,
+  request: { type: string; start_time: string; event_id?: number },
+  error: unknown,
+  epoch: number,
+): Promise<number | null> {
+  const owner = options.userId;
+  if (!isTemporaryNetworkError(error) || owner == null || !isActiveGpsOwner(owner)) return null;
+  if (getGpsSessionEpoch() !== epoch) return null;
+  const storage = await initializeGpsStorage();
+  if (!storage) return null;
+  // The same ride as a START that did not end keeps its start time: the server may have made it.
+  const startTime = (await sameRideStartTime({ ...request, owner_user_id: owner })) ?? request.start_time;
+  const id = registerLocalRide(storage, {
+    owner,
+    type: request.type,
+    start_time: startTime,
+    event_id: request.event_id,
+  });
+  // Not "needs the internet": the phone could not keep the ride.
+  if (id == null) throw new LocalRideNotSavedError();
+  await dropStartIntent(owner, startTime);
+  // The account changed while the intent was dropped: no ride, no row left behind.
+  if (getGpsSessionEpoch() !== epoch) {
+    forgetUnstartedLocalRide(storage, id);
+    return null;
+  }
+  return id;
 }
 
 export async function pauseRideSession(userId: number | null): Promise<boolean> {
