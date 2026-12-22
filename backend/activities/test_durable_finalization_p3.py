@@ -297,6 +297,9 @@ class RideTimeWithoutPausesTest(TestCase):
     def test_an_older_app_ends_its_ride_as_before(self, _route):
         self.assertEqual(self.finalize(), (3600.0, False))
 
+    def test_an_empty_ride_closed_without_its_time_has_none(self, _route):
+        self.assertEqual(self.finalize(no_points=True, end_time=None), (0.0, True))
+
     def test_the_whole_time_and_none_are_allowed(self, _route):
         self.assertEqual(self.finalize(ride_seconds=3600), (3600.0, True))
 

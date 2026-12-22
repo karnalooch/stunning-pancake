@@ -14,8 +14,12 @@ export type RideStopResult = {
   target?: 'Today';
 };
 
-/** 'superseded': somebody signed in or out meanwhile; the session is theirs. */
-export type OfflineRideResult = 'shown' | 'no-ride' | 'superseded';
+/**
+ * 'shown': signed in offline and the unfinished ride is on the screen; 'signed-in': the same
+ * without a ride; 'locked': nobody may be signed in offline; 'superseded': somebody signed in
+ * or out meanwhile and the session is theirs.
+ */
+export type OfflineAccountResult = 'shown' | 'signed-in' | 'locked' | 'superseded';
 
 export type RideControllerOptions = {
   onStartRideError?: (message: string | null) => void;
@@ -37,6 +41,10 @@ export interface RideController {
   unrecordedKm: number;
   /** The time of it, included in `liveElapsedS`; undefined when not known. */
   unrecordedS: number | undefined;
+  /** Standing without a pause, included in `liveElapsedS`. */
+  stoppedS: number;
+  /** The part of the distance counted while standing. */
+  stoppedM: number;
   liveElevationGainM: number;
   liveElapsedS: number;
   liveCoord: [number, number] | null;
@@ -50,7 +58,8 @@ export interface RideController {
   rideFinishState: RideFinishState | null;
   setRideFinishState: (value: RideFinishState | null) => void;
   onUserSessionReady: (userId: number | null) => Promise<void>;
-  onOfflineAccount: (userId: number) => Promise<OfflineRideResult>;
+  /** With `rideOnly` an account without an unfinished ride stays locked for now. */
+  onOfflineAccount: (userId: number, rideOnly: boolean) => Promise<OfflineAccountResult>;
   handleGpsRecoveryPress: () => Promise<void>;
   handleStartRide: (activityType?: ActivitySportType, eventId?: number) => Promise<boolean>;
   handleStopRide: () => Promise<RideStopResult | void>;

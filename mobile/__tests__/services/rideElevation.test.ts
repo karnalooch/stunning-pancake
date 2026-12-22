@@ -99,6 +99,33 @@ describe('a climb is counted', () => {
   });
 });
 
+describe('the worse the phone knows, the more way it takes', () => {
+  test('the error of the position', () => {
+    const steps = (accuracyM: number) => {
+      let state: ElevationState | undefined;
+      const places = new Set<number>();
+      for (let i = 0; i <= 100; i += 1) {
+        ({ state } = countElevation(0, state, at({ north: i * 11, altitude: 180, accuracyM })));
+        places.add(state!.lat);
+      }
+      return places.size - 1;
+    };
+    // 1100 m with a position every 11 m: a look at the altitude every 33, 33, 55 and 110 m.
+    expect([steps(4), steps(15), steps(25), steps(50)]).toEqual([33, 33, 20, 10]);
+  });
+
+  test('the error of the altitude', () => {
+    // Hills of 16 m every 400 m.
+    const gain = (altitudeAccuracy: number | null | undefined) =>
+      gainOf(track(700, (i) => ({ north: i * 14, altitude: 180 + 8 * Math.sin((2 * Math.PI * i * 14) / 400), altitudeAccuracy })));
+    expect(gain(10)).toBeGreaterThan(100);
+    expect(gain(3)).toBe(gain(10));
+    expect(gain(null)).toBe(gain(10));
+    expect(gain(undefined)).toBe(gain(10));
+    expect(gain(40)).toBeLessThan(10);
+  });
+});
+
 describe('wild values', () => {
   const flat = (change: (i: number) => number | null) =>
     track(400, (i) => ({ north: i * 14, altitude: change(i) === null ? null : 180 + change(i)! }));
