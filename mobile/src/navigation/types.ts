@@ -18,6 +18,7 @@ export type RootStackParamList = {
   GpsDiagnostics: undefined;
   Feedback: { from: FeedbackScreen };
   FontLicences: undefined;
+  MapLicence: undefined;
   Clubs: undefined;
   Segments: undefined;
   ExploreMap: undefined;

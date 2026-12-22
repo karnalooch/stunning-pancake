@@ -168,6 +168,7 @@ Concurrent rider cap (`EVENT_MAX_CONCURRENT_RIDERS`, `GLOBAL_MAX_CONCURRENT_RIDE
 
 - **Primary:** 30s HTTP batch ([ADR-005](./005-telemetry-tracking.md)) — authoritative for durability and guard counting.
 - **Optional WS:** low-latency lane with **heartbeat**, monotonic **`seq`**, and **resume cursor** (last acked seq) so reconnects do not rely on polling alone (polling under burst can reorder or skip). WS MUST share guard + queue semantics with HTTP.
+- **WS and its token:** the connection ends with the ride token it was opened with (close code 4401). A message taken before that is saved and acknowledged. The client keeps the points without an acknowledgement and sends them again, with a new token and the same batch number.
 - **WS backpressure:** when the server or client ingest buffer is saturated, apply **bounded memory** policy: drop **oldest** points in the WS send window (with metric/log) or **disconnect** with policy close code + `retry_after` — never unbounded RAM per connection. References: [WebSocket vs HTTP comparison](https://piehost.com/websocket/websocket-vs-http-polling-vs-sse-vs-mqtt-deep-comparison), [long polling vs WebSockets](https://getstream.io/blog/long-polling-vs-websockets/).
 
 `/ws/telemetry/ingest` must call the **same** `_ingest_allowed(n)` / queue path as HTTP batch:
@@ -427,7 +428,7 @@ Mobile GPS/OS/UX checklist: [Mobile-side guarantees](#mobile-side-guarantees) (P
 | Evaluate Kafka only if Redis queue SLO breached | New ADR or amendment — out of P1 scope | **Deferred** |
 | Server `GET …/gpx/` | [`backend/activities/gpx_export.py`](../../backend/activities/gpx_export.py) | **Done** |
 | Mobile WS ingest lane | [`mobile/src/services/gpsWsIngest.ts`](../../mobile/src/services/gpsWsIngest.ts) (`EXPO_PUBLIC_TELEMETRY_WS_INGEST=1`) | **Done** (opt-in) |
-| JWT on telemetry ingest | [`telemetry/ingest_auth.py`](../../telemetry/ingest_auth.py) (`TELEMETRY_INGEST_JWT_REQUIRED=0` default) | **Done** (optional env) |
+| JWT on telemetry ingest | [`telemetry/ingest_auth.py`](../../telemetry/ingest_auth.py) (on by default, off only with `TELEMETRY_INGEST_JWT_REQUIRED=0`) | **Done** |
 | Local GPX snapshot on stop | [`mobile/src/services/gpsLocalExport.ts`](../../mobile/src/services/gpsLocalExport.ts) | **Done** |
 | Redis PEL reclaim + DLQ | [`telemetry/ingest_queue.py`](../../telemetry/ingest_queue.py), [TELEMETRY_INGEST_QUEUE](../operations/TELEMETRY_INGEST_QUEUE.md) | **Done** |
 | Timescale drain (sort + optional COPY) | [`telemetry/db.py`](../../telemetry/db.py), [`ingest_queue.py`](../../telemetry/ingest_queue.py) | **Done** (default: sorted `executemany`) |

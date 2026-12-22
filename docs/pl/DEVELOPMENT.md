@@ -57,7 +57,7 @@ Przewodnik deweloperski platformy 4VELO — struktura projektu, standardy kodowa
 │   │   ├── admin_views.py      # Widoki admina (simulate, live-simulate)
 │   │   ├── serializers.py      # Serializery
 │   │   ├── services.py         # TelemetryService
-│   │   ├── wearables.py        # StravaService, GarminService
+│   │   ├── wearables.py        # GarminService
 │   │   ├── tasks.py            # Zadania Celery
 │   │   ├── signal_processing.py # Przetwarzanie GPS
 │   │   ├── ml_anomaly.py       # ML anomaly detection
@@ -279,10 +279,10 @@ Po load teście 10k **nie** uruchamiaj pełnego `pytest` ani `manage.py test act
 | Cel | Polecenie |
 |-----|-----------|
 | Szybkie testy sim (mock broker/FSM) | `cd backend && python run_pytest.py activities/test_simulator_backpressure.py activities/test_simulator_status_views.py -m simulator_light -v` |
-| Izolacja Redis lokalnie | `REDIS_URL=redis://localhost:6379/15` (osobna baza) przed `run_pytest.py` |
+| Izolacja Redis lokalnie | domyślna: `run_pytest.py` używa adresu, pod którym nic nie nasłuchuje. Poza CI testy kończą się od razu, gdy pod `REDIS_URL` albo `DATABASE_URL` odpowiada serwer; `PYTEST_ALLOW_SHARED_REDIS=1` ustaw tylko dla Redisa i bazy uruchomionych na potrzeby testów |
 | CI | job Backend — krok „Simulator light tests”; `REDIS_URL` db **15** |
 
-`run_pytest.py` mockuje GDAL, wymusza Redis db **15** (lub `FakeRedis` in-memory) i rebinding `get_redis` w `simulator_state` — bezpieczne na laptopie. Markery: `simulator_light` (domyślny dev/CI), `simulator_integration` (wymaga `PYTEST_ALLOW_SHARED_REDIS=1` na db/0).
+`run_pytest.py` mockuje GDAL, nie łączy się z Redisem (używa `FakeRedis` in-memory) i rebinding `get_redis` w `simulator_state` — bezpieczne na laptopie. Markery: `simulator_light` (domyślny dev/CI), `simulator_integration` (wymaga `PYTEST_ALLOW_SHARED_REDIS=1` na db/0).
 
 ### Frontend (Admin)
 

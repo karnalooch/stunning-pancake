@@ -95,7 +95,8 @@ def shim_app():
     return _build_shim_app()
 
 
-def test_shim_app_ws_accepts_when_jwt_not_required(shim_app):
+def test_shim_app_ws_accepts_when_jwt_not_required(monkeypatch, shim_app):
+    monkeypatch.setenv("TELEMETRY_INGEST_JWT_REQUIRED", "0")
     with TestClient(shim_app) as c:
         with c.websocket_connect("/ws/telemetry/ingest") as ws:
             ack = ws.receive_json()
@@ -149,8 +150,9 @@ def test_shim_app_ws_accepts_correct_token_and_audience(monkeypatch, shim_app):
 
 
 def test_shim_app_ws_accepts_when_audience_not_required(monkeypatch, shim_app):
-    """Backward-compatible: token without aud claim is accepted if
-    TELEMETRY_INGEST_AUDIENCE_REQUIRED is unset / 0."""
+    """Token without aud claim is accepted only with an explicit
+    TELEMETRY_INGEST_AUDIENCE_REQUIRED=0."""
+    monkeypatch.setenv("TELEMETRY_INGEST_AUDIENCE_REQUIRED", "0")
     monkeypatch.setenv("TELEMETRY_INGEST_JWT_REQUIRED", "1")
     monkeypatch.setenv("TELEMETRY_INGEST_JWT_SECRET", "ws-secret-key-1234567890")
     token = _make_token("ws-secret-key-1234567890")

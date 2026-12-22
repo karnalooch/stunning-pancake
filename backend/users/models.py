@@ -3,6 +3,7 @@ import uuid
 from django.contrib.auth.models import AbstractUser
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.utils import timezone
 
 
 class Role(models.TextChoices):
@@ -83,6 +84,9 @@ class User(AbstractUser):
     mfa_secret = models.CharField(max_length=64, blank=True, default="")
     mfa_secret_pending = models.CharField(max_length=64, blank=True, default="")
 
+    # Tokens issued until then are refused, also after the account is enabled again.
+    tokens_revoked_at = models.DateTimeField(null=True, blank=True, editable=False)
+
     preferences = models.JSONField(
         default=dict,
         blank=True,
@@ -97,6 +101,20 @@ class User(AbstractUser):
         related_name="members",
         help_text="Departments this user belongs to",
     )
+
+    def save(self, *args, **kwargs):
+        """A global owner has no tenant and a disabled account no tokens, however it is saved."""
+        changed = set()
+        if self.role == "GLOBAL_OWNER" and self.tenant_id is not None:
+            self.tenant = None
+            changed.add("tenant")
+        fields = kwargs.get("update_fields")
+        if not self.is_active and (fields is None or "is_active" in fields):
+            self.tokens_revoked_at = timezone.now()
+            changed.add("tokens_revoked_at")
+        if fields is not None:
+            kwargs["update_fields"] = {*fields, *changed}
+        super().save(*args, **kwargs)
 
     def get_permissions(self, tenant_id=None):
         """Returns set of permission codenames for this user, optionally scoped to a tenant."""

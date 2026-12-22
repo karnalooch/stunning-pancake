@@ -2,7 +2,26 @@
 
 ## Unreleased
 
+### Integrations
+- Strava is switched off in code (#702): an account cannot be connected and rides cannot be imported; the OAuth and callback addresses are gone and stored tokens are no longer read or refreshed. Nothing stored is deleted. GPX export and the Garmin OAuth stay.
+- Rides already imported from Strava count in no leaderboard, event score, reward, statistic, heatmap or model training; their owner still sees them. Migration 0043 rebuilds `city_rankings_mv` (see `docs/en/operations/STRAVA_DATA.md`).
+
+### Home server
+- A nightly backup by a systemd timer, off by default: one at a time, waits for a ride to end, refuses without enough free space, can keep a second copy, and `check` warns when the last good one is older than 48 hours (#726, HOME_LAB.md).
+- Before the nightly backup is enabled: it now refuses until `BACKUP_HOST_DISK` names the Windows disk (or `none`), records the cause of an error without secrets and a stop by SIGTERM, shows unfinished files and a drop of rides in `check`, keeps its files readable by their owner only, and the deployment and rollback steps stop a backup that is running (#726).
+- After a database crash the backend, telemetry and Celery wait for it, however long the recovery takes, and come back by themselves. A database gets up to 5 minutes to stop, a password with special characters no longer breaks its address, and a database silent for 45 minutes is logged as an error. A one-minute timer starts a container that Docker failed to restart and gave up on. To be deployed by hand (HOME_LAB.md).
+- The database now stops in seconds also with clients connected, instead of waiting for them and being killed; the deployment steps in HOME_LAB.md are stricter.
+- A backup of the database restores reliably again: restoring usually failed before (the backups themselves are good). `verify-restore` compares every ride, its points and receipts and fails on a difference, `home_lab.py restore` opens a backup in a new database and never overwrites one. A backup no longer removes older ones; `prune-backups` lists them and deletes only with `--yes` (#715).
+
+### CI
+- A pull request with a native change cannot merge without a successful release build of its exact SHA; nothing is built automatically (#657).
+
+### Simulator
+- Removed Garmin Connect password sign-in, the upload of simulated rides to Garmin and temporary Mail.tm mailboxes, with their endpoint, panel fields and the `garminconnect` library (#706). The Siedlce simulation still creates rides in 4VELO and needs no accounts; it now creates the number of athletes chosen in the panel. Simulated rides are no longer marked as coming from Garmin. Accounts saved earlier stay in the database, unused.
+
 ### Mobile platform
+- The average speed on the ride screen and in the ride summary leaves out standing without a pause (lights, a rest), not only pauses and known gaps; the distance and the ride time do not change. The server and the ride details in History still count the whole ride time, and the app labels that average “Avg. with stops” (item 141).
+- The picture on Welcome, Ready and Today is replaced by a new AI-generated one (variant B, 908x606, smaller file); its provenance entry is updated and records the rights assessment (public and commercial use cleared by the lawyer's assessment, not a legal opinion); the artist signed it off and its status is `approved`.
 - The app always has the ALPINE IVORY look (#479). The choice of the look is gone from Settings and one stored earlier on a phone is ignored; only a build with `EXPO_PUBLIC_OLD_LOOK=true` brings the old screens back.
 - New Today, tab bar, Settings, ride history, saved ride and GPS check. Settings opens from a button on Today and holds what a rider needs: history, GPS and permissions, sending unsent rides, voice cues, haptics, language and sign-out.
 - New ride screen, pause and ride summary (#424). Nothing is made up: no speed without GPS, no heart rate. An open summary stops saying "waiting" once the app has sent the ride itself (#476).
@@ -16,6 +35,9 @@
 - The ride details show the elevation gain, the same as in the summary, as "about 103 m". When it is not known, as in rides saved earlier, there is a dash and a screen reader says "no data" (#638).
 - A ride with a pause has the same time and average speed in the summary, the ride details and the history: the phone sends the ride time without the pauses. Rides saved without it say "may include pauses" and "at least" next to the average. The note about a gap says that the average does not count its time (#617).
 - After a ride with a gap in the recording the summary hints that the phone may have put the app to sleep, and leads to the GPS check (#511). A ride with nothing recorded but a gap earns no points and is not counted as completed on the phone.
+- A ride is sent also while the screen is off, at most once in 2 minutes: before, the sending could stand still until the app was opened again. Recording does not wait for it (#650).
+- The summary is shown within 2 seconds of STOP also without a connection, from what is on the phone; the sending goes on in the background. "No ride is in progress" no longer flashes before it (#658).
+- The ride history and city data kept for use without coverage are deleted after 15 minutes; before they were only no longer shown (#676).
 - "Check GPS" also reads battery saving and the notification permission, opens the right settings or says where to look, and lists what the app cannot read. The start screen warns calmly when the phone may interrupt the recording. The notification during a ride is in the language of the app (#503).
 - "Check GPS" and Start warn when the phone gives only an approximate location: the route would be inaccurate or not recorded at all (#516).
 - "Check GPS" shows how to stop the phone from putting the app to sleep, only for the brand in hand: Xiaomi (also Redmi and POCO) or Samsung (#511).
@@ -52,12 +74,52 @@
 - A damaged record on the phone (distance so far, waiting points, sending queue, numbering, gaps) no longer stops the recording, "End" or the next ride; what cannot be read counts as missing, so a damaged distance is counted from zero again while the points stay (#561).
 - Settings, "About the app", has "Font licences": the authors of the four fonts in the app and the full text of their licence, also offline (#529).
 - CI runs the code of the released APK and the present one in turn on the same ride store, so that a patch and its withdrawal keep a ride that is recording, paused or not sent yet (#560).
+- The same check covers the rest of the phone memory: the sign-in, feedback reports that wait and drafts, the language, the look and closed notices, and the names of the GPS store and its key (#560).
 - When waiting points are lost with a damaged record, the rest of the ride still gets to the server and can be finished: points not sent yet are numbered anew, without a gap. Damaged numbering never gives a number twice (#577).
+- The line of the route on the map follows the recorded ride more closely, also when a long ride is shown whole; its joins and ends are round (#636).
+- Every map has its sources written in the corner, "© OpenMapTiles © OpenStreetMap"; a tap opens "Map sources and licence", also in Settings, with links and the full text of the licences, also offline (#665).
+
+### Admin panel
+- What the live map keeps in memory goes together with the session (#694).
+- What the panel keeps in memory goes together with the session, and a tab waits at most 10 seconds for its turn to renew it (#692).
+- The session of the panel is renewed as long as it is valid, also when several requests need it at once or the panel is opened again later. Signing out and changing the account apply to all tabs, and a lost connection does not sign out (#685).
+- The Users screen: names on the icon and close buttons, better contrast, a layout that fits 390 px, an error message with a visible focus and a readable progress of bulk actions. A late answer does not touch a window opened again (#682).
+- The list of departments opens the people of a department; an administrator finds a person of the same organization by name or e-mail and adds them there. Errors are shown on the screen (#684).
 
 ### Server
+- Releases of mobile fixes are synced to the disk before they get their names, one run of the tool works at a time, and the same package puts a damaged release right. Without the right to read the directory the update server answers 503 (#699).
+- The update server hands out only the newest release of a version in a channel: the highest number and the latest date; otherwise 503, also for its files. `scripts/mobile_update_release.py` puts a signed package on the server, and releases never change (#697).
+- Home lab: the log of the GLOBAL_OWNER panel holds the path of a request without its query (#688).
+- The audit log names the person added to or removed from a department, also when the change is refused (#689).
+- In the home lab the GLOBAL_OWNER panel on this computer reaches the API through its own address, so it signs in and works in a browser on the same computer; `check` verifies it (#680).
+- A new e-mail address of one's own account needs the present password, in the profile and in the account form, also in the panel; an account without a password sets one first. The previous address gets a short notice of the change. The main compose file opens the database and the telemetry only on this computer. Renewing the session of a deleted account answers 401, so the app shows the sign-in screen (#667).
+- Changing one's own password in the account form asks for the present one, also in the panel. Password reset messages have a limit per account, invitations are sent in the background, the main compose file opens Redis and the backend only on this computer, and the unused `/api/auth/token/verify/` is gone (#663).
+- A new password, also one set by an administrator or by the reset link, and a disabled account end all earlier sessions and reset links of that account. The preview of an account cannot be renewed and ends with the rights of its viewer. The first deployment signs everybody out once; finish and send the rides before it (#618).
+- An invitation checks the e-mail like registration does, a change of a role follows the rules of editing accounts, and a password reset works when several accounts share one e-mail (#622).
+- Small account fixes: saving a profile changes only the fields that were sent, a password reset link works the same in every server process and once, its e-mail names the account, and the old password has a limit of 5 attempts a minute per account. The message about too many attempts is whole in Polish or English, and `TRUSTED_PROXY_COUNT` reaches the backend container (#652).
+- The progress of a bulk action on the Users screen of the panel stays in view after a change of the page or a refresh, until the action ends (#669).
+- A password reset link works only while the account keeps the address it was sent to. In the main compose file the optional services (BRouter, OSRM, Traccar) and the panels on 3002 and 3003 are open only on this computer (#671).
+- A WebSocket connection to telemetry ends together with the ride token it was opened with; points without an acknowledgement are sent again. The backfill of a ride takes only points with the number of that ride (#671).
+- Rows on the Users screen of the panel can be selected again for the bulk actions (#632).
+- The Users screen of the panel says in plain words why the server refused a change of an account, in the window where it was made; a refusal that comes after the window was closed shows as a notification (#630).
+- `home_lab.py ride-delivery` shows how long the points of the latest rides took to reach the server after STOP, without account names or positions (#660).
+- Telemetry accepts points only with the token of the ride they belong to, unless this is switched off on purpose; the main compose file gives the backend and telemetry the same key. After an update recreate both together (#625, #654).
+- A new password, also one set by an administrator or by the reset link, and a disabled account end all earlier sessions and reset links of that account. The preview of an account cannot be renewed and ends with the rights of its viewer. The first deployment signs everybody out once; finish and send the rides before it (#618).
+- An invitation checks the e-mail like registration does, a change of a role follows the rules of editing accounts, and a password reset works when several accounts share one e-mail (#622).
+- Small account fixes: saving a profile changes only the fields that were sent, a password reset link works the same in every server process and once, its e-mail names the account, and the old password has a limit of 5 attempts a minute per account. The message about too many attempts is whole in Polish or English, and `TRUSTED_PROXY_COUNT` reaches the backend container (#652).
+- A new e-mail address of one's own account needs the present password, in the profile and in the account form, also in the panel; an account without a password sets one first. The previous address gets a short notice of the change. The main compose file opens the database and the telemetry only on this computer. Renewing the session of a deleted account answers 401, so the app shows the sign-in screen (#667).
+- Changing one's own password in the account form asks for the present one, also in the panel. Password reset messages have a limit per account, invitations are sent in the background, the main compose file opens Redis and the backend only on this computer, and the unused `/api/auth/token/verify/` is gone (#663).
+- Request limits are counted once for all server processes: 5 sign-in attempts a minute and 5 new accounts an hour from one address, and 5 MFA codes a minute for one account. Keeping a session alive uses up neither. Without Redis signing in goes on, each process counts on its own and the log says so. Common passwords are refused at registration, change and reset; passwords set earlier keep working. Names and e-mails are compared whatever the case of letters (#598).
+- A moderator's decision about a ride stays: the GPX file stored later only adds warnings. All automatic checks come before the kilometres are credited, and a ride along an almost straight road waits for a moderator (#644).
+- The verification of a ride uses the recorded times of its points, so standing, GPS noise and breaks in the recording no longer refuse an ordinary ride; `python manage.py reverify_rides` lists rides to check again, `--apply` queues them (#522).
 - Leaderboards have the same data scope as the events, clubs and the organisation of the account. Organisation administrators can edit and delete their own events; general events are managed by the platform owner (#604).
 - Narrower data scope for roles: the members of a department are for operators, within their organisation or department; events follow the organisation of the account, the same for the list, details, joining and the leaderboard (#591).
+- A tenant admin changes their own account and those of riders, sponsors and moderators of their organisation, also in bulk; other accounts are for the global owner, who never belongs to an organisation. The audit log says when a password was changed. An e-mail belongs to one account whatever the case of its letters, and operators change their profile after the MFA code (#608).
 - A password set by an administrator in the panel works for signing in and has to meet the password rules (#595).
+- Signing in with Google opens the account with the same confirmed e-mail; Facebook keeps its own accounts. A new account whose name is taken gets another free name. Signing in this way never changes the rights of an account, so `GLOBAL_OWNER_EMAILS` is gone (#603).
+- Replacing MFA that already works needs a session confirmed with MFA and the current code; nobody changes MFA while impersonating a user (#606).
+- Telemetry writes one line in the log for a request, without the logging error that followed each of them; the address of the client is not written (#615).
+- Approving a ride in the panel no longer ends with an error after the ride was already approved, and its GPX file is archived again. The first sign-in with Google or Facebook in the app no longer ends with an error: `DEFAULT_OAUTH_TENANT_ID` is a UUID and has no default. CI in the full mode runs every backend test file on PostGIS, and a test file that nothing runs stops it (#610).
 - The server stores the altitude of a point when the phone knew it; 0 from older phones means "not known". The data export has it too. Run the telemetry migration (`python schema_bootstrap.py`, part of `home_lab.py up`) before the new version starts (#523).
 - The GPX file of a ride has the recorded time of every point for 30 days after the ride, so training services can take it as a completed ride. Pauses, gaps and privacy zones split the track instead of being joined by a line. Points have their altitude when the phone knew it. Only the rider gets the times; the admin panel still gets the route without them (#517).
 - Unhandled errors of the server (500) are written to the container log, with a traceback and without personal data (#532).
@@ -69,7 +131,27 @@
 - Feedback reports: checked fields, up to 4000 characters, 5 an hour for one person, and a report id so that a repeated sending makes one report. Diagnostics only from a fixed list. Reports are in the data export, go away with the account and 90 days after closing. A copy in a private GitHub repository is off by default (`FEEDBACK_GITHUB_ENABLED`). Run the migration (#557).
 - Feedback reports: the number of the app update (`patch_number`), four more GPS error codes, and an unknown code no longer discards the other ones. The copy for GitHub hides positions, passwords and keys better, remembers its repository, and deleting takes every comment of the report. Run the migration (#557).
 - Feedback reports: a copy for GitHub has at most 20,000 characters, and a copy that GitHub still refuses at the fifth attempt or later is given up; the report stays on the server (#557).
+- The server can hand out signed fixes of the app to phones (#560). It is off by default, there is no fix on it, and the app does not ask yet. The server holds no key: it only passes on packages signed elsewhere, after checking the signature, the channel, the version and every file.
+- The server also refuses a signed fix that phones would reject or silently take in another way: a certificate not made for signing code, a date in another form, a file without its extension or under a key that is not the hash of its content (#560).
 - Home lab: "Send feedback" no longer answers 404 over the private address. The whole prefix is published, also the operators' list and closing, which require their role. A test compares every address the app uses with the published list (#557).
+
+## v0.3.18-dev (2026-12-22) — Jasność na ekranie jazdy (#704)
+
+### Mobile platform
+- The ride screen has a sun button next to “Pause” and “End” (Android): held, it opens a brightness slider with “Auto”. It changes only the 4VELO window, needs no permission and gives the phone its brightness back after the ride, on leaving the screen and in the background. It needs a new APK (#704).
+- Moved the numeric app/runtime boundary to `0.3.18` because the native dependency `expo-brightness` was added (runtime boundary guard).
+
+## v0.3.17-dev (2026-12-21) — Wysyłka bez otwartej aplikacji (#758)
+
+### Mobile platform
+- Android: a ride ended without coverage is sent by itself once the network is back, also with the screen off, after the app was killed and after the phone restarted; before, it waited until the app was opened. Android's WorkManager (`androidx.work`) starts the sending; the app confirms the stored session and uses the same queue, so nothing is sent twice. A failed try comes back after 1, 2, 5 and then every 15 minutes, for up to 7 days (#758).
+- Moved the numeric app/runtime boundary to `0.3.17` because `mobile/modules/ride-delivery` was added (runtime boundary guard).
+
+## v0.3.16-dev (2026-12-20) — Wysyłka po powrocie sieci (#649)
+
+### Mobile platform
+- Android: after the network came back, a ride could stay on the phone until the app was restarted, because every attempt went into the same dead connection. Such a connection now closes by itself within 40 s and the next attempt opens a new one (#649).
+- Moved the numeric app/runtime boundary to `0.3.16` because `mobile/modules/ride-notification` changed (runtime boundary guard).
 
 ## v0.3.15-dev (2026-12-20) — Powiadomienie po STOP (#576)
 

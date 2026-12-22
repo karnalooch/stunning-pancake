@@ -18,7 +18,7 @@ User = get_user_model()
 
 @pytest.fixture
 def user(db):
-    tenant = Tenant.objects.create(id="test-credit", name="Credit City", is_active=True)
+    tenant = Tenant.objects.create(name="Credit City", is_active=True)
     return User.objects.create_user(
         username="crediter",
         email="crediter@test.com",
@@ -74,13 +74,13 @@ class TestCreditVerifiedActivity:
 
 @pytest.mark.django_db
 class TestWearableExternalIdDedupe:
-    def test_strava_duplicate_external_id_skipped(self, user):
+    def test_garmin_duplicate_external_id_skipped(self, user):
         from activities.models import WearableIntegration
-        from activities.wearables import StravaService
+        from activities.wearables import GarminService
 
         integration = WearableIntegration.objects.create(
             user=user,
-            service="STRAVA",
+            service="GARMIN",
             access_token="tok",
             expires_at=timezone.now() + timedelta(hours=1),
             is_active=True,
@@ -91,26 +91,25 @@ class TestWearableExternalIdDedupe:
             type="RUN",
             start_time="2026-05-01T10:00:00+00:00",
             distance=5000,
-            external_source="STRAVA",
+            external_source="GARMIN",
             external_id="999",
             is_verified=True,
         )
 
         with (
-            patch.object(StravaService, "refresh_token", return_value="valid_token"),
+            patch.object(GarminService, "refresh_token", return_value="valid_token"),
             patch("activities.wearables._finalize_imported_activity"),
             patch("requests.get") as mock_get,
         ):
             mock_get.return_value.status_code = 200
             mock_get.return_value.json.return_value = [
                 {
-                    "id": 999,
-                    "type": "Run",
-                    "start_date": "2026-05-01T10:00:00Z",
+                    "activityId": 999,
+                    "activityType": {"typeKey": "running"},
+                    "startTimeInSeconds": 1777629600,
                     "distance": 5000,
-                    "moving_time": 1800,
-                    "elapsed_time": 1900,
+                    "duration": 1800,
                 },
             ]
-            count = StravaService.sync_activities(integration)
+            count = GarminService.sync_activities(integration)
             assert count == 0

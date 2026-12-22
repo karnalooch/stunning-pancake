@@ -1,9 +1,9 @@
 import {
   Box, Table, Badge, Group, Text, Button, TextInput, Stack, ActionIcon,
   Drawer, Modal, ScrollArea, Tabs, Select, PasswordInput,
-  Switch, Textarea, Tooltip, Card, Checkbox, Progress, Skeleton
+  Switch, Textarea, Tooltip, Card, Checkbox, Progress, Skeleton, SimpleGrid, VisuallyHidden
 } from '@mantine/core';
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useUsersList } from '../../hooks/queries/useUsersList';
 import { useSearchParams } from 'react-router-dom';
@@ -21,6 +21,9 @@ import {
   canTenantAdminAssignRole,
 } from './rolePolicy';
 import { AdminApi } from '../../api/client';
+import { formatFormError } from '../../api/apiErrors';
+import { FormError, type FormErrorContent } from '../../core/components/FormError';
+import { showFormError } from '../../utils/showFormError';
 import { notifications } from '@mantine/notifications';
 import { TenantScopeBanner } from '../../core/components/TenantScopeBanner';
 import { useTenantScope } from '../../hooks/useTenantScope';
@@ -60,6 +63,13 @@ interface AuditLogEntry {
   ip_address?: string;
 }
 
+/** Answers about a bulk job that may be lost in a row before the panel stops asking. */
+const BULK_READS_BEFORE_GIVING_UP = 3;
+
+/** A job is going on while it waits and while it works ("running" or "running:<action>"). */
+const isBulkJobGoingOn = (status?: string) =>
+  status === 'queued' || status === 'running' || Boolean(status?.startsWith('running:'));
+
 export const Users = () => {
   const { t } = useI18n();
   const { user } = useAuth();
@@ -69,7 +79,6 @@ export const Users = () => {
       template,
     );
   const [searchParams] = useSearchParams();
-  const [usersList, setUsersList] = useState<UserRow[]>([]);
   const [tenantsList, setTenantsList] = useState<TenantRow[]>([]);
   const [selectedUser, setSelectedUser] = useState<UserRow | null>(null);
   const [inviteModalOpened, setInviteModalOpened] = useState(false);
@@ -107,15 +116,13 @@ export const Users = () => {
   const [cursorStack, setCursorStack] = useState<(string | null)[]>([null]);
   const [cursorIndex, setCursorIndex] = useState(0);
   const currentCursor = cursorStack[cursorIndex] ?? null;
-  const [nextCursor, setNextCursor] = useState<string | null>(null);
-  const [hasMore, setHasMore] = useState(false);
 
   // Server-side sorting
   const [sortBy, setSortBy] = useState<'id' | 'username' | 'email' | 'role' | 'status' | 'tenant'>('id');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
 
   // Bulk selection (current cursor page only).
-  const [selectedUserIds, setSelectedUserIds] = useState<number[]>([]);
+  const [checkedUserIds, setCheckedUserIds] = useState<number[]>([]);
   const [bulkRoleModalOpened, setBulkRoleModalOpened] = useState(false);
   const [bulkChangeRoleForm, setBulkChangeRoleForm] = useState<{
     role: string;
@@ -127,10 +134,14 @@ export const Users = () => {
     status: string;
     progress_pct?: number;
     processed?: number;
-    total?: number;
+    total: number;
     error?: string;
     message?: string;
     action?: string;
+    /** Who the job was started for: only they stop being selected at its end. */
+    user_ids?: number[];
+    /** `processed` when the present tenth began: a screen reader hears only whole tenths. */
+    processed_aloud?: number;
   }>(null);
 
   // Create user form state
@@ -161,7 +172,8 @@ export const Users = () => {
     role: 'TENANT_MODERATOR',
   });
 
-  const mapUserRow = (u: {
+  // Stable between renders: the rows are built anew whenever this changes.
+  const mapUserRow = useCallback((u: {
     id: number;
     username: string;
     email?: string;
@@ -184,9 +196,46 @@ export const Users = () => {
     avatar: u.avatar || null,
     bio: u.bio || '',
     is_active: u.is_active ?? true,
-  });
+  }), [t]);
 
   const queryClient = useQueryClient();
+
+  // Why the form in the open window was refused. It belongs to that window only.
+  const openWindow = deleteConfirmOpened ? 'delete'
+    : createModalOpened ? 'create'
+    : inviteModalOpened ? 'invite'
+    : bulkRoleModalOpened ? 'role'
+    : selectedUser ? `edit-${selectedUser.id}`
+    : null;
+  const openingRef = useRef(0); // a window opened again is another opening
+  const openWindowRef = useRef<string | null>(null);
+  const [formError, setFormError] = useState<FormErrorContent | null>(null);
+  useEffect(() => {
+    openingRef.current += 1;
+    openWindowRef.current = openWindow;
+    setFormError(null);
+  }, [openWindow]);
+  // One's own password and e-mail need the present password; asked for only when they change.
+  const [savedEmail, setSavedEmail] = useState('');
+  const [oldPassword, setOldPassword] = useState('');
+  const [oldPasswordError, setOldPasswordError] = useState<string | null>(null);
+  const oldPasswordRef = useRef<HTMLInputElement>(null);
+  const refuseOldPassword = (text: string) => {
+    setOldPasswordError(text);
+    oldPasswordRef.current?.focus();
+  };
+  useEffect(() => {
+    setOldPassword('');
+    setOldPasswordError(null);
+  }, [openWindow]);
+  /** A late answer may touch the form of its own opening or of a closed window, not one opened again. */
+  const mayTouchForm = (opening: number, name: string) =>
+    openingRef.current === opening || openWindowRef.current !== name;
+  const refuseForm = (opening: number, title: string, err: unknown, fallback: string) => {
+    if (openingRef.current === opening) setFormError({ title, text: formatFormError(err, fallback) });
+    else showFormError(title, err, fallback); // closed before the answer came
+  };
+
   const usersQueryParams = useMemo(() => ({
     cursor: currentCursor,
     pageSize,
@@ -204,14 +253,28 @@ export const Users = () => {
     void queryClient.invalidateQueries({ queryKey: ['users', 'list'] });
   }, [queryClient]);
 
+  // Only what the current query gave: after a failed one nothing of the last filter stays.
+  const usersList = useMemo<UserRow[]>(
+    () => (usersQuery.data?.results ?? []).map(mapUserRow),
+    [usersQuery.data, mapUserRow],
+  );
+  const nextCursor = usersQuery.data?.next_cursor ?? null;
+  const hasMore = Boolean(usersQuery.data?.has_more);
+
+  // Another page, filter, search or order: nothing stays selected, also before the answer comes.
+  useEffect(() => {
+    setCheckedUserIds([]);
+    setBulkRoleModalOpened(false);
+  }, [searchQuery, usersQueryParams]);
+
+  // A user missing from a refreshed list is not selected again when it comes back.
   useEffect(() => {
     if (!usersQuery.data) return;
-    const { results, next_cursor, has_more } = usersQuery.data;
-    setUsersList(results.map(mapUserRow));
-    setSelectedUserIds([]);
-    setNextCursor(next_cursor ?? null);
-    setHasMore(Boolean(has_more));
-  }, [usersQuery.data, mapUserRow]);
+    setCheckedUserIds((prev) => {
+      const kept = prev.filter((id) => usersList.some((row) => row.id === id));
+      return kept.length === prev.length ? prev : kept;
+    });
+  }, [usersQuery.data, usersList]);
 
   // Reset cursor when filters/sorting change.
   useEffect(() => {
@@ -224,15 +287,21 @@ export const Users = () => {
     if (!bulkJob?.job_id) return;
 
     const jobId = bulkJob.job_id;
+    const jobUserIds = bulkJob.user_ids ?? [];
     let stopped = false;
+    let failedReads = 0;
     const intervalId = setInterval(async () => {
       try {
         const s = await AdminApi.getBulkJobStatus(jobId);
         if (stopped) return;
+        failedReads = 0;
 
         setBulkJob((prev) => {
           if (!prev || prev.job_id !== jobId) return prev;
-          return { ...prev, ...s, job_id: jobId };
+          const next = { ...prev, ...s, job_id: jobId };
+          const tenth = (job: typeof prev) => Math.floor((job.progress_pct ?? 0) / 10);
+          const sameTenth = prev.status !== 'queued' && tenth(prev) === tenth(next);
+          return { ...next, processed_aloud: sameTenth ? prev.processed_aloud : next.processed };
         });
 
         if (s.status === 'complete') {
@@ -243,28 +312,24 @@ export const Users = () => {
             message: s.message || t.common.success,
             color: 'green',
           });
-          setSelectedUserIds([]);
-          setBulkRoleModalOpened(false);
+          // Only the accounts of this job: a selection made meanwhile and an open window stay.
+          setCheckedUserIds((ids) => ids.filter((id) => !jobUserIds.includes(id)));
           setBulkJob(null);
           fetchUsers();
         } else if (s.status === 'error') {
           clearInterval(intervalId);
           if (stopped) return;
-          notifications.show({
-            title: t.users.bulkActionFailed,
-            message: s.error || s.message || 'Unknown error',
-            color: 'red',
-          });
+          showFormError(t.users.bulkActionFailed, { response: { data: { details: s.error || s.message } } }, 'Unknown error');
           setBulkJob(null);
           fetchUsers();
         }
       } catch (err: any) {
-        notifications.show({
-          title: t.users.bulkStatusFailed,
-          message: err?.response?.data?.error || err.message || 'Unknown error',
-          color: 'red',
-        });
+        if (stopped) return;
+        failedReads += 1;
+        if (failedReads < BULK_READS_BEFORE_GIVING_UP) return; // one lost answer is not the end
         clearInterval(intervalId);
+        showFormError(t.users.bulkStatusFailed, err, 'Unknown error');
+        setBulkJob(null); // nobody asks about it any more
       }
     }, 1500);
 
@@ -293,6 +358,7 @@ export const Users = () => {
     let cancelled = false;
 
     // Instant populate to avoid a blank drawer while we lazily fetch.
+    setSavedEmail(selectedUser.email);
     setEditForm({
       username: selectedUser.name,
       email: selectedUser.email,
@@ -308,6 +374,7 @@ export const Users = () => {
     AdminApi.getUserDetail(selectedUser.id)
       .then((details: any) => {
         if (cancelled) return;
+        setSavedEmail(details.email ?? selectedUser.email);
         setEditForm({
           username: details.username ?? selectedUser.name,
           email: details.email ?? selectedUser.email,
@@ -367,9 +434,11 @@ export const Users = () => {
 
   const handleCreateUser = async () => {
     if (!createForm.username || !createForm.email || !createForm.password) {
-      notifications.show({ title: t.users.missingFields, message: t.users.missingFieldsMsg, color: 'red' });
+      setFormError({ title: t.users.missingFields, text: t.users.missingFieldsMsg });
       return;
     }
+    setFormError(null);
+    const opening = openingRef.current;
     setActionLoading(true);
     try {
       await AdminApi.createUser({
@@ -384,18 +453,27 @@ export const Users = () => {
         message: interpolate(t.users.userCreatedMsg, { user: createForm.username }),
         color: 'green',
       });
-      setCreateModalOpened(false);
-      setCreateForm({ username: '', email: '', password: '', role: 'ATHLETE', tenant_id: '' });
+      // Also after the window was closed: nothing typed, above all the password, waits there.
+      if (mayTouchForm(opening, 'create')) {
+        setCreateModalOpened(false);
+        setCreateForm({ username: '', email: '', password: '', role: 'ATHLETE', tenant_id: '' });
+      }
       fetchUsers();
     } catch (err: any) {
-      notifications.show({ title: t.common.error, message: err?.response?.data?.details || err?.message || t.users.createFailed, color: 'red' });
+      refuseForm(opening, t.common.error, err, t.users.createFailed);
     } finally {
       setActionLoading(false);
     }
   };
 
+  const needsOldPassword = selectedUser != null && selectedUser.id === user?.id
+    && (editForm.password !== '' || editForm.email !== savedEmail);
+
   const handleUpdateUser = async () => {
     if (!selectedUser) return;
+    setFormError(null);
+    setOldPasswordError(null);
+    const opening = openingRef.current;
     setActionLoading(true);
     try {
       const editingCurrentGlobalOwner = isCurrentGlobalOwner(selectedUser.id);
@@ -420,6 +498,9 @@ export const Users = () => {
       if (editForm.password) {
         updatePayload.password = editForm.password;
       }
+      if (needsOldPassword) {
+        updatePayload.old_password = oldPassword;
+      }
 
       await AdminApi.updateUser(selectedUser.id, updatePayload);
       notifications.show({
@@ -427,10 +508,15 @@ export const Users = () => {
         message: interpolate(t.users.userUpdatedMsg, { user: editForm.username }),
         color: 'green',
       });
-      setSelectedUser(null);
+      if (openingRef.current === opening) setSelectedUser(null);
       fetchUsers();
     } catch (err: any) {
-      notifications.show({ title: t.users.updateFailed, message: err?.response?.data?.details || err?.message || t.users.updateFailedMsg, color: 'red' });
+      const refusal = err?.response?.data?.details?.old_password;
+      if (refusal && openingRef.current === opening) {
+        refuseOldPassword([refusal].flat().join(' '));
+      } else {
+        refuseForm(opening, t.users.updateFailed, err, t.users.updateFailedMsg);
+      }
     } finally {
       setActionLoading(false);
     }
@@ -448,26 +534,36 @@ export const Users = () => {
       });
       fetchUsers();
     } catch (err: any) {
-      notifications.show({ title: t.common.error, message: err?.message || t.users.toggleFailed, color: 'red' });
+      showFormError(t.common.error, err, t.users.toggleFailed);
     }
   };
 
   const handleDeleteUser = async () => {
     if (!deleteTarget || isCurrentGlobalOwner(deleteTarget.id)) return;
+    setFormError(null);
+    const opening = openingRef.current;
     setActionLoading(true);
     try {
       await AdminApi.deleteUser(deleteTarget.id);
+      // Gone at once, also when the list cannot be refreshed.
+      setCheckedUserIds((prev) => prev.filter((id) => id !== deleteTarget.id));
+      queryClient.setQueriesData<Awaited<ReturnType<typeof AdminApi.getUsers>>>(
+        { queryKey: ['users', 'list'] },
+        (page) => page && { ...page, results: page.results.filter((row: { id: number }) => row.id !== deleteTarget.id) },
+      );
       notifications.show({
         title: t.users.userDeleted,
         message: interpolate(t.users.userDeletedMsg, { user: deleteTarget.name }),
         color: 'orange',
       });
-      setDeleteConfirmOpened(false);
-      setDeleteTarget(null);
-      setSelectedUser(null);
+      if (openingRef.current === opening) {
+        setDeleteConfirmOpened(false);
+        setDeleteTarget(null);
+        setSelectedUser(null);
+      }
       fetchUsers();
     } catch (err: any) {
-      notifications.show({ title: t.common.error, message: err?.message || t.users.deleteFailed, color: 'red' });
+      refuseForm(opening, t.common.error, err, t.users.deleteFailed);
     } finally {
       setActionLoading(false);
     }
@@ -475,9 +571,11 @@ export const Users = () => {
 
   const handleSendInvitation = async () => {
     if (!inviteForm.email) {
-      notifications.show({ title: t.users.missingEmail, message: t.users.missingEmailMsg, color: 'red' });
+      setFormError({ title: t.users.missingEmail, text: t.users.missingEmailMsg });
       return;
     }
+    setFormError(null);
+    const opening = openingRef.current;
     setActionLoading(true);
     setInviteResult(null);
     try {
@@ -487,17 +585,36 @@ export const Users = () => {
         role: inviteForm.role,
         tenant_id: user?.tenantId || undefined,
       });
-      setInviteResult(result);
+      // The sign-in data belong to the address they were made for.
+      if (mayTouchForm(opening, 'invite')) setInviteResult(result);
       notifications.show({
         title: t.users.invitationSent,
         message: interpolate(t.users.invitationSentMsg, { email: inviteForm.email }),
         color: 'cyan',
       });
     } catch (err: any) {
-      notifications.show({ title: t.common.error, message: err?.message || t.users.invitationFailed, color: 'red' });
+      refuseForm(opening, t.common.error, err, t.users.invitationFailed);
     } finally {
       setActionLoading(false);
     }
+  };
+
+  const bulkActionName = (job: { action?: string | null; status?: string }) => {
+    const action = job.action || job.status?.split(':')[1];
+    if (action === 'set_status') return t.users.bulkActionSetStatus;
+    if (action === 'change_role') return t.users.bulkActionChangeRole;
+    return t.users.bulkAction;
+  };
+  const bulkProgressText = (job: NonNullable<typeof bulkJob>, aloud = false) => {
+    const step = aloud ? 10 : 1;
+    const action = bulkActionName(job);
+    if (job.status === 'queued') return `${action}: ${t.users.bulkQueued}`;
+    return interpolate(t.users.bulkProgress, {
+      action,
+      percent: Math.floor((job.progress_pct ?? 0) / step) * step,
+      done: ((aloud ? job.processed_aloud : job.processed) ?? 0).toLocaleString(),
+      total: job.total.toLocaleString(),
+    });
   };
 
   const [activeTab, setActiveTab] = useState<string | null>('users');
@@ -556,9 +673,11 @@ export const Users = () => {
     isTenantAdmin && selectedUser != null && !canTenantAdminAssignRole(selectedUser.role);
   const selectedUserIsCurrentGlobalOwner =
     selectedUser != null && isCurrentGlobalOwner(selectedUser.id);
-  const visibleSelectableUserIds = usersList
+  // While the list is loading its rows are not shown, so none of them can be acted on.
+  const visibleSelectableUserIds = (usersLoading ? [] : usersList)
     .filter((candidate) => !isCurrentGlobalOwner(candidate.id))
     .map((candidate) => candidate.id);
+  const selectedUserIds = visibleSelectableUserIds.filter((id) => checkedUserIds.includes(id));
   const allVisibleSelectableSelected =
     visibleSelectableUserIds.length > 0
     && visibleSelectableUserIds.every((id) => selectedUserIds.includes(id));
@@ -608,8 +727,9 @@ export const Users = () => {
 
         <Tabs.Panel value="users" pt="md">
           <Stack gap="md">
-            <Group justify="space-between">
-              <Group gap="sm" grow style={{ flex: 1, minWidth: '400px' }}>
+            <Group justify="space-between" align="flex-end">
+              {/* One under another on a narrow screen: nothing is cut and the page keeps its width. */}
+              <SimpleGrid cols={{ base: 1, xs: 2, lg: isGlobalOwner ? 4 : 3 }} spacing="sm" style={{ flex: '1 1 240px', minWidth: 0 }}>
                 <TextInput
                   placeholder={isGlobalOwner ? t.users.searchGlobal : t.users.searchTenant}
                   leftSection={<Search size={14} />}
@@ -626,6 +746,7 @@ export const Users = () => {
                     setSelectedRole(v || '');
                   }}
                   clearable
+                  clearButtonProps={{ 'aria-label': t.common.clear }}
                 />
                 <Select
                   placeholder={t.users.sort}
@@ -660,14 +781,15 @@ export const Users = () => {
                       setSelectedTenant(v || '');
                     }}
                     clearable
+                    clearButtonProps={{ 'aria-label': t.common.clear }}
                   />
                 )}
-              </Group>
+              </SimpleGrid>
               <Group>
                 <Button
                   leftSection={<UserPlus size={16} />}
                   variant="filled"
-                  color="cyan"
+                  color="cyan.9"
                   onClick={() => setCreateModalOpened(true)}
                 >
                   {t.users.createUser}
@@ -704,13 +826,12 @@ export const Users = () => {
                   <Group gap="sm" wrap="nowrap">
                     <Button
                       size="xs"
-                      variant="outline"
-                      color="orange"
-                      leftSection={<Lock size={14} />}
+                      variant="default"
+                      leftSection={<Lock size={14} color="var(--mantine-color-orange-8)" />}
                       onClick={() => {
                         AdminApi.bulkSetStatus({ user_ids: selectedUserIds, is_active: false })
                           .then((res) => {
-                            setBulkJob({ ...res, job_id: res.job_id, status: res.status });
+                            setBulkJob({ total: selectedUserIds.length, ...res, action: 'set_status', user_ids: selectedUserIds });
                             notifications.show({
                               title: t.users.bulkLockStarted,
                               message: `Job ${res.job_id} queued.`,
@@ -718,11 +839,7 @@ export const Users = () => {
                             });
                           })
                           .catch((err) => {
-                            notifications.show({
-                              title: t.users.bulkLockFailed,
-                              message: err?.response?.data?.error || err.message || 'Unknown error',
-                              color: 'red',
-                            });
+                            showFormError(t.users.bulkLockFailed, err, 'Unknown error');
                           });
                       }}
                     >
@@ -730,13 +847,12 @@ export const Users = () => {
                     </Button>
                     <Button
                       size="xs"
-                      variant="outline"
-                      color="green"
-                      leftSection={<Unlock size={14} />}
+                      variant="default"
+                      leftSection={<Unlock size={14} color="var(--mantine-color-green-8)" />}
                       onClick={() => {
                         AdminApi.bulkSetStatus({ user_ids: selectedUserIds, is_active: true })
                           .then((res) => {
-                            setBulkJob({ ...res, job_id: res.job_id, status: res.status });
+                            setBulkJob({ total: selectedUserIds.length, ...res, action: 'set_status', user_ids: selectedUserIds });
                             notifications.show({
                               title: t.users.bulkUnlockStarted,
                               message: `Job ${res.job_id} queued.`,
@@ -744,11 +860,7 @@ export const Users = () => {
                             });
                           })
                           .catch((err) => {
-                            notifications.show({
-                              title: t.users.bulkUnlockFailed,
-                              message: err?.response?.data?.error || err.message || 'Unknown error',
-                              color: 'red',
-                            });
+                            showFormError(t.users.bulkUnlockFailed, err, 'Unknown error');
                           });
                       }}
                     >
@@ -759,19 +871,21 @@ export const Users = () => {
                     </Button>
                   </Group>
                 </Group>
+              </Card>
+            )}
 
-                {bulkJob?.job_id && (bulkJob.status === 'queued' || bulkJob.status === 'running') && (
-                  <>
-                    <Text size="xs" c="dimmed" mt="sm">
-                      {t.users.bulkAction}: {bulkJob.action || bulkJob.status} - {bulkJob.progress_pct ?? 0}% - processed {bulkJob.processed ?? 0}/{bulkJob.total ?? selectedUserIds.length}
-                    </Text>
-                    <Progress value={bulkJob.progress_pct ?? 0} size="sm" mt="xs" />
-                  </>
-                )}
+            {/* Apart from the selection: a job goes on when the list changes. */}
+            {bulkJob?.job_id && isBulkJobGoingOn(bulkJob.status) && (
+              <Card withBorder padding="md" style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}>
+                <Text size="xs" c="dimmed" aria-hidden>{bulkProgressText(bulkJob)}</Text>
+                <Progress value={bulkJob.progress_pct ?? 0} size="sm" mt="xs" aria-label={t.users.bulkAction} />
+                {/* Read out in steps of a tenth, not at every answer. */}
+                <VisuallyHidden role="status">{bulkProgressText(bulkJob, true)}</VisuallyHidden>
               </Card>
             )}
 
             <Card withBorder padding="md" style={{ background: 'var(--surface)' }}>
+              <Table.ScrollContainer minWidth={720} type="native">
               <Table verticalSpacing="sm" highlightOnHover>
                 <Table.Thead>
                   <Table.Tr>
@@ -783,9 +897,9 @@ export const Users = () => {
                         onChange={(e) => {
                           const checked = e.currentTarget.checked;
                           if (checked) {
-                            setSelectedUserIds((prev) => Array.from(new Set([...prev, ...visibleSelectableUserIds])));
+                            setCheckedUserIds((prev) => Array.from(new Set([...prev, ...visibleSelectableUserIds])));
                           } else {
-                            setSelectedUserIds((prev) => prev.filter((id) => !visibleSelectableUserIds.includes(id)));
+                            setCheckedUserIds((prev) => prev.filter((id) => !visibleSelectableUserIds.includes(id)));
                           }
                         }}
                       />
@@ -808,7 +922,7 @@ export const Users = () => {
                   ) : usersList.length === 0 ? (
                     <Table.Tr>
                       <Table.Td colSpan={7} style={{ textAlign: 'center', color: 'var(--text-tertiary)' }}>
-                        {t.users.noUsers}
+                        {usersQuery.isError ? t.users.loadFailed : t.users.noUsers}
                       </Table.Td>
                     </Table.Tr>
                   ) : (
@@ -822,7 +936,7 @@ export const Users = () => {
                             onChange={(e) => {
                               if (isCurrentGlobalOwner(u.id)) return;
                               const checked = e.currentTarget.checked;
-                              setSelectedUserIds((prev) => {
+                              setCheckedUserIds((prev) => {
                                 if (checked) return Array.from(new Set([...prev, u.id]));
                                 return prev.filter((id) => id !== u.id);
                               });
@@ -849,7 +963,7 @@ export const Users = () => {
                         </Table.Td>
                         <Table.Td>
                           <Group gap="xs">
-                            <Badge color={u.is_active ? 'green' : 'orange'} variant="light" size="xs">
+                            <Badge color={u.is_active ? 'green' : 'orange'} variant="light" size="xs" c="var(--mantine-color-text)">
                               {u.is_active ? t.users.active : t.users.locked}
                             </Badge>
                             {!isCurrentGlobalOwner(u.id) && (
@@ -858,6 +972,7 @@ export const Users = () => {
                                   variant="subtle"
                                   size="sm"
                                   color={u.is_active ? 'orange' : 'green'}
+                                  aria-label={`${u.is_active ? t.users.lockAccount : t.users.unlockAccount} ${u.name}`}
                                   onClick={() => handleToggleLockUser(u)}
                                 >
                                   {u.is_active ? <Lock size={12} /> : <Unlock size={12} />}
@@ -869,13 +984,14 @@ export const Users = () => {
                         <Table.Td>
                           <Group gap={4} justify="flex-end">
                             <Tooltip label={t.users.editProfile}>
-                              <ActionIcon variant="subtle" color="cyan" onClick={() => setSelectedUser(u)}><Eye size={16} /></ActionIcon>
+                              <ActionIcon variant="subtle" color="cyan" aria-label={`${t.users.editProfile} ${u.name}`} onClick={() => setSelectedUser(u)}><Eye size={16} /></ActionIcon>
                             </Tooltip>
                             {canDeleteUsers && !isCurrentGlobalOwner(u.id) && (
                               <Tooltip label={t.users.deleteUser}>
                                 <ActionIcon
                                   variant="subtle"
                                   color="red"
+                                  aria-label={`${t.users.deleteUser} ${u.name}`}
                                   onClick={() => {
                                     setDeleteTarget(u);
                                     setDeleteConfirmOpened(true);
@@ -892,6 +1008,7 @@ export const Users = () => {
                   )}
                 </Table.Tbody>
               </Table>
+              </Table.ScrollContainer>
             </Card>
 
             <Group justify="space-between" mt="md">
@@ -970,6 +1087,7 @@ export const Users = () => {
         }}
         position="right"
         size="lg"
+        closeButtonProps={{ 'aria-label': t.common.close }}
         title={<Text fw={700} size="lg">{t.users.modifyProfile}</Text>}
         styles={{ content: { background: 'var(--surface-secondary)' }, header: { background: 'transparent' } }}
       >
@@ -1039,6 +1157,7 @@ export const Users = () => {
                       onChange={(v) => setEditForm({ ...editForm, tenant_id: v || '' })}
                       data={tenantsList.map((t: TenantRow) => ({ value: String(t.id), label: t.name }))}
                       clearable
+                      clearButtonProps={{ 'aria-label': t.common.clear }}
                       leftSection={<Building size={14} />}
                     />
                   )}
@@ -1087,18 +1206,32 @@ export const Users = () => {
                     value={editForm.password}
                     onChange={(e) => setEditForm({ ...editForm, password: e.target.value })}
                   />
+                  {needsOldPassword ? (
+                    <PasswordInput
+                      ref={oldPasswordRef}
+                      label={t.users.currentPassword}
+                      description={t.users.currentPasswordHint}
+                      autoComplete="current-password"
+                      required
+                      value={oldPassword}
+                      error={oldPasswordError}
+                      aria-invalid={oldPasswordError ? true : undefined}
+                      onChange={(e) => setOldPassword(e.target.value)}
+                    />
+                  ) : null}
                 </Stack>
               </Card>
 
               {/* Save & Impersonation Buttons */}
               <Stack gap="sm">
-                <Button color="cyan" fullWidth onClick={handleUpdateUser} loading={actionLoading}>
+                <FormError error={formError} />
+                <Button color="cyan.9" fullWidth onClick={handleUpdateUser} loading={actionLoading}>
                   {t.users.saveProfile}
                 </Button>
 
                 {user?.role === 'GLOBAL_OWNER' && (
                   <Box mt="md">
-                    <Text fw={700} size="sm" mb="xs" c="orange">{t.users.impersonationSandbox}</Text>
+                    <Text fw={700} size="sm" mb="xs">{t.users.impersonationSandbox}</Text>
                     {impersonateResult ? (
                       <Stack gap="sm" p="sm" style={{ background: 'rgba(0,255,0,0.08)', borderRadius: '6px' }}>
                         <Text size="sm" c="green">
@@ -1115,9 +1248,8 @@ export const Users = () => {
                       </Stack>
                     ) : (
                       <Button
-                        color="orange"
-                        variant="light"
-                        leftSection={<ShieldAlert size={16} />}
+                        variant="default"
+                        leftSection={<ShieldAlert size={16} color="var(--mantine-color-orange-8)" />}
                         fullWidth
                         loading={impersonating}
                         onClick={() => handleImpersonate(selectedUser.id)}
@@ -1135,7 +1267,7 @@ export const Users = () => {
       </Drawer>
 
       {/* Create User Modal */}
-      <Modal opened={createModalOpened} onClose={() => setCreateModalOpened(false)} title={<Text fw={700}>{t.users.createUserTitle}</Text>} centered size="md">
+      <Modal opened={createModalOpened} onClose={() => setCreateModalOpened(false)} closeButtonProps={{ 'aria-label': t.common.close }} title={<Text fw={700}>{t.users.createUserTitle}</Text>} centered size="md">
         <Stack gap="md">
           <TextInput label={t.users.username} value={createForm.username} onChange={(e) => setCreateForm({ ...createForm, username: e.target.value })} required />
           <TextInput label={t.users.emailAddress} value={createForm.email} onChange={(e) => setCreateForm({ ...createForm, email: e.target.value })} required />
@@ -1147,14 +1279,15 @@ export const Users = () => {
             data={createRoleOptions}
           />
           {isGlobalOwner && createForm.role !== 'GLOBAL_OWNER' && (
-            <Select label={t.users.tenant} value={createForm.tenant_id} onChange={(v) => setCreateForm({ ...createForm, tenant_id: v || '' })} data={tenantsList.map((t: TenantRow) => ({ value: String(t.id), label: t.name }))} clearable />
+            <Select label={t.users.tenant} value={createForm.tenant_id} onChange={(v) => setCreateForm({ ...createForm, tenant_id: v || '' })} data={tenantsList.map((t: TenantRow) => ({ value: String(t.id), label: t.name }))} clearable clearButtonProps={{ 'aria-label': t.common.clear }} />
           )}
-          <Button fullWidth onClick={handleCreateUser} color="cyan" loading={actionLoading}>{t.users.createUser}</Button>
+          <FormError error={formError} />
+          <Button fullWidth onClick={handleCreateUser} color="cyan.9" loading={actionLoading}>{t.users.createUser}</Button>
         </Stack>
       </Modal>
 
       {/* Invite Modal */}
-      <Modal opened={inviteModalOpened} onClose={() => { setInviteModalOpened(false); setInviteResult(null); }} title={<Text fw={700}>{t.users.inviteTitle}</Text>} centered size="md">
+      <Modal opened={inviteModalOpened} onClose={() => { setInviteModalOpened(false); setInviteResult(null); }} closeButtonProps={{ 'aria-label': t.common.close }} title={<Text fw={700}>{t.users.inviteTitle}</Text>} centered size="md">
         <Stack gap="md">
           <TextInput label={t.users.emailAddress} value={inviteForm.email} onChange={(e) => setInviteForm({ ...inviteForm, email: e.target.value })} placeholder="moderator@city.gov" required />
           <TextInput label={t.users.fullName} value={inviteForm.name} onChange={(e) => setInviteForm({ ...inviteForm, name: e.target.value })} placeholder={t.users.fullNamePlaceholder} />
@@ -1164,6 +1297,7 @@ export const Users = () => {
             onChange={(v) => setInviteForm({ ...inviteForm, role: v || 'TENANT_MODERATOR' })}
             data={inviteRoleOptions}
           />
+          <FormError error={formError} />
           {inviteResult ? (
             <Stack gap="xs" p="sm" style={{ background: 'rgba(0,255,0,0.08)', borderRadius: '6px' }}>
               <Text size="sm" c="green">{t.users.invitationCreated}</Text>
@@ -1172,7 +1306,7 @@ export const Users = () => {
               <Text size="xs" c="dimmed">{t.users.invitationShare}</Text>
             </Stack>
           ) : (
-            <Button fullWidth onClick={handleSendInvitation} color="violet" loading={actionLoading}>
+            <Button fullWidth onClick={handleSendInvitation} color="violet.8" loading={actionLoading}>
               {t.users.generateInvitation}
             </Button>
           )}
@@ -1183,6 +1317,7 @@ export const Users = () => {
       <Modal
         opened={bulkRoleModalOpened}
         onClose={() => setBulkRoleModalOpened(false)}
+        closeButtonProps={{ 'aria-label': t.common.close }}
         title={<Text fw={700}>{t.users.changeRoleSelected}</Text>}
         centered
         size="md"
@@ -1232,25 +1367,30 @@ export const Users = () => {
                   onChange={(v) => setBulkChangeRoleForm((prev) => ({ ...prev, tenant_id: v || '' }))}
                   data={tenantsList.map((t) => ({ value: String(t.id), label: t.name }))}
                   clearable
+                  clearButtonProps={{ 'aria-label': t.common.clear }}
                 />
               )}
             </>
           )}
 
+          <FormError error={formError} />
           <Group justify="flex-end">
             <Button variant="subtle" onClick={() => setBulkRoleModalOpened(false)}>
               {t.users.cancel}
             </Button>
             <Button
-              color="cyan"
+              color="cyan.9"
+              disabled={selectedUserIds.length === 0}
               onClick={async () => {
                 if (selectedUserIds.length === 0) return;
                 if (isGlobalOwner && bulkChangeRoleForm.role !== 'GLOBAL_OWNER' && bulkChangeRoleForm.update_tenant) {
                   if (!bulkChangeRoleForm.tenant_id) {
-                    notifications.show({ title: t.users.tenantRequired, message: t.users.tenantRequiredMsg, color: 'red' });
+                    setFormError({ title: t.users.tenantRequired, text: t.users.tenantRequiredMsg });
                     return;
                   }
                 }
+                setFormError(null);
+                const opening = openingRef.current;
                 try {
                   const res = await AdminApi.bulkChangeRole({
                     user_ids: selectedUserIds,
@@ -1264,19 +1404,15 @@ export const Users = () => {
                         ? bulkChangeRoleForm.tenant_id
                         : null,
                   });
-                  setBulkJob({ ...res, job_id: res.job_id, status: res.status });
-                  setBulkRoleModalOpened(false);
+                  setBulkJob({ total: selectedUserIds.length, ...res, action: 'change_role', user_ids: selectedUserIds });
+                  if (openingRef.current === opening) setBulkRoleModalOpened(false);
                   notifications.show({
                     title: t.users.bulkRoleStarted,
                     message: `Job ${res.job_id} queued.`,
                     color: 'cyan',
                   });
                 } catch (err: any) {
-                  notifications.show({
-                    title: t.users.bulkRoleFailed,
-                    message: err?.response?.data?.error || err.message || 'Unknown error',
-                    color: 'red',
-                  });
+                  refuseForm(opening, t.users.bulkRoleFailed, err, 'Unknown error');
                 }
               }}
             >
@@ -1287,14 +1423,15 @@ export const Users = () => {
       </Modal>
 
       {/* Delete Confirmation Modal */}
-      <Modal opened={deleteConfirmOpened} onClose={() => setDeleteConfirmOpened(false)} title={<Text fw={700} c="red">{t.users.deleteConfirmTitle}</Text>} centered size="sm">
+      <Modal opened={deleteConfirmOpened} onClose={() => setDeleteConfirmOpened(false)} closeButtonProps={{ 'aria-label': t.common.close }} title={<Text fw={700}>{t.users.deleteConfirmTitle}</Text>} centered size="sm">
         <Stack gap="md">
           <Text size="sm">
             {interpolate(t.users.deleteConfirmDesc, { name: deleteTarget?.name || '', email: deleteTarget?.email || '' })}
           </Text>
+          <FormError error={formError} />
           <Group justify="flex-end">
             <Button variant="subtle" onClick={() => setDeleteConfirmOpened(false)}>{t.users.cancel}</Button>
-            <Button color="red" onClick={handleDeleteUser} loading={actionLoading}>{t.users.delete}</Button>
+            <Button color="red.9" onClick={handleDeleteUser} loading={actionLoading}>{t.users.delete}</Button>
           </Group>
         </Stack>
       </Modal>

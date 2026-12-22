@@ -548,6 +548,7 @@ class GpxFromStoredPointsTest(_ExportCase):
         self.store(activity, self.LONG)
         activity.refresh_from_db()
         before = activity.route_path.coords
+        road = [[lon, lat + 0.0001] for lon, lat in before]
         passed = {"passed": True, "reason": "", "details": {}}
         calm = {
             "is_suspicious": False,
@@ -563,13 +564,17 @@ class GpxFromStoredPointsTest(_ExportCase):
             patch("activities.ml_anomaly.is_ml_anomaly", return_value=False),
             patch(
                 "activities.services.BRouterService.validate_track",
-                return_value={"success": False, "error": "off"},
+                return_value={
+                    "success": True,
+                    "brouter_distance": 1,
+                    "raw_data": {"features": [{"geometry": {"coordinates": road}}]},
+                },
             ),
         ):
             redis.return_value.get.return_value = None
             self.assertEqual(process_activity_async(activity.pk)["status"], "done")
         activity.refresh_from_db()
-        self.assertNotEqual(activity.route_path.coords, before)  # the route was smoothed
+        self.assertNotEqual(activity.route_path.coords, before)  # moved onto the road
         self.assert_whole(activity)
 
     def numbered(self, *seqs):

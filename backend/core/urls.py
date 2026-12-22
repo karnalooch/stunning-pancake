@@ -2,7 +2,6 @@ from django.contrib import admin
 from django.http import HttpResponse
 from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
-from rest_framework_simplejwt.views import TokenRefreshView, TokenVerifyView
 
 from activities.durable_finalize import DurableActivityFinalizeView
 from core import facebook_auth, google_auth
@@ -18,8 +17,9 @@ from core.matrix_e2ee_verify import (
     initiate_verification,
     verification_status,
 )
+from core.mobile_updates import mobile_update_asset, mobile_update_manifest
 from core.ogc_views import ogc_collection_items, ogc_collections, ogc_conformance, ogc_single_item
-from users.jwt_views import MFATokenObtainPairView
+from users.jwt_views import MFATokenObtainPairView, TokenRefreshView
 
 urlpatterns = [
     path("admin/", admin.site.urls),
@@ -60,7 +60,6 @@ urlpatterns = [
     # Phase 2: JWT Auth
     path("api/auth/token/", MFATokenObtainPairView.as_view(), name="token_obtain_pair"),
     path("api/auth/token/refresh/", TokenRefreshView.as_view(), name="token_refresh"),
-    path("api/auth/token/verify/", TokenVerifyView.as_view(), name="token_verify"),
     # Google OAuth2 — custom (bypasses allauth)
     path("api/auth/google/login/", google_auth.google_login, name="google-login"),
     path("api/auth/google/callback/", google_auth.google_callback, name="google-callback"),
@@ -71,5 +70,17 @@ urlpatterns = [
     path("api/settings/flags/", include("core.feature_urls")),
     # Platform notices (incident / campaign banners)
     path("api/core/", include("core.notice_urls")),
+    # Fixes of the mobile app (#560); 404 unless switched on. The address is built into the APK
+    # and into signed packages, so it must not change.
+    path(
+        "api/mobile-updates/<str:channel>/manifest/",
+        mobile_update_manifest,
+        name="mobile-update-manifest",
+    ),
+    path(
+        "api/mobile-updates/<str:channel>/assets/<str:digest>/",
+        mobile_update_asset,
+        name="mobile-update-asset",
+    ),
     path("health/", lambda r: HttpResponse("OK"), name="health"),
 ]

@@ -200,7 +200,7 @@ The result is one of **PASS / FAIL / BLOCKED**. A screenshot-only review or emul
 
 ## 10.2 T91 exact-RC real-device sign-off
 
-T91 (#323) is the final mobile UI/runtime validation on one exact pilot release candidate.
+T91 is the final mobile UI/runtime validation on one exact pilot release candidate. Its open work is tracked in #157 (milestone v0.4.0); #323 was closed without a T91 PASS.
 
 Reuse the same canonical harness and evidence identity as T84:
 

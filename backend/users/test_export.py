@@ -24,7 +24,7 @@ def api_client():
 
 @pytest.fixture
 def tenant(db):
-    return Tenant.objects.create(id="city-exp", name="City Exp", is_active=True)
+    return Tenant.objects.create(name="City Exp", is_active=True)
 
 
 def test_export_task_builds_zip_and_marks_ready(tenant):
@@ -60,6 +60,48 @@ def test_export_task_builds_zip_and_marks_ready(tenant):
     assert job.status == UserDataExport.STATUS_READY
     assert job.activity_count == 1
     assert job.storage_uri.startswith("local:")
+
+
+def test_export_has_the_elevation_gain_also_when_it_is_not_known(monkeypatch, tenant):
+    import json
+    import zipfile
+    from io import BytesIO
+
+    from django.contrib.auth import get_user_model
+
+    user = get_user_model().objects.create_user(
+        username="climber", email="climber@example.invalid", password="x", tenant=tenant
+    )
+    gains = {}
+    for gain in (103.0, 0.0, None):
+        ride = Activity.objects.create(
+            user=user,
+            tenant=tenant,
+            type="BIKE",
+            start_time=timezone.now(),
+            end_time=timezone.now(),
+            elevation_gain_m=gain,
+        )
+        gains[ride.id] = gain
+    job = UserDataExport.objects.create(
+        user=user,
+        job_id="climbjob01",
+        status=UserDataExport.STATUS_PENDING,
+        expires_at=timezone.now() + timezone.timedelta(hours=24),
+    )
+    saved = []
+    monkeypatch.setattr(
+        "activities.gpx_storage.store_export",
+        lambda _key, data, *_args, **_kwargs: saved.append(data) or "local:climb.zip",
+    )
+
+    assert export_user_data_task(user.id, job.job_id)["status"] == "ok"
+    with zipfile.ZipFile(BytesIO(saved[0])) as archive:
+        exported = {
+            ride_id: json.loads(archive.read(f"activities/{ride_id}.json"))["elevation_gain_m"]
+            for ride_id in gains
+        }
+    assert exported == gains
 
 
 def test_export_download_requires_owner(api_client, tenant):

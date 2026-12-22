@@ -92,6 +92,16 @@ test('the time of the gap is known: the true average, without that time (#565)',
   expect(label('ride-metric-average')).toContain('nieznana');
 });
 
+test.each([
+  [21, 0.023, '—'],
+  [59, 0.3, '—'],
+  [120, 0.19, '—'],
+  [60, 0.2, '12,0'],
+])('after %i s and %s km the average reads %s (#701)', (liveElapsedS, liveDistanceKm, value) => {
+  mount({ liveElapsedS, liveDistanceKm });
+  expect(label('ride-metric-average')).toBe(`Śr. prędkość: ${value} km/h`);
+});
+
 test('riding: measured numbers, a bar without words and both actions', () => {
   mount();
   expect(label('ride-speed')).toBe('Prędkość: 31,4 km/h');
@@ -499,4 +509,14 @@ test('English', () => {
   expect(label('ride-status')).toMatch(
     /^Recording\. Good GPS\. Sending works\. Bluetooth: no sensors\. Battery 82%\. Time \d\d:\d\d$/,
   );
+});
+
+test('standing without a pause does not count in the average; distance and time do not change (item 141)', () => {
+  mount({ liveDistanceKm: 10, liveElapsedS: 2100, stoppedS: 300 });
+  expect(label('ride-metric-average')).toBe('Śr. prędkość: 20,0 km/h');
+  expect(label('ride-metric-distance')).toBe('Dystans: 10,0 km');
+  expect(clock()).toBe('00:35:00');
+  // Together with a gap of a known time.
+  update({ liveDistanceKm: 10, liveElapsedS: 2700, stoppedS: 300, unrecordedKm: 0.7, unrecordedS: 600 });
+  expect(label('ride-metric-average')).toBe('Śr. prędkość: 20,0 km/h');
 });

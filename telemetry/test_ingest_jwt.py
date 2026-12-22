@@ -56,13 +56,21 @@ def test_ingest_path_detection():
     assert not _is_ingest_path("/api/telemetry/health")
 
 
-def test_jwt_not_enforced_by_default(monkeypatch):
-    monkeypatch.delenv("TELEMETRY_INGEST_JWT_REQUIRED", raising=False)
-    assert jwt_enforced() is False
+@pytest.mark.parametrize(
+    ("value", "status"),
+    [(None, 401), ("", 401), ("ture", 401), ("0", 200), ("false", 200), ("No", 200), ("off", 200)],
+)
+def test_only_an_explicit_value_switches_the_jwt_check_off(monkeypatch, value, status):
+    monkeypatch.setenv("TELEMETRY_INGEST_JWT_SECRET", "x" * 32)
+    if value is None:
+        monkeypatch.delenv("TELEMETRY_INGEST_JWT_REQUIRED", raising=False)
+    else:
+        monkeypatch.setenv("TELEMETRY_INGEST_JWT_REQUIRED", value)
+    assert jwt_enforced() is (status == 401)
 
     with TestClient(_mini_app()) as client:
         resp = client.post("/api/telemetry/ingest")
-    assert resp.status_code == 200
+    assert resp.status_code == status
 
 
 def test_ingest_401_without_token_when_required(monkeypatch):
@@ -149,12 +157,18 @@ def test_ingest_rejects_invalid_claims_or_algorithm(monkeypatch, kind):
 
 
 def test_audience_required_is_default(monkeypatch):
-    # Default is OFF — existing deployments must not silently reject telemetry
-    # batches on the day the backend ships. Operators opt in once the mobile
-    # rollout is complete (see audit: docs/audits/T05_T16_TELEMETRY_AUDIT_2026-09-16.md).
     monkeypatch.delenv("TELEMETRY_INGEST_AUDIENCE_REQUIRED", raising=False)
-    assert audience_required() is False
+    assert audience_required() is True
     assert expected_audience() == "telemetry"
+
+
+@pytest.mark.parametrize(
+    ("value", "required"),
+    [("0", False), ("false", False), ("No", False), ("off", False), ("", True), ("ture", True)],
+)
+def test_only_an_explicit_value_switches_the_audience_check_off(monkeypatch, value, required):
+    monkeypatch.setenv("TELEMETRY_INGEST_AUDIENCE_REQUIRED", value)
+    assert audience_required() is required
 
 
 def test_audience_required_can_be_enabled(monkeypatch):

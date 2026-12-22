@@ -275,9 +275,8 @@ curl -v -H "Origin: http://localhost:5173" http://localhost:8000/api/
 **Solution:**
 
 1. **Check Token:**```bash
-curl -X POST http://localhost:8000/api/auth/token/verify/ \
-  -H "Content-Type: application/json" \
-  -d '{"token": "<access_token>"}'
+curl http://localhost:8000/api/users/profile/ \
+  -H "Authorization: Bearer <access_token>"
 ```2. **Check Expiry:**```python
 # backend/core/settings.py
 SIMPLE_JWT = {

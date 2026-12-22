@@ -15,7 +15,7 @@ os.environ.setdefault("DJANGO_SETTINGS_MODULE", "core.settings")
 os.environ["DATABASE_URL"] = os.environ.get("DATABASE_URL", "sqlite:///:memory:")
 # Never default to db/0 — that is the dev live-sim hash after load tests.
 if os.environ.get("PYTEST_ALLOW_SHARED_REDIS") != "1":
-    os.environ["REDIS_URL"] = os.environ.get("REDIS_URL", "redis://127.0.0.1:6379/15")
+    os.environ["REDIS_URL"] = os.environ.get("REDIS_URL", "redis://127.0.0.1:1/15")
 else:
     os.environ["REDIS_URL"] = os.environ.get("REDIS_URL", "redis://127.0.0.1:6379/0")
 os.environ["SECRET_KEY"] = os.environ.get("SECRET_KEY", "test-secret-key-for-ci")

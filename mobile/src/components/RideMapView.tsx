@@ -1,12 +1,11 @@
 import React, { useEffect, useMemo, useRef } from 'react';
-import { Image, Linking, Pressable, StyleSheet, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
 import {
   Camera,
   GeoJSONSource,
   Layer,
   Map,
   type CameraRef,
-  type MapRef,
   type StyleSpecification,
 } from '@maplibre/maplibre-react-native';
 import {
@@ -18,9 +17,7 @@ import {
   resolveRideMapStyle,
 } from '../map/mapStyle';
 import { APPROVED_ASSETS } from '../assets/approvedAssets';
-import { useI18n } from '../i18n/useI18n';
-import { AlpineText } from '../presentation/alpine/AlpineText';
-import { ALPINE_DAY } from '../theme/alpineIvory';
+import { MapSourcesButton } from './MapSourcesButton';
 
 export interface RideMapViewProps {
   /** [longitude, latitude] — when provided, map centers on rider position. */
@@ -35,8 +32,11 @@ export interface RideMapViewProps {
   showRouteEnds?: boolean;
 }
 
-/** Opened when the map cannot show its own list of sources. */
-const MAP_COPYRIGHT_URL = 'https://www.openstreetmap.org/copyright';
+/**
+ * How far, in px, the library may move the line to draw fewer points. Its own 0.375 leaves
+ * visible corners on a ride shown whole; this cannot be seen and still thins a long route.
+ */
+const ROUTE_TOLERANCE = 0.05;
 const FALLBACK_CENTER: [number, number] = [21.01, 52.23];
 
 export const RideMapView: React.FC<RideMapViewProps> = ({
@@ -47,8 +47,6 @@ export const RideMapView: React.FC<RideMapViewProps> = ({
   showRiderMarker = true,
   showRouteEnds = false,
 }) => {
-  const { t } = useI18n();
-  const mapRef = useRef<MapRef>(null);
   const cameraRef = useRef<CameraRef>(null);
   const center = userCoordinate ?? FALLBACK_CENTER;
   const mapStyle = useMemo<string | StyleSpecification>(
@@ -96,22 +94,13 @@ export const RideMapView: React.FC<RideMapViewProps> = ({
     });
   }, [center, zoomLevel, userCoordinate]);
 
-  const showSources = async () => {
-    try {
-      await mapRef.current!.showAttribution();
-    } catch {
-      await Linking.openURL(MAP_COPYRIGHT_URL).catch(() => undefined);
-    }
-  };
-
   return (
     <View style={styles.wrap}>
       <Map
-        ref={mapRef}
         style={StyleSheet.absoluteFill}
         mapStyle={mapStyle}
         logo={false}
-        // The map's own button is 21 dp wide; the one below opens the same list.
+        // `MapSourcesButton` takes its place.
         attribution={false}
         touchZoom
         dragPan
@@ -123,7 +112,7 @@ export const RideMapView: React.FC<RideMapViewProps> = ({
           initialViewState={{ center, zoom: zoomLevel }}
         />
         {routeGeoJson ? (
-          <GeoJSONSource id="ride-route" data={routeGeoJson}>
+          <GeoJSONSource id="ride-route" data={routeGeoJson} tolerance={ROUTE_TOLERANCE}>
             <Layer
               id="ride-route-casing"
               type="line"
@@ -131,6 +120,8 @@ export const RideMapView: React.FC<RideMapViewProps> = ({
               style={{
                 lineColor: RIDE_ROUTE_CASING_COLOR,
                 lineWidth: 8,
+                lineCap: 'round',
+                lineJoin: 'round',
                 lineOpacity: 0.92,
               }}
             />
@@ -141,6 +132,8 @@ export const RideMapView: React.FC<RideMapViewProps> = ({
               style={{
                 lineColor: RIDE_ROUTE_COLOR,
                 lineWidth: 4.5,
+                lineCap: 'round',
+                lineJoin: 'round',
                 lineOpacity: 1,
               }}
             />
@@ -174,17 +167,7 @@ export const RideMapView: React.FC<RideMapViewProps> = ({
           </View>
         </View>
       )}
-      <Pressable
-        testID="map-sources"
-        accessibilityRole="button"
-        accessibilityLabel={t.appAlpine.mapSources}
-        onPress={() => void showSources()}
-        style={styles.sources}
-      >
-        <AlpineText variant="caption" maxFontSizeMultiplier={1.5} style={styles.sourcesLabel}>
-          {t.appAlpine.mapSources}
-        </AlpineText>
-      </Pressable>
+      <MapSourcesButton />
     </View>
   );
 };
@@ -198,21 +181,4 @@ const styles = StyleSheet.create({
   },
   markerOffset: { marginBottom: 24 },
   riderMarker: { width: 44, height: 44 },
-  sources: {
-    position: 'absolute',
-    right: 0,
-    bottom: 0,
-    minWidth: 48,
-    minHeight: 48,
-    justifyContent: 'flex-end',
-    alignItems: 'flex-end',
-  },
-  sourcesLabel: {
-    fontSize: 12.8,
-    lineHeight: 12.8 * 1.35,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderTopLeftRadius: 10,
-    backgroundColor: ALPINE_DAY.bgTop,
-  },
 });

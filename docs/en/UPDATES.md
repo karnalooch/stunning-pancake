@@ -59,6 +59,8 @@ djangorestframework==3.15.2
 celery==5.4.0
 ```**Recommendation:** Update one at a time and test after each change.
 
+**A new version of Django and sessions:** A new version of Django may make the password hash stronger. The hash of an account then changes at its next sign-in with the password, and tokens are bound to it. So signing in on one device once ends the sessions of that account on the others, and a password reset link sent before. Passwords go on working. Tell the users before the deployment.
+
 ---
 
 ## 📦 Node.js dependencies update

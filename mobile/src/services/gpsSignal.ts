@@ -9,12 +9,18 @@
  */
 
 import * as Location from 'expo-location';
+import { AppState } from 'react-native';
 import { DEFAULT_GPS_FILTER_PROFILE, haversineM } from './gpsQualityFilter';
 
 /** Without a newer position for this long the signal counts as lost. */
 const SIGNAL_MAX_AGE_MS = 30_000;
-/** A rider who moves is heard from more often than this. */
-const ASK_AFTER_MS = 10_000;
+/**
+ * A rider who moves is heard from every second, so after this silence they may have
+ * stopped, and the speed on the screen may be old.
+ */
+const ASK_AFTER_MS = 1_500;
+/** With the app off the screen nobody reads the speed. */
+const ASK_AFTER_HIDDEN_MS = 10_000;
 
 /**
  * A phone this far from where recording last heard of it has moved without
@@ -40,6 +46,10 @@ let heardAt: Position['coords'] | null = null;
 /** How much the phone clock is ahead of the GPS time (behind: negative). */
 let clockAheadMs = 0;
 let asking = false;
+let oldRun: number[] = [];
+/** Older than the newest by more than this, three times in order: the clock was set back. */
+const SET_BACK_MIN_MS = 2_000;
+const SET_BACK_RUN = 3;
 
 /** Recording (re)starts: what was seen before it says nothing. */
 export function resetGpsSignal(): void {
@@ -47,6 +57,21 @@ export function resetGpsSignal(): void {
   seenAt = null;
   speedMs = 0;
   heardAt = null;
+  oldRun = [];
+}
+
+/**
+ * Several positions in a row, in order, all older than the newest seen: the phone clock was
+ * set back, and what follows is the present (#696). One old position alone is a stale one.
+ */
+function clockSetBack(position: Position): boolean {
+  if (position.timestamp > newestPosition - SET_BACK_MIN_MS) return false;
+  const before = oldRun.at(-1);
+  oldRun = before != null && position.timestamp > before ? [...oldRun, position.timestamp] : [position.timestamp];
+  if (oldRun.length < SET_BACK_RUN) return false;
+  oldRun = [];
+  newestPosition = 0;
+  return true;
 }
 
 /** A position that reached the recording. */
@@ -57,7 +82,7 @@ export function noteRecordedPosition(position: Position): void {
 
 function notePosition(position: Position): void {
   if ((position.coords.accuracy ?? 0) > DEFAULT_GPS_FILTER_PROFILE.maxAccuracyM) return;
-  if (position.timestamp <= newestPosition) return;
+  if (position.timestamp <= newestPosition && !clockSetBack(position)) return;
   const first = newestPosition === 0;
   newestPosition = position.timestamp;
   clockAheadMs = Date.now() - position.timestamp;
@@ -85,7 +110,8 @@ export function hasGpsSignal(): boolean {
   let age = seenAt == null ? Infinity : Date.now() - seenAt;
   // The phone clock was turned back: nobody knows how long ago that was.
   if (age < 0) age = Infinity;
-  if (age > ASK_AFTER_MS) void askPhone();
+  const askAfter = AppState.currentState === 'background' ? ASK_AFTER_HIDDEN_MS : ASK_AFTER_MS;
+  if (age > askAfter) void askPhone();
   return age <= SIGNAL_MAX_AGE_MS;
 }
 

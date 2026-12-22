@@ -8,7 +8,6 @@ from rest_framework.test import APIRequestFactory, force_authenticate
 
 from activities.admin_views import (
     ExportDataView,
-    GarminGenerateEmailView,
     GarminSimulateView,
     GarminSummaryClearView,
 )
@@ -40,7 +39,7 @@ def _user(role: str) -> SimpleNamespace:
 
 @pytest.mark.parametrize(
     "view_class",
-    (GarminSimulateView, GarminSummaryClearView, GarminGenerateEmailView),
+    (GarminSimulateView, GarminSummaryClearView),
 )
 def test_garmin_administration_is_global_owner_only(view_class):
     assert view_class.permission_classes == [IsGlobalOwner]
@@ -64,7 +63,6 @@ def test_data_export_requires_tenant_admin():
         (GarminSimulateView, "post", "/api/activities/admin/garmin-simulate/"),
         (GarminSimulateView, "delete", "/api/activities/admin/garmin-simulate/"),
         (GarminSummaryClearView, "post", "/api/activities/admin/garmin-summary-clear/"),
-        (GarminGenerateEmailView, "post", "/api/activities/admin/garmin-generate-emails/"),
     ),
 )
 @pytest.mark.parametrize("role", ("TENANT_ADMIN", "TENANT_MODERATOR"))
