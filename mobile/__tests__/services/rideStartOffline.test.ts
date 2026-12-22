@@ -441,6 +441,74 @@ describe('START without a network (#796)', () => {
     expect(m.getGpsSyncStatus().ridesWaitingForNumber).toBe(0);
   });
 
+  test('the network returns and the account is confirmed while START is still being put on the phone: the ride is not swept (U1 live)', async () => {
+    noNetwork();
+    let release!: () => void;
+    world().nativeStartGate = new Promise<void>((resolve) => (release = resolve));
+    const starting = press();
+    // START has its row and waits for the phone to start the GPS.
+    for (let i = 0; i < 40; i += 1) await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(Object.keys(JSON.parse(world().mem.get('ride_server_ids') ?? '{}'))).toHaveLength(1);
+    networkBack();
+    await m.recoverGpsDataOnLaunch();
+    expect(Object.keys(JSON.parse(world().mem.get('ride_server_ids') ?? '{}'))).toHaveLength(1);
+    world().nativeStartGate = null;
+    release();
+    const local = await starting;
+    expect(local).toBeLessThan(0);
+    expect(m.getOpenRideState()).toBe('active');
+    for (const metres of [0, 10]) await go(metres);
+    await stopOffline();
+    networkBack();
+    await m.recoverGpsDataOnLaunch();
+    expect(ids.knownServerId(await storage(), local)).toBeGreaterThan(0);
+    expect(m.getGpsSyncStatus().ridesWaitingForNumber).toBe(0);
+  });
+
+  test('the sweep leaves a row registered by this run, and a ride that is recording or paused (N2)', async () => {
+    const s = await storage();
+    const here = ids.registerLocalRide(s, { owner: OWNER, type: 'BIKE', start_time: new Date(now).toISOString() })!;
+    await m.recoverGpsDataOnLaunch();
+    expect(ids.localRideOf(s, here)).toBeDefined();
+    // Rows of an earlier run: one for a ride that is recording, one paused, one with nothing.
+    const table = JSON.parse(world().mem.get('ride_server_ids')!);
+    const base = { owner: OWNER, type: 'BIKE', start_time: new Date(now).toISOString(), attempts: 0 };
+    table['-5001'] = { ...base };
+    table['-5002'] = { ...base };
+    s.set('ride_server_ids', JSON.stringify(table));
+    for (const state of [{ isTracking: true, activityId: -5001 }, { isTracking: false, isPaused: true, activityId: -5001 }]) {
+      s.set('tracking_state', JSON.stringify({ ...state, userId: OWNER }));
+      launch();
+      await m.recoverGpsDataOnLaunch();
+      expect(ids.localRideOf(await storage(), -5001)).toBeDefined();
+    }
+    // Nothing recording: the row of the other number goes.
+    expect(ids.localRideOf(await storage(), -5002)).toBeUndefined();
+  });
+
+  test('a failure of the storage while a start is cleaned up does not hide the error of the start (N4)', async () => {
+    noNetwork();
+    world().locationStartFails = true;
+    let broken = false;
+    const start = m.GpsSyncManager.prototype.startTracking;
+    jest.spyOn(m.GpsSyncManager.prototype, 'startTracking').mockImplementation(async function (this: unknown, ...args) {
+      try {
+        return await start.apply(this as never, args as never);
+      } catch (error) {
+        broken = true;
+        throw error;
+      }
+    });
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const enc = require('../../src/services/gpsEncryptedStorage');
+    const real = enc.initializeGpsStorage;
+    jest.spyOn(enc, 'initializeGpsStorage').mockImplementation(async () => {
+      if (broken) throw new Error('storage gone');
+      return real();
+    });
+    await expect(press()).rejects.toThrow('app in the background');
+  });
+
   test('the sweep at launch leaves a ride that was stopped without a point (#662)', async () => {
     noNetwork();
     const local = await press();
@@ -504,6 +572,10 @@ describe('START without a network (#796)', () => {
       savePendingSession(s, { type: 'BIKE', start_time: start, created_at: 0, attempts: 0, owner_user_id: OWNER });
       expect(await sameRideStartTime(request)).toBe(start);
     }
+    // A clock set back by more than 6 h is the same: the start is in the future, and kept.
+    const future = new Date(new Date().getTime() + 7 * 3600_000).toISOString();
+    savePendingSession(s, { type: 'BIKE', start_time: future, created_at: 0, attempts: 0, owner_user_id: OWNER });
+    expect(await sameRideStartTime(request)).toBe(future);
     // Just over 6 h: dropped.
     const over = new Date(new Date().getTime() - (6 * 3600_000 + 5000)).toISOString();
     savePendingSession(s, { type: 'BIKE', start_time: over, created_at: 0, attempts: 0, owner_user_id: OWNER });

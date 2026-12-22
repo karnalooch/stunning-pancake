@@ -110,10 +110,12 @@ import {
   forgetUnstartedLocalRide,
   isLocalRideId,
   localRideOf,
+  isRegisteredInThisRun,
   localRideRows,
   markLocalRideFinished,
   resetRefusedLocalRides,
 } from './rideIds';
+import { isRideActionRunning } from './rideActions';
 import { LocationPermissionError, requireRideLocationPermissions } from './locationPermission';
 import { clearRideNumbers, showRideNumbers } from './rideNotification';
 import { cancelRideDelivery, scheduleRideDelivery } from './rideDeliveryWork';
@@ -538,10 +540,12 @@ export function discardUnstartedLocalRide(storage: GpsStorageAdapter, id: number
  * first point). No point, no end the rider pressed, no recording, no number from the server.
  */
 function sweepUnstartedLocalRides(storage: GpsStorageAdapter): void {
+  // A START that is on its way has its row and no point yet: it is alive, not cut short.
+  if (isRideActionRunning()) return;
   try {
     const state = loadTrackingState(storage);
     for (const [id, ride] of localRideRows(storage)) {
-      if (ride.finished || ride.serverId != null) continue;
+      if (ride.finished || ride.serverId != null || isRegisteredInThisRun(id)) continue;
       if (state?.activityId === id && (state.isTracking || state.isPaused)) continue;
       if (loadPendingFinalization(storage, id)?.end_time) continue;
       discardUnstartedLocalRide(storage, id);

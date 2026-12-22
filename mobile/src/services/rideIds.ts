@@ -165,6 +165,10 @@ function pruned(table: Table): Table {
  * A new local number and the request that creates the ride on the server when there is a network.
  * Only for a signed-in account: a ride nobody owns could never be sent.
  */
+/** Numbers registered by this run of the app: their rows are not left by a dead process. */
+const registeredHere = new Set<number>();
+export const isRegisteredInThisRun = (id: number): boolean => registeredHere.has(id);
+
 export function registerLocalRide(
   storage: GpsStorageAdapter,
   request: Omit<LocalRide, 'serverId' | 'attempts' | 'refused' | 'finished' | 'owner'> & {
@@ -199,6 +203,7 @@ export function registerLocalRide(
     firebaseCapture(error, 'LOCAL_RIDE_TABLE_UNWRITABLE');
     return null;
   }
+  registeredHere.add(id);
   return id;
 }
 
