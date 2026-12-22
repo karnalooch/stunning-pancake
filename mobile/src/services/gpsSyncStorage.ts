@@ -160,6 +160,8 @@ export interface TrackingStats {
    * of no gap; only the average leaves it out. Absent: none counted.
    */
   stoppedS?: number;
+  /** The part of `distanceM` counted during that time; the average leaves it out too. */
+  stoppedM?: number;
   paceSecPerKm: number;
   elevationGainM: number;
   speedMs: number;
@@ -227,7 +229,7 @@ export type CountedPoint = Pick<GpsPoint, 'lat' | 'lon' | 'accuracy_m' | 'timest
 /** The numbers of the ride in the slot, as they are stored. */
 export type StoredStats = Pick<
   TrackingStats,
-  'distanceM' | 'elevationGainM' | 'speedMs' | 'paceSecPerKm' | 'batteryPct' | 'pendingPoints' | 'unrecordedM' | 'unrecordedS' | 'stoppedS' | 'gpsActiveTimeS'
+  'distanceM' | 'elevationGainM' | 'speedMs' | 'paceSecPerKm' | 'batteryPct' | 'pendingPoints' | 'unrecordedM' | 'unrecordedS' | 'stoppedS' | 'stoppedM' | 'gpsActiveTimeS'
 > & {
   countedTo?: CountedPoint;
   /** When, by the phone clock, the ride was last counted: a stop still going on is told by it. */
@@ -264,6 +266,7 @@ export function loadCurrentStats(storage: GpsStorageAdapter): StoredStats {
     unrecordedM: known(stored.unrecordedM),
     unrecordedS: known(stored.unrecordedS),
     stoppedS: known(stored.stoppedS),
+    stoppedM: known(stored.stoppedM),
     countedAtMs: known(stored.countedAtMs),
     gpsActiveTimeS: known(stored.gpsActiveTimeS),
     climbKnown:

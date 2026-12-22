@@ -251,6 +251,12 @@ test('the next ride on an open summary starts from its own state', () => {
   expect(text()).toContain('Czeka na wysłanie');
 });
 
+test('the summary average leaves out the way counted while standing too', () => {
+  mount({ ...PENDING, summary: { distanceKm: 10, elapsedS: 2100, stoppedS: 300, stoppedM: 500 } });
+  expect(find('ride-summary-average')!.props.accessibilityLabel).toBe('Śr. prędkość: 19,0 km/h');
+  expect(find('ride-summary-distance')!.props.accessibilityLabel).toBe('Dystans: 10,0 km');
+});
+
 test('the summary average leaves out standing; distance and ride time are whole (item 141)', () => {
   mount({ ...PENDING, summary: { distanceKm: 10, elapsedS: 2100, stoppedS: 300 } });
   expect(find('ride-summary-average')!.props.accessibilityLabel).toBe('Śr. prędkość: 20,0 km/h');

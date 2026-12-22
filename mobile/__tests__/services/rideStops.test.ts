@@ -37,8 +37,8 @@ let stats: TrackingStats;
 let metres = 0;
 
 /** A position `north` metres of the start, taken and delivered now. */
-async function at(north: number, speed: number): Promise<void> {
-  const coords = { latitude: 52 + (north / 6371e3) * (180 / Math.PI), longitude: 21, altitude: 100, speed, accuracy: 5 };
+async function at(north: number, speed: number, accuracy = 5): Promise<void> {
+  const coords = { latitude: 52 + (north / 6371e3) * (180 / Math.PI), longitude: 21, altitude: 100, speed, accuracy };
   await world().taskHandler!({ data: { locations: [{ coords, timestamp: now }] } });
 }
 /** 5 m each second. */
@@ -58,7 +58,13 @@ function read(): TrackingStats {
   return stats;
 }
 const movingS = () => read().rideWallClockS! - read().stoppedS!;
-const average = () => (read().distanceM / movingS()) * 3.6;
+const average = () => ((read().distanceM - read().stoppedM!) / movingS()) * 3.6;
+/** `seconds` later, `way` metres further. */
+async function move(way: number, seconds: number, accuracy = 5): Promise<void> {
+  now += seconds * 1000;
+  metres += way;
+  await at(metres, way / seconds, accuracy);
+}
 
 beforeEach(async () => {
   resetWorld();
@@ -79,7 +85,8 @@ beforeEach(async () => {
   });
   await mgr.startTracking(RIDE);
   m.stopGpsBackgroundSync();
-  await at(0, 0);
+  // The start case brings its own first position.
+  if (!expect.getState().currentTestName!.startsWith('start:')) await at(0, 0);
 });
 afterEach(async () => {
   await mgr.stopTracking();
@@ -103,6 +110,8 @@ test('5 minutes at the lights without a pause: the average stays, distance and r
   expect(read().rideWallClockS).toBe(before.elapsedS + 360);
   expect(read().distanceM).toBeCloseTo(before.distanceM + 300, 0);
   expect(read().stoppedS).toBeCloseTo(301, 0);
+  // Only the 5 m of the segment that held the stop.
+  expect(read().stoppedM).toBeCloseTo(5, 0);
   expect(read().unrecordedM).toBe(0);
 });
 
@@ -145,6 +154,7 @@ test('STOP after standing without a pause: the summary gets the stop too', async
   stand(300);
   const result = await mgr.stopTracking();
   expect(result.stoppedSeconds).toBe(300);
+  expect(result.stoppedMeters).toBe(0);
   expect(result.rideSeconds).toBe(420);
 });
 
@@ -156,12 +166,12 @@ test('the limits: slower than 0.7 m/s is standing, from 10 s on', () => {
   expect(isStop(0, 9.999)).toBe(false);
 });
 
-test('a stop still going on: from 10 s, and in a pause only up to it', () => {
+test('a stop still going on: from 15 s, and in a pause only up to it', () => {
   const stats = { countedAtMs: START } as StoredStats;
   const riding = { isPaused: false, pausedAtMs: null } as TrackingState;
   const paused = { isPaused: true, pausedAtMs: START + 40_000 } as TrackingState;
-  expect(openStopS(stats, riding, START + 9_999)).toBe(0);
-  expect(openStopS(stats, riding, START + 10_000)).toBe(10);
+  expect(openStopS(stats, riding, START + 14_999)).toBe(0);
+  expect(openStopS(stats, riding, START + 15_000)).toBe(15);
   expect(openStopS(stats, paused, START + 600_000)).toBe(40);
 });
 
@@ -198,4 +208,42 @@ test('a gap in the recording is told apart, not counted as a stop as well', asyn
   await at(metres, 5);
   expect(read().unrecordedS).toBeCloseTo(300, 0);
   expect(read().stoppedS).toBe(0);
+});
+
+// Ride 162 on 0.3.18, rebuilt from its totals: 13 slow segments of 372 s and 136 m, the rest
+// 612 m in 504 s. The screen showed 5.34 km/h; without the way of the stops it is 4.37.
+test('ride 162: a walk loses the way of its stops together with their time', async () => {
+  for (let i = 0; i < 60; i++) {
+    await move(10.2, 8.4);
+    if (i % 5 === 4) await move(10.2, 28); // 12 slow segments
+  }
+  await move(13.6, 36);
+  expect(read().distanceM).toBeCloseTo(748, -1);
+  expect(read().stoppedS).toBeCloseTo(372, 0);
+  expect(read().stoppedM).toBeCloseTo(136, -1);
+  expect(average()).toBeCloseTo(4.37, 1);
+  expect((read().distanceM / movingS()) * 3.6).toBeCloseTo(5.34, 1);
+});
+
+// The first position of that ride: 37 m of error, the next one 48.5 s later and 12 m away.
+test('start: an inaccurate first position leaves no way without its time', async () => {
+  now += 2_400;
+  await at(0, 0, 37);
+  await move(12, 48.5, 4.7);
+  expect(read().stoppedS).toBeCloseTo(48.5, 1);
+  expect(read().stoppedM).toBeCloseTo(12, 0);
+  expect(read().distanceM - read().stoppedM!).toBeCloseTo(0, 5);
+  await move(7, 6);
+  // 7 m in the 7.5 s of ride time outside the stop (57 s in whole seconds); it was 9.1 km/h.
+  expect(average()).toBeCloseTo(3.36, 1);
+});
+
+test('walking with a position every 14 s: the silence in between is not taken off', async () => {
+  for (let i = 0; i < 10; i++) await move(10, 14);
+  const before = average();
+  stand(14);
+  expect(read().stoppedS).toBe(0);
+  now -= 14_000;
+  await move(10, 14);
+  expect(average()).toBeCloseTo(before, 1);
 });

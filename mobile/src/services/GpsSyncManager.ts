@@ -1497,6 +1497,7 @@ function recordPosition(
     unrecordedM,
     unrecordedS,
     stoppedS: (currentStats.stoppedS ?? 0) + (stood ? sinceCountedS : 0),
+    stoppedM: (currentStats.stoppedM ?? 0) + (stood ? way : 0),
     countedAtMs: Date.now(),
     countedTo: {
       lon: candidate.lon,
@@ -1594,6 +1595,8 @@ type StopResult = {
   elevationGainM?: number;
   /** Standing without a pause, in ride seconds; only the summary's average needs it. */
   stoppedSeconds?: number;
+  /** The way counted while standing; the summary's average leaves it out with that time. */
+  stoppedMeters?: number;
 };
 
 /** The sending begun by STOP that is still going on, and the session it belongs to. */
@@ -1677,6 +1680,7 @@ export class GpsSyncManager {
       lastAckAt: getLastAckAt(),
       rideWallClockS,
       stoppedS: foreignRide ? undefined : (stored.stoppedS ?? 0) + openStopS(stored, tracking, Date.now()),
+      stoppedM: foreignRide ? undefined : (stored.stoppedM ?? 0),
       gpsActiveTimeS: foreignRide ? undefined : currentStats.gpsActiveTimeS,
       lastCoord: foreignRide ? null : (tracking?.lastCoord ?? null),
       headingDeg: null,
@@ -1982,9 +1986,11 @@ export class GpsSyncManager {
     let rideSeconds: number | undefined;
     let elevationGainM: number | undefined;
     let stoppedSeconds: number | undefined;
+    let stoppedMeters: number | undefined;
     try {
       const stats = loadCurrentStats(storage);
       stoppedSeconds = (stats.stoppedS ?? 0) + openStopS(stats, state, stopRequestedMs);
+      stoppedMeters = stats.stoppedM ?? 0;
     } catch (error) {
       // Only the average on the summary. The ride must still end.
       console.warn('[GPS] stops not counted', errorName(error));
@@ -2019,7 +2025,7 @@ export class GpsSyncManager {
     await stopProducerIfIdle(storage, 'GPS_LOCATION_STOP_FAILED');
 
     // The ride is ended and stored. The rest needs the server, which may not answer for minutes.
-    const recorded = { rideSeconds, elevationGainM, stoppedSeconds };
+    const recorded = { rideSeconds, elevationGainM, stoppedSeconds, stoppedMeters };
     const sending = this._sendStoppedRide(storage, ctx, activityId, rideOwner, recorded);
     let timer: ReturnType<typeof setTimeout> | undefined;
     const tooLong = new Promise<null>((resolve) => {
@@ -2048,7 +2054,7 @@ export class GpsSyncManager {
     ctx: GpsDeliveryContext | null,
     activityId: number | null,
     rideOwner: number | null,
-    recorded: Pick<StopResult, 'rideSeconds' | 'elevationGainM' | 'stoppedSeconds'>,
+    recorded: Pick<StopResult, 'rideSeconds' | 'elevationGainM' | 'stoppedSeconds' | 'stoppedMeters'>,
   ): Promise<StopResult> {
     if (activityId != null) {
       // The buffer is shared by every ride/account on the device: only this
