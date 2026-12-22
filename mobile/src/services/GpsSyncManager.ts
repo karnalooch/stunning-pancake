@@ -15,8 +15,12 @@ import { firebaseCapture } from './FirebaseService';
 import {
   acceptGpsPoint,
   createGpsFilterState,
+  gpsFilterStateAfterPause,
+  gpsFilterStateForHeld,
   DEFAULT_GPS_FILTER_PROFILE,
   isRecordingGap,
+  movedBeyondError,
+  timeForPoint,
   type GpsFilterState,
 } from './gpsQualityFilter';
 import {
@@ -1356,7 +1360,7 @@ function settleHeldPosition(storage: GpsStorageAdapter, state: TrackingState): T
     return rest;
   }
   // It may know the next position, whose record the end of the process prevented.
-  _filterStateByActivity.set(activityId, createGpsFilterState());
+  _filterStateByActivity.set(activityId, gpsFilterStateForHeld(loadFilterState(storage, activityId)));
   const asHeld = {
     ...rest,
     resumeSegmentBreakPending: held.segmentBreak ?? rest.resumeSegmentBreakPending,
@@ -1383,6 +1387,16 @@ function recordPosition(
   const seq = lastHere != null
     ? Math.max(peekNextPointSeq(storage, activityId), lastHere + 1)
     : firstPointSeqOfProcess(storage, activityId, loc.timestamp);
+  // The phone clock set back (#696): the times of the ride go on from the last point.
+  const timing = timeForPoint(
+    {
+      timestamp: loc.timestamp / 1000,
+      lat: loc.coords.latitude,
+      lon: loc.coords.longitude,
+      accuracy_m: loc.coords.accuracy ?? 5,
+    },
+    filterState,
+  );
   const candidate = buildGpsPoint(
     {
       device_id: state.deviceId,
@@ -1394,11 +1408,11 @@ function recordPosition(
       altitude_m: loc.coords.altitude || null,
       speed_ms: loc.coords.speed ?? 0,
       accuracy_m: loc.coords.accuracy ?? 5,
-      timestamp: loc.timestamp / 1000,
+      timestamp: timing.timestamp,
     },
     seq,
   );
-  if (!acceptGpsPoint(candidate, filterState)) {
+  if (!acceptGpsPoint(candidate, filterState, undefined, timing)) {
     persistFilterStates(storage);
     return { state, numbers: null };
   }
@@ -1424,7 +1438,10 @@ function recordPosition(
   const increment = countedTo
     ? calculateDistance([countedTo.lon, countedTo.lat], [candidate.lon, candidate.lat])
     : 0;
-  const afterGap = countedTo != null && isRecordingGap(countedTo, candidate);
+  const afterBack = timing.backS !== undefined;
+  // After a set-back the way is a gap whatever the time: it is not known how long it took.
+  const afterGap =
+    countedTo != null && (isRecordingGap(countedTo, candidate) || (afterBack && movedBeyondError(countedTo, candidate)));
   // Nobody knows the way through a gap: it is told apart, not added to the ride.
   const unrecordedM = (currentStats.unrecordedM ?? 0) + (afterGap ? increment : 0);
   // An earlier gap without a time (an older version) leaves the whole time unknown.
@@ -1432,7 +1449,8 @@ function recordPosition(
   if (afterGap && unrecordedS !== undefined) {
     // The first position may be from before the start: then the gap is longer than the ride.
     unrecordedS =
-      (state.recordingSince?.wallMs ?? 0) - countedTo.timestamp * 1000 > BEFORE_START_MS
+      (state.recordingSince?.wallMs ?? 0) - countedTo.timestamp * 1000 > BEFORE_START_MS ||
+      (afterBack && !timing.elapsedKnown)
         ? undefined
         : unrecordedS + candidate.timestamp - countedTo.timestamp;
   }
@@ -1465,10 +1483,11 @@ function recordPosition(
 
   appendToBuffer(storage, {
     ...candidate,
-    segment_break: resumeSegmentBreak || afterGap || undefined,
+    segment_break: resumeSegmentBreak || afterGap || afterBack || undefined,
   });
   _numberedHere.set(activityId, seq);
   commitPointSeq(storage, activityId, seq);
+  if (afterBack) logGpsBackgroundProof('CLOCK_SET_BACK', { activityId, backS: Math.round(timing.backS!) });
 
   state = {
     ...state,
@@ -1810,7 +1829,7 @@ export class GpsSyncManager {
 
     // Reset local point comparison so the pause interval is excluded from
     // gpsActiveTime and the first resumed point cannot create a distance jump.
-    _filterStateByActivity.set(activityId, createGpsFilterState());
+    _filterStateByActivity.set(activityId, gpsFilterStateAfterPause(loadFilterState(storage, activityId)));
     persistFilterStates(storage);
 
     const activeState: TrackingState = {
