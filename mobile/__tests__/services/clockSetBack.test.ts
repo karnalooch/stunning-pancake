@@ -283,3 +283,42 @@ describe('positions delivered twice or late are not a clock set back (#696)', ()
     expect(rising(times())).toBe(true);
   });
 });
+
+describe.each([15, 20, 60])('positions come in batches of %i, a second apart (#696)', (n) => {
+  /** The next batch: `n` positions, the newest taken now, five metres apart. */
+  let metres = 0;
+  const next = async () => {
+    now += n * 1000;
+    const list = Array.from({ length: n }, (_, i): [number, number] => [(metres += 5), n - 1 - i]);
+    await batch(list);
+  };
+
+  beforeEach(() => {
+    metres = 0;
+  });
+
+  test.each([90, 3600])('the clock set back by %i s: the first batch is lost, the others are recorded', async (back) => {
+    await start();
+    await next();
+    await next();
+    const before = buffered().length;
+    expect(before).toBe(2 * n);
+    await setBack(back);
+    for (let i = 0; i < 4; i += 1) await next();
+    expect(buffered()).toHaveLength(before + 3 * n);
+    expect(rising(times())).toBe(true);
+    expect(buffered().filter((p) => p.segment_break)).toHaveLength(1);
+    expect(await finish()).toHaveLength(before + 3 * n);
+  });
+
+  test('a late batch after a newer one, then the present: nothing is lost, nothing is shifted', async () => {
+    await start();
+    await next();
+    const late: [number, number][] = Array.from({ length: n }, (_, i) => [i * 5, 2 * n - i]);
+    await batch(late);
+    await next();
+    expect(buffered()).toHaveLength(2 * n);
+    expect(buffered().some((p) => p.segment_break)).toBe(false);
+    expect(rising(times())).toBe(true);
+  });
+});

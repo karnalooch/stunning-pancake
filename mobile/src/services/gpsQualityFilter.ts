@@ -44,7 +44,7 @@ export interface GpsFilterState {
    */
   timeShiftS?: number;
   /** Older positions that go on in order; one of them alone is a stale position and is dropped. */
-  backRun?: BackRunPoint[];
+  backRun?: BackRun;
   /**
    * The last recorded point: when it was processed by the clock nobody can set, in which
    * process, and how late it was then by the phone clock (absent when that is not known).
@@ -69,6 +69,20 @@ export interface BackRunPoint {
   perfMs: number;
 }
 
+/**
+ * Old positions that go on in order. Positions come in deliveries, a batch at once: the
+ * time between deliveries is what tells a clock set back from a late batch.
+ */
+export interface BackRun {
+  /** Positions in the run, and deliveries they came in. */
+  count: number;
+  deliveries: number;
+  first: BackRunPoint;
+  /** The first position of the latest delivery, and the last position so far. */
+  deliveryStart: BackRunPoint;
+  last: BackRunPoint;
+}
+
 export interface RecentPosition {
   raw: number;
   lat: number;
@@ -80,6 +94,8 @@ const RECENT_POSITIONS = 20;
 const REPEAT_WITHIN_M = 5;
 /** A run must last this long by the clock nobody can set: a batch is delivered at once. */
 const RUN_MIN_REAL_MS = 1_000;
+/** Positions processed this close one to another came in one delivery. */
+const DELIVERY_GAP_MS = 200;
 /** Raw time and real time of a run may differ by this much, or by half of it. */
 const RUN_TOLERANCE_MS = 2_000;
 /** A point that was late by more than this when processed tells nothing about the time that passed. */
@@ -228,22 +244,34 @@ export function timeForPoint(
   );
   if (again) return { timestamp, raw };
 
-  const before = state.backRun?.at(-1);
+  const here: BackRunPoint = { timestamp, raw, lat: point.lat, lon: point.lon, perfMs };
+  const run = Array.isArray(state.backRun) ? undefined : state.backRun;
+  const before = run?.last;
   const goesOn =
+    run != null &&
     before != null &&
     timestamp - before.timestamp >= profile.minTimeDeltaS &&
     (haversineM(before.lat, before.lon, point.lat, point.lon) / (timestamp - before.timestamp)) * 3.6 <=
       profile.maxSpeedKmh;
-  const run = [...(goesOn ? state.backRun! : []), { timestamp, raw, lat: point.lat, lon: point.lon, perfMs }].slice(-8);
-  state.backRun = run;
-  if (run.length < profile.clockBackRun) return { timestamp, raw };
-
-  const realMs = perfMs - run[0]!.perfMs;
-  const ownMs = (raw - run[0]!.raw) * 1000;
-  // Still arriving all at once: a late batch, or one that has not lasted yet.
-  if (realMs < RUN_MIN_REAL_MS) return { timestamp, raw };
-  if (Math.abs(ownMs - realMs) > Math.max(RUN_TOLERANCE_MS, realMs / 2)) {
-    state.backRun = [run.at(-1)!];
+  if (!goesOn) {
+    state.backRun = { count: 1, deliveries: 1, first: here, deliveryStart: here, last: here };
+    return { timestamp, raw };
+  }
+  const next: BackRun = { ...run!, count: run!.count + 1, last: here };
+  if (perfMs - run!.last.perfMs >= DELIVERY_GAP_MS) {
+    // A new delivery must go on from the one before it in real time, as positions do.
+    const realMs = perfMs - run!.deliveryStart.perfMs;
+    const ownMs = (raw - run!.deliveryStart.raw) * 1000;
+    if (Math.abs(ownMs - realMs) > Math.max(RUN_TOLERANCE_MS, realMs / 2)) {
+      state.backRun = { count: 1, deliveries: 1, first: here, deliveryStart: here, last: here };
+      return { timestamp, raw };
+    }
+    next.deliveries += 1;
+    next.deliveryStart = here;
+  }
+  state.backRun = next;
+  // All at once, or not for long: a late batch, however many positions it has.
+  if (next.count < profile.clockBackRun || next.deliveries < 2 || perfMs - next.first.perfMs < RUN_MIN_REAL_MS) {
     return { timestamp, raw };
   }
 

@@ -1,5 +1,5 @@
 diff --git a/android/src/main/java/expo/modules/location/taskConsumers/LocationTaskConsumer.kt b/android/src/main/java/expo/modules/location/taskConsumers/LocationTaskConsumer.kt
-index b4f6c06ab28e48d377e7ae7e63f334792b2c9633..0048bca5922181740c4c5f870674f9df64cf06b8 100644
+index b4f6c06ab28e48d377e7ae7e63f334792b2c9633..75c666f6a5b205786b626aef10f2f0a4609bc9a0 100644
 --- a/android/src/main/java/expo/modules/location/taskConsumers/LocationTaskConsumer.kt
 +++ b/android/src/main/java/expo/modules/location/taskConsumers/LocationTaskConsumer.kt
 @@ -253,7 +253,8 @@ class LocationTaskConsumer(context: Context, taskManagerUtils: TaskManagerUtilsI
@@ -22,3 +22,14 @@ index b4f6c06ab28e48d377e7ae7e63f334792b2c9633..0048bca5922181740c4c5f870674f9df
          val bundle = LocationResponse(location).toBundle(PersistableBundle::class.java)
          data.add(bundle)
          sLastTimestamp = timestamp
+@@ -319,7 +321,9 @@ class LocationTaskConsumer(context: Context, taskManagerUtils: TaskManagerUtilsI
+     val newestLocation = mDeferredLocations[mDeferredLocations.size - 1]
+     val distance = (task.options["deferredUpdatesDistance"] as? Number)?.toDouble() ?: 0.0
+     val interval = (task.options["deferredUpdatesInterval"] as? Number)?.toLong() ?: 0L
+-    return newestLocation.time - oldestLocation.time >= interval && mDeferredDistance >= distance
++    // 4VELO #696: the time of a position is the phone clock, which can be set back; the time since boot cannot.
++    val elapsedMs = (newestLocation.elapsedRealtimeNanos - oldestLocation.elapsedRealtimeNanos) / 1_000_000
++    return elapsedMs >= interval && mDeferredDistance >= distance
+   }
+ 
+   private fun preparePendingIntent(): PendingIntent {
