@@ -108,7 +108,7 @@ import {
 } from './gpsSignal';
 import { countElevation, ELEVATION, knownAltitude } from './rideElevation';
 import { saveRideGap } from './rideGaps';
-import { ensureServerId, isLocalRideId } from './rideIds';
+import { ensureServerId, isLocalRideId, markLocalRideFinished, resetRefusedLocalRides } from './rideIds';
 import { LocationPermissionError, requireRideLocationPermissions } from './locationPermission';
 import { clearRideNumbers, showRideNumbers } from './rideNotification';
 import { cancelRideDelivery, scheduleRideDelivery } from './rideDeliveryWork';
@@ -612,6 +612,7 @@ async function drainPendingFinalizations(maxRetries: number): Promise<boolean> {
     }
 
     removePendingFinalization(storage, pending.activity_id);
+    markLocalRideFinished(storage, pending.activity_id);
     clearPointSeq(storage, pending.activity_id);
     _filterStateByActivity.delete(pending.activity_id);
     const state = loadTrackingState(storage);
@@ -939,10 +940,14 @@ export async function deliverWaitingRides(): Promise<boolean> {
   return !hasUndeliveredRide(storage, owner);
 }
 
-export async function runManualGpsRecovery(): Promise<boolean> {
+/** `resetRefused`: the rider pressed "send now"; the background delivery never sets it. */
+export async function runManualGpsRecovery(options: { resetRefused?: boolean } = {}): Promise<boolean> {
   if (!(await initializeGpsStorage())) return false;
   // STOP is still sending: its result first, not a second sending next to it.
   if (_stopSending?.epoch === getGpsSessionEpoch()) await _stopSending.done;
+  // "Send now" starts the count of refused rides over (#788): the rider asked for it.
+  const early = getGpsStorage();
+  if (early && options.resetRefused) resetRefusedLocalRides(early, getActiveGpsOwner());
   await retryPendingSessionCreate();
   await processGpsOutbox();
   await uploadBufferSnapshot();

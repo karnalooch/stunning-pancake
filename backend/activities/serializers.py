@@ -2,6 +2,7 @@ from django.db import IntegrityError, transaction
 from rest_framework import serializers
 from rest_framework_gis.serializers import GeoFeatureModelSerializer
 
+from core.moments import same_moment
 from core.sport_scope import (
     ALLOWED_ACTIVITY_TYPES,
     is_allowed_activity_type,
@@ -178,7 +179,7 @@ class ActivitySerializer(serializers.ModelSerializer):
     def _validate_replay(existing: Activity, validated_data: dict) -> Activity:
         if (
             existing.type != validated_data.get("type")
-            or existing.start_time != validated_data.get("start_time")
+            or not same_moment(existing.start_time, validated_data.get("start_time"))
             or existing.tenant_id != validated_data.get("tenant_id")
         ):
             raise serializers.ValidationError({"client_request_id": "idempotency_conflict"})

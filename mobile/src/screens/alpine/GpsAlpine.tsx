@@ -121,6 +121,7 @@ export function GpsAlpine({
     : known?.overdue
       ? copy.waitingEnd
       : copy.nothingWaits;
+  const refused = known?.sync.refusedRides ? `${copy.refusedRides}: ${known.sync.refusedRides}` : null;
 
   return (
     <SubScreen testID="gps-screen" title={t.appAlpine.gps} onBack={onBack}>
@@ -194,7 +195,7 @@ export function GpsAlpine({
               label={copy.recording}
               value={checks.running ? copy.working : checks.riding ? copy.notWorking : copy.noRide}
             />
-            <Row testID="gps-sending" label={copy.sending} detail={[paused, waiting].filter(Boolean).join('. ')} />
+            <Row testID="gps-sending" label={copy.sending} detail={[paused, waiting, refused].filter(Boolean).join('. ')} />
           </Rows>
         </>
       )}
