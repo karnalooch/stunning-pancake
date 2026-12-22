@@ -221,6 +221,8 @@ afterEach(() => {
 
 test('the clock set back again while the app is closed: the task sends the ride from a new process', async () => {
   await rideAStoppedOffline();
+  // A safeguard only: nothing below depends on this second set-back. It would fail this test if
+  // sending ever came to depend on the phone clock.
   setBack(HOUR);
   startProcess({ screens: false });
   online();
@@ -301,18 +303,31 @@ test('B paused, the app killed, the clock set back in the pause: the task sends 
   expect(world().finalized.get(B)!.distance).toBeCloseTo(20, 0);
 });
 
+test('points the server does not take: the task does not end the ride before them', async () => {
+  await rideAStoppedOffline();
+  startProcess({ screens: false });
+  online();
+  world().ingestFailures = Infinity;
+  const first = await runTask();
+  expect(world().finalizeCalls).toEqual([]);
+  expect(mockWork).toContain(`${first}:false`);
+  world().ingestFailures = 0;
+  await runTask();
+  expectWhole(A, A_PLACES);
+});
+
 /**
- * KNOWN DEFECT, not a promise (#777): the points survive a set-back, the ride time does not.
+ * KNOWN DEFECT #772, not a promise: the points survive a set-back, the ride time does not.
  * STOP counts it and names the end by the phone clock, so after a set-back longer than the
- * ride the server gets no ride time and an end before the start. This fails once that is
- * fixed: put the true values here then.
+ * ride the server gets no ride time and an end before the start. A fix in the app makes this
+ * fail: put the true values here then. A fix on the server alone does not.
  */
-test('a ride with the clock set back an hour is ended with no ride time and an end before its start', async () => {
+test('KNOWN DEFECT #772: after a set-back of an hour the ride has no ride time and ends before its start', async () => {
   const started = Date.now();
   await rideAStoppedOffline();
   online();
   await runTask();
   const done = world().finalized.get(A)!;
-  expect(done.rideSeconds).toBe(0); // about 15 s were ridden
+  expect(done.rideSeconds).toBe(0); // #772: about 9 s were ridden
   expect(Date.parse(done.endTime!)).toBeLessThan(started);
 });
