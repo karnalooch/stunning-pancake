@@ -311,7 +311,7 @@ Nie wykonuj bez dwóch czystych jazd i osobnej zgody właściciela serwera. **Ka
 
     Gdy blok odmawia, bo `4velo_pgdata_before_deploy` został po przerwanym wdrożeniu: usuń ten wolumen (`docker volume rm 4velo_pgdata_before_deploy`) tylko wtedy, gdy baza działa na starym kodzie, dane są całe i kod nie był przełączony na `T`. Inaczej STOP.
 
-    Ten wolumen zawiera **bazę bez szyfrowania**. Zostaje na tym komputerze; usuń go (`docker volume rm 4velo_pgdata_before_deploy`, po powrocie także `4velo_pgdata_after_deploy`) dopiero po potwierdzonym wdrożeniu i kolejnej sprawdzonej kopii.
+    Ten wolumen zawiera **bazę bez szyfrowania**. Zostaje na tym komputerze. `4velo_pgdata_before_deploy` usuń dopiero po potwierdzonym wdrożeniu i kolejnej sprawdzonej kopii. `4velo_pgdata_after_deploy` może być jedyną kopią jazd zapisanych po wdrożeniu, a późniejsze kopie bazy ich nie zawierają: nie usuwaj go bez osobnej decyzji właściciela serwera.
 
 11. Przełącz kod na `T` (ten sam terminal; inaczej ustaw `T` jeszcze raz):
 

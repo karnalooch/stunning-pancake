@@ -56,6 +56,7 @@ import {
   pendingPointCountForActivity,
   pendingPointCountForOwner,
   readClock,
+  type ClockReading,
   removePendingFinalization,
   savePendingFinalization,
   savePendingSession,
@@ -1202,6 +1203,7 @@ async function recordLocations({
       if (held) {
         // It decides only if it can be recorded itself: a ride never ends without a point.
         if (!isAccurateEnough(loc) || loc.timestamp <= held.position.timestamp) continue;
+        if (tooSoonToDecide(state, loc)) continue;
         // Left out together with the record of this position, in one write.
         if (wasBeforeStart(state, held, loc)) state = { ...state, heldPosition: undefined };
         else state = settleHeldPosition(storage, state);
@@ -1237,6 +1239,8 @@ type Position = HeldPosition['position'];
 const BEFORE_START_MS = 10_000;
 /** Less than the margin above, so that a clock changed meanwhile cannot decide. */
 const CLOCK_CHANGED_MS = 5_000;
+/** For this long after a start, a second position from before it does not decide either (#701). */
+const OLD_POSITIONS_MS = 5_000;
 
 function isAccurateEnough(loc: Position): boolean {
   return (loc.coords.accuracy ?? 5) <= DEFAULT_GPS_FILTER_PROFILE.maxAccuracyM;
@@ -1254,6 +1258,28 @@ function mayBeFromBeforeStart(storage: GpsStorageAdapter, state: TrackingState, 
   );
 }
 
+/** The phone clock and the other one still tell the same as at the start or resume. */
+function isSameClock(since: ClockReading, now: ClockReading): boolean {
+  // Also false after a restart of the app: the other clock then begins anew.
+  return Math.abs(now.offsetMs - since.offsetMs) <= CLOCK_CHANGED_MS;
+}
+
+/**
+ * The phone may hand over two remembered positions in a row, or one twice with a newer
+ * time (#701): the second must not make the first one look true. A phone with a fast
+ * clock loses nothing but these first seconds, and the way is counted from the held one.
+ */
+function tooSoonToDecide(state: TrackingState, loc: Position): boolean {
+  const since = state.recordingSince;
+  if (!since) return false;
+  const now = readClock();
+  return (
+    isSameClock(since, now) &&
+    now.wallMs - since.wallMs < OLD_POSITIONS_MS &&
+    since.wallMs - loc.timestamp > BEFORE_START_MS
+  );
+}
+
 /**
  * Nobody receives a position before it is taken, so the phone clock is fast by at most
  * the delay of the next one. What the held one is older than the start beyond that is true.
@@ -1262,8 +1288,7 @@ function wasBeforeStart(state: TrackingState, held: HeldPosition, next: Position
   const since = state.recordingSince;
   if (!since) return false;
   const now = readClock();
-  // Also after a restart of the app: the other clock then begins anew.
-  if (!(Math.abs(now.offsetMs - since.offsetMs) <= CLOCK_CHANGED_MS)) return false;
+  if (!isSameClock(since, now)) return false;
   const fastAtMost = now.wallMs - next.timestamp;
   return since.wallMs - held.position.timestamp - fastAtMost > BEFORE_START_MS;
 }
