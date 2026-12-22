@@ -15,7 +15,7 @@
  *  3. the whole licence written out in its README.
  */
 
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BUNDLED_FONTS, defaultRun, evaluateNpmPackage, parsePnpmLicensesJson } from './pnpm-licenses.mjs';
@@ -111,6 +111,16 @@ export const appFonts = (root = ROOT) =>
     text: `${note}\n\n${readFileSync(join(root, file), 'utf8')}`,
   }));
 
+/** What is written now; nothing when there is no file yet. */
+function current() {
+  try {
+    return readFileSync(OUTPUT, 'utf8');
+  } catch (error) {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  }
+}
+
 function main(argv) {
   const check = argv.includes('--check');
   const scan = defaultRun(['--filter', '@4velo/mobile', 'licenses', 'list', '--prod', '--json'], ROOT);
@@ -124,7 +134,7 @@ function main(argv) {
     mkdirSync(dirname(OUTPUT), { recursive: true });
     const next = `${JSON.stringify(licences)}\n`;
     // Written only when it differs, so Metro does not see a change at every start.
-    if (!existsSync(OUTPUT) || readFileSync(OUTPUT, 'utf8') !== next) writeFileSync(OUTPUT, next);
+    if (current() !== next) writeFileSync(OUTPUT, next);
   }
   console.log(`app licences: ${licences.packages.length} entries, ${licences.texts.length} texts`);
   return 0;
