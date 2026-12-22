@@ -70,16 +70,26 @@ export interface BackRunPoint {
 }
 
 /**
- * Old positions that go on in order. Positions come in deliveries, a batch at once: the
- * time between deliveries is what tells a clock set back from a late batch.
+ * One delivery of positions to the app: a batch that comes at once. What tells a clock set
+ * back from a late batch is how the deliveries follow one another in real time.
  */
+export interface PointDelivery {
+  id: number;
+  /** The time of the newest position in it, by the phone clock, in seconds. */
+  newestRaw: number;
+  /** When it was processed, by the clock nobody can set. */
+  perfMs: number;
+}
+
+/** Old positions that go on in order, and the deliveries they came in. */
 export interface BackRun {
   /** Positions in the run, and deliveries they came in. */
   count: number;
   deliveries: number;
-  first: BackRunPoint;
-  /** The first position of the latest delivery, and the last position so far. */
-  deliveryStart: BackRunPoint;
+  /** When the first delivery of the run was processed. */
+  firstPerfMs: number;
+  lastDeliveryId?: number;
+  lastDelivery: { newestRaw: number; perfMs: number };
   last: BackRunPoint;
 }
 
@@ -94,8 +104,8 @@ const RECENT_POSITIONS = 20;
 const REPEAT_WITHIN_M = 5;
 /** A run must last this long by the clock nobody can set: a batch is delivered at once. */
 const RUN_MIN_REAL_MS = 1_000;
-/** Positions processed this close one to another came in one delivery. */
-const DELIVERY_GAP_MS = 200;
+/** A position in a batch is older than the batch by at most this much. */
+const MAX_AGE_IN_BATCH_MS = 10 * 60_000;
 /** Raw time and real time of a run may differ by this much, or by half of it. */
 const RUN_TOLERANCE_MS = 2_000;
 /** A point that was late by more than this when processed tells nothing about the time that passed. */
@@ -196,6 +206,8 @@ export interface PointTiming {
   backS?: number;
   /** The time since the previous point is measured, not guessed. */
   elapsedKnown?: boolean;
+  /** When the position was taken by the clock nobody can set: its delivery's time less its age in it. */
+  capturePerfMs: number;
 }
 
 /**
@@ -217,12 +229,19 @@ export function timeForPoint(
   profile: GpsFilterProfile = DEFAULT_GPS_FILTER_PROFILE,
   perfMs: number = performance.now(),
   nowMs: number = Date.now(),
+  delivery?: PointDelivery,
 ): PointTiming {
   const raw = point.timestamp;
   const timestamp = raw + (state.timeShiftS ?? 0);
-  const delayMs = nowMs - raw * 1000;
+  // A position of a batch is older than the batch is processed by as much as it is older than
+  // the newest one of it. Alone, a position is its own delivery.
+  const newestRaw = Math.max(delivery?.newestRaw ?? raw, raw);
+  const ageInBatchMs = Math.min((newestRaw - raw) * 1000, MAX_AGE_IN_BATCH_MS);
+  const capturePerfMs = perfMs - ageInBatchMs;
+  const delayMs = nowMs - newestRaw * 1000;
+  const here0 = { timestamp, raw, capturePerfMs };
   const prev = state.lastAccepted;
-  if (point.accuracy_m > profile.maxAccuracyM) return { timestamp, raw };
+  if (point.accuracy_m > profile.maxAccuracyM) return here0;
 
   if (!prev) {
     // After a pause the ride goes on after the point before it, also when the clock
@@ -230,21 +249,31 @@ export function timeForPoint(
     if (state.floorS !== undefined && timestamp <= state.floorS) {
       const recorded = state.floorS + 1;
       state.timeShiftS = (state.timeShiftS ?? 0) + recorded - timestamp;
-      return { timestamp: recorded, raw, backS: state.floorS - timestamp, elapsedKnown: false };
+      return { ...here0, timestamp: recorded, backS: state.floorS - timestamp, elapsedKnown: false };
     }
-    return { timestamp, raw, delayMs };
+    return { ...here0, delayMs };
   }
   if (timestamp > prev.timestamp - profile.clockSkewS) {
     state.backRun = undefined;
-    return { timestamp, raw, delayMs };
+    return { ...here0, delayMs };
   }
   // Delivered again: it is not a new position, whatever the clock says.
   const again = state.recent?.some(
     (p) => p.raw === raw && haversineM(p.lat, p.lon, point.lat, point.lon) <= REPEAT_WITHIN_M,
   );
-  if (again) return { timestamp, raw };
+  if (again) return here0;
 
   const here: BackRunPoint = { timestamp, raw, lat: point.lat, lon: point.lon, perfMs };
+  const deliveryId = delivery?.id;
+  const thisDelivery = { newestRaw, perfMs: delivery?.perfMs ?? perfMs };
+  const fresh = (): BackRun => ({
+    count: 1,
+    deliveries: 1,
+    firstPerfMs: thisDelivery.perfMs,
+    lastDeliveryId: deliveryId,
+    lastDelivery: thisDelivery,
+    last: here,
+  });
   const run = Array.isArray(state.backRun) ? undefined : state.backRun;
   const before = run?.last;
   const goesOn =
@@ -254,37 +283,41 @@ export function timeForPoint(
     (haversineM(before.lat, before.lon, point.lat, point.lon) / (timestamp - before.timestamp)) * 3.6 <=
       profile.maxSpeedKmh;
   if (!goesOn) {
-    state.backRun = { count: 1, deliveries: 1, first: here, deliveryStart: here, last: here };
-    return { timestamp, raw };
+    state.backRun = fresh();
+    return { ...here0 };
   }
   const next: BackRun = { ...run!, count: run!.count + 1, last: here };
-  if (perfMs - run!.last.perfMs >= DELIVERY_GAP_MS) {
-    // A new delivery must go on from the one before it in real time, as positions do.
-    const realMs = perfMs - run!.deliveryStart.perfMs;
-    const ownMs = (raw - run!.deliveryStart.raw) * 1000;
+  // Alone a position is its own delivery.
+  if (deliveryId === undefined || deliveryId !== run!.lastDeliveryId) {
+    // A new delivery must go on from the one before it in real time: its newest position
+    // is newer by as long as passed between the two, whatever the sizes of the batches.
+    const realMs = thisDelivery.perfMs - run!.lastDelivery.perfMs;
+    const ownMs = (newestRaw - run!.lastDelivery.newestRaw) * 1000;
     if (Math.abs(ownMs - realMs) > Math.max(RUN_TOLERANCE_MS, realMs / 2)) {
-      state.backRun = { count: 1, deliveries: 1, first: here, deliveryStart: here, last: here };
-      return { timestamp, raw };
+      state.backRun = fresh();
+      return { ...here0 };
     }
     next.deliveries += 1;
-    next.deliveryStart = here;
+    next.lastDeliveryId = deliveryId;
+    next.lastDelivery = thisDelivery;
   }
   state.backRun = next;
-  // All at once, or not for long: a late batch, however many positions it has.
-  if (next.count < profile.clockBackRun || next.deliveries < 2 || perfMs - next.first.perfMs < RUN_MIN_REAL_MS) {
-    return { timestamp, raw };
+  // A run that has not lasted yet by the clock nobody can set is a late batch. One delivery
+  // never lasts: its time is the time it began, however long it is processed (#774, U3).
+  if (next.count < profile.clockBackRun || thisDelivery.perfMs - next.firstPerfMs < RUN_MIN_REAL_MS) {
+    return { ...here0 };
   }
 
   const last = state.lastAcceptedAt;
-  // The gap is counted from when the last point was processed; that says how long it was
-  // only when neither it nor this run was delivered late, and in the same run of the app.
+  // The gap is counted from when the last point was taken; that says how long it was
+  // only when it was not delivered late, and in the same run of the app.
   const known =
     last?.process === PROCESS && last.delayMs !== undefined && Math.abs(last.delayMs) <= KNOWN_DELAY_MAX_MS;
-  const elapsedS = known ? Math.max(1, (perfMs - last!.perfMs) / 1000) : 1;
+  const elapsedS = known ? Math.max(1, (capturePerfMs - last!.perfMs) / 1000) : 1;
   const recorded = prev.timestamp + elapsedS;
   state.timeShiftS = (state.timeShiftS ?? 0) + recorded - timestamp;
   state.backRun = undefined;
-  return { timestamp: recorded, raw, backS: prev.timestamp - timestamp, elapsedKnown: known };
+  return { ...here0, timestamp: recorded, backS: prev.timestamp - timestamp, elapsedKnown: known };
 }
 
 export type GpsFilterRejectReason =
@@ -370,7 +403,11 @@ export function acceptGpsPoint(
   if (!result.accept) return false;
   state.lastAccepted = point;
   state.lastAcceptedTime = point.timestamp;
-  state.lastAcceptedAt = { perfMs: performance.now(), process: PROCESS, delayMs: timing?.delayMs };
+  state.lastAcceptedAt = {
+    perfMs: timing?.capturePerfMs ?? performance.now(),
+    process: PROCESS,
+    delayMs: timing?.delayMs,
+  };
   state.segmentBreak = result.segmentBreak ?? false;
   state.backS = timing?.backS;
   state.floorS = undefined;

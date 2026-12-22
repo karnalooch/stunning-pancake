@@ -21,6 +21,7 @@ import {
   isRecordingGap,
   movedBeyondError,
   timeForPoint,
+  type PointDelivery,
   type GpsFilterState,
 } from './gpsQualityFilter';
 import {
@@ -1236,6 +1237,7 @@ async function recordLocations({
     ensureBufferSchema(storage);
 
     let numbers: RideNumbers | null = null;
+    const delivery = newDelivery(locations);
     for (const loc of locations) {
       noteRecordedPosition(loc);
       const held = state.heldPosition;
@@ -1251,7 +1253,7 @@ async function recordLocations({
         state = holdPosition(storage, state, loc);
         continue;
       }
-      const recorded = recordPosition(storage, state, activityId, loc);
+      const recorded = recordPosition(storage, state, activityId, loc, delivery);
       state = recorded.state;
       numbers = recorded.numbers ?? numbers;
     }
@@ -1371,11 +1373,19 @@ function settleHeldPosition(storage: GpsStorageAdapter, state: TrackingState): T
 }
 
 /** One position of the ride in the slot: filtered, numbered, counted and stored. */
+let _deliveryCounter = 0;
+/** The positions of one call are one delivery: the filter compares deliveries, not positions. */
+function newDelivery(locations: Position[]): PointDelivery {
+  const newest = locations.reduce((m, l) => Math.max(m, l.timestamp), 0);
+  return { id: ++_deliveryCounter, newestRaw: newest / 1000, perfMs: performance.now() };
+}
+
 function recordPosition(
   storage: GpsStorageAdapter,
   state: TrackingState,
   activityId: number,
   loc: Position,
+  delivery?: PointDelivery,
 ): { state: TrackingState; numbers: RideNumbers | null } {
   const currentStats = loadCurrentStats(storage);
 
@@ -1396,6 +1406,10 @@ function recordPosition(
       accuracy_m: loc.coords.accuracy ?? 5,
     },
     filterState,
+    undefined,
+    undefined,
+    undefined,
+    delivery,
   );
   const candidate = buildGpsPoint(
     {

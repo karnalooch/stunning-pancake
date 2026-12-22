@@ -81,7 +81,7 @@ describe('the phone clock set back (#696)', () => {
   const NOW = 1_000_000;
   const last = () => {
     const state = createGpsFilterState();
-    acceptGpsPoint(point(1000, 52, 21), state, undefined, { timestamp: 1000, raw: 1000, delayMs: 200 });
+    acceptGpsPoint(point(1000, 52, 21), state, undefined, { timestamp: 1000, raw: 1000, delayMs: 200, capturePerfMs: 0 });
     state.lastAcceptedAt = { ...state.lastAcceptedAt!, perfMs: 10_000 };
     return state;
   };
@@ -109,7 +109,7 @@ describe('the phone clock set back (#696)', () => {
 
   test('three that arrive at once are a late batch, not a clock', () => {
     const state = last();
-    expect(run(state, 12_000, 0)).toEqual({ timestamp: 902, raw: 902 });
+    expect(run(state, 12_000, 0)).toMatchObject({ timestamp: 902, raw: 902 });
     expect(state.timeShiftS).toBeUndefined();
     // A newer position ends it.
     expect(timeForPoint(timed(1005), state, undefined, 13_000, NOW).backS).toBeUndefined();
@@ -118,7 +118,7 @@ describe('the phone clock set back (#696)', () => {
 
   test('times that do not last as long as the real time are not a clock either', () => {
     const state = last();
-    expect(run(state, 12_000, 10_000)).toEqual({ timestamp: 902, raw: 902 });
+    expect(run(state, 12_000, 10_000)).toMatchObject({ timestamp: 902, raw: 902 });
     expect(state.timeShiftS).toBeUndefined();
   });
 
@@ -126,7 +126,7 @@ describe('the phone clock set back (#696)', () => {
     const state = createGpsFilterState();
     for (const ts of [1000, 1001, 1002]) {
       const p = point(ts, 52, 21);
-      acceptGpsPoint(p, state, undefined, { timestamp: ts, raw: ts, delayMs: 100 });
+      acceptGpsPoint(p, state, undefined, { timestamp: ts, raw: ts, delayMs: 100, capturePerfMs: 0 });
     }
     for (const [i, ts] of [1000, 1001, 1002].entries()) {
       expect(timeForPoint(timed(ts), state, undefined, 20_000 + i * 1000, NOW).backS).toBeUndefined();
