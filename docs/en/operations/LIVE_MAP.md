@@ -12,7 +12,7 @@
 | **translation_reviewed** | 2026-06-04 |
 | **canonical_path** | docs/en/operations/LIVE_MAP.md |
 
-**Code:** `admin/src/modules/analytics/LiveMap.tsx`, `liveMap*` modules, API `GET /api/activities/telemetry/live/`
+**Code:** `admin/src/modules/analytics/live-map/LiveMap.tsx`, `liveMap*` modules, API `GET /api/activities/telemetry/live/`
 
 ## Quality goals
 

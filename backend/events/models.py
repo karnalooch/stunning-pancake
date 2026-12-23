@@ -140,6 +140,15 @@ class Participation(models.Model):
         self.total_km += km_delta
         self.total_elevation_m += elevation_delta
         self.activity_count += 1
+        self._save_score()
+
+    def revoke_score(self, km_delta: float) -> None:
+        """Takes one ride back; a credit never carries elevation."""
+        self.total_km = max(self.total_km - km_delta, 0.0)
+        self.activity_count = max(self.activity_count - 1, 0)
+        self._save_score()
+
+    def _save_score(self) -> None:
         # Simple normalization: 1 km = 1 point; elevation bonus 0.1pt/100m
         self.score = self.total_km + (self.total_elevation_m / 100 * 0.1)
         self.save()
