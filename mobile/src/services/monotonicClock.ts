@@ -10,6 +10,16 @@ import { requireOptionalNativeModule } from 'expo';
 
 type ElapsedModule = { elapsedRealtimeMs?: () => number } | null;
 
+/** The native clock is the one of the phone's boot: its readings stay valid across runs of the app. */
+export function monotonicIsBootBased(): boolean {
+  try {
+    const value = requireOptionalNativeModule<NonNullable<ElapsedModule>>('RideNotification')?.elapsedRealtimeMs?.();
+    return typeof value === 'number' && Number.isFinite(value);
+  } catch {
+    return false;
+  }
+}
+
 export function monotonicNowMs(): number {
   try {
     const value = requireOptionalNativeModule<NonNullable<ElapsedModule>>('RideNotification')?.elapsedRealtimeMs?.();

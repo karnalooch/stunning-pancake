@@ -9,6 +9,7 @@
 - Pusta jazda bez żadnej pozycji, domknięta później przez aplikację bez czasu jazdy, ma w historii czas 0, a nie czas od startu do domknięcia (uzupełnienie #662). Do wdrożenia na serwerze.
 
 ### Ride screen
+- „Rozpocznij zapis” naciśnięty w chwili, gdy poprzednia jazda właśnie się wysłała, zaczyna jazdę. Wcześniej znikał komunikat o niewysłanej jeździe, przyciski przeskakiwały i dotknięcie trafiało w „Wróć do Dzisiaj”, więc jazda nie była zapisywana. Przyciski nie przesuwają się też, gdy uda się „Wyślij teraz” (#828).
 - Średnia prędkość na ekranie jazdy i w podsumowaniu nie jest już zawyżona przy wolnej jeździe i tuż po Starcie: z postojem odpada teraz także droga policzona w jego czasie, a trwająca cisza liczy się jako postój dopiero od 15 s. Dystans, czas jazdy i zapis trasy bez zmian.
 
 ### Integrations
@@ -158,10 +159,27 @@
 - Spis części natywnych powstaje z wtyczki Licensee (nic nigdzie nie wysyła) i ręcznej listy bibliotek C++; budowa APK zatrzymuje się, gdy biblioteka wydania nie jest na liście.
 - Biblioteki Google (Play services, Install Referrer) nie są open source; spis podaje ich warunki i noty, które Google w nich dostarcza.
 
-## v0.3.19-dev (2026-12-22) — Przerwa po cofniętym zegarze liczy uśpienie (#773)
+## v0.3.19-dev (2026-12-23) — Przerwa po cofniętym zegarze liczy uśpienie (#773)
+
+### Dla Adama: co nowego od APK 0.3.18
+- START bez zasięgu zaczyna jazdę na telefonie; numer jazdy dostaje z serwera, gdy sieć wróci (#796, #788). Gdy poprzednia jazda właśnie się kończy, START nie ucieka spod palca (#828).
+- Po cofnięciu zegara telefonu czas jazdy i koniec liczy własny zegar jazdy, a przerwa liczy też uśpienie telefonu (#772, #773). Jazda nie ma już czasu 0 ani końca przed początkiem.
+- Średnia prędkość odejmuje też drogę przebytą na postoju (#807). Pusta jazda bez czasu jazdy ma czas 0 (#809).
+- Pauza w miejscu nie kasuje zaczętego podjazdu (#641). Przewyższenie jest oznaczone jako przybliżone (#645), a gdy wysokość była znana tylko na części trasy, pokazuje kreskę (#648).
+- Jazda bez ani jednego punktu kończy się zamiast czekać w nieskończoność (#662). Po otwarciu bez zasięgu aplikacja nie wygląda już na wylogowaną (#674).
+- Powiadomienie jazdy jest widoczne na ekranie blokady (#817).
+
+### Znane ograniczenia tego APK
+- Stara pozycja GPS podana po 5–8 s od Startu może wejść do jazdy i zepsuć dystans na początku (#780).
+- Gdy zegar telefonu spieszy się o co najmniej 16 s, pauza lub zakończenie 2–5 s po Starcie może zgubić do ok. 40 m (#781).
+- Po cofnięciu zegara może zginąć więcej punktów, gdy telefon poda starą pozycję (#787).
+- Przewyższenie jest przybliżone; to nie jest pomiar z barometru.
+- Poprawka czasu jazdy po cofnięciu zegara w pełni działa dopiero po wdrożeniu serwera z tą zmianą (#798).
+- Zakończ jazdę (STOP) przed instalacją. Jazda nagrywana lub wstrzymana podczas aktualizacji pokaże kreskę zamiast przewyższenia.
 
 ### Mobile platform
 - The time of a gap after the phone clock was set back counts the time the phone sleeps (#773): it is measured with Android `elapsedRealtime` (native, `RideNotification` module), not `performance.now`. Needs a native build.
+- The ride time and the end of a ride come from the ride's own clock (#772): a phone clock set back by more than the ride is long no longer gives `ride_seconds` 0 and an end before the start, while the app runs and, after it was killed, on Android with the native clock. A restart of the phone is recognised only while the clock of the boot reads less than at the start of the ride; otherwise, with the clock still set back, the ride time can be 0 or wrong. A pause after a set-back no longer adds the set-back time to the stops. The server saves no negative duration. Needs deploying to the home server (with Adam's consent).
 - Moved the numeric app/runtime boundary to `0.3.19` because the native module `RideNotification` gained `elapsedRealtimeMs` (runtime boundary guard).
 
 ## v0.3.18-dev (2026-12-22) — Jasność na ekranie jazdy (#704)

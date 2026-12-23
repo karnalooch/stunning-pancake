@@ -169,13 +169,14 @@ describe('integration contract', () => {
     const shell = read('bootstrap/NavigationShell.tsx');
     expect(shell).toContain("presentation === 'alpine' ? (");
     expect(shell).toContain('<StartAlpine');
+    expect(shell).toContain('<StartTab');
     expect(shell).toContain('<StartRideScreen');
   });
 
   test('GPS wizard / diagnostics navigation is identical in the legacy and alpine branches', () => {
     const shell = read('bootstrap/NavigationShell.tsx');
     const tab = shell.slice(shell.indexOf('<Tab.Screen name="StartRide">'), shell.indexOf('<Tab.Screen name="Club">'));
-    const alpine = tab.slice(tab.indexOf('<StartAlpine'), tab.indexOf('<StartRideScreen'));
+    const alpine = tab.slice(tab.indexOf('<StartTab'), tab.indexOf('<StartRideScreen'));
     const legacy = tab.slice(tab.indexOf('<StartRideScreen'));
     const wizard = "onOpenGpsWizard={() => navRef.current?.navigate('GpsDiagnostics')}";
     expect(alpine).toContain(wizard);

@@ -80,9 +80,12 @@ let announced: RideEdgeMessage | null = null;
  */
 export function NewMessage({
   message,
+  still = false,
   children,
 }: {
   message: RideEdgeMessage | null | undefined;
+  /** Read aloud only: the screen must not scroll under the finger. */
+  still?: boolean;
   children: React.ReactNode;
 }) {
   const ref = useRef<View>(null);
@@ -91,13 +94,13 @@ export function NewMessage({
   useEffect(() => {
     if (!message || seen.current === message) return;
     seen.current = message;
-    reveal(ref.current);
+    if (!still) reveal(ref.current);
     if (announced === message) return;
     announced = message;
     AccessibilityInfo.announceForAccessibility(
       [...new Set([message.title, message.message])].filter(Boolean).join('. '),
     );
-  }, [message, reveal]);
+  }, [message, reveal, still]);
   if (!message) return null;
   return (
     <View ref={ref} collapsable={false}>
