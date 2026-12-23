@@ -142,3 +142,15 @@ def test_the_hub_shows_only_an_event_that_opens(side, role, shown, event, home, 
 
     assert (active is not None) is shown
     assert client.get(f"/api/events/{event.id}/").status_code == (200 if shown else 404)
+
+
+def test_without_an_active_event_the_hub_names_nobody(home):
+    other, _ = rider("other", home)
+    _, client = rider("me", home)
+    board_rows = [{"user_id": str(other.id), "score_km": 12.0, "rank": 1}]
+
+    with patch("activities.leaderboards.LeaderboardService.get_top_users", return_value=board_rows):
+        hub = client.get(HUB).data
+
+    assert hub["active_event"] is None
+    assert hub["leaderboard"] == []

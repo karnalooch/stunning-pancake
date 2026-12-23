@@ -399,10 +399,8 @@ class CityHubSummaryView(APIView):
 
         leaderboard_scope = "event" if active_event else "city"
         leaderboard_entity = str(active_event.id) if active_event else tenant_id
-        if not active_event:
-            top = LeaderboardService.get_top_users(tenant_id, limit=10, scope="city")
-        else:
-            top = event_ranking(active_event.id, 10) if joined else []
+        # Without an event the hub names nobody: the field stays for older apps.
+        top = event_ranking(active_event.id, 10) if joined else []
         user_ids = [entry["user_id"] for entry in top]
         users_map = {
             str(u.id): u.username

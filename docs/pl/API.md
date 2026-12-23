@@ -226,7 +226,7 @@ Odpowiedź nie zawiera tokenu `refresh`: podglądu nie można przedłużyć. Ko�
 | `/leaderboard/<id>/?scope=city\|event\|club` | GET | Ranking własnej organizacji (domyślnie), wydarzenia, do którego się dołączyło (widoczne bez dołączenia: 403), albo klubu własnej organizacji; inne id: 404. Ranking wydarzenia jest czytany z bazy, a pusty ranking wydarzenia lub klubu to 200 z pustą listą |
 | `/leaderboard/<id>/me/` | GET | Moja pozycja w rankingu, w tym samym zakresie |
 
-Udział w wydarzeniu powstaje tylko przez `POST /api/events/<id>/join/`; `POST /api/events/<id>/leave/` usuwa własny udział i wynik (204, także powtórzone; ponowne dołączenie od zera). Liczą się jazdy rozpoczęte po dołączeniu. `GET /api/events/city-hub/` podaje w `participating`, czy zalogowana osoba bierze udział w `active_event`; wiersze rankingu wydarzenia mają `activity_count` (liczba policzonych jazd).
+Udział w wydarzeniu powstaje tylko przez `POST /api/events/<id>/join/`; `POST /api/events/<id>/leave/` usuwa własny udział i wynik (204, także powtórzone; ponowne dołączenie od zera). Liczą się jazdy rozpoczęte po dołączeniu. `GET /api/events/city-hub/` podaje w `participating`, czy zalogowana osoba bierze udział w `active_event`; wiersze rankingu wydarzenia mają `activity_count` (liczba policzonych jazd). Bez aktywnego wydarzenia `leaderboard` jest pusty.
 
 ### Analytics
 

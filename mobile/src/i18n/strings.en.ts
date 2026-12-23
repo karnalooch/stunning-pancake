@@ -343,7 +343,7 @@ export const stringsEn = {
     privacyRanking:
       'The event ranking shows your name, kilometres, number of rides and place. Participants, the organiser and the 4VELO administrator can see them.',
     privacyLeave:
-      'When you leave, your result is removed from this event right away. Your rides, earned badges and the city ranking do not change. After the event ends, write to us if you want your result removed.',
+      'When you leave, your result is removed from this event right away. Your rides, earned badges and the city ranking do not change.',
     privacyWhy:
       'We use this data to run the event you join (Article 6(1)(b) GDPR). We also check rides to keep the results fair. This is our legitimate interest (Article 6(1)(f) GDPR).',
     privacyRights:

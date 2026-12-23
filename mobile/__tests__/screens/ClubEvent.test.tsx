@@ -239,6 +239,12 @@ test.each<[string, unknown]>([
   expect(await open(summary)).toContain('Teraz nie ma wydarzenia|Nowe wydarzenie pojawi się tutaj.');
 });
 
+test('no event and an empty list of people: the card of no event', async () => {
+  const shown = await open(hub({ active_event: null, leaderboard: [], my_rank: { rank: 3, score_km: 5, scope: 'city' } }));
+  expect(shown).toContain('Teraz nie ma wydarzenia');
+  expect(found('club-rank')).toEqual([]);
+});
+
 test('a server error is not called a missing network', async () => {
   const shown = await open(failure(503));
   expect(shown).toContain('Nie udało się pobrać wydarzenia');

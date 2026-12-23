@@ -344,7 +344,7 @@ export const stringsPl = {
     privacyRanking:
       'W rankingu wydarzenia są: Twoja nazwa, kilometry, liczba jazd i miejsce. Widzą je uczestnicy, organizator i administrator 4VELO.',
     privacyLeave:
-      'Gdy się wypiszesz, Twój wynik od razu zniknie z tego wydarzenia. Jazdy, zdobyte odznaki i ranking miasta się nie zmienią. Po zakończeniu wydarzenia napisz do nas, jeśli chcesz usunąć wynik.',
+      'Gdy się wypiszesz, Twój wynik od razu zniknie z tego wydarzenia. Jazdy, zdobyte odznaki i ranking miasta się nie zmienią.',
     privacyWhy:
       'Używamy tych danych, aby prowadzić wydarzenie, do którego dołączasz (art. 6 ust. 1 lit. b RODO). Sprawdzamy też jazdy, aby wyniki były rzetelne. To nasz uzasadniony interes (art. 6 ust. 1 lit. f RODO).',
     privacyRights:
