@@ -223,7 +223,7 @@ python scripts/mobile_update_sign.py sign <package.zip> --sha256 <SHA-256> --apk
   - its commit is the same SHA, is on the list of commits of `main` and its CI is green.
 - Every signature is written to the register before the result appears. The number and date have to be higher than in the earlier entries of the same version and channel, and the commits of the earlier fixes of the version have to be in `mobile/released-code.json`. The first time add `--new-register`. Keep a copy of the register outside the server too.
 - Repeat a run that was broken off with the same package: the result is the same, without a second entry. When it left a directory `.new-*` among the results, the tool refuses: look at it and delete it, then repeat.
-- It needs Python with Django and cryptography (versions in `backend/requirements.txt`) and `openssl` in `PATH`. The key, the register and the result have to lie outside the repository.
+- It needs Python with Django and cryptography (versions in `backend/requirements.txt`) and `openssl` in `PATH`. It takes programs only from `PATH` (on Windows this needs Python 3.12); run it from the directory of the repository, not from the one with downloaded files. The key, the register and the result have to lie outside the repository.
 
 When you change the settings in `driving-apk.yml`, change them in `mobile-update.yml` too; a test guards it. For now the workflow always refuses, because fixes are switched off in the configuration of the app.
 

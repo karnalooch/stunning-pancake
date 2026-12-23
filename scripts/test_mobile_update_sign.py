@@ -28,6 +28,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 from driving_apk_ota import PREFIX
+from test_driving_apk_local import programs_from_path_only
 from test_driving_apk_ota import manifest, resources
 
 HOST = "https://api.example.com"
@@ -442,6 +443,13 @@ class SignTests(unittest.TestCase):
             with self.subTest(message):
                 self.register.write_text(text, encoding="utf-8")
                 self.assertRefused(message)
+
+
+class ProgramsTests(unittest.TestCase):
+    def test_programs_come_only_from_path(self):
+        with tempfile.TemporaryDirectory() as name, contextlib.redirect_stdout(io.StringIO()):
+            asked = ["open", "a.cms", "--keys", name, "--out", str(Path(name) / "package.zip")]
+            programs_from_path_only(self, tool.main, asked, "mobile_update_sign.decrypt")
 
 
 @unittest.skipUnless(shutil.which("openssl"), "needs openssl")

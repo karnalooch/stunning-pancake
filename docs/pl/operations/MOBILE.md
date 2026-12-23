@@ -224,7 +224,7 @@ python scripts/mobile_update_sign.py sign <paczka.zip> --sha256 <SHA-256> --apk 
   - jego commit to ten sam SHA, jest na liście commitów `main` i ma zielone CI.
 - Każdy podpis dopisuje do rejestru, zanim powstanie wynik. Numer i data muszą być wyższe niż w poprzednich wpisach tej wersji i kanału, a commity poprzednich poprawek tej wersji muszą być w `mobile/released-code.json`. Pierwszy raz dodaj `--new-register`. Kopię rejestru trzymaj także poza serwerem.
 - Przerwane uruchomienie powtórz z tą samą paczką: wynik będzie taki sam, bez drugiego wpisu. Gdy w katalogu wyniku został po nim katalog `.new-*`, narzędzie odmawia: obejrzyj go i usuń, potem powtórz.
-- Potrzebuje Pythona z Django i cryptography (wersje z `backend/requirements.txt`) oraz `openssl` w `PATH`. Klucz, rejestr i wynik muszą leżeć poza repozytorium.
+- Potrzebuje Pythona z Django i cryptography (wersje z `backend/requirements.txt`) oraz `openssl` w `PATH`. Programy bierze tylko z `PATH` (na Windows wymaga to Pythona 3.12); uruchamiaj je z katalogu repozytorium, nie z katalogu pobranych plików. Klucz, rejestr i wynik muszą leżeć poza repozytorium.
 
 Gdy zmieniasz ustawienia w `driving-apk.yml`, zmień je też w `mobile-update.yml`; pilnuje tego test. Dziś workflow zawsze odmawia, bo w konfiguracji aplikacji poprawki są wyłączone.
 

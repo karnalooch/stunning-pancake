@@ -339,6 +339,8 @@ def sign(
 
 
 def main(argv: list[str] | None = None) -> int:
+    # Programs only from PATH, also those started by other programs.
+    os.environ["NoDefaultCurrentDirectoryInExePath"] = "1"
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
     opening = sub.add_parser("open", help="decrypt the file from GitHub")
