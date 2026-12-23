@@ -106,13 +106,15 @@ export function RideLayoutEditor({ ride, onClose, storage = getAppStorage() }: R
 
   useEffect(() => {
     if (ride !== 'moving' || notice !== null) return;
-    if (!changed) return setNotice(copy.rideStarted);
-    try {
-      saveScreenLayout(storage, draft);
-      setNotice(copy.rideStarted);
-    } catch {
-      setNotice(copy.rideStartedNotSaved);
-    }
+    // The message comes with the answer of the save, so it never claims too much.
+    void Promise.resolve()
+      .then(() => {
+        if (changed) saveScreenLayout(storage, draft);
+      })
+      .then(
+        () => setNotice(copy.rideStarted),
+        () => setNotice(copy.rideStartedNotSaved),
+      );
   }, [ride, notice, changed, storage, draft, copy]);
 
   useEffect(() => {

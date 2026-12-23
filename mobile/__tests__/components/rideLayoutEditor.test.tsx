@@ -51,7 +51,8 @@ const mount = (ride: RideStillness = 'none') => {
     tree = TestRenderer.create(element(ride));
   });
 };
-const become = (ride: RideStillness) => act(() => tree.update(element(ride)));
+/** Waits also for the save that movement starts. */
+const become = (ride: RideStillness) => act(async () => tree.update(element(ride)));
 /** What a screen reader gets from a control: its name and state. */
 const heard = (testID: string) => {
   const node = all(testID).find((n) => n.props.accessibilityLabel && n.props.accessibilityState)!;
@@ -398,10 +399,10 @@ describe('riding, pause and standing', () => {
     expect(storage.set).not.toHaveBeenCalled();
   });
 
-  it('saves the changes, says so and then closes when the pause ends', () => {
+  it('saves the changes, says so and then closes when the pause ends', async () => {
     mount('paused');
     gesture('layout-resize-distance', 130, 0);
-    become('moving');
+    await become('moving');
     const message = 'Ruszasz. Edycja zamknięta, zmiany są zapisane.';
     expect(all('layout-editor')).toHaveLength(0);
     expect(text()).toBe(message);
@@ -409,19 +410,19 @@ describe('riding, pause and standing', () => {
     expect(fields()).toContain('distance:wide');
     expect(onClose).not.toHaveBeenCalled();
     // Stopping again does not reopen it, and the message keeps its time.
-    become('standing');
+    await become('standing');
     expect(text()).toBe(message);
     wait(NOTICE_MS);
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('does not claim a save that failed', () => {
+  it('does not claim a save that failed', async () => {
     mount('standing');
     gesture('layout-resize-distance', 130, 0);
     storage.set.mockImplementationOnce(() => {
       throw new Error('full');
     });
-    become('moving');
+    await become('moving');
     expect(text()).toBe('Ruszasz. Edycja zamknięta. Nie udało się zapisać układu.');
   });
 });
