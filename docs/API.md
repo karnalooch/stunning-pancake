@@ -236,7 +236,7 @@ Odpowiedź nie zawiera tokenu `refresh`: podglądu nie można przedłużyć. Ko�
 | `/pois/` | POST | Utworzenie POI | TENANT_ADMIN, SPONSOR |
 | `/vouchers/redeem/<code>/` | POST | Redeem vouchera | Authenticated |
 | `/telemetry/live/` | GET | Live telemetry (HTTP) | Global Owner; Tenant Admin / Moderator z tenantem |
-| `/telemetry/anomalies/` | GET | Lista anomalii | GLOBAL_OWNER; TENANT_ADMIN / TENANT_MODERATOR (własna organizacja) |
+| `/telemetry/anomalies/` | GET | Lista anomalii (bez jazd już ocenionych) | GLOBAL_OWNER; TENANT_ADMIN / TENANT_MODERATOR (własna organizacja) |
 | `/telemetry/config/` | GET | Konfiguracja telemetrii | Authenticated |
 | `/telemetry/config/` | POST | Aktualizacja konfiguracji | Authenticated |
 
@@ -256,7 +256,7 @@ Odpowiedź nie zawiera tokenu `refresh`: podglądu nie można przedłużyć. Ko�
 | `/admin/tenant/` | GET | Aktywności tenantu | TENANT_ADMIN, TENANT_MODERATOR |
 | `/admin/stats/` | GET | Statystyki dashboardu | TENANT_ADMIN+ |
 | `/admin/approve/<id>/` | POST | Zatwierdzenie aktywności | TENANT_ADMIN, TENANT_MODERATOR |
-| `/admin/reject/<id>/` | POST | Odrzucenie aktywności | TENANT_ADMIN, TENANT_MODERATOR |
+| `/admin/reject/<id>/` | POST | Odrzucenie aktywności; cofa kilometry naliczone przy zatwierdzeniu (udział w wydarzeniach i ranking miasta, do 90 dni od naliczenia) | TENANT_ADMIN, TENANT_MODERATOR |
 
 ### Leaderboard
 
