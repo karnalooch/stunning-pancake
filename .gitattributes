@@ -16,3 +16,7 @@ scripts/db_rollback_drill.py text eol=lf
 infrastructure/home/4velo-backup.* text eol=lf
 scripts/daily_backup_drill.py text eol=lf
 patches/*.patch text eol=lf -whitespace
+
+# Python i wygenerowane tokeny: LF także przy core.autocrlf=true, żeby lokalna kontrola dawała wynik jak CI
+*.py text eol=lf
+packages/tokens/generated/** text eol=lf
