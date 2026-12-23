@@ -3,12 +3,12 @@
 |--|--|
 | **Status** | Active |
 | **Owner role** | Platform maintainer |
-| **Last reviewed** | 2026-12-22 |
+| **Last reviewed** | 2026-12-23 |
 | **Audience** | Operator |
 | **lang** | en |
 | **translation** | [Polski](../../pl/operations/DRIVING_APK.md) |
 | **translation_status** | reviewed |
-| **translation_reviewed** | 2026-12-22 |
+| **translation_reviewed** | 2026-12-23 |
 | **canonical_path** | docs/en/operations/DRIVING_APK.md |
 
 ---
@@ -78,23 +78,48 @@ Android does not install an APK with a lower number over a higher one. To go bac
 
 Keep a backup of `signing-key`: if lost, the app must be reinstalled.
 
-## Test ride 0.3.18
+## Test ride 0.3.19
 
-Known limitations and the list of changes are in the [CHANGELOG](../../../CHANGELOG.md), section `v0.3.18-dev`.
+Known limitations and the list of changes are in the [CHANGELOG](../../../CHANGELOG.md), section `v0.3.19-dev`.
 
-Before installing over 0.3.16:
+Before installing over 0.3.18 (build number 14; this version is number 15):
 
-1. Open the old app with a connection and send the unsent rides. This is a precaution: install-over was not tested on a phone yet.
-2. **Do not uninstall** the old app: that deletes the rides stored on the phone.
-3. Install the new APK. If Android refuses (another signature or a lower number), stop and report it; do not uninstall.
-4. In Settings, "About the app", check version `0.3.18` and the build number of the run. Check that you are still signed in and the history is there.
+1. End the ride (STOP) before installing. A ride recording or paused during the update will show a dash instead of the climb.
+2. Open the old app with a connection and send the unsent rides. This is a precaution: install-over was not tested on a phone yet.
+3. **Do not uninstall** the old app: that deletes the rides stored on the phone.
+4. Install the new APK. If Android refuses (another signature or a lower number), stop and report it; do not uninstall.
+5. In Settings, "About the app", check version `0.3.19` and the build number of the run. Check that you are still signed in and the history is there.
 
 The ride:
 
 - **Do not change the time of the phone by hand during a ride.**
 - Open "Check GPS" before the start.
 - After Start ride at least one minute before the first pause.
-- Check: standing without a pause (the average does not drop), pause and resume, the sun button, ending without a connection and the ride being sent by itself once the network is back with the app closed.
+- Check: standing without a pause (the average does not drop), pause and resume, the sun button, ending without a connection and the ride being sent by itself once the network is back with the app closed, Start without a connection (the ride begins on the phone, its number arrives once the network is back), the ride notification on the lock screen.
+
+## Check of the OTA settings in the APK
+
+`scripts/driving_apk_ota.py` reads the Expo Updates settings from the finished APK (#560). The workflow does not run it yet: it will be connected together with turning OTA on. It needs Python 3.11 or later and `openssl`, no Android tools.
+
+```bash
+python scripts/driving_apk_ota.py off <apk>
+python scripts/driving_apk_ota.py on <apk>
+```
+
+- `off`: `ENABLED` must be in the APK and be `false`. A missing setting is refused, because the library then takes OTA as on.
+- `on`: `ENABLED=true`, the exact manifest address, the runtime version, `NEVER` for the check at start, only the expected channel in the headers, `keyid` and the algorithm `rsa-v1_5-sha256`. `disableAntiBrickingMeasures`, accepting unsigned packages and the certificate chain from the response must be off. The certificate: exactly one, with the expected SHA-256 fingerprint, with an RSA key, signed by its own key (SHA-256), marked for Digital Signature and Code Signing, valid today. Any other Expo Updates setting in the APK is refused.
+
+The expected values for `on` come from the environment and all are required:
+
+| Variable | Value |
+|---|---|
+| `OTA_EXPECTED_URL` | `https://<name>/api/mobile-updates/<channel>/manifest/`; the server follows the same rules as `DRIVING_APK_API_URL` |
+| `OTA_EXPECTED_CHANNEL` | the channel |
+| `OTA_EXPECTED_VERSION` | the runtime version, that is the version of the app |
+| `OTA_EXPECTED_KEY_ID` | `keyid` of the key that signs patches |
+| `OTA_EXPECTED_CERTIFICATE_SHA256` | SHA-256 fingerprint of the public certificate |
+
+A setting that is missing, given twice or unreadable is refused too (exit code 1). Messages name only the settings, never their values.
 
 ## What the APK has
 

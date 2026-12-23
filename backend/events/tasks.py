@@ -24,10 +24,7 @@ def close_expired_events() -> None:
     """
     Marks ACTIVE events as COMPLETED if their end_date has passed.
     Runs daily at 00:05 via Celery Beat.
-
-    Also resets the Redis leaderboard for completed events to free memory.
     """
-    from activities.leaderboards import LeaderboardService
     from events.models import Event, Participation
 
     now = timezone.now()
@@ -41,7 +38,6 @@ def close_expired_events() -> None:
     for event in expired:
         event.status = "COMPLETED"
         event.save(update_fields=["status"])
-        LeaderboardService.reset(event.id, scope="event")
         participant_user_ids = list(
             Participation.objects.filter(event=event).values_list("user_id", flat=True).distinct()
         )

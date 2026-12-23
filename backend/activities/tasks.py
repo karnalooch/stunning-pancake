@@ -19,7 +19,7 @@ import logging
 import requests
 from celery import shared_task
 
-from users.push_tasks import send_city_ranking_push, send_quest_push
+from users.push_tasks import send_city_ranking_push
 
 logger = logging.getLogger(__name__)
 
@@ -546,18 +546,7 @@ def evaluate_live_map_alerts() -> dict:
     """Scheduled every 60s — detect alert conditions per tenant."""
     from activities.live_map_alerts import evaluate_all_tenant_alerts
 
-    result = evaluate_all_tenant_alerts()
-    try:
-        from users.models import User
-
-        sample_users = list(
-            User.objects.filter(is_active=True, role="ATHLETE").values_list("id", flat=True)[:100]
-        )
-        if sample_users:
-            send_quest_push.delay(sample_users, "Nearby challenge")
-    except Exception:
-        pass
-    return result
+    return evaluate_all_tenant_alerts()
 
 
 @shared_task(queue="default", name="activities.tasks.monitor_postgres_disk")

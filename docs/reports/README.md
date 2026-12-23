@@ -38,6 +38,8 @@ Snapshoty z konkretnych dat — **nie** zastępują runbooków w [../operations/
 | [../admin/WEBGL_LIVE_MAP_AUDIT_2026-06-06.md](../admin/WEBGL_LIVE_MAP_AUDIT_2026-06-06.md) | Live Map WebGL prod audit; JSON w `admin/reports/` |
 | [../admin/P0_SMOKE_CHECKLIST.md](../admin/P0_SMOKE_CHECKLIST.md) | Post-deploy P0 smoke per role (printable) |
 | [../admin/P1_ROADMAP.md](../admin/P1_ROADMAP.md) | P1 paczki 1–6, decyzje Q&A, deploy bez staging |
+| [DOCS_STATE_AUDIT_2026-12-22.md](./DOCS_STATE_AUDIT_2026-12-22.md) | Audyt dokumentacji względem main i GitHuba |
+| [POST_MVP_PROPOSAL_2026-12-22.md](./POST_MVP_PROPOSAL_2026-12-22.md) | Po MVP — propozycje, nie decyzje |
 
 Pakiet sprzedażowy GTM (Tier 0):
 - [../gtm/README.md](../gtm/README.md) — one-pager, DPIA, anti-cheat policy, campaign kit, runbook peak.

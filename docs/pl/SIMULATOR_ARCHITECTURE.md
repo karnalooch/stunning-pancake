@@ -957,7 +957,7 @@ export const SimulatorPage: React.FC = () => {
 
 ### Faza 1: Warstwa stanu Redis
 - [x] `backend/activities/simulator_state.py` — stan wsadowy/aktywny, blokady, pule
-- [ ] Utwórz moduł `backend/core/simulator_state.py` za pomocą:
+- [ ] Dodaj klasy w module `backend/activities/simulator_state.py`:
   - Klasa `BatchSimState` (odczytuje/zapisuje klucze `sim:batch:*`)
   - Klasa `LiveSimState` (odczytuje/zapisuje klucze `sim:live:*`)
   - Menedżer kontekstu `SimulatorLock` do blokowania rozproszonego

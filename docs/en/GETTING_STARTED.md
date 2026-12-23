@@ -4,7 +4,7 @@
 |---|---|
 | **Status** | Active |
 | **Owner role** | Developer onboarding |
-| **Last reviewed** | 2026-09-28 |
+| **Last reviewed** | 2026-12-22 |
 | **lang** | en |
 | **translation** | [Polski](../pl/GETTING_STARTED.md) |
 | **canonical_path** | docs/en/GETTING_STARTED.md |
