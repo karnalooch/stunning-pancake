@@ -1,5 +1,6 @@
 package com.fourvelo.ridenotification
 
+import android.os.SystemClock
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
@@ -18,6 +19,11 @@ class RideNotificationModule : Module() {
         )
       }
       Unit
+    }
+
+    // Counts the time the phone sleeps, unlike performance.now() (#773).
+    Function("elapsedRealtimeMs") {
+      SystemClock.elapsedRealtime().toDouble()
     }
 
     Function("clear") {
