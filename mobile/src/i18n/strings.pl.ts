@@ -336,13 +336,13 @@ export const stringsPl = {
     fromJoining:
       'Liczą się tylko jazdy rozpoczęte po dołączeniu. To nie jest wyścig: prędkość się nie liczy. Udział jest dobrowolny. W czasie wydarzenia możesz się wypisać w każdej chwili.',
     cityRanking:
-      'Ranking miasta działa osobno, także gdy nie dołączysz. Zalogowane osoby z Twojego miasta mogą zobaczyć w nim Twoją nazwę i kilometry, nawet jeśli aplikacja jeszcze go nie pokazuje.',
+      'Ranking miasta jeszcze nie działa w aplikacji. Jest osobny od wydarzenia: zalogowane osoby z Twojego miasta mogą dostać z serwera Twoją nazwę i kilometry, także gdy nie dołączysz.',
     organiser:
-      'Administrator i moderator Twojej organizacji oraz administrator 4VELO mogą zobaczyć Twoje trasy, także z jazd poza wydarzeniem i bez dołączania.',
+      'Administrator i moderator Twojej organizacji oraz administrator 4VELO mogą zobaczyć Twój wynik w wydarzeniu i Twoje trasy, także z jazd poza wydarzeniem i bez dołączania.',
     more: 'Więcej o prywatności',
     privacyTitle: 'Prywatność w wydarzeniu',
     privacyRanking:
-      'W rankingu wydarzenia są: Twoja nazwa, kilometry, liczba jazd i miejsce. Widzą je uczestnicy, organizator i administrator 4VELO.',
+      'W rankingu wydarzenia są: Twoja nazwa, kilometry, liczba jazd i miejsce. Widzą je uczestnicy, administrator i moderator Twojej organizacji oraz administrator 4VELO.',
     privacyLeave:
       'Gdy się wypiszesz, Twój wynik od razu zniknie z tego wydarzenia. Jazdy, zdobyte odznaki i ranking miasta się nie zmienią.',
     privacyWhy:
@@ -358,6 +358,8 @@ export const stringsPl = {
     ridesMany: '{n} jazd',
     place: 'Miejsce {n}',
     thatIsYou: 'to Ty',
+    rankingLoading: 'Pobieranie rankingu…',
+    rankingFailed: 'Nie udało się teraz pobrać rankingu.',
     emptyTitle: 'Ranking jest jeszcze pusty',
     emptyBody: 'Kilometry pojawią się po pierwszej jeździe od dołączenia.',
     leave: 'Wypisz się',

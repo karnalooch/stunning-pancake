@@ -13,6 +13,8 @@ export type ClubEventState =
       rows: LeaderboardEntry[];
       /** The own result when it is below those rows. */
       below: { rank: number; km: number } | null;
+      /** After joining or leaving: the rows are not read yet, or could not be. */
+      ranking?: 'loading' | 'failed';
     };
 
 function fromSummary(data: CityHubSummary): ClubEventState {
@@ -53,6 +55,25 @@ export function useClubEvent() {
     return next;
   }, []);
 
+  /**
+   * The server has taken a join or a leave: the card says so at once. A read that fails
+   * afterwards takes nothing of it back.
+   */
+  const settle = useCallback(async (eventId: number, participating: boolean) => {
+    const request = ++sequence.current;
+    const told = (ranking: 'loading' | 'failed') =>
+      setState((now) =>
+        now.kind === 'event' && now.event.id === eventId
+          ? { ...now, participating, rows: [], below: null, ranking }
+          : now,
+      );
+    told('loading');
+    const next = await load();
+    if (request !== sequence.current) return;
+    if (next.kind === 'offline' || next.kind === 'error') told('failed');
+    else setState(next);
+  }, []);
+
   const retry = useCallback(() => {
     setState({ kind: 'loading' });
     void refresh();
@@ -62,5 +83,5 @@ export function useClubEvent() {
     void refresh();
   }, [refresh]);
 
-  return { state, refresh, retry };
+  return { state, refresh, retry, settle };
 }

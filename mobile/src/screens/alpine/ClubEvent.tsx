@@ -87,7 +87,7 @@ function rideCount(count: number, copy: { ridesOne: string; ridesFew: string; ri
 export function ClubEvent() {
   const { t, locale } = useI18n();
   const copy = t.clubEvent;
-  const { state, refresh, retry } = useClubEvent();
+  const { state, refresh, retry, settle } = useClubEvent();
   useRefreshOnFocus(useCallback(() => void refresh(), [refresh]));
 
   const [consent, setConsent] = useState<EventSummary | null>(null);
@@ -113,8 +113,8 @@ export function ClubEvent() {
     quitting.reset();
   };
   /**
-   * Sends and reads the state again. The window closes when the request was answered, or when
-   * the server shows that it was done although the answer got lost.
+   * Sends and reads the state again. An answered request closes the window and shows at once.
+   * Without an answer the window closes only when the server shows that it was done.
    */
   const send = async (
     action: ReturnType<typeof useEventAction>,
@@ -123,10 +123,13 @@ export function ClubEvent() {
     close: () => void,
   ) => {
     const result = await action.run(() => (takingPart ? EventService.join(event.id) : EventService.leave(event.id)));
-    if (result === 'done') close();
-    if (result !== 'done' && result !== 'unknown') return;
+    if (result === 'done') {
+      close();
+      await settle(event.id, takingPart);
+    }
+    if (result !== 'unknown') return;
     const now = await refresh();
-    if (result === 'unknown' && now.kind === 'event' && now.event.id === event.id && now.participating === takingPart) {
+    if (now.kind === 'event' && now.event.id === event.id && now.participating === takingPart) {
       close();
       action.reset();
     }
@@ -200,7 +203,20 @@ export function ClubEvent() {
           {state.participating ? (
             <View style={styles.ranking}>
               <TestRanking />
-              {state.rows.length === 0 && !state.below ? (
+              {state.ranking === 'loading' ? <LoadingNotice text={copy.rankingLoading} /> : null}
+              {state.ranking === 'failed' ? (
+                <AlpineTile testID="club-ranking-failed" style={styles.block}>
+                  <AlpineText>{copy.rankingFailed}</AlpineText>
+                  <AlpineButton
+                    testID="club-ranking-retry"
+                    tone="secondary"
+                    arrow={false}
+                    label={t.common.retry}
+                    onPress={() => void settle(state.event.id, true)}
+                  />
+                </AlpineTile>
+              ) : null}
+              {!state.ranking && state.rows.length === 0 && !state.below ? (
                 <AlpineTile testID="club-event-empty" style={styles.block}>
                   <AlpineText variant="label" style={styles.strong}>
                     {copy.emptyTitle}

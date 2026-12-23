@@ -335,13 +335,13 @@ export const stringsEn = {
     fromJoining:
       'Only rides started after you join count. This is not a race: speed does not count. Taking part is voluntary. You can leave at any time during the event.',
     cityRanking:
-      'The city ranking is separate and works even if you do not join. Signed-in people from your city may see your name and kilometres in it, even if the app does not show it yet.',
+      'The city ranking does not work in the app yet. It is separate from the event: signed-in people from your city may get your name and kilometres from the server, even if you do not join.',
     organiser:
-      'The administrator and moderator of your organisation and the 4VELO administrator can see your routes, including rides outside the event and without you joining.',
+      'The administrator and moderator of your organisation and the 4VELO administrator can see your event result and your routes, including rides outside the event and without you joining.',
     more: 'More about privacy',
     privacyTitle: 'Privacy in the event',
     privacyRanking:
-      'The event ranking shows your name, kilometres, number of rides and place. Participants, the organiser and the 4VELO administrator can see them.',
+      'The event ranking shows your name, kilometres, number of rides and place. Participants, the administrator and moderator of your organisation and the 4VELO administrator can see them.',
     privacyLeave:
       'When you leave, your result is removed from this event right away. Your rides, earned badges and the city ranking do not change.',
     privacyWhy:
@@ -357,6 +357,8 @@ export const stringsEn = {
     ridesMany: '{n} rides',
     place: 'Place {n}',
     thatIsYou: 'that is you',
+    rankingLoading: 'Loading the ranking…',
+    rankingFailed: 'The ranking could not be loaded right now.',
     emptyTitle: 'The ranking is still empty',
     emptyBody: 'Kilometres will appear after the first ride since joining.',
     leave: 'Leave the event',

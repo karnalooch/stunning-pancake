@@ -5,7 +5,16 @@ import TestRenderer, { act } from 'react-test-renderer';
 jest.mock('react-native-safe-area-context', () =>
   jest.requireActual('react-native-safe-area-context/jest/mock').default,
 );
-jest.mock('@react-navigation/native', () => ({ useFocusEffect: () => undefined }));
+let mockFocus: () => void = () => undefined;
+jest.mock('@react-navigation/native', () => ({
+  useFocusEffect: (effect: () => void) => {
+    const { useEffect } = jest.requireActual('react');
+    useEffect(() => {
+      mockFocus = effect;
+      effect();
+    }, [effect]);
+  },
+}));
 jest.mock('../../src/hooks/useMotionPolicy', () => ({ useMotionPolicy: () => ({ allowSpriteAnim: false }) }));
 jest.mock('../../src/services/HapticService', () => ({ HapticService: { trigger: jest.fn() } }));
 const mockHub = jest.fn();
@@ -255,3 +264,69 @@ test('English', async () => {
   act(() => useI18n.getState().setLocale('en'));
   expect(await open()).toContain('Kilometres of rides started after you join are counted.');
 });
+
+test('429 on leaving: waits as long as the server asks', async () => {
+  await open(JOINED);
+  await press('club-event-leave');
+  jest.useFakeTimers();
+  mockLeave.mockRejectedValue(failure(429, 20_000));
+  await press('club-leave-confirm');
+  expect(text()).toContain('Spróbuj ponownie za 20 s.');
+  await press('club-leave-stay');
+  await press('club-event-leave');
+  await press('club-leave-confirm');
+  expect(mockLeave).toHaveBeenCalledTimes(1);
+  act(() => void jest.advanceTimersByTime(20_000));
+  await press('club-leave-confirm');
+  expect(mockLeave).toHaveBeenCalledTimes(2);
+});
+
+test('coming back to the tab reads the event again', async () => {
+  await open();
+  mockHub.mockResolvedValue(JOINED);
+  await act(async () => mockFocus());
+  expect(mockHub).toHaveBeenCalledTimes(2);
+  expect(text()).toContain('Bierzesz udział.');
+});
+
+test('joined, but the ranking cannot be read: still joined, not a failed join', async () => {
+  await open();
+  await press('club-event-open');
+  mockHub.mockRejectedValue(failure());
+  await press('club-join');
+  expect(found('club-consent')).toEqual([]);
+  expect(text()).toContain('Bierzesz udział.');
+  expect(text()).toContain('Nie udało się teraz pobrać rankingu.');
+  for (const wrong of ['Brak sieci', 'Zobacz i dołącz', 'Nie udało się dołączyć', 'jeszcze pusty']) {
+    expect(text()).not.toContain(wrong);
+  }
+  mockHub.mockResolvedValue(JOINED);
+  await press('club-ranking-retry');
+  expect(text()).toContain('kasia');
+});
+
+test('left, but the state cannot be read: the card without the ranking', async () => {
+  await open(JOINED);
+  await press('club-event-leave');
+  mockHub.mockRejectedValue(failure(500));
+  await press('club-leave-confirm');
+  expect(text()).toContain('Zobacz i dołącz');
+  expect(text()).not.toContain('kasia');
+});
+
+test.each<['pl' | 'en', RegExp]>([
+  ['pl', /jeszcze nie działa/],
+  ['en', /does not work .*yet/],
+])('%s: the tab and the join window say the same about the city ranking and who sees', (locale, notYet) => {
+  act(() => useI18n.getState().setLocale(locale));
+  const { tabsAlpine, clubEvent } = useI18n.getState().t;
+  expect(tabsAlpine.noRanking).toMatch(notYet);
+  expect(clubEvent.cityRanking).toMatch(notYet);
+  const who = locale === 'pl' ? /administrator i moderator Twojej organizacji/i : /administrator and moderator of your organisation/i;
+  for (const sentence of [clubEvent.organiser, clubEvent.privacyRanking]) {
+    expect(sentence).toMatch(who);
+    expect(sentence).not.toMatch(/organizator|organiser\b/);
+  }
+  expect(clubEvent.organiser).toMatch(locale === 'pl' ? /Twój wynik/ : /your event result/);
+});
+
