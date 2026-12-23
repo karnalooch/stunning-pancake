@@ -2,6 +2,7 @@
  * GPS pre-append quality filters (ADR 011 mobile-side guarantees).
  */
 
+import { monotonicNowMs } from './monotonicClock';
 import type { GpsPoint } from './gpsSyncStorage';
 
 export interface GpsFilterProfile {
@@ -227,7 +228,7 @@ export function timeForPoint(
   point: Pick<GpsPoint, 'timestamp' | 'lat' | 'lon' | 'accuracy_m'>,
   state: GpsFilterState,
   profile: GpsFilterProfile = DEFAULT_GPS_FILTER_PROFILE,
-  perfMs: number = performance.now(),
+  perfMs: number = monotonicNowMs(),
   nowMs: number = Date.now(),
   delivery?: PointDelivery,
 ): PointTiming {
@@ -404,7 +405,7 @@ export function acceptGpsPoint(
   state.lastAccepted = point;
   state.lastAcceptedTime = point.timestamp;
   state.lastAcceptedAt = {
-    perfMs: timing?.capturePerfMs ?? performance.now(),
+    perfMs: timing?.capturePerfMs ?? monotonicNowMs(),
     process: PROCESS,
     delayMs: timing?.delayMs,
   };

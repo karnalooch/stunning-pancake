@@ -152,6 +152,18 @@ function RideTab(props: React.ComponentProps<typeof RideAlpine>) {
   return <RideAlpine {...(!going && ending ? ending.ride : props)} visible={visible} />;
 }
 
+/**
+ * An earlier ride may be sent at any moment, also just as the rider touches START. While the screen
+ * is open, the notice about that ride neither appears nor gives up its place: the buttons would jump
+ * and the touch would land on "back to Today" instead of starting the ride (#828).
+ */
+function StartTab({ gpsRecoveryVisible = false, ...props }: React.ComponentProps<typeof StartAlpine>) {
+  const open = useIsFocused();
+  const [shown, setShown] = useState(gpsRecoveryVisible);
+  if (!open && shown !== gpsRecoveryVisible) setShown(gpsRecoveryVisible);
+  return <StartAlpine {...props} gpsRecoveryVisible={shown} gpsRecoverySent={shown && !gpsRecoveryVisible} />;
+}
+
 function MainTabs({
   user,
   openOnRide,
@@ -291,7 +303,7 @@ function MainTabs({
       <Tab.Screen name="StartRide">
         {() =>
           presentation === 'alpine' ? (
-            <StartAlpine
+            <StartTab
               isRecording={isRecording}
               onStartRide={(sport) => handleStartRide(sport)}
               onGoToRide={() => navRef.current?.navigate('MainTabs', { screen: 'Tracking' })}
