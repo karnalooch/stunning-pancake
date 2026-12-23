@@ -200,6 +200,29 @@ The code is in `backend/core/mobile_updates.py`, off by default (`MOBILE_UPDATES
 - Going back to the code in the APK is a separate signed directive (`directive.json`). The channel and the version have to be in its signed `extra` part.
 - The id of the installation and the text of the error, which the library sends in headers, are neither read nor stored by the server; they are not in reports to Sentry either.
 
+#### Making and signing a fix
+
+1. Run the workflow `mobile-update.yml` by hand from `main` and give the number of the fix. It builds no APK, signs nothing and releases nothing. It refuses when:
+   - CI of the commit is not green;
+   - the native part, the build settings (`EXPO_PUBLIC_*`, `EAS_BUILD_PROFILE` and the others in `driving-apk.yml`) or the public certificate differ from **any** APK of this version;
+   - an APK of this version is missing from `mobile/released-code.json`;
+   - the finished code fails the checks made on the code of an APK: each address in its role, no login bypass, Hermes;
+   - something cannot be read or compared.
+2. Download the encrypted file from the run and decrypt it: `python scripts/mobile_update_sign.py open <file.zip.cms> --keys <directory with the transport keys> --out <package.zip>`.
+3. Sign it. Copy the SHA-256 from the summary of the run on GitHub, opened on a phone; the APK is the one the phones have:
+
+```bash
+python scripts/mobile_update_sign.py sign <package.zip> --sha256 <SHA-256> --apk <file.apk> --key <key.pem> --certificate <certificate.pem> --register <register> --out <directory>
+```
+
+- The tool connects to nothing. It compares the hash of the package first and only then reads what is inside. It refuses another host, version, setting, `keyid` or certificate than in the APK, a wrong UUID and a date not later than the build of the APK.
+- Before it asks for the password it shows the commit, version, channel, number and hash. Compare them with GitHub. A key without a password is refused.
+- Every signature is written to the register before the result appears. The number and date have to be higher than in the earlier entries of the same version and channel, and the commits of the earlier fixes of the version have to be in `mobile/released-code.json`. The first time add `--new-register`. Keep a copy of the register outside the server too.
+- Repeat a run that was broken off with the same package: the result is the same, without a second entry.
+- It needs Python with Django and cryptography (versions in `backend/requirements.txt`), and `open` also `openssl`. The key, the register and the result have to lie outside the repository.
+
+When you change the settings in `driving-apk.yml`, change them in `mobile-update.yml` too; a test guards it. For now the workflow always refuses, because fixes are switched off in the configuration of the app.
+
 #### Releasing and withdrawing a fix
 
 A signed package (`manifest.json` or `directive.json`, `signature`, `assets/<sha256>`) is released by:
@@ -223,7 +246,7 @@ curl -sS -i -H 'expo-protocol-version: 1' -H 'expo-platform: android' -H 'expo-r
 
 Known limit: the phone refuses a fix of another channel or with a lower number only after downloading it, and at the next start the library picks the one with the latest date from what is downloaded. So when the server fails and hands out such a package signed with our key, the phone cannot defend itself: it runs at the next start. A package without our signature is always refused by the phone.
 
-Still missing: making and signing the package, the directory mounted into the container (read-only), and a limit of requests before it is opened beyond the private network.
+Still missing: the directory mounted into the container (read-only), and a limit of requests before it is opened beyond the private network.
 
 ### Compatibility of the ride store
 
@@ -246,10 +269,20 @@ Expo uses `runtimeVersion.policy = appVersion`. CI therefore fails closed when a
 A numeric appVersion bump is required when a PR changes:
 
 - a direct native-sensitive mobile dependency such as Expo modules, React Native modules, Firebase native modules, MapLibre or Skia;
-- `mobile/app.config.js`;
-- committed `mobile/plugins/**`, `mobile/android/**` or `mobile/ios/**` paths.
+- the version, file or patch of a native package in `pnpm-lock.yaml`, also of an indirect one and one changed only through `overrides`;
+- `patches/**`;
+- `expo.autolinking` in `mobile/package.json`;
+- `mobile/app.config.js`, or an added `app.config.ts`, `app.config.json`, `app.json`, `app.plugin.js` or `react-native.config.js`/`.ts`;
+- the fonts built into the APK: `InstrumentSans-Regular.ttf` and `InstrumentSans-Bold.ttf` in `mobile/assets/fonts/`;
+- committed `mobile/plugins/**`, `mobile/modules/**`, `mobile/android/**` or `mobile/ios/**` paths.
 
-Pure JS/UI changes do not require a runtime bump merely because they change application code. Changing only `version.json.prerelease` also does not move the Expo runtime boundary; the numeric `version` must change.
+The new version has to be higher than the version of the base branch. When the gate names a change that is not in the pull request, the branch is behind its base: update it.
+
+Pure JS/UI changes do not require a runtime bump merely because they change application code. Neither do packages without native code (such as axios or React Navigation), development tools and packages of the admin panel. Changing only `version.json.prerelease` also does not move the Expo runtime boundary; the numeric `version` must change.
+
+The list of inputs and one fingerprint of the native part of a commit come from `scripts/mobile_native_fingerprint.py`, shared by this gate and the preparation of a package. It reads git objects, not the working files, so the result is the same on Windows and Linux. A package is native when its name says so or when it requires React Native or Expo; in doubt it counts. Autolinking reads `devDependencies` too, so a native module added only there counts as well.
+
+The Mobile CI lane compares these rules with the installed packages (`--check-installed node_modules`). When a package with native code is not counted, the check is red: add it to `NATIVE_EXACT` or `NATIVE_PREFIXES`.
 
 The blocking implementation is `scripts/validate_mobile_runtime_boundary.py` in the Mobile CI lane. It runs on pull requests and pushes, where a trusted base SHA exists; scheduled CI still exercises the unit contract without inventing a comparison base.
 

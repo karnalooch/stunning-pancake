@@ -173,3 +173,9 @@ export const ALPINE_BRIGHTNESS = {
     knobEdge: '#fff5e6',
   },
 } as const;
+
+/** Event of the Klub tab (KLUB-01, day): the own row of the ranking and the veil behind the sheet. */
+export const ALPINE_CLUB = {
+  mine: '#f4e3c9',
+  scrim: '#171d2173',
+} as const;

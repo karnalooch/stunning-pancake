@@ -24,6 +24,7 @@ Ten plik jest **głównym punktem wejścia i mapą SSOT** dla 4VELO. Dokumentacj
 | Obsługiwać produkcję | [Operations PL](pl/operations/README.md) / [EN](en/operations/README.md) |
 | Sprawdzić API / RBAC | [API.md](API.md) · [RBAC.md](RBAC.md) |
 | Zrozumieć decyzję architektoniczną | [ADR index](adr/README.md) |
+| Sprawdzić decyzje produktowe właściciela | [Rejestr decyzji](product/DECISIONS.md) |
 | Zobaczyć stan ryzyk / audytów | [reports/README.md](reports/README.md) |
 | Znaleźć dokument historyczny | [archive/](archive/) oraz sekcja „Historia i evidence” poniżej |
 
@@ -41,6 +42,7 @@ Ten plik jest **głównym punktem wejścia i mapą SSOT** dla 4VELO. Dokumentacj
 | Jakość | [quality/README.md](quality/README.md), [reports/QUALITY_COMMAND_MATRIX.md](reports/QUALITY_COMMAND_MATRIX.md) | deklaracje „green” bez wskazanego runu |
 | Design / UI | [Product UX v2](design/PRODUCT_UX_V2.md) · [Mobile Visual Composition Architecture](design/MOBILE_VISUAL_COMPOSITION_ARCHITECTURE_V1.md) · [design/](design/) | screenshot, stary Frozen UI albo asset bez current authority contract |
 | i18n docs | [locales/README.md](locales/README.md) | legacy redirect stub jako miejsce edycji |
+| Decyzje produktowe | [product/DECISIONS.md](product/DECISIONS.md) | szkice po MVP i datowane audyty |
 
 ## Typy dokumentów
 
