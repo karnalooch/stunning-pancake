@@ -34,7 +34,7 @@ To zapis jednej chwili, nie bieżąca instrukcja. Porównano README, `docs/READM
 4. **Brak kontaktu bezpieczeństwa e-mail** w `SECURITY.md`; obiecane potwierdzenie w 5 dni roboczych nie ma wskazanego właściciela.
 5. **Dowody pilotażu** (`docs/security/PILOT_RELEASE_EVIDENCE.json`, `updated_at` 2026-09-28): T68 i T84 `BLOCKED`, T76, T85, T86 `PARTIAL`. Odsyłają m.in. do zamkniętych #300 i #344; uporządkowanie linków jest zapisane w #157.
 6. **Wydania:** `version.json` to `0.3.19-dev`, a `CHANGELOG.md` ma sekcję `v0.3.19-dev`. 2026-12-23 zbudowano z `ed29a772` szyfrowany APK do jazdy testowej (workflow `Driving APK`, sukces). Instalacji i jazdy próbnej nie potwierdzono, więc 0.3.19 nie jest tu uznana za wydaną. Ostatnie opublikowane GitHub Release to `0.2.0-alpha` (kwiecień); nie ustalono, czy to zamierzone.
-7. **`CHANGELOG.md`, sekcja Unreleased** nadal zawiera wpisy, które wymienia też `v0.3.19-dev` (m.in. #817, #828). Nie da się z niej odczytać, co jest jeszcze poza APK ani co czeka na wdrożenie serwera.
+7. **`CHANGELOG.md`, sekcja Unreleased:** w tym PR wpisy dodane po 0.3.18 przeniesiono do `v0.3.19-dev`. Zostały starsze, z prac zawartych już w 0.3.18 lub wcześniej, nieprzypisane do żadnej wersji.
 8. **Kontrakt Mobile UI Design v1.2** ma paletę, która nie opisuje ALPINE IVORY (odnotowane w #827; authority bez zmian).
 
 ### Alerty bezpieczeństwa (stan 2026-12-23, odczyt API)
