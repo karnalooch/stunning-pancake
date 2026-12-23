@@ -329,4 +329,3 @@ test.each<['pl' | 'en', RegExp]>([
   }
   expect(clubEvent.organiser).toMatch(locale === 'pl' ? /Twój wynik/ : /your event result/);
 });
-
