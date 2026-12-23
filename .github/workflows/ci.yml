@@ -603,6 +603,12 @@ jobs:
       - name: Test mobile runtime/appVersion boundary
         run: python -m unittest scripts/test_mobile_runtime_boundary.py scripts/test_mobile_native_fingerprint.py -v
 
+      # Django and cryptography: the signing tool ends with the check the server makes.
+      - name: Test making and signing a fix of the mobile app
+        run: |
+          python -m pip install "django==5.2.20" "cryptography>=50.0.1"
+          python -m unittest scripts/test_mobile_update_package.py scripts/test_mobile_update_workflow.py scripts/test_mobile_update_sign.py -v
+
       - name: Test driving APK contracts
         working-directory: scripts
         run: python -m unittest test_driving_apk_inputs test_driving_apk_verify test_driving_apk_bundle test_driving_apk_local test_driving_apk_sources test_driving_apk_workflow test_driving_apk_ota -v
