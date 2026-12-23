@@ -34,7 +34,7 @@ Each role reviews the mobile layer through its own accountability lens and updat
 ## Product trio (PM + UX/UI + Tech Lead)
 
 - **Reviews:** user-flow alignment with full vision, P0/P1 priorities, scope-time tradeoffs.
-- **Mobile surface:** `mobile/src/screens/*`, `mobile/src/app/NavigationShell.tsx`, `mobile/src/navigation/*`.
+- **Mobile surface:** `mobile/src/screens/*`, `mobile/src/bootstrap/NavigationShell.tsx`, `mobile/src/navigation/*`.
 - **Updates:** 
   - `docs/design/4VELO_MOBILE_FULL_VISION_IMPLEMENTATION.md`
   - `docs/pl/design/4VELO_MOBILE_FULL_VISION_IMPLEMENTATION.md`
@@ -43,7 +43,7 @@ Each role reviews the mobile layer through its own accountability lens and updat
 ## Mobile team (RN / iOS / Android)
 
 - **Reviews:** module architecture, navigation, ride lifecycle, edge states, i18n parity.
-- **Mobile surface:** `mobile/src/app/*`, `mobile/src/features/*`, `mobile/src/screens/*`, `mobile/src/components/*`, `mobile/src/i18n/*`.
+- **Mobile surface:** `mobile/src/bootstrap/*`, `mobile/src/features/*`, `mobile/src/screens/*`, `mobile/src/components/*`, `mobile/src/i18n/*`.
 - **Updates:**
   - `docs/pl/operations/MOBILE_FULL_VISION_VERIFICATION.md`
   - `docs/en/operations/MOBILE_FULL_VISION_VERIFICATION.md`

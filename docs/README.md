@@ -28,6 +28,14 @@ Ten plik jest **głównym punktem wejścia i mapą SSOT** dla 4VELO. Dokumentacj
 | Zobaczyć stan ryzyk / audytów | [reports/README.md](reports/README.md) |
 | Znaleźć dokument historyczny | [archive/](archive/) oraz sekcja „Historia i evidence” poniżej |
 
+Duże pliki czytaj po sekcjach (`AGENTS.md` i `LESSONS.md` w całości):
+
+| Zadanie | W całości | Tylko fragmenty |
+|---|---|---|
+| Ekran Start (mobile) | `StartAlpine.tsx` i jego test | [MOBILE](pl/operations/MOBILE.md), „Zachowanie klienta”: wiersze o Starcie |
+| Pole jazdy z serwera (API) | `serializers.py`, `durable_finalize.py`, `gpsFinalization.ts` | [API](API.md), „Activity Endpoints”; `Activity` w `models.py`, `ActivityViewSet` w `views.py`; pozostałe miejsca znajdź wyszukiwaniem |
+| Home Lab | — | [HOME_LAB](pl/operations/HOME_LAB.md): „Wymagania”, „Codzienna obsługa” i sekcja ruszanej komendy (przy zmianie bloku poleceń całe „Wdrożenie”); ruszane funkcje w `home_lab.py` i ich testy |
+
 ## Mapa SSOT
 
 | Obszar | SSOT / indeks | Czego **nie** traktować jako SSOT |
