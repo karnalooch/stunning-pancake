@@ -15,6 +15,8 @@ logger = logging.getLogger(__name__)
 _CREDIT_KEY_PREFIX = "leaderboard:credited:"
 # Plugins hand out things that cannot be taken back, so they hear of a ride only once.
 _HOOK_KEY_PREFIX = "leaderboard:hooked:"
+# Set on the hook key of a ride rejected without a record: its events still hold it.
+_KEPT_IN_EVENTS = "kept_in_events"
 _CREDIT_TTL_S = 60 * 60 * 24 * 90  # 90 days
 
 
@@ -72,13 +74,17 @@ def credit_verified_activity(activity: Activity) -> bool:
     try:
         from events.services import EventProgressService
 
-        participations = EventProgressService.record_activity(
-            user=user,
-            km=km,
-            tenant_id=tenant_id,
-            activity_id=activity.id,
-            activity_type=activity.type,
-        )
+        if r.get(f"{_HOOK_KEY_PREFIX}{activity.id}") not in (
+            _KEPT_IN_EVENTS,
+            _KEPT_IN_EVENTS.encode(),
+        ):
+            participations = EventProgressService.record_activity(
+                user=user,
+                km=km,
+                tenant_id=tenant_id,
+                activity_id=activity.id,
+                activity_type=activity.type,
+            )
     except Exception as exc:
         logger.warning(
             "leaderboard_credit.event_failed activity_id=%s err=%s",
@@ -127,7 +133,8 @@ def revoke_activity_credit(activity: Activity) -> bool:
 
     Deleting the key claims the revocation, so a second rejection takes nothing more,
     and lets a later approval credit the ride again. Reward points, achievements and
-    vouchers stay.
+    vouchers stay. A ride credited without a record keeps its kilometres in events, so a
+    later approval adds it to the city board only.
 
     Returns True if this call took the credit back.
     """
@@ -137,13 +144,18 @@ def revoke_activity_credit(activity: Activity) -> bool:
     try:
         r = get_redis()
         stored = r.get(lock_key)
-        if stored is None or not r.delete(lock_key):
+        if stored is None:
+            return False
+        record = json.loads(stored)
+        if not isinstance(record, dict):
+            # Marked before the claim, so that no approval can come between the two.
+            r.set(f"{_HOOK_KEY_PREFIX}{activity.id}", _KEPT_IN_EVENTS, ex=_CREDIT_TTL_S)
+        if not r.delete(lock_key):
             return False
     except Exception as exc:
         logger.error("leaderboard_credit.revoke_failed activity_id=%s err=%s", activity.id, exc)
         return False
 
-    record = json.loads(stored)
     if not isinstance(record, dict):
         # Credited before the record was kept: the events are not known.
         logger.warning("leaderboard_credit.revoke_without_record activity_id=%s", activity.id)

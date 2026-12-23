@@ -3,13 +3,14 @@
 from datetime import timedelta
 
 import pytest
+from django.db import DatabaseError
 from django.utils import timezone
 from rest_framework.test import APIClient
 
 from activities.leaderboards import LeaderboardService
 from activities.models import Activity
 from events.models import Event, Participation
-from users.models import Tenant, User
+from users.models import AuditLog, Tenant, User
 
 pytestmark = pytest.mark.django_db
 
@@ -223,3 +224,57 @@ def test_decided_rides_leave_the_queue_and_anomalies(redis, client, rider):
     assert [row["activity_id"] for row in queue["results"]] == [waiting.id]
     assert queue["count"] == 1
     assert [row["activity_id"] for row in anomalies] == [waiting.id]
+
+
+def _approved_before_the_record_was_kept(redis, client, ride):
+    """As the server left it before #872: the credit key alone, with no record in it."""
+    _decide(client, "approve", ride)
+    redis.values[f"leaderboard:credited:{ride.id}"] = "1"
+    del redis.values[f"leaderboard:hooked:{ride.id}"]
+
+
+def test_legacy_reapprove_counts_event_once(redis, client, rider, event):
+    ride = _ride(rider)
+    _approved_before_the_record_was_kept(redis, client, ride)
+
+    for _ in range(2):
+        _decide(client, "reject", ride)
+        assert _city(redis, rider) is None
+        _decide(client, "approve", ride)
+
+        assert _result(event, rider) == (10.0, 10.0, 1)
+        assert _city(redis, rider) == 10.0
+
+
+def test_legacy_reapprove_gives_no_second_voucher(redis, client, rider, monkeypatch):
+    heard = []
+    monkeypatch.setattr(
+        "core.plugin_registry.registry.fire", lambda hook, **kwargs: heard.append(hook) or []
+    )
+    ride = _ride(rider)
+    _approved_before_the_record_was_kept(redis, client, ride)
+
+    _decide(client, "reject", ride)
+    _decide(client, "approve", ride)
+
+    assert heard == ["activity.verified"]
+
+
+def test_rejection_is_audited_when_the_events_cannot_be_updated(
+    redis, client, rider, event, monkeypatch
+):
+    ride = _ride(rider)
+    _decide(client, "approve", ride)
+
+    def _broken(*args, **kwargs):
+        raise DatabaseError("down")
+
+    with monkeypatch.context() as broken:
+        broken.setattr("events.services.EventProgressService.revoke_activity", _broken)
+        with pytest.raises(DatabaseError):
+            _decide(client, "reject", ride)
+
+    assert AuditLog.objects.filter(action="MODERATION_REJECT").count() == 1
+    _decide(client, "reject", ride)
+    assert _result(event, rider) == (0.0, 0.0, 0)
+    assert _city(redis, rider) is None
