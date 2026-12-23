@@ -1,7 +1,7 @@
 # Prompty assetów mobilnych — SSOT Nano Banana (Cyklo-Siedlce Grand Prix)
 
 > **VISUAL_AUTHORITY: SUPERSEDED_BY_TAKEOVER_UI_FREEZE_V1_2**  
-> **Historyczny / nienormatywny dla decyzji wizualnych mobile.** Ten dokument powstał przed takeover T00 / PR #60. Aktualnym źródłem prawdy dla wyglądu jest `docs/design/MOBILE_UI_VISUAL_PROTECTION_ARCHITECTURE_V1.md` + Frozen UI v1.2. Fakty funkcjonalne, bezpieczeństwa, danych i security obowiązują tylko tam, gdzie utrzymuje je bieżący kod lub aktualne kontrakty takeover.
+> **Historyczny / nienormatywny dla decyzji wizualnych mobile.** Ten dokument powstał przed takeover T00 / PR #60. Aktualnym źródłem prawdy dla wyglądu (od 2026-09-28) jest `docs/design/PRODUCT_UX_V2.md`; baseline Frozen UI v1.2 sam jest zastąpiony. Fakty funkcjonalne, bezpieczeństwa, danych i security obowiązują tylko tam, gdzie utrzymuje je bieżący kod lub aktualne kontrakty takeover.
 
 
 | | |
