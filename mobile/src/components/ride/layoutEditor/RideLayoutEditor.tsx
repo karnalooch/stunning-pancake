@@ -7,9 +7,11 @@
  * layout.
  *
  * Editing is allowed before a ride, on pause and while standing (UKLAD-JAZDY-02,
- * decision 4). When the ride starts moving, the changes are saved, the editor
- * closes and only a message is left for a few seconds, then `onClose`. The host
- * shows the ride screen under it and keeps it mounted until then.
+ * decision 4). When the ride starts moving, the finished changes are saved (a
+ * held field and an open panel or question count for nothing), the editor closes
+ * and only a message is left for a few seconds, then `onClose`. The host shows
+ * the ride screen under it and keeps it mounted until then. The layout from
+ * before that edit can be brought back once, in the same ride.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -36,8 +38,11 @@ import {
   addField,
   addScreen,
   createDefaultScreenLayout,
+  forgetPreviousLayout,
+  loadPreviousLayout,
   loadScreenLayout,
   moveField,
+  rememberPreviousLayout,
   removeField,
   removeScreen,
   resizeField,
@@ -64,11 +69,13 @@ export type RideStillness = 'none' | 'paused' | 'standing' | 'moving';
 
 export interface RideLayoutEditorProps {
   ride: RideStillness;
+  /** The ride being recorded or paused; null when there is none. */
+  rideId: string | null;
   onClose: () => void;
   storage?: Parameters<typeof loadScreenLayout>[0];
 }
 
-export function RideLayoutEditor({ ride, onClose, storage = getAppStorage() }: RideLayoutEditorProps) {
+export function RideLayoutEditor({ ride, rideId, onClose, storage = getAppStorage() }: RideLayoutEditorProps) {
   const { t, locale } = useI18n();
   const copy = t.rideLayout;
   const { width, fontScale = 1 } = useWindowDimensions();
@@ -80,6 +87,10 @@ export function RideLayoutEditor({ ride, onClose, storage = getAppStorage() }: R
   const [failed, setFailed] = useState(false);
   /** Set once movement has closed the editor; stopping again does not reopen it. */
   const [notice, setNotice] = useState<string | null>(() => (ride === 'moving' ? copy.notWhileMoving : null));
+  /** What there was when movement began; a gesture that ends later changes nothing. */
+  const [ending, setEnding] = useState<{ draft: ScreenLayout; saved: ScreenLayout; rideId: string | null } | null>(null);
+  const [previous] = useState(() => loadPreviousLayout(storage));
+  const [restored, setRestored] = useState(false);
   const close = useRef(onClose);
   const list = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
@@ -104,18 +115,25 @@ export function RideLayoutEditor({ ride, onClose, storage = getAppStorage() }: R
     close.current = onClose;
   }, [onClose]);
 
+  if (ride === 'moving' && notice === null && ending === null) setEnding({ draft, saved, rideId });
+
   useEffect(() => {
-    if (ride !== 'moving' || notice !== null) return;
+    if (ending === null) return;
+    const edited = serializeScreenLayout(ending.draft) !== serializeScreenLayout(ending.saved);
     // The message comes with the answer of the save, so it never claims too much.
     void Promise.resolve()
       .then(() => {
-        if (changed) saveScreenLayout(storage, draft);
+        if (!edited) return copy.rideStartedNoChange;
+        saveScreenLayout(storage, ending.draft);
+        try {
+          if (ending.rideId) rememberPreviousLayout(storage, { rideId: ending.rideId, layout: ending.saved });
+        } catch {
+          // Only the way back is lost; the changes are saved.
+        }
+        return copy.rideStarted;
       })
-      .then(
-        () => setNotice(copy.rideStarted),
-        () => setNotice(copy.rideStartedNotSaved),
-      );
-  }, [ride, notice, changed, storage, draft, copy]);
+      .then(setNotice, () => setNotice(copy.rideStartedNotSaved));
+  }, [ending, storage, copy]);
 
   useEffect(() => {
     if (notice === null) return;
@@ -127,14 +145,14 @@ export function RideLayoutEditor({ ride, onClose, storage = getAppStorage() }: R
 
   useEffect(() => {
     const back = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (notice !== null) onClose();
+      if (notice !== null || ending) onClose();
       else if (question) setQuestion(null);
       else if (selected !== null) setSelected(null);
       else cancel();
       return true;
     });
     return () => back.remove();
-  }, [notice, question, selected, cancel, onClose]);
+  }, [notice, ending, question, selected, cancel, onClose]);
 
   const arrow = (testID: string, step: -1 | 1, label: string) => {
     const off = step < 0 ? screen === 0 : screen === count - 1;
@@ -163,6 +181,11 @@ export function RideLayoutEditor({ ride, onClose, storage = getAppStorage() }: R
         return;
       }
     }
+    try {
+      if (loadPreviousLayout(storage)) forgetPreviousLayout(storage);
+    } catch {
+      // It stays on offer until the ride ends.
+    }
     onClose();
   };
 
@@ -185,7 +208,7 @@ export function RideLayoutEditor({ ride, onClose, storage = getAppStorage() }: R
     </View>
   );
 
-  if (notice !== null || ride === 'moving') {
+  if (notice !== null || ending || ride === 'moving') {
     return notice === null ? null : (
       <View testID="layout-notice" accessibilityRole="alert" style={styles.notice}>
         <AlpineText variant="label">{notice}</AlpineText>
@@ -372,7 +395,14 @@ export function RideLayoutEditor({ ride, onClose, storage = getAppStorage() }: R
             button('layout-remove-screen', copy.removeScreen, () => setQuestion('remove'), count <= 1),
           )}
           <AlpineText>{copy.hint}</AlpineText>
-          {button('layout-reset', copy.reset, () => setQuestion('reset'))}
+          {!restored && previous && previous.rideId === rideId
+          ? button('layout-restore-previous', copy.restorePrevious, () => {
+              setDraft(previous.layout);
+              setPage(0);
+              setRestored(true);
+            })
+          : null}
+        {button('layout-reset', copy.reset, () => setQuestion('reset'))}
           {failed ? <AlpineText accessibilityLiveRegion="assertive">{copy.saveFailed}</AlpineText> : null}
           {button('layout-cancel', copy.cancel, cancel)}
           <AlpineButton testID="layout-done" arrow={false} label={copy.done} onPress={done} />

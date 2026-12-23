@@ -220,6 +220,8 @@ export const stringsPl = {
     notWhileMoving: 'Układ zmienisz na postoju albo na pauzie.',
     rideStarted: 'Ruszasz. Edycja zamknięta, zmiany są zapisane.',
     rideStartedNotSaved: 'Ruszasz. Edycja zamknięta. Nie udało się zapisać układu.',
+    rideStartedNoChange: 'Ruszasz. Edycja zamknięta.',
+    restorePrevious: 'Przywróć poprzedni układ',
     saveFailed: 'Nie udało się zapisać układu.',
     field: 'Pole',
     size: 'Rozmiar',

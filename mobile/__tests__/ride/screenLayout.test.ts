@@ -3,17 +3,21 @@ import {
   GRID_HEIGHT_BUDGET_DP,
   MIN_LARGE_ROW_HEIGHT_DP,
   MIN_ROW_HEIGHT_DP,
+  PREVIOUS_LAYOUT_STORAGE_KEY,
   SCREEN_LAYOUT_STORAGE_KEY,
   addField,
   addScreen,
   createDefaultScreenLayout,
   dropIndex,
+  forgetPreviousLayout,
   isValidFields,
+  loadPreviousLayout,
   loadScreenLayout,
   minGridHeight,
   moveField,
   parseScreenLayout,
   placeFields,
+  rememberPreviousLayout,
   removeField,
   removeScreen,
   resizeField,
@@ -286,6 +290,30 @@ describe('stored layout', () => {
       set: () => {},
     };
     expect(loadScreenLayout(storage)).toEqual(createDefaultScreenLayout());
+  });
+
+  it('keeps one previous layout until it is forgotten', () => {
+    const storage = memoryStorage();
+    const first = createDefaultScreenLayout();
+    rememberPreviousLayout(storage, { rideId: 'a', layout: one(f('speed')) });
+    rememberPreviousLayout(storage, { rideId: 'b', layout: first });
+    expect(loadPreviousLayout(storage)).toEqual({ rideId: 'b', layout: first });
+    forgetPreviousLayout(storage);
+    expect(loadPreviousLayout(storage)).toBeNull();
+  });
+
+  it.each(['{', 'null', '{"rideId":"a","layout":"{}"}', '{"layout":"x"}'])(
+    'offers no previous layout from damaged text %s',
+    (raw) => {
+      const storage = memoryStorage();
+      storage.values.set(PREVIOUS_LAYOUT_STORAGE_KEY, raw);
+      expect(loadPreviousLayout(storage)).toBeNull();
+    },
+  );
+
+  it('does not report a write that was dropped as saved', () => {
+    const storage = { getString: () => undefined, set: () => {} };
+    expect(() => saveScreenLayout(storage, createDefaultScreenLayout())).toThrow();
   });
 
   it('serialises only the version and the screens', () => {

@@ -220,6 +220,8 @@ export const stringsEn = {
     notWhileMoving: 'You can change the layout when standing or paused.',
     rideStarted: 'You are moving. Editing is closed, your changes are saved.',
     rideStartedNotSaved: 'You are moving. Editing is closed. The layout could not be saved.',
+    rideStartedNoChange: 'You are moving. Editing is closed.',
+    restorePrevious: 'Restore previous layout',
     saveFailed: 'The layout could not be saved.',
     field: 'Field',
     size: 'Size',

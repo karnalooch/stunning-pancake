@@ -25,6 +25,7 @@ import {
 } from '../../src/components/ride/layoutEditor/RideLayoutEditor';
 import { useI18n } from '../../src/i18n/useI18n';
 import {
+  PREVIOUS_LAYOUT_STORAGE_KEY,
   SCREEN_LAYOUT_STORAGE_KEY,
   createDefaultScreenLayout,
   parseScreenLayout,
@@ -35,16 +36,20 @@ import {
 
 const onClose = jest.fn();
 let stored: string | undefined;
-const storage = {
-  getString: (_key: string) => stored,
-  set: jest.fn((key: string, value: string) => {
-    if (key === SCREEN_LAYOUT_STORAGE_KEY) stored = value;
-  }),
+let before: string | undefined;
+const write = (key: string, value: string) => {
+  if (key === SCREEN_LAYOUT_STORAGE_KEY) stored = value;
+  if (key === PREVIOUS_LAYOUT_STORAGE_KEY) before = value;
 };
+const storage = {
+  getString: (key: string) => (key === SCREEN_LAYOUT_STORAGE_KEY ? stored : before),
+  set: jest.fn(write),
+};
+let rideId: string | null = 'ride-1';
 
 let tree: TestRenderer.ReactTestRenderer;
 const element = (ride: RideStillness = 'none') => (
-  <RideLayoutEditor ride={ride} onClose={onClose} storage={storage} />
+  <RideLayoutEditor ride={ride} rideId={rideId} onClose={onClose} storage={storage} />
 );
 const mount = (ride: RideStillness = 'none') => {
   act(() => {
@@ -104,6 +109,9 @@ beforeEach(() => {
     return { remove: jest.fn() };
   });
   stored = undefined;
+  before = undefined;
+  rideId = 'ride-1';
+  storage.set.mockImplementation(write);
   mockWindow = { width: 360, height: 800, scale: 3, fontScale: 1 };
   act(() => useI18n.getState().setLocale('pl'));
 });
@@ -392,6 +400,7 @@ describe('riding, pause and standing', () => {
   it('does not open while moving and says when it can', () => {
     mount('moving');
     expect(all('layout-editor')).toHaveLength(0);
+    expect(all('layout-restore-previous')).toHaveLength(0);
     expect(text()).toBe('Układ zmienisz na postoju albo na pauzie.');
     expect(announce).toHaveBeenCalledWith('Układ zmienisz na postoju albo na pauzie.');
     wait(NOTICE_MS);
@@ -416,14 +425,126 @@ describe('riding, pause and standing', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('does not claim a save that failed', async () => {
+  const closed = 'Ruszasz. Edycja zamknięta.';
+  const notSaved = 'Ruszasz. Edycja zamknięta. Nie udało się zapisać układu.';
+
+  it('drops a field still held by the finger, also when the finger lifts later', async () => {
+    mount('paused');
+    const held = getByGestureTestId('layout-resize-distance') as unknown as {
+      handlers: {
+        onUpdate: (e: object) => void;
+        onEnd: (e: object, success: boolean) => void;
+      };
+    };
+    const pull = { translationX: 130, translationY: 0 };
+    act(() => held.handlers.onUpdate(pull));
+    act(() => tree.update(element('moving')));
+    // The finger lifts after the ride has started moving.
+    act(() => held.handlers.onEnd(pull, true));
+    await act(async () => undefined);
+    expect(text()).toBe(closed);
+    expect(storage.set).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['the field panel', () => press('layout-field-distance')],
+    ['an unconfirmed screen removal', () => press('layout-remove-screen')],
+    ['an unconfirmed reset', () => press('layout-reset')],
+  ])('closes %s without effect', async (_name, open) => {
+    mount('paused');
+    gesture('layout-resize-distance', 130, 0);
+    open();
+    await become('moving');
+    expect(text()).toBe('Ruszasz. Edycja zamknięta, zmiany są zapisane.');
+    const layout = parseScreenLayout(stored);
+    expect(layout.screens).toHaveLength(2);
+    expect(fields()).toEqual(['speed:large', 'distance:wide', 'time:small', 'avgSpeed:wide']);
+  });
+
+  it('says only that editing closed when nothing changed', async () => {
+    mount('paused');
+    press('layout-remove-screen');
+    await become('moving');
+    expect(text()).toBe(closed);
+    expect(storage.set).not.toHaveBeenCalled();
+  });
+
+  it.each<[string, () => void]>([
+    ['the storage throws', () => storage.set.mockImplementation(() => {
+      throw new Error('full');
+    })],
+    ['the storage drops the write', () => storage.set.mockImplementation(() => undefined)],
+  ])('keeps the layout and claims no save when %s', async (_name, broken) => {
+    stored = serializeScreenLayout(createDefaultScreenLayout());
+    const kept = stored;
     mount('standing');
     gesture('layout-resize-distance', 130, 0);
-    storage.set.mockImplementationOnce(() => {
-      throw new Error('full');
-    });
+    broken();
     await become('moving');
-    expect(text()).toBe('Ruszasz. Edycja zamknięta. Nie udało się zapisać układu.');
+    expect(text()).toBe(notSaved);
+    expect(stored).toBe(kept);
+    expect(before).toBeUndefined();
+    // Only the layout was tried: nothing else of the ride is written.
+    expect(storage.set.mock.calls.map(([key]) => key)).toEqual([SCREEN_LAYOUT_STORAGE_KEY]);
+  });
+});
+
+describe('the way back after movement closed the editor', () => {
+  const interrupted = async () => {
+    mount('paused');
+    gesture('layout-resize-distance', 130, 0);
+    await act(async () => tree.update(element('moving')));
+    act(() => tree.unmount());
+  };
+  const offered = () => all('layout-restore-previous').length > 0;
+
+  it.each<RideStillness>(['paused', 'standing'])('brings the layout back at the next stop: %s', async (ride) => {
+    await interrupted();
+    mount(ride);
+    press('layout-restore-previous');
+    expect(offered()).toBe(false);
+    press('layout-done');
+    expect(parseScreenLayout(stored)).toEqual(createDefaultScreenLayout());
+  });
+
+  it('is gone after "Done", also unused', async () => {
+    await interrupted();
+    mount('paused');
+    expect(offered()).toBe(true);
+    press('layout-done');
+    act(() => tree.unmount());
+    mount('paused');
+    expect(offered()).toBe(false);
+    expect(fields()).toContain('distance:wide');
+  });
+
+  it('is still there when the restore was not confirmed', async () => {
+    await interrupted();
+    mount('paused');
+    press('layout-restore-previous');
+    press('layout-cancel');
+    press('layout-confirm');
+    act(() => tree.unmount());
+    mount('paused');
+    expect(offered()).toBe(true);
+  });
+
+  it.each<[string, string | null]>([
+    ['after the ride', null],
+    ['in another ride', 'ride-2'],
+  ])('is gone %s', async (_name, next) => {
+    await interrupted();
+    rideId = next;
+    mount(next ? 'paused' : 'none');
+    expect(offered()).toBe(false);
+  });
+
+  it('disappears when the ride ends while the editor is open', async () => {
+    await interrupted();
+    mount('paused');
+    rideId = null;
+    act(() => tree.update(element('none')));
+    expect(offered()).toBe(false);
   });
 });
 
