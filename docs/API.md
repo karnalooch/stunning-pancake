@@ -237,7 +237,7 @@ Odpowiedź nie zawiera tokenu `refresh`: podglądu nie można przedłużyć. Ko�
 | `/pois/` | POST | Utworzenie POI | TENANT_ADMIN, SPONSOR |
 | `/vouchers/redeem/<code>/` | POST | Redeem vouchera | Authenticated |
 | `/telemetry/live/` | GET | Live telemetry (HTTP) | Global Owner; Tenant Admin / Moderator z tenantem |
-| `/telemetry/anomalies/` | GET | Lista anomalii | GLOBAL_OWNER; TENANT_ADMIN / TENANT_MODERATOR (własna organizacja) |
+| `/telemetry/anomalies/` | GET | Lista anomalii (bez jazd już ocenionych) | GLOBAL_OWNER; TENANT_ADMIN / TENANT_MODERATOR (własna organizacja) |
 | `/telemetry/config/` | GET | Konfiguracja telemetrii | Authenticated |
 | `/telemetry/config/` | POST | Aktualizacja konfiguracji | Authenticated |
 
@@ -257,7 +257,7 @@ Odpowiedź nie zawiera tokenu `refresh`: podglądu nie można przedłużyć. Ko�
 | `/admin/tenant/` | GET | Aktywności tenantu | TENANT_ADMIN, TENANT_MODERATOR |
 | `/admin/stats/` | GET | Statystyki dashboardu | TENANT_ADMIN+ |
 | `/admin/approve/<id>/` | POST | Zatwierdzenie aktywności | TENANT_ADMIN, TENANT_MODERATOR |
-| `/admin/reject/<id>/` | POST | Odrzucenie aktywności | TENANT_ADMIN, TENANT_MODERATOR |
+| `/admin/reject/<id>/` | POST | Odrzucenie aktywności; cofa kilometry naliczone przy zatwierdzeniu (udział w wydarzeniach i ranking miasta, do 90 dni od naliczenia) | TENANT_ADMIN, TENANT_MODERATOR |
 
 ### Leaderboard
 
@@ -265,6 +265,10 @@ Odpowiedź nie zawiera tokenu `refresh`: podglądu nie można przedłużyć. Ko�
 |----------|--------|------|
 | `/leaderboard/<city_id>/` | GET | Ranking miasta |
 | `/leaderboard/<city_id>/me/` | GET | Moja pozycja w rankingu |
+
+Udział w wydarzeniu powstaje tylko przez `POST /api/events/<id>/join/`; `POST /api/events/<id>/leave/` usuwa własny udział i wynik (204, także powtórzone; ponowne dołączenie od zera). Liczą się jazdy rozpoczęte po dołączeniu. `GET /api/events/city-hub/` podaje w `participating`, czy zalogowana osoba bierze udział w `active_event`; wiersze rankingu wydarzenia mają `activity_count` (liczba policzonych jazd). Bez aktywnego wydarzenia `leaderboard` jest pusty.
+
+Ranking wydarzenia (`?scope=event`), `/api/events/<id>/leaderboard/` i `tenant-standing` są tylko dla uczestników wydarzenia (pozostali: 403); zob. [pl/API.md](pl/API.md).
 
 ### Analytics
 

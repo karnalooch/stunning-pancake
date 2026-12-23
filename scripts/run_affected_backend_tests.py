@@ -20,31 +20,6 @@ SIMULATOR_LIGHT = (
     "activities/test_simulator_operational_gate.py",
 )
 
-P1_CRITICAL = (
-    "activities/test_tenant_moderator_scope.py",
-    "activities/test_no_unofficial_garmin_access.py",
-    "activities/test_anomaly_queue.py",
-    "activities/test_sim_lab_proxy.py",
-    "activities/test_gpx_export.py",
-    "activities/test_gpx_forensics.py",
-    "activities/test_gpx_storage.py",
-    "rewards/test_pools.py",
-    "users/test_export.py",
-    "users/test_jwt_mfa.py",
-    "users/test_jwt_refresh.py",
-    "core/test_oauth_state.py",
-    "core/test_log_redaction.py",
-    "core/test_error_logging.py",
-    "core/test_mobile_updates.py",
-    "core/test_mobile_update_release.py",
-    "test_openapi_schema.py",
-    "activities/test_live_map_webhooks.py",
-    "users/test_department_tenant_scope.py",
-    "activities/test_moderation_tenant_scope.py",
-    "activities/test_heatmap_tenant_scope.py",
-    "events/tests.py",
-)
-
 BACKEND_SUITE_TESTS = {
     "activity_durability": (
         "activities/test_durable_finalization_p3.py",
@@ -103,6 +78,13 @@ BACKEND_SUITE_TESTS = {
     ),
     "events_domain": (
         "events/test_event_burst.py",
+        "events/test_event_join_leave.py",
+        "events/test_event_ranking.py",
+        "events/test_event_refusals.py",
+        "events/test_event_ride_date.py",
+        "events/test_event_scope.py",
+        "events/test_session_start_identity.py",
+        "events/tests.py",
     ),
     "wearables": (
         "activities/test_wearables.py",
@@ -142,6 +124,11 @@ def _dedupe(items):
     return list(dict.fromkeys(items))
 
 
+def real_database_command(paths, *options: str) -> list[str]:
+    """Pytest on the real PostGIS. DEBUG=1, because without it each request is sent to https."""
+    return ["env", "DEBUG=1", "python", "-m", "pytest", *paths, *options]
+
+
 def commands_for_plan(plan: dict[str, Any]) -> list[list[str]]:
     backend = plan.get("backend", {})
     mode = backend.get("mode", "full")
@@ -153,26 +140,25 @@ def commands_for_plan(plan: dict[str, Any]) -> list[list[str]]:
         return [
             ["python", "run_pytest.py", *SIMULATOR_LIGHT, "-m", "simulator_light", "-v"],
             ["python", "-m", "pytest", "test_rls.py", "-v"],
-            # `manage.py test` collects only TestCase classes, so pytest runs every file,
-            # on the real PostGIS. DEBUG=1, because without it each request is sent to https.
-            [
-                "env",
-                "DEBUG=1",
-                "python",
-                "-m",
-                "pytest",
-                *(path for path in all_test_files() if path != "test_rls.py"),
+            # `manage.py test` collects only TestCase classes, so pytest runs every file.
+            real_database_command(
+                (path for path in all_test_files() if path != "test_rls.py"),
                 # Cancels the -q of pyproject.toml, so the log names every file that ran.
                 "-v",
                 "--durations=15",
-            ],
+            ),
         ]
 
     if mode != "domain":
         return commands_for_plan({"backend": {"mode": "full"}})
 
     suites = backend.get("mandatorySuites", [])
-    direct = [_backend_relative(path) for path in backend.get("directTests", [])]
+    # A file from NOT_TEST_FILES mocks GDAL for the whole process when pytest imports it.
+    direct = [
+        path
+        for path in (_backend_relative(p) for p in backend.get("directTests", []))
+        if path not in NOT_TEST_FILES
+    ]
 
     regular_tests: list[str] = list(direct)
     need_simulator = False
@@ -183,8 +169,6 @@ def commands_for_plan(plan: dict[str, Any]) -> list[list[str]]:
             need_simulator = True
         elif suite == "rls":
             need_rls = True
-        elif suite == "p1_critical":
-            regular_tests.extend(P1_CRITICAL)
         elif suite in BACKEND_SUITE_TESTS:
             regular_tests.extend(BACKEND_SUITE_TESTS[suite])
         else:
@@ -201,7 +185,7 @@ def commands_for_plan(plan: dict[str, Any]) -> list[list[str]]:
 
     regular_tests = _dedupe(regular_tests)
     if regular_tests:
-        commands.append(["python", "run_pytest.py", *regular_tests, "-q"])
+        commands.append(real_database_command(regular_tests, "-v", "--durations=15"))
 
     if not commands:
         return commands_for_plan({"backend": {"mode": "full"}})
