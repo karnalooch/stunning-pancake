@@ -100,6 +100,12 @@ test('the native part fits expo-task-manager and is turned on', () => {
   expect(kotlin).toMatch(/enqueueUniqueWork\(NAME, ExistingWorkPolicy\.KEEP,/);
 });
 
+test('a task that is unregistered takes its waiting work with it', () => {
+  const kotlin = readFileSync(join(KOTLIN, 'RideDeliveryConsumer.kt'), 'utf8');
+  const didUnregister = /override fun didUnregister\(\) \{([\s\S]*?)\r?\n {2}\}/.exec(kotlin)?.[1];
+  expect(didUnregister).toContain('RideDeliveryWork.cancel(');
+});
+
 (spawnSync('kotlinc', ['-version']).status === 0 || process.env.CI ? test : test.skip)(
   'runs, answers and the waits between the tries',
   () => {
