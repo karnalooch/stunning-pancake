@@ -249,7 +249,8 @@ A numeric appVersion bump is required when a PR changes:
 - the version, file or patch of a native package in `pnpm-lock.yaml`, also of an indirect one and one changed only through `overrides`;
 - `patches/**`;
 - `expo.autolinking` in `mobile/package.json`;
-- `mobile/app.config.js`, or an added `app.config.ts`, `app.json`, `app.plugin.js` or `react-native.config.js`;
+- `mobile/app.config.js`, or an added `app.config.ts`, `app.config.json`, `app.json`, `app.plugin.js` or `react-native.config.js`/`.ts`;
+- the fonts built into the APK: `InstrumentSans-Regular.ttf` and `InstrumentSans-Bold.ttf` in `mobile/assets/fonts/`;
 - committed `mobile/plugins/**`, `mobile/modules/**`, `mobile/android/**` or `mobile/ios/**` paths.
 
 The new version has to be higher than the version of the base branch. When the gate names a change that is not in the pull request, the branch is behind its base: update it.

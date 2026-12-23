@@ -363,6 +363,10 @@ class NativeFingerprintGateTests(unittest.TestCase):
             ),
             "expo.autolinking": {"mobile/package.json": PACKAGE.replace('["expo-location"]', "[]")},
             "a new native config": {"mobile/react-native.config.js": "module.exports = {};\n"},
+            "a new native config in TS": {"mobile/react-native.config.ts": "export default {};\n"},
+            "a new Expo config in JSON": {"mobile/app.config.json": "{}\n"},
+            "the regular font": {"mobile/assets/fonts/InstrumentSans-Regular.ttf": "x"},
+            "the bold font": {"mobile/assets/fonts/InstrumentSans-Bold.ttf": "x"},
         }
 
     def test_every_native_change_needs_a_version(self):
@@ -390,6 +394,7 @@ class NativeFingerprintGateTests(unittest.TestCase):
     def test_js_and_development_changes_need_no_version(self):
         cases = {
             "JS": {"mobile/src/App.tsx": "export const a = 1;\n"},
+            "a note next to the fonts": {"mobile/assets/fonts/README.md": "x\n"},
             "a JS package": self.lock(("1.20.0", "1.21.0")),
             "a JS package that needs React Native": self.lock(("7.3.1", "7.3.2")),
             "a package of the API client": self.lock(("4.6.6", "4.6.7")),

@@ -250,7 +250,8 @@ Zmiana numerycznego appVersion jest wymagana, gdy PR zmienia:
 - wersję, plik lub łatkę pakietu natywnego w `pnpm-lock.yaml`, także pakietu pośredniego i zmienionego tylko przez `overrides`;
 - `patches/**`;
 - `expo.autolinking` w `mobile/package.json`;
-- `mobile/app.config.js`, a także dodane `app.config.ts`, `app.json`, `app.plugin.js` lub `react-native.config.js`;
+- `mobile/app.config.js`, a także dodane `app.config.ts`, `app.config.json`, `app.json`, `app.plugin.js` lub `react-native.config.js`/`.ts`;
+- czcionki wbudowane w APK: `InstrumentSans-Regular.ttf` i `InstrumentSans-Bold.ttf` w `mobile/assets/fonts/`;
 - committed ścieżki `mobile/plugins/**`, `mobile/modules/**`, `mobile/android/**` lub `mobile/ios/**`.
 
 Nowa wersja musi być wyższa od wersji gałęzi bazowej. Gdy bramka wskazuje zmianę, której nie ma w pull requeście, gałąź jest za bazą: trzeba ją zaktualizować.

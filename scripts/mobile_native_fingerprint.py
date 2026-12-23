@@ -1,7 +1,7 @@
 """Fingerprint of everything in a commit that decides the native part of the mobile app.
 
-Two commits with the same fingerprint give an APK with the same native part, so JS built
-from one may run on an APK built from the other. The one shared implementation: the
+Two commits with the same fingerprint give an APK with the same native part, given the same
+build settings, so JS built from one may run on an APK built from the other. The one shared implementation: the
 appVersion gate (validate_mobile_runtime_boundary.py) uses it, and whatever prepares an
 OTA package has to use it too.
 
@@ -34,10 +34,15 @@ MOBILE = "mobile"
 # Files that need not exist: a new one changes the native project.
 NATIVE_PATHS = (
     "mobile/app.config.js",
+    "mobile/app.config.json",
     "mobile/app.config.ts",
     "mobile/app.json",
     "mobile/app.plugin.js",
     "mobile/react-native.config.js",
+    "mobile/react-native.config.ts",
+    # expo-font builds these two into the APK.
+    "mobile/assets/fonts/InstrumentSans-Bold.ttf",
+    "mobile/assets/fonts/InstrumentSans-Regular.ttf",
     "mobile/plugins",
     "mobile/modules",
     "mobile/android",
@@ -70,6 +75,7 @@ NATIVE_MARKER_FILES = {
     "app.plugin.js",
     "expo-module.config.json",
     "react-native.config.js",
+    "react-native.config.ts",
     "unimodule.json",
 }
 NATIVE_MARKER_SUFFIXES = (".podspec", ".gradle", ".gradle.kts")

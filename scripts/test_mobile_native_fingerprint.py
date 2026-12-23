@@ -131,6 +131,7 @@ class InstalledPackagesTests(unittest.TestCase):
     def test_native_code_the_rules_do_not_know_is_an_error(self):
         for marker in (
             "expo-module.config.json",
+            "react-native.config.ts",
             "Axios.podspec",
             "android/build.gradle.kts",
             "android/src/main/AndroidManifest.xml",
