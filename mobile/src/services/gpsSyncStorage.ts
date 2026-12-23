@@ -106,6 +106,12 @@ export interface TrackingState {
   isPaused?: boolean;
   /** Wall-clock instant when the current pause started. */
   pausedAtMs?: number | null;
+  /**
+   * The phone clock at the same moment. The stops are counted on the phone clock (the points carry
+   * its times), while `pausedAtMs` is on the clock of the ride (#772): after a clock set back the
+   * two differ, and the stop before a pause must be measured on one clock.
+   */
+  pausedWallMs?: number | null;
   /** Sum of completed pause intervals, excluded from ride elapsed time. */
   accumulatedPausedMs?: number;
   /** Forces the first accepted point after resume to start a new route segment. */
@@ -859,12 +865,14 @@ export function loadTrackingState(storage: GpsStorageAdapter): TrackingState | n
 export function pauseTrackingState(
   state: TrackingState,
   nowMs: number,
+  wallMs: number = Date.now(),
 ): TrackingState {
   return {
     ...state,
     isTracking: false,
     isPaused: true,
     pausedAtMs: nowMs,
+    pausedWallMs: wallMs,
     accumulatedPausedMs: state.accumulatedPausedMs ?? 0,
     resumeSegmentBreakPending: true,
   };
@@ -880,6 +888,7 @@ export function resumeTrackingState(
     isTracking: true,
     isPaused: false,
     pausedAtMs: null,
+    pausedWallMs: null,
     accumulatedPausedMs:
       (state.accumulatedPausedMs ?? 0) + Math.max(0, nowMs - pauseStartedMs),
     resumeSegmentBreakPending: true,

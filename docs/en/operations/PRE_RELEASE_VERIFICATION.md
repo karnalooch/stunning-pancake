@@ -4,12 +4,12 @@
 |--|--|
 | **Status** | ✅ Active |
 | **Owner role** | Documentation maintainer |
-| **Last reviewed** | 2026-09-28 |
+| **Last reviewed** | 2026-12-22 |
 | **Audience** | See canonical document |
 | **lang** | en |
 | **translation** | [Polski](../../pl/operations/PRE_RELEASE_VERIFICATION.md) |
 | **translation_status** | reviewed |
-| **translation_reviewed** | 2026-09-28 |
+| **translation_reviewed** | 2026-12-22 |
 | **canonical_path** | docs/en/operations/PRE_RELEASE_VERIFICATION.md |
 
 ---
@@ -18,7 +18,7 @@
 |--|--|
 | **Status** | ✅ Active |
 | **Owner role** | Release Manager |
-| **Last reviewed** | 2026-09-28 |
+| **Last reviewed** | 2026-12-22 |
 | **Audience** | Release Manager |
 | **Compliance** | [COMPLIANCE_INDEX.md](../compliance/COMPLIANCE_INDEX.md) |
 
@@ -70,6 +70,15 @@ Deploy job:
 
 - `Deploy Placeholder (Manual + Protected)` runs only with manual `workflow_dispatch` and `production` selected.
 - Defaults to failure on purpose to force secrets/auth/reviewer completion.
+
+### Other exact-SHA gates
+
+- **Full / Release Validation** (`full-release.yml`): nightly, manual and for `v*.*.*` tags; see [FULL_RELEASE_LANE_V1](../../ci/FULL_RELEASE_LANE_V1.md).
+- **T92 Exact-SHA Pre-Pilot Regression** (`t92-exact-sha-regression.yml`): manual; it starts with the pilot gate, so it stops on NO-GO. Required by #157.
+- **Native build:** a PR with a native change needs a successful release build of its exact SHA ([MOBILE](MOBILE.md)).
+- **APK for a test ride:** [DRIVING_APK](DRIVING_APK.md).
+
+The deploy job of `k8s-release-gate.yml` is a placeholder and deploys nothing.
 
 ## 3) Reliability playbook connection
 

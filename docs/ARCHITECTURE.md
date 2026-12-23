@@ -5,7 +5,7 @@
 | **Status** | ✅ Active |
 | **Document class** | REFERENCE |
 | **Owner role** | Tech Lead |
-| **Last reviewed** | 2026-09-30 |
+| **Last reviewed** | 2026-12-22 |
 | **Audience** | Developers, reviewers, operators |
 | **lang** | en |
 | **translation** | [Polski](pl/ARCHITECTURE.md) |
@@ -166,7 +166,9 @@ Terminal UI/business effects must distinguish:
 - `pending-finalization`;
 - `recovery-required`.
 
-PAUSE/RESUME semantics are a domain lifecycle concern, not a presentation flag. Until that transition is fully implemented and persisted, UI state alone must not be treated as authoritative lifecycle truth.
+PAUSE/RESUME is a domain lifecycle concern, not a presentation flag. PAUSED is persisted in the encrypted tracking state under the same Activity identity; UI state alone is not lifecycle truth. See [DATA_RESILIENCE.md](DATA_RESILIENCE.md).
+
+START does not require the server. When it cannot be asked, the ride begins on the phone under a local number and the server numbers it when data first leaves the phone. Django stays the authority for the Activity; the local number is a producer-side placeholder. A refusal by the server (4xx) still stops START.
 
 ## 7. Background recording vs live delivery
 
@@ -174,6 +176,8 @@ These are separate capabilities:
 
 - **background recording durability**: keeping GPS data safe across screen-off/process death and recovering the same activity identity;
 - **background live delivery**: how fresh a remote viewer sees the rider while the app is backgrounded.
+
+On Android, a stopped ride that still waits for the server is also sent by WorkManager (`mobile/modules/ride-delivery/`), after the app was closed or the phone restarted. This is eventual delivery, not live delivery.
 
 Accepted mobile runtime evidence proves the recording durability chain. It does not by itself establish a live-delivery freshness SLO. Any live-tracking guarantee needs its own product contract and physical runtime proof.
 
@@ -191,6 +195,8 @@ RLS presence does not replace application authorization, and application authori
 ## 9. Async work and integrations
 
 Celery/Redis are execution infrastructure for asynchronous domain work. External services such as routing engines, email, payments and wearable integrations are adapters invoked from domain-owned code; they do not become sources of domain truth merely because they run separately.
+
+External map tiles come from OpenFreeMap. Django also has read endpoints for self-hosted signed mobile updates (`api/mobile-updates/`); the driving APK currently has OTA turned off ([Mobile runbook](pl/operations/MOBILE.md)).
 
 ## 10. Deployment boundary
 
