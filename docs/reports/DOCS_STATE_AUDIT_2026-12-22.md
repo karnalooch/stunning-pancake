@@ -37,11 +37,7 @@ To zapis jednej chwili, nie bieżąca instrukcja. Porównano README, `docs/READM
 7. **`CHANGELOG.md`, sekcja Unreleased:** w tym PR wpisy dodane po 0.3.18 przeniesiono do `v0.3.19-dev`. Zostały starsze, z prac zawartych już w 0.3.18 lub wcześniej, nieprzypisane do żadnej wersji.
 8. **Kontrakt Mobile UI Design v1.2** ma paletę, która nie opisuje ALPINE IVORY (odnotowane w #827; authority bez zmian).
 
-### Alerty bezpieczeństwa (stan 2026-12-23, odczyt API)
-
-- Dependabot: **34 otwarte** (4 high, 25 medium, 5 low). `SECURITY.md` wymaga przeglądu high i critical przed wydaniem; zapisu takiego przeglądu dla 0.3.19 nie znaleziono.
-- Code scanning: 59 otwartych, nie przeglądano. Secret scanning: 0.
-- Szczegóły są w zakładce **Security** repozytorium. Nie przepisano ich tutaj, bo repo jest publiczne.
+Alerty bezpieczeństwa są w prywatnej zakładce **Security** repozytorium.
 
 ### Przeterminowane treści
 
