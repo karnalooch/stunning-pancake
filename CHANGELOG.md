@@ -16,6 +16,7 @@
 ### CI
 - A pull request with a native change cannot merge without a successful release build of its exact SHA; nothing is built automatically (#657).
 - The runtime boundary guard compares one fingerprint of the native part of the app, which also covers `patches/`, the native package versions resolved in the lockfile and `expo.autolinking`, and it needs a higher version, not just another one (#560).
+- A manual workflow makes a fix of the mobile app out of a commit of `main` and refuses one that differs from any APK of its version in the native part or the build settings; `scripts/mobile_update_sign.py` signs it offline and keeps a register. It refuses to make any for now, because fixes are still off in the app (#560).
 
 ### Simulator
 - Removed Garmin Connect password sign-in, the upload of simulated rides to Garmin and temporary Mail.tm mailboxes, with their endpoint, panel fields and the `garminconnect` library (#706). The Siedlce simulation still creates rides in 4VELO and needs no accounts; it now creates the number of athletes chosen in the panel. Simulated rides are no longer marked as coming from Garmin. Accounts saved earlier stay in the database, unused.
