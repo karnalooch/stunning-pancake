@@ -3,7 +3,8 @@
 
 tenant -> test account (tenant_id set) -> login -> create ride -> telemetry token -> ingest a
 few points -> upgrade of the points table from before the altitude -> durable finalize -> `verify-ride` PASS; then a newer empty ride must make
-`verify-ride` fail. Requests mimic Tailscale Serve (TLS-terminating proxy headers). The
+`verify-ride` fail; an unfinished ride of 60 days outlives the daily purge and is finished
+(CI only: the purge covers the whole database). Requests mimic Tailscale Serve (TLS-terminating proxy headers). The
 password is random, piped on stdin and never written anywhere. Host names are fictional.
 """
 
@@ -131,6 +132,68 @@ def check_altitude(activity_id: int, user_id: int) -> None:
     check("old points have no altitude", empty == "- - - - -", empty)
 
 
+def explain_purge() -> str:
+    """The plan of the purge, as the backend role with the scope of the job."""
+    code = """
+from django.db import connection
+from django.utils import timezone
+from core.rls import global_owner_context
+from users import data_lifecycle as d
+with global_owner_context(), connection.cursor() as cursor:
+    cursor.execute("EXPLAIN " + d.PURGE_SQL, d.purge_cutoffs(timezone.now()))
+    print("\\n".join(row[0] for row in cursor.fetchall()))
+"""
+    return subprocess.run(
+        home_lab.compose_command("exec", "-T", "backend", "python", "manage.py", "shell", "-c", code),
+        text=True, capture_output=True, check=True,
+    ).stdout
+
+
+def check_retention(activity_id: int, user_id: int, finish) -> None:
+    """The purge on a hypertable with many chunks: an unfinished ride of 60 days stays whole."""
+    if os.environ.get("GITHUB_ACTIONS") != "true":
+        check("retention purge runs only on the database of CI", False)
+        return
+    ride = int(activity_id)
+    # A chunk refuses an UPDATE of the time out of its range, so the points are written anew.
+    columns = "device_id, user_id, lat, lon, speed_ms, accuracy_m, activity_id, seq, altitude_m"
+    points_sql(
+        f"INSERT INTO gps_points (time, {columns}) SELECT time - interval '60 days', {columns}"
+        f" FROM gps_points WHERE activity_id = {ride};"
+        f"DELETE FROM gps_points WHERE activity_id = {ride} AND time > now() - interval '30 days';"
+        "UPDATE telemetry_ingest_receipts SET acked_at = acked_at - interval '60 days'"
+        f" WHERE activity_id = {ride};"
+        "INSERT INTO gps_points (time, device_id, user_id, lat, lon)"
+        f" SELECT now() - n * interval '7 days', 'ci-old', {int(user_id)}, 52, 21"
+        " FROM generate_series(0, 20) n"
+    )
+    chunks = (
+        "SELECT {} FROM timescaledb_information.chunks WHERE hypertable_name = 'gps_points'"
+        " AND range_end {} now() - interval '30 days'"
+    )
+    old = int(points_sql(chunks.format("count(*)", "<")))
+    fresh = points_sql(chunks.format("string_agg(chunk_name, ' ')", ">=") + " AND range_start > now() - interval '30 days'").split()
+    check("the points lie in many chunks", old > 10 and len(fresh) > 0, f"old={old} fresh={len(fresh)}")
+    plan = explain_purge()
+    print(plan)
+    check("the purge does not read fresh chunks", "Delete on" in plan and not any(f"{name} " in plan for name in fresh))
+
+    done = subprocess.run(
+        home_lab.compose_command("exec", "-T", "backend", "python", "manage.py", "enforce_data_retention"),
+        text=True, capture_output=True, check=False,
+    )
+    check("retention command", done.returncode == 0, (done.stdout + done.stderr[-300:]).strip())
+    left = points_sql(
+        f"SELECT (SELECT count(*) FROM gps_points WHERE activity_id = {ride}),"
+        f" (SELECT count(*) FROM telemetry_ingest_receipts WHERE activity_id = {ride}),"
+        " (SELECT count(*) FROM gps_points WHERE device_id = 'ci-old')"
+    )
+    # Of 0, 7, 14, 21, 28, 35... days five are younger than 30.
+    check("an unfinished ride of 60 days stays, other old points go", left == "5|1|5", left)
+    code, body = finish(ride)
+    check("the unfinished ride of 60 days can be finished", code == 200, f"{code} {body if code != 200 else ''}")
+
+
 def main() -> int:
     first = cli("create-tenant", TENANT)
     second = cli("create-tenant", TENANT)
@@ -175,37 +238,46 @@ def main() -> int:
         check("create ride (tenant context accepted)", code == 201 and "id" in body, f"{code} {body}")
         return body.get("id")
 
+    def telemetry_token(ride: int) -> str | None:
+        code, issued = call("POST", f"{BACKEND}/api/activities/sessions/{ride}/telemetry-token/", token=access)
+        check("telemetry token", code == 200 and bool(issued.get("token")), str(code))
+        return issued.get("token")
+
+    def send_points(ride: int, token: str | None) -> None:
+        now = time.time()
+        packets = [
+            {
+                "device_id": "ci-device", "user_id": user_id, "lat": 52.0 + i * 0.0005,
+                "lon": 21.0 + i * 0.0005, "speed_ms": 5.0, "accuracy_m": 5.0,
+                "activity_id": ride, "timestamp": now + i, "seq": i + 1,
+                "altitude_m": altitude,
+            }
+            for i, altitude in enumerate((120.5, 0, None, 121, 122))
+        ]
+        code, ack = call(
+            "POST",
+            f"{TELEMETRY}/api/telemetry/ingest/batch",
+            {"packets": packets, "client_batch_id": str(uuid.uuid4()), "point_count": 5,
+             "max_seq": 5, "activity_id": ride},
+            token,
+            proxied=False,
+        )
+        check("telemetry batch acknowledged", code in (201, 202), f"{code} {ack}")
+
+    def finish(ride: int):
+        return call(
+            "POST", f"{BACKEND}/api/activities/sessions/{ride}/finalize-durable/",
+            {"distance": 220.0}, access,
+        )
+
     activity_id = new_ride()
     if not activity_id:
         return 1
-    code, issued = call("POST", f"{BACKEND}/api/activities/sessions/{activity_id}/telemetry-token/", token=access)
-    ingest_token = issued.get("token")
-    check("telemetry token", code == 200 and bool(ingest_token), str(code))
+    ingest_token = telemetry_token(activity_id)
 
-    now = time.time()
-    packets = [
-        {
-            "device_id": "ci-device", "user_id": user_id, "lat": 52.0 + i * 0.0005,
-            "lon": 21.0 + i * 0.0005, "speed_ms": 5.0, "accuracy_m": 5.0,
-            "activity_id": activity_id, "timestamp": now + i, "seq": i + 1,
-            "altitude_m": altitude,
-        }
-        for i, altitude in enumerate((120.5, 0, None, 121, 122))
-    ]
-    code, ack = call(
-        "POST",
-        f"{TELEMETRY}/api/telemetry/ingest/batch",
-        {"packets": packets, "client_batch_id": str(uuid.uuid4()), "point_count": 5,
-         "max_seq": 5, "activity_id": activity_id},
-        ingest_token,
-        proxied=False,
-    )
-    check("telemetry batch acknowledged", code in (201, 202), f"{code} {ack}")
+    send_points(activity_id, ingest_token)
     check_altitude(activity_id, user_id)
-    code, done = call(
-        "POST", f"{BACKEND}/api/activities/sessions/{activity_id}/finalize-durable/",
-        {"distance": 220.0}, access,
-    )
+    code, done = finish(activity_id)
     check("durable finalize", code == 200, f"{code} {done if code != 200 else ''}")
 
     good = cli("verify-ride", USER)
@@ -231,10 +303,19 @@ def main() -> int:
     print(bad.stdout.strip())
     check("verify-ride FAILS when the latest ride is empty/unfinalized", bad.returncode != 0)
 
+    waiting = new_ride()
+    if not waiting:
+        return 1
+    send_points(waiting, telemetry_token(waiting))
+    check_retention(waiting, user_id, finish)
+
     # Last: the points, and the altitude in them, go away with the account.
     backend_value(f"d.delete_user_telemetry({int(user_id)})")
-    left = points_sql(f"SELECT count(*) FROM gps_points WHERE user_id = {int(user_id)}")
-    check("account deletion removes the points", left == "0", left)
+    left = points_sql(
+        f"SELECT (SELECT count(*) FROM gps_points WHERE user_id = {int(user_id)}),"
+        f" (SELECT count(*) FROM telemetry_ingest_receipts WHERE user_id = {int(user_id)})"
+    )
+    check("account deletion removes the points and receipts", left == "0|0", left)
 
     print("ALL RIDE E2E CHECKS PASSED" if not FAILURES else f"FAILED: {', '.join(FAILURES)}")
     return 1 if FAILURES else 0

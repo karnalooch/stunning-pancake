@@ -5,7 +5,7 @@
 |--|--|
 | **Status** | PRE-PRODUCTION — working record |
 | **Owner role** | Documentation maintainer |
-| **Last reviewed** | 2026-09-28 |
+| **Last reviewed** | 2026-12-23 |
 | **Audience** | See canonical document |
 | **lang** | pl |
 | **translation** | [English](../en/compliance/RCP.md) |
@@ -17,7 +17,7 @@
 |--|--|
 | **Status** | ✅ Active |
 | **Owner role** | DPO / Legal |
-| **Last reviewed** | 2026-09-28 |
+| **Last reviewed** | 2026-12-23 |
 | **Audience** | DPO, Legal, Product |
 
 **Indeks:** [COMPLIANCE_INDEX.md](./COMPLIANCE_INDEX.md) · **FAQ użytkownika:** [product/FAQ.md](../product/FAQ.md)
@@ -41,6 +41,15 @@ Podstawa prawna musi być przypisana per cel. Art. 6 ust. 1 lit. b może obejmow
 
 ## 4. Retencja danych
 Repozytorium zawiera częściowe mechanizmy i cele retencji, ale obecny audyt wskazuje brak jednej zweryfikowanej macierzy retencji dla wszystkich miejsc przechowywania danych osobowych. Wartości 30/90 dni oraz wcześniejsze „konto + 1 rok” należy traktować jako cele polityki, a nie dowód kompletnego egzekwowania. Przed pilotem wymagana jest tabela: typ danych → miejsce przechowywania → okres → mechanizm usunięcia lub anonimizacji → test.
+
+**Surowe punkty GPS i potwierdzenia paczek** (`gps_points`, `telemetry_ingest_receipts`), usuwane codziennym zadaniem `users.tasks.enforce_data_retention`:
+
+| Dane | Okres | Cel |
+|---|---|---|
+| jazda zakończona, jazda bez potwierdzeń, punkty bez jazdy | 30 dni (punkt od swojego czasu, potwierdzenie od przyjęcia) | weryfikacja jazdy, GPX z czasami |
+| jazda niezakończona | 90 dni od ostatniej paczki przyjętej przez serwer; od nagrania punktu może więc minąć więcej | dokończenie jazdy, której punktów telefon już nie ma |
+
+Usunięcie konta usuwa oba zbiory od razu. Kopie zapasowe trzymają punkty dłużej, do czasu usunięcia samej kopii. Kontrakt i testy: [T72](../security/T72_DATA_LIFECYCLE_CONTRACT.md).
 
 ## 5. DPIA i stan przed pilotem
 Platformowa ocena skutków jest prowadzona w [DPIA_PLATFORM_CURRENT.md](./DPIA_PLATFORM_CURRENT.md). Do czasu zamknięcia wskazanych tam kwestii prawnych i istniejącego technicznego gate T58 dokument ma status PRE-PRODUCTION, a nie „pełna zgodność produkcyjna”.

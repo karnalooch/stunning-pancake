@@ -207,6 +207,7 @@ The code is in `backend/core/mobile_updates.py`, off by default (`MOBILE_UPDATES
    - the native part, the build settings (`EXPO_PUBLIC_*`, `EAS_BUILD_PROFILE` and the others in `driving-apk.yml`) or the public certificate differ from **any** APK of this version;
    - an APK of this version is missing from `mobile/released-code.json`;
    - the finished code fails the checks made on the code of an APK: each address in its role, no login bypass, Hermes;
+   - the commit of the fix or of an APK holds a file `mobile/.env*` (other than `.example`), as it would change the settings outside the workflow;
    - something cannot be read or compared.
 2. Download the encrypted file from the run and decrypt it: `python scripts/mobile_update_sign.py open <file.zip.cms> --keys <directory with the transport keys> --out <package.zip>`.
 3. Sign it. Copy the SHA-256 from the summary of the run on GitHub, opened on a phone; the APK is the one the phones have:
@@ -215,11 +216,14 @@ The code is in `backend/core/mobile_updates.py`, off by default (`MOBILE_UPDATES
 python scripts/mobile_update_sign.py sign <package.zip> --sha256 <SHA-256> --apk <file.apk> --key <key.pem> --certificate <certificate.pem> --register <register> --out <directory>
 ```
 
-- The tool connects to nothing. It compares the hash of the package first and only then reads what is inside. It refuses another host, version, setting, `keyid` or certificate than in the APK, a wrong UUID and a date not later than the build of the APK.
-- Before it asks for the password it shows the commit, version, channel, number and hash. Compare them with GitHub. A key without a password is refused.
+- The tool connects to nothing. It compares the hash of the package first and only then reads what is inside. It reads the update settings of the APK as the phone does and makes the same check as after the build of an APK. It refuses another host, version, setting, `keyid` or certificate than in the APK, a wrong UUID and a date not later than the build of the APK.
+- Before it asks for the password it shows the commit, version, channel, number and hash. A key without a password is refused.
+- **Before you type the password, check on GitHub on the phone:**
+  - the run "Mobile update" with this SHA-256 is from the branch `main` and is green;
+  - its commit is the same SHA, is on the list of commits of `main` and its CI is green.
 - Every signature is written to the register before the result appears. The number and date have to be higher than in the earlier entries of the same version and channel, and the commits of the earlier fixes of the version have to be in `mobile/released-code.json`. The first time add `--new-register`. Keep a copy of the register outside the server too.
-- Repeat a run that was broken off with the same package: the result is the same, without a second entry.
-- It needs Python with Django and cryptography (versions in `backend/requirements.txt`), and `open` also `openssl`. The key, the register and the result have to lie outside the repository.
+- Repeat a run that was broken off with the same package: the result is the same, without a second entry. When it left a directory `.new-*` among the results, the tool refuses: look at it and delete it, then repeat.
+- It needs Python with Django and cryptography (versions in `backend/requirements.txt`) and `openssl` in `PATH`. It takes programs only from `PATH` (on Windows this needs Python 3.12); run it from the directory of the repository, not from the one with downloaded files. The key, the register and the result have to lie outside the repository.
 
 When you change the settings in `driving-apk.yml`, change them in `mobile-update.yml` too; a test guards it. For now the workflow always refuses, because fixes are switched off in the configuration of the app.
 
@@ -242,11 +246,11 @@ python scripts/mobile_update_release.py <package> --updates <MOBILE_UPDATES_DIR>
 curl -sS -i -H 'expo-protocol-version: 1' -H 'expo-platform: android' -H 'expo-runtime-version: 0.4.0' https://<server address>/api/mobile-updates/proby/manifest/
 ```
 
-- **Withdrawing a fix:** release the earlier code as a new package, with a higher number and a later date. When no. 5 is broken, the good code of no. 4 goes out as no. 6. Going back to the code in the APK (`directive.json`) needs a date later than all releases; the next fix after it still has a higher number.
+- **Withdrawing a fix:** release the earlier code as a new package, with a higher number and a later date. When no. 5 is broken, the good code of no. 4 goes out as no. 6. Going back to the code in the APK (`directive.json`) needs a date later than all releases; the next fix after it still has a higher number. **This way back cannot be used yet:** the server takes it, but no tool makes and signs it.
 
 Known limit: the phone refuses a fix of another channel or with a lower number only after downloading it, and at the next start the library picks the one with the latest date from what is downloaded. So when the server fails and hands out such a package signed with our key, the phone cannot defend itself: it runs at the next start. A package without our signature is always refused by the phone.
 
-Still missing: the directory mounted into the container (read-only), and a limit of requests before it is opened beyond the private network.
+Still missing: a tool for the signed way back to the code in the APK, the directory mounted into the container (read-only), and a limit of requests before it is opened beyond the private network.
 
 ### Compatibility of the ride store
 

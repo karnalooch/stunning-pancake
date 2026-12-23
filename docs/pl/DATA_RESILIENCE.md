@@ -5,7 +5,7 @@
 | **Status** | ✅ Active |
 | **Document class** | REFERENCE |
 | **Owner role** | Mobile Lead / Platform Lead |
-| **Last reviewed** | 2026-12-22 |
+| **Last reviewed** | 2026-12-23 |
 | **Audience** | Mobile, backend, telemetry, reviewerzy |
 | **lang** | pl |
 | **translation** | [English](../DATA_RESILIENCE.md) |
@@ -84,6 +84,8 @@ Po uszkodzeniu kolejki telefon nadaje pozostałym punktom numery z nowego bloku,
 
 **Jazda bez punktu.** Serwer kończy ją tylko wtedy, gdy telefon poda `no_points: true`, a serwer nie ma ani punktu, ani potwierdzenia tej jazdy; inaczej `409 points_exist`.
 
+**Jak długo serwer czeka na zakończenie.** Punkty i potwierdzenia niezakończonej jazdy zostają razem do 90 dni od przyjęcia przez serwer jej ostatniej paczki, a nie od nagrania. Potem są usuwane razem i jazdy nie da się już zakończyć: `409`, także gdy później przyjdzie spóźniona paczka. Bez żadnego potwierdzenia oraz po zakończeniu jazdy punkty są trzymane 30 dni. Kontrakt: [T72](../security/T72_DATA_LIFECYCLE_CONTRACT.md).
+
 **Wysyłka bez otwartej aplikacji (Android).** Zakończoną jazdę, która czeka na serwer, wysyła też WorkManager po powrocie sieci, również po zamknięciu aplikacji i restarcie telefonu.
 
 ## Awarie
@@ -95,6 +97,7 @@ Po uszkodzeniu kolejki telefon nadaje pozostałym punktom numery z nowego bloku,
 | przeciążenie | respektuj Retry-After, niczego nie kasuj |
 | kill procesu | odzyskaj trwały local state i Activity identity |
 | brak klucza szyfrowania | fail closed |
+| jazda niezakończona 90 dni od ostatniej przyjętej paczki | punkty i potwierdzenia usunięte razem; zakończenie daje dalej `409` |
 | brak pełnego receipt coverage | brak durable-success |
 
 ## Background recording != live tracking
