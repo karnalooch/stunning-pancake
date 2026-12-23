@@ -14,6 +14,7 @@
 - Dokumenty mapy repo i planu porządków są pomocą nawigacyjną, jeśli istnieją. Czytaj tylko potrzebne fragmenty; aktualny kod i konfiguracja rozstrzygają fakty.
 - Nie traktuj lokalnego `origin/main` jako dowodu aktualnego stanu serwera. Gdy aktualność bazy ma znaczenie, odśwież ją; przy blokadzie jawnie podaj ograniczenie.
 - Nie naprawiaj przy okazji niezwiązanych problemów. Wymień je krótko w raporcie.
+- Przed zmianą przeczytaj [LESSONS.md](LESSONS.md); tam też jest zasada, kiedy błąd staje się lekcją, testem lub propozycją skilla.
 
 ## Kontekst i koszt
 - Szukaj najpierw przez `rg --files` i ograniczone `rg`; przy braku narzędzia użyj lokalnego odpowiednika.

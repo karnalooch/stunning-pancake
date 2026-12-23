@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Ride notification
+- Powiadomienie o trwającej jeździe nie jest już „ciche”, więc telefon nie ma powodu chować go na ekranie blokady; nadal bez dźwięku i wibracji. Przy Starcie aplikacja prosi o zgodę na powiadomienia, jeśli jej nie ma; odmowa nie blokuje jazdy. Kto wcześniej wyłączył powiadomienie jazdy, zobaczy je znowu (to nowy kanał). Ustawienia telefonu (np. Xiaomi) nadal mogą je ukryć.
+
 ### Rides
 - Pusta jazda bez żadnej pozycji, domknięta później przez aplikację bez czasu jazdy, ma w historii czas 0, a nie czas od startu do domknięcia (uzupełnienie #662). Do wdrożenia na serwerze.
 
@@ -154,6 +157,12 @@
 - W Ustawieniach jest ekran „Licencje open source”: biblioteki, czcionki i części natywne z pełnym tekstem licencji, bez internetu.
 - Spis części natywnych powstaje z wtyczki Licensee (nic nigdzie nie wysyła) i ręcznej listy bibliotek C++; budowa APK zatrzymuje się, gdy biblioteka wydania nie jest na liście.
 - Biblioteki Google (Play services, Install Referrer) nie są open source; spis podaje ich warunki i noty, które Google w nich dostarcza.
+
+## v0.3.19-dev (2026-12-22) — Przerwa po cofniętym zegarze liczy uśpienie (#773)
+
+### Mobile platform
+- The time of a gap after the phone clock was set back counts the time the phone sleeps (#773): it is measured with Android `elapsedRealtime` (native, `RideNotification` module), not `performance.now`. Needs a native build.
+- Moved the numeric app/runtime boundary to `0.3.19` because the native module `RideNotification` gained `elapsedRealtimeMs` (runtime boundary guard).
 
 ## v0.3.18-dev (2026-12-22) — Jasność na ekranie jazdy (#704)
 
