@@ -303,6 +303,15 @@ class RideTimeWithoutPausesTest(TestCase):
     def test_the_whole_time_and_none_are_allowed(self, _route):
         self.assertEqual(self.finalize(ride_seconds=3600), (3600.0, True))
 
+    def test_an_end_before_the_start_saves_no_negative_time_and_the_ride_still_ends(self, _route):
+        # An app of before #772 after a set-back of the phone clock: ride_seconds 0, end before start.
+        before = (self.start - timedelta(minutes=30)).isoformat()
+        self.assertEqual(self.finalize(ride_seconds=0, end_time=before), (0.0, True))
+        self.assertGreaterEqual(self.ride.duration, timedelta(0))
+        Activity.objects.filter(pk=self.ride.pk).update(end_time=None, duration=None)
+        self.assertEqual(self.finalize(end_time=before), (0.0, False))
+        self.assertIsNotNone(self.ride.end_time)
+
     def test_a_wrong_value_is_left_out_and_the_ride_still_ends(self, _route):
         for wrong in (-1, 3601, 10**400, "2400", "abc", True, None, [2400], {"s": 1}):
             with self.subTest(wrong=str(wrong)[:20]):
