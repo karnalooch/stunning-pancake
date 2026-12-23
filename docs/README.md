@@ -19,6 +19,7 @@ Ten plik jest **głównym punktem wejścia i mapą SSOT** dla 4VELO. Dokumentacj
 | Uruchomić / naprawić Home Lab | [HOME_LAB PL](pl/operations/HOME_LAB.md) / [EN](en/operations/HOME_LAB.md) |
 | Zrobić release / pre-release | [PRE_RELEASE_VERIFICATION PL](pl/operations/PRE_RELEASE_VERIFICATION.md) · [Full Release lane](ci/FULL_RELEASE_LANE_V1.md) |
 | Pracować z mobile / Android | [MOBILE PL](pl/operations/MOBILE.md) · [APK do jazdy testowej](pl/operations/DRIVING_APK.md) · [runtime acceptance](quality/MOBILE_RUNTIME_ACCEPTANCE_V1.md) |
+| Zamówić dowód natywny (Android) dla PR | [kolejność kroków](ci/FULL_RELEASE_LANE_V1.md#ordering-a-native-build-proof-for-a-pull-request-851) |
 | Sprawdzić bezpieczeństwo | [SECURITY.md](../SECURITY.md) · [security contracts](security/) |
 | Pracować z CI/CD | [CI contracts](ci/) · [quality](quality/README.md) |
 | Obsługiwać produkcję | [Operations PL](pl/operations/README.md) / [EN](en/operations/README.md) |
