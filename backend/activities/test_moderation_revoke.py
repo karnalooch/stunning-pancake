@@ -116,7 +116,11 @@ def _city(redis, rider):
     return redis.zscore(f"leaderboard:city:{rider.tenant_id}", str(rider.id))
 
 
-def test_approve_reject_approve_counts_the_ride_once(redis, client, rider, event):
+def test_approve_reject_approve_counts_the_ride_once(redis, client, rider, event, monkeypatch):
+    heard = []
+    monkeypatch.setattr(
+        "core.plugin_registry.registry.fire", lambda hook, **kwargs: heard.append(hook) or []
+    )
     ride = _ride(rider)
 
     _decide(client, "approve", ride)
@@ -131,6 +135,7 @@ def test_approve_reject_approve_counts_the_ride_once(redis, client, rider, event
     _decide(client, "approve", ride)
     assert _result(event, rider) == (10.0, 10.0, 1)
     assert _city(redis, rider) == 10.0
+    assert heard == ["activity.verified"]
 
 
 def test_second_reject_takes_nothing_more(redis, client, rider, event):
