@@ -247,10 +247,20 @@ Expo używa `runtimeVersion.policy = appVersion`. CI zatrzymuje więc zmianę, k
 Zmiana numerycznego appVersion jest wymagana, gdy PR zmienia:
 
 - bezpośrednią natywną zależność mobile, np. moduł Expo, React Native, Firebase, MapLibre lub Skia;
-- `mobile/app.config.js`;
-- committed ścieżki `mobile/plugins/**`, `mobile/android/**` lub `mobile/ios/**`.
+- wersję, plik lub łatkę pakietu natywnego w `pnpm-lock.yaml`, także pakietu pośredniego i zmienionego tylko przez `overrides`;
+- `patches/**`;
+- `expo.autolinking` w `mobile/package.json`;
+- `mobile/app.config.js`, a także dodane `app.config.ts`, `app.config.json`, `app.json`, `app.plugin.js` lub `react-native.config.js`/`.ts`;
+- czcionki wbudowane w APK: `InstrumentSans-Regular.ttf` i `InstrumentSans-Bold.ttf` w `mobile/assets/fonts/`;
+- committed ścieżki `mobile/plugins/**`, `mobile/modules/**`, `mobile/android/**` lub `mobile/ios/**`.
 
-Czyste zmiany JS/UI nie wymagają bumpa runtime tylko dlatego, że zmieniają kod aplikacji. Sama zmiana `version.json.prerelease` również nie przesuwa granicy Expo runtime — musi zmienić się numeryczne `version`.
+Nowa wersja musi być wyższa od wersji gałęzi bazowej. Gdy bramka wskazuje zmianę, której nie ma w pull requeście, gałąź jest za bazą: trzeba ją zaktualizować.
+
+Czyste zmiany JS/UI nie wymagają bumpa runtime tylko dlatego, że zmieniają kod aplikacji. Tak samo pakiety bez kodu natywnego (np. axios, React Navigation), narzędzia developerskie i pakiety panelu. Sama zmiana `version.json.prerelease` również nie przesuwa granicy Expo runtime — musi zmienić się numeryczne `version`.
+
+Listę wejść i jeden odcisk części natywnej commitu liczy `scripts/mobile_native_fingerprint.py`, wspólny dla tej bramki i przygotowania paczki. Czyta obiekty gita, a nie pliki robocze, więc wynik jest taki sam na Windows i Linux. Pakiet jest natywny, gdy wskazuje na to jego nazwa albo wymagany pakiet React Native lub Expo; w razie wątpliwości jest liczony. Autolinking czyta też `devDependencies`, więc moduł natywny dodany tylko tam również się liczy.
+
+Lane Mobile w CI porównuje te reguły z zainstalowanymi pakietami (`--check-installed node_modules`). Gdy pakiet z kodem natywnym nie jest liczony, kontrola jest czerwona: dopisz go do `NATIVE_EXACT` lub `NATIVE_PREFIXES`.
 
 ### Oszczędna bramka Android Native Smoke
 
