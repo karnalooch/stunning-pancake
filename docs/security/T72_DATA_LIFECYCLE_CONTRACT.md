@@ -6,11 +6,13 @@ Status: implementation contract for takeover tranche T72 / DS-018, DS-019 and DS
 
 - Raw privacy-filtered telemetry in `gps_points`, including the altitude: **30 days** from point time.
 - Durable ingest receipts: **30 days** from `acked_at`; after that they are no longer needed to prove a ride that has already passed durable finalization.
+- Points and receipts of an **unfinished ride** (`end_time` empty): all of them stay until **90 days after the server accepted the last batch** of that ride, then they go together. The phone deletes a batch once it is accepted, so the server holds the only copy (#879). The time runs from the last accepted batch, not from the recording, so a point sent late may live longer than 90 days after it was recorded. The batch and the point must belong to the owner of the ride; a ride without any receipt, a point without an account or of another account, and rows of a deleted ride keep the 30 days.
+- A ride finished late is a finished ride: `route_path` is stored with its end, and points older than 30 days go at the next daily run, and the GPX with times with them.
 - Finalized `Activity.route_path`: retained with the activity as the derived canonical route. It is not raw telemetry and is deleted with the owning activity/account.
 - Materialized activity GPX archives referenced by `Activity.gpx_storage_key`: retained with the activity lifecycle and physically removed when the owning account is deleted.
 - User export archives: application access expires at the existing export TTL (24 hours by default); the daily retention task removes the materialized object and tracking row after expiry.
 - `AuditLog`: not shortened by T72. It remains governed by the append-only T70 security contract.
-- Backups: T72 does not pretend active-database deletion instantly rewrites historical backup media. Backup retention, encryption and disposal are a T75/P3-G operational contract. A restore must re-apply the active retention/deletion policy before restored data can become a live system.
+- Backups: T72 does not pretend active-database deletion instantly rewrites historical backup media; **a backup keeps raw points longer** than both periods above, for as long as the backup itself is kept. Backup retention, encryption and disposal are a T75/P3-G operational contract. A restore must re-apply the active retention/deletion policy before restored data can become a live system.
 
 ## Account deletion
 
@@ -32,7 +34,7 @@ The RODO ZIP contains:
 
 - `profile.json`;
 - `manifest.json` describing source/retention semantics;
-- `raw_gps.json` containing privacy-filtered `gps_points` still inside the 30-day retention window, with `altitude_m` (`null` when not known);
+- `raw_gps.json` containing every privacy-filtered point still stored in `gps_points`, also of an unfinished ride kept longer than 30 days, with `altitude_m` (`null` when not known);
 - one metadata JSON file for every activity (no 200-activity truncation);
 - GPX only for finalized activities (`end_time` set) that have a canonical `Activity.route_path`.
 
@@ -50,7 +52,13 @@ T63 establishes the canonical derived ride route during durable finalization bef
 
 ## Enforcement
 
-`users.tasks.enforce_data_retention` runs daily through Celery Beat on the default queue. It removes expired export objects/rows and raw GPS/receipt rows older than 30 days. Failed export-object deletion keeps its DB tracking row so a later run can retry instead of orphaning a private archive.
+`users.tasks.enforce_data_retention` runs daily through Celery Beat on the default queue. It removes expired export objects/rows, long closed feedback reports and, last, raw GPS/receipt rows past the periods above. Failed export-object deletion keeps its DB tracking row so a later run can retry instead of orphaning a private archive.
+
+The purge of raw GPS (`users.data_lifecycle.purge_expired_raw_gps`):
+
+- is one SQL statement for both tables, so it sees one state of the database; an error rolls all of it back;
+- needs to see every ride. The job itself has no RLS scope, so only this statement runs inside `global_owner_context()`. When RLS applies to the connection and the scope is missing, it deletes nothing and fails: without the scope an unfinished ride would look like a deleted one;
+- when it fails, the job (and the command) ends with an error and logs `privacy.retention_purge failed` with the type of the error only. The other cleanups are done by then, and the next daily run tries again.
 
 Operators can also run:
 
@@ -59,6 +67,19 @@ python manage.py enforce_data_retention
 ```
 
 for explicit/manual enforcement and recovery.
+
+### After 90 days
+
+The ride row stays without `end_time`, and `finalize-durable` answers `409 telemetry_not_ready`. The apps 0.3.18 and 0.3.19 keep the ride as waiting and repeat the request; 0.3.19 does not close it as an empty one, because it knows that it recorded points (`hasNoPoints` is false). A batch that comes after the deletion is stored and starts new 90 days, but the beginning is missing, so the ride can no longer be finished (`409 sequence_range_incomplete`).
+
+### Deployment and rollback of the 90 days (#879)
+
+Stop the old worker and beat before the new ones start: an old worker still deletes after 30 days. Make a backup first, and read the result of the first run afterwards.
+
+**Reverting the commit does not only change code: the first run of the old code deletes unfinished rides of days 30–90 for good.** Therefore:
+
+1. Fix forward, or run an image in which only `purge_expired_raw_gps` is switched off.
+2. Only in an emergency go back to the old code, in this order: count the unfinished rides with data of days 30–90; disable `privacy-data-retention-daily` in the django-celery-beat table (the schedule is there and in two places of the code; a start of beat does not enable it again); restart beat and read that the entry is still disabled; check that the task does not wait in the `default` queue; make a backup; then go back. Expired exports and closed feedback are not removed as long as the entry is disabled.
 
 ## Boundaries
 
