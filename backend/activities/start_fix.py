@@ -23,7 +23,8 @@ logger = logging.getLogger(__name__)
 
 # A position this accurate, or better, may be the one the ride is counted from.
 START_FIX_ACCURACY_M = 20
-# After this long without one the ride is counted from its first position after all.
+# After this long without one the ride is counted from its first position after all, unless
+# the very next position is accurate: with none in between nothing is known of the way to it.
 START_FIX_WAIT_S = 60
 
 
@@ -32,9 +33,9 @@ def counted_from(points: Sequence[TimedPoint]) -> datetime | None:
     if not points:
         return None
     first = points[0].time
-    for point in points:
+    for index, point in enumerate(points):
         waited = (point.time - first).total_seconds()
-        if waited > START_FIX_WAIT_S:
+        if waited > START_FIX_WAIT_S and index > 1:
             break
         if point.accuracy is not None and point.accuracy <= START_FIX_ACCURACY_M:
             return point.time

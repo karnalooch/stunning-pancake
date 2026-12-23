@@ -1,7 +1,8 @@
 /**
  * The distance and the average start at the first accurate position (#701). Right after START
  * the phone may give a rough one, and the way from it to the next is its error, not the ride.
- * Every point is still recorded and sent; only the numbers wait.
+ * Every point is still recorded and sent; only the numbers wait. They wait for 60 s, or for the
+ * second position, however late: with none in between nothing is known of the way to it.
  *
  * The same rule is in `backend/activities/start_fix.py`: change both together.
  */
@@ -19,26 +20,36 @@ export interface StartFix {
   heldM: number;
   /** The first position: its time, and the ride time it was taken at. */
   first?: { timestamp: number; rideS: number };
+  /** Another position came after the first one, also not accurate. */
+  more?: true;
 }
 
 /**
  * The numbers with the position `point` counted in them. `rideS` is the ride time at which it
- * was taken. `stats` are those of the usual counting, with the way to this position.
+ * was taken; undefined when the start of the ride is not known: the screen then shows the time
+ * between the positions, so that one is used here too. `stats` are those of the usual counting,
+ * with the way to this position.
  */
 export function countFromStartFix<T extends StoredStats>(
   stats: T,
   point: Pick<GpsPoint, 'accuracy_m' | 'timestamp'>,
-  rideS: number,
+  rideS: number | undefined,
 ): T {
   const startFix = stats.startFix;
   if (!startFix) return stats;
-  const first = startFix.first ?? { timestamp: point.timestamp, rideS };
-  if (point.accuracy_m <= START_FIX_ACCURACY_M && point.timestamp - first.timestamp <= START_FIX_WAIT_S) {
-    // Counted from here: what was before is neither way nor moving time.
-    return { ...stats, startFix: undefined, distanceM: 0, stoppedM: 0, stoppedS: rideS, climbMissedM: stats.climbMissedM && 0 };
+  const takenS = rideS ?? stats.gpsActiveTimeS ?? 0;
+  const first = startFix.first ?? { timestamp: point.timestamp, rideS: takenS };
+  const late = point.timestamp - first.timestamp > START_FIX_WAIT_S;
+  if (point.accuracy_m <= START_FIX_ACCURACY_M && (!late || !startFix.more)) {
+    // Counted from here: what was before is neither way nor moving time. The time of a gap is
+    // told apart and the average leaves it out by itself.
+    const gapS = stats.unrecordedM ? (stats.unrecordedS ?? 0) : 0;
+    const stoppedS = Math.max(0, takenS - gapS);
+    return { ...stats, startFix: undefined, distanceM: 0, stoppedM: 0, stoppedS, climbMissedM: stats.climbMissedM && 0 };
   }
-  const waiting = { ...stats, distanceM: 0, startFix: { heldM: startFix.heldM + stats.distanceM, first } };
-  return point.timestamp - first.timestamp > START_FIX_WAIT_S ? countFromFirst(waiting) : waiting;
+  const more = startFix.first ? (true as const) : undefined;
+  const waiting = { ...stats, distanceM: 0, startFix: { heldM: startFix.heldM + stats.distanceM, first, more } };
+  return late ? countFromFirst(waiting) : waiting;
 }
 
 /** No accurate position came: the ride is counted from the first one. Also at STOP. */

@@ -392,7 +392,8 @@ class GpxFromStoredPointsTest(_ExportCase):
         with connection.cursor() as cursor:
             cursor.execute(
                 "CREATE TABLE IF NOT EXISTS gps_points (time timestamptz, activity_id bigint,"
-                " user_id bigint, lat float8, lon float8, seq bigint, altitude_m float8)"
+                " user_id bigint, lat float8, lon float8, seq bigint, altitude_m float8,"
+                " accuracy_m float8)"
             )
             cursor.execute(
                 "CREATE TABLE IF NOT EXISTS telemetry_ingest_receipts (client_batch_id text,"
