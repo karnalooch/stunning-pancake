@@ -8,12 +8,14 @@ from pathlib import Path
 import yaml
 
 from scripts.mobile_native_fingerprint import (
+    NATIVE_PATHS,
     Lockfile,
     changed_inputs,
     installed_problems,
     native_fingerprint,
     native_inputs,
 )
+from scripts.plan_affected_tests import is_mobile_native_affecting_path
 from scripts.test_mobile_runtime_boundary import APP, LOCKFILE, PACKAGE, AppRepository
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -77,6 +79,14 @@ class FingerprintTests(unittest.TestCase):
         repo.git("commit", "-q", "-m", "link")
         with self.assertRaises(ValueError):
             native_fingerprint("HEAD", repo.root)
+
+    def test_every_native_path_asks_for_the_native_proof(self):
+        for path in NATIVE_PATHS:
+            is_file = "." in path.rpartition("/")[2]
+            with self.subTest(path):
+                self.assertTrue(
+                    is_mobile_native_affecting_path(path if is_file else f"{path}/new.file")
+                )
 
     def test_counts_the_packages_of_this_repository(self):
         lockfile = Lockfile((ROOT / "pnpm-lock.yaml").read_text(encoding="utf-8"))
