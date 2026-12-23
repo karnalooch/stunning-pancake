@@ -10,11 +10,12 @@ import { SectionTitle, TabScreen } from '../../presentation/alpine/AppParts';
 import { RiderResults } from '../../presentation/alpine/RiderResults';
 import { EntryNotice } from '../../presentation/entry/parts';
 import { ALPINE_TODAY } from '../../theme/alpineIvoryParts';
+import { ClubEvent } from './ClubEvent';
 import { SavedResultsNotice } from './SavedResultsNotice';
 
 /**
- * Tab "Klub" (ZAKLADKI-01, fourth APK): the rider's city and own results. Left out: the
- * ranking, events and duels of cities, which the home server does not have; it says so.
+ * Tab "Klub": one event (KLUB-01), then the rider's city and own results (ZAKLADKI-01). Left
+ * out: the ranking and duels of cities, which the home server does not have; it says so.
  */
 export function ClubAlpine({
   city,
@@ -39,6 +40,7 @@ export function ClubAlpine({
   return (
     <TabScreen testID="club-screen" title={t.tabs.club} onOpenSettings={onOpenSettings}>
       <SavedResultsNotice stats={stats} sendingOverdue={sendingOverdue} testID="club-offline" />
+      <ClubEvent />
       {name ? (
         <>
           <SectionTitle>{copy.city}</SectionTitle>

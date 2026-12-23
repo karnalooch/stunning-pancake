@@ -80,6 +80,7 @@ BACKEND_SUITE_TESTS = {
         "events/test_event_burst.py",
         "events/test_event_join_leave.py",
         "events/test_event_ranking.py",
+        "events/test_event_refusals.py",
         "events/test_event_ride_date.py",
         "events/test_event_scope.py",
         "events/test_session_start_identity.py",

@@ -331,6 +331,7 @@ class CityHubSummaryView(APIView):
                     "active_event": None,
                     "city_of_week": None,
                     "city_wars": None,
+                    "participating": False,
                     "leaderboard": [],
                     "my_rank": None,
                     "quests": [],
@@ -398,10 +399,8 @@ class CityHubSummaryView(APIView):
 
         leaderboard_scope = "event" if active_event else "city"
         leaderboard_entity = str(active_event.id) if active_event else tenant_id
-        if not active_event:
-            top = LeaderboardService.get_top_users(tenant_id, limit=10, scope="city")
-        else:
-            top = event_ranking(active_event.id, 10) if joined else []
+        # Without an event the hub names nobody: the field stays for older apps.
+        top = event_ranking(active_event.id, 10) if joined else []
         user_ids = [entry["user_id"] for entry in top]
         users_map = {
             str(u.id): u.username
@@ -419,6 +418,8 @@ class CityHubSummaryView(APIView):
                     "score_km": entry.get("score_km", 0),
                     "points": int(round((entry.get("score_km", 0) or 0) * 100)),
                     "is_me": str(user.id) == entry_user_id,
+                    # Only an event counts rides; the city board has no such number.
+                    **({"activity_count": entry["activity_count"]} if active_event else {}),
                 }
             )
 
@@ -473,6 +474,8 @@ class CityHubSummaryView(APIView):
                 "active_event": active_event_payload,
                 "city_of_week": city_of_week,
                 "city_wars": city_wars_payload,
+                # Whether the signed-in user takes part in ``active_event``.
+                "participating": joined,
                 "leaderboard": leaderboard_payload,
                 "my_rank": {
                     "rank": my_rank,
