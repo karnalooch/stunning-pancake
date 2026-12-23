@@ -1,4 +1,5 @@
 import { AppState } from 'react-native';
+import { NetworkAppError } from '../../src/services/appError';
 import { finalizeActivityWithRetry } from '../../src/services/gpsFinalization';
 
 describe('finalizeActivityWithRetry', () => {
@@ -43,6 +44,39 @@ describe('finalizeActivityWithRetry', () => {
     await expect(ending).resolves.toBe(false);
     expect(postFinalize).toHaveBeenCalledTimes(1);
     expect(capture).not.toHaveBeenCalled();
+  });
+
+  describe('a ride without points (#443)', () => {
+    const refused = () => new NetworkAppError('x', { status: 409 });
+    const run = (postFinalize: jest.Mock, hasNoPoints: (() => boolean) | undefined, tries = 2) =>
+      finalizeActivityWithRetry(42, 0, tries, {
+        postFinalize, hasNoPoints, capture: jest.fn(), sleep: async () => undefined, endTime: 'T',
+      });
+    const said = (post: jest.Mock) => post.mock.calls.map(([, body]) => body.no_points);
+
+    test('said only after the server refused, at once and within the same try', async () => {
+      const post = jest.fn().mockRejectedValueOnce(refused()).mockResolvedValueOnce({});
+      await expect(run(post, () => true, 1)).resolves.toBe(true);
+      expect(post.mock.calls).toEqual([
+        [42, { end_time: 'T', distance: 0 }],
+        [42, { end_time: 'T', distance: 0, no_points: true }],
+      ]);
+    });
+
+    test('never said when there may be points, or when the server did not refuse', async () => {
+      const post = jest.fn().mockRejectedValue(refused());
+      await expect(run(post, () => false)).resolves.toBe(false);
+      await expect(run(post, undefined)).resolves.toBe(false);
+      const down = jest.fn().mockRejectedValue(new NetworkAppError('x', { status: 503 }));
+      await expect(run(down, () => true)).resolves.toBe(false);
+      expect([said(post), said(down)]).toEqual([Array(4).fill(undefined), Array(2).fill(undefined)]);
+    });
+
+    test('an older server does not know it: the tries end as before', async () => {
+      const post = jest.fn().mockRejectedValue(refused());
+      await expect(run(post, () => true)).resolves.toBe(false);
+      expect(said(post)).toEqual([undefined, true, true]);
+    });
   });
 
   test('returns false and captures when every retry fails', async () => {

@@ -6,6 +6,8 @@ export type RideSummaryPayload = {
   unrecordedS?: number;
   /** Standing without a pause, included in `elapsedS`; only the average leaves it out. */
   stoppedS?: number;
+  /** The part of `distanceKm` counted then, in metres; left out of the average with it. */
+  stoppedM?: number;
   elapsedS: number;
   /** As recorded with the end of the ride; absent when not known. */
   elevationGainM?: number;
@@ -20,8 +22,8 @@ export type RideFinishState =
       kind: 'pending-finalization';
       summary: RideSummaryPayload;
       pendingUpload: number;
-      /** STOP is still sending it; the ride is in the queue for sure. */
-      sending?: true;
+      /** Its end was recorded, so this very ride is in the queue until the server has it. */
+      rideId?: number;
     }
   | {
       kind: 'recovery-required';
@@ -31,7 +33,7 @@ export type RideFinishState =
 
 export function classifyRideFinishState(
   summary: RideSummaryPayload | null,
-  result: { finalized: boolean; pendingUpload: number; sending?: unknown } | null,
+  result: { finalized: boolean; pendingUpload: number; rideId?: number } | null,
   errorReason?: string,
 ): RideFinishState | null {
   if (!summary) return null;
@@ -47,7 +49,7 @@ export function classifyRideFinishState(
       kind: 'pending-finalization',
       summary,
       pendingUpload: result?.pendingUpload ?? 0,
-      ...(result?.sending ? { sending: true as const } : {}),
+      ...(result?.rideId === undefined ? {} : { rideId: result.rideId }),
     };
   }
   return {

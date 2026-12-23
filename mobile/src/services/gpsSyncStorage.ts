@@ -166,6 +166,8 @@ export interface TrackingStats {
    * of no gap; only the average leaves it out. Absent: none counted.
    */
   stoppedS?: number;
+  /** The part of `distanceM` counted during that time; the average leaves it out too. */
+  stoppedM?: number;
   paceSecPerKm: number;
   elevationGainM: number;
   speedMs: number;
@@ -233,7 +235,7 @@ export type CountedPoint = Pick<GpsPoint, 'lat' | 'lon' | 'accuracy_m' | 'timest
 /** The numbers of the ride in the slot, as they are stored. */
 export type StoredStats = Pick<
   TrackingStats,
-  'distanceM' | 'elevationGainM' | 'speedMs' | 'paceSecPerKm' | 'batteryPct' | 'pendingPoints' | 'unrecordedM' | 'unrecordedS' | 'stoppedS' | 'gpsActiveTimeS'
+  'distanceM' | 'elevationGainM' | 'speedMs' | 'paceSecPerKm' | 'batteryPct' | 'pendingPoints' | 'unrecordedM' | 'unrecordedS' | 'stoppedS' | 'stoppedM' | 'gpsActiveTimeS'
 > & {
   countedTo?: CountedPoint;
   /** When, by the phone clock, the ride was last counted: a stop still going on is told by it. */
@@ -270,6 +272,7 @@ export function loadCurrentStats(storage: GpsStorageAdapter): StoredStats {
     unrecordedM: known(stored.unrecordedM),
     unrecordedS: known(stored.unrecordedS),
     stoppedS: known(stored.stoppedS),
+    stoppedM: known(stored.stoppedM),
     countedAtMs: known(stored.countedAtMs),
     gpsActiveTimeS: known(stored.gpsActiveTimeS),
     climbKnown:
@@ -532,6 +535,18 @@ export function peekNextPointSeq(storage: GpsStorageAdapter, activityId: number)
     }
   }
   return maxSeq + 1;
+}
+
+/**
+ * Was no point of this ride ever recorded, for sure? Numbers are kept until the server has
+ * the ride; when the note about them, or only about this ride, is damaged, nobody knows.
+ */
+export function hasNoPoints(storage: GpsStorageAdapter, ride: PendingFinalizationPayload): boolean {
+  const numbers = parseJson<unknown>(storage.getString(GPS_STORAGE_KEYS.POINT_SEQ_STATE) ?? '{}', null);
+  if (!isRecord(numbers)) return false;
+  const last = numbers[String(ride.activity_id)];
+  if (last !== undefined && !Number.isFinite(last)) return false;
+  return !(ride.distance_m > 0) && peekNextPointSeq(storage, ride.activity_id) === 1;
 }
 
 /**

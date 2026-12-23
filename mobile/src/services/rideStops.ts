@@ -1,6 +1,6 @@
 /**
- * Standing without a pause (lights, a rest): its time does not count in the average speed
- * (item 141). The ride time and the distance stay as they are.
+ * Standing without a pause (lights, a rest): its time and the way counted during it do not
+ * count in the average speed (item 141). The ride time and the distance stay as they are.
  */
 
 import type { StoredStats, TrackingState } from './gpsSyncStorage';
@@ -9,6 +9,11 @@ import type { StoredStats, TrackingState } from './gpsSyncStorage';
 const STOP_SPEED_MS = 0.7;
 /** A shorter silence is the usual time between two positions. */
 const STOP_MIN_S = 10;
+/**
+ * A silence still going on is left out later: a walker gets a position every 10 m, at the
+ * slowest moving speed every 14 s, and must not be taken for standing in between.
+ */
+const OPEN_STOP_MIN_S = 15;
 
 /** Was the rider standing between two neighbouring points of one recording? */
 export function isStop(wayM: number, seconds: number): boolean {
@@ -26,7 +31,7 @@ export function openStopS(stats: StoredStats, state: TrackingState | null, nowMs
   const pausedAt = state.pausedWallMs ?? state.pausedAtMs;
   const endMs = state.isPaused && pausedAt != null ? pausedAt : nowMs;
   const seconds = (endMs - stats.countedAtMs) / 1000;
-  return seconds >= STOP_MIN_S ? seconds : 0;
+  return seconds >= OPEN_STOP_MIN_S ? seconds : 0;
 }
 
 /** The stats with the stop before a pause kept: after it nothing is counted from there. */

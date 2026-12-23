@@ -43,6 +43,8 @@ export interface RideController {
   unrecordedS: number | undefined;
   /** Standing without a pause, included in `liveElapsedS`. */
   stoppedS: number;
+  /** The part of the distance counted while standing. */
+  stoppedM: number;
   liveElevationGainM: number;
   liveElapsedS: number;
   liveCoord: [number, number] | null;

@@ -102,8 +102,8 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   m.stopGpsBackgroundSync();
-  // What the last call started (a retry of the sending) ends before the environment does.
-  await new Promise<void>((resolve) => setTimeout(resolve, 50));
+  // The sending the last call started ends before the environment does.
+  await m.retryPendingFinalization().catch(() => false);
   jest.restoreAllMocks();
 });
 

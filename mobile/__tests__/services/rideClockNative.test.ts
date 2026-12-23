@@ -211,7 +211,7 @@ describe('with the native clock', () => {
     expect(end!.ride_seconds!).toBeLessThanOrEqual(30);
   });
 
-  test('STOP pressed, then the clock is set back before it is written: the moment of the press stands', async () => {
+  test('the clock is set back while STOP is being written: the ride time and the end stay on the clock of the ride', async () => {
     await go(0, 5, 10, 15, 20);
     const stopping = ride.stopTracking();
     setBack(HOUR);

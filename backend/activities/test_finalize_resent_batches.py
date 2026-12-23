@@ -83,8 +83,8 @@ class FinalizeResentBatchesTest(_RideTestCase):
         self.assertEqual(response.data["distance"], 1200)
         self.assertEqual(self.stored_coords(), [place(seq) for seq in seqs])
 
-    def assert_refused(self, code):
-        response = self.finish()
+    def assert_refused(self, code, **body):
+        response = self.finish(**body)
         self.assertEqual(response.status_code, 409, response.data)
         self.assertEqual(response.data["code"], code)
         self.activity.refresh_from_db()
@@ -265,3 +265,68 @@ class FinalizeResentBatchesTest(_RideTestCase):
                 [self.activity.id],
             )
         self.assert_refused("persisted_point_count_mismatch")
+
+    # A ride without a single point (#443). The bodies of the released apps, as they send them.
+    OLDER_APPS = (
+        {"distance": 0, "end_time": "2026-12-20T10:00:00.000Z"},
+        {"distance": 0, "end_time": "2026-12-20T10:00:00.000Z", "ride_seconds": 20},  # 0.3.15
+        {  # 0.3.16
+            "distance": 0,
+            "end_time": "2026-12-20T10:00:00.000Z",
+            "ride_seconds": 20,
+            "elevation_gain_m": 0,
+        },
+    )
+
+    def test_a_ride_without_points_ends_when_the_phone_says_there_are_none(self):
+        response = self.finish(distance=0, ride_seconds=20, no_points=True)
+        self.assertEqual(response.status_code, 200, response.data)
+        self.activity.refresh_from_db()
+        self.assertIsNotNone(self.activity.end_time)
+        self.assertEqual((self.activity.distance, self.stored_coords()), (0, None))
+        # The answer was lost: the same request again, or one without the word, changes nothing.
+        ended = self.activity.end_time
+        for body in ({"no_points": True}, {}):
+            self.assertEqual(self.finish(distance=0, **body).status_code, 200)
+        self.activity.refresh_from_db()
+        self.assertEqual(self.activity.end_time, ended)
+
+    def test_a_ride_without_points_has_no_way_and_no_climb_whatever_is_sent(self):
+        for distance in (4200, "far", None):
+            with self.subTest(distance=distance):
+                type(self.activity).objects.filter(pk=self.activity.pk).update(
+                    end_time=None, distance=77, elevation_gain_m=None
+                )
+                response = self.finish(distance=distance, elevation_gain_m=350, no_points=True)
+                self.assertEqual(response.status_code, 200, response.data)
+                self.activity.refresh_from_db()
+                self.assertEqual(
+                    (self.activity.distance, self.activity.elevation_gain_m), (0, None)
+                )
+
+    def test_older_apps_get_the_same_answers_as_before(self):
+        for body in self.OLDER_APPS:
+            with self.subTest(body=body):
+                self.assert_refused("telemetry_not_ready", **body)
+        self.send(1, 5)
+        self.assert_finished_with(range(1, 6))
+
+    def test_a_ride_the_older_app_could_not_end_ends_after_its_update(self):
+        self.assert_refused("telemetry_not_ready", **self.OLDER_APPS[2])
+        self.assertEqual(self.finish(**self.OLDER_APPS[2], no_points=True).status_code, 200)
+
+    def test_no_points_is_refused_when_even_one_is_here(self):
+        for table in ("telemetry_ingest_receipts", "gps_points"):
+            with self.subTest(left_without=table):
+                self.send(1, 1)
+                with connection.cursor() as cursor:
+                    cursor.execute(f"DELETE FROM {table}")
+                self.assert_refused("points_exist", distance=0, no_points=True)
+                with connection.cursor() as cursor:
+                    cursor.execute("DELETE FROM gps_points")
+                    cursor.execute("DELETE FROM telemetry_ingest_receipts")
+
+    def test_no_points_is_only_a_plain_true(self):
+        for value in (False, None, 1, "true", "yes", [True], {"no": "points"}):
+            with self.subTest(value=value):
+                self.assert_refused("telemetry_not_ready", distance=0, no_points=value)
