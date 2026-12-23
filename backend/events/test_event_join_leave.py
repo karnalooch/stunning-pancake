@@ -146,7 +146,8 @@ def test_leaving_needs_a_login_and_an_event_the_user_knows(home):
 
 
 def test_the_hub_says_whether_the_user_takes_part(home):
-    event = make_event()
+    # The hub shows the events of the rider's city, not the general ones.
+    event = make_event(tenant=home)
     _, client = rider("me", home)
     hub = "/api/events/city-hub/"
 
