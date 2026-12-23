@@ -241,6 +241,8 @@ Odpowiedź nie zawiera tokenu `refresh`: podglądu nie można przedłużyć. Ko�
 | `/telemetry/config/` | GET | Konfiguracja telemetrii | Authenticated |
 | `/telemetry/config/` | POST | Aktualizacja konfiguracji | Authenticated |
 
+`POST /sessions/` przyjmuje `type`, `start_time`, `event_id` i `client_request_id`; wysłane `end_time`, `distance` i `route_path` są pomijane. `POST /sessions/<id>/finalize-durable/` zapisuje `distance` tylko od 0 do 2 000 000 m; inną liczbę pomija i kończy jazdę.
+
 ### Wearables
 
 | Endpoint | Metoda | Opis |
