@@ -130,6 +130,9 @@ class DrivingApkOtaTests(unittest.TestCase):
         # Signed by another key, once under the same name and once under another one.
         cls.same_name = cls.signed_by("foreign", "/CN=foreign")
         cls.issued = cls.signed_by("foreign", "/CN=issued")
+        # Its own key, but the name of another issuer.
+        cls.certificate("another", key="good")
+        cls.other_issuer = cls.signed_by("another", "/CN=issued", key="good")
         cls.sha256 = cls.fingerprint(cls.pem)
         cls.now = datetime.datetime.now(datetime.UTC)
 
@@ -147,13 +150,13 @@ class DrivingApkOtaTests(unittest.TestCase):
         return out.read_text(encoding="ascii")
 
     @classmethod
-    def signed_by(cls, issuer, subject):
+    def signed_by(cls, issuer, subject, key=None):
         request, out, marks = (cls.dir / f"issued.{end}" for end in ("csr", "pem", "ext"))
         marks.write_text("keyUsage=digitalSignature\nextendedKeyUsage=codeSigning\n")
         openssl("req", "-new", "-key", str(cls.dir / "good.key"), "-subj", subject, "-out", str(request))  # fmt: skip
         openssl(
             "x509", "-req", "-in", str(request), "-CA", str(cls.dir / f"{issuer}.pem"),
-            "-CAkey", str(cls.dir / f"{issuer}.key"), "-set_serial", "7", "-days", "30",
+            "-CAkey", str(cls.dir / f"{key or issuer}.key"), "-set_serial", "7", "-days", "30",
             "-extfile", str(marks), "-out", str(out),
         )  # fmt: skip
         return out.read_text(encoding="ascii")
@@ -271,7 +274,8 @@ class DrivingApkOtaTests(unittest.TestCase):
     def test_runtime_version_must_be_the_same_in_every_configuration(self):
         table = resources("0.3.20", "0.3.20")
         self.assertEqual(self.run_tool("on", self.settings(), table=table)[0], 0)
-        for table in (resources("0.3.20", "0.3.19"), resources("0.3.19")):
+        others = [resources("0.3.20", f"0.3.{number}") for number in range(10, 18)]
+        for table in (*others, resources("0.3.19")):
             result = self.run_tool("on", self.settings(), table=table)
             self.assert_refused(result, "EXPO_RUNTIME_VERSION")
         sparse = resources("0.3.20", flags=1)
@@ -288,6 +292,7 @@ class DrivingApkOtaTests(unittest.TestCase):
             "elliptic": "RSA",
             "same_name": "signed by its own key",
             "issued": "signed by its own key",
+            "other_issuer": "signed by its own key",
         }
         for name, reason in cases.items():
             pem = getattr(self, name)

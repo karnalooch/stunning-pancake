@@ -276,8 +276,8 @@ def _wrong(settings: dict[str, list[Value]], name: str, right: Value) -> list[st
         return [f"{name} is missing"]
     if len(values) > 1:
         return [f"{name} is set more than once"]
-    # `is` for the kind: the phone does not take the text "true" for a true value.
-    if type(values[0]) is not type(right) or values[0] != right:
+    # The text "true" is not True here, and the phone does not take it for a true value either.
+    if values[0] != right:
         return [f"{name} differs from the expected value"]
     return []
 
