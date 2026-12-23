@@ -3,12 +3,12 @@
 |--|--|
 | **Status** | Active |
 | **Owner role** | Platform maintainer |
-| **Last reviewed** | 2026-12-22 |
+| **Last reviewed** | 2026-12-23 |
 | **Audience** | Operator |
 | **lang** | pl |
 | **translation** | [English](../../en/operations/DRIVING_APK.md) |
 | **translation_status** | reviewed |
-| **translation_reviewed** | 2026-12-22 |
+| **translation_reviewed** | 2026-12-23 |
 | **canonical_path** | docs/pl/operations/DRIVING_APK.md |
 
 ---
@@ -78,23 +78,23 @@ Android nie zainstaluje APK z niższym numerem nad wyższym. Żeby wrócić do w
 
 Zrób kopię `signing-key`: po jej utracie trzeba przeinstalować aplikację.
 
-## Jazda próbna 0.3.18
+## Jazda próbna 0.3.19
 
-Znane ograniczenia i lista zmian są w [CHANGELOG](../../../CHANGELOG.md), sekcja `v0.3.18-dev`.
+Znane ograniczenia i lista zmian są w [CHANGELOG](../../../CHANGELOG.md), sekcja `v0.3.19-dev`.
 
-Przed instalacją nad 0.3.16:
+Przed instalacją nad 0.3.18 (numer budowy 14; ta wersja ma numer 15):
 
 1. Otwórz starą aplikację z siecią i wyślij niewysłane jazdy. To zabezpieczenie, bo instalacja nad starą nie była jeszcze sprawdzona na telefonie.
 2. **Nie odinstalowuj** starej aplikacji: to kasuje jazdy zapisane w telefonie.
 3. Zainstaluj nowy APK. Gdy Android odmówi (inny podpis lub niższy numer), przerwij i zgłoś to; nie odinstalowuj.
-4. W Ustawieniach, „O aplikacji”, sprawdź wersję `0.3.18` i numer budowy zgodny z uruchomieniem. Sprawdź, czy nadal jesteś zalogowany i czy historia jest na miejscu.
+4. W Ustawieniach, „O aplikacji”, sprawdź wersję `0.3.19` i numer budowy zgodny z uruchomieniem. Sprawdź, czy nadal jesteś zalogowany i czy historia jest na miejscu.
 
 Jazda:
 
 - **Nie zmieniaj ręcznie godziny w telefonie podczas jazdy.**
 - Przed startem otwórz „Sprawdź GPS”.
 - Po Starcie przejedź co najmniej minutę przed pierwszą pauzą.
-- Sprawdź: postój bez pauzy (średnia nie spada), pauzę i wznowienie, przycisk ze słońcem, zakończenie bez sieci i samoczynne wysłanie po powrocie sieci przy zamkniętej aplikacji.
+- Sprawdź: postój bez pauzy (średnia nie spada), pauzę i wznowienie, przycisk ze słońcem, zakończenie bez sieci i samoczynne wysłanie po powrocie sieci przy zamkniętej aplikacji, START bez zasięgu (jazda zaczyna się na telefonie, numer przychodzi po powrocie sieci), powiadomienie jazdy na ekranie blokady.
 
 ## Co ma APK
 
