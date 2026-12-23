@@ -148,4 +148,5 @@ def test_global_owner_manages_general_events(events):
     assert client.patch(url, {"title": "Changed"}, format="json").status_code == 200
     assert client.delete(url).status_code == 204
 
+
 # Probe of the narrowed CI run (#861); never merged.

@@ -160,3 +160,6 @@ class EventNormalizationService:
         total_km = sum(p.total_km for p in participants)
         complexity = cls.COMPLEXITY_FACTORS.get(event.sport_filter, 1.0)
         return (total_km * complexity) / active_count
+
+
+# Probe of the narrowed CI run (#861); never merged.

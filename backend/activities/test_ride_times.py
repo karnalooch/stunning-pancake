@@ -453,4 +453,5 @@ class VerificationTest(TestCase):
         call_command("reverify_rides", "--apply", stdout=StringIO())
         self.assertEqual([c.kwargs["args"] for c in self.queue.call_args_list], [[honest.pk]])
 
+
 # Probe of the narrowed CI run (#861); never merged.
