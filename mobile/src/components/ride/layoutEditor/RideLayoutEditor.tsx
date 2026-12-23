@@ -3,17 +3,31 @@
  *
  * Not reachable from the app yet: nothing imports it. Changes live in a draft in
  * memory; only "Done" saves them, so a killed app keeps the last saved layout.
- * "Cancel" and system "Back" drop them, after asking. It never opens during a
- * ride and writes nothing but the layout.
+ * "Cancel" and system "Back" drop them, after asking. It writes nothing but the
+ * layout.
+ *
+ * Editing is allowed before a ride, on pause and while standing (UKLAD-JAZDY-02,
+ * decision 4). When the ride starts moving, the changes are saved, the editor
+ * closes and only a message is left for a few seconds, then `onClose`. The host
+ * shows the ride screen under it and keeps it mounted until then.
  */
-import React, { useCallback, useEffect, useState } from 'react';
-import { BackHandler, Image, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  AccessibilityInfo,
+  BackHandler,
+  Image,
+  Pressable,
+  StyleSheet,
+  View,
+  useWindowDimensions,
+} from 'react-native';
+import { ScrollView } from 'react-native-gesture-handler';
 import { getAppStorage } from '../../../bootstrap/storage';
 import { useI18n } from '../../../i18n/useI18n';
 import { AlpineButton } from '../../../presentation/alpine/AlpineButton';
 import { AlpineScreen } from '../../../presentation/alpine/AlpineScreen';
 import { AlpineText } from '../../../presentation/alpine/AlpineText';
-import { Row, Rows, SectionTitle } from '../../../presentation/alpine/AppParts';
+import { Rows, SectionTitle } from '../../../presentation/alpine/AppParts';
 import { getAlpineIcon } from '../../../presentation/alpine/icons';
 import { alpineColumnWidth } from '../../../presentation/alpine/styleHelpers';
 import {
@@ -37,28 +51,24 @@ import {
 } from '../../../ride/screenLayout';
 import { ALPINE_DAY } from '../../../theme/alpineIvory';
 import { ALPINE_SCREEN_PADDING } from '../../../theme/alpineIvoryParts';
+import { Choice } from './Choice';
 import { LayoutGrid, sampleText } from './LayoutGrid';
 
 const SIZES: FieldSize[] = ['small', 'wide', 'large'];
 const DATA: FieldData[] = ['speed', 'distance', 'time', 'avgSpeed', 'elevation', 'clock', 'battery', 'map'];
 type Question = 'reset' | 'remove' | 'add' | 'discard';
+/** How long the message stays after movement closed the editor. */
+export const NOTICE_MS = 5000;
+/** `moving`: riding, neither paused nor standing. Telling them apart is the host's job. */
+export type RideStillness = 'none' | 'paused' | 'standing' | 'moving';
 
 export interface RideLayoutEditorProps {
-  /** True while a ride is recording or paused: the editor then closes at once. */
-  rideActive: boolean;
+  ride: RideStillness;
   onClose: () => void;
   storage?: Parameters<typeof loadScreenLayout>[0];
 }
 
-export function RideLayoutEditor(props: RideLayoutEditorProps) {
-  const { rideActive, onClose } = props;
-  useEffect(() => {
-    if (rideActive) onClose();
-  }, [rideActive, onClose]);
-  return rideActive ? null : <Editor {...props} />;
-}
-
-function Editor({ onClose, storage = getAppStorage() }: RideLayoutEditorProps) {
+export function RideLayoutEditor({ ride, onClose, storage = getAppStorage() }: RideLayoutEditorProps) {
   const { t, locale } = useI18n();
   const copy = t.rideLayout;
   const { width, fontScale = 1 } = useWindowDimensions();
@@ -68,6 +78,10 @@ function Editor({ onClose, storage = getAppStorage() }: RideLayoutEditorProps) {
   const [selected, setSelected] = useState<number | null>(null);
   const [question, setQuestion] = useState<Question | null>(null);
   const [failed, setFailed] = useState(false);
+  /** Set once movement has closed the editor; stopping again does not reopen it. */
+  const [notice, setNotice] = useState<string | null>(() => (ride === 'moving' ? copy.notWhileMoving : null));
+  const close = useRef(onClose);
+  const list = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
   const screen = Math.min(page, draft.screens.length - 1);
   const count = draft.screens.length;
@@ -87,14 +101,38 @@ function Editor({ onClose, storage = getAppStorage() }: RideLayoutEditorProps) {
   }, [changed, onClose]);
 
   useEffect(() => {
+    close.current = onClose;
+  }, [onClose]);
+
+  useEffect(() => {
+    if (ride !== 'moving' || notice !== null) return;
+    if (!changed) return setNotice(copy.rideStarted);
+    try {
+      saveScreenLayout(storage, draft);
+      setNotice(copy.rideStarted);
+    } catch {
+      setNotice(copy.rideStartedNotSaved);
+    }
+  }, [ride, notice, changed, storage, draft, copy]);
+
+  useEffect(() => {
+    if (notice === null) return;
+    AccessibilityInfo.announceForAccessibility(notice);
+    // Through the ref: a host that passes a new function every second must not restart the time.
+    const timer = setTimeout(() => close.current(), NOTICE_MS);
+    return () => clearTimeout(timer);
+  }, [notice]);
+
+  useEffect(() => {
     const back = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (question) setQuestion(null);
+      if (notice !== null) onClose();
+      else if (question) setQuestion(null);
       else if (selected !== null) setSelected(null);
       else cancel();
       return true;
     });
     return () => back.remove();
-  }, [question, selected, cancel]);
+  }, [notice, question, selected, cancel, onClose]);
 
   const arrow = (testID: string, step: -1 | 1, label: string) => {
     const off = step < 0 ? screen === 0 : screen === count - 1;
@@ -126,9 +164,10 @@ function Editor({ onClose, storage = getAppStorage() }: RideLayoutEditorProps) {
     onClose();
   };
 
-  const button = (testID: string, label: string, onPress: () => void, disabled = false) => (
+  const button = (testID: string, label: string, onPress: () => void, disabled = false, hint?: string) => (
     <AlpineButton
       testID={testID}
+      accessibilityHint={hint}
       tone="secondary"
       arrow={false}
       label={label}
@@ -143,6 +182,14 @@ function Editor({ onClose, storage = getAppStorage() }: RideLayoutEditorProps) {
       <View style={styles.half}>{second}</View>
     </View>
   );
+
+  if (notice !== null || ride === 'moving') {
+    return notice === null ? null : (
+      <View testID="layout-notice" accessibilityRole="alert" style={styles.notice}>
+        <AlpineText variant="label">{notice}</AlpineText>
+      </View>
+    );
+  }
 
   if (question) {
     const answer = (layout: ScreenLayout, show: number) => {
@@ -197,7 +244,9 @@ function Editor({ onClose, storage = getAppStorage() }: RideLayoutEditorProps) {
   const field = selected === null ? undefined : fields[selected];
   if (field && selected !== null) {
     const spare = DATA.find((data) => addField(draft, screen, { data, size: 'small' }) !== draft);
-    const refused = SIZES.some((size) => size !== field.size && resizeField(draft, screen, selected, size) === draft);
+    const allShown = DATA.every((data) => data === 'map' || fields.some((f) => f.data === data));
+    const noAdding = spare ? undefined : allShown ? copy.addAllUsed : copy.addNoRoom;
+    const isMap = field.data === 'map';
     const move = (step: -1 | 1) => {
       const next = moveField(draft, screen, selected, selected + step);
       if (next === draft) return;
@@ -213,23 +262,24 @@ function Editor({ onClose, storage = getAppStorage() }: RideLayoutEditorProps) {
           {`${copy.field}: ${copy.fields[field.data]}`}
         </AlpineText>
         <SectionTitle>{copy.size}</SectionTitle>
-        <Rows>
-          {SIZES.map((size) => {
-            const fits = size === field.size || resizeField(draft, screen, selected, size) !== draft;
-            return (
-              <Row
-                key={size}
-                testID={`layout-size-${size}`}
-                label={copy.sizes[size]}
-                checked={size === field.size}
-                value={size === field.size ? '✓' : fits ? undefined : '—'}
-                spokenValue={size === field.size || fits ? undefined : copy.noRoom}
-                onPress={fits ? () => setDraft(resizeField(draft, screen, selected, size)) : undefined}
-              />
-            );
-          })}
-        </Rows>
-        {refused && field.data !== 'map' ? <AlpineText style={styles.gap}>{copy.noRoom}</AlpineText> : null}
+        <View accessibilityRole="radiogroup" accessibilityLabel={copy.size}>
+          <Rows>
+            {SIZES.map((size) => {
+              const next = resizeField(draft, screen, selected, size);
+              const current = size === field.size;
+              return (
+                <Choice
+                  key={size}
+                  testID={`layout-size-${size}`}
+                  label={copy.sizes[size]}
+                  selected={current}
+                  reason={current || next !== draft ? undefined : isMap ? copy.mapOnlyLarge : copy.noRoom}
+                  onPress={() => setDraft(next)}
+                />
+              );
+            })}
+          </Rows>
+        </View>
         <View style={styles.stack}>
           {pair(
             button('layout-earlier', copy.moveEarlier, () => move(-1), !canMove(-1)),
@@ -237,14 +287,15 @@ function Editor({ onClose, storage = getAppStorage() }: RideLayoutEditorProps) {
           )}
           {pair(
             button(
-                'layout-add-field',
-                copy.addField,
-                () => {
-                  setDraft(addField(draft, screen, { data: spare!, size: 'small' }));
-                  setSelected(fields.length);
-                },
-                !spare,
-              ),
+              'layout-add-field',
+              copy.addField,
+              () => {
+                setDraft(addField(draft, screen, { data: spare!, size: 'small' }));
+                setSelected(fields.length);
+              },
+              !spare,
+              noAdding,
+            ),
             button(
                 'layout-remove-field',
                 copy.removeField,
@@ -255,73 +306,91 @@ function Editor({ onClose, storage = getAppStorage() }: RideLayoutEditorProps) {
                 removeField(draft, screen, selected) === draft,
               ),
           )}
+          {noAdding ? <AlpineText>{noAdding}</AlpineText> : null}
         </View>
         <SectionTitle>{copy.data}</SectionTitle>
-        <Rows>
-          {DATA.map((data) => {
-            const next = setFieldData(draft, screen, selected, data);
-            const current = data === field.data;
-            const sample = data === 'map' ? null : sampleText(data, locale);
-            const shown = sample ? [sample.value, sample.unit].filter(Boolean).join(' ') : copy.largeOnly;
-            return (
-              <Row
-                key={data}
-                testID={`layout-data-${data}`}
-                label={copy.fields[data]}
-                value={current ? `${shown} ✓` : shown}
-                checked={current}
-                onPress={
-                  current || next === draft
-                    ? undefined
-                    : () => {
-                        setDraft(next);
-                        setSelected(next.screens[screen]!.fields.findIndex((f) => f.data === data));
-                      }
-                }
-              />
-            );
-          })}
-        </Rows>
+        <View accessibilityRole="radiogroup" accessibilityLabel={copy.data}>
+          <Rows>
+            {DATA.map((data) => {
+              const next = setFieldData(draft, screen, selected, data);
+              const current = data === field.data;
+              const sample = data === 'map' ? null : sampleText(data, locale);
+              const blocked = !current && next === draft;
+              return (
+                <Choice
+                  key={data}
+                  testID={`layout-data-${data}`}
+                  label={copy.fields[data]}
+                  value={sample ? [sample.value, sample.unit].filter(Boolean).join(' ') : copy.largeOnly}
+                  selected={current}
+                  reason={blocked ? (data === 'map' ? copy.mapNoRoom : copy.noRoom) : undefined}
+                  onPress={() => {
+                    setDraft(next);
+                    setSelected(next.screens[screen]!.fields.findIndex((f) => f.data === data));
+                  }}
+                />
+              );
+            })}
+          </Rows>
+        </View>
       </AlpineScreen>
     );
   }
 
   return (
-    <AlpineScreen key="editor" testID="layout-editor">
-      <AlpineText variant="title" maxFontSizeMultiplier={1.4}>
-        {copy.title}
-      </AlpineText>
-      <AlpineText style={styles.gap}>{copy.sample}</AlpineText>
-      <LayoutGrid
-        layout={draft}
-        screen={screen}
-        grid={grid}
-        onChange={setDraft}
-        onOpenField={setSelected}
-      />
-      <View style={styles.stack}>
-        <View style={styles.pager}>
-          {arrow('layout-previous', -1, copy.previous)}
-          <AlpineText variant="label" accessibilityLiveRegion="polite" style={styles.pagerText}>
-            {copy.screenOf.replace('{n}', String(screen + 1)).replace('{count}', String(count))}
-          </AlpineText>
-          {arrow('layout-next', 1, copy.next)}
+    // Its own list, from gesture-handler: a pull on a field's corner must not scroll it.
+    <AlpineScreen key="editor" testID="layout-editor" scroll={false} contentStyle={styles.bare}>
+      <ScrollView
+        ref={list}
+        testID="layout-scroll"
+        contentContainerStyle={[styles.scrolled, { paddingHorizontal: column * ALPINE_SCREEN_PADDING }]}
+      >
+        <AlpineText variant="title" maxFontSizeMultiplier={1.4}>
+          {copy.title}
+        </AlpineText>
+        <AlpineText style={styles.gap}>{copy.sample}</AlpineText>
+        <LayoutGrid
+          layout={draft}
+          screen={screen}
+          grid={grid}
+          onChange={setDraft}
+          onOpenField={setSelected}
+          scrollRef={list}
+        />
+        <View style={styles.stack}>
+          <View style={styles.pager}>
+            {arrow('layout-previous', -1, copy.previous)}
+            <AlpineText variant="label" accessibilityLiveRegion="polite" style={styles.pagerText}>
+              {copy.screenOf.replace('{n}', String(screen + 1)).replace('{count}', String(count))}
+            </AlpineText>
+            {arrow('layout-next', 1, copy.next)}
+          </View>
+          {pair(
+            button('layout-add-screen', copy.addScreen, () => setQuestion('add'), count >= MAX_SCREENS),
+            button('layout-remove-screen', copy.removeScreen, () => setQuestion('remove'), count <= 1),
+          )}
+          <AlpineText>{copy.hint}</AlpineText>
+          {button('layout-reset', copy.reset, () => setQuestion('reset'))}
+          {failed ? <AlpineText accessibilityLiveRegion="assertive">{copy.saveFailed}</AlpineText> : null}
+          {button('layout-cancel', copy.cancel, cancel)}
+          <AlpineButton testID="layout-done" arrow={false} label={copy.done} onPress={done} />
         </View>
-        {pair(
-          button('layout-add-screen', copy.addScreen, () => setQuestion('add'), count >= MAX_SCREENS),
-          button('layout-remove-screen', copy.removeScreen, () => setQuestion('remove'), count <= 1),
-        )}
-        <AlpineText>{copy.hint}</AlpineText>
-        {button('layout-reset', copy.reset, () => setQuestion('reset'))}
-        {failed ? <AlpineText accessibilityLiveRegion="assertive">{copy.saveFailed}</AlpineText> : null}
-        {button('layout-cancel', copy.cancel, cancel)}
-        <AlpineButton testID="layout-done" arrow={false} label={copy.done} onPress={done} />
-      </View>
+      </ScrollView>
     </AlpineScreen>
   );
 }
 
 const styles = StyleSheet.create({
+  bare: { paddingHorizontal: 0, paddingVertical: 0 },
+  scrolled: { paddingVertical: 16 },
+  notice: {
+    margin: 12,
+    padding: 12,
+    borderRadius: 16,
+    borderWidth: 2,
+    borderColor: ALPINE_DAY.label,
+    backgroundColor: ALPINE_DAY.field,
+  },
   gap: { marginBottom: 12 },
   pager: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   pagerText: { flex: 1, textAlign: 'center' },

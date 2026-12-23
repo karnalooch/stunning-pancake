@@ -4,7 +4,7 @@
  */
 import React, { useState } from 'react';
 import { Image, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
-import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { Gesture, GestureDetector, type ScrollView } from 'react-native-gesture-handler';
 import { useI18n } from '../../../i18n/useI18n';
 import { AlpineText } from '../../../presentation/alpine/AlpineText';
 import { alpineGradient, alpineShadow } from '../../../presentation/alpine/styleHelpers';
@@ -56,6 +56,8 @@ interface LayoutGridProps {
   grid: GridSize;
   onChange: (layout: ScreenLayout) => void;
   onOpenField: (index: number) => void;
+  /** The list around the grid; it waits while a corner is pulled. */
+  scrollRef: React.RefObject<React.ComponentRef<typeof ScrollView> | null>;
 }
 
 /** The layout a drag would leave behind; the unchanged one when it is not allowed. */
@@ -69,7 +71,7 @@ function dragged(layout: ScreenLayout, screen: number, grid: GridSize, drag: Dra
   return moveField(layout, screen, drag.index, dropIndex(fields, drag.index, point, grid));
 }
 
-export function LayoutGrid({ layout, screen, grid, onChange, onOpenField }: LayoutGridProps) {
+export function LayoutGrid({ layout, screen, grid, onChange, onOpenField, scrollRef }: LayoutGridProps) {
   const [drag, setDrag] = useState<Drag | null>(null);
   const fields = layout.screens[screen]!.fields;
   const preview = drag ? dragged(layout, screen, grid, drag) : layout;
@@ -79,7 +81,11 @@ export function LayoutGrid({ layout, screen, grid, onChange, onOpenField }: Layo
 
   const pan = (mode: Drag['mode'], index: number, data: FieldData) => {
     const base = Gesture.Pan().withTestId(`layout-${mode}-${data}`).runOnJS(true);
-    return (mode === 'move' ? base.activateAfterLongPress(LIFT_AFTER_MS) : base.minDistance(4))
+    return (
+      mode === 'move'
+        ? base.activateAfterLongPress(LIFT_AFTER_MS)
+        : base.minDistance(4).blocksExternalGesture(scrollRef as unknown as React.RefObject<React.ComponentType>)
+    )
       .onUpdate((e) => setDrag({ mode, index, x: e.translationX, y: e.translationY }))
       .onEnd((e, success) => {
         if (!success) return;

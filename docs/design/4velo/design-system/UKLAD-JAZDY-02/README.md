@@ -47,7 +47,7 @@ Każda poniżej: **decyzja Doradcy z upoważnienia Adama, 2026-12-21**.
 
 Zmiana zatwierdzona przez Doradcę 23.12.2026.
 
-1. **Zapis:** zmiany są szkicem. Zapisuje je dopiero „Gotowe”, „Anuluj” je odrzuca (dla edytora układu zastępuje to „zmiany zapisują się od razu” z [UKLAD-JAZDY-01](../UKLAD-JAZDY-01/README.md)). Systemowe „Wstecz” działa jak „Anuluj”; przy niezapisanych zmianach oba najpierw pytają. Ubicie aplikacji w trakcie edycji zostawia ostatni zapisany układ. Edycja nie dotyka zapisu jazdy.
+1. **Zapis:** zmiany są szkicem. Zapisuje je dopiero „Gotowe”, „Anuluj” je odrzuca (dla edytora układu zastępuje to „zmiany zapisują się od razu” z [UKLAD-JAZDY-01](../UKLAD-JAZDY-01/README.md)). Systemowe „Wstecz” działa jak „Anuluj”; przy niezapisanych zmianach oba najpierw pytają. Ubicie aplikacji w trakcie edycji zostawia ostatni zapisany układ. Edycja nie dotyka zapisu jazdy. Gdy jazda ruszy w trakcie edycji, obowiązuje „Ruszenie w trakcie edycji” z UKLAD-JAZDY-01: zmiany się zapisują, edycja się zamyka i mówi o tym komunikatem (to jedyny zapis bez „Gotowe”).
 2. **Rozmiar za róg:** pole można też rozciągnąć palcem za prawy dolny róg; przeskakuje tylko między trzema rozmiarami (małe, szerokie, duże). Okno „Pole” zostaje jako druga droga, także dla czytnika ekranu.
 
 ### Do poprawy przy wdrożeniu, bez nowej rundy

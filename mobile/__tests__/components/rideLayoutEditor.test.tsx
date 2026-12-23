@@ -3,7 +3,7 @@ import 'react-native-gesture-handler/jestSetup';
 import { readFileSync, readdirSync } from 'fs';
 import { join } from 'path';
 import React from 'react';
-import { BackHandler, StyleSheet, Text } from 'react-native';
+import { AccessibilityInfo, BackHandler, StyleSheet, Text } from 'react-native';
 import { State } from 'react-native-gesture-handler';
 import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 import TestRenderer, { act } from 'react-test-renderer';
@@ -18,7 +18,11 @@ jest.mock('react-native-safe-area-context', () => {
   return { SafeAreaView: View };
 });
 
-import { RideLayoutEditor } from '../../src/components/ride/layoutEditor/RideLayoutEditor';
+import {
+  NOTICE_MS,
+  RideLayoutEditor,
+  type RideStillness,
+} from '../../src/components/ride/layoutEditor/RideLayoutEditor';
 import { useI18n } from '../../src/i18n/useI18n';
 import {
   SCREEN_LAYOUT_STORAGE_KEY,
@@ -39,13 +43,20 @@ const storage = {
 };
 
 let tree: TestRenderer.ReactTestRenderer;
-const element = (rideActive = false) => (
-  <RideLayoutEditor rideActive={rideActive} onClose={onClose} storage={storage} />
+const element = (ride: RideStillness = 'none') => (
+  <RideLayoutEditor ride={ride} onClose={onClose} storage={storage} />
 );
-const mount = (rideActive = false) => {
+const mount = (ride: RideStillness = 'none') => {
   act(() => {
-    tree = TestRenderer.create(element(rideActive));
+    tree = TestRenderer.create(element(ride));
   });
+};
+const become = (ride: RideStillness) => act(() => tree.update(element(ride)));
+/** What a screen reader gets from a control: its name and state. */
+const heard = (testID: string) => {
+  const node = all(testID).find((n) => n.props.accessibilityLabel && n.props.accessibilityState)!;
+  const { accessibilityRole: role, accessibilityLabel: label, accessibilityState: state } = node.props;
+  return { role, label, state };
 };
 
 const all = (testID: string) => tree.root.findAllByProps({ testID });
@@ -187,8 +198,56 @@ describe('the same changes with buttons', () => {
   it('refuses a size that does not fit and says why', () => {
     mount();
     press('layout-field-time');
-    expect(pressable('layout-size-large')).toBeUndefined();
-    expect(text()).toContain('Ten rozmiar się nie zmieści.');
+    expect(heard('layout-size-large')).toEqual({
+      role: 'radio',
+      label: 'Duże, Ten rozmiar się nie zmieści. Najpierw usuń inne pole.',
+      state: { checked: false, selected: false, disabled: true },
+    });
+    press('layout-size-large');
+    press('layout-back');
+    press('layout-done');
+    expect(storage.set).not.toHaveBeenCalled();
+  });
+
+  it('reads the current size and data as the one chosen', () => {
+    mount();
+    press('layout-field-time');
+    expect(heard('layout-size-small')).toEqual({
+      role: 'radio',
+      label: 'Małe',
+      state: { checked: true, selected: true, disabled: false },
+    });
+    expect(heard('layout-size-wide').state).toEqual({ checked: false, selected: false, disabled: false });
+    expect(heard('layout-data-time')).toEqual({
+      role: 'radio',
+      label: 'Czas jazdy, 01:24:36',
+      state: { checked: true, selected: true, disabled: false },
+    });
+    expect(heard('layout-data-clock').state.selected).toBe(false);
+  });
+
+  it('says that the map is only large, not that there is no room', () => {
+    mount();
+    press('layout-next');
+    press('layout-field-map');
+    for (const size of ['small', 'wide']) {
+      expect(heard(`layout-size-${size}`).label).toContain('Mapa może być tylko duża.');
+      expect(heard(`layout-size-${size}`).state.disabled).toBe(true);
+    }
+    expect(text()).not.toContain('Ten rozmiar się nie zmieści.');
+  });
+
+  it('says why the map cannot take the distance field and why nothing can be added', () => {
+    mount();
+    press('layout-field-distance');
+    const map = heard('layout-data-map');
+    expect(map.label).toBe('Mapa, tylko duże, Mapa jest tylko duża i się nie zmieści. Najpierw usuń inne pole.');
+    expect(map.state.disabled).toBe(true);
+    press('layout-size-wide');
+    const reason = 'Nie ma miejsca na kolejne pole. Najpierw usuń inne.';
+    expect(disabled('layout-add-field')).toBe(true);
+    expect(all('layout-add-field').some((n) => n.props.accessibilityHint === reason)).toBe(true);
+    expect(text()).toContain(reason);
   });
 
   it('adds, fills and removes a field', () => {
@@ -310,21 +369,75 @@ describe('draft', () => {
   });
 });
 
-describe('where it may open', () => {
-  it('closes at once during a ride', () => {
-    mount(true);
-    expect(tree.toJSON()).toBeNull();
-    expect(onClose).toHaveBeenCalled();
+describe('riding, pause and standing', () => {
+  const announce = jest.fn();
+  beforeEach(() => {
+    jest.useFakeTimers();
+    jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(announce);
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+  const wait = (ms: number) => act(() => void jest.advanceTimersByTime(ms));
+
+  it.each<RideStillness>(['none', 'paused', 'standing'])('stays open for editing: %s', (ride) => {
+    mount(ride);
+    wait(NOTICE_MS * 2);
+    expect(all('layout-editor').length).toBeGreaterThan(0);
+    expect(all('layout-notice')).toHaveLength(0);
+    expect(onClose).not.toHaveBeenCalled();
   });
 
-  it('closes without saving when a ride starts', () => {
-    mount();
-    gesture('layout-resize-distance', 130, 0);
-    act(() => tree.update(element(true)));
-    expect(tree.toJSON()).toBeNull();
+  it('does not open while moving and says when it can', () => {
+    mount('moving');
+    expect(all('layout-editor')).toHaveLength(0);
+    expect(text()).toBe('Układ zmienisz na postoju albo na pauzie.');
+    expect(announce).toHaveBeenCalledWith('Układ zmienisz na postoju albo na pauzie.');
+    wait(NOTICE_MS);
+    expect(onClose).toHaveBeenCalledTimes(1);
     expect(storage.set).not.toHaveBeenCalled();
   });
 
+  it('saves the changes, says so and then closes when the pause ends', () => {
+    mount('paused');
+    gesture('layout-resize-distance', 130, 0);
+    become('moving');
+    const message = 'Ruszasz. Edycja zamknięta, zmiany są zapisane.';
+    expect(all('layout-editor')).toHaveLength(0);
+    expect(text()).toBe(message);
+    expect(announce).toHaveBeenCalledWith(message);
+    expect(fields()).toContain('distance:wide');
+    expect(onClose).not.toHaveBeenCalled();
+    // Stopping again does not reopen it, and the message keeps its time.
+    become('standing');
+    expect(text()).toBe(message);
+    wait(NOTICE_MS);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not claim a save that failed', () => {
+    mount('standing');
+    gesture('layout-resize-distance', 130, 0);
+    storage.set.mockImplementationOnce(() => {
+      throw new Error('full');
+    });
+    become('moving');
+    expect(text()).toBe('Ruszasz. Edycja zamknięta. Nie udało się zapisać układu.');
+  });
+});
+
+describe('the corner inside the scrolled view', () => {
+  it('makes the scrolling wait for the pull', () => {
+    mount();
+    const { config } = getByGestureTestId('layout-resize-distance') as unknown as {
+      config: { blocksHandlers?: unknown[] };
+    };
+    expect(config.blocksHandlers).toHaveLength(1);
+    expect(all('layout-scroll').length).toBeGreaterThan(0);
+  });
+});
+
+describe('where it may open', () => {
   it('is not imported anywhere in the app', () => {
     mount();
     const root = join(__dirname, '../../src');
