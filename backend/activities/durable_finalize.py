@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from datetime import timedelta
 
 from django.db import transaction
@@ -14,6 +15,8 @@ from rest_framework.response import Response
 from .models import Activity
 from .route_reconciliation import reconcile_activity_route
 from .serializers import ActivitySerializer
+
+logger = logging.getLogger(__name__)
 
 
 def ride_time(value, total: timedelta) -> timedelta | None:
@@ -89,6 +92,8 @@ class DurableActivityFinalizeView(views.APIView):
         # repeat the same request and the ride could never end.
         if distance is not None and not 0 <= distance <= MAX_DISTANCE_M:
             distance = None
+            # Only the number of the ride: nothing about the rider or the way.
+            logger.warning("finalize: distance left out, activity_id=%s", activity.pk)
 
         with transaction.atomic():
             locked = Activity.objects.select_for_update().get(pk=activity.pk, user=request.user)
