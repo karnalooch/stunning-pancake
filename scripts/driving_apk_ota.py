@@ -52,6 +52,18 @@ MUST_BE_OFF = (
     "CODE_SIGNING_ALLOW_UNSIGNED_MANIFESTS",
     "DISABLE_ANTI_BRICKING_MEASURES",
 )
+# Every setting that may be in an APK with updates on; any other one is refused.
+KNOWN = {
+    "ENABLED",
+    "EXPO_UPDATE_URL",
+    "EXPO_RUNTIME_VERSION",
+    "EXPO_UPDATES_CHECK_ON_LAUNCH",
+    "EXPO_UPDATES_LAUNCH_WAIT_MS",  # The build always writes it; without a check at start unused.
+    "UPDATES_CONFIGURATION_REQUEST_HEADERS_KEY",
+    "CODE_SIGNING_METADATA",
+    "CODE_SIGNING_CERTIFICATE",
+    *MUST_BE_OFF,
+}
 
 # The same forms as in backend/core/mobile_updates.py.
 _CHANNEL = re.compile(r"[a-z0-9][a-z0-9-]{0,31}")
@@ -318,6 +330,8 @@ def check_on(
     errors += _wrong_map(
         settings, "CODE_SIGNING_METADATA", {"keyid": expected.key_id, "alg": ALGORITHM}
     )
+    if settings.keys() - KNOWN:
+        errors.append("the APK has an update setting this check does not know")
     for name in MUST_BE_OFF:
         if name in settings:
             errors += _wrong(settings, name, False)

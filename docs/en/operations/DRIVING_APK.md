@@ -107,7 +107,7 @@ python scripts/driving_apk_ota.py on <apk>
 ```
 
 - `off`: `ENABLED` must be in the APK and be `false`. A missing setting is refused, because the library then takes OTA as on.
-- `on`: `ENABLED=true`, the exact manifest address, the runtime version, `NEVER` for the check at start, only the expected channel in the headers, `keyid` and the algorithm `rsa-v1_5-sha256`. `disableAntiBrickingMeasures`, accepting unsigned packages and the certificate chain from the response must be off. The certificate: exactly one, with the expected SHA-256 fingerprint, with an RSA key, signed by its own key (SHA-256), marked for Digital Signature and Code Signing, valid today.
+- `on`: `ENABLED=true`, the exact manifest address, the runtime version, `NEVER` for the check at start, only the expected channel in the headers, `keyid` and the algorithm `rsa-v1_5-sha256`. `disableAntiBrickingMeasures`, accepting unsigned packages and the certificate chain from the response must be off. The certificate: exactly one, with the expected SHA-256 fingerprint, with an RSA key, signed by its own key (SHA-256), marked for Digital Signature and Code Signing, valid today. Any other Expo Updates setting in the APK is refused.
 
 The expected values for `on` come from the environment and all are required:
 

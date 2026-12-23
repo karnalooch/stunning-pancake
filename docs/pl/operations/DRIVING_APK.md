@@ -107,7 +107,7 @@ python scripts/driving_apk_ota.py on <apk>
 ```
 
 - `off`: `ENABLED` musi być w APK i mieć wartość `false`. Brak ustawienia to odmowa, bo biblioteka uznaje wtedy OTA za włączone.
-- `on`: `ENABLED=true`, dokładny adres manifestu, wersja runtime, sprawdzanie przy starcie `NEVER`, w nagłówkach tylko oczekiwany kanał, `keyid` i algorytm `rsa-v1_5-sha256`. `disableAntiBrickingMeasures`, przyjmowanie paczek niepodpisanych i łańcuch certyfikatów z odpowiedzi muszą być wyłączone. Certyfikat: jeden, o oczekiwanym odcisku SHA-256, z kluczem RSA, podpisany własnym kluczem (SHA-256), z oznaczeniami Digital Signature i Code Signing, ważny dzisiaj.
+- `on`: `ENABLED=true`, dokładny adres manifestu, wersja runtime, sprawdzanie przy starcie `NEVER`, w nagłówkach tylko oczekiwany kanał, `keyid` i algorytm `rsa-v1_5-sha256`. `disableAntiBrickingMeasures`, przyjmowanie paczek niepodpisanych i łańcuch certyfikatów z odpowiedzi muszą być wyłączone. Certyfikat: jeden, o oczekiwanym odcisku SHA-256, z kluczem RSA, podpisany własnym kluczem (SHA-256), z oznaczeniami Digital Signature i Code Signing, ważny dzisiaj. Każde inne ustawienie Expo Updates w APK to odmowa.
 
 Oczekiwane wartości dla `on` podaje się w środowisku, wszystkie są wymagane:
 

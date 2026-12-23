@@ -271,6 +271,15 @@ class DrivingApkOtaTests(unittest.TestCase):
                     result = self.run_tool("on", self.settings(**{name: value}))
                     self.assert_refused(result, name)
 
+    def test_the_embedded_code_cannot_be_switched_off(self):
+        result = self.run_tool("on", self.settings(HAS_EMBEDDED_UPDATE=False))
+        self.assert_refused(result, "an update setting this check does not know")
+
+    def test_unknown_setting_is_refused_without_its_name(self):
+        result = self.run_tool("on", self.settings(SOMETHING_NEW="x"))
+        self.assert_refused(result, "an update setting this check does not know")
+        self.assertNotIn("SOMETHING_NEW", result[1])
+
     def test_runtime_version_must_be_the_same_in_every_configuration(self):
         table = resources("0.3.20", "0.3.20")
         self.assertEqual(self.run_tool("on", self.settings(), table=table)[0], 0)
