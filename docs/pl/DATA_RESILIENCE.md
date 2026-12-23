@@ -117,7 +117,13 @@ Pełny kontrakt: [Mobile Ride Flow v1](../design/MOBILE_RIDE_FLOW_V1.md).
 
 SLO świeżości live pozostaje otwartą decyzją, podobnie jak fail-closed autorytet uwierzytelnienia telemetrii i ewentualny trwały journal w Redis.
 
-Znane otwarte błędy czasu po zmianie zegara telefonu: #772, #773, #776, #799. Zakończenie z `distance` spoza skończonych liczb nieujemnych jest nadal przyjmowane (#804), a przy ochronie burst drugi telefon może zamknąć jazdę pierwszego jako pustą (#806).
+Czas po zmianie zegara telefonu, stan na `main`:
+
+- Naprawione (#772): start, pauzy, koniec i czas jazdy nie cofają się razem z zegarem (`rideClock.ts`); serwer nie zapisuje ujemnego czasu trwania, gdy starsza aplikacja poda koniec przed startem. Część serwerowa wymaga wdrożenia.
+- Naprawione (#773): przerwa po cofnięciu zegara liczy uśpienie telefonu dzięki natywnemu `elapsedRealtimeMs`. Potrzebny jest APK, który go ma; bez niego zegarem jest `performance.now()`, jak dotąd.
+- Nadal otwarte: cofnięcie mniejsze niż sen nie jest wykrywane, sprawdzanie pozycji sprzed Startu nadal używa `performance.now()`, a przestawienie zegara do przodu zawyża przerwę (#799); pauza wysyłki po 429/503 wydłuża się po cofnięciu zegara (#776).
+
+Otwarte są też: zakończenie z `distance` spoza skończonych liczb nieujemnych jest nadal przyjmowane (#804), a przy ochronie burst drugi telefon może zamknąć jazdę pierwszego jako pustą (#806).
 
 ## Powiązane
 

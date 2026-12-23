@@ -251,6 +251,12 @@ Tracked separately, not papered over here:
 2. fail-closed production authority for telemetry auth/signing configuration;
 3. whether Redis is ever promoted to a qualified durable journal for critical Activity telemetry.
 
-Known open defects in timing after the phone clock is changed: #772, #773, #776, #799. A ride finished with `distance` that is not a finite non-negative number is still accepted (#804), and on burst protection a second phone can end the first phone's ride as empty (#806).
+Timing after the phone clock is changed, on `main`:
+
+- Fixed (#772): a ride's own start, pauses, end and ride time no longer go back with a clock set back (`rideClock.ts`); the server never stores a negative duration when an older app sends an end before the start. The server part needs deployment.
+- Fixed (#773): the gap after a set-back counts the time the phone slept, with the native `elapsedRealtimeMs`. It needs an APK that has it; without it the clock is `performance.now()`, as before.
+- Still open: a set-back smaller than the sleep is not detected, the check of a position from before the start still uses `performance.now()`, and a clock set forward inflates the gap (#799); a sending pause after 429/503 is lengthened by a set-back (#776).
+
+Also open: a ride finished with `distance` that is not a finite non-negative number is still accepted (#804), and on burst protection a second phone can end the first phone's ride as empty (#806).
 
 Until those decisions land, the conservative durability rule wins: **preserve the last retryable copy rather than acknowledge data whose durable authority is unproven.**
