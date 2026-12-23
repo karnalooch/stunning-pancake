@@ -34,8 +34,8 @@ Upewnij się, że masz zainstalowane:
 
 | Narzędzie | Wersja | Komenda weryfikacyjna |
 |-----------|--------|----------------------|
-| Python | 3.11+ | `python --version` |
-| Node.js | 20 LTS | `node --version` |
+| Python | 3.12 | `python --version` |
+| Node.js | 24.21.0 | `node --version` |
 | PostgreSQL | 15+ (z PostGIS) | `psql --version` |
 | Redis | 7+ | `redis-cli --version` |
 | Git | 2.30+ | `git --version` |

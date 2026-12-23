@@ -60,6 +60,7 @@
 | [HOME_LAB.md](./HOME_LAB.md) | Izolowana ścieżka operatora pilota: config, health, migracje, zaszyfrowany backup/restore evidence |
 | [STRAVA_DATA.md](./STRAVA_DATA.md) | Wyłączona Strava: co nie liczy jazd i co sprawdzić w starej bazie |
 | [MOBILE.md](./MOBILE.md) | EAS build, env, GPS recovery |
+| [DRIVING_APK.md](./DRIVING_APK.md) | Ręczny, szyfrowany release APK do jazdy testowej właściciela |
 | [MOBILE_FULL_VISION_VERIFICATION.md](./MOBILE_FULL_VISION_VERIFICATION.md) | Brama testów i release dla mobile full vision |
 | [MOBILE_STARTUP_HARDENING_PLAYBOOK.md](./MOBILE_STARTUP_HARDENING_PLAYBOOK.md) | Prewencyjny playbook startu przebudowy mobile |
 | [MOBILE_FIX_FORWARD_PLAYBOOK.md](./MOBILE_FIX_FORWARD_PLAYBOOK.md) | Procedura napraw fix-forward i hotfix PR |

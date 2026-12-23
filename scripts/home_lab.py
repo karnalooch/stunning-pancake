@@ -2014,6 +2014,34 @@ def ride_delivery(last: int, only: str | None, skip: list[str]) -> None:
     print("\n".join(delivery_report([row[1:] for row in rows if row[0] == "ride"])))
 
 
+# Raw GPS points are removed after 30 days, also those of a ride that was never ended.
+OPEN_RIDE_WARNING_DAYS = 20
+OPEN_RIDES_SQL = f"""\
+SET default_transaction_read_only = on;
+SELECT 'open', floor(extract(epoch FROM now() - start_time) / 86400)::int
+FROM activities_activity
+WHERE end_time IS NULL AND start_time < now() - interval '{OPEN_RIDE_WARNING_DAYS} days'
+ORDER BY start_time;
+"""
+
+
+def print_open_rides() -> None:
+    """Warn about rides left open for long; reads only, shows no account and no ride number."""
+    try:
+        require_environment()
+        rows = _database_rows(read_home_environment(), OPEN_RIDES_SQL, 2)
+    except (Exception, SystemExit) as error:
+        # A warning of its own must not hide why the check above failed.
+        print(f"Open rides: not checked ({type(error).__name__})")
+        return
+    ages = [age for kind, age in rows if kind == "open"]
+    if ages:
+        print(
+            f"WARNING: {len(ages)} rides open for more than {OPEN_RIDE_WARNING_DAYS} days; "
+            f"age in days: {', '.join(ages)}. GPS points are removed after 30 days."
+        )
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="action", required=True)
@@ -2085,6 +2113,7 @@ def main() -> None:
         finally:
             # Also when the server is not healthy: that is when it matters.
             home_backup.print_status()
+            print_open_rides()
     elif args.action == "status":
         require_environment()
         run(compose_command("ps"))

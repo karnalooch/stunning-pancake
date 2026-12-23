@@ -35,6 +35,8 @@ type StartAlpineProps = {
   /** Navigates back to Today (prototype: "Wróć do Dzisiaj"). */
   onBackToToday?: () => void;
   gpsRecoveryVisible?: boolean;
+  /** The ride of that notice has been sent meanwhile: its place stays empty, so the buttons do not move. */
+  gpsRecoverySent?: boolean;
   gpsRecoveryBusy?: boolean;
   onGpsRecoveryPress?: () => void;
   startRideError?: string | null;
@@ -78,6 +80,7 @@ export const StartAlpine: React.FC<StartAlpineProps> = ({
   onOpenGpsWizard,
   onBackToToday,
   gpsRecoveryVisible = false,
+  gpsRecoverySent = false,
   gpsRecoveryBusy = false,
   onGpsRecoveryPress,
   startRideError,
@@ -116,6 +119,9 @@ export const StartAlpine: React.FC<StartAlpineProps> = ({
 
   const text = t.startAlpine;
   const risk = useRideRisk();
+  // "Send now" worked: its answer takes the place of the notice with that button, no less and no more.
+  const answered = gpsRecoverySent && rideEdgeMessage?.variant === 'success';
+  const [noticesHeight, setNoticesHeight] = useState(0);
 
   return (
     <AlpineScreen testID="start-ride-screen">
@@ -141,33 +147,48 @@ export const StartAlpine: React.FC<StartAlpineProps> = ({
 
       <DevEnvironmentBanner />
 
-      <NewMessage message={rideEdgeMessage}>
-        {rideEdgeMessage ? (
+      <View
+        testID="start-ride-notices"
+        style={answered ? { minHeight: noticesHeight } : null}
+        onLayout={answered ? undefined : (e) => setNoticesHeight(e.nativeEvent.layout.height)}
+      >
+        <NewMessage message={rideEdgeMessage} still={answered}>
+          {rideEdgeMessage ? (
+            <Notice
+              testID="start-ride-edge-message"
+              alert={rideEdgeMessage.variant !== 'success'}
+              tone={rideEdgeMessage.variant === 'error' ? 'error' : 'neutral'}
+              title={rideEdgeMessage.title}
+              message={rideEdgeMessage.message}
+              onDismiss={onDismissRideEdgeMessage}
+              closeLabel={t.common.close}
+            />
+          ) : null}
+        </NewMessage>
+
+        {startRideError ? (
           <Notice
-            testID="start-ride-edge-message"
-            alert={rideEdgeMessage.variant !== 'success'}
-            tone={rideEdgeMessage.variant === 'error' ? 'error' : 'neutral'}
-            title={rideEdgeMessage.title}
-            message={rideEdgeMessage.message}
-            onDismiss={onDismissRideEdgeMessage}
+            alert
+            tone="error"
+            testID="start-ride-error"
+            message={t.errors.startRide}
+            detail={startRideError}
+            onDismiss={onDismissStartRideError}
             closeLabel={t.common.close}
           />
         ) : null}
-      </NewMessage>
 
-      {startRideError ? (
-        <Notice
-          alert
-          tone="error"
-          testID="start-ride-error"
-          message={t.errors.startRide}
-          detail={startRideError}
-          onDismiss={onDismissStartRideError}
-          closeLabel={t.common.close}
-        />
-      ) : null}
-
-      <UnsentNotice visible={gpsRecoveryVisible} busy={gpsRecoveryBusy} onPress={onGpsRecoveryPress} />
+        {answered ? null : (
+          <View
+            style={gpsRecoverySent ? styles.emptyPlace : null}
+            pointerEvents={gpsRecoverySent ? 'none' : 'auto'}
+            accessibilityElementsHidden={gpsRecoverySent}
+            importantForAccessibility={gpsRecoverySent ? 'no-hide-descendants' : 'auto'}
+          >
+            <UnsentNotice visible={gpsRecoveryVisible} busy={gpsRecoveryBusy} onPress={onGpsRecoveryPress} />
+          </View>
+        )}
+      </View>
 
       {isRecording ? null : (
         <>
@@ -231,6 +252,7 @@ const styles = StyleSheet.create({
     backgroundColor: ALPINE_DAY.bgTop,
     gap: 4,
   },
+  emptyPlace: { opacity: 0 },
   noticeError: { borderLeftColor: ALPINE_DAY.error },
   dismiss: { minHeight: 48, justifyContent: 'center' },
   dismissText: {

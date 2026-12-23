@@ -2,11 +2,19 @@
 
 ## Cel i współpraca
 - Realizuj jedno konkretne zadanie w repozytorium 4VELO. Preferuj małe, sprawdzalne zmiany.
-- Użytkownik ustala cel; ChatGPT przygotowuje plan i ocenia raport; Kilo wykonuje zadanie.
+- Role są niezależne od dostawcy AI. Właściciel (Adam) decyduje o produkcie, wyglądzie, kosztach i danych. Claudiusz planuje, zleca i scala; Milord niezależnie kontroluje zmiany wysokiego ryzyka; Cerber — bezpieczeństwo i prywatność; Tester — testy i dowody; Archiwista — dokumentację; Doradca — priorytety.
 - Jeśli otrzymujesz gotowy plan, sprawdź jego założenia w aktualnym kodzie i wykonaj go. Nie twórz konkurencyjnego planu ani dodatkowych transz.
 - Polecenie Plan/Review oznacza analizę bez edycji, chyba że użytkownik wyraźnie zleci inaczej. Polecenie wykonania upoważnia do potrzebnych lokalnych zmian i testów; nie pytaj ponownie o każdy krok.
 - Bieżące instrukcje użytkownika i ograniczenia narzędzi mają pierwszeństwo. Nie obchodź kontroli dostępu ani blokad narzędzi.
 - Odpowiadaj po polsku, zwięźle. Nazwy kodu i styl commitów dostosuj do repo.
+
+## Wybór ścieżki
+Próba na dwóch zadaniach pełnej ścieżki; potem właściciel decyduje, czy zostaje.
+- Mała (domyślna): 3–5 zdań w Issue (cel, zakres, kryteria, kontrole), CI i krótki przegląd.
+- Pełna, gdy zmiana dotyczy: (1) zapisu, pomiaru, wysyłki lub zakończenia jazdy; (2) logowania, uprawnień, danych osobowych, migracji, usuwania danych lub wdrożenia serwera; (3) części natywnej, OTA, podpisu, wersji, kontraktu API lub bramki CI; (4) stanu, którego nie przywróci cofnięcie commita.
+- Pełna dodaje sekcję „Plan” w tym samym Issue (niezmienniki, tabela stan × awaria, miejsca użycia, cofnięcie) i jedną kontrolę planu przed kodem. Bez nowych dokumentów i szablonów.
+- Gdy inny otwarty PR zmienia tę samą funkcję, ustal kolejność PR.
+- Praca z kilku PR ma w głównym Issue tabelę stanu ze statusami PLANNED, IMPLEMENTED, TESTED, MERGED, INTEGRATED, DEVICE_VERIFIED, RELEASED oraz blokadą. Każdy osiągnięty status ma dowód (SHA, CI, wydanie); dopuszczalne są też NOT_APPLICABLE i NOT_RUN.
 
 ## Start i zakres
 - Sprawdź katalog repo, bieżącą gałąź, HEAD oraz `git status --short --branch`.
@@ -14,6 +22,7 @@
 - Dokumenty mapy repo i planu porządków są pomocą nawigacyjną, jeśli istnieją. Czytaj tylko potrzebne fragmenty; aktualny kod i konfiguracja rozstrzygają fakty.
 - Nie traktuj lokalnego `origin/main` jako dowodu aktualnego stanu serwera. Gdy aktualność bazy ma znaczenie, odśwież ją; przy blokadzie jawnie podaj ograniczenie.
 - Nie naprawiaj przy okazji niezwiązanych problemów. Wymień je krótko w raporcie.
+- Przed zmianą przeczytaj [LESSONS.md](LESSONS.md); tam też jest zasada, kiedy błąd staje się lekcją, testem lub propozycją skilla.
 
 ## Kontekst i koszt
 - Szukaj najpierw przez `rg --files` i ograniczone `rg`; przy braku narzędzia użyj lokalnego odpowiednika.
@@ -37,13 +46,13 @@
 
 ## Issue → Project → dostarczenie
 - Każde nowe zadanie, które ma zmienić repozytorium, zaczynaj od jednego głównego GitHub Issue, chyba że użytkownik wskazał już właściwe Issue lub istniejący PR. Nie twórz Issue dla samej analizy, planowania, odczytu lub odpowiedzi bez zmian w repo.
-- Issue jest kanonicznym elementem planowania. Zapisz w nim co najmniej: cel, zakres i non-scope, kryteria ukończenia, wymagane kontrole oraz odniesienie do właściwej transzy/takeover planu, jeśli zadanie do niej należy.
+- Issue jest kanonicznym elementem planowania. Zapisz w nim co najmniej: cel, zakres i non-scope, kryteria ukończenia, wymagane kontrole oraz odniesienie do właściwej transzy/takeover planu, jeśli zadanie do niej należy; długość wynika z sekcji `Wybór ścieżki`.
 - Upewnij się, że Issue jest widoczne w GitHub Project `4VELO — Product & Takeover`. Auto-add jest mechanizmem pomocniczym, nie dowodem wykonania; gdy narzędzia pozwalają, zweryfikuj obecność i ustaw właściwe pola Project, w szczególności `Status`, `Priority`, `Area`, `Phase`, `Work type` i `Effort` tam, gdzie mają zastosowanie.
 - Praca należąca do konkretnego wydania musi mieć przypisany właściwy Milestone przed rozpoczęciem implementacji. Dla zadania naprawdę release-neutral (np. czyste governance/docs) brak Milestone musi być świadomy i jawnie opisany w Issue lub raporcie.
 - Dopiero po ustaleniu Issue/Project/Milestone utwórz osobną gałąź z aktualnego `main`, chyba że zadanie jawnie wskazuje istniejącą gałąź.
 - Po pierwszym spójnym commicie utwórz Draft PR możliwie wcześnie. PR ma wskazywać główne Issue przez `Closes #<issue>` (lub równoważny wspierany keyword), opisywać zakres i walidację oraz zawierać wymagane dla danej transzy deklaracje/kontrakty.
 - Issue pozostaje kanonicznym trackingiem pracy, a PR jest artefaktem wykonawczym. Podczas implementacji ustaw odpowiednie elementy Project na `In progress`; po oznaczeniu PR jako Ready for review ustaw PR na `In review`, a Issue pozostaw jako aktywne do czasu merge.
-- Merge ręczny nadal wymaga wyraźnego polecenia użytkownika. Wyjątkiem jest bezpieczny auto-merge opisany w sekcji `Automatyczne mergowanie`; standardem pozostaje squash merge, jeśli repo lub konkretne zadanie nie wymagają innej metody.
+- Merge wymaga wyraźnego polecenia użytkownika i przebiega według sekcji `Scalanie`; standardem pozostaje squash merge, jeśli repo lub konkretne zadanie nie wymagają innej metody.
 - Po merge zweryfikuj: PR jest merged, `Closes #...` zamknęło Issue, automatyzacje Project ustawiły zakończone elementy na `Done`, a `main` wskazuje oczekiwany commit. Nie zakładaj, że automatyzacja zadziałała bez odczytanego potwierdzenia.
 - Jeśli agent nie ma uprawnień do Projects/Milestones lub dostępne narzędzia nie pozwalają wykonać/zweryfikować kroku, nie obchodź tego innym mechanizmem i nie udawaj sukcesu. Wykonaj bezpieczną część procesu, a brakujący krok oznacz jako `BLOCKED` lub `MANUAL ACTION REQUIRED`.
 - Nie twórz dodatkowych Issue/PR tylko po to, by zadowolić proces. Jedna spójna transza powinna mieć jeden główny Issue i jeden odpowiadający mu PR, o ile zakres nie wymaga jawnego podziału.
@@ -52,19 +61,14 @@
 - Zachowaj istniejące zmiany użytkownika. Nie resetuj, nie czyść, nie nadpisuj ani nie stashuj ich automatycznie.
 - Brudne drzewo nie blokuje odczytów ani niezależnej pracy. Jeśli zmiany kolidują z zadaniem lub uniemożliwiają bezpieczną zmianę gałęzi, opisz konkretną kolizję.
 - Dla nowego zadania implementacyjnego pracuj na osobnej gałęzi, jeśli zadanie nie wskazuje istniejącej. Nie przenoś zmian między gałęziami bez ustalenia ich pochodzenia.
-- Commit, push i PR wykonuj, gdy obejmuje je zlecenie; nie proś ponownie o już udzieloną zgodę. Wdrożenie, force-push i operacje destrukcyjne wymagają wyraźnego zlecenia obejmującego tę czynność. Merge może być automatyczny wyłącznie dla niskiego ryzyka zgodnie z sekcją `Automatyczne mergowanie`; pozostałe PR-y wymagają wyraźnego polecenia merge.
+- Commit, push i PR wykonuj, gdy obejmuje je zlecenie; nie proś ponownie o już udzieloną zgodę. Wdrożenie, force-push i operacje destrukcyjne wymagają wyraźnego zlecenia obejmującego tę czynność. Merge wymaga wyraźnego polecenia.
 - Widoczność pracy w GitHub Project i statusy Issue/PR prowadź zgodnie z sekcją `Issue → Project → dostarczenie`; nie duplikuj alternatywnego workflow w zadaniu.
 - Dodawaj do stage konkretne pliki zadania. Przed commitem sprawdź staged diff i jego zgodność z zakresem.
 - Nie ujawniaj sekretów, tokenów, prywatnych kluczy ani danych produkcyjnych w odpowiedzi lub logach.
 
-## Automatyczne mergowanie
-- Domyślnie traktuj merge jako `manual`. Agent może oznaczyć PR dokładną linią `Auto-merge: eligible` tylko po sprawdzeniu pełnej listy zmienionych plików i wyłącznie dla rutynowej zmiany niskiego ryzyka.
-- Nie oznaczaj jako eligible zmian obejmujących workflowy/actions, skrypty automatyzacji repo, `AGENTS.md`, CI/merge policy, deployment/Kubernetes/Docker/infra, sekrety, auth/OAuth/security, migracje baz danych, dependency manifests/lockfiles/requirements, commitowane `mobile/android/**`, `mobile/ios/**`, `mobile/plugins/**`, pliki Google Services ani materiał kluczy/certyfikatów. Przy niepewności użyj `Auto-merge: manual`.
-- Sam marker nie upoważnia do merge. Repozytoryjna automatyzacja musi niezależnie potwierdzić: PR z tego samego repo i od właściciela, target `main`, non-draft, co najmniej jedno same-repo Issue wskazane przez GitHub `closingIssuesReferences`, brak ryzykownych ścieżek, `Aggregate CI gate = success`, `Kilo Code Review = success`, a dla zmian wpływających na artefakt native także `Android clean prebuild + debug compile = success`; ponadto brak aktywnego `CHANGES_REQUESTED`, brak nierozwiązanych review threads i mergeability względem aktualnego `main`.
-- Jeśli bezpieczny PR jest tylko behind względem `main`, automatyzacja może wykonać zwykłe GitHub update-branch i musi poczekać na świeże kontrole. Po merge rodzica stacka automatyzacja może przepiąć bezpośrednie same-repo dzieci z bazy będącej dokładnie head branchem rodzica na `main`; po takim retargetowaniu kończy bieżącą ewaluację i czeka na całkowicie świeże CI. Nie używaj force-push do przygotowania auto-merge.
-- Automatyczny merge zawsze jest squash. Branch protection pozostaje nadrzędną bramką; nie twórz obejść ani tokenów z prawem bypassu.
-- Zmiany polityki auto-merge oraz samej implementacji automatyzacji zawsze są `Auto-merge: manual` i wymagają jawnego polecenia użytkownika do merge.
-- Po udanym auto-merge workflow ma jawnie zamknąć powiązane same-repo closing Issues jako `completed`. Nadal zweryfikuj wynik: PR merged, Issue zamknięte, Project `Done` i oczekiwany HEAD `main`.
+## Scalanie
+- Auto-merge jest wyłączony od 23.12.2026. Każde scalenie jest ręczne (squash), po zielonym CI i na dokładnym SHA; PR oznaczaj `Auto-merge: manual`.
+- Przed scaleniem nie może być aktywnego `CHANGES_REQUESTED` ani nierozwiązanych wątków; PR musi być mergeable z aktualnym `main`. Branch protection pozostaje nadrzędna; nie twórz obejść ani tokenów z prawem bypassu.
 
 ## Implementacja w monorepo
 - Korzystaj z istniejących wzorców i zależności. Nie dodawaj bibliotek ani abstrakcji bez potrzeby wynikającej z zadania.
@@ -94,7 +98,7 @@
 - Nie deklaruj zielonego CI, pushu ani merge bez odczytanego potwierdzenia. Wynik lokalny nie jest wynikiem zdalnego CI.
 
 ## Przekazywanie pracy do nowego zadania
-- Jedno zadanie Kilo obejmuje jedną spójną transzę.
+- Jedno zadanie agenta obejmuje jedną spójną transzę.
 - Po ukończeniu transzy przedstaw raport i zakończ zadanie. Nie rozpoczynaj automatycznie kolejnej transzy; poczekaj na ocenę raportu i zlecenie dalszej pracy.
 - Jeśli dalsza praca wymaga nowego celu albo kontekst stał się przeładowany, przygotuj krótkie przekazanie zawierające: cel, gałąź i HEAD, stan lokalnych zmian, wykonane kontrole, blokady oraz dokładny następny krok.
 - Jeśli masz dostępne narzędzie tworzenia nowego zadania i jego użycie obejmuje zlecenie użytkownika, użyj go i przekaż ten kontekst. W przeciwnym razie podaj gotowy prompt do nowego zadania.
