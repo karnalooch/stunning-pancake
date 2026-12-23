@@ -246,10 +246,20 @@ Expo uses `runtimeVersion.policy = appVersion`. CI therefore fails closed when a
 A numeric appVersion bump is required when a PR changes:
 
 - a direct native-sensitive mobile dependency such as Expo modules, React Native modules, Firebase native modules, MapLibre or Skia;
-- `mobile/app.config.js`;
-- committed `mobile/plugins/**`, `mobile/android/**` or `mobile/ios/**` paths.
+- the version, file or patch of a native package in `pnpm-lock.yaml`, also of an indirect one and one changed only through `overrides`;
+- `patches/**`;
+- `expo.autolinking` in `mobile/package.json`;
+- `mobile/app.config.js`, or an added `app.config.ts`, `app.config.json`, `app.json`, `app.plugin.js` or `react-native.config.js`/`.ts`;
+- the fonts built into the APK: `InstrumentSans-Regular.ttf` and `InstrumentSans-Bold.ttf` in `mobile/assets/fonts/`;
+- committed `mobile/plugins/**`, `mobile/modules/**`, `mobile/android/**` or `mobile/ios/**` paths.
 
-Pure JS/UI changes do not require a runtime bump merely because they change application code. Changing only `version.json.prerelease` also does not move the Expo runtime boundary; the numeric `version` must change.
+The new version has to be higher than the version of the base branch. When the gate names a change that is not in the pull request, the branch is behind its base: update it.
+
+Pure JS/UI changes do not require a runtime bump merely because they change application code. Neither do packages without native code (such as axios or React Navigation), development tools and packages of the admin panel. Changing only `version.json.prerelease` also does not move the Expo runtime boundary; the numeric `version` must change.
+
+The list of inputs and one fingerprint of the native part of a commit come from `scripts/mobile_native_fingerprint.py`, shared by this gate and the preparation of a package. It reads git objects, not the working files, so the result is the same on Windows and Linux. A package is native when its name says so or when it requires React Native or Expo; in doubt it counts. Autolinking reads `devDependencies` too, so a native module added only there counts as well.
+
+The Mobile CI lane compares these rules with the installed packages (`--check-installed node_modules`). When a package with native code is not counted, the check is red: add it to `NATIVE_EXACT` or `NATIVE_PREFIXES`.
 
 The blocking implementation is `scripts/validate_mobile_runtime_boundary.py` in the Mobile CI lane. It runs on pull requests and pushes, where a trusted base SHA exists; scheduled CI still exercises the unit contract without inventing a comparison base.
 
