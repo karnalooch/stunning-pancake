@@ -4,7 +4,8 @@
 tenant -> test account (tenant_id set) -> login -> create ride -> telemetry token -> ingest a
 few points -> upgrade of the points table from before the altitude -> durable finalize -> `verify-ride` PASS; then a newer empty ride must make
 `verify-ride` fail; an unfinished ride of 60 days outlives the daily purge and is finished
-(CI only: the purge covers the whole database). Requests mimic Tailscale Serve (TLS-terminating proxy headers). The
+(CI only: the purge covers the whole database); the daily purge is switched off as in the
+rollback of docs/security/T72_DATA_LIFECYCLE_CONTRACT.md. Requests mimic Tailscale Serve (TLS-terminating proxy headers). The
 password is random, piped on stdin and never written anywhere. Host names are fictional.
 """
 
@@ -132,6 +133,18 @@ def check_altitude(activity_id: int, user_id: int) -> None:
     check("old points have no altitude", empty == "- - - - -", empty)
 
 
+def backend_run(*command: str) -> str:
+    """Output of a command in the backend container; a failed command fails the proof."""
+    return subprocess.run(
+        home_lab.compose_command("exec", "-T", "backend", *command),
+        text=True, capture_output=True, check=True,
+    ).stdout.strip()
+
+
+def backend_shell(code: str) -> str:
+    return backend_run("python", "manage.py", "shell", "-c", code)
+
+
 def explain_purge() -> str:
     """The plan of the purge, as the backend role with the scope of the job."""
     code = """
@@ -143,10 +156,7 @@ with global_owner_context(), connection.cursor() as cursor:
     cursor.execute("EXPLAIN " + d.PURGE_SQL, d.purge_cutoffs(timezone.now()))
     print("\\n".join(row[0] for row in cursor.fetchall()))
 """
-    return subprocess.run(
-        home_lab.compose_command("exec", "-T", "backend", "python", "manage.py", "shell", "-c", code),
-        text=True, capture_output=True, check=True,
-    ).stdout
+    return backend_shell(code)
 
 
 def check_retention(activity_id: int, user_id: int, finish) -> None:
@@ -192,6 +202,51 @@ def check_retention(activity_id: int, user_id: int, finish) -> None:
     check("an unfinished ride of 60 days stays, other old points go", left == "5|1|5", left)
     code, body = finish(ride)
     check("the unfinished ride of 60 days can be finished", code == 200, f"{code} {body if code != 200 else ''}")
+
+
+def wait_for(read, wanted: str, seconds: int = 120) -> str:
+    """The last value of ``read``, as soon as it is the wanted one or the time is over."""
+    deadline = time.monotonic() + seconds
+    while (value := read()) != wanted and time.monotonic() < deadline:
+        time.sleep(2)
+    return value
+
+
+def check_purge_switched_off() -> None:
+    """Steps 2-4 of the rollback in T72, with the commands given there."""
+    if os.environ.get("GITHUB_ACTIONS") != "true":
+        check("the daily purge is switched off only in CI", False)
+        return
+    entry = "FROM django_celery_beat_periodictask WHERE name = 'privacy-data-retention-daily'"
+    task = "from django_celery_beat.models import PeriodicTask as T; {}"
+    get = "T.objects.get(name='privacy-data-retention-daily')"
+    enabled = wait_for(lambda: points_sql(f"SELECT enabled {entry}"), "t")
+    check("the daily purge is on at first", enabled == "t", enabled)
+
+    backend_shell(task.format(f"t = {get}; t.enabled = False; t.save()"))
+    changed = points_sql(f"SELECT date_changed {entry}")
+    subprocess.run(
+        home_lab.compose_command("restart", "celery_beat"), text=True, capture_output=True, check=True
+    )
+    # Beat writes its entries at every start: without that the restart would prove nothing.
+    written = wait_for(lambda: points_sql(f"SELECT date_changed > '{changed}' {entry}"), "t")
+    check("the restarted beat wrote the entry again", written == "t", written)
+    after = backend_shell(task.format(f"print({get}.enabled)")).splitlines()[-1]
+    check("the daily purge is still off after the restart", after == "False", after)
+
+    count = (
+        "from core.celery import app; "
+        "print(app.connection_for_read().default_channel.queue_declare('default').message_count)"
+    )
+    left = wait_for(lambda: backend_shell(count).splitlines()[-1], "0")
+    check("no task waits in the default queue", left == "0", left)
+    for state in ("active", "reserved"):
+        shown = backend_run("celery", "-A", "core", "inspect", state)
+        check(
+            f"the purge is not {state} in a worker that answers",
+            ": OK" in shown and "enforce_data_retention" not in shown,
+            shown[-300:],
+        )
 
 
 def main() -> int:
@@ -308,6 +363,7 @@ def main() -> int:
         return 1
     send_points(waiting, telemetry_token(waiting))
     check_retention(waiting, user_id, finish)
+    check_purge_switched_off()
 
     # Last: the points, and the altitude in them, go away with the account.
     backend_value(f"d.delete_user_telemetry({int(user_id)})")
