@@ -153,7 +153,23 @@
 - The server also refuses a signed fix that phones would reject or silently take in another way: a certificate not made for signing code, a date in another form, a file without its extension or under a key that is not the hash of its content (#560).
 - Home lab: "Send feedback" no longer answers 404 over the private address. The whole prefix is published, also the operators' list and closing, which require their role. A test compares every address the app uses with the published list (#557).
 
-## v0.3.19-dev (2026-12-22) — Przerwa po cofniętym zegarze liczy uśpienie (#773)
+## v0.3.19-dev (2026-12-23) — Przerwa po cofniętym zegarze liczy uśpienie (#773)
+
+### Dla Adama: co nowego od APK 0.3.18
+- START bez zasięgu zaczyna jazdę na telefonie; numer jazdy dostaje z serwera, gdy sieć wróci (#796, #788). Gdy poprzednia jazda właśnie się kończy, START nie ucieka spod palca (#828).
+- Po cofnięciu zegara telefonu czas jazdy i koniec liczy własny zegar jazdy, a przerwa liczy też uśpienie telefonu (#772, #773). Jazda nie ma już czasu 0 ani końca przed początkiem.
+- Średnia prędkość odejmuje też drogę przebytą na postoju (#807). Pusta jazda bez czasu jazdy ma czas 0 (#809).
+- Pauza w miejscu nie kasuje zaczętego podjazdu (#641). Przewyższenie jest oznaczone jako przybliżone (#645), a gdy wysokość była znana tylko na części trasy, pokazuje kreskę (#648).
+- Jazda bez ani jednego punktu kończy się zamiast czekać w nieskończoność (#662). Po otwarciu bez zasięgu aplikacja nie wygląda już na wylogowaną (#674).
+- Powiadomienie jazdy jest widoczne na ekranie blokady (#817).
+
+### Znane ograniczenia tego APK
+- Stara pozycja GPS podana po 5–8 s od Startu może wejść do jazdy i zepsuć dystans na początku (#780).
+- Gdy zegar telefonu spieszy się o co najmniej 16 s, pauza lub zakończenie 2–5 s po Starcie może zgubić do ok. 40 m (#781).
+- Po cofnięciu zegara może zginąć więcej punktów, gdy telefon poda starą pozycję (#787).
+- Przewyższenie jest przybliżone; to nie jest pomiar z barometru.
+- Poprawka czasu jazdy po cofnięciu zegara w pełni działa dopiero po wdrożeniu serwera z tą zmianą (#798).
+- Zakończ jazdę (STOP) przed instalacją. Jazda nagrywana lub wstrzymana podczas aktualizacji pokaże kreskę zamiast przewyższenia.
 
 ### Mobile platform
 - The time of a gap after the phone clock was set back counts the time the phone sleeps (#773): it is measured with Android `elapsedRealtime` (native, `RideNotification` module), not `performance.now`. Needs a native build.
