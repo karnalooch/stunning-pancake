@@ -29,7 +29,7 @@ class EventProgressService:
         club_id: int | None = None,
         activity_id: int | None = None,
         activity_type: str | None = None,
-    ) -> None:
+    ) -> list[int]:
         """
         Updates all active events the user qualifies for.
 
@@ -40,6 +40,9 @@ class EventProgressService:
             tenant_id: User's city/company for INTER_TENANT events.
             club_id: User's club for CLUB_BATTLE events.
             activity_id: Source activity (for logging; credit is idempotent upstream).
+
+        Returns:
+            Ids of the participations the ride was added to.
         """
         from django.utils import timezone
 
@@ -51,6 +54,7 @@ class EventProgressService:
             end_date__gte=now,
         ).select_for_update(skip_locked=True)
 
+        credited: list[int] = []
         for event in active_events:
             if not cls._user_qualifies(event, tenant_id, club_id):
                 continue
@@ -64,6 +68,7 @@ class EventProgressService:
                 user=user,
             )
             participation.update_score(km, elevation_m)
+            credited.append(participation.pk)
 
             # Update Redis leaderboard
             cls._update_redis_leaderboard(event, user, participation.score)
@@ -78,6 +83,15 @@ class EventProgressService:
             active_events.count(),
             activity_id,
         )
+        return credited
+
+    @classmethod
+    @transaction.atomic
+    def revoke_activity(cls, participation_ids: list[int], km: float) -> None:
+        """Takes a rejected ride out of the participations it was added to."""
+        rows = Participation.objects.select_for_update().filter(pk__in=participation_ids)
+        for participation in rows.order_by("pk"):
+            participation.revoke_score(km)
 
     @staticmethod
     def _user_qualifies(event: Event, tenant_id: str | None, club_id: int | None) -> bool:
