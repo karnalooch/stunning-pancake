@@ -5,8 +5,8 @@
 | **Status** | PROPOZYCJA — nic tu nie jest decyzją ani planem |
 | **Document class** | SNAPSHOT |
 | **Owner role** | Product (do przejrzenia przez właściciela) |
-| **Data** | 2026-12-22 |
-| **Baza** | `main` = `143341f2`, Issues otwarte w tym dniu |
+| **Data** | 2026-12-22, zaktualizowany 2026-12-23 |
+| **Baza** | `main` = `071e04c7`, Issues otwarte 2026-12-23 |
 
 **MVP** to tu Milestone `v0.4.0 — Android Pilot RC`, zamykany próbami z #157. Ten szkic zbiera to, co już zapisano na później w Issues i docs. Nie tworzy zadań i nie zmienia kolejności MVP. Rozmiary są zgrubne i względne (S, M, L, XL), bez terminów.
 
@@ -28,7 +28,9 @@
 | Dane na telefonie powiązane z kontem, limit ponowień | #471, #791 | M | — |
 | Wiarygodne zaliczanie jazd | #484 | M | BRouter na serwerze domowym |
 | Zestaw telefonów do prób | #509 | S | urządzenia |
-| Wydarzenia: pusty ranking i 404 | #613, #614 | S–M | decyzja o udziale organizacji-przeciwnika |
+| Wydarzenia: pusty ranking i 404 | #613, #614, Draft #822 | S–M | decyzja o udziale organizacji-przeciwnika |
+| Walidacja `distance`, pusta jazda z drugiego telefonu | #804 (Draft #826, #841), #806 | S–M | — |
+| Zawodnicy bez omyłkowych powiadomień push | #829, Draft #830 | S | — |
 
 **Ryzyka:** to pierwsze dane obcych osób (lokalizacja); publiczny lub współdzielony dostęp do serwera domowego zmienia model zagrożeń.
 **Otwarte pytania:** Jak testerzy łączą się z serwerem (prywatna sieć czy publiczny adres)? Ilu ich jest? Czy ranking i nagrody mają działać w pilotażu, czy być ukryte?
@@ -37,11 +39,10 @@
 
 | Pomysł | Źródło | Rozmiar | Zależności |
 |---|---|---|---|
-| Jeden zegar liczący sen urządzenia | #799 (oraz #772–#776 w MVP) | M | najpierw domknięcie #772, #773 |
+| Jeden zegar liczący sen urządzenia | #799 (oraz #774–#776 w MVP) | M | #772 i #773 są już zamknięte |
 | Błądzenie GPS przy staniu i chodzeniu | #500 | M–L | jazdy o znanym dystansie |
 | Przewyższenie: strome podjazdy z pauzami, progi | #805 | M | jazdy o znanym przewyższeniu |
-| Średnia po przerwie, powiadomienie | #565 | S | #817 w MVP |
-| Walidacja `distance`, pusta jazda z drugiego telefonu | #804, #806 | S–M | warto przed pilotażem (do decyzji) |
+| Średnia po przerwie, powiadomienie | #565 | S | — |
 | GPX: wysokość nad poziomem morza | #643 | M | patrz rozpoznanie |
 
 **Ryzyko:** filtr błądzenia może gubić metry z prawdziwej wolnej jazdy. Zmiany pomiaru bez nagranych jazd wzorcowych mogą pogorszyć wynik niezauważalnie.
@@ -74,7 +75,7 @@
 | Ekrany drugorzędne: trendy, historia, wydarzenia | [Product UX v2](../design/PRODUCT_UX_V2.md) UI-3 | L | dane z serwera |
 | Usunięcie starych ekranów | #727, UI-4 | M | czysta jazda na nowym wyglądzie |
 
-Układ pól, mapa i przesuwane ekrany (#704, #719) oraz OTA (#560) **należą do MVP** i nie są tu liczone.
+Układ pól, mapa i przesuwane ekrany (#704, #719, #820, #833) oraz OTA (#560) **należą do MVP** i nie są tu liczone.
 
 **Ryzyka:** tętno to dane o zdrowiu (osobna zgoda, inne obowiązki). Utrata połączenia z czujnikiem nie może wpływać na zapis GPS. Większe zużycie baterii.
 **Rozpoznanie:** kandydatem jest `react-native-ble-plx` z wtyczką [`@config-plugins/react-native-ble-plx`](https://www.npmjs.com/package/@config-plugins/react-native-ble-plx); wymaga własnej budowy, nie działa w Expo Go. Źródła różnie podają licencję (MIT i Apache-2.0), więc trzeba ją sprawdzić w wybranej wersji. Zgodności z React Native 0.83 i pracy przy zgaszonym ekranie nie sprawdzono.
@@ -107,6 +108,7 @@ Integracja ze Stravą jest wyłączona (#702); ten szkic nie proponuje jej przyw
 | Pomysł | Źródło | Rozmiar |
 |---|---|---|
 | Kopie bazy: powiadomienie, ponowienie, próby odtworzenia | #748, #746 | M |
+| Ostrzeżenie o długo otwartych jazdach, test paczki GPS | #834, #831 (v0.5.0) | S |
 | CI: kontrakt workflow, auto-merge `startup_failure` | #765, #764, #766 | S–M |
 | Dowód wizualny i narzędzia wyglądu | #416, #401, #423 | M |
 | K8s: wolumen Postgresa poza `PGDATA` (utrata danych) | #453 | S |
@@ -116,6 +118,5 @@ Integracja ze Stravą jest wyłączona (#702); ten szkic nie proponuje jej przyw
 ## Pytania do właściciela na początek
 
 1. Czy kolejność A → B → C jest dobra, czy pilotaż ma czekać na dokładność pomiaru?
-2. Czy #804 i #806 wejść mają przed pierwszymi testerami?
-3. Czy grupa E ma być w ogóle rozwijana, dopóki nie ma użytkowników?
-4. Czy po MVP powstanie jeden dokument roadmapy w repo (dziś go brak)?
+2. Czy grupa E ma być w ogóle rozwijana, dopóki nie ma użytkowników?
+3. Czy po MVP powstanie jeden dokument roadmapy w repo (dziś go brak)?
