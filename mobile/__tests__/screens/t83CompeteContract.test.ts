@@ -34,6 +34,8 @@ describe('Product UX v2 Club truth contract', () => {
     expect(club).toContain('club-city-of-week-empty');
     expect(club).toContain('club-city-wars-empty');
     expect(club).toContain('club-quests-empty');
+    // Without an active event the hub sends no people.
+    expect(club).toContain('leaderboard.length === 0');
 
     expect(club).not.toContain("city_of_week?.name ?? '—'");
     expect(club).not.toContain('const leftScore');

@@ -5,7 +5,7 @@
 | **Status** | ✅ Active |
 | **Document class** | REFERENCE |
 | **Owner role** | Tech Lead |
-| **Last reviewed** | 2026-09-30 |
+| **Last reviewed** | 2026-12-22 |
 | **Audience** | Developerzy, reviewerzy |
 | **lang** | pl |
 | **translation** | [English](../../diagrams/architecture_c4.md) |
@@ -90,3 +90,5 @@ flowchart LR
 ```
 
 FastAPI i Django pozostają dwoma plane'ami wykonawczymi jednej domeny Activity/Tracking.
+
+Jazda może zacząć się na telefonie bez serwera; serwer nadaje jej numer później, przed wysłaniem punktów, końca lub trasy. Diagramy pokazują kolejność, gdy numer już jest. Na Androidzie zakończoną, czekającą jazdę wysyła też WorkManager. Kafelki mapy (OpenFreeMap) są zewnętrzną zależnością aplikacji.

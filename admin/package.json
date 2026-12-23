@@ -1,7 +1,7 @@
 {
   "name": "admin",
   "private": true,
-  "version": "0.3.18-dev",
+  "version": "0.3.19-dev",
   "type": "module",
   "main": "electron-main.cjs",
   "scripts": {
@@ -29,10 +29,10 @@
     "@mantine/notifications": "^9.1.0",
     "@tabler/icons-react": "^3.44.0",
     "@tanstack/react-query": "^5.103.1",
-    "axios": "^1.20.0",
+    "axios": "^1.21.0",
     "cmdk": "^1.1.1",
     "date-fns": "^4.1.0",
-    "es-toolkit": "^1.47.0",
+    "es-toolkit": "^1.53.1",
     "framer-motion": "13.2.0",
     "lucide-react": "^1.11.0",
     "maplibre-gl": "^6.10.0",

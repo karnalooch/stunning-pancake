@@ -1,6 +1,6 @@
 {
   "name": "@4velo/mobile",
-  "version": "0.3.18-dev",
+  "version": "0.3.19-dev",
   "main": "index",
   "scripts": {
     "start": "expo start --dev-client",
@@ -44,7 +44,7 @@
     "@react-navigation/native": "^7.3.1",
     "@react-navigation/native-stack": "^7.17.3",
     "@shopify/react-native-skia": "2.4.18",
-    "axios": "^1.20.0",
+    "axios": "^1.21.0",
     "expo": "~55.0.32",
     "expo-asset": "~55.0.20",
     "expo-audio": "~55.0.18",
