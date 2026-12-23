@@ -37,8 +37,10 @@ let seen: unknown[] = [];
 let running = PRESENT;
 /** Rides that released code ended or sent: it knows nothing about the ride time (#617). */
 const withReleased = new Set<number>();
-/** Rides with a position counted by released code: their climb is not known (#638). */
+/** Rides with a position counted by released code: it does not keep the note about the way without an altitude (#638). */
 const countedByReleased = new Set<number>();
+/** Rides stopped by released code: their end, with the climb, is already recorded. */
+const endedByReleased = new Set<number>();
 const wait = (seconds: number) => jest.setSystemTime(Date.now() + seconds * 1000);
 
 /** The process ends, if there was one, and the app starts with the given code. */
@@ -101,7 +103,10 @@ const restored = (state: 'active' | 'paused' | null) => async () =>
   expect(await m.restoreRideTrackingAfterRelaunch()).toBe(state);
 async function stop(id = RIDE): Promise<void> {
   wait(1);
-  if (running !== PRESENT) withReleased.add(id);
+  if (running !== PRESENT) {
+    withReleased.add(id);
+    endedByReleased.add(id);
+  }
   await mgr.stopTracking();
 }
 async function finish(id = RIDE): Promise<void> {
@@ -193,6 +198,7 @@ function begin(): void {
   seen = [];
   withReleased.clear();
   countedByReleased.clear();
+  endedByReleased.clear();
   slope = 0;
 }
 
@@ -279,10 +285,10 @@ describe.each(released)('$name and the present code', ({ name, commit }) => {
       expect([versions[0]!.name, missing.filter((id) => !withReleased.has(id))]).toEqual([versions[0]!.name, []]);
       // So may the climb, and it has to be where released code counted any of it.
       const noClimb = got.rides.filter((r) => r.climbM === undefined).map((r) => r.id);
-      for (const { id } of got.rides) {
-        if (countedByReleased.has(id)) expect([versions[0]!.name, noClimb]).toEqual([versions[0]!.name, expect.arrayContaining([id])]);
-        else if (!withReleased.has(id)) expect([versions[0]!.name, noClimb]).not.toEqual([versions[0]!.name, expect.arrayContaining([id])]);
-      }
+      // Released code has no note of the way without an altitude. So the climb is missing exactly where it counted a
+      // position and the present code ends the ride; a ride that released code ended keeps the number it recorded.
+      const unknown = got.rides.map((r) => r.id).filter((id) => countedByReleased.has(id) && !endedByReleased.has(id));
+      expect([versions[0]!.name, noClimb]).toEqual([versions[0]!.name, unknown]);
       const rides = expected.rides.map((r) => ({
         ...r,
         rideSeconds: missing.includes(r.id) ? undefined : r.rideSeconds,
@@ -313,7 +319,7 @@ describe.each(released)('$name and the present code', ({ name, commit }) => {
     }
   });
 
-  // Released code counts only the length of a gap (#565). Better no time than one without its gaps.
+  // Released code counts the length of a gap and the present code its time (#565); both records of the gaps add up.
   test('the time of two gaps is the whole one or unknown', async () => {
     const gap = async () => { wait(600); metres += 2000; await restored('active')(); await go(2); };
     const phases = [() => go(3), gap, gap, () => finish()];
@@ -325,7 +331,7 @@ describe.each(released)('$name and the present code', ({ name, commit }) => {
     expect(time).toBeGreaterThan(1200);
     // Who records the first gap, who the second one.
     for (const versions of [[present, before, present], [before, present, before]]) {
-      expect(await seconds(versions)).toEqual([length, undefined]);
+      expect(await seconds(versions)).toEqual([length, time]);
     }
   });
 
@@ -364,7 +370,8 @@ describe.each(released)('$name and the present code', ({ name, commit }) => {
     launch(before.source);
     await restored(null)();
     await deliver();
-    expect(result().rides).toEqual([{ id: RIDE, distance: 20, endTime: end }]);
+    // Released code counts the ride time and the climb itself, so both are sent.
+    expect(result().rides).toEqual([{ id: RIDE, distance: 20, endTime: end, rideSeconds: 6, climbM: 0 }]);
   });
 
   test('a START that failed without the network blocks nothing and makes no ride', async () => {
@@ -384,6 +391,21 @@ describe.each(released)('$name and the present code', ({ name, commit }) => {
       await m.createSessionWithDurability({ type: 'SOLO', start_time: next, owner_user_id: 1 });
       expect([...world().idPerStartTime!.keys()]).toEqual([next]);
     }
+  });
+
+  test('a ride the released code ended is sent by the present code with its climb', async () => {
+    begin();
+    slope = 1;
+    launch(before.source);
+    await mgr.startTracking(RIDE);
+    await go(60);
+    const climb = Math.round(stored('current_stats').elevationGainM);
+    expect(climb).toBeGreaterThan(20);
+    await stop();
+    launch(present.source);
+    await restored(null)();
+    await deliver();
+    expect(world().finalized.get(RIDE)!.climbM).toBe(climb);
   });
 
   // Released code adds every rise of the altitude and knows nothing about the state of the smoothing (#500).
@@ -411,7 +433,7 @@ describe.each(released)('$name and the present code', ({ name, commit }) => {
     }
   });
 
-  // Released code does not count the way without an altitude (#638).
+  // Released code does not count the way without an altitude (#638); it is the present code that says the climb is not known.
   test('an altitude on a part of the way only: the climb is not known, whoever recorded it', async () => {
     for (const versions of [[present, present], [before, present], [present, before], [before, before]]) {
       for (const order of [[null, 100], [100, null]]) {
@@ -424,7 +446,10 @@ describe.each(released)('$name and the present code', ({ name, commit }) => {
           await go(10);
         }
         await finish();
-        expect(world().finalized.get(RIDE)!.climbM).toBeUndefined();
+        // Released code ends the ride with what it counted itself: it does not know the note about the missing altitude.
+        const climbM = world().finalized.get(RIDE)!.climbM;
+        if (versions[versions.length - 1] === before) expect(climbM).toEqual(expect.any(Number));
+        else expect(climbM).toBeUndefined();
         expect(m.getOpenRideState()).toBeNull();
       }
     }

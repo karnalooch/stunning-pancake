@@ -5,7 +5,7 @@
 | **Status** | ✅ Active |
 | **Document class** | REFERENCE |
 | **Owner role** | Tech Lead |
-| **Last reviewed** | 2026-09-30 |
+| **Last reviewed** | 2026-12-22 |
 | **Audience** | Developers, reviewers |
 | **lang** | en |
 | **translation** | [Polski](../pl/diagrams/architecture_c4.md) |
@@ -129,5 +129,8 @@ flowchart LR
 
 - FastAPI and Django are separate execution planes in one Activity/Tracking domain.
 - Recording durability and live-delivery freshness are separate capabilities.
+- A ride may start on the phone without the server; the server numbers it later, before points, finalize or route are sent. The diagrams above show the order once a number exists.
+- On Android, WorkManager also sends a stopped ride that still waits.
+- Map tiles (OpenFreeMap) are an external dependency of the mobile app.
 - Traccar/bridges, routing engines and external integrations are adapters/infrastructure, not business truth.
 - Deployment topology must be proven by release/ops evidence; these diagrams do not assert what is running now.

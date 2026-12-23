@@ -1,7 +1,9 @@
 # Fail-closed auto-merge policy
 
-Status: **ACTIVE / LIVE HARDENING**  
+Status: **DISABLED since 2026-12-23**\
 Scope: routine pull requests targeting `main`
+
+> Auto-merge is switched off: the GitHub workflow is disabled (reversible). Every merge is manual, after green CI and on the exact head SHA. The code, workflow and tests stay in the repository; the text below describes their behaviour if re-enabled.
 
 ## Goal
 

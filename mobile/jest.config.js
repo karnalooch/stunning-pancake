@@ -20,6 +20,8 @@ module.exports = {
     '^react/(.*)$': '<rootDir>/node_modules/react/$1',
     // ESM-only dependency of React Navigation; needed to render the real navigator.
     '^decode-uri-component$': '<rootDir>/__tests__/__mocks__/decode-uri-component.js',
+    // ESM-only since 5.0 (CVE-2026-124078); see the mock.
+    '^plist$': '<rootDir>/__tests__/__mocks__/plist.js',
     '^expo-secure-store$': '<rootDir>/__tests__/__mocks__/expo-secure-store.js',
     '^react-native-mmkv$': '<rootDir>/__tests__/__mocks__/react-native-mmkv.js',
     '^@4velo/api-client$': '<rootDir>/../packages/api-client/src/index.ts',

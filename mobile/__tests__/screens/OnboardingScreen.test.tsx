@@ -256,6 +256,20 @@ describe('OnboardingScreen', () => {
     expect(text).toContain(stringsEn.onboarding.city.next);
   });
 
+  test('the first start joins no event (#713)', async () => {
+    const api = apiMocks();
+    api.EventService.list.mockResolvedValue([{ id: 7, status: 'ACTIVE' }]);
+    const { onFinish } = await renderOnboarding();
+    await pressControl('onboarding-city-next');
+    await waitForEnabledControl('onboarding-department-skip');
+    await pressControl('onboarding-department-skip');
+    await waitForEnabledControl('onboarding-finish-join');
+    await pressControl('onboarding-finish-join');
+    await waitForResult(() => expect(onFinish).toHaveBeenCalled(), 'onFinish');
+    expect(api.EventService.list).not.toHaveBeenCalled();
+    expect(api.EventService.join).not.toHaveBeenCalled();
+  });
+
   test('calls onFinish even when the final profile update fails', async () => {
     const api = apiMocks();
     api.AuthService.updateProfile

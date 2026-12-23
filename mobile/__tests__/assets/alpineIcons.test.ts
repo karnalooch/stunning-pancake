@@ -84,6 +84,12 @@ describe('ALPINE icons (PNG, style B)', () => {
     }
   });
 
+  it('the eye of the event consent: 1x/2x/3x = 24/48/72 px RGBA', () => {
+    for (const [suffix, px] of SIZES) {
+      expect(pngInfo(path.join(DIR, `ui-eye${suffix}.png`))).toEqual({ w: px, h: px, colorType: 6 });
+    }
+  });
+
   it('logo PNG exists (single approved file, no @2x/@3x available)', () => {
     const info = pngInfo(path.join(DIR, 'logo.png'));
     expect([info.w, info.h]).toEqual([524, 120]);
