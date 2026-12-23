@@ -230,6 +230,7 @@ Odpowiedź nie zawiera tokenu `refresh`: podglądu nie można przedłużyć. Ko�
 | `/sessions/<id>/` | GET | Szczegóły aktywności | Authenticated |
 | `/sessions/<id>/` | PUT/PATCH | Aktualizacja aktywności | Owner, Admin |
 | `/sessions/<id>/` | DELETE | Usunięcie aktywności | Owner, Admin |
+| `/sessions/<id>/finalize-durable/` | POST | Zakończenie jazdy po potwierdzeniu wysłanych punktów ([kontrakt](DATA_RESILIENCE.md)) | Owner |
 | `/privacy-zones/` | GET | Lista stref prywatności | Authenticated |
 | `/privacy-zones/` | POST | Utworzenie strefy prywatności | Authenticated |
 | `/pois/` | GET | Lista punktów POI | Authenticated |

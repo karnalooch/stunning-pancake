@@ -28,6 +28,14 @@ Ten plik jest **głównym punktem wejścia i mapą SSOT** dla 4VELO. Dokumentacj
 | Zobaczyć stan ryzyk / audytów | [reports/README.md](reports/README.md) |
 | Znaleźć dokument historyczny | [archive/](archive/) oraz sekcja „Historia i evidence” poniżej |
 
+Duże pliki czytaj po sekcjach (`AGENTS.md` i `LESSONS.md` w całości):
+
+| Zadanie | W całości | Tylko fragmenty |
+|---|---|---|
+| Ekran Start (mobile) | `StartAlpine.tsx` i jego test | [MOBILE](pl/operations/MOBILE.md), „Zachowanie klienta”: wiersze o Starcie, w tym „Sprawdź GPS” przed jazdą; `StartTab` w `mobile/src/bootstrap/NavigationShell.tsx`; wygląd: [PRODUCT_UX_V2](design/PRODUCT_UX_V2.md) §3 i [kompozycja](design/MOBILE_VISUAL_COMPOSITION_ARCHITECTURE_V1.md) §7; teksty ekranu w `mobile/src/i18n/strings.pl.ts` i `strings.en.ts` |
+| Pole jazdy z serwera (API) | `serializers.py`, `durable_finalize.py`, `gpsFinalization.ts` | [API](API.md), „Activity Endpoints”; `Activity` w `models.py`, `ActivityViewSet` w `views.py`; [DATA_RESILIENCE](DATA_RESILIENCE.md) §6, a serwer wdrażaj przed aplikacją; pole zapisywane w telefonie: [MOBILE](pl/operations/MOBILE.md), „Zgodność zapisu jazdy”; testy ruszanych plików; pozostałe miejsca znajdź wyszukiwaniem |
+| Home Lab | — | [HOME_LAB](pl/operations/HOME_LAB.md): „Wymagania”, „Codzienna obsługa” i sekcja ruszanej komendy; przy zmianie bloku poleceń całe „Wdrożenie” i ten sam blok w [HOME_LAB EN](en/operations/HOME_LAB.md), „Deployment” (test wymaga identycznych); ruszane funkcje w `home_lab.py` i ich testy |
+
 ## Mapa SSOT
 
 | Obszar | SSOT / indeks | Czego **nie** traktować jako SSOT |

@@ -34,9 +34,9 @@ Use this file as the release gate for "are we really done?".
 
 | Req ID | Requirement | Canonical source | Primary implementation | Verification | Residual risk |
 |--------|-------------|------------------|-------------------------|--------------|---------------|
-| FR-01 | User can sign in/register and restore session | `CONSTITUTION`, auth UX docs | `mobile/src/app/useAuthSession.ts`, `mobile/src/app/AuthScreen.tsx`, `mobile/src/services/apiClient.ts` | auth smoke flow + manual relaunch | OAuth provider edge cases |
-| FR-02 | User can start/pause/resume/stop ride | `DESIGN_SYSTEM_MOBILE` §3 | `mobile/src/app/useRideLifecycle.ts`, `mobile/src/screens/ActiveRideHUDScreen.tsx`, `mobile/src/components/ride/RideActionBar.tsx` | ride lifecycle smoke | rare pause/stop race conditions |
-| FR-03 | Ride summary is shown after stop | `DESIGN_SYSTEM_MOBILE` §7 | `mobile/src/screens/RideSummaryScreen.tsx`, `mobile/src/app/NavigationShell.tsx` | lifecycle smoke + manual | missing activity id linkage in some flows |
+| FR-01 | User can sign in/register and restore session | `CONSTITUTION`, auth UX docs | `mobile/src/bootstrap/useAuthSession.ts`, `mobile/src/bootstrap/AuthScreen.tsx`, `mobile/src/services/apiClient.ts` | auth smoke flow + manual relaunch | OAuth provider edge cases |
+| FR-02 | User can start/pause/resume/stop ride | `DESIGN_SYSTEM_MOBILE` §3 | `mobile/src/bootstrap/useRideLifecycle.ts`, `mobile/src/screens/ActiveRideHUDScreen.tsx`, `mobile/src/components/ride/RideActionBar.tsx` | ride lifecycle smoke | rare pause/stop race conditions |
+| FR-03 | Ride summary is shown after stop | `DESIGN_SYSTEM_MOBILE` §7 | `mobile/src/screens/RideSummaryScreen.tsx`, `mobile/src/bootstrap/NavigationShell.tsx` | lifecycle smoke + manual | missing activity id linkage in some flows |
 | FR-04 | Configurable ride data grid/presets | `DESIGN_SYSTEM_MOBILE` §3 | `mobile/src/components/ride/DataFieldGrid.tsx`, `mobile/src/ride/dataFields.ts`, `mobile/src/ride/layouts.ts` | manual layout edit + persistence check | schema migrations as fields evolve |
 | FR-05 | Explore map and POI flows | `DESIGN_SYSTEM_MOBILE` §4 | `mobile/src/screens/ExploreMapScreen.tsx`, `mobile/src/services/api.ts` (`POIService`) | manual map/POI validation | backend POI data completeness |
 | FR-06 | Marketplace shows balances/pools and redeem action | product/docs marketplace | `mobile/src/screens/MarketplaceScreen.tsx`, `mobile/src/services/api.ts` (`RewardsService`) | manual + API failure fallback | payment/reward backend edge behaviors |
