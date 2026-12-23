@@ -81,6 +81,7 @@ def credit_verified_activity(activity: Activity) -> bool:
             participations = EventProgressService.record_activity(
                 user=user,
                 km=km,
+                ridden_at=activity.start_time,
                 tenant_id=tenant_id,
                 activity_id=activity.id,
                 activity_type=activity.type,
