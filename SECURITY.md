@@ -14,6 +14,7 @@ If you discover a security issue, **do not** open a public GitHub issue with exp
 
 | Channel | Use |
 |---------|-----|
+| **GitHub** | Private vulnerability reporting: the repository **Security** tab → **Report a vulnerability** |
 | **Email** | Set `SECURITY_CONTACT_EMAIL` in Railway / env and publish it here before any public release |
 | **Scope** | Backend (Django), admin panel, mobile client, infrastructure configs, CI secrets handling |
 
@@ -41,7 +42,7 @@ Current application version is tracked in root `package.json` and [CHANGELOG.md]
 
 | Area | Policy |
 |------|--------|
-| **Dependencies** | Pin or lock versions in repo (`package-lock.json`, `requirements.txt`, Docker base images). Review high/critical advisories before release. |
+| **Dependencies** | Pin or lock versions in repo (`pnpm-lock.yaml`, `requirements.txt`, Docker base images). Review high/critical advisories before release. |
 | **Secrets** | Never commit `.env`, tokens, or keys. Use platform secret stores (e.g. Railway variables). See [CONTRIBUTING.md](./CONTRIBUTING.md). |
 | **CI** | Security-related checks in `.github/workflows/` (audit, docs link check). |
 | **Third-party maps / OSS** | License and attribution: [docs/compliance/](./docs/compliance/) |
