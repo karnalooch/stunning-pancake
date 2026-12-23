@@ -200,6 +200,29 @@ The code is in `backend/core/mobile_updates.py`, off by default (`MOBILE_UPDATES
 - Going back to the code in the APK is a separate signed directive (`directive.json`). The channel and the version have to be in its signed `extra` part.
 - The id of the installation and the text of the error, which the library sends in headers, are neither read nor stored by the server; they are not in reports to Sentry either.
 
+#### Making and signing a fix
+
+1. Run the workflow `mobile-update.yml` by hand from `main` and give the number of the fix. It builds no APK, signs nothing and releases nothing. It refuses when:
+   - CI of the commit is not green;
+   - the native part, the build settings (`EXPO_PUBLIC_*`, `EAS_BUILD_PROFILE` and the others in `driving-apk.yml`) or the public certificate differ from **any** APK of this version;
+   - an APK of this version is missing from `mobile/released-code.json`;
+   - the finished code fails the checks made on the code of an APK: each address in its role, no login bypass, Hermes;
+   - something cannot be read or compared.
+2. Download the encrypted file from the run and decrypt it: `python scripts/mobile_update_sign.py open <file.zip.cms> --keys <directory with the transport keys> --out <package.zip>`.
+3. Sign it. Copy the SHA-256 from the summary of the run on GitHub, opened on a phone; the APK is the one the phones have:
+
+```bash
+python scripts/mobile_update_sign.py sign <package.zip> --sha256 <SHA-256> --apk <file.apk> --key <key.pem> --certificate <certificate.pem> --register <register> --out <directory>
+```
+
+- The tool connects to nothing. It compares the hash of the package first and only then reads what is inside. It refuses another host, version, setting, `keyid` or certificate than in the APK, a wrong UUID and a date not later than the build of the APK.
+- Before it asks for the password it shows the commit, version, channel, number and hash. Compare them with GitHub. A key without a password is refused.
+- Every signature is written to the register before the result appears. The number and date have to be higher than in the earlier entries of the same version and channel, and the commits of the earlier fixes of the version have to be in `mobile/released-code.json`. The first time add `--new-register`. Keep a copy of the register outside the server too.
+- Repeat a run that was broken off with the same package: the result is the same, without a second entry.
+- It needs Python with Django and cryptography (versions in `backend/requirements.txt`), and `open` also `openssl`. The key, the register and the result have to lie outside the repository.
+
+When you change the settings in `driving-apk.yml`, change them in `mobile-update.yml` too; a test guards it. For now the workflow always refuses, because fixes are switched off in the configuration of the app.
+
 #### Releasing and withdrawing a fix
 
 A signed package (`manifest.json` or `directive.json`, `signature`, `assets/<sha256>`) is released by:
@@ -223,7 +246,7 @@ curl -sS -i -H 'expo-protocol-version: 1' -H 'expo-platform: android' -H 'expo-r
 
 Known limit: the phone refuses a fix of another channel or with a lower number only after downloading it, and at the next start the library picks the one with the latest date from what is downloaded. So when the server fails and hands out such a package signed with our key, the phone cannot defend itself: it runs at the next start. A package without our signature is always refused by the phone.
 
-Still missing: making and signing the package, the directory mounted into the container (read-only), and a limit of requests before it is opened beyond the private network.
+Still missing: the directory mounted into the container (read-only), and a limit of requests before it is opened beyond the private network.
 
 ### Compatibility of the ride store
 
