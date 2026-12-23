@@ -53,3 +53,13 @@ Na podstawie rozpoznania z 22.12.2026 i opinii licencyjnej:
 - Z OsmAnd przejmujemy tylko zasady działania, bez kodu.
 - Przed APK dla testerów: widoczne źródło mapy i ekran licencji ([#800](https://github.com/karnalooch/stunning-pancake/issues/800)).
 - Doprecyzowuje: zapisy „BRouter/OSRM” w [ADR 014](../adr/014-mobile-immersive-pixel-art-and-bike-computer.md) i [starym design systemie mobile](../design/DESIGN_SYSTEM_MOBILE.md) w części dotyczącej prowadzenia po trasie. Nie zmienia routingu po stronie serwera dla weryfikacji i symulatora ani dostawcy mapy ([#725](https://github.com/karnalooch/stunning-pancake/issues/725)).
+
+### D-007. ADR 006 i ADR 014: zastąpiony tylko wygląd
+
+- W [ADR 006](../adr/006-design-system-stitch.md) i [ADR 014](../adr/014-mobile-immersive-pixel-art-and-bike-computer.md) zastąpiona jest wyłącznie część o wyglądzie; aktualnym źródłem wyglądu jest [Product UX v2](../design/PRODUCT_UX_V2.md).
+- Pozostałe ustalenia, w tym decyzje produktowe z ADR 014 (np. edytowalne pola danych), zostają w mocy.
+
+### D-008. Plansze wejścia i zakładek zostają otwarte
+
+- Plansze [#469](https://github.com/karnalooch/stunning-pancake/pull/469) (ikona i ekrany wejścia) i [#480](https://github.com/karnalooch/stunning-pancake/pull/480) (zakładki) na razie zostają otwarte.
+- #469 czeka na ocenę drogi od ikony do Startu.
