@@ -4,7 +4,7 @@
 |--|--|
 | **Status** | ✅ Active — główny indeks dokumentacji |
 | **Owner role** | Documentation maintainer / Tech Lead |
-| **Last reviewed** | 2026-09-30 |
+| **Last reviewed** | 2026-12-22 |
 | **Audience** | Developer, operator, release manager, reviewer |
 
 Ten plik jest **głównym punktem wejścia i mapą SSOT** dla 4VELO. Dokumentacja ma dziś setki plików, więc zasada jest prosta: **najpierw wybierz zadanie z tabeli poniżej; nie zaczynaj od roadmapy, starego planu takeover ani datowanego audytu.**
@@ -18,7 +18,7 @@ Ten plik jest **głównym punktem wejścia i mapą SSOT** dla 4VELO. Dokumentacj
 | Zmieniać kod | [CONTRIBUTING.md](../CONTRIBUTING.md) · [Development PL](pl/DEVELOPMENT.md) |
 | Uruchomić / naprawić Home Lab | [HOME_LAB PL](pl/operations/HOME_LAB.md) / [EN](en/operations/HOME_LAB.md) |
 | Zrobić release / pre-release | [PRE_RELEASE_VERIFICATION PL](pl/operations/PRE_RELEASE_VERIFICATION.md) · [Full Release lane](ci/FULL_RELEASE_LANE_V1.md) |
-| Pracować z mobile / Android | [MOBILE PL](pl/operations/MOBILE.md) · [runtime acceptance](quality/MOBILE_RUNTIME_ACCEPTANCE_V1.md) |
+| Pracować z mobile / Android | [MOBILE PL](pl/operations/MOBILE.md) · [APK do jazdy testowej](pl/operations/DRIVING_APK.md) · [runtime acceptance](quality/MOBILE_RUNTIME_ACCEPTANCE_V1.md) |
 | Sprawdzić bezpieczeństwo | [SECURITY.md](../SECURITY.md) · [security contracts](security/) |
 | Pracować z CI/CD | [CI contracts](ci/) · [quality](quality/README.md) |
 | Obsługiwać produkcję | [Operations PL](pl/operations/README.md) / [EN](en/operations/README.md) |
@@ -59,7 +59,7 @@ Datowany audyt albo plan nie staje się „current” tylko dlatego, że nadal j
 | Katalog | Rola |
 |---|---|
 | `docs/pl/`, `docs/en/` | aktywna dokumentacja językowa; patrz [locales/](locales/) |
-| `docs/operations/`, `docs/runbooks/` | legacy URL redirecty; treść edytuj w `pl/` / `en/` |
+| `docs/operations/`, `docs/runbooks/` | legacy URL redirecty (treść edytuj w `pl/` / `en/`); wyjątki z własną treścią: [SIGNING_KEY_ROTATION](operations/SIGNING_KEY_ROTATION.md), [PRODUCTION_COMPOSE_VERIFICATION](operations/PRODUCTION_COMPOSE_VERIFICATION.md) |
 | `docs/adr/` | kanoniczne ADR-y i ich indeks |
 | `docs/ci/` | kontrakty i polityki CI/CD |
 | `docs/security/` | aktywne kontrakty / release evidence bezpieczeństwa |
