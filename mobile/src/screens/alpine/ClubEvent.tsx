@@ -17,7 +17,8 @@ import { NetworkAppError, isNoConnection } from '../../services/appError';
 import { ALPINE_DAY, ALPINE_DAY_COMPONENT, ALPINE_RADIUS } from '../../theme/alpineIvory';
 import { ALPINE_CLUB } from '../../theme/alpineIvoryParts';
 
-type Problem = { kind: 'offline' | 'refused' | 'failed' } | { kind: 'busy'; seconds: number };
+/** `unknown`: no answer or an error of the server, which may have done it all the same. */
+type Problem = { kind: 'unknown' | 'refused' | 'failed' } | { kind: 'busy'; seconds: number };
 
 /**
  * Joining or leaving: one request at a time however often the button is touched, and after
@@ -37,26 +38,29 @@ function useEventAction(refusals: number[]) {
     if (!waiting) setProblem(null);
   };
 
-  const run = async (request: () => Promise<unknown>): Promise<boolean> => {
-    if (running.current || waiting) return false;
+  /** `null`: nothing was sent. */
+  const run = async (request: () => Promise<unknown>): Promise<'done' | Problem['kind'] | null> => {
+    if (running.current || waiting) return null;
     running.current = true;
     setBusy(true);
     setProblem(null);
     try {
       await request();
-      return true;
+      return 'done';
     } catch (cause) {
       const context = cause instanceof NetworkAppError ? cause.context : undefined;
       const retryAfter = Number(context?.retryAfterMs) || 0;
-      if (context?.status === 429 && retryAfter > 0) {
+      const status = Number(context?.status);
+      if (status === 429 && retryAfter > 0) {
         setProblem({ kind: 'busy', seconds: Math.ceil(retryAfter / 1000) });
         timer.current = setTimeout(() => setProblem(null), retryAfter);
-      } else if (isNoConnection(cause)) {
-        setProblem({ kind: 'offline' });
-      } else {
-        setProblem({ kind: refusals.includes(Number(context?.status)) ? 'refused' : 'failed' });
+        return 'busy';
       }
-      return false;
+      const kind = isNoConnection(cause) || status === 408 || status >= 500
+        ? 'unknown'
+        : refusals.includes(status) ? 'refused' : 'failed';
+      setProblem({ kind });
+      return kind;
     } finally {
       running.current = false;
       setBusy(false);
@@ -108,22 +112,36 @@ export function ClubEvent() {
     if (quitting.problem?.kind === 'refused') void refresh();
     quitting.reset();
   };
-  const join = async (event: EventSummary) => {
-    if (!(await joining.run(() => EventService.join(event.id)))) return;
-    setConsent(null);
-    setPrivacy(false);
-    await refresh();
+  /**
+   * Sends and reads the state again. The window closes when the request was answered, or when
+   * the server shows that it was done although the answer got lost.
+   */
+  const send = async (
+    action: ReturnType<typeof useEventAction>,
+    event: EventSummary,
+    takingPart: boolean,
+    close: () => void,
+  ) => {
+    const result = await action.run(() => (takingPart ? EventService.join(event.id) : EventService.leave(event.id)));
+    if (result === 'done') close();
+    if (result !== 'done' && result !== 'unknown') return;
+    const now = await refresh();
+    if (result === 'unknown' && now.kind === 'event' && now.event.id === event.id && now.participating === takingPart) {
+      close();
+      action.reset();
+    }
   };
-  const leave = async (event: EventSummary) => {
-    if (!(await quitting.run(() => EventService.leave(event.id)))) return;
-    setLeaving(null);
-    await refresh();
-  };
+  const join = (event: EventSummary) =>
+    send(joining, event, true, () => {
+      setConsent(null);
+      setPrivacy(false);
+    });
+  const leave = (event: EventSummary) => send(quitting, event, false, () => setLeaving(null));
 
   const problemText = (action: 'join' | 'leave', problem: Problem | null) => {
     if (!problem) return null;
     if (problem.kind === 'busy') return copy.busy.replace('{n}', String(problem.seconds));
-    if (problem.kind === 'offline') return action === 'join' ? copy.joinOffline : copy.leaveOffline;
+    if (problem.kind === 'unknown') return copy.unknown;
     if (problem.kind === 'refused') return action === 'join' ? copy.joinClosed : copy.leaveUnavailable;
     return action === 'join' ? copy.joinFailed : copy.leaveFailed;
   };
@@ -225,8 +243,9 @@ export function ClubEvent() {
                     <AlpineText>{copy.privacyRanking}</AlpineText>
                     <AlpineText>{copy.organiser}</AlpineText>
                     <AlpineText>{copy.cityRanking}</AlpineText>
+                    <AlpineText>{copy.privacyWhy}</AlpineText>
                     <AlpineText>{copy.privacyLeave}</AlpineText>
-                    <AlpineText>{copy.privacyQuestions}</AlpineText>
+                    <AlpineText>{copy.privacyRights}</AlpineText>
                   </View>
                 ) : (
                   <View style={styles.consent}>

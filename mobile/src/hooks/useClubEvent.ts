@@ -50,6 +50,7 @@ export function useClubEvent() {
     const request = ++sequence.current;
     const next = await load();
     if (request === sequence.current) setState(next);
+    return next;
   }, []);
 
   const retry = useCallback(() => {

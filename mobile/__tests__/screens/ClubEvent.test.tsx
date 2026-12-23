@@ -87,11 +87,14 @@ test('before joining: the card and no ranking, whatever the server sends', async
 test('the consent says who sees what; looking does not join', async () => {
   await open();
   await press('club-event-open');
-  for (const part of ['Dołączyć do wydarzenia?', 'liczba jazd', 'poza wydarzeniem', 'rozpoczęte po dołączeniu']) {
+  for (const part of ['Dołączyć do wydarzenia?', 'liczba jazd', 'i bez dołączania', 'rozpoczęte po dołączeniu']) {
     expect(text()).toContain(part);
   }
   await press('club-privacy-open');
-  expect(text()).toContain('Prywatność w wydarzeniu');
+  for (const part of ['Prywatność w wydarzeniu', 'art. 6 ust. 1 lit. b RODO', 'Prezesa UODO']) {
+    expect(text()).toContain(part);
+  }
+  expect(text()).not.toMatch(/[\[\]]|usunąć błędną jazdę|30 dni/);
   expect(found('club-join')).toEqual([]);
   expect(mockJoin).not.toHaveBeenCalled();
 });
@@ -143,7 +146,7 @@ test('nobody has a result yet', async () => {
 test('leaving asks first, says what goes and what stays, and returns to the card', async () => {
   await open(JOINED);
   await press('club-event-leave');
-  expect(text()).toContain('Jazdy i zdobyte odznaki zostają. Nie dotyczy to rankingu miasta.');
+  expect(text()).toContain('Jazdy, zdobyte odznaki i ranking miasta się nie zmienią.');
   expect(mockLeave).not.toHaveBeenCalled();
   await press('club-leave-stay');
   expect(found('club-leave-sheet')).toEqual([]);
@@ -180,16 +183,45 @@ test('429: waits as long as the server asks', async () => {
   expect(mockJoin).toHaveBeenCalledTimes(2);
 });
 
-test.each<[number | undefined, string]>([
-  [undefined, 'Brak sieci. Nie udało się dołączyć.'],
+test.each<[number, string]>([
   [400, 'To wydarzenie nie przyjmuje teraz zgłoszeń.'],
-  [500, 'Spróbuj jeszcze raz za chwilę.'],
-])('joining that fails (%s) is said and the window stays', async (status, message) => {
+  [403, 'Spróbuj jeszcze raz za chwilę.'],
+])('joining that is refused (%s) is said and the window stays', async (status, message) => {
   await open();
   await press('club-event-open');
   mockJoin.mockRejectedValue(failure(status));
   await press('club-join');
   expect(text()).toContain(message);
+});
+
+const UNKNOWN = 'Nie wiadomo, czy się udało. Sprawdź, gdy wróci sieć.';
+
+test.each([undefined, 500])('joining without a clear answer (%s): the state is read again', async (status) => {
+  await open();
+  await press('club-event-open');
+  mockJoin.mockRejectedValue(failure(status));
+  await press('club-join');
+  expect(mockHub).toHaveBeenCalledTimes(2);
+  expect(text()).toContain(UNKNOWN);
+});
+
+test('the answer got lost but the server has joined: the ranking, no window', async () => {
+  await open();
+  await press('club-event-open');
+  mockJoin.mockRejectedValue(failure());
+  mockHub.mockResolvedValue(JOINED);
+  await press('club-join');
+  expect(found('club-consent')).toEqual([]);
+  expect(text()).toContain('Bierzesz udział.');
+});
+
+test('leaving without a clear answer: said, and the state is read again', async () => {
+  await open(JOINED);
+  await press('club-event-leave');
+  mockLeave.mockRejectedValue(failure(502));
+  await press('club-leave-confirm');
+  expect(mockHub).toHaveBeenCalledTimes(2);
+  expect(text()).toContain(UNKNOWN);
 });
 
 test('no network: no remembered ranking, a retry loads again', async () => {

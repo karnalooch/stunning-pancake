@@ -269,7 +269,6 @@ export const DepartmentService = {
 };
 
 export const EventService = {
-  list: () => api.get<EventSummary[]>(API_PATHS_FULL.events).then((r) => r.data),
   join: (eventId: number) => api.post(mobileActivityPaths.eventJoin(eventId)).then((r) => r.data),
   leave: (eventId: number) => api.post(mobileActivityPaths.eventLeave(eventId)).then((r) => r.data),
 };
