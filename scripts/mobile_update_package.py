@@ -196,10 +196,20 @@ def build_settings(commit: str, workflow: str, repo: Path | None = None) -> dict
     return {name: value for name, value in settings.items() if name not in IDENTITY}
 
 
+def check_env_files(commit: str, repo: Path | None = None) -> None:
+    """Expo reads settings from mobile/.env* too, and the workflow does not show them."""
+    names = _git("ls-tree", "-z", "--name-only", f"{commit}:mobile", repo=repo).decode().split("\0")
+    found = [name for name in names if name.startswith(".env") and not name.endswith(".example")]
+    if found:
+        raise Refused(f"{commit} has settings in mobile/{found[0]}")
+
+
 def check_same_app(commit: str, others: Mapping[str, str], repo: Path | None = None) -> str:
     """The fingerprint shared with every other commit ({commit: what it is}), or Refused."""
     inputs = native_inputs(commit, repo)
     settings = build_settings(commit, UPDATE_WORKFLOW, repo)
+    for each in (commit, *others):
+        check_env_files(each, repo)
     for other, name in others.items():
         changed = changed_inputs(native_inputs(other, repo), inputs)
         if changed:

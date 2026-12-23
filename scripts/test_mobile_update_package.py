@@ -218,6 +218,27 @@ class CheckTests(RepositoryTest):
                 self.github.ci = [run(1, head)]
                 self.assertRefused("in a step", self.check, head)
 
+    def test_settings_in_an_env_file(self):
+        for name in (".env", ".env.production", ".env.local"):
+            with self.subTest(name):
+                self.repo.git("reset", "-q", "--hard", self.head)
+                head = self.repo.commit({f"mobile/{name}": "EXPO_PUBLIC_X=1\n"})
+                self.github.ci = [run(1, head)]
+                self.assertRefused(f"mobile/{name}", self.check, head)
+
+    def test_settings_in_an_env_file_of_an_apk(self):
+        odd = self.repo.commit({"mobile/.env": "EXPO_PUBLIC_X=1\n"})
+        self.repo.git("rm", "-q", "mobile/.env")
+        head = self.repo.commit(released(self.apk, odd))
+        self.github.apks.append(run(8, odd))
+        self.github.ci = [run(1, head)]
+        self.assertRefused(f"{odd} has settings", self.check, head)
+
+    def test_example_of_an_env_file_is_no_setting(self):
+        head = self.repo.commit({"mobile/.env.example": "EXPO_PUBLIC_X=\n"})
+        self.github.ci = [run(1, head)]
+        self.assertEqual(self.check(head)["sourceSha"], head)
+
     def test_github_that_does_not_answer(self):
         failed = mock.Mock(returncode=1, stdout=b"", stderr=b"")
         with mock.patch("subprocess.run", return_value=failed):
