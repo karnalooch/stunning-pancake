@@ -14,7 +14,7 @@ Every signature is in the register before the result appears. The register is a 
 one JSON line for each signed fix; number and date have to be higher than in all of them. Keep a
 copy of it apart from the server. The first time add --new-register.
 
-Needs Python with Django and cryptography; `open` also needs openssl. Connects to nothing.
+Needs Python with Django and cryptography, and openssl. Connects to nothing.
 """
 
 from __future__ import annotations
@@ -42,10 +42,15 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 from django.conf import settings
 from driving_apk_local import LocalError, decrypt, refuse_inside_repo
+from driving_apk_ota import ApkError, Expected, Value, check_on, read_settings
 
 SCHEMA = 1
 ALGORITHM = "rsa-v1_5-sha256"
 MAX_PACKAGE = 200_000_000  # The code and files of the app take about 10 MB.
+CHECK_ON_PHONE = """\
+Before you type the password, check on GitHub on the phone:
+  - the run "Mobile update" with this packageSha256 is from the branch main and is green;
+  - its commit is this sourceSha, is on the list of commits of main and its CI is green."""
 _ENTRY = re.compile(r"info\.json|manifest\.json|assets/([0-9a-f]{64})")
 _SHA256 = re.compile(r"[0-9a-f]{64}")
 _SPACE = re.compile(r"\s+")
@@ -66,7 +71,7 @@ class Package(NamedTuple):
 class Apk(NamedTuple):
     config: dict
     built_at: datetime.datetime
-    texts: tuple[str, ...]  # AndroidManifest.xml as text without white space
+    settings: dict[str, list[Value]]  # of updates, as the phone reads them
 
 
 def read_package(path: Path, sha256: str) -> Package:
@@ -98,13 +103,14 @@ def read_apk(path: Path) -> Apk:
     with zipfile.ZipFile(path) as archive:
         config = json.loads(archive.read("assets/app.config"))
         embedded = json.loads(archive.read("assets/app.manifest"))
-        manifest = archive.read("AndroidManifest.xml")
-    # A binary file: its strings are written in one of these two ways.
-    texts = tuple(
-        _SPACE.sub("", manifest.decode(encoding, "replace")) for encoding in ("utf-8", "utf-16-le")
-    )
+    try:
+        found = read_settings(path)
+    except ApkError as error:
+        raise Refused(str(error)) from error
+    except Exception as error:  # A damaged binary file can fail anywhere.
+        raise Refused(f"cannot inspect the APK: {type(error).__name__}") from error
     built_at = datetime.datetime.fromtimestamp(embedded["commitTime"] / 1000, datetime.UTC)
-    return Apk(config, built_at, texts)
+    return Apk(config, built_at, found)
 
 
 def _date(text: str) -> datetime.datetime:
@@ -162,13 +168,20 @@ def check_fits_apk(package: Package, apk: Apk, certificate: x509.Certificate) ->
     metadata = info["metadata"]
     if metadata.keys() != {"keyid", "alg"} or metadata["alg"] != ALGORITHM:
         raise Refused("the fix names another way of signing")
-    # Both as the build writes them into the APK.
-    named = json.dumps(metadata, separators=(",", ":"), ensure_ascii=False)
-    if not any(named in text for text in apk.texts):
-        raise Refused("the APK expects another keyid")
-    pem = _SPACE.sub("", certificate.public_bytes(serialization.Encoding.PEM).decode())
-    if not any(pem in text for text in apk.texts):
-        raise Refused("the APK has another certificate")
+    # The same check as after the build of an APK, now against the values of the package.
+    expected = Expected(
+        url=url,
+        channel=info["channel"],
+        version=info["version"],
+        key_id=metadata["keyid"],
+        certificate_sha256=certificate.fingerprint(hashes.SHA256()).hex().upper(),
+    )
+    try:
+        errors = check_on(apk.settings, expected, datetime.datetime.now(datetime.UTC))
+    except ApkError as error:
+        raise Refused(str(error)) from error
+    if errors:
+        raise Refused(f"the APK would not take the fix: {'; '.join(errors)}")
 
 
 def read_register(path: Path, new: bool) -> list[dict]:
@@ -298,10 +311,13 @@ def sign(
     final = out / f"{info['version']}-{info['channel']}-{info['number']}-{package.sha256[:12]}"
     if final.exists():
         raise Refused(f"{final.name} is there already")
+    for left in out.glob(".new-*"):
+        raise Refused(f"{left.name} is left from a run that was broken off; look at it, delete it")
 
-    print("To be signed; compare with GitHub on the phone:")
+    print("To be signed:")
     for name, value in entry.items():
         print(f"  {name}: {value}")
+    print(CHECK_ON_PHONE)
     key = load_key(key_path.read_bytes(), certificate, password)
     signature = base64.b64encode(key.sign(package.body, padding.PKCS1v15(), hashes.SHA256()))
     header = f'sig="{signature.decode()}", keyid="{info["metadata"]["keyid"]}", alg="{ALGORITHM}"'

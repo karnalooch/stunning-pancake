@@ -27,6 +27,8 @@ from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
+from driving_apk_ota import PREFIX
+from test_driving_apk_ota import manifest, resources
 
 HOST = "https://api.example.com"
 CHANNEL, VERSION, KEY_ID = "proby", "0.3.4", "test"
@@ -132,8 +134,16 @@ class SignTests(unittest.TestCase):
         self.files = {hashlib.sha256(data).hexdigest(): data for data in (CODE, FONT)}
         self.apk_config = app_config({"number": 7, "sha": APK_SHA[:7]})
         self.apk_built = NOW - datetime.timedelta(hours=4)
-        self.apk_key_id, self.apk_certificate = KEY_ID, self.certificate
-        self.encoding = "utf-16-le"
+        self.apk_settings = {
+            "ENABLED": True,
+            "EXPO_UPDATE_URL": self.apk_config["updates"]["url"],
+            "EXPO_RUNTIME_VERSION": VERSION,
+            "EXPO_UPDATES_CHECK_ON_LAUNCH": "NEVER",
+            "UPDATES_CONFIGURATION_REQUEST_HEADERS_KEY": json.dumps({"expo-channel-name": CHANNEL}),
+            "CODE_SIGNING_METADATA": json.dumps({"keyid": KEY_ID, "alg": tool.ALGORITHM}),
+            "CODE_SIGNING_CERTIFICATE": self.certificate.decode(),
+        }
+        self.utf8 = False
         self.passwords: list[str] = []
 
     def package(self) -> Path:
@@ -150,15 +160,13 @@ class SignTests(unittest.TestCase):
 
     def apk(self) -> Path:
         path = self.dir / "app.apk"
-        metadata = json.dumps(
-            {"keyid": self.apk_key_id, "alg": tool.ALGORITHM}, separators=(",", ":")
-        )
-        text = "\0".join(["CODE_SIGNING_METADATA", metadata, self.apk_certificate.decode()])
+        entries = [(PREFIX + name, value) for name, value in self.apk_settings.items()]
         with zipfile.ZipFile(path, "w") as apk:
             apk.writestr("assets/app.config", json.dumps(self.apk_config))
             built = int(self.apk_built.timestamp() * 1000)
             apk.writestr("assets/app.manifest", json.dumps({"commitTime": built}))
-            apk.writestr("AndroidManifest.xml", b"\3\0\x08\0" + text.encode(self.encoding))
+            apk.writestr("AndroidManifest.xml", manifest(entries, utf8=self.utf8))
+            apk.writestr("resources.arsc", resources(VERSION))
         return path
 
     def password(self, prompt: str) -> str:
@@ -234,7 +242,10 @@ class SignTests(unittest.TestCase):
 
         self.sign(password=password)
         digest = hashlib.sha256((self.dir / "package.zip").read_bytes()).hexdigest()
-        for text in (FIX_SHA, VERSION, CHANNEL, "number: 1", digest):
+        for text in (
+            FIX_SHA, VERSION, CHANNEL, "number: 1", digest,
+            'run "Mobile update"', "branch main and is green", "commits of main and its CI is green",
+        ):  # fmt: skip
             self.assertIn(text, shown[0])
         self.assertNotIn(PASSWORD, self.printed.getvalue())
 
@@ -258,7 +269,7 @@ class SignTests(unittest.TestCase):
         self.assertEqual((len(self.entries()), len(self.results())), (1, 1))
 
     def test_manifest_with_utf8_strings(self):
-        self.encoding = "utf-8"
+        self.utf8 = True
         self.sign()
 
     # --- What it refuses ----------------------------------------------------------------------
@@ -334,13 +345,37 @@ class SignTests(unittest.TestCase):
         font["url"] = font["url"].replace("api.example.com", "other.example.com")
         self.assertRefused("another host")
 
-    def test_another_keyid_than_in_the_apk(self):
-        self.apk_key_id = "other"
-        self.assertRefused("keyid")
+    def test_settings_the_phone_reads_from_the_apk(self):
+        other = json.dumps({"keyid": "other", "alg": tool.ALGORITHM})
+        cases = {
+            "ENABLED": False,
+            "EXPO_UPDATE_URL": f"https://other.example.com/api/mobile-updates/{CHANNEL}/manifest/",
+            "EXPO_RUNTIME_VERSION": "0.3.5",
+            "EXPO_UPDATES_CHECK_ON_LAUNCH": "ALWAYS",
+            "UPDATES_CONFIGURATION_REQUEST_HEADERS_KEY": '{"expo-channel-name":"wszyscy"}',
+            "CODE_SIGNING_METADATA": other,
+            "CODE_SIGNING_ALLOW_UNSIGNED_MANIFESTS": True,
+        }
+        good = self.apk_settings
+        for name, value in cases.items():
+            with self.subTest(name):
+                self.apk_settings = {**good, name: value}
+                self.assertRefused(name)
+        self.assertEqual(self.passwords, [])
 
     def test_another_certificate_than_in_the_apk(self):
-        self.apk_certificate = new_certificate(self.other_key)
-        self.assertRefused("another certificate")
+        self.apk_settings["CODE_SIGNING_CERTIFICATE"] = new_certificate(self.other_key).decode()
+        self.assertRefused("another SHA-256 fingerprint")
+
+    def test_right_text_in_another_place_of_the_apk_does_not_count(self):
+        right = self.apk_settings["CODE_SIGNING_METADATA"]
+        self.apk_settings["CODE_SIGNING_METADATA"] = right.replace(KEY_ID, "other")
+        self.apk_settings["OTHER"] = right
+        self.assertRefused("CODE_SIGNING_METADATA")
+
+    def test_damaged_apk(self):
+        with mock.patch(f"{__name__}.manifest", return_value=b"\3\0\x08\0"):
+            self.assertRefused("cannot inspect the APK")
 
     def test_key_of_another_certificate(self):
         (self.dir / "key.pem").write_bytes(pem(self.other_key, PASSWORD))
@@ -370,6 +405,11 @@ class SignTests(unittest.TestCase):
         for name in ("key_path", "register", "out"):
             with self.subTest(name):
                 self.assertRefused("outside the repository", **{name: inside})
+
+    def test_directory_left_by_a_run_that_was_broken_off(self):
+        (self.out / ".new-abc").mkdir(parents=True)
+        self.assertRefused(".new-abc is left")
+        self.assertEqual(self.passwords, [])
 
     # --- The register -------------------------------------------------------------------------
 
