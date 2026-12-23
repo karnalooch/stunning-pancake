@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Ride notification
+- Powiadomienie o trwającej jeździe nie jest już „ciche”, więc telefon nie ma powodu chować go na ekranie blokady; nadal bez dźwięku i wibracji. Przy Starcie aplikacja prosi o zgodę na powiadomienia, jeśli jej nie ma; odmowa nie blokuje jazdy. Kto wcześniej wyłączył powiadomienie jazdy, zobaczy je znowu (to nowy kanał). Ustawienia telefonu (np. Xiaomi) nadal mogą je ukryć.
+
 ### Rides
 - Pusta jazda bez żadnej pozycji, domknięta później przez aplikację bez czasu jazdy, ma w historii czas 0, a nie czas od startu do domknięcia (uzupełnienie #662). Do wdrożenia na serwerze.
 

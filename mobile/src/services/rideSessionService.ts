@@ -8,6 +8,7 @@ import { initializeGpsStorage } from './gpsEncryptedStorage';
 import { getGpsSessionEpoch } from './gpsOwner';
 import { AppRestartingError, asRideAction, isAppRestarting, LocalRideNotSavedError } from './rideActions';
 import { requireRideLocationPermissions } from './locationPermission';
+import { askForRideNotification } from './rideNotificationPermission';
 import { dropStartIntent, forgetOtherUnrecordedIntent, sameRideStartTime } from './sessionDurability';
 import { isTemporaryNetworkError } from './appError';
 import { isActiveGpsOwner } from './gpsOwner';
@@ -64,12 +65,15 @@ export async function startRideSession(options: StartRideOptions): Promise<numbe
 
 async function startRide(options: StartRideOptions): Promise<number> {
   const epoch = getGpsSessionEpoch();
-  // Before anything is created: a refusal must not leave an empty ride behind.
-  await requireRideLocationPermissions(() => {
+  const sameAccount = () => {
     if (getGpsSessionEpoch() !== epoch) {
       throw new Error('Signed-in account changed before the ride started');
     }
-  });
+  };
+  // Before anything is created: a refusal must not leave an empty ride behind.
+  await requireRideLocationPermissions(sameAccount);
+  await askForRideNotification();
+  sameAccount();
   const request = {
     type: options.type ?? 'BIKE',
     start_time: new Date().toISOString(),
