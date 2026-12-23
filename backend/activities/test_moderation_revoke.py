@@ -79,15 +79,19 @@ def client(db):
 
 
 @pytest.fixture
-def event(db):
+def event(rider):
+    """An event the rider joined before the rides of these tests started."""
     now = timezone.now()
-    return Event.objects.create(
+    event = Event.objects.create(
         title="Test",
         slug="revoke-test",
         status="ACTIVE",
         start_date=now - timedelta(days=1),
         end_date=now + timedelta(days=1),
     )
+    row = Participation.objects.create(event=event, user=rider)
+    Participation.objects.filter(pk=row.pk).update(joined_at=now - timedelta(days=1))
+    return event
 
 
 def _ride(rider, metres=10000.0):
