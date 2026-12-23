@@ -90,7 +90,7 @@ class ModerationQueueView(APIView):
 
         qs = scope_moderation_queryset(
             request.user,
-            Activity.objects.filter(is_verified=False)
+            Activity.objects.filter(is_verified=False, moderated_at__isnull=True)
             .select_related("user", "moderation_assignee")
             .order_by("-created_at"),
         )
@@ -204,6 +204,12 @@ def apply_moderation_reject(request, activity: Activity, reason: str = "", notes
     from activities.admin_stats import invalidate_dashboard_stats_cache
 
     invalidate_dashboard_stats_cache(str(activity.tenant_id) if activity.tenant_id else None)
+
+    # Last: when the database fails here, the decision is already audited and a second
+    # rejection takes the kilometres back.
+    from activities.leaderboard_credit import revoke_activity_credit
+
+    revoke_activity_credit(activity)
 
     return {
         "status": "rejected",

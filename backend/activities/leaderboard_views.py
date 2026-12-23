@@ -26,10 +26,10 @@ logger = logging.getLogger(__name__)
 def _check_board(user, scope: str, entity_id: str) -> None:
     """Let the user read a board only when they may see what it ranks.
 
-    The own city, the events of ``/api/events/`` and the clubs of ``/api/clubs/``.
+    The own city, the joined events of ``/api/events/`` and the clubs of ``/api/clubs/``.
     """
     from clubs.views import scoped_clubs_for
-    from events.views import visible_events_for
+    from events.views import require_participant, visible_events_for
 
     if scope == "city":
         if user.role == "GLOBAL_OWNER":
@@ -53,6 +53,8 @@ def _check_board(user, scope: str, entity_id: str) -> None:
         found = False
     if not found:
         raise NotFound()
+    if scope == "event":
+        require_participant(user, entity_id)
 
 
 @api_view(["GET"])
@@ -70,15 +72,23 @@ def city_leaderboard(request: Request, city_id: str) -> Response:
 
     Response:
         200: { city_id, scope, updated_at, count, leaderboard: [...] }
-        202: { status: "recalculating" } — Redis empty, bg task queued
+        202: { status: "recalculating" } — empty city board, bg task queued
+
+    An event board is read from the database, for participants only (403 otherwise).
     """
     limit = min(int(request.query_params.get("limit", 50)), 200)
     scope = request.query_params.get("scope", "city")
     _check_board(request.user, scope, city_id)
 
-    top = LeaderboardService.get_top_users(city_id, limit=limit, scope=scope)
+    if scope == "event":
+        from events.services import event_ranking
 
-    if not top:
+        top = event_ranking(city_id, max(limit, 1))
+    else:
+        top = LeaderboardService.get_top_users(city_id, limit=limit, scope=scope)
+
+    # Only the city board can be rebuilt; an empty event or club board is just empty.
+    if not top and scope == "city":
         from activities.tasks import recalculate_city_leaderboard
 
         LeaderboardService.reset(city_id, scope=scope)
@@ -91,7 +101,9 @@ def city_leaderboard(request: Request, city_id: str) -> Response:
             status=202,
         )
 
-    last_updated = LeaderboardService.get_last_recalculated(city_id, scope=scope)
+    last_updated = (
+        None if scope == "event" else LeaderboardService.get_last_recalculated(city_id, scope=scope)
+    )
 
     # Contract Enrichment: Add usernames to the leaderboard entries
     from django.contrib.auth import get_user_model
@@ -126,8 +138,13 @@ def my_rank(request: Request, city_id: str) -> Response:
     _check_board(request.user, scope, city_id)
     user_id = request.user.id
 
-    rank = LeaderboardService.get_user_rank(city_id, user_id, scope=scope)
-    score = LeaderboardService.get_user_score(city_id, user_id, scope=scope)
+    if scope == "event":
+        from events.services import event_position
+
+        rank, score = event_position(city_id, request.user)
+    else:
+        rank = LeaderboardService.get_user_rank(city_id, user_id, scope=scope)
+        score = LeaderboardService.get_user_score(city_id, user_id, scope=scope)
 
     return Response(
         {
