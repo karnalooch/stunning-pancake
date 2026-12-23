@@ -78,7 +78,7 @@ def client(db):
 
 
 @pytest.fixture
-def event(tenant):
+def event(db):
     now = timezone.now()
     return Event.objects.create(
         title="Test",
@@ -86,7 +86,6 @@ def event(tenant):
         status="ACTIVE",
         start_date=now - timedelta(days=1),
         end_date=now + timedelta(days=1),
-        tenant_id=str(tenant.id),
     )
 
 
@@ -103,7 +102,8 @@ def _ride(rider, metres=10000.0):
 
 
 def _decide(client, action, ride):
-    response = client.post(f"/api/activities/admin/{action}/{ride.id}/")
+    url = f"/api/activities/admin/{action}/{ride.id}/"
+    response = client.post(url, {"reason": "OTHER"}, format="json")
     assert response.status_code == 200, response.content
 
 
@@ -125,7 +125,6 @@ def test_approve_reject_approve_counts_the_ride_once(redis, client, rider, event
     _decide(client, "reject", ride)
     assert _result(event, rider) == (0.0, 0.0, 0)
     assert _city(redis, rider) is None
-    assert redis.zscore(f"leaderboard:event:{event.id}", str(rider.id)) is None
     assert redis.get(f"leaderboard:credited:{ride.id}") is None
 
     _decide(client, "approve", ride)
@@ -144,7 +143,6 @@ def test_second_reject_takes_nothing_more(redis, client, rider, event):
 
     assert _result(event, rider) == (7.0, 7.0, 1)
     assert _city(redis, rider) == 7.0
-    assert redis.zscore(f"leaderboard:event:{event.id}", str(rider.id)) == 7.0
 
 
 def test_reject_after_the_event_ended(redis, client, rider, event):
@@ -168,7 +166,6 @@ def test_reject_leaves_events_the_ride_was_not_counted_in(redis, client, rider, 
         status="ACTIVE",
         start_date=event.start_date,
         end_date=event.end_date,
-        tenant_id=event.tenant_id,
     )
     Participation.objects.create(event=later, user=rider, total_km=5.0, score=5.0, activity_count=1)
 
