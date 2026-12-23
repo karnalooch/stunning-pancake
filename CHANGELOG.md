@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Ride notification
+- Powiadomienie o trwającej jeździe nie jest już „ciche”, więc telefon nie ma powodu chować go na ekranie blokady; nadal bez dźwięku i wibracji. Przy Starcie aplikacja prosi o zgodę na powiadomienia, jeśli jej nie ma; odmowa nie blokuje jazdy. Kto wcześniej wyłączył powiadomienie jazdy, zobaczy je znowu (to nowy kanał). Ustawienia telefonu (np. Xiaomi) nadal mogą je ukryć.
+
 ### Rides
 - Pusta jazda bez żadnej pozycji, domknięta później przez aplikację bez czasu jazdy, ma w historii czas 0, a nie czas od startu do domknięcia (uzupełnienie #662). Do wdrożenia na serwerze.
 
@@ -148,6 +151,13 @@
 - The server can hand out signed fixes of the app to phones (#560). It is off by default, there is no fix on it, and the app does not ask yet. The server holds no key: it only passes on packages signed elsewhere, after checking the signature, the channel, the version and every file.
 - The server also refuses a signed fix that phones would reject or silently take in another way: a certificate not made for signing code, a date in another form, a file without its extension or under a key that is not the hash of its content (#560).
 - Home lab: "Send feedback" no longer answers 404 over the private address. The whole prefix is published, also the operators' list and closing, which require their role. A test compares every address the app uses with the published list (#557).
+
+## v0.3.19-dev (2026-12-22) — Przerwa po cofniętym zegarze liczy uśpienie (#773)
+
+### Mobile platform
+- The time of a gap after the phone clock was set back counts the time the phone sleeps (#773): it is measured with Android `elapsedRealtime` (native, `RideNotification` module), not `performance.now`. Needs a native build.
+- The ride time and the end of a ride come from the ride's own clock (#772): a phone clock set back by more than the ride is long no longer gives `ride_seconds` 0 and an end before the start, while the app runs and, after it was killed, on Android with the native clock. A restart of the phone is recognised only while the clock of the boot reads less than at the start of the ride; otherwise, with the clock still set back, the ride time can be 0 or wrong. A pause after a set-back no longer adds the set-back time to the stops. The server saves no negative duration. Needs deploying to the home server (with Adam's consent).
+- Moved the numeric app/runtime boundary to `0.3.19` because the native module `RideNotification` gained `elapsedRealtimeMs` (runtime boundary guard).
 
 ## v0.3.18-dev (2026-12-22) — Jasność na ekranie jazdy (#704)
 
