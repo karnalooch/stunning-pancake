@@ -5,7 +5,7 @@
 | **Status** | ✅ Active |
 | **Document class** | REFERENCE |
 | **Owner role** | Tech Lead |
-| **Last reviewed** | 2026-09-30 |
+| **Last reviewed** | 2026-12-22 |
 | **Audience** | Developerzy, reviewerzy, operatorzy |
 | **lang** | pl |
 | **translation** | [English](../ARCHITECTURE.md) |
@@ -92,7 +92,9 @@ Szczegóły: [MOBILE_APPLICATION_ARCHITECTURE_V1](../design/MOBILE_APPLICATION_A
 
 Zatrzymanie recordingu nie oznacza jeszcze sukcesu domenowego. UI rozróżnia `durable-success`, `pending-finalization` i `recovery-required`.
 
-PAUSE/RESUME to lifecycle domeny, nie zwykły setter UI.
+PAUSE/RESUME to lifecycle domeny, nie zwykły setter UI. Stan PAUSED jest zapisany w zaszyfrowanym stanie nagrywania pod tym samym Activity.
+
+START nie wymaga serwera. Gdy nie da się go zapytać, jazda zaczyna się na telefonie pod numerem lokalnym, a serwer nadaje numer, gdy dane pierwszy raz opuszczają telefon. Autorytetem dla Activity pozostaje Django. Odmowa serwera (4xx) nadal zatrzymuje START.
 
 ## Background
 
@@ -101,7 +103,13 @@ Osobno traktujemy:
 1. trwałość nagrania GPS przy screen-off/process death;
 2. freshness live trackingu dla zdalnego widza.
 
+Na Androidzie zakończoną jazdę, która czeka na serwer, wysyła też WorkManager (`mobile/modules/ride-delivery/`), również po zamknięciu aplikacji i restarcie telefonu. To dostarczenie z czasem, nie live tracking.
+
 Proofy mobile potwierdzają pierwszą właściwość. Druga wymaga osobnego SLO i runtime proof.
+
+## Usługi zewnętrzne i aktualizacje
+
+Kafelki mapy pochodzą z OpenFreeMap. Django ma też adresy odczytu dla własnych, podpisanych poprawek aplikacji (`api/mobile-updates/`); w Driving APK OTA jest dziś wyłączone ([runbook mobile](operations/MOBILE.md)).
 
 ## Dalej
 
