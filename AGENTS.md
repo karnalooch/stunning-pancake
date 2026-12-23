@@ -14,7 +14,7 @@ Próba na dwóch zadaniach pełnej ścieżki; potem właściciel decyduje, czy z
 - Pełna, gdy zmiana dotyczy: (1) zapisu, pomiaru, wysyłki lub zakończenia jazdy; (2) logowania, uprawnień, danych osobowych, migracji, usuwania danych lub wdrożenia serwera; (3) części natywnej, OTA, podpisu, wersji, kontraktu API lub bramki CI; (4) stanu, którego nie przywróci cofnięcie commita.
 - Pełna dodaje sekcję „Plan” w tym samym Issue (niezmienniki, tabela stan × awaria, miejsca użycia, cofnięcie) i jedną kontrolę planu przed kodem. Bez nowych dokumentów i szablonów.
 - Gdy inny otwarty PR zmienia tę samą funkcję, ustal kolejność PR.
-- Praca z kilku PR ma w głównym Issue tabelę stanu: napisane, przetestowane (SHA), w `main`, podłączone, u użytkownika, blokada.
+- Praca z kilku PR ma w głównym Issue tabelę stanu ze statusami PLANNED, IMPLEMENTED, TESTED, MERGED, INTEGRATED, DEVICE_VERIFIED, RELEASED oraz blokadą. Każdy osiągnięty status ma dowód (SHA, CI, wydanie); dopuszczalne są też NOT_APPLICABLE i NOT_RUN.
 
 ## Start i zakres
 - Sprawdź katalog repo, bieżącą gałąź, HEAD oraz `git status --short --branch`.
