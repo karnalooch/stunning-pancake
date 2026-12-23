@@ -63,3 +63,8 @@ Na podstawie rozpoznania z 22.12.2026 i opinii licencyjnej:
 
 - Plansze [#469](https://github.com/karnalooch/stunning-pancake/pull/469) (ikona i ekrany wejścia) i [#480](https://github.com/karnalooch/stunning-pancake/pull/480) (zakładki) na razie zostają otwarte.
 - #469 czeka na ocenę drogi od ikony do Startu.
+
+### D-009. Punkty niezakończonej jazdy: 90 dni
+
+- Punkty GPS i potwierdzenia niezakończonej jazdy serwer trzyma 90 dni od ostatniej przyjętej paczki, zamiast 30 dni ([#879](https://github.com/karnalooch/stunning-pancake/issues/879)).
+- Zakończone jazdy i jazdy bez potwierdzeń zostają przy 30 dniach. Kontrakt: [T72](../security/T72_DATA_LIFECYCLE_CONTRACT.md).

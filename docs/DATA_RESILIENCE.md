@@ -5,7 +5,7 @@
 | **Status** | ✅ Active |
 | **Document class** | REFERENCE |
 | **Owner role** | Mobile Lead / Platform Lead |
-| **Last reviewed** | 2026-12-22 |
+| **Last reviewed** | 2026-12-23 |
 | **Audience** | Mobile, backend, telemetry, reviewers |
 | **lang** | en |
 | **translation** | [Polski](pl/DATA_RESILIENCE.md) |
@@ -58,6 +58,7 @@ The mobile outbox is the producer's retryable copy. It remains authoritative for
 | batch acceptance/coverage | PostgreSQL `telemetry_ingest_receipts` | Immutable receipt identity/coverage used by finalization |
 | Activity lifecycle | Django `Activity` | Command/domain authority |
 | final canonical route | derived `Activity.route_path` | Rebuilt/reconciled from durable telemetry during finalization |
+| unfinished ride on the server | `gps_points` + receipts | Kept together until 90 days after the server accepted its last batch; see §6 |
 | Redis dedupe/queue/cache | operational state | Helpful for performance/legacy traffic; not sufficient critical-data truth |
 
 ## 3. Mobile durable producer
@@ -169,6 +170,8 @@ The Ride UI contract therefore distinguishes:
 
 **Ride without any point.** The server ends it only when the phone states `no_points: true` and the server itself has neither a point nor a receipt of that ride; otherwise it answers `409 points_exist`.
 
+**How long the server waits for the end.** Points and receipts of an unfinished ride stay together until 90 days after the server accepted its last batch, not after the recording. Then they are deleted together and the ride can no longer be finished: `409`, also when a late batch comes afterwards. Without any receipt, and after the ride is finished, points are kept for 30 days. The contract is in [T72](security/T72_DATA_LIFECYCLE_CONTRACT.md).
+
 **Sending without the app open (Android).** A stopped ride that waits for the server is also sent by WorkManager (`mobile/modules/ride-delivery/`) once there is a network, also after the app was closed or the phone restarted. It runs the same sending code; the ride does not leave the app store for it.
 
 ## 7. Failure behavior
@@ -181,6 +184,7 @@ The Ride UI contract therefore distinguishes:
 | Redis unavailable | critical receipt-backed path must not invent durable ACK from missing cache/broker state |
 | app process killed | recover durable local state and Activity identity where accepted runtime path supports it |
 | encryption key unavailable | fail closed rather than silently treating encrypted GPS as empty |
+| ride not finished within 90 days of its last accepted batch | points and receipts deleted together; finalization stays `409` |
 | finalization sees incomplete receipt coverage | remain pending/recovery; no success business effects |
 | device destroyed before any server ACK | data may be unrecoverable; no server-side system can recover a copy never uploaded |
 

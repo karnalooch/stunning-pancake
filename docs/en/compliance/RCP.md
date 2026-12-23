@@ -4,7 +4,7 @@
 |--|--|
 | **Status** | PRE-PRODUCTION — working record |
 | **Owner role** | Documentation maintainer |
-| **Last reviewed** | 2026-09-28 |
+| **Last reviewed** | 2026-12-23 |
 | **Audience** | See canonical document |
 | **lang** | en |
 | **translation** | [Polski](../../compliance/RCP.md) |
@@ -15,7 +15,7 @@
 |--|--|
 | **Status** | ✅ Active |
 | **Owner role** | DPO / Legal |
-| **Last reviewed** | 2026-09-28 |
+| **Last reviewed** | 2026-12-23 |
 | **Audience** | DPO, Legal, Product |
 
 **Index:** [COMPLIANCE_INDEX.md](../../compliance/COMPLIANCE_INDEX.md) · **User FAQ:** [product/FAQ.md](../product/FAQ.md)
@@ -39,6 +39,15 @@ A lawful basis must be documented per purpose. Article 6(1)(b) may cover only op
 
 ## 4. Data retention
 The repository contains partial retention mechanisms and policy targets, but the current audit records no single verified retention matrix covering all personal-data stores. The 30/90-day values and earlier account-plus-one-year wording are policy targets, not proof of complete enforcement. Before pilot define: data type → store → retention → deletion/anonymization mechanism → test.
+
+**Raw GPS points and batch receipts** (`gps_points`, `telemetry_ingest_receipts`), deleted by the daily job `users.tasks.enforce_data_retention`:
+
+| Data | Period | Purpose |
+|---|---|---|
+| finished ride, ride without receipts, points without a ride | 30 days (a point from its own time, a receipt from its acceptance) | verification of the ride, GPX with times |
+| unfinished ride | 90 days from the last batch the server accepted; more may therefore pass since a point was recorded | finishing a ride whose points the phone no longer holds |
+
+Deleting the account deletes both at once. Backups keep points longer, until the backup itself is deleted. Contract and tests: [T72](../../security/T72_DATA_LIFECYCLE_CONTRACT.md).
 
 ## 5. DPIA and pre-pilot state
 The platform assessment is maintained in [DPIA_PLATFORM_CURRENT.md](./DPIA_PLATFORM_CURRENT.md). Until the legal items there and the existing T58 technical gate are closed, this record is PRE-PRODUCTION rather than a claim of full production compliance.
