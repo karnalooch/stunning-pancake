@@ -18,6 +18,6 @@ Current CI/CD contracts and policies:
 
 Gates described elsewhere: native build proof ([how to order one](FULL_RELEASE_LANE_V1.md#ordering-a-native-build-proof-for-a-pull-request-851), [Mobile runbook](../en/operations/MOBILE.md), `scripts/check_native_build_proof.py`), pilot evidence and T92 ([Pre-release verification](../en/operations/PRE_RELEASE_VERIFICATION.md)), driving APK ([DRIVING_APK](../en/operations/DRIVING_APK.md)).
 
-Known open defects: the auto-merge workflow ends in `startup_failure` on `pull_request_target` events (#764); a workflow contract test is not run and the test planner skips deleted files (#765).
+Known open defects: the auto-merge workflow ends in `startup_failure` on `pull_request_target` events (#764).
 
 Workflow YAML remains the executable source for job wiring. Documents explain the contract; when docs and workflow disagree, fix them in the same PR.
