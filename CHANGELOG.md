@@ -169,6 +169,7 @@
 - Po cofnięciu zegara może zginąć więcej punktów, gdy telefon poda starą pozycję (#787).
 - Przewyższenie jest przybliżone; to nie jest pomiar z barometru.
 - Poprawka czasu jazdy po cofnięciu zegara w pełni działa dopiero po wdrożeniu serwera z tą zmianą (#798).
+- Zakończ jazdę (STOP) przed instalacją. Jazda nagrywana lub wstrzymana podczas aktualizacji pokaże kreskę zamiast przewyższenia.
 
 ### Mobile platform
 - The time of a gap after the phone clock was set back counts the time the phone sleeps (#773): it is measured with Android `elapsedRealtime` (native, `RideNotification` module), not `performance.now`. Needs a native build.

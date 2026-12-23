@@ -39,6 +39,8 @@ let running = PRESENT;
 const withReleased = new Set<number>();
 /** Rides with a position counted by released code: it does not keep the note about the way without an altitude (#638). */
 const countedByReleased = new Set<number>();
+/** Rides stopped by released code: their end, with the climb, is already recorded. */
+const endedByReleased = new Set<number>();
 const wait = (seconds: number) => jest.setSystemTime(Date.now() + seconds * 1000);
 
 /** The process ends, if there was one, and the app starts with the given code. */
@@ -101,7 +103,10 @@ const restored = (state: 'active' | 'paused' | null) => async () =>
   expect(await m.restoreRideTrackingAfterRelaunch()).toBe(state);
 async function stop(id = RIDE): Promise<void> {
   wait(1);
-  if (running !== PRESENT) withReleased.add(id);
+  if (running !== PRESENT) {
+    withReleased.add(id);
+    endedByReleased.add(id);
+  }
   await mgr.stopTracking();
 }
 async function finish(id = RIDE): Promise<void> {
@@ -193,6 +198,7 @@ function begin(): void {
   seen = [];
   withReleased.clear();
   countedByReleased.clear();
+  endedByReleased.clear();
   slope = 0;
 }
 
@@ -279,9 +285,10 @@ describe.each(released)('$name and the present code', ({ name, commit }) => {
       expect([versions[0]!.name, missing.filter((id) => !withReleased.has(id))]).toEqual([versions[0]!.name, []]);
       // So may the climb, and it has to be where released code counted any of it.
       const noClimb = got.rides.filter((r) => r.climbM === undefined).map((r) => r.id);
-      // Released code counts the climb itself. Where it counted a position, the present code may not trust the sum
-      // (it has no note of the way without an altitude); everywhere else the climb is there.
-      expect([versions[0]!.name, noClimb.filter((id) => !countedByReleased.has(id) && !withReleased.has(id))]).toEqual([versions[0]!.name, []]);
+      // Released code has no note of the way without an altitude. So the climb is missing exactly where it counted a
+      // position and the present code ends the ride; a ride that released code ended keeps the number it recorded.
+      const unknown = got.rides.map((r) => r.id).filter((id) => countedByReleased.has(id) && !endedByReleased.has(id));
+      expect([versions[0]!.name, noClimb]).toEqual([versions[0]!.name, unknown]);
       const rides = expected.rides.map((r) => ({
         ...r,
         rideSeconds: missing.includes(r.id) ? undefined : r.rideSeconds,
@@ -384,6 +391,21 @@ describe.each(released)('$name and the present code', ({ name, commit }) => {
       await m.createSessionWithDurability({ type: 'SOLO', start_time: next, owner_user_id: 1 });
       expect([...world().idPerStartTime!.keys()]).toEqual([next]);
     }
+  });
+
+  test('a ride the released code ended is sent by the present code with its climb', async () => {
+    begin();
+    slope = 1;
+    launch(before.source);
+    await mgr.startTracking(RIDE);
+    await go(60);
+    const climb = Math.round(stored('current_stats').elevationGainM);
+    expect(climb).toBeGreaterThan(20);
+    await stop();
+    launch(present.source);
+    await restored(null)();
+    await deliver();
+    expect(world().finalized.get(RIDE)!.climbM).toBe(climb);
   });
 
   // Released code adds every rise of the altitude and knows nothing about the state of the smoothing (#500).

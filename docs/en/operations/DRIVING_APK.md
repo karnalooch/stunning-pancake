@@ -84,10 +84,11 @@ Known limitations and the list of changes are in the [CHANGELOG](../../../CHANGE
 
 Before installing over 0.3.18 (build number 14; this version is number 15):
 
-1. Open the old app with a connection and send the unsent rides. This is a precaution: install-over was not tested on a phone yet.
-2. **Do not uninstall** the old app: that deletes the rides stored on the phone.
-3. Install the new APK. If Android refuses (another signature or a lower number), stop and report it; do not uninstall.
-4. In Settings, "About the app", check version `0.3.19` and the build number of the run. Check that you are still signed in and the history is there.
+1. End the ride (STOP) before installing. A ride recording or paused during the update will show a dash instead of the climb.
+2. Open the old app with a connection and send the unsent rides. This is a precaution: install-over was not tested on a phone yet.
+3. **Do not uninstall** the old app: that deletes the rides stored on the phone.
+4. Install the new APK. If Android refuses (another signature or a lower number), stop and report it; do not uninstall.
+5. In Settings, "About the app", check version `0.3.19` and the build number of the run. Check that you are still signed in and the history is there.
 
 The ride:
 

@@ -84,10 +84,11 @@ Znane ograniczenia i lista zmian są w [CHANGELOG](../../../CHANGELOG.md), sekcj
 
 Przed instalacją nad 0.3.18 (numer budowy 14; ta wersja ma numer 15):
 
-1. Otwórz starą aplikację z siecią i wyślij niewysłane jazdy. To zabezpieczenie, bo instalacja nad starą nie była jeszcze sprawdzona na telefonie.
-2. **Nie odinstalowuj** starej aplikacji: to kasuje jazdy zapisane w telefonie.
-3. Zainstaluj nowy APK. Gdy Android odmówi (inny podpis lub niższy numer), przerwij i zgłoś to; nie odinstalowuj.
-4. W Ustawieniach, „O aplikacji”, sprawdź wersję `0.3.19` i numer budowy zgodny z uruchomieniem. Sprawdź, czy nadal jesteś zalogowany i czy historia jest na miejscu.
+1. Zakończ jazdę (STOP) przed instalacją. Jazda nagrywana lub wstrzymana podczas aktualizacji pokaże kreskę zamiast przewyższenia.
+2. Otwórz starą aplikację z siecią i wyślij niewysłane jazdy. To zabezpieczenie, bo instalacja nad starą nie była jeszcze sprawdzona na telefonie.
+3. **Nie odinstalowuj** starej aplikacji: to kasuje jazdy zapisane w telefonie.
+4. Zainstaluj nowy APK. Gdy Android odmówi (inny podpis lub niższy numer), przerwij i zgłoś to; nie odinstalowuj.
+5. W Ustawieniach, „O aplikacji”, sprawdź wersję `0.3.19` i numer budowy zgodny z uruchomieniem. Sprawdź, czy nadal jesteś zalogowany i czy historia jest na miejscu.
 
 Jazda:
 
