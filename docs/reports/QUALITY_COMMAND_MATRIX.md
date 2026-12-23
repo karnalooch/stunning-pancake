@@ -1,6 +1,8 @@
 # 4VELO — Rzeczywista macierz poleceń jakości
 
 > **Cel:** zweryfikować *rzeczywiste* (nie deklarowane) polecenia jakości dla komponentów monorepo. Bez napraw, bez zmian kodu/konfiguracji/zależności/dokumentacji.
+> **Stan z dnia pomiaru.** Wersje w tym dokumencie są historyczne. Dziś: Node 24.21.0 i pnpm 12.4.2 (`.nvmrc`, `package.json`), Python 3.12 w CI, wersja Django w `backend/requirements.txt`; aktualne przygotowanie środowiska: [Getting started](../pl/GETTING_STARTED.md).
+>
 > **Data:** 2026-09-09 · **Gałąź:** `audit/quality-command-matrix`.
 >
 > **Legenda wyników:** `PASS` — sukces · `FAIL` — polecenie zostało uruchomione i zakończyło się niezerowym kodem wyjścia; sam status nie rozstrzyga, czy przyczyną jest kod, konfiguracja repo, zależności czy środowisko · `BLOCKED` — brak wymaganej usługi/narzędzia (nie jest to błąd kodu) · `NOT RUN` — świadomie nieuruchomione (polityka/długość/mutacja) · `NOT DEFINED` — brak polecenia.

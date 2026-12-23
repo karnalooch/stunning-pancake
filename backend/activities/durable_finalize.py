@@ -103,7 +103,8 @@ class DurableActivityFinalizeView(views.APIView):
                 None if no_points else elevation_gain(request.data.get("elevation_gain_m"))
             )
             if locked.start_time:
-                total = locked.end_time - locked.start_time
+                # An end before the start (a phone clock set back, #772) is no negative time.
+                total = max(locked.end_time - locked.start_time, timedelta(0))
                 without_pauses = ride_time(request.data.get("ride_seconds"), total)
                 # A ride that was never recorded and is closed later by the app, without its
                 # ride time: it is not as long as the days it waited.

@@ -3,6 +3,7 @@ import io
 import json
 import os
 import re
+import subprocess
 import tempfile
 import time
 import unittest
@@ -438,6 +439,34 @@ class HomeLabTests(unittest.TestCase):
                             home_lab.verify_ride("rider.one")
         self.assertIn("default_transaction_read_only = on", home_lab.RIDE_SQL)
         self.assertNotRegex(home_lab.RIDE_SQL.upper(), r"\b(INSERT|UPDATE|DELETE|DROP|ALTER)\b")
+
+    def _open_rides(self, result):
+        """What ``check`` prints about open rides when psql answers with ``result``."""
+        env = {"POSTGRES_USER": "u", "POSTGRES_DB": "d"}
+        with (
+            patch.object(home_lab, "require_environment"),
+            patch.object(home_lab, "read_home_environment", return_value=env),
+            patch.object(home_lab, "check_health"),
+            patch("home_backup.print_status"),
+            patch.object(home_lab.sys, "argv", ["home_lab.py", "check"]),
+            patch.object(home_lab.subprocess, "run", side_effect=[result]) as run,
+            patch("sys.stdout", new_callable=io.StringIO) as shown,
+        ):
+            home_lab.main()
+        return shown.getvalue(), run.call_args
+
+    def test_check_warns_about_long_open_rides_by_number_and_age_only(self):
+        shown, call = self._open_rides(subprocess_completed(0, "SET\nopen|29\nopen|21\n"))
+        self.assertIn("WARNING: 2 rides open for more than 20 days; age in days: 29, 21.", shown)
+        sql = call.kwargs["input"]
+        self.assertIn("default_transaction_read_only = on", sql)
+        self.assertNotRegex(sql.upper(), r"\b(INSERT|UPDATE|DELETE|DROP|ALTER)\b")
+        self.assertNotIn("user", sql.lower())
+
+    def test_check_says_nothing_without_long_open_rides_and_survives_a_broken_database(self):
+        self.assertEqual(self._open_rides(subprocess_completed(0, "SET\n"))[0], "")
+        failure = subprocess.CalledProcessError(1, "psql")
+        self.assertIn("Open rides: not checked", self._open_rides(failure)[0])
 
     def _ride_delivery(self, output, *arguments):
         """What the command prints for ``output`` of psql, and the call it made."""

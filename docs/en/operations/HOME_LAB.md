@@ -78,7 +78,7 @@ python scripts/home_lab.py check
 python scripts/home_lab.py down
 ```
 
-`check` requires all core services to be running and verifies backend, telemetry, and GLOBAL_OWNER admin HTTP. `down` preserves the database volume (`pgdata_ha`). Avoid `docker compose down -v` unless deleting local data is intentional.
+`check` requires all core services to be running and verifies backend, telemetry, and GLOBAL_OWNER admin HTTP. It also prints a `WARNING` with the number and age in days of rides left open for more than 20 days (raw GPS points are removed after 30); it only reads and does not fail the check. `down` preserves the database volume (`pgdata_ha`). Avoid `docker compose down -v` unless deleting local data is intentional.
 
 ## The GLOBAL_OWNER panel on this computer
 
