@@ -30,6 +30,8 @@
     {"name": "Expat (in Skia)", "license": "MIT", "files": ["expat.txt"], "so": ["librnskia.so"]},
     {"name": "zlib (in Skia)", "license": "Zlib", "files": ["zlib.txt"], "so": ["librnskia.so"]},
     {"name": "Wuffs (in Skia)", "license": "Apache-2.0", "files": ["wuffs.txt"], "so": ["librnskia.so"]},
+    {"name": "Adobe DNG SDK (in Skia)", "license": "DNG SDK License Agreement", "files": ["dng-sdk.txt"], "so": ["librnskia.so"], "source": "LICENSE of https://android.googlesource.com/platform/external/dng_sdk at dbe0a676450d9b8c71bf00688bb306409b779e90, pinned by DEPS of Skia chrome/m144"},
+    {"name": "PIEX (in Skia)", "license": "Apache-2.0", "files": ["piex.txt"], "so": ["librnskia.so"], "source": "LICENSE (NOTICE is the same file) of https://android.googlesource.com/platform/external/piex at bb217acdca1cc0c16b704669dd6f91a1b509c406, pinned by DEPS of Skia chrome/m144"},
     {"name": "libjpeg-turbo", "license": "IJG AND BSD-3-Clause", "files": ["libjpeg-credit.txt", "libjpeg-turbo.txt", "libjpeg-ijg.txt"], "so": ["librnskia.so", "libnative-imagetranscoder.so"]},
     {"name": "libwebp", "license": "BSD-3-Clause", "files": ["libwebp.txt"], "so": ["librnskia.so", "libstatic-webp.so"]},
     {"name": "giflib", "license": "MIT", "files": ["giflib.txt"], "so": ["libgifimage.so"]},
