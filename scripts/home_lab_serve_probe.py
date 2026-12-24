@@ -146,9 +146,11 @@ def check_updates() -> None:
     home_lab.set_home_value("MOBILE_UPDATES_ENABLED", "true")
     off = subprocess.run(
         [sys.executable, str(home_lab.ROOT / "scripts" / "home_lab.py"), "updates-off"],
+        # Compose puts the shell before the file; the command must not let it.
+        env={**os.environ, "MOBILE_UPDATES_ENABLED": "true"},
         text=True, capture_output=True, check=False,
     )
-    check("updates: updates-off", off.returncode == 0, (off.stdout + off.stderr).strip()[-300:])
+    check("updates: updates-off, also with true in the shell", off.returncode == 0, (off.stdout + off.stderr).strip()[-300:])
     for path in (home_lab.UPDATES_MANIFEST, file_path):
         status, _ = home_lab.ask_updates(path)
         check(f"updates: off again, {path.split('/')[4]}", status == 404, str(status))

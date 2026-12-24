@@ -10,6 +10,7 @@ import http.client
 import io
 import json
 import os
+import posixpath
 import re
 import secrets
 import shlex
@@ -113,6 +114,8 @@ UPDATES_HEADERS = {
     "expo-platform": "android",
     "expo-runtime-version": "0.0.1",
 }
+UPDATES_SETTINGS = ("MOBILE_UPDATES_ENABLED", "MOBILE_UPDATES_HOST_DIR")
+STOP_BACKEND = "To stop them now, stop the backend: docker stop -t 60 4velo_backend (HOME_LAB.md)."
 T87_REQUIRED_EXACT_ENV = {
     "TELEMETRY_INGEST_JWT_REQUIRED": "1",
     "TELEMETRY_INGEST_AUDIENCE_REQUIRED": "1",
@@ -373,13 +376,18 @@ def read_home_environment() -> dict[str, str]:
     return values
 
 
+def entry_pattern(name: str) -> re.Pattern[str]:
+    """Every form in which Compose reads a setting: NAME=, NAME:, export NAME=, a bare NAME."""
+    return re.compile(rf"\s*(export\s+)?{re.escape(name)}\s*([=:]|$)")
+
+
 def set_home_value(name: str, value: str) -> None:
     """Write one setting to .env.home. The old file stays whole until the new one is ready."""
     require_environment()
     target = ENV_FILE.resolve()
     with target.open(encoding="utf-8", newline="") as handle:
         lines = handle.read().splitlines(keepends=True)
-    setting = re.compile(rf"\s*(export\s+)?{re.escape(name)}\s*=")
+    setting = entry_pattern(name)
     place = next((i for i, line in enumerate(lines) if setting.match(line)), len(lines))
     if lines and not lines[-1].endswith("\n"):
         lines[-1] += "\n"
@@ -406,13 +414,38 @@ def set_home_value(name: str, value: str) -> None:
 
 
 def validate_updates_dir(raw: str) -> None:
-    """The folder with fixes of the app: unset, or a full path on the Linux disk."""
+    """The folder with fixes of the app: unset, or a folder of its own under /srv.
+
+    One allowed place instead of a list of forbidden ones: the backend sees the whole folder, so
+    it must never be the system, a home folder or the repository with .env.home.
+    """
     if not raw:
         return
-    if not raw.startswith("/") or ":" in raw:
-        raise SystemExit("MOBILE_UPDATES_HOST_DIR must be a full Linux path (see HOME_LAB.md)")
-    if any(re.match(r"/mnt/[A-Za-z](/|$)", path) for path in (raw, os.path.realpath(raw))):
-        raise SystemExit("MOBILE_UPDATES_HOST_DIR must not lie on a Windows disk (see HOME_LAB.md)")
+    real = posixpath.realpath(raw)  # Also follows links, e.g. to a Windows disk.
+    if not re.fullmatch(r"/srv/[A-Za-z0-9._/-]+", raw) or not real.startswith("/srv/"):
+        raise SystemExit(
+            "MOBILE_UPDATES_HOST_DIR must be a folder of its own under /srv, e.g. "
+            "/srv/4velo-updates, on the Linux disk (see HOME_LAB.md)"
+        )
+    repository = ROOT.as_posix()
+    if f"{real}/".startswith(f"{repository}/") or f"{repository}/".startswith(f"{real}/"):
+        raise SystemExit(
+            "MOBILE_UPDATES_HOST_DIR must lie outside the repository and not above it "
+            "(see HOME_LAB.md)"
+        )
+
+
+def validate_updates_settings() -> None:
+    """Refuse entries that Compose could read in another way than this script."""
+    lines = ENV_FILE.read_text(encoding="utf-8").splitlines()
+    for name in UPDATES_SETTINGS:
+        entries = [line for line in lines if entry_pattern(name).match(line)]
+        if len(entries) > 1 or any(not line.startswith(f"{name}=") for line in entries):
+            raise SystemExit(
+                f"{name} must stand in {ENV_FILE.name} at most once, as {name}=value, "
+                "without export and spaces (see HOME_LAB.md)"
+            )
+    validate_updates_dir(home_env_value("MOBILE_UPDATES_HOST_DIR", ""))
 
 
 def validate_pilot_configuration() -> dict[str, object]:
@@ -447,7 +480,7 @@ def validate_pilot_configuration() -> dict[str, object]:
         raise SystemExit(f"Pilot home-lab fail-closed invariant mismatch: {names}")
 
     validate_allowed_hosts(values.get("ALLOWED_HOSTS", ""))
-    validate_updates_dir(values.get("MOBILE_UPDATES_HOST_DIR", ""))
+    validate_updates_settings()
 
     if values["POSTGRES_USER"] == values["APP_DB_USER"]:
         raise SystemExit("POSTGRES_USER and APP_DB_USER must remain distinct pilot roles")
@@ -666,7 +699,7 @@ def up(args: argparse.Namespace) -> None:
     require_environment()
     guard_legacy_database()
     validate_allowed_hosts(home_env_value("ALLOWED_HOSTS", ""))
-    validate_updates_dir(home_env_value("MOBILE_UPDATES_HOST_DIR", ""))
+    validate_updates_settings()
     selected_profiles = profiles(args)
     run(compose_command("config", "--quiet", profiles=selected_profiles))
     apply_migrations()
@@ -777,21 +810,25 @@ def ask_updates(path: str = UPDATES_MANIFEST) -> tuple[int, bytes]:
 
 def updates_off() -> None:
     """Stop handing out fixes of the app; success only after the server has answered 404."""
-    set_home_value("MOBILE_UPDATES_ENABLED", "false")
-    # Compose puts a variable of the shell before the file.
-    os.environ.pop("MOBILE_UPDATES_ENABLED", None)
+    try:
+        set_home_value("MOBILE_UPDATES_ENABLED", "false")
+    except (OSError, ValueError) as exc:  # ValueError: the file is not UTF-8.
+        raise SystemExit(
+            f"MOBILE_UPDATES_ENABLED=false is NOT saved in .env.home ({exc}). Nothing has changed: "
+            f"if fixes were on, they still go out. {STOP_BACKEND}"
+        ) from exc
     try:
         recreate_backend()
         status = ask_updates()[0]
     except (subprocess.CalledProcessError, http.client.HTTPException, OSError) as exc:
         raise SystemExit(
             "MOBILE_UPDATES_ENABLED=false is saved, but the backend did not come back "
-            f"({exc.__class__.__name__}): NOT confirmed that fixes are off. See HOME_LAB.md."
+            f"({exc.__class__.__name__}): NOT confirmed that fixes are off. {STOP_BACKEND}"
         ) from exc
     if status != 404:
         raise SystemExit(
             f"Fixes of the app are NOT confirmed off: {UPDATES_MANIFEST} answered {status}, "
-            "expected 404. See HOME_LAB.md."
+            f"expected 404. {STOP_BACKEND}"
         )
     print(f"Fixes of the app are off: {UPDATES_MANIFEST} answers 404")
 
@@ -2188,8 +2225,16 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
+def ignore_shell_updates_settings() -> None:
+    """Compose puts a variable of the shell before .env.home; for fixes only the file counts."""
+    for name in UPDATES_SETTINGS:
+        if os.environ.pop(name, None) is not None:
+            print(f"Ignored {name} set in the shell: only .env.home counts")
+
+
 def main() -> None:
     args = parse_args()
+    ignore_shell_updates_settings()
     if args.action == "init":
         initialize()
     elif args.action == "up":
