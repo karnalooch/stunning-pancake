@@ -303,14 +303,32 @@ class RideTimeWithoutPausesTest(TestCase):
     def test_the_whole_time_and_none_are_allowed(self, _route):
         self.assertEqual(self.finalize(ride_seconds=3600), (3600.0, True))
 
-    def test_an_end_before_the_start_saves_no_negative_time_and_the_ride_still_ends(self, _route):
-        # An app of before #772 after a set-back of the phone clock: ride_seconds 0, end before start.
+    def test_an_end_before_the_start_is_saved_as_the_start(self, _route):
+        # An app whose phone clock was set back during the ride (#772, #875). A ride time above 0
+        # does not fit between such a start and end, so it is left out; the ride still ends.
         before = (self.start - timedelta(minutes=30)).isoformat()
-        self.assertEqual(self.finalize(ride_seconds=0, end_time=before), (0.0, True))
-        self.assertGreaterEqual(self.ride.duration, timedelta(0))
-        Activity.objects.filter(pk=self.ride.pk).update(end_time=None, duration=None)
-        self.assertEqual(self.finalize(end_time=before), (0.0, False))
-        self.assertIsNotNone(self.ride.end_time)
+        for body, saved in (
+            ({"ride_seconds": 0}, (0.0, True)),
+            ({}, (0.0, False)),
+            ({"ride_seconds": 600}, (0.0, False)),
+        ):
+            with self.subTest(body=body):
+                Activity.objects.filter(pk=self.ride.pk).update(end_time=None, duration=None)
+                self.assertEqual(self.finalize(end_time=before, **body), saved)
+                self.assertEqual(self.ride.end_time, self.start)
+                self.assertEqual(self.ride.start_time, self.start)
+
+    def test_a_repeated_end_does_not_move_the_end(self, _route):
+        before = (self.start - timedelta(minutes=30)).isoformat()
+        for first, saved in (
+            (before, self.start),
+            ((self.start + timedelta(hours=1)).isoformat(), self.start + timedelta(hours=1)),
+        ):
+            with self.subTest(first=first):
+                Activity.objects.filter(pk=self.ride.pk).update(end_time=None, duration=None)
+                self.finalize(end_time=first)
+                self.finalize(end_time=(self.start + timedelta(minutes=90)).isoformat())
+                self.assertEqual(self.ride.end_time, saved)
 
     def test_a_wrong_value_is_left_out_and_the_ride_still_ends(self, _route):
         for wrong in (-1, 3601, 10**400, "2400", "abc", True, None, [2400], {"s": 1}):
