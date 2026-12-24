@@ -190,7 +190,7 @@ export const stringsPl = {
       battery: 'Bateria',
       map: 'Mapa',
     },
-    shortFields: { avgSpeed: 'Średnia', time: 'Czas', elevation: 'Przewyż.' },
+    shortFields: { avgSpeed: 'Średnia', time: 'Czas', elevation: 'Przewyższ.' },
     mapPlaceholder: 'Tutaj będzie mapa.',
     screenOf: 'Ekran {n} z {count}',
     previous: 'Poprzedni ekran',

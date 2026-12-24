@@ -21,7 +21,8 @@ import { RIDE_MAP_ENABLED } from '../../../ride/rideViews';
 import { GRID_GAP_DP, loadScreenLayout, rowsOf, shownScreens, type Field, type RideScreen } from '../../../ride/screenLayout';
 import { ALPINE_DAY, ALPINE_NIGHT_RIDE } from '../../../theme/alpineIvory';
 import type { RideNumbersProps } from '../alpine/RideNumbers';
-import { RIDE_SIDE, RideGridField, rowMinHeight } from './RideGridField';
+import { RideGridField } from './RideGridField';
+import { RIDE_SIDE, causeFits, rowMinHeight, rowWeight } from './fieldSizes';
 
 /**
  * The fields that can be drawn. There is no map yet: it stays in the saved layout and only its
@@ -116,7 +117,7 @@ export function RideGrid({ locked, onError, visible, ...shared }: RideGridProps)
                   style={[
                     styles.row,
                     {
-                      flexGrow: row[0]!.size === 'large' ? 3 : 1,
+                      flexGrow: rowWeight(row[0]!.size, fontScale),
                       minHeight: rowMinHeight(row[0]!.size, { column, compact, numbers: shared.numbers, fontScale }),
                     },
                   ]}
