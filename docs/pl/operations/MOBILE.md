@@ -251,7 +251,9 @@ curl -sS -i -H 'expo-protocol-version: 1' -H 'expo-platform: android' -H 'expo-r
 
 Znane ograniczenie: telefon odrzuca poprawkę z innego kanału albo z niższym numerem dopiero po pobraniu, a biblioteka przy następnym uruchomieniu wybiera spośród pobranych tę z najnowszą datą. Dlatego gdy serwer zawiedzie i wyda taką paczkę podpisaną naszym kluczem, telefon się nie obroni: ruszy ona przy następnym uruchomieniu. Paczki bez naszego podpisu telefon odrzuca zawsze.
 
-Brakuje jeszcze narzędzia do podpisanego powrotu do kodu z APK, podłączenia katalogu do kontenera (tylko do odczytu) i limitu zapytań przed udostępnieniem poza prywatną siecią.
+Na serwerze domowym katalog i certyfikat są podłączone tylko do odczytu, a wydawanie jest wyłączone. Ustawienia i wyłączenie jednym poleceniem opisuje [HOME_LAB.md](HOME_LAB.md#poprawki-aplikacji-ota).
+
+Brakuje jeszcze narzędzia do podpisanego powrotu do kodu z APK i limitu zapytań przed udostępnieniem poza prywatną siecią.
 
 ### Zgodność zapisu jazdy
 

@@ -562,6 +562,56 @@ Telefon łączy się z labem przez **Tailscale Serve** (prywatne HTTPS wewnątrz
    ```
 
    Następnie zrestartuj dystrybucję z Windows przez `wsl --terminate <dystrybucja>` (**nigdy** `wsl --shutdown`; mogą działać inne dystrybucje i agenci) i uruchom `serve-check` ponownie. Jeśli `/etc/wsl.conf` ma już sekcję `[network]`, dopisz do niej linię `generateHosts=false` zamiast drugiej sekcji. Przy `generateHosts=false` plik `/etc/hosts` nie jest już odtwarzany, więc zostaw linię `127.0.0.1 localhost` i sprawdź wpis po zmianie adresu Tailscale.
+
+## Poprawki aplikacji (OTA)
+
+Serwer umie wydawać telefonom podpisane poprawki (#560, zasady w [MOBILE.md](MOBILE.md#serwer-poprawek-560)). **Domyślnie jest to wyłączone** i adres poprawek odpowiada 404. Włączenie wymaga osobnej zgody właściciela serwera.
+
+W `.env.home` są dwa ustawienia:
+
+- `MOBILE_UPDATES_ENABLED`: tylko `true` włącza wydawanie.
+- `MOBILE_UPDATES_HOST_DIR`: pełna ścieżka katalogu na dysku linuksowym, poza repo. `up` odmawia ścieżki względnej i dysku Windows (`/mnt/<litera>`), bo prawa plików i blokady działają tam inaczej. Bez tego ustawienia nic nie jest montowane.
+
+Kontener backendu widzi ten katalog jako `/srv/mobile-updates`, tylko do odczytu:
+
+```text
+<katalog>/certificate.pem   publiczny certyfikat, ten sam co w APK
+<katalog>/releases/         wydania; to jest --updates w mobile_update_release.py
+```
+
+Nie kładź tu niczego więcej, zwłaszcza klucza prywatnego i rejestru podpisów: backend widzi cały katalog. Załóż go przed wpisaniem ustawienia, bo brakujący katalog Docker utworzy jako root i narzędzie wydające nie będzie mogło w nim pisać:
+
+```sh
+sudo install -d -m 755 -o "$USER" <katalog> <katalog>/releases
+install -m 644 <certyfikat.pem> <katalog>/certificate.pem
+```
+
+Brak katalogu lub certyfikatu nie przeszkadza w starcie serwera. Gdy wydawanie jest włączone, adres poprawek odpowiada wtedy 503, a powód jest w logu backendu. Zmiana ustawień w `.env.home` działa dopiero po `up`.
+
+### Wyłączenie
+
+W katalogu repo serwera, na wdrożonym commicie:
+
+```sh
+python3 scripts/home_lab.py updates-off </dev/null
+```
+
+Polecenie zapisuje `MOBILE_UPDATES_ENABLED=false` w `.env.home`, odtwarza sam kontener backendu i sprawdza, że adres poprawek odpowiada 404. **Sama zmiana w `.env.home` ani `docker restart` nie wystarcza:** kontener trzyma ustawienia z chwili utworzenia. Podczas odtwarzania backend przez chwilę nie odpowiada; telemetria i baza działają dalej.
+
+Wyłączone jest dopiero wtedy, gdy polecenie wypisze `answers 404` i skończy się kodem 0. Przy błędzie ustawienie jest już zapisane, ale wyłączenie niepotwierdzone. Zobacz `docker logs --tail 50 4velo_backend`, a gdy przyczyny nie da się szybko usunąć, zatrzymaj backend: `docker stop -t 60 4velo_backend`. Jazdy zostają wtedy w telefonach i wyślą się później. Po restarcie Dockera lub komputera kontener ruszy sam, być może ze starymi ustawieniami, więc `updates-off` trzeba powtórzyć aż do potwierdzenia.
+
+Kontrola ręczna, na serwerze, ma pokazać `404`:
+
+```sh
+curl -sS -o /dev/null -w '%{http_code}\n' -H 'X-Forwarded-Proto: https' http://127.0.0.1:8000/api/mobile-updates/proby/manifest/
+```
+
+Pytaj backend bezpośrednio, jak wyżej: 404 pod adresem Tailscale może też znaczyć, że Serve nie publikuje tej ścieżki.
+
+Wyłączenie zatrzymuje tylko nowe pobrania. Poprawka, którą telefon już pobrał, zostaje; wycofuje się ją [nowym wydaniem](MOBILE.md#wydanie-i-wycofanie-poprawki).
+
+W CI job Home Lab sprawdza to na prawdziwych kontenerach i danych testowych (`scripts/home_lab_serve_probe.py`): bez ustawień i z brakującym katalogiem 404, po włączeniu manifest i plik, brak zapisu z kontenera, po `updates-off` znów 404.
+
 ## Tenant testowy, konto testowe i sprawdzenie jazdy w bazie (hasło nie jest zapisywane)
 
 Świeży serwer **nie ma żadnego tenanta**. Bez niego backend odrzuca każdą jazdę (`tenant_context_required`), a lista miast w onboardingu aplikacji jest pusta, więc konto musi należeć do aktywnego tenanta:

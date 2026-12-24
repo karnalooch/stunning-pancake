@@ -16,6 +16,7 @@ import shlex
 import statistics
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.parse
@@ -103,6 +104,15 @@ PANEL_PORT = 3001
 PANEL_HOSTS = (f"127.0.0.1:{PANEL_PORT}", f"localhost:{PANEL_PORT}", "127.0.0.1", "localhost")
 PANEL_API_PROBE = "/api/users/tenants/public/"
 PANEL_CLOSED_PATHS = ("/api/docs/", "/api/schema/")
+# What the app asks for. Switched on, the server never answers it with 404.
+UPDATES_MANIFEST = "/api/mobile-updates/proby/manifest/"
+UPDATES_HEADERS = {
+    "Host": "127.0.0.1",
+    "X-Forwarded-Proto": "https",
+    "expo-protocol-version": "1",
+    "expo-platform": "android",
+    "expo-runtime-version": "0.0.1",
+}
 T87_REQUIRED_EXACT_ENV = {
     "TELEMETRY_INGEST_JWT_REQUIRED": "1",
     "TELEMETRY_INGEST_AUDIENCE_REQUIRED": "1",
@@ -363,6 +373,48 @@ def read_home_environment() -> dict[str, str]:
     return values
 
 
+def set_home_value(name: str, value: str) -> None:
+    """Write one setting to .env.home. The old file stays whole until the new one is ready."""
+    require_environment()
+    target = ENV_FILE.resolve()
+    with target.open(encoding="utf-8", newline="") as handle:
+        lines = handle.read().splitlines(keepends=True)
+    setting = re.compile(rf"\s*(export\s+)?{re.escape(name)}\s*=")
+    place = next((i for i, line in enumerate(lines) if setting.match(line)), len(lines))
+    if lines and not lines[-1].endswith("\n"):
+        lines[-1] += "\n"
+    # Compose takes the last of repeated lines, so only one may stay.
+    kept = [
+        *lines[:place],
+        f"{name}={value}\n",
+        *(line for line in lines[place:] if not setting.match(line)),
+    ]
+
+    owner = target.stat()
+    descriptor, new = tempfile.mkstemp(dir=target.parent, prefix=".env.home.")  # mode 0600
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8", newline="") as handle:
+            handle.writelines(kept)
+            handle.flush()
+            os.fsync(handle.fileno())
+        if os.name == "posix":  # Also when run with sudo.
+            os.chown(new, owner.st_uid, owner.st_gid)
+        os.replace(new, target)
+    except BaseException:
+        Path(new).unlink(missing_ok=True)
+        raise
+
+
+def validate_updates_dir(raw: str) -> None:
+    """The folder with fixes of the app: unset, or a full path on the Linux disk."""
+    if not raw:
+        return
+    if not raw.startswith("/") or ":" in raw:
+        raise SystemExit("MOBILE_UPDATES_HOST_DIR must be a full Linux path (see HOME_LAB.md)")
+    if any(re.match(r"/mnt/[A-Za-z](/|$)", path) for path in (raw, os.path.realpath(raw))):
+        raise SystemExit("MOBILE_UPDATES_HOST_DIR must not lie on a Windows disk (see HOME_LAB.md)")
+
+
 def validate_pilot_configuration() -> dict[str, object]:
     values = read_home_environment()
 
@@ -395,6 +447,7 @@ def validate_pilot_configuration() -> dict[str, object]:
         raise SystemExit(f"Pilot home-lab fail-closed invariant mismatch: {names}")
 
     validate_allowed_hosts(values.get("ALLOWED_HOSTS", ""))
+    validate_updates_dir(values.get("MOBILE_UPDATES_HOST_DIR", ""))
 
     if values["POSTGRES_USER"] == values["APP_DB_USER"]:
         raise SystemExit("POSTGRES_USER and APP_DB_USER must remain distinct pilot roles")
@@ -613,6 +666,7 @@ def up(args: argparse.Namespace) -> None:
     require_environment()
     guard_legacy_database()
     validate_allowed_hosts(home_env_value("ALLOWED_HOSTS", ""))
+    validate_updates_dir(home_env_value("MOBILE_UPDATES_HOST_DIR", ""))
     selected_profiles = profiles(args)
     run(compose_command("config", "--quiet", profiles=selected_profiles))
     apply_migrations()
@@ -699,6 +753,47 @@ def check_panel_api() -> None:
     answer = ask_panel("/", "panel.example.invalid")
     if answer is not None:
         raise SystemExit(f"The panel answers a foreign host name: {answer}")
+
+
+def recreate_backend() -> None:
+    """A new backend container: a running one, also restarted, keeps its old settings."""
+    run(
+        compose_command(
+            "up", "-d", "--no-deps", "--no-build", "--force-recreate", "--wait", "backend"
+        )
+    )
+
+
+def ask_updates(path: str = UPDATES_MANIFEST) -> tuple[int, bytes]:
+    """Status and body the app would get, asked directly, not through Serve."""
+    connection = http.client.HTTPConnection("127.0.0.1", 8000, timeout=15)
+    try:
+        connection.request("GET", path, headers=UPDATES_HEADERS)
+        response = connection.getresponse()
+        return response.status, response.read()
+    finally:
+        connection.close()
+
+
+def updates_off() -> None:
+    """Stop handing out fixes of the app; success only after the server has answered 404."""
+    set_home_value("MOBILE_UPDATES_ENABLED", "false")
+    # Compose puts a variable of the shell before the file.
+    os.environ.pop("MOBILE_UPDATES_ENABLED", None)
+    try:
+        recreate_backend()
+        status = ask_updates()[0]
+    except (subprocess.CalledProcessError, http.client.HTTPException, OSError) as exc:
+        raise SystemExit(
+            "MOBILE_UPDATES_ENABLED=false is saved, but the backend did not come back "
+            f"({exc.__class__.__name__}): NOT confirmed that fixes are off. See HOME_LAB.md."
+        ) from exc
+    if status != 404:
+        raise SystemExit(
+            f"Fixes of the app are NOT confirmed off: {UPDATES_MANIFEST} answered {status}, "
+            "expected 404. See HOME_LAB.md."
+        )
+    print(f"Fixes of the app are off: {UPDATES_MANIFEST} answers 404")
 
 
 def print_startup_diagnostics() -> None:
@@ -2068,6 +2163,7 @@ def parse_args() -> argparse.Namespace:
     sub.add_parser("operator-gate")
     sub.add_parser("p3-recovery-drill")
     sub.add_parser("cold-start-smoke")
+    sub.add_parser("updates-off", help="stop handing out fixes of the app and check it")
     for name in ("serve-on", "serve-off", "serve-check"):
         sub.add_parser(name)
     sub.add_parser("create-tenant").add_argument("name")
@@ -2144,6 +2240,8 @@ def main() -> None:
         p3_recovery_drill()
     elif args.action == "cold-start-smoke":
         cold_start_smoke()
+    elif args.action == "updates-off":
+        updates_off()
     elif args.action == "serve-on":
         serve_on()
     elif args.action == "serve-off":
