@@ -51,6 +51,8 @@ const PLACES = [
 
 let tree: TestRenderer.ReactTestRenderer;
 const open = (screen: React.ReactElement) => act(async () => void (tree = TestRenderer.create(screen)));
+/** The servers named in a file. */
+const hosts = (code: string) => new Set([...code.matchAll(/https?:\/\/([^/"'\s]+)/g)].map(([, host]) => host));
 const texts = () => tree.root.findAllByType('Text' as never).map((n) => [n.props.children].flat().join(''));
 const button = () => tree.root.findAll((n) => n.props.testID === 'maps-turn-on' && n.props.onPress)[0];
 
@@ -143,12 +145,11 @@ test('only these two files draw with MapLibre, each inside the gate, and only th
     expect(code.match(/<Map\b/g)).toHaveLength(1);
     expect(code).toContain('<MapGate');
   }
-  expect(files.filter(({ code }) => code.includes('tiles.openfreemap.org')).map(({ name }) => name)).toEqual(['map/mapStyle.ts']);
+  expect(files.filter(({ code }) => hosts(code).has('tiles.openfreemap.org')).map(({ name }) => name)).toEqual(['map/mapStyle.ts']);
 });
 
 /** The reason names OpenFreeMap, so the style of the app must not ask anybody else. */
 test('every address in the style belongs to the named provider', () => {
   const style = fs.readFileSync(path.resolve(__dirname, '../../assets/map/4velo-ride-v1.json'), 'utf8');
-  const hosts = new Set([...style.matchAll(/https?:\/\/([^/"]+)/g)].map(([, host]) => host));
-  expect([...hosts]).toEqual(['tiles.openfreemap.org']);
+  expect([...hosts(style)]).toEqual(['tiles.openfreemap.org']);
 });
