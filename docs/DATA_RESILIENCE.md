@@ -170,7 +170,7 @@ The Ride UI contract therefore distinguishes:
 
 **Ride without any point.** The server ends it only when the phone states `no_points: true` and the server itself has neither a point nor a receipt of that ride; otherwise it answers `409 points_exist`.
 
-**How long the server waits for the end.** Points and receipts of an unfinished ride stay together until 90 days after the server accepted its last batch, not after the recording. Then they are deleted together and the ride can no longer be finished: `409`, also when a late batch comes afterwards. Without any receipt, and after the ride is finished, points are kept for 30 days. The contract is in [T72](security/T72_DATA_LIFECYCLE_CONTRACT.md).
+**How long the server waits for the end.** Points and receipts of an unfinished ride stay together until 90 days after the server accepted its last batch, not after the recording. Then they are deleted together and the ride can no longer be finished: `409`, also when a late batch comes afterwards. Without any receipt, and after the ride is finished, points are kept for 30 days. A point dated in the future by a wrong phone clock goes 30 days after its own date, not with the rest. The contract is in [T72](security/T72_DATA_LIFECYCLE_CONTRACT.md).
 
 **Sending without the app open (Android).** A stopped ride that waits for the server is also sent by WorkManager (`mobile/modules/ride-delivery/`) once there is a network, also after the app was closed or the phone restarted. It runs the same sending code; the ride does not leave the app store for it.
 

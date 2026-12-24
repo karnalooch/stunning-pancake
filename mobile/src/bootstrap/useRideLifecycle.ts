@@ -496,6 +496,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
         summary.elevationGainM = stopResult.elevationGainM;
         summary.stoppedS = stopResult.stoppedSeconds ?? summary.stoppedS;
         summary.stoppedM = stopResult.stoppedMeters ?? summary.stoppedM;
+        if (stopResult.releasedDistanceM != null) summary.distanceKm = stopResult.releasedDistanceM / 1000;
       }
     } catch (e) {
       console.warn('[GPS] stop ride failed', e);
