@@ -297,7 +297,7 @@ export function removeField(layout: ScreenLayout, screen: number, index: number)
 }
 
 /** Where the default second screen is left out, the rider's own one takes its place. */
-export function addScreen(layout: ScreenLayout, kind: ScreenKind, mapInApp = true): ScreenLayout {
+export function addScreen(layout: ScreenLayout, kind: ScreenKind, mapInApp: boolean): ScreenLayout {
   if (!mapInApp && hasUntouchedMapScreen(layout)) return { screens: [layout.screens[0]!, defaultScreen(kind)] };
   if (layout.screens.length >= MAX_SCREENS) return layout;
   return { screens: [...layout.screens, defaultScreen(kind)] };

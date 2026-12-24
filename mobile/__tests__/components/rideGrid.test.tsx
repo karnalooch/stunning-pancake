@@ -52,6 +52,7 @@ jest.mock('../../src/services/RiderPreferencesService', () => ({
 import { RideNumbers } from '../../src/components/ride/alpine/RideNumbers';
 import { OPEN_HOLD_MS } from '../../src/components/ride/brightness/useBrightnessBelt';
 import { forgetRideBrightness } from '../../src/components/ride/brightness/useRideBrightness';
+import { DRAWN_PADDING } from '../../src/components/ride/grid/fieldSizes';
 import { STOP_HOLD_MS } from '../../src/components/ride/useHoldToEnd';
 import { useI18n } from '../../src/i18n/useI18n';
 import { UnsentNotice } from '../../src/presentation/alpine/AppParts';
@@ -605,6 +606,8 @@ describe('look', () => {
       expect(text!.adjustsFontSizeToFit ?? text!.numberOfLines).toBeUndefined();
     }
     expect(StyleSheet.flatten(value!.style).fontSize).toBeGreaterThan(50);
+    // The room to spare that rideGridSizes.test.ts counts on.
+    expect(StyleSheet.flatten(all('ride-metric-distance')[0]!.props.style).paddingHorizontal).toBe(DRAWN_PADDING);
     expect(StyleSheet.flatten(texts('ride-metric-time')[1]!.style).fontSize).toBeGreaterThanOrEqual(33);
     expect(texts('ride-metric-time')[0]!.children).toBe('Czas');
     expect(texts('ride-metric-elevation')[0]!.children).toBe('Przewyższ.');

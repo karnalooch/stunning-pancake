@@ -25,7 +25,7 @@ import { RIDE_FIELD_FACE } from '../alpine/RideField';
 import type { RideReading } from '../alpine/rideReading';
 import { FieldTexts, type NumberField } from '../grid/RideGridField';
 import { RideValue, type FieldValue } from '../grid/RideValue';
-import { FIELD_PADDING, RIDE_SIDE } from '../grid/fieldSizes';
+import { DRAWN_PADDING, RIDE_SIDE } from '../grid/fieldSizes';
 import { editorLook } from './editorLook';
 
 /** How long a finger rests on a field before it lifts. */
@@ -252,7 +252,7 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: FIELD_PADDING,
+    paddingHorizontal: DRAWN_PADDING,
     borderWidth: 2,
     borderStyle: 'dashed',
     borderRadius: ALPINE_RIDE_SPEED_DAY.radius,

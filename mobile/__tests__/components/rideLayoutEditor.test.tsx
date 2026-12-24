@@ -31,7 +31,7 @@ import {
   RideLayoutEditor,
   type RideStillness,
 } from '../../src/components/ride/layoutEditor/RideLayoutEditor';
-import { FIELD_PADDING } from '../../src/components/ride/grid/fieldSizes';
+import { DRAWN_PADDING } from '../../src/components/ride/grid/fieldSizes';
 import { useI18n } from '../../src/i18n/useI18n';
 import {
   PREVIOUS_LAYOUT_STORAGE_KEY,
@@ -936,7 +936,7 @@ describe('the texts of a field fit in it', () => {
           .map((node) => ({ ...node.props, ...(StyleSheet.flatten(node.props.style) as { lineHeight: number; fontSize: number }) }) as Line);
         // The unit is inside the number: a name and a number, both of their final size.
         const [first, number] = lines;
-        expect(StyleSheet.flatten(pressable(`layout-field-${data}`)!.props.style)).toMatchObject({ paddingHorizontal: FIELD_PADDING });
+        expect(StyleSheet.flatten(pressable(`layout-field-${data}`)!.props.style)).toMatchObject({ paddingHorizontal: DRAWN_PADDING });
         expect(lines.every((line) => line.allowFontScaling === false)).toBe(true);
         expect(first!.lineHeight + number!.lineHeight).toBeLessThanOrEqual(rects.find((r) => r.data === data)!.height - 4);
         expect(number!.fontSize).toBeGreaterThanOrEqual(data === 'time' ? 32 : 40);

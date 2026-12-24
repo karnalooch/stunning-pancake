@@ -15,6 +15,8 @@ export const MIN_NUMBER = 40;
 export const MIN_SMALL_TIME = 33;
 /** Between the text and the edge of the field; the long ride time stands a little further. */
 export const FIELD_PADDING = 4;
+/** The field is drawn with a dp less on each side: a text rounded to whole pixels keeps to one line. */
+export const DRAWN_PADDING = FIELD_PADDING - 1;
 const TIME_PADDING = 16;
 const BORDERS = 4;
 
@@ -77,11 +79,12 @@ export function numberSizes(
 
   const beside = inside - 2 * (smallTime ? TIME_PADDING : FIELD_PADDING);
   const number = Math.min(wanted, (beside - wantedUnit * unitEm) / em);
-  if (number >= least) return { number, unit: wantedUnit };
+  // Never below 1: a window without room would ask for a text size below zero.
+  if (number >= least) return { number: Math.max(1, number), unit: wantedUnit };
   // Down to its limit: the margin and the unit give way before it does.
   const room = inside - 2 * FIELD_PADDING;
   const smaller = unit ? Math.min(wantedUnit, Math.max(MIN_UNIT, (room - least * em) / unitEm)) : 0;
-  return { number: Math.min(least, (room - smaller * unitEm) / em), unit: smaller };
+  return { number: Math.max(1, Math.min(least, (room - smaller * unitEm) / em)), unit: smaller };
 }
 
 /** The whole reason fits into the field in one line, like in the fixed fields. */

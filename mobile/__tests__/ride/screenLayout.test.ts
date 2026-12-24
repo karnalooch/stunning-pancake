@@ -234,9 +234,9 @@ describe('fields and screens', () => {
   });
 
   it('holds from one to three screens', () => {
-    const three = addScreen(createDefaultScreenLayout(), 'numbers');
+    const three = addScreen(createDefaultScreenLayout(), 'numbers', true);
     expect(three.screens).toHaveLength(3);
-    expect(addScreen(three, 'map')).toBe(three);
+    expect(addScreen(three, 'map', true)).toBe(three);
     const single = removeScreen(removeScreen(three, 0), 0);
     expect(single.screens).toHaveLength(1);
     expect(removeScreen(single, 0)).toBe(single);
@@ -264,7 +264,7 @@ describe('a version without a map', () => {
     const arranged = [
       moveField(layout, 1, 1, 2),
       removeField(layout, 1, 0),
-      addScreen(layout, 'numbers'),
+      addScreen(layout, 'numbers', true),
       one(f('map', 'large'), f('speed'), f('distance')),
       { screens: [first, first] },
     ];
@@ -276,14 +276,14 @@ describe('a version without a map', () => {
     expect(own.screens).toEqual([first, first]);
     expect(shownScreens(own, false)).toHaveLength(2);
     expect(addScreen(own, 'numbers', false).screens).toHaveLength(3);
-    expect(addScreen(layout, 'numbers').screens).toEqual([...layout.screens, first]);
+    expect(addScreen(layout, 'numbers', true).screens).toEqual([...layout.screens, first]);
   });
 });
 
 describe('stored layout', () => {
   it('survives a save and load', () => {
     const storage = memoryStorage();
-    const layout = moveField(addScreen(createDefaultScreenLayout(), 'map'), 0, 1, 2);
+    const layout = moveField(addScreen(createDefaultScreenLayout(), 'map', true), 0, 1, 2);
     saveScreenLayout(storage, layout);
     expect(loadScreenLayout(storage)).toEqual(layout);
     expect(JSON.parse(storage.values.get(SCREEN_LAYOUT_STORAGE_KEY)!).version).toBe(1);

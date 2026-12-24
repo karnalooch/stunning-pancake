@@ -8,7 +8,7 @@ import { ALPINE_DAY, ALPINE_FONT_FAMILY, ALPINE_NIGHT_RIDE, ALPINE_TYPE } from '
 import { ALPINE_RIDE_SPEED_DAY } from '../../../theme/alpineIvoryParts';
 import { RIDE_FIELD_FACE } from '../alpine/RideField';
 import type { RideNumbersProps } from '../alpine/RideNumbers';
-import { CAUSE, FIELD_PADDING, NUMBER_LINE, TEXT_MAX_SCALE, TRACKING_EM, causeFits, fieldWidth, numberSizes } from './fieldSizes';
+import { CAUSE, DRAWN_PADDING, NUMBER_LINE, TEXT_MAX_SCALE, TRACKING_EM, causeFits, fieldWidth, numberSizes } from './fieldSizes';
 import { RideValue, type FieldValue } from './RideValue';
 
 /** The old names stay, so what looks for a field finds it in both looks of the screen. */
@@ -122,7 +122,7 @@ export function RideGridField({ field, column, compact, numbers, night, shown, o
 const styles = StyleSheet.create({
   field: {
     paddingVertical: 10.4,
-    paddingHorizontal: FIELD_PADDING,
+    paddingHorizontal: DRAWN_PADDING,
     borderWidth: 2,
     borderRadius: ALPINE_RIDE_SPEED_DAY.radius,
     alignItems: 'center',
