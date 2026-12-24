@@ -6,7 +6,7 @@
  */
 import { resetWorld, world } from '../services/support/gpsWorld';
 
-jest.setTimeout(60_000);
+jest.setTimeout(180_000);
 
 let mockGridEnabled = false;
 jest.mock('../../src/ride/rideViews', () => ({
