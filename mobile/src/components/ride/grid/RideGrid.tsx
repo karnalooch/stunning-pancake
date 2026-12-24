@@ -16,6 +16,7 @@ import {
 import { getAppStorage } from '../../../bootstrap/storage';
 import { useI18n } from '../../../i18n/useI18n';
 import { alpineColumnWidth } from '../../../presentation/alpine/styleHelpers';
+import { AlpineText } from '../../../presentation/alpine/AlpineText';
 import { guardWith } from '../../../ride/guard';
 import { RIDE_MAP_ENABLED } from '../../../ride/rideViews';
 import { GRID_GAP_DP, loadScreenLayout, rowsOf, shownScreens, type Field, type RideScreen } from '../../../ride/screenLayout';
@@ -61,6 +62,11 @@ export function RideGrid({ locked, onError, visible, ...shared }: RideGridProps)
   const ink = night ? ALPINE_NIGHT_RIDE.ink : ALPINE_DAY.ink;
   const screenOf = (index: number) =>
     copy.screenOf.replace('{n}', String(index + 1)).replace('{count}', String(screens.length));
+
+  // A reason too long for the field stands under the grid, only while that field shows.
+  const average = drawnFields(screens[page]!).find(({ data }) => data === 'avgSpeed');
+  const reasonBelow =
+    shared.reading.noAverage && average && !causeFits(t.rideGap.noAverageShort, average.size, column, fontScale);
 
   /** Under a finger and in the movement after it. */
   const follow = guard(({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -168,8 +174,17 @@ const styles = StyleSheet.create({
   pager: { flexGrow: 1, flexShrink: 0 },
   // The bottom is for the shadow, which the pager would cut off.
   page: { paddingTop: GRID_GAP_DP, paddingBottom: 4, rowGap: GRID_GAP_DP },
+      {reasonBelow ? (
+        // A screen reader has heard it at the field.
+        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <AlpineText testID="ride-no-average" color={ink} style={styles.reason}>
+            {`${t.rideLayout.fields.avgSpeed}: ${t.rideGap.noAverage}`}
+          </AlpineText>
+        </View>
+      ) : null}
   row: { flexDirection: 'row', flexBasis: 0, flexShrink: 0, columnGap: GRID_GAP_DP },
   dots: { height: 20, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center' },
   dot: { width: 9, height: 9, borderRadius: 5, borderWidth: 2 },
   dotOpen: { width: 22 },
 });
+  reason: { textAlign: 'center' },

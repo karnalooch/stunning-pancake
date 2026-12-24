@@ -211,26 +211,14 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
             />
 
             {grid.on ? (
-              <>
-                <RideGridBoundary key={rideId} fallback={<RideNumbers {...fields} />} onError={grid.fail}>
-                  <RideGrid
-                    {...fields}
-                    elevationGainM={liveElevationGainM}
-                    locked={brightness.open}
-                    onError={grid.fail}
-                  />
-                </RideGridBoundary>
-                {/* The rider's layout may have no average, but the reason for its absence always shows. */}
-                {reading.noAverage ? (
-                  <AlpineText
-                    testID="ride-no-average"
-                    color={night ? ALPINE_NIGHT_RIDE.ink : ALPINE_DAY.ink}
-                    style={styles.noAverage}
-                  >
-                    {`${text.avgSpeed}: ${t.rideGap.noAverage}`}
-                  </AlpineText>
-                ) : null}
-              </>
+              <RideGridBoundary key={rideId} fallback={<RideNumbers {...fields} />} onError={grid.fail}>
+                <RideGrid
+                  {...fields}
+                  elevationGainM={liveElevationGainM}
+                  locked={brightness.open}
+                  onError={grid.fail}
+                />
+              </RideGridBoundary>
             ) : (
               <RideNumbers {...fields} />
             )}
@@ -269,7 +257,6 @@ const styles = StyleSheet.create({
   column: { flex: 1, width: '100%', maxWidth: ALPINE_MAX_WIDTH, alignSelf: 'center', paddingBottom: 12 },
   scroll: { flex: 1 },
   content: { flexGrow: 1, paddingTop: 18.4, paddingBottom: 8 },
-  noAverage: { textAlign: 'center' },
   noRide: { marginTop: 12, marginBottom: 20 },
   unsent: { marginTop: 12 },
 });
