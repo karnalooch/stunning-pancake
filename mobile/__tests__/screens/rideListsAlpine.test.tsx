@@ -22,7 +22,6 @@ jest.mock('../../src/services/GpsSyncManager', () => ({
   isTrackingRecoveryPending: () => mockOverdue,
 }));
 jest.mock('../../src/services/gpsEncryptedStorage', () => ({ initializeGpsStorage: async () => ({}) }));
-jest.mock('../../src/services/gpsSyncUpload', () => ({ isGpsUploadInFlight: () => false }));
 let mockGaps: Record<number, number> = {};
 let mockGapS: number | undefined;
 jest.mock('../../src/services/rideGaps', () => ({

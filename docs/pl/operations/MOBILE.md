@@ -181,8 +181,8 @@ Driving APK ma OTA wyłączone, a jego weryfikacja to sprawdza. OTA wejdzie w os
 
 Część aplikacji do OTA jest już w kodzie (`mobile/src/updates/`), ale przy wyłączonym OTA niczego nie sprawdza, nie pobiera ani nie uruchamia ponownie; działa tylko kończenie jazdy po awarii (niżej). Po włączeniu:
 
-- Aplikacja sama tylko sprawdza, czy jest poprawka: przy starcie i po powrocie do niej, najwyżej raz na godzinę, nigdy podczas jazdy. Nic nie zasłania ekranu.
-- „Zainstaluj teraz” pobiera poprawkę i od razu uruchamia aplikację ponownie. Nie działa podczas jazdy, pauzy ani w trakcie START i STOP; stan jazdy jest sprawdzany jeszcze raz tuż przed ponownym uruchomieniem. START działa zawsze od razu, także podczas pobierania: wtedy aplikacja się nie uruchomi ponownie, a poprawka poczeka na naciśnięcie po jeździe. Jedyny wyjątek to chwila, gdy aplikacja już się uruchamia ponownie: START jest wtedy odrzucany, zanim powstanie jazda. Na trwającą wysyłkę punktów aplikacja czeka najwyżej 20 s; punkty, które tylko czekają w telefonie, niczego nie wstrzymują.
+- Aplikacja sama tylko sprawdza, czy jest poprawka: przy starcie i po powrocie do niej, najwyżej raz na godzinę, nigdy podczas jazdy. Uruchomiona przez Androida w tle (wysyłka jazdy, pozycja GPS) nie pyta; zapyta po otwarciu. Nic nie zasłania ekranu.
+- „Zainstaluj teraz” pobiera poprawkę i od razu uruchamia aplikację ponownie. Nie działa podczas jazdy, pauzy ani w trakcie START i STOP; stan jazdy jest sprawdzany jeszcze raz tuż przed ponownym uruchomieniem. START działa zawsze od razu, także podczas pobierania: wtedy aplikacja się nie uruchomi ponownie, a poprawka poczeka na naciśnięcie po jeździe. Jedyny wyjątek to chwila, gdy aplikacja już się uruchamia ponownie: START jest wtedy odrzucany, zanim powstanie jazda. Na żądanie jazdy w toku (punkty, numer jazdy, trasa, koniec) i na odświeżenie sesji aplikacja czeka najwyżej 20 s, aż wynik zapisze się w telefonie (`rideRequests.ts`). To, co tylko czeka na sieć albo na ponowienie, niczego nie wstrzymuje. Wysłanie paczki może trwać dłużej niż 20 s; jazdę chroni wtedy nie ten limit, tylko to, że każde z tych żądań można powtórzyć bez straty i bez drugiej jazdy.
 - Przed pobraniem aplikacja odrzuca poprawkę z innego kanału, bez numeru albo z numerem nie wyższym od obecnego.
 - Pasek z poprawką stoi obok głównych ekranów (`index.ts`), więc działa też przed zalogowaniem i na ekranie awarii.
 - Gdy ekrany padną, a na telefonie jest niezakończona jazda, obok paska stoi „Zakończ i zapisz jazdę”; przytrzymuje się go tak jak zwykły „Zakończ”. Działa bez sieci, bez zalogowania, po ponownym uruchomieniu, także przy wyłączonym OTA. Najpierw zapisuje koniec jazdy w telefonie, potem wyłącza GPS. Jazda należy dalej do konta, które ją zaczęło, i tylko ono ją wyśle, gdy się zaloguje. Jazda wstrzymana albo porzucona przez wylogowanie kończy się w chwili, gdy zapis ustał. Ekran nie pokazuje trasy, dystansu ani konta. Nieudany zapis niczego nie kończy: można spróbować jeszcze raz. Poprawkę można zainstalować dopiero po zakończeniu jazdy.
@@ -255,17 +255,13 @@ Brakuje jeszcze narzędzia do podpisanego powrotu do kodu z APK, podłączenia k
 
 ### Zgodność zapisu jazdy
 
-Poprawka zmienia kod pod jazdą, która jest już w telefonie, a wycofanie poprawki zmienia go z powrotem. Dlatego `mobile/__tests__/services/rideStoreCompat.test.ts` uruchamia na tym samym zapisie na zmianę kod z wydanego APK i obecny: w trakcie jazdy, w pauzie, po zakończeniu i po zamknięciu aplikacji przy każdym zapisie. Wynik ma być taki sam jak bez zmiany kodu. Test jest w obowiązkowym zestawie GPS w CI.
+Poprawka zmienia kod pod jazdą, która jest już w telefonie, a wycofanie poprawki zmienia go z powrotem. Dlatego `mobile/__tests__/services/rideStoreCompat.test.ts` uruchamia na tym samym zapisie na zmianę kod z wydanego APK i obecny: w trakcie jazdy, w pauzie, po zakończeniu i po zamknięciu aplikacji przy każdym zapisie, także dla jazd zaczętych bez zasięgu (od 0.3.19). Wynik ma być taki sam jak bez zmiany kodu. Test jest w obowiązkowym zestawie GPS w CI.
 
-Wydany kod wskazuje `mobile/released-code.json` (nazwa i commit). Jedna poprawka trafia do wszystkich APK z tą samą `runtimeVersion`, dlatego:
-
-- nowy APK z nową `runtimeVersion`: wpisz jego commit w miejsce poprzednich;
-- nowy APK z tą samą `runtimeVersion`: dopisz jego commit, poprzednie zostaw;
-- wydana poprawka: dopisz jej commit.
+Wydany kod wskazuje `mobile/released-code.json` (nazwa i commit). Nowy APK i każda wydana poprawka: dopisz commit, poprzednie zostaw. Wpis usuń dopiero, gdy żaden telefon nie używa już tamtego kodu. Czego starszy kod jeszcze nie zna, mówi `LACKS` w teście; wersja bez wpisu ma znać wszystko.
 
 Resztę pamięci telefonu tak samo, w obie strony, sprawdza `phoneStoreCompat.test.tsx`: magazyn GPS i jego klucz, tokeny i numer konta, czekające zgłoszenia uwag i szkice, język, wygląd i zamknięte komunikaty. Wartość, którą zna tylko druga wersja, nie może zatrzymać aplikacji.
 
-Znane i przyjęte skutki wycofania poprawki: przepada najwyżej jedna pozycja, stara pierwsza, która czekała na decyzję (#561). Jeśli jazda nie ma żadnej innej pozycji, zostaje w telefonie jako niewysłana. Długość przerwy w zapisie zostaje, ale jej czas robi się nieznany, więc kafelek nie poda średniej (#565).
+Znane i przyjęte skutki wycofania poprawki: przepada najwyżej jedna pozycja, stara pierwsza, która czekała na decyzję (#561). Jeśli jazda nie ma żadnej innej pozycji, zostaje w telefonie jako niewysłana. Długość przerwy w zapisie zostaje, ale jej czas robi się nieznany, więc kafelek nie poda średniej (#565). Gdy zmiana na 0.3.19 lub starszy kod trafi w pierwszą minutę jazdy, zanim przyjdzie dokładna pozycja, dystans jazdy nie obejmie drogi sprzed zmiany, także na serwerze (#824). Punkty zostają wszystkie.
 
 ### Granica native runtime / appVersion
 

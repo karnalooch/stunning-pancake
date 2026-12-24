@@ -180,8 +180,8 @@ The driving APK has OTA off and its verification checks that. OTA comes in the l
 
 The app's part of OTA is already in the code (`mobile/src/updates/`), but with OTA off it checks, downloads and restarts nothing; only ending a ride after a crash works (below). Once it is on:
 
-- By itself the app only checks whether there is a patch: at the start and after a return to the app, at most once an hour, never during a ride. Nothing covers the screen.
-- "Install now" downloads the patch and restarts the app at once. It does not work during a ride, a pause, or while START or STOP is being done; the state of the ride is checked again right before the restart. START always works at once, also during a download: then the app does not restart, and the patch waits for a press after the ride. The only exception is the moment when the app is already restarting: START is then refused before a ride is created. The app waits at most 20 s for points that are being sent; points that only wait on the phone hold nothing back.
+- By itself the app only checks whether there is a patch: at the start and after a return to the app, at most once an hour, never during a ride. Started by Android in the background (a ride to send, a GPS position) it does not ask; it asks once it is opened. Nothing covers the screen.
+- "Install now" downloads the patch and restarts the app at once. It does not work during a ride, a pause, or while START or STOP is being done; the state of the ride is checked again right before the restart. START always works at once, also during a download: then the app does not restart, and the patch waits for a press after the ride. The only exception is the moment when the app is already restarting: START is then refused before a ride is created. For a request of a ride on its way (points, the ride's number, the route, the end) and for a renewal of the session the app waits at most 20 s, until the result is stored on the phone (`rideRequests.ts`). What only waits for the network or for a repetition holds nothing back. Sending a batch may take longer than 20 s; the ride is then kept safe not by this limit but by the fact that each of these requests can be repeated without a loss and without a second ride.
 - Before downloading the app refuses a patch from another channel, without a number, or with a number not higher than the current one.
 - The bar with the patch stands next to the main screens (`index.ts`), so it works before signing in and on the crash screen too.
 - When the screens have crashed and a ride that was not ended lies on the phone, "End and save the ride" stands next to the bar; it is held like the usual "End". It works without the network, with nobody signed in, after a restart, and with OTA off. First it records the end of the ride on the phone, then it turns GPS off. The ride still belongs to the account that started it, and only that account sends it once it signs in. A paused ride, or one left by a sign-out, ends at the moment when recording ceased. The screen shows no route, distance or account. A failed write ends nothing: it can be tried again. The patch can be installed only after the ride has been ended.
@@ -254,17 +254,13 @@ Still missing: a tool for the signed way back to the code in the APK, the direct
 
 ### Compatibility of the ride store
 
-A patch changes the code under a ride that is already on the phone, and withdrawing it changes the code back. So `mobile/__tests__/services/rideStoreCompat.test.ts` runs the code of the released APK and the present one in turn on the same store: during a ride, in a pause, after the end and after the app was closed at each write. The result has to be the same as without a change of code. The test is in the mandatory GPS suite of CI.
+A patch changes the code under a ride that is already on the phone, and withdrawing it changes the code back. So `mobile/__tests__/services/rideStoreCompat.test.ts` runs the code of the released APK and the present one in turn on the same store: during a ride, in a pause, after the end and after the app was closed at each write, also for rides started without a network (since 0.3.19). The result has to be the same as without a change of code. The test is in the mandatory GPS suite of CI.
 
-`mobile/released-code.json` names the released code (name and commit). One patch reaches every APK with the same `runtimeVersion`, so:
-
-- a new APK with a new `runtimeVersion`: put its commit in place of the earlier ones;
-- a new APK with the same `runtimeVersion`: add its commit and keep the earlier ones;
-- a released patch: add its commit.
+`mobile/released-code.json` names the released code (name and commit). For a new APK and every released patch add the commit and keep the earlier ones. Remove an entry only when no phone runs that code any more. What older code does not know yet is said by `LACKS` in the test; a version without an entry has to know everything.
 
 The rest of the phone memory is checked the same way, in both directions, by `phoneStoreCompat.test.tsx`: the GPS store and its key, the tokens and the account number, feedback reports that wait and drafts, the language, the look and closed notices. A value only the other version knows must not stop the app.
 
-Known and accepted effects of withdrawing a patch: at most one position is lost, an old first one that waited for a decision (#561). A ride without any other position stays on the phone as not sent. The length of a gap in the recording stays, but its time becomes unknown, so the gap tile gives no average (#565).
+Known and accepted effects of withdrawing a patch: at most one position is lost, an old first one that waited for a decision (#561). A ride without any other position stays on the phone as not sent. The length of a gap in the recording stays, but its time becomes unknown, so the gap tile gives no average (#565). When the change to 0.3.19 or older code comes in the first minute of a ride, before an accurate position, the distance of the ride leaves out the way before the change, on the server too (#824). Every point stays.
 
 ### Native runtime / appVersion boundary
 
