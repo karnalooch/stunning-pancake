@@ -222,3 +222,286 @@ describe('a ride without its own clock ends no earlier than it started', () => {
     expect(endOf()).toEqual({ rideS: 0, afterStartS: 0 });
   });
 });
+
+describe('what is counted never falls and is never more than what really passed', () => {
+  test('the phone runs longer than at the last note: too short, but nothing before the restart is lost', async () => {
+    await start(5);
+    await go(40);
+    restartPhone({ uptimeS: 300 });
+    await openApp();
+    await go(5);
+    await stop();
+    // 45 s was the clock of the boot at the last note: this much is not known to be a restart.
+    expect(endOf().rideS).toBeGreaterThanOrEqual(40 + 300 - 45 + 5 - 1);
+    expect(endOf().rideS).toBeLessThanOrEqual(reallyPassed());
+  });
+
+  test('two restarts, the clock set back in each', async () => {
+    await start(5_000);
+    await go(40);
+    restartPhone({ uptimeS: 30 });
+    await openApp();
+    await go(20);
+    restartPhone({ uptimeS: 25 });
+    await openApp();
+    await go(5);
+    await stop();
+    expect(endOf().rideS).toBeGreaterThanOrEqual(40 + 30 + 20 + 25 + 5 - 2);
+    expect(endOf().rideS).toBeLessThanOrEqual(reallyPassed());
+  });
+
+  test('a restart with the right clock: the phone clock is the truth, with the time the phone was off', async () => {
+    await start(5_000);
+    await go(40);
+    restartPhone({ uptimeS: 30, backS: 0 });
+    await openApp();
+    await go(5);
+    await stop();
+    expect(Math.abs(endOf().rideS - reallyPassed())).toBeLessThanOrEqual(2);
+  });
+
+  test('the clock set forward and then right again leaves no time behind', async () => {
+    await start(5_000);
+    await go(10);
+    setClockBack(-HOUR);
+    await go(10);
+    expect(onScreen()).toBeGreaterThanOrEqual(HOUR);
+    setClockBack(HOUR);
+    await go(10);
+    await stop();
+    expect(endOf().rideS).toBeGreaterThanOrEqual(29);
+    expect(endOf().rideS).toBeLessThanOrEqual(31);
+  });
+
+  test('a rider who stands gets no positions: the time is noted all the same', async () => {
+    await start(5_000);
+    await go(10);
+    await pass(30);
+    await pass(30);
+    await pass(30);
+    restartPhone({ uptimeS: 20 });
+    await openApp();
+    expect(onScreen()).toBeGreaterThanOrEqual(10 + 60 + 20);
+    expect(onScreen()).toBeLessThanOrEqual(reallyPassed());
+  });
+});
+
+/**
+ * A1: the press is read before the store is opened. A position noted in between is newer than the
+ * press; that must not look like a restart, which would add all the time the phone runs.
+ */
+describe('a position comes between the press and the reading of the clock', () => {
+  const ENDS: [string, () => Promise<unknown>][] = [
+    ['STOP', () => ride.stopTracking()],
+    ['ended after a crash', () => m.endOpenRideOnPhone()],
+  ];
+  const CLOCKS: [string, number][] = [['set back', HOUR], ['right', 0]];
+  test.each(ENDS.flatMap(([name, end]) => CLOCKS.map(([clock, backS]) => [name, clock, end, backS] as const)))(
+    '%s, the phone clock is %s: the end is the press',
+    async (_name, _clock, end, backS) => {
+      await start(5_000);
+      await go(20);
+      setClockBack(backS);
+      let opened = () => undefined as void;
+      Object.assign(mockStore, { closed: true, gate: new Promise<void>((resolve) => (opened = resolve)) });
+      const ending = end();
+      mockStore.gate = null;
+      await go(3);
+      expect(stored('ride_clock_anchor').last.monoMs / S).toBeCloseTo(uptime(), 0);
+      mockStore.closed = false;
+      opened();
+      for (let i = 0; i < 20; i += 1) {
+        await settle();
+        jest.advanceTimersByTime(500);
+      }
+      await ending;
+      expect(endOf()).toEqual({ rideS: 20, afterStartS: 20 });
+    },
+  );
+
+  test('a new process ends the ride: opening the store notes a later reading than the press', async () => {
+    await start(5_000);
+    await go(20);
+    setClockBack(HOUR);
+    startApp();
+    await m.endOpenRideOnPhone();
+    expect(endOf()).toEqual({ rideS: 20, afterStartS: 20 });
+  });
+});
+
+/** A2: the restart is told by the first note after it, so the opening of the store makes it. */
+describe('after a restart the clock of the boot passes the reading of the last note', () => {
+  test('in the ride, without a new position: the time on the screen does not fall', async () => {
+    await start(60);
+    await go(40);
+    restartPhone({ uptimeS: 90 });
+    await openApp();
+    let before = onScreen();
+    expect(before).toBeGreaterThanOrEqual(40 + 90 - 1);
+    for (let i = 0; i < 25; i += 1) {
+      await pass(1);
+      expect(onScreen()).toBeGreaterThanOrEqual(before);
+      before = onScreen();
+    }
+    expect(uptime()).toBeGreaterThan(100);
+    expect(before).toBeGreaterThanOrEqual(40 + 90 + 25 - 1);
+    expect(before).toBeLessThanOrEqual(reallyPassed());
+  });
+
+  test('in a pause: the end does not fall and the ride time stays', async () => {
+    await start(60);
+    await go(40);
+    await ride.pauseTracking();
+    restartPhone({ uptimeS: 90 });
+    await openApp();
+    await pass(20);
+    expect(uptime()).toBeGreaterThan(100);
+    expect(onScreen()).toBe(40);
+    await stop();
+    expect(endOf().rideS).toBe(40);
+    expect(endOf().afterStartS).toBeGreaterThanOrEqual(40 + 90 + 20 - 1);
+    expect(endOf().afterStartS).toBeLessThanOrEqual(reallyPassed());
+  });
+});
+
+/** A3: a reading without the native clock gives a small number that would look like a restart. */
+describe('the native clock fails for a moment', () => {
+  test('and comes back: nothing is added and nothing is lost', async () => {
+    await start(50_000);
+    await go(10);
+    setClockBack(HOUR);
+    mockBoot.fails = () => true;
+    await go(5);
+    expect(onScreen()).toBeLessThanOrEqual(reallyPassed());
+    mockBoot.fails = () => false;
+    await go(5);
+    await stop();
+    expect(endOf()).toEqual({ rideS: 20, afterStartS: 20 });
+  });
+
+  test('on every second reading: the kind of the clock is told by the reading itself', async () => {
+    await start(50_000);
+    await go(10);
+    setClockBack(HOUR);
+    mockBoot.fails = (read) => read % 2 === 0;
+    for (let i = 0; i < 10; i += 1) {
+      await go(1);
+      expect(onScreen()).toBeLessThanOrEqual(Math.ceil(reallyPassed()));
+    }
+    await stop();
+    expect(endOf().rideS).toBeGreaterThanOrEqual(10);
+    expect(endOf().rideS).toBeLessThanOrEqual(21);
+  });
+});
+
+/** A4: the note never stands in the way of the positions. */
+describe('the note of the time and the positions', () => {
+  type Point = { seq: number; timestamp: number; lat: number };
+  /** All of them: the ones packed to be sent, then the ones that wait. */
+  const points = () => [
+    ...((stored('gps_outbox') ?? []) as { points: Point[] }[]).flatMap((batch) => batch.points),
+    ...((stored('gps_buffer') ?? []) as Point[]),
+  ];
+
+  test('the note cannot be written: every position is stored and STOP works', async () => {
+    await start(5_000);
+    world().onWrite = (key) => {
+      if (key === 'ride_clock_anchor') throw new Error('disk full');
+    };
+    await go(10);
+    await ride.pauseTracking();
+    await ride.resumeTracking();
+    await go(5);
+    expect(points().map((p) => p.seq)).toEqual(Array.from({ length: 15 }, (_, i) => i + 1));
+    await stop();
+    expect(endOf().rideS).toBe(15);
+  });
+
+  test('numbers, route and distance are the same with the note and without it', async () => {
+    const ridden = async (withClock: boolean) => {
+      metres = 0;
+      await start(5_000);
+      if (!withClock) world().mem.delete('ride_clock_anchor');
+      await go(10);
+      await ride.pauseTracking();
+      await pass(20);
+      await ride.resumeTracking();
+      await go(10);
+      const recorded = points();
+      await stop();
+      return { points: recorded, stats: stored('current_stats'), ends: stored('pending_finalizations') };
+    };
+    const withNote = await ridden(true);
+    expect(stored('ride_clock_anchor').last).toBeDefined();
+    m.stopGpsBackgroundSync();
+    resetWorld();
+    world().online = false;
+    jest.setSystemTime(STARTED);
+    startApp();
+    const without = await ridden(false);
+    expect(stored('ride_clock_anchor')).toBeNull();
+    expect(withNote.points).toHaveLength(20);
+    expect(withNote).toEqual(without);
+  });
+
+  test('a late position after a recorded STOP notes nothing', async () => {
+    await start(5_000);
+    await go(5);
+    await stop();
+    const before = world().mem.get('ride_clock_anchor');
+    await go(1);
+    expect(world().mem.get('ride_clock_anchor')).toBe(before);
+  });
+});
+
+describe('what another version or a restart left in the store', () => {
+  test('a ride of 0.3.19 without a note, the restart before any position: counted from its start', async () => {
+    await start(60);
+    const { last: _last, ...released } = stored('ride_clock_anchor');
+    expect(Object.keys(released).sort()).toEqual(['monoMs', 'run', 'wallMs']);
+    world().mem.set('ride_clock_anchor', JSON.stringify(released));
+    restartPhone({ uptimeS: 50 });
+    await openApp();
+    // The anchor itself is as it was: 0.3.19 reads it again after a withdrawn patch.
+    expect(stored('ride_clock_anchor')).toMatchObject(released);
+    await pass(20);
+    expect(uptime()).toBeGreaterThan(60);
+    await stop();
+    expect(endOf().rideS).toBeGreaterThanOrEqual(50 + 20 - 1);
+    expect(endOf().rideS).toBeLessThanOrEqual(reallyPassed());
+  });
+
+  test('a ride of 0.3.18 gets no clock of its own', async () => {
+    await start(5_000);
+    world().mem.delete('ride_clock_anchor');
+    startApp();
+    await openApp();
+    await go(5);
+    expect(world().mem.has('ride_clock_anchor')).toBe(false);
+  });
+
+  test('a recorded STOP does not change after a restart', async () => {
+    await start(5_000);
+    await go(30);
+    await stop();
+    const before = stored('pending_finalizations')[0] as End;
+    restartPhone({ uptimeS: 30 });
+    await openApp();
+    await m.endOpenRideOnPhone();
+    expect(stored('pending_finalizations')[0]).toMatchObject({ end_time: before.end_time, ride_seconds: before.ride_seconds });
+    world().online = true;
+    await m.recoverGpsDataOnLaunch();
+    expect(world().finalized.get(RIDE)).toMatchObject({ endTime: before.end_time, rideSeconds: before.ride_seconds });
+  });
+
+  test('the next ride closes the old one on its own clock and begins a new one', async () => {
+    await start(5_000);
+    await go(40);
+    restartPhone({ uptimeS: 30 });
+    await ride.startTracking(NEXT);
+    expect(endOf(RIDE).rideS).toBeGreaterThanOrEqual(40 + 30 - 1);
+    expect(endOf(RIDE).rideS).toBeLessThanOrEqual(reallyPassed());
+    expect(stored('ride_clock_anchor')).toMatchObject({ wallMs: Date.now() });
+    expect(stored('ride_clock_anchor').last).toBeUndefined();
+  });
+});

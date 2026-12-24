@@ -204,11 +204,24 @@ function httpError(status: number): Error {
 }
 
 export const factories = {
-  encryptedStorage: () => ({
-    initializeGpsStorage: async () => storage,
-    getGpsStorage: () => storage,
-    __setGpsStorageForTests: () => undefined,
-  }),
+  /** `onOpen`: what the version of the app does when its process opens the store, once (#875). */
+  encryptedStorage: (
+    onOpen: (opened: typeof storage) => void = (opened) =>
+      (require('../../../src/services/rideClock') as typeof import('../../../src/services/rideClock')).noteOpenRideTime(opened),
+  ) => {
+    let open = false;
+    return {
+      initializeGpsStorage: async () => {
+        if (!open) {
+          open = true;
+          onOpen(storage);
+        }
+        return storage;
+      },
+      getGpsStorage: () => storage,
+      __setGpsStorageForTests: () => undefined,
+    };
+  },
   location: () => ({
     Accuracy: { BestForNavigation: 6, High: 4, Balanced: 3 },
     requestForegroundPermissionsAsync: async () => {

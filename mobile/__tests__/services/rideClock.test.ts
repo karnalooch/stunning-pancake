@@ -3,10 +3,10 @@
 const mono = { now: 1_000_000, bootBased: true };
 jest.mock('../../src/services/monotonicClock', () => ({
   monotonicNowMs: () => mono.now,
-  monotonicIsBootBased: () => mono.bootBased,
+  readMonotonic: () => ({ ms: mono.now, sinceBoot: mono.bootBased }),
 }));
 
-import { anchorRideClock, rideNowMs } from '../../src/services/rideClock';
+import { anchorRideClock, noteRideTime, rideNowMs } from '../../src/services/rideClock';
 
 const store = () => {
   const mem = new Map<string, string>();
@@ -51,15 +51,53 @@ describe('rideNowMs', () => {
     const s = store();
     anchorRideClock(s);
     mono.now += 20_000;
-    expect(rideNowMs(s, 1_000_000 + 5_000)).toBe(WALL + 5_000);
+    expect(rideNowMs(s, { ms: 1_000_000 + 5_000, sinceBoot: true })).toBe(WALL + 5_000);
   });
 
-  test('after a restart of the phone (the clock counts less) the phone clock is used', () => {
+  // The clock of the boot counts less than at the start: the phone restarted and runs for 0.5 s.
+  test('after a restart of the phone its clock is the truth while it is not behind the time counted', () => {
     const s = store();
     anchorRideClock(s);
     mono.now = 500;
     (Date.now as jest.Mock).mockReturnValue(WALL + 777);
     expect(rideNowMs(s)).toBe(WALL + 777);
+  });
+
+  test('after a restart with the clock set back: the time up to the last note and all since the phone runs (#875)', () => {
+    const s = store();
+    anchorRideClock(s);
+    mono.now += 60_000;
+    noteRideTime(s);
+    mono.now = 30_000;
+    (Date.now as jest.Mock).mockReturnValue(WALL - 3_600_000);
+    expect(rideNowMs(s)).toBe(WALL + 90_000);
+  });
+
+  test('a damaged note is no note: the ride is counted from its start', () => {
+    for (const last of ['nope', {}, [], { countedMs: null, monoMs: 1, run: null }, { countedMs: WALL - 1, monoMs: 1, run: null }, { countedMs: WALL + 5e9, monoMs: 1, run: 7 }]) {
+      const s = store();
+      s.set('ride_clock_anchor', JSON.stringify({ wallMs: WALL, monoMs: 1_000_000, run: null, last }));
+      mono.now = 1_009_000;
+      (Date.now as jest.Mock).mockReturnValue(WALL - 3_600_000);
+      expect(rideNowMs(s)).toBe(WALL + 9_000);
+      noteRideTime(s);
+      expect(JSON.parse(s.getString('ride_clock_anchor')!)).toEqual({
+        wallMs: WALL, monoMs: 1_000_000, run: null, last: { countedMs: WALL + 9_000, monoMs: 1_009_000, run: null },
+      });
+    }
+  });
+
+  test('another run without the clock of the boot keeps the time up to the last note', () => {
+    mono.bootBased = false;
+    const s = store();
+    s.set('ride_clock_anchor', JSON.stringify({
+      wallMs: WALL, monoMs: 1_000, run: 'another-run', last: { countedMs: WALL + 40_000, monoMs: 41_000, run: 'another-run' },
+    }));
+    (Date.now as jest.Mock).mockReturnValue(WALL - 3_600_000);
+    expect(rideNowMs(s)).toBe(WALL + 40_000);
+    noteRideTime(s);
+    mono.now += 5_000;
+    expect(rideNowMs(s)).toBe(WALL + 45_000);
   });
 
   test('a clock of one run of the app only is not read by another run', () => {
