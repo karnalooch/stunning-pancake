@@ -100,7 +100,7 @@ async function launch(): Promise<void> {
   await press(async () => {
     renderer = TestRenderer.create(React.createElement(Harness));
   });
-  env.unmount = () => renderer.unmount();
+  env.unmount = () => next.act(() => renderer.unmount());
   await press(() => env.ride.onUserSessionReady(1));
 }
 /** The process dies; the store of the phone stays. */
