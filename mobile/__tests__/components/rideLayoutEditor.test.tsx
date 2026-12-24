@@ -1,9 +1,7 @@
 /** Layout editor: gestures and buttons change a draft, only "Done" saves it. */
 import 'react-native-gesture-handler/jestSetup';
-import { readFileSync, readdirSync } from 'fs';
-import { join } from 'path';
 import React from 'react';
-import { AccessibilityInfo, BackHandler, Image, StyleSheet, Text } from 'react-native';
+import { BackHandler, Image, StyleSheet, Text } from 'react-native';
 import { State } from 'react-native-gesture-handler';
 import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 import TestRenderer, { act } from 'react-test-renderer';
@@ -27,7 +25,6 @@ jest.mock('../../src/hooks/useBatteryPct', () => ({ useBatteryPct: () => 76 }));
 
 import type { RideReading } from '../../src/components/ride/alpine/rideReading';
 import {
-  NOTICE_MS,
   RideLayoutEditor,
   type RideStillness,
 } from '../../src/components/ride/layoutEditor/RideLayoutEditor';
@@ -100,7 +97,8 @@ const heard = (testID: string) => {
 
 const all = (testID: string) => tree.root.findAllByProps({ testID });
 const pressable = (testID: string) => all(testID).find((node) => typeof node.props.onPress === 'function');
-const press = (testID: string) => act(() => pressable(testID)!.props.onPress());
+/** With an event, as a finger does: it must not be taken for a message. */
+const press = (testID: string) => act(() => pressable(testID)!.props.onPress({ nativeEvent: {} }));
 const disabled = (testID: string) => all(testID).some((node) => node.props.disabled === true);
 const text = () =>
   tree.root
@@ -335,7 +333,7 @@ describe('draft', () => {
   it.each(ways)('closes at once on %s when nothing changed', (way) => {
     mount();
     leave[way]();
-    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onClose.mock.calls).toEqual([[]]);
     expect(storage.set).not.toHaveBeenCalled();
   });
 
@@ -349,8 +347,17 @@ describe('draft', () => {
     expect(text()).toContain('Ekran 1 z 2');
     leave[way]();
     press('layout-confirm');
-    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onClose.mock.calls).toEqual([[]]);
     expect(storage.set).not.toHaveBeenCalled();
+  });
+
+  it('leaves the system back alone while another screen covers it', () => {
+    look = { shown: false };
+    mount();
+    expect(BackHandler.addEventListener).not.toHaveBeenCalled();
+    look = {};
+    act(() => tree.update(element()));
+    expect(BackHandler.addEventListener).toHaveBeenCalled();
   });
 
   it('goes back to the editor on system back while asking', () => {
@@ -420,50 +427,53 @@ describe('draft', () => {
 });
 
 describe('riding, pause and standing', () => {
-  const announce = jest.fn();
-  beforeEach(() => {
-    jest.useFakeTimers();
-    jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(announce);
-  });
-  afterEach(() => {
-    jest.useRealTimers();
-  });
-  const wait = (ms: number) => act(() => void jest.advanceTimersByTime(ms));
-
+  const message = 'Ruszasz. Edycja zamknięta, zmiany są zapisane.';
   it.each<RideStillness>(['none', 'paused', 'standing'])('stays open for editing: %s', (ride) => {
     mount(ride);
-    wait(NOTICE_MS * 2);
     expect(all('layout-editor').length).toBeGreaterThan(0);
-    expect(all('layout-notice')).toHaveLength(0);
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it('does not open while moving and says when it can', () => {
+  it('does not open while moving and says when it can', async () => {
     mount('moving');
-    expect(all('layout-editor')).toHaveLength(0);
-    expect(all('layout-restore-previous')).toHaveLength(0);
-    expect(text()).toBe('Układ zmienisz na postoju albo na pauzie.');
-    expect(announce).toHaveBeenCalledWith('Układ zmienisz na postoju albo na pauzie.');
-    wait(NOTICE_MS);
-    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(tree.toJSON()).toBeNull();
+    await act(async () => undefined);
+    expect(onClose.mock.calls).toEqual([['Układ zmienisz na postoju albo na pauzie.']]);
     expect(storage.set).not.toHaveBeenCalled();
   });
 
   it('saves the changes, says so and then closes when the pause ends', async () => {
     mount('paused');
     gesture('layout-resize-distance', 130, 0);
+    // The message comes after the save, so the ride screen reads the new layout.
+    onClose.mockImplementationOnce(() => expect(fields()).toContain('distance:wide'));
     await become('moving');
-    const message = 'Ruszasz. Edycja zamknięta, zmiany są zapisane.';
-    expect(all('layout-editor')).toHaveLength(0);
-    expect(text()).toBe(message);
-    expect(announce).toHaveBeenCalledWith(message);
+    expect(tree.toJSON()).toBeNull();
+    expect(onClose.mock.calls).toEqual([[message]]);
+    // Stopping again does not reopen it.
+    await become('standing');
+    expect(tree.toJSON()).toBeNull();
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('taken off the screen, as STOP does: nothing is asked or saved', () => {
+    mount('paused');
+    gesture('layout-resize-distance', 130, 0);
+    act(() => tree.unmount());
+    expect(storage.set).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+    mount('paused');
+  });
+
+  it('taken off just after the movement: the finished changes are saved, the host hears nothing', async () => {
+    mount('paused');
+    gesture('layout-resize-distance', 130, 0);
+    act(() => tree.update(element('moving')));
+    act(() => tree.unmount());
+    await act(async () => undefined);
     expect(fields()).toContain('distance:wide');
     expect(onClose).not.toHaveBeenCalled();
-    // Stopping again does not reopen it, and the message keeps its time.
-    await become('standing');
-    expect(text()).toBe(message);
-    wait(NOTICE_MS);
-    expect(onClose).toHaveBeenCalledTimes(1);
+    mount('paused');
   });
 
   const closed = 'Ruszasz. Edycja zamknięta.';
@@ -483,7 +493,7 @@ describe('riding, pause and standing', () => {
     // The finger lifts after the ride has started moving.
     act(() => held.handlers.onEnd(pull, true));
     await act(async () => undefined);
-    expect(text()).toBe(closed);
+    expect(onClose).toHaveBeenCalledWith(closed);
     expect(storage.set).not.toHaveBeenCalled();
   });
 
@@ -496,7 +506,7 @@ describe('riding, pause and standing', () => {
     gesture('layout-resize-distance', 130, 0);
     open();
     await become('moving');
-    expect(text()).toBe('Ruszasz. Edycja zamknięta, zmiany są zapisane.');
+    expect(onClose).toHaveBeenCalledWith(message);
     const layout = parseScreenLayout(stored);
     expect(layout.screens).toHaveLength(2);
     expect(fields()).toEqual(['speed:large', 'distance:wide', 'time:small', 'avgSpeed:wide']);
@@ -506,7 +516,7 @@ describe('riding, pause and standing', () => {
     mount('paused');
     press('layout-remove-screen');
     await become('moving');
-    expect(text()).toBe(closed);
+    expect(onClose).toHaveBeenCalledWith(closed);
     expect(storage.set).not.toHaveBeenCalled();
   });
 
@@ -522,7 +532,7 @@ describe('riding, pause and standing', () => {
     gesture('layout-resize-distance', 130, 0);
     broken();
     await become('moving');
-    expect(text()).toBe(notSaved);
+    expect(onClose).toHaveBeenCalledWith(notSaved);
     expect(stored).toBe(kept);
     expect(before).toBeUndefined();
     // Only the layout was tried: nothing else of the ride is written.
@@ -585,7 +595,7 @@ describe('the way back after movement closed the editor', () => {
     mount('paused');
     press('layout-restore-previous');
     await become('moving');
-    expect(text()).toBe('Ruszasz. Edycja zamknięta, zmiany są zapisane.');
+    expect(onClose).toHaveBeenLastCalledWith('Ruszasz. Edycja zamknięta, zmiany są zapisane.');
     expect(parseScreenLayout(stored)).toEqual(createDefaultScreenLayout());
     act(() => tree.unmount());
     mount('paused');
@@ -663,14 +673,23 @@ describe('the corner inside the scrolled view', () => {
   });
 });
 
-describe('where it may open', () => {
-  it('is not imported anywhere in the app', () => {
-    mount();
-    const root = join(__dirname, '../../src');
-    const users = (readdirSync(root, { recursive: true }) as string[])
-      .filter((file) => /\.tsx?$/.test(file) && !file.includes('layoutEditor'))
-      .filter((file) => readFileSync(join(root, file), 'utf8').includes('layoutEditor'));
-    expect(users).toEqual([]);
+describe('"Cancel" and "Done"', () => {
+  const host = (testID: string) => all(testID).find((node) => typeof node.type === 'string')!;
+  const within = (testID: string, outer: string) => host(outer).findAllByProps({ testID }).length > 0;
+
+  it.each([false, true])('stand in one row above the fields and do not scroll away at 200%% text; on the ride screen: %s', (embedded) => {
+    mockWindow = { ...mockWindow, fontScale: 2 };
+    look = { embedded };
+    mount('paused');
+    const [bar, scroll] = [host('layout-bar'), all('layout-scroll')[0]!];
+    const order = tree.root.findAll((node) => node === bar || node === scroll);
+    expect(order[0]).toBe(bar);
+    for (const button of ['layout-cancel', 'layout-done']) {
+      expect(within(button, 'layout-bar')).toBe(true);
+      expect(scroll.findAllByProps({ testID: button })).toHaveLength(0);
+      expect(StyleSheet.flatten(host(button).props.style)).toMatchObject({ flex: 1, minHeight: 48 });
+    }
+    expect(StyleSheet.flatten(bar.props.style)).toMatchObject({ flexDirection: 'row' });
   });
 });
 
@@ -934,7 +953,7 @@ describe('night', () => {
     },
   );
 
-  it('has none in the message either, and night arrows', async () => {
+  it('has night arrows', () => {
     look = { night: true };
     mount('paused');
     const arrow = () => StyleSheet.flatten(pressable('layout-next')!.props.style) as object;
@@ -942,9 +961,6 @@ describe('night', () => {
     expect(pressable('layout-next')!.findByType(Image).props.source).toEqual(
       jest.requireActual('../../src/presentation/alpine/icons').getAlpineIcon('night', 'ui-arrow-right'),
     );
-    await become('moving');
-    expect(colours().filter((colour) => day.has(colour) && !nightOnly.has(colour))).toEqual([]);
-    expect(colours()).toContain(ALPINE_NIGHT_RIDE.ink);
   });
 
   it('is off unless asked for: Settings stay in day colours', () => {
@@ -1038,14 +1054,11 @@ describe('a failure outside of drawing goes to the host', () => {
     jest.useRealTimers();
   });
 
-  it('the timer that closes the editor', async () => {
+  it('the closing by movement', async () => {
     failing = true;
-    jest.useFakeTimers();
     look = { onClose: broken };
     mount('paused');
     await become('moving');
-    act(() => void jest.advanceTimersByTime(NOTICE_MS));
     expect(onError).toHaveBeenCalledTimes(1);
-    jest.useRealTimers();
   });
 });
