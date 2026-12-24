@@ -263,7 +263,7 @@ Wydany kod wskazuje `mobile/released-code.json` (nazwa i commit). Nowy APK i ka�
 
 Resztę pamięci telefonu tak samo, w obie strony, sprawdza `phoneStoreCompat.test.tsx`: magazyn GPS i jego klucz, tokeny i numer konta, czekające zgłoszenia uwag i szkice, język, wygląd i zamknięte komunikaty. Wartość, którą zna tylko druga wersja, nie może zatrzymać aplikacji.
 
-Znane i przyjęte skutki wycofania poprawki: przepada najwyżej jedna pozycja, stara pierwsza, która czekała na decyzję (#561). Pozycję czekającą po przerwie w zapisie starszy kod zapisuje zawsze, także złą (#876). Jeśli jazda nie ma żadnej innej pozycji, zostaje w telefonie jako niewysłana. Długość przerwy w zapisie zostaje, ale jej czas robi się nieznany, więc kafelek nie poda średniej (#565). Gdy zmiana na 0.3.19 lub starszy kod trafi w pierwszą minutę jazdy, zanim przyjdzie dokładna pozycja, dystans jazdy nie obejmie drogi sprzed zmiany, także na serwerze (#824). Punkty zostają wszystkie.
+Znane i przyjęte skutki wycofania poprawki: przepada najwyżej jedna pozycja, stara pierwsza, która czekała na decyzję (#561). Pozycję czekającą po przerwie w zapisie starszy kod zapisuje zawsze, także złą (#876). Jeśli jazda nie ma żadnej innej pozycji, zostaje w telefonie jako niewysłana. Długość przerwy w zapisie zostaje, ale jej czas robi się nieznany, więc kafelek nie poda średniej (#565). Gdy zmiana na 0.3.19 lub starszy kod trafi w pierwszą minutę jazdy, zanim przyjdzie dokładna pozycja, dystans jazdy nie obejmie drogi sprzed zmiany, także na serwerze (#824). Gdy dystans z telefonu różni się od zapisanej trasy o ponad 15% (przy krótkich jazdach), serwer nie potwierdza takiej jazdy automatycznie. Punkty zostają wszystkie.
 
 ### Granica native runtime / appVersion
 

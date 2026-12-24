@@ -151,6 +151,8 @@
 - W Ustawieniach jest ekran „Licencje open source”: biblioteki, czcionki i części natywne z pełnym tekstem licencji, bez internetu.
 - Spis części natywnych powstaje z wtyczki Licensee (nic nigdzie nie wysyła) i ręcznej listy bibliotek C++; budowa APK zatrzymuje się, gdy biblioteka wydania nie jest na liście.
 - Biblioteki Google (Play services, Install Referrer) nie są open source; spis podaje ich warunki i noty, które Google w nich dostarcza.
+- Wysyłka jazdy w tle ponawia próbę, gdy aplikacja nie odbierze sygnału, zamiast uznać ją za udaną (#863).
+- Po awarii ekranów aplikacja pyta o poprawkę dopiero, gdy wie, czy trwa jazda (poprawki pozostają wyłączone).
 
 ## v0.3.19-dev (2026-12-23) — Przerwa po cofniętym zegarze liczy uśpienie (#773)
 
