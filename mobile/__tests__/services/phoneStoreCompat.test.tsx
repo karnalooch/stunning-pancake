@@ -229,7 +229,7 @@ describe.each(released)('$name and the present code', ({ name, commit }) => {
     let now = grid();
     const first = now.loadScreenLayout(now.store);
     expect(first).toEqual(now.createDefaultScreenLayout());
-    const own = now.removeScreen(now.resizeField(first, 0, 1, 'wide'), 1);
+    const own = now.removeScreen(now.resizeField(first, 0, 1, 'wide'), 1, true);
     now.saveScreenLayout(now.store, own);
     now.rememberPreviousLayout(now.store, { rideId: '601', layout: first });
     now.store.set(now.GRID_FAILED_STORAGE_KEY, '601');

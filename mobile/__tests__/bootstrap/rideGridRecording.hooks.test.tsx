@@ -1,7 +1,7 @@
 /* eslint-env jest */
 /**
- * One ride recorded three times: with the fixed fields, with the rider's grid (#719, P2) and with
- * a grid that fails on the way. Points, distance and the final package have to be the same.
+ * One ride recorded a few times: with the fixed fields, with the rider's grid (#719, P2), with a
+ * grid that fails on the way and with the layout edited during the ride (P4). Points, distance and the final package have to be the same.
  * Real screen and hooks on the real GPS pipeline; the phone, the server and the time are fake.
  */
 import { resetWorld, world } from '../services/support/gpsWorld';
@@ -155,7 +155,7 @@ const TWO_SCREENS = JSON.stringify({
   })),
 });
 
-type Look = 'the fixed fields' | 'the grid' | 'a failing grid';
+type Look = 'the fixed fields' | 'the grid' | 'a failing grid' | 'an edited grid';
 
 /** START, riding, pause, resume, a restart, a failed STOP, riding on and STOP. */
 async function record(look: Look) {
@@ -175,6 +175,16 @@ async function record(look: Look) {
     await scroll({ nativeEvent: { contentOffset: { x: page * 454, y: 0 } } });
     expect(find('ride-grid-dots').props.accessibilityLabel).toBe(`Ekran ${page + 1} z 2`);
   };
+  /** Holds a field and changes it; what closes the editor comes from the ride. */
+  const edit = async (size: 'small' | 'wide') => {
+    if (look !== 'an edited grid') return;
+    await press(() => find('ride-metric-distance').props.onLongPress({}));
+    await press(() => find('layout-field-distance').props.onPress());
+    await press(() => find(`layout-size-${size}`).props.onPress());
+    await press(() => find('layout-back').props.onPress());
+    expect(has('layout-editor')).toBe(true);
+  };
+  const layout = () => mockAppStore.get('ride_screen_layout');
   await launch();
   expect(has('ride-none')).toBe(true);
 
@@ -195,18 +205,27 @@ async function record(look: Look) {
   expect(ride.ridePaused).toBe(true);
   await press(() => jest.advanceTimersByTimeAsync(30_000));
   await swipe(0);
+  await edit('wide');
   await press(() => find('ride-paused-resume').props.onPress());
   expect(ride.ridePaused).toBe(false);
+  expect(has('layout-editor')).toBe(false);
+  expect(layout() !== TWO_SCREENS).toBe(look === 'an edited grid');
   await go(30);
 
   kill();
   await launch();
   expect(ride.isRecording).toBe(true);
   // A grid that failed does not come back in this ride, also after a restart.
-  expect(has('ride-grid')).toBe(look === 'the grid');
+  expect(has('ride-grid')).toBe(look === 'the grid' || look === 'an edited grid');
   await go(20);
 
   const distance = ride.liveDistanceKm;
+  // Standing at a light, so the editor opens without a pause.
+  const before = layout();
+  const here = { latitude: 52 + (north / 6371e3) * (180 / Math.PI), longitude: 21, accuracy: 5, speed: 0 };
+  world().lastKnown = () => ({ coords: here, timestamp: Date.now() });
+  for (let i = 0; i < 12; i += 1) await press(() => jest.advanceTimersByTimeAsync(1000));
+  await edit('small');
   world().onWrite = () => {
     throw new Error('the store of the phone is full');
   };
@@ -214,7 +233,9 @@ async function record(look: Look) {
   world().onWrite = null;
   expect(world().finalized.size).toBe(0);
   expect([ride.isRecording, ride.rideStopping]).toEqual([true, false]);
-  expect(has('ride-grid')).toBe(look === 'the grid');
+  expect(has('layout-editor')).toBe(false);
+  expect(layout()).toBe(before); // STOP drops what was not finished with "Done"
+  expect(has('ride-grid')).toBe(look === 'the grid' || look === 'an edited grid');
   await swipe(1);
   await go(20);
   expect(ride.liveDistanceKm).toBeGreaterThan(distance);
@@ -248,7 +269,7 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-test('the same ride with the fixed fields, with the grid and with a grid that fails', async () => {
+test('the same ride with the fixed fields, with the grid, with a grid that fails and with an edited one', async () => {
   jest.spyOn(console, 'warn').mockImplementation(() => undefined);
   jest.spyOn(console, 'log').mockImplementation(() => undefined);
   const fixed = await record('the fixed fields');
@@ -257,4 +278,5 @@ test('the same ride with the fixed fields, with the grid and with a grid that fa
   expect(fixed.final[0]![1].distance).toBeGreaterThan(400);
   expect(await record('the grid')).toEqual(fixed);
   expect(await record('a failing grid')).toEqual(fixed);
+  expect(await record('an edited grid')).toEqual(fixed);
 });

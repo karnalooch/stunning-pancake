@@ -236,6 +236,7 @@ export const stringsEn = {
     data: 'Data in the field',
     largeOnly: 'large only',
     resize: 'Change size',
+    changeData: 'Change data',
   },
   rideNumbers: { noPositionsSince: 'No new positions since {time}' },
   rideStatusAlpine: {
