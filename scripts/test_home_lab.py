@@ -627,27 +627,96 @@ class HomeLabTests(unittest.TestCase):
         self.assertRegex(template, r"(?m)^MOBILE_UPDATES_ENABLED=false$")
         self.assertNotRegex(template, r"(?m)^MOBILE_UPDATES_HOST_DIR=")
 
-    def test_updates_folder_is_unset_or_on_the_linux_disk(self):
-        for good in ("", "/srv/4velo-updates", "/mnt/data/updates"):
+    def test_updates_folder_is_unset_or_a_folder_of_its_own_in_srv(self):
+        for good in ("", "/srv/4velo-updates", "/srv/4velo/updates/"):
             home_lab.validate_updates_dir(good)
-        for bad in ("updates", "./updates", "C:/updates", "/srv/a:b", "/mnt/d", "/mnt/d/updates"):
-            with self.assertRaises(SystemExit, msg=bad):
+        for bad in (
+            "/", "//", "/srv", "/srv/", "/srv/.", "/srv/../etc", "/srv/a/../..",  # too much
+            "/etc", "/usr/share/x", "/var/lib/docker", "/run/x", "/tmp/x", "/proc", "/opt",
+            "/home", "/home/rider", "/home/rider/updates", "/root", "/root/updates",
+            "/mnt/d", "/mnt/d/updates",
+            "updates", "./updates", "~/updates", "C:/updates",
+            # Compose reads these in another way than this script.
+            "/srv/a:b", "/srv/$NAME", "/srv/${NAME:-x}", "/srv/x # note",
+        ):
+            with self.assertRaisesRegex(SystemExit, "MOBILE_UPDATES_HOST_DIR", msg=bad):
                 home_lab.validate_updates_dir(bad)
-        with patch.object(home_lab.os.path, "realpath", return_value="/mnt/c/updates"):
+        with patch("posixpath.realpath", return_value="/mnt/c/updates"):
             with self.assertRaises(SystemExit):
                 home_lab.validate_updates_dir("/srv/link-to-windows")
 
-    def test_up_refuses_a_wrong_updates_folder_before_touching_compose(self):
-        values = {"ALLOWED_HOSTS": "127.0.0.1", "MOBILE_UPDATES_HOST_DIR": "/mnt/d/updates"}
+    def test_updates_folder_is_apart_from_the_repository(self):
+        with patch.object(home_lab, "ROOT", Path("/srv/4velo/repo")):
+            home_lab.validate_updates_dir("/srv/4velo/updates")
+            home_lab.validate_updates_dir("/srv/4velo/repo-updates")
+            for bad in ("/srv/4velo", "/srv/4velo/repo", "/srv/4velo/repo/updates"):
+                with self.assertRaisesRegex(SystemExit, "repository", msg=bad):
+                    home_lab.validate_updates_dir(bad)
+
+    def _up(self, text, environ=()):
+        """`home_lab.py up` with this .env.home: commands with the shell they get, and the error."""
+        _, patched = self._home_file(text)
+        seen = []
+        names = ("MOBILE_UPDATES_ENABLED", "MOBILE_UPDATES_HOST_DIR")
+
+        def run(command):
+            seen.append((command, [name for name in names if name in os.environ]))
+
+        args = argparse.Namespace(
+            action="up", routing=False, simulation=False, tracking=False, all_admin=False
+        )
+        error, out = None, io.StringIO()
         with (
-            patch.object(home_lab, "require_environment"),
+            patched,
+            patch.dict(os.environ, dict(environ)),
+            patch.object(home_lab, "parse_args", return_value=args),
             patch.object(home_lab, "guard_legacy_database"),
-            patch.object(home_lab, "home_env_value", side_effect=lambda name, _=None: values[name]),
-            patch.object(home_lab, "run") as run,
+            patch.object(home_lab, "check_health"),
+            patch.object(home_lab, "run", side_effect=run),
+            patch("sys.stdout", out),
         ):
-            with self.assertRaisesRegex(SystemExit, "Windows disk"):
-                home_lab.up(argparse.Namespace())
-        run.assert_not_called()
+            try:
+                home_lab.main()
+            except SystemExit as exc:
+                error = str(exc)
+        return seen, error, out.getvalue()
+
+    def test_up_refuses_ambiguous_updates_settings_before_touching_compose(self):
+        for name, value in (
+            ("MOBILE_UPDATES_ENABLED", "true"), ("MOBILE_UPDATES_HOST_DIR", "/srv/4velo-updates")
+        ):
+            for lines in (
+                f"export {name}={value}", f"{name}={value}\n{name}={value}",
+                f"{name}={value}\nexport {name}={value}", f"{name} = {value}", f"{name}: {value}",
+                name,
+            ):
+                seen, error, _ = self._up(f"ALLOWED_HOSTS=127.0.0.1\n{lines}\n")
+                self.assertIn(name, error or "", lines)
+                self.assertIn(".env.home", error)
+                self.assertEqual(seen, [], lines)
+        seen, error, _ = self._up("ALLOWED_HOSTS=127.0.0.1\nMOBILE_UPDATES_HOST_DIR=/etc\n")
+        self.assertIn("/srv", error)
+        self.assertEqual(seen, [])
+
+    def test_up_works_as_before_without_updates_settings_and_with_plain_ones(self):
+        # The other settings may still be written with export or twice.
+        old = "export X=1\nY=1\nY=2\nALLOWED_HOSTS=127.0.0.1\n"
+        plain = "MOBILE_UPDATES_ENABLED=true\nMOBILE_UPDATES_HOST_DIR=/srv/4velo-updates\n"
+        note = "# MOBILE_UPDATES_ENABLED=true\n# MOBILE_UPDATES_HOST_DIR=\n"
+        for text in (old, old + plain, old + note, old + note + plain):
+            seen, error, out = self._up(text)
+            self.assertIsNone(error)
+            self.assertEqual(len(seen), 4)
+            self.assertEqual(seen[-1][0][-4:], ["up", "-d", "--build", "--wait"])
+            self.assertNotIn("shell", out)
+
+    def test_updates_settings_of_the_shell_never_reach_compose(self):
+        shell = {"MOBILE_UPDATES_ENABLED": "true", "MOBILE_UPDATES_HOST_DIR": "/etc"}
+        seen, error, out = self._up("ALLOWED_HOSTS=127.0.0.1\n", shell)
+        self.assertIsNone(error)
+        self.assertEqual([names for _, names in seen], [[]] * 4)
+        for name in shell:
+            self.assertIn(name, out)  # Said, not done silently.
 
     def _home_file(self, text):
         folder = tempfile.TemporaryDirectory()
@@ -667,6 +736,8 @@ class HomeLabTests(unittest.TestCase):
                 "MOBILE_UPDATES_ENABLED=false\nA=1\n export MOBILE_UPDATES_ENABLED = true",
                 "MOBILE_UPDATES_ENABLED=false\nA=1\n",
             ),
+            # Other forms Compose reads; a bare name takes the value of the shell.
+            ("MOBILE_UPDATES_ENABLED: true\nMOBILE_UPDATES_ENABLED\n", "MOBILE_UPDATES_ENABLED=false\n"),
             (
                 "# MOBILE_UPDATES_ENABLED=true\nMOBILE_UPDATES_ENABLED_X=1\n",
                 "# MOBILE_UPDATES_ENABLED=true\nMOBILE_UPDATES_ENABLED_X=1\nMOBILE_UPDATES_ENABLED=false\n",
@@ -706,12 +777,15 @@ class HomeLabTests(unittest.TestCase):
         with (
             patched,
             patch.dict(os.environ, {"MOBILE_UPDATES_ENABLED": "true"}),
+            patch.object(
+                home_lab, "parse_args", return_value=argparse.Namespace(action="updates-off")
+            ),
             patch.object(home_lab, "run", side_effect=run),
             patch.object(home_lab, "ask_updates", side_effect=ask),
             patch("sys.stdout", out),
         ):
             try:
-                home_lab.updates_off()
+                home_lab.main()
                 error = None
             except SystemExit as exc:
                 error = str(exc)
@@ -735,12 +809,30 @@ class HomeLabTests(unittest.TestCase):
         for status in (200, 204, 301, 503):
             _, out, error = self._updates_off(status=status)
             self.assertIn("NOT confirmed off", error)
-            self.assertEqual(out, "")
+            self.assertIn("docker stop -t 60 4velo_backend", error)
+            self.assertNotIn("answers 404", out)
         failed = subprocess.CalledProcessError(1, ["docker"])
         seen, out, error = self._updates_off(run_error=failed)
         self.assertIn("NOT confirmed that fixes are off", error)
         self.assertNotIn("asked", seen)
-        self.assertEqual(out, "")
+        self.assertIn("docker stop -t 60 4velo_backend", error)
+        self.assertNotIn("answers 404", out)
+
+    def test_updates_off_says_what_to_do_when_the_setting_cannot_be_saved(self):
+        env, patched = self._home_file("MOBILE_UPDATES_ENABLED=true\n")
+        full = OSError(28, "No space left on device")
+        with (
+            patched,
+            patch.object(home_lab.tempfile, "mkstemp", side_effect=full),
+            patch.object(home_lab, "run") as run,
+        ):
+            with self.assertRaises(SystemExit) as caught:
+                home_lab.updates_off()
+        message = str(caught.exception)  # A text, so the exit code is 1.
+        for part in ("NOT saved", "still", "No space left", "docker stop -t 60 4velo_backend"):
+            self.assertIn(part, message)
+        run.assert_not_called()
+        self.assertEqual(env.read_text(), "MOBILE_UPDATES_ENABLED=true\n")
 
     def test_every_address_of_the_app_is_published_or_a_known_exception(self):
         self.assertEqual(app_server_paths.serve_routes(), home_lab.SERVE_ROUTES)

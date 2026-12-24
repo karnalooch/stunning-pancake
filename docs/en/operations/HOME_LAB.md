@@ -567,7 +567,15 @@ The server can hand out signed fixes to phones (#560, rules in [MOBILE.md](MOBIL
 `.env.home` has two settings:
 
 - `MOBILE_UPDATES_ENABLED`: only `true` switches it on.
-- `MOBILE_UPDATES_HOST_DIR`: full path of a folder on the Linux disk, outside the repository. `up` refuses a relative path and a Windows disk (`/mnt/<letter>`), because file rights and locks work differently there. Without this setting nothing is mounted.
+- `MOBILE_UPDATES_HOST_DIR`: a folder of its own under `/srv` on the Linux disk, e.g. `/srv/4velo-updates`. Without this setting nothing is mounted.
+
+`up` refuses, before it touches the containers, when:
+
+- the folder lies outside `/srv` (the system, home folders, a Windows disk, also through a link), is `/srv` itself, the repository, or a folder above or below it;
+- the path has characters other than letters, digits, `.`, `_`, `-` and `/`;
+- one of these two settings stands in the file more than once or in another form than `NAME=value` (e.g. with `export`). Compose and the script could then read it differently.
+
+Only `.env.home` counts. The same variables set in the shell would come first in Compose, so `home_lab.py` removes them from the environment of its command and says so. Plain `docker compose` does not.
 
 The backend container sees the folder as `/srv/mobile-updates`, read-only:
 
@@ -593,9 +601,14 @@ In the repository folder of the server, on the deployed commit:
 python3 scripts/home_lab.py updates-off </dev/null
 ```
 
-The command writes `MOBILE_UPDATES_ENABLED=false` to `.env.home`, recreates the backend container alone and checks that the address of the fixes answers 404. **Neither the change in `.env.home` alone nor `docker restart` is enough:** a container keeps the settings it was created with. The backend does not answer for a moment while it is recreated; telemetry and the database keep running.
+The command writes `MOBILE_UPDATES_ENABLED=false` to `.env.home`, recreates the backend container alone and checks that the address of the fixes answers 404. **Neither the change in `.env.home` alone nor `docker restart` is enough:** a container keeps the settings it was created with. The backend does not answer for a moment while it is recreated; telemetry and the database keep running. A repeated entry or one with `export` does not stop the switch-off: the command leaves one, `false`.
 
-Fixes are off only once the command has printed `answers 404` and ended with code 0. After an error the setting is already saved, but the switch-off is not confirmed. Look at `docker logs --tail 50 4velo_backend`, and when the cause cannot be removed quickly, stop the backend: `docker stop -t 60 4velo_backend`. Rides then stay on the phones and are sent later. After a restart of Docker or of the computer the container starts by itself, perhaps with the old settings, so repeat `updates-off` until it confirms.
+Fixes are off only once the command has printed `answers 404` and ended with code 0. After an error the message says what happened:
+
+- **`NOT saved`:** `.env.home` could not be written, e.g. the disk is full. Nothing has changed and **fixes that were on still go out.** Stop the backend at once, then remove the cause and repeat `updates-off`.
+- **`is saved, but the backend did not come back` or `NOT confirmed off`:** the setting is saved, but the switch-off is not confirmed. Look at `docker logs --tail 50 4velo_backend`, and when the cause cannot be removed quickly, stop the backend.
+
+Stopping the backend: `docker stop -t 60 4velo_backend`. Rides then stay on the phones and are sent later. After a restart of Docker or of the computer the container starts by itself, perhaps with the old settings, so repeat `updates-off` until it confirms.
 
 A check by hand, on the server, has to show `404`:
 

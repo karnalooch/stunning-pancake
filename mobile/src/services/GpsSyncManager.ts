@@ -19,6 +19,7 @@ import {
   gpsFilterStateForHeld,
   DEFAULT_GPS_FILTER_PROFILE,
   isRecordingGap,
+  isTooFast,
   movedBeyondError,
   timeForPoint,
   type PointDelivery,
@@ -1370,7 +1371,12 @@ async function recordLocations({
     for (const loc of locations) {
       noteRecordedPosition(loc);
       const held = state.heldPosition;
-      if (held) {
+      let passedOver: Arrived | undefined;
+      if (held && isHeldAfterGap(state)) {
+        const decided = decideAfterGap(storage, state, held, loc);
+        if (!decided) continue;
+        ({ state, passedOver } = decided);
+      } else if (held) {
         // It decides only if it can be recorded itself: a ride never ends without a point.
         if (!isAccurateEnough(loc) || loc.timestamp <= held.position.timestamp) continue;
         if (tooSoonToDecide(state, loc, held)) continue;
@@ -1380,6 +1386,13 @@ async function recordLocations({
       }
       if (mayBeFromBeforeStart(storage, state, loc)) {
         state = holdPosition(storage, state, loc);
+        continue;
+      }
+      if (isFirstAfterGap(storage, state, loc)) {
+        state = holdPosition(storage, state, loc);
+        _heldAfterGap = { position: loc, delivery, wallMs: Date.now(), passedOver };
+        // GPS is back: said at once. The way through the gap is not in the distance anyway.
+        numbers = { distanceM: loadCurrentStats(storage).distanceM, speedMs: loc.coords.speed, gpsTimeMs: loc.timestamp };
         continue;
       }
       const recorded = recordPosition(storage, state, activityId, loc, delivery);
@@ -1464,6 +1477,87 @@ function wasBeforeStart(state: TrackingState, held: HeldPosition, next: Position
   return since.wallMs - held.position.timestamp - fastAtMost > BEFORE_START_MS;
 }
 
+/** A position as this process received it. */
+interface Arrived {
+  position: Position;
+  delivery: PointDelivery;
+  wallMs: number;
+  /** The one that waited before it and was left out because of it. */
+  passedOver?: Arrived;
+}
+
+/** The position held after a gap by this very process; another one knows only what is stored. */
+let _heldAfterGap: Arrived | null = null;
+
+/** The first position after a start or a resume has no last coordinate before it; one after a gap has. */
+function isHeldAfterGap(state: TrackingState): boolean {
+  return state.heldPosition != null && state.lastCoord != null;
+}
+
+/** As the filter compares it: with the time shifted after a clock set back. */
+function asPoint(loc: Position, filterState: GpsFilterState) {
+  return {
+    timestamp: loc.timestamp / 1000 + (filterState.timeShiftS ?? 0),
+    lat: loc.coords.latitude,
+    lon: loc.coords.longitude,
+    accuracy_m: loc.coords.accuracy ?? 5,
+  };
+}
+
+/**
+ * The first position after a gap may be in a wrong place (#876). Recorded at once, it would add
+ * a false way, and the true ones after it would be refused as too far from it. So it is held
+ * until the next one, if it would be recorded at all.
+ */
+function isFirstAfterGap(storage: GpsStorageAdapter, state: TrackingState, loc: Position): boolean {
+  if (state.activityId == null || !state.lastCoord || !isAccurateEnough(loc)) return false;
+  const filterState = loadFilterState(storage, state.activityId);
+  const last = filterState.lastAccepted;
+  const point = asPoint(loc, filterState);
+  return last != null && isRecordingGap(last, point) && !isTooFast(last, point);
+}
+
+/**
+ * The next position after the held one. When nobody rides from there to here in that time, but
+ * the way from the last point before the gap is possible, the held one is left out. Otherwise it
+ * is recorded. Null: this position decides nothing.
+ */
+function decideAfterGap(
+  storage: GpsStorageAdapter,
+  state: TrackingState,
+  held: HeldPosition,
+  loc: Position,
+): { state: TrackingState; passedOver?: Arrived } | null {
+  if (!isAccurateEnough(loc)) return null;
+  const laterS = (loc.timestamp - held.position.timestamp) / 1000;
+  const { minTimeDeltaS, clockSkewS } = DEFAULT_GPS_FILTER_PROFILE;
+  // The same one again: refused whatever is decided.
+  if (laterS < minTimeDeltaS && laterS > -clockSkewS) return null;
+
+  const filterState = loadFilterState(storage, state.activityId!);
+  const last = filterState.lastAccepted;
+  const tooFastFrom = (from: Position) => isTooFast(asPoint(from, filterState), asPoint(loc, filterState));
+  // An older one may be a clock set back: that is for the filter, and it needs the held one recorded.
+  if (laterS > 0 && last && tooFastFrom(held.position)) {
+    const here = arrivedHere(held);
+    const before = here?.passedOver;
+    if (before && !tooFastFrom(before.position)) {
+      // Two agree against the held one: it was the wrong one, not the one before it.
+      _heldAfterGap = before;
+      return { state: settleHeldPosition(storage, { ...state, heldPosition: { ...held, position: before.position } }) };
+    }
+    if (!isTooFast(last, asPoint(loc, filterState))) {
+      // Left out together with the record of this position, or of the note about it, in one write.
+      return { state: { ...state, heldPosition: undefined }, passedOver: here && { ...here, passedOver: undefined } };
+    }
+  }
+  return { state: settleHeldPosition(storage, state) };
+}
+
+function arrivedHere(held: HeldPosition): Arrived | undefined {
+  return _heldAfterGap?.position.timestamp === held.position.timestamp ? _heldAfterGap : undefined;
+}
+
 function holdPosition(storage: GpsStorageAdapter, state: TrackingState, loc: Position): TrackingState {
   const activityId = state.activityId!;
   const next: TrackingState = {
@@ -1477,7 +1571,7 @@ function holdPosition(storage: GpsStorageAdapter, state: TrackingState, loc: Pos
   storage.set(GPS_STORAGE_KEYS.TRACKING_STATE, JSON.stringify(next));
   // Whichever is recorded first gets a number named after its own time, the same one
   // if the phone loses power and this is decided again.
-  _numberedHere.delete(activityId);
+  if (!isHeldAfterGap(next)) _numberedHere.delete(activityId);
   return next;
 }
 
@@ -1491,14 +1585,22 @@ function settleHeldPosition(storage: GpsStorageAdapter, state: TrackingState): T
     storage.set(GPS_STORAGE_KEYS.TRACKING_STATE, JSON.stringify(rest));
     return rest;
   }
+  const afterGap = isHeldAfterGap(state);
+  const filterState = loadFilterState(storage, activityId);
   // It may know the next position, whose record the end of the process prevented.
-  _filterStateByActivity.set(activityId, gpsFilterStateForHeld(loadFilterState(storage, activityId)));
+  if (!afterGap || !filterState.lastAccepted || filterState.lastAccepted.timestamp >= asPoint(held.position, filterState).timestamp) {
+    _filterStateByActivity.set(activityId, gpsFilterStateForHeld(filterState));
+  }
   const asHeld = {
     ...rest,
     resumeSegmentBreakPending: held.segmentBreak ?? rest.resumeSegmentBreakPending,
   };
-  const settled = recordPosition(storage, asHeld, activityId, held.position).state;
-  _numberedHere.delete(activityId);
+  // After a gap it is recorded as if at once, when it came: that is when a stop may have begun.
+  const here = afterGap ? arrivedHere(held) : undefined;
+  const cameAtMs = afterGap ? (here?.wallMs ?? held.position.timestamp) : undefined;
+  const settled = recordPosition(storage, asHeld, activityId, held.position, here?.delivery, cameAtMs).state;
+  // Another process may have recorded it and sent what followed before the power was lost.
+  if (!here) _numberedHere.delete(activityId);
   return settled;
 }
 
@@ -1518,6 +1620,8 @@ function recordPosition(
   activityId: number,
   loc: Position,
   delivery?: PointDelivery,
+  /** When it came by the phone clock, if it waited since. */
+  cameAtMs?: number,
 ): { state: TrackingState; numbers: RideNumbers | null } {
   const currentStats = loadCurrentStats(storage);
 
@@ -1539,8 +1643,9 @@ function recordPosition(
     },
     filterState,
     undefined,
-    undefined,
-    undefined,
+    // How late it was is known only to the process that received it.
+    cameAtMs === undefined ? undefined : delivery?.perfMs,
+    delivery ? cameAtMs : undefined,
     delivery,
   );
   const candidate = buildGpsPoint(
@@ -1626,7 +1731,7 @@ function recordPosition(
     unrecordedS,
     stoppedS: (currentStats.stoppedS ?? 0) + (stood ? sinceCountedS : 0),
     stoppedM: (currentStats.stoppedM ?? 0) + (stood ? way : 0),
-    countedAtMs: Date.now(),
+    countedAtMs: cameAtMs ?? Date.now(),
     countedTo: {
       lon: candidate.lon,
       lat: candidate.lat,
@@ -1955,7 +2060,7 @@ export class GpsSyncManager {
     // Pressed in a session that is over: it says nothing about the current ride.
     if (getGpsSessionEpoch() !== epoch) return false;
 
-    const state = loadTrackingState(storage);
+    let state = loadTrackingState(storage);
     if (!state?.activityId) return false;
     // Only the account that started the ride may pause it.
     if (!isActiveGpsOwner(state.userId)) return false;
@@ -1965,6 +2070,8 @@ export class GpsSyncManager {
     }
     if (!state.isTracking) return false;
 
+    // Before the stop is closed: after a gap it begins at the held position.
+    if (isHeldAfterGap(state)) state = settleHeldPosition(storage, state);
     const pausedState = pauseTrackingState(state, rideNowMs(storage));
 
     // Persist PAUSED before touching the native producer. A late TaskManager

@@ -570,7 +570,15 @@ Serwer umie wydawać telefonom podpisane poprawki (#560, zasady w [MOBILE.md](MO
 W `.env.home` są dwa ustawienia:
 
 - `MOBILE_UPDATES_ENABLED`: tylko `true` włącza wydawanie.
-- `MOBILE_UPDATES_HOST_DIR`: pełna ścieżka katalogu na dysku linuksowym, poza repo. `up` odmawia ścieżki względnej i dysku Windows (`/mnt/<litera>`), bo prawa plików i blokady działają tam inaczej. Bez tego ustawienia nic nie jest montowane.
+- `MOBILE_UPDATES_HOST_DIR`: osobny katalog w `/srv` na dysku linuksowym, np. `/srv/4velo-updates`. Bez tego ustawienia nic nie jest montowane.
+
+`up` odmawia, zanim ruszy kontenery, gdy:
+
+- katalog leży poza `/srv` (system, katalogi domowe, dysk Windows, także przez dowiązanie), jest samym `/srv`, repo albo katalogiem nad lub pod repo;
+- ścieżka ma inne znaki niż litery, cyfry, `.`, `_`, `-` i `/`;
+- któreś z tych dwóch ustawień stoi w pliku więcej niż raz albo inaczej niż `NAZWA=wartość` (np. z `export`). Compose i skrypt mogłyby je wtedy odczytać różnie.
+
+Liczy się tylko `.env.home`. Te same zmienne ustawione w powłoce miałyby w Compose pierwszeństwo, dlatego `home_lab.py` usuwa je ze środowiska swojego polecenia i pisze o tym. Gołe `docker compose` tego nie robi.
 
 Kontener backendu widzi ten katalog jako `/srv/mobile-updates`, tylko do odczytu:
 
@@ -596,9 +604,14 @@ W katalogu repo serwera, na wdrożonym commicie:
 python3 scripts/home_lab.py updates-off </dev/null
 ```
 
-Polecenie zapisuje `MOBILE_UPDATES_ENABLED=false` w `.env.home`, odtwarza sam kontener backendu i sprawdza, że adres poprawek odpowiada 404. **Sama zmiana w `.env.home` ani `docker restart` nie wystarcza:** kontener trzyma ustawienia z chwili utworzenia. Podczas odtwarzania backend przez chwilę nie odpowiada; telemetria i baza działają dalej.
+Polecenie zapisuje `MOBILE_UPDATES_ENABLED=false` w `.env.home`, odtwarza sam kontener backendu i sprawdza, że adres poprawek odpowiada 404. **Sama zmiana w `.env.home` ani `docker restart` nie wystarcza:** kontener trzyma ustawienia z chwili utworzenia. Podczas odtwarzania backend przez chwilę nie odpowiada; telemetria i baza działają dalej. Powtórzony wpis albo wpis z `export` nie zatrzymuje wyłączenia: polecenie zostawia jeden, `false`.
 
-Wyłączone jest dopiero wtedy, gdy polecenie wypisze `answers 404` i skończy się kodem 0. Przy błędzie ustawienie jest już zapisane, ale wyłączenie niepotwierdzone. Zobacz `docker logs --tail 50 4velo_backend`, a gdy przyczyny nie da się szybko usunąć, zatrzymaj backend: `docker stop -t 60 4velo_backend`. Jazdy zostają wtedy w telefonach i wyślą się później. Po restarcie Dockera lub komputera kontener ruszy sam, być może ze starymi ustawieniami, więc `updates-off` trzeba powtórzyć aż do potwierdzenia.
+Wyłączone jest dopiero wtedy, gdy polecenie wypisze `answers 404` i skończy się kodem 0. Przy błędzie komunikat mówi, co się stało:
+
+- **`NOT saved`:** nie udał się zapis `.env.home`, np. dysk jest pełny. Nic się nie zmieniło i **włączone poprawki dalej wychodzą.** Od razu zatrzymaj backend, potem usuń przyczynę i powtórz `updates-off`.
+- **`is saved, but the backend did not come back` albo `NOT confirmed off`:** ustawienie jest zapisane, ale wyłączenie niepotwierdzone. Zobacz `docker logs --tail 50 4velo_backend`, a gdy przyczyny nie da się szybko usunąć, zatrzymaj backend.
+
+Zatrzymanie backendu: `docker stop -t 60 4velo_backend`. Jazdy zostają wtedy w telefonach i wyślą się później. Po restarcie Dockera lub komputera kontener ruszy sam, być może ze starymi ustawieniami, więc `updates-off` trzeba powtórzyć aż do potwierdzenia.
 
 Kontrola ręczna, na serwerze, ma pokazać `404`:
 
