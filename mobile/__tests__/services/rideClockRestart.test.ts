@@ -206,6 +206,42 @@ describe('a restart of the phone and its clock set back', () => {
   });
 });
 
+/** The last position was a while ago, so only the button itself can note the time. */
+describe('a rider who stands presses a button, then the phone restarts', () => {
+  const STOPS: [string, () => Promise<unknown>][] = [
+    ['a pause', () => ride.pauseTracking()],
+    ['a sign-out', async () => m.setActiveGpsOwner(null)],
+  ];
+  test.each(STOPS)('%s keeps all the time before it', async (_name, cease) => {
+    await start(5_000);
+    await go(5);
+    await pass(20);
+    await cease();
+    await settle();
+    restartPhone({ uptimeS: 5 });
+    expect(await openApp()).toBe('paused');
+    await ride.resumeTracking();
+    await go(10);
+    await stop();
+    expect(endOf().rideS).toBeGreaterThanOrEqual(34);
+    expect(endOf().rideS).toBeLessThanOrEqual(36);
+  });
+
+  test('a resume: the pause before it is not taken from the ride', async () => {
+    await start(5_000);
+    await go(5);
+    await ride.pauseTracking();
+    await pass(20);
+    await ride.resumeTracking();
+    restartPhone({ uptimeS: 5 });
+    await openApp();
+    await go(10);
+    await stop();
+    expect(endOf().rideS).toBeGreaterThanOrEqual(5 + 5 + 10 - 1);
+    expect(endOf().rideS).toBeLessThanOrEqual(reallyPassed() - 20);
+  });
+});
+
 /** Version 0.3.18 kept no clock of the ride: only the phone clock is left. */
 describe('a ride without its own clock ends no earlier than it started', () => {
   const ENDS: [string, () => Promise<unknown>][] = [
