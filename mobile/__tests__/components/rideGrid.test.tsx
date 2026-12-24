@@ -1,6 +1,6 @@
 /** The rider's own fields on the ride screen (#719, P2), with the constant switched on: values, screens, failures. */
 import React from 'react';
-import { AccessibilityInfo, AppState, Platform, ScrollView, StyleSheet, Text } from 'react-native';
+import { AccessibilityInfo, AppState, Platform, StyleSheet, Text } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 
 let mockWindow = { width: 360, height: 800, scale: 3, fontScale: 1 };
@@ -12,14 +12,24 @@ jest.mock('react-native-safe-area-context', () => {
   const { View } = jest.requireActual('react-native');
   return { SafeAreaView: View };
 });
-jest.mock('../../src/ride/rideViews', () => ({ RIDE_GRID_ENABLED: true }));
+let mockMapInApp = false;
+jest.mock('../../src/ride/rideViews', () => ({
+  RIDE_GRID_ENABLED: true,
+  get RIDE_MAP_ENABLED() {
+    return mockMapInApp;
+  },
+}));
 let mockStored: Map<string, string>;
 let mockStorage: () => { getString: (key: string) => string | undefined; set: (key: string, value: string) => void };
 jest.mock('../../src/bootstrap/storage', () => ({ getAppStorage: () => mockStorage() }));
 let mockBattery: () => Promise<number>;
+let mockBatteryListeners: ((event: unknown) => void)[];
 jest.mock('expo-battery', () => ({
   getBatteryLevelAsync: () => mockBattery(),
-  addBatteryLevelListener: () => ({ remove: () => undefined }),
+  addBatteryLevelListener: (listener: (event: unknown) => void) => {
+    mockBatteryListeners.push(listener);
+    return { remove: () => undefined };
+  },
 }));
 jest.mock('expo-brightness', () => ({
   BrightnessMode: { AUTOMATIC: 1, MANUAL: 2 },
@@ -39,14 +49,13 @@ jest.mock('../../src/services/RiderPreferencesService', () => ({
   RiderPreferencesService: { isVoiceCuesEnabled: () => true },
 }));
 
-import { AlpineRideActions } from '../../src/components/ride/alpine/AlpineRideActions';
 import { RideNumbers } from '../../src/components/ride/alpine/RideNumbers';
 import { OPEN_HOLD_MS } from '../../src/components/ride/brightness/useBrightnessBelt';
 import { forgetRideBrightness } from '../../src/components/ride/brightness/useRideBrightness';
 import { STOP_HOLD_MS } from '../../src/components/ride/useHoldToEnd';
 import { useI18n } from '../../src/i18n/useI18n';
 import { UnsentNotice } from '../../src/presentation/alpine/AppParts';
-import { SCREEN_LAYOUT_STORAGE_KEY, serializeScreenLayout, type Field } from '../../src/ride/screenLayout';
+import { SCREEN_LAYOUT_STORAGE_KEY, createDefaultScreenLayout, serializeScreenLayout, type Field } from '../../src/ride/screenLayout';
 import { RideAlpine } from '../../src/screens/alpine/RideAlpine';
 import { VoiceCueService } from '../../src/services/VoiceCueService';
 import { ALPINE_NIGHT_RIDE } from '../../src/theme/alpineIvory';
@@ -61,6 +70,8 @@ const COLUMN = 360;
 
 const small = (...data: Field['data'][]): Field[] => data.map((d) => ({ data: d, size: 'small' }));
 const MAP: Field = { data: 'map', size: 'large' };
+/** Two screens with fields for the finger to move between. */
+const saveTwo = () => save(small('speed', 'distance'), small('avgSpeed', 'elevation'));
 const save = (...screens: Field[][]) =>
   mockStored.set(SCREEN_LAYOUT_STORAGE_KEY, serializeScreenLayout({ screens: screens.map((fields) => ({ fields })) }));
 
@@ -118,6 +129,8 @@ beforeEach(() => {
     set: (key, value) => void mockStored.set(key, value),
   });
   mockBattery = async () => 0.816;
+  mockBatteryListeners = [];
+  mockMapInApp = false;
   forgetRideBrightness();
   act(() => useI18n.getState().setLocale('pl'));
   ride += 1;
@@ -138,8 +151,13 @@ describe('values', () => {
     { liveCoord: null, liveDistanceKm: 0, liveElapsedS: 0 }, { liveElapsedS: 30, liveDistanceKm: 0.1 },
     { unrecordedKm: 0.7 }, { unrecordedKm: 0.7, unrecordedS: 600 }, { stoppedS: 300, stoppedM: 120 },
   ])('the same as in the fixed fields, "—" included: %j', async (props) => {
+    const words = (node: TestRenderer.ReactTestInstance | string): string =>
+      typeof node === 'string' ? node : node.children.map(words).join('');
+    // What is read aloud and what is seen.
     const read = () =>
-      ['ride-speed', 'ride-metric-distance', 'ride-metric-time', 'ride-metric-average'].map(label);
+      ['ride-speed', 'ride-metric-distance', 'ride-metric-time', 'ride-metric-average'].map((name) => [
+        label(name), words(all(name)[0]!),
+      ]);
     await mount({ ...props, rideId: null });
     expect(hasOldFields()).toBe(true);
     const fixed = read();
@@ -182,6 +200,40 @@ describe('values', () => {
   });
 });
 
+describe('the default second screen without a map (decision of 24.12.2026)', () => {
+  const untouched = () => JSON.stringify(tree.toJSON());
+
+  test('one screen: no dots, nothing to swipe or to hear; nothing is written', async () => {
+    await mount();
+    expect(shown()).toEqual(['speed', 'metric-distance', 'metric-time', 'metric-average']);
+    expect(all('ride-grid-dots')).toHaveLength(0);
+    expect(pager().props.scrollEnabled).toBe(false);
+    expect(untouched()).not.toMatch(/Ekran \d/);
+    expect(mockStored.size).toBe(0);
+  });
+
+  test('the first screen changed by the rider: the second one is left out and stays saved', async () => {
+    save(small('clock'), createDefaultScreenLayout().screens[1]!.fields);
+    const saved = mockStored.get(SCREEN_LAYOUT_STORAGE_KEY);
+    await mount();
+    expect(shown()).toEqual(['metric-clock']);
+    expect(all('ride-grid-dots')).toHaveLength(0);
+    expect(mockStored.get(SCREEN_LAYOUT_STORAGE_KEY)).toBe(saved);
+  });
+
+  test('a version with a map shows it', async () => {
+    mockMapInApp = true;
+    await mount();
+    expect(label('ride-grid-dots')).toBe('Ekran 1 z 2');
+  });
+
+  test('a second screen arranged by the rider shows, also with a map', async () => {
+    save(small('clock'), [MAP, ...small('distance', 'speed')]);
+    await mount();
+    expect(label('ride-grid-dots')).toBe('Ekran 1 z 2');
+  });
+});
+
 describe('screens', () => {
   test('a finger changes them; only the open one has names and is read aloud', async () => {
     save([{ data: 'speed', size: 'large' }, ...small('distance', 'time')], small('speed', 'avgSpeed'), small('battery'));
@@ -201,16 +253,25 @@ describe('screens', () => {
     expect(shown()).toEqual(['metric-battery']);
   });
 
-  test('a screen reader changes them with actions', async () => {
+  test('a screen reader changes them with a swipe up or down, or with named actions', async () => {
+    saveTwo();
     await mount();
-    const actions = () => (find('ride-grid-dots').props.accessibilityActions as { label: string }[]).map((a) => a.label);
-    expect(actions()).toEqual(['Następny ekran']);
+    const actions = () =>
+      (find('ride-grid-dots').props.accessibilityActions as { name: string; label?: string }[]).map((a) => a.label ?? a.name);
+    expect(find('ride-grid-dots').props).toMatchObject({
+      accessibilityRole: 'adjustable', accessibilityHint: 'Zmienia pola na ekranie jazdy.', accessibilityState: { disabled: false },
+    });
+    expect(actions()).toEqual(['increment', 'Następny ekran']);
     await step('previous');
     expect(label('ride-grid-dots')).toBe('Ekran 1 z 2');
     await step('next');
     expect(label('ride-grid-dots')).toBe('Ekran 2 z 2');
     expect(AccessibilityInfo.announceForAccessibility).toHaveBeenLastCalledWith('Ekran 2 z 2');
-    expect(actions()).toEqual(['Poprzedni ekran']);
+    expect(actions()).toEqual(['decrement', 'Poprzedni ekran']);
+    await step('decrement');
+    expect(label('ride-grid-dots')).toBe('Ekran 1 z 2');
+    await step('increment');
+    expect(shown()).toEqual(['metric-average', 'metric-elevation']);
   });
 
   test('one screen: no dots, nothing to swipe', async () => {
@@ -259,7 +320,8 @@ describe('screens', () => {
     expect(scrollTo.mock.calls).toEqual([[{ x: COLUMN, animated: false }]]);
   });
 
-  test('the open brightness belt holds the screen, for a finger and for a screen reader', async () => {
+  test('the open brightness belt holds the screen; a screen reader is not offered what would not work', async () => {
+    saveTwo();
     await mount();
     expect(pager().props.scrollEnabled).toBe(true);
     const touch = { nativeEvent: { pageX: 40, pageY: 700, locationY: 32 } };
@@ -267,42 +329,81 @@ describe('screens', () => {
     await pass(OPEN_HOLD_MS);
     expect(all('ride-brightness-belt')).toHaveLength(1);
     expect(pager().props.scrollEnabled).toBe(false);
+    expect(find('ride-grid-dots').props).toMatchObject({ accessibilityActions: [], accessibilityState: { disabled: true } });
+    expect(find('ride-grid-dots').props.accessibilityHint).toBeUndefined();
     await step('next');
     expect(label('ride-grid-dots')).toBe('Ekran 1 z 2');
     await act(async () => void find('ride-brightness-button').props.onResponderRelease(touch));
     await pass(5000);
     expect(pager().props.scrollEnabled).toBe(true);
+    expect(find('ride-grid-dots').props.accessibilityActions).toHaveLength(2);
   });
 });
 
 describe('around the grid', () => {
-  const scrolled = (type: React.ElementType) =>
-    tree.root.findAllByType(ScrollView).some((view) => view.findAllByType(type as never).length > 0);
+  type Node = { type: string; props: { style?: never }; children: Node[] };
+  const styleOf = (node: Node) => StyleSheet.flatten(node.props.style) as object | undefined;
+  /** Everything that decides where the buttons stand: what is around them and what is above them. */
+  function frame() {
+    const screen = tree.toJSON() as unknown as Node;
+    const safe = screen.children[0]!;
+    const box = safe.children[0]!;
+    const [scroll, ...below] = box.children;
+    return {
+      around: [styleOf(screen), styleOf(safe), safe.children.length, styleOf(box)],
+      scroll: [scroll!.type, styleOf(scroll!)],
+      below: below.map((node) => [node.type, styleOf(node)]),
+    };
+  }
 
-  test('the buttons are outside everything that scrolls, and nothing in the grid is given to them (#828)', async () => {
+  test.each([1, 2])('the frame of the buttons is that of the fixed fields in every state, text x%i (#828)', async (fontScale) => {
+    mockWindow = { ...mockWindow, fontScale };
+    await mount({ rideId: null });
+    expect(hasOldFields()).toBe(true);
+    const fixed = frame();
+    expect(fixed.scroll).toEqual(['RCTScrollView', { flex: 1 }]);
+    expect(fixed.below).toHaveLength(1);
+    unmount();
+
+    save(
+      [{ data: 'speed', size: 'large' }, ...small('distance', 'time'), { data: 'avgSpeed', size: 'wide' }],
+      small('avgSpeed', 'elevation'),
+      [{ data: 'speed', size: 'large' }, { data: 'time', size: 'large' }, ...small('clock', 'battery')],
+    );
     await mount();
-    const row = () => tree.root.findByType(AlpineRideActions);
-    const place = () => row().parent!.children.map((n) => (typeof n === 'string' ? n : n.type));
-    const before = [place(), StyleSheet.flatten(row().parent!.props.style)];
-    expect(scrolled(AlpineRideActions)).toBe(false);
+    expect(hasGrid()).toBe(true);
+    expect(frame()).toEqual(fixed);
+    for (const page of [1, 2]) {
+      await swipeTo(page);
+      expect(label('ride-grid-dots')).toBe(`Ekran ${page + 1} z 3`);
+      expect(frame()).toEqual(fixed);
+    }
     await swipeTo(1);
-    await update({ gpsRecoveryVisible: true, unrecordedKm: 0.7 });
-    expect(scrolled(AlpineRideActions)).toBe(false);
-    expect([place(), StyleSheet.flatten(row().parent!.props.style)]).toEqual(before);
+    for (const props of [
+      { unrecordedKm: 0.7 }, { gpsRecoveryVisible: true }, { gpsRecoveryVisible: true, unrecordedKm: 0.7 }, { gpsSignal: false },
+    ]) {
+      await update(props);
+      expect(frame()).toEqual(fixed);
+    }
+    for (const props of [{ isPaused: true }, { isStopping: true }]) {
+      await update(props);
+      expect(hasGrid()).toBe(true);
+      expect(frame()).toEqual(fixed);
+    }
+    await update({});
+    await act(async () => pager().props.onScroll({}));
+    expect(hasOldFields()).toBe(true);
+    expect(frame()).toEqual(fixed);
   });
 
-  test('what waits to be sent, its button and the reason of a missing average stay, whatever the layout', async () => {
+  test('what waits to be sent and its button stay, whatever the layout', async () => {
     save(small('clock'));
     const onGpsRecoveryPress = jest.fn();
     await mount();
-    expect(all('ride-no-average')).toHaveLength(0);
-    await update({ gpsRecoveryVisible: true, unrecordedKm: 0.7, onGpsRecoveryPress });
-    expect(find('ride-no-average').props.children).toBe('Śr. prędkość: nieznana, bo telefon nie zapisał części jazdy');
+    await update({ gpsRecoveryVisible: true, onGpsRecoveryPress });
     expect(VoiceCueService.speak).toHaveBeenCalledTimes(1);
     expect(find('ride-status')).toBeDefined();
-    const grid = find('ride-grid');
-    expect(grid.findAllByType(UnsentNotice)).toHaveLength(0);
-    expect(grid.findAllByProps({ testID: 'ride-no-average' })).toHaveLength(0);
+    expect(find('ride-grid').findAllByType(UnsentNotice)).toHaveLength(0);
     act(() => tree.root.findByType(UnsentNotice).props.onPress());
     expect(onGpsRecoveryPress).toHaveBeenCalledTimes(1);
   });
@@ -335,6 +436,52 @@ describe('around the grid', () => {
   });
 });
 
+describe('the reason of a missing average (decision of 24.12.2026)', () => {
+  const REASON = 'nieznana, bo telefon nie zapisał części jazdy';
+  /** What a screen reader can reach: labels, and texts that nothing hides or replaces. */
+  const heard = () => {
+    type Node = { props: Record<string, unknown>; children: (Node | string)[] | null } | string;
+    const read = (node: Node): string[] => {
+      if (typeof node === 'string') return [node];
+      if (node.props.importantForAccessibility === 'no-hide-descendants') return [];
+      if (node.props.accessible === true && node.props.accessibilityLabel) return [node.props.accessibilityLabel as string];
+      return (node.children ?? []).flatMap(read);
+    };
+    return read(tree.toJSON() as unknown as Node).filter((text) => text.includes(REASON) || text.includes('przerwa w zapisie'));
+  };
+  const drawn = () => JSON.stringify(tree.toJSON());
+
+  test('it fits: in the field, as in the fixed fields, and nothing under the grid', async () => {
+    save(small('avgSpeed', 'speed'), small('clock'));
+    await mount({ unrecordedKm: 0.7 });
+    expect(find('ride-metric-average-cause').props.children).toBe('przerwa w zapisie');
+    expect(all('ride-no-average')).toHaveLength(0);
+    expect(heard()).toEqual([`Śr. prędkość: ${REASON}`]);
+  });
+
+  test('it does not fit: a dash in the field and a sentence under the grid, only on the screen with that field', async () => {
+    mockWindow = { ...mockWindow, fontScale: 2 };
+    save(small('avgSpeed', 'speed'), small('clock'));
+    await mount({ unrecordedKm: 0.7 });
+    expect(drawn()).not.toContain('przerwa w zapisie');
+    expect(all('ride-no-average')[0]!.props.children).toBe(`Śr. prędkość: ${REASON}`);
+    expect(heard()).toEqual([`Śr. prędkość: ${REASON}`]);
+    await swipeTo(1);
+    expect(all('ride-no-average')).toHaveLength(0);
+    expect(heard()).toEqual([]);
+    await swipeTo(0);
+    await update({});
+    expect(all('ride-no-average')).toHaveLength(0);
+  });
+
+  test('a layout without an average says nothing about it', async () => {
+    mockWindow = { ...mockWindow, fontScale: 2 };
+    save(small('speed'));
+    await mount({ unrecordedKm: 0.7 });
+    expect([all('ride-no-average').length, heard()]).toEqual([0, []]);
+  });
+});
+
 describe('a failure gives the fixed fields back until the end of the ride', () => {
   const NONE = {}; // an event without its data
   const paths: Record<string, () => Promise<void>> = {
@@ -360,6 +507,11 @@ describe('a failure gives the fixed fields back until the end of the ride', () =
         throw new Error('timer');
       });
       await pass(2000);
+    },
+    'a change of the battery level': async () => {
+      // The first listener is the bar above the grid.
+      expect(mockBatteryListeners).toHaveLength(2);
+      await act(async () => mockBatteryListeners[1]!(undefined));
     },
     'the timer of the battery': async () => {
       // The first one is the bar above the grid.
@@ -441,33 +593,28 @@ describe('a failure gives the fixed fields back until the end of the ride', () =
 });
 
 describe('look', () => {
-  test('360 x 800: the rows keep the approved least heights and the ratio 3 to 1', async () => {
-    await mount();
-    const rows = find('active-ride-metrics').findAll(
-      (n) => typeof n.type === 'string' && StyleSheet.flatten(n.props.style)?.flexBasis === 0,
-    ).map((n) => StyleSheet.flatten(n.props.style));
-    expect(rows.map(({ flexGrow }) => flexGrow)).toEqual([3, 1, 1]);
-    expect(rows[0]!.minHeight).toBe(172);
-    expect(rows[1]!.minHeight).toBeGreaterThanOrEqual(96);
-    expect(rows[1]!.minHeight).toBeLessThan(97);
-  });
-
-  test('text 200%: short names in small fields, one line each, higher rows', async () => {
+  test('the numbers are never made smaller or cut by the phone itself, only counted', async () => {
     mockWindow = { ...mockWindow, fontScale: 2 };
+    save(small('time', 'distance', 'avgSpeed', 'elevation'));
     await mount();
     const texts = (testID: string) => find(testID).findAllByType(Text).map((n) => n.props);
-    expect(texts('ride-metric-time')[0]).toMatchObject({ children: 'Czas', numberOfLines: 1, maxFontSizeMultiplier: 1.5 });
-    expect(texts('ride-metric-time')[1]).toMatchObject({ numberOfLines: 1, adjustsFontSizeToFit: true });
-    expect(label('ride-metric-time')).toContain('Czas jazdy');
-    const heights = find('active-ride-metrics').findAll(
-      (n) => typeof n.type === 'string' && StyleSheet.flatten(n.props.style)?.flexBasis === 0,
-    ).map((n) => StyleSheet.flatten(n.props.style).minHeight as number);
-    expect(heights[1]).toBeGreaterThan(110);
+    const [name, value, unit] = texts('ride-metric-distance');
+    expect(name).toMatchObject({ children: 'Dystans', numberOfLines: 1, allowFontScaling: false });
+    for (const text of [value, unit]) {
+      expect(text).toMatchObject({ allowFontScaling: false });
+      expect(text!.adjustsFontSizeToFit ?? text!.numberOfLines).toBeUndefined();
+    }
+    expect(StyleSheet.flatten(value!.style).fontSize).toBeGreaterThan(50);
+    expect(StyleSheet.flatten(texts('ride-metric-time')[1]!.style).fontSize).toBeGreaterThanOrEqual(33);
+    expect(texts('ride-metric-time')[0]!.children).toBe('Czas');
+    expect(texts('ride-metric-elevation')[0]!.children).toBe('Przewyższ.');
+    expect(label('ride-metric-elevation')).toBe('Przewyższenie: 184 m');
   });
 
   test('night', async () => {
+    saveTwo();
     await mount({ night: true });
-    expect(StyleSheet.flatten(find('ride-grid').findAllByProps({ testID: 'ride-speed' })[1]!.props.style)).toMatchObject({
+    expect(StyleSheet.flatten(all('ride-speed')[0]!.props.style)).toMatchObject({
       backgroundColor: ALPINE_NIGHT_RIDE.speedFace,
     });
     expect(StyleSheet.flatten(find('ride-speed').findAllByType(Text)[0]!.props.style).color).toBe(ALPINE_NIGHT_RIDE.ink);
