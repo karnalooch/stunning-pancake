@@ -160,7 +160,7 @@ export const AlpineButton: React.FC<AlpineButtonProps> = ({
           borderRadius: isRide ? ALPINE_RADIUS.btnCompact : ALPINE_RADIUS.btnA,
           borderColor: ALPINE_DAY.edgeLight,
         },
-        inert && !busy ? styles.disabled : box,
+        inert && !busy ? (night ? [box, styles.disabledNight] : styles.disabled) : box,
         busy ? { opacity: ALPINE_BUSY_OPACITY } : null,
         leadingIcon ? styles.withLeading : null,
         pressed && !inert ? { filter: [{ brightness: (tone === 'start' ? ALPINE_START : ALPINE_BUTTON).pressedBrightness }] } : null,
@@ -184,7 +184,7 @@ export const AlpineButton: React.FC<AlpineButtonProps> = ({
         allowFontScaling
         style={[
           styles.label,
-          { fontSize, lineHeight: fontSize * ALPINE_BUTTON.lineHeight, color: inert && !busy ? ALPINE_DAY.disabledInk : ink },
+          { fontSize, lineHeight: fontSize * ALPINE_BUTTON.lineHeight, color: inert && !busy && !night ? ALPINE_DAY.disabledInk : ink },
         ]}
       >
         {label}
@@ -227,6 +227,8 @@ const styles = StyleSheet.create({
     backgroundColor: ALPINE_DAY.disabledFace,
     borderColor: ALPINE_DAY.disabledEdge,
   },
+  /** As the switched off keys on the board UKLAD-JAZDY-02. */
+  disabledNight: { opacity: 0.38 },
   progress: { position: 'absolute', left: 0, top: 0, bottom: 0, opacity: 0.28 },
   /** The whole height of the button; Android counts `top: 50%` without the padding, which put the icon too high. */
   side: { position: 'absolute', top: 0, bottom: 0, justifyContent: 'center' },

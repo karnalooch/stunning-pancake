@@ -13,9 +13,9 @@ import { AlpineTile } from './AlpineTile';
 import { SettingsButton } from './SettingsButton';
 import { getAlpineIcon } from './icons';
 
-export function SectionTitle({ children }: { children: string }) {
+export function SectionTitle({ children, color }: { children: string; color?: string }) {
   return (
-    <AlpineText variant="label" accessibilityRole="header" style={styles.section}>
+    <AlpineText variant="label" color={color} accessibilityRole="header" style={styles.section}>
       {children}
     </AlpineText>
   );

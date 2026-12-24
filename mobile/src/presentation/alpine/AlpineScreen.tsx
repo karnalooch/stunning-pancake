@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useImperativeHandle, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ALPINE_DAY, ALPINE_DAY_COMPONENT } from '../../theme/alpineIvory';
+import { ALPINE_DAY, ALPINE_DAY_COMPONENT, ALPINE_NIGHT_RIDE } from '../../theme/alpineIvory';
 import { ALPINE_SCREEN_PADDING } from '../../theme/alpineIvoryParts';
 import { alpineColumnWidth, alpineGradient } from './styleHelpers';
 
@@ -30,13 +30,15 @@ export interface AlpineScreenProps {
   scroll?: boolean;
   contentStyle?: StyleProp<ViewStyle>;
   scrollRef?: React.Ref<ScrollView>;
+  /** Night colours of a ride; only for a screen opened from it. */
+  night?: boolean;
 }
 
 /**
  * Day screen: `--av-screen-face` background, 5.5 % side padding, content column
  * capped at the prototype width (454). Safe-area on top and, without a tab bar, on the bottom.
  */
-export const AlpineScreen: React.FC<AlpineScreenProps> = ({ children, testID, scroll = true, contentStyle, scrollRef }) => {
+export const AlpineScreen: React.FC<AlpineScreenProps> = ({ children, testID, scroll = true, contentStyle, scrollRef, night = false }) => {
   const { width } = useWindowDimensions();
   const aboveTabBar = useContext(AboveTabBarContext);
   const padding = alpineColumnWidth(width) * ALPINE_SCREEN_PADDING;
@@ -84,7 +86,7 @@ export const AlpineScreen: React.FC<AlpineScreenProps> = ({ children, testID, sc
   });
   const content = [styles.content, { paddingHorizontal: padding }, contentStyle];
   return (
-    <SafeAreaView testID={testID} style={styles.root} edges={aboveTabBar ? ['top'] : ['top', 'bottom']}>
+    <SafeAreaView testID={testID} style={[styles.root, night ? styles.night : null]} edges={aboveTabBar ? ['top'] : ['top', 'bottom']}>
       {scroll ? (
         <View ref={frame} collapsable={false} onLayout={actions.showFollowed} style={styles.scroll}>
           <ScrollView
@@ -108,6 +110,10 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: ALPINE_DAY.bgTop,
     ...alpineGradient(ALPINE_DAY_COMPONENT.screenFace),
+  },
+  night: {
+    backgroundColor: ALPINE_NIGHT_RIDE.screenFace.colors[0],
+    ...alpineGradient(ALPINE_NIGHT_RIDE.screenFace),
   },
   scroll: { flex: 1 },
   scrollContent: { flexGrow: 1 },
