@@ -43,6 +43,18 @@ Każda poniżej: **decyzja Doradcy z upoważnienia Adama, 2026-12-21**.
 4. **Edycja na postoju** wykrytym z GPS zostaje, jak zatwierdzono w UKLAD-JAZDY-01.
 5. **Nocny styl mapy:** tak; nocny wygląd (`04`, `06`) jest częścią zatwierdzonej planszy. Aplikacja ma dziś tylko styl dzienny.
 
+### Zmiany przy wdrożeniu edytora
+
+Zmiana zatwierdzona przez Doradcę 23.12.2026.
+
+1. **Zapis:** zmiany są szkicem. Zapisuje je dopiero „Gotowe”, „Anuluj” je odrzuca (dla edytora układu zastępuje to „zmiany zapisują się od razu” z [UKLAD-JAZDY-01](../UKLAD-JAZDY-01/README.md)). Systemowe „Wstecz” działa jak „Anuluj”; przy niezapisanych zmianach oba najpierw pytają. Ubicie aplikacji w trakcie edycji zostawia ostatni zapisany układ. Edycja nie dotyka zapisu jazdy. Gdy jazda ruszy w trakcie edycji, edytor się zamyka według punktu 3.
+2. **Rozmiar za róg:** pole można też rozciągnąć palcem za prawy dolny róg; przeskakuje tylko między trzema rozmiarami (małe, szerokie, duże). Okno „Pole” zostaje jako druga droga, także dla czytnika ekranu.
+3. **Ruszenie w trakcie edycji** (jedyny zapis bez „Gotowe”):
+   - Zapisują się tylko zakończone zmiany. Pole trzymane palcem wraca na ostatnie poprawne miejsce, otwarte okno lub pytanie zamyka się bez skutku (niepotwierdzone „Usuń” niczego nie usuwa).
+   - Komunikat: „Ruszasz. Edycja zamknięta, zmiany są zapisane.”, a bez zmian „Ruszasz. Edycja zamknięta.”
+   - Telefon pamięta jeden układ sprzed tej edycji. Po następnym zatrzymaniu edytor ma „Przywróć poprzedni układ”. Przycisk znika po użyciu, po „Gotowe” albo po końcu jazdy. W ruchu nie ma żadnego przycisku cofania.
+   - Błąd zapisu układu nie wpływa na zapis jazdy: zostaje poprzedni układ, a komunikat nie mówi, że zmiany zapisano.
+
 ### Do poprawy przy wdrożeniu, bez nowej rundy
 
 - „+” i „−” obok „Ekran 1 z 2” mają mówić, że dodają i usuwają **ekran**.

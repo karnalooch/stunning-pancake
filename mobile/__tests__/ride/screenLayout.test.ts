@@ -3,17 +3,21 @@ import {
   GRID_HEIGHT_BUDGET_DP,
   MIN_LARGE_ROW_HEIGHT_DP,
   MIN_ROW_HEIGHT_DP,
+  PREVIOUS_LAYOUT_STORAGE_KEY,
   SCREEN_LAYOUT_STORAGE_KEY,
   addField,
   addScreen,
   createDefaultScreenLayout,
   dropIndex,
+  forgetPreviousLayout,
   isValidFields,
+  loadPreviousLayout,
   loadScreenLayout,
   minGridHeight,
   moveField,
   parseScreenLayout,
   placeFields,
+  rememberPreviousLayout,
   removeField,
   removeScreen,
   resizeField,
@@ -21,6 +25,7 @@ import {
   saveScreenLayout,
   serializeScreenLayout,
   setFieldData,
+  sizeForDrag,
   type Field,
   type FieldData,
   type FieldSize,
@@ -53,9 +58,14 @@ describe('default layout', () => {
     expect(names(layout, 1)).toEqual(['map:large', 'speed:small', 'distance:small']);
   });
 
+  it('leaves elevation out until its fix is confirmed on a phone', () => {
+    const data = createDefaultScreenLayout().screens.flatMap((s) => s.fields.map((field) => field.data));
+    expect(data).not.toContain('elevation');
+  });
+
   it('is a fresh copy every time', () => {
     createDefaultScreenLayout().screens[0]!.fields.pop();
-    expect(createDefaultScreenLayout().screens[0]!.fields).toHaveLength(5);
+    expect(createDefaultScreenLayout().screens[0]!.fields).toHaveLength(4);
   });
 });
 
@@ -172,6 +182,21 @@ describe('resizing', () => {
   });
 });
 
+describe('resizing by finger', () => {
+  it.each<[FieldSize, number, number, FieldSize]>([
+    ['small', 0, 0, 'small'],
+    ['small', 90, 10, 'wide'],
+    ['small', 0, 60, 'large'],
+    ['wide', -90, 0, 'small'],
+    ['wide', 0, 60, 'large'],
+    ['large', -90, 0, 'large'],
+    ['large', 0, -60, 'wide'],
+    ['large', -90, -60, 'small'],
+  ])('%s dragged by %d, %d snaps to %s', (from, x, y, to) => {
+    expect(sizeForDrag(from, { x, y }, 328)).toBe(to);
+  });
+});
+
 describe('field data', () => {
   it('swaps data that is already on the screen, sizes stay in place', () => {
     const layout = one(f('speed', 'wide'), f('time'));
@@ -265,6 +290,30 @@ describe('stored layout', () => {
       set: () => {},
     };
     expect(loadScreenLayout(storage)).toEqual(createDefaultScreenLayout());
+  });
+
+  it('keeps one previous layout until it is forgotten', () => {
+    const storage = memoryStorage();
+    const first = createDefaultScreenLayout();
+    rememberPreviousLayout(storage, { rideId: 'a', layout: one(f('speed')) });
+    rememberPreviousLayout(storage, { rideId: 'b', layout: first });
+    expect(loadPreviousLayout(storage)).toEqual({ rideId: 'b', layout: first });
+    forgetPreviousLayout(storage);
+    expect(loadPreviousLayout(storage)).toBeNull();
+  });
+
+  it.each(['{', 'null', '{"rideId":"a","layout":"{}"}', '{"layout":"x"}'])(
+    'offers no previous layout from damaged text %s',
+    (raw) => {
+      const storage = memoryStorage();
+      storage.values.set(PREVIOUS_LAYOUT_STORAGE_KEY, raw);
+      expect(loadPreviousLayout(storage)).toBeNull();
+    },
+  );
+
+  it('does not report a write that was dropped as saved', () => {
+    const storage = { getString: () => undefined, set: () => {} };
+    expect(() => saveScreenLayout(storage, createDefaultScreenLayout())).toThrow();
   });
 
   it('serialises only the version and the screens', () => {

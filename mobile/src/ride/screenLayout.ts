@@ -44,6 +44,7 @@ export interface GridSize {
 
 export const SCREEN_LAYOUT_VERSION = 1;
 export const SCREEN_LAYOUT_STORAGE_KEY = 'ride_screen_layout';
+export const PREVIOUS_LAYOUT_STORAGE_KEY = 'ride_screen_layout_previous';
 export const MAX_SCREENS = 3;
 export const GRID_GAP_DP = 9.6;
 export const MIN_ROW_HEIGHT_DP = 96;
@@ -77,8 +78,8 @@ function defaultScreen(kind: ScreenKind): RideScreen {
           { data: 'speed', size: 'large' },
           small('distance'),
           small('time'),
-          small('avgSpeed'),
-          small('elevation'),
+          // Elevation joins the default only after its fix is confirmed on a phone (#820).
+          { data: 'avgSpeed', size: 'wide' },
         ],
       };
 }
@@ -214,6 +215,21 @@ export function dropIndex(
   return best;
 }
 
+/** How far a finger has to pull a corner before the field changes its size. */
+export const RESIZE_STEP_DP = 48;
+
+/**
+ * Snapping while resizing: the size asked for by a corner dragged by `by`.
+ * Down makes a field large, up makes it low again; right makes it full width,
+ * left halves it. Whether it fits is for `resizeField` to say.
+ */
+export function sizeForDrag(current: FieldSize, by: { x: number; y: number }, gridWidth: number): FieldSize {
+  const large = current === 'large' ? by.y > -RESIZE_STEP_DP : by.y > RESIZE_STEP_DP;
+  if (large) return 'large';
+  const quarter = gridWidth / 4;
+  return (current === 'small' ? by.x > quarter : by.x > -quarter) ? 'wide' : 'small';
+}
+
 /** A size that does not fit is refused; no other field is removed or shrunk. */
 export function resizeField(
   layout: ScreenLayout,
@@ -285,30 +301,28 @@ function parseField(raw: unknown): Field | null {
   return FIELD_DATA.includes(data!) && FIELD_SIZES.includes(size!) ? { data: data!, size: size! } : null;
 }
 
-/**
- * Stored text to a layout. Anything damaged, breaking the grid rules or of an
- * unknown version gives the whole default layout.
- */
-export function parseScreenLayout(raw: string | undefined): ScreenLayout {
+/** Stored text to a layout; null when damaged, against the grid rules or of an unknown version. */
+function readScreenLayout(raw: string | undefined): ScreenLayout | null {
   try {
     const stored = JSON.parse(raw ?? 'null') as { version?: unknown; screens?: unknown } | null;
-    if (stored?.version !== SCREEN_LAYOUT_VERSION || !Array.isArray(stored.screens)) {
-      return createDefaultScreenLayout();
-    }
-    if (stored.screens.length < 1 || stored.screens.length > MAX_SCREENS) {
-      return createDefaultScreenLayout();
-    }
+    if (stored?.version !== SCREEN_LAYOUT_VERSION || !Array.isArray(stored.screens)) return null;
+    if (stored.screens.length < 1 || stored.screens.length > MAX_SCREENS) return null;
     const screens: RideScreen[] = [];
     for (const screen of stored.screens as { fields?: unknown }[]) {
-      if (!Array.isArray(screen?.fields)) return createDefaultScreenLayout();
+      if (!Array.isArray(screen?.fields)) return null;
       const fields = screen.fields.map(parseField);
-      if (fields.includes(null) || !isValidFields(fields as Field[])) return createDefaultScreenLayout();
+      if (fields.includes(null) || !isValidFields(fields as Field[])) return null;
       screens.push({ fields: fields as Field[] });
     }
     return { screens };
   } catch {
-    return createDefaultScreenLayout();
+    return null;
   }
+}
+
+/** Anything that cannot be read gives the whole default layout. */
+export function parseScreenLayout(raw: string | undefined): ScreenLayout {
+  return readScreenLayout(raw) ?? createDefaultScreenLayout();
 }
 
 type LayoutStorage = Pick<AppStorage, 'getString' | 'set'>;
@@ -322,6 +336,37 @@ export function loadScreenLayout(storage: LayoutStorage): ScreenLayout {
   }
 }
 
+/** Throws unless the layout is really stored: the fallback storage drops writes silently. */
 export function saveScreenLayout(storage: LayoutStorage, layout: ScreenLayout): void {
-  storage.set(SCREEN_LAYOUT_STORAGE_KEY, serializeScreenLayout(layout));
+  const text = serializeScreenLayout(layout);
+  storage.set(SCREEN_LAYOUT_STORAGE_KEY, text);
+  if (storage.getString(SCREEN_LAYOUT_STORAGE_KEY) !== text) throw new Error('The layout was not stored');
+}
+
+/** The one layout from before an edit that movement closed, for the ride it happened in. */
+export interface PreviousLayout {
+  rideId: string;
+  layout: ScreenLayout;
+}
+
+export function rememberPreviousLayout(storage: LayoutStorage, { rideId, layout }: PreviousLayout): void {
+  storage.set(PREVIOUS_LAYOUT_STORAGE_KEY, JSON.stringify({ rideId, layout: serializeScreenLayout(layout) }));
+}
+
+export function loadPreviousLayout(storage: LayoutStorage): PreviousLayout | null {
+  try {
+    const stored = JSON.parse(storage.getString(PREVIOUS_LAYOUT_STORAGE_KEY) || 'null') as {
+      rideId?: unknown;
+      layout?: unknown;
+    } | null;
+    if (typeof stored?.rideId !== 'string' || typeof stored.layout !== 'string') return null;
+    const layout = readScreenLayout(stored.layout);
+    return layout ? { rideId: stored.rideId, layout } : null;
+  } catch {
+    return null;
+  }
+}
+
+export function forgetPreviousLayout(storage: LayoutStorage): void {
+  storage.set(PREVIOUS_LAYOUT_STORAGE_KEY, '');
 }
