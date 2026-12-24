@@ -38,6 +38,13 @@ def step_index(name_fragment: str) -> int:
 
 
 class DrivingApkWorkflowTests(unittest.TestCase):
+    def test_open_source_notices_are_written_before_the_build(self):
+        notices = step_index("Open source notices")
+        self.assertLess(step_index("Frozen workspace install"), notices)
+        self.assertLess(notices, step_index("Compile Android release APK"))
+        run = doc()["jobs"]["driving-apk"]["steps"][notices]["run"]
+        self.assertEqual(run.strip(), "node scripts/compliance/generate-app-licences.mjs")
+
     def test_runs_only_on_manual_dispatch(self):
         self.assertEqual(set(doc()["on"]), {"workflow_dispatch"})
         self.assertNotIn("workflow_call", doc()["on"])
