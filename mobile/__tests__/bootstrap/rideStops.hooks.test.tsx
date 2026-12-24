@@ -4,7 +4,9 @@ import TestRenderer, { act } from 'react-test-renderer';
 import type { TrackingStats } from '../../src/services/gpsSyncStorage';
 
 let mockUpdate: (stats: TrackingStats) => void = () => undefined;
-let mockStop: { stoppedSeconds?: number; stoppedMeters?: number };
+let mockStop: {
+  stoppedSeconds?: number; stoppedMeters?: number; distanceM?: number; unrecordedM?: number; unrecordedS?: number;
+};
 jest.mock('../../src/services/rideSessionService', () => ({
   getRideGpsManager: () => ({
     setUpdateCallback: (cb: (stats: TrackingStats) => void) => {
@@ -81,4 +83,23 @@ test('the summary gets the one recorded with STOP', async () => {
   await act(async () => void (await ride.handleStopRide()));
   expect(ride.rideFinishState?.summary?.stoppedS).toBe(400);
   expect(ride.rideFinishState?.summary?.stoppedM).toBe(150);
+});
+
+test('the summary gets the distance and the gap recorded with STOP, and those of the screen when STOP gives none (#864)', async () => {
+  const summary = async (stop: typeof mockStop) => {
+    await riding();
+    await act(async () =>
+      mockUpdate({ distanceM: 10_000, unrecordedM: 500, unrecordedS: 120, rideWallClockS: 2100 } as TrackingStats),
+    );
+    mockStop = stop;
+    await act(async () => void (await ride.handleStopRide()));
+    const { distanceKm, unrecordedKm, unrecordedS } = ride.rideFinishState!.summary!;
+    return { distanceKm, unrecordedKm, unrecordedS };
+  };
+  // The time of a gap that is not known stays unknown, whatever the screen said before.
+  expect(await summary({ distanceM: 10_020, unrecordedM: 900 })).toEqual({ distanceKm: 10.02, unrecordedKm: 0.9 });
+  act(() => tree.unmount());
+  expect(await summary({ distanceM: 0, unrecordedM: 0, unrecordedS: 0 })).toEqual({ distanceKm: 0, unrecordedKm: 0, unrecordedS: 0 });
+  act(() => tree.unmount());
+  expect(await summary({})).toEqual({ distanceKm: 10, unrecordedKm: 0.5, unrecordedS: 120 });
 });
