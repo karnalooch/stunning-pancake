@@ -6,7 +6,7 @@ Status: implementation contract for takeover tranche T72 / DS-018, DS-019 and DS
 
 - Raw privacy-filtered telemetry in `gps_points`, including the altitude: **30 days** from point time.
 - Durable ingest receipts: **30 days** from `acked_at`; after that they are no longer needed to prove a ride that has already passed durable finalization.
-- Points and receipts of an **unfinished ride** (`end_time` empty): all of them stay until **90 days after the server accepted the last batch** of that ride, then they go together. The phone deletes a batch once it is accepted, so the server holds the only copy (#879). The time runs from the last accepted batch, not from the recording, so a point sent late may live longer than 90 days after it was recorded. The batch and the point must belong to the owner of the ride; a ride without any receipt, a point without an account or of another account, and rows of a deleted ride keep the 30 days.
+- Points and receipts of an **unfinished ride** (`end_time` empty): all of them stay until **90 days after the server accepted the last batch** of that ride, then they go together. The phone deletes a batch once it is accepted, so the server holds the only copy (#879). The time runs from the last accepted batch, not from the recording, so a point sent late may live longer than 90 days after it was recorded. The batch and the point must belong to the owner of the ride; a ride without any receipt, a point without an account or of another account, and rows of a deleted ride keep the 30 days. A point dated in the future by a wrong phone clock goes 30 days after its own date, not with the rest of the ride after 90 days.
 - A ride finished late is a finished ride: `route_path` is stored with its end, and points older than 30 days go at the next daily run, and the GPX with times with them.
 - Finalized `Activity.route_path`: retained with the activity as the derived canonical route. It is not raw telemetry and is deleted with the owning activity/account.
 - Materialized activity GPX archives referenced by `Activity.gpx_storage_key`: retained with the activity lifecycle and physically removed when the owning account is deleted.
@@ -79,7 +79,42 @@ Stop the old worker and beat before the new ones start: an old worker still dele
 **Reverting the commit does not only change code: the first run of the old code deletes unfinished rides of days 30–90 for good.** Therefore:
 
 1. Fix forward, or run an image in which only `purge_expired_raw_gps` is switched off.
-2. Only in an emergency go back to the old code, in this order: count the unfinished rides with data of days 30–90; disable `privacy-data-retention-daily` in the django-celery-beat table (the schedule is there and in two places of the code; a start of beat does not enable it again); restart beat and read that the entry is still disabled; check that the task does not wait in the `default` queue; make a backup; then go back. Expired exports and closed feedback are not removed as long as the entry is disabled.
+2. Only in an emergency go back to the old code, in this order:
+   1. Count the unfinished rides with data of days 30–90, **in the global scope**: without it RLS hides the rides and the result is a false 0.
+   2. Disable `privacy-data-retention-daily` in the django-celery-beat table. The schedule is there and in two places of the code; a start of beat writes the entry again, but does not enable it.
+   3. Restart beat and read that the entry is still disabled.
+   4. Check that the task neither waits in the `default` queue **nor is running**: a run that has already begun finishes its work. If it is there, wait until it ends and check again. A task is confirmed only after it is done, so one whose worker died in the middle is in none of these places: it stays in `unacked` and comes back after about an hour. As long as `unacked` holds it, keep the new code running.
+   5. Make a backup, then go back.
+
+   Leave the entry disabled for as long as the old code runs: enabling it starts the deletion. Expired exports and closed feedback are not removed in that time.
+
+Steps 1–4, in the backend container (CI runs them in `scripts/home_lab_ride_e2e.py`):
+
+```bash
+# 1. unfinished rides the old code would damage
+python manage.py shell -c "
+from django.db import connection
+from core.rls import global_owner_context
+with global_owner_context(), connection.cursor() as cursor:
+    cursor.execute('''SELECT count(*) FROM activities_activity a WHERE a.end_time IS NULL AND (
+        EXISTS (SELECT 1 FROM gps_points p WHERE p.activity_id = a.id
+                AND p.time < now() - make_interval(days => 30))
+        OR EXISTS (SELECT 1 FROM telemetry_ingest_receipts r WHERE r.activity_id = a.id
+                AND r.acked_at < now() - make_interval(days => 30)))''')
+    print(cursor.fetchone()[0])
+"
+# 2. disable
+python manage.py shell -c "from django_celery_beat.models import PeriodicTask as T; t = T.objects.get(name='privacy-data-retention-daily'); t.enabled = False; t.save()"
+# 3. after the restart of beat: must print False
+python manage.py shell -c "from django_celery_beat.models import PeriodicTask as T; print(T.objects.get(name='privacy-data-retention-daily').enabled)"
+# 4. waiting: must print 0 (LLEN default is not enough, each priority has its own key)
+python manage.py shell -c "from core.celery import app; print(app.connection_for_read().default_channel.queue_declare('default').message_count)"
+# 4. running, or taken by a worker: every worker must answer, without users.tasks.enforce_data_retention
+celery -A core inspect reserved
+celery -A core inspect active
+# 4. not confirmed, also of a worker that died: must print 0
+python manage.py shell -c "from core.celery import app; c = app.connection_for_read().default_channel.client; print(sum(b'enforce_data_retention' in v for v in c.hvals('unacked')))"
+```
 
 ## Boundaries
 
