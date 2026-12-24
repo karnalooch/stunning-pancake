@@ -97,6 +97,9 @@ jobs:
               - 'mobile/app.config.js'
               - 'mobile/eas.json'
               - 'admin/package.json'
+              - '.dockerignore'
+              - 'admin/.dockerignore'
+              - 'admin/Dockerfile'
             docs:
               - 'docs/**'
               - 'README.md'
@@ -266,6 +269,7 @@ jobs:
         run: |
           cd backend
           pip install -r requirements.txt
+          pip install pytest pytest-django
 
       - name: Lint with Ruff
         run: |
@@ -309,9 +313,7 @@ jobs:
           DATABASE_URL: postgres://fourvelo_ci:fourvelo_ci_pass@localhost:5432/fourvelo_ci
           REDIS_URL: redis://localhost:6379/15
           SECRET_KEY: ci-insecure-key
-        run: |
-          pip install pytest pytest-django
-          python scripts/run_affected_backend_tests.py --plan .ci/affected-plan.json
+        run: python scripts/run_affected_backend_tests.py --plan .ci/affected-plan.json
 
       - name: Backend coverage gate (phased P2, 40% on guarded modules)
         env:
@@ -599,6 +601,13 @@ jobs:
           PyYAML==6.0.3 --hash=sha256:ba1cc08a7ccde2d2ec775841541641e4548226580ab850948cbfda66a1befcdc
           PIPREQS
           python -m unittest scripts/test_security_tooling_workflows.py -v
+
+      - name: Test CI and Docker publishing contracts
+        run: |
+          python -m unittest -v \
+            scripts/test_ci_workflow_contract.py \
+            scripts/test_docker_publish_workflow_contract.py \
+            scripts/test_root_dockerignore_vs_dockerfiles.py
 
       - name: Test mobile runtime/appVersion boundary
         run: python -m unittest scripts/test_mobile_runtime_boundary.py scripts/test_mobile_native_fingerprint.py -v
