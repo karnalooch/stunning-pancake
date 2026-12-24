@@ -4,6 +4,8 @@
 
 **Status: plansza zatwierdzona** (decyzja Doradcy z upoważnienia Adama, 2026-12-21), SHA `97fb6b5a6c6bbd817a53b579d073dc1340dcf73e`. Końcowy wygląd Adam ocenia na telefonie.
 
+**Stan kodu (24.12.2026):** logika układu (#821) i widok edycji na przykładowych danych ([#836](https://github.com/karnalooch/stunning-pancake/pull/836), `134d0c04`) są na `main`, ale nie są podłączone do aplikacji.
+
 Ciąg dalszy [UKLAD-JAZDY-01](../UKLAD-JAZDY-01/README.md) (zatwierdzone). Etapy 1 i 2 z #704 idą pierwsze. Każdy ekran to osobny plik w [`ekrany/`](ekrany/) (360 × 800 dp, 3×). Liczby, miejsce i trasa są zmyślone; mapa jest rysunkiem, nie obrazem z dostawcy.
 
 ## Ekrany
