@@ -80,17 +80,29 @@ Stop the old worker and beat before the new ones start: an old worker still dele
 
 1. Fix forward, or run an image in which only `purge_expired_raw_gps` is switched off.
 2. Only in an emergency go back to the old code, in this order:
-   1. Count the unfinished rides with data of days 30–90.
+   1. Count the unfinished rides with data of days 30–90, **in the global scope**: without it RLS hides the rides and the result is a false 0.
    2. Disable `privacy-data-retention-daily` in the django-celery-beat table. The schedule is there and in two places of the code; a start of beat writes the entry again, but does not enable it.
    3. Restart beat and read that the entry is still disabled.
-   4. Check that the task neither waits in the `default` queue **nor is running**: a run that has already begun finishes its work. If it is there, wait until it ends and check again.
+   4. Check that the task neither waits in the `default` queue **nor is running**: a run that has already begun finishes its work. If it is there, wait until it ends and check again. A task is confirmed only after it is done, so one whose worker died in the middle is in none of these places: it stays in `unacked` and comes back after about an hour. As long as `unacked` holds it, keep the new code running.
    5. Make a backup, then go back.
 
    Leave the entry disabled for as long as the old code runs: enabling it starts the deletion. Expired exports and closed feedback are not removed in that time.
 
-Steps 2–4, in the backend container (CI runs them in `scripts/home_lab_ride_e2e.py`):
+Steps 1–4, in the backend container (CI runs them in `scripts/home_lab_ride_e2e.py`):
 
 ```bash
+# 1. unfinished rides the old code would damage
+python manage.py shell -c "
+from django.db import connection
+from core.rls import global_owner_context
+with global_owner_context(), connection.cursor() as cursor:
+    cursor.execute('''SELECT count(*) FROM activities_activity a WHERE a.end_time IS NULL AND (
+        EXISTS (SELECT 1 FROM gps_points p WHERE p.activity_id = a.id
+                AND p.time < now() - make_interval(days => 30))
+        OR EXISTS (SELECT 1 FROM telemetry_ingest_receipts r WHERE r.activity_id = a.id
+                AND r.acked_at < now() - make_interval(days => 30)))''')
+    print(cursor.fetchone()[0])
+"
 # 2. disable
 python manage.py shell -c "from django_celery_beat.models import PeriodicTask as T; t = T.objects.get(name='privacy-data-retention-daily'); t.enabled = False; t.save()"
 # 3. after the restart of beat: must print False
@@ -98,8 +110,10 @@ python manage.py shell -c "from django_celery_beat.models import PeriodicTask as
 # 4. waiting: must print 0 (LLEN default is not enough, each priority has its own key)
 python manage.py shell -c "from core.celery import app; print(app.connection_for_read().default_channel.queue_declare('default').message_count)"
 # 4. running, or taken by a worker: every worker must answer, without users.tasks.enforce_data_retention
-celery -A core inspect active
 celery -A core inspect reserved
+celery -A core inspect active
+# 4. not confirmed, also of a worker that died: must print 0
+python manage.py shell -c "from core.celery import app; c = app.connection_for_read().default_channel.client; print(sum(b'enforce_data_retention' in v for v in c.hvals('unacked')))"
 ```
 
 ## Boundaries

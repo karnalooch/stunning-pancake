@@ -159,6 +159,19 @@ with global_owner_context(), connection.cursor() as cursor:
     return backend_shell(code)
 
 
+COUNT_UNFINISHED = """
+from django.db import connection
+from core.rls import global_owner_context
+with global_owner_context(), connection.cursor() as cursor:
+    cursor.execute('''SELECT count(*) FROM activities_activity a WHERE a.end_time IS NULL AND (
+        EXISTS (SELECT 1 FROM gps_points p WHERE p.activity_id = a.id
+                AND p.time < now() - make_interval(days => 30))
+        OR EXISTS (SELECT 1 FROM telemetry_ingest_receipts r WHERE r.activity_id = a.id
+                AND r.acked_at < now() - make_interval(days => 30)))''')
+    print(cursor.fetchone()[0])
+"""
+
+
 def check_retention(activity_id: int, user_id: int, finish) -> None:
     """The purge on a hypertable with many chunks: an unfinished ride of 60 days stays whole."""
     if os.environ.get("GITHUB_ACTIONS") != "true":
@@ -177,6 +190,8 @@ def check_retention(activity_id: int, user_id: int, finish) -> None:
         f" SELECT now() - n * interval '7 days', 'ci-old', {int(user_id)}, 52, 21"
         " FROM generate_series(0, 20) n"
     )
+    counted = backend_shell(COUNT_UNFINISHED).splitlines()[-1]
+    check("the unfinished ride with old data is counted before a rollback", counted == "1", counted)
     chunks = (
         "SELECT {} FROM timescaledb_information.chunks WHERE hypertable_name = 'gps_points'"
         " AND range_end {} now() - interval '30 days'"
@@ -213,7 +228,7 @@ def wait_for(read, wanted: str, seconds: int = 120) -> str:
 
 
 def check_purge_switched_off() -> None:
-    """Steps 2-4 of the rollback in T72, with the commands given there."""
+    """Steps 2-4 of the rollback in T72, with the commands given there (step 1: check_retention)."""
     if os.environ.get("GITHUB_ACTIONS") != "true":
         check("the daily purge is switched off only in CI", False)
         return
@@ -234,19 +249,79 @@ def check_purge_switched_off() -> None:
     after = backend_shell(task.format(f"print({get}.enabled)")).splitlines()[-1]
     check("the daily purge is still off after the restart", after == "False", after)
 
+    check_purge_nowhere_but_unacked("before", "0")
+    leave_purge_of_a_dead_worker()
+    check_purge_nowhere_but_unacked("after the worker died", "1")
+
+
+def inspect_workers(state: str) -> str:
+    """What the workers answer; nothing when none of them runs."""
+    return subprocess.run(
+        home_lab.compose_command("exec", "-T", "backend", "celery", "-A", "core", "inspect", state),
+        text=True, capture_output=True, check=False,
+    ).stdout.strip()
+
+
+def unacked_purges() -> str:
+    return backend_shell(
+        "from core.celery import app; c = app.connection_for_read().default_channel.client; "
+        "print(sum(b'enforce_data_retention' in v for v in c.hvals('unacked')))"
+    ).splitlines()[-1]
+
+
+def check_purge_nowhere_but_unacked(when: str, unacked: str) -> None:
     count = (
         "from core.celery import app; "
         "print(app.connection_for_read().default_channel.queue_declare('default').message_count)"
     )
     left = wait_for(lambda: backend_shell(count).splitlines()[-1], "0")
-    check("no task waits in the default queue", left == "0", left)
-    for state in ("active", "reserved"):
-        shown = backend_run("celery", "-A", "core", "inspect", state)
+    check(f"{when}: no task waits in the default queue", left == "0", left)
+    # In the order a task goes through them, so that it cannot slip by between two reads.
+    for state in ("reserved", "active"):
+        shown = inspect_workers(state)
         check(
-            f"the purge is not {state} in a worker that answers",
+            f"{when}: the purge is not {state} in a worker that answers",
             ": OK" in shown and "enforce_data_retention" not in shown,
             shown[-300:],
         )
+    found = unacked_purges()
+    check(f"{when}: purges not confirmed: {unacked}", found == unacked, found)
+
+
+def leave_purge_of_a_dead_worker() -> None:
+    """A worker is killed in the middle of the purge, which a lock on the points holds up."""
+    values = home_lab.read_home_environment()
+    lock = subprocess.Popen(
+        home_lab.compose_command(
+            "exec", "-T", "db", "psql", "-U", values["POSTGRES_USER"], "-d", values["POSTGRES_DB"],
+            "-c", "BEGIN; LOCK TABLE gps_points IN EXCLUSIVE MODE; SELECT pg_sleep(600)",
+        ),
+        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    )
+    locked = (
+        "SELECT count(*) FROM pg_locks WHERE relation = 'gps_points'::regclass"
+        " AND mode = 'ExclusiveLock' AND granted"
+    )
+    try:
+        check("the points are locked", wait_for(lambda: points_sql(locked), "1") == "1")
+        backend_shell("from users.tasks import enforce_data_retention as t; t.apply_async()")
+        running = wait_for(lambda: str("enforce_data_retention" in inspect_workers("active")), "True")
+        check("a running purge is active", running == "True", running)
+        found = unacked_purges()
+        check("a running purge is not confirmed", found == "1", found)
+        for action in ("kill", "start"):
+            subprocess.run(
+                home_lab.compose_command(action, "celery_worker"),
+                text=True, capture_output=True, check=True,
+            )
+    finally:
+        points_sql(
+            "SELECT pg_terminate_backend(pid) FROM pg_stat_activity"
+            " WHERE query LIKE '%pg_sleep(600)%' AND pid <> pg_backend_pid()"
+        )
+        lock.wait(timeout=30)
+    answers = wait_for(lambda: str(": OK" in inspect_workers("active")), "True")
+    check("the worker answers again", answers == "True", answers)
 
 
 def main() -> int:
