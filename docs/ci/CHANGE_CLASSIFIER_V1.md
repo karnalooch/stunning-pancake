@@ -72,6 +72,10 @@ asset governance, visual authority, and the asset-governance Jest contract.
 It skips the full Mobile TypeScript/theme foundation work. It also does not
 enter the regular Mobile runtime job.
 
+A PR is asset-only when every changed file under `mobile/` is an asset and no
+asset was deleted or moved. Code may still load a removed image, so a deletion
+under `mobile/` runs the regular Mobile job.
+
 ## Full / release validation
 
 Heavy periodic/release evidence is owned by the explicit

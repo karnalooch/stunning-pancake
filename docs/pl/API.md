@@ -191,15 +191,18 @@ Odpowiedź nie zawiera tokenu `refresh`: podglądu nie można przedłużyć. Ko�
 | `/sessions/<id>/` | GET | Szczegóły aktywności | Authenticated |
 | `/sessions/<id>/` | PUT/PATCH | Aktualizacja aktywności | Owner, Admin |
 | `/sessions/<id>/` | DELETE | Usunięcie aktywności | Owner, Admin |
+| `/sessions/<id>/finalize-durable/` | POST | Zakończenie jazdy po potwierdzeniu wysłanych punktów ([kontrakt](DATA_RESILIENCE.md)) | Owner |
 | `/privacy-zones/` | GET | Lista stref prywatności | Authenticated |
 | `/privacy-zones/` | POST | Utworzenie strefy prywatności | Authenticated |
 | `/pois/` | GET | Lista punktów POI | Authenticated |
 | `/pois/` | POST | Utworzenie POI | TENANT_ADMIN, SPONSOR |
 | `/vouchers/redeem/<code>/` | POST | Redeem vouchera | Authenticated |
 | `/telemetry/live/` | GET | Live telemetry (HTTP) | Global Owner; Tenant Admin / Moderator z tenantem |
-| `/telemetry/anomalies/` | GET | Lista anomalii | GLOBAL_OWNER; TENANT_ADMIN / TENANT_MODERATOR (własna organizacja) |
+| `/telemetry/anomalies/` | GET | Lista anomalii (bez jazd już ocenionych) | GLOBAL_OWNER; TENANT_ADMIN / TENANT_MODERATOR (własna organizacja) |
 | `/telemetry/config/` | GET | Konfiguracja telemetrii | Authenticated |
 | `/telemetry/config/` | POST | Aktualizacja konfiguracji | Authenticated |
+
+`POST /sessions/` przyjmuje `type`, `start_time`, `event_id` i `client_request_id`; wysłane `end_time`, `distance` i `route_path` są pomijane. `POST /sessions/<id>/finalize-durable/` zapisuje `distance` tylko od 0 do 2 000 000 m; inną liczbę pomija i kończy jazdę.
 
 ### Wearables
 
@@ -217,14 +220,16 @@ Odpowiedź nie zawiera tokenu `refresh`: podglądu nie można przedłużyć. Ko�
 | `/admin/tenant/` | GET | Aktywności tenantu | TENANT_ADMIN, TENANT_MODERATOR |
 | `/admin/stats/` | GET | Statystyki dashboardu | TENANT_ADMIN+ |
 | `/admin/approve/<id>/` | POST | Zatwierdzenie aktywności | TENANT_ADMIN, TENANT_MODERATOR |
-| `/admin/reject/<id>/` | POST | Odrzucenie aktywności | TENANT_ADMIN, TENANT_MODERATOR |
+| `/admin/reject/<id>/` | POST | Odrzucenie aktywności; cofa kilometry naliczone przy zatwierdzeniu (udział w wydarzeniach i ranking miasta, do 90 dni od naliczenia) | TENANT_ADMIN, TENANT_MODERATOR |
 
 ### Leaderboard
 
 | Endpoint | Metoda | Opis |
 |----------|--------|------|
-| `/leaderboard/<id>/?scope=city\|event\|club` | GET | Ranking własnej organizacji (domyślnie), widocznego wydarzenia albo klubu własnej organizacji; inne id: 404 |
+| `/leaderboard/<id>/?scope=city\|event\|club` | GET | Ranking własnej organizacji (domyślnie), wydarzenia, do którego się dołączyło (widoczne bez dołączenia: 403), albo klubu własnej organizacji; inne id: 404. Ranking wydarzenia jest czytany z bazy, a pusty ranking wydarzenia lub klubu to 200 z pustą listą |
 | `/leaderboard/<id>/me/` | GET | Moja pozycja w rankingu, w tym samym zakresie |
+
+Udział w wydarzeniu powstaje tylko przez `POST /api/events/<id>/join/`; `POST /api/events/<id>/leave/` usuwa własny udział i wynik (204, także powtórzone; ponowne dołączenie od zera). Liczą się jazdy rozpoczęte po dołączeniu. `GET /api/events/city-hub/` podaje w `participating`, czy zalogowana osoba bierze udział w `active_event`; wiersze rankingu wydarzenia mają `activity_count` (liczba policzonych jazd). Bez aktywnego wydarzenia `leaderboard` jest pusty.
 
 ### Analytics
 

@@ -1,6 +1,6 @@
 # @4velo/api-client
 
-Single source of truth for API path constants and (gradually) Orval-generated clients.
+Single source of truth for API path constants and shared types.
 
 ## Policy (monorepo overhaul program)
 
@@ -11,7 +11,7 @@ Single source of truth for API path constants and (gradually) Orval-generated cl
    pnpm api:export
    pnpm api:codegen:check
    ```
-4. **Orval generated** — `src/generated/` is committed; run `pnpm --filter @4velo/api-client codegen` after export when adding new tagged operations.
+4. **Orval** — no generated client is committed: `src/generated/` does not exist, and `orval.config.ts` points to a `src/mutator.ts` that does not exist either.
 
 ## Usage
 
@@ -29,4 +29,4 @@ Mobile host-root clients use `API_PATHS_FULL`.
 | `src/paths.ts` | Hand-maintained critical paths (SSOT) |
 | `src/types.ts` | Shared request/response types |
 | `openapi.json` | Snapshot from `scripts/export_openapi.py` |
-| `src/generated/` | Orval output (axios + models) |
+| `orval.config.ts` | Orval settings; not part of the process today |

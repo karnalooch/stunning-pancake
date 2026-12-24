@@ -97,6 +97,30 @@ The ride:
 - After Start ride at least one minute before the first pause.
 - Check: standing without a pause (the average does not drop), pause and resume, the sun button, ending without a connection and the ride being sent by itself once the network is back with the app closed, Start without a connection (the ride begins on the phone, its number arrives once the network is back), the ride notification on the lock screen.
 
+## Check of the OTA settings in the APK
+
+`scripts/driving_apk_ota.py` reads the Expo Updates settings from the finished APK (#560). The workflow does not run it yet: it will be connected together with turning OTA on. It needs Python 3.11 or later and `openssl`, no Android tools.
+
+```bash
+python scripts/driving_apk_ota.py off <apk>
+python scripts/driving_apk_ota.py on <apk>
+```
+
+- `off`: `ENABLED` must be in the APK and be `false`. A missing setting is refused, because the library then takes OTA as on.
+- `on`: `ENABLED=true`, the exact manifest address, the runtime version, `NEVER` for the check at start, only the expected channel in the headers, `keyid` and the algorithm `rsa-v1_5-sha256`. `disableAntiBrickingMeasures`, accepting unsigned packages and the certificate chain from the response must be off. The certificate: exactly one, with the expected SHA-256 fingerprint, with an RSA key, signed by its own key (SHA-256), marked for Digital Signature and Code Signing, valid today. Any other Expo Updates setting in the APK is refused.
+
+The expected values for `on` come from the environment and all are required:
+
+| Variable | Value |
+|---|---|
+| `OTA_EXPECTED_URL` | `https://<name>/api/mobile-updates/<channel>/manifest/`; the server follows the same rules as `DRIVING_APK_API_URL` |
+| `OTA_EXPECTED_CHANNEL` | the channel |
+| `OTA_EXPECTED_VERSION` | the runtime version, that is the version of the app |
+| `OTA_EXPECTED_KEY_ID` | `keyid` of the key that signs patches |
+| `OTA_EXPECTED_CERTIFICATE_SHA256` | SHA-256 fingerprint of the public certificate |
+
+A setting that is missing, given twice or unreadable is refused too (exit code 1). Messages name only the settings, never their values.
+
 ## What the APK has
 
 `TELEMETRY_WS_INGEST=false`, Firebase off, `VISION_FIXTURES` off, no E2E/auto-login variables, Android cleartext off, Expo OTA off. The `EAS_BUILD_PROFILE=production` release guards in `mobile/app.config.js` also run. Never share or publish the APK; it is not for the Play Store.

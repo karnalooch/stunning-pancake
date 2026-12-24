@@ -78,6 +78,9 @@ export const ALPINE_SETTINGS_ICON: ImageSourcePropType = require('../../../asset
 /** Cyclist illustration of the entry screens (provenance: `auth_welcome_hero_v1` in ASSET_GOVERNANCE_V1). */
 export const ALPINE_HERO: ImageSourcePropType = require('../../../assets/ui/alpine/hero.png');
 
+/** Who sees what, on the consent to an event (KLUB-01; the eye of PIERWSZA-JAZDA-01). Day only. */
+export const ALPINE_EYE_ICON: ImageSourcePropType = require('../../../assets/ui/alpine/ui-eye.png');
+
 /** Message icons from WEJSCIE-01, drawn in the error colour (day only). */
 export const ALPINE_STATUS_ICONS = {
   alert: require('../../../assets/ui/alpine/status/ui-alert.png') as ImageSourcePropType,

@@ -201,6 +201,33 @@ Kod jest w `backend/core/mobile_updates.py`, domyślnie wyłączony (`MOBILE_UPD
 - Powrót do kodu z APK to osobne podpisane polecenie (`directive.json`). Kanał i wersja muszą być w jego podpisanej części `extra`.
 - Identyfikatora instalacji i treści błędu, które biblioteka wysyła w nagłówkach, serwer nie czyta i nie zapisuje; nie ma ich też w zgłoszeniach do Sentry.
 
+#### Przygotowanie i podpis poprawki
+
+1. Uruchom ręcznie workflow `mobile-update.yml` z `main` i podaj numer poprawki. Workflow nie buduje APK, niczego nie podpisuje i niczego nie wydaje. Odmawia, gdy:
+   - CI tego commitu nie jest zielone;
+   - część natywna, ustawienia budowy (`EXPO_PUBLIC_*`, `EAS_BUILD_PROFILE` i pozostałe z `driving-apk.yml`) albo publiczny certyfikat są inne niż w **którymkolwiek** APK tej wersji;
+   - któregoś APK tej wersji nie ma w `mobile/released-code.json`;
+   - gotowy kod nie przechodzi kontroli takich jak w APK: adresy w swoich rolach, bez obejść logowania, Hermes;
+   - commit poprawki albo któregoś APK zawiera plik `mobile/.env*` (inny niż `.example`), bo zmieniałby ustawienia poza workflow;
+   - czegoś nie da się odczytać albo porównać.
+2. Pobierz zaszyfrowany plik z przebiegu i odszyfruj go: `python scripts/mobile_update_sign.py open <plik.zip.cms> --keys <katalog kluczy transportu> --out <paczka.zip>`.
+3. Podpisz. SHA-256 przepisz z podsumowania przebiegu na GitHubie, otwartego na telefonie; APK to ten, który jest na telefonach:
+
+```bash
+python scripts/mobile_update_sign.py sign <paczka.zip> --sha256 <SHA-256> --apk <plik.apk> --key <klucz.pem> --certificate <certyfikat.pem> --register <rejestr> --out <katalog>
+```
+
+- Narzędzie nie łączy się z siecią. Najpierw porównuje skrót paczki, a dopiero potem czyta jej zawartość. Ustawienia aktualizacji czyta z APK tak jak telefon i sprawdza tą samą kontrolą co po budowie APK. Odmawia przy innym hoście, wersji, ustawieniach, `keyid` lub certyfikacie niż w APK, przy złym UUID i dacie nie późniejszej niż budowa APK.
+- Przed pytaniem o hasło pokazuje commit, wersję, kanał, numer i skrót. Klucz bez hasła jest odrzucany.
+- **Zanim wpiszesz hasło, sprawdź na GitHubie na telefonie:**
+  - przebieg „Mobile update” z tym SHA-256 jest z gałęzi `main` i jest zielony;
+  - jego commit to ten sam SHA, jest na liście commitów `main` i ma zielone CI.
+- Każdy podpis dopisuje do rejestru, zanim powstanie wynik. Numer i data muszą być wyższe niż w poprzednich wpisach tej wersji i kanału, a commity poprzednich poprawek tej wersji muszą być w `mobile/released-code.json`. Pierwszy raz dodaj `--new-register`. Kopię rejestru trzymaj także poza serwerem.
+- Przerwane uruchomienie powtórz z tą samą paczką: wynik będzie taki sam, bez drugiego wpisu. Gdy w katalogu wyniku został po nim katalog `.new-*`, narzędzie odmawia: obejrzyj go i usuń, potem powtórz.
+- Potrzebuje Pythona z Django i cryptography (wersje z `backend/requirements.txt`) oraz `openssl` w `PATH`. Programy bierze tylko z `PATH` (na Windows wymaga to Pythona 3.12); uruchamiaj je z katalogu repozytorium, nie z katalogu pobranych plików. Klucz, rejestr i wynik muszą leżeć poza repozytorium.
+
+Gdy zmieniasz ustawienia w `driving-apk.yml`, zmień je też w `mobile-update.yml`; pilnuje tego test. Dziś workflow zawsze odmawia, bo w konfiguracji aplikacji poprawki są wyłączone.
+
 #### Wydanie i wycofanie poprawki
 
 Podpisaną paczkę (`manifest.json` albo `directive.json`, `signature`, `assets/<sha256>`) wydaje:
@@ -220,11 +247,11 @@ python scripts/mobile_update_release.py <paczka> --updates <MOBILE_UPDATES_DIR> 
 curl -sS -i -H 'expo-protocol-version: 1' -H 'expo-platform: android' -H 'expo-runtime-version: 0.4.0' https://<adres serwera>/api/mobile-updates/proby/manifest/
 ```
 
-- **Wycofanie poprawki:** wydaj wcześniejszy kod jako nową paczkę, z wyższym numerem i nowszą datą. Gdy zepsuta jest nr 5, dobry kod z nr 4 wychodzi jako nr 6. Powrót do kodu z APK (`directive.json`) wymaga nowszej daty niż wszystkie wydania; następna poprawka po nim ma dalej wyższy numer.
+- **Wycofanie poprawki:** wydaj wcześniejszy kod jako nową paczkę, z wyższym numerem i nowszą datą. Gdy zepsuta jest nr 5, dobry kod z nr 4 wychodzi jako nr 6. Powrót do kodu z APK (`directive.json`) wymaga nowszej daty niż wszystkie wydania; następna poprawka po nim ma dalej wyższy numer. **Tego powrotu nie da się jeszcze wykonać:** serwer go przyjmuje, ale nie ma narzędzia, które go przygotuje i podpisze.
 
 Znane ograniczenie: telefon odrzuca poprawkę z innego kanału albo z niższym numerem dopiero po pobraniu, a biblioteka przy następnym uruchomieniu wybiera spośród pobranych tę z najnowszą datą. Dlatego gdy serwer zawiedzie i wyda taką paczkę podpisaną naszym kluczem, telefon się nie obroni: ruszy ona przy następnym uruchomieniu. Paczki bez naszego podpisu telefon odrzuca zawsze.
 
-Brakuje jeszcze przygotowania i podpisania paczki, podłączenia katalogu do kontenera (tylko do odczytu) i limitu zapytań przed udostępnieniem poza prywatną siecią.
+Brakuje jeszcze narzędzia do podpisanego powrotu do kodu z APK, podłączenia katalogu do kontenera (tylko do odczytu) i limitu zapytań przed udostępnieniem poza prywatną siecią.
 
 ### Zgodność zapisu jazdy
 
@@ -247,10 +274,20 @@ Expo używa `runtimeVersion.policy = appVersion`. CI zatrzymuje więc zmianę, k
 Zmiana numerycznego appVersion jest wymagana, gdy PR zmienia:
 
 - bezpośrednią natywną zależność mobile, np. moduł Expo, React Native, Firebase, MapLibre lub Skia;
-- `mobile/app.config.js`;
-- committed ścieżki `mobile/plugins/**`, `mobile/android/**` lub `mobile/ios/**`.
+- wersję, plik lub łatkę pakietu natywnego w `pnpm-lock.yaml`, także pakietu pośredniego i zmienionego tylko przez `overrides`;
+- `patches/**`;
+- `expo.autolinking` w `mobile/package.json`;
+- `mobile/app.config.js`, a także dodane `app.config.ts`, `app.config.json`, `app.json`, `app.plugin.js` lub `react-native.config.js`/`.ts`;
+- czcionki wbudowane w APK: `InstrumentSans-Regular.ttf` i `InstrumentSans-Bold.ttf` w `mobile/assets/fonts/`;
+- committed ścieżki `mobile/plugins/**`, `mobile/modules/**`, `mobile/android/**` lub `mobile/ios/**`.
 
-Czyste zmiany JS/UI nie wymagają bumpa runtime tylko dlatego, że zmieniają kod aplikacji. Sama zmiana `version.json.prerelease` również nie przesuwa granicy Expo runtime — musi zmienić się numeryczne `version`.
+Nowa wersja musi być wyższa od wersji gałęzi bazowej. Gdy bramka wskazuje zmianę, której nie ma w pull requeście, gałąź jest za bazą: trzeba ją zaktualizować.
+
+Czyste zmiany JS/UI nie wymagają bumpa runtime tylko dlatego, że zmieniają kod aplikacji. Tak samo pakiety bez kodu natywnego (np. axios, React Navigation), narzędzia developerskie i pakiety panelu. Sama zmiana `version.json.prerelease` również nie przesuwa granicy Expo runtime — musi zmienić się numeryczne `version`.
+
+Listę wejść i jeden odcisk części natywnej commitu liczy `scripts/mobile_native_fingerprint.py`, wspólny dla tej bramki i przygotowania paczki. Czyta obiekty gita, a nie pliki robocze, więc wynik jest taki sam na Windows i Linux. Pakiet jest natywny, gdy wskazuje na to jego nazwa albo wymagany pakiet React Native lub Expo; w razie wątpliwości jest liczony. Autolinking czyta też `devDependencies`, więc moduł natywny dodany tylko tam również się liczy.
+
+Lane Mobile w CI porównuje te reguły z zainstalowanymi pakietami (`--check-installed node_modules`). Gdy pakiet z kodem natywnym nie jest liczony, kontrola jest czerwona: dopisz go do `NATIVE_EXACT` lub `NATIVE_PREFIXES`.
 
 ### Oszczędna bramka Android Native Smoke
 

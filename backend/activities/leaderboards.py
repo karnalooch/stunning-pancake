@@ -87,6 +87,22 @@ class LeaderboardService:
                 exc,
             )
 
+    @classmethod
+    def subtract_score(cls, user_id: int, entity_id: str | int, score: float) -> None:
+        """
+        Takes km back from a city leaderboard. A board or a user that is not there stays
+        absent: an expired board is rebuilt from the verified rides.
+        """
+        key = cls._key("city", entity_id)
+        try:
+            r = cls._get_redis()
+            if r.zscore(key, str(user_id)) is None:
+                return
+            if r.zincrby(key, -score, str(user_id)) <= 1e-6:
+                r.zrem(key, str(user_id))
+        except Exception as exc:
+            logger.warning("leaderboard.subtract_failed entity=%s err=%s", entity_id, exc)
+
     # ------------------------------------------------------------------
     # Batch recalculation (Milestone 2 — Redis pipeline)
     # ------------------------------------------------------------------
