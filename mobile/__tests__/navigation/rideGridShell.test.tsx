@@ -3,7 +3,7 @@
  * layout editor open, through the real bridge, NavigationShell and useRideLifecycle. Only the recording service and the phone are fake.
  */
 import React from 'react';
-import { BackHandler, Linking } from 'react-native';
+import { BackHandler, Linking, StyleSheet } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 
 // The old look's screens, which this ride never opens, as in alpineRoutes.test.tsx.
@@ -44,8 +44,9 @@ jest.mock('../../src/bootstrap/storage', () => ({
 jest.mock('react-native-safe-area-context', () =>
   jest.requireActual('react-native-safe-area-context/jest/mock').default,
 );
+let mockTheme = 'grandPrix';
 jest.mock('react-native-unistyles', () => ({
-  useUnistyles: () => ({ theme: { colors: {} }, rt: { themeName: 'grandPrix' } }),
+  useUnistyles: () => ({ theme: { colors: {} }, rt: { themeName: mockTheme } }),
 }));
 jest.mock('react-native-view-shot', () => ({ captureRef: async () => '' }));
 jest.mock('expo-sharing', () => ({ isAvailableAsync: async () => false }));
@@ -113,6 +114,7 @@ import { STOP_HOLD_MS } from '../../src/components/ride/useHoldToEnd';
 import type { RideControllerNotice } from '../../src/features/ride/controller/RideController';
 import { ROUTE_PATHS } from '../../src/navigation/routeContract';
 import { SCREEN_LAYOUT_STORAGE_KEY } from '../../src/ride/screenLayout';
+import { ALPINE_DAY, ALPINE_NIGHT_RIDE } from '../../src/theme/alpineIvory';
 import { pauseRideSession, resumeRideSession, startRideSession, stopRideSession } from '../../src/services/rideSessionService';
 
 const USER = { id: 1, username: 'rider', tenant_id: null };
@@ -162,6 +164,31 @@ const holdEnd = async (testID: string) => {
 };
 const grid = () => [all('ride-grid').length, all('ride-grid-dots').length && label('ride-grid-dots')];
 
+/** Breaks the drawing of the editor. */
+let mockBrokenEditor = false;
+jest.mock('../../src/components/ride/layoutEditor/LayoutGrid', () => {
+  const actual = jest.requireActual('../../src/components/ride/layoutEditor/LayoutGrid');
+  return {
+    ...actual,
+    LayoutGrid: (props: object) => {
+      if (mockBrokenEditor) throw new Error('drawing');
+      return actual.LayoutGrid(props);
+    },
+  };
+});
+/** The system "Back": the newest listener that wants it. */
+const catchBack = () => {
+  const backs: (() => unknown)[] = [];
+  jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_event, listener) => {
+    const own = () => listener();
+    backs.push(own);
+    return { remove: () => void backs.splice(backs.indexOf(own), 1) };
+  });
+  return async () => {
+    await act(async () => void [...backs].reverse().find((one) => one()));
+    await settle();
+  };
+};
 const layout = () => mockStore.get(SCREEN_LAYOUT_STORAGE_KEY);
 /** START from its screen, with two screens of the rider's own. */
 async function start() {
@@ -187,7 +214,12 @@ async function start() {
   expect(grid()).toEqual([1, 'Ekran 1 z 2']);
 }
 
-afterEach(() => act(() => tree.unmount()));
+const background = (testID: string) => StyleSheet.flatten(all(testID)[0]!.props.style).backgroundColor;
+
+afterEach(() => {
+  act(() => tree.unmount());
+  mockTheme = 'grandPrix';
+});
 
 test('the whole ride with the grid', async () => {
   await start();
@@ -232,12 +264,7 @@ test('the whole ride with the grid', async () => {
 });
 
 test('the whole ride with the editor open: every change of the ride goes through, only "Resume" saves', async () => {
-  const backs: (() => unknown)[] = [];
-  jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_event, listener) => {
-    const own = () => listener();
-    backs.push(own);
-    return { remove: () => void backs.splice(backs.indexOf(own), 1) };
-  });
+  const back = catchBack();
   await start();
   const saved = layout();
   const editor = () => all('layout-editor').length + all('layout-question').length > 0;
@@ -253,7 +280,7 @@ test('the whole ride with the editor open: every change of the ride goes through
   await edit('wide');
   // "Back": the question, the editor again, the question, and the ride screen; the ride is not touched.
   for (const asked of [1, 0, 1]) {
-    await act(async () => expect(backs[backs.length - 1]!()).toBe(true));
+    await back();
     expect(all('layout-question')).toHaveLength(asked);
   }
   await press('layout-confirm');
@@ -293,4 +320,136 @@ test('the whole ride with the editor open: every change of the ride goes through
   expect(ride).toMatchObject({ isRecording: false, rideId: null });
   expect(ride.rideFinishState).not.toBeNull();
   expect([editor(), layout()]).toEqual([false, wide]);
+});
+
+/** Changes a field in the editor that is open; "Done" or the ride does the rest. */
+async function resize(size: string) {
+  await press('layout-field-distance');
+  await press(`layout-size-${size}`);
+  await press('layout-back');
+}
+
+test('Settings from a paused ride: the way there and back changes nothing of the ride', async () => {
+  const back = catchBack();
+  mockTheme = 'grandPrixNight';
+  await start();
+  act(() =>
+    mockStats({ speedMs: 8, distanceM: 12_400, rideWallClockS: 1800, lastCoord: [21, 52], gpsSignal: true, elevationGainM: 120 }),
+  );
+  expect(all('ride-set-up-screen')).toHaveLength(0);
+  await press('ride-pause-button');
+  const saved = layout();
+  const calls = () => [pauseRideSession, resumeRideSession, stopRideSession].map((one) => jest.mocked(one).mock.calls.length);
+  const openEditor = async () => {
+    await press('ride-set-up-screen');
+    await press('settings-ride-layout');
+    expect(all('layout-editor')).toHaveLength(1);
+  };
+
+  await press('ride-set-up-screen');
+  expect(all('ride-settings-screen')).toHaveLength(1);
+  // Only the part about rides.
+  expect(['settings-history', 'settings-gps', 'settings-ride-layout'].map((id) => all(id).length)).toEqual([1, 1, 1]);
+  expect(['profile-logout-button', 'settings-voice-cues', 'settings-language', 'settings-build'].map((id) => all(id).length)).toEqual([0, 0, 0, 0]);
+  await back();
+  expect(all('ride-settings-screen')).toHaveLength(0);
+  expect(ride).toMatchObject({ isRecording: true, ridePaused: true, rideStopping: false, rideId: '501' });
+  expect(calls()).toEqual([1, 0, 0]);
+
+  // The editor has the values of the ride; what it saves is on the ride screen after the way back.
+  await openEditor();
+  expect(label('layout-field-distance')).toBe('Dystans, 12,4 km, Małe');
+  expect(background('ride-layout-screen')).toBe(ALPINE_NIGHT_RIDE.screenFace.colors[0]);
+  await resize('wide');
+  await press('layout-done');
+  expect(all('ride-settings-screen')).toHaveLength(1);
+  await back();
+  expect(layout()).not.toBe(saved);
+  const width = () => StyleSheet.flatten(all('ride-metric-distance')[0]!.props.style).width as number;
+  expect(width()).toBeGreaterThan(300);
+  expect(calls()).toEqual([1, 0, 0]);
+
+  // "Back" in the editor asks about the changes and goes one step back.
+  await openEditor();
+  await resize('small');
+  await back();
+  expect(all('layout-question')).toHaveLength(1);
+  await press('layout-confirm');
+  expect([all('ride-layout-screen').length, all('ride-settings-screen').length]).toEqual([0, 1]);
+
+  // Resumed from the notification with Settings open: they stay, the way to the editor is closed.
+  await act(async () => void (await ride.resume()));
+  await settle();
+  expect(find('settings-ride-layout').props.detail).toBe('Układ zmienisz na postoju albo na pauzie.');
+  expect(find('settings-ride-layout').props.onPress).toBeUndefined();
+  await back();
+  expect(all('ride-set-up-screen')).toHaveLength(0);
+
+  // The same with the editor open: finished changes are saved and the ride screen says so.
+  await press('ride-pause-button');
+  await openEditor();
+  await resize('small');
+  await act(async () => void (await ride.resume()));
+  await settle();
+  expect([all('ride-layout-screen').length, all('ride-settings-screen').length]).toEqual([0, 0]);
+  expect(all('layout-notice')).toHaveLength(1);
+  expect(width()).toBeLessThan(300);
+  const small = layout();
+
+  // STOP: at once back on the ride screen, nothing asked or saved, also when it fails.
+  await press('ride-pause-button');
+  await openEditor();
+  await resize('wide');
+  await press('layout-cancel');
+  let fail: (error: Error) => void = () => undefined;
+  jest.mocked(stopRideSession).mockImplementationOnce(() => new Promise((_ok, reject) => (fail = reject)));
+  mockOpenRide = 'paused';
+  let stopped: Promise<unknown> = Promise.resolve();
+  await act(async () => void (stopped = ride.handleStopRide()));
+  await settle();
+  expect([all('ride-layout-screen').length, all('ride-settings-screen').length, all('ride-ending').length]).toEqual([0, 0, 1]);
+  await act(async () => {
+    fail(new Error('storage'));
+    await stopped;
+  });
+  await settle();
+  expect(find('ride-stop-failed')).toBeDefined();
+  expect(ride).toMatchObject({ isRecording: true, ridePaused: true, rideId: '501' });
+  expect(layout()).toBe(small);
+
+  // The editor fails: the ride screen again, with the grid.
+  jest.spyOn(console, 'error').mockImplementation(() => undefined);
+  mockBrokenEditor = true;
+  await press('ride-set-up-screen');
+  await press('settings-ride-layout');
+  mockBrokenEditor = false;
+  expect([all('ride-layout-screen').length, all('ride-settings-screen').length, all('ride-grid').length]).toEqual([0, 0, 1]);
+  expect(layout()).toBe(small);
+});
+
+test('Settings before a ride: dashes, and a failure comes back to Settings', async () => {
+  jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+  jest.spyOn(console, 'error').mockImplementation(() => undefined);
+  jest.spyOn(Linking, 'getInitialURL').mockResolvedValue(null);
+  mockStore.clear();
+  mockOpenRide = null;
+  mockTheme = 'grandPrixNight';
+  const back = catchBack();
+  await act(async () => {
+    tree = TestRenderer.create(<App />);
+  });
+  await act(async () => void (await ride.onUserSessionReady(USER.id)));
+  await settle();
+  await press('home-settings');
+  await press('settings-ride-layout');
+  expect(label('layout-field-distance')).toBe('Dystans, Brak pomiaru, Małe');
+  expect(background('ride-layout-screen')).toBe(ALPINE_DAY.bgTop); // Settings stay in day colours
+  await back();
+  expect([all('ride-layout-screen').length, all('settings-screen').length]).toEqual([0, 1]);
+  mockBrokenEditor = true;
+  await press('settings-ride-layout');
+  mockBrokenEditor = false;
+  expect([all('ride-layout-screen').length, all('settings-screen').length, all('layout-notice').length]).toEqual([0, 1, 1]);
+  expect(layout()).toBeUndefined();
+  expect(ride.isRecording).toBe(false);
 });

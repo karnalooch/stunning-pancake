@@ -74,6 +74,8 @@ interface RideAlpineProps {
   visible?: boolean;
   /** Night palette (the app's own day/night, not a separate setting). */
   night?: boolean;
+  /** Opens the part of Settings about rides; offered on pause only. */
+  onSetUpScreen?: () => void;
   /** The way out when the screen is opened without a ride (link, old notification). */
   onBackToToday?: () => void;
 }
@@ -109,6 +111,7 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
   onGpsRecoveryPress,
   visible = true,
   night = false,
+  onSetUpScreen,
   onBackToToday,
 }) => {
   useAlpineFonts();
@@ -225,6 +228,19 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
 
             {RIDE_GRID_ENABLED ? <LayoutNotice rideId={rideId} shown={visible && !isStopping} night={night} /> : null}
 
+            {/* Outside the grid, so it is there with the fixed fields too. The pause decides, not the speed. */}
+            {RIDE_GRID_ENABLED && onSetUpScreen && isPaused && !isStopping && !editing ? (
+              <AlpineButton
+                testID="ride-set-up-screen"
+                tone={night ? 'ride' : 'secondary'}
+                night={night}
+                arrow={false}
+                label={t.rideLayout.setUp}
+                onPress={onSetUpScreen}
+                style={styles.setUp}
+              />
+            ) : null}
+
             {grid.on ? (
               <RideGridBoundary key={rideId} fallback={<RideNumbers {...fields} />} onError={grid.fail}>
                 <EditableRideGrid
@@ -280,6 +296,7 @@ const styles = StyleSheet.create({
   column: { flex: 1, width: '100%', maxWidth: ALPINE_MAX_WIDTH, alignSelf: 'center', paddingBottom: 12 },
   scroll: { flex: 1 },
   content: { flexGrow: 1, paddingTop: 18.4, paddingBottom: 8 },
+  setUp: { marginTop: 10, minHeight: 48, paddingVertical: 4 },
   // Exactly the height of the screen, so only the fields in the editor scroll.
   editing: { flexShrink: 1, flexBasis: 0 },
   noRide: { marginTop: 12, marginBottom: 20 },

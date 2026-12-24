@@ -494,15 +494,65 @@ describe('the buttons of the ride', () => {
   });
 });
 
+describe('"Set up ride screen" on pause', () => {
+  const onSetUpScreen = jest.fn();
+  const button = () => all('ride-set-up-screen')[0];
+  /** What is below the scrolled part, and its frame: the button must not move any of it by a point. */
+  const below = () => {
+    type Node = { props: { style?: never }; children: Node[] };
+    const box = (tree.toJSON() as unknown as Node).children[0]!.children[0]!;
+    return [StyleSheet.flatten(box.props.style), StyleSheet.flatten(box.children[0]!.props.style), JSON.stringify(box.children.slice(1))];
+  };
+
+  test.each([1, 2])('stands above the fields and moves nothing below, text x%i (#828)', async (fontScale) => {
+    mockWindow = { ...mockWindow, fontScale };
+    await mount({ isPaused: true });
+    const without = below();
+    const stop = all('ride-paused-stop')[0];
+    expect(button()).toBeUndefined();
+    await update({ isPaused: true, onSetUpScreen });
+    expect(button()!.props.accessibilityLabel).toBe('Ustaw ekran jazdy');
+    expect(StyleSheet.flatten(button()!.props.style)).toMatchObject({ minHeight: 48 });
+    expect(below()).toEqual(without);
+    expect(all('ride-paused-stop')[0]).toBe(stop);
+    expect(find('ride-grid').findAllByProps({ testID: 'ride-set-up-screen' })).toHaveLength(0);
+    await press('ride-set-up-screen');
+    expect(onSetUpScreen).toHaveBeenCalledTimes(1);
+    untouched();
+  });
+
+  test('only the pause decides: not standing, not while the ride is being ended or the layout edited', async () => {
+    await mount({ onSetUpScreen });
+    await stand();
+    expect(button()).toBeUndefined();
+    await update({ onSetUpScreen, isPaused: true });
+    expect(button()).toBeDefined();
+    await hold();
+    expect([editor(), button()]).toEqual([true, undefined]);
+    await press('layout-cancel');
+    expect(button()).toBeDefined();
+    await update({ onSetUpScreen, isPaused: true, isStopping: true });
+    expect(button()).toBeUndefined();
+  });
+
+  test('is there with the fixed fields too, after the grid failed', async () => {
+    await mount({ onSetUpScreen, isPaused: true });
+    await act(async () => find('ride-grid-pager').props.onScroll({}));
+    expect(tree.root.findAllByType(RideNumbers)).toHaveLength(1);
+    expect(button()).toBeDefined();
+  });
+});
+
 describe('with the grid switched off the rider sees no change', () => {
   test.each<Partial<Props>>([{}, { isPaused: true }])('%j', async (props) => {
     mockGridOn = false;
     const asked = jest.fn(mockLocation);
     mockLocation = asked;
     useLayoutNotice.setState({ notice: { rideId: RIDING.rideId!, text: SAVED } });
-    await mount(props);
+    await mount({ ...props, onSetUpScreen: jest.fn() });
     await stand();
     expect(tree.root.findAllByType(RideNumbers)).toHaveLength(1);
+    expect(all('ride-set-up-screen')).toHaveLength(0);
     expect(tree.root.findAll((n) => n.props.onLongPress || n.props.accessibilityActions?.some((a: { name: string }) => a.name === 'edit'))).toEqual([]);
     expect(JSON.stringify(tree.toJSON())).not.toMatch(/layout-|ride-grid/);
     expect(asked).not.toHaveBeenCalled();

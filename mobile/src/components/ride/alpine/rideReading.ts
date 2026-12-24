@@ -8,7 +8,7 @@ export const NO_VALUE = '—';
 const AVERAGE_AFTER_S = 60;
 const AVERAGE_AFTER_KM = 0.2;
 
-interface RideFacts {
+export interface RideFacts {
   isPaused: boolean;
   isStopping: boolean;
   gpsSignal: boolean;
