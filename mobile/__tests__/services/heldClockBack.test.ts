@@ -159,6 +159,7 @@ describe.each([['the start', false], ['a resume', true]])('the clock set back wh
   test.each([12, 60, 95, 100, 103, 106, 108, 120, 600])('%i s: recording goes on, the way from the old place is not counted', async (back) => {
     for (const metres of [300, 700]) {
       if (metres === 700) {
+        m.stopGpsBackgroundSync();
         resetWorld();
         world().online = false;
         world().serverOwners.set(RIDE, 1);
