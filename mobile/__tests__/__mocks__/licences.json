@@ -1,0 +1,13 @@
+{
+  "packages": [
+    { "name": "react", "version": "19.0.0", "license": "MIT", "texts": [0] },
+    { "name": "some-library", "version": "2.1.0", "license": "Apache-2.0", "texts": [1, 2] },
+    { "name": "Instrument Sans font", "version": "", "license": "OFL-1.1", "texts": [3] }
+  ],
+  "texts": [
+    "MIT License\n\nCopyright (c) Meta Platforms, Inc.\n\nPermission is hereby granted.",
+    "Apache License\n\nTERMS AND CONDITIONS",
+    "NOTICE\nThis product includes work of Someone.",
+    "SIL OPEN FONT LICENSE"
+  ]
+}

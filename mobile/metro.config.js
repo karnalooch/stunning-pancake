@@ -8,6 +8,7 @@ const { getDefaultConfig } = require('expo/metro-config');
 execFileSync(process.execPath, [path.join(__dirname, '../scripts/compliance/generate-app-licences.mjs')], {
   stdio: ['ignore', 'ignore', 'inherit'],
 });
+const licences = path.join(__dirname, 'generated/licences.json');
 
 /** @type {import('expo/metro-config').MetroConfig} */
 const config = getDefaultConfig(__dirname);
@@ -37,6 +38,11 @@ config.resolver = {
     /.*\/ios\/.*/,
     /.*\.native-test.*/,
   ],
+  // The name the licence screens import: the file written above.
+  resolveRequest: (context, moduleName, platform) =>
+    moduleName === '4velo-licences'
+      ? { type: 'sourceFile', filePath: licences }
+      : context.resolveRequest(context, moduleName, platform),
 };
 
 module.exports = config;

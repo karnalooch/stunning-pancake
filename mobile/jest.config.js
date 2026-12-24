@@ -24,6 +24,8 @@ module.exports = {
     '^plist$': '<rootDir>/__tests__/__mocks__/plist.js',
     '^expo-secure-store$': '<rootDir>/__tests__/__mocks__/expo-secure-store.js',
     '^react-native-mmkv$': '<rootDir>/__tests__/__mocks__/react-native-mmkv.js',
+    // Written by the build (metro.config.js); tests have their own small one.
+    '^4velo-licences$': '<rootDir>/__tests__/__mocks__/licences.json',
     '^@4velo/api-client$': '<rootDir>/../packages/api-client/src/index.ts',
     '\\.(jpg|jpeg|png|gif|eot|otf|webp|svg|ttf|woff|woff2|mp4|webm|wav|mp3|m4a|aac|oga)$':
       '<rootDir>/__tests__/__mocks__/fileMock.js',

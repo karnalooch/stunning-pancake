@@ -19,6 +19,8 @@ export type RootStackParamList = {
   Feedback: { from: FeedbackScreen };
   FontLicences: undefined;
   MapLicence: undefined;
+  Licences: undefined;
+  Licence: { index: number };
   Clubs: undefined;
   Segments: undefined;
   ExploreMap: undefined;

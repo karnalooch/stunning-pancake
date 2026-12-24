@@ -11,6 +11,7 @@
 - Rides already imported from Strava count in no leaderboard, event score, reward, statistic, heatmap or model training; their owner still sees them. Migration 0043 rebuilds `city_rankings_mv` (see `docs/en/operations/STRAVA_DATA.md`).
 
 ### Home server
+- The home server can hand out signed fixes of the app, off by default: the folder with releases and the public certificate is mounted read-only, a missing one does not stop the start, and `home_lab.py updates-off` recreates the backend and confirms 404 (#560, HOME_LAB.md).
 - A nightly backup by a systemd timer, off by default: one at a time, waits for a ride to end, refuses without enough free space, can keep a second copy, and `check` warns when the last good one is older than 48 hours (#726, HOME_LAB.md).
 - Before the nightly backup is enabled: it now refuses until `BACKUP_HOST_DISK` names the Windows disk (or `none`), records the cause of an error without secrets and a stop by SIGTERM, shows unfinished files and a drop of rides in `check`, keeps its files readable by their owner only, and the deployment and rollback steps stop a backup that is running (#726).
 - After a database crash the backend, telemetry and Celery wait for it, however long the recovery takes, and come back by themselves. A database gets up to 5 minutes to stop, a password with special characters no longer breaks its address, and a database silent for 45 minutes is logged as an error. A one-minute timer starts a container that Docker failed to restart and gave up on. To be deployed by hand (HOME_LAB.md).

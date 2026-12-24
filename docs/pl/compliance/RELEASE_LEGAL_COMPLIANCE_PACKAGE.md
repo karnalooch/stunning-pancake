@@ -167,4 +167,4 @@ Notes:
 2. kopie z repozytorium paczki w `scripts/compliance/licences/npm/` (lista i uwagi w `sources.json`);
 3. pełny tekst licencji wypisany w README paczki.
 
-Czcionki spoza paczek dochodzą z `BUNDLED_FONTS`. Biblioteki natywne (Maven, C++) nie są jeszcze w spisie (etap 3).
+W aplikacji pokazuje je Ustawienia, „Licencje open source” (offline). Czcionki spoza paczek dochodzą z `BUNDLED_FONTS`. Biblioteki natywne (Maven, C++) nie są jeszcze w spisie (etap 3).
