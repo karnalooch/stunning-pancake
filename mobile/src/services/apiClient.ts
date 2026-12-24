@@ -9,6 +9,7 @@ import { AuthAppError, NetworkAppError, telemetryContext, toAppError } from './a
 import { firebaseCapture } from './FirebaseService';
 import { subscribeActiveGpsOwner } from './gpsOwner';
 import { isMmkvFallbackActive } from './mmkvSupport';
+import { asRideRequest } from './rideRequests';
 import { noteRefreshSettled, noteRefreshUnanswered, noteServerWait } from './serverWait';
 import { API_BASE_URL } from './apiBaseUrl';
 import { useI18n } from '../i18n/useI18n';
@@ -229,7 +230,8 @@ async function renewAccess(rejected: string): Promise<RefreshOutcome> {
   if (refreshInFlight?.session !== session) {
     const flight = {
       session,
-      promise: refreshAccessToken(session).finally(() => {
+      // The server takes back the old token at once: the new one has to reach the phone (#884).
+      promise: asRideRequest(() => refreshAccessToken(session)).finally(() => {
         if (refreshInFlight === flight) refreshInFlight = null;
       }),
     };
