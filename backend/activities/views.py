@@ -18,8 +18,8 @@ from .models import POI, Activity, PrivacyZone, Voucher
 from .serializers import (
     ActivityCreateSerializer,
     ActivityDetailSerializer,
+    ActivityInputSerializer,
     ActivitySerializer,
-    ActivityUpdateSerializer,
     POISerializer,
     PrivacyZoneSerializer,
     RiderActivityDetailSerializer,
@@ -149,8 +149,8 @@ class ActivityViewSet(viewsets.ModelViewSet):
     permission_classes = (permissions.IsAuthenticated,)
 
     def get_serializer_class(self):
-        if self.action in ("update", "partial_update"):
-            return ActivityUpdateSerializer
+        if self.action in ("create", "update", "partial_update"):
+            return ActivityInputSerializer
         return super().get_serializer_class()
 
     def get_queryset(self):

@@ -1182,6 +1182,7 @@ class AntiCheatEngine:
         qs = (
             Activity.objects.filter(
                 is_verified=False,
+                moderated_at__isnull=True,
                 verification_score__lt=AntiCheatEngine.ANOMALY_SCORE_THRESHOLD,
             )
             .select_related("user")

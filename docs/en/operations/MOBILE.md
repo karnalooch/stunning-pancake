@@ -180,8 +180,8 @@ The driving APK has OTA off and its verification checks that. OTA comes in the l
 
 The app's part of OTA is already in the code (`mobile/src/updates/`), but with OTA off it checks, downloads and restarts nothing; only ending a ride after a crash works (below). Once it is on:
 
-- By itself the app only checks whether there is a patch: at the start and after a return to the app, at most once an hour, never during a ride. Nothing covers the screen.
-- "Install now" downloads the patch and restarts the app at once. It does not work during a ride, a pause, or while START or STOP is being done; the state of the ride is checked again right before the restart. START always works at once, also during a download: then the app does not restart, and the patch waits for a press after the ride. The only exception is the moment when the app is already restarting: START is then refused before a ride is created. The app waits at most 20 s for points that are being sent; points that only wait on the phone hold nothing back.
+- By itself the app only checks whether there is a patch: at the start and after a return to the app, at most once an hour, never during a ride. Started by Android in the background (a ride to send, a GPS position) it does not ask; it asks once it is opened. Nothing covers the screen.
+- "Install now" downloads the patch and restarts the app at once. It does not work during a ride, a pause, or while START or STOP is being done; the state of the ride is checked again right before the restart. START always works at once, also during a download: then the app does not restart, and the patch waits for a press after the ride. The only exception is the moment when the app is already restarting: START is then refused before a ride is created. For a request of a ride on its way (points, the ride's number, the route, the end) and for a renewal of the session the app waits at most 20 s, until the result is stored on the phone (`rideRequests.ts`). What only waits for the network or for a repetition holds nothing back. Sending a batch may take longer than 20 s; the ride is then kept safe not by this limit but by the fact that each of these requests can be repeated without a loss and without a second ride.
 - Before downloading the app refuses a patch from another channel, without a number, or with a number not higher than the current one.
 - The bar with the patch stands next to the main screens (`index.ts`), so it works before signing in and on the crash screen too.
 - When the screens have crashed and a ride that was not ended lies on the phone, "End and save the ride" stands next to the bar; it is held like the usual "End". It works without the network, with nobody signed in, after a restart, and with OTA off. First it records the end of the ride on the phone, then it turns GPS off. The ride still belongs to the account that started it, and only that account sends it once it signs in. A paused ride, or one left by a sign-out, ends at the moment when recording ceased. The screen shows no route, distance or account. A failed write ends nothing: it can be tried again. The patch can be installed only after the ride has been ended.
@@ -199,6 +199,33 @@ The code is in `backend/core/mobile_updates.py`, off by default (`MOBILE_UPDATES
 - Before handing a fix out the server checks its signature with the public certificate and the dates of that certificate, the channel, the version, the number of the fix, and that every file is there and matches its hash. It also refuses a package the phone would not take or would silently take in another way: a certificate without Digital Signature and Code Signing, a date in a form other than `2026-12-20T13:00:00.000Z`, a file without `fileExtension` (except the main code file, where it is not required) and a file whose `key` is not the MD5 of its content. MD5 is the key under which the build keeps the files inside the APK, so the phone does not download them again. SHA-256 guards the content. If anything is wrong it answers 503 and the reason is only in the log. The phone checks the signature and the hashes again.
 - Going back to the code in the APK is a separate signed directive (`directive.json`). The channel and the version have to be in its signed `extra` part.
 - The id of the installation and the text of the error, which the library sends in headers, are neither read nor stored by the server; they are not in reports to Sentry either.
+
+#### Making and signing a fix
+
+1. Run the workflow `mobile-update.yml` by hand from `main` and give the number of the fix. It builds no APK, signs nothing and releases nothing. It refuses when:
+   - CI of the commit is not green;
+   - the native part, the build settings (`EXPO_PUBLIC_*`, `EAS_BUILD_PROFILE` and the others in `driving-apk.yml`) or the public certificate differ from **any** APK of this version;
+   - an APK of this version is missing from `mobile/released-code.json`;
+   - the finished code fails the checks made on the code of an APK: each address in its role, no login bypass, Hermes;
+   - the commit of the fix or of an APK holds a file `mobile/.env*` (other than `.example`), as it would change the settings outside the workflow;
+   - something cannot be read or compared.
+2. Download the encrypted file from the run and decrypt it: `python scripts/mobile_update_sign.py open <file.zip.cms> --keys <directory with the transport keys> --out <package.zip>`.
+3. Sign it. Copy the SHA-256 from the summary of the run on GitHub, opened on a phone; the APK is the one the phones have:
+
+```bash
+python scripts/mobile_update_sign.py sign <package.zip> --sha256 <SHA-256> --apk <file.apk> --key <key.pem> --certificate <certificate.pem> --register <register> --out <directory>
+```
+
+- The tool connects to nothing. It compares the hash of the package first and only then reads what is inside. It reads the update settings of the APK as the phone does and makes the same check as after the build of an APK. It refuses another host, version, setting, `keyid` or certificate than in the APK, a wrong UUID and a date not later than the build of the APK.
+- Before it asks for the password it shows the commit, version, channel, number and hash. A key without a password is refused.
+- **Before you type the password, check on GitHub on the phone:**
+  - the run "Mobile update" with this SHA-256 is from the branch `main` and is green;
+  - its commit is the same SHA, is on the list of commits of `main` and its CI is green.
+- Every signature is written to the register before the result appears. The number and date have to be higher than in the earlier entries of the same version and channel, and the commits of the earlier fixes of the version have to be in `mobile/released-code.json`. The first time add `--new-register`. Keep a copy of the register outside the server too.
+- Repeat a run that was broken off with the same package: the result is the same, without a second entry. When it left a directory `.new-*` among the results, the tool refuses: look at it and delete it, then repeat.
+- It needs Python with Django and cryptography (versions in `backend/requirements.txt`) and `openssl` in `PATH`. It takes programs only from `PATH` (on Windows this needs Python 3.12); run it from the directory of the repository, not from the one with downloaded files. The key, the register and the result have to lie outside the repository.
+
+When you change the settings in `driving-apk.yml`, change them in `mobile-update.yml` too; a test guards it. For now the workflow always refuses, because fixes are switched off in the configuration of the app.
 
 #### Releasing and withdrawing a fix
 
@@ -219,25 +246,21 @@ python scripts/mobile_update_release.py <package> --updates <MOBILE_UPDATES_DIR>
 curl -sS -i -H 'expo-protocol-version: 1' -H 'expo-platform: android' -H 'expo-runtime-version: 0.4.0' https://<server address>/api/mobile-updates/proby/manifest/
 ```
 
-- **Withdrawing a fix:** release the earlier code as a new package, with a higher number and a later date. When no. 5 is broken, the good code of no. 4 goes out as no. 6. Going back to the code in the APK (`directive.json`) needs a date later than all releases; the next fix after it still has a higher number.
+- **Withdrawing a fix:** release the earlier code as a new package, with a higher number and a later date. When no. 5 is broken, the good code of no. 4 goes out as no. 6. Going back to the code in the APK (`directive.json`) needs a date later than all releases; the next fix after it still has a higher number. **This way back cannot be used yet:** the server takes it, but no tool makes and signs it.
 
 Known limit: the phone refuses a fix of another channel or with a lower number only after downloading it, and at the next start the library picks the one with the latest date from what is downloaded. So when the server fails and hands out such a package signed with our key, the phone cannot defend itself: it runs at the next start. A package without our signature is always refused by the phone.
 
-Still missing: making and signing the package, the directory mounted into the container (read-only), and a limit of requests before it is opened beyond the private network.
+Still missing: a tool for the signed way back to the code in the APK, the directory mounted into the container (read-only), and a limit of requests before it is opened beyond the private network.
 
 ### Compatibility of the ride store
 
-A patch changes the code under a ride that is already on the phone, and withdrawing it changes the code back. So `mobile/__tests__/services/rideStoreCompat.test.ts` runs the code of the released APK and the present one in turn on the same store: during a ride, in a pause, after the end and after the app was closed at each write. The result has to be the same as without a change of code. The test is in the mandatory GPS suite of CI.
+A patch changes the code under a ride that is already on the phone, and withdrawing it changes the code back. So `mobile/__tests__/services/rideStoreCompat.test.ts` runs the code of the released APK and the present one in turn on the same store: during a ride, in a pause, after the end and after the app was closed at each write, also for rides started without a network (since 0.3.19). The result has to be the same as without a change of code. The test is in the mandatory GPS suite of CI.
 
-`mobile/released-code.json` names the released code (name and commit). One patch reaches every APK with the same `runtimeVersion`, so:
-
-- a new APK with a new `runtimeVersion`: put its commit in place of the earlier ones;
-- a new APK with the same `runtimeVersion`: add its commit and keep the earlier ones;
-- a released patch: add its commit.
+`mobile/released-code.json` names the released code (name and commit). For a new APK and every released patch add the commit and keep the earlier ones. Remove an entry only when no phone runs that code any more. What older code does not know yet is said by `LACKS` in the test; a version without an entry has to know everything.
 
 The rest of the phone memory is checked the same way, in both directions, by `phoneStoreCompat.test.tsx`: the GPS store and its key, the tokens and the account number, feedback reports that wait and drafts, the language, the look and closed notices. A value only the other version knows must not stop the app.
 
-Known and accepted effects of withdrawing a patch: at most one position is lost, an old first one that waited for a decision (#561). A ride without any other position stays on the phone as not sent. The length of a gap in the recording stays, but its time becomes unknown, so the gap tile gives no average (#565).
+Known and accepted effects of withdrawing a patch: at most one position is lost, an old first one that waited for a decision (#561). A ride without any other position stays on the phone as not sent. The length of a gap in the recording stays, but its time becomes unknown, so the gap tile gives no average (#565). When the change to 0.3.19 or older code comes in the first minute of a ride, before an accurate position, the distance of the ride leaves out the way before the change, on the server too (#824). Every point stays.
 
 ### Native runtime / appVersion boundary
 
@@ -246,10 +269,20 @@ Expo uses `runtimeVersion.policy = appVersion`. CI therefore fails closed when a
 A numeric appVersion bump is required when a PR changes:
 
 - a direct native-sensitive mobile dependency such as Expo modules, React Native modules, Firebase native modules, MapLibre or Skia;
-- `mobile/app.config.js`;
-- committed `mobile/plugins/**`, `mobile/android/**` or `mobile/ios/**` paths.
+- the version, file or patch of a native package in `pnpm-lock.yaml`, also of an indirect one and one changed only through `overrides`;
+- `patches/**`;
+- `expo.autolinking` in `mobile/package.json`;
+- `mobile/app.config.js`, or an added `app.config.ts`, `app.config.json`, `app.json`, `app.plugin.js` or `react-native.config.js`/`.ts`;
+- the fonts built into the APK: `InstrumentSans-Regular.ttf` and `InstrumentSans-Bold.ttf` in `mobile/assets/fonts/`;
+- committed `mobile/plugins/**`, `mobile/modules/**`, `mobile/android/**` or `mobile/ios/**` paths.
 
-Pure JS/UI changes do not require a runtime bump merely because they change application code. Changing only `version.json.prerelease` also does not move the Expo runtime boundary; the numeric `version` must change.
+The new version has to be higher than the version of the base branch. When the gate names a change that is not in the pull request, the branch is behind its base: update it.
+
+Pure JS/UI changes do not require a runtime bump merely because they change application code. Neither do packages without native code (such as axios or React Navigation), development tools and packages of the admin panel. Changing only `version.json.prerelease` also does not move the Expo runtime boundary; the numeric `version` must change.
+
+The list of inputs and one fingerprint of the native part of a commit come from `scripts/mobile_native_fingerprint.py`, shared by this gate and the preparation of a package. It reads git objects, not the working files, so the result is the same on Windows and Linux. A package is native when its name says so or when it requires React Native or Expo; in doubt it counts. Autolinking reads `devDependencies` too, so a native module added only there counts as well.
+
+The Mobile CI lane compares these rules with the installed packages (`--check-installed node_modules`). When a package with native code is not counted, the check is red: add it to `NATIVE_EXACT` or `NATIVE_PREFIXES`.
 
 The blocking implementation is `scripts/validate_mobile_runtime_boundary.py` in the Mobile CI lane. It runs on pull requests and pushes, where a trusted base SHA exists; scheduled CI still exercises the unit contract without inventing a comparison base.
 
@@ -312,6 +345,7 @@ Do not force proof with an empty commit or by broadening a trigger. If an exact-
 | **Launch recovery** | `recoverGpsDataOnLaunch()` — HUD banner |
 | **Unsent points banner** | The button, vibration and voice are only for an ended ride that did not go out despite retries, also during the next ride. Points of the running ride are told only by the status bar, when the oldest waits for more than 90 s (three sending cycles); the app sends them by itself. What counts is the time of waiting on the phone, not the time of the GPS position: the first position may be from before the start. The wait goes on after the app is killed and after a clock change. Everything goes away by itself once sent |
 | **GPS label in the HUD** | Whether the phone receives GPS now, regardless of sending. “Searching” after 30 s without a newer position accurate to 80 m. While standing still the app reads the last position known to the phone, and the speed with it, so after a few seconds it shows 0: with the app on the screen it asks after 1.5 s of silence, in the background after 10 s. When the phone has moved by more than 150 m and recording got nothing, the label does not say “GPS OK” |
+| **Where the distance starts** | Recording and ride time begin at START; distance and average begin at the first position accurate to 20 m or better (#701). Until then the distance is 0 and the way is held. With no such position 60 s after the first one (or a ride ended sooner) it is counted from the first. Exception: when the second position is already accurate it is counted from that one, even after those 60 s, as nothing is known in between. Every point is recorded and sent. The server accepts either way of counting in its distance check (an older app counts from the first position). The rule: `rideStartFix.ts` and `backend/activities/start_fix.py` |
 | **Numbers in the notification (Android)** | Our own module `mobile/modules/ride-notification` writes the time, distance and speed into the notification of the GPS service, also on the lock screen. It creates no second notification or channel. Android counts the time; the distance and speed change with a new position, at most every 5 s. After 15 s without a new position the speed is “—”, after 60 s it says “No new positions since HH:MM”, also while standing. The age counts from the GPS time of the position, also on a phone with a wrong clock. During a pause and after STOP the notification disappears. Before GPS goes off the module finishes what it is writing and shows nothing more; the end of the ride waits for that at most 300 ms. The module only displays: without it, or after its failure, the usual text stays and recording goes on. Whether the lock screen hides the content depends on the phone settings |
 | **“Check GPS” before a ride** | The screen reads the location permission and whether it is precise, battery saving (Android) and the notification permission. For a problem it opens the phone settings, and when that fails it says where to look. No answer from the phone is “Could not be checked”, never “fine”. Steps for Xiaomi (also Redmi and POCO) and Samsung appear only on a phone of that brand. They and notifications on the lock screen are only advice, because the app cannot read them. At “Start recording” a calm note appears when the phone saves battery at the cost of 4VELO, refused the location or gives only an approximate one; it does not block the start. The notice that part of a ride waits to be sent neither appears nor gives up its place while the Start screen is open: when the ride has just been sent, an empty place stays, so that the buttons do not jump under the finger and a touch on “Start recording” does not land on “Back to Today” (#828). The next time the screen is opened it says what is true then. The answer to a “Send now” that worked takes exactly the place of that notice; the message that sending failed appears above the buttons and moves them |
 | **Notification during a ride** | The text is in the language of the app: “4VELO: ride in progress”. After a change of the language during a ride the new text comes with the next start of GPS. The notification has its own channel of default importance, without sound or vibration, and shows on the lock screen (`expo-location` patch); the former silent channel is removed. Phone settings (the lock screen switch of the app, Do Not Disturb) may still hide it. At START the app asks to allow notifications when they are not allowed; a refusal does not stop the ride. |

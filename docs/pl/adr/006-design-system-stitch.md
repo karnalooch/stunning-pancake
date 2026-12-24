@@ -1,7 +1,7 @@
 # ADR 006: Hybrid Design System (Stitch Theme)
 
 > **VISUAL_AUTHORITY: SUPERSEDED_BY_TAKEOVER_UI_FREEZE_V1_2**  
-> **Historyczny / nienormatywny dla decyzji wizualnych mobile.** Ten dokument powstał przed takeover T00 / PR #60. Aktualnym źródłem prawdy dla wyglądu jest `docs/design/MOBILE_UI_VISUAL_PROTECTION_ARCHITECTURE_V1.md` + Frozen UI v1.2. Fakty funkcjonalne, bezpieczeństwa, danych i security obowiązują tylko tam, gdzie utrzymuje je bieżący kod lub aktualne kontrakty takeover.
+> **Historyczny / nienormatywny dla decyzji wizualnych mobile.** Ten dokument powstał przed takeover T00 / PR #60. Aktualnym źródłem prawdy dla wyglądu (od 2026-09-28) jest `docs/design/PRODUCT_UX_V2.md`; baseline Frozen UI v1.2 sam jest zastąpiony. Zastąpiona jest wyłącznie część tego ADR o wyglądzie; pozostałe ustalenia zostają w mocy (patrz Stan).
 
 
 | | |
@@ -16,7 +16,7 @@
 ---
 
 ## Stan
-Zaakceptowano (13.05.2026)
+Zaakceptowano (13.05.2026). **Zastąpiony częściowo:** zastąpiona jest wyłącznie część o wyglądzie, przez [Product UX v2](../../design/PRODUCT_UX_V2.md) (decyzja właściciela [D-007](../../product/DECISIONS.md), 23.12.2026). Pozostałe ustalenia, w tym React Native Unistyles jako silnik motywów, zostają w mocy.
 
 ## Kontekst
 Celem projektu jest uzyskanie wyjątkowej estetyki „STITCH”: połączenia wysokiej klasy nowoczesnego designu w kolorze Solar White/Forest Green z elementami retro pixel-art (przyciski Arcade, obramowania pikseli).

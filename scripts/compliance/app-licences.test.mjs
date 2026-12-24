@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
+import { execSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { appFonts, buildAppLicences, licenceFromReadme, readSources, repositoryOf, SOURCES_DIR } from './generate-app-licences.mjs';
+import { appFonts, buildAppLicences, licenceFromReadme, readSources, repositoryOf, scanProduction, SOURCES_DIR, virtualStoreSettings } from './generate-app-licences.mjs';
 
 const tmp = mkdtempSync(join(tmpdir(), 'app-licences-'));
 after(() => rmSync(tmp, { recursive: true, force: true }));
@@ -81,3 +82,35 @@ test('an exception for one version stops at another, also with a licence file of
   assert.equal(readSources().package['@expo/xcpretty'].version, '4.4.4');
 });
 
+
+// The Windows release build installs into a short virtual store and then puts the usual
+// pnpm-workspace.yaml back, before Gradle and Metro run the generator.
+test('a moved virtual store is still read (pnpm)', () => {
+  const root = join(tmp, 'moved');
+  const write = (file, text) => {
+    mkdirSync(dirname(join(root, file)), { recursive: true });
+    writeFileSync(join(root, file), text);
+  };
+  const name = 'a-dependency-with-a-name-longer-than-the-short-store-allows';
+  const usual = `packages:\n  - mobile\nstoreDir: ${JSON.stringify(join(root, 'store'))}\nvirtualStoreDirMaxLength: 40\n`;
+  write('package.json', JSON.stringify({ name: 'root', private: true }));
+  write('mobile/package.json', JSON.stringify({ name: '@4velo/mobile', version: '1.0.0', dependencies: { [name]: 'file:../dep' } }));
+  write('dep/package.json', JSON.stringify({ name, version: '1.0.0', license: 'MIT' }));
+  write('dep/LICENSE', MIT);
+  const short = usual.replace('Length: 40', 'Length: 16');
+  write('pnpm-workspace.yaml', `${short}virtualStoreDir: ${JSON.stringify(join(root, 'v'))}\n`);
+  execSync('pnpm install --offline --no-frozen-lockfile', { cwd: root, stdio: 'pipe', timeout: 300_000 });
+  write('pnpm-workspace.yaml', usual);
+
+  const found = scanProduction(root);
+  assert.deepEqual(found.map((e) => [e.name, e.license]), [[name, 'MIT']]);
+  assert.deepEqual(buildAppLicences(found, { sources, sourcesDir }).problems, []);
+});
+
+test('no .modules.yaml leaves pnpm alone, an unreadable one says so', () => {
+  const root = join(tmp, 'modules');
+  mkdirSync(join(root, 'node_modules'), { recursive: true });
+  assert.deepEqual(virtualStoreSettings(root), {});
+  writeFileSync(join(root, 'node_modules/.modules.yaml'), 'layoutVersion: 5');
+  assert.throws(() => virtualStoreSettings(root), /cannot read .*\.modules\.yaml/);
+});

@@ -181,8 +181,8 @@ Driving APK ma OTA wyłączone, a jego weryfikacja to sprawdza. OTA wejdzie w os
 
 Część aplikacji do OTA jest już w kodzie (`mobile/src/updates/`), ale przy wyłączonym OTA niczego nie sprawdza, nie pobiera ani nie uruchamia ponownie; działa tylko kończenie jazdy po awarii (niżej). Po włączeniu:
 
-- Aplikacja sama tylko sprawdza, czy jest poprawka: przy starcie i po powrocie do niej, najwyżej raz na godzinę, nigdy podczas jazdy. Nic nie zasłania ekranu.
-- „Zainstaluj teraz” pobiera poprawkę i od razu uruchamia aplikację ponownie. Nie działa podczas jazdy, pauzy ani w trakcie START i STOP; stan jazdy jest sprawdzany jeszcze raz tuż przed ponownym uruchomieniem. START działa zawsze od razu, także podczas pobierania: wtedy aplikacja się nie uruchomi ponownie, a poprawka poczeka na naciśnięcie po jeździe. Jedyny wyjątek to chwila, gdy aplikacja już się uruchamia ponownie: START jest wtedy odrzucany, zanim powstanie jazda. Na trwającą wysyłkę punktów aplikacja czeka najwyżej 20 s; punkty, które tylko czekają w telefonie, niczego nie wstrzymują.
+- Aplikacja sama tylko sprawdza, czy jest poprawka: przy starcie i po powrocie do niej, najwyżej raz na godzinę, nigdy podczas jazdy. Uruchomiona przez Androida w tle (wysyłka jazdy, pozycja GPS) nie pyta; zapyta po otwarciu. Nic nie zasłania ekranu.
+- „Zainstaluj teraz” pobiera poprawkę i od razu uruchamia aplikację ponownie. Nie działa podczas jazdy, pauzy ani w trakcie START i STOP; stan jazdy jest sprawdzany jeszcze raz tuż przed ponownym uruchomieniem. START działa zawsze od razu, także podczas pobierania: wtedy aplikacja się nie uruchomi ponownie, a poprawka poczeka na naciśnięcie po jeździe. Jedyny wyjątek to chwila, gdy aplikacja już się uruchamia ponownie: START jest wtedy odrzucany, zanim powstanie jazda. Na żądanie jazdy w toku (punkty, numer jazdy, trasa, koniec) i na odświeżenie sesji aplikacja czeka najwyżej 20 s, aż wynik zapisze się w telefonie (`rideRequests.ts`). To, co tylko czeka na sieć albo na ponowienie, niczego nie wstrzymuje. Wysłanie paczki może trwać dłużej niż 20 s; jazdę chroni wtedy nie ten limit, tylko to, że każde z tych żądań można powtórzyć bez straty i bez drugiej jazdy.
 - Przed pobraniem aplikacja odrzuca poprawkę z innego kanału, bez numeru albo z numerem nie wyższym od obecnego.
 - Pasek z poprawką stoi obok głównych ekranów (`index.ts`), więc działa też przed zalogowaniem i na ekranie awarii.
 - Gdy ekrany padną, a na telefonie jest niezakończona jazda, obok paska stoi „Zakończ i zapisz jazdę”; przytrzymuje się go tak jak zwykły „Zakończ”. Działa bez sieci, bez zalogowania, po ponownym uruchomieniu, także przy wyłączonym OTA. Najpierw zapisuje koniec jazdy w telefonie, potem wyłącza GPS. Jazda należy dalej do konta, które ją zaczęło, i tylko ono ją wyśle, gdy się zaloguje. Jazda wstrzymana albo porzucona przez wylogowanie kończy się w chwili, gdy zapis ustał. Ekran nie pokazuje trasy, dystansu ani konta. Nieudany zapis niczego nie kończy: można spróbować jeszcze raz. Poprawkę można zainstalować dopiero po zakończeniu jazdy.
@@ -200,6 +200,33 @@ Kod jest w `backend/core/mobile_updates.py`, domyślnie wyłączony (`MOBILE_UPD
 - Przed wydaniem serwer sprawdza podpis publicznym certyfikatem i jego daty ważności, kanał, wersję, numer poprawki oraz obecność i skrót każdego pliku. Odrzuca też paczkę, której telefon by nie przyjął albo przyjął po cichu inaczej: certyfikat bez Digital Signature i Code Signing, datę inną niż w postaci `2026-12-20T13:00:00.000Z`, plik bez `fileExtension` (poza głównym plikiem kodu, gdzie nie jest wymagane) i plik, którego `key` nie jest skrótem MD5 jego treści. MD5 to klucz, pod którym budowa zapisuje pliki wbudowane w APK, więc telefon nie pobiera ich drugi raz. Treści pilnuje SHA-256. Gdy coś się nie zgadza, odpowiada 503, a powód jest tylko w logu. Telefon sprawdza podpis i skróty jeszcze raz.
 - Powrót do kodu z APK to osobne podpisane polecenie (`directive.json`). Kanał i wersja muszą być w jego podpisanej części `extra`.
 - Identyfikatora instalacji i treści błędu, które biblioteka wysyła w nagłówkach, serwer nie czyta i nie zapisuje; nie ma ich też w zgłoszeniach do Sentry.
+
+#### Przygotowanie i podpis poprawki
+
+1. Uruchom ręcznie workflow `mobile-update.yml` z `main` i podaj numer poprawki. Workflow nie buduje APK, niczego nie podpisuje i niczego nie wydaje. Odmawia, gdy:
+   - CI tego commitu nie jest zielone;
+   - część natywna, ustawienia budowy (`EXPO_PUBLIC_*`, `EAS_BUILD_PROFILE` i pozostałe z `driving-apk.yml`) albo publiczny certyfikat są inne niż w **którymkolwiek** APK tej wersji;
+   - któregoś APK tej wersji nie ma w `mobile/released-code.json`;
+   - gotowy kod nie przechodzi kontroli takich jak w APK: adresy w swoich rolach, bez obejść logowania, Hermes;
+   - commit poprawki albo któregoś APK zawiera plik `mobile/.env*` (inny niż `.example`), bo zmieniałby ustawienia poza workflow;
+   - czegoś nie da się odczytać albo porównać.
+2. Pobierz zaszyfrowany plik z przebiegu i odszyfruj go: `python scripts/mobile_update_sign.py open <plik.zip.cms> --keys <katalog kluczy transportu> --out <paczka.zip>`.
+3. Podpisz. SHA-256 przepisz z podsumowania przebiegu na GitHubie, otwartego na telefonie; APK to ten, który jest na telefonach:
+
+```bash
+python scripts/mobile_update_sign.py sign <paczka.zip> --sha256 <SHA-256> --apk <plik.apk> --key <klucz.pem> --certificate <certyfikat.pem> --register <rejestr> --out <katalog>
+```
+
+- Narzędzie nie łączy się z siecią. Najpierw porównuje skrót paczki, a dopiero potem czyta jej zawartość. Ustawienia aktualizacji czyta z APK tak jak telefon i sprawdza tą samą kontrolą co po budowie APK. Odmawia przy innym hoście, wersji, ustawieniach, `keyid` lub certyfikacie niż w APK, przy złym UUID i dacie nie późniejszej niż budowa APK.
+- Przed pytaniem o hasło pokazuje commit, wersję, kanał, numer i skrót. Klucz bez hasła jest odrzucany.
+- **Zanim wpiszesz hasło, sprawdź na GitHubie na telefonie:**
+  - przebieg „Mobile update” z tym SHA-256 jest z gałęzi `main` i jest zielony;
+  - jego commit to ten sam SHA, jest na liście commitów `main` i ma zielone CI.
+- Każdy podpis dopisuje do rejestru, zanim powstanie wynik. Numer i data muszą być wyższe niż w poprzednich wpisach tej wersji i kanału, a commity poprzednich poprawek tej wersji muszą być w `mobile/released-code.json`. Pierwszy raz dodaj `--new-register`. Kopię rejestru trzymaj także poza serwerem.
+- Przerwane uruchomienie powtórz z tą samą paczką: wynik będzie taki sam, bez drugiego wpisu. Gdy w katalogu wyniku został po nim katalog `.new-*`, narzędzie odmawia: obejrzyj go i usuń, potem powtórz.
+- Potrzebuje Pythona z Django i cryptography (wersje z `backend/requirements.txt`) oraz `openssl` w `PATH`. Programy bierze tylko z `PATH` (na Windows wymaga to Pythona 3.12); uruchamiaj je z katalogu repozytorium, nie z katalogu pobranych plików. Klucz, rejestr i wynik muszą leżeć poza repozytorium.
+
+Gdy zmieniasz ustawienia w `driving-apk.yml`, zmień je też w `mobile-update.yml`; pilnuje tego test. Dziś workflow zawsze odmawia, bo w konfiguracji aplikacji poprawki są wyłączone.
 
 #### Wydanie i wycofanie poprawki
 
@@ -220,25 +247,21 @@ python scripts/mobile_update_release.py <paczka> --updates <MOBILE_UPDATES_DIR> 
 curl -sS -i -H 'expo-protocol-version: 1' -H 'expo-platform: android' -H 'expo-runtime-version: 0.4.0' https://<adres serwera>/api/mobile-updates/proby/manifest/
 ```
 
-- **Wycofanie poprawki:** wydaj wcześniejszy kod jako nową paczkę, z wyższym numerem i nowszą datą. Gdy zepsuta jest nr 5, dobry kod z nr 4 wychodzi jako nr 6. Powrót do kodu z APK (`directive.json`) wymaga nowszej daty niż wszystkie wydania; następna poprawka po nim ma dalej wyższy numer.
+- **Wycofanie poprawki:** wydaj wcześniejszy kod jako nową paczkę, z wyższym numerem i nowszą datą. Gdy zepsuta jest nr 5, dobry kod z nr 4 wychodzi jako nr 6. Powrót do kodu z APK (`directive.json`) wymaga nowszej daty niż wszystkie wydania; następna poprawka po nim ma dalej wyższy numer. **Tego powrotu nie da się jeszcze wykonać:** serwer go przyjmuje, ale nie ma narzędzia, które go przygotuje i podpisze.
 
 Znane ograniczenie: telefon odrzuca poprawkę z innego kanału albo z niższym numerem dopiero po pobraniu, a biblioteka przy następnym uruchomieniu wybiera spośród pobranych tę z najnowszą datą. Dlatego gdy serwer zawiedzie i wyda taką paczkę podpisaną naszym kluczem, telefon się nie obroni: ruszy ona przy następnym uruchomieniu. Paczki bez naszego podpisu telefon odrzuca zawsze.
 
-Brakuje jeszcze przygotowania i podpisania paczki, podłączenia katalogu do kontenera (tylko do odczytu) i limitu zapytań przed udostępnieniem poza prywatną siecią.
+Brakuje jeszcze narzędzia do podpisanego powrotu do kodu z APK, podłączenia katalogu do kontenera (tylko do odczytu) i limitu zapytań przed udostępnieniem poza prywatną siecią.
 
 ### Zgodność zapisu jazdy
 
-Poprawka zmienia kod pod jazdą, która jest już w telefonie, a wycofanie poprawki zmienia go z powrotem. Dlatego `mobile/__tests__/services/rideStoreCompat.test.ts` uruchamia na tym samym zapisie na zmianę kod z wydanego APK i obecny: w trakcie jazdy, w pauzie, po zakończeniu i po zamknięciu aplikacji przy każdym zapisie. Wynik ma być taki sam jak bez zmiany kodu. Test jest w obowiązkowym zestawie GPS w CI.
+Poprawka zmienia kod pod jazdą, która jest już w telefonie, a wycofanie poprawki zmienia go z powrotem. Dlatego `mobile/__tests__/services/rideStoreCompat.test.ts` uruchamia na tym samym zapisie na zmianę kod z wydanego APK i obecny: w trakcie jazdy, w pauzie, po zakończeniu i po zamknięciu aplikacji przy każdym zapisie, także dla jazd zaczętych bez zasięgu (od 0.3.19). Wynik ma być taki sam jak bez zmiany kodu. Test jest w obowiązkowym zestawie GPS w CI.
 
-Wydany kod wskazuje `mobile/released-code.json` (nazwa i commit). Jedna poprawka trafia do wszystkich APK z tą samą `runtimeVersion`, dlatego:
-
-- nowy APK z nową `runtimeVersion`: wpisz jego commit w miejsce poprzednich;
-- nowy APK z tą samą `runtimeVersion`: dopisz jego commit, poprzednie zostaw;
-- wydana poprawka: dopisz jej commit.
+Wydany kod wskazuje `mobile/released-code.json` (nazwa i commit). Nowy APK i każda wydana poprawka: dopisz commit, poprzednie zostaw. Wpis usuń dopiero, gdy żaden telefon nie używa już tamtego kodu. Czego starszy kod jeszcze nie zna, mówi `LACKS` w teście; wersja bez wpisu ma znać wszystko.
 
 Resztę pamięci telefonu tak samo, w obie strony, sprawdza `phoneStoreCompat.test.tsx`: magazyn GPS i jego klucz, tokeny i numer konta, czekające zgłoszenia uwag i szkice, język, wygląd i zamknięte komunikaty. Wartość, którą zna tylko druga wersja, nie może zatrzymać aplikacji.
 
-Znane i przyjęte skutki wycofania poprawki: przepada najwyżej jedna pozycja, stara pierwsza, która czekała na decyzję (#561). Jeśli jazda nie ma żadnej innej pozycji, zostaje w telefonie jako niewysłana. Długość przerwy w zapisie zostaje, ale jej czas robi się nieznany, więc kafelek nie poda średniej (#565).
+Znane i przyjęte skutki wycofania poprawki: przepada najwyżej jedna pozycja, stara pierwsza, która czekała na decyzję (#561). Jeśli jazda nie ma żadnej innej pozycji, zostaje w telefonie jako niewysłana. Długość przerwy w zapisie zostaje, ale jej czas robi się nieznany, więc kafelek nie poda średniej (#565). Gdy zmiana na 0.3.19 lub starszy kod trafi w pierwszą minutę jazdy, zanim przyjdzie dokładna pozycja, dystans jazdy nie obejmie drogi sprzed zmiany, także na serwerze (#824). Punkty zostają wszystkie.
 
 ### Granica native runtime / appVersion
 
@@ -247,10 +270,20 @@ Expo używa `runtimeVersion.policy = appVersion`. CI zatrzymuje więc zmianę, k
 Zmiana numerycznego appVersion jest wymagana, gdy PR zmienia:
 
 - bezpośrednią natywną zależność mobile, np. moduł Expo, React Native, Firebase, MapLibre lub Skia;
-- `mobile/app.config.js`;
-- committed ścieżki `mobile/plugins/**`, `mobile/android/**` lub `mobile/ios/**`.
+- wersję, plik lub łatkę pakietu natywnego w `pnpm-lock.yaml`, także pakietu pośredniego i zmienionego tylko przez `overrides`;
+- `patches/**`;
+- `expo.autolinking` w `mobile/package.json`;
+- `mobile/app.config.js`, a także dodane `app.config.ts`, `app.config.json`, `app.json`, `app.plugin.js` lub `react-native.config.js`/`.ts`;
+- czcionki wbudowane w APK: `InstrumentSans-Regular.ttf` i `InstrumentSans-Bold.ttf` w `mobile/assets/fonts/`;
+- committed ścieżki `mobile/plugins/**`, `mobile/modules/**`, `mobile/android/**` lub `mobile/ios/**`.
 
-Czyste zmiany JS/UI nie wymagają bumpa runtime tylko dlatego, że zmieniają kod aplikacji. Sama zmiana `version.json.prerelease` również nie przesuwa granicy Expo runtime — musi zmienić się numeryczne `version`.
+Nowa wersja musi być wyższa od wersji gałęzi bazowej. Gdy bramka wskazuje zmianę, której nie ma w pull requeście, gałąź jest za bazą: trzeba ją zaktualizować.
+
+Czyste zmiany JS/UI nie wymagają bumpa runtime tylko dlatego, że zmieniają kod aplikacji. Tak samo pakiety bez kodu natywnego (np. axios, React Navigation), narzędzia developerskie i pakiety panelu. Sama zmiana `version.json.prerelease` również nie przesuwa granicy Expo runtime — musi zmienić się numeryczne `version`.
+
+Listę wejść i jeden odcisk części natywnej commitu liczy `scripts/mobile_native_fingerprint.py`, wspólny dla tej bramki i przygotowania paczki. Czyta obiekty gita, a nie pliki robocze, więc wynik jest taki sam na Windows i Linux. Pakiet jest natywny, gdy wskazuje na to jego nazwa albo wymagany pakiet React Native lub Expo; w razie wątpliwości jest liczony. Autolinking czyta też `devDependencies`, więc moduł natywny dodany tylko tam również się liczy.
+
+Lane Mobile w CI porównuje te reguły z zainstalowanymi pakietami (`--check-installed node_modules`). Gdy pakiet z kodem natywnym nie jest liczony, kontrola jest czerwona: dopisz go do `NATIVE_EXACT` lub `NATIVE_PREFIXES`.
 
 ### Oszczędna bramka Android Native Smoke
 
@@ -325,6 +358,7 @@ Ten proof jest jawny i exact-SHA. Rutynowy PR/main nie uruchamia go automatyczni
 | **Launch recovery** | `recoverGpsDataOnLaunch()` — baner w HUD |
 | **Baner o niewysłanych punktach** | Przycisk, wibracja i głos tylko dla zakończonej jazdy, która mimo ponawiania nie wyszła, także podczas następnej jazdy. O punktach trwającej jazdy mówi wyłącznie belka stanu, gdy najstarszy czeka ponad 90 s (trzy cykle wysyłki); aplikacja wysyła je sama. Liczy się czas czekania w telefonie, a nie czas pozycji GPS: pierwsza pozycja bywa sprzed startu. Czekanie liczy się dalej po ubiciu aplikacji i zmianie zegara. Wszystko znika samo po wysłaniu |
 | **Napis GPS w HUD** | Czy telefon odbiera GPS teraz, niezależnie od wysyłki. „SZUKAM GPS” po 30 s bez nowszej pozycji o dokładności do 80 m. Na postoju aplikacja odczytuje ostatnią pozycję znaną telefonowi, a z nią prędkość, więc po kilku sekundach pokazuje 0: z aplikacją na ekranie pyta już po 1,5 s ciszy, w tle po 10 s. Gdy telefon przemieścił się o ponad 150 m, a zapis nic nie dostał, napis nie mówi „GPS działa” |
+| **Początek dystansu** | Zapis i czas jazdy ruszają od razu po Starcie, a dystans i średnia od pierwszej pozycji o dokładności do 20 m (#701). Do tego czasu dystans to 0, a droga czeka. Gdy po 60 s od pierwszej pozycji takiej nie ma (albo jazda skończy się wcześniej), liczy się od pierwszej. Wyjątek: gdy już druga pozycja jest dokładna, liczy się od niej, choćby przyszła po tych 60 s, bo między nimi nic nie wiadomo. Punkty zapisywane i wysyłane są wszystkie. Serwer przy kontroli dystansu przyjmuje oba sposoby liczenia (starsza aplikacja liczy od pierwszej pozycji). Reguła: `rideStartFix.ts` i `backend/activities/start_fix.py` |
 | **Liczby w powiadomieniu (Android)** | Własny moduł `mobile/modules/ride-notification` wpisuje czas, dystans i prędkość do powiadomienia usługi GPS, także na ekranie blokady. Nie tworzy drugiego powiadomienia ani kanału. Czas liczy Android; dystans i prędkość zmieniają się przy nowej pozycji, najwyżej co 5 s. Bez nowej pozycji przez 15 s prędkość to „—”, po 60 s jest „Brak nowych pozycji od GG:MM”, także na postoju. Wiek liczy się od czasu GPS pozycji, także na telefonie ze źle ustawionym zegarem. W pauzie i po STOP powiadomienie znika. Zanim GPS się wyłączy, moduł kończy bieżące wpisywanie i niczego więcej nie wystawia; koniec jazdy czeka na to najwyżej 300 ms. Moduł tylko wyświetla: bez niego lub po jego błędzie zostaje zwykły tekst, a zapis trwa. Ukrywanie treści na blokadzie zależy od ustawień telefonu |
 | **„Sprawdź GPS” przed jazdą** | Ekran czyta zgodę na lokalizację i to, czy jest dokładna, oszczędzanie baterii (Android) i zgodę na powiadomienia. Przy problemie otwiera ustawienia telefonu, a gdy się nie da, mówi, gdzie ich szukać. Brak odpowiedzi telefonu to „Nie udało się sprawdzić”, nie „w porządku”. Kroki dla Xiaomi (też Redmi i POCO) i Samsunga są tylko na telefonie tej marki. One i powiadomienia na ekranie blokady są tylko wskazówką, bo aplikacja nie umie ich odczytać. Przy „Rozpocznij zapis” pojawia się spokojna uwaga, gdy telefon oszczędza baterię kosztem 4VELO, odmówił lokalizacji albo daje tylko przybliżoną; nie blokuje startu. Komunikat „Część jazdy czeka na wysłanie” nie pojawia się ani nie zwalnia miejsca, póki ekran Start jest otwarty: gdy jazda właśnie dojdzie, zostaje po nim puste miejsce, żeby przyciski nie przeskoczyły pod palcem i dotknięcie „Rozpocznij zapis” nie trafiło w „Wróć do Dzisiaj” (#828). Po ponownym wejściu na ekran mówi aktualną prawdę. Wynik udanego „Wyślij teraz” zajmuje dokładnie miejsce tego komunikatu; komunikat o nieudanej wysyłce pojawia się nad przyciskami i je przesuwa |
 | **Powiadomienie podczas jazdy** | Tekst jest w języku aplikacji: „4VELO: jazda trwa”. Po zmianie języka w trakcie jazdy nowy tekst pojawia się przy następnym uruchomieniu GPS. Powiadomienie ma własny kanał o zwykłej ważności, bez dźwięku i wibracji, i jest widoczne na ekranie blokady (łatka `expo-location`); dawny „cichy” kanał jest usuwany. Ustawienia telefonu (ekran blokady dla aplikacji, Nie przeszkadzać) nadal mogą je ukryć. Przy Starcie aplikacja prosi o zgodę na powiadomienia, jeśli jej nie ma; odmowa nie blokuje jazdy. |

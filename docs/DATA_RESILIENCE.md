@@ -5,7 +5,7 @@
 | **Status** | ✅ Active |
 | **Document class** | REFERENCE |
 | **Owner role** | Mobile Lead / Platform Lead |
-| **Last reviewed** | 2026-09-30 |
+| **Last reviewed** | 2026-12-23 |
 | **Audience** | Mobile, backend, telemetry, reviewers |
 | **lang** | en |
 | **translation** | [Polski](pl/DATA_RESILIENCE.md) |
@@ -58,6 +58,7 @@ The mobile outbox is the producer's retryable copy. It remains authoritative for
 | batch acceptance/coverage | PostgreSQL `telemetry_ingest_receipts` | Immutable receipt identity/coverage used by finalization |
 | Activity lifecycle | Django `Activity` | Command/domain authority |
 | final canonical route | derived `Activity.route_path` | Rebuilt/reconciled from durable telemetry during finalization |
+| unfinished ride on the server | `gps_points` + receipts | Kept together until 90 days after the server accepted its last batch; see §6 |
 | Redis dedupe/queue/cache | operational state | Helpful for performance/legacy traffic; not sufficient critical-data truth |
 
 ## 3. Mobile durable producer
@@ -74,6 +75,16 @@ Important invariants:
 - Only a server response that satisfies the critical ACK contract allows local deletion.
 
 Accepted runtime evidence for encrypted storage, lost-key fail-closed behavior and locked/background producer continuity is tracked by the mobile recovery lane; see [MOBILE_RUNTIME_ACCEPTANCE_V1](quality/MOBILE_RUNTIME_ACCEPTANCE_V1.md).
+
+### 3.1 Start without the server
+
+When the server cannot be asked (no network, a rate limit, a 5xx failure, or an account signed in offline only), START records the ride under a local negative number. It works only for the signed-in account that was confirmed before; a 4xx refusal still stops START.
+
+- All records of the ride (points, queue, state, gaps) stay under the local number until the ride ends.
+- The server number is asked for only where something leaves the phone: before a batch, `finalize-durable` or the route.
+- The request is stored (`ride_server_ids`, `mobile/src/services/rideIds.ts`) and repeated with the same `start_time`, so a lost answer, a restart or two senders do not create a second ride.
+
+The full contract is in the [Mobile runbook](pl/operations/MOBILE.md). Server prerequisites must be deployed before an app that does this.
 
 ## 4. Activity-scoped telemetry authentication
 
@@ -157,6 +168,12 @@ The Ride UI contract therefore distinguishes:
 - `pending-finalization`;
 - `recovery-required`.
 
+**Ride without any point.** The server ends it only when the phone states `no_points: true` and the server itself has neither a point nor a receipt of that ride; otherwise it answers `409 points_exist`.
+
+**How long the server waits for the end.** Points and receipts of an unfinished ride stay together until 90 days after the server accepted its last batch, not after the recording. Then they are deleted together and the ride can no longer be finished: `409`, also when a late batch comes afterwards. Without any receipt, and after the ride is finished, points are kept for 30 days. A point dated in the future by a wrong phone clock goes 30 days after its own date, not with the rest. The contract is in [T72](security/T72_DATA_LIFECYCLE_CONTRACT.md).
+
+**Sending without the app open (Android).** A stopped ride that waits for the server is also sent by WorkManager (`mobile/modules/ride-delivery/`) once there is a network, also after the app was closed or the phone restarted. It runs the same sending code; the ride does not leave the app store for it.
+
 ## 7. Failure behavior
 
 | Failure | Required behavior |
@@ -167,6 +184,7 @@ The Ride UI contract therefore distinguishes:
 | Redis unavailable | critical receipt-backed path must not invent durable ACK from missing cache/broker state |
 | app process killed | recover durable local state and Activity identity where accepted runtime path supports it |
 | encryption key unavailable | fail closed rather than silently treating encrypted GPS as empty |
+| ride not finished within 90 days of its last accepted batch | points and receipts deleted together; finalization stays `409` |
 | finalization sees incomplete receipt coverage | remain pending/recovery; no success business effects |
 | device destroyed before any server ACK | data may be unrecoverable; no server-side system can recover a copy never uploaded |
 
@@ -178,10 +196,10 @@ These are deliberately separate product properties.
 |---|---|
 | background/locked GPS recording durability | Proven by the mobile physical recovery chain |
 | local recovery after process death | Proven for the accepted recovery path |
-| eventual upload after connectivity returns | Durable outbox design |
+| eventual upload after connectivity returns | Durable outbox; on Android also WorkManager for a stopped ride |
 | remote live position freshness while screen-off | **Not implied by recording durability**; requires its own SLO/runtime proof |
-| offline Ride start | Product/lifecycle decision; do not infer from outbox durability alone |
-| PAUSE semantics | Separate Ride lifecycle contract; must not be inferred from UI state alone |
+| offline Ride start | Supported: local ride number, server number later (§3.1) |
+| PAUSE semantics | Persisted lifecycle state (§12) |
 
 A JS upload timer running while the app is active is not evidence of a background live-delivery guarantee.
 
@@ -236,5 +254,13 @@ Tracked separately, not papered over here:
 1. product SLO for background live-delivery freshness;
 2. fail-closed production authority for telemetry auth/signing configuration;
 3. whether Redis is ever promoted to a qualified durable journal for critical Activity telemetry.
+
+Timing after the phone clock is changed, on `main`:
+
+- Fixed (#772): a ride's own start, pauses, end and ride time no longer go back with a clock set back (`rideClock.ts`); the server never stores a negative duration when an older app sends an end before the start. The server part needs deployment.
+- Fixed (#773): the gap after a set-back counts the time the phone slept, with the native `elapsedRealtimeMs`. It needs an APK that has it; without it the clock is `performance.now()`, as before.
+- Still open: a set-back smaller than the sleep is not detected, the check of a position from before the start still uses `performance.now()`, and a clock set forward inflates the gap (#799); a sending pause after 429/503 is lengthened by a set-back (#776).
+
+Also open: a ride finished with `distance` that is not a finite non-negative number is still accepted (#804), and on burst protection a second phone can end the first phone's ride as empty (#806).
 
 Until those decisions land, the conservative durability rule wins: **preserve the last retryable copy rather than acknowledge data whose durable authority is unproven.**

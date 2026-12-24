@@ -19,7 +19,7 @@ import logging
 import requests
 from celery import shared_task
 
-from users.push_tasks import send_city_ranking_push, send_quest_push
+from users.push_tasks import send_city_ranking_push
 
 logger = logging.getLogger(__name__)
 
@@ -60,7 +60,7 @@ def process_activity_async(self, activity_id: int) -> dict:
 
     from activities.gpx_forensics import route_fingerprint, scan_activity_forensics
     from activities.models import Activity
-    from activities.ride_points import distance_mismatch, recorded_points, thin
+    from activities.ride_points import recorded_points, thin
     from activities.services import BRouterService, PrivacyService
     from activities.signal_processing import (
         ProcessingResult,
@@ -68,10 +68,10 @@ def process_activity_async(self, activity_id: int) -> dict:
         fast_rejection_gate,
         motion_steps,
         process_gps_track,
-        recorded_distance_m,
         split_at_gaps,
         total_distance_m,
     )
+    from activities.start_fix import start_fix_mismatch
     from core.redis_cluster import get_redis
 
     # Fetch dynamic config
@@ -230,7 +230,7 @@ def process_activity_async(self, activity_id: int) -> dict:
         is_verified = ratio < tolerance
 
     # The credited kilometres are the ones the phone sent, so they must have been recorded.
-    mismatch = distance_mismatch(activity.distance, recorded_distance_m(raw_points))
+    mismatch = start_fix_mismatch(activity, raw_points)
     if mismatch is not None:
         logger.warning(
             "activity.distance_mismatch activity_id=%d ratio=%.2f", activity_id, mismatch
@@ -546,18 +546,7 @@ def evaluate_live_map_alerts() -> dict:
     """Scheduled every 60s — detect alert conditions per tenant."""
     from activities.live_map_alerts import evaluate_all_tenant_alerts
 
-    result = evaluate_all_tenant_alerts()
-    try:
-        from users.models import User
-
-        sample_users = list(
-            User.objects.filter(is_active=True, role="ATHLETE").values_list("id", flat=True)[:100]
-        )
-        if sample_users:
-            send_quest_push.delay(sample_users, "Nearby challenge")
-    except Exception:
-        pass
-    return result
+    return evaluate_all_tenant_alerts()
 
 
 @shared_task(queue="default", name="activities.tasks.monitor_postgres_disk")
