@@ -27,7 +27,9 @@ export function isStop(wayM: number, seconds: number): boolean {
  */
 export function openStopS(stats: StoredStats, state: TrackingState | null, nowMs: number): number {
   if (stats.countedAtMs === undefined || !state) return 0;
-  const endMs = state.isPaused && state.pausedAtMs != null ? state.pausedAtMs : nowMs;
+  // The phone clock of the pause when it was kept; the ride clock only for a pause of an older version.
+  const pausedAt = state.pausedWallMs ?? state.pausedAtMs;
+  const endMs = state.isPaused && pausedAt != null ? pausedAt : nowMs;
   const seconds = (endMs - stats.countedAtMs) / 1000;
   return seconds >= OPEN_STOP_MIN_S ? seconds : 0;
 }

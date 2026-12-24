@@ -2,7 +2,7 @@
 import fs from 'fs';
 import path from 'path';
 import React from 'react';
-import { AccessibilityInfo, Text } from 'react-native';
+import { AccessibilityInfo, AppState, Text } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 
 const mockUpdates = {
@@ -38,7 +38,6 @@ jest.mock('../../src/services/GpsSyncManager', () => ({
 }));
 jest.mock('../../src/services/HapticService', () => ({ HapticService: { trigger: () => undefined } }));
 jest.mock('../../src/services/gpsEncryptedStorage', () => ({ initializeGpsStorage: async () => ({}) }));
-jest.mock('../../src/services/gpsSyncUpload', () => ({ isGpsUploadInFlight: () => false }));
 jest.mock('expo-location', () => ({ hasStartedLocationUpdatesAsync: async () => false }));
 let mockCrashScreenFails = false;
 jest.mock('../../src/presentation/entry/CrashScreen', () => {
@@ -95,6 +94,7 @@ beforeEach(() => {
     mockRide = null;
   });
   mockCrashScreenFails = false;
+  (AppState as unknown as { currentState: string }).currentState = 'active';
   __resetAppUpdateForTests();
   useI18n.getState().setLocale('pl');
 });

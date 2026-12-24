@@ -21,7 +21,11 @@ def export_user_data_task(user_id: int, job_id: str) -> dict:
     from activities.gpx_export import linestring_to_gpx
     from activities.gpx_forensics import is_simulated_activity
     from activities.gpx_storage import presigned_download_url, store_export
-    from users.data_lifecycle import RAW_GPS_RETENTION_DAYS, retained_gps_rows_for_user
+    from users.data_lifecycle import (
+        RAW_GPS_RETENTION_DAYS,
+        UNFINISHED_RIDE_RETENTION_DAYS,
+        retained_gps_rows_for_user,
+    )
     from users.export_models import UserDataExport
 
     User = get_user_model()
@@ -50,9 +54,11 @@ def export_user_data_task(user_id: int, job_id: str) -> dict:
     raw_gps = retained_gps_rows_for_user(user.id)
     manifest = {
         "raw_gps_retention_days": RAW_GPS_RETENTION_DAYS,
+        # From the last batch the server accepted.
+        "raw_gps_unfinished_ride_retention_days": UNFINISHED_RIDE_RETENTION_DAYS,
         "raw_gps_points": len(raw_gps),
         "route_source": "finalized Activity.route_path after durable reconciliation",
-        "raw_gps_source": "privacy-filtered gps_points still inside the retention window",
+        "raw_gps_source": "all privacy-filtered gps_points still stored",
     }
 
     buf = BytesIO()

@@ -4,7 +4,7 @@
 |---|---|
 | **Status** | APPROVED / NORMATIVE / CURRENT |
 | **Data decyzji** | 2026-09-30 |
-| **Last reviewed** | 2026-09-30 |
+| **Last reviewed** | 2026-12-22 |
 | **Owner** | Product / Mobile / Design |
 | **Tracker** | #397 |
 | **Nadrzędny product authority** | [Product UX v2](../../design/PRODUCT_UX_V2.md) |
@@ -26,6 +26,8 @@ Product UX v2
 ```
 
 Brand/emotion jest warstwą opcjonalną. Nie może być potrzebny do zrozumienia mapy, metryk, akcji ani błędu.
+
+**Wygląd w aplikacji (2026-12-22):** zawsze ALPINE IVORY (#479); stare ekrany działają tylko w buildzie z `EXPO_PUBLIC_OLD_LOOK=true`, do czasu #727. Paleta Design Contract v1.2 nie opisuje tego wyglądu; zasady kompozycji nadal obowiązują.
 
 ## Kolejność authority
 
@@ -50,7 +52,7 @@ Jeżeli po wyłączeniu artu znika primary action, układ się rozsypuje albo ni
 
 ## Start Ride
 
-- sport/profile;
+- sport/profile (dziś tylko rower: START nie pyta, #498);
 - GPS/sensors/offline readiness;
 - route/workout jeżeli potrzebne;
 - wielki START;
@@ -104,6 +106,7 @@ Najpierw terminal truth, wynik, route/effort context, metryki i next action. Dop
 | `ride_marker_rider_v1` | KEEP / bounded map marker |
 | `ride_action_icons_v1` | KEEP / functional |
 | `summary_finish_v1` | KEEP / durable-success only |
+| `auth_welcome_hero_v1` | approved w rejestrze assetów; hero powitania |
 
 Żaden approved asset nie jest argumentem, żeby budować ekran wokół niego.
 

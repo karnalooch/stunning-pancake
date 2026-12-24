@@ -99,6 +99,7 @@ export const mobileActivityPaths = {
   rewardsRedeem: (poolId: number) => `/api/rewards/redeem/${poolId}/` as const,
   tenantBranding: (tenantId: string) => `/api/users/branding/${tenantId}/` as const,
   eventJoin: (eventId: number) => `/api/events/${eventId}/join/` as const,
+  eventLeave: (eventId: number) => `/api/events/${eventId}/leave/` as const,
   sessionShareData: (activityId: number) =>
     `/api/activities/sessions/${activityId}/share_data/` as const,
   departmentSelfJoin: (departmentId: number) =>

@@ -87,6 +87,7 @@ def scan_activity_forensics(activity: Activity) -> list[str]:
 
     from activities.ride_points import average_speed, distance_mismatch, recorded_points
     from activities.signal_processing import analyze_anomalies, motion_steps, recorded_distance_m
+    from activities.start_fix import start_fix_mismatch
 
     act_type = str(getattr(activity, "type", "RUN") or "RUN").upper()
     points = recorded_points(activity)
@@ -96,7 +97,10 @@ def scan_activity_forensics(activity: Activity) -> list[str]:
     else:
         track_m = recorded_distance_m(points)
 
-    mismatch = distance_mismatch(activity.distance, track_m)
+    if points is None:
+        mismatch = distance_mismatch(activity.distance, track_m)
+    else:
+        mismatch = start_fix_mismatch(activity, points)
     if mismatch is not None and track_m > 0:
         flags.append(f"metadata_distance_mismatch:{mismatch:.2f}")
 

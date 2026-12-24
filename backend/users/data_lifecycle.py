@@ -5,14 +5,17 @@ from __future__ import annotations
 import logging
 from datetime import timedelta
 
-from django.db import connection
+from django.db import connection, transaction
 from django.utils import timezone
 
 from activities.gpx_storage import delete_storage_uri_strict
+from core.rls import global_owner_context
 
 logger = logging.getLogger(__name__)
 
 RAW_GPS_RETENTION_DAYS = 30
+# From the last batch the server accepted, not from the recording of a point.
+UNFINISHED_RIDE_RETENTION_DAYS = 90
 
 
 def _table_exists(table_name: str) -> bool:
@@ -85,22 +88,21 @@ def delete_user_personal_data(user) -> dict[str, int]:
 
 
 def retained_gps_rows_for_user(user_id: int) -> list[dict[str, object]]:
-    """Return privacy-filtered raw GPS still inside the explicit 30-day window."""
+    """Return every stored privacy-filtered point, also of a ride kept longer than 30 days."""
 
     if not _table_exists("gps_points"):
         return []
 
-    cutoff = timezone.now() - timedelta(days=RAW_GPS_RETENTION_DAYS)
     with connection.cursor() as cursor:
         cursor.execute(
             """
             SELECT time, device_id, activity_id, seq, lat, lon, speed_ms, accuracy_m,
                    altitude_m
             FROM gps_points
-            WHERE user_id = %s AND time >= %s
+            WHERE user_id = %s
             ORDER BY time ASC, activity_id ASC NULLS LAST, seq ASC NULLS LAST
             """,
-            [user_id, cutoff],
+            [user_id],
         )
         rows = cursor.fetchall()
 
@@ -120,34 +122,89 @@ def retained_gps_rows_for_user(user_id: int) -> list[dict[str, object]]:
     ]
 
 
+# Points and receipts of a ride stay or go together, so both are deleted by one statement:
+# it sees one state of the database, also when a ride ends or a batch comes in the meantime.
+PURGE_SQL = """
+WITH kept AS MATERIALIZED (
+    SELECT DISTINCT r.activity_id, r.user_id
+    FROM telemetry_ingest_receipts r
+    JOIN activities_activity a ON a.id = r.activity_id AND a.user_id = r.user_id
+    WHERE a.end_time IS NULL AND r.acked_at >= %(unfinished_cutoff)s
+),
+points AS (
+    DELETE FROM gps_points p
+    WHERE p.time < %(cutoff)s
+      AND NOT EXISTS (
+          SELECT 1 FROM kept k WHERE k.activity_id = p.activity_id AND k.user_id = p.user_id
+      )
+    RETURNING 1
+),
+receipts AS (
+    DELETE FROM telemetry_ingest_receipts r
+    WHERE r.acked_at < %(cutoff)s
+      AND NOT EXISTS (
+          SELECT 1 FROM kept k WHERE k.activity_id = r.activity_id AND k.user_id = r.user_id
+      )
+    RETURNING 1
+)
+SELECT (SELECT count(*) FROM points), (SELECT count(*) FROM receipts)
+"""
+
+
+def purge_cutoffs(now) -> dict[str, object]:
+    return {
+        "cutoff": now - timedelta(days=RAW_GPS_RETENTION_DAYS),
+        "unfinished_cutoff": now - timedelta(days=UNFINISHED_RIDE_RETENTION_DAYS),
+    }
+
+
+def _assert_rides_visible(cursor) -> None:
+    """Without the scope RLS hides every ride, and an unfinished one looks like a deleted one."""
+
+    cursor.execute(
+        "SELECT row_security_active('activities_activity'),"
+        " current_setting('app.is_global_owner', true)"
+    )
+    hidden_by_policy, global_owner = cursor.fetchone()
+    if hidden_by_policy and global_owner != "true":
+        raise RuntimeError("rides are not visible to the retention job; nothing was deleted")
+
+
 def purge_expired_raw_gps(*, now=None) -> dict[str, int]:
-    """Enforce the 30-day raw-GPS/receipt retention boundary.
+    """Delete raw GPS points and receipts that are past their time.
+
+    They are kept for 30 days: a point from its own time, a receipt from its acceptance.
+    A ride that is not finished keeps all of them until 90 days after the server accepted its
+    last batch, because the phone has already deleted what was accepted. A ride without
+    receipts, and rows of another account, have no such protection.
 
     ``Activity.route_path`` is intentionally retained as the derived canonical
     ride record. Audit-log and backup retention are governed by their own
     contracts and are not silently shortened here.
     """
 
-    if connection.vendor != "postgresql":
+    tables = [_table_exists("gps_points"), _table_exists("telemetry_ingest_receipts")]
+    if not any(tables):
         return {"gps_points": 0, "telemetry_ingest_receipts": 0}
 
-    cutoff = (now or timezone.now()) - timedelta(days=RAW_GPS_RETENTION_DAYS)
-    deleted = {"gps_points": 0, "telemetry_ingest_receipts": 0}
-    with connection.cursor() as cursor:
-        if _table_exists("gps_points"):
-            cursor.execute("DELETE FROM gps_points WHERE time < %s", [cutoff])
-            deleted["gps_points"] = cursor.rowcount
-        if _table_exists("telemetry_ingest_receipts"):
-            cursor.execute(
-                "DELETE FROM telemetry_ingest_receipts WHERE acked_at < %s",
-                [cutoff],
-            )
-            deleted["telemetry_ingest_receipts"] = cursor.rowcount
+    cutoffs = purge_cutoffs(now or timezone.now())
+    try:
+        if not all(tables):
+            raise RuntimeError("only one of the telemetry tables exists; nothing was deleted")
+        # The scope is outside, so that it can be cleared also after a failed statement.
+        with global_owner_context(), transaction.atomic(), connection.cursor() as cursor:
+            _assert_rides_visible(cursor)
+            cursor.execute(PURGE_SQL, cutoffs)
+            points, receipts = cursor.fetchone()
+    except Exception as exc:
+        logger.error("privacy.retention_purge failed error_type=%s", type(exc).__name__)
+        raise
 
     logger.info(
-        "privacy.retention_purge gps_points=%d receipts=%d cutoff=%s",
-        deleted["gps_points"],
-        deleted["telemetry_ingest_receipts"],
-        cutoff.isoformat(),
+        "privacy.retention_purge gps_points=%d receipts=%d cutoff=%s unfinished_cutoff=%s",
+        points,
+        receipts,
+        cutoffs["cutoff"].isoformat(),
+        cutoffs["unfinished_cutoff"].isoformat(),
     )
-    return deleted
+    return {"gps_points": points, "telemetry_ingest_receipts": receipts}

@@ -146,6 +146,7 @@ test('the note about gaps is damaged: a gap does not stop the ride', async () =>
   await ride(false);
   world().mem.set('ride_gaps', '[null]');
   await go(2000, 600);
+  await go(2010);
   expect(stored('current_stats').unrecordedM).toBeGreaterThan(1000);
   await rideOnAndFinish(RIDE);
 });

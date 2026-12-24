@@ -22,7 +22,6 @@ jest.mock('../../src/services/GpsSyncManager', () => ({
   isTrackingRecoveryPending: () => mockOverdue,
 }));
 jest.mock('../../src/services/gpsEncryptedStorage', () => ({ initializeGpsStorage: async () => ({}) }));
-jest.mock('../../src/services/gpsSyncUpload', () => ({ isGpsUploadInFlight: () => false }));
 let mockGaps: Record<number, number> = {};
 let mockGapS: number | undefined;
 jest.mock('../../src/services/rideGaps', () => ({
@@ -542,7 +541,7 @@ describe('phone settings that can interrupt a ride', () => {
 
 describe('settings', () => {
   const settings = (
-    <SettingsAlpine username="rider" onBack={noop} onOpenHistory={noop} onOpenGps={noop} onSendUnsent={noop} onOpenFontLicences={noop} onOpenMapLicence={noop} onLogout={noop} />
+    <SettingsAlpine username="rider" onBack={noop} onOpenHistory={noop} onOpenGps={noop} onSendUnsent={noop} onOpenFontLicences={noop} onOpenMapLicence={noop} onOpenLicences={noop} onLogout={noop} />
   );
 
   test('switches tell their state and are stored', async () => {

@@ -1,7 +1,7 @@
 # ADR 014: Mobile immersive pixel-art skin over a bike-computer / navigation core
 
 > **VISUAL_AUTHORITY: SUPERSEDED_BY_TAKEOVER_UI_FREEZE_V1_2**  
-> **Historical / non-normative for mobile visual decisions.** This document predates takeover T00 / PR #60. Current visual authority is `docs/design/MOBILE_UI_VISUAL_PROTECTION_ARCHITECTURE_V1.md` + Frozen UI v1.2. Functional, safety, data and security facts survive only where retained by current code/current takeover contracts.
+> **Historical / non-normative for mobile visual decisions.** This document predates takeover T00 / PR #60. Current UI authority (since 2026-09-28) is `docs/design/PRODUCT_UX_V2.md`; the Frozen UI v1.2 baseline is itself superseded. Only the appearance part of this ADR is superseded; all other findings remain in force (see Status).
 
 
 | | |
@@ -21,6 +21,8 @@
 ## Status
 
 Accepted (2026-06-13). Extends [ADR 006 (Stitch design system)](006-design-system-stitch.md). Supersedes the archived proposal [`docs/archive/plans/mobile-asset-enhancement-proposal.md`](../archive/plans/mobile-asset-enhancement-proposal.md).
+
+**Partially superseded:** only the part about appearance is superseded by [Product UX v2](../design/PRODUCT_UX_V2.md) (owner decision [D-007](../product/DECISIONS.md), 2026-12-23). All other findings, including the product decisions (for example editable data fields), remain in force.
 
 ## Context
 

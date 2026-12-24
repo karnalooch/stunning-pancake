@@ -152,6 +152,9 @@ jobs:
       - name: Frozen workspace install
         run: pnpm install --frozen-lockfile
 
+      - name: Open source notices of the app (a missing licence text stops the build)
+        run: node scripts/compliance/generate-app-licences.mjs
+
       - name: Resolve and verify Expo config (no login bypass, no fixtures, OTA off)
         working-directory: mobile
         run: |

@@ -1039,7 +1039,7 @@ export const SimulatorPage: React.FC = () => {
 
 ### Phase 1: Redis State Layer
 - [x] `backend/activities/simulator_state.py` — batch/live state, locks, pools
-- [ ] Create `backend/core/simulator_state.py` module with:
+- [ ] Add classes to the `backend/activities/simulator_state.py` module:
   - `BatchSimState` class (reads/writes `sim:batch:*` keys)
   - `LiveSimState` class (reads/writes `sim:live:*` keys)
   - `SimulatorLock` context manager for distributed locking

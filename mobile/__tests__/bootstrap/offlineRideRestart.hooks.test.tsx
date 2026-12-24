@@ -1507,6 +1507,63 @@ describe('8. STOP while the server does not answer (#463)', () => {
     expect(queued()[0]!.distance_m).toBeCloseTo(distanceKm * 1000, 3);
   });
 
+  describe('the summary, the record and the history have the distance of the same moment (#864)', () => {
+    /** STOP with the network gone; the ride goes to the server later. */
+    const stopAndCompare = async (ride: number) => {
+      const screen = { distanceKm: env.ride.liveDistanceKm, unrecordedKm: env.ride.unrecordedKm };
+      offline();
+      await stop();
+      const { distanceKm, unrecordedKm, unrecordedS } = env.ride.rideFinishState!.summary!;
+      expect(distanceKm * 1000).toBeCloseTo(queued()[0]!.distance_m, 6);
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const gap = () => (require('../../src/services/rideGaps') as typeof import('../../src/services/rideGaps')).getRideGap(ride);
+      expect(unrecordedKm! * 1000).toBeCloseTo(gap().metres, 6);
+      await back();
+      await pass(300_000);
+      expect((server.finalized.get(ride) as { distance: number }).distance / 1000).toBeCloseTo(distanceKm, 6);
+      expect(gap().metres / 1000).toBeCloseTo(unrecordedKm!, 6);
+      return { screen, distanceKm, unrecordedKm, unrecordedS, gapS: gap().seconds };
+    };
+
+    test('a point came right before STOP, the screen does not show it yet', async () => {
+      const ride = await aStarts();
+      await rideFor(20);
+      await pass(5_000);
+      await fix();
+      const { screen, distanceKm, unrecordedKm } = await stopAndCompare(ride);
+      expect(screen.distanceKm).toBeCloseTo(3 * 0.0222, 3);
+      expect(distanceKm).toBeCloseTo(4 * 0.0222, 3);
+      expect(unrecordedKm).toBe(0);
+    });
+
+    test('the first position after a gap waits (#876) and STOP records it', async () => {
+      const ride = await aStarts();
+      await rideFor(20);
+      await pass(240_000);
+      fixes += 32; // about 0.7 km further
+      await fix();
+      await pass(5_000);
+      expect(JSON.parse(world().mem.get('tracking_state')!).heldPosition).toBeDefined();
+      const { screen, distanceKm, unrecordedKm, unrecordedS, gapS } = await stopAndCompare(ride);
+      expect(screen.unrecordedKm).toBe(0);
+      expect(unrecordedKm).toBeCloseTo(33 * 0.0222, 2);
+      expect(distanceKm).toBeCloseTo(3 * 0.0222, 3);
+      expect([unrecordedS, gapS]).toEqual([240, 240]);
+    });
+
+    test('STOP before an accurate position', async () => {
+      const ride = await aStarts();
+      for (let i = 0; i < 3; i += 1) {
+        await pass(5_000);
+        await fix({ accuracy: 40 });
+      }
+      await pass(5_000);
+      const { screen, distanceKm } = await stopAndCompare(ride);
+      expect(screen.distanceKm).toBe(0);
+      expect(distanceKm).toBeCloseTo(2 * 0.0222, 3);
+    });
+  });
+
   describe('a ride without a single point (#443)', () => {
     const END = '2030-03-17T17:50:00.000Z';
     /** What 0.3.16 leaves on the phone after such a ride. */

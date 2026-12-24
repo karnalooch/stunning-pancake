@@ -303,6 +303,8 @@ def check_endpoints(api_raw: str | None, telemetry_raw: str | None, fetch=fetch_
 
 
 def main(argv: list[str] | None = None) -> int:
+    # Programs only from PATH, also those started by other programs.
+    os.environ["NoDefaultCurrentDirectoryInExePath"] = "1"
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--keys", type=Path, default=DEFAULT_KEYS)
     sub = parser.add_subparsers(dest="command", required=True)

@@ -12,7 +12,7 @@
 | **translation_reviewed** | 2026-06-04 |
 | **canonical_path** | docs/pl/operations/LIVE_MAP.md |
 
-**Kod:** `admin/src/modules/analytics/LiveMap.tsx`, moduły `liveMap*`, API `GET /api/activities/telemetry/live/`
+**Kod:** `admin/src/modules/analytics/live-map/LiveMap.tsx`, moduły `liveMap*`, API `GET /api/activities/telemetry/live/`
 
 ## Enterprise LOD (3 tiery)
 

@@ -1,0 +1,114 @@
+{
+  "repository": {
+    "github.com/expo/expo": {
+      "file": "expo.txt",
+      "license": "MIT"
+    },
+    "github.com/expo/devcert": {
+      "file": "devcert.txt",
+      "license": "MIT"
+    },
+    "github.com/react/react-native": {
+      "file": "react-native.txt",
+      "license": "MIT"
+    },
+    "github.com/facebook/react-native": {
+      "file": "react-native.txt",
+      "license": "MIT"
+    },
+    "github.com/facebook/react": {
+      "file": "react.txt",
+      "license": "MIT"
+    },
+    "github.com/jaulz/badgin": {
+      "file": "badgin.txt",
+      "license": "MIT"
+    },
+    "github.com/facebook/hermes": {
+      "file": "hermes.txt",
+      "license": "MIT"
+    },
+    "github.com/jensyt/imurmurhash-js": {
+      "file": "imurmurhash.txt",
+      "license": "MIT"
+    },
+    "github.com/react/metro": {
+      "file": "metro.txt",
+      "license": "MIT"
+    },
+    "github.com/mrousavy/react-native-mmkv": {
+      "file": "mmkv.txt",
+      "license": "MIT"
+    },
+    "github.com/mrousavy/nitro": {
+      "file": "nitro.txt",
+      "license": "MIT"
+    },
+    "github.com/react-navigation/standard-navigation": {
+      "file": "standard-navigation.txt",
+      "license": "MIT"
+    },
+    "github.com/evert/structured-header": {
+      "file": "structured-headers.txt",
+      "license": "MIT"
+    },
+    "github.com/sebmaster/tr46.js": {
+      "file": "tr46.txt",
+      "license": "MIT"
+    },
+    "github.com/firebase/firebase-js-sdk": {
+      "file": "firebase.txt",
+      "license": "Apache-2.0"
+    },
+    "github.com/facebook/watchman": {
+      "file": "../Apache-2.0.txt",
+      "license": "Apache-2.0"
+    },
+    "github.com/samcday/node-stream-buffer": {
+      "file": "stream-buffer.txt",
+      "license": "Unlicense"
+    },
+    "github.com/facebook/dotslash": {
+      "file": "dotslash.txt",
+      "license": "(MIT OR Apache-2.0)"
+    }
+  },
+  "package": {
+    "@expo/log-box": {
+      "file": "expo.txt",
+      "license": "MIT",
+      "note": "No repository field; part of the Expo repository."
+    },
+    "@expo/sdk-runtime-versions": {
+      "file": "expo.txt",
+      "license": "MIT",
+      "note": "No repository field; package of Expo."
+    },
+    "@expo/ws-tunnel": {
+      "file": "expo.txt",
+      "license": "MIT",
+      "note": "No repository field; package of Expo."
+    },
+    "jimp-compact": {
+      "file": "jimp.txt",
+      "license": "MIT",
+      "note": "Its README: MIT, based on Jimp; this is the licence of Jimp."
+    },
+    "react-native-unistyles": {
+      "file": "unistyles.txt",
+      "license": "MIT",
+      "note": "Neither the package nor its repository has a licence file; README says MIT. Standard MIT text with the author named on npm, Jacek Pudysz; reviewed by the Mecenas bot on 2026-12-22, not by a lawyer."
+    },
+    "@expo/xcpretty": {
+      "file": "xcpretty.txt",
+      "license": "BSD-3-Clause",
+      "version": "4.4.4",
+      "note": "No licence file found; standard BSD-3-Clause text. Build tool, not in the app; reviewed by the Mecenas bot on 2026-12-22, not by a lawyer, for this version only (4.4.7 says MIT)."
+    },
+    "@react-native/debugger-frontend": {
+      "file": "debugger-frontend.txt",
+      "license": "BSD-3-Clause",
+      "note": "Copy of dist/third-party/LICENSE of the package. Build tool, not in the app."
+    }
+  }
+}

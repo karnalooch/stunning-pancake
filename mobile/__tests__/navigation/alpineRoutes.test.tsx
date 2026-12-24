@@ -3,7 +3,7 @@
  * and all public links. No old screen may appear and none may be a dead end.
  */
 import React from 'react';
-import { Linking, Share, StatusBar } from 'react-native';
+import { Linking, Share, StatusBar, StyleSheet } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 
 /** Each old screen is replaced by a marker, so showing one is visible at once. */
@@ -311,6 +311,33 @@ test.each([
   expect(has('settings-screen')).toBe(true);
 });
 
+test.each([
+  ['pl', 'Licencje open source', 'Wróć'],
+  ['en', 'Open source licences', 'Back'],
+] as const)('Settings, open source licences, one of them and back (%s)', async (locale, title, back) => {
+  act(() => useI18n.getState().setLocale(locale));
+  await open(`fourvelo://${ROUTE_PATHS.settings}`);
+  await press('settings-licences');
+  expect(has('licences-screen')).toBe(true);
+  const shown = () => tree.root.findAllByType('Text' as never).map((n) => [n.props.children].flat().join(''));
+  // Every entry with its version and licence, as a button a screen reader can name.
+  for (const words of [title, 'react', '19.0.0 · MIT', 'some-library', '2.1.0 · Apache-2.0', 'Instrument Sans font', 'OFL-1.1'])
+    expect(shown()).toContain(words);
+  const row = tree.root.findAll((n) => typeof n.type === 'string' && n.props.testID === 'licence-1')[0]!;
+  expect(row.props.accessibilityLabel).toBe('some-library, 2.1.0 · Apache-2.0');
+  await press('licence-1');
+  // The whole of both texts of it, paragraph by paragraph.
+  for (const words of ['some-library', 'Apache License', 'TERMS AND CONDITIONS', 'NOTICE\nThis product includes work of Someone.'])
+    expect(shown()).toContain(words);
+  expect(shown()).not.toContain('Permission is hereby granted.');
+  expect(oldLook()).toEqual([]);
+  await pressBack(back);
+  expect(has('licences-screen')).toBe(true);
+  expect(has('licence-screen')).toBe(false);
+  await pressBack(back);
+  expect(has('settings-screen')).toBe(true);
+});
+
 test('a tap on the sources written on a map opens their links, and back returns to the map', async () => {
   mockRoute = [[1, 1], [1.01, 1.01]];
   act(() => useI18n.getState().setLocale('pl'));
@@ -534,6 +561,78 @@ test.each(['tab-today', 'tab-start-ride'])('unsent ride data: %s offers to send 
   await press(tab);
   await press('gps-recovery');
   expect(props.onGpsRecoveryPress).toHaveBeenCalledTimes(1);
+});
+
+describe('START touched just as an earlier ride is being sent (#828)', () => {
+  /** All that decides where START stands: what is drawn above it on its screen, without opacity. */
+  const aboveStart = () => {
+    const drawn = tree.root.findAll((n) => typeof n.type === 'string');
+    const at = (testID: string) => drawn.findIndex((n) => n.props.testID === testID);
+    const [from, to] = [at('start-ride-screen'), at('start-ride-primary')];
+    expect([from >= 0, to > from]).toEqual([true, true]);
+    return drawn.slice(from, to).map((n) => {
+      const { opacity: _opacity, ...style } = (StyleSheet.flatten(n.props.style) ?? {}) as Record<string, unknown>;
+      return { type: n.type, style, text: n.children.filter((child) => typeof child === 'string') };
+    });
+  };
+  const update = (props: Props) => act(async () => tree.update(<NavigationShell {...props} />));
+
+  test('it is sent: START stays under the finger, starts the ride, and the empty place is no button', async () => {
+    const props = await open(null, { gpsRecoveryVisible: true });
+    await press('tab-start-ride');
+    const before = aboveStart();
+    await update({ ...props, gpsRecoveryVisible: false });
+    expect(aboveStart()).toEqual(before);
+    const hidden = tree.root.findAll(
+      (n) => (n.type as unknown) === 'View' && n.props.pointerEvents === 'none' && n.findAllByProps({ testID: 'gps-recovery' }).length > 0,
+    );
+    expect(hidden).toHaveLength(1);
+    expect(hidden[0]!.props.importantForAccessibility).toBe('no-hide-descendants');
+    expect(StyleSheet.flatten(hidden[0]!.props.style).opacity).toBe(0);
+    await press('start-ride-primary');
+    expect(props.onStartRide).toHaveBeenCalledTimes(1);
+
+    await press('tab-today');
+    await press('tab-start-ride');
+    expect(has('gps-recovery')).toBe(false);
+  });
+
+  test('it turns out to wait: START does not move either, the next visit says it', async () => {
+    const props = await open(null);
+    await press('tab-start-ride');
+    const before = aboveStart();
+    await update({ ...props, gpsRecoveryVisible: true });
+    expect(aboveStart()).toEqual(before);
+    await press('tab-today');
+    await press('tab-start-ride');
+    expect(last((p) => p.testID === 'gps-recovery').props.disabled).toBe(false);
+  });
+
+  const FAILED = { title: 'Część danych GPS nadal czeka', message: 'Dane jazdy są bezpieczne w telefonie.', variant: 'warning' } as const;
+  const SENT = { title: 'Punkty GPS wysłane', message: 'Punkty GPS wysłane', variant: 'success' } as const;
+  // The ride goes out first, or together with the answer; an earlier try may have failed.
+  test.each([
+    ['', null, true],
+    [' with the ride', null, false],
+    [' after a try that failed', FAILED, true],
+  ] as const)('"Send now" worked: the answer%s takes the very place of what stood there', async (_name, earlier, sentFirst) => {
+    const waiting = { gpsRecoveryVisible: true, rideEdgeMessage: earlier };
+    const props = await open(null, waiting);
+    await press('tab-start-ride');
+    const notices = () =>
+      tree.root.findAll((n) => (n.type as unknown) === 'View' && n.props.testID === 'start-ride-notices')[0]!;
+    const layOut = (height: number) =>
+      act(async () => notices().props.onLayout?.({ nativeEvent: { layout: { height } } }));
+    await layOut(300);
+    if (sentFirst) await update({ ...props, gpsRecoveryVisible: false });
+    await update({ ...props, gpsRecoveryVisible: false, rideEdgeMessage: SENT });
+    await layOut(142); // the answer alone is lower; that must not count
+    expect(StyleSheet.flatten(notices().props.style)).toEqual({ minHeight: 300 });
+    expect(notices().findAllByProps({ testID: 'gps-recovery' })).toEqual([]);
+    expect(notices().findAllByProps({ testID: 'start-ride-edge-message' }).length).toBeGreaterThan(0);
+    await press('start-ride-primary');
+    expect(props.onStartRide).toHaveBeenCalledTimes(1);
+  });
 });
 
 test('nothing unsent: no such message', async () => {

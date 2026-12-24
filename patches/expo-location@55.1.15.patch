@@ -51,3 +51,66 @@ index b4f6c06ab28e48d377e7ae7e63f334792b2c9633..150b19e7fa0ca7d9644b6e776de5c726
    }
  
    private fun preparePendingIntent(): PendingIntent {
+diff --git a/android/src/main/java/expo/modules/location/services/LocationTaskService.kt b/android/src/main/java/expo/modules/location/services/LocationTaskService.kt
+index 4b30e78..2edb52c 100644
+--- a/android/src/main/java/expo/modules/location/services/LocationTaskService.kt
++++ b/android/src/main/java/expo/modules/location/services/LocationTaskService.kt
+@@ -35,7 +35,10 @@ class LocationTaskService : Service() {
+   override fun onStartCommand(intent: Intent, flags: Int, startId: Int): Int {
+     val extras = intent.extras
+     if (extras != null) {
+-      mChannelId = extras.getString("appId") + ":" + extras.getString("taskName")
++      // 4VELO: a new id, as Android keeps the importance a channel was created with. It still
++      // ends with ":<task>", by which the ride-notification module finds the notification.
++      mChannelId = extras.getString("appId") + ".ride:" + extras.getString("taskName")
++      removeQuietChannel(extras.getString("appId") + ":" + extras.getString("taskName"))
+       mKillService = extras.getBoolean("killService", false)
+     }
+     return START_REDELIVER_INTENT
+@@ -105,7 +108,12 @@ class LocationTaskService : Service() {
+       applicationInfo.icon
+     }
+ 
+-    return builder.setCategory(Notification.CATEGORY_SERVICE)
++    // 4VELO: shown on the lock screen; it carries only the time and the way of the ride.
++    val category =
++      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Notification.CATEGORY_WORKOUT else Notification.CATEGORY_SERVICE
++    return builder.setCategory(category)
++      .setVisibility(Notification.VISIBILITY_PUBLIC)
++      .setOnlyAlertOnce(true)
+       .setSmallIcon(iconsResId)
+       .build()
+   }
+@@ -117,12 +125,31 @@ class LocationTaskService : Service() {
+     val appName = applicationInfo.loadLabel(packageManager).toString()
+     var channel = notificationManager.getNotificationChannel(id)
+     if (channel == null) {
+-      channel = NotificationChannel(id, appName, NotificationManager.IMPORTANCE_LOW)
++      // 4VELO: not a "silent" one, which phones hide on the lock screen; still without sound.
++      channel = NotificationChannel(id, appName, NotificationManager.IMPORTANCE_DEFAULT)
+       channel.description = "Background location notification channel"
++      channel.setSound(null, null)
++      channel.enableVibration(false)
++      channel.setShowBadge(false)
++      channel.lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+       notificationManager.createNotificationChannel(channel)
+     }
+   }
+ 
++  // 4VELO: the channel of older versions, so that the settings show only one.
++  @TargetApi(26)
++  private fun removeQuietChannel(id: String) {
++    val notificationManager = getSystemService(NOTIFICATION_SERVICE) as? NotificationManager
++      ?: return
++    try {
++      notificationManager.deleteNotificationChannel(id)
++    } catch (e: Exception) {
++      // Still used by a running service, or any other fault of the phone: cleaning up never takes
++      // the GPS service down, the next start of a ride tries again.
++      android.util.Log.w("expo-location", "Old notification channel kept", e)
++    }
++  }
++
+   private fun colorStringToInteger(color: String?): Int? {
+     return try {
+       Color.parseColor(color)

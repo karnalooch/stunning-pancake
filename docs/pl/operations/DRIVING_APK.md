@@ -3,12 +3,12 @@
 |--|--|
 | **Status** | Active |
 | **Owner role** | Platform maintainer |
-| **Last reviewed** | 2026-12-22 |
+| **Last reviewed** | 2026-12-23 |
 | **Audience** | Operator |
 | **lang** | pl |
 | **translation** | [English](../../en/operations/DRIVING_APK.md) |
 | **translation_status** | reviewed |
-| **translation_reviewed** | 2026-12-22 |
+| **translation_reviewed** | 2026-12-23 |
 | **canonical_path** | docs/pl/operations/DRIVING_APK.md |
 
 ---
@@ -78,23 +78,48 @@ Android nie zainstaluje APK z niższym numerem nad wyższym. Żeby wrócić do w
 
 Zrób kopię `signing-key`: po jej utracie trzeba przeinstalować aplikację.
 
-## Jazda próbna 0.3.18
+## Jazda próbna 0.3.19
 
-Znane ograniczenia i lista zmian są w [CHANGELOG](../../../CHANGELOG.md), sekcja `v0.3.18-dev`.
+Znane ograniczenia i lista zmian są w [CHANGELOG](../../../CHANGELOG.md), sekcja `v0.3.19-dev`.
 
-Przed instalacją nad 0.3.16:
+Przed instalacją nad 0.3.18 (numer budowy 14; ta wersja ma numer 15):
 
-1. Otwórz starą aplikację z siecią i wyślij niewysłane jazdy. To zabezpieczenie, bo instalacja nad starą nie była jeszcze sprawdzona na telefonie.
-2. **Nie odinstalowuj** starej aplikacji: to kasuje jazdy zapisane w telefonie.
-3. Zainstaluj nowy APK. Gdy Android odmówi (inny podpis lub niższy numer), przerwij i zgłoś to; nie odinstalowuj.
-4. W Ustawieniach, „O aplikacji”, sprawdź wersję `0.3.18` i numer budowy zgodny z uruchomieniem. Sprawdź, czy nadal jesteś zalogowany i czy historia jest na miejscu.
+1. Zakończ jazdę (STOP) przed instalacją. Jazda nagrywana lub wstrzymana podczas aktualizacji pokaże kreskę zamiast przewyższenia.
+2. Otwórz starą aplikację z siecią i wyślij niewysłane jazdy. To zabezpieczenie, bo instalacja nad starą nie była jeszcze sprawdzona na telefonie.
+3. **Nie odinstalowuj** starej aplikacji: to kasuje jazdy zapisane w telefonie.
+4. Zainstaluj nowy APK. Gdy Android odmówi (inny podpis lub niższy numer), przerwij i zgłoś to; nie odinstalowuj.
+5. W Ustawieniach, „O aplikacji”, sprawdź wersję `0.3.19` i numer budowy zgodny z uruchomieniem. Sprawdź, czy nadal jesteś zalogowany i czy historia jest na miejscu.
 
 Jazda:
 
 - **Nie zmieniaj ręcznie godziny w telefonie podczas jazdy.**
 - Przed startem otwórz „Sprawdź GPS”.
 - Po Starcie przejedź co najmniej minutę przed pierwszą pauzą.
-- Sprawdź: postój bez pauzy (średnia nie spada), pauzę i wznowienie, przycisk ze słońcem, zakończenie bez sieci i samoczynne wysłanie po powrocie sieci przy zamkniętej aplikacji.
+- Sprawdź: postój bez pauzy (średnia nie spada), pauzę i wznowienie, przycisk ze słońcem, zakończenie bez sieci i samoczynne wysłanie po powrocie sieci przy zamkniętej aplikacji, START bez zasięgu (jazda zaczyna się na telefonie, numer przychodzi po powrocie sieci), powiadomienie jazdy na ekranie blokady.
+
+## Kontrola ustawień OTA w APK
+
+`scripts/driving_apk_ota.py` czyta ustawienia Expo Updates z gotowego APK (#560). Workflow jeszcze go nie uruchamia: zostanie podłączony razem z włączeniem OTA. Potrzebuje Pythona 3.11 lub nowszego i `openssl`, bez narzędzi Androida.
+
+```bash
+python scripts/driving_apk_ota.py off <apk>
+python scripts/driving_apk_ota.py on <apk>
+```
+
+- `off`: `ENABLED` musi być w APK i mieć wartość `false`. Brak ustawienia to odmowa, bo biblioteka uznaje wtedy OTA za włączone.
+- `on`: `ENABLED=true`, dokładny adres manifestu, wersja runtime, sprawdzanie przy starcie `NEVER`, w nagłówkach tylko oczekiwany kanał, `keyid` i algorytm `rsa-v1_5-sha256`. `disableAntiBrickingMeasures`, przyjmowanie paczek niepodpisanych i łańcuch certyfikatów z odpowiedzi muszą być wyłączone. Certyfikat: jeden, o oczekiwanym odcisku SHA-256, z kluczem RSA, podpisany własnym kluczem (SHA-256), z oznaczeniami Digital Signature i Code Signing, ważny dzisiaj. Każde inne ustawienie Expo Updates w APK to odmowa.
+
+Oczekiwane wartości dla `on` podaje się w środowisku, wszystkie są wymagane:
+
+| Zmienna | Wartość |
+|---|---|
+| `OTA_EXPECTED_URL` | `https://<nazwa>/api/mobile-updates/<kanał>/manifest/`; dla serwera te same reguły co dla `DRIVING_APK_API_URL` |
+| `OTA_EXPECTED_CHANNEL` | kanał |
+| `OTA_EXPECTED_VERSION` | wersja runtime, czyli wersja aplikacji |
+| `OTA_EXPECTED_KEY_ID` | `keyid` klucza podpisującego poprawki |
+| `OTA_EXPECTED_CERTIFICATE_SHA256` | odcisk SHA-256 publicznego certyfikatu |
+
+Ustawienie brakujące, podane dwa razy albo nieczytelne to też odmowa (kod wyjścia 1). Komunikaty podają tylko nazwy ustawień, nigdy ich wartości.
 
 ## Co ma APK
 

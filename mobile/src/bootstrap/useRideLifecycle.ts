@@ -489,13 +489,18 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
 
     try {
       stopResult = await stopRideSession(userId);
-      // The numbers on the screen may be a second older than the STOP.
+      // The numbers on the screen may be a few seconds older than the STOP.
       if (summary) {
         summary.elapsedS = stopResult.rideSeconds ?? summary.elapsedS;
         // Only the recorded one: the number on the screen may be from an older version.
         summary.elevationGainM = stopResult.elevationGainM;
         summary.stoppedS = stopResult.stoppedSeconds ?? summary.stoppedS;
         summary.stoppedM = stopResult.stoppedMeters ?? summary.stoppedM;
+        if (stopResult.distanceM != null) summary.distanceKm = stopResult.distanceM / 1000;
+        if (stopResult.unrecordedM != null) {
+          summary.unrecordedKm = stopResult.unrecordedM / 1000;
+          summary.unrecordedS = stopResult.unrecordedS;
+        }
       }
     } catch (e) {
       console.warn('[GPS] stop ride failed', e);

@@ -372,10 +372,11 @@ const toRel = (root, p) => relative(root, resolve(p)).replace(/\\/g, '/') || '.'
  * Run `pnpm <args>` (no shell string is ever built) and return stdout.
  * On Windows pnpm is a .cmd shim, so it is launched through cmd.exe with an argument array.
  */
-export function defaultRun(args, cwd) {
+export function defaultRun(args, cwd, env = {}) {
   const [file, fileArgs] = process.platform === 'win32' ? ['cmd.exe', ['/d', '/s', '/c', 'pnpm', ...args]] : ['pnpm', args];
   const r = spawnSync(file, fileArgs, {
     cwd,
+    env: { ...process.env, ...env },
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
     timeout: 300_000,

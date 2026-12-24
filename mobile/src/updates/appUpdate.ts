@@ -13,13 +13,18 @@ import * as Updates from 'expo-updates';
 import { create } from 'zustand';
 import { endOpenRideOnPhone, getOpenRideState, LOCATION_TASK_NAME } from '../services/GpsSyncManager';
 import { initializeGpsStorage } from '../services/gpsEncryptedStorage';
-import { isGpsUploadInFlight } from '../services/gpsSyncUpload';
+import { monotonicNowMs } from '../services/monotonicClock';
 import { asRideAction, isRideActionRunning, rideActionCount, setAppRestarting, subscribeRideActions } from '../services/rideActions';
+import { isRideRequestInFlight } from '../services/rideRequests';
 import { acceptedPatch } from './acceptedPatch';
 
 export const CHECK_TIMEOUT_MS = 30_000;
-/** A request that is on its way may end; points that are only waiting hold nothing back. */
-export const UPLOAD_WAIT_MS = 20_000;
+/**
+ * A request of a ride that is on its way may end; what is only waiting holds nothing back. One
+ * that takes longer is cut off: each can be repeated without a loss, and that is what keeps the
+ * ride safe, not this limit.
+ */
+export const REQUEST_WAIT_MS = 20_000;
 export const CHECK_GAP_MS = 60 * 60_000;
 const RESTART_TIMEOUT_MS = 15_000;
 
@@ -135,9 +140,17 @@ const isRideInTheWay = (ignoreUnknown: boolean) => {
   return state === 'unknown' ? !ignoreUnknown : state !== null;
 };
 
-/** Only asks the server. `asked`: the rider wants to know the answer. */
+/**
+ * Only asks the server. `asked`: the rider wants to know the answer. By itself not during a ride
+ * and not off the screen: Android may have started the app only to send a ride. Then the next
+ * opening asks.
+ */
 export async function checkForFix({ asked = false } = {}): Promise<void> {
   if (!Updates.isEnabled || get().step !== 'idle') return;
+  if (!asked && AppState.currentState !== 'active') {
+    lastCheckAt = 0;
+    return;
+  }
   if (!asked && get().rideOpen) return;
   set({ step: 'checking', result: null });
   lastCheckAt = Date.now();
@@ -192,8 +205,9 @@ export async function installFix(): Promise<void> {
     }
 
     const ignoreUnknown = await mayUnknownRideBeIgnored();
-    const deadline = Date.now() + UPLOAD_WAIT_MS;
-    while (isGpsUploadInFlight() && Date.now() < deadline && rideActionCount() === actionsBefore) {
+    // Not the phone's clock: set back meanwhile, it would make the wait longer.
+    const waitFrom = monotonicNowMs();
+    while (isRideRequestInFlight() && monotonicNowMs() - waitFrom < REQUEST_WAIT_MS && rideActionCount() === actionsBefore) {
       await pause(250);
     }
     // The last look at the ride; nothing may stand between it and the restart.
@@ -223,16 +237,20 @@ export function reportCrash(): void {
   void checkForFix();
 }
 
+/** First what ride there is: before the store is open nobody knows, and a ride must not be asked over. */
+async function checkWhenDue(): Promise<void> {
+  await watchRide();
+  if (Math.abs(Date.now() - lastCheckAt) >= CHECK_GAP_MS) await checkForFix();
+}
+
 /** Called once from index.ts. Never throws and never holds the start of the app back. */
 export function startAppUpdates(): void {
   if (!Updates.isEnabled || started) return;
   started = true;
   AppState.addEventListener('change', (state) => {
-    if (state !== 'active') return;
-    refreshRide();
-    if (Math.abs(Date.now() - lastCheckAt) >= CHECK_GAP_MS) void checkForFix();
+    if (state === 'active') void checkWhenDue();
   });
-  void watchRide().then(() => checkForFix());
+  void checkWhenDue();
 }
 
 /** Test-only: as after a restart of the app. */

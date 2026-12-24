@@ -4,7 +4,7 @@
 |---|---|
 | **Status** | **APPROVED / NORMATIVE / CURRENT** |
 | **Decision date** | 2026-09-30 |
-| **Last reviewed** | 2026-09-30 |
+| **Last reviewed** | 2026-12-22 |
 | **Owner role** | Product / Mobile / Design |
 | **Tracks** | #397 |
 | **Product authority** | [Product UX v2](./PRODUCT_UX_V2.md) |
@@ -34,6 +34,8 @@ Product UX v2
 The first three presentation planes are functional. The fourth is optional.
 
 **Brand art may enrich an already-correct composition. It may not create the composition.**
+
+**Look shipped today (2026-12-22).** The app always uses ALPINE IVORY (#479, `mobile/src/presentation/usePresentation.ts`); the old screens remain only for a build with `EXPO_PUBLIC_OLD_LOOK=true` until #727. The palette of Mobile UI Design Contract v1.2 does not describe that look; the composition rules below still apply.
 
 This document resolves the remaining ambiguity between Product UX v2, the older Frozen UI protection documents and asset-governance work.
 
@@ -224,7 +226,7 @@ Convert intent into a safe, truthful ride start.
 
 ```text
 Start Ride
-  ├─ activity/profile choice
+  ├─ activity/profile choice (only cycling today: START does not ask, #498)
   ├─ readiness
   │    ├─ GPS
   │    ├─ sensors where relevant
@@ -364,6 +366,7 @@ Rules:
 | `ride_marker_rider_v1` | **KEEP / BOUNDED** | map marker only if route/readability remains superior |
 | `ride_action_icons_v1` | **KEEP** | functional control plane; code-generated simple geometry is preferred |
 | `summary_finish_v1` | **KEEP / DURABLE-SUCCESS ONLY** | optional celebration after truthful completion |
+| `auth_welcome_hero_v1` | **APPROVED in asset governance** | welcome/onboarding hero (`mobile/assets/ui/alpine/hero.png`) |
 
 No approved asset is permission to redesign a screen around that asset.
 
@@ -592,6 +595,8 @@ For every primary mobile visual PR:
 - [ ] celebration is durable-success-only.
 
 ## 19. Implementation order after this decision
+
+This is the order recorded on 2026-09-30. Items 1 (#388) and 2 (#392) are closed; items 3–6 are not tracked here, so check their state in Issues before relying on them.
 
 1. reconcile #388 visual slice against this composition contract;
 2. implement #392 semantic Pause/Resume and consume it as the paused overlay state;

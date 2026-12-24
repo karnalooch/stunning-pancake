@@ -20,6 +20,12 @@ The platform design includes precise location data, activity telemetry, optional
 heart-rate data, anomaly scoring and tenant campaigns. These features require a
 documented data-protection impact assessment before production use.
 
+Raw GPS points (as of 2026-12-23, [T72](../../security/T72_DATA_LIFECYCLE_CONTRACT.md))
+are kept for 30 days, and those of an unfinished ride for 90 days from the last batch the
+server accepted, so more than 90 days may pass since a point was recorded. The longer
+period serves only to finish a ride whose points the phone no longer holds. Backups keep
+points longer, until the backup itself is deleted. The notice for testers must say 90 days.
+
 The current assessment is **NO-GO** until the unresolved items listed in the Polish
 canonical document are closed.
 

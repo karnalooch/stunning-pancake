@@ -97,6 +97,9 @@ jobs:
               - 'mobile/app.config.js'
               - 'mobile/eas.json'
               - 'admin/package.json'
+              - '.dockerignore'
+              - 'admin/.dockerignore'
+              - 'admin/Dockerfile'
             docs:
               - 'docs/**'
               - 'README.md'
@@ -139,6 +142,8 @@ jobs:
               - '.gumball/**'
               - 'scripts/ops/**'
               - 'scripts/plan_affected_tests.py'
+              - 'scripts/mobile_native_fingerprint.py'
+              - 'scripts/validate_mobile_runtime_boundary.py'
               - 'scripts/run_affected_mobile_tests.py'
               - 'scripts/run_affected_backend_tests.py'
               - 'scripts/test_plan_affected_tests.py'
@@ -264,6 +269,7 @@ jobs:
         run: |
           cd backend
           pip install -r requirements.txt
+          pip install pytest pytest-django
 
       - name: Lint with Ruff
         run: |
@@ -307,9 +313,7 @@ jobs:
           DATABASE_URL: postgres://fourvelo_ci:fourvelo_ci_pass@localhost:5432/fourvelo_ci
           REDIS_URL: redis://localhost:6379/15
           SECRET_KEY: ci-insecure-key
-        run: |
-          pip install pytest pytest-django
-          python scripts/run_affected_backend_tests.py --plan .ci/affected-plan.json
+        run: python scripts/run_affected_backend_tests.py --plan .ci/affected-plan.json
 
       - name: Backend coverage gate (phased P2, 40% on guarded modules)
         env:
@@ -418,6 +422,15 @@ jobs:
 
       - name: Mobile platform configuration contract
         run: python -m unittest scripts/test_mobile_platform_contract.py -v
+
+      - name: Install pinned PyYAML (native fingerprint)
+        run: |
+          python -m pip install --only-binary=:all: --require-hashes -r /dev/stdin <<'PIPREQS'
+          PyYAML==6.0.3 --hash=sha256:ba1cc08a7ccde2d2ec775841541641e4548226580ab850948cbfda66a1befcdc
+          PIPREQS
+
+      - name: Native packages known to the fingerprint
+        run: python scripts/mobile_native_fingerprint.py --check-installed node_modules
 
       - name: Mobile runtime/appVersion boundary
         if: github.event_name == 'pull_request' || github.event_name == 'push'
@@ -572,9 +585,6 @@ jobs:
       - name: Test Gumball Proof Broker consumer contract
         run: python -m unittest scripts/test_gumball_proof_broker_contract.py -v
 
-      - name: Test mobile runtime/appVersion boundary
-        run: python -m unittest scripts/test_mobile_runtime_boundary.py -v
-
       - name: Test native build proof gate
         working-directory: scripts
         run: python -m unittest test_native_build_proof -v
@@ -592,9 +602,25 @@ jobs:
           PIPREQS
           python -m unittest scripts/test_security_tooling_workflows.py -v
 
+      - name: Test CI and Docker publishing contracts
+        run: |
+          python -m unittest -v \
+            scripts/test_ci_workflow_contract.py \
+            scripts/test_docker_publish_workflow_contract.py \
+            scripts/test_root_dockerignore_vs_dockerfiles.py
+
+      - name: Test mobile runtime/appVersion boundary
+        run: python -m unittest scripts/test_mobile_runtime_boundary.py scripts/test_mobile_native_fingerprint.py -v
+
+      # Django and cryptography: the signing tool ends with the check the server makes.
+      - name: Test making and signing a fix of the mobile app
+        run: |
+          python -m pip install "django==5.2.20" "cryptography>=50.0.1"
+          python -m unittest scripts/test_mobile_update_package.py scripts/test_mobile_update_workflow.py scripts/test_mobile_update_sign.py -v
+
       - name: Test driving APK contracts
         working-directory: scripts
-        run: python -m unittest test_driving_apk_inputs test_driving_apk_verify test_driving_apk_bundle test_driving_apk_local test_driving_apk_sources test_driving_apk_workflow -v
+        run: python -m unittest test_driving_apk_inputs test_driving_apk_verify test_driving_apk_bundle test_driving_apk_local test_driving_apk_sources test_driving_apk_workflow test_driving_apk_ota -v
 
       - name: Test CI workflow contract
         run: python -m unittest scripts/test_ci_pr_base_coverage.py -v
@@ -892,6 +918,9 @@ jobs:
           # Real repo data only: the test-seam root override must never reach the gate.
           unset THIRD_PARTY_NOTICES_ROOT
           node scripts/compliance/generate-third-party-notices.mjs --check
+          # Open source notices shipped in the app: a missing licence text fails.
+          node --test scripts/compliance/app-licences.test.mjs
+          node scripts/compliance/generate-app-licences.mjs --check
 
   # ──────────────────────────────────────────
   # Trivy: Container & Filesystem CVE Scan (Milestone 3)

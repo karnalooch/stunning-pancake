@@ -23,6 +23,11 @@ jest.mock('../../src/services/locationPermission', () => ({
   requireRideLocationPermissions: () => mockPermissions(),
 }));
 
+const mockAsk = jest.fn();
+jest.mock('../../src/services/rideNotificationPermission', () => ({
+  askForRideNotification: () => mockAsk(),
+}));
+
 jest.mock('../../src/services/api', () => ({
   ActivityService: {
     createSession: (...args: unknown[]) => mockCreateSession(...args),
@@ -69,6 +74,11 @@ describe('rideSessionService', () => {
     await expect(startRideSession({ userId: 7 })).rejects.toThrow('refused');
     expect(mockCreateSession).not.toHaveBeenCalled();
     expect(mockStartTracking).not.toHaveBeenCalled();
+  });
+
+  test('notifications are asked about before the ride is created; no answer to them is needed', async () => {
+    await startRideSession({ userId: 7 });
+    expect(mockAsk.mock.invocationCallOrder[0]).toBeLessThan(mockCreateSession.mock.invocationCallOrder[0]!);
   });
 
   test('stopRideSession delegates to GpsSyncManager and returns upload state', async () => {

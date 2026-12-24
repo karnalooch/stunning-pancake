@@ -180,6 +180,8 @@ test('a slow gap is still a gap, not a stop as well', async () => {
   stand(300);
   metres += 100; // 0.33 m/s on the straight line, but more than the error: not recorded
   await at(metres, 1);
+  // The first position after a gap waits for the next one (#876).
+  await ride(1);
   expect(read().unrecordedM).toBeGreaterThan(90);
   expect(read().stoppedS).toBe(0);
 });
@@ -206,6 +208,7 @@ test('a gap in the recording is told apart, not counted as a stop as well', asyn
   stand(300);
   metres += 1500;
   await at(metres, 5);
+  await ride(1);
   expect(read().unrecordedS).toBeCloseTo(300, 0);
   expect(read().stoppedS).toBe(0);
 });
@@ -230,12 +233,15 @@ test('start: an inaccurate first position leaves no way without its time', async
   now += 2_400;
   await at(0, 0, 37);
   await move(12, 48.5, 4.7);
-  expect(read().stoppedS).toBeCloseTo(48.5, 1);
-  expect(read().stoppedM).toBeCloseTo(12, 0);
-  expect(read().distanceM - read().stoppedM!).toBeCloseTo(0, 5);
+  // Counted from the second position (#701, rideStartFix.ts): no way before it, and none of the
+  // 50.9 s since START, in whole seconds, is moving time.
+  expect(read().distanceM).toBe(0);
+  expect(read().stoppedM).toBe(0);
+  expect(read().stoppedS).toBe(50);
   await move(7, 6);
-  // 7 m in the 7.5 s of ride time outside the stop (57 s in whole seconds); it was 9.1 km/h.
-  expect(average()).toBeCloseTo(3.36, 1);
+  // 7 m in 6 s, as walked; it was 9.1 km/h, then 3.4 with the wait from START in it.
+  expect(read().distanceM).toBeCloseTo(7, 1);
+  expect(average()).toBeCloseTo(4.2, 1);
 });
 
 test('walking with a position every 14 s: the silence in between is not taken off', async () => {

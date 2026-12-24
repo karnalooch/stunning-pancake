@@ -78,7 +78,7 @@ python scripts/home_lab.py check
 python scripts/home_lab.py down
 ```
 
-`check` requires all core services to be running and verifies backend, telemetry, and GLOBAL_OWNER admin HTTP. `down` preserves the database volume (`pgdata_ha`). Avoid `docker compose down -v` unless deleting local data is intentional.
+`check` requires all core services to be running and verifies backend, telemetry, and GLOBAL_OWNER admin HTTP. It also prints a `WARNING` with the number and age in days of rides left open for more than 20 days (raw GPS points are removed after 30); it only reads and does not fail the check. `down` preserves the database volume (`pgdata_ha`). Avoid `docker compose down -v` unless deleting local data is intentional.
 
 ## The GLOBAL_OWNER panel on this computer
 
@@ -559,6 +559,69 @@ The phone reaches the lab through **Tailscale Serve** (private HTTPS inside the 
    ```
 
    Then restart the distro from Windows with `wsl --terminate <distro>` (**never** `wsl --shutdown`; other distros and workers may be running) and run `serve-check` again. If `/etc/wsl.conf` already has a `[network]` section, add the `generateHosts=false` line to it instead of a second section. With `generateHosts=false`, `/etc/hosts` is no longer regenerated, so keep the `127.0.0.1 localhost` line and re-check the entry if the Tailscale address changes.
+
+## Fixes of the app (OTA)
+
+The server can hand out signed fixes to phones (#560, rules in [MOBILE.md](MOBILE.md#update-server-560)). **This is off by default** and the address of the fixes answers 404. Switching it on needs separate consent of the server owner.
+
+`.env.home` has two settings:
+
+- `MOBILE_UPDATES_ENABLED`: only `true` switches it on.
+- `MOBILE_UPDATES_HOST_DIR`: a folder of its own under `/srv` on the Linux disk, e.g. `/srv/4velo-updates`. Without this setting nothing is mounted.
+
+`up` refuses, before it touches the containers, when:
+
+- the folder lies outside `/srv` (the system, home folders, a Windows disk, also through a link), is `/srv` itself, the repository, or a folder above or below it;
+- the path has characters other than letters, digits, `.`, `_`, `-` and `/`;
+- one of these two settings stands in the file more than once or in another form than `NAME=value` (e.g. with `export`). Compose and the script could then read it differently.
+
+Only `.env.home` counts. The same variables set in the shell would come first in Compose, so `home_lab.py` removes them from the environment of its command and says so. Plain `docker compose` does not.
+
+The backend container sees the folder as `/srv/mobile-updates`, read-only:
+
+```text
+<folder>/certificate.pem   the public certificate, the same as in the APK
+<folder>/releases/         the releases; this is --updates of mobile_update_release.py
+```
+
+Put nothing else here, above all not the private key or the register of signatures: the backend sees the whole folder. Make it before you write the setting, because Docker creates a missing folder as root and the release tool could not write there:
+
+```sh
+sudo install -d -m 755 -o "$USER" <folder> <folder>/releases
+install -m 644 <certificate.pem> <folder>/certificate.pem
+```
+
+A missing folder or certificate does not stop the server from starting. When fixes are switched on, their address then answers 503 and the reason is in the backend log. A change of the settings in `.env.home` works only after `up`.
+
+### Switching off
+
+In the repository folder of the server, on the deployed commit:
+
+```sh
+python3 scripts/home_lab.py updates-off </dev/null
+```
+
+The command writes `MOBILE_UPDATES_ENABLED=false` to `.env.home`, recreates the backend container alone and checks that the address of the fixes answers 404. **Neither the change in `.env.home` alone nor `docker restart` is enough:** a container keeps the settings it was created with. The backend does not answer for a moment while it is recreated; telemetry and the database keep running. A repeated entry or one with `export` does not stop the switch-off: the command leaves one, `false`.
+
+Fixes are off only once the command has printed `answers 404` and ended with code 0. After an error the message says what happened:
+
+- **`NOT saved`:** `.env.home` could not be written, e.g. the disk is full. Nothing has changed and **fixes that were on still go out.** Stop the backend at once, then remove the cause and repeat `updates-off`.
+- **`is saved, but the backend did not come back` or `NOT confirmed off`:** the setting is saved, but the switch-off is not confirmed. Look at `docker logs --tail 50 4velo_backend`, and when the cause cannot be removed quickly, stop the backend.
+
+Stopping the backend: `docker stop -t 60 4velo_backend`. Rides then stay on the phones and are sent later. After a restart of Docker or of the computer the container starts by itself, perhaps with the old settings, so repeat `updates-off` until it confirms.
+
+A check by hand, on the server, has to show `404`:
+
+```sh
+curl -sS -o /dev/null -w '%{http_code}\n' -H 'X-Forwarded-Proto: https' http://127.0.0.1:8000/api/mobile-updates/proby/manifest/
+```
+
+Ask the backend directly, as above: a 404 at the Tailscale address can also mean that Serve does not publish this path.
+
+Switching off stops only new downloads. A fix the phone has already downloaded stays; it is withdrawn with a [new release](MOBILE.md#releasing-and-withdrawing-a-fix).
+
+In CI the Home Lab job checks this on real containers and test data (`scripts/home_lab_serve_probe.py`): 404 without settings and with a missing folder, the manifest and the file once switched on, no writing from the container, 404 again after `updates-off`.
+
 ## Test tenant, test account and ride verification (no password is stored)
 
 A fresh server has **no tenant**. Without one the backend rejects every ride (`tenant_context_required`) and the app's onboarding city list is empty, so the account must belong to an active tenant:

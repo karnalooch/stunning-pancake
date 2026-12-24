@@ -27,10 +27,21 @@ This module parses the workflow as YAML and inspects the parsed structure.
 
 from __future__ import annotations
 
+import contextlib
+import fnmatch
+import io
+import json
+import runpy
+import subprocess
+import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import yaml
+
+from scripts.plan_affected_tests import _is_backend_test, plan_from_files
+from scripts.run_affected_backend_tests import commands_for_plan
 
 REPO = Path(__file__).resolve().parents[1]
 WORKFLOW = REPO / ".github" / "workflows" / "ci.yml"
@@ -75,7 +86,7 @@ class CITriggerTests(unittest.TestCase):
     def test_branch_push_trigger_preserved(self):
         on = _on(_ci())
         push = on.get("push", {})
-        self.assertEqual(set(push.get("branches", [])), {"master", "main", "develop"})
+        self.assertEqual(push.get("branches"), ["main"])
 
 
 class PreparePublishJobTests(unittest.TestCase):
@@ -593,249 +604,141 @@ class DependencyGraphTests(unittest.TestCase):
         self.assertNotIn("publish-containers", agg["needs"])
 
 
-class P1AdminPytestT08ContractTests(unittest.TestCase):
-    """T08: ``core/test_oauth_state.py`` MUST be referenced by the blocking
-    ``P1 admin pytest`` step — not by an arbitrary, non-blocking duplicate.
+RUNNER = "scripts/run_affected_backend_tests.py"
+FULL_BACKEND = {"backend": {"mode": "full"}}
 
-    The assertion locates the step by a stable prefix on its ``name:``
-    attribute (the only authoritative handle in the workflow) and checks the
-    resolved ``run:`` block rather than a raw text grep, so a duplicate
-    ``continue-on-error`` job or a stray mention elsewhere in the YAML cannot
-    satisfy it.
+
+def _steps():
+    for job_name, job in _ci()["jobs"].items():
+        for step in job.get("steps", []):
+            yield job_name, job, step
+
+
+def _real_pytest_commands(plan: dict) -> list[list[str]]:
+    """The commands of a plan that run `python -m pytest` and leave no test out.
+
+    `run_pytest.py` is not one of them: it forces SQLite, also when DATABASE_URL is PostgreSQL.
     """
+    found = []
+    for command in commands_for_plan(plan):
+        arguments = command[command.index("python") :]
+        options = {part for part in arguments[3:] if part.startswith("-")}
+        if arguments[:3] == ["python", "-m", "pytest"] and options <= {"-v", "--durations=15"}:
+            found.append(command)
+    return found
 
-    STEP_NAME_PREFIX = "P1 admin pytest"
-    TARGET_FILE = "core/test_oauth_state.py"
 
-    @staticmethod
-    def _find_step(workflow: dict, prefix: str) -> dict | None:
-        for job in workflow.get("jobs", {}).values():
-            for step in job.get("steps", []):
-                if not isinstance(step, dict):
-                    continue
-                name = step.get("name")
-                if isinstance(name, str) and name.startswith(prefix):
-                    return step
-        return None
+class AffectedBackendTestsStepTests(unittest.TestCase):
+    """One blocking step runs the backend tests; the runner chooses the files."""
 
-    def test_p1_admin_pytest_step_exists(self):
-        step = self._find_step(_ci(), self.STEP_NAME_PREFIX)
-        self.assertIsNotNone(
-            step,
-            f"workflow must declare a step named {self.STEP_NAME_PREFIX!r}*",
+    STEP_NAME = "Run affected backend tests"
+
+    def _step(self) -> dict:
+        return next(s for s in _ci()["jobs"]["backend"]["steps"] if s.get("name") == self.STEP_NAME)
+
+    def test_only_this_step_of_the_backend_job_runs_the_runner(self):
+        found = [
+            (job_name, step.get("name"))
+            for job_name, _, step in _steps()
+            if f"python {RUNNER}" in step.get("run", "")
+        ]
+        self.assertEqual(found, [("backend", self.STEP_NAME)])
+
+    def test_step_runs_the_runner_and_nothing_else(self):
+        """So its exit code is the result, and it installs nothing on the way."""
+        step = self._step()
+        self.assertEqual(step["run"].strip(), f"python {RUNNER} --plan .ci/affected-plan.json")
+        self.assertEqual(set(step), {"name", "env", "run"})
+
+    def test_pytest_is_installed_by_an_earlier_step(self):
+        steps = _ci()["jobs"]["backend"]["steps"]
+        earlier = steps[: steps.index(self._step())]
+        self.assertTrue(
+            any("pip install pytest pytest-django" in step.get("run", "") for step in earlier)
         )
 
-    def test_p1_admin_pytest_step_runs_test_oauth_state(self):
-        step = self._find_step(_ci(), self.STEP_NAME_PREFIX)
-        self.assertIsNotNone(step)
-        run = step.get("run", "")
-        self.assertIsInstance(run, str)
-        self.assertIn(
-            self.TARGET_FILE,
-            run,
-            (
-                f"{self.STEP_NAME_PREFIX!r}* step must invoke pytest with "
-                f"{self.TARGET_FILE!r}; run block was:\n{run}"
-            ),
-        )
+    def test_nothing_that_runs_these_tests_is_non_blocking(self):
+        for job_name, job, step in _steps():
+            run = step.get("run", "")
+            if RUNNER in run or "test_rls.py" in run:
+                with self.subTest(job=job_name, step=step.get("name")):
+                    self.assertNotIn("continue-on-error", step)
+                    self.assertNotIn("continue-on-error", job)
 
-    def test_p1_admin_pytest_step_is_blocking(self):
-        """T08 must not be demoted to a non-blocking baseline.
+    def test_step_uses_postgresql(self):
+        step = self._step()
+        self.assertRegex(step["env"]["DATABASE_URL"], r"^postgres(ql)?://")
+        self.assertNotIn("sqlite", str(step).lower())
 
-        The step must NOT carry ``continue-on-error: true``. The next assertion
-        rejects any duplicate reference to ``core/test_oauth_state.py`` that
-        could silently swallow a failure.
-        """
-        step = self._find_step(_ci(), self.STEP_NAME_PREFIX)
-        self.assertIsNotNone(step)
-        self.assertNotIn("continue-on-error", step)
+    def _exit_code(self, failing: int | None) -> int:
+        """Run the script itself with commands that pass, except the one with this number."""
+        results = [
+            subprocess.CompletedProcess([], 1 if number == failing else 0)
+            for number in range(len(commands_for_plan(FULL_BACKEND)))
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            plan = Path(directory) / "plan.json"
+            plan.write_text(json.dumps(FULL_BACKEND), encoding="utf-8")
+            with (
+                patch("sys.argv", [RUNNER, "--plan", str(plan)]),
+                patch("subprocess.run", side_effect=results),
+                contextlib.redirect_stdout(io.StringIO()),
+                self.assertRaises(SystemExit) as stopped,
+            ):
+                runpy.run_path(str(REPO / RUNNER), run_name="__main__")
+        return stopped.exception.code
 
-    def test_p1_admin_pytest_step_is_not_duplicated_non_blocking(self):
-        """No other step may silently swallow ``core/test_oauth_state.py``."""
-        duplicate_count = 0
-        for _job_name, job in _ci().get("jobs", {}).items():
-            for step in job.get("steps", []):
-                if not isinstance(step, dict):
-                    continue
-                name = step.get("name")
-                if isinstance(name, str) and name.startswith(self.STEP_NAME_PREFIX):
-                    continue
-                run = step.get("run", "")
-                if not isinstance(run, str):
-                    continue
-                if self.TARGET_FILE in run:
-                    duplicate_count += 1
-        self.assertEqual(
-            duplicate_count,
-            0,
-            "core/test_oauth_state.py must not be referenced by any other step",
-        )
+    def test_any_failing_command_fails_the_runner(self):
+        self.assertEqual(self._exit_code(None), 0)
+        for number in range(len(commands_for_plan(FULL_BACKEND))):
+            with self.subTest(command=number):
+                self.assertNotEqual(self._exit_code(number), 0)
 
 
-class P1AdminPytestT09ContractTests(unittest.TestCase):
-    """T09: ``activities/test_live_map_webhooks.py`` MUST be referenced by the
-    blocking ``P1 admin pytest`` step — not by an arbitrary, non-blocking
-    duplicate.
+class AdminBackendTestFilesTests(unittest.TestCase):
+    """T08, T09, T10: these files run in full mode and when the code they guard changes."""
 
-    The assertion locates the step by a stable prefix on its ``name:``
-    attribute (the only authoritative handle in the workflow) and checks the
-    resolved ``run:`` block rather than a raw text grep, so a duplicate
-    ``continue-on-error`` job or a stray mention elsewhere in the YAML cannot
-    satisfy it.
-    """
+    # Test file -> the code it guards.
+    GUARDED = {
+        "core/test_oauth_state.py": ("core/google_auth.py", "core/facebook_auth.py"),
+        "activities/test_live_map_webhooks.py": (
+            "activities/live_map_alerts.py",
+            "activities/models_webhooks.py",
+            "activities/serializers_webhooks.py",
+            "activities/ssrf.py",
+            "activities/tasks.py",
+            "activities/views.py",
+        ),
+        "users/test_department_tenant_scope.py": (
+            "users/department_serializers.py",
+            "users/department_urls.py",
+            "users/department_views.py",
+            "users/departments.py",
+        ),
+        "activities/test_moderation_tenant_scope.py": ("activities/moderation_views.py",),
+        "activities/test_heatmap_tenant_scope.py": ("activities/heatmap.py",),
+    }
 
-    STEP_NAME_PREFIX = "P1 admin pytest"
-    TARGET_FILE = "activities/test_live_map_webhooks.py"
+    def test_full_mode_runs_every_file(self):
+        named = {part for command in _real_pytest_commands(FULL_BACKEND) for part in command}
+        self.assertEqual(set(self.GUARDED) - named, set())
 
-    @staticmethod
-    def _find_step(workflow: dict, prefix: str) -> dict | None:
-        for job in workflow.get("jobs", {}).values():
-            for step in job.get("steps", []):
-                if not isinstance(step, dict):
-                    continue
-                name = step.get("name")
-                if isinstance(name, str) and name.startswith(prefix):
-                    return step
-        return None
+    def test_change_of_the_guarded_code_runs_the_file(self):
+        for test_file, sources in self.GUARDED.items():
+            for source in sources:
+                with self.subTest(test_file=test_file, source=source):
+                    self.assertTrue((REPO / "backend" / source).is_file())
+                    commands = _real_pytest_commands(plan_from_files([f"backend/{source}"]))
+                    self.assertTrue(any(test_file in command for command in commands))
 
-    def test_p1_admin_pytest_step_exists(self):
-        step = self._find_step(_ci(), self.STEP_NAME_PREFIX)
-        self.assertIsNotNone(
-            step,
-            f"workflow must declare a step named {self.STEP_NAME_PREFIX!r}*",
-        )
-
-    def test_p1_admin_pytest_step_runs_test_live_map_webhooks(self):
-        step = self._find_step(_ci(), self.STEP_NAME_PREFIX)
-        self.assertIsNotNone(step)
-        run = step.get("run", "")
-        self.assertIsInstance(run, str)
-        self.assertIn(
-            self.TARGET_FILE,
-            run,
-            (
-                f"{self.STEP_NAME_PREFIX!r}* step must invoke pytest with "
-                f"{self.TARGET_FILE!r}; run block was:\n{run}"
-            ),
-        )
-
-    def test_p1_admin_pytest_step_is_blocking(self):
-        """T09 must not be demoted to a non-blocking baseline.
-
-        The step must NOT carry ``continue-on-error: true``. The next assertion
-        rejects any duplicate reference to ``activities/test_live_map_webhooks.py``
-        that could silently swallow a failure.
-        """
-        step = self._find_step(_ci(), self.STEP_NAME_PREFIX)
-        self.assertIsNotNone(step)
-        self.assertNotIn("continue-on-error", step)
-
-    def test_p1_admin_pytest_step_is_not_duplicated_non_blocking(self):
-        """No other step may silently swallow ``activities/test_live_map_webhooks.py``."""
-        duplicate_count = 0
-        for _job_name, job in _ci().get("jobs", {}).items():
-            for step in job.get("steps", []):
-                if not isinstance(step, dict):
-                    continue
-                name = step.get("name")
-                if isinstance(name, str) and name.startswith(self.STEP_NAME_PREFIX):
-                    continue
-                run = step.get("run", "")
-                if not isinstance(run, str):
-                    continue
-                if self.TARGET_FILE in run:
-                    duplicate_count += 1
-        self.assertEqual(
-            duplicate_count,
-            0,
-            "activities/test_live_map_webhooks.py must not be referenced by any other step",
-        )
-
-
-class P1AdminPytestT10ContractTests(unittest.TestCase):
-    """T10: department / moderation / heatmap tenant-scope tests MUST be wired
-    into the blocking ``P1 admin pytest`` step — and only into that step.
-
-    Three test files must be referenced:
-
-    * ``users/test_department_tenant_scope.py``
-    * ``activities/test_moderation_tenant_scope.py``
-    * ``activities/test_heatmap_tenant_scope.py``
-
-    The step must remain blocking (no ``continue-on-error``) and there must be
-    no duplicate reference that could silently swallow a failure.
-    """
-
-    STEP_NAME_PREFIX = "P1 admin pytest"
-    TARGET_FILES = (
-        "users/test_department_tenant_scope.py",
-        "activities/test_moderation_tenant_scope.py",
-        "activities/test_heatmap_tenant_scope.py",
-    )
-
-    @staticmethod
-    def _find_step(workflow: dict, prefix: str) -> dict | None:
-        for job in workflow.get("jobs", {}).values():
-            for step in job.get("steps", []):
-                if not isinstance(step, dict):
-                    continue
-                name = step.get("name")
-                if isinstance(name, str) and name.startswith(prefix):
-                    return step
-        return None
-
-    def test_p1_admin_pytest_step_exists(self):
-        step = self._find_step(_ci(), self.STEP_NAME_PREFIX)
-        self.assertIsNotNone(
-            step,
-            f"workflow must declare a step named {self.STEP_NAME_PREFIX!r}*",
-        )
-
-    def test_p1_admin_pytest_step_runs_all_t10_test_files(self):
-        step = self._find_step(_ci(), self.STEP_NAME_PREFIX)
-        self.assertIsNotNone(step)
-        run = step.get("run", "")
-        self.assertIsInstance(run, str)
-        for target in self.TARGET_FILES:
-            with self.subTest(target=target):
-                self.assertIn(
-                    target,
-                    run,
-                    (
-                        f"{self.STEP_NAME_PREFIX!r}* step must invoke pytest with "
-                        f"{target!r}; run block was:\n{run}"
-                    ),
-                )
-
-    def test_p1_admin_pytest_step_is_blocking(self):
-        """T10 must not be demoted to a non-blocking baseline."""
-        step = self._find_step(_ci(), self.STEP_NAME_PREFIX)
-        self.assertIsNotNone(step)
-        self.assertNotIn("continue-on-error", step)
-
-    def test_no_other_step_references_t10_files(self):
-        duplicate_count = 0
-        for _job_name, job in _ci().get("jobs", {}).items():
-            for step in job.get("steps", []):
-                if not isinstance(step, dict):
-                    continue
-                name = step.get("name")
-                if isinstance(name, str) and name.startswith(self.STEP_NAME_PREFIX):
-                    continue
-                run = step.get("run", "")
-                if not isinstance(run, str):
-                    continue
-                for target in self.TARGET_FILES:
-                    if target in run:
-                        duplicate_count += 1
-        self.assertEqual(
-            duplicate_count,
-            0,
-            "T10 test files must not be referenced by any other CI step",
-        )
+    def test_no_step_names_the_files_itself(self):
+        """A second, non-blocking run could hide a failure."""
+        for job_name, _, step in _steps():
+            for test_file in self.GUARDED:
+                self.assertNotIn(test_file, step.get("run", ""), job_name)
 
     def test_backend_path_routing_triggers_backend_job(self):
-        """The T10 test files live under ``backend/`` so the backend CI job
+        """The test files live under ``backend/`` so the backend CI job
         must run when those paths change. The aggregate gate must continue to
         depend on the backend job.
         """
@@ -853,191 +756,57 @@ class P1AdminPytestT10ContractTests(unittest.TestCase):
         self.assertIn(
             "backend",
             aggregate.get("needs", []),
-            "aggregate must depend on the backend job (T10 CI contract)",
+            "aggregate must depend on the backend job",
         )
 
 
-class T11RLSContractTests(unittest.TestCase):
-    """T11: the canonical PostgreSQL RLS contract must be enforced by a
-    blocking CI step in the existing backend job.
+class RLSTests(unittest.TestCase):
+    """T11: `test_rls.py` runs on real PostgreSQL, in full mode and for tenant code."""
 
-    The assertions verify the contract end-to-end rather than relying on
-    a substring grep, so a future refactor cannot silently demote the gate.
+    TENANT_NAMES = ("tenant", "department", "moderation", "heatmap")
 
-    Requirements:
+    def _assert_runs_rls(self, plan: dict):
+        naming = [command for command in commands_for_plan(plan) if "test_rls.py" in command]
+        self.assertTrue(naming)
+        for command in naming:
+            self.assertIn(command, _real_pytest_commands(plan))
+            self.assertNotIn("DATABASE_URL", " ".join(command))
 
-    * A blocking step (``continue-on-error`` absent) named ``T11 RLS ...``
-      lives in the ``backend`` job and runs pytest on ``test_rls.py``.
-    * The step's resolved ``run`` block contains a ``test_rls.py`` reference
-      and a PostgreSQL ``DATABASE_URL`` — never ``sqlite``.
-    * The step is NOT duplicated as a non-blocking baseline.
-    * ``aggregate.needs`` continues to depend on the ``backend`` job.
-    """
+    def test_full_mode_and_the_rls_suite_run_it(self):
+        self._assert_runs_rls(FULL_BACKEND)
+        self._assert_runs_rls({"backend": {"mode": "domain", "mandatorySuites": ["rls"]}})
 
-    STEP_NAME_PREFIX = "T11 RLS"
-    TARGET_FILE = "test_rls.py"
+    def test_change_of_tenant_code_runs_it(self):
+        """Read from the disk, so a new file is covered without a list."""
+        tracked = subprocess.run(
+            ["git", "ls-files", "backend/*.py"], cwd=REPO, capture_output=True, text=True, check=True
+        ).stdout.split()
+        code = [
+            path
+            for path in tracked
+            if not _is_backend_test(path)
+            and (
+                path.startswith("backend/clubs/")
+                or any(name in Path(path).name for name in self.TENANT_NAMES)
+            )
+        ]
+        self.assertGreater(len(code), 10)
+        for path in code:
+            with self.subTest(path=path):
+                self._assert_runs_rls(plan_from_files([path]))
 
-    @staticmethod
-    def _find_step(workflow: dict, prefix: str) -> dict | None:
-        for job in workflow.get("jobs", {}).values():
-            for step in job.get("steps", []):
-                if not isinstance(step, dict):
-                    continue
-                name = step.get("name")
-                if isinstance(name, str) and name.startswith(prefix):
-                    return step
-        return None
-
-    def test_t11_step_exists(self):
-        step = self._find_step(_ci(), self.STEP_NAME_PREFIX)
-        self.assertIsNotNone(
-            step,
-            f"workflow must declare a step named {self.STEP_NAME_PREFIX!r}*",
-        )
-
-    def test_t11_step_runs_test_rls(self):
-        step = self._find_step(_ci(), self.STEP_NAME_PREFIX)
-        self.assertIsNotNone(step)
-        run = step.get("run", "")
-        self.assertIsInstance(run, str)
-        self.assertIn(
-            self.TARGET_FILE,
-            run,
-            (
-                f"{self.STEP_NAME_PREFIX!r}* step must invoke pytest with "
-                f"{self.TARGET_FILE!r}; run block was:\n{run}"
-            ),
-        )
-
-    def test_t11_step_uses_postgresql_backend(self):
-        step = self._find_step(_ci(), self.STEP_NAME_PREFIX)
-        self.assertIsNotNone(step)
-        env = step.get("env", {})
-        db_url = env.get("DATABASE_URL", "")
-        self.assertTrue(
-            db_url.startswith("postgres://") or db_url.startswith("postgresql://"),
-            f"T11 step DATABASE_URL must be PostgreSQL, got {db_url!r}",
-        )
-        self.assertNotIn("sqlite", db_url.lower())
-
-    def test_t11_step_does_not_use_sqlite_in_any_field(self):
-        step = self._find_step(_ci(), self.STEP_NAME_PREFIX)
-        self.assertIsNotNone(step)
-        text = str(step)
-        self.assertNotIn(
-            "sqlite",
-            text.lower(),
-            "T11 step must not reference SQLite anywhere",
-        )
-
-    def test_t11_step_does_not_invoke_run_pytest_py(self):
-        """T11 RLS test must NOT go through ``backend/run_pytest.py`` because
-        that runner monkey-patches ``dj_database_url.parse`` and forces a
-        SQLite engine even when ``DATABASE_URL`` points at PostgreSQL, which
-        would silently make the test pass against a fake backend.
-
-        The step must invoke ``python -m pytest`` (or an equivalent runner
-        that preserves the real PostGIS backend) so that any real RLS
-        regression surfaces as a FAIL.
-        """
-        step = self._find_step(_ci(), self.STEP_NAME_PREFIX)
-        self.assertIsNotNone(step)
-        run = step.get("run", "")
-        self.assertIsInstance(run, str)
-        self.assertNotIn(
-            "run_pytest.py",
-            run,
-            (
-                "T11 step must not invoke backend/run_pytest.py — that runner "
-                "forces a SQLite engine via dj_database_url monkeypatch and "
-                "would mask real RLS failures.\n"
-                f"run block was:\n{run}"
-            ),
-        )
-        self.assertIn(
-            "pytest",
-            run,
-            (
-                "T11 step must invoke a real pytest runner (python -m pytest) "
-                "so the configured PostGIS backend is preserved.\n"
-                f"run block was:\n{run}"
-            ),
-        )
-
-    def test_t11_step_is_blocking(self):
-        step = self._find_step(_ci(), self.STEP_NAME_PREFIX)
-        self.assertIsNotNone(step)
-        self.assertNotIn(
-            "continue-on-error",
-            step,
-            "T11 RLS step must be blocking — no continue-on-error",
-        )
-
-    def test_t11_step_is_not_duplicated_non_blocking(self):
-        duplicate_count = 0
-        for _job_name, job in _ci().get("jobs", {}).items():
-            for step in job.get("steps", []):
-                if not isinstance(step, dict):
-                    continue
-                name = step.get("name")
-                if isinstance(name, str) and name.startswith(self.STEP_NAME_PREFIX):
-                    continue
-                run = step.get("run", "")
-                if not isinstance(run, str):
-                    continue
-                if self.TARGET_FILE in run:
-                    duplicate_count += 1
-        self.assertEqual(
-            duplicate_count,
-            0,
-            f"{self.TARGET_FILE} must not be referenced by any other CI step",
-        )
-
-    def test_t11_step_lives_in_backend_job(self):
-        for job_name, job in _ci().get("jobs", {}).items():
-            for step in job.get("steps", []):
-                if not isinstance(step, dict):
-                    continue
-                name = step.get("name")
-                if isinstance(name, str) and name.startswith(self.STEP_NAME_PREFIX):
-                    self.assertEqual(
-                        job_name,
-                        "backend",
-                        f"T11 step must live in backend job, found in {job_name!r}",
-                    )
-                    return
-        self.fail("T11 step not found")
+    def test_no_step_names_the_file_itself(self):
+        for job_name, _, step in _steps():
+            self.assertNotIn("test_rls.py", step.get("run", ""), job_name)
 
     def test_aggregate_still_depends_on_backend(self):
-        """Adding the T11 step must not remove the backend job from the
-        aggregate gate's ``needs``."""
+        """The aggregate gate must keep the backend job in its
+        ``needs``."""
         aggregate = _ci()["jobs"]["aggregate"]
         self.assertIn(
             "backend",
             aggregate.get("needs", []),
             "aggregate must continue to depend on the backend job (T11 contract)",
-        )
-
-    def test_t11_step_does_not_reinstall_pytest_in_job(self):
-        """pytest / pytest-django must be installed earlier in the backend
-        job (see ``Simulator light tests`` step); the T11 step must rely
-        on those existing wheels instead of triggering another
-        ``pip install pytest pytest-django`` whose version pinning is not
-        controlled by the repo's dependency manifest.
-        """
-        step = self._find_step(_ci(), self.STEP_NAME_PREFIX)
-        self.assertIsNotNone(step)
-        run = step.get("run", "")
-        self.assertIsInstance(run, str)
-        self.assertNotIn(
-            "pip install",
-            run,
-            (
-                "T11 step must not run ``pip install`` - pytest / "
-                "pytest-django are deterministic dependencies of the repo "
-                "and must be installed once, earlier in the backend job.\n"
-                f"run block was:\n{run}"
-            ),
         )
 
     def test_backend_job_does_not_reference_legacy_sport_test_credentials(self):
@@ -1065,6 +834,27 @@ class T11RLSContractTests(unittest.TestCase):
             yaml.safe_dump(_ci()["jobs"]["backend"]["services"], sort_keys=False),
             "backend postgres service must declare the fourvelo_ci triple",
         )
+
+
+class ScriptsRoutingTests(unittest.TestCase):
+    """Scripts (Python) runs the Docker contracts, so it must start when their inputs change."""
+
+    @staticmethod
+    def _starts_scripts(path: str) -> bool:
+        steps = _ci()["jobs"]["changes"]["steps"]
+        filters = yaml.safe_load(next(s for s in steps if s.get("id") == "filter")["with"]["filters"])
+        return any(fnmatch.fnmatchcase(path, pattern) for pattern in filters["scripts"])
+
+    def test_docker_inputs_start_the_job(self):
+        for path in (".dockerignore", "admin/.dockerignore", "admin/Dockerfile"):
+            with self.subTest(path=path):
+                self.assertTrue((REPO / path).is_file())
+                self.assertTrue(self._starts_scripts(path))
+
+    def test_other_admin_files_do_not(self):
+        for path in ("admin/src/App.tsx", "admin/index.html"):
+            with self.subTest(path=path):
+                self.assertFalse(self._starts_scripts(path))
 
 
 if __name__ == "__main__":

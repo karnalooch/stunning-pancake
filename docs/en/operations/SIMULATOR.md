@@ -22,7 +22,7 @@
 | **Audience** | Platform Operator, Admin Owner |
 | **Spec** | [SIMULATOR_ARCHITECTURE.md](../../SIMULATOR_ARCHITECTURE.md) |
 
-**Code:** `backend/activities/simulator_*.py`, `admin/src/modules/analytics/SimulatorPage.tsx`, `LiveMap.tsx`
+**Code:** `backend/activities/simulator_*.py`, `admin/src/modules/simulator/SimulatorPage.tsx`, `LiveMap.tsx`
 
 ---
 

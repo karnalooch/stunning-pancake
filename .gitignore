@@ -7,6 +7,9 @@
 .env.railway.local
 .env.sim-lab
 .env.home
+# Left by an interrupted change of .env.home; it holds the same secrets.
+.env.home.*
+!.env.home.example
 backups/home-lab/
 infrastructure/sim-lab/railway/sim-lab.created.env
 infrastructure/sim-lab/railway/proxy.secret
@@ -80,6 +83,8 @@ Thumbs.db
 infrastructure/brouter/segments4/
 infrastructure/brouter/brouter-src
 mobile/expo-env.d.ts
+# Written at build time by scripts/compliance/generate-app-licences.mjs
+mobile/generated/
 .gradle-home/
 mobile/build-log*.txt
 

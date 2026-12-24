@@ -5,12 +5,12 @@
 |--|--|
 | **Status** | ✅ Active |
 | **Owner role** | Documentation maintainer |
-| **Last reviewed** | 2026-09-28 |
+| **Last reviewed** | 2026-12-22 |
 | **Audience** | See canonical document |
 | **lang** | pl |
 | **translation** | [English](../../en/operations/PRE_RELEASE_VERIFICATION.md) |
 | **translation_status** | reviewed |
-| **translation_reviewed** | 2026-09-28 |
+| **translation_reviewed** | 2026-12-22 |
 | **canonical_path** | docs/pl/operations/PRE_RELEASE_VERIFICATION.md |
 
 ---
@@ -19,7 +19,7 @@
 |--|--|
 | **Status** | ✅ Active |
 | **Owner role** | Release Manager |
-| **Last reviewed** | 2026-09-28 |
+| **Last reviewed** | 2026-12-22 |
 | **Audience** | Release Manager |
 | **Compliance** | [COMPLIANCE_INDEX.md](../../compliance/COMPLIANCE_INDEX.md) |
 
@@ -69,6 +69,15 @@ Must-pass jobs:
 Deploy job:
 - `Deploy Placeholder (Manual + Protected)` uruchamia się tylko przy ręcznym `workflow_dispatch` i wyborze `production`.
 - Domyślnie kończy się błędem celowo, aby wymusić świadome uzupełnienie sekretów/auth/reviewerów.
+
+### Pozostałe bramki dla dokładnego SHA
+
+- **Full / Release Validation** (`full-release.yml`): nocny, ręczny i dla tagów `v*.*.*`; opis w [FULL_RELEASE_LANE_V1](../../ci/FULL_RELEASE_LANE_V1.md).
+- **T92 Exact-SHA Pre-Pilot Regression** (`t92-exact-sha-regression.yml`): ręczny; zaczyna od bramki pilota, więc kończy się przy NO-GO. Wymagany przez #157.
+- **Budowa natywna:** PR ze zmianą natywną potrzebuje udanej budowy release dokładnego SHA ([MOBILE](MOBILE.md)).
+- **APK do jazdy testowej:** [DRIVING_APK](DRIVING_APK.md).
+
+Deploy z `k8s-release-gate.yml` jest atrapą i nie wdraża niczego.
 
 ## 3) Połączenie z reliability playbook
 
