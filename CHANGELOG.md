@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Ride screen
+- Dystans i średnia liczą się od pierwszej dokładnej pozycji GPS (do 20 m), a nie od pierwszej jakiejkolwiek; zapis i czas ruszają od razu po Starcie, po 60 s bez dokładnej pozycji liczy się od pierwszej, chyba że następna po niej jest już dokładna; żaden punkt nie ginie (#701). Kontrola dystansu na serwerze przyjmuje starszą i nową aplikację; do wdrożenia na serwerze.
+
 ### Integrations
 - Strava is switched off in code (#702): an account cannot be connected and rides cannot be imported; the OAuth and callback addresses are gone and stored tokens are no longer read or refreshed. Nothing stored is deleted. GPX export and the Garmin OAuth stay.
 - Rides already imported from Strava count in no leaderboard, event score, reward, statistic, heatmap or model training; their owner still sees them. Migration 0043 rebuilds `city_rankings_mv` (see `docs/en/operations/STRAVA_DATA.md`).
