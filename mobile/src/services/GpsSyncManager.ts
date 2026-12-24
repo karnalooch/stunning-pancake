@@ -24,6 +24,7 @@ import {
   type PointDelivery,
   type GpsFilterState,
 } from './gpsQualityFilter';
+import { countFromFirst, countFromStartFix, rideDistanceM } from './rideStartFix';
 import { closeStop, isStop, openStopS } from './rideStops';
 import {
   appendToBuffer,
@@ -422,7 +423,7 @@ subscribeActiveGpsOwner((owner, _previous, change) => onGpsOwnerChange(owner, ch
 
 function currentDistanceM(storage: GpsStorageAdapter): number {
   try {
-    return loadCurrentStats(storage).distanceM;
+    return rideDistanceM(loadCurrentStats(storage));
   } catch {
     return 0;
   }
@@ -431,7 +432,9 @@ function currentDistanceM(storage: GpsStorageAdapter): number {
 /** The climb of the ride in the slot, in whole metres; undefined when it is not known (#638). */
 function currentClimbM(storage: GpsStorageAdapter): number | undefined {
   try {
-    const { climbKnown, climbMissedM, distanceM, elevationGainM } = loadCurrentStats(storage);
+    const stats = loadCurrentStats(storage);
+    const { climbKnown, climbMissedM, elevationGainM } = stats;
+    const distanceM = rideDistanceM(stats);
     const enough = climbMissedM !== undefined && climbMissedM <= (1 - ELEVATION.KNOWN_PART) * distanceM;
     return climbKnown && enough ? Math.round(elevationGainM) : undefined;
   } catch {
@@ -485,7 +488,7 @@ function takeRideSlot(
   queueUnstoppedRide(storage, state.activityId);
   storage.set(
     GPS_STORAGE_KEYS.CURRENT_STATS,
-    JSON.stringify({ distanceM: 0, elevationGainM: 0, climbKnown: false, climbMissedM: 0, speedMs: 0, paceSecPerKm: 0 }),
+    JSON.stringify({ distanceM: 0, elevationGainM: 0, climbKnown: false, climbMissedM: 0, speedMs: 0, paceSecPerKm: 0, startFix: { heldM: 0 } }),
   );
   storage.set('ride_wall_start_ms', String(Date.now()));
   anchorRideClock(storage);
@@ -1599,7 +1602,8 @@ function recordPosition(
     loc,
   );
   const way = !afterGap && increment > 2 ? increment : 0;
-  const newStats = {
+  const counted = {
+    startFix: currentStats.startFix,
     distanceM: currentStats.distanceM + way,
     unrecordedM,
     unrecordedS,
@@ -1629,6 +1633,11 @@ function recordPosition(
     pendingPoints: 0,
     gpsActiveTimeS,
   };
+  // The ride time at which this position was taken, also when it came late: its age is told by
+  // the phone clock, the ride time by the ride's own one, as on the screen (#772).
+  const ageMs = Math.max(0, Date.now() - loc.timestamp);
+  const rideS = rideElapsedSeconds(state, loadWallStartMs(storage), rideNowMs(storage) - ageMs);
+  const newStats = countFromStartFix(counted, candidate, rideS);
 
   appendToBuffer(storage, {
     ...candidate,
@@ -1704,6 +1713,8 @@ type StopResult = {
   elevationGainM?: number;
   /** Standing without a pause, in ride seconds; only the summary's average needs it. */
   stoppedSeconds?: number;
+  /** The distance when STOP ended the wait for an accurate position; the screen still shows 0. */
+  releasedDistanceM?: number;
   /** The way counted while standing; the summary's average leaves it out with that time. */
   stoppedMeters?: number;
 };
@@ -1760,7 +1771,7 @@ export class GpsSyncManager {
   private _readStats(storage: GpsStorageAdapter): TrackingStats {
 
     const stored = loadCurrentStats(storage);
-    const { countedTo: _countedTo, countedAtMs: _countedAtMs, ...currentStats } = stored;
+    const { countedTo: _countedTo, countedAtMs: _countedAtMs, startFix: _startFix, ...currentStats } = stored;
     const tracking = loadTrackingState(storage);
     // The ride in the single tracking slot may belong to another account (or to
     // nobody known): its distance and position are not the signed-in rider's.
@@ -2101,8 +2112,15 @@ export class GpsSyncManager {
     let elevationGainM: number | undefined;
     let stoppedSeconds: number | undefined;
     let stoppedMeters: number | undefined;
+    let releasedDistanceM: number | undefined;
     try {
-      const stats = loadCurrentStats(storage);
+      let stats = loadCurrentStats(storage);
+      // No accurate position came before STOP: the ride is counted from the first one.
+      if (stats.startFix && activityId != null) {
+        stats = countFromFirst(stats);
+        storage.set(GPS_STORAGE_KEYS.CURRENT_STATS, JSON.stringify(stats));
+        releasedDistanceM = stats.distanceM;
+      }
       stoppedSeconds = (stats.stoppedS ?? 0) + openStopS(stats, state, stopWallMs);
       stoppedMeters = stats.stoppedM ?? 0;
     } catch (error) {
@@ -2139,7 +2157,7 @@ export class GpsSyncManager {
     await stopProducerIfIdle(storage, 'GPS_LOCATION_STOP_FAILED');
 
     // The ride is ended and stored. The rest needs the server, which may not answer for minutes.
-    const recorded = { rideId: activityId ?? undefined, rideSeconds, elevationGainM, stoppedSeconds, stoppedMeters };
+    const recorded = { rideId: activityId ?? undefined, rideSeconds, elevationGainM, stoppedSeconds, stoppedMeters, releasedDistanceM };
     const sending = this._sendStoppedRide(storage, ctx, activityId, rideOwner, recorded);
     let timer: ReturnType<typeof setTimeout> | undefined;
     const tooLong = new Promise<null>((resolve) => {
@@ -2168,7 +2186,7 @@ export class GpsSyncManager {
     ctx: GpsDeliveryContext | null,
     activityId: number | null,
     rideOwner: number | null,
-    recorded: Pick<StopResult, 'rideId' | 'rideSeconds' | 'elevationGainM' | 'stoppedSeconds' | 'stoppedMeters'>,
+    recorded: Pick<StopResult, 'rideId' | 'rideSeconds' | 'elevationGainM' | 'stoppedSeconds' | 'stoppedMeters' | 'releasedDistanceM'>,
   ): Promise<StopResult> {
     if (activityId != null) {
       // The buffer is shared by every ride/account on the device: only this
