@@ -225,6 +225,7 @@ export const stringsEn = {
     rideStartedNoChange: 'You are moving. Editing is closed.',
     restorePrevious: 'Restore previous layout',
     saveFailed: 'The layout could not be saved.',
+    editorFailed: 'The editor closed after an error. The last saved layout stays.',
     field: 'Field',
     size: 'Size',
     sizes: { small: 'Small', wide: 'Wide', large: 'Large' },

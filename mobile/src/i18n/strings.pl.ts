@@ -225,6 +225,7 @@ export const stringsPl = {
     rideStartedNoChange: 'Ruszasz. Edycja zamknięta.',
     restorePrevious: 'Przywróć poprzedni układ',
     saveFailed: 'Nie udało się zapisać układu.',
+    editorFailed: 'Edytor zamknął się po błędzie. Zostaje ostatni zapisany układ.',
     field: 'Pole',
     size: 'Rozmiar',
     sizes: { small: 'Małe', wide: 'Szerokie', large: 'Duże' },
