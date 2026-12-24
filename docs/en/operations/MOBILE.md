@@ -164,7 +164,7 @@ Do not manually edit `versionCode`, `buildNumber`, `mobile/package.json`, `admin
 
 | Number | Where it comes from | When it grows |
 |---|---|---|
-| Version (`0.3.19`), also the `runtimeVersion` | `version.json`, through `version:set` | When the native part changes (list below) or with a new release |
+| Version (`0.3.20`), also the `runtimeVersion` | `version.json`, through `version:set` | When the native part changes (list below) or with a new release |
 | Build number (`android.versionCode`) | Driving APK: the run number of `driving-apk.yml`. Store: EAS | With every new APK, also when the version stays the same. Nobody types it in |
 | Patch number (OTA) | The package, before it is signed (#560); `scripts/mobile_update_release.py` makes sure it grows | With every patch: 1, 2, 3… From 1 again after a new version. Changes neither the version nor the build number. Today always "none" |
 | Short SHA | The commit of the code that runs | Changes with the code by itself |

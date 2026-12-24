@@ -191,6 +191,13 @@ jobs:
           sed -i 's/-XX:MaxMetaspaceSize=512m/-XX:MaxMetaspaceSize=1g/' gradle.properties
           grep -F -- "-Xmx4096m" gradle.properties
 
+      - name: Native libraries of the release are all in the open source notices
+        working-directory: mobile/android
+        run: |
+          set -euo pipefail
+          ./gradlew :app:licenseeAndroidRelease --no-daemon --stacktrace --max-workers=2
+          node ../../scripts/compliance/check-native-licences.mjs app/build/reports/licensee/androidRelease/artifacts.json
+
       - name: Compile Android release APK
         working-directory: mobile/android
         run: ./gradlew assembleRelease --no-daemon --stacktrace --max-workers=2

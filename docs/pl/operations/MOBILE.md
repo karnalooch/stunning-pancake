@@ -165,7 +165,7 @@ Nie edytuj ręcznie `versionCode`, `buildNumber`, `mobile/package.json`, `admin/
 
 | Numer | Gdzie powstaje | Kiedy rośnie |
 |---|---|---|
-| Wersja (`0.3.19`), zarazem `runtimeVersion` | `version.json`, poleceniem `version:set` | Gdy zmienia się część natywna (lista niżej) albo przy nowym wydaniu |
+| Wersja (`0.3.20`), zarazem `runtimeVersion` | `version.json`, poleceniem `version:set` | Gdy zmienia się część natywna (lista niżej) albo przy nowym wydaniu |
 | Numer budowy (`android.versionCode`) | Driving APK: numer uruchomienia `driving-apk.yml`. Sklep: EAS | Przy każdym nowym APK, także gdy wersja zostaje ta sama. Nikt nie wpisuje go ręcznie |
 | Numer poprawki (OTA) | Paczka przed podpisem (#560); `scripts/mobile_update_release.py` pilnuje, że rośnie | Przy każdej poprawce: 1, 2, 3… Po nowej wersji znowu od 1. Nie zmienia wersji ani numeru budowy. Dziś zawsze „brak” |
 | Krótki SHA | Commit, z którego jest działający kod | Sam się zmienia z kodem |

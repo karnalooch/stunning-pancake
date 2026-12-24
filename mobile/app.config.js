@@ -236,6 +236,7 @@ export default ({ config }) => {
       ),
     },
     "plugins": [
+      "./plugins/withLicensee",
       ...(enableFirebase ? [
         "@react-native-firebase/app",
         "@react-native-firebase/crashlytics"
