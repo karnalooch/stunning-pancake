@@ -4,7 +4,6 @@
  */
 import 'react-native-gesture-handler/jestSetup';
 import React from 'react';
-import { Text } from 'react-native';
 import { State } from 'react-native-gesture-handler';
 import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 import TestRenderer, { act } from 'react-test-renderer';
@@ -31,6 +30,7 @@ const storage = {
 };
 const NO_RIDE = { isRecording: false, ridePaused: false, rideId: null, liveDistanceKm: 0 };
 
+const onClose = jest.fn();
 type Ride = Parameters<typeof useRideMotion>[0];
 function Host({ ride }: { ride: Ride }) {
   const { motion, rideId } = useRideMotion(ride, true);
@@ -39,7 +39,7 @@ function Host({ ride }: { ride: Ride }) {
       ride={motion}
       rideId={rideId}
       reading={null}
-      onClose={() => undefined}
+      onClose={onClose}
       onError={(error) => {
         throw error;
       }}
@@ -64,7 +64,7 @@ test('from no ride to moving: the layout from before the edit is kept for the ri
   await act(async () => tree.update(<Host ride={{ ...NO_RIDE, isRecording: true, rideId: '501' }} />));
 
   expect(tree.root.findAllByProps({ testID: 'layout-editor' })).toHaveLength(0);
-  expect(tree.root.findAllByType(Text)).toHaveLength(1); // the message that editing is over
+  expect(onClose.mock.calls).toEqual([['Ruszasz. Edycja zamknięta, zmiany są zapisane.']]);
   const previous = loadPreviousLayout(storage)!;
   expect(previous.rideId).toBe('501');
   expect(serializeScreenLayout(previous.layout)).toBe(serializeScreenLayout(createDefaultScreenLayout()));
