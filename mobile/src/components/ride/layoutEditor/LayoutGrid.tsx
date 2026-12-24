@@ -3,11 +3,11 @@
  * Swiping between screens is off while editing; the arrows change the screen.
  */
 import React, { useState } from 'react';
-import { Image, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector, type ScrollView } from 'react-native-gesture-handler';
 import { useI18n } from '../../../i18n/useI18n';
 import { AlpineText } from '../../../presentation/alpine/AlpineText';
-import { alpineGradient, alpineShadow } from '../../../presentation/alpine/styleHelpers';
+import type { Guard } from '../../../ride/guard';
 import {
   dropIndex,
   moveField,
@@ -20,28 +20,17 @@ import {
   type GridSize,
   type ScreenLayout,
 } from '../../../ride/screenLayout';
-import { ALPINE_DAY, ALPINE_FONT_FAMILY } from '../../../theme/alpineIvory';
 import { ALPINE_RIDE_SPEED_DAY } from '../../../theme/alpineIvoryParts';
+import { RIDE_FIELD_FACE } from '../alpine/RideField';
+import type { RideReading } from '../alpine/rideReading';
+import { FieldTexts, type NumberField } from '../grid/RideGridField';
+import { RideValue, type FieldValue } from '../grid/RideValue';
+import { FIELD_PADDING, RIDE_SIDE } from '../grid/fieldSizes';
+import { editorLook } from './editorLook';
 
 /** How long a finger rests on a field before it lifts. */
 export const LIFT_AFTER_MS = 300;
 const HANDLE_DP = 48;
-
-/** Made-up numbers: the editor never reads the ride. */
-const SAMPLES: Record<Exclude<FieldData, 'map'>, { value: string; unit?: string }> = {
-  speed: { value: '27.5', unit: 'km/h' },
-  avgSpeed: { value: '23.1', unit: 'km/h' },
-  distance: { value: '32.4', unit: 'km' },
-  time: { value: '01:24:36' },
-  elevation: { value: '184', unit: 'm' },
-  clock: { value: '14:32' },
-  battery: { value: '76', unit: '%' },
-};
-
-export function sampleText(data: Exclude<FieldData, 'map'>, locale: string): { value: string; unit?: string } {
-  const { value, unit } = SAMPLES[data];
-  return { value: locale === 'pl' ? value.replace('.', ',') : value, unit };
-}
 
 interface Drag {
   mode: 'move' | 'resize';
@@ -50,7 +39,17 @@ interface Drag {
   y: number;
 }
 
-interface LayoutGridProps {
+/** What the fields show and how. */
+interface FieldLook {
+  /** null: there is no ride. */
+  reading: RideReading | null;
+  elevationGainM: number;
+  night: boolean;
+  /** Catches what React does not: gestures, touches and timers. */
+  guard: Guard;
+}
+
+interface LayoutGridProps extends FieldLook {
   layout: ScreenLayout;
   screen: number;
   grid: GridSize;
@@ -71,7 +70,8 @@ function dragged(layout: ScreenLayout, screen: number, grid: GridSize, drag: Dra
   return moveField(layout, screen, drag.index, dropIndex(fields, drag.index, point, grid));
 }
 
-export function LayoutGrid({ layout, screen, grid, onChange, onOpenField, scrollRef }: LayoutGridProps) {
+export function LayoutGrid({ layout, screen, grid, onChange, onOpenField, scrollRef, ...look }: LayoutGridProps) {
+  const { guard, night } = look;
   const [drag, setDrag] = useState<Drag | null>(null);
   const fields = layout.screens[screen]!.fields;
   const preview = drag ? dragged(layout, screen, grid, drag) : layout;
@@ -86,13 +86,15 @@ export function LayoutGrid({ layout, screen, grid, onChange, onOpenField, scroll
         ? base.activateAfterLongPress(LIFT_AFTER_MS)
         : base.minDistance(4).blocksExternalGesture(scrollRef as unknown as React.RefObject<React.ComponentType>)
     )
-      .onUpdate((e) => setDrag({ mode, index, x: e.translationX, y: e.translationY }))
-      .onEnd((e, success) => {
-        if (!success) return;
-        const next = dragged(layout, screen, grid, { mode, index, x: e.translationX, y: e.translationY });
-        if (next !== layout) onChange(next);
-      })
-      .onFinalize(() => setDrag(null));
+      .onUpdate(guard((e) => setDrag({ mode, index, x: e.translationX, y: e.translationY })))
+      .onEnd(
+        guard((e, success) => {
+          if (!success) return;
+          const next = dragged(layout, screen, grid, { mode, index, x: e.translationX, y: e.translationY });
+          if (next !== layout) onChange(next);
+        }),
+      )
+      .onFinalize(guard(() => setDrag(null)));
   };
 
   return (
@@ -111,7 +113,9 @@ export function LayoutGrid({ layout, screen, grid, onChange, onOpenField, scroll
             <GestureDetector gesture={pan('move', index, field.data)}>
               <View collapsable={false} style={[styles.slot, place(rect), moving ? styles.lifted : null]}>
                 <Cell
+                  {...look}
                   field={shown}
+                  width={grid.width}
                   index={index}
                   count={fields.length}
                   onPress={() => onOpenField(index)}
@@ -120,7 +124,7 @@ export function LayoutGrid({ layout, screen, grid, onChange, onOpenField, scroll
               </View>
             </GestureDetector>
             {field.data === 'map' || moving ? null : (
-              <ResizeHandle gesture={pan('resize', index, field.data)} rect={rect} data={field.data} />
+              <ResizeHandle gesture={pan('resize', index, field.data)} rect={rect} data={field.data} night={night} />
             )}
           </React.Fragment>
         );
@@ -136,10 +140,12 @@ function ResizeHandle({
   gesture,
   rect,
   data,
+  night,
 }: {
   gesture: ReturnType<typeof Gesture.Pan>;
   rect: FieldRect;
   data: FieldData;
+  night: boolean;
 }) {
   return (
     <GestureDetector gesture={gesture}>
@@ -150,38 +156,56 @@ function ResizeHandle({
         importantForAccessibility="no-hide-descendants"
         style={[styles.handle, { left: rect.x + rect.width - HANDLE_DP, top: rect.y + rect.height - HANDLE_DP }]}
       >
-        <View style={styles.corner} />
+        <View style={[styles.corner, { borderColor: editorLook(night).mark }]} />
       </View>
     </GestureDetector>
   );
 }
 
-function Cell({
-  field,
-  index,
-  count,
-  onPress,
-  onStep,
-}: {
+interface CellProps extends FieldLook {
   field: Field;
+  /** Of the whole grid. */
+  width: number;
   index: number;
   count: number;
   onPress: () => void;
   onStep: (step: -1 | 1) => void;
+}
+
+function Cell({ reading, elevationGainM, ...props }: CellProps) {
+  const { data } = props.field;
+  if (data === 'map') return <CellFace {...props} value={null} />;
+  return (
+    <RideValue data={data} reading={reading} elevationGainM={elevationGainM} shown guard={props.guard}>
+      {(value) => <CellFace {...props} value={value} />}
+    </RideValue>
+  );
+}
+
+function CellFace({
+  field,
+  value,
+  width,
+  index,
+  count,
+  night,
+  guard,
+  onPress,
+  onStep,
+}: Omit<CellProps, 'reading' | 'elevationGainM'> & {
+  /** null: the map. */
+  value: FieldValue | null;
 }) {
-  const { t, locale } = useI18n();
-  const { fontScale = 1 } = useWindowDimensions();
+  const { t } = useI18n();
   const copy = t.rideLayout;
-  const short = fontScale > 1 ? (copy.shortFields as Partial<Record<FieldData, string>>)[field.data] : undefined;
-  const sample = field.data === 'map' ? null : sampleText(field.data, locale);
-  const large = field.size === 'large';
+  const { ink, mark, face } = editorLook(night);
   return (
     <Pressable
       testID={`layout-field-${field.data}`}
       accessibilityRole="button"
       accessibilityLabel={[
         copy.fields[field.data],
-        sample ? [sample.value, sample.unit].filter(Boolean).join(' ') : copy.mapPlaceholder,
+        value ? (value.spoken ?? [value.value, value.unit].filter(Boolean).join(' ')) : copy.mapPlaceholder,
         copy.sizes[field.size],
       ].join(', ')}
       accessibilityActions={[
@@ -190,33 +214,32 @@ function Cell({
         ...(index > 0 ? [{ name: 'earlier', label: copy.moveEarlier }] : []),
         ...(index < count - 1 ? [{ name: 'later', label: copy.moveLater }] : []),
       ]}
-      onAccessibilityAction={(e) => {
+      onAccessibilityAction={guard((e) => {
         if (e.nativeEvent.actionName === 'resize') onPress();
         else onStep(e.nativeEvent.actionName === 'earlier' ? -1 : 1);
-      }}
-      onPress={onPress}
-      style={styles.cell}
+      })}
+      onPress={guard(onPress)}
+      style={[styles.cell, night ? RIDE_FIELD_FACE.night : RIDE_FIELD_FACE.day, { borderColor: mark }]}
     >
-      <AlpineText maxFontSizeMultiplier={1.5} numberOfLines={1} style={styles.centred}>
-        {short ?? copy.fields[field.data]}
-      </AlpineText>
-      {sample ? (
-        <AlpineText
-          maxFontSizeMultiplier={1.15}
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          style={[styles.value, large ? styles.large : null]}
-        >
-          {sample.value}
-          {sample.unit ? <AlpineText style={styles.unit}>{` ${sample.unit}`}</AlpineText> : null}
-        </AlpineText>
+      {value ? (
+        // The texts are sized by the column of the ride screen; here the same row is a little narrower.
+        <FieldTexts {...value} field={field as NumberField} column={width / (1 - 2 * RIDE_SIDE)} numbers={1} night={night} />
       ) : (
-        <AlpineText maxFontSizeMultiplier={1.5} style={styles.centred}>
-          {copy.mapPlaceholder}
-        </AlpineText>
+        <>
+          <AlpineText maxFontSizeMultiplier={1.5} numberOfLines={1} color={ink}>
+            {copy.fields.map}
+          </AlpineText>
+          <AlpineText maxFontSizeMultiplier={1.5} color={ink} style={styles.centred}>
+            {copy.mapPlaceholder}
+          </AlpineText>
+        </>
       )}
-      <View style={styles.badge} pointerEvents="none">
-        <Image accessible={false} source={require('../../../../assets/ui/layout/ui-pencil.png')} style={styles.pencil} />
+      <View style={[styles.badge, { backgroundColor: mark }]} pointerEvents="none">
+        <Image
+          accessible={false}
+          source={require('../../../../assets/ui/layout/ui-pencil.png')}
+          style={[styles.pencil, { tintColor: face }]}
+        />
       </View>
     </Pressable>
   );
@@ -229,36 +252,24 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 8,
+    paddingHorizontal: FIELD_PADDING,
     borderWidth: 2,
     borderStyle: 'dashed',
-    borderColor: ALPINE_DAY.label,
     borderRadius: ALPINE_RIDE_SPEED_DAY.radius,
-    ...alpineGradient(ALPINE_RIDE_SPEED_DAY.face),
-    ...alpineShadow([ALPINE_RIDE_SPEED_DAY.shadow]),
   },
   centred: { textAlign: 'center' },
-  value: {
-    fontFamily: ALPINE_FONT_FAMILY.bold,
-    fontSize: 36,
-    lineHeight: 44,
-    fontVariant: ['tabular-nums'],
-    textAlign: 'center',
-  },
-  large: { fontSize: 72, lineHeight: 84 },
-  unit: { fontSize: 14 },
   badge: {
     position: 'absolute',
-    top: 4,
-    right: 4,
+    // Half over the edge, as on the board, so it does not cover a longer name.
+    top: -6,
+    right: -4,
     width: 28,
     height: 28,
     borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: ALPINE_DAY.label,
   },
-  pencil: { width: 16, height: 16, tintColor: ALPINE_DAY.field },
+  pencil: { width: 16, height: 16 },
   handle: {
     position: 'absolute',
     width: HANDLE_DP,
@@ -273,6 +284,5 @@ const styles = StyleSheet.create({
     borderRightWidth: 4,
     borderBottomWidth: 4,
     borderBottomRightRadius: 8,
-    borderColor: ALPINE_DAY.label,
   },
 });

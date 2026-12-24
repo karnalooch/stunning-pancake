@@ -3,7 +3,7 @@ import 'react-native-gesture-handler/jestSetup';
 import { readFileSync, readdirSync } from 'fs';
 import { join } from 'path';
 import React from 'react';
-import { AccessibilityInfo, BackHandler, StyleSheet, Text } from 'react-native';
+import { AccessibilityInfo, BackHandler, Image, StyleSheet, Text } from 'react-native';
 import { State } from 'react-native-gesture-handler';
 import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 import TestRenderer, { act } from 'react-test-renderer';
@@ -17,12 +17,21 @@ jest.mock('react-native-safe-area-context', () => {
   const { View } = jest.requireActual('react-native');
   return { SafeAreaView: View };
 });
+let mockMapInApp = true;
+jest.mock('../../src/ride/rideViews', () => ({
+  get RIDE_MAP_ENABLED() {
+    return mockMapInApp;
+  },
+}));
+jest.mock('../../src/hooks/useBatteryPct', () => ({ useBatteryPct: () => 76 }));
 
+import type { RideReading } from '../../src/components/ride/alpine/rideReading';
 import {
   NOTICE_MS,
   RideLayoutEditor,
   type RideStillness,
 } from '../../src/components/ride/layoutEditor/RideLayoutEditor';
+import { FIELD_PADDING } from '../../src/components/ride/grid/fieldSizes';
 import { useI18n } from '../../src/i18n/useI18n';
 import {
   PREVIOUS_LAYOUT_STORAGE_KEY,
@@ -31,8 +40,11 @@ import {
   parseScreenLayout,
   placeFields,
   serializeScreenLayout,
+  type Field,
   type ScreenLayout,
 } from '../../src/ride/screenLayout';
+import { ALPINE_DAY, ALPINE_DAY_COMPONENT, ALPINE_NIGHT_RIDE } from '../../src/theme/alpineIvory';
+import { ALPINE_NIGHT_ACTION_SHADOW } from '../../src/theme/alpineIvoryParts';
 
 const onClose = jest.fn();
 let stored: string | undefined;
@@ -46,10 +58,31 @@ const storage = {
   set: jest.fn(write),
 };
 let rideId: string | null = 'ride-1';
+const onError = jest.fn();
+const READING: RideReading = {
+  measuring: false,
+  measured: true,
+  elapsedS: 5076,
+  speed: '27,5',
+  speedSpoken: '27,5 km/h',
+  distance: '32,4',
+  average: '23,1',
+  noAverage: false,
+};
+let look: Partial<React.ComponentProps<typeof RideLayoutEditor>>;
 
 let tree: TestRenderer.ReactTestRenderer;
 const element = (ride: RideStillness = 'none') => (
-  <RideLayoutEditor ride={ride} rideId={rideId} onClose={onClose} storage={storage} />
+  <RideLayoutEditor
+    ride={ride}
+    rideId={rideId}
+    reading={READING}
+    elevationGainM={184}
+    onClose={onClose}
+    onError={onError}
+    storage={storage}
+    {...look}
+  />
 );
 const mount = (ride: RideStillness = 'none') => {
   act(() => {
@@ -111,11 +144,19 @@ beforeEach(() => {
   stored = undefined;
   before = undefined;
   rideId = 'ride-1';
+  look = {};
+  mockMapInApp = true;
   storage.set.mockImplementation(write);
   mockWindow = { width: 360, height: 800, scale: 3, fontScale: 1 };
   act(() => useI18n.getState().setLocale('pl'));
 });
-afterEach(() => act(() => tree.unmount()));
+afterEach(() => {
+  act(() => tree.unmount());
+  if (!failing) expect(onError).not.toHaveBeenCalled();
+  failing = false;
+});
+/** Set by a test that breaks something on purpose. */
+let failing = false;
 
 describe('gestures', () => {
   it('drags a field to another place', () => {
@@ -219,7 +260,7 @@ describe('the same changes with buttons', () => {
   });
 
   it('reads the current size and data as the one chosen', () => {
-    mount();
+    mount('paused');
     press('layout-field-time');
     expect(heard('layout-size-small')).toEqual({
       role: 'radio',
@@ -539,6 +580,57 @@ describe('the way back after movement closed the editor', () => {
     expect(offered()).toBe(false);
   });
 
+  it('never offers the layout that was just taken back, when the ride moves again', async () => {
+    await interrupted();
+    mount('paused');
+    press('layout-restore-previous');
+    await become('moving');
+    expect(text()).toBe('Ruszasz. Edycja zamknięta, zmiany są zapisane.');
+    expect(parseScreenLayout(stored)).toEqual(createDefaultScreenLayout());
+    act(() => tree.unmount());
+    mount('paused');
+    expect(offered()).toBe(false);
+  });
+
+  it('leads to the layout brought back, when it was changed again before the ride moved', async () => {
+    await interrupted();
+    mount('paused');
+    press('layout-restore-previous');
+    await act(async () => undefined); // the gestures get the new layout
+    gesture('layout-move-distance', centre(2).x - centre(1).x, 0);
+    await become('moving');
+    expect(fields()).toEqual(['speed:large', 'time:small', 'distance:small', 'avgSpeed:wide']);
+    act(() => tree.unmount());
+    mount('paused');
+    press('layout-restore-previous');
+    expect(saved()).toEqual(['speed:large', 'distance:small', 'time:small', 'avgSpeed:wide']);
+  });
+
+  it('still leads back when the layout brought back could not be saved', async () => {
+    await interrupted();
+    mount('paused');
+    press('layout-restore-previous');
+    storage.set.mockImplementation(() => undefined);
+    await become('moving');
+    storage.set.mockImplementation(write);
+    act(() => tree.unmount());
+    mount('paused');
+    expect(offered()).toBe(true);
+  });
+
+  it('is kept for the ride that began during the edit: its number comes together with the movement', async () => {
+    rideId = null;
+    mount('none');
+    gesture('layout-resize-distance', 130, 0);
+    rideId = 'ride-9';
+    await become('moving');
+    act(() => tree.unmount());
+    mount('paused');
+    press('layout-restore-previous');
+    press('layout-done');
+    expect(parseScreenLayout(stored)).toEqual(createDefaultScreenLayout());
+  });
+
   it('disappears when the ride ends while the editor is open', async () => {
     await interrupted();
     mount('paused');
@@ -573,7 +665,8 @@ describe('where it may open', () => {
 describe('languages and large text', () => {
   it('speaks English', () => {
     act(() => useI18n.getState().setLocale('en'));
-    mount();
+    look = { reading: { ...READING, speed: '27.5' } };
+    mount('paused');
     expect(text()).toContain('Screen 1 of 2');
     expect(text()).toContain('Restore default');
     expect(text()).toContain('27.5');
@@ -582,8 +675,332 @@ describe('languages and large text', () => {
   it('uses short labels and higher fields at 200% text', () => {
     mockWindow = { ...mockWindow, fontScale: 2 };
     mount();
-    expect(text()).toContain('Średnia');
+    expect(text().split('|')).toContain('Czas');
     const grid = StyleSheet.flatten(all('layout-grid')[0]!.props.style) as { height: number };
     expect(grid.height).toBeGreaterThan(540);
+  });
+});
+
+const small = (...data: Field['data'][]): Field[] => data.map((d) => ({ data: d, size: 'small' }));
+const store = (...screens: Field[][]) =>
+  (stored = serializeScreenLayout({ screens: screens.map((own) => ({ fields: own })) }));
+const name = (data: string) => pressable(`layout-field-${data}`)!.props.accessibilityLabel as string;
+
+describe('values', () => {
+  const ALL = small('speed', 'distance', 'time', 'avgSpeed', 'elevation', 'clock', 'battery');
+  beforeEach(() => {
+    jest.useFakeTimers({ now: new Date(2026, 11, 24, 14, 32) });
+    store(ALL);
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('shows what the ride screen shows, also in the list of data', () => {
+    mount('paused');
+    expect(ALL.map(({ data }) => name(data))).toEqual([
+      'Prędkość, 27,5 km/h, Małe',
+      'Dystans, 32,4 km, Małe',
+      'Czas jazdy, 01:24:36, Małe',
+      'Śr. prędkość, 23,1 km/h, Małe',
+      'Przewyższenie, 184 m, Małe',
+      'Godzina, 14:32, Małe',
+      'Bateria, 76 %, Małe',
+    ]);
+    press('layout-field-speed');
+    expect(heard('layout-data-distance').label).toBe('Dystans, 32,4 km');
+    expect(heard('layout-data-clock').label).toBe('Godzina, 14:32');
+  });
+
+  it.each([['no reading', null], ['one left from another ride', READING]])(
+    'has dashes before the start: %s',
+    (_name, reading) => {
+      look = { reading };
+      mount('none');
+      expect(name('speed')).toBe('Prędkość, Brak pomiaru, Małe');
+      expect(name('time')).toBe('Czas jazdy, Brak pomiaru, Małe');
+      for (const value of ['27,5', '32,4', '01:24', '23,1', '184', '00:00']) expect(text()).not.toContain(value);
+      expect(text().split('|').filter((one) => one.startsWith('—'))).toHaveLength(5);
+      // The phone knows these two without a ride.
+      expect(name('clock')).toBe('Godzina, 14:32, Małe');
+      expect(name('battery')).toBe('Bateria, 76 %, Małe');
+      press('layout-field-speed');
+      expect(heard('layout-data-distance').label).toBe('Dystans, Brak pomiaru');
+      expect(text()).not.toContain('32,4');
+    },
+  );
+
+  it('counts the ride time while standing and not on pause', () => {
+    look = { reading: { ...READING, measuring: true } };
+    mount('standing');
+    expect(text()).toContain('01:24:36');
+    act(() => void jest.advanceTimersByTime(2000));
+    expect(text()).toContain('01:24:38');
+    act(() => tree.unmount());
+    look = {};
+    mount('paused');
+    act(() => void jest.advanceTimersByTime(5000));
+    expect(text()).toContain('01:24:36');
+  });
+
+  it('gives the reason of a missing average to the screen reader once', () => {
+    look = { reading: { ...READING, average: '—', noAverage: true } };
+    mount('paused');
+    expect(name('avgSpeed')).toBe('Śr. prędkość, nieznana, bo telefon nie zapisał części jazdy, Małe');
+  });
+
+  it('a new value during a drag neither drops the field nor changes the draft', () => {
+    mount('standing');
+    const held = getByGestureTestId('layout-resize-distance') as unknown as {
+      handlers: { onUpdate: (e: object) => void; onEnd: (e: object, success: boolean) => void };
+    };
+    const pull = { translationX: 130, translationY: 0 };
+    act(() => held.handlers.onUpdate(pull));
+    look = { reading: { ...READING, distance: '32,5' } };
+    act(() => tree.update(element('standing')));
+    expect(name('distance')).toBe('Dystans, 32,5 km, Szerokie');
+    act(() => held.handlers.onEnd(pull, true));
+    expect(saved()).toContain('distance:wide');
+  });
+});
+
+describe('a version without a map', () => {
+  beforeEach(() => {
+    mockMapInApp = false;
+  });
+
+  it('edits only the first screen and leaves the hidden one stored', () => {
+    mount();
+    expect(text()).toContain('Ekran 1 z 1');
+    expect(disabled('layout-next')).toBe(true);
+    expect(disabled('layout-remove-screen')).toBe(true);
+    gesture('layout-resize-distance', 130, 0);
+    press('layout-done');
+    const { screens } = parseScreenLayout(stored);
+    expect(fields()).toContain('distance:wide');
+    expect(screens[1]).toEqual(createDefaultScreenLayout().screens[1]);
+  });
+
+  it('adds a screen of numbers at once, in the place of the hidden one', () => {
+    mount();
+    press('layout-add-screen');
+    expect(all('layout-question')).toHaveLength(0);
+    expect(text()).toContain('Ekran 2 z 2');
+    press('layout-add-screen');
+    expect(text()).toContain('Ekran 3 z 3');
+    expect(disabled('layout-add-screen')).toBe(true);
+    press('layout-done');
+    const { screens } = parseScreenLayout(stored);
+    expect(screens).toHaveLength(3);
+    expect(screens.flatMap((screen) => screen.fields).some(({ data }) => data === 'map')).toBe(false);
+  });
+
+  it('does not offer the map', () => {
+    mount();
+    press('layout-field-distance');
+    expect(all('layout-data-map')).toHaveLength(0);
+    expect(heard('layout-data-clock').state.disabled).toBe(false);
+    expect(text()).not.toContain('Mapa');
+  });
+
+  it('says that everything is used without counting the map', () => {
+    store(small('speed', 'distance', 'time', 'avgSpeed', 'elevation', 'clock', 'battery'));
+    mount();
+    press('layout-field-speed');
+    expect(text()).toContain('Wszystkie dane są już na tym ekranie.');
+  });
+
+  it('keeps a map the rider has already placed, until it is changed', () => {
+    store(small('speed'), [{ data: 'map', size: 'large' }, ...small('clock')]);
+    mount();
+    press('layout-next');
+    press('layout-field-map');
+    expect(heard('layout-data-map').state.checked).toBe(true);
+    press('layout-data-time');
+    expect(all('layout-data-map')).toHaveLength(0);
+    press('layout-back');
+    press('layout-done');
+    expect(fields(1)).toEqual(['time:large', 'clock:small']);
+  });
+
+  it('does not take away the open screen when it becomes the default one', () => {
+    store(small('clock'), [{ data: 'map', size: 'large' }, ...small('distance', 'speed')]);
+    mount();
+    press('layout-next');
+    press('layout-field-distance');
+    press('layout-later');
+    expect(text()).toContain('Pole: Dystans');
+    press('layout-back');
+    expect(text()).toContain('Ekran 2 z 2');
+  });
+
+  it('restores one screen and says so', () => {
+    store(small('clock'), small('time'));
+    mount();
+    press('layout-reset');
+    expect(text()).toContain('Wróci jeden ekran i jego pola.');
+    press('layout-confirm');
+    expect(text()).toContain('Ekran 1 z 1');
+    press('layout-done');
+    expect(parseScreenLayout(stored)).toEqual(createDefaultScreenLayout());
+  });
+});
+
+describe('night', () => {
+  const hex = (colours: object) => new Set(JSON.stringify(colours).toLowerCase().match(/#[0-9a-f]{3,8}/g));
+  const day = hex([ALPINE_DAY, ALPINE_DAY_COMPONENT]);
+  const nightOnly = hex([ALPINE_NIGHT_RIDE, ALPINE_NIGHT_ACTION_SHADOW]);
+  /** Every colour that ends up on the screen. */
+  const colours = () => {
+    const used = tree.root
+      .findAll((node) => typeof node.type === 'string' && node.props.style != null)
+      .map((node) => StyleSheet.flatten(node.props.style));
+    return [...hex(used)];
+  };
+  const views: [string, () => void][] = [
+    ['the editor', () => undefined],
+    ['the field panel', () => press('layout-field-time')],
+    ['the panel with the map', () => {
+      press('layout-next');
+      press('layout-field-map');
+    }],
+    ['the new screen', () => press('layout-add-screen')],
+    ['the reset', () => press('layout-reset')],
+    ['the screen removal', () => press('layout-remove-screen')],
+    ['dropped changes', () => {
+      gesture('layout-resize-distance', 130, 0);
+      press('layout-cancel');
+    }],
+  ];
+
+  it.each(views.flatMap(([view, open]) => [1, 2].map((scale) => [view, scale, open] as const)))(
+    'has no day colour in %s, text x%i',
+    (_name, fontScale, open) => {
+      mockWindow = { ...mockWindow, fontScale };
+      look = { night: true };
+      mount('paused');
+      open();
+      const used = colours();
+      expect(used).toContain(ALPINE_NIGHT_RIDE.ink);
+      expect(used.filter((colour) => day.has(colour) && !nightOnly.has(colour))).toEqual([]);
+      for (const node of tree.root.findAllByType(Text)) {
+        expect([ALPINE_NIGHT_RIDE.ink]).toContain((StyleSheet.flatten(node.props.style) as { color: string }).color);
+      }
+    },
+  );
+
+  it('has none in the message either, and night arrows', async () => {
+    look = { night: true };
+    mount('paused');
+    const arrow = () => StyleSheet.flatten(pressable('layout-next')!.props.style) as object;
+    expect(arrow()).toMatchObject({ backgroundColor: ALPINE_NIGHT_RIDE.speedFace });
+    expect(pressable('layout-next')!.findByType(Image).props.source).toEqual(
+      jest.requireActual('../../src/presentation/alpine/icons').getAlpineIcon('night', 'ui-arrow-right'),
+    );
+    await become('moving');
+    expect(colours().filter((colour) => day.has(colour) && !nightOnly.has(colour))).toEqual([]);
+    expect(colours()).toContain(ALPINE_NIGHT_RIDE.ink);
+  });
+
+  it('is off unless asked for: Settings stay in day colours', () => {
+    mount();
+    expect(colours()).toContain(ALPINE_DAY.ink);
+    expect(colours()).not.toContain(ALPINE_NIGHT_RIDE.speedFace);
+  });
+});
+
+describe('the texts of a field fit in it', () => {
+  const large = (data: Field['data']): Field => ({ data, size: 'large' });
+  const wide = (data: Field['data']): Field => ({ data, size: 'wide' });
+  const LAYOUTS: Field[][] = [
+    createDefaultScreenLayout().screens[0]!.fields,
+    small('speed', 'distance', 'time', 'avgSpeed', 'elevation', 'clock', 'battery'),
+    [large('speed'), large('time'), ...small('distance')],
+    [large('avgSpeed'), wide('time'), wide('speed'), wide('distance')],
+    [wide('speed'), wide('distance'), wide('time'), wide('avgSpeed'), wide('elevation')],
+  ];
+
+  it.each([1, 1.15, 1.3, 1.5, 2])('text x%f', (fontScale) => {
+    mockWindow = { ...mockWindow, fontScale };
+    type Line = { lineHeight: number; fontSize: number; allowFontScaling?: boolean };
+    for (const layout of LAYOUTS) {
+      store(layout);
+      mount('paused');
+      const grid = all('layout-grid')[0]!;
+      const { width } = StyleSheet.flatten(grid.props.style) as { width: number };
+      const { height } = StyleSheet.flatten(grid.props.style) as { height: number };
+      const rects = placeFields(layout, { width, height });
+      for (const { data } of layout) {
+        const lines = pressable(`layout-field-${data}`)!
+          .findAllByType(Text)
+          .map((node) => ({ ...node.props, ...(StyleSheet.flatten(node.props.style) as { lineHeight: number; fontSize: number }) }) as Line);
+        // The unit is inside the number: a name and a number, both of their final size.
+        const [first, number] = lines;
+        expect(StyleSheet.flatten(pressable(`layout-field-${data}`)!.props.style)).toMatchObject({ paddingHorizontal: FIELD_PADDING });
+        expect(lines.every((line) => line.allowFontScaling === false)).toBe(true);
+        expect(first!.lineHeight + number!.lineHeight).toBeLessThanOrEqual(rects.find((r) => r.data === data)!.height - 4);
+        expect(number!.fontSize).toBeGreaterThanOrEqual(data === 'time' ? 32 : 40);
+      }
+      act(() => tree.unmount());
+    }
+    mount();
+  });
+});
+
+describe('a failure outside of drawing goes to the host', () => {
+  const broken = () => {
+    throw new Error('broken');
+  };
+  const NONE = {}; // an event without its data
+  const paths: Record<string, () => void> = {
+    'a gesture': () => {
+      const held = getByGestureTestId('layout-move-distance') as unknown as { handlers: { onUpdate: (e: unknown) => void } };
+      act(() => held.handlers.onUpdate(undefined));
+    },
+    'the end of a gesture': () => {
+      const held = getByGestureTestId('layout-move-distance') as unknown as {
+        handlers: { onEnd: (e: unknown, success: boolean) => void };
+      };
+      act(() => held.handlers.onEnd(undefined, true));
+    },
+    'the action of a screen reader': () =>
+      act(() => pressable('layout-field-distance')!.props.onAccessibilityAction(NONE)),
+    'a button': () => {
+      look = { onClose: broken };
+      act(() => tree.update(element('paused')));
+      press('layout-cancel');
+    },
+    'the system back': () => {
+      look = { onClose: broken };
+      act(() => tree.update(element('paused')));
+      expect(back()).toBe(true);
+    },
+    'the timer of the hour': () => {
+      jest.spyOn(Date.prototype, 'getHours').mockImplementationOnce(broken);
+      act(() => void jest.advanceTimersByTime(2000));
+    },
+  };
+
+  it.each(Object.keys(paths))('%s', (path) => {
+    failing = true;
+    jest.useFakeTimers();
+    store(small('speed', 'distance', 'clock'));
+    mount('paused');
+    const kept = stored;
+    paths[path]!();
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect(stored).toBe(kept);
+    jest.useRealTimers();
+  });
+
+  it('the timer that closes the editor', async () => {
+    failing = true;
+    jest.useFakeTimers();
+    look = { onClose: broken };
+    mount('paused');
+    await become('moving');
+    act(() => void jest.advanceTimersByTime(NOTICE_MS));
+    expect(onError).toHaveBeenCalledTimes(1);
+    jest.useRealTimers();
   });
 });
