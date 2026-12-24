@@ -276,6 +276,23 @@ describe('a true gap: the result is the one from before, no point is lost', () =
   });
 });
 
+// The accepted limit Z1: worse than before #876 (290 m and all 26 true ones). Three positions do not tell
+// it from the wrong first one followed by two true ones, the case this code is for.
+test('a true gap, then two wrong ones that agree: they win, and the true ones wait until the way back is possible', async () => {
+  await go(30);
+  await go(40);
+  const first = 380; // 340 m further
+  const wrong = first - 920;
+  await go(first, 321);
+  await go(wrong);
+  await go(wrong);
+  const later = Array.from({ length: 25 }, (_, i) => first + (i + 1) * 10);
+  for (const metres of later) await go(metres);
+  expect(places()).toEqual([0, 10, 20, 30, 40, wrong, wrong, ...later.slice(-4)]);
+  expect(numbers()).toEqual({ counted: 1210, gap: 580, seconds: 323 });
+  expect(await finish()).toHaveLength(11);
+});
+
 // The filter refuses everything over 120 km/h. Before, the first position in the train was recorded
 // and 1560 m of the train's way were counted once it slowed down; now the gap lasts until then.
 test('a train, 140 km/h: nothing of its way is counted', async () => {

@@ -133,17 +133,17 @@ test('STOP before an accurate position: the held way is sent with the ride', asy
   await walk(0, 3, 30);
   world().online = true;
   const result = await mgr.stopTracking();
-  expect(result.releasedDistanceM).toBeCloseTo(30, 0);
+  expect(result.distanceM).toBeCloseTo(30, 0);
   expect(world().finalized.get(RIDE)?.distance).toBeCloseTo(30, 0);
 });
 
-test('STOP after an accurate position says nothing about a held way', async () => {
+test('STOP after an accurate position leaves the way before it out', async () => {
   await at(2, 0, 30);
   await at(8, 10);
   await walk(10, 2);
   world().online = true;
   const result = await mgr.stopTracking();
-  expect(result.releasedDistanceM).toBeUndefined();
+  expect(result.distanceM).toBeCloseTo(20, 0);
   expect(world().finalized.get(RIDE)?.distance).toBeCloseTo(20, 0);
 });
 
@@ -230,7 +230,7 @@ describe('the phone clock set back an hour before the first accurate position (#
     pass(20);
     world().online = true;
     const result = await mgr.stopTracking();
-    expect(result.releasedDistanceM).toBeCloseTo(30, 0);
+    expect(result.distanceM).toBeCloseTo(30, 0);
     expect(result.rideSeconds).toBe(46);
     expect(result.stoppedSeconds).toBe(22);
   });

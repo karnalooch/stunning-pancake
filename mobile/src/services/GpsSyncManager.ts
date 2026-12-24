@@ -1835,8 +1835,11 @@ type StopResult = {
   elevationGainM?: number;
   /** Standing without a pause, in ride seconds; only the summary's average needs it. */
   stoppedSeconds?: number;
-  /** The distance when STOP ended the wait for an accurate position; the screen still shows 0. */
-  releasedDistanceM?: number;
+  /** The distance recorded with the end of the ride; the screen may be a few seconds older. */
+  distanceM?: number;
+  /** The way through the gaps and its time at the same moment; without a time it is not known. */
+  unrecordedM?: number;
+  unrecordedS?: number;
   /** The way counted while standing; the summary's average leaves it out with that time. */
   stoppedMeters?: number;
 };
@@ -2236,19 +2239,22 @@ export class GpsSyncManager {
     let elevationGainM: number | undefined;
     let stoppedSeconds: number | undefined;
     let stoppedMeters: number | undefined;
-    let releasedDistanceM: number | undefined;
+    let distanceM: number | undefined;
+    let unrecordedM: number | undefined;
+    let unrecordedS: number | undefined;
     try {
       let stats = loadCurrentStats(storage);
       // No accurate position came before STOP: the ride is counted from the first one.
       if (stats.startFix && activityId != null) {
         stats = countFromFirst(stats);
         storage.set(GPS_STORAGE_KEYS.CURRENT_STATS, JSON.stringify(stats));
-        releasedDistanceM = stats.distanceM;
       }
       stoppedSeconds = (stats.stoppedS ?? 0) + openStopS(stats, state, stopWallMs);
       stoppedMeters = stats.stoppedM ?? 0;
+      unrecordedM = stats.unrecordedM ?? 0;
+      unrecordedS = stats.unrecordedS;
     } catch (error) {
-      // Only the average on the summary. The ride must still end.
+      // Only the average and the gaps on the summary. The ride must still end.
       console.warn('[GPS] stops not counted', errorName(error));
     }
     if (activityId != null) {
@@ -2259,9 +2265,10 @@ export class GpsSyncManager {
         ? firstStop.ride_seconds
         : rideElapsedSeconds(state, loadWallStartMs(storage), stopRequestedMs);
       elevationGainM = firstStop ? firstStop.elevation_gain_m : currentClimbM(storage);
+      distanceM = currentDistanceM(storage);
       savePendingFinalization(storage, {
         activity_id: activityId,
-        distance_m: currentDistanceM(storage),
+        distance_m: distanceM,
         attempts: 0,
         end_time: firstStop?.end_time ?? new Date(stopRequestedMs).toISOString(),
         ride_seconds: rideSeconds,
@@ -2281,7 +2288,9 @@ export class GpsSyncManager {
     await stopProducerIfIdle(storage, 'GPS_LOCATION_STOP_FAILED');
 
     // The ride is ended and stored. The rest needs the server, which may not answer for minutes.
-    const recorded = { rideId: activityId ?? undefined, rideSeconds, elevationGainM, stoppedSeconds, stoppedMeters, releasedDistanceM };
+    const recorded = {
+      rideId: activityId ?? undefined, rideSeconds, elevationGainM, stoppedSeconds, stoppedMeters, distanceM, unrecordedM, unrecordedS,
+    };
     const sending = this._sendStoppedRide(storage, ctx, activityId, rideOwner, recorded);
     let timer: ReturnType<typeof setTimeout> | undefined;
     const tooLong = new Promise<null>((resolve) => {
@@ -2310,7 +2319,7 @@ export class GpsSyncManager {
     ctx: GpsDeliveryContext | null,
     activityId: number | null,
     rideOwner: number | null,
-    recorded: Pick<StopResult, 'rideId' | 'rideSeconds' | 'elevationGainM' | 'stoppedSeconds' | 'stoppedMeters' | 'releasedDistanceM'>,
+    recorded: Omit<StopResult, 'finalized' | 'pendingUpload' | 'sending'>,
   ): Promise<StopResult> {
     if (activityId != null) {
       // The buffer is shared by every ride/account on the device: only this
