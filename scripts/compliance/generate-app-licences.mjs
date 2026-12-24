@@ -119,6 +119,40 @@ export const appFonts = (root = ROOT) =>
     text: `${note}\n\n${readFileSync(join(root, file), 'utf8')}`,
   }));
 
+/**
+ * Where the install in `root` really put its virtual store. The Windows release build installs into a
+ * short one and restores pnpm-workspace.yaml before the bundle; pnpm would then look in node_modules/.pnpm
+ * and report "Unknown". Without node_modules/.modules.yaml pnpm is left to its own settings.
+ */
+export function virtualStoreSettings(root) {
+  const file = join(root, 'node_modules/.modules.yaml');
+  let text;
+  try {
+    text = readFileSync(file, 'utf8');
+  } catch (error) {
+    if (error.code === 'ENOENT') return {};
+    throw error;
+  }
+  let modules;
+  try {
+    modules = JSON.parse(text);
+  } catch (error) {
+    throw new Error(`app licences: cannot read ${file} (not JSON): ${error.message}`);
+  }
+  const { virtualStoreDir: dir, virtualStoreDirMaxLength: length } = modules;
+  return {
+    ...(dir && { pnpm_config_virtual_store_dir: resolve(root, 'node_modules', dir) }),
+    ...(length && { pnpm_config_virtual_store_dir_max_length: String(length) }),
+  };
+}
+
+/** The licences of the production packages of the app, as pnpm reports them for the install in `root`. */
+export function scanProduction(root = ROOT) {
+  const args = ['--filter', '@4velo/mobile', 'licenses', 'list', '--prod', '--json'];
+  const scan = defaultRun(args, root, virtualStoreSettings(root));
+  return [...parsePnpmLicensesJson(scan, 'mobile production').values()];
+}
+
 /** What is written now; nothing when there is no file yet. */
 function current() {
   try {
@@ -131,8 +165,7 @@ function current() {
 
 function main(argv) {
   const check = argv.includes('--check');
-  const scan = defaultRun(['--filter', '@4velo/mobile', 'licenses', 'list', '--prod', '--json'], ROOT);
-  const entries = [...parsePnpmLicensesJson(scan, 'mobile production').values()];
+  const entries = scanProduction();
   const { licences, problems } = buildAppLicences(entries, { fonts: appFonts() });
   if (problems.length) {
     console.error(`app licences: FAIL\n  - ${problems.join('\n  - ')}`);
