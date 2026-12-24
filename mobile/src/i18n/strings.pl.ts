@@ -236,6 +236,7 @@ export const stringsPl = {
     data: 'Dane w polu',
     largeOnly: 'tylko duże',
     resize: 'Zmień rozmiar',
+    changeData: 'Zmień dane',
   },
   rideNumbers: { noPositionsSince: 'Brak nowych pozycji od {time}' },
   rideStatusAlpine: {

@@ -1,9 +1,9 @@
 /**
- * START, pause, resume, a failed STOP and STOP with the rider's grid switched on (#719), through the
- * real bridge, NavigationShell and useRideLifecycle. Only the recording service and the phone are fake.
+ * START, pause, resume, a failed STOP and STOP with the rider's grid switched on (#719), also with the
+ * layout editor open, through the real bridge, NavigationShell and useRideLifecycle. Only the recording service and the phone are fake.
  */
 import React from 'react';
-import { Linking } from 'react-native';
+import { BackHandler, Linking } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 
 // The old look's screens, which this ride never opens, as in alpineRoutes.test.tsx.
@@ -162,9 +162,12 @@ const holdEnd = async (testID: string) => {
 };
 const grid = () => [all('ride-grid').length, all('ride-grid-dots').length && label('ride-grid-dots')];
 
-afterEach(() => act(() => tree.unmount()));
-
-test('the whole ride with the grid', async () => {
+const layout = () => mockStore.get(SCREEN_LAYOUT_STORAGE_KEY);
+/** START from its screen, with two screens of the rider's own. */
+async function start() {
+  jest.clearAllMocks();
+  mockStore.clear();
+  mockOpenRide = null;
   jest.spyOn(console, 'warn').mockImplementation(() => undefined);
   const fields = (...data: string[]) => ({ fields: data.map((d) => ({ data: d, size: 'small' })) });
   mockStore.set(
@@ -182,6 +185,12 @@ test('the whole ride with the grid', async () => {
   expect(startRideSession).toHaveBeenCalledTimes(1);
   expect(ride).toMatchObject({ isRecording: true, rideId: '501' });
   expect(grid()).toEqual([1, 'Ekran 1 z 2']);
+}
+
+afterEach(() => act(() => tree.unmount()));
+
+test('the whole ride with the grid', async () => {
+  await start();
   act(() =>
     mockStats({ speedMs: 8, distanceM: 12_400, rideWallClockS: 1800, lastCoord: [21, 52], gpsSignal: true, elevationGainM: 120 }),
   );
@@ -220,4 +229,68 @@ test('the whole ride with the grid', async () => {
   expect(ride.rideFinishState).not.toBeNull();
   // The layout is only read during a ride.
   expect([...mockStore.keys()].filter((key) => key.startsWith('ride_'))).toEqual([SCREEN_LAYOUT_STORAGE_KEY]);
+});
+
+test('the whole ride with the editor open: every change of the ride goes through, only "Resume" saves', async () => {
+  const backs: (() => unknown)[] = [];
+  jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_event, listener) => {
+    const own = () => listener();
+    backs.push(own);
+    return { remove: () => void backs.splice(backs.indexOf(own), 1) };
+  });
+  await start();
+  const saved = layout();
+  const editor = () => all('layout-editor').length + all('layout-question').length > 0;
+  const edit = async (size: string) => {
+    await act(async () => void find('ride-metric-distance').props.onLongPress({}));
+    await press('layout-field-distance');
+    await press(`layout-size-${size}`);
+    await press('layout-back');
+    expect(editor()).toBe(true);
+  };
+
+  await press('ride-pause-button');
+  await edit('wide');
+  // "Back": the question, the editor again, the question, and the ride screen; the ride is not touched.
+  for (const asked of [1, 0, 1]) {
+    await act(async () => expect(backs[backs.length - 1]!()).toBe(true));
+    expect(all('layout-question')).toHaveLength(asked);
+  }
+  await press('layout-confirm');
+  expect([editor(), grid(), layout()]).toEqual([false, [1, 'Ekran 1 z 2'], saved]);
+  expect(all('active-ride-screen')).toHaveLength(1);
+  expect(ride).toMatchObject({ isRecording: true, ridePaused: true, rideId: '501' });
+  expect(resumeRideSession).not.toHaveBeenCalled();
+  expect(stopRideSession).not.toHaveBeenCalled();
+
+  // Resumed without a touch on this screen, as from the notification.
+  await edit('wide');
+  await act(async () => void (await ride.resume()));
+  await settle();
+  expect([editor(), ride.ridePaused]).toEqual([false, false]);
+  expect(resumeRideSession).toHaveBeenCalledTimes(1);
+  const wide = layout();
+  expect(wide).not.toBe(saved);
+  expect(all('layout-notice')).toHaveLength(1);
+
+  // A failed STOP: back on the ride screen, with the former layout.
+  await press('ride-pause-button');
+  await edit('small');
+  mockOpenRide = 'paused';
+  jest.mocked(stopRideSession).mockRejectedValueOnce(new Error('storage'));
+  await holdEnd('ride-paused-stop');
+  expect(ride).toMatchObject({ isRecording: true, rideStopping: false, rideId: '501' });
+  expect([editor(), grid(), layout()]).toEqual([false, [1, 'Ekran 1 z 2'], wide]);
+  expect(find('ride-stop-failed')).toBeDefined();
+
+  // STOP with the question open: the ride ends at once and nothing is saved.
+  await edit('small');
+  await press('layout-cancel');
+  mockOpenRide = null;
+  jest.mocked(stopRideSession).mockResolvedValueOnce({ finalized: true, pendingUpload: 0 } as never);
+  await holdEnd('ride-paused-stop');
+  expect(stopRideSession).toHaveBeenCalledTimes(2);
+  expect(ride).toMatchObject({ isRecording: false, rideId: null });
+  expect(ride.rideFinishState).not.toBeNull();
+  expect([editor(), layout()]).toEqual([false, wide]);
 });

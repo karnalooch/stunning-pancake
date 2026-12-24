@@ -1,6 +1,6 @@
 /**
- * The fields of the rider's own layout (UKLAD-JAZDY-02, #719, P2): read only, up to three screens
- * changed with a swipe. It gets ready values and reads nothing of the recording.
+ * The fields of the rider's own layout (UKLAD-JAZDY-02, #719, P2): up to three screens changed
+ * with a swipe. A held field asks for the editor; the grid itself changes nothing. It gets ready values and reads nothing of the recording.
  */
 import React, { useMemo, useRef, useState } from 'react';
 import {
@@ -44,15 +44,19 @@ export interface RideGridProps extends RideNumbersProps {
   /** The brightness belt is open: a finger that sets it must not change the screen. */
   locked: boolean;
   onError: (error: unknown) => void;
+  /** The screen to begin with, when the editor closes; otherwise the one a ride opens on. */
+  openAt?: number;
+  /** A field of this screen was held. Without it the fields are only read. */
+  onEdit?: (screen: number) => void;
 }
 
-export function RideGrid({ locked, onError, visible, ...shared }: RideGridProps) {
+export function RideGrid({ locked, onError, visible, openAt, onEdit, ...shared }: RideGridProps) {
   const { night, compact } = shared;
   const { t } = useI18n();
   const { width, fontScale = 1 } = useWindowDimensions();
   const column = alpineColumnWidth(width);
   const [screens] = useState(() => shownScreens(loadScreenLayout(getAppStorage()), RIDE_MAP_ENABLED));
-  const [page, setPage] = useState(() => openingScreen(screens));
+  const [page, setPage] = useState(() => (openAt === undefined ? openingScreen(screens) : Math.min(openAt, screens.length - 1)));
   const [opening] = useState(() => ({ x: page * column, y: 0 }));
   const pager = useRef<ScrollView>(null);
   const laidOut = useRef(0);
@@ -137,6 +141,7 @@ export function RideGrid({ locked, onError, visible, ...shared }: RideGridProps)
                       shown={visible}
                       open={open}
                       guard={guard}
+                      onEdit={onEdit && !locked ? () => onEdit(index) : undefined}
                     />
                   ))}
                 </View>

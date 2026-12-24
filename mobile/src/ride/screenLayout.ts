@@ -1,11 +1,11 @@
 /**
  * Pure model of the ride screen layout from UKLAD-JAZDY-02 (#719).
  *
- * Read by the grid of the ride screen, which is switched off (`rideViews.ts`);
- * the editor shows the same screens and is not connected yet. A screen is an ordered list of fields on a
- * two-column grid. Positions are always derived from the order, so fields
- * cannot overlap or leave the grid. Every operation returns a new layout, or
- * the very same object when the change is not allowed.
+ * Read by the grid of the ride screen, which is switched off (`rideViews.ts`),
+ * and changed by its editor. A screen is an ordered list of fields on a two-column
+ * grid. Positions are always derived from the order, so fields cannot overlap or
+ * leave the grid. Every operation returns a new layout, or the very same object
+ * when the change is not allowed.
  */
 import type { AppStorage } from '../bootstrap/storage';
 
