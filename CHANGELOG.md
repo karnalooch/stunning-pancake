@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Ride screen
+- Cofnięcie zegara telefonu w chwili, gdy po Starcie lub wznowieniu czeka stara pozycja, nie wstrzymuje już zapisu jazdy, a droga od starego miejsca nie wchodzi do dystansu (#899). Progi, serwer i format zapisu bez zmian; nie ma tego w 0.3.20.
 - Restart telefonu w trakcie jazdy przy cofniętym zegarze nie zeruje już czasu jazdy, a koniec nigdy nie jest przed startem (#875). Czas może wyjść za krótki o czas wyłączenia telefonu, nigdy za długi. Tylko JS; zapis w telefonie ma jedno dodatkowe pole, które 0.3.19 pomija.
 - Podsumowanie po STOP pokazuje ten sam dystans i tę samą część niezapisaną, które trafiają do zapisu i na serwer; wcześniej brało je z ekranu, więc mogło pominąć ostatnie pozycje (#864).
 - Zła pierwsza pozycja po przerwie w zapisie (ponad 90 s, np. restart telefonu) nie zawyża już dystansu i nie wstrzymuje zapisu trasy: czeka na następną i jest pomijana, gdy droga między nimi jest niemożliwa (#876). Progi, serwer i format zapisu bez zmian.
