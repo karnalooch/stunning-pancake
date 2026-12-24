@@ -445,6 +445,18 @@ export const stringsEn = {
     busy: 'The server is busy. Try again in {n} s.',
   },
 
+  maps: {
+    title: 'Maps',
+    settingsHint:
+      'The map provider, OpenFreeMap, will see the IP address of your phone and the area you look at, so roughly where you ride.',
+    offTitle: 'Maps are off',
+    offBody:
+      'Once they are on, the map provider, OpenFreeMap, will see the IP address of your phone and the area you look at, so roughly where you ride.',
+    offRoute:
+      'Maps are off. Once they are on, the map provider, OpenFreeMap, will see the IP address of your phone and the area you look at.',
+    turnOn: 'Turn on maps',
+  },
+
   tabsAlpine: {
     results: 'Your results',
     distance: 'distance',

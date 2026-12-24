@@ -42,6 +42,7 @@ jest.mock('../../src/services/gpsEncryptedStorage', () => ({
 jest.mock('../../src/services/HapticService', () => ({ HapticService: { trigger: jest.fn() } }));
 
 import { useI18n } from '../../src/i18n/useI18n';
+import { setMapsOn } from '../../src/map/mapsSwitch';
 import { DiscoverAlpine } from '../../src/screens/alpine/DiscoverAlpine';
 import { NetworkAppError } from '../../src/services/appError';
 
@@ -73,9 +74,25 @@ beforeEach(() => {
   mockOwner = 1;
   mockGaps = [];
   mockDetail.mockReset().mockResolvedValue({ route_coords: ROUTE });
-  act(() => useI18n.getState().setLocale('pl'));
+  act(() => {
+    useI18n.getState().setLocale('pl');
+    setMapsOn(true);
+  });
 });
 afterEach(close);
+
+test('maps off: the line of the route, the reason and the button, and the ride below as before', async () => {
+  act(() => setMapsOn(false));
+  mockGaps = [];
+  await discover();
+  expect(mockMap).not.toHaveBeenCalled();
+  expect([has('discover-map'), has('route-line'), has('discover-last-ride')]).toEqual([true, true, true]);
+  expect(text()).toContain('Mapy są wyłączone. Po włączeniu dostawca map OpenFreeMap zobaczy');
+  await press('maps-turn-on');
+  expect(mockMap.mock.lastCall![0]).toMatchObject({ routeCoordinates: ROUTE });
+  expect(has('route-line')).toBe(false);
+  expect(mockDetail).toHaveBeenCalledTimes(1);
+});
 
 test('the whole route with its ends, the ride below and the history', async () => {
   await discover();

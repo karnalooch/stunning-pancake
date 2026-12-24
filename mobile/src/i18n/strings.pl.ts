@@ -446,6 +446,18 @@ export const stringsPl = {
     busy: 'Serwer jest zajęty. Spróbuj ponownie za {n} s.',
   },
 
+  // Board MAPA-JAZDA-01, word for word.
+  maps: {
+    title: 'Mapy',
+    settingsHint:
+      'Dostawca map OpenFreeMap zobaczy adres IP telefonu i oglądany obszar, czyli w przybliżeniu okolicę, w której jedziesz.',
+    offTitle: 'Mapy są wyłączone',
+    offBody:
+      'Po włączeniu dostawca map OpenFreeMap zobaczy adres IP telefonu i oglądany obszar, czyli w przybliżeniu okolicę, w której jedziesz.',
+    offRoute: 'Mapy są wyłączone. Po włączeniu dostawca map OpenFreeMap zobaczy adres IP telefonu i oglądany obszar.',
+    turnOn: 'Włącz mapy',
+  },
+
   tabsAlpine: {
     results: 'Twoje wyniki',
     distance: 'dystans',

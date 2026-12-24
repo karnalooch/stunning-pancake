@@ -6,7 +6,7 @@ import { StyleSheet } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 
 const mockNavigate = jest.fn();
-jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: mockNavigate }) }));
+jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: mockNavigate }), useIsFocused: () => true }));
 jest.mock('@maplibre/maplibre-react-native', () => ({
   Map: ({ children }: { children: React.ReactNode }) => children,
   Camera: () => null,
@@ -27,9 +27,13 @@ jest.mock('../../src/services/api', () => ({ POIService: { getPOIs: () => mockPo
 
 import { RideMapView } from '../../src/components/RideMapView';
 import { useI18n } from '../../src/i18n/useI18n';
+import { setMapsOn } from '../../src/map/mapsSwitch';
 import { ExploreMapScreen } from '../../src/screens/ExploreMapScreen';
 
-beforeEach(() => mockNavigate.mockReset());
+beforeEach(() => {
+  mockNavigate.mockReset();
+  act(() => setMapsOn(true));
+});
 
 const ROUTE: [number, number][] = [[1, 1], [1.01, 1.01]];
 test.each([
