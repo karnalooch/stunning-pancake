@@ -237,6 +237,8 @@ export const stringsPl = {
     largeOnly: 'tylko duże',
     resize: 'Zmień rozmiar',
     changeData: 'Zmień dane',
+    setUp: 'Ustaw ekran jazdy',
+    settingsHint: 'Dane w polach i ich układ',
   },
   rideNumbers: { noPositionsSince: 'Brak nowych pozycji od {time}' },
   rideStatusAlpine: {

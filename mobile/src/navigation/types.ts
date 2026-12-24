@@ -14,6 +14,9 @@ export type MainTabParamList = {
 export type RootStackParamList = {
   MainTabs: NavigatorScreenParams<MainTabParamList>;
   Settings: undefined;
+  /** The "Rides" part of Settings, from the paused ride. Without a public link, as the next one. */
+  RideSettings: undefined;
+  RideLayout: { fromRide: boolean };
   TrainingLog: undefined;
   GpsDiagnostics: undefined;
   Feedback: { from: FeedbackScreen };

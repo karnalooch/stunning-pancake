@@ -227,6 +227,18 @@ test('everything needed for rides is in Settings, one tap from Today', async () 
   expect(oldLook()).toEqual([]);
 });
 
+test('the configurable ride screen is switched off: no way to it in Settings or on a paused ride (#719)', async () => {
+  await open(null);
+  await press('home-settings');
+  expect(has('settings-gps')).toBe(true);
+  expect(has('settings-ride-layout')).toBe(false);
+  act(() => tree.unmount());
+  await open(null, { openOnRide: true, isRecording: true, ridePaused: true, rideId: '501' });
+  expect(has('ride-paused-screen')).toBe(true);
+  expect(has('ride-set-up-screen')).toBe(false);
+  expect(JSON.stringify(tree.toJSON())).not.toMatch(/Ustaw ekran jazdy|Zmień dane/);
+});
+
 test('a screen in preparation leads to Settings', async () => {
   await open(`fourvelo://${ROUTE_PATHS.clubs}`);
   await press('in-preparation-settings');

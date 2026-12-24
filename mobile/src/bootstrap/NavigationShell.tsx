@@ -22,8 +22,9 @@ import { OpenSourceLicenceAlpine, OpenSourceLicencesAlpine } from '../screens/al
 import { GpsAlpine } from '../screens/alpine/GpsAlpine';
 import { HistoryAlpine } from '../screens/alpine/HistoryAlpine';
 import { InPreparation } from '../screens/alpine/InPreparation';
-import { SettingsAlpine } from '../screens/alpine/SettingsAlpine';
+import { RideSettingsAlpine, SettingsAlpine } from '../screens/alpine/SettingsAlpine';
 import { RideAlpine } from '../screens/alpine/RideAlpine';
+import { RideLayoutAlpine } from '../screens/alpine/RideLayoutAlpine';
 import { forgetRideBrightness } from '../components/ride/brightness/useRideBrightness';
 import { RideSummaryAlpine } from '../screens/alpine/RideSummaryAlpine';
 import { StartAlpine } from '../screens/alpine/StartAlpine';
@@ -68,6 +69,7 @@ import { startFeedbackDelivery } from '../services/feedbackQueue';
 import { getRideGapM } from '../services/rideGaps';
 import { EdgeStateBanner } from '../components/ui/EdgeStateBanner';
 import { mobileLinking } from '../navigation/linking';
+import { RIDE_GRID_ENABLED } from '../ride/rideViews';
 import type { RideFinishState } from '../features/ride/model/RideFinishState';
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
@@ -414,6 +416,7 @@ function MainTabs({
                 stoppedM={stoppedM}
                 failedAction={failedAction}
                 night={night}
+                onSetUpScreen={RIDE_GRID_ENABLED ? () => navRef.current?.navigate('RideSettings') : undefined}
                 onBackToToday={() => navRef.current?.navigate('MainTabs', { screen: 'Today' })}
               />
             </>
@@ -471,6 +474,10 @@ export function NavigationShell(props: NavigationShellProps) {
   const navRef = useRef<NavigationContainerRef<RootStackParamList>>(null);
   const shareCardRef = useRef<View>(null);
   const { t: mt } = useI18n();
+  const { rt } = useUnistyles();
+  const night = rt?.themeName === 'grandPrixNight';
+  // On a ride that is not paused the way into the editor is a held field, which knows if it stands.
+  const canEditLayout = !rideStopping && (ridePaused || !isRecording);
   useFrameBudgetMonitor(isRecording && !ridePaused);
   useMotionDegradeMonitor(isRecording && !ridePaused);
 
@@ -596,6 +603,7 @@ export function NavigationShell(props: NavigationShellProps) {
                   onBack={() => leave(navigation)}
                   onOpenHistory={() => navigation.navigate('TrainingLog')}
                   onOpenGps={() => navigation.navigate('GpsDiagnostics')}
+                  onOpenRideLayout={canEditLayout ? () => navigation.navigate('RideLayout', { fromRide: false }) : undefined}
                   gpsRecoveryBusy={gpsRecoveryBusy}
                   onSendUnsent={onGpsRecoveryPress}
                   onReport={isRecording ? undefined : () => navigation.navigate('Feedback', { from: 'settings' })}
@@ -614,6 +622,54 @@ export function NavigationShell(props: NavigationShellProps) {
               )
             }
           </Stack.Screen>
+          {RIDE_GRID_ENABLED ? (
+            <Stack.Screen
+              name="RideSettings"
+              options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
+            >
+              {({ navigation }: RootScreenProps<'RideSettings'>) => (
+                <RideSettingsAlpine
+                  onBack={() => leave(navigation)}
+                  onOpenHistory={() => navigation.navigate('TrainingLog')}
+                  onOpenGps={() => navigation.navigate('GpsDiagnostics')}
+                  onOpenRideLayout={canEditLayout ? () => navigation.navigate('RideLayout', { fromRide: true }) : undefined}
+                  gpsRecoveryBusy={gpsRecoveryBusy}
+                  onSendUnsent={onGpsRecoveryPress}
+                  rideEdgeMessage={rideEdgeMessage}
+                  onDismissRideEdgeMessage={clearRideEdgeMessage}
+                />
+              )}
+            </Stack.Screen>
+          ) : null}
+          {RIDE_GRID_ENABLED ? (
+            // No swipe back on iOS: it would drop the changes without asking.
+            <Stack.Screen name="RideLayout" options={{ gestureEnabled: false }}>
+              {({ navigation, route }: RootScreenProps<'RideLayout'>) => (
+                <>
+                  {night && route.params.fromRide ? <LightStatusBar /> : null}
+                  <RideLayoutAlpine
+                    isRecording={isRecording}
+                    isPaused={ridePaused}
+                    isStopping={rideStopping}
+                    rideId={rideId}
+                    gpsSignal={gpsSignal}
+                    liveSpeed={liveSpeed}
+                    liveDistanceKm={liveDistanceKm}
+                    unrecordedKm={unrecordedKm}
+                    unrecordedS={unrecordedS}
+                    stoppedS={stoppedS ?? 0}
+                    stoppedM={stoppedM ?? 0}
+                    liveElapsedS={liveElapsedS}
+                    liveCoord={liveCoord}
+                    elevationGainM={liveElevationGainM}
+                    night={night && route.params.fromRide}
+                    onBack={() => leave(navigation)}
+                    onRide={() => navigation.popTo('MainTabs', { screen: 'Tracking' })}
+                  />
+                </>
+              )}
+            </Stack.Screen>
+          ) : null}
           <Stack.Screen name="TrainingLog">
             {({ navigation }: RootScreenProps<'TrainingLog'>) =>
               presentation === 'alpine' ? (
