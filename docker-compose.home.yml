@@ -137,6 +137,15 @@ services:
       DATABASE_URL: postgres://${APP_DB_USER:-4velo_runtime}@db:5432/${POSTGRES_DB:?err_POSTGRES_DB_not_set}
       DB_PASSWORD: ${DB_PASSWORD:?err_DB_PASSWORD_not_set}
       RLS_RUNTIME_ROLE_GUARD: "1"
+      # Fixes of the app (#560), off unless .env.home says "true". A running container keeps the
+      # value it was started with: `home_lab.py updates-off` recreates it.
+      MOBILE_UPDATES_ENABLED: ${MOBILE_UPDATES_ENABLED:-false}
+      MOBILE_UPDATES_DIR: /srv/mobile-updates/releases
+      MOBILE_UPDATES_CERTIFICATE: /srv/mobile-updates/certificate.pem
+    volumes:
+      # One folder, not two mounts: Docker would make a folder in place of a missing certificate.
+      # Without the setting it is an empty volume, so the server starts with nothing prepared.
+      - ${MOBILE_UPDATES_HOST_DIR:-mobile_updates_none}:/srv/mobile-updates:ro
     depends_on:
       db_runtime_role_init:
         condition: service_completed_successfully
@@ -207,3 +216,6 @@ services:
       - ./infrastructure/home/admin-nginx.conf.template:/etc/nginx/conf.d/default.conf.template:ro
     ports: !override
       - "127.0.0.1:3001:80"
+
+volumes:
+  mobile_updates_none:

@@ -609,6 +609,139 @@ class HomeLabTests(unittest.TestCase):
         )
         self.assertTrue([p for p in home_lab.SERVE_FORBIDDEN_PATHS if p.startswith(prefix)])
 
+    def test_compose_keeps_updates_off_and_the_folder_read_only(self):
+        home = home_lab.HOME_COMPOSE_FILE.read_text(encoding="utf-8")
+        backend = home.split("\n  backend:\n", 1)[1].split("\n  telemetry:\n", 1)[0]
+        self.assertIn("MOBILE_UPDATES_ENABLED: ${MOBILE_UPDATES_ENABLED:-false}\n", backend)
+        self.assertIn("MOBILE_UPDATES_DIR: /srv/mobile-updates/releases\n", backend)
+        self.assertIn("MOBILE_UPDATES_CERTIFICATE: /srv/mobile-updates/certificate.pem\n", backend)
+        # Only the backend gets the folder, once, and cannot write there.
+        mounts = [line.strip() for line in home.splitlines() if ":/srv/mobile-updates" in line]
+        self.assertEqual(
+            mounts, ["- ${MOBILE_UPDATES_HOST_DIR:-mobile_updates_none}:/srv/mobile-updates:ro"]
+        )
+        self.assertIn(mounts[0], backend)
+        # Without the setting it is a volume, and Compose refuses one that is not declared.
+        self.assertIn("\nvolumes:\n  mobile_updates_none:\n", home)
+        template = home_lab.ENV_TEMPLATE.read_text(encoding="utf-8")
+        self.assertRegex(template, r"(?m)^MOBILE_UPDATES_ENABLED=false$")
+        self.assertNotRegex(template, r"(?m)^MOBILE_UPDATES_HOST_DIR=")
+
+    def test_updates_folder_is_unset_or_on_the_linux_disk(self):
+        for good in ("", "/srv/4velo-updates", "/mnt/data/updates"):
+            home_lab.validate_updates_dir(good)
+        for bad in ("updates", "./updates", "C:/updates", "/srv/a:b", "/mnt/d", "/mnt/d/updates"):
+            with self.assertRaises(SystemExit, msg=bad):
+                home_lab.validate_updates_dir(bad)
+        with patch.object(home_lab.os.path, "realpath", return_value="/mnt/c/updates"):
+            with self.assertRaises(SystemExit):
+                home_lab.validate_updates_dir("/srv/link-to-windows")
+
+    def test_up_refuses_a_wrong_updates_folder_before_touching_compose(self):
+        values = {"ALLOWED_HOSTS": "127.0.0.1", "MOBILE_UPDATES_HOST_DIR": "/mnt/d/updates"}
+        with (
+            patch.object(home_lab, "require_environment"),
+            patch.object(home_lab, "guard_legacy_database"),
+            patch.object(home_lab, "home_env_value", side_effect=lambda name, _=None: values[name]),
+            patch.object(home_lab, "run") as run,
+        ):
+            with self.assertRaisesRegex(SystemExit, "Windows disk"):
+                home_lab.up(argparse.Namespace())
+        run.assert_not_called()
+
+    def _home_file(self, text):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        env = Path(folder.name) / ".env.home"
+        env.write_bytes(text.encode())
+        return env, patch.object(home_lab, "ENV_FILE", env)
+
+    def test_one_setting_changes_and_the_rest_of_the_file_stays(self):
+        name = "MOBILE_UPDATES_ENABLED"
+        for before, after in (
+            ("A=1\nMOBILE_UPDATES_ENABLED=true\nB=x=y\n", "A=1\nMOBILE_UPDATES_ENABLED=false\nB=x=y\n"),
+            ("A=1", "A=1\nMOBILE_UPDATES_ENABLED=false\n"),
+            ("", "MOBILE_UPDATES_ENABLED=false\n"),
+            # Compose takes the last one, so a second line would switch it on again.
+            (
+                "MOBILE_UPDATES_ENABLED=false\nA=1\n export MOBILE_UPDATES_ENABLED = true",
+                "MOBILE_UPDATES_ENABLED=false\nA=1\n",
+            ),
+            (
+                "# MOBILE_UPDATES_ENABLED=true\nMOBILE_UPDATES_ENABLED_X=1\n",
+                "# MOBILE_UPDATES_ENABLED=true\nMOBILE_UPDATES_ENABLED_X=1\nMOBILE_UPDATES_ENABLED=false\n",
+            ),
+        ):
+            env, patched = self._home_file(before)
+            with patched:
+                home_lab.set_home_value(name, "false")
+            self.assertEqual(env.read_bytes().decode(), after)
+            self.assertEqual([path.name for path in env.parent.iterdir()], [".env.home"])
+            if os.name == "posix":
+                self.assertEqual(env.stat().st_mode & 0o777, 0o600)
+
+    def test_a_failed_write_leaves_the_old_settings_whole(self):
+        env, patched = self._home_file("SECRET_KEY=keep\n")
+        with patched, patch.object(home_lab.os, "replace", side_effect=OSError("disk")):
+            with self.assertRaises(OSError):
+                home_lab.set_home_value("MOBILE_UPDATES_ENABLED", "false")
+        self.assertEqual(env.read_text(), "SECRET_KEY=keep\n")
+        self.assertEqual([path.name for path in env.parent.iterdir()], [".env.home"])
+
+    def _updates_off(self, *, status=404, run_error=None):
+        """Order of what `updates-off` does, its output, and the file it leaves."""
+        env, patched = self._home_file("MOBILE_UPDATES_ENABLED=true\n")
+        seen = []
+
+        def run(command):
+            seen.append((command, env.read_text(), os.environ.get("MOBILE_UPDATES_ENABLED")))
+            if run_error:
+                raise run_error
+
+        def ask():
+            seen.append("asked")
+            return status, b""
+
+        out = io.StringIO()
+        with (
+            patched,
+            patch.dict(os.environ, {"MOBILE_UPDATES_ENABLED": "true"}),
+            patch.object(home_lab, "run", side_effect=run),
+            patch.object(home_lab, "ask_updates", side_effect=ask),
+            patch("sys.stdout", out),
+        ):
+            try:
+                home_lab.updates_off()
+                error = None
+            except SystemExit as exc:
+                error = str(exc)
+        self.assertEqual(env.read_text(), "MOBILE_UPDATES_ENABLED=false\n")
+        return seen, out.getvalue(), error
+
+    def test_updates_off_saves_recreates_only_the_backend_and_then_asks(self):
+        seen, out, error = self._updates_off()
+        self.assertIsNone(error)
+        self.assertIn("answers 404", out)
+        (command, saved, shell), asked = seen
+        self.assertEqual(asked, "asked")
+        self.assertEqual(saved, "MOBILE_UPDATES_ENABLED=false\n")
+        self.assertIsNone(shell)  # Compose would put it before the file.
+        self.assertEqual(
+            command[-7:],
+            ["up", "-d", "--no-deps", "--no-build", "--force-recreate", "--wait", "backend"],
+        )
+
+    def test_updates_off_never_claims_success_without_404(self):
+        for status in (200, 204, 301, 503):
+            _, out, error = self._updates_off(status=status)
+            self.assertIn("NOT confirmed off", error)
+            self.assertEqual(out, "")
+        failed = subprocess.CalledProcessError(1, ["docker"])
+        seen, out, error = self._updates_off(run_error=failed)
+        self.assertIn("NOT confirmed that fixes are off", error)
+        self.assertNotIn("asked", seen)
+        self.assertEqual(out, "")
+
     def test_every_address_of_the_app_is_published_or_a_known_exception(self):
         self.assertEqual(app_server_paths.serve_routes(), home_lab.SERVE_ROUTES)
         self.assertEqual(app_server_paths.problems(), [])

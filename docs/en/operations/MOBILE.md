@@ -250,7 +250,9 @@ curl -sS -i -H 'expo-protocol-version: 1' -H 'expo-platform: android' -H 'expo-r
 
 Known limit: the phone refuses a fix of another channel or with a lower number only after downloading it, and at the next start the library picks the one with the latest date from what is downloaded. So when the server fails and hands out such a package signed with our key, the phone cannot defend itself: it runs at the next start. A package without our signature is always refused by the phone.
 
-Still missing: a tool for the signed way back to the code in the APK, the directory mounted into the container (read-only), and a limit of requests before it is opened beyond the private network.
+On the home server the directory and the certificate are mounted read-only and handing out is off. [HOME_LAB.md](HOME_LAB.md#fixes-of-the-app-ota) describes the settings and switching off with one command.
+
+Still missing: a tool for the signed way back to the code in the APK and a limit of requests before it is opened beyond the private network.
 
 ### Compatibility of the ride store
 

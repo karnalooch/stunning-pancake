@@ -57,7 +57,8 @@ Sekcje specjalne w `.env.example`:
 | `MOBILE_UPDATES_ENABLED` | `false` | Wydawanie poprawek aplikacji telefonom (#560). Wyłączone: adresy odpowiadają 404 |
 | `MOBILE_UPDATES_DIR` | pusty | Katalog z podpisanymi poprawkami, dla serwera tylko do odczytu. Układ opisuje `backend/core/mobile_updates.py` |
 | `MOBILE_UPDATES_CERTIFICATE` | pusty | Plik PEM z publicznym certyfikatem, tym samym co w APK. Bez niego serwer niczego nie wyda. Klucza prywatnego tu nie ma i być nie może |
-| `MOBILE_UPDATES_CHANNELS` | `proby` | Kanały po przecinku, np. `proby,wszyscy`. Każdy ma osobny adres |
+| `MOBILE_UPDATES_CHANNELS` | `proby` | Kanały po przecinku, np. `proby,wszyscy`. Każdy ma osobny adres. Domowy compose tego nie przekazuje: tam jest tylko `proby` |
+| `MOBILE_UPDATES_HOST_DIR` | pusty | Tylko domowy compose: katalog na hoście z `certificate.pem` i `releases/`. Dwa ustawienia ścieżek powyżej ma tam na stałe. Opis: [HOME_LAB.md](operations/HOME_LAB.md#poprawki-aplikacji-ota) |
 | `DEBUG` | `0` lub `1` | Tryb debugowania (wyłączony na produkcji) |
 | `ALLOWED_HOSTS` | `*` lub lista | Dozwolone hosty dla requestów |
 | `SECURE_SSL_REDIRECT` | `not DEBUG` | Wymuszenie HTTPS |
