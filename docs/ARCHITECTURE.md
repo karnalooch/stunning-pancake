@@ -196,7 +196,7 @@ RLS presence does not replace application authorization, and application authori
 
 Celery/Redis are execution infrastructure for asynchronous domain work. External services such as routing engines, email, payments and wearable integrations are adapters invoked from domain-owned code; they do not become sources of domain truth merely because they run separately.
 
-External map tiles come from OpenFreeMap. Django also has read endpoints for self-hosted signed mobile updates (`api/mobile-updates/`); the driving APK currently has OTA turned off ([Mobile runbook](pl/operations/MOBILE.md)).
+External map tiles come from OpenFreeMap; in the mobile app only after the rider turns the maps on ([Map basemap licensing](compliance/MAP_BASEMAP_LICENSING.md)). Django also has read endpoints for self-hosted signed mobile updates (`api/mobile-updates/`); the driving APK currently has OTA turned off ([Mobile runbook](pl/operations/MOBILE.md)).
 
 ## 10. Deployment boundary
 
