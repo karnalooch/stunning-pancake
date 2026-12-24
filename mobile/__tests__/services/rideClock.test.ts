@@ -6,7 +6,7 @@ jest.mock('../../src/services/monotonicClock', () => ({
   readMonotonic: () => ({ ms: mono.now, sinceBoot: mono.bootBased }),
 }));
 
-import { anchorRideClock, noteRideTime, rideNowMs } from '../../src/services/rideClock';
+import { anchorRideClock, noteRideTime, pressNow, rideNowMs } from '../../src/services/rideClock';
 
 const store = () => {
   const mem = new Map<string, string>();
@@ -50,8 +50,25 @@ describe('rideNowMs', () => {
   test('a time taken earlier (the press of STOP) is read on the same clock', () => {
     const s = store();
     anchorRideClock(s);
-    mono.now += 20_000;
-    expect(rideNowMs(s, { ms: 1_000_000 + 5_000, sinceBoot: true })).toBe(WALL + 5_000);
+    mono.now += 5_000;
+    const press = pressNow();
+    mono.now += 15_000;
+    (Date.now as jest.Mock).mockReturnValue(WALL - 3_600_000);
+    expect(rideNowMs(s, press)).toBe(WALL + 5_000);
+  });
+
+  test('a press while the phone clock is the truth: what it showed then, or, set since, the time taken back', () => {
+    const s = store();
+    anchorRideClock(s);
+    mono.now += 60_000;
+    (Date.now as jest.Mock).mockReturnValue(WALL + 60_000);
+    const press = pressNow();
+    mono.now += 0.4;
+    expect(rideNowMs(s, press)).toBe(WALL + 60_000);
+    mono.now += 5_000;
+    (Date.now as jest.Mock).mockReturnValue(WALL + 3_600_000);
+    expect(rideNowMs(s, press)).toBeCloseTo(WALL + 3_600_000 - 5_000.4, 2);
+    expect(rideNowMs(null, press)).toBeCloseTo(WALL + 3_600_000 - 5_000.4, 2);
   });
 
   // The clock of the boot counts less than at the start: the phone restarted and runs for 0.5 s.

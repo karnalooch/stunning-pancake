@@ -114,22 +114,33 @@ export function noteOpenRideTime(storage: GpsStorageAdapter): void {
   noteRideTime(storage);
 }
 
+/** Both clocks at the press of a button; the answer to it may have to wait for the store. */
+export interface Press {
+  wallMs: number;
+  mono: MonotonicReading;
+}
+
+export const pressNow = (): Press => ({ wallMs: Date.now(), mono: readMonotonic() });
+
 /**
- * Now, on the ride's own clock: the time counted since the start, or the phone clock. `pressed`
- * is a reading taken earlier, at the press of a button: the answer is then for that moment.
+ * Now, on the ride's own clock: the time counted since the start, or the phone clock. With `press`
+ * it is the time of the press.
  */
-export function rideNowMs(storage: GpsStorageAdapter | null | undefined, pressed?: MonotonicReading): number {
+export function rideNowMs(storage: GpsStorageAdapter | null | undefined, press?: Press): number {
   const wall = Date.now();
-  const reading = readMonotonic();
+  const mono = readMonotonic();
   // A position may have been noted since the press. Compared with that note, the older reading would
-  // look like a restart of the phone, so the time is told for now and only then taken back.
-  const sincePressMs = pressed && pressed.sinceBoot === reading.sinceBoot ? Math.max(0, reading.ms - pressed.ms) : 0;
+  // look like a restart of the phone, so the clocks are compared now and only then taken back.
+  const sincePressMs = press?.mono.sinceBoot === mono.sinceBoot ? Math.max(0, mono.ms - press.mono.ms) : 0;
   const anchor = storage ? readAnchor(storage) : null;
-  if (!anchor) return wall - sincePressMs;
-  const counted = countedAt(anchor, asReading(reading));
+  const counted = anchor ? countedAt(anchor, asReading(mono)) : -Infinity;
   // Only a phone clock that went back is corrected. A clock that is ahead or about right is the
   // truth (the monotonic clock of a run without the native one stops while the phone sleeps).
-  return (wall >= counted - SET_BACK_TOLERANCE_MS ? wall : counted) - sincePressMs;
+  if (wall < counted - SET_BACK_TOLERANCE_MS) return counted - sincePressMs;
+  if (!press) return wall;
+  // What it showed at the press, unless somebody has set it since.
+  const atPress = wall - sincePressMs;
+  return Math.abs(press.wallMs - atPress) <= SET_BACK_TOLERANCE_MS ? press.wallMs : atPress;
 }
 
 /** The end of a ride as it is recorded and sent: never before its start (#875). */

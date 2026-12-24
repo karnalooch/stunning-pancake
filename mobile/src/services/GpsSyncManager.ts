@@ -108,7 +108,7 @@ import {
   noteRecordedPosition,
   resetGpsSignal,
 } from './gpsSignal';
-import { anchorRideClock, noteOpenRideTime, noteRideTime, rideEnd, rideNowMs } from './rideClock';
+import { anchorRideClock, noteOpenRideTime, noteRideTime, pressNow, rideEnd, rideNowMs } from './rideClock';
 import { countElevation, ELEVATION, knownAltitude } from './rideElevation';
 import { saveRideGap } from './rideGaps';
 import {
@@ -129,7 +129,7 @@ import { cancelRideDelivery, scheduleRideDelivery } from './rideDeliveryWork';
 import { isRefreshAnswerLost, noteServerWait, serverWaitLeftMs } from './serverWait';
 import { waitOnScreen } from './waitOnScreen';
 import { settleUnrecordedIntent } from './sessionDurability';
-import { monotonicNowMs, readMonotonic } from './monotonicClock';
+import { monotonicNowMs } from './monotonicClock';
 import { startSessionRetry } from '../bootstrap/sessionRetry';
 import {
   isGpsBackgroundProofEnabled,
@@ -862,10 +862,10 @@ export function getOpenRideState(): 'active' | 'paused' | 'unknown' | null {
  * could not be recorded: the ride is then open as before and GPS goes on.
  */
 export async function endOpenRideOnPhone(): Promise<void> {
-  const pressed = readMonotonic();
+  const press = pressNow();
   const storage = await initializeGpsStorage();
   if (!storage) throw new Error('Durable encrypted GPS storage unavailable while ending ride');
-  const pressedAt = rideNowMs(storage, pressed);
+  const pressedAt = rideNowMs(storage, press);
 
   const open = loadTrackingState(storage);
   if (open?.activityId && (open.isTracking || open.isPaused)) {
@@ -2208,7 +2208,7 @@ export class GpsSyncManager {
   }
 
   private async _stopTracking(): Promise<StopResult> {
-    const pressed = readMonotonic();
+    const press = pressNow();
     const storage = getGpsStorage() ?? (await initializeGpsStorage());
     if (!storage) {
       this._stopBackgroundWork();
@@ -2217,7 +2217,7 @@ export class GpsSyncManager {
     // Stops are counted against the times of the points, on the phone clock; the end and the ride
     // time are on the ride's own clock (#772).
     const stopWallMs = Date.now();
-    const stopRequestedMs = rideNowMs(storage, pressed);
+    const stopRequestedMs = rideNowMs(storage, press);
 
     let state = loadTrackingState(storage);
     const activityId = state?.activityId ?? null;
