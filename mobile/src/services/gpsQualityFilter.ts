@@ -394,6 +394,15 @@ export function evaluateGpsPoint(
   return { accept: true, segmentBreak: isRecordingGap(prev, point, profile) };
 }
 
+/** Would the filter refuse `point` after `prev` because nobody rides that far in that time? */
+export function isTooFast(
+  prev: Pick<GpsPoint, 'lat' | 'lon' | 'accuracy_m' | 'timestamp'>,
+  point: Pick<GpsPoint, 'lat' | 'lon' | 'accuracy_m' | 'timestamp'>,
+): boolean {
+  const { reason } = evaluateGpsPoint(point as GpsPoint, { ...createGpsFilterState(), lastAccepted: prev as GpsPoint });
+  return reason === 'max_speed' || reason === 'jump';
+}
+
 export function acceptGpsPoint(
   point: GpsPoint,
   state: GpsFilterState,

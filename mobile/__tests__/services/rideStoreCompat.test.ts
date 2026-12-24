@@ -427,6 +427,35 @@ describe.each(released)('$name and the present code', ({ name, commit }) => {
     }
   });
 
+  // Both versions know the note; released code records what waits in it, also after a gap (#876).
+  test.each<[string, () => Promise<unknown>]>([
+    ['the ride goes on', () => go(2)],
+    ['a pause', async () => { await mgr.pauseTracking(); wait(60); expect(await mgr.resumeTracking()).toBe(true); await go(2); }],
+    ['STOP at once', async () => undefined],
+  ])('the first position after a gap that waits for a decision, then %s', async (_what, then) => {
+    const run = async (...versions: Versions) => {
+      begin();
+      launch(present.source);
+      await mgr.startTracking(RIDE);
+      await go(3);
+      wait(600);
+      metres += 2000;
+      await go(1);
+      expect(stored('tracking_state').heldPosition).toBeDefined();
+      for (const { source } of versions) {
+        launch(source);
+        await restored('active')();
+        await then();
+      }
+      await finish();
+      const { rides, unrecordedM } = result();
+      return { distance: rides[0]!.distance, unrecordedM };
+    };
+    expect(await run(before)).toEqual(await run(present));
+    expect(await run(before, present)).toEqual(await run(present, present));
+    expect((await run(before)).unrecordedM).toBe(2010);
+  });
+
   test.each(['recording', 'paused'])('a %s ride ended from the crash screen is sent by the released code', async (state) => {
     begin();
     launch(present.source);

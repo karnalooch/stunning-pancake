@@ -180,6 +180,8 @@ test('a slow gap is still a gap, not a stop as well', async () => {
   stand(300);
   metres += 100; // 0.33 m/s on the straight line, but more than the error: not recorded
   await at(metres, 1);
+  // The first position after a gap waits for the next one (#876).
+  await ride(1);
   expect(read().unrecordedM).toBeGreaterThan(90);
   expect(read().stoppedS).toBe(0);
 });
@@ -206,6 +208,7 @@ test('a gap in the recording is told apart, not counted as a stop as well', asyn
   stand(300);
   metres += 1500;
   await at(metres, 5);
+  await ride(1);
   expect(read().unrecordedS).toBeCloseTo(300, 0);
   expect(read().stoppedS).toBe(0);
 });
