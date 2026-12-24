@@ -84,7 +84,7 @@ Po uszkodzeniu kolejki telefon nadaje pozostałym punktom numery z nowego bloku,
 
 **Jazda bez punktu.** Serwer kończy ją tylko wtedy, gdy telefon poda `no_points: true`, a serwer nie ma ani punktu, ani potwierdzenia tej jazdy; inaczej `409 points_exist`.
 
-**Jak długo serwer czeka na zakończenie.** Punkty i potwierdzenia niezakończonej jazdy zostają razem do 90 dni od przyjęcia przez serwer jej ostatniej paczki, a nie od nagrania. Potem są usuwane razem i jazdy nie da się już zakończyć: `409`, także gdy później przyjdzie spóźniona paczka. Bez żadnego potwierdzenia oraz po zakończeniu jazdy punkty są trzymane 30 dni. Kontrakt: [T72](../security/T72_DATA_LIFECYCLE_CONTRACT.md).
+**Jak długo serwer czeka na zakończenie.** Punkty i potwierdzenia niezakończonej jazdy zostają razem do 90 dni od przyjęcia przez serwer jej ostatniej paczki, a nie od nagrania. Potem są usuwane razem i jazdy nie da się już zakończyć: `409`, także gdy później przyjdzie spóźniona paczka. Bez żadnego potwierdzenia oraz po zakończeniu jazdy punkty są trzymane 30 dni. Punkt z datą z przyszłości (zły zegar telefonu) znika 30 dni po swojej dacie, a nie razem z resztą. Kontrakt: [T72](../security/T72_DATA_LIFECYCLE_CONTRACT.md).
 
 **Wysyłka bez otwartej aplikacji (Android).** Zakończoną jazdę, która czeka na serwer, wysyła też WorkManager po powrocie sieci, również po zamknięciu aplikacji i restarcie telefonu.
 
