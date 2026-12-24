@@ -618,6 +618,18 @@ describe('the way back after movement closed the editor', () => {
     expect(offered()).toBe(true);
   });
 
+  it('does not lead further back than this edit when the number of the ride is not known', async () => {
+    await interrupted();
+    rideId = null;
+    mount('paused');
+    gesture('layout-resize-time', 130, 0);
+    await become('moving');
+    act(() => tree.unmount());
+    rideId = 'ride-1';
+    mount('paused');
+    expect(offered()).toBe(false);
+  });
+
   it('is kept for the ride that began during the edit: its number comes together with the movement', async () => {
     rideId = null;
     mount('none');
@@ -793,6 +805,39 @@ describe('a version without a map', () => {
     const { screens } = parseScreenLayout(stored);
     expect(screens).toHaveLength(3);
     expect(screens.flatMap((screen) => screen.fields).some(({ data }) => data === 'map')).toBe(false);
+  });
+
+  const remove = () => {
+    press('layout-remove-screen');
+    press('layout-confirm');
+  };
+
+  it('brings the hidden screen back when the rider takes the added one away', () => {
+    mount();
+    press('layout-add-screen');
+    press('layout-add-screen');
+    remove();
+    remove();
+    expect(text()).toContain('Ekran 1 z 1');
+    // Nothing is different from before: no question and nothing to save.
+    press('layout-done');
+    expect(storage.set).not.toHaveBeenCalled();
+    press('layout-cancel');
+    expect(all('layout-question')).toHaveLength(0);
+  });
+
+  it('brings it back also when the own screen was saved before, next to what else changed', () => {
+    mount();
+    press('layout-add-screen');
+    press('layout-done');
+    expect(fields(1)).toContain('avgSpeed:wide');
+    act(() => tree.unmount());
+    mount();
+    gesture('layout-resize-distance', 130, 0);
+    press('layout-next');
+    remove();
+    expect(saved()).toContain('distance:wide');
+    expect(parseScreenLayout(stored).screens[1]).toEqual(createDefaultScreenLayout().screens[1]);
   });
 
   it('does not offer the map', () => {

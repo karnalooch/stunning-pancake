@@ -167,8 +167,9 @@ export function RideLayoutEditor({
         saveScreenLayout(storage, ending.draft);
         try {
           const { rideId: id, base } = ending;
-          if (serializeScreenLayout(ending.draft) === serializeScreenLayout(base)) forgetPreviousLayout(storage);
-          else if (id) rememberPreviousLayout(storage, { rideId: id, layout: base });
+          // Without the number of the ride an older way back must not stay: it is not from before this edit.
+          if (!id || serializeScreenLayout(ending.draft) === serializeScreenLayout(base)) forgetPreviousLayout(storage);
+          else rememberPreviousLayout(storage, { rideId: id, layout: base });
         } catch {
           // Only the way back is lost; the changes are saved.
         }
@@ -305,7 +306,7 @@ export function RideLayoutEditor({
             button('layout-confirm', copy.discard, onClose)
           ) : (
             button('layout-confirm', copy.remove, () =>
-              answer(removeScreen(draft, screen), Math.max(0, screen - 1)),
+              answer(removeScreen(draft, screen, RIDE_MAP_ENABLED), Math.max(0, screen - 1)),
             )
           )}
           {button('layout-dismiss', question === 'discard' ? copy.keepEditing : copy.cancel, () =>
