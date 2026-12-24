@@ -34,7 +34,7 @@ Każda rola w zespole wykonuje przegląd warstwy mobile przez swój "kąt odpowi
 ## Product trio (PM + UX/UI + Tech Lead)
 
 - **Sprawdza:** zgodność flow użytkownika z full vision, priorytety P0/P1, kompromisy scope/time.
-- **Warstwa mobile:** `mobile/src/screens/*`, `mobile/src/app/NavigationShell.tsx`, `mobile/src/navigation/*`.
+- **Warstwa mobile:** `mobile/src/screens/*`, `mobile/src/bootstrap/NavigationShell.tsx`, `mobile/src/navigation/*`.
 - **Aktualizuje:** 
   - `docs/design/4VELO_MOBILE_FULL_VISION_IMPLEMENTATION.md`
   - `docs/pl/design/4VELO_MOBILE_FULL_VISION_IMPLEMENTATION.md`
@@ -43,7 +43,7 @@ Każda rola w zespole wykonuje przegląd warstwy mobile przez swój "kąt odpowi
 ## Mobile team (RN / iOS / Android)
 
 - **Sprawdza:** architekturę modułów, nawigację, lifecycle jazdy, edge states, i18n parity.
-- **Warstwa mobile:** `mobile/src/app/*`, `mobile/src/features/*`, `mobile/src/screens/*`, `mobile/src/components/*`, `mobile/src/i18n/*`.
+- **Warstwa mobile:** `mobile/src/bootstrap/*`, `mobile/src/features/*`, `mobile/src/screens/*`, `mobile/src/components/*`, `mobile/src/i18n/*`.
 - **Aktualizuje:**
   - `docs/pl/operations/MOBILE_FULL_VISION_VERIFICATION.md`
   - `docs/en/operations/MOBILE_FULL_VISION_VERIFICATION.md`

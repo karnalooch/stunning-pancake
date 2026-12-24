@@ -5,7 +5,7 @@
 | **Status** | ✅ Active |
 | **Document class** | REFERENCE |
 | **Owner role** | Mobile Lead / Platform Lead |
-| **Last reviewed** | 2026-09-30 |
+| **Last reviewed** | 2026-12-23 |
 | **Audience** | Mobile, backend, telemetry, reviewerzy |
 | **lang** | pl |
 | **translation** | [English](../DATA_RESILIENCE.md) |
@@ -46,6 +46,10 @@ flowchart LR
 - `Activity.route_path` = dane pochodne odbudowane/rekonsyliowane z trwałej telemetrii;
 - Redis = broker/cache/bufor operacyjny, nie krytyczny autorytet danych.
 
+## Start bez serwera
+
+Gdy serwera nie da się zapytać (brak sieci, limit, awaria 5xx albo konto zalogowane tylko offline), START nagrywa jazdę pod lokalnym, ujemnym numerem. Działa to tylko dla zalogowanego, wcześniej potwierdzonego konta; odmowa 4xx nadal zatrzymuje START. Cała pamięć jazdy zostaje pod numerem lokalnym. O numer serwera telefon pyta dopiero, gdy coś ma go opuścić: paczka, `finalize-durable` albo trasa. Żądanie jest zapisane (`ride_server_ids`, `mobile/src/services/rideIds.ts`) i powtarzane z tym samym `start_time`, więc zgubiona odpowiedź, restart ani dwóch nadawców nie tworzą drugiej jazdy. Pełny kontrakt: [runbook mobile](operations/MOBILE.md). Warunki po stronie serwera trzeba wdrożyć przed aplikacją, która tak działa.
+
 ## Delete-safe ACK
 
 [ADR 015](../adr/015-critical-data-acknowledgement.md) jest nadrzędny.
@@ -78,6 +82,12 @@ Po uszkodzeniu kolejki telefon nadaje pozostałym punktom numery z nowego bloku,
 
 `sync_path`, który dotrze po ustawieniu `end_time`, nie zmienia zapisanej trasy: dostaje `200` i `path unchanged`, więc klient nie ponawia wysyłki.
 
+**Jazda bez punktu.** Serwer kończy ją tylko wtedy, gdy telefon poda `no_points: true`, a serwer nie ma ani punktu, ani potwierdzenia tej jazdy; inaczej `409 points_exist`.
+
+**Jak długo serwer czeka na zakończenie.** Punkty i potwierdzenia niezakończonej jazdy zostają razem do 90 dni od przyjęcia przez serwer jej ostatniej paczki, a nie od nagrania. Potem są usuwane razem i jazdy nie da się już zakończyć: `409`, także gdy później przyjdzie spóźniona paczka. Bez żadnego potwierdzenia oraz po zakończeniu jazdy punkty są trzymane 30 dni. Punkt z datą z przyszłości (zły zegar telefonu) znika 30 dni po swojej dacie, a nie razem z resztą. Kontrakt: [T72](../security/T72_DATA_LIFECYCLE_CONTRACT.md).
+
+**Wysyłka bez otwartej aplikacji (Android).** Zakończoną jazdę, która czeka na serwer, wysyła też WorkManager po powrocie sieci, również po zamknięciu aplikacji i restarcie telefonu.
+
 ## Awarie
 
 | Awaria | Zachowanie |
@@ -87,6 +97,7 @@ Po uszkodzeniu kolejki telefon nadaje pozostałym punktom numery z nowego bloku,
 | przeciążenie | respektuj Retry-After, niczego nie kasuj |
 | kill procesu | odzyskaj trwały local state i Activity identity |
 | brak klucza szyfrowania | fail closed |
+| jazda niezakończona 90 dni od ostatniej przyjętej paczki | punkty i potwierdzenia usunięte razem; zakończenie daje dalej `409` |
 | brak pełnego receipt coverage | brak durable-success |
 
 ## Background recording != live tracking
@@ -107,7 +118,15 @@ Od 2026-09-30 semantyka PAUSE nie jest już otwartą decyzją.
 
 Pełny kontrakt: [Mobile Ride Flow v1](../design/MOBILE_RIDE_FLOW_V1.md).
 
-Live-delivery freshness SLO i offline start pozostają osobnymi decyzjami architektonicznymi.
+SLO świeżości live pozostaje otwartą decyzją, podobnie jak fail-closed autorytet uwierzytelnienia telemetrii i ewentualny trwały journal w Redis.
+
+Czas po zmianie zegara telefonu, stan na `main`:
+
+- Naprawione (#772): start, pauzy, koniec i czas jazdy nie cofają się razem z zegarem (`rideClock.ts`); serwer nie zapisuje ujemnego czasu trwania, gdy starsza aplikacja poda koniec przed startem. Część serwerowa wymaga wdrożenia.
+- Naprawione (#773): przerwa po cofnięciu zegara liczy uśpienie telefonu dzięki natywnemu `elapsedRealtimeMs`. Potrzebny jest APK, który go ma; bez niego zegarem jest `performance.now()`, jak dotąd.
+- Nadal otwarte: cofnięcie mniejsze niż sen nie jest wykrywane, sprawdzanie pozycji sprzed Startu nadal używa `performance.now()`, a przestawienie zegara do przodu zawyża przerwę (#799); pauza wysyłki po 429/503 wydłuża się po cofnięciu zegara (#776).
+
+Otwarte są też: zakończenie z `distance` spoza skończonych liczb nieujemnych jest nadal przyjmowane (#804), a przy ochronie burst drugi telefon może zamknąć jazdę pierwszego jako pustą (#806).
 
 ## Powiązane
 

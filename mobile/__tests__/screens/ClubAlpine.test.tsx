@@ -18,6 +18,8 @@ jest.mock('@react-navigation/native', () => ({
   },
 }));
 jest.mock('../../src/components/DevEnvironmentBanner', () => ({ DevEnvironmentBanner: () => null }));
+// The event section has its own tests (ClubEvent.test.tsx).
+jest.mock('../../src/screens/alpine/ClubEvent', () => ({ ClubEvent: () => null }));
 jest.mock('../../src/hooks/useMotionPolicy', () => ({ useMotionPolicy: () => ({ allowSpriteAnim: false }) }));
 let mockStats: Record<string, unknown>;
 jest.mock('../../src/hooks/useRiderStats', () => ({ useRiderStats: () => mockStats }));

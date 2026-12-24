@@ -21,7 +21,10 @@ from .push_tasks import (  # noqa: F401
 
 @shared_task(queue="default", name="users.tasks.enforce_data_retention", ignore_result=True)
 def enforce_data_retention() -> dict[str, int]:
-    """Purge expired exports, raw GPS and long closed feedback while preserving retryable failures."""
+    """Purge expired exports, long closed feedback and raw GPS while preserving retryable failures.
+
+    Raw GPS goes last: its failure fails the job, but does not hold up the rest.
+    """
 
     now = timezone.now()
     exports = list(UserDataExport.objects.filter(expires_at__lte=now).only("id", "storage_uri"))
@@ -39,11 +42,14 @@ def enforce_data_retention() -> dict[str, int]:
     if deletable_ids:
         deleted_export_rows, _ = UserDataExport.objects.filter(id__in=deletable_ids).delete()
 
-    telemetry = purge_expired_raw_gps(now=now)
+    try:
+        feedback = purge_closed_feedback(now=now)
+    finally:
+        telemetry = purge_expired_raw_gps(now=now)
     return {
         "gps_points": telemetry["gps_points"],
         "telemetry_ingest_receipts": telemetry["telemetry_ingest_receipts"],
         "export_objects": removed_objects,
         "export_rows": deleted_export_rows,
-        "feedback": purge_closed_feedback(now=now),
+        "feedback": feedback,
     }

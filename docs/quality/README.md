@@ -47,7 +47,7 @@ Program **całego repozytorium** (nie tylko telemetry/ADR): backend, telemetry, 
 | Faza | Cel | Artefakt | Ten repo |
 |------|-----|----------|----------|
 | **0 Baseline** | Stan faktyczny vs Konstytucja | [BASELINE.md](./BASELINE.md) | `scripts/run-quality-baseline.ps1` |
-| **1 Bramki CI** | Regresja łapana automatycznie | Zielony CI | `.github/workflows/ci.yml`, `docs.yml` |
+| **1 Bramki CI** | Regresja łapana automatycznie | Zielony CI | `.github/workflows/ci.yml` |
 | **2 Audyt tematyczny** | Czytelność ścieżek krytycznych | [BACKLOG.md](./BACKLOG.md) | Issues `quality-p*` |
 | **3 Remediacja** | Małe PR-y, refaktor + testy | Kod | Patrz backlog P0 |
 | **4 Review** | Checklista każdego PR | [PR_CHECKLIST.md](./PR_CHECKLIST.md) | Szablon GitHub |

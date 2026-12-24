@@ -119,7 +119,7 @@ For Ride completion:
 
 ## 9. Native/release provenance gate
 
-#156 owns canonical build provenance.
+#156 established canonical build provenance.
 
 Release-grade acceptance requires a clean supported process that derives:
 
@@ -131,7 +131,7 @@ Release-grade acceptance requires a clean supported process that derives:
 
 from repository sources of truth without proof-only generated-tree edits.
 
-Until #156 closes, UI development may continue, but release sign-off remains open.
+#156 is closed (2026-09-25). The MVP end gate #157 collects the remaining release proofs.
 
 ## 10. Canonical exact-SHA evidence command
 

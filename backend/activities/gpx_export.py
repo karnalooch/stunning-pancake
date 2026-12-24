@@ -39,6 +39,7 @@ class TimedPoint(NamedTuple):
     lon: float
     lat: float
     altitude: float | None = None  # not known
+    accuracy: float | None = None  # in metres; None: not known
 
 
 def _utc(moment: datetime) -> str:
@@ -193,7 +194,7 @@ def load_timed_points(activity) -> list[TimedPoint]:
     with transaction.atomic(), connection.cursor() as cursor:
         cursor.execute(
             """
-            SELECT seq, time, lon, lat, altitude_m
+            SELECT seq, time, lon, lat, altitude_m, accuracy_m
             FROM gps_points
             WHERE activity_id = %s AND user_id = %s AND seq IS NOT NULL
             ORDER BY time ASC, seq ASC

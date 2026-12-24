@@ -55,7 +55,8 @@ Special sections in `.env.example`:
 | `MOBILE_UPDATES_ENABLED` | `false` | Handing out fixes of the app to phones (#560). Off: the addresses answer 404 |
 | `MOBILE_UPDATES_DIR` | empty | Directory with signed fixes, read-only for the server. `backend/core/mobile_updates.py` describes its layout |
 | `MOBILE_UPDATES_CERTIFICATE` | empty | PEM file with the public certificate, the same as in the APK. Without it the server hands out nothing. The private key is not here and must not be |
-| `MOBILE_UPDATES_CHANNELS` | `proby` | Channels separated by commas, e.g. `proby,wszyscy`. Each has its own address |
+| `MOBILE_UPDATES_CHANNELS` | `proby` | Channels separated by commas, e.g. `proby,wszyscy`. Each has its own address. The home compose file does not pass it: there is only `proby` there |
+| `MOBILE_UPDATES_HOST_DIR` | empty | Home compose file only: the folder on the host with `certificate.pem` and `releases/`. The two path settings above are fixed there. See [HOME_LAB.md](operations/HOME_LAB.md#fixes-of-the-app-ota) |
 | `DEBUG` | `0` or `1` | Debug mode (disabled in production) |
 | `ALLOWED_HOSTS` | `*` or list | Allowed hosts for requests |
 | `SECURE_SSL_REDIRECT` | `not DEBUG` | Force HTTPS |

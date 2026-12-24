@@ -1,0 +1,199 @@
+name: Mobile update (fix of the app, unsigned, encrypted)
+run-name: Mobile update ${{ inputs.number }} from ${{ github.sha }}
+
+# Manual only. Makes a fix (JS and its files, no Gradle) for the APKs of the version in
+# version.json out of a commit of main (#560). It releases nothing and signs nothing:
+# scripts/mobile_update_sign.py does that offline, with the SHA-256 from the run summary.
+#  - Before anything is built the commit is compared with EVERY APK built for this version:
+#    scripts/mobile_update_package.py, `check`.
+#  - The settings below are the ones of driving-apk.yml, without the number of the APK. A test
+#    (scripts/test_mobile_update_workflow.py) and `check` keep them the same: change both files.
+#  - Endpoints come only from the secrets of the driving APK and are never printed. The artifact
+#    is public, so it is encrypted to the same public certificate.
+
+on:
+  workflow_dispatch:
+    inputs:
+      number:
+        description: Number of the fix, higher than every earlier one of this version
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  actions: read # The list of APK builds and the result of CI.
+
+concurrency:
+  group: mobile-update
+  cancel-in-progress: false
+
+jobs:
+  mobile-update:
+    name: Fix of the app (encrypted artifact, exact SHA)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      NODE_ENV: production
+      EAS_BUILD_PROFILE: production
+      # As in the APK: it has fixes switched off, so for now this workflow refuses to make one.
+      MOBILE_RUNTIME_ACCEPTANCE: "true"
+      EXPO_PUBLIC_TELEMETRY_WS_INGEST: "false"
+      EXPO_PUBLIC_ENABLE_FIREBASE: "false"
+      EXPO_PUBLIC_VISION_FIXTURES: "false"
+      SOURCE_SHA: ${{ github.sha }}
+      MOBILE_SOURCE_SHA: ${{ github.sha }}
+
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0 # The commits of every APK are compared.
+
+      - name: Require the main branch (only reviewed code is made into a fix)
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::run this workflow from main only" >&2
+            exit 1
+          fi
+
+      - name: Assert exact source checkout
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+
+      - name: Install pinned PyYAML (workflow contract test)
+        run: |
+          python -m pip install --only-binary=:all: --require-hashes -r /dev/stdin <<'PIPREQS'
+          PyYAML==6.0.3 --hash=sha256:ba1cc08a7ccde2d2ec775841541641e4548226580ab850948cbfda66a1befcdc
+          PIPREQS
+
+      - name: Contract tests of the package
+        run: python -m unittest scripts/test_mobile_update_package.py scripts/test_mobile_update_workflow.py
+
+      - name: Compare with CI and with every APK of this version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FIX_NUMBER: ${{ inputs.number }}
+        run: |
+          python scripts/mobile_update_package.py check --commit "$SOURCE_SHA" \
+            --number "$FIX_NUMBER" --info "$RUNNER_TEMP/info.json"
+
+      - name: Check that every client reads its endpoint from the shared module
+        run: python scripts/driving_apk_sources.py
+
+      - name: Mask host forms of the endpoint secrets (GitHub masks the exact secret itself)
+        env:
+          ENDPOINT_API_ORIGIN: ${{ secrets.DRIVING_APK_API_URL }}
+          ENDPOINT_TELEMETRY_ORIGIN: ${{ secrets.DRIVING_APK_TELEMETRY_URL }}
+        run: |
+          set -eu
+          for value in "$ENDPOINT_API_ORIGIN" "$ENDPOINT_TELEMETRY_ORIGIN"; do
+            value="$(printf '%s' "$value" | tr -d '[:space:]')"
+            [ -n "$value" ] || continue
+            host="${value#https://}"
+            host="${host%/}"
+            echo "::add-mask::${value}"
+            echo "::add-mask::${host}"
+            echo "::add-mask::${host,,}"
+            bare="${host%%:*}"
+            echo "::add-mask::${bare}"
+            echo "::add-mask::${bare,,}"
+            echo "::add-mask::${bare%.}"
+          done
+
+      - name: Validate endpoint secrets before any build (https, DNS name, unambiguous, non-local)
+        env:
+          ENDPOINT_API_ORIGIN: ${{ secrets.DRIVING_APK_API_URL }}
+          ENDPOINT_TELEMETRY_ORIGIN: ${{ secrets.DRIVING_APK_TELEMETRY_URL }}
+        run: python scripts/driving_apk_inputs.py
+
+      - name: Validate the public transport certificate (secret DRIVING_APK_ENCRYPTION_CERT)
+        env:
+          TRANSPORT_CERT_PEM: ${{ secrets.DRIVING_APK_ENCRYPTION_CERT }}
+        run: |
+          set -euo pipefail
+          if [ -z "${TRANSPORT_CERT_PEM// /}" ]; then
+            echo "::error::secret DRIVING_APK_ENCRYPTION_CERT is missing; the APK is never uploaded unencrypted" >&2
+            exit 1
+          fi
+          if printf '%s' "$TRANSPORT_CERT_PEM" | grep -q "PRIVATE KEY"; then
+            echo "::error::DRIVING_APK_ENCRYPTION_CERT contains a private key; set the public certificate only" >&2
+            exit 1
+          fi
+          printf '%s\n' "$TRANSPORT_CERT_PEM" > "$RUNNER_TEMP/transport-cert.pem"
+          openssl x509 -in "$RUNNER_TEMP/transport-cert.pem" -noout
+          openssl x509 -in "$RUNNER_TEMP/transport-cert.pem" -noout -checkend 86400
+          BITS="$(openssl x509 -in "$RUNNER_TEMP/transport-cert.pem" -noout -text | sed -n 's/.*Public-Key: (\([0-9]*\) bit).*/\1/p' | head -1)"
+          openssl x509 -in "$RUNNER_TEMP/transport-cert.pem" -noout -text | grep -q "rsaEncryption"
+          test "${BITS:-0}" -ge 3072
+          echo "TRANSPORT_CERT_SHA256=$(openssl x509 -in "$RUNNER_TEMP/transport-cert.pem" -noout -fingerprint -sha256 | cut -d= -f2)" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24.21.0
+
+      - name: Activate canonical pnpm
+        run: |
+          corepack enable
+          corepack prepare pnpm@12.4.2 --activate
+
+      - name: Frozen workspace install
+        run: pnpm install --frozen-lockfile
+
+      - name: Resolve Expo config (to files only, it holds the endpoints)
+        working-directory: mobile
+        run: |
+          set -euo pipefail
+          pnpm exec expo config --type public --json > "$RUNNER_TEMP/expo-public.json"
+          pnpm exec expo config --json > "$RUNNER_TEMP/expo-full.json"
+
+      - name: Export the code
+        working-directory: mobile
+        env:
+          EXPO_NO_TELEMETRY: "1"
+        run: pnpm exec expo export --platform android --output-dir "$RUNNER_TEMP/export" --clear
+
+      - name: Check the code as in the APK and make the package
+        run: |
+          set -euo pipefail
+          HERMESC="$(ls node_modules/.pnpm/hermes-compiler@*/node_modules/hermes-compiler/hermesc/linux64-bin/hermesc | head -1)"
+          python scripts/mobile_update_package.py make --export "$RUNNER_TEMP/export" \
+            --public-config "$RUNNER_TEMP/expo-public.json" \
+            --full-config "$RUNNER_TEMP/expo-full.json" \
+            --info "$RUNNER_TEMP/info.json" --hermesc "$HERMESC" --out "$RUNNER_TEMP/package.zip"
+
+      - name: Encrypt the package to the public certificate (the plain one is never an artifact)
+        run: |
+          set -euo pipefail
+          OUT="artifacts/mobile-update"
+          NAME="4velo-mobile-update-${SOURCE_SHA:0:12}.zip.cms"
+          mkdir -p "$OUT"
+          PACKAGE_SHA256="$(sha256sum "$RUNNER_TEMP/package.zip" | awk '{print $1}')"
+          openssl cms -encrypt -binary -aes-256-cbc -outform DER \
+            -in "$RUNNER_TEMP/package.zip" -out "$OUT/$NAME" "$RUNNER_TEMP/transport-cert.pem"
+          if [ "$(head -c 2 "$OUT/$NAME")" = "PK" ]; then echo "::error::artifact looks like an unencrypted zip" >&2; exit 1; fi
+          (cd "$OUT" && sha256sum "$NAME" > SHA256SUMS && cat SHA256SUMS)
+          read -r VERSION NUMBER <<< "$(python -c 'import json, sys; info = json.load(open(sys.argv[1])); print(info["version"], info["number"])' "$RUNNER_TEMP/info.json")"
+          {
+            echo "### Fix of the mobile app (unsigned, encrypted)"
+            echo ""
+            echo "- version: \`$VERSION\`, number of the fix: \`$NUMBER\`"
+            echo "- source SHA: \`$SOURCE_SHA\`"
+            echo "- **SHA-256 of the package (give to the signing tool): \`$PACKAGE_SHA256\`**"
+            echo "- encrypted artifact: \`$NAME\`, kept for 3 days"
+            echo "- transport certificate SHA-256: \`$TRANSPORT_CERT_SHA256\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the encrypted package (3 days)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: 4velo-mobile-update-ENCRYPTED-${{ github.sha }}
+          path: |
+            artifacts/mobile-update/*.zip.cms
+            artifacts/mobile-update/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 3

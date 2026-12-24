@@ -317,17 +317,18 @@ test('points the server does not take: the task does not end the ride before the
 });
 
 /**
- * KNOWN DEFECT #772, not a promise: the points survive a set-back, the ride time does not.
- * STOP counts it and names the end by the phone clock, so after a set-back longer than the
- * ride the server gets no ride time and an end before the start. A fix in the app makes this
- * fail: put the true values here then. A fix on the server alone does not.
+ * #772: the ride time and the end come from the ride's own clock (rideClock.ts: the start plus what
+ * the monotonic clock counted), so a set-back longer than the ride changes neither.
  */
-test('KNOWN DEFECT #772: after a set-back of an hour the ride has no ride time and ends before its start', async () => {
+test('after a set-back of an hour the ride has its real ride time and ends after its start (#772)', async () => {
   const started = Date.now();
   await rideAStoppedOffline();
   online();
   await runTask();
   const done = world().finalized.get(A)!;
-  expect(done.rideSeconds).toBe(0); // #772: about 9 s were ridden
-  expect(Date.parse(done.endTime!)).toBeLessThan(started);
+  // About 9 s were ridden: nothing like 0, and nothing like the hour that was set back.
+  expect(done.rideSeconds).toBeGreaterThanOrEqual(8);
+  expect(done.rideSeconds).toBeLessThanOrEqual(12);
+  expect(Date.parse(done.endTime!)).toBeGreaterThanOrEqual(started);
+  expect(Date.parse(done.endTime!) - started).toBeLessThanOrEqual(15_000);
 });

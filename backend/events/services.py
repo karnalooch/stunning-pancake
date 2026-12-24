@@ -1,13 +1,54 @@
 import logging
+from datetime import datetime
 
 from django.db import transaction
+from django.db.models import Q
 
-from activities.leaderboards import LeaderboardService
 from core.sport_scope import activity_matches_sport_filter
 
 from .models import Achievement, Event, Participation
 
 logger = logging.getLogger(__name__)
+
+# The ranking of an event is read from Participation, with no copy in Redis: whoever is
+# removed from the event is gone from the ranking at once.
+_RANKING_ORDER = ("-score", "joined_at", "pk")
+
+
+def is_participant(user, event_id) -> bool:
+    """The ranking of an event is for those who take part in it."""
+    return Participation.objects.filter(event_id=event_id, user=user).exists()
+
+
+def event_ranking(event_id, limit: int) -> list[dict]:
+    """Top rows of an event, in the shape of ``LeaderboardService.get_top_users``."""
+    rows = (
+        Participation.objects.filter(event_id=event_id)
+        .order_by(*_RANKING_ORDER)
+        .values_list("user_id", "score", "activity_count")[:limit]
+    )
+    return [
+        {
+            "user_id": str(user_id),
+            "score_km": round(score, 3),
+            "rank": rank,
+            "activity_count": rides,
+        }
+        for rank, (user_id, score, rides) in enumerate(rows, start=1)
+    ]
+
+
+def event_position(event_id, user) -> tuple[int | None, float]:
+    """(rank, score) of the user in an event; (None, 0.0) outside of it."""
+    mine = Participation.objects.filter(event_id=event_id, user=user).first()
+    if not mine:
+        return None, 0.0
+    ahead = Participation.objects.filter(event_id=event_id).filter(
+        Q(score__gt=mine.score)
+        | Q(score=mine.score, joined_at__lt=mine.joined_at)
+        | Q(score=mine.score, joined_at=mine.joined_at, pk__lt=mine.pk)
+    )
+    return ahead.count() + 1, mine.score
 
 
 class EventProgressService:
@@ -24,34 +65,48 @@ class EventProgressService:
         cls,
         user,
         km: float,
+        ridden_at: datetime,
         elevation_m: float = 0.0,
         tenant_id: str | None = None,
         club_id: int | None = None,
         activity_id: int | None = None,
         activity_type: str | None = None,
-    ) -> None:
+    ) -> list[int]:
         """
-        Updates all active events the user qualifies for.
+        Adds the ride to the events the user has joined. It never joins anybody.
+
+        A ride counts when the event was on at its start, the start is not before joining and
+        the user still qualifies. It may be verified later, after the event has ended.
 
         Args:
             user: The Django User instance.
             km: Verified kilometres from the activity.
+            ridden_at: Start of the ride.
             elevation_m: Elevation gain in metres.
             tenant_id: User's city/company for INTER_TENANT events.
             club_id: User's club for CLUB_BATTLE events.
             activity_id: Source activity (for logging; credit is idempotent upstream).
+
+        Returns:
+            Ids of the participations the ride was added to.
         """
-        from django.utils import timezone
+        # Locked, so that leaving an event at the same time cannot bring the row back.
+        participations = (
+            Participation.objects.select_for_update(of=("self",))
+            .filter(
+                user=user,
+                joined_at__lte=ridden_at,
+                event__status__in=("ACTIVE", "COMPLETED"),
+                event__start_date__lte=ridden_at,
+                event__end_date__gte=ridden_at,
+            )
+            .select_related("event")
+            .order_by("pk")
+        )
 
-        now = timezone.now()
-
-        active_events = Event.objects.filter(
-            status="ACTIVE",
-            start_date__lte=now,
-            end_date__gte=now,
-        ).select_for_update(skip_locked=True)
-
-        for event in active_events:
+        credited: list[int] = []
+        for participation in participations:
+            event = participation.event
             if not cls._user_qualifies(event, tenant_id, club_id):
                 continue
             if activity_type and not activity_matches_sport_filter(
@@ -59,14 +114,8 @@ class EventProgressService:
             ):
                 continue
 
-            participation, _ = Participation.objects.get_or_create(
-                event=event,
-                user=user,
-            )
             participation.update_score(km, elevation_m)
-
-            # Update Redis leaderboard
-            cls._update_redis_leaderboard(event, user, participation.score)
+            credited.append(participation.pk)
 
             # Check milestone achievements
             cls._check_achievements(user, event, participation)
@@ -75,29 +124,31 @@ class EventProgressService:
             "event_progress.recorded user=%s km=%.2f events=%d activity_id=%s",
             user.username,
             km,
-            active_events.count(),
+            len(credited),
             activity_id,
         )
+        return credited
+
+    @classmethod
+    @transaction.atomic
+    def revoke_activity(cls, participation_ids: list[int], km: float) -> None:
+        """Takes a rejected ride out of the participations it was added to."""
+        rows = Participation.objects.select_for_update().filter(pk__in=participation_ids)
+        for participation in rows.order_by("pk"):
+            participation.revoke_score(km)
 
     @staticmethod
-    def _user_qualifies(event: Event, tenant_id: str | None, club_id: int | None) -> bool:
+    def _user_qualifies(event: Event, tenant_id, club_id: int | None) -> bool:
         """Returns True if user's tenant/club matches the event scope."""
+        # User.tenant_id is a UUID, Event.tenant_id is text.
+        tenant = str(tenant_id) if tenant_id else None
         if event.event_type == "INTER_TENANT":
-            return tenant_id in (event.tenant_id, event.opponent_tenant_id)
+            return tenant in (event.tenant_id, event.opponent_tenant_id)
         if event.event_type == "CLUB_BATTLE":
             return club_id in (event.club_id, event.opponent_club_id)
         if event.tenant_id:
-            return tenant_id == event.tenant_id
+            return tenant == event.tenant_id
         return True  # Open / global event
-
-    @staticmethod
-    def _update_redis_leaderboard(event: Event, user, score: float) -> None:
-        """Pushes score to per-event Redis Sorted Set."""
-        try:
-            key_suffix = f"event:{event.id}"
-            LeaderboardService.update_score(user.id, key_suffix, score)
-        except Exception as e:
-            logger.warning("redis_leaderboard_update_failed event=%d err=%s", event.id, e)
 
     @staticmethod
     def _check_achievements(user, event: Event, participation: Participation) -> None:

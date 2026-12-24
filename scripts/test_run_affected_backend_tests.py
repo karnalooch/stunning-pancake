@@ -5,11 +5,11 @@ import subprocess
 import tomllib
 import unittest
 
+from scripts.plan_affected_tests import plan_from_files
 from scripts.run_affected_backend_tests import (
     BACKEND_ROOT,
     BACKEND_SUITE_TESTS,
     NOT_TEST_FILES,
-    P1_CRITICAL,
     SIMULATOR_LIGHT,
     TEST_FILE_NAMES,
     all_test_files,
@@ -57,7 +57,7 @@ class AffectedBackendRunnerTests(unittest.TestCase):
         )
 
     def test_lists_for_narrower_runs_name_existing_files(self):
-        listed = {*SIMULATOR_LIGHT, *P1_CRITICAL, *(p for s in BACKEND_SUITE_TESTS.values() for p in s)}
+        listed = {*SIMULATOR_LIGHT, *(p for s in BACKEND_SUITE_TESTS.values() for p in s)}
         self.assertEqual(listed - set(all_test_files()), set())
 
     def test_full_preserves_current_three_blocking_groups(self):
@@ -102,6 +102,33 @@ class AffectedBackendRunnerTests(unittest.TestCase):
         self.assertEqual(len(commands), 2)
         self.assertTrue(any("test_rls.py" in command for command in commands))
         self.assertTrue(any("clubs/test_p3_tenant_scope.py" in command for command in commands))
+
+    def test_events_suite_names_every_events_test(self):
+        events = {path for path in all_test_files() if path.startswith("events/")}
+        self.assertGreater(len(events), 1)
+        self.assertEqual(events - set(BACKEND_SUITE_TESTS["events_domain"]), set())
+
+    def test_changed_postgis_test_runs_on_the_real_database(self):
+        """run_pytest.py fakes the geometry, so a class that needs PostGIS is skipped there."""
+        changed = "activities/test_ride_times.py"
+        guard = (BACKEND_ROOT / changed).read_text(encoding="utf-8")
+        self.assertIn("@skipUnless(REAL_GEOS", guard)
+        commands = commands_for_plan(plan_from_files([f"backend/{changed}"]))
+        [command] = [command for command in commands if changed in command]
+        self.assertEqual(command[:5], ["env", "DEBUG=1", "python", "-m", "pytest"])
+
+    def test_only_the_simulator_uses_the_faked_database(self):
+        for suite in [*BACKEND_SUITE_TESTS, "rls"]:
+            commands = commands_for_plan(
+                {"backend": {"mode": "domain", "directTests": [], "mandatorySuites": [suite]}}
+            )
+            self.assertFalse(any("run_pytest.py" in command for command in commands), suite)
+
+    def test_a_script_named_like_a_test_is_not_collected(self):
+        plan = {"mode": "domain", "directTests": ["backend/run_tests.py"], "mandatorySuites": []}
+        self.assertEqual(
+            commands_for_plan({"backend": plan}), commands_for_plan({"backend": {"mode": "full"}})
+        )
 
     def test_unknown_suite_fails_safe_to_full(self):
         commands = commands_for_plan(

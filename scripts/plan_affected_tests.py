@@ -5,6 +5,7 @@ The planner is deliberately conservative:
 - pull requests may use narrower related/domain suites;
 - push/schedule use FULL component coverage;
 - CI-core, shared/high-blast-radius, migration and unknown runtime changes fail safe to FULL;
+- a deleted file and both ends of a move count as changes; in mobile and backend they are FULL;
 - documentation-only changes do not invent runtime work;
 - visual governance remains an independent mandatory gate when visual paths change.
 
@@ -212,9 +213,11 @@ MOBILE_NATIVE_EXACT = {
     "pnpm-workspace.yaml",
     "version.json",
     "mobile/app.config.js",
+    "mobile/app.config.json",
     "mobile/app.config.ts",
     "mobile/app.plugin.js",
     "mobile/react-native.config.js",
+    "mobile/react-native.config.ts",
     "mobile/app.json",
     "mobile/eas.json",
     "mobile/package.json",
@@ -325,8 +328,15 @@ def _finalize_lanes(plan: dict[str, Any]) -> None:
         or lanes["mobile_native"]
         or lanes["infra"]
     )
+    # Code may still use a removed image, and another mobile file needs the mobile tests.
+    beyond_assets = any(
+        _matches_any(path, MOBILE_ASSET_PATTERNS) for path in plan["removedFiles"]
+    ) or any(
+        path.startswith("mobile/") and not _matches_any(path, MOBILE_ASSET_PATTERNS)
+        for path in plan["changedFiles"]
+    )
     lanes["mobile_asset_only"] = bool(
-        lanes["mobile_assets"] and not non_asset_runtime
+        lanes["mobile_assets"] and not non_asset_runtime and not beyond_assets
     )
     lanes["mobile_runtime"] = bool(
         mobile_changed and not lanes["mobile_asset_only"]
@@ -539,6 +549,14 @@ def _mark_backend(plan: dict[str, Any], path: str) -> None:
     plan["risk"] = _risk_max(plan["risk"], "R4")
 
 
+def _mark_removed(plan: dict[str, Any], component: dict[str, Any], path: str) -> None:
+    """Nothing can be selected by a path that is gone, so the whole component runs."""
+    _set_mode(component, "full", f"deleted or moved path requires FULL: {path}")
+    for key in ("directTests", "relatedFiles"):
+        component[key] = [item for item in component[key] if item != path]
+    plan["risk"] = _risk_max(plan["risk"], "R3")
+
+
 def _finalize_component_safety(plan: dict[str, Any]) -> None:
     mobile = plan["mobile"]
     if mobile["mode"] == "related" and not (
@@ -561,9 +579,15 @@ def _finalize_component_safety(plan: dict[str, Any]) -> None:
         component["mandatorySuites"] = sorted(set(component["mandatorySuites"]))
 
 
-def plan_from_files(changed_files: Iterable[str], event_name: str = "pull_request") -> dict[str, Any]:
+def plan_from_files(
+    changed_files: Iterable[str],
+    event_name: str = "pull_request",
+    removed_files: Iterable[str] = (),
+) -> dict[str, Any]:
+    """Plan for `changed_files`; `removed_files` are those of them that no longer exist."""
     event = event_name or "pull_request"
-    files = sorted({_norm(path) for path in changed_files if _norm(path)})
+    removed = {_norm(path) for path in removed_files if _norm(path)}
+    files = sorted({_norm(path) for path in changed_files if _norm(path)} | removed)
     plan: dict[str, Any] = {
         "schemaVersion": 2,
         "policy": "T94_LANE_CLASSIFIER_V2",
@@ -571,6 +595,7 @@ def plan_from_files(changed_files: Iterable[str], event_name: str = "pull_reques
         "risk": "R0",
         "fullFallback": False,
         "changedFiles": files,
+        "removedFiles": sorted(removed),
         "visualContractRequired": False,
         "lanes": _lanes(),
         "mobile": _component(),
@@ -617,10 +642,14 @@ def plan_from_files(changed_files: Iterable[str], event_name: str = "pull_reques
 
         if path.startswith("mobile/"):
             _mark_mobile(plan, path)
+            if path in removed:
+                _mark_removed(plan, plan["mobile"], path)
             continue
 
         if path.startswith("backend/"):
             _mark_backend(plan, path)
+            if path in removed:
+                _mark_removed(plan, plan["backend"], path)
             continue
 
         if path.startswith("telemetry/"):
@@ -660,19 +689,37 @@ def plan_from_files(changed_files: Iterable[str], event_name: str = "pull_reques
     return plan
 
 
-def changed_files_from_git(base_sha: str, head_sha: str, repo_root: Path = REPO_ROOT) -> list[str]:
+def _from_git(path: str) -> str:
+    """Quote the names that Git quotes without -z, so they still match no rule and mean FULL."""
+    plain = path.isascii() and path.isprintable() and not {'"', "\\"} & set(path)
+    return path if plain else json.dumps(path)
+
+
+def changes_from_git(
+    base_sha: str, head_sha: str, repo_root: Path = REPO_ROOT
+) -> tuple[list[str], list[str]]:
+    """All changed paths, and those of them that were deleted. A move is a deletion and an addition."""
     if not base_sha or not head_sha:
         raise ValueError("both base and head SHA are required for pull_request planning")
     proc = subprocess.run(
-        ["git", "diff", "--name-only", "--diff-filter=ACMRTUXB", f"{base_sha}...{head_sha}"],
+        ["git", "diff", "--name-status", "--no-renames", "-z", f"{base_sha}...{head_sha}"],
         cwd=repo_root,
         capture_output=True,
-        text=True,
         check=False,
     )
     if proc.returncode != 0:
-        raise RuntimeError(proc.stderr.strip() or "git diff failed")
-    return [_norm(line) for line in proc.stdout.splitlines() if _norm(line)]
+        raise RuntimeError(proc.stderr.decode(errors="replace").strip() or "git diff failed")
+    # STATUS NUL PATH NUL, repeated.
+    fields = proc.stdout.decode("utf-8", errors="backslashreplace").split("\0")[:-1]
+    changes = [
+        (status, _norm(_from_git(path)))
+        for status, path in zip(fields[::2], fields[1::2], strict=True)
+    ]
+    return [path for _, path in changes], [path for status, path in changes if status == "D"]
+
+
+def changed_files_from_git(base_sha: str, head_sha: str, repo_root: Path = REPO_ROOT) -> list[str]:
+    return changes_from_git(base_sha, head_sha, repo_root)[0]
 
 
 def build_plan(
@@ -688,8 +735,8 @@ def build_plan(
         plan = plan_from_files(changed_files, event_name)
     else:
         try:
-            files = changed_files_from_git(base_sha, head_sha, repo_root)
-            plan = plan_from_files(files, event_name)
+            files, removed = changes_from_git(base_sha, head_sha, repo_root)
+            plan = plan_from_files(files, event_name, removed)
         except Exception as exc:
             plan = plan_from_files([], event_name)
             _set_all_full(plan, f"planner could not prove a safe diff; FULL fallback: {type(exc).__name__}")

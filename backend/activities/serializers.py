@@ -230,8 +230,11 @@ class ActivitySerializer(serializers.ModelSerializer):
             return self._validate_replay(existing, validated_data)
 
 
-class ActivityUpdateSerializer(ActivitySerializer):
-    """PUT/PATCH contract: results of a ride are written by sync_path and finalization."""
+class ActivityInputSerializer(ActivitySerializer):
+    """POST/PUT/PATCH: results of a ride are written by sync_path and finalization.
+
+    Sent results are ignored, not refused, so that no app loses a ride over them.
+    """
 
     class Meta(ActivitySerializer.Meta):
         read_only_fields = (

@@ -137,6 +137,12 @@ erasure dla wszystkich danych GPS/telemetrycznych.
 Dlatego wartości typu "konto + 1 rok" lub "90 dni" są na dziś **targetem
 polityki**, nie dowodem kompletnego egzekwowania we wszystkich storage'ach.
 
+Surowe punkty GPS (stan z 23.12.2026, [T72](../security/T72_DATA_LIFECYCLE_CONTRACT.md)):
+30 dni, a dla jazdy niezakończonej 90 dni od ostatniej paczki przyjętej przez serwer.
+Od nagrania punktu może więc minąć więcej niż 90 dni. Dłuższy okres służy tylko
+dokończeniu jazdy, której punktów telefon już nie ma. Kopie zapasowe trzymają punkty
+dłużej, do czasu usunięcia samej kopii. Informacja dla testerów ma podawać 90 dni.
+
 Przed pilotem wymagane są:
 
 - macierz: typ danych -> storage -> okres -> mechanizm purge/anonymization;

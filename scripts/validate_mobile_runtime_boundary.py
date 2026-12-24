@@ -9,25 +9,25 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import subprocess
 import sys
 from dataclasses import dataclass
 
-ZERO_SHA = "0" * 40
+try:
+    from .mobile_native_fingerprint import (
+        changed_inputs,
+        is_native_runtime_dependency,
+        native_inputs,
+    )
+except ImportError:
+    from mobile_native_fingerprint import (
+        changed_inputs,
+        is_native_runtime_dependency,
+        native_inputs,
+    )
 
-NATIVE_EXACT = {
-    "expo",
-    "react-native",
-    "@maplibre/maplibre-react-native",
-    "@shopify/react-native-skia",
-}
-NATIVE_PREFIXES = (
-    "expo-",
-    "react-native-",
-    "@react-native/",
-    "@react-native-community/",
-    "@react-native-firebase/",
-)
+ZERO_SHA = "0" * 40
 
 
 @dataclass(frozen=True)
@@ -42,11 +42,13 @@ class BoundaryResult:
 
     @property
     def bumped(self) -> bool:
-        return self.base_version != self.head_version
+        return _version_key(self.head_version) > _version_key(self.base_version)
 
 
-def is_native_runtime_dependency(name: str) -> bool:
-    return name in NATIVE_EXACT or name.startswith(NATIVE_PREFIXES)
+def _version_key(version: str) -> tuple[int, ...]:
+    if not re.fullmatch(r"\d+\.\d+\.\d+", version, re.ASCII):
+        raise ValueError(f"version.json.version must be X.Y.Z, not {version!r}")
+    return tuple(int(part) for part in version.split("."))
 
 
 def native_dependency_changes(base_package: dict, head_package: dict) -> list[str]:
@@ -71,6 +73,7 @@ def evaluate_boundary(
     head_package: dict,
     app_config_changed: bool,
     native_paths_changed: tuple[str, ...] = (),
+    fingerprint_inputs_changed: tuple[str, ...] = (),
 ) -> BoundaryResult:
     reasons: list[str] = []
 
@@ -85,6 +88,9 @@ def evaluate_boundary(
 
     if native_paths_changed:
         reasons.append("native/config-plugin paths changed: " + ", ".join(native_paths_changed))
+
+    if fingerprint_inputs_changed:
+        reasons.append("native fingerprint changed: " + ", ".join(fingerprint_inputs_changed))
 
     return BoundaryResult(
         base_version=base_version,
@@ -128,6 +134,7 @@ def _version_at(sha: str) -> str:
     value = _json_at(sha, "version.json").get("version")
     if not isinstance(value, str) or not value:
         raise ValueError(f"version.json.version at {sha} must be a non-empty string")
+    _version_key(value)
     return value
 
 
@@ -159,6 +166,9 @@ def validate(base_sha: str, head_sha: str) -> BoundaryResult:
             != _text_at(head_sha, "mobile/app.config.js")
         ),
         native_paths_changed=_native_path_changes(base_sha, head_sha),
+        fingerprint_inputs_changed=changed_inputs(
+            native_inputs(base_sha), native_inputs(head_sha)
+        ),
     )
     return result
 
@@ -193,7 +203,8 @@ def main() -> int:
     if not result.bumped:
         print(
             "mobile-runtime-boundary: FAIL: bump version.json.version for this "
-            "native runtime boundary",
+            "native runtime boundary; if the change is not yours, the branch is behind "
+            "its base: update it",
             file=sys.stderr,
         )
         return 1

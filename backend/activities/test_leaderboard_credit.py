@@ -47,7 +47,16 @@ def verified_activity(db, user):
 class TestCreditVerifiedActivity:
     def test_double_credit_blocked(self, verified_activity):
         mock_redis = MagicMock()
-        mock_redis.set.side_effect = [True, False]
+        # The credit key is taken once; the other writes succeed.
+        taken: set[str] = set()
+
+        def _set(key, value, nx=False, **kwargs):
+            if nx and key in taken:
+                return False
+            taken.add(key)
+            return True
+
+        mock_redis.set.side_effect = _set
 
         with (
             patch("core.redis_cluster.get_redis", return_value=mock_redis),

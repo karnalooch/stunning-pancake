@@ -27,7 +27,7 @@ Platforma wykorzystuje konteneryzację do zapewnienia spójności między środo
 
 ### Wymagania:
 - Docker + Docker Compose.
-- Python 3.12+, Node.js 20+.
+- Python 3.12, Node.js 24.21.0 (`.nvmrc`).
 - PowerShell (do skryptu `dev.ps1`).
 
 ### Szybki Start:

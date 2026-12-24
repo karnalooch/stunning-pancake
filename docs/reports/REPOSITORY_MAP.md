@@ -74,7 +74,7 @@
 
 ### Backend (`backend/`)
 
-- **Język / framework:** Python 3.11 · Django 4.2 · DRF 3.15 · Django GIS (PostGIS) · Celery 5.4 · SimpleJWT · drf-spectacular.
+- **Język / framework:** Python 3.11 · Django 5.2 · DRF 3.18 · Django GIS (PostGIS) · Celery 5.4 · SimpleJWT · drf-spectacular.
 - **Punkt wejścia:** `manage.py`; WSGI `core/wsgi.py`; kontener `docker-entrypoint.sh` (migracje → `create_admin` → opcjonalny seed → `collectstatic` → gunicorn). `core/settings.py` = konfiguracja SSOT.
 - **Plik zależności:** `backend/requirements.txt` (runtime); lint/type-check w `backend/pyproject.toml` + `mypy-ci.ini`.
 - **Komendy:**

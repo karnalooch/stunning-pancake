@@ -440,3 +440,101 @@ describe('a position from before the start is held (#561) and the power is lost 
     for (const disk of disks) await play(disk);
   });
 });
+
+describe('the first position after a gap is held (#876) and the power is lost at any write', () => {
+  const give = (location: unknown) => world().taskHandler!({ data: { locations: [location] } });
+  const TRUE_PLACE = 12;
+  // Far enough to be impossible also after the phone was off for a minute.
+  const WRONG_PLACE = -120;
+
+  test.each([
+    ['a true one', TRUE_PLACE, 'ride on', false],
+    ['a true one', TRUE_PLACE, 'ride on', true],
+    ['a wrong one', WRONG_PLACE, 'ride on', false],
+    ['a wrong one', WRONG_PLACE, 'ride on', true],
+    ['a true one', TRUE_PLACE, 'STOP', true],
+    ['a true one', TRUE_PLACE, 'pause and resume', false],
+  ])('%s (%i), then %s, restarted in the gap: %s', async (_what, first, then, restarted) => {
+    let now = START;
+    let born = START;
+    jest.spyOn(Date, 'now').mockImplementation(() => now);
+    jest.spyOn(performance, 'now').mockImplementation(() => now - born);
+    const go = async (n: number, seconds: number) => {
+      now += seconds * 1000;
+      const coords = { latitude: 52 + n * 0.0003, longitude: 21, altitude: 100, speed: 3, accuracy: 5 };
+      await give({ coords, timestamp: now });
+    };
+    const disks: Map<string, string>[] = [];
+
+    const play = async (disk: Map<string, string> | null) => {
+      const server = mockServer();
+      server.rows.clear();
+      server.receipts.clear();
+      server.refusals = [];
+      resetWorld();
+      world().serverOwners.set(901, 1);
+      now = START;
+      born = now;
+      start();
+      await new m.GpsSyncManager('dev', 1).startTracking(901);
+      m.stopGpsBackgroundSync();
+      await go(0, 2);
+      await go(1, 10);
+      await send();
+      if (restarted) await losePower(diskNow());
+      if (!disk) {
+        const { mem } = world();
+        const set = mem.set.bind(mem);
+        mem.set = (key, value) => {
+          set(key, value);
+          disks.push(new Map(mem));
+          return mem;
+        };
+      }
+      await go(first, 321);
+      if (then === 'STOP') {
+        await new m.GpsSyncManager('dev', 1).stopTracking();
+      } else {
+        if (then === 'pause and resume') {
+          const mgr = new m.GpsSyncManager('dev', 1);
+          await mgr.pauseTracking();
+          now += 30_000;
+          await mgr.resumeTracking();
+          m.stopGpsBackgroundSync();
+        }
+        await go(TRUE_PLACE + 1, 10);
+        await go(TRUE_PLACE + 2, 10);
+        await send();
+        expect(server.rows.size).toBe(first === WRONG_PLACE ? 4 : 5);
+      }
+      if (!disk) return;
+
+      now += 60_000;
+      born = now;
+      await losePower(disk);
+      await m.recoverGpsDataOnLaunch();
+      const restored = await m.restoreRideTrackingAfterRelaunch();
+      expect(restored !== null || then === 'STOP').toBe(true);
+      if (restored === 'paused') await new m.GpsSyncManager('dev', 1).resumeTracking();
+      if (then !== 'STOP') {
+        await go(TRUE_PLACE + 8, 5);
+        await go(TRUE_PLACE + 9, 10);
+      }
+      const last = now / 1000;
+      await new m.GpsSyncManager('dev', 1).stopTracking();
+      expect({ refusals: server.refusals, finished: world().finalized.has(901) }).toEqual({ refusals: [], finished: true });
+      // The server counts a point stored under two numbers once, the first time it comes (_without_copies).
+      const rows = [...server.rows.values()].sort((a, b) => a.seq - b.seq);
+      const times = [...new Set(rows.map((p) => p.timestamp))];
+      expect(times).toEqual([...times].sort((a, b) => a - b));
+      expect(new Set(rows.map((p) => `${p.timestamp}:${p.lat}`)).size).toBe(times.length);
+      expect(rows.some((p) => p.lat < 52)).toBe(false);
+      if (then !== 'STOP') expect(times.at(-1)).toBe(last);
+      else expect(times).toHaveLength(3);
+    };
+
+    await play(null);
+    expect(disks.length).toBeGreaterThan(5);
+    for (const disk of disks) await play(disk);
+  });
+});

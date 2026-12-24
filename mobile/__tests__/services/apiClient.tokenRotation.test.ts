@@ -24,6 +24,7 @@ import { authTokenStorage } from '../../src/services/authTokenStorage';
 import { lockGpsOwner, setActiveGpsOwner } from '../../src/services/gpsOwner';
 import { __setGpsStorageForTests } from '../../src/services/gpsEncryptedStorage';
 import { processGpsOutbox } from '../../src/services/gpsSyncUpload';
+import { isRideRequestInFlight } from '../../src/services/rideRequests';
 import { createSessionWithDurability } from '../../src/services/sessionDurability';
 
 jest.mock('../../src/services/FirebaseService', () => ({ firebaseCapture: jest.fn() }));
@@ -584,6 +585,52 @@ describe('3. the account changes while a refresh is running', () => {
       store.setItemAsync.mockResolvedValue(undefined);
       store.deleteItemAsync.mockResolvedValue(undefined);
     }
+  });
+});
+
+describe('a restart into a fix waits for a renewal (#884)', () => {
+  test('asked for by any screen: from the request until the new tokens are in the phone', async () => {
+    await signIn(1);
+    expireAccess();
+    const answer = gate();
+    const keystore = gate();
+    server.refreshGate = answer.wait;
+    const replace = authTokenStorage.replaceTokens.bind(authTokenStorage);
+    let written = false;
+    const spy = jest.spyOn(authTokenStorage, 'replaceTokens').mockImplementation(async (...tokens) => {
+      await keystore.wait;
+      await replace(...tokens);
+      written = true;
+    });
+    const history = api.get('/history/');
+    expect(isRideRequestInFlight()).toBe(false);
+    await flush();
+    expect([server.refreshes.length, isRideRequestInFlight()]).toEqual([1, true]);
+    answer.open();
+    await flush();
+    expect([spy.mock.calls.length, written, isRideRequestInFlight()]).toEqual([1, false, true]);
+    keystore.open();
+    await history;
+    expect([written, isRideRequestInFlight()]).toEqual([true, false]);
+  });
+
+  test.each<[string, Failure]>([
+    ['refused', { status: 401, data: REFUSED }],
+    ['without an answer', 'timeout'],
+  ])('%s: it counts no longer', async (_name, failure) => {
+    await signIn(1);
+    expireAccess();
+    server.refreshFailure = failure;
+    await expect(api.get('/history/')).rejects.toThrow();
+    expect(isRideRequestInFlight()).toBe(false);
+  });
+
+  test('the tokens cannot be written: it counts no longer', async () => {
+    await signIn(1);
+    expireAccess();
+    jest.spyOn(authTokenStorage, 'replaceTokens').mockRejectedValue(new Error('keystore'));
+    await api.get('/history/');
+    expect(isRideRequestInFlight()).toBe(false);
   });
 });
 

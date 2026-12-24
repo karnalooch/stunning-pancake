@@ -2,6 +2,7 @@
  * GPS sync persistence — pure helpers + MMKV keys (testable without native MMKV).
  */
 
+import type { StartFix } from './rideStartFix';
 import type { LocationObject } from 'expo-location';
 import type { ElevationState } from './rideElevation';
 
@@ -105,6 +106,12 @@ export interface TrackingState {
   isPaused?: boolean;
   /** Wall-clock instant when the current pause started. */
   pausedAtMs?: number | null;
+  /**
+   * The phone clock at the same moment. The stops are counted on the phone clock (the points carry
+   * its times), while `pausedAtMs` is on the clock of the ride (#772): after a clock set back the
+   * two differ, and the stop before a pause must be measured on one clock.
+   */
+  pausedWallMs?: number | null;
   /** Sum of completed pause intervals, excluded from ride elapsed time. */
   accumulatedPausedMs?: number;
   /** Forces the first accepted point after resume to start a new route segment. */
@@ -232,6 +239,8 @@ export type StoredStats = Pick<
   'distanceM' | 'elevationGainM' | 'speedMs' | 'paceSecPerKm' | 'batteryPct' | 'pendingPoints' | 'unrecordedM' | 'unrecordedS' | 'stoppedS' | 'stoppedM' | 'gpsActiveTimeS'
 > & {
   countedTo?: CountedPoint;
+  /** Present while the ride waits for its first accurate position (#701). */
+  startFix?: StartFix;
   /** When, by the phone clock, the ride was last counted: a stop still going on is told by it. */
   countedAtMs?: number;
   /** Where the counting of the climb stands. Absent after an older version of the app. */
@@ -254,7 +263,7 @@ export function loadCurrentStats(storage: GpsStorageAdapter): StoredStats {
   const raw = parseJson<unknown>(storage.getString(GPS_STORAGE_KEYS.CURRENT_STATS), null);
   const stored = (isRecord(raw) ? raw : {}) as Partial<StoredStats>;
   const known = (value: unknown) => (Number.isFinite(value) ? (value as number) : undefined);
-  const { countedTo } = stored;
+  const { countedTo, startFix } = stored;
   return {
     ...stored,
     distanceM: known(stored.distanceM) ?? 0,
@@ -275,6 +284,7 @@ export function loadCurrentStats(storage: GpsStorageAdapter): StoredStats {
     countedTo: [countedTo?.lat, countedTo?.lon, countedTo?.timestamp, countedTo?.accuracy_m].every(Number.isFinite)
       ? countedTo
       : undefined,
+    startFix: Number.isFinite(startFix?.heldM) ? startFix : undefined,
   };
 }
 
@@ -855,12 +865,14 @@ export function loadTrackingState(storage: GpsStorageAdapter): TrackingState | n
 export function pauseTrackingState(
   state: TrackingState,
   nowMs: number,
+  wallMs: number = Date.now(),
 ): TrackingState {
   return {
     ...state,
     isTracking: false,
     isPaused: true,
     pausedAtMs: nowMs,
+    pausedWallMs: wallMs,
     accumulatedPausedMs: state.accumulatedPausedMs ?? 0,
     resumeSegmentBreakPending: true,
   };
@@ -876,6 +888,7 @@ export function resumeTrackingState(
     isTracking: true,
     isPaused: false,
     pausedAtMs: null,
+    pausedWallMs: null,
     accumulatedPausedMs:
       (state.accumulatedPausedMs ?? 0) + Math.max(0, nowMs - pauseStartedMs),
     resumeSegmentBreakPending: true,

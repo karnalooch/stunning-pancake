@@ -1,7 +1,7 @@
 # ADR 014: Immersyjna skóra pixel-art na rdzeniu komputera rowerowego / nawigacji (mobile)
 
 > **VISUAL_AUTHORITY: SUPERSEDED_BY_TAKEOVER_UI_FREEZE_V1_2**  
-> **Historyczny / nienormatywny dla decyzji wizualnych mobile.** Ten dokument powstał przed takeover T00 / PR #60. Aktualnym źródłem prawdy dla wyglądu jest `docs/design/MOBILE_UI_VISUAL_PROTECTION_ARCHITECTURE_V1.md` + Frozen UI v1.2. Fakty funkcjonalne, bezpieczeństwa, danych i security obowiązują tylko tam, gdzie utrzymuje je bieżący kod lub aktualne kontrakty takeover.
+> **Historyczny / nienormatywny dla decyzji wizualnych mobile.** Ten dokument powstał przed takeover T00 / PR #60. Aktualnym źródłem prawdy dla wyglądu (od 2026-09-28) jest `docs/design/PRODUCT_UX_V2.md`; baseline Frozen UI v1.2 sam jest zastąpiony. Zastąpiona jest wyłącznie część tego ADR o wyglądzie; pozostałe ustalenia zostają w mocy (patrz Stan).
 
 
 | | |
@@ -18,6 +18,8 @@
 
 ## Stan
 Zaakceptowano (13.06.2026). Rozszerza [ADR 006 (system designu Stitch)](006-design-system-stitch.md). Zastępuje archiwalną propozycję [`docs/archive/plans/mobile-asset-enhancement-proposal.md`](../../archive/plans/mobile-asset-enhancement-proposal.md).
+
+**Zastąpiony częściowo:** zastąpiona jest wyłącznie część o wyglądzie, przez [Product UX v2](../../design/PRODUCT_UX_V2.md) (decyzja właściciela [D-007](../../product/DECISIONS.md), 23.12.2026). Pozostałe ustalenia, w tym decyzje produktowe (np. edytowalne pola danych), zostają w mocy.
 
 ## Kontekst
 Chcemy, żeby aplikacja mobilna wyglądała i działała jak immersyjna, animowana gra pixel-art (referencja: koncept „Cyklo-Siedlce Grand Prix" — ilustrowane sceny, animowany kolarz, cząsteczki, dymki, paski energii/HUD), by przyciągnąć młodszych odbiorców i poprawić retencję/wiralność. Jednocześnie **podstawowym zadaniem apki jest komputer rowerowy / nawigacja** (rower, bieg, nordic walking), gdzie dane muszą być czytelne „na rzut oka" i bezpieczne podczas jazdy. Bogate ilustrowane tła szkodzą czytelności gęstych danych — to napięcie jest sednem tej decyzji.

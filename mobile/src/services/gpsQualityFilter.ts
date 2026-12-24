@@ -2,6 +2,7 @@
  * GPS pre-append quality filters (ADR 011 mobile-side guarantees).
  */
 
+import { monotonicNowMs } from './monotonicClock';
 import type { GpsPoint } from './gpsSyncStorage';
 
 export interface GpsFilterProfile {
@@ -227,7 +228,7 @@ export function timeForPoint(
   point: Pick<GpsPoint, 'timestamp' | 'lat' | 'lon' | 'accuracy_m'>,
   state: GpsFilterState,
   profile: GpsFilterProfile = DEFAULT_GPS_FILTER_PROFILE,
-  perfMs: number = performance.now(),
+  perfMs: number = monotonicNowMs(),
   nowMs: number = Date.now(),
   delivery?: PointDelivery,
 ): PointTiming {
@@ -393,6 +394,15 @@ export function evaluateGpsPoint(
   return { accept: true, segmentBreak: isRecordingGap(prev, point, profile) };
 }
 
+/** Would the filter refuse `point` after `prev` because nobody rides that far in that time? */
+export function isTooFast(
+  prev: Pick<GpsPoint, 'lat' | 'lon' | 'accuracy_m' | 'timestamp'>,
+  point: Pick<GpsPoint, 'lat' | 'lon' | 'accuracy_m' | 'timestamp'>,
+): boolean {
+  const { reason } = evaluateGpsPoint(point as GpsPoint, { ...createGpsFilterState(), lastAccepted: prev as GpsPoint });
+  return reason === 'max_speed' || reason === 'jump';
+}
+
 export function acceptGpsPoint(
   point: GpsPoint,
   state: GpsFilterState,
@@ -404,7 +414,7 @@ export function acceptGpsPoint(
   state.lastAccepted = point;
   state.lastAcceptedTime = point.timestamp;
   state.lastAcceptedAt = {
-    perfMs: timing?.capturePerfMs ?? performance.now(),
+    perfMs: timing?.capturePerfMs ?? monotonicNowMs(),
     process: PROCESS,
     delayMs: timing?.delayMs,
   };

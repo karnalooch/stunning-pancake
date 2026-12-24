@@ -26,7 +26,6 @@ import { usePresentation } from '../presentation/usePresentation';
 import {
   AuthService,
   DepartmentService,
-  EventService,
   type DepartmentTreeNode,
   type PublicTenantOption,
 } from '../services/api';
@@ -246,14 +245,6 @@ export const OnboardingScreen: React.FC<OnboardingProps> = ({ user, onFinish }) 
         } catch {
           // Team membership is optional for entering the app.
         }
-      }
-
-      try {
-        const events = await EventService.list();
-        const active = events.find((event) => event.status === 'ACTIVE');
-        if (active) await EventService.join(active.id);
-      } catch {
-        // Optional auto-join remains best-effort.
       }
     } finally {
       await onFinish({ refreshProfile: true });

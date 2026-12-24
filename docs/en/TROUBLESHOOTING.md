@@ -95,7 +95,7 @@ curl -X POST http://localhost:8000/api/auth/token/refresh/ \
 1. **Backend**: Make sure that in `backend/activities/admin_views.py` the statistics are summed before sending the API response:```python
    total_raw = worker_stats.get('total', 0)
    total_count = sum(total_raw.values()) if isinstance(total_raw, dict) else int(total_raw or 0)
-   ```2. **Frontend**: In `admin/src/modules/analytics/SimulatorPage.tsx`, apply safe type conversion/fallback before rendering the job count:```tsx
+   ```2. **Frontend**: In `admin/src/modules/simulator/SimulatorPage.tsx`, apply safe type conversion/fallback before rendering the job count:```tsx
    typeof total_tasks === 'object' ? 0 : total_tasks
    ```---
 

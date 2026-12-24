@@ -32,14 +32,13 @@ jest.mock('../../src/services/GpsSyncManager', () => ({
 }));
 const mockInit = jest.fn();
 jest.mock('../../src/services/gpsEncryptedStorage', () => ({ initializeGpsStorage: () => mockInit() }));
-let mockUploading = false;
-jest.mock('../../src/services/gpsSyncUpload', () => ({ isGpsUploadInFlight: () => mockUploading }));
 const mockGpsOn = jest.fn();
 jest.mock('expo-location', () => ({ hasStartedLocationUpdatesAsync: (task: string) => mockGpsOn(task) }));
 let mockPatch: number | undefined;
 jest.mock('../../src/services/appBuild', () => ({ getAppBuild: () => ({ patch: mockPatch }) }));
 
 import { asRideAction, isAppRestarting } from '../../src/services/rideActions';
+import { rideRequest } from '../../src/services/rideRequests';
 import {
   __resetAppUpdateForTests,
   CHECK_GAP_MS,
@@ -49,7 +48,7 @@ import {
   installFix,
   reportCrash,
   startAppUpdates,
-  UPLOAD_WAIT_MS,
+  REQUEST_WAIT_MS,
   useAppUpdate,
 } from '../../src/updates/appUpdate';
 
@@ -73,13 +72,19 @@ function held<T>() {
   });
   return { promise, done, fail };
 }
+/** The app goes on the screen or off it. */
 let foreground: (state: string) => void;
+/** A request of a ride: rideRequests.test.ts says which ones there are. */
+const request = rideRequest();
 
 beforeEach(async () => {
   jest.useFakeTimers({ now: new Date('2026-12-20T12:00:00Z') });
   jest.spyOn(console, 'warn').mockImplementation(() => undefined);
   jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, cb) => {
-    foreground = cb as never;
+    foreground = (state) => {
+      (AppState as unknown as { currentState: string }).currentState = state;
+      (cb as (state: string) => void)(state);
+    };
     return { remove: () => undefined } as never;
   });
   Object.assign(mockUpdates, { isEnabled: true, isEmbeddedLaunch: true, channel: 'proby' });
@@ -89,7 +94,8 @@ beforeEach(async () => {
   mockInit.mockReset().mockResolvedValue({});
   mockGpsOn.mockReset().mockResolvedValue(false);
   mockRide = null;
-  mockUploading = false;
+  request.done();
+  (AppState as unknown as { currentState: string }).currentState = 'active';
   mockPatch = undefined;
   __resetAppUpdateForTests();
 });
@@ -186,6 +192,60 @@ describe('checking', () => {
     await run();
     expect(mockUpdates.checkForUpdateAsync).not.toHaveBeenCalled();
     expect(state().rideOpen).toBe(true);
+  });
+
+  test.each(['active', 'paused'] as const)('opened with a ride that is %s, the store not open yet: not asked', async (ride) => {
+    const store = held<object>();
+    mockRide = 'unknown';
+    mockInit.mockReturnValue(store.promise);
+    startAppUpdates();
+    foreground('active');
+    await run(1_000);
+    expect(mockUpdates.checkForUpdateAsync).not.toHaveBeenCalled();
+    mockRide = ride;
+    store.done({});
+    await run(60_000);
+    expect(mockUpdates.checkForUpdateAsync).not.toHaveBeenCalled();
+    expect(state().rideOpen).toBe(true);
+  });
+
+  test('started in the background, for a ride to send or a position: asked once, when the app is opened', async () => {
+    foreground = () => undefined;
+    (AppState as unknown as { currentState: string }).currentState = 'background';
+    startAppUpdates();
+    await run(24 * 60 * 60_000);
+    expect(mockUpdates.checkForUpdateAsync).not.toHaveBeenCalled();
+    foreground('active');
+    await run();
+    expect(state().fix).toBe(2);
+    foreground('background');
+    foreground('active');
+    await run(60_000);
+    expect(mockUpdates.checkForUpdateAsync).toHaveBeenCalledTimes(1);
+  });
+
+  test('on the screen while the start is still being prepared: one question', async () => {
+    const store = held<object>();
+    mockInit.mockReturnValue(store.promise);
+    (AppState as unknown as { currentState: string }).currentState = 'background';
+    startAppUpdates();
+    foreground('active');
+    foreground('active');
+    store.done({});
+    await run(60_000);
+    expect(mockUpdates.checkForUpdateAsync).toHaveBeenCalledTimes(1);
+  });
+
+  test('the screens fail in the background: the next opening asks, however soon', async () => {
+    startAppUpdates();
+    await run();
+    foreground('background');
+    reportCrash();
+    await run();
+    expect(mockUpdates.checkForUpdateAsync).toHaveBeenCalledTimes(1);
+    foreground('active');
+    await run();
+    expect(mockUpdates.checkForUpdateAsync).toHaveBeenCalledTimes(2);
   });
 
   test('"Later" holds for this fix, not for the next one', async () => {
@@ -309,33 +369,44 @@ describe('"Install now"', () => {
     expect([state().step, isAppRestarting()]).toEqual(['downloading', false]);
   });
 
-  test('points on their way: the restart waits for the end of the request', async () => {
-    mockUploading = true;
+  test('a request of a ride on its way: the restart waits for its end', async () => {
+    request.begin();
     void installFix();
     await run(5_000);
     expect(mockUpdates.fetchUpdateAsync).toHaveBeenCalledTimes(1);
     expect(mockUpdates.reloadAsync).not.toHaveBeenCalled();
-    mockUploading = false;
+    request.done();
     await run(250);
     expect(mockUpdates.reloadAsync).toHaveBeenCalledTimes(1);
   });
 
-  test('sending that never ends does not lock the fix out', async () => {
-    mockUploading = true;
+  test('a request that never ends does not lock the fix out', async () => {
+    request.begin();
     void installFix();
-    await run(UPLOAD_WAIT_MS - 1_000);
+    await run(REQUEST_WAIT_MS - 1_000);
+    expect(mockUpdates.reloadAsync).not.toHaveBeenCalled();
+    await run(1_500);
+    expect(mockUpdates.reloadAsync).toHaveBeenCalledTimes(1);
+  });
+
+  test('the clock of the phone set back while waiting does not make the wait longer', async () => {
+    request.begin();
+    void installFix();
+    await run(5_000);
+    jest.setSystemTime(Date.now() - 60 * 60_000);
+    await run(REQUEST_WAIT_MS - 6_000);
     expect(mockUpdates.reloadAsync).not.toHaveBeenCalled();
     await run(1_500);
     expect(mockUpdates.reloadAsync).toHaveBeenCalledTimes(1);
   });
 
   test('a ride begun while waiting for the request: no restart', async () => {
-    mockUploading = true;
+    request.begin();
     void installFix();
     await run(2_000);
     const start = held<void>();
     const started = asRideAction(() => start.promise);
-    mockUploading = false;
+    request.done();
     await run(60_000);
     expect(mockUpdates.reloadAsync).not.toHaveBeenCalled();
     expect(state().result).toBe('afterRide');

@@ -19,11 +19,13 @@ import {
   gpsFilterStateForHeld,
   DEFAULT_GPS_FILTER_PROFILE,
   isRecordingGap,
+  isTooFast,
   movedBeyondError,
   timeForPoint,
   type PointDelivery,
   type GpsFilterState,
 } from './gpsQualityFilter';
+import { countFromFirst, countFromStartFix, rideDistanceM } from './rideStartFix';
 import { closeStop, isStop, openStopS } from './rideStops';
 import {
   appendToBuffer,
@@ -106,6 +108,7 @@ import {
   noteRecordedPosition,
   resetGpsSignal,
 } from './gpsSignal';
+import { anchorRideClock, rideNowMs } from './rideClock';
 import { countElevation, ELEVATION, knownAltitude } from './rideElevation';
 import { saveRideGap } from './rideGaps';
 import {
@@ -119,12 +122,14 @@ import {
   resetRefusedLocalRides,
 } from './rideIds';
 import { isRideActionRunning } from './rideActions';
+import { asRideRequest, rideRequest, type RideRequest } from './rideRequests';
 import { LocationPermissionError, requireRideLocationPermissions } from './locationPermission';
 import { clearRideNumbers, showRideNumbers } from './rideNotification';
 import { cancelRideDelivery, scheduleRideDelivery } from './rideDeliveryWork';
 import { isRefreshAnswerLost, noteServerWait, serverWaitLeftMs } from './serverWait';
 import { waitOnScreen } from './waitOnScreen';
 import { settleUnrecordedIntent } from './sessionDurability';
+import { monotonicNowMs } from './monotonicClock';
 import { startSessionRetry } from '../bootstrap/sessionRetry';
 import {
   isGpsBackgroundProofEnabled,
@@ -257,10 +262,12 @@ async function syncRoutePath(
     // Owner + session epoch are re-checked right before every request.
     if (!isGpsDeliveryContextCurrent(ctx) || serverWaitLeftMs() > 0) return;
     try {
-      await api.patch(mobileActivityPaths.sessionSyncPath(activityId), {
-        route_path: merged,
-        path_hash: pathHash,
-      });
+      await asRideRequest(() =>
+        api.patch(mobileActivityPaths.sessionSyncPath(activityId), {
+          route_path: merged,
+          path_hash: pathHash,
+        }),
+      );
       return;
     } catch (err) {
       noteServerWait(err);
@@ -282,6 +289,8 @@ async function finalizeActivity(
   hasNoPoints: () => boolean,
   ctx: GpsDeliveryContext | null,
   maxRetries: number,
+  /** The caller ends it, after it has stored the result. */
+  request: RideRequest,
 ): Promise<boolean> {
   return finalizeActivityWithRetry(activityId, distanceM, maxRetries, {
     endTime,
@@ -289,8 +298,10 @@ async function finalizeActivity(
     elevationGainM: recorded.elevation_gain_m,
     hasNoPoints,
     canProceed: () => isGpsDeliveryContextCurrent(ctx) && serverWaitLeftMs() === 0,
+    onWait: request.done,
     postFinalize: async (id, body) => {
       try {
+        request.begin();
         const serverId = await resolveServerId(id, ctx);
         if (serverId == null) throw new Error('The ride has no number on the server yet');
         return await api.post(mobileActivityPaths.sessionFinalize(serverId), body);
@@ -318,7 +329,7 @@ function normalizeStopIntent(
   if (!loadPendingFinalization(storage, state.activityId)) return;
   storage.set(
     GPS_STORAGE_KEYS.TRACKING_STATE,
-    JSON.stringify({ ...state, isTracking: false, isPaused: false, pausedAtMs: null }),
+    JSON.stringify({ ...state, isTracking: false, isPaused: false, pausedAtMs: null, pausedWallMs: null }),
   );
 }
 
@@ -396,7 +407,7 @@ function suspendRecordingRide(storage: GpsStorageAdapter): boolean {
   if (!state?.activityId || !state.isTracking || state.isPaused) return false;
   storage.set(
     GPS_STORAGE_KEYS.TRACKING_STATE,
-    JSON.stringify(pauseTrackingState(state, Date.now())),
+    JSON.stringify(pauseTrackingState(state, rideNowMs(storage))),
   );
   return true;
 }
@@ -420,7 +431,7 @@ subscribeActiveGpsOwner((owner, _previous, change) => onGpsOwnerChange(owner, ch
 
 function currentDistanceM(storage: GpsStorageAdapter): number {
   try {
-    return loadCurrentStats(storage).distanceM;
+    return rideDistanceM(loadCurrentStats(storage));
   } catch {
     return 0;
   }
@@ -429,7 +440,9 @@ function currentDistanceM(storage: GpsStorageAdapter): number {
 /** The climb of the ride in the slot, in whole metres; undefined when it is not known (#638). */
 function currentClimbM(storage: GpsStorageAdapter): number | undefined {
   try {
-    const { climbKnown, climbMissedM, distanceM, elevationGainM } = loadCurrentStats(storage);
+    const stats = loadCurrentStats(storage);
+    const { climbKnown, climbMissedM, elevationGainM } = stats;
+    const distanceM = rideDistanceM(stats);
     const enough = climbMissedM !== undefined && climbMissedM <= (1 - ELEVATION.KNOWN_PART) * distanceM;
     return climbKnown && enough ? Math.round(elevationGainM) : undefined;
   } catch {
@@ -457,7 +470,7 @@ function queueUnstoppedRide(storage: GpsStorageAdapter, nextActivityId: number):
   ) {
     return;
   }
-  const endMs = unstopped.pausedAtMs ?? Date.now();
+  const endMs = unstopped.pausedAtMs ?? rideNowMs(storage);
   savePendingFinalization(storage, {
     activity_id: unstopped.activityId,
     distance_m: currentDistanceM(storage),
@@ -483,9 +496,10 @@ function takeRideSlot(
   queueUnstoppedRide(storage, state.activityId);
   storage.set(
     GPS_STORAGE_KEYS.CURRENT_STATS,
-    JSON.stringify({ distanceM: 0, elevationGainM: 0, climbKnown: false, climbMissedM: 0, speedMs: 0, paceSecPerKm: 0 }),
+    JSON.stringify({ distanceM: 0, elevationGainM: 0, climbKnown: false, climbMissedM: 0, speedMs: 0, paceSecPerKm: 0, startFix: { heldM: 0 } }),
   );
   storage.set('ride_wall_start_ms', String(Date.now()));
+  anchorRideClock(storage);
   storage.set(GPS_STORAGE_KEYS.TRACKING_STATE, JSON.stringify(state));
 }
 
@@ -572,6 +586,7 @@ export async function retryPendingSessionCreate(): Promise<number | null> {
   if (!pending) return null;
   const ctx = captureGpsDeliveryContext();
 
+  const request = rideRequest();
   try {
     if (!isGpsDeliveryContextCurrent(ctx)) return null;
     const body: Record<string, unknown> = {
@@ -579,6 +594,7 @@ export async function retryPendingSessionCreate(): Promise<number | null> {
       start_time: pending.start_time,
     };
     if (pending.event_id != null) body.event_id = pending.event_id;
+    request.begin();
     const res = await api.post<{ id: number }>(API_PATHS_FULL.activitiesSessions, body);
     const activityId = res.data?.id;
     if (activityId) {
@@ -618,6 +634,8 @@ export async function retryPendingSessionCreate(): Promise<number | null> {
     const current = findSamePendingSession(storage, pending);
     if (current) savePendingSession(storage, { ...current, attempts: current.attempts + 1 });
     firebaseCapture(err, 'PENDING_SESSION_RETRY_FAILED');
+  } finally {
+    request.done();
   }
   return null;
 }
@@ -655,36 +673,42 @@ async function drainPendingFinalizations(maxRetries: number): Promise<boolean> {
 
     const finalizeCtx = captureGpsDeliveryContext();
     if (!finalizeCtx) continue;
-    const finalized = await finalizeActivity(
-      pending.activity_id,
-      pending.distance_m,
-      pending.end_time,
-      pending,
-      () => hasNoPoints(storage, pending),
-      finalizeCtx,
-      maxRetries,
-    );
-    if (!finalized) {
-      // Account changed while finalizing: nothing was confirmed, keep the record as is.
-      if (!isGpsDeliveryContextCurrent(finalizeCtx)) continue;
-      const current = loadPendingFinalization(storage, pending.activity_id);
-      if (current) {
-        savePendingFinalization(storage, { ...current, attempts: current.attempts + 1 });
-      }
-      setRecoveryPending(storage, true);
-      continue;
-    }
-
-    removePendingFinalization(storage, pending.activity_id);
-    markLocalRideFinished(storage, pending.activity_id);
-    clearPointSeq(storage, pending.activity_id);
-    _filterStateByActivity.delete(pending.activity_id);
-    const state = loadTrackingState(storage);
-    if (state && !state.isTracking && state.activityId === pending.activity_id) {
-      storage.set(
-        GPS_STORAGE_KEYS.TRACKING_STATE,
-        JSON.stringify({ ...state, activityId: null }),
+    const request = rideRequest();
+    try {
+      const finalized = await finalizeActivity(
+        pending.activity_id,
+        pending.distance_m,
+        pending.end_time,
+        pending,
+        () => hasNoPoints(storage, pending),
+        finalizeCtx,
+        maxRetries,
+        request,
       );
+      if (!finalized) {
+        // Account changed while finalizing: nothing was confirmed, keep the record as is.
+        if (!isGpsDeliveryContextCurrent(finalizeCtx)) continue;
+        const current = loadPendingFinalization(storage, pending.activity_id);
+        if (current) {
+          savePendingFinalization(storage, { ...current, attempts: current.attempts + 1 });
+        }
+        setRecoveryPending(storage, true);
+        continue;
+      }
+
+      removePendingFinalization(storage, pending.activity_id);
+      markLocalRideFinished(storage, pending.activity_id);
+      clearPointSeq(storage, pending.activity_id);
+      _filterStateByActivity.delete(pending.activity_id);
+      const state = loadTrackingState(storage);
+      if (state && !state.isTracking && state.activityId === pending.activity_id) {
+        storage.set(
+          GPS_STORAGE_KEYS.TRACKING_STATE,
+          JSON.stringify({ ...state, activityId: null }),
+        );
+      }
+    } finally {
+      request.done();
     }
   }
   return loadPendingFinalizations(storage).length === 0;
@@ -838,9 +862,10 @@ export function getOpenRideState(): 'active' | 'paused' | 'unknown' | null {
  * could not be recorded: the ride is then open as before and GPS goes on.
  */
 export async function endOpenRideOnPhone(): Promise<void> {
-  const pressedAt = Date.now();
+  const pressedMono = monotonicNowMs();
   const storage = await initializeGpsStorage();
   if (!storage) throw new Error('Durable encrypted GPS storage unavailable while ending ride');
+  const pressedAt = rideNowMs(storage, pressedMono);
 
   const open = loadTrackingState(storage);
   if (open?.activityId && (open.isTracking || open.isPaused)) {
@@ -1346,7 +1371,12 @@ async function recordLocations({
     for (const loc of locations) {
       noteRecordedPosition(loc);
       const held = state.heldPosition;
-      if (held) {
+      let passedOver: Arrived | undefined;
+      if (held && isHeldAfterGap(state)) {
+        const decided = decideAfterGap(storage, state, held, loc);
+        if (!decided) continue;
+        ({ state, passedOver } = decided);
+      } else if (held) {
         // It decides only if it can be recorded itself: a ride never ends without a point.
         if (!isAccurateEnough(loc) || loc.timestamp <= held.position.timestamp) continue;
         if (tooSoonToDecide(state, loc, held)) continue;
@@ -1356,6 +1386,13 @@ async function recordLocations({
       }
       if (mayBeFromBeforeStart(storage, state, loc)) {
         state = holdPosition(storage, state, loc);
+        continue;
+      }
+      if (isFirstAfterGap(storage, state, loc)) {
+        state = holdPosition(storage, state, loc);
+        _heldAfterGap = { position: loc, delivery, wallMs: Date.now(), passedOver };
+        // GPS is back: said at once. The way through the gap is not in the distance anyway.
+        numbers = { distanceM: loadCurrentStats(storage).distanceM, speedMs: loc.coords.speed, gpsTimeMs: loc.timestamp };
         continue;
       }
       const recorded = recordPosition(storage, state, activityId, loc, delivery);
@@ -1440,6 +1477,87 @@ function wasBeforeStart(state: TrackingState, held: HeldPosition, next: Position
   return since.wallMs - held.position.timestamp - fastAtMost > BEFORE_START_MS;
 }
 
+/** A position as this process received it. */
+interface Arrived {
+  position: Position;
+  delivery: PointDelivery;
+  wallMs: number;
+  /** The one that waited before it and was left out because of it. */
+  passedOver?: Arrived;
+}
+
+/** The position held after a gap by this very process; another one knows only what is stored. */
+let _heldAfterGap: Arrived | null = null;
+
+/** The first position after a start or a resume has no last coordinate before it; one after a gap has. */
+function isHeldAfterGap(state: TrackingState): boolean {
+  return state.heldPosition != null && state.lastCoord != null;
+}
+
+/** As the filter compares it: with the time shifted after a clock set back. */
+function asPoint(loc: Position, filterState: GpsFilterState) {
+  return {
+    timestamp: loc.timestamp / 1000 + (filterState.timeShiftS ?? 0),
+    lat: loc.coords.latitude,
+    lon: loc.coords.longitude,
+    accuracy_m: loc.coords.accuracy ?? 5,
+  };
+}
+
+/**
+ * The first position after a gap may be in a wrong place (#876). Recorded at once, it would add
+ * a false way, and the true ones after it would be refused as too far from it. So it is held
+ * until the next one, if it would be recorded at all.
+ */
+function isFirstAfterGap(storage: GpsStorageAdapter, state: TrackingState, loc: Position): boolean {
+  if (state.activityId == null || !state.lastCoord || !isAccurateEnough(loc)) return false;
+  const filterState = loadFilterState(storage, state.activityId);
+  const last = filterState.lastAccepted;
+  const point = asPoint(loc, filterState);
+  return last != null && isRecordingGap(last, point) && !isTooFast(last, point);
+}
+
+/**
+ * The next position after the held one. When nobody rides from there to here in that time, but
+ * the way from the last point before the gap is possible, the held one is left out. Otherwise it
+ * is recorded. Null: this position decides nothing.
+ */
+function decideAfterGap(
+  storage: GpsStorageAdapter,
+  state: TrackingState,
+  held: HeldPosition,
+  loc: Position,
+): { state: TrackingState; passedOver?: Arrived } | null {
+  if (!isAccurateEnough(loc)) return null;
+  const laterS = (loc.timestamp - held.position.timestamp) / 1000;
+  const { minTimeDeltaS, clockSkewS } = DEFAULT_GPS_FILTER_PROFILE;
+  // The same one again: refused whatever is decided.
+  if (laterS < minTimeDeltaS && laterS > -clockSkewS) return null;
+
+  const filterState = loadFilterState(storage, state.activityId!);
+  const last = filterState.lastAccepted;
+  const tooFastFrom = (from: Position) => isTooFast(asPoint(from, filterState), asPoint(loc, filterState));
+  // An older one may be a clock set back: that is for the filter, and it needs the held one recorded.
+  if (laterS > 0 && last && tooFastFrom(held.position)) {
+    const here = arrivedHere(held);
+    const before = here?.passedOver;
+    if (before && !tooFastFrom(before.position)) {
+      // Two agree against the held one: it was the wrong one, not the one before it.
+      _heldAfterGap = before;
+      return { state: settleHeldPosition(storage, { ...state, heldPosition: { ...held, position: before.position } }) };
+    }
+    if (!isTooFast(last, asPoint(loc, filterState))) {
+      // Left out together with the record of this position, or of the note about it, in one write.
+      return { state: { ...state, heldPosition: undefined }, passedOver: here && { ...here, passedOver: undefined } };
+    }
+  }
+  return { state: settleHeldPosition(storage, state) };
+}
+
+function arrivedHere(held: HeldPosition): Arrived | undefined {
+  return _heldAfterGap?.position.timestamp === held.position.timestamp ? _heldAfterGap : undefined;
+}
+
 function holdPosition(storage: GpsStorageAdapter, state: TrackingState, loc: Position): TrackingState {
   const activityId = state.activityId!;
   const next: TrackingState = {
@@ -1453,7 +1571,7 @@ function holdPosition(storage: GpsStorageAdapter, state: TrackingState, loc: Pos
   storage.set(GPS_STORAGE_KEYS.TRACKING_STATE, JSON.stringify(next));
   // Whichever is recorded first gets a number named after its own time, the same one
   // if the phone loses power and this is decided again.
-  _numberedHere.delete(activityId);
+  if (!isHeldAfterGap(next)) _numberedHere.delete(activityId);
   return next;
 }
 
@@ -1467,14 +1585,22 @@ function settleHeldPosition(storage: GpsStorageAdapter, state: TrackingState): T
     storage.set(GPS_STORAGE_KEYS.TRACKING_STATE, JSON.stringify(rest));
     return rest;
   }
+  const afterGap = isHeldAfterGap(state);
+  const filterState = loadFilterState(storage, activityId);
   // It may know the next position, whose record the end of the process prevented.
-  _filterStateByActivity.set(activityId, gpsFilterStateForHeld(loadFilterState(storage, activityId)));
+  if (!afterGap || !filterState.lastAccepted || filterState.lastAccepted.timestamp >= asPoint(held.position, filterState).timestamp) {
+    _filterStateByActivity.set(activityId, gpsFilterStateForHeld(filterState));
+  }
   const asHeld = {
     ...rest,
     resumeSegmentBreakPending: held.segmentBreak ?? rest.resumeSegmentBreakPending,
   };
-  const settled = recordPosition(storage, asHeld, activityId, held.position).state;
-  _numberedHere.delete(activityId);
+  // After a gap it is recorded as if at once, when it came: that is when a stop may have begun.
+  const here = afterGap ? arrivedHere(held) : undefined;
+  const cameAtMs = afterGap ? (here?.wallMs ?? held.position.timestamp) : undefined;
+  const settled = recordPosition(storage, asHeld, activityId, held.position, here?.delivery, cameAtMs).state;
+  // Another process may have recorded it and sent what followed before the power was lost.
+  if (!here) _numberedHere.delete(activityId);
   return settled;
 }
 
@@ -1485,7 +1611,7 @@ function newDelivery(locations: Position[]): PointDelivery {
   // The last one, not the greatest: after a clock set back in the middle of a batch the greatest
   // time is from before it, and the next delivery would not follow it.
   const newest = locations.length ? locations[locations.length - 1]!.timestamp : 0;
-  return { id: ++_deliveryCounter, newestRaw: newest / 1000, perfMs: performance.now() };
+  return { id: ++_deliveryCounter, newestRaw: newest / 1000, perfMs: monotonicNowMs() };
 }
 
 function recordPosition(
@@ -1494,6 +1620,8 @@ function recordPosition(
   activityId: number,
   loc: Position,
   delivery?: PointDelivery,
+  /** When it came by the phone clock, if it waited since. */
+  cameAtMs?: number,
 ): { state: TrackingState; numbers: RideNumbers | null } {
   const currentStats = loadCurrentStats(storage);
 
@@ -1515,8 +1643,9 @@ function recordPosition(
     },
     filterState,
     undefined,
-    undefined,
-    undefined,
+    // How late it was is known only to the process that received it.
+    cameAtMs === undefined ? undefined : delivery?.perfMs,
+    delivery ? cameAtMs : undefined,
     delivery,
   );
   const candidate = buildGpsPoint(
@@ -1595,13 +1724,14 @@ function recordPosition(
     loc,
   );
   const way = !afterGap && increment > 2 ? increment : 0;
-  const newStats = {
+  const counted = {
+    startFix: currentStats.startFix,
     distanceM: currentStats.distanceM + way,
     unrecordedM,
     unrecordedS,
     stoppedS: (currentStats.stoppedS ?? 0) + (stood ? sinceCountedS : 0),
     stoppedM: (currentStats.stoppedM ?? 0) + (stood ? way : 0),
-    countedAtMs: Date.now(),
+    countedAtMs: cameAtMs ?? Date.now(),
     countedTo: {
       lon: candidate.lon,
       lat: candidate.lat,
@@ -1625,6 +1755,11 @@ function recordPosition(
     pendingPoints: 0,
     gpsActiveTimeS,
   };
+  // The ride time at which this position was taken, also when it came late: its age is told by
+  // the phone clock, the ride time by the ride's own one, as on the screen (#772).
+  const ageMs = Math.max(0, Date.now() - loc.timestamp);
+  const rideS = rideElapsedSeconds(state, loadWallStartMs(storage), rideNowMs(storage) - ageMs);
+  const newStats = countFromStartFix(counted, candidate, rideS);
 
   appendToBuffer(storage, {
     ...candidate,
@@ -1700,6 +1835,11 @@ type StopResult = {
   elevationGainM?: number;
   /** Standing without a pause, in ride seconds; only the summary's average needs it. */
   stoppedSeconds?: number;
+  /** The distance recorded with the end of the ride; the screen may be a few seconds older. */
+  distanceM?: number;
+  /** The way through the gaps and its time at the same moment; without a time it is not known. */
+  unrecordedM?: number;
+  unrecordedS?: number;
   /** The way counted while standing; the summary's average leaves it out with that time. */
   stoppedMeters?: number;
 };
@@ -1756,7 +1896,7 @@ export class GpsSyncManager {
   private _readStats(storage: GpsStorageAdapter): TrackingStats {
 
     const stored = loadCurrentStats(storage);
-    const { countedTo: _countedTo, countedAtMs: _countedAtMs, ...currentStats } = stored;
+    const { countedTo: _countedTo, countedAtMs: _countedAtMs, startFix: _startFix, ...currentStats } = stored;
     const tracking = loadTrackingState(storage);
     // The ride in the single tracking slot may belong to another account (or to
     // nobody known): its distance and position are not the signed-in rider's.
@@ -1765,7 +1905,7 @@ export class GpsSyncManager {
     const foreignRide = !isActiveGpsOwner(tracking?.userId);
     const rideWallClockS = foreignRide
       ? 0
-      : rideElapsedSeconds(tracking, loadWallStartMs(storage), Date.now());
+      : rideElapsedSeconds(tracking, loadWallStartMs(storage), rideNowMs(storage));
 
     const owner = getActiveGpsOwner();
     const waiting = undeliveredOf(storage, owner);
@@ -1802,6 +1942,7 @@ export class GpsSyncManager {
       isTracking,
       isPaused: false,
       pausedAtMs: null,
+      pausedWallMs: null,
       accumulatedPausedMs: 0,
       resumeSegmentBreakPending: false,
       activityId,
@@ -1873,7 +2014,7 @@ export class GpsSyncManager {
       if (state?.activityId === activityId) {
         storage.set(
           GPS_STORAGE_KEYS.TRACKING_STATE,
-          JSON.stringify({ ...state, isTracking: false, isPaused: false, pausedAtMs: null }),
+          JSON.stringify({ ...state, isTracking: false, isPaused: false, pausedAtMs: null, pausedWallMs: null }),
         );
       }
       await retryPendingFinalization();
@@ -1922,7 +2063,7 @@ export class GpsSyncManager {
     // Pressed in a session that is over: it says nothing about the current ride.
     if (getGpsSessionEpoch() !== epoch) return false;
 
-    const state = loadTrackingState(storage);
+    let state = loadTrackingState(storage);
     if (!state?.activityId) return false;
     // Only the account that started the ride may pause it.
     if (!isActiveGpsOwner(state.userId)) return false;
@@ -1932,7 +2073,9 @@ export class GpsSyncManager {
     }
     if (!state.isTracking) return false;
 
-    const pausedState = pauseTrackingState(state, Date.now());
+    // Before the stop is closed: after a gap it begins at the held position.
+    if (isHeldAfterGap(state)) state = settleHeldPosition(storage, state);
+    const pausedState = pauseTrackingState(state, rideNowMs(storage));
 
     // Persist PAUSED before touching the native producer. A late TaskManager
     // callback will observe isTracking=false/isPaused=true and cannot append.
@@ -1976,10 +2119,10 @@ export class GpsSyncManager {
 
     state = settleHeldPosition(storage, state);
     const activityId = state.activityId!;
-    const now = Date.now();
+    const now = rideNowMs(storage);
     // A ride suspended without pauseTracking (sign-out) still has its stop to keep.
     try {
-      storage.set(GPS_STORAGE_KEYS.CURRENT_STATS, JSON.stringify(closeStop(loadCurrentStats(storage), state, now)));
+      storage.set(GPS_STORAGE_KEYS.CURRENT_STATS, JSON.stringify(closeStop(loadCurrentStats(storage), state, Date.now())));
     } catch (error) {
       console.warn('[GPS] stops not saved', errorName(error));
     }
@@ -2060,12 +2203,16 @@ export class GpsSyncManager {
   }
 
   private async _stopTracking(): Promise<StopResult> {
-    const stopRequestedMs = Date.now();
+    const pressedMono = monotonicNowMs();
     const storage = getGpsStorage() ?? (await initializeGpsStorage());
     if (!storage) {
       this._stopBackgroundWork();
       throw new Error('Durable encrypted GPS storage unavailable while stopping ride');
     }
+    // Stops are counted against the times of the points, on the phone clock; the end and the ride
+    // time are on the ride's own clock (#772).
+    const stopWallMs = Date.now();
+    const stopRequestedMs = rideNowMs(storage, pressedMono);
 
     let state = loadTrackingState(storage);
     const activityId = state?.activityId ?? null;
@@ -2092,12 +2239,22 @@ export class GpsSyncManager {
     let elevationGainM: number | undefined;
     let stoppedSeconds: number | undefined;
     let stoppedMeters: number | undefined;
+    let distanceM: number | undefined;
+    let unrecordedM: number | undefined;
+    let unrecordedS: number | undefined;
     try {
-      const stats = loadCurrentStats(storage);
-      stoppedSeconds = (stats.stoppedS ?? 0) + openStopS(stats, state, stopRequestedMs);
+      let stats = loadCurrentStats(storage);
+      // No accurate position came before STOP: the ride is counted from the first one.
+      if (stats.startFix && activityId != null) {
+        stats = countFromFirst(stats);
+        storage.set(GPS_STORAGE_KEYS.CURRENT_STATS, JSON.stringify(stats));
+      }
+      stoppedSeconds = (stats.stoppedS ?? 0) + openStopS(stats, state, stopWallMs);
       stoppedMeters = stats.stoppedM ?? 0;
+      unrecordedM = stats.unrecordedM ?? 0;
+      unrecordedS = stats.unrecordedS;
     } catch (error) {
-      // Only the average on the summary. The ride must still end.
+      // Only the average and the gaps on the summary. The ride must still end.
       console.warn('[GPS] stops not counted', errorName(error));
     }
     if (activityId != null) {
@@ -2108,9 +2265,10 @@ export class GpsSyncManager {
         ? firstStop.ride_seconds
         : rideElapsedSeconds(state, loadWallStartMs(storage), stopRequestedMs);
       elevationGainM = firstStop ? firstStop.elevation_gain_m : currentClimbM(storage);
+      distanceM = currentDistanceM(storage);
       savePendingFinalization(storage, {
         activity_id: activityId,
-        distance_m: currentDistanceM(storage),
+        distance_m: distanceM,
         attempts: 0,
         end_time: firstStop?.end_time ?? new Date(stopRequestedMs).toISOString(),
         ride_seconds: rideSeconds,
@@ -2123,14 +2281,16 @@ export class GpsSyncManager {
     if (state) {
       storage.set(
         GPS_STORAGE_KEYS.TRACKING_STATE,
-        JSON.stringify({ ...state, isTracking: false, isPaused: false, pausedAtMs: null }),
+        JSON.stringify({ ...state, isTracking: false, isPaused: false, pausedAtMs: null, pausedWallMs: null }),
       );
     }
     this._stopBackgroundWork();
     await stopProducerIfIdle(storage, 'GPS_LOCATION_STOP_FAILED');
 
     // The ride is ended and stored. The rest needs the server, which may not answer for minutes.
-    const recorded = { rideId: activityId ?? undefined, rideSeconds, elevationGainM, stoppedSeconds, stoppedMeters };
+    const recorded = {
+      rideId: activityId ?? undefined, rideSeconds, elevationGainM, stoppedSeconds, stoppedMeters, distanceM, unrecordedM, unrecordedS,
+    };
     const sending = this._sendStoppedRide(storage, ctx, activityId, rideOwner, recorded);
     let timer: ReturnType<typeof setTimeout> | undefined;
     const tooLong = new Promise<null>((resolve) => {
@@ -2159,7 +2319,7 @@ export class GpsSyncManager {
     ctx: GpsDeliveryContext | null,
     activityId: number | null,
     rideOwner: number | null,
-    recorded: Pick<StopResult, 'rideId' | 'rideSeconds' | 'elevationGainM' | 'stoppedSeconds' | 'stoppedMeters'>,
+    recorded: Omit<StopResult, 'finalized' | 'pendingUpload' | 'sending'>,
   ): Promise<StopResult> {
     if (activityId != null) {
       // The buffer is shared by every ride/account on the device: only this

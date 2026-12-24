@@ -25,7 +25,7 @@ The platform uses containerization to ensure consistency between environments.
 
 ### Requirements:
 - Docker + Docker Compose.
-- Python 3.12+, Node.js 20+.
+- Python 3.12, Node.js 24.21.0 (`.nvmrc`).
 - PowerShell (to the `dev.ps1` script).
 
 ### Quick Start:```powershell

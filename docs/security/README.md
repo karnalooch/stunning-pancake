@@ -5,7 +5,7 @@
 | **Status** | ✅ Active |
 | **Document class** | REFERENCE / EVIDENCE |
 | **Owner role** | Security / Platform maintainer |
-| **Last reviewed** | 2026-09-28 |
+| **Last reviewed** | 2026-12-22 |
 
 Start with repository-level [SECURITY.md](../../SECURITY.md) for vulnerability reporting and supported policy.
 

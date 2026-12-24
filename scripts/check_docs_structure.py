@@ -13,6 +13,16 @@ ADR_DIR = DOCS / "adr"
 
 ADR_RE = re.compile(r"^(\d{3})-.+\.md$")
 
+HEADER_LINES = 25
+# A line that names the authority in force, and the document it names.
+AUTHORITY_RE = re.compile(
+    r"(?:current[\w /]*?(?:authority|source of truth)|aktualn\w+ źródł\w+)"
+    r".*?(?:`([^`]+\.md)`|\]\(([^)#]+\.md))",
+    re.IGNORECASE,
+)
+# The document's own banner or status; "supersedes X" does not match.
+SUPERSEDED_RE = re.compile(r"^(?:> \*\*SUPERSEDED|\| \*\*Status\*\* \|.*SUPERSEDED)", re.IGNORECASE)
+
 TOP_LEVEL_MD_ALLOWLIST = {
     "API.md",
     "ARCHITECTURE.md",
@@ -77,6 +87,30 @@ def missing_required_sections(docs_dir: Path) -> list[str]:
     return sorted(name for name in REQUIRED_SECTION_DIRS if not (docs_dir / name).is_dir())
 
 
+def _header(path: Path) -> list[str]:
+    return path.read_text(encoding="utf-8").splitlines()[:HEADER_LINES]
+
+
+def superseded_authority_pointers(repo: Path) -> list[tuple[str, str]]:
+    """Documents that name a superseded document as the current authority."""
+    docs = repo / "docs"
+    found: list[tuple[str, str]] = []
+    for path in sorted(docs.rglob("*.md")):
+        if "archive" in path.relative_to(docs).parts:
+            continue
+        for line in _header(path):
+            match = AUTHORITY_RE.search(line)
+            if not match:
+                continue
+            name = match.group(1) or match.group(2)
+            target = repo / name if name.startswith("docs/") else path.parent / name
+            if target.is_file() and any(SUPERSEDED_RE.match(row) for row in _header(target)):
+                found.append(
+                    (path.relative_to(repo).as_posix(), target.resolve().relative_to(repo.resolve()).as_posix())
+                )
+    return found
+
+
 def main() -> int:
     errors: list[str] = []
 
@@ -93,6 +127,9 @@ def main() -> int:
 
     if not (ADR_DIR / "README.md").is_file():
         errors.append("missing ADR index: docs/adr/README.md")
+
+    for source, target in superseded_authority_pointers(REPO):
+        errors.append(f"sprawdź: {source} wskazuje jako aktualne źródło zastąpiony dokument {target}")
 
     if errors:
         print("Documentation structure check failed:\n")

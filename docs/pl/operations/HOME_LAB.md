@@ -161,6 +161,7 @@ Skrypt celowo nie ma komendy odtwarzania nad aktywną bazą.
 - **Trwająca jazda:** kopia czeka, gdy otwarta jazda zaczęła się lub serwer przyjął dla niej punkty w ostatnich 15 minutach. Sprawdza co najwyżej co 5 minut, najdłużej 3 godziny, potem zapisuje błąd i próbuje dopiero następnej nocy. Kwadrans ciszy to koniec czekania, więc porzucona otwarta jazda nie blokuje kopii. Jazdy telefonu bez zasięgu serwer nie widzi.
 - **Baza po starcie:** czeka na nią do 45 minut, liczonych od pierwszego z kolejnych błędów, i zapisuje przyczynę bez sekretów.
 - **Miejsce:** odmawia, gdy w katalogu kopii (i na dysku Windows, jeśli ustawiony) jest mniej niż 10 GB plus rozmiar bazy.
+- **Otwarte jazdy:** `check` wypisuje `WARNING` z liczbą i wiekiem w dniach jazd niezakończonych od ponad 20 dni (surowe punkty GPS są usuwane po 30). Tylko czyta, niczego nie zamyka i nie kasuje.
 - **Widok:** `check` pokazuje datę ostatniej udanej kopii, liczbę jazd i ostatni błąd, a gdy udana kopia ma ponad 48 godzin, wypisuje `WARNING`. Sam `check` nie kończy się przez to błędem. `WARNING` pojawia się też przy 0 jazd i gdy jazd jest mniej niż kiedyś (zostaje, aż liczba wróci; po wyjaśnionym spadku usuń `backups/home-lab/daily-backup-status.json` i uruchom kopię), po przerwaniu przez SIGTERM oraz gdy zostały niepełne pliki. Szczegóły przebiegu: `journalctl -u 4velo-backup.service`. Kopie, spisy i status czyta tylko ich właściciel (600, katalogi 700).
 
 Ustawienia w `.env.home` (opis w `.env.home.example`; obowiązkowe jest tylko `BACKUP_HOST_DISK`): `BACKUP_MIN_FREE_GB`, `BACKUP_HOST_DISK`, `BACKUP_SECOND_DIR`, `BACKUP_RIDE_WAIT_MINUTES`, `BACKUP_DATABASE_WAIT_MINUTES`.
@@ -561,6 +562,69 @@ Telefon łączy się z labem przez **Tailscale Serve** (prywatne HTTPS wewnątrz
    ```
 
    Następnie zrestartuj dystrybucję z Windows przez `wsl --terminate <dystrybucja>` (**nigdy** `wsl --shutdown`; mogą działać inne dystrybucje i agenci) i uruchom `serve-check` ponownie. Jeśli `/etc/wsl.conf` ma już sekcję `[network]`, dopisz do niej linię `generateHosts=false` zamiast drugiej sekcji. Przy `generateHosts=false` plik `/etc/hosts` nie jest już odtwarzany, więc zostaw linię `127.0.0.1 localhost` i sprawdź wpis po zmianie adresu Tailscale.
+
+## Poprawki aplikacji (OTA)
+
+Serwer umie wydawać telefonom podpisane poprawki (#560, zasady w [MOBILE.md](MOBILE.md#serwer-poprawek-560)). **Domyślnie jest to wyłączone** i adres poprawek odpowiada 404. Włączenie wymaga osobnej zgody właściciela serwera.
+
+W `.env.home` są dwa ustawienia:
+
+- `MOBILE_UPDATES_ENABLED`: tylko `true` włącza wydawanie.
+- `MOBILE_UPDATES_HOST_DIR`: osobny katalog w `/srv` na dysku linuksowym, np. `/srv/4velo-updates`. Bez tego ustawienia nic nie jest montowane.
+
+`up` odmawia, zanim ruszy kontenery, gdy:
+
+- katalog leży poza `/srv` (system, katalogi domowe, dysk Windows, także przez dowiązanie), jest samym `/srv`, repo albo katalogiem nad lub pod repo;
+- ścieżka ma inne znaki niż litery, cyfry, `.`, `_`, `-` i `/`;
+- któreś z tych dwóch ustawień stoi w pliku więcej niż raz albo inaczej niż `NAZWA=wartość` (np. z `export`). Compose i skrypt mogłyby je wtedy odczytać różnie.
+
+Liczy się tylko `.env.home`. Te same zmienne ustawione w powłoce miałyby w Compose pierwszeństwo, dlatego `home_lab.py` usuwa je ze środowiska swojego polecenia i pisze o tym. Gołe `docker compose` tego nie robi.
+
+Kontener backendu widzi ten katalog jako `/srv/mobile-updates`, tylko do odczytu:
+
+```text
+<katalog>/certificate.pem   publiczny certyfikat, ten sam co w APK
+<katalog>/releases/         wydania; to jest --updates w mobile_update_release.py
+```
+
+Nie kładź tu niczego więcej, zwłaszcza klucza prywatnego i rejestru podpisów: backend widzi cały katalog. Załóż go przed wpisaniem ustawienia, bo brakujący katalog Docker utworzy jako root i narzędzie wydające nie będzie mogło w nim pisać:
+
+```sh
+sudo install -d -m 755 -o "$USER" <katalog> <katalog>/releases
+install -m 644 <certyfikat.pem> <katalog>/certificate.pem
+```
+
+Brak katalogu lub certyfikatu nie przeszkadza w starcie serwera. Gdy wydawanie jest włączone, adres poprawek odpowiada wtedy 503, a powód jest w logu backendu. Zmiana ustawień w `.env.home` działa dopiero po `up`.
+
+### Wyłączenie
+
+W katalogu repo serwera, na wdrożonym commicie:
+
+```sh
+python3 scripts/home_lab.py updates-off </dev/null
+```
+
+Polecenie zapisuje `MOBILE_UPDATES_ENABLED=false` w `.env.home`, odtwarza sam kontener backendu i sprawdza, że adres poprawek odpowiada 404. **Sama zmiana w `.env.home` ani `docker restart` nie wystarcza:** kontener trzyma ustawienia z chwili utworzenia. Podczas odtwarzania backend przez chwilę nie odpowiada; telemetria i baza działają dalej. Powtórzony wpis albo wpis z `export` nie zatrzymuje wyłączenia: polecenie zostawia jeden, `false`.
+
+Wyłączone jest dopiero wtedy, gdy polecenie wypisze `answers 404` i skończy się kodem 0. Przy błędzie komunikat mówi, co się stało:
+
+- **`NOT saved`:** nie udał się zapis `.env.home`, np. dysk jest pełny. Nic się nie zmieniło i **włączone poprawki dalej wychodzą.** Od razu zatrzymaj backend, potem usuń przyczynę i powtórz `updates-off`.
+- **`is saved, but the backend did not come back` albo `NOT confirmed off`:** ustawienie jest zapisane, ale wyłączenie niepotwierdzone. Zobacz `docker logs --tail 50 4velo_backend`, a gdy przyczyny nie da się szybko usunąć, zatrzymaj backend.
+
+Zatrzymanie backendu: `docker stop -t 60 4velo_backend`. Jazdy zostają wtedy w telefonach i wyślą się później. Po restarcie Dockera lub komputera kontener ruszy sam, być może ze starymi ustawieniami, więc `updates-off` trzeba powtórzyć aż do potwierdzenia.
+
+Kontrola ręczna, na serwerze, ma pokazać `404`:
+
+```sh
+curl -sS -o /dev/null -w '%{http_code}\n' -H 'X-Forwarded-Proto: https' http://127.0.0.1:8000/api/mobile-updates/proby/manifest/
+```
+
+Pytaj backend bezpośrednio, jak wyżej: 404 pod adresem Tailscale może też znaczyć, że Serve nie publikuje tej ścieżki.
+
+Wyłączenie zatrzymuje tylko nowe pobrania. Poprawka, którą telefon już pobrał, zostaje; wycofuje się ją [nowym wydaniem](MOBILE.md#wydanie-i-wycofanie-poprawki).
+
+W CI job Home Lab sprawdza to na prawdziwych kontenerach i danych testowych (`scripts/home_lab_serve_probe.py`): bez ustawień i z brakującym katalogiem 404, po włączeniu manifest i plik, brak zapisu z kontenera, po `updates-off` znów 404.
+
 ## Tenant testowy, konto testowe i sprawdzenie jazdy w bazie (hasło nie jest zapisywane)
 
 Świeży serwer **nie ma żadnego tenanta**. Bez niego backend odrzuca każdą jazdę (`tenant_context_required`), a lista miast w onboardingu aplikacji jest pusta, więc konto musi należeć do aktywnego tenanta:

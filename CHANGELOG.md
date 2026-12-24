@@ -2,17 +2,17 @@
 
 ## Unreleased
 
-### Rides
-- Pusta jazda bez żadnej pozycji, domknięta później przez aplikację bez czasu jazdy, ma w historii czas 0, a nie czas od startu do domknięcia (uzupełnienie #662). Do wdrożenia na serwerze.
-
 ### Ride screen
-- Średnia prędkość na ekranie jazdy i w podsumowaniu nie jest już zawyżona przy wolnej jeździe i tuż po Starcie: z postojem odpada teraz także droga policzona w jego czasie, a trwająca cisza liczy się jako postój dopiero od 15 s. Dystans, czas jazdy i zapis trasy bez zmian.
+- Podsumowanie po STOP pokazuje ten sam dystans i tę samą część niezapisaną, które trafiają do zapisu i na serwer; wcześniej brało je z ekranu, więc mogło pominąć ostatnie pozycje (#864).
+- Zła pierwsza pozycja po przerwie w zapisie (ponad 90 s, np. restart telefonu) nie zawyża już dystansu i nie wstrzymuje zapisu trasy: czeka na następną i jest pomijana, gdy droga między nimi jest niemożliwa (#876). Progi, serwer i format zapisu bez zmian.
+- Dystans i średnia liczą się od pierwszej dokładnej pozycji GPS (do 20 m), a nie od pierwszej jakiejkolwiek; zapis i czas ruszają od razu po Starcie, po 60 s bez dokładnej pozycji liczy się od pierwszej, chyba że następna po niej jest już dokładna; żaden punkt nie ginie (#701). Kontrola dystansu na serwerze przyjmuje starszą i nową aplikację; do wdrożenia na serwerze.
 
 ### Integrations
 - Strava is switched off in code (#702): an account cannot be connected and rides cannot be imported; the OAuth and callback addresses are gone and stored tokens are no longer read or refreshed. Nothing stored is deleted. GPX export and the Garmin OAuth stay.
 - Rides already imported from Strava count in no leaderboard, event score, reward, statistic, heatmap or model training; their owner still sees them. Migration 0043 rebuilds `city_rankings_mv` (see `docs/en/operations/STRAVA_DATA.md`).
 
 ### Home server
+- The home server can hand out signed fixes of the app, off by default: the folder with releases and the public certificate is mounted read-only, a missing one does not stop the start, and `home_lab.py updates-off` recreates the backend and confirms 404 (#560, HOME_LAB.md).
 - A nightly backup by a systemd timer, off by default: one at a time, waits for a ride to end, refuses without enough free space, can keep a second copy, and `check` warns when the last good one is older than 48 hours (#726, HOME_LAB.md).
 - Before the nightly backup is enabled: it now refuses until `BACKUP_HOST_DISK` names the Windows disk (or `none`), records the cause of an error without secrets and a stop by SIGTERM, shows unfinished files and a drop of rides in `check`, keeps its files readable by their owner only, and the deployment and rollback steps stop a backup that is running (#726).
 - After a database crash the backend, telemetry and Celery wait for it, however long the recovery takes, and come back by themselves. A database gets up to 5 minutes to stop, a password with special characters no longer breaks its address, and a database silent for 45 minutes is logged as an error. A one-minute timer starts a container that Docker failed to restart and gave up on. To be deployed by hand (HOME_LAB.md).
@@ -21,13 +21,15 @@
 
 ### CI
 - A pull request with a native change cannot merge without a successful release build of its exact SHA; nothing is built automatically (#657).
+- The runtime boundary guard compares one fingerprint of the native part of the app, which also covers `patches/`, the native package versions resolved in the lockfile and `expo.autolinking`, and it needs a higher version, not just another one (#560).
+- A manual workflow makes a fix of the mobile app out of a commit of `main` and refuses one that differs from any APK of its version in the native part or the build settings; `scripts/mobile_update_sign.py` signs it offline and keeps a register. It refuses to make any for now, because fixes are still off in the app (#560).
+- The signing tool reads the update settings of the APK as the phone does, with the check made after the build of an APK, says what to look up on GitHub before the password is typed and refuses while a directory of a broken-off run is there. The workflow refuses commits with a `mobile/.env*` file (#560).
 
 ### Simulator
 - Removed Garmin Connect password sign-in, the upload of simulated rides to Garmin and temporary Mail.tm mailboxes, with their endpoint, panel fields and the `garminconnect` library (#706). The Siedlce simulation still creates rides in 4VELO and needs no accounts; it now creates the number of athletes chosen in the panel. Simulated rides are no longer marked as coming from Garmin. Accounts saved earlier stay in the database, unused.
 
 ### Mobile platform
-- A ride may be numbered only on the phone (#788): points, finish and route go to the server under its number, asked for where they leave the phone, once and without a second ride or point.
-- A ride can be started without coverage (#796): when the server cannot be asked, START begins the ride on the phone under its own number and the server numbers it when the network returns (one ride, every point once, also after a restart, with two rides in a row, after a change of account and from the background delivery). The GPS screen shows rides waiting for a number, History does not open them, and the copies of a damaged ride table go with sign-out. A refusal of the server still stops START.
+- A restart into a fix waits, for 20 s at most, for every request of a ride that is on its way (points, the ride's number, the route, the end) and for a renewal of the session, until the result is stored on the phone; what only waits holds nothing back. An app started by Android in the background no longer asks for fixes, nor does one opened with a ride going on. Fixes are still off (#884).
 - The average speed on the ride screen and in the ride summary leaves out standing without a pause (lights, a rest), not only pauses and known gaps; the distance and the ride time do not change. The server and the ride details in History still count the whole ride time, and the app labels that average “Avg. with stops” (item 141).
 - The picture on Welcome, Ready and Today is replaced by a new AI-generated one (variant B, 908x606, smaller file); its provenance entry is updated and records the rights assessment (public and commercial use cleared by the lawyer's assessment, not a legal opinion); the artist signed it off and its status is `approved`.
 - The app always has the ALPINE IVORY look (#479). The choice of the look is gone from Settings and one stored earlier on a phone is ignored; only a build with `EXPO_PUBLIC_OLD_LOOK=true` brings the old screens back.
@@ -40,15 +42,10 @@
 - A part of the ride the phone did not record is shown apart, e.g. "about 0.7 km not recorded", in the summary, the history, the saved ride and under the map in Discover; it is no longer added to the distance. Standing still and a pause are not gaps. The gap mark sent with the points no longer stays on after the first gap (#497).
 - A ride with a part the phone did not record has a true average speed: the time of that part does not count, just as its way does not. When that time is not known (a ride from an older version, or a gap that may have begun before the start), there is a dash and a short reason instead of a false number. A pause changes nothing (#565).
 - The elevation gain of a ride no longer adds up GPS noise: the altitude is smoothed along the way and only climbs of 5 m or more count. An unknown altitude no longer adds the whole height above sea level (#500).
-- The ride details show the elevation gain, the same as in the summary, as "about 103 m". When it is not known, as in rides saved earlier, there is a dash and a screen reader says "no data" (#638).
-- When the phone knew the altitude on less than 90% of the distance of a ride, the elevation gain is a dash instead of a number (#648). After a pause on the spot a clear change of the GPS altitude level is not counted as a climb, and one wrong altitude at a pause changes nothing; small or noisy changes of the level may still count (#641).
 - A ride with a pause has the same time and average speed in the summary, the ride details and the history: the phone sends the ride time without the pauses. Rides saved without it say "may include pauses" and "at least" next to the average. The note about a gap says that the average does not count its time (#617).
 - After a ride with a gap in the recording the summary hints that the phone may have put the app to sleep, and leads to the GPS check (#511). A ride with nothing recorded but a gap earns no points and is not counted as completed on the phone.
 - A ride is sent also while the screen is off, at most once in 2 minutes: before, the sending could stand still until the app was opened again. Recording does not wait for it (#650).
 - The summary is shown within 2 seconds of STOP also without a connection, from what is on the phone; the sending goes on in the background. "No ride is in progress" no longer flashes before it (#658).
-- A ride without a single recorded point ends by itself instead of waiting to be sent forever, also one left by an older version. The server ends it only when the phone says that nothing was recorded and the server has no point of it either (#443).
-- The summary tells about its own ride: another ride that still waits no longer keeps it at "waiting" (#443).
-- Opened without coverage, the app no longer looks signed out: Today opens for the last signed-in account and says when a ride waits to be sent.
 - The ride history and city data kept for use without coverage are deleted after 15 minutes; before they were only no longer shown (#676).
 - "Check GPS" also reads battery saving and the notification permission, opens the right settings or says where to look, and lists what the app cannot read. The start screen warns calmly when the phone may interrupt the recording. The notification during a ride is in the language of the app (#503).
 - "Check GPS" and Start warn when the phone gives only an approximate location: the route would be inaccurate or not recorded at all (#516).
@@ -99,8 +96,7 @@
 - The list of departments opens the people of a department; an administrator finds a person of the same organization by name or e-mail and adds them there. Errors are shown on the screen (#684).
 
 ### Server
-- A ride start is found by the moment it names (#788): the burst mode of event rides no longer hands back an open ride for a start with another `start_time`, and a start queued after a 429 gets the same request identity as the API. Needs deploying to the home server (with Adam's consent).
-- Start identity (#788) compares `start_time` as an instant in UTC (the repeated hour at the end of daylight saving time no longer gives `idempotency_conflict`), a queued start takes the canonical sport type, and a replay of an already ended ride does not take the active-session slot. The app asks about a refused ride daily after five refusals (and after an update), "Send now" resets the count, 401 is not a refusal, and an unreadable ride table or a missing owner no longer blocks a ride start. Needs deploying to the home server (with Adam's consent).
+- The server keeps the points and receipts of an unfinished ride together until 90 days after it accepted the last batch; before, they went after 30 days and such a ride could never be finished. Finished rides keep their 30 days. The data export holds every stored point (#879).
 - Releases of mobile fixes are synced to the disk before they get their names, one run of the tool works at a time, and the same package puts a damaged release right. Without the right to read the directory the update server answers 503 (#699).
 - The update server hands out only the newest release of a version in a channel: the highest number and the latest date; otherwise 503, also for its files. `scripts/mobile_update_release.py` puts a signed package on the server, and releases never change (#697).
 - Home lab: the log of the GLOBAL_OWNER panel holds the path of a request without its query (#688).
@@ -148,6 +144,50 @@
 - The server can hand out signed fixes of the app to phones (#560). It is off by default, there is no fix on it, and the app does not ask yet. The server holds no key: it only passes on packages signed elsewhere, after checking the signature, the channel, the version and every file.
 - The server also refuses a signed fix that phones would reject or silently take in another way: a certificate not made for signing code, a date in another form, a file without its extension or under a key that is not the hash of its content (#560).
 - Home lab: "Send feedback" no longer answers 404 over the private address. The whole prefix is published, also the operators' list and closing, which require their role. A test compares every address the app uses with the published list (#557).
+
+## v0.3.19-dev (2026-12-23) — Przerwa po cofniętym zegarze liczy uśpienie (#773)
+
+### Dla Adama: co nowego od APK 0.3.18
+- START bez zasięgu zaczyna jazdę na telefonie; numer jazdy dostaje z serwera, gdy sieć wróci (#796, #788). Gdy poprzednia jazda właśnie się kończy, START nie ucieka spod palca (#828).
+- Po cofnięciu zegara telefonu czas jazdy i koniec liczy własny zegar jazdy, a przerwa liczy też uśpienie telefonu (#772, #773). Jazda nie ma już czasu 0 ani końca przed początkiem.
+- Średnia prędkość odejmuje też drogę przebytą na postoju (#807). Pusta jazda bez czasu jazdy ma czas 0 (#809).
+- Pauza w miejscu nie kasuje zaczętego podjazdu (#641). Przewyższenie jest oznaczone jako przybliżone (#645), a gdy wysokość była znana tylko na części trasy, pokazuje kreskę (#648).
+- Jazda bez ani jednego punktu kończy się zamiast czekać w nieskończoność (#662). Po otwarciu bez zasięgu aplikacja nie wygląda już na wylogowaną (#674).
+- Powiadomienie jazdy jest widoczne na ekranie blokady (#817).
+
+### Znane ograniczenia tego APK
+- Stara pozycja GPS podana po 5–8 s od Startu może wejść do jazdy i zepsuć dystans na początku (#780).
+- Gdy zegar telefonu spieszy się o co najmniej 16 s, pauza lub zakończenie 2–5 s po Starcie może zgubić do ok. 40 m (#781).
+- Po cofnięciu zegara może zginąć więcej punktów, gdy telefon poda starą pozycję (#787).
+- Przewyższenie jest przybliżone; to nie jest pomiar z barometru.
+- Poprawka czasu jazdy po cofnięciu zegara w pełni działa dopiero po wdrożeniu serwera z tą zmianą (#798).
+- Zakończ jazdę (STOP) przed instalacją. Jazda nagrywana lub wstrzymana podczas aktualizacji pokaże kreskę zamiast przewyższenia.
+
+### Mobile platform
+- The time of a gap after the phone clock was set back counts the time the phone sleeps (#773): it is measured with Android `elapsedRealtime` (native, `RideNotification` module), not `performance.now`. Needs a native build.
+- The ride time and the end of a ride come from the ride's own clock (#772): a phone clock set back by more than the ride is long no longer gives `ride_seconds` 0 and an end before the start, while the app runs and, after it was killed, on Android with the native clock. A restart of the phone is recognised only while the clock of the boot reads less than at the start of the ride; otherwise, with the clock still set back, the ride time can be 0 or wrong. A pause after a set-back no longer adds the set-back time to the stops. The server saves no negative duration. Needs deploying to the home server (with Adam's consent).
+- Moved the numeric app/runtime boundary to `0.3.19` because the native module `RideNotification` gained `elapsedRealtimeMs` (runtime boundary guard).
+- A ride may be numbered only on the phone (#788): points, finish and route go to the server under its number, asked for where they leave the phone, once and without a second ride or point.
+- A ride can be started without coverage (#796): when the server cannot be asked, START begins the ride on the phone under its own number and the server numbers it when the network returns (one ride, every point once, also after a restart, with two rides in a row, after a change of account and from the background delivery). The GPS screen shows rides waiting for a number, History does not open them, and the copies of a damaged ride table go with sign-out. A refusal of the server still stops START.
+- The ride details show the elevation gain, the same as in the summary, as "about 103 m". When it is not known, as in rides saved earlier, there is a dash and a screen reader says "no data" (#638).
+- When the phone knew the altitude on less than 90% of the distance of a ride, the elevation gain is a dash instead of a number (#648). After a pause on the spot a clear change of the GPS altitude level is not counted as a climb, and one wrong altitude at a pause changes nothing; small or noisy changes of the level may still count (#641).
+- A ride without a single recorded point ends by itself instead of waiting to be sent forever, also one left by an older version. The server ends it only when the phone says that nothing was recorded and the server has no point of it either (#443).
+- The summary tells about its own ride: another ride that still waits no longer keeps it at "waiting" (#443).
+- Opened without coverage, the app no longer looks signed out: Today opens for the last signed-in account and says when a ride waits to be sent.
+
+### Ride notification
+- Powiadomienie o trwającej jeździe nie jest już „ciche”, więc telefon nie ma powodu chować go na ekranie blokady; nadal bez dźwięku i wibracji. Przy Starcie aplikacja prosi o zgodę na powiadomienia, jeśli jej nie ma; odmowa nie blokuje jazdy. Kto wcześniej wyłączył powiadomienie jazdy, zobaczy je znowu (to nowy kanał). Ustawienia telefonu (np. Xiaomi) nadal mogą je ukryć.
+
+### Rides
+- Pusta jazda bez żadnej pozycji, domknięta później przez aplikację bez czasu jazdy, ma w historii czas 0, a nie czas od startu do domknięcia (uzupełnienie #662). Do wdrożenia na serwerze.
+
+### Ride screen
+- „Rozpocznij zapis” naciśnięty w chwili, gdy poprzednia jazda właśnie się wysłała, zaczyna jazdę. Wcześniej znikał komunikat o niewysłanej jeździe, przyciski przeskakiwały i dotknięcie trafiało w „Wróć do Dzisiaj”, więc jazda nie była zapisywana. Przyciski nie przesuwają się też, gdy uda się „Wyślij teraz” (#828).
+- Średnia prędkość na ekranie jazdy i w podsumowaniu nie jest już zawyżona przy wolnej jeździe i tuż po Starcie: z postojem odpada teraz także droga policzona w jego czasie, a trwająca cisza liczy się jako postój dopiero od 15 s. Dystans, czas jazdy i zapis trasy bez zmian.
+
+### Server
+- A ride start is found by the moment it names (#788): the burst mode of event rides no longer hands back an open ride for a start with another `start_time`, and a start queued after a 429 gets the same request identity as the API. Needs deploying to the home server (with Adam's consent).
+- Start identity (#788) compares `start_time` as an instant in UTC (the repeated hour at the end of daylight saving time no longer gives `idempotency_conflict`), a queued start takes the canonical sport type, and a replay of an already ended ride does not take the active-session slot. The app asks about a refused ride daily after five refusals (and after an update), "Send now" resets the count, 401 is not a refusal, and an unreadable ride table or a missing owner no longer blocks a ride start. Needs deploying to the home server (with Adam's consent).
 
 ## v0.3.18-dev (2026-12-22) — Jasność na ekranie jazdy (#704)
 

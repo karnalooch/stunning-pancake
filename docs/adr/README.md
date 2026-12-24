@@ -16,7 +16,7 @@ Ten katalog zawiera kanoniczne ADR-y. Numer ADR jest unikalny i nie jest ponowni
 | [003](003-state-management-legend-state.md) | Legend State |
 | [004](004-persistent-storage-mmkv.md) | MMKV persistent storage |
 | [005](005-telemetry-tracking.md) | Telemetry tracking |
-| [006](006-design-system-stitch.md) | Design system / Stitch |
+| [006](006-design-system-stitch.md) | Design system / Stitch (warstwa wizualna zastąpiona przez [Product UX v2](../design/PRODUCT_UX_V2.md)) |
 | [007](007-ai-coaching-architecture.md) | AI coaching architecture |
 | [008](008-backend-strategy.md) | Backend strategy |
 | [009](009-admin-user-management-and-event-matchmaking.md) | Admin user management and event matchmaking |
@@ -24,7 +24,7 @@ Ten katalog zawiera kanoniczne ADR-y. Numer ADR jest unikalny i nie jest ponowni
 | [011](011-telemetry-ingest-durability-under-load.md) | Telemetry ingest durability under load |
 | [012](012-live-map-enterprise-phase2.md) | Live Map enterprise phase 2 |
 | [013](013-sim-lab-read-federation.md) | Sim Lab read federation |
-| [014](014-mobile-immersive-pixel-art-and-bike-computer.md) | Mobile immersive pixel-art / bike computer |
+| [014](014-mobile-immersive-pixel-art-and-bike-computer.md) | Mobile immersive pixel-art / bike computer (warstwa wizualna zastąpiona przez [Product UX v2](../design/PRODUCT_UX_V2.md)) |
 | [015](015-critical-data-acknowledgement.md) | Critical data acknowledgement |
 | [016](016-mobile-performance-budgets.md) | Mobile performance budgets |
 

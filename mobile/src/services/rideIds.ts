@@ -12,6 +12,7 @@ import { api } from './apiClient';
 import { firebaseCapture } from './FirebaseService';
 import { getAppBuild } from './appBuild';
 import { captureGpsDeliveryContext, isGpsDeliveryContextCurrent } from './gpsOwner';
+import { rideRequest } from './rideRequests';
 import { noteServerWait } from './serverWait';
 import {
   loadBuffer,
@@ -315,7 +316,10 @@ export function ensureServerId(
   const running = creating.get(id);
   if (running) return running;
   const run = (async () => {
+    // Counted here, not by those who ask: several may wait for this one answer.
+    const request = rideRequest();
     try {
+      request.begin();
       const body: Record<string, unknown> = { type: ride.type, start_time: ride.start_time };
       if (ride.event_id != null) body.event_id = ride.event_id;
       const res = await api.post<{ id: number; start_time?: string }>(API_PATHS_FULL.activitiesSessions, body);
@@ -371,6 +375,7 @@ export function ensureServerId(
       }
       return null;
     } finally {
+      request.done();
       creating.delete(id);
     }
   })();

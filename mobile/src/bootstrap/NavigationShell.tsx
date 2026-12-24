@@ -18,6 +18,7 @@ import { DiscoverAlpine } from '../screens/alpine/DiscoverAlpine';
 import { FeedbackAlpine } from '../screens/alpine/FeedbackAlpine';
 import { FontLicencesAlpine } from '../screens/alpine/FontLicencesAlpine';
 import { MapLicenceAlpine } from '../screens/alpine/MapLicenceAlpine';
+import { OpenSourceLicenceAlpine, OpenSourceLicencesAlpine } from '../screens/alpine/OpenSourceLicencesAlpine';
 import { GpsAlpine } from '../screens/alpine/GpsAlpine';
 import { HistoryAlpine } from '../screens/alpine/HistoryAlpine';
 import { InPreparation } from '../screens/alpine/InPreparation';
@@ -149,6 +150,18 @@ function RideTab(props: React.ComponentProps<typeof RideAlpine>) {
     setEnding({ ...ending, left: true });
   }
   return <RideAlpine {...(!going && ending ? ending.ride : props)} visible={visible} />;
+}
+
+/**
+ * An earlier ride may be sent at any moment, also just as the rider touches START. While the screen
+ * is open, the notice about that ride neither appears nor gives up its place: the buttons would jump
+ * and the touch would land on "back to Today" instead of starting the ride (#828).
+ */
+function StartTab({ gpsRecoveryVisible = false, ...props }: React.ComponentProps<typeof StartAlpine>) {
+  const open = useIsFocused();
+  const [shown, setShown] = useState(gpsRecoveryVisible);
+  if (!open && shown !== gpsRecoveryVisible) setShown(gpsRecoveryVisible);
+  return <StartAlpine {...props} gpsRecoveryVisible={shown} gpsRecoverySent={shown && !gpsRecoveryVisible} />;
 }
 
 function MainTabs({
@@ -290,7 +303,7 @@ function MainTabs({
       <Tab.Screen name="StartRide">
         {() =>
           presentation === 'alpine' ? (
-            <StartAlpine
+            <StartTab
               isRecording={isRecording}
               onStartRide={(sport) => handleStartRide(sport)}
               onGoToRide={() => navRef.current?.navigate('MainTabs', { screen: 'Tracking' })}
@@ -582,6 +595,7 @@ export function NavigationShell(props: NavigationShellProps) {
                   onReport={isRecording ? undefined : () => navigation.navigate('Feedback', { from: 'settings' })}
                   onOpenFontLicences={() => navigation.navigate('FontLicences')}
                   onOpenMapLicence={() => navigation.navigate('MapLicence')}
+                  onOpenLicences={() => navigation.navigate('Licences')}
                   rideEdgeMessage={rideEdgeMessage}
                   onDismissRideEdgeMessage={clearRideEdgeMessage}
                   onLogout={onLogout}
@@ -639,6 +653,19 @@ export function NavigationShell(props: NavigationShellProps) {
           </Stack.Screen>
           <Stack.Screen name="MapLicence">
             {({ navigation }: RootScreenProps<'MapLicence'>) => <MapLicenceAlpine onBack={() => leave(navigation)} />}
+          </Stack.Screen>
+          <Stack.Screen name="Licences">
+            {({ navigation }: RootScreenProps<'Licences'>) => (
+              <OpenSourceLicencesAlpine
+                onBack={() => leave(navigation)}
+                onOpen={(index) => navigation.navigate('Licence', { index })}
+              />
+            )}
+          </Stack.Screen>
+          <Stack.Screen name="Licence">
+            {({ navigation, route }: RootScreenProps<'Licence'>) => (
+              <OpenSourceLicenceAlpine index={route.params.index} onBack={() => leave(navigation)} />
+            )}
           </Stack.Screen>
           <Stack.Screen name="Clubs">
             {({ navigation }: RootScreenProps<'Clubs'>) =>

@@ -13,6 +13,18 @@ The fail-safe invariant is absolute:
 
 > **If the planner cannot prove that a narrower test set is safe, it selects FULL, never SKIP.**
 
+## Deleted and moved files
+
+A deletion is a change, and a move is a change at both ends: the old path counts
+as deleted, the new one as added.
+
+- A deleted path in `mobile/` or `backend/` runs the full suite of that
+  component. Nothing can be selected by a file that no longer exists.
+- Elsewhere the ordinary rules of the path apply, for example the documentation
+  checks for `docs/` and repo-wide FULL for CI core and unknown paths.
+- A path that Git writes in quotes (non-ASCII, a quotation mark, a backslash, a
+  control character) is unknown, so it means repo-wide FULL.
+
 ## Risk tiers
 
 | Tier | Typical change | PR execution |

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from datetime import timedelta
 
 from django.db import transaction
@@ -14,6 +15,8 @@ from rest_framework.response import Response
 from .models import Activity
 from .route_reconciliation import reconcile_activity_route
 from .serializers import ActivitySerializer
+
+logger = logging.getLogger(__name__)
 
 
 def ride_time(value, total: timedelta) -> timedelta | None:
@@ -39,6 +42,10 @@ def elevation_gain(value) -> float | None:
     if type(value) not in (int, float) or not 0 <= value <= MAX_ELEVATION_GAIN_M:
         return None
     return float(value)
+
+
+# More than any ride in one go.
+MAX_DISTANCE_M = 2_000_000
 
 
 class DurableActivityFinalizeView(views.APIView):
@@ -76,11 +83,17 @@ class DurableActivityFinalizeView(views.APIView):
         distance_raw = 0 if no_points else request.data.get("distance")
         try:
             distance = float(distance_raw) if distance_raw is not None else None
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             return Response(
                 {"detail": "Invalid distance."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        # NaN, infinite, negative or too long is left out and not refused: the phone would
+        # repeat the same request and the ride could never end.
+        if distance is not None and not 0 <= distance <= MAX_DISTANCE_M:
+            distance = None
+            # Only the number of the ride: nothing about the rider or the way.
+            logger.warning("finalize: distance left out, activity_id=%s", activity.pk)
 
         with transaction.atomic():
             locked = Activity.objects.select_for_update().get(pk=activity.pk, user=request.user)
@@ -95,6 +108,8 @@ class DurableActivityFinalizeView(views.APIView):
                 None if no_points else elevation_gain(request.data.get("elevation_gain_m"))
             )
             if locked.start_time:
+                # A phone clock set back during the ride may give an end before the start (#772, #875).
+                locked.end_time = max(resolved_end, locked.start_time)
                 total = locked.end_time - locked.start_time
                 without_pauses = ride_time(request.data.get("ride_seconds"), total)
                 # A ride that was never recorded and is closed later by the app, without its
