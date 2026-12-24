@@ -6,6 +6,7 @@ import axios from 'axios';
 import { firebaseCapture } from './FirebaseService';
 import { getTelemetryIngestToken } from './apiClient';
 import { ensureServerId, isLocalRideId, refusedLocalRides, rideNumbersWaiting } from './rideIds';
+import { rideRequest, type RideRequest } from './rideRequests';
 import { postTelemetryBatchViaWs, WS_INGEST_ENABLED } from './gpsWsIngest';
 import {
   appendToOutbox,
@@ -197,12 +198,14 @@ async function uploadPointsWithRetryInner(
   points: GpsPoint[],
   clientBatchId: string,
   ctx: GpsDeliveryContext | null,
+  request: RideRequest,
   attempt = 1,
 ): Promise<IngestAckResult> {
   if (points.length === 0) return { acked: true, inserted: 0 };
   // Direct check before every request and every retry (owner AND session epoch).
   if (!isGpsDeliveryContextCurrent(ctx)) return { acked: false, inserted: 0 };
   try {
+    request.begin();
     const ack = await postTelemetryBatch(points, clientBatchId, ctx);
     if (ack.acked) {
       _lastAckAt = Date.now();
@@ -224,8 +227,9 @@ async function uploadPointsWithRetryInner(
     if (attempt < MAX_RETRIES) {
       const jitter = Math.random() * 500;
       const delay = Math.min(2 ** attempt * 1_000, 30_000) + jitter;
+      request.done(); // only waiting now
       if (await waitOnScreen(delay)) {
-        return uploadPointsWithRetryInner(points, clientBatchId, ctx, attempt + 1);
+        return uploadPointsWithRetryInner(points, clientBatchId, ctx, request, attempt + 1);
       }
     }
     // The message only: the request in the axios error holds the points.
@@ -238,6 +242,21 @@ export async function uploadPointsWithRetry(
   points: GpsPoint[],
   clientBatchId: string,
   attempt = 1,
+): Promise<IngestAckResult> {
+  const request = rideRequest();
+  try {
+    return await uploadBatch(points, clientBatchId, request, attempt);
+  } finally {
+    request.done();
+  }
+}
+
+/** The caller ends `request`, after it has stored the result. */
+async function uploadBatch(
+  points: GpsPoint[],
+  clientBatchId: string,
+  request: RideRequest,
+  attempt: number,
 ): Promise<IngestAckResult> {
   if (points.length === 0) return { acked: true, inserted: 0 };
   if (isGlobalIngestPaused()) {
@@ -252,17 +271,20 @@ export async function uploadPointsWithRetry(
   const activityId = points[0]?.activity_id;
   if (activityId != null) {
     return _activityUploadQueue.run(activityId, () =>
-      uploadPointsWithRetryInner(points, clientBatchId, ctx, attempt),
+      uploadPointsWithRetryInner(points, clientBatchId, ctx, request, attempt),
     );
   }
-  return uploadPointsWithRetryInner(points, clientBatchId, ctx, attempt);
+  return uploadPointsWithRetryInner(points, clientBatchId, ctx, request, attempt);
 }
 
 type Delivery = { epoch: number; done: Promise<IngestAckResult> };
 /** Batches being sent right now, by client_batch_id. */
 const _inFlight = new Map<string, Delivery>();
 
-/** Is any batch on its way to the server now? */
+/**
+ * Is any batch being delivered, also when it waits before a repetition? For the sending with the
+ * screen off; a restart into a fix asks isRideRequestInFlight (rideRequests.ts).
+ */
 export const isGpsUploadInFlight = () => _inFlight.size > 0;
 
 const undelivered = (): IngestAckResult => ({ acked: false, inserted: 0 });
@@ -272,14 +294,19 @@ async function sendStoredBatch(entry: OutboxEntry, firstAttempt: number): Promis
   if (!storage) return undelivered();
   const id = entry.client_batch_id;
   updateOutboxEntry(storage, id, { state: 'syncing' });
-  const ack = await uploadPointsWithRetry(entry.points, id, firstAttempt);
-  if (ack.acked) {
-    updateOutboxEntry(storage, id, { state: 'acked' });
-    removeOutboxEntry(storage, id);
-  } else {
-    updateOutboxEntry(storage, id, { state: 'pending', attempts: entry.attempts + 1 });
+  const request = rideRequest();
+  try {
+    const ack = await uploadBatch(entry.points, id, request, firstAttempt);
+    if (ack.acked) {
+      updateOutboxEntry(storage, id, { state: 'acked' });
+      removeOutboxEntry(storage, id);
+    } else {
+      updateOutboxEntry(storage, id, { state: 'pending', attempts: entry.attempts + 1 });
+    }
+    return ack;
+  } finally {
+    request.done();
   }
-  return ack;
 }
 
 /**

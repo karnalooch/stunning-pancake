@@ -20,6 +20,8 @@ export type Batch = {
   clientBatchId: string;
 };
 
+export type Answer = 'number' | 'route' | 'points' | 'end';
+
 export type World = {
   mem: Map<string, string>;
   /** Number of storage writes/deletes so far; the process is "killed" at crashAtOp. */
@@ -30,6 +32,10 @@ export type World = {
   crashKeySkip: number;
   /** Called before every read of the store; may throw. */
   onRead: ((key: string) => void) | null;
+  /** Called before every write or delete of the store. */
+  onWrite: ((key: string) => void) | null;
+  /** The server has stored the request; its answer waits for this. Never settled: the answer is lost. */
+  onAnswer: ((what: Answer) => Promise<void> | void) | null;
   online: boolean;
   sessionCreateFails: boolean;
   nextSessionId: number;
@@ -47,6 +53,8 @@ export type World = {
   batches: Batch[];
   finalized: Map<number, { distance: number; endTime?: string; rideSeconds?: number; climbM?: number }>;
   finalizeCalls: number[];
+  /** The end time in each of those calls. */
+  finalizeEnds: (string | undefined)[];
   patches: { activityId: number; coords: [number, number][] }[];
   gets: number[];
   events: string[];
@@ -97,6 +105,8 @@ function fresh(): World {
     crashKey: null,
     crashKeySkip: 0,
     onRead: null,
+    onWrite: null,
+    onAnswer: null,
     online: true,
     sessionCreateFails: false,
     nextSessionId: 502,
@@ -111,6 +121,7 @@ function fresh(): World {
     batches: [],
     finalized: new Map(),
     finalizeCalls: [],
+    finalizeEnds: [],
     patches: [],
     gets: [],
     events: [],
@@ -155,6 +166,7 @@ export const KILLED = 'PROCESS_KILLED';
 
 function tick(key: string): void {
   const w = world();
+  w.onWrite?.(key);
   w.ops += 1;
   if (w.crashAtOp !== null && w.ops === w.crashAtOp) {
     w.crashAtOp = null;
@@ -281,6 +293,7 @@ export const factories = {
         }
         const m = /sessions\/(\d+)\//.exec(path);
         w.patches.push({ activityId: Number(m?.[1]), coords: body.route_path });
+        await w.onAnswer?.('route');
         return { data: {} };
       },
       post: async (path: string, body: { distance?: number; end_time?: string; ride_seconds?: number; elevation_gain_m?: number; start_time?: string }) => {
@@ -295,6 +308,7 @@ export const factories = {
             const key = body.start_time ?? '';
             const id = w.idPerStartTime.get(key) ?? w.nextSessionId + w.idPerStartTime.size;
             w.idPerStartTime.set(key, id);
+            await w.onAnswer?.('number');
             return { data: { id, start_time: body.start_time } };
           }
           return { data: { id: w.nextSessionId, start_time: body.start_time } };
@@ -310,6 +324,7 @@ export const factories = {
         }
         const id = Number(m[1]);
         w.finalizeCalls.push(id);
+        w.finalizeEnds.push(body.end_time);
         w.events.push(`finalize:${id}`);
         const seqs = w.batches
           .filter((b) => b.activityId === id)
@@ -319,6 +334,7 @@ export const factories = {
         if (!w.finalized.has(id)) {
           w.finalized.set(id, { distance: body.distance ?? 0, endTime: body.end_time, rideSeconds: body.ride_seconds, climbM: body.elevation_gain_m });
         }
+        await w.onAnswer?.('end');
         return { data: { id } };
       },
     },
@@ -359,6 +375,7 @@ export const factories = {
           w.lostAnswers -= 1;
           throw new Error('no answer');
         }
+        await w.onAnswer?.('points');
         return {
           status: 202,
           data: { client_batch_id: body.client_batch_id, acked: true, inserted: body.packets.length },

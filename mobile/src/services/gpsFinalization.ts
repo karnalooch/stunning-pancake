@@ -14,6 +14,8 @@ export interface GpsFinalizationDeps {
   capture: (error: unknown, code: string) => void;
   /** False: waiting makes no sense any more, the ride stays queued. */
   sleep?: (ms: number) => Promise<boolean | void>;
+  /** Called right before that waiting: no request is on its way any more. */
+  onWait?: () => void;
   now?: () => Date;
   /** Recorded stop instant (ISO). Wins over now(). */
   endTime?: string;
@@ -68,6 +70,7 @@ export async function finalizeActivityWithRetry(
         return false;
       }
       if (deps.canProceed && !deps.canProceed()) return false;
+      deps.onWait?.();
       if ((await sleep(Math.min(2 ** attempt * 1_000, 30_000))) === false) return false;
     }
   }

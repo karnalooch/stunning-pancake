@@ -156,3 +156,15 @@ Notes:
   - Release owner: <name + date>
   - Legal/compliance owner: <name + date>
 ```
+
+## Noty w aplikacji mobilnej (#800)
+
+`scripts/compliance/generate-app-licences.mjs` zbiera wszystkie paczki produkcyjne `@4velo/mobile` z pełnym tekstem licencji do `mobile/generated/licences.json` (plik nie jest w repo). Uruchamia go `mobile/metro.config.js`, więc powstaje przy każdym bundlu: w APK i w poprawce OTA; `driving-apk.yml` ma też osobny krok. Brak tekstu albo niedozwolona licencja zatrzymują budowę.
+
+Źródła tekstu, po kolei:
+
+1. pliki `LICENSE`/`NOTICE` zainstalowanej paczki;
+2. kopie z repozytorium paczki w `scripts/compliance/licences/npm/` (lista i uwagi w `sources.json`);
+3. pełny tekst licencji wypisany w README paczki.
+
+W aplikacji pokazuje je Ustawienia, „Licencje open source” (offline). Czcionki spoza paczek dochodzą z `BUNDLED_FONTS`. Biblioteki natywne (Maven, C++) nie są jeszcze w spisie (etap 3).

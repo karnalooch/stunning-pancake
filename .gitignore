@@ -83,6 +83,8 @@ Thumbs.db
 infrastructure/brouter/segments4/
 infrastructure/brouter/brouter-src
 mobile/expo-env.d.ts
+# Written at build time by scripts/compliance/generate-app-licences.mjs
+mobile/generated/
 .gradle-home/
 mobile/build-log*.txt
 

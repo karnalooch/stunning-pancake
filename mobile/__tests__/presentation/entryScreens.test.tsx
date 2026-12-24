@@ -42,7 +42,6 @@ jest.mock('../../src/services/GpsSyncManager', () => ({
   endOpenRideOnPhone: () => mockEndRide(),
 }));
 jest.mock('../../src/services/gpsEncryptedStorage', () => ({ initializeGpsStorage: async () => ({}) }));
-jest.mock('../../src/services/gpsSyncUpload', () => ({ isGpsUploadInFlight: () => false }));
 
 import { AuthScreen } from '../../src/bootstrap/AuthScreen';
 import { ErrorBoundary } from '../../src/bootstrap/ErrorBoundary';

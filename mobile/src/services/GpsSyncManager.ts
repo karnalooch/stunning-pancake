@@ -121,6 +121,7 @@ import {
   resetRefusedLocalRides,
 } from './rideIds';
 import { isRideActionRunning } from './rideActions';
+import { asRideRequest, rideRequest, type RideRequest } from './rideRequests';
 import { LocationPermissionError, requireRideLocationPermissions } from './locationPermission';
 import { clearRideNumbers, showRideNumbers } from './rideNotification';
 import { cancelRideDelivery, scheduleRideDelivery } from './rideDeliveryWork';
@@ -260,10 +261,12 @@ async function syncRoutePath(
     // Owner + session epoch are re-checked right before every request.
     if (!isGpsDeliveryContextCurrent(ctx) || serverWaitLeftMs() > 0) return;
     try {
-      await api.patch(mobileActivityPaths.sessionSyncPath(activityId), {
-        route_path: merged,
-        path_hash: pathHash,
-      });
+      await asRideRequest(() =>
+        api.patch(mobileActivityPaths.sessionSyncPath(activityId), {
+          route_path: merged,
+          path_hash: pathHash,
+        }),
+      );
       return;
     } catch (err) {
       noteServerWait(err);
@@ -285,6 +288,8 @@ async function finalizeActivity(
   hasNoPoints: () => boolean,
   ctx: GpsDeliveryContext | null,
   maxRetries: number,
+  /** The caller ends it, after it has stored the result. */
+  request: RideRequest,
 ): Promise<boolean> {
   return finalizeActivityWithRetry(activityId, distanceM, maxRetries, {
     endTime,
@@ -292,8 +297,10 @@ async function finalizeActivity(
     elevationGainM: recorded.elevation_gain_m,
     hasNoPoints,
     canProceed: () => isGpsDeliveryContextCurrent(ctx) && serverWaitLeftMs() === 0,
+    onWait: request.done,
     postFinalize: async (id, body) => {
       try {
+        request.begin();
         const serverId = await resolveServerId(id, ctx);
         if (serverId == null) throw new Error('The ride has no number on the server yet');
         return await api.post(mobileActivityPaths.sessionFinalize(serverId), body);
@@ -578,6 +585,7 @@ export async function retryPendingSessionCreate(): Promise<number | null> {
   if (!pending) return null;
   const ctx = captureGpsDeliveryContext();
 
+  const request = rideRequest();
   try {
     if (!isGpsDeliveryContextCurrent(ctx)) return null;
     const body: Record<string, unknown> = {
@@ -585,6 +593,7 @@ export async function retryPendingSessionCreate(): Promise<number | null> {
       start_time: pending.start_time,
     };
     if (pending.event_id != null) body.event_id = pending.event_id;
+    request.begin();
     const res = await api.post<{ id: number }>(API_PATHS_FULL.activitiesSessions, body);
     const activityId = res.data?.id;
     if (activityId) {
@@ -624,6 +633,8 @@ export async function retryPendingSessionCreate(): Promise<number | null> {
     const current = findSamePendingSession(storage, pending);
     if (current) savePendingSession(storage, { ...current, attempts: current.attempts + 1 });
     firebaseCapture(err, 'PENDING_SESSION_RETRY_FAILED');
+  } finally {
+    request.done();
   }
   return null;
 }
@@ -661,36 +672,42 @@ async function drainPendingFinalizations(maxRetries: number): Promise<boolean> {
 
     const finalizeCtx = captureGpsDeliveryContext();
     if (!finalizeCtx) continue;
-    const finalized = await finalizeActivity(
-      pending.activity_id,
-      pending.distance_m,
-      pending.end_time,
-      pending,
-      () => hasNoPoints(storage, pending),
-      finalizeCtx,
-      maxRetries,
-    );
-    if (!finalized) {
-      // Account changed while finalizing: nothing was confirmed, keep the record as is.
-      if (!isGpsDeliveryContextCurrent(finalizeCtx)) continue;
-      const current = loadPendingFinalization(storage, pending.activity_id);
-      if (current) {
-        savePendingFinalization(storage, { ...current, attempts: current.attempts + 1 });
-      }
-      setRecoveryPending(storage, true);
-      continue;
-    }
-
-    removePendingFinalization(storage, pending.activity_id);
-    markLocalRideFinished(storage, pending.activity_id);
-    clearPointSeq(storage, pending.activity_id);
-    _filterStateByActivity.delete(pending.activity_id);
-    const state = loadTrackingState(storage);
-    if (state && !state.isTracking && state.activityId === pending.activity_id) {
-      storage.set(
-        GPS_STORAGE_KEYS.TRACKING_STATE,
-        JSON.stringify({ ...state, activityId: null }),
+    const request = rideRequest();
+    try {
+      const finalized = await finalizeActivity(
+        pending.activity_id,
+        pending.distance_m,
+        pending.end_time,
+        pending,
+        () => hasNoPoints(storage, pending),
+        finalizeCtx,
+        maxRetries,
+        request,
       );
+      if (!finalized) {
+        // Account changed while finalizing: nothing was confirmed, keep the record as is.
+        if (!isGpsDeliveryContextCurrent(finalizeCtx)) continue;
+        const current = loadPendingFinalization(storage, pending.activity_id);
+        if (current) {
+          savePendingFinalization(storage, { ...current, attempts: current.attempts + 1 });
+        }
+        setRecoveryPending(storage, true);
+        continue;
+      }
+
+      removePendingFinalization(storage, pending.activity_id);
+      markLocalRideFinished(storage, pending.activity_id);
+      clearPointSeq(storage, pending.activity_id);
+      _filterStateByActivity.delete(pending.activity_id);
+      const state = loadTrackingState(storage);
+      if (state && !state.isTracking && state.activityId === pending.activity_id) {
+        storage.set(
+          GPS_STORAGE_KEYS.TRACKING_STATE,
+          JSON.stringify({ ...state, activityId: null }),
+        );
+      }
+    } finally {
+      request.done();
     }
   }
   return loadPendingFinalizations(storage).length === 0;
