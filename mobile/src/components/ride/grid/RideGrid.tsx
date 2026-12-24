@@ -17,7 +17,8 @@ import { getAppStorage } from '../../../bootstrap/storage';
 import { useI18n } from '../../../i18n/useI18n';
 import { alpineColumnWidth } from '../../../presentation/alpine/styleHelpers';
 import { guardWith } from '../../../ride/guard';
-import { GRID_GAP_DP, loadScreenLayout, rowsOf, type Field, type RideScreen } from '../../../ride/screenLayout';
+import { RIDE_MAP_ENABLED } from '../../../ride/rideViews';
+import { GRID_GAP_DP, loadScreenLayout, rowsOf, shownScreens, type Field, type RideScreen } from '../../../ride/screenLayout';
 import { ALPINE_DAY, ALPINE_NIGHT_RIDE } from '../../../theme/alpineIvory';
 import type { RideNumbersProps } from '../alpine/RideNumbers';
 import { RIDE_SIDE, RideGridField, rowMinHeight } from './RideGridField';
@@ -48,7 +49,7 @@ export function RideGrid({ locked, onError, visible, ...shared }: RideGridProps)
   const { t } = useI18n();
   const { width, fontScale = 1 } = useWindowDimensions();
   const column = alpineColumnWidth(width);
-  const [{ screens }] = useState(() => loadScreenLayout(getAppStorage()));
+  const [screens] = useState(() => shownScreens(loadScreenLayout(getAppStorage()), RIDE_MAP_ENABLED));
   const [page, setPage] = useState(() => openingScreen(screens));
   const [opening] = useState(() => ({ x: page * column, y: 0 }));
   const pager = useRef<ScrollView>(null);
