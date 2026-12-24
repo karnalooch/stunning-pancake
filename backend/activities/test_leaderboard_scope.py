@@ -9,7 +9,7 @@ from rest_framework.test import APIClient
 
 from activities.leaderboards import LeaderboardService
 from clubs.models import Club
-from events.models import Event
+from events.models import Event, Participation
 from users.models import Tenant, User
 
 pytestmark = pytest.mark.django_db
@@ -65,6 +65,9 @@ def world(db):
 
 def client_for(role, tenant=None):
     user = User.objects.create_user(username=f"u-{role}", password="x", role=role, tenant=tenant)
+    # Joined everywhere, so that only the role decides (participation: test_event_ranking.py).
+    for event in Event.objects.all():
+        Participation.objects.create(event=event, user=user)
     client = APIClient()
     client.force_authenticate(user=user)
     return client

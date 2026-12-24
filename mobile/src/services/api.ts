@@ -37,6 +37,8 @@ export interface ActivityDetail extends ActivityItem {
 }
 
 export interface LeaderboardEntry {
+  /** Rides counted in the event; only in an event ranking of a newer server. */
+  activity_count?: number;
   rank: number;
   username: string;
   points: number;
@@ -82,6 +84,8 @@ export interface CityQuestSummary {
 
 export interface CityHubSummary {
   active_event: EventSummary | null;
+  /** Does the signed-in user take part in `active_event`; missing from an older server. */
+  participating?: boolean;
   city_of_week: CityOfWeekSummary | null;
   city_wars: CityWarsSummary | null;
   leaderboard: LeaderboardEntry[];
@@ -265,8 +269,8 @@ export const DepartmentService = {
 };
 
 export const EventService = {
-  list: () => api.get<EventSummary[]>(API_PATHS_FULL.events).then((r) => r.data),
   join: (eventId: number) => api.post(mobileActivityPaths.eventJoin(eventId)).then((r) => r.data),
+  leave: (eventId: number) => api.post(mobileActivityPaths.eventLeave(eventId)).then((r) => r.data),
 };
 
 export const PushService = {

@@ -4,6 +4,7 @@ import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from unittest import mock
 
 import driving_apk_local as local
 from driving_apk_verify import EXPECTED_SIGNER_SHA256
@@ -20,6 +21,29 @@ LOCAL_FP = "AB" * 32
 LOCAL_VERIFY = DEBUG_VERIFY.replace(
     "CN=Android Debug, OU=Android", "CN=4velo signing, OU=x"
 ).replace(EXPECTED_SIGNER_SHA256.lower(), LOCAL_FP.lower())
+
+
+def programs_from_path_only(test: unittest.TestCase, main, args: list[str], step: str) -> None:
+    """`step` of the tool, replaced here, looks for openssl; one lies in the current directory."""
+    before = os.getcwd()
+    with tempfile.TemporaryDirectory() as name:
+        folder = Path(name).resolve()
+        for place in ("here", "path"):
+            (folder / place).mkdir()
+            program = folder / place / ("openssl.exe" if os.name == "nt" else "openssl")
+            program.write_bytes(b"")
+            program.chmod(0o755)
+        found = []
+        with mock.patch.dict(os.environ, {"PATH": str(folder / "path")}):
+            os.environ.pop("NoDefaultCurrentDirectoryInExePath", None)
+            os.chdir(folder / "here")
+            try:
+                with mock.patch(step, side_effect=lambda *_: found.append(local.need("openssl"))):
+                    test.assertEqual(main(args), 0)
+            finally:
+                os.chdir(before)
+            test.assertEqual([Path(path).resolve().parent for path in found], [folder / "path"])
+            test.assertEqual(os.environ.get("NoDefaultCurrentDirectoryInExePath"), "1")
 
 
 class SignerChecksTests(unittest.TestCase):
@@ -56,6 +80,9 @@ class ApkHandlingTests(unittest.TestCase):
             names,
             {"AndroidManifest.xml", "META-INF/services/keep.txt", "assets/index.android.bundle"},
         )
+
+    def test_programs_come_only_from_path(self):
+        programs_from_path_only(self, local.main, ["init-keys"], "driving_apk_local.init_keys")
 
     def test_sign_refuses_malformed_expected_hash_before_touching_anything(self):
         with self.assertRaises(local.LocalError):

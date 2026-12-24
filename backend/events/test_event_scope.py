@@ -85,7 +85,9 @@ def test_the_list_details_joining_and_leaderboard_have_one_scope(
     for title, event in events.items():
         visible = title in expected
         assert (client.get(f"{URL}{event.id}/").status_code == 200) is visible, title
-        assert (client.get(f"{URL}{event.id}/leaderboard/").status_code == 200) is visible, title
+        # Not joined yet: a visible event refuses its ranking, the others do not exist.
+        ranking = client.get(f"{URL}{event.id}/leaderboard/").status_code
+        assert ranking == (403 if visible else 404), title
         joined = client.post(f"{URL}{event.id}/join/")
         wanted = 404 if not visible else 400 if event.status == "DRAFT" else 201
         assert joined.status_code == wanted, title

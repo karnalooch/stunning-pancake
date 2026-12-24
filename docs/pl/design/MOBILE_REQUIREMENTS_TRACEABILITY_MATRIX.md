@@ -34,9 +34,9 @@ To jest główna odpowiedź na pytanie "czy naprawdę jesteśmy gotowi?".
 
 | Req ID | Wymaganie | Źródło kanoniczne | Główna implementacja | Weryfikacja | Ryzyko rezydualne |
 |--------|-----------|-------------------|-----------------------|-------------|-------------------|
-| FR-01 | Użytkownik loguje/rejestruje się i sesja się odtwarza | `CONSTITUTION`, auth UX docs | `mobile/src/app/useAuthSession.ts`, `mobile/src/app/AuthScreen.tsx`, `mobile/src/services/apiClient.ts` | smoke auth + manual relaunch | edge-case OAuth provider |
-| FR-02 | Użytkownik może start/pause/resume/stop jazdy | `DESIGN_SYSTEM_MOBILE` §3 | `mobile/src/app/useRideLifecycle.ts`, `mobile/src/screens/ActiveRideHUDScreen.tsx`, `mobile/src/components/ride/RideActionBar.tsx` | smoke ride lifecycle | rzadkie race condition pause/stop |
-| FR-03 | Po stop jest podsumowanie jazdy | `DESIGN_SYSTEM_MOBILE` §7 | `mobile/src/screens/RideSummaryScreen.tsx`, `mobile/src/app/NavigationShell.tsx` | smoke lifecycle + manual | niepełne linkowanie activity id |
+| FR-01 | Użytkownik loguje/rejestruje się i sesja się odtwarza | `CONSTITUTION`, auth UX docs | `mobile/src/bootstrap/useAuthSession.ts`, `mobile/src/bootstrap/AuthScreen.tsx`, `mobile/src/services/apiClient.ts` | smoke auth + manual relaunch | edge-case OAuth provider |
+| FR-02 | Użytkownik może start/pause/resume/stop jazdy | `DESIGN_SYSTEM_MOBILE` §3 | `mobile/src/bootstrap/useRideLifecycle.ts`, `mobile/src/screens/ActiveRideHUDScreen.tsx`, `mobile/src/components/ride/RideActionBar.tsx` | smoke ride lifecycle | rzadkie race condition pause/stop |
+| FR-03 | Po stop jest podsumowanie jazdy | `DESIGN_SYSTEM_MOBILE` §7 | `mobile/src/screens/RideSummaryScreen.tsx`, `mobile/src/bootstrap/NavigationShell.tsx` | smoke lifecycle + manual | niepełne linkowanie activity id |
 | FR-04 | Konfigurowalna siatka pól i presety | `DESIGN_SYSTEM_MOBILE` §3 | `mobile/src/components/ride/DataFieldGrid.tsx`, `mobile/src/ride/dataFields.ts`, `mobile/src/ride/layouts.ts` | manual edit + persistence | migracje schematu layoutów |
 | FR-05 | Mapa Explore i POI | `DESIGN_SYSTEM_MOBILE` §4 | `mobile/src/screens/ExploreMapScreen.tsx`, `mobile/src/services/api.ts` (`POIService`) | manual mapa/POI | kompletność danych POI backend |
 | FR-06 | Marketplace pokazuje balance/pools i redeem | docs produktowe marketplace | `mobile/src/screens/MarketplaceScreen.tsx`, `mobile/src/services/api.ts` (`RewardsService`) | manual + fallback przy API error | edge-case reward backend |
