@@ -63,11 +63,14 @@ describe('ride controller adapters', () => {
 
     expect(mockUseRideLifecycle).not.toHaveBeenCalled();
     expect(captured.isRecording).toBe(false);
+    expect(captured.rideId).toBeNull();
 
     await act(async () => {
       expect(await captured.handleStartRide('BIKE')).toBe(true);
     });
     expect(captured.isRecording).toBe(true);
+    const { rideId } = captured;
+    expect(rideId).not.toBeNull();
     expect(captured.liveDistanceKm).toBeGreaterThan(0);
     expect(onStartRideSuccess).toHaveBeenCalledTimes(1);
 
@@ -75,6 +78,7 @@ describe('ride controller adapters', () => {
       expect(await captured.pause()).toBe(true);
     });
     expect(captured.ridePaused).toBe(true);
+    expect(captured.rideId).toBe(rideId);
 
     await act(async () => {
       expect(await captured.resume()).toBe(true);
@@ -85,6 +89,7 @@ describe('ride controller adapters', () => {
       expect(await captured.handleStopRide()).toEqual({ navigated: false });
     });
     expect(captured.isRecording).toBe(false);
+    expect(captured.rideId).toBeNull();
     expect(captured.rideFinishState?.kind).toBe('durable-success');
     expect(captured.rideFinishState?.summary?.distanceKm).toBeGreaterThan(0);
 

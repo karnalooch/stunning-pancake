@@ -65,6 +65,7 @@ export function useDeterministicRideController(
 
   return {
     ...state,
+    rideId: state.isRecording ? 'deterministic-ride' : null,
     rideStopping: false,
     unrecordedKm: 0,
     unrecordedS: 0,

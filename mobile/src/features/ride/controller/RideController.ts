@@ -30,6 +30,12 @@ export type RideControllerOptions = {
 
 export interface RideController {
   isRecording: boolean;
+  /**
+   * The ride being recorded or paused, known from the same render as `isRecording`; null when there
+   * is none, or when the store could not tell its number after a restart. It stays the same for the
+   * whole ride. A ride started without the server has a negative one.
+   */
+  rideId: string | null;
   ridePaused: boolean;
   /** STOP was pressed and has no result yet. */
   rideStopping: boolean;

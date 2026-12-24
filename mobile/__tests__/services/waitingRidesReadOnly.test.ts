@@ -83,3 +83,60 @@ test('nothing waits, or its time is not known', () => {
   put('pending_finalizations', [stop(7, { owner_user_id: 1, end_time: undefined })]);
   expect(ask(1)).toEqual([true, 0]);
 });
+
+describe('the number of the open ride, for the ride screen (#719)', () => {
+  /** Asks and proves that nothing was written. */
+  function openRide(): number | null {
+    const before = [...world().mem];
+    const ops = world().ops;
+    const id = gps.getOpenRideId();
+    expect(world().ops).toBe(ops);
+    expect([...world().mem]).toEqual(before);
+    return id;
+  }
+  const ride = (more = {}) => put('tracking_state', { isTracking: true, activityId: 9, userId: 1, ...more });
+  beforeEach(() => gps.setActiveGpsOwner(1));
+  afterEach(() => {
+    gps.setActiveGpsOwner(null);
+    jest.restoreAllMocks();
+  });
+
+  test('of a ride being recorded or paused, also one numbered only on the phone', () => {
+    expect(openRide()).toBeNull();
+    ride();
+    expect(openRide()).toBe(9);
+    ride({ isTracking: false, isPaused: true });
+    expect(openRide()).toBe(9);
+    ride({ activityId: -1_700_000_000 });
+    expect(openRide()).toBe(-1_700_000_000);
+  });
+
+  test('none of an ended ride, also when the record of its STOP is in the old place, which stays as it is', () => {
+    ride({ isTracking: false });
+    expect(openRide()).toBeNull();
+    ride();
+    put('pending_finalizations', [stop(8, { owner_user_id: 1 })]);
+    expect(openRide()).toBe(9);
+    put('pending_finalization', stop(9));
+    expect(openRide()).toBeNull();
+  });
+
+  test('none of another account, or when nobody is signed in', () => {
+    ride({ userId: 2 });
+    expect(openRide()).toBeNull();
+    ride();
+    gps.setActiveGpsOwner(null);
+    expect(openRide()).toBeNull();
+  });
+
+  test('none, and no error, when the store cannot be read', () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    ride();
+    world().onRead = () => {
+      throw new Error('unreadable');
+    };
+    const id = gps.getOpenRideId();
+    world().onRead = null;
+    expect(id).toBeNull();
+  });
+});
