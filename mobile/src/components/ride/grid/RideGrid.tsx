@@ -82,7 +82,7 @@ export function RideGrid({ locked, onError, visible, ...shared }: RideGridProps)
     })();
   const step = (event: AccessibilityActionEvent) =>
     guard(() => {
-      const to = page + (event.nativeEvent.actionName === 'next' ? 1 : -1);
+      const to = page + (['next', 'increment'].includes(event.nativeEvent.actionName) ? 1 : -1);
       if (locked || !screens[to]) return;
       pager.current?.scrollTo({ x: to * column, animated: false });
       setPage(to);
@@ -149,11 +149,20 @@ export function RideGrid({ locked, onError, visible, ...shared }: RideGridProps)
         <View
           testID="ride-grid-dots"
           accessible
+          accessibilityRole="adjustable"
           accessibilityLabel={screenOf(page)}
-          accessibilityActions={[
-            ...(page < screens.length - 1 ? [{ name: 'next', label: copy.next }] : []),
-            ...(page > 0 ? [{ name: 'previous', label: copy.previous }] : []),
-          ]}
+          accessibilityHint={locked ? undefined : copy.screenHint}
+          accessibilityState={{ disabled: locked }}
+          // Nothing is offered while the open belt holds the screen. The two standard actions are
+          // for a swipe up or down, the named ones for the menu of the screen reader.
+          accessibilityActions={
+            locked
+              ? []
+              : [
+                  ...(page < screens.length - 1 ? [{ name: 'increment' }, { name: 'next', label: copy.next }] : []),
+                  ...(page > 0 ? [{ name: 'decrement' }, { name: 'previous', label: copy.previous }] : []),
+                ]
+          }
           onAccessibilityAction={step}
           style={styles.dots}
         >
@@ -165,6 +174,14 @@ export function RideGrid({ locked, onError, visible, ...shared }: RideGridProps)
           ))}
         </View>
       ) : null}
+      {reasonBelow ? (
+        // A screen reader has heard it at the field.
+        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <AlpineText testID="ride-no-average" color={ink} style={styles.reason}>
+            {`${t.rideLayout.fields.avgSpeed}: ${t.rideGap.noAverage}`}
+          </AlpineText>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -174,17 +191,9 @@ const styles = StyleSheet.create({
   pager: { flexGrow: 1, flexShrink: 0 },
   // The bottom is for the shadow, which the pager would cut off.
   page: { paddingTop: GRID_GAP_DP, paddingBottom: 4, rowGap: GRID_GAP_DP },
-      {reasonBelow ? (
-        // A screen reader has heard it at the field.
-        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <AlpineText testID="ride-no-average" color={ink} style={styles.reason}>
-            {`${t.rideLayout.fields.avgSpeed}: ${t.rideGap.noAverage}`}
-          </AlpineText>
-        </View>
-      ) : null}
   row: { flexDirection: 'row', flexBasis: 0, flexShrink: 0, columnGap: GRID_GAP_DP },
   dots: { height: 20, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center' },
   dot: { width: 9, height: 9, borderRadius: 5, borderWidth: 2 },
   dotOpen: { width: 22 },
-});
   reason: { textAlign: 'center' },
+});

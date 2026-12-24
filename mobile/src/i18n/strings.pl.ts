@@ -195,6 +195,7 @@ export const stringsPl = {
     screenOf: 'Ekran {n} z {count}',
     previous: 'Poprzedni ekran',
     next: 'Następny ekran',
+    screenHint: 'Zmienia pola na ekranie jazdy.',
     addScreen: 'Dodaj ekran',
     removeScreen: 'Usuń ekran',
     removeScreenTitle: 'Usunąć ekran {n}?',
