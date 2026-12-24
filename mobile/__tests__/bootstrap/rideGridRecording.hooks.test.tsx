@@ -1,0 +1,249 @@
+/* eslint-env jest */
+/**
+ * One ride recorded three times: with the fixed fields, with the rider's grid (#719, P2) and with
+ * a grid that fails on the way. Points, distance and the final package have to be the same.
+ * Real screen and hooks on the real GPS pipeline; the phone, the server and the time are fake.
+ */
+import { resetWorld, world } from '../services/support/gpsWorld';
+
+jest.setTimeout(60_000);
+
+let mockGridEnabled = false;
+jest.mock('../../src/ride/rideViews', () => ({
+  get RIDE_GRID_ENABLED() {
+    return mockGridEnabled;
+  },
+}));
+/** The other store of the phone, with the layout; it stays when the process ends. */
+const mockAppStore = new Map<string, string>();
+jest.mock('../../src/bootstrap/storage', () => ({
+  getAppStorage: () => ({
+    getString: (key: string) => mockAppStore.get(key),
+    set: (key: string, value: string) => void mockAppStore.set(key, value),
+  }),
+}));
+jest.mock('../../src/services/gpsBackgroundProofLogging', () => ({
+  isGpsBackgroundProofEnabled: () => false,
+  logGpsBackgroundProof: () => undefined,
+}));
+jest.mock('@react-native-community/netinfo', () => require('../services/support/gpsWorld').factories.netInfo());
+jest.mock('expo-location', () => require('../services/support/gpsWorld').factories.location());
+jest.mock('expo-task-manager', () => require('../services/support/gpsWorld').factories.taskManager());
+jest.mock('../../src/services/FirebaseService', () => ({
+  firebaseCapture: jest.fn(),
+  setAnalyticsEvent: jest.fn(),
+  initFirebase: jest.fn(),
+}));
+jest.mock('../../src/services/gpsLocalExport', () => ({ saveLocalRideSnapshot: async () => null }));
+jest.mock('../../src/services/gpsWsIngest', () => ({
+  WS_INGEST_ENABLED: false,
+  postTelemetryBatchViaWs: async () => null,
+}));
+jest.mock('../../src/services/gpsTelemetryUrl', () => ({ TELEMETRY_URL: 'http://telemetry.test' }));
+jest.mock('../../src/services/gpsEncryptedStorage', () => require('../services/support/gpsWorld').factories.encryptedStorage());
+jest.mock('../../src/services/gpsFinalization', () => require('../services/support/gpsWorld').factories.finalization());
+jest.mock('axios', () => require('../services/support/gpsWorld').factories.axios());
+jest.mock('../../src/services/apiClient', () => require('../services/support/gpsWorld').factories.apiClient());
+jest.mock('../../src/services/api', () => ({
+  ActivityService: {
+    createSession: (body: Record<string, unknown>) =>
+      require('../../src/services/sessionDurability').createSessionWithDurability(body),
+  },
+}));
+jest.mock('../../src/game/progression', () => ({ recordRideComplete: jest.fn() }));
+jest.mock('../../src/game/quests', () => ({ syncRideQuestProgress: jest.fn() }));
+jest.mock('../../src/features/ride/controller/applyRideCompletionEffects', () => ({
+  applyDurableRideCompletionEffects: jest.fn(),
+}));
+jest.mock('../../src/bootstrap/e2eGpsRecoveryHarness', () => ({
+  runE2eGpsRecoveryHarnessIfEnabled: async () => undefined,
+}));
+jest.mock('react-native-safe-area-context', () => ({ SafeAreaView: jest.requireActual('react-native').View }));
+jest.mock('expo-battery', () => ({
+  getBatteryLevelAsync: async () => 0.8,
+  addBatteryLevelListener: () => ({ remove: () => undefined }),
+}));
+jest.mock('../../src/theme/useAlpineFonts', () => ({ useAlpineFonts: () => undefined }));
+jest.mock('../../src/services/HapticService', () => ({ HapticService: { trigger: () => undefined } }));
+jest.mock('../../src/services/VoiceCueService', () => ({
+  VoiceCueService: { setLanguage: () => undefined, setEnabled: () => undefined, speak: async () => undefined },
+}));
+
+type Ride = ReturnType<typeof import('../../src/bootstrap/useRideLifecycle').useRideLifecycle>;
+let ride: Ride;
+let tree: import('react-test-renderer').ReactTestRenderer;
+let act: typeof import('react-test-renderer').act;
+let gps: typeof import('../../src/services/GpsSyncManager');
+let failedAction: 'stop' | null = null;
+
+const tick = async (rounds = 40) => {
+  for (let i = 0; i < rounds; i += 1) await new Promise((r) => setImmediate(r));
+};
+const press = (action: () => unknown) =>
+  act(async () => {
+    await action();
+    await tick();
+  });
+const has = (testID: string) => tree.root.findAllByProps({ testID }).length > 0;
+const find = (testID: string) => tree.root.findAllByProps({ testID })[0]!;
+const scroll = (event: object) => press(() => find('ride-grid-pager').props.onScroll(event));
+
+/** The app starts as in a new process; the store of the phone stays. */
+async function launch(): Promise<void> {
+  jest.resetModules();
+  world().taskHandler = null;
+  /* eslint-disable @typescript-eslint/no-require-imports */
+  const { AppState } = require('react-native') as typeof import('react-native');
+  jest.spyOn(AppState, 'addEventListener').mockReturnValue({ remove: () => undefined } as never);
+  const React = require('react') as typeof import('react');
+  const TestRenderer = require('react-test-renderer') as typeof import('react-test-renderer');
+  const { useRideLifecycle } = require('../../src/bootstrap/useRideLifecycle');
+  const { RideAlpine } = require('../../src/screens/alpine/RideAlpine') as typeof import('../../src/screens/alpine/RideAlpine');
+  gps = require('../../src/services/GpsSyncManager');
+  /* eslint-enable @typescript-eslint/no-require-imports */
+  act = TestRenderer.act;
+  function Card() {
+    ride = useRideLifecycle();
+    return React.createElement(RideAlpine, {
+      ...ride,
+      isPaused: ride.ridePaused,
+      isStopping: ride.rideStopping,
+      failedAction,
+      onPause: () => void ride.pause(),
+      onResume: () => void ride.resume(),
+      onStop: () => void ride.handleStopRide(),
+    });
+  }
+  await press(() => {
+    tree = TestRenderer.create(React.createElement(Card));
+  });
+  await press(() => ride.onUserSessionReady(1));
+}
+function kill(): void {
+  gps.stopGpsBackgroundSync();
+  act(() => tree.unmount());
+  jest.clearAllTimers();
+}
+
+let north = 0;
+/** Seconds of riding at 5 m/s; recording gets a position every other second. */
+async function go(seconds: number): Promise<void> {
+  for (let i = 0; i < seconds; i += 1) {
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(1000);
+      north += 5;
+      if (i % 2 === 1) {
+        const coords = {
+          latitude: 52 + (north / 6371e3) * (180 / Math.PI), longitude: 21, altitude: 100 + north / 50, accuracy: 5, speed: 5,
+        };
+        await world().taskHandler!({ data: { locations: [{ coords, timestamp: Date.now() }] } });
+      }
+      await tick(5);
+    });
+  }
+}
+async function holdEnd(testID: string) {
+  await press(() => find(testID).props.onPressIn());
+  await press(() => jest.advanceTimersByTimeAsync(1000));
+}
+
+type Look = 'the fixed fields' | 'the grid' | 'a failing grid';
+
+/** START, riding, pause, resume, a restart, a failed STOP, riding on and STOP. */
+async function record(look: Look) {
+  jest.useFakeTimers({
+    now: Date.parse('2026-12-24T10:00:00Z'),
+    doNotFake: ['setImmediate', 'clearImmediate', 'nextTick', 'queueMicrotask'],
+  });
+  jest.spyOn(performance, 'now').mockImplementation(() => Date.now());
+  mockGridEnabled = look !== 'the fixed fields';
+  resetWorld();
+  mockAppStore.clear();
+  north = 0;
+  failedAction = null;
+  const swipe = async (page: number) => {
+    if (look === 'the grid') await scroll({ nativeEvent: { contentOffset: { x: page * 454, y: 0 } } });
+  };
+  await launch();
+  expect(has('ride-none')).toBe(true);
+
+  world().nextSessionId = 601;
+  world().serverOwners.set(601, 1);
+  await press(async () => expect(await ride.handleStartRide('BIKE')).toBe(true));
+  expect(ride.isRecording).toBe(true);
+  expect(has('ride-grid')).toBe(mockGridEnabled);
+  await go(20);
+  await swipe(1);
+  if (look === 'a failing grid') {
+    await scroll({});
+    expect(has('ride-grid')).toBe(false);
+  }
+  await go(20);
+
+  await press(() => find('ride-pause-button').props.onPress());
+  expect(ride.ridePaused).toBe(true);
+  await press(() => jest.advanceTimersByTimeAsync(30_000));
+  await swipe(0);
+  await press(() => find('ride-paused-resume').props.onPress());
+  expect(ride.ridePaused).toBe(false);
+  await go(30);
+
+  kill();
+  await launch();
+  expect(ride.isRecording).toBe(true);
+  // A grid that failed does not come back in this ride, also after a restart.
+  expect(has('ride-grid')).toBe(look === 'the grid');
+  await go(20);
+
+  const distance = ride.liveDistanceKm;
+  world().onWrite = () => {
+    throw new Error('the store of the phone is full');
+  };
+  await holdEnd('ride-stop-button');
+  world().onWrite = null;
+  expect(world().finalized.size).toBe(0);
+  expect([ride.isRecording, ride.rideStopping]).toEqual([true, false]);
+  expect(has('ride-grid')).toBe(look === 'the grid');
+  await swipe(1);
+  await go(20);
+  expect(ride.liveDistanceKm).toBeGreaterThan(distance);
+
+  await holdEnd('ride-stop-button');
+  await press(() => jest.advanceTimersByTimeAsync(60_000));
+  expect(ride.isRecording).toBe(false);
+  expect(has('ride-none')).toBe(true);
+
+  const w = world();
+  const result = {
+    points: w.batches
+      .flatMap((b) => b.seqs.map((seq, i) => ({ ride: b.pointActivityIds[i], seq, time: b.times![i], lat: b.lats![i] })))
+      .sort((a, b) => a.seq - b.seq),
+    batches: w.batches.map(({ activityId, seqs }) => ({ activityId, seqs })),
+    final: [...w.finalized],
+    ends: w.finalizeEnds,
+    route: w.patches,
+    summary: ride.rideFinishState?.summary,
+    locationStarts: w.locationStarts,
+    locationStops: w.locationStops,
+    writes: w.ops,
+  };
+  kill();
+  jest.useRealTimers();
+  return result;
+}
+
+afterEach(() => {
+  jest.useRealTimers();
+  jest.restoreAllMocks();
+});
+
+test('the same ride with the fixed fields, with the grid and with a grid that fails', async () => {
+  jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+  jest.spyOn(console, 'log').mockImplementation(() => undefined);
+  const fixed = await record('the fixed fields');
+  expect(fixed.points.length).toBeGreaterThan(40);
+  expect(fixed.final).toEqual([[601, expect.objectContaining({ distance: expect.any(Number), endTime: expect.any(String) })]]);
+  expect(fixed.final[0]![1].distance).toBeGreaterThan(400);
+  expect(await record('the grid')).toEqual(fixed);
+  expect(await record('a failing grid')).toEqual(fixed);
+});

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
+import { unguarded, type Guard } from '../../../ride/guard';
 
 /** The recorded time is in whole seconds and comes every 2 s: within this it is the same time. */
 const SAME_S = 1.5;
@@ -27,8 +28,9 @@ const valueOf = (own: Own) =>
  * Whole seconds of the ride for the screen, counted here every second (#499). The recorded
  * time (`elapsedS`) stays the truth: it corrects the count when they differ, e.g. after a
  * return from the background. Only display; recording reads nothing from it.
+ * `guard` catches a failure in the timer and the listener, which React does not see.
  */
-export function useRideSeconds(elapsedS: number, running: boolean, visible: boolean): number {
+export function useRideSeconds(elapsedS: number, running: boolean, visible: boolean, guard: Guard = unguarded): number {
   const [shown, setShown] = useState(Math.floor(elapsedS));
   const [inFront, setInFront] = useState(AppState.currentState !== 'background');
   const ownRef = useRef<Own | null>(null);
@@ -71,28 +73,31 @@ export function useRideSeconds(elapsedS: number, running: boolean, visible: bool
   }, [elapsedS, running, show]);
 
   useEffect(() => {
-    const change = AppState.addEventListener('change', (state) => {
-      const front = state !== 'background';
-      const own = ownRef.current;
-      if (own) {
-        own.watched = front;
-        own.wall = wallOffset();
-      }
-      setInFront(front);
-    });
+    const change = AppState.addEventListener(
+      'change',
+      guard((state) => {
+        const front = state !== 'background';
+        const own = ownRef.current;
+        if (own) {
+          own.watched = front;
+          own.wall = wallOffset();
+        }
+        setInFront(front);
+      }),
+    );
     return () => change.remove();
-  }, []);
+  }, [guard]);
 
   const ticking = running && visible && inFront;
   useEffect(() => {
     if (!ticking) return undefined;
     let timer: ReturnType<typeof setTimeout>;
-    const tick = () => {
+    const tick = guard(() => {
       timer = setTimeout(tick, Math.ceil((1 - (show() % 1)) * 1000));
-    };
+    });
     tick();
     return () => clearTimeout(timer);
-  }, [ticking, show]);
+  }, [ticking, show, guard]);
 
   return shown;
 }

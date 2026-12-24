@@ -1,0 +1,171 @@
+/**
+ * The fields of the rider's own layout (UKLAD-JAZDY-02, #719, P2): read only, up to three screens
+ * changed with a swipe. It gets ready values and reads nothing of the recording.
+ */
+import React, { useMemo, useRef, useState } from 'react';
+import {
+  AccessibilityInfo,
+  ScrollView,
+  StyleSheet,
+  View,
+  useWindowDimensions,
+  type AccessibilityActionEvent,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+} from 'react-native';
+import { getAppStorage } from '../../../bootstrap/storage';
+import { useI18n } from '../../../i18n/useI18n';
+import { alpineColumnWidth } from '../../../presentation/alpine/styleHelpers';
+import { guardWith } from '../../../ride/guard';
+import { GRID_GAP_DP, loadScreenLayout, rowsOf, type Field, type RideScreen } from '../../../ride/screenLayout';
+import { ALPINE_DAY, ALPINE_NIGHT_RIDE } from '../../../theme/alpineIvory';
+import type { RideNumbersProps } from '../alpine/RideNumbers';
+import { RIDE_SIDE, RideGridField, rowMinHeight } from './RideGridField';
+
+/**
+ * The fields that can be drawn. There is no map yet: it stays in the saved layout and only its
+ * place goes to the others. A screen with nothing but the map shows the speed.
+ */
+export function drawnFields({ fields }: RideScreen): Field[] {
+  const drawn = fields.filter(({ data }) => data !== 'map');
+  return drawn.length > 0 ? drawn : [{ data: 'speed', size: 'large' }];
+}
+
+/** A ride opens on numbers, also after a restart: the first screen without a map, if there is one. */
+export function openingScreen(screens: readonly RideScreen[]): number {
+  return Math.max(0, screens.findIndex(({ fields }) => fields.every(({ data }) => data !== 'map')));
+}
+
+export interface RideGridProps extends RideNumbersProps {
+  elevationGainM: number;
+  /** The brightness belt is open: a finger that sets it must not change the screen. */
+  locked: boolean;
+  onError: (error: unknown) => void;
+}
+
+export function RideGrid({ locked, onError, visible, ...shared }: RideGridProps) {
+  const { night, compact } = shared;
+  const { t } = useI18n();
+  const { width, fontScale = 1 } = useWindowDimensions();
+  const column = alpineColumnWidth(width);
+  const [{ screens }] = useState(() => loadScreenLayout(getAppStorage()));
+  const [page, setPage] = useState(() => openingScreen(screens));
+  const [opening] = useState(() => ({ x: page * column, y: 0 }));
+  const pager = useRef<ScrollView>(null);
+  const laidOut = useRef(0);
+  const guard = useMemo(() => guardWith(onError), [onError]);
+
+  const copy = t.rideLayout;
+  const ink = night ? ALPINE_NIGHT_RIDE.ink : ALPINE_DAY.ink;
+  const screenOf = (index: number) =>
+    copy.screenOf.replace('{n}', String(index + 1)).replace('{count}', String(screens.length));
+
+  /** Under a finger and in the movement after it. */
+  const follow = guard(({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const at = Math.round(nativeEvent.contentOffset.x / column);
+    setPage(Math.min(Math.max(at, 0), screens.length - 1));
+  });
+  /** Android may forget the opening place given before the pages have their width. */
+  const settle = guard((contentWidth: number) => {
+    if (contentWidth === laidOut.current) return;
+    laidOut.current = contentWidth;
+    pager.current?.scrollTo({ x: page * column, animated: false });
+  });
+  const step = guard(({ nativeEvent }: AccessibilityActionEvent) => {
+    const to = page + (nativeEvent.actionName === 'next' ? 1 : -1);
+    if (locked || !screens[to]) return;
+    pager.current?.scrollTo({ x: to * column, animated: false });
+    setPage(to);
+    AccessibilityInfo.announceForAccessibility(screenOf(to));
+  });
+
+  return (
+    <View testID="ride-grid" style={styles.grid}>
+      <ScrollView
+        ref={pager}
+        testID="ride-grid-pager"
+        horizontal
+        pagingEnabled
+        scrollEnabled={!locked && screens.length > 1}
+        showsHorizontalScrollIndicator={false}
+        overScrollMode="never"
+        contentOffset={opening}
+        scrollEventThrottle={16}
+        onScroll={follow}
+        onMomentumScrollEnd={follow}
+        onContentSizeChange={settle}
+        // Over the side padding, so a page moves from edge to edge.
+        style={[styles.pager, { marginHorizontal: -column * RIDE_SIDE }]}
+      >
+        {screens.map((screen, index) => {
+          const open = index === page;
+          return (
+            <View
+              key={index}
+              testID={open ? 'active-ride-metrics' : undefined}
+              accessibilityElementsHidden={!open}
+              importantForAccessibility={open ? 'auto' : 'no-hide-descendants'}
+              style={[styles.page, { width: column, paddingHorizontal: column * RIDE_SIDE }]}
+            >
+              {rowsOf(drawnFields(screen)).map((row) => (
+                <View
+                  key={row[0]!.data}
+                  style={[
+                    styles.row,
+                    {
+                      flexGrow: row[0]!.size === 'large' ? 3 : 1,
+                      minHeight: rowMinHeight(row[0]!.size, { column, compact, numbers: shared.numbers, fontScale }),
+                    },
+                  ]}
+                >
+                  {row.map((field) => (
+                    <RideGridField
+                      key={field.data}
+                      {...shared}
+                      field={field}
+                      column={column}
+                      shown={visible}
+                      open={open}
+                      guard={guard}
+                    />
+                  ))}
+                </View>
+              ))}
+            </View>
+          );
+        })}
+      </ScrollView>
+      {screens.length > 1 ? (
+        <View
+          testID="ride-grid-dots"
+          accessible
+          accessibilityLabel={screenOf(page)}
+          accessibilityActions={[
+            ...(page < screens.length - 1 ? [{ name: 'next', label: copy.next }] : []),
+            ...(page > 0 ? [{ name: 'previous', label: copy.previous }] : []),
+          ]}
+          onAccessibilityAction={step}
+          style={styles.dots}
+        >
+          {screens.map((_, index) => (
+            <View
+              key={index}
+              style={[styles.dot, { borderColor: ink }, index === page ? [styles.dotOpen, { backgroundColor: ink }] : null]}
+            />
+          ))}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  grid: { flexGrow: 1 },
+  pager: { flexGrow: 1, flexShrink: 0 },
+  // The bottom is for the shadow, which the pager would cut off.
+  page: { paddingTop: GRID_GAP_DP, paddingBottom: 4, rowGap: GRID_GAP_DP },
+  row: { flexDirection: 'row', flexBasis: 0, flexShrink: 0, columnGap: GRID_GAP_DP },
+  dots: { height: 20, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center' },
+  dot: { width: 9, height: 9, borderRadius: 5, borderWidth: 2 },
+  dotOpen: { width: 22 },
+});

@@ -37,6 +37,7 @@ export function LegacyNavigationBridge({
       user={user}
       openOnRide={openOnRide}
       isRecording={ride.isRecording}
+      rideId={ride.rideId}
       ridePaused={ride.ridePaused}
       rideStopping={ride.rideStopping}
       onPauseRide={() => ride.pause()}

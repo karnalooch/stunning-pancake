@@ -3,15 +3,18 @@ import { AccessibilityInfo, ScrollView, StyleSheet, View, useWindowDimensions } 
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AlpineRideActions, type RideAction } from '../../components/ride/alpine/AlpineRideActions';
 import { useBrightnessBelt } from '../../components/ride/brightness/useBrightnessBelt';
-import { RideNumbers } from '../../components/ride/alpine/RideNumbers';
+import { RideNumbers, type RideNumbersProps } from '../../components/ride/alpine/RideNumbers';
 import { RideStatus } from '../../components/ride/alpine/RideStatus';
 import { rideReading } from '../../components/ride/alpine/rideReading';
+import { RideGrid } from '../../components/ride/grid/RideGrid';
+import { RideGridBoundary } from '../../components/ride/grid/RideGridBoundary';
 import { useI18n } from '../../i18n/useI18n';
 import { AlpineButton } from '../../presentation/alpine/AlpineButton';
 import { AlpineScreen } from '../../presentation/alpine/AlpineScreen';
 import { AlpineText } from '../../presentation/alpine/AlpineText';
 import { UnsentNotice } from '../../presentation/alpine/AppParts';
 import { alpineColumnWidth, alpineGradient } from '../../presentation/alpine/styleHelpers';
+import { useRideGrid } from '../../ride/rideGrid';
 import { RiderPreferencesService } from '../../services/RiderPreferencesService';
 import { HapticService } from '../../services/HapticService';
 import { VoiceCueService } from '../../services/VoiceCueService';
@@ -34,6 +37,8 @@ import { useAlpineFonts } from '../../theme/useAlpineFonts';
  */
 interface RideAlpineProps {
   isRecording: boolean;
+  /** The number of the ride in progress; without it there is no configurable grid. */
+  rideId?: string | null;
   isPaused?: boolean;
   /** STOP was pressed and has no result yet; without a server that takes about 30 s. */
   isStopping?: boolean;
@@ -53,6 +58,8 @@ interface RideAlpineProps {
   stoppedS?: number;
   stoppedM?: number;
   liveElapsedS?: number;
+  /** Only the configurable grid shows it. */
+  liveElevationGainM?: number;
   liveCoord?: [number, number] | null;
   /** The phone receives GPS now. Points waiting to be sent have their own banner. */
   gpsSignal: boolean;
@@ -77,6 +84,7 @@ const ROOMY_NUMBERS = 1.2;
 
 export const RideAlpine: React.FC<RideAlpineProps> = ({
   isRecording,
+  rideId = null,
   isPaused = false,
   isStopping = false,
   failedAction = null,
@@ -90,6 +98,7 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
   stoppedS = 0,
   stoppedM = 0,
   liveElapsedS = 0,
+  liveElevationGainM = 0,
   liveCoord = null,
   gpsSignal,
   gpsRecoveryVisible = false,
@@ -141,6 +150,7 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
     isPaused,
     night,
   });
+  const grid = useRideGrid(rideId);
 
   if (!isRecording && !isPaused) {
     return (
@@ -171,6 +181,7 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
     },
     { t, locale },
   );
+  const fields: RideNumbersProps = { reading, compact, numbers, visible, night };
 
   return (
     <View
@@ -199,7 +210,30 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
               night={night}
             />
 
-            <RideNumbers reading={reading} compact={compact} numbers={numbers} visible={visible} night={night} />
+            {grid.on ? (
+              <>
+                <RideGridBoundary key={rideId} fallback={<RideNumbers {...fields} />} onError={grid.fail}>
+                  <RideGrid
+                    {...fields}
+                    elevationGainM={liveElevationGainM}
+                    locked={brightness.open}
+                    onError={grid.fail}
+                  />
+                </RideGridBoundary>
+                {/* The rider's layout may have no average, but the reason for its absence always shows. */}
+                {reading.noAverage ? (
+                  <AlpineText
+                    testID="ride-no-average"
+                    color={night ? ALPINE_NIGHT_RIDE.ink : ALPINE_DAY.ink}
+                    style={styles.noAverage}
+                  >
+                    {`${text.avgSpeed}: ${t.rideGap.noAverage}`}
+                  </AlpineText>
+                ) : null}
+              </>
+            ) : (
+              <RideNumbers {...fields} />
+            )}
 
             {/* The status bar says it first; the numbers stay where they are. */}
             {unsentOnScreen ? (
@@ -235,6 +269,7 @@ const styles = StyleSheet.create({
   column: { flex: 1, width: '100%', maxWidth: ALPINE_MAX_WIDTH, alignSelf: 'center', paddingBottom: 12 },
   scroll: { flex: 1 },
   content: { flexGrow: 1, paddingTop: 18.4, paddingBottom: 8 },
+  noAverage: { textAlign: 'center' },
   noRide: { marginTop: 12, marginBottom: 20 },
   unsent: { marginTop: 12 },
 });
