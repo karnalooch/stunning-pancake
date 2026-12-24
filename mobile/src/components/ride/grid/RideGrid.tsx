@@ -66,18 +66,20 @@ export function RideGrid({ locked, onError, visible, ...shared }: RideGridProps)
     setPage(Math.min(Math.max(at, 0), screens.length - 1));
   });
   /** Android may forget the opening place given before the pages have their width. */
-  const settle = guard((contentWidth: number) => {
-    if (contentWidth === laidOut.current) return;
-    laidOut.current = contentWidth;
-    pager.current?.scrollTo({ x: page * column, animated: false });
-  });
-  const step = guard(({ nativeEvent }: AccessibilityActionEvent) => {
-    const to = page + (nativeEvent.actionName === 'next' ? 1 : -1);
-    if (locked || !screens[to]) return;
-    pager.current?.scrollTo({ x: to * column, animated: false });
-    setPage(to);
-    AccessibilityInfo.announceForAccessibility(screenOf(to));
-  });
+  const settle = (contentWidth: number) =>
+    guard(() => {
+      if (contentWidth === laidOut.current) return;
+      laidOut.current = contentWidth;
+      pager.current?.scrollTo({ x: page * column, animated: false });
+    })();
+  const step = (event: AccessibilityActionEvent) =>
+    guard(() => {
+      const to = page + (event.nativeEvent.actionName === 'next' ? 1 : -1);
+      if (locked || !screens[to]) return;
+      pager.current?.scrollTo({ x: to * column, animated: false });
+      setPage(to);
+      AccessibilityInfo.announceForAccessibility(screenOf(to));
+    })();
 
   return (
     <View testID="ride-grid" style={styles.grid}>
