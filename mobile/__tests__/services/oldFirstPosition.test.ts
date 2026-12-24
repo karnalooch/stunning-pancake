@@ -227,8 +227,10 @@ describe('a position from before the start', () => {
     await position(-300, 40);
     await killAndReturn();
     await go(0);
-    expect(metresOf(buffered())).toEqual([-700, 0]);
-    expect(await finish()).toHaveLength(2);
+    // After a gap in the recording that one waits for the next one (#876).
+    await go(10);
+    expect(metresOf(buffered())).toEqual([-700, 0, 10]);
+    expect(await finish()).toHaveLength(3);
   });
 
   test('up to 10 s it is recorded at once', async () => {
@@ -354,10 +356,11 @@ describe('no second position comes: the first one is recorded', () => {
   test('a restart before the second position: nobody knows the clock any more', async () => {
     await killAndReturn();
     await go(0);
-    expect(metresOf(buffered())).toEqual([-700, 0]);
+    await go(10);
+    expect(metresOf(buffered())).toEqual([-700, 0, 10]);
     // The gap may begin before the ride, so its time is not known (#565).
     expect(gaps.getRideGap(RIDE)).toEqual({ metres: expect.closeTo(700, 0), seconds: undefined });
-    expect(await finish()).toHaveLength(2);
+    expect(await finish()).toHaveLength(3);
   });
 
   test('signing out; the account comes back and ends the ride', async () => {

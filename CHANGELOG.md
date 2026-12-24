@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Ride screen
+- Zła pierwsza pozycja po przerwie w zapisie (ponad 90 s, np. restart telefonu) nie zawyża już dystansu i nie wstrzymuje zapisu trasy: czeka na następną i jest pomijana, gdy droga między nimi jest niemożliwa (#876). Progi, serwer i format zapisu bez zmian.
 - Dystans i średnia liczą się od pierwszej dokładnej pozycji GPS (do 20 m), a nie od pierwszej jakiejkolwiek; zapis i czas ruszają od razu po Starcie, po 60 s bez dokładnej pozycji liczy się od pierwszej, chyba że następna po niej jest już dokładna; żaden punkt nie ginie (#701). Kontrola dystansu na serwerze przyjmuje starszą i nową aplikację; do wdrożenia na serwerze.
 
 ### Integrations

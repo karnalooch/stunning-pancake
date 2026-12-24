@@ -76,6 +76,9 @@ const ride = async (points: number) => {
   for (let i = 0; i < points; i += 1) await go(10, 2);
 };
 
+/** The way made since then. */
+const distanceFrom = (place: number) => metres - place;
+
 const stored = (key: string) => JSON.parse(world().mem.get(key) ?? 'null');
 const numbers = () => {
   const { distanceM, unrecordedM } = stored('current_stats');
@@ -142,7 +145,9 @@ test('a pause is not a gap, whatever way was made during it; a gap after it is',
   expect(numbers()).toEqual([40, 700, 700]);
   expect(marked()).toEqual([4, 5]);
   await go(200, 100);
-  expect(numbers()).toEqual([40, 900, 900]);
+  // The first position after a gap waits for the next one (#876).
+  await ride(1);
+  expect(numbers()).toEqual([50, 900, 900]);
 });
 
 test('the process is killed and returns after a while: the way between is told apart', async () => {
@@ -187,7 +192,8 @@ describe('the app is restarted during a ride: new points are numbered in a new b
     world().mem = disk;
     await killAndReturn();
     await go(700, 240);
-    expect(numbers()).toEqual([20, 720, 720]);
+    await ride(1);
+    expect(numbers()).toEqual([30, 720, 720]);
     expect(marked().map((seq) => seq % SEQ_BLOCK)).toEqual([1]);
   });
 });
@@ -202,16 +208,19 @@ test('killed at any write of the point after a gap: the way is counted exactly o
     await killAndReturn();
     world().ops = 0;
     world().crashAtOp = op;
-    await go(700, 240).catch((e: Error) => expect(e.message).toBe(KILLED));
+    await go(700, 240)
+      .then(() => ride(1))
+      .catch((e: Error) => expect(e.message).toBe(KILLED));
     const survived = world().crashAtOp !== null;
     world().crashAtOp = null;
     await killAndReturn();
     await ride(2);
     const [distance, gap, kept] = numbers();
-    expect(seconds()).toEqual(gap === 700 ? [240, 240] : [242, 242]);
-    // Killed before the point was counted, the gap reaches to the next one, 10 m further.
-    expect(distance! + gap!).toBe(740);
-    expect([700, 710]).toContain(gap);
+    // Killed before the point was counted, the gap reaches to the next one, 10 m and 2 s further;
+    // or to the one after it, as the kill took both the one that waited and the one that decided.
+    expect(seconds()).toEqual([240 + (gap! - 700) / 5, 240 + (gap! - 700) / 5]);
+    expect(20 + distanceFrom(m0)).toBe(distance! + gap!);
+    expect([700, 710, 720]).toContain(gap);
     expect(kept).toBe(gap);
     if (survived) break;
     died += 1;
@@ -248,11 +257,13 @@ describe('the time of the gaps, for a true average (#565)', () => {
     await ride(3);
     expect(seconds()).toEqual([120, 120]);
     await go(200, 100);
+    await ride(1);
     expect(seconds()).toEqual([220, 220]);
   });
 
   test('an earlier gap without a time: the time stays unknown, the length goes on', async () => {
     await go(700, 120);
+    await ride(1);
     // As an older version leaves it.
     const { unrecordedS: _s, ...old } = stored('current_stats');
     world().mem.set('current_stats', JSON.stringify(old));
@@ -260,7 +271,8 @@ describe('the time of the gaps, for a true average (#565)', () => {
     expect(seconds()).toEqual([undefined, undefined]);
     await killAndReturn();
     await go(400, 300);
-    expect(numbers()).toEqual([20, 1100, 1100]);
+    await ride(1);
+    expect(numbers()).toEqual([40, 1100, 1100]);
     expect(seconds()).toEqual([undefined, undefined]);
   });
 
@@ -281,11 +293,13 @@ test('a ride begun with the older version: a mark left on is ignored and a new g
   await ride(1);
   expect(marked()).toEqual([]);
   await go(700, 240);
-  expect(numbers()).toEqual([30, 700, 700]);
+  await ride(1);
+  expect(numbers()).toEqual([40, 700, 700]);
 });
 
 test('the note about a gap holds no place, stays after STOP and is only for its account', async () => {
   await go(700, 120);
+  await ride(1);
   expect(stored('ride_gaps')).toEqual([{ activityId: RIDE, owner: 1, metres: expect.closeTo(700, 0), seconds: 120 }]);
   await mgr.stopTracking();
   await mgr.startTracking(902);
