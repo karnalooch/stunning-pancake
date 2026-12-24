@@ -121,7 +121,8 @@ printed by the failing gate itself. This is only the order of work.
 
 1. **Is a proof needed?** Open the log of the `Native build proof` job for the
    current head. "No native changes" ends here. Do not decide from the planner
-   lane alone: the planner does not see deleted files (#765).
+   lane alone: the gate always compares with `main`, the planner with the base
+   of the pull request.
 2. **Is there a valid one already?** The same log names an accepted build or says
    why none counts (still running, failed, debug only, expired, another SHA).
    Only the exact head SHA counts; an equal native fingerprint does not. An
