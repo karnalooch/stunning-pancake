@@ -5,7 +5,7 @@
 | **Status** | ✅ Active |
 | **Document class** | CURRENT |
 | **Owner role** | Product |
-| **Last reviewed** | 2026-12-23 |
+| **Last reviewed** | 2026-12-24 |
 | **Audience** | autorzy zadań, developerzy, reviewerzy |
 
 Tu zapisujemy decyzje produktowe właściciela. **Wpis to decyzja lub plan, nie dowód wdrożenia.** Stan działania opisują dokumenty domenowe i [CHANGELOG](../../CHANGELOG.md). Zmienioną decyzję zastępujemy nowym wpisem, a przy starym dopisujemy, co go zastąpiło. Decyzje architektoniczne z uzasadnieniem technicznym trafiają do [ADR](../adr/README.md).
@@ -38,7 +38,9 @@ Szkice v3 Artystki, zatwierdzone przez Doradcę 23.12.2026, są wzorem na po MVP
 - Przycisk wpłat dobrowolnych („Postaw kawę”) dochodzi po teście w grupie właściciela, a przed udostępnieniem aplikacji innym grupom.
 - Płatne funkcje później.
 
-### D-005. Wersja 0.3.20 z OTA
+### D-005. Wersja 0.3.20 z OTA (zastąpiona przez D-010)
+
+**Zastąpiona 24.12.2026 przez [D-010](#d-010-wersja-0320-bez-ota-ota-w-następnym-apk).** Poniżej poprzednia treść.
 
 - Wersja 0.3.20 (dziewiąty APK) ma włączone OTA ([#560](https://github.com/karnalooch/stunning-pancake/issues/560)). W 0.3.19 OTA jest wyłączone.
 - Zastępuje: plan z 22.12.2026 zapisany w [#719](https://github.com/karnalooch/stunning-pancake/issues/719), według którego OTA miało być w ósmym APK. Poprawki przez OTA, w tym grafika z D-001, mogą dotrzeć dopiero na APK z włączonym OTA.
@@ -68,3 +70,12 @@ Na podstawie rozpoznania z 22.12.2026 i opinii licencyjnej:
 
 - Punkty GPS i potwierdzenia niezakończonej jazdy serwer trzyma 90 dni od ostatniej przyjętej paczki, zamiast 30 dni ([#879](https://github.com/karnalooch/stunning-pancake/issues/879)).
 - Zakończone jazdy i jazdy bez potwierdzeń zostają przy 30 dniach. Kontrakt: [T72](../security/T72_DATA_LIFECYCLE_CONTRACT.md).
+
+## Decyzje z 24.12.2026
+
+### D-010. Wersja 0.3.20 bez OTA, OTA w następnym APK
+
+- Wersja 0.3.20 (dziewiąty APK) wychodzi bez aktualizacji przez internet (OTA).
+- OTA zostanie włączone w następnym APK, razem z nowym ekranem jazdy, po próbie klucza i pełnych próbach tej wersji ([#560](https://github.com/karnalooch/stunning-pancake/issues/560)).
+- Zastępuje: D-005. Poprawki przez OTA, w tym grafika z D-001, mogą dotrzeć dopiero na APK z włączonym OTA.
+- Warunki włączenia z #560 i [runbook mobile](../pl/operations/MOBILE.md) pozostają w mocy.
