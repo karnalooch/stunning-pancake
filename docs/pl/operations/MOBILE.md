@@ -165,7 +165,7 @@ Nie edytuj ręcznie `versionCode`, `buildNumber`, `mobile/package.json`, `admin/
 
 | Numer | Gdzie powstaje | Kiedy rośnie |
 |---|---|---|
-| Wersja (`0.3.20`), zarazem `runtimeVersion` | `version.json`, poleceniem `version:set` | Gdy zmienia się część natywna (lista niżej) albo przy nowym wydaniu |
+| Wersja (`0.3.21`), zarazem `runtimeVersion` | `version.json`, poleceniem `version:set` | Gdy zmienia się część natywna (lista niżej) albo przy nowym wydaniu |
 | Numer budowy (`android.versionCode`) | Driving APK: numer uruchomienia `driving-apk.yml`. Sklep: EAS | Przy każdym nowym APK, także gdy wersja zostaje ta sama. Nikt nie wpisuje go ręcznie |
 | Numer poprawki (OTA) | Paczka przed podpisem (#560); `scripts/mobile_update_release.py` pilnuje, że rośnie | Przy każdej poprawce: 1, 2, 3… Po nowej wersji znowu od 1. Nie zmienia wersji ani numeru budowy. Dziś zawsze „brak” |
 | Krótki SHA | Commit, z którego jest działający kod | Sam się zmienia z kodem |
@@ -177,7 +177,7 @@ Wszystkie są w aplikacji: Ustawienia, sekcja „O aplikacji”; dotknięcie kop
 | `mobile/app.config.js`, pakiet natywny, `mobile/modules/**`, `mobile/plugins/**`, uprawnienia, ikona, ekran startowy, wersja Expo lub React Native | Tylko nowy APK i wyższa wersja |
 | Sam kod JS/TS, teksty, obrazy używane przez ekrany | Dziś też nowy APK, z tą samą wersją. Po włączeniu OTA (#560) tylko te zmiany będą mogły pójść jako poprawka |
 
-Driving APK ma OTA wyłączone, a jego weryfikacja to sprawdza. Wersja 0.3.20 też wychodzi bez OTA; OTA zostanie włączone w następnym APK ([D-010](../../product/DECISIONS.md), #560). Włączenie zmieni `mobile/app.config.js`, więc wymaga nowego APK i wyższej wersji.
+Driving APK ma OTA wyłączone, a jego weryfikacja to sprawdza. Wersje 0.3.20 i 0.3.21 też wychodzą bez OTA; OTA zostanie włączone w późniejszym APK, razem z nowym ekranem jazdy ([D-010](../../product/DECISIONS.md), #560). Włączenie zmieni `mobile/app.config.js`, więc wymaga nowego APK i wyższej wersji.
 
 Część aplikacji do OTA jest już w kodzie (`mobile/src/updates/`), ale przy wyłączonym OTA niczego nie sprawdza, nie pobiera ani nie uruchamia ponownie; działa tylko kończenie jazdy po awarii (niżej). Po włączeniu:
 
