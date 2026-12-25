@@ -440,7 +440,7 @@ describe('phone settings that can interrupt a ride', () => {
     const open = jest.spyOn(Linking, 'openSettings').mockResolvedValue(undefined);
     await show(screen);
     expect(problems()).toEqual(['gps-precise']);
-    expect(text()).toContain('Dokładna lokalizacja jest wyłączona|Trasa będzie niedokładna');
+    expect(text()).toContain('Dokładna lokalizacja jest wyłączona|Bez niej trasa się nie zapisze.');
     expect(value('gps-precise-row')).toBe('Wyłączona');
     await press('gps-precise-open');
     expect(open).toHaveBeenCalledTimes(1);

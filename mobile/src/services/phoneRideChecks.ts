@@ -66,6 +66,17 @@ export function phoneBrand(): 'xiaomi' | 'samsung' | null {
   return name.includes('samsung') ? 'samsung' : null;
 }
 
+/** Where the location of the whole phone is switched on; only Android can open it directly. */
+export async function openLocationSettings(): Promise<boolean> {
+  if (Platform.OS !== 'android') return openAppSettings();
+  try {
+    await Linking.sendIntent('android.settings.LOCATION_SOURCE_SETTINGS');
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** The page of 4VELO in the phone settings: location and battery are there. */
 export async function openAppSettings(): Promise<boolean> {
   try {

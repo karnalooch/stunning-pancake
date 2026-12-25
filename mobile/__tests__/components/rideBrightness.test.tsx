@@ -26,6 +26,7 @@ jest.mock('../../src/theme/useAlpineFonts', () => ({ useAlpineFonts: () => undef
 jest.mock('../../src/hooks/useBatteryPct', () => ({ useBatteryPct: () => 80 }));
 jest.mock('../../src/hooks/useWhileShown', () => ({ useWhileShown: () => undefined }));
 jest.mock('../../src/hooks/useGpsQuality', () => ({ useGpsQuality: () => 'good' }));
+jest.mock('../../src/services/phoneRideChecks', () => ({}));
 jest.mock('../../src/services/HapticService', () => ({ HapticService: { trigger: jest.fn() } }));
 jest.mock('../../src/services/VoiceCueService', () => ({
   VoiceCueService: { setLanguage: jest.fn(), setEnabled: jest.fn(), speak: jest.fn(async () => undefined) },

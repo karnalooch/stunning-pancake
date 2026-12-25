@@ -1,5 +1,5 @@
 /** Pieces shared by the ALPINE IVORY screens behind the sign-in. */
-import React, { useContext, useEffect, useRef } from 'react';
+import React, { useContext, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Image, StyleSheet, View } from 'react-native';
 import { useI18n } from '../../i18n/useI18n';
 import type { RideEdgeMessage } from '../../services/apiRetry';
@@ -133,6 +133,52 @@ export function EdgeNotice({
         </EntryNotice>
       ) : null}
     </NewMessage>
+  );
+}
+
+/** The way to a phone setting; says where to look when the phone does not open it. */
+export function PhoneSettingsButton({ id, where, open }: { id: string; where: string; open: () => Promise<boolean> }) {
+  const copy = useI18n().t.gpsAlpine;
+  const [cannotOpen, setCannotOpen] = useState(false);
+  return (
+    <>
+      {cannotOpen ? (
+        <AlpineText testID={`${id}-where`} style={styles.noticeBody}>{`${copy.cannotOpen} ${where}`}</AlpineText>
+      ) : null}
+      <AlpineButton
+        testID={`${id}-open`}
+        label={copy.openPhoneSettings}
+        tone="secondary"
+        arrow={false}
+        onPress={() => void open().then((opened) => setCannotOpen(!opened))}
+      />
+    </>
+  );
+}
+
+/** A setting that is not as a ride needs it, with the way to change it. */
+export function SettingsNotice({
+  id,
+  title,
+  body,
+  where,
+  error = false,
+  open,
+}: {
+  id: string;
+  title: string;
+  body: string;
+  /** Where to look for it when the phone does not open its settings. */
+  where: string;
+  error?: boolean;
+  open: () => Promise<boolean>;
+}) {
+  return (
+    <EntryNotice error={error} testID={id} style={styles.notice}>
+      <AlpineText variant="label">{title}</AlpineText>
+      <AlpineText style={styles.noticeBody}>{body}</AlpineText>
+      <PhoneSettingsButton id={id} where={where} open={open} />
+    </EntryNotice>
   );
 }
 

@@ -77,6 +77,10 @@ export type World = {
   locationDenied: boolean;
   /** "Only while using the app": the background permission is refused. */
   backgroundDenied: boolean;
+  /** The location of the whole phone is switched off; 'fails': the phone does not answer. */
+  servicesOff: boolean | 'fails';
+  /** Only an approximate place is allowed. */
+  approximate: boolean;
   /** What the phone answers when asked for its last known position. */
   lastKnown: (() => unknown) | null;
   /** Session-create requests that reached the server. */
@@ -136,6 +140,8 @@ function fresh(): World {
     patchGate: null,
     locationDenied: false,
     backgroundDenied: false,
+    servicesOff: false,
+    approximate: false,
     lastKnown: null,
     sessionCreates: 0,
     onSessionCreate: null,
@@ -233,6 +239,14 @@ export const factories = {
     },
     requestBackgroundPermissionsAsync: async () => ({
       status: world().backgroundDenied ? 'denied' : 'granted',
+    }),
+    hasServicesEnabledAsync: async () => {
+      if (world().servicesOff === 'fails') throw new Error('no answer');
+      return !world().servicesOff;
+    },
+    getForegroundPermissionsAsync: async () => ({
+      status: world().locationDenied ? 'denied' : 'granted',
+      android: { accuracy: world().approximate ? 'coarse' : 'fine' },
     }),
     getLastKnownPositionAsync: async () => world().lastKnown?.() ?? null,
     startLocationUpdatesAsync: async (
