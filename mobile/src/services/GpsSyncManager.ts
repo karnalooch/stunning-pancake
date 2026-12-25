@@ -108,7 +108,7 @@ import {
   noteRecordedPosition,
   resetGpsSignal,
 } from './gpsSignal';
-import { anchorRideClock, rideNowMs } from './rideClock';
+import { anchorRideClock, noteOpenRideTime, noteRideTime, pressNow, rideEnd, rideNowMs } from './rideClock';
 import { countElevation, ELEVATION, knownAltitude } from './rideElevation';
 import { saveRideGap } from './rideGaps';
 import {
@@ -405,6 +405,7 @@ async function startProducerForRide(
 function suspendRecordingRide(storage: GpsStorageAdapter): boolean {
   const state = loadTrackingState(storage);
   if (!state?.activityId || !state.isTracking || state.isPaused) return false;
+  noteOpenRideTime(storage);
   storage.set(
     GPS_STORAGE_KEYS.TRACKING_STATE,
     JSON.stringify(pauseTrackingState(state, rideNowMs(storage))),
@@ -475,8 +476,7 @@ function queueUnstoppedRide(storage: GpsStorageAdapter, nextActivityId: number):
     activity_id: unstopped.activityId,
     distance_m: currentDistanceM(storage),
     attempts: 0,
-    end_time: new Date(endMs).toISOString(),
-    ride_seconds: rideElapsedSeconds(unstopped, loadWallStartMs(storage), endMs),
+    ...rideEnd(unstopped, loadWallStartMs(storage), endMs),
     elevation_gain_m: currentClimbM(storage),
     owner_user_id: unstopped.userId ?? null,
   });
@@ -862,10 +862,10 @@ export function getOpenRideState(): 'active' | 'paused' | 'unknown' | null {
  * could not be recorded: the ride is then open as before and GPS goes on.
  */
 export async function endOpenRideOnPhone(): Promise<void> {
-  const pressedMono = monotonicNowMs();
+  const press = pressNow();
   const storage = await initializeGpsStorage();
   if (!storage) throw new Error('Durable encrypted GPS storage unavailable while ending ride');
-  const pressedAt = rideNowMs(storage, pressedMono);
+  const pressedAt = rideNowMs(storage, press);
 
   const open = loadTrackingState(storage);
   if (open?.activityId && (open.isTracking || open.isPaused)) {
@@ -878,8 +878,7 @@ export async function endOpenRideOnPhone(): Promise<void> {
         activity_id: open.activityId,
         distance_m: currentDistanceM(storage),
         attempts: 0,
-        end_time: new Date(endMs).toISOString(),
-        ride_seconds: rideElapsedSeconds(open, loadWallStartMs(storage), endMs),
+        ...rideEnd(open, loadWallStartMs(storage), endMs),
         elevation_gain_m: currentClimbM(storage),
         owner_user_id: open.userId ?? null,
       });
@@ -1268,6 +1267,9 @@ function ensureAppStateNetInfoLifecycle(): void {
 export function startGpsBackgroundSync(): void {
   if (!_syncInterval) {
     _syncInterval = setInterval(() => {
+      // A rider who stands gets no positions, and the phone may restart meanwhile (#875).
+      const storage = getGpsStorage();
+      if (storage) noteOpenRideTime(storage);
       if (AppState.currentState === 'background') sendRideWhileHidden();
       else void sendRide();
     }, BATCH_INTERVAL_MS);
@@ -1365,6 +1367,7 @@ async function recordLocations({
     if (activityId == null) return;
 
     ensureBufferSchema(storage);
+    noteRideTime(storage);
 
     let numbers: RideNumbers | null = null;
     const delivery = newDelivery(locations);
@@ -2075,6 +2078,7 @@ export class GpsSyncManager {
 
     // Before the stop is closed: after a gap it begins at the held position.
     if (isHeldAfterGap(state)) state = settleHeldPosition(storage, state);
+    noteOpenRideTime(storage);
     const pausedState = pauseTrackingState(state, rideNowMs(storage));
 
     // Persist PAUSED before touching the native producer. A late TaskManager
@@ -2119,6 +2123,7 @@ export class GpsSyncManager {
 
     state = settleHeldPosition(storage, state);
     const activityId = state.activityId!;
+    noteOpenRideTime(storage);
     const now = rideNowMs(storage);
     // A ride suspended without pauseTracking (sign-out) still has its stop to keep.
     try {
@@ -2203,7 +2208,7 @@ export class GpsSyncManager {
   }
 
   private async _stopTracking(): Promise<StopResult> {
-    const pressedMono = monotonicNowMs();
+    const press = pressNow();
     const storage = getGpsStorage() ?? (await initializeGpsStorage());
     if (!storage) {
       this._stopBackgroundWork();
@@ -2212,7 +2217,7 @@ export class GpsSyncManager {
     // Stops are counted against the times of the points, on the phone clock; the end and the ride
     // time are on the ride's own clock (#772).
     const stopWallMs = Date.now();
-    const stopRequestedMs = rideNowMs(storage, pressedMono);
+    const stopRequestedMs = rideNowMs(storage, press);
 
     let state = loadTrackingState(storage);
     const activityId = state?.activityId ?? null;
@@ -2261,16 +2266,15 @@ export class GpsSyncManager {
       // The first recorded STOP is authoritative: a repeated STOP (after a
       // restart that found the intent) never moves the end time.
       const firstStop = loadPendingFinalization(storage, activityId);
-      rideSeconds = firstStop
-        ? firstStop.ride_seconds
-        : rideElapsedSeconds(state, loadWallStartMs(storage), stopRequestedMs);
+      const end = rideEnd(state, loadWallStartMs(storage), stopRequestedMs);
+      rideSeconds = firstStop ? firstStop.ride_seconds : end.ride_seconds;
       elevationGainM = firstStop ? firstStop.elevation_gain_m : currentClimbM(storage);
       distanceM = currentDistanceM(storage);
       savePendingFinalization(storage, {
         activity_id: activityId,
         distance_m: distanceM,
         attempts: 0,
-        end_time: firstStop?.end_time ?? new Date(stopRequestedMs).toISOString(),
+        end_time: firstStop?.end_time ?? end.end_time,
         ride_seconds: rideSeconds,
         elevation_gain_m: elevationGainM,
         owner_user_id: firstStop?.owner_user_id ?? rideOwner,
