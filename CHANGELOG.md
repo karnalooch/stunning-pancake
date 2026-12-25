@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Ride screen
+- Ikona GPS nie jest już zdrowa, gdy zapis nie dostał żadnej pozycji, a telefon zna ją dzięki innej aplikacji (#912). Po 30 s ekran mówi „Brak GPS”. Tylko JS.
 - START i wznowienie po pauzie sprawdzają, czy lokalizacja telefonu jest włączona (#911). Wyłączona: komunikat z przyciskiem do ustawień zamiast jazdy bez punktów, a wstrzymana jazda czeka dalej. O przybliżonej lokalizacji mówi ekran jazdy. Tylko JS.
 - Otwarcie aplikacji w chwili, gdy Android wysyła w tle zaległą jazdę, nie wyłącza już zapisu pozycji w następnych jazdach (#910). Tylko JS.
 - Restart telefonu w trakcie jazdy przy cofniętym zegarze nie zeruje już czasu jazdy, a koniec nigdy nie jest przed startem (#875). Czas może wyjść za krótki o czas wyłączenia telefonu, nigdy za długi. Tylko JS; zapis w telefonie ma jedno dodatkowe pole, które 0.3.19 pomija.
