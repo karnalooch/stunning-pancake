@@ -177,7 +177,7 @@ Wszystkie są w aplikacji: Ustawienia, sekcja „O aplikacji”; dotknięcie kop
 | `mobile/app.config.js`, pakiet natywny, `mobile/modules/**`, `mobile/plugins/**`, uprawnienia, ikona, ekran startowy, wersja Expo lub React Native | Tylko nowy APK i wyższa wersja |
 | Sam kod JS/TS, teksty, obrazy używane przez ekrany | Dziś też nowy APK, z tą samą wersją. Po włączeniu OTA (#560) tylko te zmiany będą mogły pójść jako poprawka |
 
-Driving APK ma OTA wyłączone, a jego weryfikacja to sprawdza. OTA wejdzie w ostatniej wersji MVP (#560). Włączenie zmieni `mobile/app.config.js`, więc wymaga nowego APK i wyższej wersji.
+Driving APK ma OTA wyłączone, a jego weryfikacja to sprawdza. Wersja 0.3.20 też wychodzi bez OTA; OTA zostanie włączone w następnym APK ([D-010](../../product/DECISIONS.md), #560). Włączenie zmieni `mobile/app.config.js`, więc wymaga nowego APK i wyższej wersji.
 
 Część aplikacji do OTA jest już w kodzie (`mobile/src/updates/`), ale przy wyłączonym OTA niczego nie sprawdza, nie pobiera ani nie uruchamia ponownie; działa tylko kończenie jazdy po awarii (niżej). Po włączeniu:
 

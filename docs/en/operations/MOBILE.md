@@ -176,7 +176,7 @@ All are in the app: Settings, section "About the app"; a tap copies e.g. `4VELO 
 | `mobile/app.config.js`, a native package, `mobile/modules/**`, `mobile/plugins/**`, permissions, icon, splash screen, the version of Expo or React Native | Only a new APK and a higher version |
 | JS/TS code alone, texts, images used by the screens | Today also a new APK, with the same version. Once OTA is on (#560), only these changes can go as a patch |
 
-The driving APK has OTA off and its verification checks that. OTA comes in the last MVP version (#560). Turning it on changes `mobile/app.config.js`, so it needs a new APK and a higher version.
+The driving APK has OTA off and its verification checks that. Version 0.3.20 also ships without OTA; OTA will be turned on in the APK after it ([D-010](../../product/DECISIONS.md), in Polish; #560). Turning it on changes `mobile/app.config.js`, so it needs a new APK and a higher version.
 
 The app's part of OTA is already in the code (`mobile/src/updates/`), but with OTA off it checks, downloads and restarts nothing; only ending a ride after a crash works (below). Once it is on:
 
