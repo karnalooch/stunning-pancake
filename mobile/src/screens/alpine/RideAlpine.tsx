@@ -3,6 +3,7 @@ import { AccessibilityInfo, ScrollView, StyleSheet, View, useWindowDimensions } 
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AlpineRideActions, type RideAction } from '../../components/ride/alpine/AlpineRideActions';
 import { useBrightnessBelt } from '../../components/ride/brightness/useBrightnessBelt';
+import { RideLocationNotice, type RideLocationProblem } from '../../components/ride/alpine/RideLocationNotice';
 import { RideField } from '../../components/ride/alpine/RideField';
 import { RideMetricGrid } from '../../components/ride/alpine/RideMetricGrid';
 import { RideStatus } from '../../components/ride/alpine/RideStatus';
@@ -43,6 +44,8 @@ interface RideAlpineProps {
   isStopping?: boolean;
   /** The last action failed and the ride is as it was before it. */
   failedAction?: RideAction | null;
+  /** What of the phone's location stops the recording, as the last START or resume found it. */
+  locationProblem?: RideLocationProblem | null;
   onPause?: () => void;
   onResume?: () => void;
   onStop?: () => void;
@@ -88,6 +91,7 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
   isPaused = false,
   isStopping = false,
   failedAction = null,
+  locationProblem = null,
   onPause,
   onResume,
   onStop,
@@ -168,9 +172,9 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
     );
   }
 
-  // The button to send the points needs the room too.
-  const compact = unsentOnScreen || height / fontScale < COMPACT_BELOW_HEIGHT;
-  const numbers = !unsentOnScreen && height / fontScale >= ROOMY_FROM_HEIGHT ? ROOMY_NUMBERS : 1;
+  // The notices with a button need the room too.
+  const compact = unsentOnScreen || locationProblem != null || height / fontScale < COMPACT_BELOW_HEIGHT;
+  const numbers = !compact && height / fontScale >= ROOMY_FROM_HEIGHT ? ROOMY_NUMBERS : 1;
   const column = alpineColumnWidth(width);
   const { minRem, cqw, maxRem } = ALPINE_TYPE.rideSpeed;
   const speedSize = Math.min(Math.max(minRem * 16, (column * cqw) / 100), maxRem * 16) * numbers;
@@ -267,6 +271,11 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
               />
             </View>
 
+            {locationProblem ? (
+              <View style={styles.unsent}>
+                <RideLocationNotice key={locationProblem} problem={locationProblem} />
+              </View>
+            ) : null}
             {/* The status bar says it first; the numbers stay where they are. */}
             {unsentOnScreen ? (
               <View style={styles.unsent}>
