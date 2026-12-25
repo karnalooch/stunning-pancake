@@ -501,6 +501,7 @@ export const stringsEn = {
     notificationsBody: 'The ride will be recorded, but the phone will not show that recording is on.',
     cannotOpen: 'The settings could not be opened.',
     whereLocation: 'Open the phone settings, find the 4VELO app and its location permission.',
+    whereServices: 'Open the phone settings and switch location on.',
     whereBattery: 'Open the phone settings, find the 4VELO app and its battery settings.',
     whereNotifications: 'Open the phone settings, find the 4VELO app and its notifications.',
     tipsTitle: 'Check on the phone yourself',
@@ -663,6 +664,11 @@ export const stringsEn = {
       '4VELO cannot record your route without location access. Open phone Settings → Apps → 4VELO → Permissions → Location and choose “Allow all the time”. Then press START again.',
     locationAlways:
       '4VELO needs your location also when the screen is off. Open phone Settings → Apps → 4VELO → Permissions → Location and choose “Allow all the time”. Then press START again.',
+    locationServicesOff:
+      'Location is switched off on this phone, and without it the route will not be recorded. Switch it on and press START again.',
+    resumeLocationOff: 'Location is switched off on this phone',
+    resumeLocationOffBody:
+      'The ride stays paused and what was recorded is safe. Switch location on, then resume the ride.',
     resumeError: 'Could not resume ride',
     resumeErrorBody: 'GPS recording is still paused. Try again.',
   },

@@ -4,8 +4,7 @@ import * as Location from 'expo-location';
 import { useI18n } from '../../i18n/useI18n';
 import { AlpineButton } from '../../presentation/alpine/AlpineButton';
 import { AlpineText } from '../../presentation/alpine/AlpineText';
-import { EdgeNotice, ErrorNotice, LoadingNotice, Row, Rows, SectionTitle, SubScreen } from '../../presentation/alpine/AppParts';
-import { EntryNotice } from '../../presentation/entry/parts';
+import { EdgeNotice, ErrorNotice, LoadingNotice, Row, Rows, SectionTitle, SettingsNotice, SubScreen } from '../../presentation/alpine/AppParts';
 import type { RideEdgeMessage } from '../../services/apiRetry';
 import { getGpsSyncStatus, isRideTrackingActive, isTrackingRecoveryPending } from '../../services/GpsSyncManager';
 import {
@@ -36,43 +35,6 @@ async function readChecks() {
     sync: getGpsSyncStatus(),
     overdue: isTrackingRecoveryPending(),
   };
-}
-
-/** A setting that is not as a ride needs it, with the way to change it. */
-function Problem({
-  id,
-  title,
-  body,
-  where,
-  error = false,
-  open,
-}: {
-  id: string;
-  title: string;
-  body: string;
-  /** Where to look for it when the phone does not open its settings. */
-  where: string;
-  error?: boolean;
-  open: () => Promise<boolean>;
-}) {
-  const copy = useI18n().t.gpsAlpine;
-  const [cannotOpen, setCannotOpen] = useState(false);
-  return (
-    <EntryNotice error={error} testID={id} style={styles.notice}>
-      <AlpineText variant="label">{title}</AlpineText>
-      <AlpineText style={styles.noticeBody}>{body}</AlpineText>
-      {cannotOpen ? (
-        <AlpineText testID={`${id}-where`} style={styles.noticeBody}>{`${copy.cannotOpen} ${where}`}</AlpineText>
-      ) : null}
-      <AlpineButton
-        testID={`${id}-open`}
-        label={copy.openPhoneSettings}
-        tone="secondary"
-        arrow={false}
-        onPress={() => void open().then((opened) => setCannotOpen(!opened))}
-      />
-    </EntryNotice>
-  );
 }
 
 /** GPS and permissions: the checks of `GpsDiagnosticsScreen` in plain words. */
@@ -133,7 +95,7 @@ export function GpsAlpine({
       ) : (
         <>
           {checks.foreground && checks.background ? null : (
-            <Problem
+            <SettingsNotice
               id="gps-location"
               error
               title={copy.permissionTitle}
@@ -143,7 +105,7 @@ export function GpsAlpine({
             />
           )}
           {checks.precise === 'bad' ? (
-            <Problem
+            <SettingsNotice
               id="gps-precise"
               error
               title={copy.preciseTitle}
@@ -153,7 +115,7 @@ export function GpsAlpine({
             />
           ) : null}
           {checks.battery === 'bad' ? (
-            <Problem
+            <SettingsNotice
               id="gps-battery"
               title={copy.batteryTitle}
               body={copy.batteryBody}
@@ -162,7 +124,7 @@ export function GpsAlpine({
             />
           ) : null}
           {checks.notifications === 'bad' ? (
-            <Problem
+            <SettingsNotice
               id="gps-notifications"
               title={copy.notificationsTitle}
               body={copy.notificationsBody}

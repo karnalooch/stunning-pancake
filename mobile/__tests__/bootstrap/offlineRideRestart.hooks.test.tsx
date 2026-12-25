@@ -2371,6 +2371,122 @@ describe('10. a ride that does not start (#477)', () => {
     expect(created()).toEqual([501]);
   });
 
+  describe('the location of the phone (#911)', () => {
+    /* eslint-disable-next-line @typescript-eslint/no-require-imports */
+    const words = () => (require('../../src/i18n/strings.pl') as typeof import('../../src/i18n/strings.pl')).stringsPl;
+    const points = () => JSON.parse(world().mem.get('gps_buffer') ?? '[]') as unknown[];
+
+    test('switched off at START: no ride is created, and START works once it is on', async () => {
+      await login('a@x.pl');
+      world().servicesOff = true;
+      await start('BIKE', false);
+      expect(env.messages).toEqual([words().rideMessages.locationServicesOff]);
+      expect([requestsTo('/activities/sessions'), queued(), world().locationStarts]).toEqual([[], [], 0]);
+      world().servicesOff = false;
+      await start('BIKE', true);
+      await record(3);
+      expect(points()).toHaveLength(3);
+    });
+
+    test('switched off while the server creates the ride: nothing records, the empty ride is ended', async () => {
+      await login('a@x.pl');
+      const g = gate();
+      server.createGate = g.wait;
+      let starting: Promise<boolean>;
+      await press(async () => void (starting = env.ride.handleStartRide('BIKE')));
+      expect(requestsTo('/activities/sessions')).toHaveLength(1);
+      world().servicesOff = true;
+      g.open();
+      await press(async () => expect(await starting!).toBe(false));
+      expect(env.messages).toEqual([words().rideMessages.locationServicesOff]);
+      expect(world().locationStarts).toBe(0);
+      expect(tracking()?.isTracking ?? false).toBe(false);
+      await pass(60_000);
+      expect([...server.finalized.keys()]).toEqual([501]);
+      expect([queued(), env.ride.gpsRecoveryVisible]).toEqual([[], false]);
+    });
+
+    test('the phone does not answer: the ride starts and resumes', async () => {
+      await login('a@x.pl');
+      world().servicesOff = 'fails';
+      await start('BIKE', true);
+      await press(async () => expect(await env.ride.pause()).toBe(true));
+      await press(async () => expect(await env.ride.resume()).toBe(true));
+      await record(2);
+      expect(points()).toHaveLength(2);
+    });
+
+    test('no GPS position does not stop a start', async () => {
+      await login('a@x.pl');
+      world().lastKnown = null;
+      await start('BIKE', true);
+      expect(env.edges).toEqual([]);
+    });
+
+    test('only an approximate place: the ride starts and resumes, and the rider reads why it is not recorded', async () => {
+      await login('a@x.pl');
+      world().approximate = true;
+      await start('BIKE', true);
+      const told = { title: words().gpsAlpine.preciseTitle, message: words().gpsAlpine.preciseBody, variant: 'warning' };
+      expect(env.edges).toEqual([told]);
+      await press(async () => expect(await env.ride.pause()).toBe(true));
+      await press(async () => expect(await env.ride.resume()).toBe(true));
+      expect(env.edges).toEqual([told, told]);
+    });
+
+    test('switched off at a resume: the ride stays paused with all it has, then resumes', async () => {
+      await aRides('paused');
+      const [before, starts] = [world().mem.get('tracking_state'), world().locationStarts];
+      world().servicesOff = true;
+      await press(async () => expect(await env.ride.resume()).toBe(false));
+      expect(env.edges.at(-1)).toMatchObject({
+        title: words().rideMessages.resumeLocationOff,
+        message: words().rideMessages.resumeLocationOffBody,
+      });
+      expect([env.ride.isRecording, env.ride.ridePaused, world().locationStarts]).toEqual([true, true, starts]);
+      expect(world().mem.get('tracking_state')).toBe(before);
+      expect(points()).toHaveLength(5);
+      world().servicesOff = false;
+      await press(async () => expect(await env.ride.resume()).toBe(true));
+      await record(4);
+      expect(points()).toHaveLength(9);
+    });
+
+    test('STOP works after a refused resume, and the whole ride is sent', async () => {
+      const ride = await aRides('paused');
+      world().servicesOff = true;
+      await press(async () => expect(await env.ride.resume()).toBe(false));
+      await press(() => env.ride.handleStopRide());
+      await pass(60_000);
+      expect(tracking()).toMatchObject({ isTracking: false });
+      expect(server.points.get(ride)).toHaveLength(5);
+      expect([...server.finalized.keys()]).toEqual([ride]);
+      expect(queued()).toEqual([]);
+    });
+
+    test('the permission taken away during a pause: the resume says so and the ride stays paused', async () => {
+      await aRides('paused');
+      world().backgroundDenied = true;
+      await press(async () => expect(await env.ride.resume()).toBe(false));
+      expect(env.edges.at(-1)).toMatchObject({ title: words().gpsAlpine.permissionTitle });
+      expect(env.ride.ridePaused).toBe(true);
+    });
+
+    test('STOP while the phone still asks at a resume: the ended ride does not come back', async () => {
+      await aRides('paused');
+      const g = gate();
+      world().permissionGate = g.wait;
+      const starts = world().locationStarts;
+      let resumed: Promise<boolean>;
+      await press(async () => void (resumed = env.ride.resume()));
+      await press(() => env.ride.handleStopRide());
+      g.open();
+      await press(async () => expect(await resumed!).toBe(false));
+      expect(tracking()).toMatchObject({ isTracking: false });
+      expect(world().locationStarts).toBe(starts);
+    });
+  });
+
   /** A ride that started on the phone, ended, and whose network came back is one ride of the server. */
   const numbered = async (recover: () => Promise<unknown>) => {
     await press(() => env.ride.handleStopRide());

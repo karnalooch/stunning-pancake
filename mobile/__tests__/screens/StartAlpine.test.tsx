@@ -1,7 +1,9 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import React from 'react';
+import { Linking, Platform } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
+import { stringsPl } from '../../src/i18n/strings.pl';
 import { StartAlpine } from '../../src/screens/alpine/StartAlpine';
 
 jest.mock('react-native-safe-area-context', () => {
@@ -134,6 +136,21 @@ describe('StartAlpine', () => {
     const close = tree.root.find((n) => n.props?.accessibilityLabel === 'Zamknij' && typeof n.props.onPress === 'function');
     act(() => close.props.onPress());
     expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
+
+  test('location switched off: the refusal has a button to the phone settings, and words when they do not open', async () => {
+    const open = jest.spyOn(Linking, 'sendIntent').mockResolvedValue(undefined);
+    jest.replaceProperty(Platform, 'OS', 'android');
+    const { byId, texts, has } = mount({ startRideError: stringsPl.rideMessages.locationServicesOff });
+    expect(texts()).toContain(stringsPl.rideMessages.locationServicesOff);
+    await act(async () => byId('start-ride-location-open')[0]!.props.onPress());
+    expect(open).toHaveBeenCalledWith('android.settings.LOCATION_SOURCE_SETTINGS');
+    expect(has('start-ride-location-where')).toBe(false);
+    open.mockRejectedValue(new Error('no such page'));
+    await act(async () => byId('start-ride-location-open')[0]!.props.onPress());
+    expect(texts().join('|')).toContain(stringsPl.gpsAlpine.whereServices);
+    jest.restoreAllMocks();
+    expect(mount({ startRideError: stringsPl.rideMessages.locationOff }).has('start-ride-location-open')).toBe(false);
   });
 
   test('ride edge messages keep their urgency: alert for error/warning/offline, plain for success', () => {

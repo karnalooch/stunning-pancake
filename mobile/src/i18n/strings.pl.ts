@@ -502,6 +502,7 @@ export const stringsPl = {
     notificationsBody: 'Jazda się zapisze, ale telefon nie pokaże, że zapis trwa.',
     cannotOpen: 'Nie udało się otworzyć ustawień.',
     whereLocation: 'Otwórz ustawienia telefonu, znajdź aplikację 4VELO, a w niej zgodę na lokalizację.',
+    whereServices: 'Otwórz ustawienia telefonu i włącz lokalizację.',
     whereBattery: 'Otwórz ustawienia telefonu, znajdź aplikację 4VELO, a w niej baterię.',
     whereNotifications: 'Otwórz ustawienia telefonu, znajdź aplikację 4VELO, a w niej powiadomienia.',
     tipsTitle: 'Sprawdź sam w telefonie',
@@ -664,6 +665,11 @@ export const stringsPl = {
       '4VELO nie może zapisać trasy bez dostępu do lokalizacji. Otwórz Ustawienia telefonu → Aplikacje → 4VELO → Uprawnienia → Lokalizacja i wybierz „Zawsze zezwalaj”. Potem naciśnij START jeszcze raz.',
     locationAlways:
       '4VELO potrzebuje lokalizacji także przy wygaszonym ekranie. Otwórz Ustawienia telefonu → Aplikacje → 4VELO → Uprawnienia → Lokalizacja i wybierz „Zawsze zezwalaj”. Potem naciśnij START jeszcze raz.',
+    locationServicesOff:
+      'Lokalizacja w telefonie jest wyłączona, a bez niej trasa się nie zapisze. Włącz ją i naciśnij START jeszcze raz.',
+    resumeLocationOff: 'Lokalizacja w telefonie jest wyłączona',
+    resumeLocationOffBody:
+      'Jazda czeka wstrzymana, dotychczasowy zapis jest bezpieczny. Włącz lokalizację, a potem wznów jazdę.',
     resumeError: 'Nie udało się wznowić jazdy',
     resumeErrorBody: 'Nagrywanie GPS nadal jest wstrzymane. Spróbuj ponownie.',
   },

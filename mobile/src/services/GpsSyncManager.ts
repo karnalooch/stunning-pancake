@@ -2121,6 +2121,17 @@ export class GpsSyncManager {
     }
     if (!state.isPaused) return false;
 
+    // The pause took the location task away, so it is ordered anew here, as at START (#911).
+    // Nothing of the ride has changed yet: refused, it stays paused.
+    const pausedRide = state.activityId;
+    await requireRideLocationPermissions(() => undefined);
+    // The phone's question can wait for minutes: meanwhile the ride may have ended or resumed.
+    state = loadTrackingState(storage);
+    if (getGpsSessionEpoch() !== epoch || !state || state.activityId !== pausedRide || !isActiveGpsOwner(state.userId)) {
+      return false;
+    }
+    if (!state.isPaused) return state.isTracking;
+
     state = settleHeldPosition(storage, state);
     const activityId = state.activityId!;
     noteOpenRideTime(storage);
