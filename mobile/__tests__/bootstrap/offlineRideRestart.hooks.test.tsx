@@ -2336,6 +2336,115 @@ describe('9. what the ride screen says during a ride (#477)', () => {
     await pass(10_000);
     expect(env.ride.gpsSignal).toBe(false);
   });
+
+  describe('recording got no position, but the phone knows one, e.g. for navigation (#912)', () => {
+    /** Another app orders positions: always fresh and exact. */
+    const anotherApp = (metresPerSecond: number) => {
+      const from = Date.now();
+      world().lastKnown = () => ({
+        coords: {
+          accuracy: 5,
+          speed: metresPerSecond,
+          latitude: 52.123456 + (((Date.now() - from) / 1000) * metresPerSecond) / 111_320,
+          longitude: 21,
+        },
+        timestamp: Date.now(),
+      });
+    };
+    /** The screen is looked at all the time, not only at the end. */
+    const watch = async (seconds: number) => {
+      for (let s = 0; s < seconds; s += 5) await pass(5_000);
+    };
+    /** The screens are made anew or the server confirms the account: the same process, the task runs. */
+    const orderedAgain = () => press(async () => expect(await env.svc.restoreRideSessionIfNeeded(1)).toBe('active'));
+
+    test.each([['standing', 0], ['riding', 5]])('%s after START: never a signal, a recorded position brings it', async (_n, speed) => {
+      anotherApp(speed);
+      await aStarts();
+      env.hud.length = 0;
+      await watch(120);
+      expect(said('gps')).toEqual([false]);
+      expect(env.ride.liveCoord).toBeNull();
+      await fix();
+      await pass(2_000);
+      expect(env.ride.gpsSignal).toBe(true);
+    });
+
+    test('the task ordered again in the same process does not make a dead recording healthy', async () => {
+      await aStarts();
+      anotherApp(5);
+      await watch(60);
+      env.hud.length = 0;
+      await orderedAgain();
+      await watch(20);
+      expect(said('gps')).toEqual([false]);
+    });
+
+    test('nor one that got positions before and died: the phone has gone on without it', async () => {
+      await aStarts();
+      await rideFor(30);
+      anotherApp(5);
+      await watch(120);
+      expect(env.ride.gpsSignal).toBe(false);
+      env.hud.length = 0;
+      await orderedAgain();
+      await watch(20);
+      expect(said('gps')).toEqual([false]);
+    });
+
+    test('the account confirmed by the server after a restart without coverage: still no signal', async () => {
+      await aStarts();
+      offline();
+      await restart();
+      anotherApp(5);
+      await watch(60);
+      env.hud.length = 0;
+      const starts = world().locationStarts;
+      await coverage();
+      await watch(60);
+      expect(world().locationStarts).toBeGreaterThan(starts);
+      expect(said('gps')).toEqual([false]);
+    });
+
+    test('standing after the first point, the task ordered again: no false alarm', async () => {
+      await aStarts();
+      await rideFor(30);
+      const last = { latitude: 52.5, longitude: 21 };
+      await fix(last);
+      world().lastKnown = () => ({ coords: { accuracy: 8, speed: 0, ...last }, timestamp: Date.now() });
+      env.hud.length = 0;
+      await watch(60);
+      await orderedAgain();
+      await watch(60);
+      expect(said('gps')).toEqual([true]);
+    });
+
+    test('a pause and a next ride look for the signal of their own', async () => {
+      await aStarts();
+      await rideFor(30);
+      anotherApp(0);
+      await press(() => env.ride.pause());
+      await press(() => env.ride.resume());
+      await watch(60);
+      expect(env.ride.gpsSignal).toBe(false);
+      await fix();
+      await pass(2_000);
+      expect(env.ride.gpsSignal).toBe(true);
+      await press(() => env.ride.handleStopRide());
+      await press(async () => expect(await env.ride.handleStartRide('BIKE')).toBe(true));
+      await watch(60);
+      expect(env.ride.gpsSignal).toBe(false);
+    });
+
+    test('a position recording got but cannot record is not enough', async () => {
+      anotherApp(0);
+      await aStarts();
+      await fix({ accuracy: 300 });
+      env.hud.length = 0;
+      await watch(60);
+      expect(said('gps')).toEqual([false]);
+    });
+  });
 });
 
 describe('10. a ride that does not start (#477)', () => {

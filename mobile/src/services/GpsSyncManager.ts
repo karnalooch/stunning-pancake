@@ -382,8 +382,12 @@ async function startProducerForRide(
   alreadyRegistered = false,
 ): Promise<boolean> {
   if (!isRecordingRide(storage, activityId)) return false;
-  resetGpsSignal();
-  if (!alreadyRegistered) _taskStartedHere = true;
+  if (!alreadyRegistered) {
+    // Not when a running task is only ordered again (the account was confirmed, the screens
+    // were made anew): that would call a dead recording healthy (#912).
+    resetGpsSignal();
+    _taskStartedHere = true;
+  }
   const notification = useI18n.getState().t.rideNotification;
   await Location.startLocationUpdatesAsync(LOCATION_TASK_NAME, {
     ...RESOLUTION_CONFIG[resolution],

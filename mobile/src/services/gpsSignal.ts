@@ -41,8 +41,10 @@ type Position = {
 let newestPosition = 0;
 let seenAt: number | null = null;
 let speedMs = 0;
-/** Where recording last got a position; until then, where the phone was first. */
+/** Where recording last got a position. */
 let heardAt: Position['coords'] | null = null;
+/** Has recording got a position it can record, since it was ordered? */
+let heard = false;
 /** How much the phone clock is ahead of the GPS time (behind: negative). */
 let clockAheadMs = 0;
 let asking = false;
@@ -51,12 +53,16 @@ let oldRun: number[] = [];
 const SET_BACK_MIN_MS = 2_000;
 const SET_BACK_RUN = 3;
 
-/** Recording (re)starts: what was seen before it says nothing. */
+/**
+ * The positions are ordered anew, at START and after a pause: what was seen before says
+ * nothing. Not for a repeated order of a running task: silence then goes on being silence.
+ */
 export function resetGpsSignal(): void {
   newestPosition = 0;
   seenAt = null;
   speedMs = 0;
   heardAt = null;
+  heard = false;
   oldRun = [];
 }
 
@@ -77,11 +83,16 @@ function clockSetBack(position: Position): boolean {
 /** A position that reached the recording. */
 export function noteRecordedPosition(position: Position): void {
   heardAt = position.coords;
+  if (isAccurateEnough(position)) heard = true;
   notePosition(position);
 }
 
+function isAccurateEnough(position: Position): boolean {
+  return (position.coords.accuracy ?? 0) <= DEFAULT_GPS_FILTER_PROFILE.maxAccuracyM;
+}
+
 function notePosition(position: Position): void {
-  if ((position.coords.accuracy ?? 0) > DEFAULT_GPS_FILTER_PROFILE.maxAccuracyM) return;
+  if (!isAccurateEnough(position)) return;
   if (position.timestamp <= newestPosition && !clockSetBack(position)) return;
   const first = newestPosition === 0;
   newestPosition = position.timestamp;
@@ -121,15 +132,15 @@ export function hasGpsSignal(): boolean {
  * nothing on and costs no battery.
  *
  * But a phone that keeps moving while recording hears nothing is no proof that
- * GPS works for the ride (#493).
+ * GPS works for the ride (#493). Nor is any position before recording got its first one:
+ * another app may have ordered it, and the ride has no points (#912).
  */
 async function askPhone(): Promise<void> {
-  if (asking) return;
+  if (asking || !heard) return;
   asking = true;
   try {
     const known = await Location.getLastKnownPositionAsync();
-    if (!known) return;
-    heardAt ??= known.coords;
+    if (!known || !heardAt) return;
     const { latitude, longitude } = known.coords;
     if (haversineM(heardAt.latitude, heardAt.longitude, latitude, longitude) > UNHEARD_MOVE_M) return;
     notePosition(known);
