@@ -164,7 +164,7 @@ Do not manually edit `versionCode`, `buildNumber`, `mobile/package.json`, `admin
 
 | Number | Where it comes from | When it grows |
 |---|---|---|
-| Version (`0.3.21`), also the `runtimeVersion` | `version.json`, through `version:set` | When the native part changes (list below) or with a new release |
+| Version (`0.3.22`), also the `runtimeVersion` | `version.json`, through `version:set` | When the native part changes (list below) or with a new release |
 | Build number (`android.versionCode`) | Driving APK: the run number of `driving-apk.yml`. Store: EAS | With every new APK, also when the version stays the same. Nobody types it in |
 | Patch number (OTA) | The package, before it is signed (#560); `scripts/mobile_update_release.py` makes sure it grows | With every patch: 1, 2, 3… From 1 again after a new version. Changes neither the version nor the build number. Today always "none" |
 | Short SHA | The commit of the code that runs | Changes with the code by itself |
@@ -176,7 +176,7 @@ All are in the app: Settings, section "About the app"; a tap copies e.g. `4VELO 
 | `mobile/app.config.js`, a native package, `mobile/modules/**`, `mobile/plugins/**`, permissions, icon, splash screen, the version of Expo or React Native | Only a new APK and a higher version |
 | JS/TS code alone, texts, images used by the screens | Today also a new APK, with the same version. Once OTA is on (#560), only these changes can go as a patch |
 
-The driving APK has OTA off and its verification checks that. Versions 0.3.20 and 0.3.21 also ship without OTA; OTA will be turned on in a later APK, together with the new ride screen ([D-010](../../product/DECISIONS.md), in Polish; #560). Turning it on changes `mobile/app.config.js`, so it needs a new APK and a higher version.
+The driving APK has OTA off and its verification checks that. Versions 0.3.20, 0.3.21 and 0.3.22 also ship without OTA; OTA will be turned on in a later APK, together with the new ride screen ([D-010](../../product/DECISIONS.md), in Polish; #560). Turning it on changes `mobile/app.config.js`, so it needs a new APK and a higher version.
 
 The app's part of OTA is already in the code (`mobile/src/updates/`), but with OTA off it checks, downloads and restarts nothing; only ending a ride after a crash works (below). Once it is on:
 

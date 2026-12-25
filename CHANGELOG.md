@@ -150,6 +150,11 @@
 - The server also refuses a signed fix that phones would reject or silently take in another way: a certificate not made for signing code, a date in another form, a file without its extension or under a key that is not the hash of its content (#560).
 - Home lab: "Send feedback" no longer answers 404 over the private address. The whole prefix is published, also the operators' list and closing, which require their role. A test compares every address the app uses with the published list (#557).
 
+## v0.3.22-dev (2026-12-26) — Odbiorca pozycji zostaje (#481)
+
+- Aplikacja otwarta w chwili, gdy Android oddaje jej zdarzenie, zapisuje następne jazdy (#910). Domyka okno, które zostało w 0.3.21.
+- Zmiana w części natywnej: łatki `expo-modules-core` i `expo-task-manager`. OTA pozostaje wyłączone.
+
 ## v0.3.21-dev (2026-12-25) — Puste jazdy (#481)
 
 - Otwarcie aplikacji w trakcie wysyłki w tle nie wyłącza zapisu następnej jazdy (#910). Zostaje krótkie okno, gdy ekran powstaje, zanim ruszy kod JS.
