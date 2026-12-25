@@ -64,7 +64,7 @@ describe('StartAlpine', () => {
   test.each([
     ['battery', 'oszczędza baterię'],
     ['location', 'nie pozwala 4VELO na stałą lokalizację'],
-    ['approximate', 'Trasa będzie niedokładna|Dokładna lokalizacja jest wyłączona'],
+    ['approximate', 'Trasa się nie zapisze|Dokładna lokalizacja jest wyłączona, a bez niej 4VELO nie zapisze trasy.'],
   ] as const)('a phone setting threatens the recording (%s): a calm note that does not block the start', async (risk, says) => {
     mockRisk = risk;
     const { byId, props, texts, tree } = mount();
