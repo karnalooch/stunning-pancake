@@ -1,0 +1,83 @@
+diff --git a/android/src/main/java/expo/modules/taskManager/TaskService.java b/android/src/main/java/expo/modules/taskManager/TaskService.java
+index 44cd804978c82d605d68daec8d0810ececc16019..695be6e3fe3d822ace0c0122af6261b30ee11597 100644
+--- a/android/src/main/java/expo/modules/taskManager/TaskService.java
++++ b/android/src/main/java/expo/modules/taskManager/TaskService.java
+@@ -208,26 +208,11 @@ public class TaskService implements SingletonModule, TaskServiceInterface {
+   @Override
+   public void notifyTaskFinished(String taskName, final String appScopeKey, Map<String, Object> response) {
+     String eventId = (String) response.get("eventId");
+-    List<String> appEvents = sEvents.get(appScopeKey);
+ 
+     Log.i(TAG, "Finished task '" + taskName + "' with eventId '" + eventId + "'.");
+ 
+-    if (appEvents != null) {
+-      appEvents.remove(eventId);
+-
+-      if (appEvents.isEmpty()) {
+-        sEvents.remove(appScopeKey);
+-        maybeFinishHeadlessTask(appScopeKey);
+-
+-        // Invalidate app record but after 2 seconds delay so we can still take batched events.
+-        Handler handler = new Handler();
+-        handler.postDelayed(() -> {
+-          if (!sEvents.containsKey(appScopeKey)) {
+-            invalidateAppRecord(appScopeKey);
+-          }
+-        }, 2000);
+-      }
+-    }
++    // 4VELO #910: JS answers on another thread, while events and screens come on the main one.
++    UiThreadUtil.runOnUiThread(() -> removeFinishedEvent(eventId, appScopeKey));
+ 
+     // Invoke task callback
+     TaskExecutionCallback taskCallback = sTaskCallbacks.get(eventId);
+@@ -608,13 +593,45 @@ public class TaskService implements SingletonModule, TaskServiceInterface {
+     return weakRef == null ? null : weakRef.get();
+   }
+ 
++  // On the main thread, as `executeTask`.
++  private void removeFinishedEvent(String eventId, String appScopeKey) {
++    List<String> appEvents = sEvents.get(appScopeKey);
++    if (appEvents == null) {
++      return;
++    }
++    appEvents.remove(eventId);
++
++    if (appEvents.isEmpty()) {
++      sEvents.remove(appScopeKey);
++      maybeFinishHeadlessTask(appScopeKey);
++
++      // Invalidate app record but after 2 seconds delay so we can still take batched events.
++      UiThreadUtil.runOnUiThread(() -> {
++        if (!sEvents.containsKey(appScopeKey)) {
++          invalidateAppRecord(appScopeKey);
++        }
++      }, 2000);
++    }
++  }
++
++  // 4VELO #910: on the main thread, in one step with the check that no event is waiting. When a
++  // screen exists, JS stays and so does its task manager: it moves to where an ordinary opening
++  // puts it. Before, it was removed too, and every later event was lost.
+   private void invalidateAppRecord(String appScopeKey) {
+     HeadlessAppLoader appLoader = getAppLoader();
+-    if (appLoader != null) {
+-      if (getAppLoader().invalidateApp(appScopeKey)) {
+-        sHeadlessTaskManagers.remove(appScopeKey);
+-      }
++    if (appLoader == null) {
++      return;
++    }
++    boolean isClosed = appLoader.invalidateApp(appScopeKey);
++    WeakReference<TaskManagerInterface> headless = sHeadlessTaskManagers.remove(appScopeKey);
++    if (isClosed || headless == null || headless.get() == null) {
++      return;
++    }
++    WeakReference<TaskManagerInterface> current = sTaskManagers.get(appScopeKey);
++    if (current == null || current.get() == null) {
++      sTaskManagers.put(appScopeKey, headless);
+     }
++    Log.i(TAG, "Task manager of '" + appScopeKey + "' kept for its screen");
+   }
+ 
+   private void finishJobAfterTimeout(final JobService jobService, final JobParameters params, long timeout) {

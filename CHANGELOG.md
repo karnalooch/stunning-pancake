@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Ride screen
+- Aplikacja otwarta z zaległą jazdą, której wysyłka ruszyła przed wczytaniem kodu, nie gubi już pozycji następnych jazd (#910). Łatki `expo-modules-core` i `expo-task-manager`: JS jest zamykany tylko, gdy nie ma żadnego ekranu, a odbiorca pozycji zostaje. Zmiana natywna, wymaga nowego APK; budowa sprawdza, że łatki są w gotowym pliku.
 - Ikona GPS nie jest już zdrowa, gdy zapis nie dostał żadnej pozycji, a telefon zna ją dzięki innej aplikacji (#912). Po 30 s ekran mówi „Brak GPS”. Tylko JS.
 - START i wznowienie po pauzie sprawdzają, czy lokalizacja telefonu jest włączona (#911). Wyłączona: komunikat z przyciskiem do ustawień zamiast jazdy bez punktów, a wstrzymana jazda czeka dalej. O przybliżonej lokalizacji mówi ekran jazdy. Tylko JS.
 - Otwarcie aplikacji w chwili, gdy Android wysyła w tle zaległą jazdę, nie wyłącza już zapisu pozycji w następnych jazdach (#910). Tylko JS.

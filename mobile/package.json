@@ -104,7 +104,9 @@
     "autolinking": {
       "android": {
         "buildFromSource": [
-          "expo-location"
+          "expo-location",
+          "expo-task-manager",
+          "unimodules-app-loader"
         ]
       }
     }
