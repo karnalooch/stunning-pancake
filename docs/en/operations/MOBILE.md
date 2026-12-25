@@ -164,7 +164,7 @@ Do not manually edit `versionCode`, `buildNumber`, `mobile/package.json`, `admin
 
 | Number | Where it comes from | When it grows |
 |---|---|---|
-| Version (`0.3.19`), also the `runtimeVersion` | `version.json`, through `version:set` | When the native part changes (list below) or with a new release |
+| Version (`0.3.20`), also the `runtimeVersion` | `version.json`, through `version:set` | When the native part changes (list below) or with a new release |
 | Build number (`android.versionCode`) | Driving APK: the run number of `driving-apk.yml`. Store: EAS | With every new APK, also when the version stays the same. Nobody types it in |
 | Patch number (OTA) | The package, before it is signed (#560); `scripts/mobile_update_release.py` makes sure it grows | With every patch: 1, 2, 3… From 1 again after a new version. Changes neither the version nor the build number. Today always "none" |
 | Short SHA | The commit of the code that runs | Changes with the code by itself |
@@ -262,7 +262,7 @@ A patch changes the code under a ride that is already on the phone, and withdraw
 
 The rest of the phone memory is checked the same way, in both directions, by `phoneStoreCompat.test.tsx`: the GPS store and its key, the tokens and the account number, feedback reports that wait and drafts, the language, the look and closed notices. A value only the other version knows must not stop the app.
 
-Known and accepted effects of withdrawing a patch: at most one position is lost, an old first one that waited for a decision (#561). A position waiting after a gap in the recording is always recorded by older code, also a wrong one (#876). A ride without any other position stays on the phone as not sent. The length of a gap in the recording stays, but its time becomes unknown, so the gap tile gives no average (#565). When the change to 0.3.19 or older code comes in the first minute of a ride, before an accurate position, the distance of the ride leaves out the way before the change, on the server too (#824). Every point stays.
+Known and accepted effects of withdrawing a patch: at most one position is lost, an old first one that waited for a decision (#561). A position waiting after a gap in the recording is always recorded by older code, also a wrong one (#876). A ride without any other position stays on the phone as not sent. The length of a gap in the recording stays, but its time becomes unknown, so the gap tile gives no average (#565). When the change to 0.3.19 or older code comes in the first minute of a ride, before an accurate position, the distance of the ride leaves out the way before the change, on the server too (#824). When the distance from the phone differs from the recorded way by more than 15% (short rides), the server does not confirm such a ride automatically. Every point stays.
 
 ### Native runtime / appVersion boundary
 

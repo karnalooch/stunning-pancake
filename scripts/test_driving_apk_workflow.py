@@ -45,6 +45,14 @@ class DrivingApkWorkflowTests(unittest.TestCase):
         run = doc()["jobs"]["driving-apk"]["steps"][notices]["run"]
         self.assertEqual(run.strip(), "node scripts/compliance/generate-app-licences.mjs")
 
+    def test_the_native_libraries_are_checked_before_the_apk_is_compiled(self):
+        check = step_index("Native libraries of the release are all in the open source notices")
+        self.assertLess(step_index("Clean Android prebuild"), check)
+        self.assertLess(check, step_index("Compile Android release APK"))
+        run = doc()["jobs"]["driving-apk"]["steps"][check]["run"]
+        self.assertIn(":app:licenseeAndroidRelease", run)
+        self.assertIn("check-native-licences.mjs", run)
+
     def test_runs_only_on_manual_dispatch(self):
         self.assertEqual(set(doc()["on"]), {"workflow_dispatch"})
         self.assertNotIn("workflow_call", doc()["on"])
