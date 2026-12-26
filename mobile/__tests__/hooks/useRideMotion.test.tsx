@@ -114,3 +114,48 @@ test('screen off on a stop without any way, the phone silent after it: standing,
   jest.useRealTimers();
   jest.restoreAllMocks();
 });
+
+test('the way of a break arrives after the return: moving at once, standing only after new proof', async () => {
+  jest.useFakeTimers({ now: Date.parse('2026-12-26T10:00:00Z') });
+  jest.spyOn(performance, 'now').mockImplementation(() => Date.now());
+  const listeners = new Set<(state: string) => void>();
+  jest.spyOn(AppState, 'addEventListener').mockImplementation(((_: string, changed: (state: string) => void) => {
+    listeners.add(changed);
+    return { remove: () => void listeners.delete(changed) };
+  }) as never);
+  const appState = (state: string) => act(async () => listeners.forEach((changed) => changed(state)));
+  const pass = (ms: number) => act(async () => void (await jest.advanceTimersByTimeAsync(ms)));
+  // Android tells 0 for a speed it does not know.
+  mockPosition = async () => ({
+    coords: { latitude: 52, longitude: 21, accuracy: 5, speed: 0 },
+    timestamp: Date.now(),
+  });
+
+  let seen = '';
+  function Watch({ km }: { km: number }) {
+    seen = useRideMotion({ isRecording: true, ridePaused: false, rideId: '501', liveDistanceKm: km }, true).motion;
+    return null;
+  }
+  let tree!: TestRenderer.ReactTestRenderer;
+  await act(async () => {
+    tree = TestRenderer.create(<Watch km={1} />);
+  });
+  await pass(12_000);
+  expect(seen).toBe('standing');
+
+  await appState('background');
+  await pass(60_000);
+  await appState('active');
+  expect(seen).toBe('standing'); // the screen still has the old distance
+  await act(async () => tree.update(<Watch km={1.36} />));
+  expect(seen).toBe('moving');
+  await pass(2_000);
+  expect(seen).toBe('moving');
+  // 8 s of new readings without any way are a stop again.
+  await pass(10_000);
+  expect(seen).toBe('standing');
+
+  act(() => tree.unmount());
+  jest.useRealTimers();
+  jest.restoreAllMocks();
+});

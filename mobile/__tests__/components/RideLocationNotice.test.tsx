@@ -16,7 +16,13 @@ jest.mock('../../src/services/phoneRideChecks', () => ({
 }));
 jest.mock('../../src/theme/useAlpineFonts', () => ({ useAlpineFonts: () => undefined }));
 
-import { RideLocationNotice } from '../../src/components/ride/alpine/RideLocationNotice';
+import { RideLocationNotice, useRideLocationProblem, type RideLocationProblem } from '../../src/components/ride/alpine/RideLocationNotice';
+
+/** As the ride screen holds it. */
+function Shown({ problem }: { problem: RideLocationProblem }) {
+  const unsolved = useRideLocationProblem(problem);
+  return unsolved ? <RideLocationNotice problem={unsolved} /> : null;
+}
 
 test.each([
   ['services', 'off', 'location', 'Lokalizacja w telefonie jest wyłączona', 'włącz lokalizację'],
@@ -29,7 +35,7 @@ test.each([
     return { remove: () => undefined } as never;
   });
   let tree!: TestRenderer.ReactTestRenderer;
-  await act(async () => void (tree = TestRenderer.create(<RideLocationNotice problem={problem} />)));
+  await act(async () => void (tree = TestRenderer.create(<Shown problem={problem} />)));
   const text = () => JSON.stringify(tree.toJSON());
   const open = () =>
     act(async () => tree.root.findAllByProps({ testID: `ride-location-${problem}-open` })[0]!.props.onPress());
