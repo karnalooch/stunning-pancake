@@ -73,6 +73,17 @@ test('the accuracy is taken off the distance; a poor or unknown one is not count
   expect(r.events).toEqual(['left']);
 });
 
+test.each([0, -1])('an accuracy of %p is unknown: not counted, neither off nor back', (unknown) => {
+  const r = ride();
+  r.to(0);
+  for (const east of [100, 120, 140]) r.to(east, 300, unknown);
+  expect(r.events).toEqual([]);
+  expect(r.state().remainingM).toBeNull();
+  for (const east of [160, 180, 200]) r.to(east, 80);
+  r.to(220, 0, unknown);
+  expect(r.events).toEqual(['left']);
+});
+
 test('a pause is silent and starts the count again; so does a return from the background', () => {
   const r = ride();
   r.to(0);

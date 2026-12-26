@@ -115,7 +115,8 @@ export function guideStep(
   const next: GuideState = { ...state, last: { lat, lon } };
   if (state.skip) return { state: { ...next, skip: false }, event: null };
   // A poor position tells neither that the rider left nor that they came back.
-  if (accuracyM === null || !(accuracyM <= MAX_ACCURACY_M)) return { state: next, event: null };
+  // Android says 0 when it does not know the accuracy.
+  if (accuracyM === null || !(accuracyM > 0 && accuracyM <= MAX_ACCURACY_M)) return { state: next, event: null };
   const found = place(route, { lat, lon }, state.alongM);
   const on = found.distanceM < BACK_ON_ROUTE_M;
   const far = found.distanceM - accuracyM > OFF_ROUTE_M;

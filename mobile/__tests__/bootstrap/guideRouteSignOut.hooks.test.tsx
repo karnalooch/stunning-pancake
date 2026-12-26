@@ -89,6 +89,15 @@ test('signing out removes the route and its key', async () => {
   expect(keystore.size).toBe(0);
 });
 
+test('a removal that never ends does not hold the sign-out', async () => {
+  store.deleteItemAsync.mockImplementation(() => new Promise<void>(() => undefined));
+  await act(async () => void session.handleLogout());
+  await settle();
+  expect(store.deleteItemAsync).toHaveBeenCalled();
+  expect(session.auth.isAuthenticated.get()).toBe(false);
+  expect(session.auth.mode.get()).toBe('welcome');
+});
+
 test('a removal that fails does not keep the rider signed in, and the next account finishes it', async () => {
   (deleteMMKV as jest.Mock).mockImplementationOnce(() => {
     throw new Error('busy');
