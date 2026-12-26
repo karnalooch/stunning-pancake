@@ -164,7 +164,7 @@ Do not manually edit `versionCode`, `buildNumber`, `mobile/package.json`, `admin
 
 | Number | Where it comes from | When it grows |
 |---|---|---|
-| Version (`0.3.22`), also the `runtimeVersion` | `version.json`, through `version:set` | When the native part changes (list below) or with a new release |
+| Version (`0.3.23`), also the `runtimeVersion` | `version.json`, through `version:set` | When the native part changes (list below) or with a new release |
 | Build number (`android.versionCode`) | Driving APK: the run number of `driving-apk.yml`. Store: EAS | With every new APK, also when the version stays the same. Nobody types it in |
 | Patch number (OTA) | The package, before it is signed (#560); `scripts/mobile_update_release.py` makes sure it grows | With every patch: 1, 2, 3… From 1 again after a new version. Changes neither the version nor the build number. Today always "none" |
 | Short SHA | The commit of the code that runs | Changes with the code by itself |
@@ -215,6 +215,8 @@ The code is in `backend/core/mobile_updates.py`, off by default (`MOBILE_UPDATES
 ```bash
 python scripts/mobile_update_sign.py sign <package.zip> --sha256 <SHA-256> --apk <file.apk> --key <key.pem> --certificate <certificate.pem> --register <register> --out <directory>
 ```
+
+Windows operators may use [Podpisz wydanie 4VELO](DRIVING_APK.md) for the encrypted package. The workflow accepts an optional `expected_sha` and includes public `manifest.json` metadata alongside ciphertext and checksum.
 
 - The tool connects to nothing. It compares the hash of the package first and only then reads what is inside. It reads the update settings of the APK as the phone does and makes the same check as after the build of an APK. It refuses another host, version, setting, `keyid` or certificate than in the APK, a wrong UUID and a date not later than the build of the APK.
 - Before it asks for the password it shows the commit, version, channel, number and hash. A key without a password is refused.

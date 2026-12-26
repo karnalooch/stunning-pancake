@@ -165,7 +165,7 @@ Nie edytuj ręcznie `versionCode`, `buildNumber`, `mobile/package.json`, `admin/
 
 | Numer | Gdzie powstaje | Kiedy rośnie |
 |---|---|---|
-| Wersja (`0.3.22`), zarazem `runtimeVersion` | `version.json`, poleceniem `version:set` | Gdy zmienia się część natywna (lista niżej) albo przy nowym wydaniu |
+| Wersja (`0.3.23`), zarazem `runtimeVersion` | `version.json`, poleceniem `version:set` | Gdy zmienia się część natywna (lista niżej) albo przy nowym wydaniu |
 | Numer budowy (`android.versionCode`) | Driving APK: numer uruchomienia `driving-apk.yml`. Sklep: EAS | Przy każdym nowym APK, także gdy wersja zostaje ta sama. Nikt nie wpisuje go ręcznie |
 | Numer poprawki (OTA) | Paczka przed podpisem (#560); `scripts/mobile_update_release.py` pilnuje, że rośnie | Przy każdej poprawce: 1, 2, 3… Po nowej wersji znowu od 1. Nie zmienia wersji ani numeru budowy. Dziś zawsze „brak” |
 | Krótki SHA | Commit, z którego jest działający kod | Sam się zmienia z kodem |
@@ -216,6 +216,8 @@ Kod jest w `backend/core/mobile_updates.py`, domyślnie wyłączony (`MOBILE_UPD
 ```bash
 python scripts/mobile_update_sign.py sign <paczka.zip> --sha256 <SHA-256> --apk <plik.apk> --key <klucz.pem> --certificate <certyfikat.pem> --register <rejestr> --out <katalog>
 ```
+
+Opcjonalnie na Windows użyj [Podpisz wydanie 4VELO](DRIVING_APK.md) do obsługi zaszyfrowanej paczki. Workflow przyjmuje dodatkowo opcjonalny `expected_sha` i publikuje tylko publiczne metadane `manifest.json` obok szyfrogramu i sumy.
 
 - Narzędzie nie łączy się z siecią. Najpierw porównuje skrót paczki, a dopiero potem czyta jej zawartość. Ustawienia aktualizacji czyta z APK tak jak telefon i sprawdza tą samą kontrolą co po budowie APK. Odmawia przy innym hoście, wersji, ustawieniach, `keyid` lub certyfikacie niż w APK, przy złym UUID i dacie nie późniejszej niż budowa APK.
 - Przed pytaniem o hasło pokazuje commit, wersję, kanał, numer i skrót. Klucz bez hasła jest odrzucany.

@@ -3,7 +3,7 @@ run-name: Driving APK (Adam test only, encrypted) ${{ github.sha }}
 
 # Manual-only release build for a test ride against a private HTTPS backend.
 #  - Never runs on push / pull_request / schedule (Gumball CI Cost Governor).
-#  - No run-time inputs: both endpoints come ONLY from repository secrets
+#  - Optional revision guard only: both endpoints come ONLY from repository secrets
 #    DRIVING_APK_API_URL / DRIVING_APK_TELEMETRY_URL (missing secret = error). They are
 #    masked in logs; they are not in the repository.
 #  - The repository and artifacts are public, so the APK is NEVER uploaded in clear: it is
@@ -16,6 +16,11 @@ run-name: Driving APK (Adam test only, encrypted) ${{ github.sha }}
 
 on:
   workflow_dispatch:
+    inputs:
+      expected_sha:
+        description: Optional full main SHA approved before dispatch
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -61,8 +66,11 @@ jobs:
           fi
 
       - name: Assert exact source checkout
+        env:
+          APPROVED_SHA: ${{ inputs.expected_sha }}
         run: |
           set -euo pipefail
+          test -z "$APPROVED_SHA" || test "$APPROVED_SHA" = "$SOURCE_SHA" || exit 1
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
 
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
