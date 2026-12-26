@@ -37,10 +37,10 @@ interface Guard {
   /** The map may be mounted. */
   running: boolean;
   /** The last failure ended the process, so nobody saw it happen. */
-  closed: boolean;
+  closed?: boolean;
 }
 
-const NEVER_USED: Guard = { rideId: null, failures: 0, held: false, running: false, closed: false };
+const NEVER_USED: Guard = { rideId: null, failures: 0, held: false, running: false };
 const DAMAGED: Guard = { ...NEVER_USED, held: true };
 
 /** The running marker was written by this process, so it is no sign of a crash. */
@@ -62,7 +62,7 @@ function read(storage: Storage): Guard {
       failures! >= 0 &&
       typeof held === 'boolean' &&
       typeof running === 'boolean';
-    return whole ? { rideId, failures: failures!, held, running, closed: closed === true } : DAMAGED;
+    return whole ? { rideId, failures: failures!, held, running, ...(closed === true && { closed }) } : DAMAGED;
   } catch {
     return DAMAGED;
   }
@@ -86,7 +86,6 @@ const failed = (guard: Guard, rideId: string | null): Guard => ({
   failures: failuresIn(guard, rideId) + 1,
   held: true,
   running: false,
-  closed: false,
 });
 
 /** The guard as it stands, with the crash of an earlier process counted. */
@@ -121,7 +120,7 @@ export function mapState(rideId: string | null, storage: Storage = getAppStorage
 export function mapFailure(storage: Storage = getAppStorage()): { rideId: string | null; closed: boolean } | null {
   try {
     const { held, rideId, closed } = settled(storage);
-    return held ? { rideId, closed } : null;
+    return held ? { rideId, closed: closed === true } : null;
   } catch {
     return null;
   }
@@ -137,7 +136,7 @@ export function armMap(rideId: string, storage: Storage = getAppStorage()): bool
     releasedAt = null;
     armedHere = true;
     const failures = failuresIn(guard, rideId);
-    if (write(storage, { rideId, failures, held: false, running: true, closed: false })) return true;
+    if (write(storage, { rideId, failures, held: false, running: true })) return true;
     releaseMap(storage); // the write may have reached the storage all the same
     return false;
   } catch {

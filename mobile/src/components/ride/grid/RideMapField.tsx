@@ -25,7 +25,6 @@ import { crashCode, errorName } from '../../../services/appError';
 import { ALPINE_DAY, ALPINE_NIGHT_RIDE } from '../../../theme/alpineIvory';
 import { ALPINE_RIDE_SPEED_DAY, ALPINE_TODAY } from '../../../theme/alpineIvoryParts';
 import { TurnMapsOn } from '../../MapsOff';
-import { RideMapView } from '../../RideMapView';
 import { RIDE_FIELD_FACE } from '../alpine/RideField';
 import { EDIT_HOLD_MS } from './RideGridField';
 import { RideMapBoundary } from './RideMapBoundary';
@@ -118,6 +117,10 @@ function LiveMap({ map, position, night, guard, editActions }: LiveMapProps) {
   const face = night ? ALPINE_NIGHT_RIDE.speedFace : ALPINE_DAY.bgTop;
   const note = offline || styleFailed ? copy.offline : map.note === 'restart' ? copy.restart : map.note === 'gap' ? copy.gap : null;
   const closable = note !== null && note !== copy.offline;
+  // Loaded here: the ride screen of a version without a map never asks for MapLibre, and a failure
+  // to load it stays inside the boundary of the map.
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { RideMapView } = require('../../RideMapView') as typeof import('../../RideMapView');
 
   return (
     <View style={styles.live}>
