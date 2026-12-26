@@ -352,6 +352,31 @@ describe('batches of different sizes, one after another (#774)', () => {
     expect(buffered().filter((p) => p.segment_break)).toHaveLength(1);
   });
 
+  // The probe of #774: before the deliveries were compared, nearly all of these were lost.
+  test.each([
+    [5, 15, 600],
+    [15, 5, 600],
+    [5, 15, 3600],
+    [15, 5, 3600],
+  ])('600 positions in batches of %i and %i, the clock set back by %i s: one batch is lost', async (first, second, back) => {
+    await start();
+    for (const n of [first, second]) await send(n);
+    const before = buffered().length;
+    expect(before).toBe(first + second);
+    await setBack(back);
+    for (let sent = 0; sent < 600; sent += first + second) {
+      await send(first);
+      await send(second);
+    }
+    expect(buffered()).toHaveLength(before + 600 - first);
+    expect(rising(times())).toBe(true);
+    expect(buffered().filter((p) => p.segment_break)).toHaveLength(1);
+    // Five metres a second: the time over the lost batch is the one that passed.
+    const [lastS, nextS] = times().slice(before - 1, before + 1);
+    const [lastM, nextM] = metresOf(buffered()).slice(before - 1, before + 1);
+    expect(Math.abs(nextS! - lastS! - (nextM! - lastM!) / 5)).toBeLessThanOrEqual(1);
+  });
+
   test('the clock set back in the middle of a batch: the times still rise, the rest is recorded', async () => {
     await start();
     await send(10);
