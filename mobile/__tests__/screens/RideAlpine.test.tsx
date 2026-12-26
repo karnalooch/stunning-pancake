@@ -175,6 +175,16 @@ test.each([
   expect(screenText()).not.toContain(message);
 });
 
+test('a problem with the location of the phone stands under the numbers, with the way to the setting (#911)', () => {
+  mount({ isPaused: true });
+  expect(find('ride-location-services')).toBeUndefined();
+  update({ isPaused: true, locationProblem: 'services' });
+  expect(screenText()).toContain('Lokalizacja w telefonie jest wyłączona');
+  expect(find('ride-location-services-open')).toBeDefined();
+  expect(find('ride-paused-resume')).toBeDefined();
+  expect(find('ride-paused-stop')).toBeDefined();
+});
+
 test('the unsent message does not push the numbers off the screen: it comes after them', () => {
   mount({ gpsRecoveryVisible: true });
   const order = tree.root

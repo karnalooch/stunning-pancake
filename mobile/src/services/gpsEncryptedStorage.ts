@@ -11,6 +11,7 @@ import * as SecureStore from 'expo-secure-store';
 import { createAppMmkv, type AppMmkvStorage } from './mmkvStorage';
 
 import { GPS_STORAGE_KEYS, type GpsStorageAdapter } from './gpsSyncStorage';
+import { noteOpenRideTime } from './rideClock';
 
 const GPS_ENCRYPTION_KEY_ALIAS = '4velo.gps.mmkv.encryption-key-v1';
 const GPS_ENCRYPTED_STORAGE_ID = 'gps-buffer-encrypted-v1';
@@ -114,6 +115,8 @@ async function initializeEncryptedGpsStorage(): Promise<GpsStorageAdapter | null
       encryptionKey,
     });
     migrateLegacyGpsStorage(encrypted);
+    // Before anybody gets the store: a restart of the phone can be told only for a while (#875).
+    noteOpenRideTime(encrypted as GpsStorageAdapter);
     storage = encrypted;
     return encrypted as GpsStorageAdapter;
   } catch (error) {

@@ -6,10 +6,11 @@ import { useI18n } from '../../i18n/useI18n';
 import { AlpineButton } from '../../presentation/alpine/AlpineButton';
 import { AlpineText } from '../../presentation/alpine/AlpineText';
 import { AlpineScreen } from '../../presentation/alpine/AlpineScreen';
-import { NewMessage, UnsentNotice } from '../../presentation/alpine/AppParts';
+import { NewMessage, PhoneSettingsButton, UnsentNotice } from '../../presentation/alpine/AppParts';
 import { ALPINE_LOGO } from '../../presentation/alpine/icons';
 import { alpineColumnWidth } from '../../presentation/alpine/styleHelpers';
 import type { ActivitySportType } from '../../services/api';
+import { openLocationSettings } from '../../services/phoneRideChecks';
 import type { RideEdgeMessage } from '../../services/apiRetry';
 import { ALPINE_DAY, ALPINE_FONT_FAMILY } from '../../theme/alpineIvory';
 import { ALPINE_NOTICE, ALPINE_TITLE_MAX_SCALE } from '../../theme/alpineIvoryParts';
@@ -54,7 +55,8 @@ const Notice: React.FC<{
   alert?: boolean;
   tone?: 'error' | 'neutral';
   testID?: string;
-}> = ({ title, message, detail, onDismiss, closeLabel, alert, tone = 'neutral', testID }) => (
+  children?: React.ReactNode;
+}> = ({ title, message, detail, onDismiss, closeLabel, alert, tone = 'neutral', testID, children }) => (
   <View
     testID={testID}
     accessibilityRole={alert ? 'alert' : undefined}
@@ -63,6 +65,7 @@ const Notice: React.FC<{
     {title ? <AlpineText variant="label">{title}</AlpineText> : null}
     <AlpineText>{message}</AlpineText>
     {detail ? <AlpineText variant="caption">{detail}</AlpineText> : null}
+    {children}
     {onDismiss ? (
       <Pressable accessibilityRole="button" accessibilityLabel={closeLabel} onPress={onDismiss} style={styles.dismiss}>
         <Text allowFontScaling style={styles.dismissText}>
@@ -175,7 +178,15 @@ export const StartAlpine: React.FC<StartAlpineProps> = ({
             detail={startRideError}
             onDismiss={onDismissStartRideError}
             closeLabel={t.common.close}
-          />
+          >
+            {startRideError === t.rideMessages.locationServicesOff ? (
+              <PhoneSettingsButton
+                id="start-ride-location"
+                where={t.gpsAlpine.whereServices}
+                open={openLocationSettings}
+              />
+            ) : null}
+          </Notice>
         ) : null}
 
         {answered ? null : (

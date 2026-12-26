@@ -364,6 +364,34 @@ describe('Android', () => {
     expect(finished).toBe(false);
   });
 
+  test('the rider opens the app while it sends: the run of that app never ends either, a later one does', async () => {
+    await rideStoppedOffline();
+    startProcess({ screens: false });
+    /* eslint-disable-next-line @typescript-eslint/no-require-imports */
+    const { Platform } = require('react-native') as typeof import('react-native');
+    jest.replaceProperty(Platform, 'OS', 'android');
+    online();
+    // The screens start and sign in while a request of the task is on its way.
+    let opened = false;
+    world().onIngestRequest = () => {
+      if (opened) return;
+      opened = true;
+      expect(mockWork).not.toContain('run-1:true');
+      owner.noteScreensDecideAccount();
+      m.setActiveGpsOwner(1);
+    };
+    let finished = false;
+    void world().deliveryTask!({ data: { runId: 'run-1' } }).then(() => (finished = true));
+    const reported = () => mockWork.some((entry) => entry.startsWith('run-1:'));
+    for (let i = 0; i < 90 && !reported(); i += 1) await pass(1);
+    // WorkManager hears the result as usual: only the event of the task stays open.
+    expect(opened).toBe(true);
+    expect(reported()).toBe(true);
+    await pass(10);
+    expect(finished).toBe(false);
+    await runTask('run-2');
+  });
+
   test('with the app on the screen the run ends', async () => {
     await rideStoppedOffline();
     online();

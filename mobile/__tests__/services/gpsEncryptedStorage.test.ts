@@ -214,4 +214,42 @@ describe('encrypted GPS MMKV', () => {
       ),
     ).toBe(false);
   });
+
+  // A restart of the phone can be told only for a while, so the store notes the time itself (#875).
+  describe('the time of an open ride is noted before anybody gets the store', () => {
+    const ANCHOR = { wallMs: 1_000, monoMs: 0, run: 'an-earlier-run' };
+    const note = () => JSON.parse(store(constants.encryptedStorageId).get('ride_clock_anchor') ?? 'null');
+    async function openWith(state: object | null, more: Record<string, unknown> = { ride_clock_anchor: ANCHOR }) {
+      await initializeGpsStorage();
+      const kept = store(constants.encryptedStorageId);
+      if (state) kept.set(GPS_STORAGE_KEYS.TRACKING_STATE, JSON.stringify({ activityId: 5, ...state }));
+      for (const [key, value] of Object.entries(more)) kept.set(key, JSON.stringify(value));
+      __resetEncryptedGpsStorageForTests();
+      return initializeGpsStorage();
+    }
+
+    test.each([['recording', { isTracking: true }], ['paused', { isTracking: false, isPaused: true }]])('%s', async (_name, state) => {
+      expect(await openWith(state)).not.toBeNull();
+      expect(note()).toMatchObject({ ...ANCHOR, last: { countedMs: 1_000 } });
+    });
+
+    test('not for a ride that is over, has a recorded STOP, or has no clock of its own', async () => {
+      await openWith({ isTracking: false });
+      expect(note()).toEqual(ANCHOR);
+      await openWith({ isTracking: true }, { [GPS_STORAGE_KEYS.PENDING_FINALIZATIONS]: [{ activity_id: 5, distance_m: 0, attempts: 0 }] });
+      expect(note()).toEqual(ANCHOR);
+      mockMmkvStores.clear();
+      secureValue = null;
+      expect(await openWith({ isTracking: true }, {})).not.toBeNull();
+      expect(note()).toBeNull();
+    });
+
+    test('a damaged ride does not keep the store closed', async () => {
+      await initializeGpsStorage();
+      store(constants.encryptedStorageId).set(GPS_STORAGE_KEYS.TRACKING_STATE, '{nope');
+      store(constants.encryptedStorageId).set('ride_clock_anchor', '{nope');
+      __resetEncryptedGpsStorageForTests();
+      expect(await initializeGpsStorage()).not.toBeNull();
+    });
+  });
 });
