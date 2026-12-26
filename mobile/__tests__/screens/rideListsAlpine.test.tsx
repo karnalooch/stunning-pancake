@@ -609,8 +609,8 @@ describe('settings', () => {
       Object.assign(mockExpoConfig, { version: '0.3.14', extra: { build: { number: 9, sha: '7979510' } } });
       mockInstalled = JSON.stringify(mockExpoConfig);
       await show(settings);
-      expect(text()).toContain('|Wersja 0.3.14|Numer budowy: 9\nPoprawka: brak\nKod: 7979510|Kopiuj');
-      expect(spoken()).toBe('Wersja 0.3.14, Kopiuj, Numer budowy: 9\nPoprawka: brak\nKod: 7979510');
+      expect(text()).toContain('|Wersja 0.3.14|Build: 9\nPoprawka: brak\nKod: 7979510|Kopiuj');
+      expect(spoken()).toBe('Wersja 0.3.14, Kopiuj, Build: 9\nPoprawka: brak\nKod: 7979510');
       await press('settings-build');
       expect(copy).toHaveBeenCalledWith('4VELO 0.3.14 (9) 7979510');
       expect(announce).toHaveBeenLastCalledWith('Skopiowano');
@@ -621,7 +621,7 @@ describe('settings', () => {
       mockInstalled = JSON.stringify({ version: '0.3.14', extra: { build: { number: 9, sha: '7979510' } } });
       Object.assign(mockExpoConfig, { version: '0.3.14', extra: { build: { number: 12, patch: 2, sha: 'abcdef0' } } });
       await show(settings);
-      expect(text()).toContain('Numer budowy: 9\nPoprawka: 2\nKod: abcdef0');
+      expect(text()).toContain('Build: 9\nPoprawka: 2\nKod: abcdef0');
       await press('settings-build');
       expect(copy).toHaveBeenCalledWith('4VELO 0.3.14 (9.2) abcdef0');
     });
@@ -631,7 +631,7 @@ describe('settings', () => {
       mockInstalled = '{broken';
       await show(settings);
       expect(text()).toContain('Wersja 0.3.14|Poprawka: brak|Kopiuj');
-      expect(text()).not.toMatch(/Numer budowy|Kod:|undefined/);
+      expect(text()).not.toMatch(/Build:|Kod:|undefined/);
       await press('settings-build');
       expect(copy).toHaveBeenCalledWith('4VELO 0.3.14');
     });
