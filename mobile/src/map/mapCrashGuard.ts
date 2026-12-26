@@ -131,6 +131,8 @@ export function releaseMap(storage: Storage = getAppStorage()): void {
   if (release) clearTimeout(release);
   release = setTimeout(() => {
     release = null;
+    // The failure that could not be stored is known only from this marker.
+    if (lostFailure) return;
     try {
       const guard = read(storage);
       if (write(storage, { ...guard, running: false })) armedHere = false;

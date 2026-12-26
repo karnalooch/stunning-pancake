@@ -192,10 +192,23 @@ describe('M3: after a crash', () => {
     writes = how;
     guard.reportMapError('7');
     writes = 'work';
+    guard.releaseMap(); // the map is taken down, and its marker has to stay
+    passed();
     expect(guard.armMap('7')).toBe(false);
     expect(guard.allowMapAgain(paused('7'))).toBe(false);
     expect(guard.mapState('7')).toBe('unavailable');
     // The next run still finds the running marker and takes it for a crash.
+    expect(start().mapState('7')).toBe('manual');
+  });
+
+  test('M3: a failure lost while the marker waits to go keeps the marker', () => {
+    const guard = start();
+    guard.armMap('7');
+    guard.releaseMap();
+    writes = 'throw';
+    guard.reportMapError('7');
+    writes = 'work';
+    passed();
     expect(start().mapState('7')).toBe('manual');
   });
 
