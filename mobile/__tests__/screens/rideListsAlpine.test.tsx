@@ -559,6 +559,11 @@ describe('settings', () => {
     <SettingsAlpine username="rider" onBack={noop} onOpenHistory={noop} onOpenGps={noop} onSendUnsent={noop} onOpenFontLicences={noop} onOpenMapLicence={noop} onOpenLicences={noop} onLogout={noop} />
   );
 
+  test('the grid is off in this build: neither its layout nor the simple ride screen is offered', async () => {
+    await show(settings);
+    expect([find('settings-ride-layout'), find('settings-simple-ride')]).toEqual([undefined, undefined]);
+  });
+
   test('switches tell their state and are stored', async () => {
     RiderPreferencesService.setVoiceCuesEnabled(true);
     await show(settings);
@@ -594,6 +599,19 @@ describe('settings', () => {
     expect([row().checked, row().value, useMapsSwitch.getState().on]).toEqual([true, 'Wł.', true]);
     await press('settings-maps');
     expect([row().checked, useMapsSwitch.getState().on]).toEqual([false, false]);
+  });
+
+  test('maps that could not be stored as off: the screen says it holds only until the app is closed', async () => {
+    await show(settings);
+    expect(find('settings-maps-unsaved')).toBeUndefined();
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(noop);
+    announce.mockClear();
+    await act(async () => useMapsSwitch.setState({ on: false, offNotSaved: true }));
+    expect(text()).toContain('Telefon nie zapisał wyłączenia map. Mapy są wyłączone do zamknięcia aplikacji.');
+    expect(announce.mock.calls).toEqual([[expect.stringContaining('Telefon nie zapisał wyłączenia map.')]]);
+    announce.mockRestore();
+    await press('settings-maps');
+    expect(find('settings-maps-unsaved')).toBeUndefined();
   });
 
   test('language: changes the whole screen and back', async () => {

@@ -240,6 +240,10 @@ export const stringsEn = {
     changeData: 'Change data',
     setUp: 'Set up ride screen',
     settingsHint: 'Data in the fields and their layout',
+    simple: 'Simple ride screen',
+    simpleHint: 'Fixed fields, no map. Your layout stays saved.',
+    simpleLocked: 'You can change this before a ride or when paused.',
+    simpleInEditor: 'You will see this layout after you turn off the simple ride screen.',
   },
   rideNumbers: { noPositionsSince: 'No new positions since {time}' },
   rideStatusAlpine: {
@@ -457,6 +461,8 @@ export const stringsEn = {
       'Maps are off. Once they are on, the map provider, OpenFreeMap, will see the IP address of your phone and the area you look at.',
     turnOn: 'Turn on maps',
     turnedOn: 'Maps are on',
+    offNotSaved:
+      'Your phone did not save that maps are off. They stay off until you close the app. Check this switch when you open it again.',
   },
 
   tabsAlpine: {

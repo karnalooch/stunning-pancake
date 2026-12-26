@@ -240,6 +240,10 @@ export const stringsPl = {
     changeData: 'Zmień dane',
     setUp: 'Ustaw ekran jazdy',
     settingsHint: 'Dane w polach i ich układ',
+    simple: 'Prosty ekran jazdy',
+    simpleHint: 'Stałe pola, bez mapy. Twój układ zostaje zapisany.',
+    simpleLocked: 'Zmienisz to przed jazdą albo na pauzie.',
+    simpleInEditor: 'Układ zobaczysz po wyłączeniu prostego ekranu jazdy.',
   },
   rideNumbers: { noPositionsSince: 'Brak nowych pozycji od {time}' },
   rideStatusAlpine: {
@@ -459,6 +463,9 @@ export const stringsPl = {
     turnOn: 'Włącz mapy',
     // Not on the board: said by the screen reader, the button that had the focus is gone.
     turnedOn: 'Mapy są włączone',
+    // Not on the board: the switch could not be stored as off (#719).
+    offNotSaved:
+      'Telefon nie zapisał wyłączenia map. Mapy są wyłączone do zamknięcia aplikacji. Po ponownym otwarciu sprawdź ten przełącznik.',
   },
 
   tabsAlpine: {

@@ -7,8 +7,10 @@ import { useI18n } from '../../i18n/useI18n';
 import { setMapsOn, useMapsSwitch } from '../../map/mapsSwitch';
 import { AlpineButton } from '../../presentation/alpine/AlpineButton';
 import { AlpineText } from '../../presentation/alpine/AlpineText';
+import { EntryNotice } from '../../presentation/entry/parts';
 import { EdgeNotice, Row, Rows, SectionTitle, SubScreen } from '../../presentation/alpine/AppParts';
 import { RIDE_GRID_ENABLED } from '../../ride/rideViews';
+import { setSimpleRide, useSimpleRide } from '../../ride/simpleRide';
 import type { RideEdgeMessage } from '../../services/apiRetry';
 import { describeAppBuild, getAppBuild } from '../../services/appBuild';
 import { RiderPreferencesService } from '../../services/RiderPreferencesService';
@@ -22,7 +24,10 @@ interface RideSettingsProps {
   /** History and GPS are left out of the Settings opened from a ride. */
   onOpenHistory?: () => void;
   onOpenGps?: () => void;
-  /** Missing while a ride is on and not paused: the row then says when it can be done. */
+  /**
+   * Missing while a ride is on and not paused: the layout and the simple ride screen cannot be
+   * changed then, and their rows say when it can be done.
+   */
   onOpenRideLayout?: () => void;
 }
 
@@ -46,6 +51,8 @@ interface SettingsAlpineProps extends RideSettingsProps {
 function RideSettings({ night = false, ...props }: RideSettingsProps & { night?: boolean }) {
   const { t } = useI18n();
   const copy = t.appAlpine;
+  const simple = useSimpleRide((state) => state.on);
+  const canChange = !!props.onOpenRideLayout;
   return (
     <>
       <SectionTitle color={night ? ALPINE_NIGHT_RIDE.ink : undefined}>{copy.rides}</SectionTitle>
@@ -63,6 +70,17 @@ function RideSettings({ night = false, ...props }: RideSettingsProps & { night?:
             label={t.rideLayout.title}
             detail={props.onOpenRideLayout ? t.rideLayout.settingsHint : t.rideLayout.notWhileMoving}
             onPress={props.onOpenRideLayout}
+          />
+        ) : null}
+        {RIDE_GRID_ENABLED ? (
+          <Row
+            night={night}
+            testID="settings-simple-ride"
+            label={t.rideLayout.simple}
+            detail={canChange ? t.rideLayout.simpleHint : t.rideLayout.simpleLocked}
+            value={simple ? t.settings.on : t.settings.off}
+            checked={simple}
+            onPress={canChange ? () => setSimpleRide(!simple) : undefined}
           />
         ) : null}
       </Rows>
@@ -98,6 +116,11 @@ export function SettingsAlpine(props: SettingsAlpineProps) {
   const [haptics, setHaptics] = useState(RiderPreferencesService.isHapticsEnabled());
   const [voiceCues, setVoiceCues] = useState(RiderPreferencesService.isVoiceCuesEnabled());
   const mapsOn = useMapsSwitch((s) => s.on);
+  const mapsOffNotSaved = useMapsSwitch((s) => s.offNotSaved);
+  // Read aloud in so many words: a region that appears together with its text is not always announced.
+  useEffect(() => {
+    if (mapsOffNotSaved) AccessibilityInfo.announceForAccessibility(t.maps.offNotSaved);
+  }, [mapsOffNotSaved, t.maps.offNotSaved]);
   /** Number of the last copying; 0 when its answer is gone. */
   const [copied, setCopied] = useState(0);
   const build = getAppBuild();
@@ -134,6 +157,11 @@ export function SettingsAlpine(props: SettingsAlpineProps) {
           checked={mapsOn}
           onPress={() => setMapsOn(!mapsOn)}
         />
+        {mapsOffNotSaved ? (
+          <EntryNotice error live={false} testID="settings-maps-unsaved">
+            <AlpineText>{t.maps.offNotSaved}</AlpineText>
+          </EntryNotice>
+        ) : null}
       </Rows>
 
       <SectionTitle>{copy.app}</SectionTitle>
