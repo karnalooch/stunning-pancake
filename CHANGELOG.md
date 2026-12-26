@@ -3,7 +3,6 @@
 ## Unreleased
 
 ### Ride screen
-- Wersja 0.3.23: aplikacja deklaruje `expo-keep-awake` 55.0.8 (#719, P7a). Biblioteka była już w budowie, więc dla użytkownika nic się nie zmienia; poprawki OTA z nowego kodu pasują dopiero do nowego APK.
 - Cofnięcie zegara telefonu w chwili, gdy po Starcie lub wznowieniu czeka stara pozycja, nie wstrzymuje już zapisu jazdy, a droga od starego miejsca nie wchodzi do dystansu (#899). Progi, serwer i format zapisu bez zmian; nie ma tego w 0.3.20.
 - Aplikacja otwarta z zaległą jazdą, której wysyłka ruszyła przed wczytaniem kodu, nie gubi już pozycji następnych jazd (#910). Łatki `expo-modules-core` i `expo-task-manager`: JS jest zamykany tylko, gdy nie ma żadnego ekranu, a odbiorca pozycji zostaje. Zmiana natywna, wymaga nowego APK; budowa sprawdza, że łatki są w gotowym pliku.
 - Ikona GPS nie jest już zdrowa, gdy zapis nie dostał żadnej pozycji, a telefon zna ją dzięki innej aplikacji (#912). Po 30 s ekran mówi „Brak GPS”. Tylko JS.
@@ -154,6 +153,10 @@
 - The server can hand out signed fixes of the app to phones (#560). It is off by default, there is no fix on it, and the app does not ask yet. The server holds no key: it only passes on packages signed elsewhere, after checking the signature, the channel, the version and every file.
 - The server also refuses a signed fix that phones would reject or silently take in another way: a certificate not made for signing code, a date in another form, a file without its extension or under a key that is not the hash of its content (#560).
 - Home lab: "Send feedback" no longer answers 404 over the private address. The whole prefix is published, also the operators' list and closing, which require their role. A test compares every address the app uses with the published list (#557).
+
+## v0.3.23-dev (2026-12-26) — Ekran nie gaśnie przy mapie (#719)
+
+- Wersja 0.3.23-dev: aplikacja deklaruje `expo-keep-awake` 55.0.8 (#719, P7a). Biblioteka była już w budowie, więc dla użytkownika nic się nie zmienia; poprawki OTA z nowego kodu pasują dopiero do nowego APK.
 
 ## v0.3.22-dev (2026-12-26) — Odbiorca pozycji zostaje (#481)
 
