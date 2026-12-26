@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Image, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useBatteryPct } from '../../../hooks/useBatteryPct';
 import { useGpsQuality } from '../../../hooks/useGpsQuality';
@@ -6,6 +6,7 @@ import { useWhileShown } from '../../../hooks/useWhileShown';
 import { useI18n } from '../../../i18n/useI18n';
 import { AlpineText } from '../../../presentation/alpine/AlpineText';
 import { RIDE_STATUS_ICONS } from '../../../presentation/alpine/icons';
+import { unguarded, type Guard } from '../../../ride/guard';
 import { ALPINE_DAY, ALPINE_DAY_COMPONENT, ALPINE_FONT_FAMILY, ALPINE_NIGHT_RIDE, ALPINE_RADIUS } from '../../../theme/alpineIvory';
 import { RIDE_FIELD_FACE } from './RideField';
 import {
@@ -56,9 +57,9 @@ function clockNow(): string {
   return [now.getHours(), now.getMinutes()].map((part) => String(part).padStart(2, '0')).join(':');
 }
 
-function useClock(shown: boolean): string {
+export function useClock(shown: boolean, guard: Guard = unguarded): string {
   const [clock, setClock] = useState(clockNow);
-  useWhileShown(shown, 2_000, useCallback(() => setClock(clockNow()), []));
+  useWhileShown(shown, 2_000, useMemo(() => guard(() => setClock(clockNow())), [guard]));
   return clock;
 }
 

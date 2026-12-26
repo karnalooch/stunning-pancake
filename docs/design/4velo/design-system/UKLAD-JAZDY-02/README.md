@@ -4,7 +4,9 @@
 
 **Status: plansza zatwierdzona** (decyzja Doradcy z upoważnienia Adama, 2026-12-21), SHA `97fb6b5a6c6bbd817a53b579d073dc1340dcf73e`. Końcowy wygląd Adam ocenia na telefonie.
 
-**Stan kodu (24.12.2026):** logika układu (#821) i widok edycji na przykładowych danych ([#836](https://github.com/karnalooch/stunning-pancake/pull/836), `134d0c04`) są na `main`, ale nie są podłączone do aplikacji.
+**Stan kodu (24.12.2026):** logika układu (#821) i widok edycji na przykładowych danych ([#836](https://github.com/karnalooch/stunning-pancake/pull/836), `134d0c04`) są na `main`, ale edytor nie jest podłączony do aplikacji. Siatka do odczytu na ekranie jazdy (#719, krok P2) jest w kodzie, wyłączona stałą `RIDE_GRID_ENABLED` w `mobile/src/ride/rideViews.ts`. Mapy jeszcze nie ma: siatka jej nie rysuje, ale zostawia ją w zapisanym układzie, a ekran z samą mapą pokazuje prędkość. Błąd siatki przywraca dotychczasowe pola do końca jazdy, także po restarcie.
+
+**Wysokość siatki:** na planszy (360 × 800 dp, tekst 100%) pola mają ok. 562 dp (od 96 do 658 dp). Limit 540 dp z `screenLayout.ts` mieści się na planszy; na telefonie z paskiem nawigacji Androida miejsca będzie mniej, wtedy pola się przewijają, a przyciski zostają. Pomiar na telefonie jest konieczny przed włączeniem siatki.
 
 Ciąg dalszy [UKLAD-JAZDY-01](../UKLAD-JAZDY-01/README.md) (zatwierdzone). Etapy 1 i 2 z #704 idą pierwsze. Każdy ekran to osobny plik w [`ekrany/`](ekrany/) (360 × 800 dp, 3×). Liczby, miejsce i trasa są zmyślone; mapa jest rysunkiem, nie obrazem z dostawcy.
 

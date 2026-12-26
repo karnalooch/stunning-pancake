@@ -8,8 +8,8 @@ jest.mock('../../src/bootstrap/NavigationShell', () => ({ NavigationShell: (prop
 import { LegacyNavigationBridge } from '../../src/app/navigation/LegacyNavigationBridge';
 import type { RideController } from '../../src/features/ride/controller/RideController';
 
-test('the time stood without a pause is passed on to the screens', () => {
-  const ride = { stoppedS: 300, stoppedM: 120 } as RideController;
+test('the time stood without a pause and the number of the ride are passed on to the screens', () => {
+  const ride = { rideId: '601', stoppedS: 300, stoppedM: 120 } as RideController;
   const noop = () => undefined;
   let tree!: TestRenderer.ReactTestRenderer;
   act(() => {
@@ -27,6 +27,6 @@ test('the time stood without a pause is passed on to the screens', () => {
       />,
     );
   });
-  expect(mockShell.mock.lastCall![0]).toMatchObject({ stoppedS: 300, stoppedM: 120 });
+  expect(mockShell.mock.lastCall![0]).toMatchObject({ rideId: '601', stoppedS: 300, stoppedM: 120 });
   act(() => tree.unmount());
 });

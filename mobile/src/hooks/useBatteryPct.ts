@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import * as Battery from 'expo-battery';
+import { unguarded, type Guard } from '../ride/guard';
 import { useWhileShown } from './useWhileShown';
 
 const READ_EVERY_MS = 30_000;
@@ -14,22 +15,26 @@ const percent = (level: number) =>
  * again, so between the two the level has to be read (#502). Reading costs nothing: the
  * system keeps the last value.
  */
-export function useBatteryPct(enabled = true): number | null {
+export function useBatteryPct(enabled = true, guard: Guard = unguarded): number | null {
   const [batteryPct, setBatteryPct] = useState<number | null>(null);
 
-  const read = useCallback(() => {
-    Battery.getBatteryLevelAsync().then(
-      (level) => setBatteryPct(percent(level)),
-      () => setBatteryPct(null),
-    );
-  }, []);
+  const read = useMemo(
+    () =>
+      guard(() => {
+        Battery.getBatteryLevelAsync().then(
+          (level) => setBatteryPct(percent(level)),
+          () => setBatteryPct(null),
+        );
+      }),
+    [guard],
+  );
   useWhileShown(enabled, READ_EVERY_MS, read);
 
   useEffect(() => {
     if (!enabled) return undefined;
-    const sub = Battery.addBatteryLevelListener(({ batteryLevel }) => setBatteryPct(percent(batteryLevel)));
+    const sub = Battery.addBatteryLevelListener(guard(({ batteryLevel }) => setBatteryPct(percent(batteryLevel))));
     return () => sub.remove();
-  }, [enabled]);
+  }, [enabled, guard]);
 
   return batteryPct;
 }

@@ -395,9 +395,9 @@ test.each([
   ['grandPrixNight', true],
 ])('the ride screen follows the day and night of the app (%s)', async (theme, night) => {
   mockThemeName = theme;
-  await open(RIDE_LINK, { isRecording: true });
+  await open(RIDE_LINK, { isRecording: true, rideId: '601', liveElevationGainM: 12 });
   mockThemeName = 'grandPrix';
-  expect(tree.root.findByType(RideAlpine).props.night).toBe(night);
+  expect(tree.root.findByType(RideAlpine).props).toMatchObject({ night, rideId: '601', liveElevationGainM: 12 });
 });
 
 test('a ride in progress: Today leads back to it', async () => {

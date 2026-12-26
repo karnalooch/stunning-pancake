@@ -4,17 +4,18 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AlpineRideActions, type RideAction } from '../../components/ride/alpine/AlpineRideActions';
 import { useBrightnessBelt } from '../../components/ride/brightness/useBrightnessBelt';
 import { RideLocationNotice, type RideLocationProblem } from '../../components/ride/alpine/RideLocationNotice';
-import { RideField } from '../../components/ride/alpine/RideField';
-import { RideMetricGrid } from '../../components/ride/alpine/RideMetricGrid';
+import { RideNumbers, type RideNumbersProps } from '../../components/ride/alpine/RideNumbers';
 import { RideStatus } from '../../components/ride/alpine/RideStatus';
+import { rideReading } from '../../components/ride/alpine/rideReading';
+import { RideGrid } from '../../components/ride/grid/RideGrid';
+import { RideGridBoundary } from '../../components/ride/grid/RideGridBoundary';
 import { useI18n } from '../../i18n/useI18n';
 import { AlpineButton } from '../../presentation/alpine/AlpineButton';
 import { AlpineScreen } from '../../presentation/alpine/AlpineScreen';
 import { AlpineText } from '../../presentation/alpine/AlpineText';
 import { UnsentNotice } from '../../presentation/alpine/AppParts';
-import { averageSpeedKmh } from '../../presentation/alpine/rideFormat';
-import { recordedSeconds } from '../../utils/activityMetrics';
 import { alpineColumnWidth, alpineGradient } from '../../presentation/alpine/styleHelpers';
+import { useRideGrid } from '../../ride/rideGrid';
 import { RiderPreferencesService } from '../../services/RiderPreferencesService';
 import { HapticService } from '../../services/HapticService';
 import { VoiceCueService } from '../../services/VoiceCueService';
@@ -22,14 +23,12 @@ import {
   ALPINE_DAY,
   ALPINE_DAY_COMPONENT,
   ALPINE_NIGHT_RIDE,
-  ALPINE_TYPE,
 } from '../../theme/alpineIvory';
 import {
   ALPINE_MAX_WIDTH,
   ALPINE_TITLE_MAX_SCALE,
 } from '../../theme/alpineIvoryParts';
 import { useAlpineFonts } from '../../theme/useAlpineFonts';
-import { formatDecimal } from '../../utils/activityFormat';
 
 /**
  * ALPINE IVORY ride screen with its pause (#424 PR-10): a status bar and a plain readable counter,
@@ -39,6 +38,8 @@ import { formatDecimal } from '../../utils/activityFormat';
  */
 interface RideAlpineProps {
   isRecording: boolean;
+  /** The number of the ride in progress; without it there is no configurable grid. */
+  rideId?: string | null;
   isPaused?: boolean;
   /** STOP was pressed and has no result yet; without a server that takes about 30 s. */
   isStopping?: boolean;
@@ -60,6 +61,8 @@ interface RideAlpineProps {
   stoppedS?: number;
   stoppedM?: number;
   liveElapsedS?: number;
+  /** Only the configurable grid shows it. */
+  liveElevationGainM?: number;
   liveCoord?: [number, number] | null;
   /** The phone receives GPS now. Points waiting to be sent have their own banner. */
   gpsSignal: boolean;
@@ -76,10 +79,6 @@ interface RideAlpineProps {
   onBackToToday?: () => void;
 }
 
-const NO_VALUE = '—';
-/** The average is shown from this much ride time and way on. */
-const AVERAGE_AFTER_S = 60;
-const AVERAGE_AFTER_KM = 0.2;
 /** Below this height, or with a large text, every field gives up some room around its number. */
 const COMPACT_BELOW_HEIGHT = 700;
 /** From this height the numbers grow together with their fields. */
@@ -88,6 +87,7 @@ const ROOMY_NUMBERS = 1.2;
 
 export const RideAlpine: React.FC<RideAlpineProps> = ({
   isRecording,
+  rideId = null,
   isPaused = false,
   isStopping = false,
   failedAction = null,
@@ -102,6 +102,7 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
   stoppedS = 0,
   stoppedM = 0,
   liveElapsedS = 0,
+  liveElevationGainM = 0,
   liveCoord = null,
   gpsSignal,
   gpsRecoveryVisible = false,
@@ -153,6 +154,7 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
     isPaused,
     night,
   });
+  const grid = useRideGrid(rideId);
 
   if (!isRecording && !isPaused) {
     return (
@@ -176,23 +178,14 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
   const compact = unsentOnScreen || locationProblem != null || height / fontScale < COMPACT_BELOW_HEIGHT;
   const numbers = !compact && height / fontScale >= ROOMY_FROM_HEIGHT ? ROOMY_NUMBERS : 1;
   const column = alpineColumnWidth(width);
-  const { minRem, cqw, maxRem } = ALPINE_TYPE.rideSpeed;
-  const speedSize = Math.min(Math.max(minRem * 16, (column * cqw) / 100), maxRem * 16) * numbers;
-
-  // After a restart the distance is known before the first new reading.
-  const measured = liveCoord != null || liveDistanceKm > 0;
-  // The ride time has the gap in it and the distance does not.
-  const recordedS = recordedSeconds(liveElapsedS, unrecordedKm, unrecordedS);
-  const noAverage = unrecordedKm > 0 && recordedS == null;
-  // Right after the start a few metres of GPS error make a false average (#701).
-  const settled = recordedS != null && recordedS >= AVERAGE_AFTER_S && liveDistanceKm >= AVERAGE_AFTER_KM;
-  const average = measured && settled ? averageSpeedKmh(Math.max(0, liveDistanceKm - stoppedM / 1000), recordedS - stoppedS) : null;
-  const measuring = !isPaused && !isStopping;
-  const searching = measuring && !gpsSignal;
-  const speed =
-    !measuring || searching || liveCoord == null ? NO_VALUE : formatDecimal(Math.max(0, liveSpeed) * 3.6, locale);
-  // Written in the bar above; a second time here it would move the fields.
-  const speedNote = isStopping ? null : isPaused ? text.pausedNote : searching ? text.waitingForGps : null;
+  const reading = rideReading(
+    {
+      isPaused, isStopping, gpsSignal, liveSpeed, liveDistanceKm, unrecordedKm, unrecordedS, stoppedS, stoppedM,
+      liveElapsedS, liveCoord,
+    },
+    { t, locale },
+  );
+  const fields: RideNumbersProps = { reading, compact, numbers, visible, night };
 
   return (
     <View
@@ -221,55 +214,30 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
               night={night}
             />
 
-            <RideField
-              testID="ride-speed"
-              main
-              compact={compact}
-              label={text.speed}
-              value={speed}
-              unit="km/h"
-              accessibilityLabel={[`${text.speed}: ${speed === NO_VALUE ? text.noReading : `${speed} km/h`}`, speedNote]
-                .filter(Boolean)
-                .join('. ')}
-              // A fifth character next to an enlarged unit would push the unit to another line.
-              size={fontScale > 1 && speed.length > 4 ? speedSize * 0.84 : speedSize}
-              night={night}
-              style={[
-                styles.speed,
-                compact ? styles.speedCompact : { minHeight: Math.min(Math.max(140, column * 0.48), 208) },
-              ]}
-            />
-
-            <View testID="active-ride-metrics" style={styles.metrics}>
-              <RideMetricGrid
-                fields
-                compact={compact}
-                numbers={numbers}
-                night={night}
-                metrics={[
-                  {
-                    label: text.distance,
-                    value: measured ? formatDecimal(liveDistanceKm, locale) : NO_VALUE,
-                    unit: 'km',
-                    testID: 'ride-metric-distance',
-                  },
-                  {
-                    label: text.time,
-                    value: '',
-                    clock: { elapsedS: liveElapsedS, running: measuring, visible },
-                    testID: 'ride-metric-time',
-                  },
-                  {
-                    label: text.avgSpeed,
-                    value: average == null ? NO_VALUE : formatDecimal(average, locale),
-                    unit: 'km/h',
-                    spoken: noAverage ? t.rideGap.noAverage : undefined,
-                    cause: noAverage ? t.rideGap.noAverageShort : undefined,
-                    testID: 'ride-metric-average',
-                  },
-                ]}
-              />
-            </View>
+            {grid.on ? (
+              <>
+                <RideGridBoundary key={rideId} fallback={<RideNumbers {...fields} />} onError={grid.fail}>
+                  <RideGrid
+                    {...fields}
+                    elevationGainM={liveElevationGainM}
+                    locked={brightness.open}
+                    onError={grid.fail}
+                  />
+                </RideGridBoundary>
+                {/* The rider's layout may have no average, but the reason for its absence always shows. */}
+                {reading.noAverage ? (
+                  <AlpineText
+                    testID="ride-no-average"
+                    color={night ? ALPINE_NIGHT_RIDE.ink : ALPINE_DAY.ink}
+                    style={styles.noAverage}
+                  >
+                    {`${text.avgSpeed}: ${t.rideGap.noAverage}`}
+                  </AlpineText>
+                ) : null}
+              </>
+            ) : (
+              <RideNumbers {...fields} />
+            )}
 
             {locationProblem ? (
               <View style={styles.unsent}>
@@ -310,9 +278,7 @@ const styles = StyleSheet.create({
   column: { flex: 1, width: '100%', maxWidth: ALPINE_MAX_WIDTH, alignSelf: 'center', paddingBottom: 12 },
   scroll: { flex: 1 },
   content: { flexGrow: 1, paddingTop: 18.4, paddingBottom: 8 },
+  noAverage: { textAlign: 'center' },
   noRide: { marginTop: 12, marginBottom: 20 },
-  speed: { marginTop: 9.6, marginBottom: 9.6, flexGrow: 3 },
-  speedCompact: { minHeight: 116 },
-  metrics: { flexGrow: 2 },
   unsent: { marginTop: 12 },
 });

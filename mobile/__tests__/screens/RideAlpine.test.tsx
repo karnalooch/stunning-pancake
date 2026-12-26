@@ -26,7 +26,9 @@ jest.mock('../../src/services/RiderPreferencesService', () => ({
 
 import { STOP_HOLD_MS } from '../../src/components/ride/useHoldToEnd';
 import { RideField } from '../../src/components/ride/alpine/RideField';
+import { RideNumbers } from '../../src/components/ride/alpine/RideNumbers';
 import { useI18n } from '../../src/i18n/useI18n';
+import { RIDE_GRID_ENABLED } from '../../src/ride/rideViews';
 import { HapticService } from '../../src/services/HapticService';
 import { VoiceCueService } from '../../src/services/VoiceCueService';
 import { RideAlpine } from '../../src/screens/alpine/RideAlpine';
@@ -117,6 +119,16 @@ test('riding: measured numbers, a bar without words and both actions', () => {
   expect(find('ride-pause-button')).toBeDefined();
   expect(find('ride-stop-button')).toBeDefined();
   expect(find('ride-paused-screen')).toBeUndefined();
+});
+
+test('the configurable grid is switched off: a ride with a number has the four fixed fields (#719)', () => {
+  expect(RIDE_GRID_ENABLED).toBe(false);
+  mount({ rideId: '601', unrecordedKm: 0.7 });
+  expect(tree.root.findAllByType(RideNumbers)).toHaveLength(1);
+  expect([find('ride-grid'), find('ride-no-average')]).toEqual([undefined, undefined]);
+  const drawn = JSON.stringify(tree.toJSON());
+  update({ unrecordedKm: 0.7 });
+  expect(JSON.stringify(tree.toJSON())).toBe(drawn);
 });
 
 test.each([{}, { isPaused: true }, { gpsSignal: false }])('nothing is made up: %j', (props) => {
