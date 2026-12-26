@@ -559,9 +559,10 @@ describe('settings', () => {
     <SettingsAlpine username="rider" onBack={noop} onOpenHistory={noop} onOpenGps={noop} onSendUnsent={noop} onOpenFontLicences={noop} onOpenMapLicence={noop} onOpenLicences={noop} onLogout={noop} />
   );
 
-  test('the grid is off in this build: neither its layout nor the simple ride screen is offered', async () => {
+  test('the grid is on in this build: its layout and the simple ride screen are offered (#719)', async () => {
     await show(settings);
-    expect([find('settings-ride-layout'), find('settings-simple-ride')]).toEqual([undefined, undefined]);
+    expect(find('settings-ride-layout')).toBeDefined();
+    expect(find('settings-simple-ride')).toBeDefined();
   });
 
   test('switches tell their state and are stored', async () => {

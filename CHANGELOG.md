@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Ride screen
+- Nowy ekran jazdy z własnymi polami i ich edytorem jest włączony (#719, P8a). Pole zmienisz, przytrzymując je na postoju albo na pauzie, a układ także w Ustawieniach → „Ekran jazdy” i przyciskiem „Ustaw ekran jazdy” na pauzie. „Prosty ekran jazdy” przywraca dotychczasowe stałe pola. Mapy na ekranie jazdy nadal nie ma, więc domyślnie jest jeden ekran. Zapis i wysyłka bez zmian. Tylko JS.
 - Cofnięcie zegara telefonu w chwili, gdy po Starcie lub wznowieniu czeka stara pozycja, nie wstrzymuje już zapisu jazdy, a droga od starego miejsca nie wchodzi do dystansu (#899). Progi, serwer i format zapisu bez zmian; nie ma tego w 0.3.20.
 - Groundwork for the map as a field (#719, P6a), used by nothing yet: a marker in the memory of the app is stored and read back before a map may mount, and goes a few seconds after the map or after the app leaves the screen. A crash with the map leaves it off until the rider turns it on by hand on a pause or before the next ride; a second one in the same ride, until that ride ends. Recording and the „Maps” setting are not touched.
 - Aplikacja otwarta z zaległą jazdą, której wysyłka ruszyła przed wczytaniem kodu, nie gubi już pozycji następnych jazd (#910). Łatki `expo-modules-core` i `expo-task-manager`: JS jest zamykany tylko, gdy nie ma żadnego ekranu, a odbiorca pozycji zostaje. Zmiana natywna, wymaga nowego APK; budowa sprawdza, że łatki są w gotowym pliku.
