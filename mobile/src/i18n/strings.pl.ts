@@ -168,7 +168,7 @@ export const stringsPl = {
   rideGap: {
     length: 'ok. {km} bez zapisu',
     notCounted: 'Telefon nie zapisał części trasy. Tego odcinka nie ma w dystansie.',
-    onMap: 'Na mapie łączy go prosta linia.',
+    onMap: 'Łączy go prosta linia.',
     noAverage: 'nieznana, bo telefon nie zapisał części jazdy',
     noAverageWhy: 'Dlatego nie liczymy średniej prędkości.',
     noAverageShort: 'przerwa w zapisie',
@@ -225,6 +225,7 @@ export const stringsPl = {
     rideStartedNoChange: 'Ruszasz. Edycja zamknięta.',
     restorePrevious: 'Przywróć poprzedni układ',
     saveFailed: 'Nie udało się zapisać układu.',
+    editorFailed: 'Edytor zamknął się po błędzie. Zostaje ostatni zapisany układ.',
     field: 'Pole',
     size: 'Rozmiar',
     sizes: { small: 'Małe', wide: 'Szerokie', large: 'Duże' },
@@ -456,6 +457,8 @@ export const stringsPl = {
       'Po włączeniu dostawca map OpenFreeMap zobaczy adres IP telefonu i oglądany obszar, czyli w przybliżeniu okolicę, w której jedziesz.',
     offRoute: 'Mapy są wyłączone. Po włączeniu dostawca map OpenFreeMap zobaczy adres IP telefonu i oglądany obszar.',
     turnOn: 'Włącz mapy',
+    // Not on the board: said by the screen reader, the button that had the focus is gone.
+    turnedOn: 'Mapy są włączone',
   },
 
   tabsAlpine: {

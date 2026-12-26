@@ -1,7 +1,7 @@
 /** The layout editor opened from the ride screen (#719, P4): the ways in and out, and what must not notice it. */
 import 'react-native-gesture-handler/jestSetup';
 import React from 'react';
-import { AccessibilityInfo, BackHandler, Platform, StyleSheet } from 'react-native';
+import { AccessibilityInfo, AppState, BackHandler, Platform, StyleSheet } from 'react-native';
 import { State } from 'react-native-gesture-handler';
 import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 import TestRenderer, { act } from 'react-test-renderer';
@@ -105,6 +105,19 @@ const holdEnd = async (testID: string) => {
   await act(async () => void find(testID).props.onPressIn());
   await pass(STOP_HOLD_MS);
 };
+/** The app goes behind or the screen off, and comes back after `ms`. */
+let appState: ((state: string) => void)[];
+const away = async (ms: number, meanwhile: () => void = () => undefined) => {
+  const now = (state: string) =>
+    act(async () => {
+      AppState.currentState = state as never;
+      appState.forEach((listener) => listener(state));
+    });
+  await now('background');
+  await pass(ms);
+  meanwhile();
+  await now('active');
+};
 /** Makes the field wide: a finished change of the draft. */
 const change = async (data = 'distance') => {
   await act(async () => undefined); // the gestures get the present layout
@@ -134,6 +147,12 @@ beforeEach(() => {
   jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
   jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(false);
   jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(false);
+  appState = [];
+  AppState.currentState = 'active';
+  jest.spyOn(AppState, 'addEventListener').mockImplementation(((_type: string, listener: (state: string) => void) => {
+    appState.push(listener);
+    return { remove: () => void (appState = appState.filter((one) => one !== listener)) };
+  }) as never);
   backs = [];
   jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_event, listener) => {
     const own = () => listener();
@@ -340,6 +359,83 @@ describe('the way out', () => {
     expect(hasGrid()).toBe(true);
   });
 
+  // Tester, U1: nobody asked the phone in the meantime, which is no proof of riding.
+  test.each([30_000, 600_000])('the screen off for %i ms while standing: the editor and its changes are still there', async (ms) => {
+    await mount();
+    await stand();
+    await hold();
+    await change();
+    await away(ms);
+    expect([editor(), notice()]).toEqual([true, undefined]);
+    await pass(20_000);
+    expect([editor(), notice()]).toEqual([true, undefined]);
+    expect(mockSet).not.toHaveBeenCalled();
+    await press('layout-done');
+    expect(sizes()).toEqual(['speed:small', 'distance:wide']);
+    // And a field can be held right after another such return.
+    await away(ms);
+    await hold();
+    expect([editor(), notice()]).toEqual([true, undefined]);
+    untouched();
+  });
+
+  test('back from the screen off while riding: closed at once, with the changes saved', async () => {
+    await mount();
+    await stand();
+    await hold();
+    await change();
+    await away(30_000, () => (mockSpeed = 6));
+    expect([hasGrid(), notice(), sizes()]).toEqual([true, SAVED, ['speed:small', 'distance:wide']]);
+    untouched();
+  });
+
+  test('back while standing, then moving off: closed as always', async () => {
+    await mount();
+    await stand();
+    await hold();
+    await away(30_000);
+    await move();
+    expect([hasGrid(), notice()]).toEqual([true, UNCHANGED]);
+  });
+
+  test('back, but the phone does not say where it is: closed after 5 s', async () => {
+    await mount();
+    await stand();
+    await hold();
+    await away(30_000, () => (mockLocation = () => Promise.reject(new Error('off'))));
+    expect(editor()).toBe(true);
+    await pass(8_000);
+    expect(hasGrid()).toBe(true);
+  });
+
+  test('covered by another screen while standing: the editor waits under it', async () => {
+    await mount();
+    await stand();
+    await hold();
+    await update({ visible: false });
+    await pass(30_000);
+    await update();
+    await pass(2_000);
+    expect([editor(), notice()]).toEqual([true, undefined]);
+  });
+
+  test('a screen reader hears that the editor opened and where it is after every quiet way out', async () => {
+    const said = jest.mocked(AccessibilityInfo.announceForAccessibility);
+    await mount({ isPaused: true });
+    for (const out of [
+      () => press('layout-cancel'),
+      () => press('layout-done'),
+      () => act(async () => void backs[backs.length - 1]!()),
+    ]) {
+      said.mockClear();
+      await hold();
+      expect(said.mock.calls).toEqual([['Ekran jazdy']]);
+      await update({ isPaused: true, liveElapsedS: 2539 }); // said once
+      await out();
+      expect(said.mock.calls).toEqual([['Ekran jazdy'], ['Jazda']]);
+    }
+  });
+
   test('a layout that could not be saved: the message says so, the former one stays', async () => {
     await mount({ isPaused: true });
     await hold();
@@ -415,7 +511,7 @@ describe('the way out', () => {
 });
 
 describe('a failure of the editor gives the ride screen back, with the grid', () => {
-  const FAILED = 'Nie udało się zapisać układu.';
+  const FAILED = 'Edytor zamknął się po błędzie. Zostaje ostatni zapisany układ.';
   const paths: Record<string, () => Promise<void>> = {
     'while it is drawn first': async () => {
       mockBrokenEditor = true;
@@ -491,6 +587,40 @@ describe('the buttons of the ride', () => {
     await press('layout-confirm');
     same();
     expect(content()).not.toHaveProperty('flexBasis');
+  });
+});
+
+describe('points that wait to be sent, with the editor open (Tester, U2)', () => {
+  const inside = (outer: string, inner: string) => find(outer).findAll((n) => typeof n.type === 'string' && n.props.testID === inner).length;
+  const send = () => tree.root.findAll((n) => typeof n.type === 'string' && n.props.testID === 'gps-recovery');
+
+  test.each([1, 2])('they scroll with the fields, so "Cancel", "Done" and the ride buttons keep their places, text x%i', async (fontScale) => {
+    mockWindow = { width: 360, height: 640, scale: 3, fontScale };
+    await mount({ isPaused: true, gpsRecoveryVisible: true });
+    expect(send()).toHaveLength(1);
+    await hold();
+    expect(send()).toHaveLength(1);
+    expect(find('layout-scroll').findAll((n) => n === send()[0])).toHaveLength(1);
+    // Neither of the rows is in what scrolls, and nothing else stands between them.
+    expect([inside('layout-scroll', 'layout-bar'), inside('layout-scroll', 'ride-paused-stop')]).toEqual([0, 0]);
+    expect(all('layout-editor')[0]!.children).toHaveLength(2);
+    await press('layout-cancel');
+    expect([hasGrid(), send().length]).toEqual([true, 1]);
+  });
+});
+
+describe('the message of the editor', () => {
+  test('a failure to draw it shows nothing and takes nothing else away', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    await mount({ isPaused: true });
+    const stop = all('ride-paused-stop')[0];
+    // Not a text: React refuses to draw it.
+    await act(async () => useLayoutNotice.setState({ notice: { rideId: RIDING.rideId!, text: { broken: true } as never } }));
+    expect([notice(), hasGrid()]).toEqual([undefined, true]);
+    expect(all('ride-paused-stop')[0]).toBe(stop);
+    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('[RIDE] layout notice off'), expect.anything());
+    await holdEnd('ride-paused-stop');
+    expect(ACTIONS.onStop).toHaveBeenCalledTimes(1);
   });
 });
 

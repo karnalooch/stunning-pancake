@@ -110,8 +110,8 @@ test('the whole route with its ends, the ride below and the history', async () =
 
 const GAP = { activityId: 7, owner: 1, metres: 712 };
 test.each([
-  ['pl', 'ok. 0,7 km bez zapisu', 'Telefon nie zapisał części trasy. Tego odcinka nie ma w dystansie. Na mapie łączy go prosta linia.'],
-  ['en', 'about 0.7 km not recorded', 'The phone did not record a part of the route. It is not included in the distance. On the map a straight line joins it.'],
+  ['pl', 'ok. 0,7 km bez zapisu', 'Telefon nie zapisał części trasy. Tego odcinka nie ma w dystansie. Łączy go prosta linia.'],
+  ['en', 'about 0.7 km not recorded', 'The phone did not record a part of the route. It is not included in the distance. A straight line joins it.'],
 ] as const)('a gap in the route on the map: said under it and read as one sentence (%s)', async (locale, length, body) => {
   act(() => useI18n.getState().setLocale(locale));
   mockGaps = [GAP];

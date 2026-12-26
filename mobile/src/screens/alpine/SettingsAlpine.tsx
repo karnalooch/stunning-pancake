@@ -12,25 +12,29 @@ import { RIDE_GRID_ENABLED } from '../../ride/rideViews';
 import type { RideEdgeMessage } from '../../services/apiRetry';
 import { describeAppBuild, getAppBuild } from '../../services/appBuild';
 import { RiderPreferencesService } from '../../services/RiderPreferencesService';
+import { ALPINE_NIGHT_RIDE } from '../../theme/alpineIvory';
 import { installFix, useAppUpdate } from '../../updates/appUpdate';
 
 /** How long "Copied" stays, so that the next copying can be seen too. */
 const COPIED_MS = 3000;
 
 interface RideSettingsProps {
-  onOpenHistory: () => void;
-  onOpenGps: () => void;
+  /** History and GPS are left out of the Settings opened from a ride. */
+  onOpenHistory?: () => void;
+  onOpenGps?: () => void;
   /** Missing while a ride is on and not paused: the row then says when it can be done. */
   onOpenRideLayout?: () => void;
+}
+
+interface SettingsAlpineProps extends RideSettingsProps {
+  onOpenHistory: () => void;
+  onOpenGps: () => void;
+  username?: string;
+  onBack: () => void;
   gpsRecoveryBusy?: boolean;
   onSendUnsent: () => void;
   rideEdgeMessage?: RideEdgeMessage | null;
   onDismissRideEdgeMessage?: () => void;
-}
-
-interface SettingsAlpineProps extends RideSettingsProps {
-  username?: string;
-  onBack: () => void;
   /** Opens "Send feedback"; missing during a ride. */
   onReport?: () => void;
   onOpenFontLicences: () => void;
@@ -39,17 +43,22 @@ interface SettingsAlpineProps extends RideSettingsProps {
   onLogout: () => void;
 }
 
-function RideSettings(props: RideSettingsProps) {
+function RideSettings({ night = false, ...props }: RideSettingsProps & { night?: boolean }) {
   const { t } = useI18n();
   const copy = t.appAlpine;
   return (
     <>
-      <SectionTitle>{copy.rides}</SectionTitle>
+      <SectionTitle color={night ? ALPINE_NIGHT_RIDE.ink : undefined}>{copy.rides}</SectionTitle>
       <Rows>
-        <Row testID="settings-history" label={copy.history} detail={copy.historyHint} onPress={props.onOpenHistory} />
-        <Row testID="settings-gps" label={copy.gps} detail={copy.gpsHint} onPress={props.onOpenGps} />
+        {props.onOpenHistory ? (
+          <Row night={night} testID="settings-history" label={copy.history} detail={copy.historyHint} onPress={props.onOpenHistory} />
+        ) : null}
+        {props.onOpenGps ? (
+          <Row night={night} testID="settings-gps" label={copy.gps} detail={copy.gpsHint} onPress={props.onOpenGps} />
+        ) : null}
         {RIDE_GRID_ENABLED ? (
           <Row
+            night={night}
             testID="settings-ride-layout"
             label={t.rideLayout.title}
             detail={props.onOpenRideLayout ? t.rideLayout.settingsHint : t.rideLayout.notWhileMoving}
@@ -58,27 +67,22 @@ function RideSettings(props: RideSettingsProps) {
         ) : null}
       </Rows>
       {/* Without a ride there is no ride screen to say that the editor failed. */}
-      {RIDE_GRID_ENABLED ? <LayoutNotice rideId={null} shown /> : null}
-      <EdgeNotice message={props.rideEdgeMessage} onDismiss={props.onDismissRideEdgeMessage} />
-      <Rows>
-        <AlpineButton
-          testID="settings-send-unsent"
-          tone="secondary"
-          arrow={false}
-          label={props.gpsRecoveryBusy ? copy.sending : copy.sendUnsent}
-          busy={props.gpsRecoveryBusy}
-          onPress={props.onSendUnsent}
-        />
-      </Rows>
+      {RIDE_GRID_ENABLED ? <LayoutNotice rideId={null} shown night={night} /> : null}
     </>
   );
 }
 
-/** Only the part about rides, opened from a paused ride: no account and no signing out there. */
-export function RideSettingsAlpine({ onBack, ...props }: RideSettingsProps & { onBack: () => void }) {
+/**
+ * Only the part about rides, opened from a paused ride: no account and no signing out there, and
+ * no sending by hand. In the colours the ride screen has at that time.
+ */
+export function RideSettingsAlpine({
+  onBack,
+  ...props
+}: Pick<RideSettingsProps, 'onOpenRideLayout'> & { onBack: () => void; night: boolean }) {
   const { t } = useI18n();
   return (
-    <SubScreen testID="ride-settings-screen" title={t.settings.title} onBack={onBack}>
+    <SubScreen testID="ride-settings-screen" title={t.settings.title} onBack={onBack} night={props.night}>
       <RideSettings {...props} />
     </SubScreen>
   );
@@ -108,6 +112,17 @@ export function SettingsAlpine(props: SettingsAlpineProps) {
   return (
     <SubScreen testID="settings-screen" title={t.settings.title} onBack={props.onBack}>
       <RideSettings {...props} />
+      <EdgeNotice message={props.rideEdgeMessage} onDismiss={props.onDismissRideEdgeMessage} />
+      <Rows>
+        <AlpineButton
+          testID="settings-send-unsent"
+          tone="secondary"
+          arrow={false}
+          label={props.gpsRecoveryBusy ? copy.sending : copy.sendUnsent}
+          busy={props.gpsRecoveryBusy}
+          onPress={props.onSendUnsent}
+        />
+      </Rows>
 
       <SectionTitle>{t.maps.title}</SectionTitle>
       <Rows>

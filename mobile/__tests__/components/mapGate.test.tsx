@@ -2,7 +2,7 @@
 import fs from 'fs';
 import path from 'path';
 import React from 'react';
-import { AppState } from 'react-native';
+import { AccessibilityInfo, AppState } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 
 let mockFocused = true;
@@ -106,6 +106,20 @@ test.each(PLACES)('%s: off, the reason and the button; one tap brings the map, a
   expect(mockLibre).not.toHaveBeenCalled();
   expect(button()).toBeDefined();
   expect(network).not.toHaveBeenCalled();
+});
+
+test.each([
+  ['pl', 'Mapy są włączone'],
+  ['en', 'Maps are on'],
+] as const)('the screen reader hears that the maps are on (%s), the button with the focus is gone', async (locale, said) => {
+  const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
+  // The mock of React Native keeps the calls of the test before.
+  announce.mockClear();
+  act(() => useI18n.getState().setLocale(locale));
+  await open(<RouteMap route={ROUTE} height={280} testID="map" />);
+  expect(announce).not.toHaveBeenCalled();
+  await act(async () => button()!.props.onPress({ nativeEvent: {} }));
+  expect(announce.mock.calls).toEqual([[said]]);
 });
 
 test.each(PLACES)('%s: on, but only on the shown screen and with the app in front', async (_name, screen) => {

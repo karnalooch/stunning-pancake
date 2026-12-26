@@ -168,7 +168,7 @@ export const stringsEn = {
   rideGap: {
     length: 'about {km} not recorded',
     notCounted: 'The phone did not record a part of the route. It is not included in the distance.',
-    onMap: 'On the map a straight line joins it.',
+    onMap: 'A straight line joins it.',
     noAverage: 'not known, because the phone did not record a part of the ride',
     noAverageWhy: 'That is why there is no average speed.',
     noAverageShort: 'gap in recording',
@@ -225,6 +225,7 @@ export const stringsEn = {
     rideStartedNoChange: 'You are moving. Editing is closed.',
     restorePrevious: 'Restore previous layout',
     saveFailed: 'The layout could not be saved.',
+    editorFailed: 'The editor closed after an error. The last saved layout stays.',
     field: 'Field',
     size: 'Size',
     sizes: { small: 'Small', wide: 'Wide', large: 'Large' },
@@ -455,6 +456,7 @@ export const stringsEn = {
     offRoute:
       'Maps are off. Once they are on, the map provider, OpenFreeMap, will see the IP address of your phone and the area you look at.',
     turnOn: 'Turn on maps',
+    turnedOn: 'Maps are on',
   },
 
   tabsAlpine: {

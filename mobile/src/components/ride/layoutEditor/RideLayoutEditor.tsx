@@ -16,6 +16,7 @@
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AccessibilityInfo,
   BackHandler,
   Image,
   Pressable,
@@ -90,6 +91,8 @@ export interface RideLayoutEditorProps {
   firstScreen?: number;
   /** No other screen covers it: only then the system "Back" is for the editor. */
   shown?: boolean;
+  /** Something of the ride screen, at the end of what scrolls. */
+  footer?: React.ReactNode;
   /** With a message when the movement closed it. */
   onClose: (message?: string) => void;
   /** A failure in a touch, a gesture or a timer, which no error boundary sees. The draft is lost. */
@@ -106,6 +109,7 @@ export function RideLayoutEditor({
   embedded = false,
   firstScreen = 0,
   shown = true,
+  footer,
   onClose,
   onError,
   storage: givenStorage,
@@ -161,6 +165,11 @@ export function RideLayoutEditor({
   useEffect(() => {
     host.current = { onClose, onError };
   }, [onClose, onError]);
+
+  // A part of the ride screen has no title and no change of screen to tell a screen reader about it.
+  useEffect(() => {
+    if (embedded && !refused) AccessibilityInfo.announceForAccessibility(copy.title);
+  }, [embedded, refused, copy]);
 
   if (ride === 'moving' && ending === null) {
     setEnding({ draft, saved, base: restored && previous ? previous.layout : saved, rideId });
@@ -503,6 +512,7 @@ export function RideLayoutEditor({
             : null}
           {button('layout-reset', copy.reset, () => setQuestion('reset'))}
         </View>
+        {footer}
       </ScrollView>
     </Page>
   );

@@ -196,6 +196,12 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
     },
     { t, locale },
   );
+  /** The status bar says it first; the numbers stay where they are. */
+  const unsent = unsentOnScreen ? (
+    <View style={styles.unsent}>
+      <UnsentNotice visible busy={gpsRecoveryBusy} onPress={onGpsRecoveryPress} />
+    </View>
+  ) : null;
   const fields: RideNumbersProps = { reading, compact, numbers, visible, night };
 
   return (
@@ -253,6 +259,7 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
                   stopping={isStopping}
                   editing={editing}
                   onEditing={(open) => setEdited(open ? rideId : null)}
+                  footer={unsent}
                   elevationGainM={liveElevationGainM}
                   locked={brightness.open}
                   onError={grid.fail}
@@ -267,12 +274,8 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
                 <RideLocationNotice key={locationProblem} problem={locationProblem} />
               </View>
             ) : null}
-            {/* The status bar says it first; the numbers stay where they are. */}
-            {unsentOnScreen ? (
-              <View style={styles.unsent}>
-                <UnsentNotice visible busy={gpsRecoveryBusy} onPress={onGpsRecoveryPress} />
-              </View>
-            ) : null}
+            {/* In the editor it scrolls with the fields: with a large text there is no room for both. */}
+            {editing ? null : unsent}
           </ScrollView>
           {brightness.backdrop}
           <AlpineRideActions
