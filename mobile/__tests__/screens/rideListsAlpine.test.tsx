@@ -431,9 +431,10 @@ describe('phone settings that can interrupt a ride', () => {
     ];
     for (const label of labels) {
       const node = tree.root.findAll((n) => (n.type as unknown) === 'Text' && n.props.children === label)[0]!;
-      let column = node.parent!;
-      while ((column.type as unknown) !== 'View') column = column.parent!;
-      expect([label, StyleSheet.flatten(column.props.style).width === '100%']).toEqual([label, whole]);
+      // The row: the nearest view around the label that lays its children out in a row or a column.
+      let row = node.parent!;
+      while (!((row.type as unknown) === 'View' && StyleSheet.flatten(row.props.style)?.flexDirection)) row = row.parent!;
+      expect([label, StyleSheet.flatten(row.props.style).flexDirection]).toEqual([label, whole ? 'column' : 'row']);
       expect(node.props.numberOfLines).toBeUndefined();
       expect(node.props.allowFontScaling).not.toBe(false);
     }

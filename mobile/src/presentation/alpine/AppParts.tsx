@@ -300,9 +300,9 @@ export function Row({
       accessibilityRole={isSwitch ? 'switch' : undefined}
       accessibilityState={isSwitch ? { checked } : undefined}
       accessibilityLabel={isSwitch ? label : spoken}
-      style={[styles.row, value ? styles.rowWrap : null]}
+      style={[styles.row, value ? styles.rowWrap : null, stacked ? styles.rowStacked : null]}
     >
-      <View style={[styles.rowText, stacked ? styles.rowTextStacked : null]}>
+      <View style={styles.rowText}>
         <AlpineText variant="label" color={ALPINE_DAY.inkButton}>
           {label}
         </AlpineText>
@@ -367,6 +367,7 @@ const styles = StyleSheet.create({
   },
   rowWrap: { flexWrap: 'wrap', alignContent: 'center' },
   rowText: { flexShrink: 1, flexGrow: 1, minWidth: '50%' },
-  rowTextStacked: { width: '100%' },
+  // A column stretches the label and the value to the whole width.
+  rowStacked: { flexDirection: 'column', alignItems: 'stretch', justifyContent: 'center', flexWrap: 'nowrap' },
   icon: { width: 24, height: 24 },
 });
