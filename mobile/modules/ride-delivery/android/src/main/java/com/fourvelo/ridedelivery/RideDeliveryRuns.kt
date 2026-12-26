@@ -38,13 +38,16 @@ internal object RideDeliveryRuns {
 
   /**
    * True: nothing more to send. False: try again later, also when JS did not answer in time.
-   * Null: the task never got the run, so it is not registered any more and nobody will answer.
+   * Null: the task did not get the run in time, so nobody will answer this one. A ride may wait.
    */
   fun await(run: Run, startMs: Long, finishMs: Long): Boolean? {
     if (!run.started.await(startMs, TimeUnit.MILLISECONDS)) return null
     if (!run.finished.await(finishMs, TimeUnit.MILLISECONDS)) return false
     return run.done
   }
+
+  /** Only a clear "nothing more to send" ends the tries. Work that Android stopped adds none. */
+  fun triesAgain(answer: Boolean?, stopped: Boolean): Boolean = answer != true && !stopped
 
   /** Each next try waits longer; with a network, never more than 15 minutes. */
   fun waitBeforeMs(attempt: Int): Long =

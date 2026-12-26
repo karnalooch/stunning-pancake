@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Open source notices of the mobile app: every production package of @4velo/mobile with the
- * full text of its licence, for the screen "Open source licences". Written while the app is
+ * Open source notices of the mobile app: every production package of @4velo/mobile, the fonts and the
+ * native libraries (licences/native), with the full text of their licences, for the screen "Open source licences". Written while the app is
  * built (mobile/metro.config.js: APK and over-the-air fix alike), never committed.
  *
  *   node scripts/compliance/generate-app-licences.mjs [--check]
@@ -18,6 +18,7 @@
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { nativeEntries } from './native-licences.mjs';
 import { BUNDLED_FONTS, defaultRun, evaluateNpmPackage, parsePnpmLicensesJson } from './pnpm-licenses.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -80,7 +81,7 @@ export function textsOfPackage({ name, version, license, path }, sources, source
 }
 
 /** `entries` from parsePnpmLicensesJson; `fonts` are what no package reports. */
-export function buildAppLicences(entries, { sources = readSources(), sourcesDir = SOURCES_DIR, fonts = [] } = {}) {
+export function buildAppLicences(entries, { sources = readSources(), sourcesDir = SOURCES_DIR, fonts = [], native = [] } = {}) {
   const problems = [];
   const texts = [];
   const index = (text) => (texts.includes(text) ? texts.indexOf(text) : texts.push(text) - 1);
@@ -108,6 +109,7 @@ export function buildAppLicences(entries, { sources = readSources(), sourcesDir 
   for (const font of fonts) {
     packages.push({ name: font.name, version: '', license: font.license, texts: [index(clean(font.text))] });
   }
+  for (const { texts: own, ...item } of native) packages.push({ ...item, texts: own.map(index) });
   return { licences: { packages, texts }, problems };
 }
 
@@ -166,7 +168,7 @@ function current() {
 function main(argv) {
   const check = argv.includes('--check');
   const entries = scanProduction();
-  const { licences, problems } = buildAppLicences(entries, { fonts: appFonts() });
+  const { licences, problems } = buildAppLicences(entries, { fonts: appFonts(), native: nativeEntries() });
   if (problems.length) {
     console.error(`app licences: FAIL\n  - ${problems.join('\n  - ')}`);
     return 1;

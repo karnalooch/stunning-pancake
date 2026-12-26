@@ -67,7 +67,8 @@ function launch(source: string): void {
     gpsLocalExport: () => ({ saveLocalRideSnapshot: async () => null }),
     gpsWsIngest: () => ({ WS_INGEST_ENABLED: false, postTelemetryBatchViaWs: async () => null }),
     gpsTelemetryUrl: () => ({ TELEMETRY_URL: 'http://telemetry.test' }),
-    gpsEncryptedStorage: factories.encryptedStorage,
+    // Released code does nothing when it opens the store.
+    gpsEncryptedStorage: source === PRESENT ? () => factories.encryptedStorage() : () => factories.encryptedStorage(() => undefined),
     apiClient: factories.apiClient,
   };
   for (const [name, fake] of Object.entries(fakes)) jest.doMock(`${source}/services/${name}`, fake);
