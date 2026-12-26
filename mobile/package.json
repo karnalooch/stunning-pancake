@@ -1,6 +1,6 @@
 {
   "name": "@4velo/mobile",
-  "version": "0.3.21-dev",
+  "version": "0.3.22-dev",
   "main": "index",
   "scripts": {
     "start": "expo start --dev-client",
@@ -104,7 +104,9 @@
     "autolinking": {
       "android": {
         "buildFromSource": [
-          "expo-location"
+          "expo-location",
+          "expo-task-manager",
+          "unimodules-app-loader"
         ]
       }
     }

@@ -108,6 +108,8 @@ class DrivingApkWorkflowTests(unittest.TestCase):
         self.assertIn("scripts/driving_apk_bundle.py", raw)
         self.assertIn("hermes-compiler", raw)
         self.assertIn("driving_apk_verify.py apk-manifest", raw)
+        self.assertIn('driving_apk_verify.py apk-patches "$APK"', raw)
+        self.assertLess(raw.index("apk-patches"), raw.index("openssl cms -encrypt"))
         self.assertLess(
             raw.index("python scripts/driving_apk_bundle.py"), raw.index("openssl cms -encrypt")
         )

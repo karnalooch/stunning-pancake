@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Ride screen
+- Aplikacja otwarta z zaległą jazdą, której wysyłka ruszyła przed wczytaniem kodu, nie gubi już pozycji następnych jazd (#910). Łatki `expo-modules-core` i `expo-task-manager`: JS jest zamykany tylko, gdy nie ma żadnego ekranu, a odbiorca pozycji zostaje. Zmiana natywna, wymaga nowego APK; budowa sprawdza, że łatki są w gotowym pliku.
 - Ikona GPS nie jest już zdrowa, gdy zapis nie dostał żadnej pozycji, a telefon zna ją dzięki innej aplikacji (#912). Po 30 s ekran mówi „Brak GPS”. Tylko JS.
 - START i wznowienie po pauzie sprawdzają, czy lokalizacja telefonu jest włączona (#911). Wyłączona: komunikat z przyciskiem do ustawień zamiast jazdy bez punktów, a wstrzymana jazda czeka dalej. O przybliżonej lokalizacji mówi ekran jazdy. Tylko JS.
 - Otwarcie aplikacji w chwili, gdy Android wysyła w tle zaległą jazdę, nie wyłącza już zapisu pozycji w następnych jazdach (#910). Tylko JS.
@@ -148,6 +149,11 @@
 - The server can hand out signed fixes of the app to phones (#560). It is off by default, there is no fix on it, and the app does not ask yet. The server holds no key: it only passes on packages signed elsewhere, after checking the signature, the channel, the version and every file.
 - The server also refuses a signed fix that phones would reject or silently take in another way: a certificate not made for signing code, a date in another form, a file without its extension or under a key that is not the hash of its content (#560).
 - Home lab: "Send feedback" no longer answers 404 over the private address. The whole prefix is published, also the operators' list and closing, which require their role. A test compares every address the app uses with the published list (#557).
+
+## v0.3.22-dev (2026-12-26) — Odbiorca pozycji zostaje (#481)
+
+- Aplikacja otwarta w chwili, gdy Android oddaje jej zdarzenie, zapisuje następne jazdy (#910). Domyka okno, które zostało w 0.3.21.
+- Zmiana w części natywnej: łatki `expo-modules-core` i `expo-task-manager`. OTA pozostaje wyłączone.
 
 ## v0.3.21-dev (2026-12-25) — Puste jazdy (#481)
 

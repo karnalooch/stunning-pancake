@@ -202,7 +202,7 @@ jobs:
         working-directory: mobile/android
         run: ./gradlew assembleRelease --no-daemon --stacktrace --max-workers=2
 
-      - name: Verify the built APK (merged manifest, signer, endpoint roles in the Hermes bundle)
+      - name: Verify the built APK (merged manifest, patches, signer, endpoint roles in the Hermes bundle)
         run: |
           set -euo pipefail
           APK="mobile/android/app/build/outputs/apk/release/app-release.apk"
@@ -216,6 +216,7 @@ jobs:
 
           "$BT/aapt2" dump xmltree --file AndroidManifest.xml "$APK" > "$RUNNER_TEMP/apk-manifest.txt"
           python scripts/driving_apk_verify.py apk-manifest "$RUNNER_TEMP/apk-manifest.txt"
+          python scripts/driving_apk_verify.py apk-patches "$APK"
 
           HERMESC="$(ls node_modules/.pnpm/hermes-compiler@*/node_modules/hermes-compiler/hermesc/linux64-bin/hermesc | head -1)"
           python scripts/driving_apk_bundle.py "$APK" "$HERMESC"
