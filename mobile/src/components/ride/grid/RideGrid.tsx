@@ -16,11 +16,14 @@ import {
 import { getAppStorage } from '../../../bootstrap/storage';
 import { useI18n } from '../../../i18n/useI18n';
 import { alpineColumnWidth } from '../../../presentation/alpine/styleHelpers';
+import { AlpineText } from '../../../presentation/alpine/AlpineText';
 import { guardWith } from '../../../ride/guard';
-import { GRID_GAP_DP, loadScreenLayout, rowsOf, type Field, type RideScreen } from '../../../ride/screenLayout';
+import { RIDE_MAP_ENABLED } from '../../../ride/rideViews';
+import { GRID_GAP_DP, loadScreenLayout, rowsOf, shownScreens, type Field, type RideScreen } from '../../../ride/screenLayout';
 import { ALPINE_DAY, ALPINE_NIGHT_RIDE } from '../../../theme/alpineIvory';
 import type { RideNumbersProps } from '../alpine/RideNumbers';
-import { RIDE_SIDE, RideGridField, rowMinHeight } from './RideGridField';
+import { RideGridField } from './RideGridField';
+import { RIDE_SIDE, causeFits, rowMinHeight, rowWeight } from './fieldSizes';
 
 /**
  * The fields that can be drawn. There is no map yet: it stays in the saved layout and only its
@@ -48,7 +51,7 @@ export function RideGrid({ locked, onError, visible, ...shared }: RideGridProps)
   const { t } = useI18n();
   const { width, fontScale = 1 } = useWindowDimensions();
   const column = alpineColumnWidth(width);
-  const [{ screens }] = useState(() => loadScreenLayout(getAppStorage()));
+  const [screens] = useState(() => shownScreens(loadScreenLayout(getAppStorage()), RIDE_MAP_ENABLED));
   const [page, setPage] = useState(() => openingScreen(screens));
   const [opening] = useState(() => ({ x: page * column, y: 0 }));
   const pager = useRef<ScrollView>(null);
@@ -59,6 +62,11 @@ export function RideGrid({ locked, onError, visible, ...shared }: RideGridProps)
   const ink = night ? ALPINE_NIGHT_RIDE.ink : ALPINE_DAY.ink;
   const screenOf = (index: number) =>
     copy.screenOf.replace('{n}', String(index + 1)).replace('{count}', String(screens.length));
+
+  // A reason too long for the field stands under the grid, only while that field shows.
+  const average = drawnFields(screens[page]!).find(({ data }) => data === 'avgSpeed');
+  const reasonBelow =
+    shared.reading.noAverage && average && !causeFits(t.rideGap.noAverageShort, average.size, column, fontScale);
 
   /** Under a finger and in the movement after it. */
   const follow = guard(({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -74,7 +82,7 @@ export function RideGrid({ locked, onError, visible, ...shared }: RideGridProps)
     })();
   const step = (event: AccessibilityActionEvent) =>
     guard(() => {
-      const to = page + (event.nativeEvent.actionName === 'next' ? 1 : -1);
+      const to = page + (['next', 'increment'].includes(event.nativeEvent.actionName) ? 1 : -1);
       if (locked || !screens[to]) return;
       pager.current?.scrollTo({ x: to * column, animated: false });
       setPage(to);
@@ -115,7 +123,7 @@ export function RideGrid({ locked, onError, visible, ...shared }: RideGridProps)
                   style={[
                     styles.row,
                     {
-                      flexGrow: row[0]!.size === 'large' ? 3 : 1,
+                      flexGrow: rowWeight(row[0]!.size, fontScale),
                       minHeight: rowMinHeight(row[0]!.size, { column, compact, numbers: shared.numbers, fontScale }),
                     },
                   ]}
@@ -141,11 +149,20 @@ export function RideGrid({ locked, onError, visible, ...shared }: RideGridProps)
         <View
           testID="ride-grid-dots"
           accessible
+          accessibilityRole="adjustable"
           accessibilityLabel={screenOf(page)}
-          accessibilityActions={[
-            ...(page < screens.length - 1 ? [{ name: 'next', label: copy.next }] : []),
-            ...(page > 0 ? [{ name: 'previous', label: copy.previous }] : []),
-          ]}
+          accessibilityHint={locked ? undefined : copy.screenHint}
+          accessibilityState={{ disabled: locked }}
+          // Nothing is offered while the open belt holds the screen. The two standard actions are
+          // for a swipe up or down, the named ones for the menu of the screen reader.
+          accessibilityActions={
+            locked
+              ? []
+              : [
+                  ...(page < screens.length - 1 ? [{ name: 'increment' }, { name: 'next', label: copy.next }] : []),
+                  ...(page > 0 ? [{ name: 'decrement' }, { name: 'previous', label: copy.previous }] : []),
+                ]
+          }
           onAccessibilityAction={step}
           style={styles.dots}
         >
@@ -155,6 +172,14 @@ export function RideGrid({ locked, onError, visible, ...shared }: RideGridProps)
               style={[styles.dot, { borderColor: ink }, index === page ? [styles.dotOpen, { backgroundColor: ink }] : null]}
             />
           ))}
+        </View>
+      ) : null}
+      {reasonBelow ? (
+        // A screen reader has heard it at the field.
+        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <AlpineText testID="ride-no-average" color={ink} style={styles.reason}>
+            {`${t.rideLayout.fields.avgSpeed}: ${t.rideGap.noAverage}`}
+          </AlpineText>
         </View>
       ) : null}
     </View>
@@ -170,4 +195,5 @@ const styles = StyleSheet.create({
   dots: { height: 20, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center' },
   dot: { width: 9, height: 9, borderRadius: 5, borderWidth: 2 },
   dotOpen: { width: 22 },
+  reason: { textAlign: 'center' },
 });
