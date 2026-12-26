@@ -21,6 +21,7 @@ import {
 import { AuthService } from '../services/api';
 import { OfflineCacheService } from '../services/OfflineCacheService';
 import { clearGpxExports } from '../services/gpxExport';
+import { clearGuideRoute, reconcileGuideRoute } from '../services/guideRouteStore';
 import { registerDevicePushToken } from '../services/PushNotificationService';
 import { setOnSessionExpired } from '../services/apiClient';
 import { errorName, isTemporaryNetworkError, type NetworkAppError } from '../services/appError';
@@ -104,6 +105,8 @@ export function useAuthSession(
       }
       auth.isOnboarded.set(onboarded);
       const userId = user?.id != null ? Number(user.id) : null;
+      // The account is confirmed: a route somebody else loaded on this phone goes (#933).
+      if (userId != null) void reconcileGuideRoute(userId);
       const ready = onUserReady(userId);
       const epoch = getGpsSessionEpoch();
       await ready;
@@ -460,6 +463,8 @@ export function useAuthSession(
     void initializeGpsStorage().then((gps) => (gps ? discardUnreadableRideCopies(gps) : undefined)).catch(() => undefined);
     OfflineCacheService.clear();
     clearGpxExports();
+    // Where the rider rides from their door (#933). Not awaited and never rejects.
+    void clearGuideRoute();
     auth.user.set(null);
     auth.isOfflineRide.set(false);
     auth.isAuthenticated.set(false);

@@ -1,0 +1,243 @@
+/** The store of the route from a file (#933): the account, the sign-out and every way it can fail. */
+import * as SecureStore from 'expo-secure-store';
+import { createMMKV, deleteMMKV, existsMMKV, __resetMMKVMock } from '../__mocks__/react-native-mmkv';
+import { lockGpsOwner, setActiveGpsOwner, setOfflineGpsOwner, getGpsSessionEpoch } from '../../src/services/gpsOwner';
+import {
+  __closeGuideRouteStoreForTests,
+  clearGuideRoute,
+  GUIDE_ROUTE_KEY_ALIAS,
+  GUIDE_ROUTE_STORAGE_ID,
+  loadGuideRoute,
+  reconcileGuideRoute,
+  saveGuideRoute,
+} from '../../src/services/guideRouteStore';
+import type { GuideRoute } from '../../src/ride/gpxRoute';
+
+let mockEnabled = true;
+jest.mock('../../src/ride/routeGuideSwitch', () => ({
+  get ROUTE_GUIDE_ENABLED() {
+    return mockEnabled;
+  },
+}));
+jest.mock('expo-crypto', () => ({ getRandomBytesAsync: async (size: number) => new Uint8Array(size).fill(171) }));
+
+const mmkv = { createMMKV: createMMKV as jest.Mock, existsMMKV: existsMMKV as jest.Mock, deleteMMKV: deleteMMKV as jest.Mock };
+const store = jest.mocked(SecureStore);
+let keystore = new Map<string, string>();
+
+const ROUTE: GuideRoute = { name: 'made up', segments: [[{ lat: 0, lon: 0 }, { lat: 0, lon: 0.001 }]] };
+const session = (owner = 1) => ({ owner, epoch: getGpsSessionEpoch() });
+const save = (route = ROUTE) => saveGuideRoute(route, session());
+const hasFile = () => mmkv.existsMMKV(GUIDE_ROUTE_STORAGE_ID);
+const stored = () => createMMKV({ id: GUIDE_ROUTE_STORAGE_ID }).getString('route');
+
+beforeEach(() => {
+  __resetMMKVMock();
+  jest.clearAllMocks();
+  __closeGuideRouteStoreForTests();
+  mockEnabled = true;
+  keystore = new Map();
+  store.isAvailableAsync.mockResolvedValue(true);
+  store.getItemAsync.mockImplementation(async (key) => keystore.get(key) ?? null);
+  store.setItemAsync.mockImplementation(async (key, value) => void keystore.set(key, value));
+  store.deleteItemAsync.mockImplementation(async (key) => void keystore.delete(key));
+  setActiveGpsOwner(null);
+  setActiveGpsOwner(1);
+});
+
+test('its own file, AES-256 and a key of 32 characters from 16 bytes', async () => {
+  await expect(save()).resolves.toBe('saved');
+  expect(keystore.get(GUIDE_ROUTE_KEY_ALIAS)).toBe('ab'.repeat(16));
+  expect(mmkv.createMMKV).toHaveBeenCalledWith({
+    id: GUIDE_ROUTE_STORAGE_ID,
+    encryptionKey: 'ab'.repeat(16),
+    encryptionType: 'AES-256',
+  });
+  await expect(loadGuideRoute()).resolves.toEqual(ROUTE);
+});
+
+test('only the line, the name and the account; one route', async () => {
+  const extra = { lat: 0.00000049, lon: 0, time: '2000-01-01T00:00:00Z', hr: 150 };
+  await save();
+  await save({ name: null, segments: [[extra, { lat: 0, lon: 0.002 }]] });
+  expect(JSON.parse(stored()!)).toEqual({ v: 1, owner: 1, name: null, segments: [[0, 0, 0, 0.002]] });
+  expect(createMMKV({ id: GUIDE_ROUTE_STORAGE_ID }).getAllKeys()).toEqual(['route']);
+});
+
+test.each([
+  ['the keystore is not there', () => store.isAvailableAsync.mockResolvedValue(false)],
+  ['the keystore cannot answer', () => store.getItemAsync.mockRejectedValue(new Error('locked'))],
+  ['the key does not stay', () => store.setItemAsync.mockResolvedValue(undefined)],
+])('%s: nothing is kept and the answer says so', async (_what, break_) => {
+  break_();
+  await expect(save()).resolves.toBe('storageUnavailable');
+  expect(hasFile()).toBe(false);
+});
+
+test('a keystore that cannot answer now does not get a new key', async () => {
+  await save();
+  __closeGuideRouteStoreForTests();
+  store.getItemAsync.mockRejectedValueOnce(new Error('locked'));
+  await expect(loadGuideRoute()).resolves.toBeNull();
+  store.getItemAsync.mockRejectedValueOnce(new Error('locked'));
+  await expect(save()).resolves.toBe('storageUnavailable');
+  await expect(loadGuideRoute()).resolves.toEqual(ROUTE);
+});
+
+test('a file without its key is not shown and goes with the next route', async () => {
+  await save();
+  __closeGuideRouteStoreForTests();
+  keystore.clear();
+  await expect(loadGuideRoute()).resolves.toBeNull();
+  expect(store.setItemAsync).toHaveBeenCalledTimes(1);
+  await expect(save()).resolves.toBe('saved');
+  expect(mmkv.deleteMMKV).toHaveBeenCalledWith(GUIDE_ROUTE_STORAGE_ID);
+});
+
+test('another account and an unknown one see nothing; an expired session removes nothing', async () => {
+  await save();
+  lockGpsOwner();
+  await expect(loadGuideRoute()).resolves.toBeNull();
+  expect(hasFile()).toBe(true);
+  setOfflineGpsOwner(2);
+  await expect(loadGuideRoute()).resolves.toBeNull();
+  setActiveGpsOwner(null);
+  setOfflineGpsOwner(1);
+  await expect(loadGuideRoute()).resolves.toEqual(ROUTE);
+});
+
+test('the same account confirmed keeps the route, another one removes file and key', async () => {
+  await save();
+  await reconcileGuideRoute(1);
+  expect(hasFile()).toBe(true);
+  setActiveGpsOwner(2);
+  await reconcileGuideRoute(2);
+  expect(hasFile()).toBe(false);
+  expect(keystore.size).toBe(0);
+});
+
+test.each(['{', 'null', '{"v":2,"owner":1}', '{"v":1,"owner":1,"name":null,"segments":[[0,0,91,0]]}', '{"v":1,"owner":1,"name":null,"segments":[[0,0]]}'])(
+  'a damaged entry %s is no route, and goes at the next confirmed account',
+  async (entry) => {
+    await save();
+    createMMKV({ id: GUIDE_ROUTE_STORAGE_ID }).set('route', entry);
+    await expect(loadGuideRoute()).resolves.toBeNull();
+    await reconcileGuideRoute(1);
+    expect(hasFile()).toBe(false);
+  },
+);
+
+test('sign-out: nothing is left and a new start of the app sees no route', async () => {
+  await save();
+  await clearGuideRoute();
+  __closeGuideRouteStoreForTests();
+  expect(hasFile()).toBe(false);
+  expect(keystore.size).toBe(0);
+  await expect(loadGuideRoute()).resolves.toBeNull();
+});
+
+test('a file that cannot be removed: the key still goes, the next account finishes', async () => {
+  await save();
+  mmkv.deleteMMKV.mockImplementationOnce(() => {
+    throw new Error('busy');
+  });
+  await expect(clearGuideRoute()).resolves.toBeUndefined();
+  expect(keystore.size).toBe(0);
+  expect(hasFile()).toBe(true);
+  expect(stored()).toBeUndefined(); // and it was emptied first
+  await reconcileGuideRoute(2);
+  expect(hasFile()).toBe(false);
+});
+
+test('a key that cannot be removed: the file still goes, the next account finishes', async () => {
+  await save();
+  store.deleteItemAsync.mockRejectedValueOnce(new Error('busy'));
+  await expect(clearGuideRoute()).resolves.toBeUndefined();
+  expect(hasFile()).toBe(false);
+  expect(keystore.size).toBe(1);
+  await reconcileGuideRoute(2);
+  expect(keystore.size).toBe(0);
+});
+
+test('a sign-out while the store is being opened: the write does not bring the route back', async () => {
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  store.setItemAsync.mockImplementation(async (key, value) => {
+    await held;
+    keystore.set(key, value);
+  });
+  const saving = save();
+  await new Promise(setImmediate);
+  setActiveGpsOwner(null);
+  const clearing = clearGuideRoute();
+  release();
+  await expect(saving).resolves.toBe('sessionChanged');
+  await clearing;
+  expect(hasFile()).toBe(false);
+  expect(keystore.size).toBe(0);
+});
+
+test('a sign-out right after the write removes it: one queue', async () => {
+  const saving = save();
+  const clearing = clearGuideRoute();
+  await expect(saving).resolves.toBe('saved');
+  await clearing;
+  expect(hasFile()).toBe(false);
+});
+
+test('a session that is over before the write makes no file and no key', async () => {
+  const before = session();
+  setActiveGpsOwner(null);
+  setActiveGpsOwner(1);
+  await expect(saveGuideRoute(ROUTE, before)).resolves.toBe('sessionChanged');
+  expect(hasFile()).toBe(false);
+  expect(store.setItemAsync).not.toHaveBeenCalled();
+});
+
+test('switched off: no file, no key, no key read; removing still works', async () => {
+  await save();
+  __closeGuideRouteStoreForTests();
+  mockEnabled = false;
+  store.getItemAsync.mockClear();
+  mmkv.createMMKV.mockClear();
+  await expect(save()).resolves.toBe('storageUnavailable');
+  await expect(loadGuideRoute()).resolves.toBeNull();
+  expect(store.getItemAsync).not.toHaveBeenCalled();
+  expect(mmkv.createMMKV).not.toHaveBeenCalled();
+  await clearGuideRoute();
+  expect(hasFile()).toBe(false);
+  expect(keystore.size).toBe(0);
+  await reconcileGuideRoute(1);
+  expect(store.getItemAsync).not.toHaveBeenCalled();
+  expect(mmkv.createMMKV).not.toHaveBeenCalled();
+});
+
+test('rides and reports that wait are not touched', async () => {
+  const others = [
+    ['gps-buffer-encrypted-v1', '4velo.gps.mmkv.encryption-key-v1', 'gps_buffer'],
+    ['feedback-encrypted-v1', '4velo.feedback.mmkv.encryption-key-v1', 'reports'],
+  ] as const;
+  for (const [id, alias, key] of others) {
+    keystore.set(alias, 'k');
+    createMMKV({ id }).set(key, 'waiting');
+  }
+  await save();
+  await reconcileGuideRoute(2);
+  await clearGuideRoute();
+  for (const [id, alias, key] of others) {
+    expect(createMMKV({ id }).getString(key)).toBe('waiting');
+    expect(keystore.get(alias)).toBe('k');
+  }
+});
+
+test('nothing is logged, also when everything fails', async () => {
+  const spies = (['log', 'warn', 'error', 'info', 'debug'] as const).map((level) =>
+    jest.spyOn(console, level).mockImplementation(() => undefined),
+  );
+  store.setItemAsync.mockRejectedValue(new Error('0.001 made up'));
+  await save();
+  await loadGuideRoute();
+  await clearGuideRoute();
+  for (const spy of spies) expect(spy).not.toHaveBeenCalled();
+  spies.forEach((spy) => spy.mockRestore());
+});
