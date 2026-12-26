@@ -252,13 +252,15 @@ export function Row({
   const ink = night ? ALPINE_NIGHT_RIDE.ink : ALPINE_DAY.inkButton;
   const isSwitch = checked !== undefined;
   const spoken = [label, spokenValue, detail, strong].filter(Boolean).join(', ');
+  // A switch tells its state itself, so its name has no value, only what the rider agrees to.
+  const switchLabel = [label, detail].filter(Boolean).join(', ');
   const tile = (
     <AlpineTile
       testID={testID}
       onPress={onPress}
       accessibilityRole={isSwitch ? 'switch' : undefined}
       accessibilityState={isSwitch ? { checked } : undefined}
-      accessibilityLabel={isSwitch ? label : spoken}
+      accessibilityLabel={isSwitch ? switchLabel : spoken}
       style={[styles.row, value ? styles.rowWrap : null, night ? styles.rowNight : null]}
     >
       <View style={styles.rowText}>

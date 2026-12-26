@@ -587,6 +587,9 @@ describe('settings', () => {
     const row = () => find('settings-maps')!.props;
     expect([row().checked, row().value]).toEqual([false, 'Wył.']);
     expect(row().detail).toContain('Dostawca map OpenFreeMap zobaczy adres IP telefonu i oglądany obszar');
+    // The screen reader reads the label of the switch instead of the texts inside it.
+    const [shown] = tree.root.findAll((n) => typeof n.type === 'string' && n.props.testID === 'settings-maps');
+    expect(shown!.props.accessibilityLabel).toBe(`Mapy, ${row().detail}`);
     await press('settings-maps');
     expect([row().checked, row().value, useMapsSwitch.getState().on]).toEqual([true, 'Wł.', true]);
     await press('settings-maps');
