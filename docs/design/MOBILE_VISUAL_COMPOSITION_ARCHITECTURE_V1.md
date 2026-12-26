@@ -366,7 +366,8 @@ Rules:
 | `ride_marker_rider_v1` | **KEEP / BOUNDED** | map marker only if route/readability remains superior |
 | `ride_action_icons_v1` | **KEEP** | functional control plane; code-generated simple geometry is preferred |
 | `summary_finish_v1` | **KEEP / DURABLE-SUCCESS ONLY** | optional celebration after truthful completion |
-| `auth_welcome_hero_v1` | **APPROVED in asset governance** | welcome/onboarding hero (`mobile/assets/ui/alpine/hero.png`) |
+| `auth_welcome_hero_v1` | **APPROVED in asset governance** | Today and onboarding hero (`mobile/assets/ui/alpine/hero.png`) |
+| `auth_welcome_hero_v2` | **APPROVED in asset governance** | Welcome hero (`mobile/assets/ui/alpine/hero-welcome.png`) |
 
 No approved asset is permission to redesign a screen around that asset.
 
