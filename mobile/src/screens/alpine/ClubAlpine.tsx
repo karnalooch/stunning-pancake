@@ -8,14 +8,14 @@ import { AlpineText } from '../../presentation/alpine/AlpineText';
 import { AlpineTile } from '../../presentation/alpine/AlpineTile';
 import { SectionTitle, TabScreen } from '../../presentation/alpine/AppParts';
 import { RiderResults } from '../../presentation/alpine/RiderResults';
-import { EntryNotice } from '../../presentation/entry/parts';
 import { ALPINE_TODAY } from '../../theme/alpineIvoryParts';
 import { ClubEvent } from './ClubEvent';
 import { SavedResultsNotice } from './SavedResultsNotice';
 
 /**
  * Tab "Klub": one event (KLUB-01), then the rider's city and own results (ZAKLADKI-01). Left
- * out: the ranking and duels of cities, which the home server does not have; it says so.
+ * out, without a word about it: the ranking and duels of cities, which the home server does
+ * not have (#926).
  */
 export function ClubAlpine({
   city,
@@ -62,14 +62,10 @@ export function ClubAlpine({
           />
         ) : null}
       </RiderResults>
-      <EntryNotice testID="club-no-ranking" style={styles.notice}>
-        <AlpineText>{copy.noRanking}</AlpineText>
-      </EntryNotice>
     </TabScreen>
   );
 }
 
 const styles = StyleSheet.create({
   city: { paddingHorizontal: 16, paddingVertical: 12.8, marginBottom: 12 },
-  notice: { marginTop: 12, marginBottom: 12 },
 });

@@ -3,7 +3,7 @@ import { AccessibilityInfo, ScrollView, StyleSheet, View, useWindowDimensions } 
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AlpineRideActions, type RideAction } from '../../components/ride/alpine/AlpineRideActions';
 import { useBrightnessBelt } from '../../components/ride/brightness/useBrightnessBelt';
-import { RideLocationNotice, type RideLocationProblem } from '../../components/ride/alpine/RideLocationNotice';
+import { RideLocationNotice, useRideLocationProblem, type RideLocationProblem } from '../../components/ride/alpine/RideLocationNotice';
 import { RideNumbers, type RideNumbersProps } from '../../components/ride/alpine/RideNumbers';
 import { RideStatus } from '../../components/ride/alpine/RideStatus';
 import { rideReading } from '../../components/ride/alpine/rideReading';
@@ -166,6 +166,7 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
   // frame, without asking or saving; a failed STOP comes back to the fields.
   const editing = edited !== null && edited === rideId && grid.on && !isStopping && (isRecording || isPaused);
   if (edited !== null && !editing) setEdited(null);
+  const unsolved = useRideLocationProblem(isRecording || isPaused ? locationProblem : null);
 
   if (!isRecording && !isPaused) {
     return (
@@ -200,6 +201,11 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
   const unsent = unsentOnScreen ? (
     <View style={styles.unsent}>
       <UnsentNotice visible busy={gpsRecoveryBusy} onPress={onGpsRecoveryPress} />
+    </View>
+  ) : null;
+  const location = unsolved ? (
+    <View style={styles.unsent}>
+      <RideLocationNotice key={unsolved} problem={unsolved} />
     </View>
   ) : null;
   const fields: RideNumbersProps = { reading, compact, numbers, visible, night };
@@ -259,7 +265,12 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
                   stopping={isStopping}
                   editing={editing}
                   onEditing={(open) => setEdited(open ? rideId : null)}
-                  footer={unsent}
+                  footer={
+                    <>
+                      {location}
+                      {unsent}
+                    </>
+                  }
                   elevationGainM={liveElevationGainM}
                   locked={brightness.open}
                   onError={grid.fail}
@@ -269,12 +280,8 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
               <RideNumbers {...fields} />
             )}
 
-            {locationProblem ? (
-              <View style={styles.unsent}>
-                <RideLocationNotice key={locationProblem} problem={locationProblem} />
-              </View>
-            ) : null}
-            {/* In the editor it scrolls with the fields: with a large text there is no room for both. */}
+            {/* In the editor both scroll with the fields: with a large text there is no room for them and it. */}
+            {editing ? null : location}
             {editing ? null : unsent}
           </ScrollView>
           {brightness.backdrop}
