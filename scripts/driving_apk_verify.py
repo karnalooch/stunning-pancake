@@ -10,6 +10,7 @@ import json
 import os
 import re
 import sys
+import zipfile
 from pathlib import Path
 
 from driving_apk_inputs import EndpointError, normalize_endpoint
@@ -31,6 +32,17 @@ MIN_SDK = "29"
 # Every driving APK built before #555 has the default of the Expo template.
 LEGACY_VERSION_CODE = 1
 MAX_VERSION_CODE = 2100000000
+
+# Texts that only the patched code of a library has. A library taken as a ready file instead of
+# compiled (`expo.autolinking` in mobile/package.json) comes without its patch, and without these.
+PATCH_MARKERS = {
+    "expo-location": ("Old notification channel kept",),
+    "expo-modules-core": (
+        "Screen counter attached, before any screen",
+        "Headless app kept, a screen exists",
+    ),
+    "expo-task-manager": ("' kept for its screen",),
+}
 
 FORBIDDEN_EXTRA_PREFIXES = ("EXPO_PUBLIC_E2E_",)
 
@@ -129,6 +141,21 @@ def check_apk_manifest_dump(dump: str) -> list[str]:
     return errors + check_min_sdk(dump)
 
 
+def check_patches(apk: Path) -> list[str]:
+    """The patches of `patches/` are in the compiled code of the APK, not only in the sources."""
+    with zipfile.ZipFile(apk) as archive:
+        names = [n for n in archive.namelist() if re.fullmatch(r"classes\d*\.dex", n)]
+        code = [archive.read(name) for name in names]
+    if not code:
+        return ["the APK has no compiled code (classes.dex)"]
+    return [
+        f"the patch of {library} is not in the APK (missing text: {marker})"
+        for library, markers in PATCH_MARKERS.items()
+        for marker in markers
+        if not any(marker.encode() in dex for dex in code)
+    ]
+
+
 def check_release_signing(gradle_text: str) -> list[str]:
     match = re.search(r"release\s*\{(.*?)\n        \}", gradle_text, re.DOTALL)
     if not match or "signingConfig signingConfigs.debug" not in match.group(1):
@@ -210,6 +237,11 @@ def main(argv: list[str]) -> int:
         dump = Path(argv[2]).read_text(encoding="utf-8")
         errors = check_apk_manifest_dump(dump)
         errors += check_version_code(dump, os.environ["MOBILE_BUILD_NUMBER"])
+    elif cmd == "apk-patches":
+        try:
+            errors = check_patches(Path(argv[2]))
+        except (OSError, zipfile.BadZipFile) as exc:
+            errors = [f"the APK cannot be read: {exc}"]
     elif cmd == "signer":
         errors = check_signer(argv[2])
     elif cmd in ("keytool-signer", "apksigner-signer"):
@@ -227,7 +259,7 @@ def main(argv: list[str]) -> int:
             return 0
     else:
         print(
-            "usage: driving_apk_verify.py expo|manifest|apk-manifest|apk-min-sdk|signer|keytool-signer|apksigner-signer|build-tools ...",
+            "usage: driving_apk_verify.py expo|manifest|apk-manifest|apk-min-sdk|apk-patches|signer|keytool-signer|apksigner-signer|build-tools ...",
             file=sys.stderr,
         )
         return 2

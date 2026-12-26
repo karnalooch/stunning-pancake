@@ -72,6 +72,9 @@ async function deliver(): Promise<boolean> {
 }
 
 TaskManager.defineTask(RIDE_DELIVERY_TASK, async ({ data }) => {
+  // Asked first: the rider may open the app while this runs, and that app was started for a
+  // task all the same (#910).
+  const startedWithoutScreens = !doScreensDecideAccount();
   let done = false;
   try {
     done = await deliver();
@@ -80,8 +83,9 @@ TaskManager.defineTask(RIDE_DELIVERY_TASK, async ({ data }) => {
   }
   const runId = (data as { runId?: unknown } | null | undefined)?.runId;
   if (typeof runId === 'string') reportRideDeliveryRun(runId, done);
-  // An app started only for this task is not closed under the rider who opens it (#493).
-  if (!doScreensDecideAccount() && holdAppStartedInBackground()) {
+  // An app started only for this task is not closed under the rider who opens it (#493), also
+  // when they already have: it would never receive a position again until its process ends.
+  if (startedWithoutScreens && holdAppStartedInBackground()) {
     return new Promise<void>(() => undefined);
   }
 });
