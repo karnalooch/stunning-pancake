@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### App screens
+- Podsumowanie jazdy: nagłówek „Jazda zapisana” z małym stanem „Wysłana” albo „Czeka na wysłanie”; „Wysłana” tylko po potwierdzeniu z serwera. „Udostępnij” jest wyraźniejsze, powrót spokojniejszy. Tylko JS (#926).
+- Powitanie: hasło „Odkrywaj i jedź razem z innymi.” i nowa grafika z dwoma kolarzami (wygenerowana przez AI, wpis `auth_welcome_hero_v2` w rejestrze grafik). Dzisiaj i ekran „Gotowe” zostają przy dotychczasowej. Tylko JS i zasób (#926).
+- Klub: karta „Ranking miasta jeszcze nie działa” zniknęła; nic w jej miejsce nie doszło. Tylko JS (#926).
+- „GPS i uprawnienia”: przy tekście większym niż 115% wartość stoi pod nazwą wiersza, więc „Powiadomienia” nie łamie się w środku słowa. Tylko JS (#926).
+
 ### Ride screen
 - Groundwork for following a route from a GPX file (#933, A0-1), switched off (`ROUTE_GUIDE_ENABLED = false`) and with no screen: reading the file, the distance from the line and to its end, and keeping one route per phone encrypted, with a key of its own. Signing out removes it, and so does another account signing in. Recording and sending rides are not touched; JS only.
 - Cofnięcie zegara telefonu w chwili, gdy po Starcie lub wznowieniu czeka stara pozycja, nie wstrzymuje już zapisu jazdy, a droga od starego miejsca nie wchodzi do dystansu (#899). Progi, serwer i format zapisu bez zmian; nie ma tego w 0.3.20.
@@ -39,6 +45,7 @@
 ### Mobile platform
 - Maps are off until the rider turns them on, with one switch "Maps" in Settings or with "Turn on maps" in the place of a map; also after an update (#719). While they are off nothing is asked of OpenFreeMap, and Explore and a saved ride show the line of the route without a map. Turning the maps off also asks for the map tiles kept on the phone to be cleared; if that fails, they stay.
 - Maps are off until the rider turns them on, with one switch "Maps" in Settings or with "Turn on maps" in the place of a map; also after an update (#719). While they are off nothing is asked of OpenFreeMap, and Explore and a saved ride show the line of the route without a map.
+- "Logout" in Settings asks before signing out. It warns about a ride that was not ended, or else says how many rides are still waiting to be sent from the phone (#930). Signing out itself does not change. JS only.
 - In Polish, the build number is now labelled „Build” instead of „Numer budowy”, in Settings („O aplikacji”) and in the data attached to a report. JS only.
 - A restart into a fix waits, for 20 s at most, for every request of a ride that is on its way (points, the ride's number, the route, the end) and for a renewal of the session, until the result is stored on the phone; what only waits holds nothing back. An app started by Android in the background no longer asks for fixes, nor does one opened with a ride going on. Fixes are still off (#884).
 - The average speed on the ride screen and in the ride summary leaves out standing without a pause (lights, a rest), not only pauses and known gaps; the distance and the ride time do not change. The server and the ride details in History still count the whole ride time, and the app labels that average “Avg. with stops” (item 141).

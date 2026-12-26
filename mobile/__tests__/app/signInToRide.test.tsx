@@ -286,7 +286,8 @@ test.each(['alpine', 'legacy'] as const)('a new rider gets from the welcome scre
   mockWaiting = false;
   await act(async () => void (await new Promise((r) => setTimeout(r, DELIVERY_CHECK_MS + 200))));
   expect(find('ride-summary-delivered-later')).toBeDefined();
-  expect(words()).toContain('Jazda wysłana');
+  expect(words()).toContain('Jazda zapisana');
+  expect(words()).toContain('Wysłana');
   expect(lookOnScreen()).toBe('alpine');
   expect(words()).not.toMatch(/Czeka na wysłanie|czekają na wysłanie/);
 

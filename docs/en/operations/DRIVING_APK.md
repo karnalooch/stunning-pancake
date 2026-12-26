@@ -3,17 +3,29 @@
 |--|--|
 | **Status** | Active |
 | **Owner role** | Platform maintainer |
-| **Last reviewed** | 2026-12-23 |
+| **Last reviewed** | 2026-12-26 |
 | **Audience** | Operator |
 | **lang** | en |
 | **translation** | [Polski](../../pl/operations/DRIVING_APK.md) |
 | **translation_status** | reviewed |
-| **translation_reviewed** | 2026-12-23 |
+| **translation_reviewed** | 2026-12-26 |
 | **canonical_path** | docs/en/operations/DRIVING_APK.md |
 
 ---
 
-Manual GitHub Actions workflow `.github/workflows/driving-apk.yml` that builds a **release APK for a test ride** against a private HTTPS backend (e.g. [Tailscale Serve](./HOME_LAB.md) on the test computer). It never runs on push, pull request or schedule, does not use EAS, and leaves `pilot-local`, preview and production profiles unchanged. Test data only. The workflow has no run-time inputs and only `contents: read`; retention is 3 days.
+Manual GitHub Actions workflow `.github/workflows/driving-apk.yml` that builds a **release APK for a test ride** against a private HTTPS backend (e.g. [Tailscale Serve](./HOME_LAB.md) on the test computer). It never runs on push, pull request or schedule, does not use EAS, and leaves `pilot-local`, preview and production profiles unchanged. Test data only. The workflow accepts only optional `expected_sha` and only `contents: read`; retention is 3 days.
+
+<!-- GUI -->
+## Sign a 4VELO release on Windows
+
+1. Verify the trusted ZIP digest independently and extract the entire folder privately. Double-click “Podpisz wydanie 4VELO.exe”. “Demo bez nośnika” runs F4–F11 with a synthetic APK and an ephemeral key.
+2. For the December 26 rehearsal restart into the isolated podpis account without GitHub credentials, agents, remote access or network. Choose “Próba OTA”, compare the fingerprint and digest independently, then insert only the rehearsal drive when prompted. F4 and F5 must reject a bad digest and password. Enter the correct password for F6. Wait for F11 and “PRÓBA UDANA”. Remove the key before reconnecting. The app does not change services or networking.
+3. After the workflows land, use the online account with GitHub CLI under Program Files and contents read and Actions dispatch permissions. Disconnect drives, select “Zbuduj”, confirm main and after success choose “Pobierz” for the same main and provide the /runs/ ID. Keep one encrypted ZIP in Public\Documents\4velo-wydania. The current APK disables OTA, so the OTA workflow will refuse the build.
+4. Offline on podpis choose “Sprawdź i podpisz wydanie”. Verify the successful run, CI, revision and version on the phone and enter the plaintext digest and key password. Output goes to Wynik-4VELO under the profile. Preserve and back up the register. Unplug the drive. Upload is disabled.
+
+The rehearsal expects app.apk, paczka.zip and paczka2.zip in Public\Documents\4velo-ota, ota-cert.pem under the profile in 4VELO-OTA, no register, and 4VELO-OTA\ota-key.pem on the drive. Use the approved Git for Windows OpenSSL. Trial output is temporary.
+For releases the private 4VELO-OTA directory requires distinct ota-cert.pem and signing-cert.pem with independently approved OTA.sha256 and APK.sha256, plus decrypt-cert.pem and decrypt-key.pem. OTA also needs the signed app.apk and existing nonempty ota-rejestr.jsonl. Use encrypted PEM keys on removable media in 4VELO-OTA\ota-key.pem or 4VELO-APK\signing-key.pem. APK requires Microsoft JDK 17.0.18.8-hotspot. Stop on any mismatch. Never copy production keys for rehearsal.
+<!-- GUI -->
 
 ## One-time setup (repository secrets)
 

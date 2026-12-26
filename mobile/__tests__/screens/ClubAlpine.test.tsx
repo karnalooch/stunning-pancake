@@ -37,7 +37,6 @@ const RIDES = [
   { id: 1, distance: 100400, end_time: '2026-07-01T09:00:00Z' },
   { id: 2, distance: 30600, end_time: '2026-07-02T09:00:00Z' },
 ];
-const NO_RANKING = 'Ranking miasta jeszcze nie działa.';
 const refresh = jest.fn();
 const props = { city: 'Łódź', onOpenSettings: jest.fn(), onOpenStartRide: jest.fn() };
 
@@ -63,10 +62,10 @@ beforeEach(() => {
 });
 afterEach(close);
 
-test('the city, the results and what does not work yet', () => {
+test('the city and the results, without a word about a ranking that is not there', () => {
   const text = club();
   expect(text).toContain('Twoje miasto|Łódź|Twoje wyniki|131,0 km|dystans|2|aktywności');
-  expect(text).toContain(NO_RANKING);
+  expect(text).not.toMatch(/ranking/i);
   press('club-screen-settings');
   expect(props.onOpenSettings).toHaveBeenCalledTimes(1);
 });
@@ -90,7 +89,20 @@ test.each<[string, Record<string, unknown>, string]>([
   ['rides from the phone', { offline: true }, 'Zapisane dane|'],
 ])('%s: the city and the note stay', (_name, stats, message) => {
   const text = club(stats);
-  for (const part of [message, 'Łódź', NO_RANKING]) expect(text).toContain(part);
+  for (const part of [message, 'Łódź']) expect(text).toContain(part);
+});
+
+test.each([360, 384])('%i dp with 150%% text: city, results and the way to a ride, nothing cut off', (width) => {
+  const dimensions = jest
+    .spyOn(require('react-native'), 'useWindowDimensions')
+    .mockReturnValue({ width, height: 780, scale: 3, fontScale: 1.5 });
+  expect(club({ items: [] })).toContain('Łódź');
+  for (const node of tree!.root.findAllByType('Text' as never)) {
+    expect(node.props.numberOfLines).toBeUndefined();
+    expect(node.props.allowFontScaling).not.toBe(false);
+  }
+  expect(found('club-start-ride').length).toBeGreaterThan(0);
+  dimensions.mockRestore();
 });
 
 test('a retry and coming back load again', () => {
