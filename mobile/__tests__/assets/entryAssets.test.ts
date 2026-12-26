@@ -34,14 +34,18 @@ test('message icons exist at 1x/2x/3x', () => {
   }
 });
 
-test('the illustration is the governed file', () => {
+test.each([
+  ['auth_welcome_hero_v1', 'assets/ui/alpine/hero.png'],
+  ['auth_welcome_hero_v2', 'assets/ui/alpine/hero-welcome.png'],
+])('the illustration %s is the governed file', (assetId, file) => {
   const policy = JSON.parse(read('../assets/ASSET_GOVERNANCE_V1.json').toString()) as {
     productionTargets: { id: string; provenance?: { sha256: string; sourceReference: string } }[];
   };
-  const provenance = policy.productionTargets.find(({ id }) => id === 'auth_welcome_hero_v1')?.provenance;
-  expect(provenance?.sourceReference).toBe('mobile/assets/ui/alpine/hero.png');
-  const digest = crypto.createHash('sha256').update(read('assets/ui/alpine/hero.png')).digest('hex');
+  const provenance = policy.productionTargets.find(({ id }) => id === assetId)?.provenance;
+  expect(provenance?.sourceReference).toBe(`mobile/${file}`);
+  const digest = crypto.createHash('sha256').update(read(file)).digest('hex');
   expect(provenance?.sha256).toBe(digest);
+  expect(png(file).size).toEqual([908, 606]);
 });
 
 test('names of the old start of the app are gone', () => {

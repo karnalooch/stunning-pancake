@@ -48,6 +48,8 @@ import { ErrorBoundary } from '../../src/bootstrap/ErrorBoundary';
 import type { AuthBanner } from '../../src/bootstrap/authBanner';
 import type { AuthMode } from '../../src/bootstrap/useAuthSession';
 import { useI18n } from '../../src/i18n/useI18n';
+import { ALPINE_HERO, ALPINE_WELCOME_HERO } from '../../src/presentation/alpine/icons';
+import { EntryHero } from '../../src/presentation/entry/parts';
 import { LoadingScreen } from '../../src/presentation/entry/LoadingScreen';
 import { usePresentation } from '../../src/presentation/usePresentation';
 import { OnboardingScreen } from '../../src/screens/OnboardingScreen';
@@ -117,6 +119,38 @@ beforeEach(() => {
 afterEach(() => {
   unmount();
   tree = undefined;
+});
+
+describe('welcome (#926)', () => {
+  const heroSource = () => tree!.root.findByType(EntryHero).findByType('Image' as never).props.source;
+
+  test('the slogan and the picture of two riders, in both languages', async () => {
+    await render(authScreen('welcome').element);
+    expect(text()).toContain('Odkrywaj i jedź razem z innymi.');
+    expect(heroSource()).toBe(ALPINE_WELCOME_HERO);
+    expect(tree!.root.findByType(EntryHero).props.label).toBe(
+      'Dwóch kolarzy na alpejskiej drodze nad jeziorem',
+    );
+    await act(async () => useI18n.getState().setLocale('en'));
+    expect(text()).toContain('Explore and ride together with others.');
+  });
+
+  test('other screens keep the earlier picture', async () => {
+    await render(<EntryHero width={360} height={140} focusY={0.38} />);
+    expect(heroSource()).toBe(ALPINE_HERO);
+  });
+
+  test.each([360, 384])('%i dp with 150%% text: everything is there and can grow', async (width) => {
+    const dimensions = jest
+      .spyOn(require('react-native'), 'useWindowDimensions')
+      .mockReturnValue({ width, height: 780, scale: 3, fontScale: 1.5 });
+    await render(authScreen('welcome').element);
+    expect(text()).toContain('Odkrywaj i jedź razem z innymi.');
+    expect(find('auth-welcome-register')).toBeDefined();
+    expect(find('auth-welcome-login')).toBeDefined();
+    expectAccessible();
+    dimensions.mockRestore();
+  });
 });
 
 describe('nobody is signed in and a ride on the phone was not ended', () => {
