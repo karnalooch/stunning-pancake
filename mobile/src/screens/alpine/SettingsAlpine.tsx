@@ -100,6 +100,10 @@ export function SettingsAlpine(props: SettingsAlpineProps) {
   const [voiceCues, setVoiceCues] = useState(RiderPreferencesService.isVoiceCuesEnabled());
   const mapsOn = useMapsSwitch((s) => s.on);
   const mapsOffNotSaved = useMapsSwitch((s) => s.offNotSaved);
+  // Read aloud in so many words: a region that appears together with its text is not always announced.
+  useEffect(() => {
+    if (mapsOffNotSaved) AccessibilityInfo.announceForAccessibility(t.maps.offNotSaved);
+  }, [mapsOffNotSaved, t.maps.offNotSaved]);
   /** Number of the last copying; 0 when its answer is gone. */
   const [copied, setCopied] = useState(0);
   const build = getAppBuild();
@@ -137,7 +141,7 @@ export function SettingsAlpine(props: SettingsAlpineProps) {
           onPress={() => setMapsOn(!mapsOn)}
         />
         {mapsOffNotSaved ? (
-          <EntryNotice error testID="settings-maps-unsaved">
+          <EntryNotice error live={false} testID="settings-maps-unsaved">
             <AlpineText>{t.maps.offNotSaved}</AlpineText>
           </EntryNotice>
         ) : null}

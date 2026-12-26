@@ -30,8 +30,9 @@ function store(on: boolean): boolean {
     if (on) return true;
   }
   try {
-    getAppStorage().delete(MAPS_STORAGE_KEY); // no value means off
-    return true;
+    const storage = getAppStorage();
+    // No value means off. `false` alone does not tell a failure from a key that was not there.
+    return storage.delete(MAPS_STORAGE_KEY) === true || !storage.contains(MAPS_STORAGE_KEY);
   } catch {
     return false;
   }

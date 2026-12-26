@@ -461,7 +461,7 @@ export const stringsPl = {
     turnedOn: 'Mapy są włączone',
     // Not on the board: the switch could not be stored as off (#719).
     offNotSaved:
-      'Telefon nie zapisał wyłączenia map. Są wyłączone do zamknięcia aplikacji. Po ponownym otwarciu sprawdź ten przełącznik.',
+      'Telefon nie zapisał wyłączenia map. Mapy są wyłączone do zamknięcia aplikacji. Po ponownym otwarciu sprawdź ten przełącznik.',
   },
 
   tabsAlpine: {

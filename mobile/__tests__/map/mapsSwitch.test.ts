@@ -1,5 +1,5 @@
 /** The one switch of the maps: off until the rider turns it on, and off when nobody knows (#719). */
-const mockStore = { getString: jest.fn(), set: jest.fn(), delete: jest.fn() };
+const mockStore = { getString: jest.fn(), set: jest.fn(), delete: jest.fn(), contains: jest.fn() };
 jest.mock('../../src/bootstrap/storage', () => ({ getAppStorage: () => mockStore }));
 const mockClear = jest.fn();
 jest.mock('@maplibre/maplibre-react-native', () => ({ OfflineManager: { clearAmbientCache: () => mockClear() } }));
@@ -17,6 +17,7 @@ beforeEach(() => {
   mockStore.getString.mockReset();
   mockStore.set.mockReset();
   mockStore.delete.mockReset();
+  mockStore.contains.mockReset();
   mockClear.mockReset().mockResolvedValue(undefined);
   jest.spyOn(console, 'warn').mockImplementation(() => undefined);
 });
@@ -29,7 +30,8 @@ function consented() {
   const kept = new Map<string, string>([['maps_enabled', 'true']]);
   mockStore.getString.mockImplementation((key: string) => kept.get(key));
   mockStore.set.mockImplementation((key: string, value: string) => void kept.set(key, value));
-  mockStore.delete.mockImplementation((key: string) => void kept.delete(key));
+  mockStore.delete.mockImplementation((key: string) => kept.delete(key));
+  mockStore.contains.mockImplementation((key: string) => kept.has(key));
   return kept;
 }
 
@@ -115,6 +117,26 @@ test('"off" that can be neither written nor removed: said, until the choice is s
   expect(isOn(start())).toBe(true);
 
   mockStore.set.mockImplementation((key: string, value: string) => void kept.set(key, value));
+  app.setMapsOn(false);
+  expect(app.useMapsSwitch.getState()).toEqual({ on: false, offNotSaved: false });
+});
+
+// react-native-mmkv does not throw when a removal fails, it answers `false`.
+test('"off" that cannot be written, and a removal that answers false and leaves the key: said', () => {
+  const kept = consented();
+  mockStore.set.mockImplementation(fail);
+  mockStore.delete.mockReturnValue(false);
+  const app = start();
+  app.setMapsOn(false);
+  expect(app.useMapsSwitch.getState()).toEqual({ on: false, offNotSaved: true });
+  expect([...kept.keys()]).toEqual(['maps_enabled']);
+});
+
+test('"off" that cannot be written, a removal that answers false but there is no key: nothing to tell', () => {
+  mockStore.set.mockImplementation(fail);
+  mockStore.delete.mockReturnValue(false);
+  mockStore.contains.mockReturnValue(false);
+  const app = start();
   app.setMapsOn(false);
   expect(app.useMapsSwitch.getState()).toEqual({ on: false, offNotSaved: false });
 });
