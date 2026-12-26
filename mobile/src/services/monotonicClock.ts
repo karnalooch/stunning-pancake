@@ -10,22 +10,23 @@ import { requireOptionalNativeModule } from 'expo';
 
 type ElapsedModule = { elapsedRealtimeMs?: () => number } | null;
 
-/** The native clock is the one of the phone's boot: its readings stay valid across runs of the app. */
-export function monotonicIsBootBased(): boolean {
-  try {
-    const value = requireOptionalNativeModule<NonNullable<ElapsedModule>>('RideNotification')?.elapsedRealtimeMs?.();
-    return typeof value === 'number' && Number.isFinite(value);
-  } catch {
-    return false;
-  }
+export interface MonotonicReading {
+  ms: number;
+  /** The native clock is the one of the phone's boot: its readings stay valid across runs of the app. */
+  sinceBoot: boolean;
 }
 
-export function monotonicNowMs(): number {
+/** The value and the kind of the clock from one reading: the next one may come from the other clock (#875). */
+export function readMonotonic(): MonotonicReading {
   try {
     const value = requireOptionalNativeModule<NonNullable<ElapsedModule>>('RideNotification')?.elapsedRealtimeMs?.();
-    if (typeof value === 'number' && Number.isFinite(value)) return value;
+    if (typeof value === 'number' && Number.isFinite(value)) return { ms: value, sinceBoot: true };
   } catch {
     // A native edge that fails is not a reason to lose a position.
   }
-  return performance.now();
+  return { ms: performance.now(), sinceBoot: false };
+}
+
+export function monotonicNowMs(): number {
+  return readMonotonic().ms;
 }

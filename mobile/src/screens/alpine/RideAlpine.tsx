@@ -3,6 +3,7 @@ import { AccessibilityInfo, ScrollView, StyleSheet, View, useWindowDimensions } 
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AlpineRideActions, type RideAction } from '../../components/ride/alpine/AlpineRideActions';
 import { useBrightnessBelt } from '../../components/ride/brightness/useBrightnessBelt';
+import { RideLocationNotice, type RideLocationProblem } from '../../components/ride/alpine/RideLocationNotice';
 import { RideNumbers, type RideNumbersProps } from '../../components/ride/alpine/RideNumbers';
 import { RideStatus } from '../../components/ride/alpine/RideStatus';
 import { rideReading } from '../../components/ride/alpine/rideReading';
@@ -44,6 +45,8 @@ interface RideAlpineProps {
   isStopping?: boolean;
   /** The last action failed and the ride is as it was before it. */
   failedAction?: RideAction | null;
+  /** What of the phone's location stops the recording, as the last START or resume found it. */
+  locationProblem?: RideLocationProblem | null;
   onPause?: () => void;
   onResume?: () => void;
   onStop?: () => void;
@@ -88,6 +91,7 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
   isPaused = false,
   isStopping = false,
   failedAction = null,
+  locationProblem = null,
   onPause,
   onResume,
   onStop,
@@ -170,9 +174,9 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
     );
   }
 
-  // The button to send the points needs the room too.
-  const compact = unsentOnScreen || height / fontScale < COMPACT_BELOW_HEIGHT;
-  const numbers = !unsentOnScreen && height / fontScale >= ROOMY_FROM_HEIGHT ? ROOMY_NUMBERS : 1;
+  // The notices with a button need the room too.
+  const compact = unsentOnScreen || locationProblem != null || height / fontScale < COMPACT_BELOW_HEIGHT;
+  const numbers = !compact && height / fontScale >= ROOMY_FROM_HEIGHT ? ROOMY_NUMBERS : 1;
   const column = alpineColumnWidth(width);
   const reading = rideReading(
     {
@@ -223,6 +227,11 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
               <RideNumbers {...fields} />
             )}
 
+            {locationProblem ? (
+              <View style={styles.unsent}>
+                <RideLocationNotice key={locationProblem} problem={locationProblem} />
+              </View>
+            ) : null}
             {/* The status bar says it first; the numbers stay where they are. */}
             {unsentOnScreen ? (
               <View style={styles.unsent}>

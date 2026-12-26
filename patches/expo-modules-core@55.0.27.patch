@@ -1,0 +1,156 @@
+diff --git a/android/src/main/java/expo/modules/adapters/react/ReactAdapterPackage.java b/android/src/main/java/expo/modules/adapters/react/ReactAdapterPackage.java
+index e083ab4871c37ee6ca73382ed5ad894a7ecb7ea3..0b87ba07a44e172cc058fe20fe19bcad3e779526 100644
+--- a/android/src/main/java/expo/modules/adapters/react/ReactAdapterPackage.java
++++ b/android/src/main/java/expo/modules/adapters/react/ReactAdapterPackage.java
+@@ -5,12 +5,15 @@ import android.content.Context;
+ import com.facebook.react.bridge.ReactContext;
+ 
+ import java.util.Arrays;
++import java.util.Collections;
+ import java.util.List;
+ 
++import expo.modules.adapters.react.apploader.AppScreens;
+ import expo.modules.adapters.react.permissions.PermissionsService;
+ import expo.modules.adapters.react.services.EventEmitterModule;
+ import expo.modules.adapters.react.services.UIManagerModuleWrapper;
+ import expo.modules.core.BasePackage;
++import expo.modules.core.interfaces.ApplicationLifecycleListener;
+ import expo.modules.core.interfaces.InternalModule;
+ import expo.modules.core.interfaces.Package;
+ 
+@@ -29,4 +32,10 @@ public class ReactAdapterPackage extends BasePackage {
+         new PermissionsService(reactContext)
+     );
+   }
++
++  // 4VELO #910: the screens are counted from `Application.onCreate`, see AppScreens.
++  @Override
++  public List<ApplicationLifecycleListener> createApplicationLifecycleListeners(Context context) {
++    return Collections.singletonList(AppScreens.INSTANCE);
++  }
+ }
+diff --git a/android/src/main/java/expo/modules/adapters/react/apploader/AppScreens.kt b/android/src/main/java/expo/modules/adapters/react/apploader/AppScreens.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..9d71a5cc2b05952eadc96428c07d706bec997ebb
+--- /dev/null
++++ b/android/src/main/java/expo/modules/adapters/react/apploader/AppScreens.kt
+@@ -0,0 +1,54 @@
++package expo.modules.adapters.react.apploader
++
++import android.app.Activity
++import android.app.Application
++import android.os.Bundle
++import android.util.Log
++import com.facebook.react.common.LifecycleState
++import expo.modules.core.interfaces.ApplicationLifecycleListener
++
++/**
++ * 4VELO #910: how many screens (activities) of the app exist, counted from `Application.onCreate`,
++ * so from before the first one. The lifecycle state of the React host is not enough: it says
++ * BEFORE_CREATE until the first `onResume`, so a screen that is just opening does not show in it.
++ * Used on the main thread only.
++ */
++internal object AppScreens : ApplicationLifecycleListener, Application.ActivityLifecycleCallbacks {
++  private const val TAG = "AppScreens"
++
++  private var attached = false
++  private var screens = 0
++
++  override fun onCreate(application: Application) {
++    if (attached) {
++      return
++    }
++    attached = true
++    application.registerActivityLifecycleCallbacks(this)
++    Log.i(TAG, "Screen counter attached, before any screen")
++  }
++
++  /** Whether a screen exists now, no matter what started the process. */
++  fun exist(hostState: LifecycleState): Boolean {
++    if (!attached) {
++      Log.w(TAG, "Screen counter not attached, only the state of the host is known")
++    }
++    return screens > 0 || hostState != LifecycleState.BEFORE_CREATE
++  }
++
++  override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {
++    screens++
++    Log.i(TAG, "Screen created, now $screens")
++  }
++
++  override fun onActivityDestroyed(activity: Activity) {
++    screens--
++    Log.i(TAG, "Screen destroyed, now $screens")
++  }
++
++  override fun onActivityStarted(activity: Activity) = Unit
++  override fun onActivityResumed(activity: Activity) = Unit
++  override fun onActivityPaused(activity: Activity) = Unit
++  override fun onActivityStopped(activity: Activity) = Unit
++  override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
++}
+diff --git a/android/src/main/java/expo/modules/adapters/react/apploader/RNHeadlessAppLoader.kt b/android/src/main/java/expo/modules/adapters/react/apploader/RNHeadlessAppLoader.kt
+index 9ba0bfba4bf6f217889e5dfa9535fae8db7f0134..665449a96f306494555bd3f20c32d257be042447 100644
+--- a/android/src/main/java/expo/modules/adapters/react/apploader/RNHeadlessAppLoader.kt
++++ b/android/src/main/java/expo/modules/adapters/react/apploader/RNHeadlessAppLoader.kt
+@@ -2,14 +2,16 @@ package expo.modules.adapters.react.apploader
+ 
+ import android.annotation.SuppressLint
+ import android.content.Context
++import android.util.Log
+ import com.facebook.react.ReactApplication
+ import com.facebook.react.ReactInstanceEventListener
+ import com.facebook.react.bridge.ReactContext
+-import com.facebook.react.common.LifecycleState
+ import expo.modules.apploader.HeadlessAppLoader
+ import expo.modules.core.interfaces.Consumer
+ import expo.modules.core.interfaces.DoNotStrip
+ 
++private const val TAG = "HeadlessAppLoader"
++
+ private val appRecords: MutableMap<String, ReactContext> = mutableMapOf()
+ 
+ class RNHeadlessAppLoader @DoNotStrip constructor() : HeadlessAppLoader {
+@@ -51,25 +53,26 @@ class RNHeadlessAppLoader @DoNotStrip constructor() : HeadlessAppLoader {
+     }
+   }
+ 
++  /**
++   * 4VELO #910: to be called on the main thread. The check for a screen, the closing and the
++   * removal of the record are one step there, so no screen can appear in between.
++   *
++   * @return true only when JS is really being closed. With a screen JS stays, the screen owns it
++   * from now on and the app is no longer a headless one, as after an ordinary opening.
++   */
+   @SuppressLint("VisibleForTests")
+   override fun invalidateApp(appScopeKey: String?): Boolean {
+-    return if (appRecords.containsKey(appScopeKey) && appRecords[appScopeKey] != null) {
+-      val reactContext = appRecords[appScopeKey] ?: return false
+-      val reactHost = (reactContext.applicationContext as ReactApplication).reactHost
+-        ?: throw IllegalStateException("Your application does not have a valid reactHost")
+-      android.os.Handler(reactContext.mainLooper).post {
+-        // Only destroy the `ReactInstanceManager` if it does not bind with an Activity.
+-        // And The Activity would take over the ownership of `ReactInstanceManager`.
+-        // This case happens when a user clicks a background task triggered notification immediately.
+-        if (reactHost.lifecycleState == LifecycleState.BEFORE_CREATE) {
+-          reactHost.destroy("Closing headless task app", null)
+-        }
+-        appRecords.remove(appScopeKey)
+-      }
+-      true
+-    } else {
+-      false
++    val reactContext = appRecords[appScopeKey] ?: return false
++    val reactHost = (reactContext.applicationContext as ReactApplication).reactHost
++      ?: throw IllegalStateException("Your application does not have a valid reactHost")
++    appRecords.remove(appScopeKey)
++    if (AppScreens.exist(reactHost.lifecycleState)) {
++      Log.i(TAG, "Headless app kept, a screen exists")
++      return false
+     }
++    Log.i(TAG, "Headless app closed, no screen exists")
++    reactHost.destroy("Closing headless task app", null)
++    return true
+   }
+ 
+   override fun isRunning(appScopeKey: String?): Boolean {

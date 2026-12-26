@@ -38,7 +38,7 @@ jest.mock('expo-brightness', () => ({
   setBrightnessAsync: async () => undefined,
   restoreSystemBrightnessAsync: async () => undefined,
 }));
-jest.mock('expo', () => ({ requireOptionalNativeModule: () => ({}) }));
+jest.mock('expo', () => ({ requireOptionalNativeModule: () => ({}), isRunningInExpoGo: () => false }));
 jest.mock('../../src/theme/useAlpineFonts', () => ({ useAlpineFonts: () => undefined }));
 jest.mock('../../src/hooks/useGpsQuality', () => ({ useGpsQuality: () => 'good' }));
 jest.mock('../../src/services/HapticService', () => ({ HapticService: { trigger: jest.fn() } }));
@@ -50,6 +50,7 @@ jest.mock('../../src/services/RiderPreferencesService', () => ({
 }));
 
 import { RideNumbers } from '../../src/components/ride/alpine/RideNumbers';
+import { RideGrid } from '../../src/components/ride/grid/RideGrid';
 import { OPEN_HOLD_MS } from '../../src/components/ride/brightness/useBrightnessBelt';
 import { forgetRideBrightness } from '../../src/components/ride/brightness/useRideBrightness';
 import { STOP_HOLD_MS } from '../../src/components/ride/useHoldToEnd';
@@ -406,6 +407,20 @@ describe('around the grid', () => {
     expect(find('ride-grid').findAllByType(UnsentNotice)).toHaveLength(0);
     act(() => tree.root.findByType(UnsentNotice).props.onPress());
     expect(onGpsRecoveryPress).toHaveBeenCalledTimes(1);
+  });
+
+  test('a problem with the location of the phone stands after the fields, in the grid and in the fixed ones (#911)', async () => {
+    await mount({ isPaused: true });
+    expect(all('ride-location-services-open')).toHaveLength(0);
+    await update({ isPaused: true, locationProblem: 'services' });
+    expect(hasGrid()).toBe(true);
+    expect(find('ride-location-services-open')).toBeDefined();
+    expect(find('ride-grid').findAllByProps({ testID: 'ride-location-services-open' })).toHaveLength(0);
+    expect(tree.root.findByType(RideGrid).props).toMatchObject({ compact: true, numbers: 1 });
+    await act(async () => pager().props.onScroll({}));
+    expect(hasOldFields()).toBe(true);
+    expect(find('ride-location-services-open')).toBeDefined();
+    expect(tree.root.findByType(RideNumbers).props).toMatchObject({ compact: true, numbers: 1 });
   });
 
   test('START, pause, resume, a failed STOP and STOP', async () => {

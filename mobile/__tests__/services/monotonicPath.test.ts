@@ -32,7 +32,7 @@ let slept = 0;
 jest.mock('../../src/services/monotonicClock', () => ({
   // The native clock: it counts sleep, so it is the true time since the process began.
   monotonicNowMs: () => (globalThis as unknown as { __trueMonoMs: () => number }).__trueMonoMs(),
-  monotonicIsBootBased: () => true,
+  readMonotonic: () => ({ ms: (globalThis as unknown as { __trueMonoMs: () => number }).__trueMonoMs(), sinceBoot: true }),
 }));
 
 jest.setTimeout(30_000);

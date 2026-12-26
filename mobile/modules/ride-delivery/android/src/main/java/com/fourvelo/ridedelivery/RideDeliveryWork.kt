@@ -90,9 +90,9 @@ class RideDeliveryWorker(context: Context, params: WorkerParameters) : Worker(co
     try {
       val wake = RideDeliveryWork.wakeTask(applicationContext, inputData, run.id) ?: return Result.success()
       applicationContext.sendBroadcast(wake)
-      // Null: the task is gone (the app data was cleared). The app schedules it again when it is opened.
-      val done = RideDeliveryRuns.await(run, START_WAIT_MS, FINISH_WAIT_MS) ?: return Result.success()
-      if (!done && !isStopped) RideDeliveryWork.again(applicationContext, inputData)
+      // Null: the task did not get the run in time. That is a failed try like any other.
+      val answer = RideDeliveryRuns.await(run, START_WAIT_MS, FINISH_WAIT_MS)
+      if (RideDeliveryRuns.triesAgain(answer, isStopped)) RideDeliveryWork.again(applicationContext, inputData)
       return Result.success()
     } finally {
       RideDeliveryRuns.close(run.id)

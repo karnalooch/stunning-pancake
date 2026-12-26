@@ -389,6 +389,15 @@ function MainTabs({
             ...gpsRecoveryProps,
           };
           const said = rideEdgeMessage?.title;
+          // Said by a notice of its own, with the way to the setting.
+          const locationProblem =
+            said === t.rideMessages.resumeLocationOff
+              ? 'services'
+              : said === t.gpsAlpine.permissionTitle
+                ? 'permission'
+                : said === t.gpsAlpine.preciseTitle
+                  ? 'precise'
+                  : null;
           const failedAction =
             said === t.rideMessages.stopError
               ? 'stop'
@@ -413,6 +422,7 @@ function MainTabs({
                 stoppedS={stoppedS}
                 stoppedM={stoppedM}
                 failedAction={failedAction}
+                locationProblem={locationProblem}
                 night={night}
                 onBackToToday={() => navRef.current?.navigate('MainTabs', { screen: 'Today' })}
               />
