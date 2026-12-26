@@ -4,7 +4,7 @@
 
 **Status: plansza zatwierdzona** (decyzja Doradcy z upoważnienia Adama, 2026-12-21), SHA `97fb6b5a6c6bbd817a53b579d073dc1340dcf73e`. Końcowy wygląd Adam ocenia na telefonie.
 
-**Stan kodu (24.12.2026):** logika układu (#821) i widok edycji ([#836](https://github.com/karnalooch/stunning-pancake/pull/836), `134d0c04`) są na `main`. Edytor pokazuje bieżące wartości (bez jazdy kreski, a godzinę i baterię zawsze) i zna kolory nocne, których używa tylko otwarty z jazdy. Od kroku P4 otwiera go przytrzymanie pola siatki. Siatka na ekranie jazdy (#719, krok P2) i wszystkie wejścia do edytora są w kodzie, wyłączona stałą `RIDE_GRID_ENABLED` w `mobile/src/ride/rideViews.ts`. Mapy jeszcze nie ma (`RIDE_MAP_ENABLED` w tym samym pliku): siatka jej nie rysuje, ale zostawia ją w zapisanym układzie. Nieruszony domyślny drugi ekran jest wtedy ukryty, a własny ekran z samą mapą pokazuje prędkość. Błąd siatki przywraca dotychczasowe pola do końca jazdy, także po restarcie.
+**Stan kodu (24.12.2026):** logika układu (#821) i widok edycji ([#836](https://github.com/karnalooch/stunning-pancake/pull/836), `134d0c04`) są na `main`. Edytor pokazuje bieżące wartości (bez jazdy kreski, a godzinę i baterię zawsze) i zna kolory nocne, których używa tylko otwarty z jazdy. Od kroku P4 otwiera go przytrzymanie pola siatki oraz Ustawienia → Jazdy → „Ekran jazdy”. Siatka na ekranie jazdy (#719, krok P2) i wszystkie wejścia do edytora są w kodzie, wyłączona stałą `RIDE_GRID_ENABLED` w `mobile/src/ride/rideViews.ts`. Mapy jeszcze nie ma (`RIDE_MAP_ENABLED` w tym samym pliku): siatka jej nie rysuje, ale zostawia ją w zapisanym układzie. Nieruszony domyślny drugi ekran jest wtedy ukryty, a własny ekran z samą mapą pokazuje prędkość. Błąd siatki przywraca dotychczasowe pola do końca jazdy, także po restarcie.
 
 **Wysokość siatki:** na planszy (360 × 800 dp, tekst 100%) pola mają ok. 562 dp (od 96 do 658 dp). Limit 540 dp z `screenLayout.ts` mieści się na planszy; na telefonie z paskiem nawigacji Androida miejsca będzie mniej, wtedy pola się przewijają, a przyciski zostają. Pomiar na telefonie jest konieczny przed włączeniem siatki.
 
@@ -77,6 +77,9 @@ Decyzje Doradcy z 24.12.2026.
 3. **Komunikaty** po zamknięciu edytora stoją nad polami, w miejscu „Anuluj” i „Gotowe”, a nie pod przyciskami, jak na planszach UKLAD-JAZDY-01: tam przesunęłyby dolny rząd.
 4. **Co zamyka edytor:** „Pauza” zostawia go otwartym. „Wznów”, także spoza ekranu jazdy, działa jak ruszenie. „Zakończ”, koniec jazdy i zmiana konta zamykają go od razu, bez pytania i bez zapisu układu; po nieudanym „Zakończ” wraca ekran jazdy. „Wstecz” zamyka edytor, nie jazdę.
 5. **Błąd edytora** zamyka tylko edytor: wraca ekran jazdy z siatką i ostatnio zapisanym układem.
+6. **Ustawienia → Jazdy → „Ekran jazdy”** otwiera edytor przed jazdą (kreski zamiast liczb) i na pauzie. W czasie jazdy bez pauzy pozycja jest nieaktywna, z tekstem „Układ zmienisz na postoju albo na pauzie.”; na postoju edytor otwiera przytrzymanie pola.
+7. **„Ustaw ekran jazdy”** stoi na pauzie w rzędzie pod belką stanu, poza siatką, więc działa także po jej błędzie. Otwiera tylko część „Jazdy” Ustawień, bez konta i wylogowania. Zmienia wysokość pól, nigdy miejsce dolnego rzędu. Wejście i powrót nie zmieniają stanu jazdy.
+8. **Edytor z Ustawień w czasie jazdy:** wznowienie zapisuje dokończone zmiany i wraca na ekran jazdy, STOP wraca tam od razu, bez zapisu. Ustawienia są w kolorach dziennych, a edytor otwarty z jazdy w nocnych.
 
 ### Do poprawy przy wdrożeniu, bez nowej rundy
 

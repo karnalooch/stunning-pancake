@@ -237,6 +237,8 @@ export const stringsEn = {
     largeOnly: 'large only',
     resize: 'Change size',
     changeData: 'Change data',
+    setUp: 'Set up ride screen',
+    settingsHint: 'Data in the fields and their layout',
   },
   rideNumbers: { noPositionsSince: 'No new positions since {time}' },
   rideStatusAlpine: {

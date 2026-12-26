@@ -39,6 +39,8 @@ export function openingScreen(screens: readonly RideScreen[]): number {
   return Math.max(0, screens.findIndex(({ fields }) => fields.every(({ data }) => data !== 'map')));
 }
 
+const savedScreens = () => shownScreens(loadScreenLayout(getAppStorage()), RIDE_MAP_ENABLED);
+
 export interface RideGridProps extends RideNumbersProps {
   elevationGainM: number;
   /** The brightness belt is open: a finger that sets it must not change the screen. */
@@ -55,8 +57,18 @@ export function RideGrid({ locked, onError, visible, openAt, onEdit, ...shared }
   const { t } = useI18n();
   const { width, fontScale = 1 } = useWindowDimensions();
   const column = alpineColumnWidth(width);
-  const [screens] = useState(() => shownScreens(loadScreenLayout(getAppStorage()), RIDE_MAP_ENABLED));
+  const [screens, setScreens] = useState(savedScreens);
   const [page, setPage] = useState(() => (openAt === undefined ? openingScreen(screens) : Math.min(openAt, screens.length - 1)));
+  // The layout may have been changed in Settings, which covered the ride.
+  const [seen, setSeen] = useState(visible);
+  if (seen !== visible) {
+    setSeen(visible);
+    if (visible) {
+      const saved = savedScreens();
+      setScreens(saved);
+      setPage(Math.min(page, saved.length - 1));
+    }
+  }
   const [opening] = useState(() => ({ x: page * column, y: 0 }));
   const pager = useRef<ScrollView>(null);
   const laidOut = useRef(0);

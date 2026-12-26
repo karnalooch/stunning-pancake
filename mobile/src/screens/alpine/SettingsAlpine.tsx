@@ -2,10 +2,12 @@ import React, { useEffect, useState } from 'react';
 // Deprecated in the core, but still there: copying needs no additional package.
 import { AccessibilityInfo, Clipboard, StyleSheet } from 'react-native';
 import * as Haptics from 'expo-haptics';
+import { LayoutNotice } from '../../components/ride/layoutEditor/LayoutNotice';
 import { useI18n } from '../../i18n/useI18n';
 import { AlpineButton } from '../../presentation/alpine/AlpineButton';
 import { AlpineText } from '../../presentation/alpine/AlpineText';
 import { EdgeNotice, Row, Rows, SectionTitle, SubScreen } from '../../presentation/alpine/AppParts';
+import { RIDE_GRID_ENABLED } from '../../ride/rideViews';
 import type { RideEdgeMessage } from '../../services/apiRetry';
 import { describeAppBuild, getAppBuild } from '../../services/appBuild';
 import { RiderPreferencesService } from '../../services/RiderPreferencesService';
@@ -14,21 +16,71 @@ import { installFix, useAppUpdate } from '../../updates/appUpdate';
 /** How long "Copied" stays, so that the next copying can be seen too. */
 const COPIED_MS = 3000;
 
-interface SettingsAlpineProps {
-  username?: string;
-  onBack: () => void;
+interface RideSettingsProps {
   onOpenHistory: () => void;
   onOpenGps: () => void;
+  /** Missing while a ride is on and not paused: the row then says when it can be done. */
+  onOpenRideLayout?: () => void;
   gpsRecoveryBusy?: boolean;
   onSendUnsent: () => void;
+  rideEdgeMessage?: RideEdgeMessage | null;
+  onDismissRideEdgeMessage?: () => void;
+}
+
+interface SettingsAlpineProps extends RideSettingsProps {
+  username?: string;
+  onBack: () => void;
   /** Opens "Send feedback"; missing during a ride. */
   onReport?: () => void;
   onOpenFontLicences: () => void;
   onOpenLicences: () => void;
   onOpenMapLicence: () => void;
-  rideEdgeMessage?: RideEdgeMessage | null;
-  onDismissRideEdgeMessage?: () => void;
   onLogout: () => void;
+}
+
+function RideSettings(props: RideSettingsProps) {
+  const { t } = useI18n();
+  const copy = t.appAlpine;
+  return (
+    <>
+      <SectionTitle>{copy.rides}</SectionTitle>
+      <Rows>
+        <Row testID="settings-history" label={copy.history} detail={copy.historyHint} onPress={props.onOpenHistory} />
+        <Row testID="settings-gps" label={copy.gps} detail={copy.gpsHint} onPress={props.onOpenGps} />
+        {RIDE_GRID_ENABLED ? (
+          <Row
+            testID="settings-ride-layout"
+            label={t.rideLayout.title}
+            detail={props.onOpenRideLayout ? t.rideLayout.settingsHint : t.rideLayout.notWhileMoving}
+            onPress={props.onOpenRideLayout}
+          />
+        ) : null}
+      </Rows>
+      {/* Without a ride there is no ride screen to say that the editor failed. */}
+      {RIDE_GRID_ENABLED ? <LayoutNotice rideId={null} shown /> : null}
+      <EdgeNotice message={props.rideEdgeMessage} onDismiss={props.onDismissRideEdgeMessage} />
+      <Rows>
+        <AlpineButton
+          testID="settings-send-unsent"
+          tone="secondary"
+          arrow={false}
+          label={props.gpsRecoveryBusy ? copy.sending : copy.sendUnsent}
+          busy={props.gpsRecoveryBusy}
+          onPress={props.onSendUnsent}
+        />
+      </Rows>
+    </>
+  );
+}
+
+/** Only the part about rides, opened from a paused ride: no account and no signing out there. */
+export function RideSettingsAlpine({ onBack, ...props }: RideSettingsProps & { onBack: () => void }) {
+  const { t } = useI18n();
+  return (
+    <SubScreen testID="ride-settings-screen" title={t.settings.title} onBack={onBack}>
+      <RideSettings {...props} />
+    </SubScreen>
+  );
 }
 
 /**
@@ -53,22 +105,7 @@ export function SettingsAlpine(props: SettingsAlpineProps) {
 
   return (
     <SubScreen testID="settings-screen" title={t.settings.title} onBack={props.onBack}>
-      <SectionTitle>{copy.rides}</SectionTitle>
-      <Rows>
-        <Row testID="settings-history" label={copy.history} detail={copy.historyHint} onPress={props.onOpenHistory} />
-        <Row testID="settings-gps" label={copy.gps} detail={copy.gpsHint} onPress={props.onOpenGps} />
-      </Rows>
-      <EdgeNotice message={props.rideEdgeMessage} onDismiss={props.onDismissRideEdgeMessage} />
-      <Rows>
-        <AlpineButton
-          testID="settings-send-unsent"
-          tone="secondary"
-          arrow={false}
-          label={props.gpsRecoveryBusy ? copy.sending : copy.sendUnsent}
-          busy={props.gpsRecoveryBusy}
-          onPress={props.onSendUnsent}
-        />
-      </Rows>
+      <RideSettings {...props} />
 
       <SectionTitle>{copy.app}</SectionTitle>
       <Rows>
