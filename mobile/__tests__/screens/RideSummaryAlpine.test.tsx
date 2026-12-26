@@ -44,6 +44,9 @@ const mount = (finishState: RideFinishState, props: Partial<React.ComponentProps
 const find = (testID: string) => tree.root.findAllByProps({ testID })[0];
 const text = () => JSON.stringify(tree.toJSON());
 const later = () => act(() => jest.advanceTimersByTime(DELIVERY_CHECK_MS));
+/** The small state under "Ride saved"; absent when the ride is not headed so. */
+const sendState = () => tree.root.findAllByProps({ testID: 'ride-summary-send-state' })[0]?.props.children;
+const heading = () => tree.root.findAll((n) => n.props.variant === 'title')[0]!.props.children;
 
 beforeEach(() => {
   jest.useFakeTimers();
@@ -61,7 +64,7 @@ test('confirmed by the server: sent, celebrated once, can be shared', () => {
   const onBackToHub = jest.fn();
   mount({ kind: 'durable-success', summary }, { onShare, onBackToHub });
   expect(find('ride-summary-durable-success')).toBeDefined();
-  expect(text()).toContain('Jazda wysłana');
+  expect([heading(), sendState()]).toEqual(['Jazda zapisana', 'Wysłana']);
   expect(Haptics.notificationAsync).toHaveBeenCalledTimes(1);
   expect(find('ride-summary-distance')!.props.accessibilityLabel).toBe('Dystans: 19,6 km');
   expect(find('ride-summary-time')!.props.accessibilityLabel).toBe('Czas jazdy: 00:42:18');
@@ -116,7 +119,7 @@ test('after a gap: a hint that does not say it was the phone for sure, and the w
 test('without movement: the time, the same word about sending and one short sentence (#569)', () => {
   const still = { distanceKm: 0, unrecordedKm: 0, elapsedS: 65, elevationGainM: 0 };
   mount({ kind: 'durable-success', summary: still });
-  expect(text()).toContain('Jazda wysłana');
+  expect(sendState()).toBe('Wysłana');
   expect(find('ride-summary-distance')!.props.accessibilityLabel).toBe('Dystans: 0,0 km');
   expect(find('ride-summary-time')!.props.accessibilityLabel).toBe('Czas jazdy: 00:01:05');
   expect(text()).toContain('Telefon nie zarejestrował ruchu.');
@@ -125,7 +128,7 @@ test('without movement: the time, the same word about sending and one short sent
   act(() => tree.unmount());
   act(() => useI18n.getState().setLocale('pl'));
   mount({ ...PENDING, summary: still });
-  expect(text()).toContain('Jazda zapisana w telefonie');
+  expect([heading(), sendState()]).toEqual(['Jazda zapisana', 'Czeka na wysłanie']);
   expect(find('ride-summary-no-movement')).toBeDefined();
   // A gap is movement the phone did not record, and a normal ride needs no such word.
   for (const other of [{ ...still, unrecordedKm: 0.712 }, summary]) {
@@ -148,17 +151,49 @@ test('a part without a recording is shown apart, never inside the distance (#497
 });
 
 test.each([
-  ['pending-finalization', PENDING, 'Jazda zapisana w telefonie'],
-  ['recovery-required', FAILED, 'Jazda zapisana w telefonie'],
-  ['recovery-required', AFTER_RESTART, 'Poprzednia jazda jest w telefonie'],
-])('%s: not called sent, no celebration, no sharing', (kind, state, title) => {
+  ['pending-finalization', PENDING, 'Jazda zapisana', 'Czeka na wysłanie'],
+  ['recovery-required', FAILED, 'Podsumowanie jazdy', 'Jazda zapisana w telefonie'],
+  ['recovery-required', AFTER_RESTART, 'Podsumowanie jazdy', 'Poprzednia jazda jest w telefonie'],
+])('%s: not called sent, no celebration, no sharing', (kind, state, head, words) => {
   mount(state);
   later();
   expect(find(`ride-summary-${kind}`)).toBeDefined();
-  expect(text()).toContain(title);
-  expect(text()).not.toMatch(/Jazda wysłana|Serwer potwierdził|Przyjęto|Przetworzono/);
+  expect(heading()).toBe(head);
+  expect(text()).toContain(words);
+  expect(text()).not.toMatch(/Wysłana|Serwer potwierdził|Przyjęto|Przetworzono/);
   expect(Haptics.notificationAsync).not.toHaveBeenCalled();
   expect(find('ride-summary-share')).toBeUndefined();
+});
+
+test('the end of the ride failed to save: no "Ride saved" heading and no sending state', () => {
+  mount(FAILED);
+  expect(heading()).toBe('Podsumowanie jazdy');
+  expect(sendState()).toBeUndefined();
+  expect(text()).not.toMatch(/"Jazda zapisana"/);
+});
+
+test('sharing is the clear action, the way back the calm one', () => {
+  mount({ kind: 'durable-success', summary });
+  const tone = (testID: string) => tree.root.findAllByProps({ testID })[0]!.props.tone ?? 'primary';
+  expect(tone('ride-summary-share')).toBe('primary');
+  expect(tone('ride-summary-back-home')).toBe('secondary');
+});
+
+test.each([360, 384])('%i dp with 150%% text: the whole state and both actions, nothing cut off', (width) => {
+  const dimensions = jest
+    .spyOn(require('react-native'), 'useWindowDimensions')
+    .mockReturnValue({ width, height: 780, scale: 3, fontScale: 1.5 });
+  for (const state of [{ kind: 'durable-success', summary } as RideFinishState, PENDING, FAILED]) {
+    mount(state);
+    for (const node of tree.root.findAllByType('Text' as never)) {
+      expect(node.props.numberOfLines).toBeUndefined();
+      expect(node.props.allowFontScaling).not.toBe(false);
+    }
+    expect(find('ride-summary-back-home')).toBeDefined();
+    act(() => tree.unmount());
+  }
+  dimensions.mockRestore();
+  mount(PENDING);
 });
 
 test.each([
@@ -168,12 +203,13 @@ test.each([
   waiting.mockReturnValue(true);
   mount(state);
   later();
+  // After a restart the words about the previous ride say it; after STOP the small state does.
   expect(text()).toContain('Czeka na wysłanie');
   waiting.mockReturnValue(false);
   later();
   expect(waiting).toHaveBeenLastCalledWith(7);
   expect(find('ride-summary-delivered-later')).toBeDefined();
-  expect(text()).toContain('Jazda wysłana');
+  expect(sendState()).toBe('Wysłana');
   expect(text()).not.toContain('Czeka na wysłanie');
   // Rewards are not granted for it, so it is not celebrated either.
   expect(Haptics.notificationAsync).not.toHaveBeenCalled();
@@ -184,11 +220,11 @@ test.each([
 
 test('sent between STOP and the first look of the summary: it does not go on waiting (#658)', () => {
   mount({ ...PENDING, rideId: 502 });
-  expect(text()).toContain('Jazda wysłana');
+  expect(sendState()).toBe('Wysłana');
   act(() => tree.unmount());
   mount(PENDING); // nobody knows that it was in the queue
   later();
-  expect(text()).not.toContain('Jazda wysłana');
+  expect(sendState()).not.toBe('Wysłana');
 });
 
 test('an earlier ride of the account goes on waiting: the summary tells about its own ride (#443)', () => {
@@ -196,11 +232,11 @@ test('an earlier ride of the account goes on waiting: the summary tells about it
   const thisOne = jest.mocked(isRideWaitingToBeSent).mockReturnValue(true);
   mount({ ...PENDING, rideId: 502 });
   later();
-  expect(text()).toContain('Czeka na wysłanie');
+  expect(sendState()).toBe('Czeka na wysłanie');
   thisOne.mockReturnValue(false);
   later();
   expect(thisOne).toHaveBeenLastCalledWith(502);
-  expect(text()).toContain('Jazda wysłana');
+  expect(sendState()).toBe('Wysłana');
 });
 
 test('STOP failed: another ride of the account being sent does not make this one sent', () => {
@@ -210,7 +246,7 @@ test('STOP failed: another ride of the account being sent does not make this one
   waiting.mockReturnValue(false);
   later();
   expect(find('ride-summary-recovery-required')).toBeDefined();
-  expect(text()).not.toContain('Jazda wysłana');
+  expect(sendState()).not.toBe('Wysłana');
 });
 
 test.each([
@@ -231,10 +267,10 @@ test('the store cannot be read while the summary is open: not called sent, asked
     throw new Error('unreadable');
   });
   later();
-  expect(text()).not.toContain('Jazda wysłana');
+  expect(sendState()).not.toBe('Wysłana');
   waiting.mockReset().mockReturnValue(false);
   later();
-  expect(text()).toContain('Jazda wysłana');
+  expect(sendState()).toBe('Wysłana');
 });
 
 test('vibrations switched off in Settings stay off here too', () => {
@@ -245,7 +281,7 @@ test('vibrations switched off in Settings stay off here too', () => {
 
 test('a large text does not split the long title in the middle of a word', () => {
   mount(PENDING);
-  const title = tree.root.findAll((n) => n.props.children === 'Podsumowanie jazdy' && n.props.maxFontSizeMultiplier)[0];
+  const title = tree.root.findAll((n) => n.props.children === 'Jazda zapisana' && n.props.maxFontSizeMultiplier)[0];
   expect(title!.props.maxFontSizeMultiplier).toBeLessThanOrEqual(1.2);
 });
 
@@ -260,10 +296,10 @@ test('the next ride on an open summary starts from its own state', () => {
   mount(PENDING);
   waiting.mockReturnValue(false);
   later();
-  expect(text()).toContain('Jazda wysłana');
+  expect(sendState()).toBe('Wysłana');
   waiting.mockReturnValue(true);
   act(() => tree.update(<RideSummaryAlpine finishState={{ ...PENDING }} userId={7} />));
-  expect(text()).toContain('Czeka na wysłanie');
+  expect(sendState()).toBe('Czeka na wysłanie');
 });
 
 test('the summary average leaves out the way counted while standing too', () => {

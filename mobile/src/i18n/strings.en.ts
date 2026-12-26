@@ -258,8 +258,10 @@ export const stringsEn = {
   },
   rideSummaryAlpine: {
     title: 'Ride summary',
-    sentTitle: 'Ride sent',
-    sentBody: 'The server confirmed that the ride is saved.',
+    savedTitle: 'Ride saved',
+    sent: 'Sent',
+    waiting: 'Waiting to be sent',
+    savedWaitingBody: 'It is safe on the phone and will be sent when there is a connection and you open the app.',
     waitingTitle: 'Ride saved on the phone',
     waitingBody: 'Waiting to be sent. It is safe on the phone and will be sent when there is a connection and you open the app.',
     earlierTitle: 'The previous ride is on the phone',

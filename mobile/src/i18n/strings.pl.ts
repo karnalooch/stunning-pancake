@@ -258,8 +258,10 @@ export const stringsPl = {
   },
   rideSummaryAlpine: {
     title: 'Podsumowanie jazdy',
-    sentTitle: 'Jazda wysłana',
-    sentBody: 'Serwer potwierdził zapis jazdy.',
+    savedTitle: 'Jazda zapisana',
+    sent: 'Wysłana',
+    waiting: 'Czeka na wysłanie',
+    savedWaitingBody: 'Jest bezpieczna w telefonie i wyśle się, gdy będzie połączenie i otworzysz aplikację.',
     waitingTitle: 'Jazda zapisana w telefonie',
     waitingBody: 'Czeka na wysłanie. Jest bezpieczna w telefonie i wyśle się, gdy będzie połączenie i otworzysz aplikację.',
     earlierTitle: 'Poprzednia jazda jest w telefonie',
