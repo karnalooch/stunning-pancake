@@ -19,18 +19,18 @@ import { alpineColumnWidth } from '../../../presentation/alpine/styleHelpers';
 import { AlpineText } from '../../../presentation/alpine/AlpineText';
 import { guardWith } from '../../../ride/guard';
 import { RIDE_MAP_ENABLED } from '../../../ride/rideViews';
-import { GRID_GAP_DP, loadScreenLayout, rowsOf, shownScreens, type Field, type RideScreen } from '../../../ride/screenLayout';
+import { GRID_GAP_DP, loadScreenLayout, rowsOf, shownScreens, type RideScreen } from '../../../ride/screenLayout';
 import { ALPINE_DAY, ALPINE_NIGHT_RIDE } from '../../../theme/alpineIvory';
 import type { RideNumbersProps } from '../alpine/RideNumbers';
-import { RideGridField } from './RideGridField';
+import { RideGridField, type NumberField } from './RideGridField';
 import { RIDE_SIDE, causeFits, rowMinHeight, rowWeight } from './fieldSizes';
 
 /**
  * The fields that can be drawn. There is no map yet: it stays in the saved layout and only its
  * place goes to the others. A screen with nothing but the map shows the speed.
  */
-export function drawnFields({ fields }: RideScreen): Field[] {
-  const drawn = fields.filter(({ data }) => data !== 'map');
+export function drawnFields({ fields }: RideScreen): NumberField[] {
+  const drawn = fields.filter((field): field is NumberField => field.data !== 'map');
   return drawn.length > 0 ? drawn : [{ data: 'speed', size: 'large' }];
 }
 

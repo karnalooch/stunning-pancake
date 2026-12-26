@@ -17,6 +17,7 @@ jest.mock('react-native-safe-area-context', () => {
   const { View } = jest.requireActual('react-native');
   return { SafeAreaView: View };
 });
+jest.mock('../../src/hooks/useBatteryPct', () => ({ useBatteryPct: () => 76 }));
 jest.mock('expo-location', () => ({ getLastKnownPositionAsync: async () => null }));
 
 import { RideLayoutEditor } from '../../src/components/ride/layoutEditor/RideLayoutEditor';
@@ -33,7 +34,18 @@ const NO_RIDE = { isRecording: false, ridePaused: false, rideId: null, liveDista
 type Ride = Parameters<typeof useRideMotion>[0];
 function Host({ ride }: { ride: Ride }) {
   const { motion, rideId } = useRideMotion(ride, true);
-  return <RideLayoutEditor ride={motion} rideId={rideId} onClose={() => undefined} storage={storage} />;
+  return (
+    <RideLayoutEditor
+      ride={motion}
+      rideId={rideId}
+      reading={null}
+      onClose={() => undefined}
+      onError={(error) => {
+        throw error;
+      }}
+      storage={storage}
+    />
+  );
 }
 
 test('from no ride to moving: the layout from before the edit is kept for the ride that began', async () => {

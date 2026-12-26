@@ -5,6 +5,7 @@ import {
   CAUSE,
   CAUSE_CHAR_EM,
   DASH_EM,
+  DRAWN_PADDING,
   FIELD_PADDING,
   MIN_NUMBER,
   MIN_SMALL_TIME,
@@ -87,6 +88,8 @@ test.each(SIZES.flatMap((size) => VALUES.map(([data, value, unit]) => [size, dat
       const sizes = numberSizes({ data, size }, { value, unit, ...at });
       const width = sizes.number * valueEm(value) + sizes.unit * (unit ? UNIT_EM[unit]! : 0);
       expect(width).toBeLessThanOrEqual(fieldWidth(size, at.column) - 4 - 2 * FIELD_PADDING + 0.001);
+      // What is drawn has 2 dp to spare, so rounding does not move the unit to another line.
+      expect(width + 2).toBeLessThanOrEqual(fieldWidth(size, at.column) - 4 - 2 * DRAWN_PADDING + 0.001);
       expect(sizes.number).toBeGreaterThanOrEqual((data === 'time' && size === 'small' ? MIN_SMALL_TIME : MIN_NUMBER) - 0.001);
       if (unit) expect(sizes.unit).toBeGreaterThanOrEqual(12);
     });
@@ -97,6 +100,16 @@ test('a number too long for its limit is still whole', () => {
   const sizes = numberSizes({ data: 'distance', size: 'small' }, { value: '12345,6', unit: 'km', column: 320, numbers: 1, fontScale: 2 });
   expect(sizes.number).toBeLessThan(MIN_NUMBER);
   expect(sizes.number * valueEm('12345,6') + sizes.unit * UNIT_EM.km!).toBeLessThanOrEqual(fieldWidth('small', 320) - 12 + 0.001);
+});
+
+test.each([0, 100])('a window %i dp wide still gets text sizes above zero', (column) => {
+  for (const size of SIZES) {
+    for (const [data, value, unit] of VALUES) {
+      const sizes = numberSizes({ data, size }, { value, unit, column, numbers: 1, fontScale: 2 });
+      expect(sizes.number).toBeGreaterThanOrEqual(1);
+      if (unit) expect(sizes.unit).toBeGreaterThanOrEqual(1);
+    }
+  }
 });
 
 test('the sizes of the board at 360 dp', () => {

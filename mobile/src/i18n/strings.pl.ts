@@ -178,7 +178,7 @@ export const stringsPl = {
   },
   rideLayout: {
     title: 'Ekran jazdy',
-    sample: 'Przykładowe dane. Zmiany zapisze „Gotowe”.',
+    saveHint: 'Zmiany zapisze „Gotowe”.',
     hint: 'Przytrzymaj pole i przeciągnij je. Róg zmienia rozmiar. Dotknij, aby zobaczyć więcej.',
     fields: {
       speed: 'Prędkość',
@@ -207,6 +207,7 @@ export const stringsPl = {
     reset: 'Przywróć domyślny',
     resetTitle: 'Przywrócić domyślny układ?',
     resetBody: 'Wrócą dwa ekrany i ich pola.',
+    resetBodyOne: 'Wróci jeden ekran i jego pola.',
     restore: 'Przywróć',
     cancel: 'Anuluj',
     done: 'Gotowe',
