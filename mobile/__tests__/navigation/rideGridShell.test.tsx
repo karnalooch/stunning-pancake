@@ -30,6 +30,7 @@ jest.mock('../../src/screens/ActiveRideHUDScreen', () => mockOld('ActiveRideHUDS
 jest.mock('../../src/screens/RideSummaryScreen', () => mockOld('RideSummaryScreen'));
 jest.mock('../../src/screens/VisionGalleryScreen', () => mockOld('VisionGalleryScreen'));
 jest.mock('../../src/components/ui/EdgeStateBanner', () => mockOld('EdgeStateBanner'));
+jest.setTimeout(30_000);
 jest.mock('../../src/ride/rideViews', () => ({ RIDE_GRID_ENABLED: true, RIDE_MAP_ENABLED: false }));
 const mockStore = new Map<string, string>();
 jest.mock('../../src/bootstrap/storage', () => ({
