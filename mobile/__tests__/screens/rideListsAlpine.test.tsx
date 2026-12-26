@@ -1,6 +1,6 @@
 /** History, one ride, GPS checks and the settings list in the new look. */
 import React from 'react';
-import { AccessibilityInfo, AppState, Clipboard, Linking, Platform } from 'react-native';
+import { AccessibilityInfo, AppState, Clipboard, Linking, Platform, StyleSheet } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 
 jest.mock('react-native-safe-area-context', () =>
@@ -407,6 +407,36 @@ describe('phone settings that can interrupt a ride', () => {
     expect([value('gps-battery-row'), value('gps-notifications-row')]).toEqual(['Wyłączone dla 4VELO', 'Dozwolone']);
     expect(text()).toContain('Tych ustawień aplikacja nie umie odczytać.');
     expect(text()).toContain('Ekran blokady');
+  });
+
+  // Jest does not lay text out: this checks the rule that gives a label the whole row, not the pixels.
+  test.each([
+    [360, 1, false],
+    [384, 1.15, false],
+    [360, 1.3, true],
+    [360, 1.5, true],
+    [384, 1.5, true],
+  ])('%i dp, text %f: every label has the whole row only with large text', async (width, fontScale, whole) => {
+    jest
+      .spyOn(require('react-native'), 'useWindowDimensions')
+      .mockReturnValue({ width, height: 780, scale: 3, fontScale });
+    await show(screen);
+    const labels = [
+      'Lokalizacja przy otwartej aplikacji',
+      'Dokładna lokalizacja',
+      'Lokalizacja w tle',
+      'Oszczędzanie baterii',
+      'Powiadomienia',
+      'Zapis w tle',
+    ];
+    for (const label of labels) {
+      const node = tree.root.findAll((n) => (n.type as unknown) === 'Text' && n.props.children === label)[0]!;
+      let column = node.parent!;
+      while ((column.type as unknown) !== 'View') column = column.parent!;
+      expect([label, StyleSheet.flatten(column.props.style).width === '100%']).toEqual([label, whole]);
+      expect(node.props.numberOfLines).toBeUndefined();
+      expect(node.props.allowFontScaling).not.toBe(false);
+    }
   });
 
   test.each([

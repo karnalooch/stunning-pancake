@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { AppState, Platform, StyleSheet, View } from 'react-native';
+import { AppState, Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import * as Location from 'expo-location';
 import { useI18n } from '../../i18n/useI18n';
 import { AlpineButton } from '../../presentation/alpine/AlpineButton';
@@ -54,6 +54,9 @@ export function GpsAlpine({
   const { t, locale } = useI18n();
   const copy = t.gpsAlpine;
   const android = Platform.OS === 'android';
+  // Beside its value a long label such as "Powiadomienia" gets half the row; above 115% text
+  // on a narrow phone that is less than the word needs (#926).
+  const stacked = useWindowDimensions().fontScale > 1.15;
   const [checks, setChecks] = useState<Awaited<ReturnType<typeof readChecks>> | 'loading' | 'error'>('loading');
   const refresh = useCallback(() => readChecks().then(setChecks, () => setChecks('error')), []);
 
@@ -133,28 +136,32 @@ export function GpsAlpine({
             />
           ) : null}
           <Rows>
-            <Row label={copy.foreground} value={checks.foreground ? copy.allowed : copy.notAllowed} />
+            <Row stacked={stacked} label={copy.foreground} value={checks.foreground ? copy.allowed : copy.notAllowed} />
             {checks.foreground ? (
               <Row
+                stacked={stacked}
                 testID="gps-precise-row"
                 label={copy.precise}
                 value={{ ok: copy.preciseOk, bad: copy.preciseBad, unknown: copy.unknown }[checks.precise]}
               />
             ) : null}
-            <Row label={copy.background} value={checks.background ? copy.allowed : copy.notAllowed} />
+            <Row stacked={stacked} label={copy.background} value={checks.background ? copy.allowed : copy.notAllowed} />
             {android ? (
               <Row
+                stacked={stacked}
                 testID="gps-battery-row"
                 label={copy.battery}
                 value={{ ok: copy.batteryOk, bad: copy.batteryBad, unknown: copy.unknown }[checks.battery]}
               />
             ) : null}
             <Row
+              stacked={stacked}
               testID="gps-notifications-row"
               label={copy.notifications}
               value={{ ok: copy.notificationsOk, bad: copy.notAllowed, unknown: copy.unknown }[checks.notifications]}
             />
             <Row
+              stacked={stacked}
               label={copy.recording}
               value={checks.running ? copy.working : checks.riding ? copy.notWorking : copy.noRide}
             />

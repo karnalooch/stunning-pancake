@@ -275,6 +275,7 @@ export function Row({
   checked,
   spokenValue = value,
   testID,
+  stacked = false,
 }: {
   label: string;
   value?: string;
@@ -287,6 +288,8 @@ export function Row({
   /** Makes the row a switch. */
   checked?: boolean;
   testID?: string;
+  /** The value goes under the label, which gets the whole width, so no long word is split. */
+  stacked?: boolean;
 }) {
   const isSwitch = checked !== undefined;
   const spoken = [label, spokenValue, detail, strong].filter(Boolean).join(', ');
@@ -299,7 +302,7 @@ export function Row({
       accessibilityLabel={isSwitch ? label : spoken}
       style={[styles.row, value ? styles.rowWrap : null]}
     >
-      <View style={styles.rowText}>
+      <View style={[styles.rowText, stacked ? styles.rowTextStacked : null]}>
         <AlpineText variant="label" color={ALPINE_DAY.inkButton}>
           {label}
         </AlpineText>
@@ -364,5 +367,6 @@ const styles = StyleSheet.create({
   },
   rowWrap: { flexWrap: 'wrap', alignContent: 'center' },
   rowText: { flexShrink: 1, flexGrow: 1, minWidth: '50%' },
+  rowTextStacked: { width: '100%' },
   icon: { width: 24, height: 24 },
 });

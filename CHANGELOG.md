@@ -6,6 +6,7 @@
 - Podsumowanie jazdy: nagłówek „Jazda zapisana” z małym stanem „Wysłana” albo „Czeka na wysłanie”; „Wysłana” tylko po potwierdzeniu z serwera. „Udostępnij” jest wyraźniejsze, powrót spokojniejszy. Tylko JS (#926).
 - Powitanie: hasło „Odkrywaj i jedź razem z innymi.” i nowa grafika z dwoma kolarzami (wygenerowana przez AI, wpis `auth_welcome_hero_v2` w rejestrze grafik). Dzisiaj i ekran „Gotowe” zostają przy dotychczasowej. Tylko JS i zasób (#926).
 - Klub: karta „Ranking miasta jeszcze nie działa” zniknęła; nic w jej miejsce nie doszło. Tylko JS (#926).
+- „GPS i uprawnienia”: przy tekście większym niż 115% wartość stoi pod nazwą wiersza, więc „Powiadomienia” nie łamie się w środku słowa. Tylko JS (#926).
 
 ### Ride screen
 - Cofnięcie zegara telefonu w chwili, gdy po Starcie lub wznowieniu czeka stara pozycja, nie wstrzymuje już zapisu jazdy, a droga od starego miejsca nie wchodzi do dystansu (#899). Progi, serwer i format zapisu bez zmian; nie ma tego w 0.3.20.
