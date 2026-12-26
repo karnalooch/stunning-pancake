@@ -638,8 +638,6 @@ export function NavigationShell(props: NavigationShellProps) {
                   <RideSettingsAlpine
                     night={night}
                     onBack={() => leave(navigation)}
-                    onOpenHistory={() => navigation.navigate('TrainingLog')}
-                    onOpenGps={() => navigation.navigate('GpsDiagnostics')}
                     onOpenRideLayout={canEditLayout ? () => navigation.navigate('RideLayout', { fromRide: true }) : undefined}
                   />
                 </>

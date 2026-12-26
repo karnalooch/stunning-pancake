@@ -360,13 +360,13 @@ test('Settings from a paused ride: the way there and back changes nothing of the
 
   await press('ride-set-up-screen');
   expect(all('ride-settings-screen')).toHaveLength(1);
-  // Only the part about rides.
-  expect(['settings-history', 'settings-gps', 'settings-ride-layout'].map((id) => all(id).length)).toEqual([1, 1, 1]);
+  // Only what is about the ride screen.
+  expect(['settings-history', 'settings-gps', 'settings-ride-layout'].map((id) => all(id).length)).toEqual([0, 0, 1]);
   expect(all('settings-send-unsent')).toHaveLength(0);
   // As dark as the ride screen, from the page to the last text.
   expect(background('ride-settings-screen')).toBe(ALPINE_NIGHT_RIDE.screenFace.colors[0]);
   const texts = all('ride-settings-screen')[0]!.findAll((n) => (n.type as unknown) === 'Text');
-  expect(texts.length).toBeGreaterThan(6);
+  expect(texts.length).toBeGreaterThanOrEqual(5);
   expect(new Set(texts.map((n) => StyleSheet.flatten(n.props.style).color))).toEqual(new Set([ALPINE_NIGHT_RIDE.ink]));
   expect(statusBar()).toBe('light-content');
   expect(['profile-logout-button', 'settings-voice-cues', 'settings-language', 'settings-build'].map((id) => all(id).length)).toEqual([0, 0, 0, 0]);

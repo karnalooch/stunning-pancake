@@ -19,13 +19,16 @@ import { installFix, useAppUpdate } from '../../updates/appUpdate';
 const COPIED_MS = 3000;
 
 interface RideSettingsProps {
-  onOpenHistory: () => void;
-  onOpenGps: () => void;
+  /** History and GPS are left out of the Settings opened from a ride. */
+  onOpenHistory?: () => void;
+  onOpenGps?: () => void;
   /** Missing while a ride is on and not paused: the row then says when it can be done. */
   onOpenRideLayout?: () => void;
 }
 
 interface SettingsAlpineProps extends RideSettingsProps {
+  onOpenHistory: () => void;
+  onOpenGps: () => void;
   username?: string;
   onBack: () => void;
   gpsRecoveryBusy?: boolean;
@@ -47,8 +50,12 @@ function RideSettings({ night = false, ...props }: RideSettingsProps & { night?:
     <>
       <SectionTitle color={night ? ALPINE_NIGHT_RIDE.ink : undefined}>{copy.rides}</SectionTitle>
       <Rows>
-        <Row night={night} testID="settings-history" label={copy.history} detail={copy.historyHint} onPress={props.onOpenHistory} />
-        <Row night={night} testID="settings-gps" label={copy.gps} detail={copy.gpsHint} onPress={props.onOpenGps} />
+        {props.onOpenHistory ? (
+          <Row night={night} testID="settings-history" label={copy.history} detail={copy.historyHint} onPress={props.onOpenHistory} />
+        ) : null}
+        {props.onOpenGps ? (
+          <Row night={night} testID="settings-gps" label={copy.gps} detail={copy.gpsHint} onPress={props.onOpenGps} />
+        ) : null}
         {RIDE_GRID_ENABLED ? (
           <Row
             night={night}
@@ -69,7 +76,10 @@ function RideSettings({ night = false, ...props }: RideSettingsProps & { night?:
  * Only the part about rides, opened from a paused ride: no account and no signing out there, and
  * no sending by hand. In the colours the ride screen has at that time.
  */
-export function RideSettingsAlpine({ onBack, ...props }: RideSettingsProps & { onBack: () => void; night: boolean }) {
+export function RideSettingsAlpine({
+  onBack,
+  ...props
+}: Pick<RideSettingsProps, 'onOpenRideLayout'> & { onBack: () => void; night: boolean }) {
   const { t } = useI18n();
   return (
     <SubScreen testID="ride-settings-screen" title={t.settings.title} onBack={onBack} night={props.night}>
