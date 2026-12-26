@@ -130,6 +130,7 @@ import { isRefreshAnswerLost, noteServerWait, serverWaitLeftMs } from './serverW
 import { waitOnScreen } from './waitOnScreen';
 import { settleUnrecordedIntent } from './sessionDurability';
 import { monotonicNowMs } from './monotonicClock';
+import { releaseIfDue } from '../map/mapCrashGuard';
 import { startSessionRetry } from '../bootstrap/sessionRetry';
 import {
   isGpsBackgroundProofEnabled,
@@ -1359,15 +1360,31 @@ export function holdAppStartedInBackground(): boolean {
  */
 TaskManager.defineTask(LOCATION_TASK_NAME, async (event) => {
   const keepOpen = Platform.OS === 'android' && !_taskStartedHere && !_keepsAppOpen;
-  if (!keepOpen) return recordLocations(event);
+  if (!keepOpen) return recordThenFreeMap(event);
   _keepsAppOpen = true;
   try {
-    await recordLocations(event);
+    await recordThenFreeMap(event);
   } catch (error) {
     firebaseCapture(error, 'BACKGROUND_LOCATION_TASK_ERROR');
   }
   return new Promise<void>(() => undefined);
 });
+
+/**
+ * The timers stand behind a dark screen, so a position is what takes the marker of a map that is
+ * gone away (#719). Only after the recording, whose result, also an error, stays as it is.
+ */
+async function recordThenFreeMap(event: Parameters<typeof recordLocations>[0]): Promise<void> {
+  try {
+    await recordLocations(event);
+  } finally {
+    try {
+      releaseIfDue();
+    } catch {
+      // The map is never a reason to lose a ride.
+    }
+  }
+}
 
 /**
  * The process ended after the end of the ride was recorded and before GPS was off: Android
