@@ -30,7 +30,17 @@ test('the first position waits for a GPS signal; a later loss of it takes nothin
   // The same reading, now with a signal.
   expect(read(old).position).toEqual(old);
   expect(read(at(10), { gpsSignal: false }).position).toEqual(at(10));
-  expect(line()).toEqual([[0, 10]]);
+  expect(line()).toEqual([[10]]);
+});
+
+test('a point stored before the start of the app places the map and is no part of the line', () => {
+  const { read, line } = rider();
+  const old = at(0);
+  read(old, { gpsSignal: false });
+  expect(read(old).position).toEqual(old);
+  read(at(100));
+  read(at(110));
+  expect(line()).toEqual([[100, 110]]);
 });
 
 test('on a pause the last point of the ride is enough and draws no line', () => {
