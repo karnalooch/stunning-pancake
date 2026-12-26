@@ -4,6 +4,7 @@
 
 ### App screens
 - Podsumowanie jazdy: nagłówek „Jazda zapisana” z małym stanem „Wysłana” albo „Czeka na wysłanie”; „Wysłana” tylko po potwierdzeniu z serwera. „Udostępnij” jest wyraźniejsze, powrót spokojniejszy. Tylko JS (#926).
+- Powitanie: hasło „Odkrywaj i jedź razem z innymi.” i nowa grafika z dwoma kolarzami (wygenerowana przez AI, wpis `auth_welcome_hero_v2` w rejestrze grafik). Dzisiaj i ekran „Gotowe” zostają przy dotychczasowej. Tylko JS i zasób (#926).
 
 ### Ride screen
 - Cofnięcie zegara telefonu w chwili, gdy po Starcie lub wznowieniu czeka stara pozycja, nie wstrzymuje już zapisu jazdy, a droga od starego miejsca nie wchodzi do dystansu (#899). Progi, serwer i format zapisu bez zmian; nie ma tego w 0.3.20.

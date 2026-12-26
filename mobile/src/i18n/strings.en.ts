@@ -546,7 +546,7 @@ export const stringsEn = {
     brandTagline: 'Ride. Compete. Belong.',
     welcomeEyebrow: 'Your cycling community',
     welcomeTitle: 'More than a ride.',
-    welcomeBody: 'Your city. Your people. One shared road.',
+    welcomeBody: 'Explore and ride together with others.',
     welcomePrimary: 'CREATE ACCOUNT',
     welcomeSecondary: 'I HAVE AN ACCOUNT',
     backToWelcome: 'Back',
@@ -576,7 +576,7 @@ export const stringsEn = {
     crashCode: 'Error code:',
     rideLeftOpen:
       'A ride may still be recording. You can still sign in. Once ended, it is sent by the account that started it.',
-    heroAlt: 'Cyclist on an alpine road above a lake',
+    heroAlt: 'Two cyclists on an alpine road above a lake',
     createAccount: 'Create account',
     haveAccount: 'I have an account',
     signIn: 'Sign in',

@@ -547,7 +547,7 @@ export const stringsPl = {
     brandTagline: 'Jedź. Rywalizuj. Bądź częścią.',
     welcomeEyebrow: 'Twoja kolarska społeczność',
     welcomeTitle: 'Więcej niż jazda.',
-    welcomeBody: 'Twoje miasto. Twoi ludzie. Wspólna droga.',
+    welcomeBody: 'Odkrywaj i jedź razem z innymi.',
     welcomePrimary: 'UTWÓRZ KONTO',
     welcomeSecondary: 'MAM JUŻ KONTO',
     backToWelcome: 'Wróć',
@@ -577,7 +577,7 @@ export const stringsPl = {
     crashCode: 'Kod błędu:',
     rideLeftOpen:
       'Jazda może się jeszcze nagrywać. Nie blokuje logowania. Po zakończeniu wyśle ją konto, które ją zaczęło.',
-    heroAlt: 'Kolarz na alpejskiej drodze nad jeziorem',
+    heroAlt: 'Dwóch kolarzy na alpejskiej drodze nad jeziorem',
     createAccount: 'Utwórz konto',
     haveAccount: 'Mam już konto',
     signIn: 'Zaloguj się',

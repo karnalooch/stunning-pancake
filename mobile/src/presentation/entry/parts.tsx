@@ -11,6 +11,7 @@ import {
   TextInput,
   View,
   useWindowDimensions,
+  type ImageSourcePropType,
   type ScrollView,
   type StyleProp,
   type TextInputProps,
@@ -85,10 +86,12 @@ export function EntryHero({
   focusY,
   label,
   testID,
+  source = ALPINE_HERO,
 }: {
   width: number;
   height: number;
   focusY: number;
+  source?: ImageSourcePropType;
   /** Omitted when the picture only decorates the screen. */
   label?: string;
   testID?: string;
@@ -105,7 +108,7 @@ export function EntryHero({
       style={[styles.hero, { width, height }]}
     >
       <Image
-        source={ALPINE_HERO}
+        source={source}
         style={[
           styles.heroImage,
           {
