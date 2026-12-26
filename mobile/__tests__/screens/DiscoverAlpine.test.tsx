@@ -41,6 +41,8 @@ jest.mock('../../src/services/gpsEncryptedStorage', () => ({
 }));
 jest.mock('../../src/services/HapticService', () => ({ HapticService: { trigger: jest.fn() } }));
 
+// No ride: what a ride does to these maps is in `mapsDuringRide.test.tsx`.
+jest.mock('../../src/map/useRideHoldsMaps', () => ({ useRideHoldsMaps: () => false }));
 import { useI18n } from '../../src/i18n/useI18n';
 import { setMapsOn } from '../../src/map/mapsSwitch';
 import { DiscoverAlpine } from '../../src/screens/alpine/DiscoverAlpine';

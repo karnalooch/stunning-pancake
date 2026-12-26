@@ -32,6 +32,8 @@ jest.mock('../../src/services/api', () => ({
   POIService: { getPOIs: async () => [{ id: 1, name: 'Place', category: 'y', latitude: 1, longitude: 1 }] },
 }));
 
+// No ride: what a ride does to these maps is in `mapsDuringRide.test.tsx`.
+jest.mock('../../src/map/useRideHoldsMaps', () => ({ useRideHoldsMaps: () => false }));
 import { RouteMap } from '../../src/components/ride/alpine/RouteMap';
 import { RideMapView } from '../../src/components/RideMapView';
 import { useI18n } from '../../src/i18n/useI18n';

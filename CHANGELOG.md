@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### App screens
+- W czasie jazdy (także na pauzie) Odkrywaj i szczegóły zapisanej jazdy nie montują mapy: zostaje linia trasy i „Mapa wróci po zakończeniu jazdy.”, a po STOP mapy wracają. Tylko JS (#719).
 - Podsumowanie jazdy: nagłówek „Jazda zapisana” z małym stanem „Wysłana” albo „Czeka na wysłanie”; „Wysłana” tylko po potwierdzeniu z serwera. „Udostępnij” jest wyraźniejsze, powrót spokojniejszy. Tylko JS (#926).
 - Powitanie: hasło „Odkrywaj i jedź razem z innymi.” i nowa grafika z dwoma kolarzami (wygenerowana przez AI, wpis `auth_welcome_hero_v2` w rejestrze grafik). Dzisiaj i ekran „Gotowe” zostają przy dotychczasowej. Tylko JS i zasób (#926).
 - Klub: karta „Ranking miasta jeszcze nie działa” zniknęła; nic w jej miejsce nie doszło. Tylko JS (#926).

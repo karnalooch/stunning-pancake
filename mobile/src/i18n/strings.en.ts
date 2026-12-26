@@ -461,6 +461,7 @@ export const stringsEn = {
       'Once they are on, the map provider, OpenFreeMap, will see the IP address of your phone and the area you look at, so roughly where you ride.',
     offRoute:
       'Maps are off. Once they are on, the map provider, OpenFreeMap, will see the IP address of your phone and the area you look at.',
+    afterRide: 'The map will be back after the ride ends.',
     turnOn: 'Turn on maps',
     turnedOn: 'Maps are on',
     offNotSaved:
