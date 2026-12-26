@@ -285,9 +285,14 @@ export function Row({
     </AlpineTile>
   );
   if (onPress) return tile;
-  // A row that only informs is read as one sentence.
+  // A row that only informs is read as one sentence; a switch that cannot be changed stays a switch.
   return (
-    <View accessible accessibilityLabel={spoken}>
+    <View
+      accessible
+      accessibilityRole={isSwitch ? 'switch' : undefined}
+      accessibilityState={isSwitch ? { checked, disabled: true } : undefined}
+      accessibilityLabel={isSwitch ? switchLabel : spoken}
+    >
       {tile}
     </View>
   );

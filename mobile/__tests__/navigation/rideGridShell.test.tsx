@@ -114,6 +114,7 @@ import { STOP_HOLD_MS } from '../../src/components/ride/useHoldToEnd';
 import type { RideControllerNotice } from '../../src/features/ride/controller/RideController';
 import { ROUTE_PATHS } from '../../src/navigation/routeContract';
 import { SCREEN_LAYOUT_STORAGE_KEY } from '../../src/ride/screenLayout';
+import { setSimpleRide, SIMPLE_RIDE_STORAGE_KEY } from '../../src/ride/simpleRide';
 import { ALPINE_DAY, ALPINE_NIGHT_RIDE } from '../../src/theme/alpineIvory';
 import { pauseRideSession, resumeRideSession, startRideSession, stopRideSession } from '../../src/services/rideSessionService';
 
@@ -203,6 +204,7 @@ const layout = () => mockStore.get(SCREEN_LAYOUT_STORAGE_KEY);
 /** START from its screen, with two screens of the rider's own. */
 async function start() {
   jest.clearAllMocks();
+  act(() => setSimpleRide(false));
   mockStore.clear();
   mockOpenRide = null;
   jest.spyOn(console, 'warn').mockImplementation(() => undefined);
@@ -485,10 +487,90 @@ test.each<[string, () => Promise<void>]>([
   expect(stopRideSession).not.toHaveBeenCalled();
 });
 
+const simpleRow = () => all('settings-simple-ride')[0]!.props;
+const simpleSaid = () => [simpleRow().accessibilityRole, simpleRow().accessibilityState, simpleRow().accessibilityLabel];
+/** The row itself, or what reads it when it cannot be changed. */
+const simpleLocked = () =>
+  tree.root.findAll((n) => typeof n.type === 'string' && n.props.accessibilityState?.disabled === true).map((n) => n.props);
+
+test('"Simple ride screen" on pause: fixed fields at once, the recording and the layout untouched', async () => {
+  const back = catchBack();
+  await start();
+  await press('ride-pause-button');
+  const saved = layout();
+  const calls = () => [startRideSession, pauseRideSession, resumeRideSession, stopRideSession].map((one) => jest.mocked(one).mock.calls.length);
+
+  await press('ride-set-up-screen');
+  expect(simpleSaid()).toEqual(['switch', { checked: false }, 'Prosty ekran jazdy, Stałe pola, bez mapy. Twój układ zostaje zapisany.']);
+  await press('settings-simple-ride');
+  expect(simpleRow().accessibilityState).toEqual({ checked: true });
+  expect(mockStore.get(SIMPLE_RIDE_STORAGE_KEY)).toBe('true');
+  // The editor still opens, and says when its layout will be seen.
+  await press('settings-ride-layout');
+  expect(all('layout-simple-ride')[0]!.props.children).toBe('Układ zobaczysz po wyłączeniu prostego ekranu jazdy.');
+  await press('layout-done');
+  await back();
+
+  // The fixed fields, with the way back to Settings; nothing to hold.
+  expect([all('ride-grid').length, all('ride-grid-dots').length, all('ride-set-up-screen').length]).toEqual([0, 0, 1]);
+  expect(find('ride-speed')).toBeDefined();
+  expect(calls()).toEqual([1, 1, 0, 0]);
+  await press('ride-paused-resume');
+  expect(all('ride-grid')).toHaveLength(0);
+  await press('ride-pause-button');
+
+  await press('ride-set-up-screen');
+  await press('settings-simple-ride');
+  await back();
+  expect(grid()).toEqual([1, 'Ekran 1 z 2']);
+  expect(layout()).toBe(saved);
+  expect(ride).toMatchObject({ isRecording: true, ridePaused: true, rideId: '501' });
+  expect(calls()).toEqual([1, 2, 1, 0]);
+});
+
+test('"Simple ride screen" cannot be changed once the ride goes on: it says when it can', async () => {
+  await start();
+  await press('ride-pause-button');
+  await press('ride-set-up-screen');
+  expect(simpleLocked()).toEqual([]);
+  // Resumed from the notification with Settings open.
+  await act(async () => void (await ride.resume()));
+  await settle();
+  expect(simpleLocked()).toEqual([
+    expect.objectContaining({
+      accessibilityRole: 'switch',
+      accessibilityState: { checked: false, disabled: true },
+      accessibilityLabel: 'Prosty ekran jazdy, Zmienisz to przed jazdą albo na pauzie.',
+    }),
+  ]);
+  expect(find('settings-simple-ride').props.onPress).toBeUndefined();
+});
+
+test('"Simple ride screen" set before a ride: the ride starts with the fixed fields, without the grid', async () => {
+  jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+  jest.spyOn(Linking, 'getInitialURL').mockResolvedValue(null);
+  act(() => setSimpleRide(false));
+  mockStore.clear();
+  mockOpenRide = null;
+  await act(async () => {
+    tree = TestRenderer.create(<App />);
+  });
+  await act(async () => void (await ride.onUserSessionReady(USER.id)));
+  await settle();
+  await press('home-settings');
+  await press('settings-simple-ride');
+  expect(mockStore.get(SIMPLE_RIDE_STORAGE_KEY)).toBe('true');
+  await act(async () => void (await ride.handleStartRide('BIKE')));
+  await settle();
+  expect(ride).toMatchObject({ isRecording: true, rideId: '501' });
+  expect(all('ride-grid')).toHaveLength(0);
+});
+
 test('Settings before a ride: dashes, and a failure comes back to Settings', async () => {
   jest.spyOn(console, 'warn').mockImplementation(() => undefined);
   jest.spyOn(console, 'error').mockImplementation(() => undefined);
   jest.spyOn(Linking, 'getInitialURL').mockResolvedValue(null);
+  act(() => setSimpleRide(false));
   mockStore.clear();
   mockOpenRide = null;
   mockTheme = 'grandPrixNight';

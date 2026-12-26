@@ -4,6 +4,7 @@ import { create } from 'zustand';
 import { getAppStorage } from '../bootstrap/storage';
 import { crashCode, errorName } from '../services/appError';
 import { RIDE_GRID_ENABLED } from './rideViews';
+import { useSimpleRide } from './simpleRide';
 
 /** The ride in which the grid failed keeps the fixed fields until its end, also after a restart. */
 export const GRID_FAILED_STORAGE_KEY = 'ride_grid_failed_ride';
@@ -23,6 +24,7 @@ function storedFailedRide(): string | undefined {
 export function useRideGrid(rideId: string | null) {
   const failedRide = useFailedRide((state) => state.rideId);
   const [failedBefore] = useState(storedFailedRide);
+  const simple = useSimpleRide((state) => state.on);
   const fail = useCallback(
     (error: unknown) => {
       console.warn(`[RIDE] grid off ${crashCode(error)}`, errorName(error));
@@ -36,5 +38,5 @@ export function useRideGrid(rideId: string | null) {
     [rideId],
   );
   const failed = failedRide === rideId || failedBefore === rideId;
-  return { on: RIDE_GRID_ENABLED && rideId !== null && !failed, fail };
+  return { on: RIDE_GRID_ENABLED && rideId !== null && !failed && !simple, fail };
 }

@@ -240,6 +240,10 @@ export const stringsEn = {
     changeData: 'Change data',
     setUp: 'Set up ride screen',
     settingsHint: 'Data in the fields and their layout',
+    simple: 'Simple ride screen',
+    simpleHint: 'Fixed fields, no map. Your layout stays saved.',
+    simpleLocked: 'You can change this before a ride or when paused.',
+    simpleInEditor: 'You will see this layout after you turn off the simple ride screen.',
   },
   rideNumbers: { noPositionsSince: 'No new positions since {time}' },
   rideStatusAlpine: {
