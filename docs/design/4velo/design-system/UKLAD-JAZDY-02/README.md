@@ -83,6 +83,7 @@ Decyzje Doradcy z 24.12.2026.
 9. **Zgaszony ekran albo inna aplikacja na postoju:** brak odczytów z tego czasu nie jest dowodem ruchu, więc edytor zostaje otwarty, o ile dystans jazdy urósł w tym czasie o mniej niż 6 m; inaczej edytor zamyka się od razu po powrocie. Po powrocie zamyka go pierwsza nowa pozycja z prędkością od 5 km/h, a dalej zwykła reguła postoju. Gdy telefon przez 5 s po powrocie nie poda nowej pozycji, edytor zamyka się jak przy każdej ciszy GPS.
 10. **Niewysłane punkty:** w edytorze ramka z „Wyślij” przewija się razem z polami, na końcu, więc przy tekście 200% nie zabiera im miejsca.
 11. **Czytnik ekranu:** po otwarciu edytora z ekranu jazdy słychać „Ekran jazdy”, a po zamknięciu bez komunikatu „Jazda”.
+12. **Prosty ekran jazdy** (Ustawienia → Jazdy, pod „Ekran jazdy”; domyślnie wyłączony): zamiast siatki pokazuje stałe pola, a zapisany układ zostaje. Zmienia się go przed jazdą i na pauzie; w czasie jazdy bez pauzy przełącznik jest nieaktywny. Edytor otwarty przy włączonym przełączniku mówi, że układ będzie widać po jego wyłączeniu. Wybór jest wspólny dla telefonu. Przełącznik jest tymczasowy: do usunięcia, gdy działa wycofanie przez OTA i testerzy jeżdżą bez awarii siatki. Widać go dopiero po włączeniu stałej siatki.
 
 ### Do poprawy przy wdrożeniu, bez nowej rundy
 

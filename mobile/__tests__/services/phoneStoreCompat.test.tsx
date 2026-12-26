@@ -270,6 +270,24 @@ describe.each(released)('$name and the present code', ({ name, commit }) => {
     screen.close();
   });
 
+  // The older version has no "Simple ride screen" and must not touch the choice (#719).
+  test('the simple ride screen: off after a patch, the choice kept after its withdrawal and return', async () => {
+    const simple = () => launch(PRESENT)<typeof import('../../src/ride/simpleRide')>('ride/simpleRide');
+    const old = async () => {
+      const screen = await draw(launch(before.source));
+      await screen.change();
+      screen.close();
+    };
+    await old();
+    for (const on of [true, false]) {
+      const now = simple();
+      expect(now.useSimpleRide.getState().on).toBe(!on);
+      now.setSimpleRide(on);
+      await old();
+      expect(simple().useSimpleRide.getState().on).toBe(on);
+    }
+  });
+
   // A value only the other version knows: the app starts with the usual one.
   describe.each([before, present])('settings nobody knows: $name', ({ source }) => {
     test.each(['', 'de', '{', 'null', '7', '{"a":1}', '["x",null]'])('%p', async (value) => {

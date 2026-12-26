@@ -9,6 +9,7 @@ import { AlpineButton } from '../../presentation/alpine/AlpineButton';
 import { AlpineText } from '../../presentation/alpine/AlpineText';
 import { EdgeNotice, Row, Rows, SectionTitle, SubScreen } from '../../presentation/alpine/AppParts';
 import { RIDE_GRID_ENABLED } from '../../ride/rideViews';
+import { setSimpleRide, useSimpleRide } from '../../ride/simpleRide';
 import type { RideEdgeMessage } from '../../services/apiRetry';
 import { describeAppBuild, getAppBuild } from '../../services/appBuild';
 import { RiderPreferencesService } from '../../services/RiderPreferencesService';
@@ -22,7 +23,10 @@ interface RideSettingsProps {
   /** History and GPS are left out of the Settings opened from a ride. */
   onOpenHistory?: () => void;
   onOpenGps?: () => void;
-  /** Missing while a ride is on and not paused: the row then says when it can be done. */
+  /**
+   * Missing while a ride is on and not paused: the layout and the simple ride screen cannot be
+   * changed then, and their rows say when it can be done.
+   */
   onOpenRideLayout?: () => void;
 }
 
@@ -46,6 +50,8 @@ interface SettingsAlpineProps extends RideSettingsProps {
 function RideSettings({ night = false, ...props }: RideSettingsProps & { night?: boolean }) {
   const { t } = useI18n();
   const copy = t.appAlpine;
+  const simple = useSimpleRide((state) => state.on);
+  const canChange = !!props.onOpenRideLayout;
   return (
     <>
       <SectionTitle color={night ? ALPINE_NIGHT_RIDE.ink : undefined}>{copy.rides}</SectionTitle>
@@ -63,6 +69,17 @@ function RideSettings({ night = false, ...props }: RideSettingsProps & { night?:
             label={t.rideLayout.title}
             detail={props.onOpenRideLayout ? t.rideLayout.settingsHint : t.rideLayout.notWhileMoving}
             onPress={props.onOpenRideLayout}
+          />
+        ) : null}
+        {RIDE_GRID_ENABLED ? (
+          <Row
+            night={night}
+            testID="settings-simple-ride"
+            label={t.rideLayout.simple}
+            detail={canChange ? t.rideLayout.simpleHint : t.rideLayout.simpleLocked}
+            value={simple ? t.settings.on : t.settings.off}
+            checked={simple}
+            onPress={canChange ? () => setSimpleRide(!simple) : undefined}
           />
         ) : null}
       </Rows>

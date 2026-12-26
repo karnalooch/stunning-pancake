@@ -240,6 +240,10 @@ export const stringsPl = {
     changeData: 'Zmień dane',
     setUp: 'Ustaw ekran jazdy',
     settingsHint: 'Dane w polach i ich układ',
+    simple: 'Prosty ekran jazdy',
+    simpleHint: 'Stałe pola, bez mapy. Twój układ zostanie zapisany.',
+    simpleLocked: 'Zmienisz to przed jazdą albo na pauzie.',
+    simpleInEditor: 'Układ zobaczysz po wyłączeniu prostego ekranu jazdy.',
   },
   rideNumbers: { noPositionsSince: 'Brak nowych pozycji od {time}' },
   rideStatusAlpine: {

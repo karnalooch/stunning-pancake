@@ -559,6 +559,11 @@ describe('settings', () => {
     <SettingsAlpine username="rider" onBack={noop} onOpenHistory={noop} onOpenGps={noop} onSendUnsent={noop} onOpenFontLicences={noop} onOpenMapLicence={noop} onOpenLicences={noop} onLogout={noop} />
   );
 
+  test('the grid is off in this build: neither its layout nor the simple ride screen is offered', async () => {
+    await show(settings);
+    expect([find('settings-ride-layout'), find('settings-simple-ride')]).toEqual([undefined, undefined]);
+  });
+
   test('switches tell their state and are stored', async () => {
     RiderPreferencesService.setVoiceCuesEnabled(true);
     await show(settings);
