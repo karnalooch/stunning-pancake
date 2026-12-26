@@ -31,7 +31,7 @@
 
 **Host:** [OpenFreeMap](https://openfreemap.org/) public tile instance (`tiles.openfreemap.org`).
 
-**Mobile maps are off until the rider turns them on** (#719): one switch, "Maps" in Settings, covers every map in the app. While it is off, MapLibre is not mounted and nothing is requested from OpenFreeMap; a saved route is drawn as a line without a map. While it is on, a map exists only on the visible screen with the app in front. OpenFreeMap then sees the phone's IP address and the area looked at. MapLibre keeps its own cache of tiles on the phone; turning the maps off does not clear it.
+**Mobile maps are off until the rider turns them on** (#719): one switch, "Maps" in Settings, covers every map in the app. While it is off, MapLibre is not mounted and nothing is requested from OpenFreeMap; a saved route is drawn as a line without a map. While it is on, a map exists only on the visible screen with the app in front. OpenFreeMap then sees the phone's IP address and the area looked at. MapLibre keeps its own cache of tiles on the phone; turning the maps off asks it to clear that cache (a failure is only logged, the maps still go off). If "off" cannot be stored, the stored choice is removed (no value means off); if that fails too, Settings says the maps stay off only until the app is closed.
 
 **Why not CARTO basemaps:** CARTO’s hosted basemaps at `basemaps.cartocdn.com` are not licensed for unrestricted commercial production use in third-party apps without a CARTO agreement. We removed them from the admin panel.
 

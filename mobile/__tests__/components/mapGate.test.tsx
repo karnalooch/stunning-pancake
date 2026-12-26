@@ -154,8 +154,14 @@ test('only these two files draw with MapLibre, each inside the gate, and only th
     .filter((name) => /\.[jt]sx?$/.test(name))
     .map((name) => ({ name: name.split(path.sep).join('/'), code: fs.readFileSync(path.join(root, name), 'utf8') }));
   const using = files.filter(({ code }) => /['"]@maplibre\//.test(code));
-  expect(using.map(({ name }) => name).sort()).toEqual(['components/RideMapView.tsx', 'screens/ExploreMapScreen.tsx']);
-  for (const { code } of using) {
+  // The switch draws nothing: it only clears the tiles when the maps are turned off.
+  expect(using.map(({ name }) => name).sort()).toEqual([
+    'components/RideMapView.tsx',
+    'map/mapsSwitch.ts',
+    'screens/ExploreMapScreen.tsx',
+  ]);
+  expect(using.find(({ name }) => name === 'map/mapsSwitch.ts')!.code).not.toContain('<Map');
+  for (const { code } of using.filter(({ name }) => name !== 'map/mapsSwitch.ts')) {
     expect(code.match(/<Map\b/g)).toHaveLength(1);
     expect(code).toContain('<MapGate');
   }
