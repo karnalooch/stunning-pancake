@@ -4,6 +4,7 @@ import { AccessibilityInfo, Clipboard, StyleSheet } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { LayoutNotice } from '../../components/ride/layoutEditor/LayoutNotice';
 import { useI18n } from '../../i18n/useI18n';
+import { setMapsOn, useMapsSwitch } from '../../map/mapsSwitch';
 import { AlpineButton } from '../../presentation/alpine/AlpineButton';
 import { AlpineText } from '../../presentation/alpine/AlpineText';
 import { EdgeNotice, Row, Rows, SectionTitle, SubScreen } from '../../presentation/alpine/AppParts';
@@ -92,6 +93,7 @@ export function SettingsAlpine(props: SettingsAlpineProps) {
   const copy = t.appAlpine;
   const [haptics, setHaptics] = useState(RiderPreferencesService.isHapticsEnabled());
   const [voiceCues, setVoiceCues] = useState(RiderPreferencesService.isVoiceCuesEnabled());
+  const mapsOn = useMapsSwitch((s) => s.on);
   /** Number of the last copying; 0 when its answer is gone. */
   const [copied, setCopied] = useState(0);
   const build = getAppBuild();
@@ -106,6 +108,18 @@ export function SettingsAlpine(props: SettingsAlpineProps) {
   return (
     <SubScreen testID="settings-screen" title={t.settings.title} onBack={props.onBack}>
       <RideSettings {...props} />
+
+      <SectionTitle>{t.maps.title}</SectionTitle>
+      <Rows>
+        <Row
+          testID="settings-maps"
+          label={t.maps.title}
+          detail={t.maps.settingsHint}
+          value={onOff(mapsOn)}
+          checked={mapsOn}
+          onPress={() => setMapsOn(!mapsOn)}
+        />
+      </Rows>
 
       <SectionTitle>{copy.app}</SectionTitle>
       <Rows>

@@ -248,6 +248,28 @@ describe.each(released)('$name and the present code', ({ name, commit }) => {
     screen.close();
   });
 
+  // The older version has no switch and shows every map; it must not touch the choice (#719).
+  test('the switch of the maps: off after a patch, the choice kept after its withdrawal and return', async () => {
+    const maps = () => launch(PRESENT)<typeof import('../../src/map/mapsSwitch')>('map/mapsSwitch');
+    const old = async () => {
+      const screen = await draw(launch(before.source));
+      expect(screen.now()).toMatchObject({ start: 'object', theme: expect.stringMatching(/^grandPrix/) });
+      await screen.change();
+      screen.close();
+    };
+    await old();
+    for (const on of [true, false]) {
+      const now = maps();
+      expect(now.useMapsSwitch.getState().on).toBe(!on);
+      now.setMapsOn(on);
+      await old();
+      expect(maps().useMapsSwitch.getState().on).toBe(on);
+    }
+    const screen = await draw(launch(PRESENT));
+    expect(screen.now()).toMatchObject({ locale: 'en', theme: 'grandPrixNight' });
+    screen.close();
+  });
+
   // A value only the other version knows: the app starts with the usual one.
   describe.each([before, present])('settings nobody knows: $name', ({ source }) => {
     test.each(['', 'de', '{', 'null', '7', '{"a":1}', '["x",null]'])('%p', async (value) => {

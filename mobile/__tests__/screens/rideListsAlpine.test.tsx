@@ -54,6 +54,7 @@ import { HistoryAlpine } from '../../src/screens/alpine/HistoryAlpine';
 import { RideSummaryAlpine } from '../../src/screens/alpine/RideSummaryAlpine';
 import { SettingsAlpine } from '../../src/screens/alpine/SettingsAlpine';
 import { useI18n } from '../../src/i18n/useI18n';
+import { setMapsOn, useMapsSwitch } from '../../src/map/mapsSwitch';
 import { RiderPreferencesService } from '../../src/services/RiderPreferencesService';
 import { useAppUpdate } from '../../src/updates/appUpdate';
 
@@ -263,6 +264,20 @@ describe('one ride', () => {
     expect(text()).toContain('12,4 km/h');
     expect(text()).not.toMatch(NO_VERDICT);
     expect(find('activity-detail-route-map')).toBeDefined();
+  });
+
+  test('maps off: the line of the route with the reason; one tap brings the map, the ride stays', async () => {
+    mockGetDetail.mockResolvedValue({ ...RIDE, route_coords: [[21, 52], [21.01, 52.01]] });
+    await show(<ActivityAlpine activityId={7} onBack={noop} />);
+    expect(find('route-line')).toBeDefined();
+    expect(text()).toContain('Mapy są wyłączone. Po włączeniu dostawca map OpenFreeMap zobaczy');
+    await press('maps-turn-on');
+    expect(find('route-line')).toBeUndefined();
+    expect(find('activity-detail-route-map')).toBeDefined();
+    expect(text()).toContain('12,40 km');
+    act(() => setMapsOn(false));
+    expect(find('route-line')).toBeDefined();
+    expect(mockGetDetail).toHaveBeenCalledTimes(1);
   });
 
   test('a gap: its length, that it is not in the distance, and the straight line on the map (#497)', async () => {
@@ -565,6 +580,20 @@ describe('settings', () => {
     expect(RiderPreferencesService.isHapticsEnabled()).toBe(false);
     await press('settings-haptics');
     expect(RiderPreferencesService.isHapticsEnabled()).toBe(true);
+  });
+
+  test('maps: off at first, the reason stands in the row, and one tap turns them on and off', async () => {
+    await show(settings);
+    const row = () => find('settings-maps')!.props;
+    expect([row().checked, row().value]).toEqual([false, 'Wył.']);
+    expect(row().detail).toContain('Dostawca map OpenFreeMap zobaczy adres IP telefonu i oglądany obszar');
+    // The screen reader reads the label of the switch instead of the texts inside it.
+    const [shown] = tree.root.findAll((n) => typeof n.type === 'string' && n.props.testID === 'settings-maps');
+    expect(shown!.props.accessibilityLabel).toBe(`Mapy, ${row().detail}`);
+    await press('settings-maps');
+    expect([row().checked, row().value, useMapsSwitch.getState().on]).toEqual([true, 'Wł.', true]);
+    await press('settings-maps');
+    expect([row().checked, useMapsSwitch.getState().on]).toEqual([false, false]);
   });
 
   test('language: changes the whole screen and back', async () => {

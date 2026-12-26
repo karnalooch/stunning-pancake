@@ -37,29 +37,40 @@ const MAP_WORLD = 512;
 /** Room around the route; more at the bottom, where the source of the map is written. */
 const FIT_MARGIN = { side: 28, top: 28, bottom: 52 };
 const FIT_MAX_ZOOM = 16;
+/** Room around a route drawn without a map: no source is written under it. */
+const LINE_MARGIN = { side: 28, top: 28, bottom: 28 };
+/** The parts of that line: how long the shortest may be, in points, and how many are enough. */
+const LINE_STEP = 2;
+const LINE_MAX_STEP = 12;
+const LINE_MAX_PARTS = 400;
+
+/** Place on the whole world drawn as a square with the side 1 (Web Mercator). */
+function onWorld([lon, lat]: [number, number]): [number, number] {
+  return [(lon + 180) / 360, 0.5 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / (2 * Math.PI)];
+}
 
 /** Centre and zoom that show the whole route on a map of the given size (Web Mercator). */
 export function fitRoute(
   route: [number, number][],
   width: number,
   height: number,
+  margin = FIT_MARGIN,
 ): { center: [number, number]; zoom: number } {
   let [left, right, top, bottom] = [Infinity, -Infinity, Infinity, -Infinity];
-  for (const [lon, lat] of route) {
-    const x = (lon + 180) / 360;
-    const y = 0.5 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / (2 * Math.PI);
+  for (const point of route) {
+    const [x, y] = onWorld(point);
     left = Math.min(left, x);
     right = Math.max(right, x);
     top = Math.min(top, y);
     bottom = Math.max(bottom, y);
   }
   const scale = Math.min(
-    (width - 2 * FIT_MARGIN.side) / (right - left),
-    (height - FIT_MARGIN.top - FIT_MARGIN.bottom) / (bottom - top),
+    (width - 2 * margin.side) / (right - left),
+    (height - margin.top - margin.bottom) / (bottom - top),
   );
   // One place gives an endless scale: the closest view then.
   const zoom = Math.min(FIT_MAX_ZOOM, Math.max(0, Math.log2(scale / MAP_WORLD)));
-  const shift = (FIT_MARGIN.bottom - FIT_MARGIN.top) / 2 / (MAP_WORLD * 2 ** zoom);
+  const shift = (margin.bottom - margin.top) / 2 / (MAP_WORLD * 2 ** zoom);
   const y = (top + bottom) / 2 + shift;
   return {
     center: [
@@ -68,6 +79,48 @@ export function fitRoute(
     ],
     zoom,
   };
+}
+
+type TilePoint = [number, number];
+
+/**
+ * The whole route as straight parts on a tile of the given size, few enough to draw each as a
+ * view. A part that lies on one already there, as in the next lap, is left out; a route that
+ * still has too many gets longer parts.
+ */
+export function routeOnTile(route: [number, number][], width: number, height: number): [TilePoint, TilePoint][] {
+  if (!route.length) return [];
+  const { center, zoom } = fitRoute(route, width, height, LINE_MARGIN);
+  const [middleX, middleY] = onWorld(center);
+  const scale = MAP_WORLD * 2 ** zoom;
+  const points = route.map((point): TilePoint => {
+    const [x, y] = onWorld(point);
+    return [(x - middleX) * scale + width / 2, (y - middleY) * scale + height / 2];
+  });
+  let parts: [TilePoint, TilePoint][] = [];
+  for (let step = LINE_STEP; step <= LINE_MAX_STEP; step *= 1.5) {
+    parts = partsOf(points, step);
+    if (parts.length <= LINE_MAX_PARTS) break;
+  }
+  return parts;
+}
+
+function partsOf(points: TilePoint[], step: number): [TilePoint, TilePoint][] {
+  const place = ([x, y]: TilePoint) => `${Math.round(x / step)}:${Math.round(y / step)}`;
+  const drawn = new Set<string>();
+  const parts: [TilePoint, TilePoint][] = [];
+  let from = points[0]!;
+  points.forEach((to, i) => {
+    const last = i === points.length - 1;
+    if (!last && Math.hypot(to[0] - from[0], to[1] - from[1]) < step) return;
+    const key = [place(from), place(to)].sort().join(' ');
+    if (!drawn.has(key)) {
+      drawn.add(key);
+      parts.push([from, to]);
+    }
+    from = to;
+  });
+  return parts;
 }
 
 export function routeViewport(route: [number, number][]): {

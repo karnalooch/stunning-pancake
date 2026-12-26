@@ -29,6 +29,8 @@
 
 **Host:** [OpenFreeMap](https://openfreemap.org/) publiczna instancja kafelka (`tiles.openfreemap.org`).
 
+**Mapy w aplikacji mobilnej są wyłączone, dopóki rowerzysta ich nie włączy** (#719): jeden wyłącznik „Mapy” w Ustawieniach obejmuje wszystkie mapy. Gdy jest wyłączony, MapLibre się nie montuje i do OpenFreeMap nie wychodzi żadne zapytanie; zapisana trasa to sama linia bez podkładu. Gdy jest włączony, mapa istnieje tylko na widocznym ekranie i z aplikacją na wierzchu. OpenFreeMap widzi wtedy adres IP telefonu i oglądany obszar. MapLibre trzyma na telefonie własną pamięć podręczną kafelków; wyłączenie map jej nie czyści.
+
 **Dlaczego nie mapy bazowe CARTO:** Mapy bazowe CARTO hostowane pod adresem `basemaps.cartocdn.com` nie są objęte licencją na nieograniczone komercyjne wykorzystanie w aplikacjach innych firm bez umowy CARTO. Usunęliśmy je z panelu administracyjnego.
 
 ## Użytek komercyjny
