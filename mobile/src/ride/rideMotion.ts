@@ -16,7 +16,7 @@ export type RideMotion = 'none' | 'standing' | 'moving';
 const MOVING_MS = 5 / 3.6;
 const MOVING_FOR_MS = 3_000;
 export const STANDING_BELOW_M = 6;
-const STANDING_FOR_MS = 8_000;
+export const STANDING_FOR_MS = 8_000;
 /** Readings come every 2 s; after a longer silence than this nothing is known. */
 export const FRESH_MS = 5_000;
 /** A worse position cannot tell a stop from a ride; the ride is counted from such a one too (#701). */

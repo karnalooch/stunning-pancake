@@ -42,6 +42,8 @@ jest.mock('../../src/components/ride/layoutEditor/LayoutGrid', () => {
 });
 jest.mock('../../src/hooks/useBatteryPct', () => ({ useBatteryPct: () => 76 }));
 jest.mock('../../src/hooks/useGpsQuality', () => ({ useGpsQuality: () => 'good' }));
+let mockLocationOff = true;
+jest.mock('../../src/services/locationPermission', () => ({ isLocationSwitchedOff: async () => mockLocationOff }));
 jest.mock('expo-brightness', () => ({
   BrightnessMode: { AUTOMATIC: 1, MANUAL: 2 },
   getSystemBrightnessModeAsync: async () => 2,
@@ -606,6 +608,42 @@ describe('points that wait to be sent, with the editor open (Tester, U2)', () =>
     expect(all('layout-editor')[0]!.children).toHaveLength(2);
     await press('layout-cancel');
     expect([hasGrid(), send().length]).toEqual([true, 1]);
+  });
+});
+
+describe('the message about the location, with the editor open (Tester)', () => {
+  const inside = (outer: string, inner: string) => find(outer).findAll((n) => typeof n.type === 'string' && n.props.testID === inner).length;
+  const said = () => all('ride-location-services');
+
+  test('it scrolls with the fields: "Cancel", "Done" and the ride buttons stay outside, at 360x800 and text x2', async () => {
+    mockWindow = { width: 360, height: 800, scale: 3, fontScale: 2 };
+    await mount({ isPaused: true, locationProblem: 'services', gpsRecoveryVisible: true });
+    expect(said()).toHaveLength(1);
+    await hold();
+    expect(said()).toHaveLength(1);
+    expect(inside('layout-scroll', 'ride-location-services')).toBe(1);
+    expect([inside('layout-scroll', 'layout-bar'), inside('layout-scroll', 'ride-paused-stop')]).toEqual([0, 0]);
+    expect(all('layout-editor')[0]!.children).toHaveLength(2);
+    // Above the points that wait, as on the ride screen.
+    const order = find('layout-scroll')
+      .findAll((n) => typeof n.type === 'string' && ['ride-location-services', 'gps-recovery'].includes(n.props.testID))
+      .map((n) => n.props.testID);
+    expect(order).toEqual(['ride-location-services', 'gps-recovery']);
+    await press('layout-cancel');
+    expect([hasGrid(), said().length]).toEqual([true, 1]);
+  });
+
+  test('once solved it does not come back on the way into the editor or out of it', async () => {
+    mockLocationOff = true;
+    await mount({ isPaused: true, locationProblem: 'services' });
+    mockLocationOff = false;
+    await away(1_000);
+    expect(said()).toHaveLength(0);
+    await hold();
+    expect(said()).toHaveLength(0);
+    await press('layout-cancel');
+    expect(said()).toHaveLength(0);
+    mockLocationOff = true;
   });
 });
 

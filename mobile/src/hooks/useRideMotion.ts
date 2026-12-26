@@ -6,6 +6,7 @@ import {
   FRESH_MS,
   resumeMotion,
   STANDING_BELOW_M,
+  STANDING_FOR_MS,
   trackMotion,
   UNKNOWN_MOTION,
   type RideMotion,
@@ -33,6 +34,8 @@ export function useRideMotion(ride: Ride, shown: boolean): { motion: RideMotion;
   const [known, setKnown] = useState({ watched, track: UNKNOWN_MOTION });
   /** The last look at the phone, whatever it said, and the distance of the ride at that time. */
   const looked = useRef({ ms: 0, distanceM: 0 });
+  /** The distance before the last break in looking. */
+  const [beforeBreakM, setBeforeBreakM] = useState<number | null>(null);
   // During the render, not after it: what was known of another ride is never shown for this one.
   if (known.watched !== watched) setKnown({ watched, track: UNKNOWN_MOTION });
 
@@ -43,7 +46,9 @@ export function useRideMotion(ride: Ride, shown: boolean): { motion: RideMotion;
     // A way recorded meanwhile is a ride, so then the break proves nothing about standing.
     const distanceM = liveDistanceKm * 1000;
     const rode = distanceM - looked.current.distanceM >= STANDING_BELOW_M;
-    const forget = askedMs - looked.current.ms > FRESH_MS && !rode ? resumeMotion : expireMotion;
+    const broke = askedMs - looked.current.ms > FRESH_MS;
+    const forget = broke && !rode ? resumeMotion : expireMotion;
+    if (broke) setBeforeBreakM(looked.current.distanceM);
     looked.current = { ms: askedMs, distanceM };
     setKnown((now) => {
       const track = forget(now.track, askedMs);
@@ -72,6 +77,11 @@ export function useRideMotion(ride: Ride, shown: boolean): { motion: RideMotion;
   useWhileShown(riding && shown, READ_EVERY_MS, read);
 
   if (!riding) return { motion: 'none', rideId };
-  const standing = known.watched === watched && known.track.standing;
+  // The screen may learn the way of a break only after the first look: its timer stood still too. So
+  // until 8 s of new readings stand for themselves, the distance is compared with the one before it.
+  const { readings } = known.track;
+  const unproven = readings.length === 0 || readings.at(-1)!.atMs - readings[0]!.atMs < STANDING_FOR_MS;
+  const rodeInBreak = unproven && beforeBreakM !== null && liveDistanceKm * 1000 - beforeBreakM >= STANDING_BELOW_M;
+  const standing = known.watched === watched && known.track.standing && !rodeInBreak;
   return { motion: standing ? 'standing' : 'moving', rideId };
 }
