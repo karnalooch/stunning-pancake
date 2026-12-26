@@ -117,8 +117,9 @@ function LiveMap({ map, position, night, guard, editActions }: LiveMapProps) {
   const face = night ? ALPINE_NIGHT_RIDE.speedFace : ALPINE_DAY.bgTop;
   const note = offline || styleFailed ? copy.offline : map.note === 'restart' ? copy.restart : map.note === 'gap' ? copy.gap : null;
   const closable = note !== null && note !== copy.offline;
-  // Loaded here: the ride screen of a version without a map never asks for MapLibre, and a failure
-  // to load it stays inside the boundary of the map.
+  // Loaded here, so the ride screen of a version without a map never asks for MapLibre. A module that
+  // fails to load is a fatal error of the app, which the boundary of the map cannot stop: what protects
+  // then is the marker, stored before this render, so the next start finds the map off.
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { RideMapView } = require('../../RideMapView') as typeof import('../../RideMapView');
 
