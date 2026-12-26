@@ -562,6 +562,7 @@ describe('settings', () => {
   test('the grid is off in this build: neither its layout nor the simple ride screen is offered', async () => {
     await show(settings);
     expect([find('settings-ride-layout'), find('settings-simple-ride')]).toEqual([undefined, undefined]);
+    expect(find('settings-keep-screen-on')).toBeUndefined();
   });
 
   test('switches tell their state and are stored', async () => {

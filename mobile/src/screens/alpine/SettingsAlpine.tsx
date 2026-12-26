@@ -4,12 +4,13 @@ import { AccessibilityInfo, Clipboard, StyleSheet } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { LayoutNotice } from '../../components/ride/layoutEditor/LayoutNotice';
 import { useI18n } from '../../i18n/useI18n';
+import { setKeepScreenOn, useKeepScreenOnChoice } from '../../map/keepScreenOn';
 import { setMapsOn, useMapsSwitch } from '../../map/mapsSwitch';
 import { AlpineButton } from '../../presentation/alpine/AlpineButton';
 import { AlpineText } from '../../presentation/alpine/AlpineText';
 import { EntryNotice } from '../../presentation/entry/parts';
 import { EdgeNotice, Row, Rows, SectionTitle, SubScreen } from '../../presentation/alpine/AppParts';
-import { RIDE_GRID_ENABLED } from '../../ride/rideViews';
+import { RIDE_GRID_ENABLED, RIDE_MAP_ENABLED } from '../../ride/rideViews';
 import { setSimpleRide, useSimpleRide } from '../../ride/simpleRide';
 import type { RideEdgeMessage } from '../../services/apiRetry';
 import { describeAppBuild, getAppBuild } from '../../services/appBuild';
@@ -116,6 +117,7 @@ export function SettingsAlpine(props: SettingsAlpineProps) {
   const [haptics, setHaptics] = useState(RiderPreferencesService.isHapticsEnabled());
   const [voiceCues, setVoiceCues] = useState(RiderPreferencesService.isVoiceCuesEnabled());
   const mapsOn = useMapsSwitch((s) => s.on);
+  const keepScreenOn = useKeepScreenOnChoice((s) => s.on);
   const mapsOffNotSaved = useMapsSwitch((s) => s.offNotSaved);
   // Read aloud in so many words: a region that appears together with its text is not always announced.
   useEffect(() => {
@@ -161,6 +163,17 @@ export function SettingsAlpine(props: SettingsAlpineProps) {
           <EntryNotice error live={false} testID="settings-maps-unsaved">
             <AlpineText>{t.maps.offNotSaved}</AlpineText>
           </EntryNotice>
+        ) : null}
+        {/* Only where the ride screen can draw a map at all. */}
+        {RIDE_GRID_ENABLED && RIDE_MAP_ENABLED ? (
+          <Row
+            testID="settings-keep-screen-on"
+            label={t.maps.keepScreenOn}
+            detail={t.maps.keepScreenOnHint}
+            value={onOff(keepScreenOn)}
+            checked={keepScreenOn}
+            onPress={() => setKeepScreenOn(!keepScreenOn)}
+          />
         ) : null}
       </Rows>
 

@@ -463,6 +463,8 @@ export const stringsPl = {
     turnOn: 'Włącz mapy',
     // Not on the board: said by the screen reader, the button that had the focus is gone.
     turnedOn: 'Mapy są włączone',
+    keepScreenOn: 'Nie wygaszaj ekranu przy mapie',
+    keepScreenOnHint: 'Tylko na ekranie mapy. Zużywa więcej baterii.',
     // Not on the board: the switch could not be stored as off (#719).
     offNotSaved:
       'Telefon nie zapisał wyłączenia map. Mapy są wyłączone do zamknięcia aplikacji. Po ponownym otwarciu sprawdź ten przełącznik.',

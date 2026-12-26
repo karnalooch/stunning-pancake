@@ -288,6 +288,24 @@ describe.each(released)('$name and the present code', ({ name, commit }) => {
     }
   });
 
+  // The older version has no "keep the screen on with the map" and must not touch the choice (#719).
+  test('the screen with the map: on after a patch, the choice kept after its withdrawal and return', async () => {
+    const choice = () => launch(PRESENT)<typeof import('../../src/map/keepScreenOn')>('map/keepScreenOn');
+    const old = async () => {
+      const screen = await draw(launch(before.source));
+      await screen.change();
+      screen.close();
+    };
+    await old();
+    for (const on of [false, true]) {
+      const now = choice();
+      expect(now.useKeepScreenOnChoice.getState().on).toBe(!on);
+      now.setKeepScreenOn(on);
+      await old();
+      expect(choice().useKeepScreenOnChoice.getState().on).toBe(on);
+    }
+  });
+
   // A value only the other version knows: the app starts with the usual one.
   describe.each([before, present])('settings nobody knows: $name', ({ source }) => {
     test.each(['', 'de', '{', 'null', '7', '{"a":1}', '["x",null]'])('%p', async (value) => {
