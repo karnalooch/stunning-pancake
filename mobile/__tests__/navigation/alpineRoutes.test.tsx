@@ -85,6 +85,7 @@ jest.mock('../../src/services/GpsSyncManager', () => ({
   hasRideWaitingToBeSent: () => true,
   isRideWaitingToBeSent: () => true,
   lastMomentOfWaitingRides: () => 1,
+  countRidesWaitingToBeSent: () => 1,
   isTrackingRecoveryPending: () => true,
 }));
 jest.mock('expo-location', () => ({
@@ -225,6 +226,8 @@ test('everything needed for rides is in Settings, one tap from Today', async () 
   await press('settings-send-unsent');
   expect(props.onGpsRecoveryPress).toHaveBeenCalledTimes(2);
   await press('profile-logout-button');
+  expect(props.onLogout).not.toHaveBeenCalled();
+  await press('logout-confirm');
   expect(props.onLogout).toHaveBeenCalledTimes(1);
   expect(oldLook()).toEqual([]);
 });
