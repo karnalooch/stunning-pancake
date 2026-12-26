@@ -69,6 +69,8 @@ jest.mock('../../src/services/VoiceCueService', () => ({
 jest.mock('../../src/services/FirebaseService', () => ({
   initFirebase: () => undefined,
   firebaseCapture: () => undefined,
+  // The frame budget monitor reports here when the machine is late.
+  setAnalyticsEvent: () => undefined,
 }));
 jest.mock('../../src/services/PushNotificationService', () => ({
   registerDevicePushToken: async () => undefined,
