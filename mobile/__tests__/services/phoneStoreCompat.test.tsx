@@ -215,6 +215,79 @@ describe.each(released)('$name and the present code', ({ name, commit }) => {
     });
   });
 
+  // The older version does not know the grid of the ride screen (#719) and must not lose it.
+  test('the layout of the ride screen: the default one after a patch, the saved one after its withdrawal and return', async () => {
+    const grid = () => {
+      const fromVersion = launch(PRESENT);
+      const layouts = fromVersion<typeof import('../../src/ride/screenLayout')>('ride/screenLayout');
+      const { GRID_FAILED_STORAGE_KEY } = fromVersion<typeof import('../../src/ride/rideGrid')>('ride/rideGrid');
+      const store = fromVersion<typeof import('../../src/bootstrap/storage')>('bootstrap/storage').getAppStorage();
+      return { ...layouts, store, GRID_FAILED_STORAGE_KEY };
+    };
+    let screen = await draw(launch(before.source));
+    screen.close();
+    let now = grid();
+    const first = now.loadScreenLayout(now.store);
+    expect(first).toEqual(now.createDefaultScreenLayout());
+    const own = now.removeScreen(now.resizeField(first, 0, 1, 'wide'), 1, true);
+    now.saveScreenLayout(now.store, own);
+    now.rememberPreviousLayout(now.store, { rideId: '601', layout: first });
+    now.store.set(now.GRID_FAILED_STORAGE_KEY, '601');
+
+    screen = await draw(launch(before.source));
+    expect(screen.now()).toEqual({ locale: 'pl', start: 'object', theme: 'grandPrix', notice: 1 });
+    await screen.change();
+    screen.close();
+
+    now = grid();
+    expect(now.loadScreenLayout(now.store)).toEqual(own);
+    expect(now.loadPreviousLayout(now.store)).toEqual({ rideId: '601', layout: first });
+    expect(now.store.getString(now.GRID_FAILED_STORAGE_KEY)).toBe('601');
+    screen = await draw(launch(PRESENT));
+    expect(screen.now()).toMatchObject({ locale: 'en', theme: 'grandPrixNight' });
+    screen.close();
+  });
+
+  // The older version has no switch and shows every map; it must not touch the choice (#719).
+  test('the switch of the maps: off after a patch, the choice kept after its withdrawal and return', async () => {
+    const maps = () => launch(PRESENT)<typeof import('../../src/map/mapsSwitch')>('map/mapsSwitch');
+    const old = async () => {
+      const screen = await draw(launch(before.source));
+      expect(screen.now()).toMatchObject({ start: 'object', theme: expect.stringMatching(/^grandPrix/) });
+      await screen.change();
+      screen.close();
+    };
+    await old();
+    for (const on of [true, false]) {
+      const now = maps();
+      expect(now.useMapsSwitch.getState().on).toBe(!on);
+      now.setMapsOn(on);
+      await old();
+      expect(maps().useMapsSwitch.getState().on).toBe(on);
+    }
+    const screen = await draw(launch(PRESENT));
+    expect(screen.now()).toMatchObject({ locale: 'en', theme: 'grandPrixNight' });
+    screen.close();
+  });
+
+  // The older version has no "Simple ride screen" and must not touch the choice (#719).
+  test('the simple ride screen: off after a patch, the choice kept after its withdrawal and return', async () => {
+    const simple = () => launch(PRESENT)<typeof import('../../src/ride/simpleRide')>('ride/simpleRide');
+    const old = async () => {
+      const screen = await draw(launch(before.source));
+      await screen.change();
+      screen.close();
+    };
+    await old();
+    for (const on of [true, false]) {
+      const now = simple();
+      expect(now.useSimpleRide.getState().on).toBe(!on);
+      now.setSimpleRide(on);
+      await old();
+      expect(simple().useSimpleRide.getState().on).toBe(on);
+    }
+  });
+
   // The released versions do not know the marker of the map (#719): it has to outlive them.
   test('a running map marker stays through a withdrawn patch and is then taken for a crash', async () => {
     const guard = (fromVersion: Use) => fromVersion<typeof import('../../src/map/mapCrashGuard')>('map/mapCrashGuard');

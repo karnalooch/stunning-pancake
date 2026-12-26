@@ -1,0 +1,216 @@
+/**
+ * The fields of the rider's own layout (UKLAD-JAZDY-02, #719, P2): up to three screens changed
+ * with a swipe. A held field asks for the editor; the grid itself changes nothing. It gets ready values and reads nothing of the recording.
+ */
+import React, { useMemo, useRef, useState } from 'react';
+import {
+  AccessibilityInfo,
+  ScrollView,
+  StyleSheet,
+  View,
+  useWindowDimensions,
+  type AccessibilityActionEvent,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+} from 'react-native';
+import { getAppStorage } from '../../../bootstrap/storage';
+import { useI18n } from '../../../i18n/useI18n';
+import { alpineColumnWidth } from '../../../presentation/alpine/styleHelpers';
+import { AlpineText } from '../../../presentation/alpine/AlpineText';
+import { guardWith } from '../../../ride/guard';
+import { RIDE_MAP_ENABLED } from '../../../ride/rideViews';
+import { GRID_GAP_DP, loadScreenLayout, rowsOf, shownScreens, type RideScreen } from '../../../ride/screenLayout';
+import { ALPINE_DAY, ALPINE_NIGHT_RIDE } from '../../../theme/alpineIvory';
+import type { RideNumbersProps } from '../alpine/RideNumbers';
+import { RideGridField, type NumberField } from './RideGridField';
+import { RIDE_SIDE, causeFits, rowMinHeight, rowWeight } from './fieldSizes';
+
+/**
+ * The fields that can be drawn. There is no map yet: it stays in the saved layout and only its
+ * place goes to the others. A screen with nothing but the map shows the speed.
+ */
+export function drawnFields({ fields }: RideScreen): NumberField[] {
+  const drawn = fields.filter((field): field is NumberField => field.data !== 'map');
+  return drawn.length > 0 ? drawn : [{ data: 'speed', size: 'large' }];
+}
+
+/** A ride opens on numbers, also after a restart: the first screen without a map, if there is one. */
+export function openingScreen(screens: readonly RideScreen[]): number {
+  return Math.max(0, screens.findIndex(({ fields }) => fields.every(({ data }) => data !== 'map')));
+}
+
+const savedScreens = () => shownScreens(loadScreenLayout(getAppStorage()), RIDE_MAP_ENABLED);
+
+export interface RideGridProps extends RideNumbersProps {
+  elevationGainM: number;
+  /** The brightness belt is open: a finger that sets it must not change the screen. */
+  locked: boolean;
+  onError: (error: unknown) => void;
+  /** The screen to begin with, when the editor closes; otherwise the one a ride opens on. */
+  openAt?: number;
+  /** A field of this screen was held. Without it the fields are only read. */
+  onEdit?: (screen: number) => void;
+}
+
+export function RideGrid({ locked, onError, visible, openAt, onEdit, ...shared }: RideGridProps) {
+  const { night, compact } = shared;
+  const { t } = useI18n();
+  const { width, fontScale = 1 } = useWindowDimensions();
+  const column = alpineColumnWidth(width);
+  const [screens, setScreens] = useState(savedScreens);
+  const [page, setPage] = useState(() => (openAt === undefined ? openingScreen(screens) : Math.min(openAt, screens.length - 1)));
+  // The layout may have been changed in Settings, which covered the ride.
+  const [seen, setSeen] = useState(visible);
+  if (seen !== visible) {
+    setSeen(visible);
+    if (visible) {
+      const saved = savedScreens();
+      setScreens(saved);
+      setPage(Math.min(page, saved.length - 1));
+    }
+  }
+  const [opening] = useState(() => ({ x: page * column, y: 0 }));
+  const pager = useRef<ScrollView>(null);
+  const laidOut = useRef(0);
+  const guard = useMemo(() => guardWith(onError), [onError]);
+
+  const copy = t.rideLayout;
+  const ink = night ? ALPINE_NIGHT_RIDE.ink : ALPINE_DAY.ink;
+  const screenOf = (index: number) =>
+    copy.screenOf.replace('{n}', String(index + 1)).replace('{count}', String(screens.length));
+
+  // A reason too long for the field stands under the grid, only while that field shows.
+  const average = drawnFields(screens[page]!).find(({ data }) => data === 'avgSpeed');
+  const reasonBelow =
+    shared.reading.noAverage && average && !causeFits(t.rideGap.noAverageShort, average.size, column, fontScale);
+
+  /** Under a finger and in the movement after it. */
+  const follow = guard(({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const at = Math.round(nativeEvent.contentOffset.x / column);
+    setPage(Math.min(Math.max(at, 0), screens.length - 1));
+  });
+  /** Android may forget the opening place given before the pages have their width. */
+  const settle = (contentWidth: number) =>
+    guard(() => {
+      if (contentWidth === laidOut.current) return;
+      laidOut.current = contentWidth;
+      pager.current?.scrollTo({ x: page * column, animated: false });
+    })();
+  const step = (event: AccessibilityActionEvent) =>
+    guard(() => {
+      const to = page + (['next', 'increment'].includes(event.nativeEvent.actionName) ? 1 : -1);
+      if (locked || !screens[to]) return;
+      pager.current?.scrollTo({ x: to * column, animated: false });
+      setPage(to);
+      AccessibilityInfo.announceForAccessibility(screenOf(to));
+    })();
+
+  return (
+    <View testID="ride-grid" style={styles.grid}>
+      <ScrollView
+        ref={pager}
+        testID="ride-grid-pager"
+        horizontal
+        pagingEnabled
+        scrollEnabled={!locked && screens.length > 1}
+        showsHorizontalScrollIndicator={false}
+        overScrollMode="never"
+        contentOffset={opening}
+        scrollEventThrottle={16}
+        onScroll={follow}
+        onMomentumScrollEnd={follow}
+        onContentSizeChange={settle}
+        // Over the side padding, so a page moves from edge to edge.
+        style={[styles.pager, { marginHorizontal: -column * RIDE_SIDE }]}
+      >
+        {screens.map((screen, index) => {
+          const open = index === page;
+          return (
+            <View
+              key={index}
+              testID={open ? 'active-ride-metrics' : undefined}
+              accessibilityElementsHidden={!open}
+              importantForAccessibility={open ? 'auto' : 'no-hide-descendants'}
+              style={[styles.page, { width: column, paddingHorizontal: column * RIDE_SIDE }]}
+            >
+              {rowsOf(drawnFields(screen)).map((row) => (
+                <View
+                  key={row[0]!.data}
+                  style={[
+                    styles.row,
+                    {
+                      flexGrow: rowWeight(row[0]!.size, fontScale),
+                      minHeight: rowMinHeight(row[0]!.size, { column, compact, numbers: shared.numbers, fontScale }),
+                    },
+                  ]}
+                >
+                  {row.map((field) => (
+                    <RideGridField
+                      key={field.data}
+                      {...shared}
+                      field={field}
+                      column={column}
+                      shown={visible}
+                      open={open}
+                      guard={guard}
+                      onEdit={onEdit && !locked ? () => onEdit(index) : undefined}
+                    />
+                  ))}
+                </View>
+              ))}
+            </View>
+          );
+        })}
+      </ScrollView>
+      {screens.length > 1 ? (
+        <View
+          testID="ride-grid-dots"
+          accessible
+          accessibilityRole="adjustable"
+          accessibilityLabel={screenOf(page)}
+          accessibilityHint={locked ? undefined : copy.screenHint}
+          accessibilityState={{ disabled: locked }}
+          // Nothing is offered while the open belt holds the screen. The two standard actions are
+          // for a swipe up or down, the named ones for the menu of the screen reader.
+          accessibilityActions={
+            locked
+              ? []
+              : [
+                  ...(page < screens.length - 1 ? [{ name: 'increment' }, { name: 'next', label: copy.next }] : []),
+                  ...(page > 0 ? [{ name: 'decrement' }, { name: 'previous', label: copy.previous }] : []),
+                ]
+          }
+          onAccessibilityAction={step}
+          style={styles.dots}
+        >
+          {screens.map((_, index) => (
+            <View
+              key={index}
+              style={[styles.dot, { borderColor: ink }, index === page ? [styles.dotOpen, { backgroundColor: ink }] : null]}
+            />
+          ))}
+        </View>
+      ) : null}
+      {reasonBelow ? (
+        // A screen reader has heard it at the field.
+        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <AlpineText testID="ride-no-average" color={ink} style={styles.reason}>
+            {`${t.rideLayout.fields.avgSpeed}: ${t.rideGap.noAverage}`}
+          </AlpineText>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  grid: { flexGrow: 1 },
+  pager: { flexGrow: 1, flexShrink: 0 },
+  // The bottom is for the shadow, which the pager would cut off.
+  page: { paddingTop: GRID_GAP_DP, paddingBottom: 4, rowGap: GRID_GAP_DP },
+  row: { flexDirection: 'row', flexBasis: 0, flexShrink: 0, columnGap: GRID_GAP_DP },
+  dots: { height: 20, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center' },
+  dot: { width: 9, height: 9, borderRadius: 5, borderWidth: 2 },
+  dotOpen: { width: 22 },
+  reason: { textAlign: 'center' },
+});

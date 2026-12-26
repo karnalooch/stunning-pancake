@@ -19,7 +19,7 @@ import {
 } from 'react-native';
 import { useMotionPolicy } from '../../hooks/useMotionPolicy';
 import { APP_BRAND_NAME } from '../../theme/brand';
-import { ALPINE_DAY, ALPINE_FONT_FAMILY, ALPINE_RADIUS, ALPINE_TYPE } from '../../theme/alpineIvory';
+import { ALPINE_DAY, ALPINE_FONT_FAMILY, ALPINE_NIGHT_RIDE, ALPINE_RADIUS, ALPINE_TYPE } from '../../theme/alpineIvory';
 import { ALPINE_ENTRY, ALPINE_NOTICE, ALPINE_TITLE_LINE_HEIGHT } from '../../theme/alpineIvoryParts';
 import { AlpineRevealContext, AlpineScreen } from '../alpine/AlpineScreen';
 import { AlpineText } from '../alpine/AlpineText';
@@ -215,11 +215,14 @@ export function EntryBackRow({
   label,
   onPress,
   right,
+  night = false,
 }: {
   label: string;
   onPress: () => void;
   /** Takes the place of the logo. */
   right?: React.ReactNode;
+  /** In the colours of a ride at night, without the logo, which is only for a light page. */
+  night?: boolean;
 }) {
   return (
     <View style={[styles.top, right ? styles.topAsOnTabs : null]}>
@@ -229,12 +232,12 @@ export function EntryBackRow({
         onPress={onPress}
         style={({ pressed }) => [styles.back, pressed ? styles.pressed : null]}
       >
-        <Image source={getAlpineIcon('day', 'ui-arrow-left')} style={styles.icon} />
-        <AlpineText variant="label" color={ALPINE_DAY.inkButton}>
+        <Image source={getAlpineIcon(night ? 'night' : 'day', 'ui-arrow-left')} style={styles.icon} />
+        <AlpineText variant="label" color={night ? ALPINE_NIGHT_RIDE.ink : ALPINE_DAY.inkButton}>
           {label}
         </AlpineText>
       </Pressable>
-      {right ?? <EntryLogo width={150} />}
+      {right ?? (night ? null : <EntryLogo width={150} />)}
     </View>
   );
 }

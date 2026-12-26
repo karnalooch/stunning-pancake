@@ -42,6 +42,7 @@ jest.mock('../../src/services/gpsEncryptedStorage', () => ({
 jest.mock('../../src/services/HapticService', () => ({ HapticService: { trigger: jest.fn() } }));
 
 import { useI18n } from '../../src/i18n/useI18n';
+import { setMapsOn } from '../../src/map/mapsSwitch';
 import { DiscoverAlpine } from '../../src/screens/alpine/DiscoverAlpine';
 import { NetworkAppError } from '../../src/services/appError';
 
@@ -73,9 +74,25 @@ beforeEach(() => {
   mockOwner = 1;
   mockGaps = [];
   mockDetail.mockReset().mockResolvedValue({ route_coords: ROUTE });
-  act(() => useI18n.getState().setLocale('pl'));
+  act(() => {
+    useI18n.getState().setLocale('pl');
+    setMapsOn(true);
+  });
 });
 afterEach(close);
+
+test('maps off: the line of the route, the reason and the button, and the ride below as before', async () => {
+  act(() => setMapsOn(false));
+  mockGaps = [];
+  await discover();
+  expect(mockMap).not.toHaveBeenCalled();
+  expect([has('discover-map'), has('route-line'), has('discover-last-ride')]).toEqual([true, true, true]);
+  expect(text()).toContain('Mapy są wyłączone. Po włączeniu dostawca map OpenFreeMap zobaczy');
+  await press('maps-turn-on');
+  expect(mockMap.mock.lastCall![0]).toMatchObject({ routeCoordinates: ROUTE });
+  expect(has('route-line')).toBe(false);
+  expect(mockDetail).toHaveBeenCalledTimes(1);
+});
 
 test('the whole route with its ends, the ride below and the history', async () => {
   await discover();
@@ -93,8 +110,8 @@ test('the whole route with its ends, the ride below and the history', async () =
 
 const GAP = { activityId: 7, owner: 1, metres: 712 };
 test.each([
-  ['pl', 'ok. 0,7 km bez zapisu', 'Telefon nie zapisał części trasy. Tego odcinka nie ma w dystansie. Na mapie łączy go prosta linia.'],
-  ['en', 'about 0.7 km not recorded', 'The phone did not record a part of the route. It is not included in the distance. On the map a straight line joins it.'],
+  ['pl', 'ok. 0,7 km bez zapisu', 'Telefon nie zapisał części trasy. Tego odcinka nie ma w dystansie. Łączy go prosta linia.'],
+  ['en', 'about 0.7 km not recorded', 'The phone did not record a part of the route. It is not included in the distance. A straight line joins it.'],
 ] as const)('a gap in the route on the map: said under it and read as one sentence (%s)', async (locale, length, body) => {
   act(() => useI18n.getState().setLocale(locale));
   mockGaps = [GAP];

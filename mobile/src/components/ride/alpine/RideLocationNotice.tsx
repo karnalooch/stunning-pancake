@@ -13,17 +13,22 @@ const IS_STILL: Record<RideLocationProblem, () => Promise<boolean>> = {
   precise: isLocationApproximate,
 };
 
-/** The route is not recorded because of a phone setting. Gone once the rider comes back with it changed. */
-export function RideLocationNotice({ problem }: { problem: RideLocationProblem }) {
-  const { gpsAlpine: copy, rideMessages } = useI18n().t;
-  const [solved, setSolved] = useState(false);
+/**
+ * The problem, until the rider comes back with the setting changed. Kept above the notice, which
+ * moves between the ride screen and the layout editor and must not come back once it is solved.
+ */
+export function useRideLocationProblem(problem: RideLocationProblem | null): RideLocationProblem | null {
+  const [known, setKnown] = useState({ problem, solved: false });
+  // During the render: the answer about another problem says nothing about this one.
+  if (known.problem !== problem) setKnown({ problem, solved: false });
 
   useEffect(() => {
+    if (!problem) return undefined;
     let alive = true;
     const subscription = AppState.addEventListener('change', (state) => {
       if (state !== 'active') return;
       void IS_STILL[problem]().then((still) => {
-        if (alive) setSolved(!still);
+        if (alive) setKnown({ problem, solved: !still });
       });
     });
     return () => {
@@ -32,7 +37,12 @@ export function RideLocationNotice({ problem }: { problem: RideLocationProblem }
     };
   }, [problem]);
 
-  if (solved) return null;
+  return known.problem === problem && known.solved ? null : problem;
+}
+
+/** The route is not recorded because of a phone setting. */
+export function RideLocationNotice({ problem }: { problem: RideLocationProblem }) {
+  const { gpsAlpine: copy, rideMessages } = useI18n().t;
   const words = {
     services: [rideMessages.resumeLocationOff, rideMessages.resumeLocationOffBody, copy.whereServices],
     permission: [copy.permissionTitle, copy.permissionBody, copy.whereLocation],

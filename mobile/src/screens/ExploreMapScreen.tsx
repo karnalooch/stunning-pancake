@@ -10,7 +10,9 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 
+import { MapGate } from '../components/MapGate';
 import { MapSourcesButton } from '../components/MapSourcesButton';
+import { MapsOff } from '../components/MapsOff';
 import { PrimaryButton, ProductCard } from '../components/product';
 import { SkeletonBlock } from '../components/ui/SkeletonBlock';
 import { useI18n } from '../i18n/useI18n';
@@ -221,34 +223,36 @@ export const ExploreMapScreen: React.FC<{ onOpenMarketplace?: () => void }> = ({
               <Text style={s.stateBody}>{t.explore.poiEmpty}</Text>
             </ProductCard>
           ) : mapCenter && poiGeoJson ? (
-            <View style={s.mapFrame} testID="explore-poi-map">
-              <Map
-                style={s.map}
-                mapStyle={mapStyle}
-                logo={false}
-                attribution={false}
-                touchZoom
-                dragPan
-                touchPitch={false}
-                touchRotate={false}
-              >
-                <Camera initialViewState={{ center: mapCenter, zoom: 12 }} />
-                <GeoJSONSource id="explore-pois" data={poiGeoJson}>
-                  <Layer
-                    id="explore-poi-points"
-                    type="circle"
-                    source="explore-pois"
-                    style={{
-                      circleColor: semantic.action.primary,
-                      circleRadius: 7,
-                      circleStrokeColor: semantic.text.onAction,
-                      circleStrokeWidth: 2,
-                    }}
-                  />
-                </GeoJSONSource>
-              </Map>
-              <MapSourcesButton />
-            </View>
+            <MapGate off={<MapsOff />}>
+              <View style={s.mapFrame} testID="explore-poi-map">
+                <Map
+                  style={s.map}
+                  mapStyle={mapStyle}
+                  logo={false}
+                  attribution={false}
+                  touchZoom
+                  dragPan
+                  touchPitch={false}
+                  touchRotate={false}
+                >
+                  <Camera initialViewState={{ center: mapCenter, zoom: 12 }} />
+                  <GeoJSONSource id="explore-pois" data={poiGeoJson}>
+                    <Layer
+                      id="explore-poi-points"
+                      type="circle"
+                      source="explore-pois"
+                      style={{
+                        circleColor: semantic.action.primary,
+                        circleRadius: 7,
+                        circleStrokeColor: semantic.text.onAction,
+                        circleStrokeWidth: 2,
+                      }}
+                    />
+                  </GeoJSONSource>
+                </Map>
+                <MapSourcesButton />
+              </View>
+            </MapGate>
           ) : null}
         </View>
 

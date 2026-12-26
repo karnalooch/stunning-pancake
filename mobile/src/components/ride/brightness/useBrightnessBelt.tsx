@@ -363,6 +363,7 @@ export function useBrightnessBelt({ active, isPaused, night }: Options) {
         {...sunHandlers}
       />
     ) : undefined,
+    open: shown,
     onRowLayout: (event: LayoutChangeEvent) => setRow(event.nativeEvent.layout),
     close,
     /** Under the actions: a touch anywhere else only closes the belt. */
