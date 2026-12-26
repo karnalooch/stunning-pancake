@@ -84,6 +84,35 @@ test('nothing waits, or its time is not known', () => {
   expect(ask(1)).toEqual([true, 0]);
 });
 
+describe('how many stopped rides wait, for the question before signing out', () => {
+  /** Asks and proves that nothing was written, and that it agrees with the yes-or-no question. */
+  function count(owner: number): number | null {
+    const before = [...world().mem];
+    const ops = world().ops;
+    const n = gps.countRidesWaitingToBeSent(owner);
+    expect(n! > 0).toBe(gps.hasRideWaitingToBeSent(owner));
+    expect(world().ops).toBe(ops);
+    expect([...world().mem]).toEqual(before);
+    return n;
+  }
+  const batch = (activity_id: number, user_id: number, state = 'pending') => ({
+    client_batch_id: `b${activity_id}`, activity_id, points: [point(activity_id, user_id, 10)], created_at: 1, attempts: 0, state,
+  });
+
+  test('each ride once, however many of its records wait; not the open one, a delivered one or another account\'s', () => {
+    expect(count(1)).toBe(0);
+    put('tracking_state', { isTracking: true, activityId: 9, userId: 1 });
+    put('gps_buffer', [point(9, 1, 500), point(8, 1, 30), point(8, 1, 40)]);
+    expect(count(1)).toBe(1);
+    put('gps_outbox', [batch(8, 1), batch(-1_700_000_000, 1), batch(6, 1, 'acked'), batch(5, 2)]);
+    put('pending_finalizations', [stop(8, { owner_user_id: 1 }), stop(7, { owner_user_id: 1 }), stop(5, { owner_user_id: 2 })]);
+    expect([count(1), count(2), count(3)]).toEqual([3, 1, 0]);
+    // The end recorded by an older version, in its old place.
+    put('pending_finalization', stop(4, { owner_user_id: 1 }));
+    expect(count(1)).toBe(4);
+  });
+});
+
 describe('the number of the open ride, for the ride screen (#719)', () => {
   /** Asks and proves that nothing was written. */
   function openRide(): number | null {

@@ -345,10 +345,18 @@ def check_on(
 
 def _openssl(*args: str) -> str | None:
     """Output, or None when openssl refuses. Its messages can hold names, so they are dropped."""
-    tool = shutil.which("openssl")
+    flags = 0
+    if getattr(sys, "frozen", False) and sys.platform == "win32":
+        tool = r"C:\Program Files\Git\usr\bin\openssl.exe"
+        expected = "21c43808ddc48b9b2133ed4fe9f4f90d77305568ef3bb8291dd05d271e29a54b"
+        if hashlib.sha256(Path(tool).read_bytes()).hexdigest() != expected:
+            raise ApkError("unexpected OpenSSL binary")
+        flags = subprocess.CREATE_NO_WINDOW
+    else:
+        tool = shutil.which("openssl")
     if not tool:
         raise ApkError("required tool not found: openssl")
-    done = subprocess.run([tool, *args], capture_output=True, check=False)
+    done = subprocess.run([tool, *args], capture_output=True, check=False, creationflags=flags)
     if done.returncode != 0:
         return None
     return done.stdout.decode("utf-8", "replace").replace("\r\n", "\n")

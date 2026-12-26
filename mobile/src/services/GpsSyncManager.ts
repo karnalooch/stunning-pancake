@@ -800,6 +800,25 @@ export function hasRideWaitingToBeSent(owner: number): boolean {
   );
 }
 
+/**
+ * Read-only: how many stopped rides of this account `hasRideWaitingToBeSent` is about. Null when
+ * the store is not readable now: then it is not known, which is not the same as none.
+ */
+export function countRidesWaitingToBeSent(owner: number): number | null {
+  const storage = getGpsStorage();
+  if (!storage) return null;
+  const current = currentRideId(storage);
+  const { buffered, batches } = undeliveredOf(storage, owner);
+  const withPoints = [
+    ...buffered.map((p) => p.activity_id),
+    ...batches.map((e) => e.activity_id ?? e.points[0]?.activity_id),
+  ].filter((id) => id !== current);
+  const ended = peekPendingFinalizations(storage)
+    .filter((e) => ownerOfFinalization(storage, e) === owner)
+    .map((e) => e.activity_id);
+  return new Set([...withPoints, ...ended]).size;
+}
+
 /** Read-only: the same about one stopped ride. */
 export function isRideWaitingToBeSent(rideId: number): boolean {
   const storage = getGpsStorage();
