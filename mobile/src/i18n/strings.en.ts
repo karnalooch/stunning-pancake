@@ -457,6 +457,8 @@ export const stringsEn = {
       'Maps are off. Once they are on, the map provider, OpenFreeMap, will see the IP address of your phone and the area you look at.',
     turnOn: 'Turn on maps',
     turnedOn: 'Maps are on',
+    offNotSaved:
+      'Your phone did not save that maps are off. They stay off until you close the app. Check this switch when you open it again.',
   },
 
   tabsAlpine: {
