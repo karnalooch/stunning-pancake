@@ -217,6 +217,8 @@ Kod jest w `backend/core/mobile_updates.py`, domyślnie wyłączony (`MOBILE_UPD
 python scripts/mobile_update_sign.py sign <paczka.zip> --sha256 <SHA-256> --apk <plik.apk> --key <klucz.pem> --certificate <certyfikat.pem> --register <rejestr> --out <katalog>
 ```
 
+Opcjonalnie na Windows użyj [Podpisz wydanie 4VELO](DRIVING_APK.md) do obsługi zaszyfrowanej paczki. Workflow przyjmuje dodatkowo opcjonalny `expected_sha` i publikuje tylko publiczne metadane `manifest.json` obok szyfrogramu i sumy.
+
 - Narzędzie nie łączy się z siecią. Najpierw porównuje skrót paczki, a dopiero potem czyta jej zawartość. Ustawienia aktualizacji czyta z APK tak jak telefon i sprawdza tą samą kontrolą co po budowie APK. Odmawia przy innym hoście, wersji, ustawieniach, `keyid` lub certyfikacie niż w APK, przy złym UUID i dacie nie późniejszej niż budowa APK.
 - Przed pytaniem o hasło pokazuje commit, wersję, kanał, numer i skrót. Klucz bez hasła jest odrzucany.
 - **Zanim wpiszesz hasło, sprawdź na GitHubie na telefonie:**

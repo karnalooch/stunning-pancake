@@ -216,6 +216,8 @@ The code is in `backend/core/mobile_updates.py`, off by default (`MOBILE_UPDATES
 python scripts/mobile_update_sign.py sign <package.zip> --sha256 <SHA-256> --apk <file.apk> --key <key.pem> --certificate <certificate.pem> --register <register> --out <directory>
 ```
 
+Windows operators may use [Podpisz wydanie 4VELO](DRIVING_APK.md) for the encrypted package. The workflow accepts an optional `expected_sha` and includes public `manifest.json` metadata alongside ciphertext and checksum.
+
 - The tool connects to nothing. It compares the hash of the package first and only then reads what is inside. It reads the update settings of the APK as the phone does and makes the same check as after the build of an APK. It refuses another host, version, setting, `keyid` or certificate than in the APK, a wrong UUID and a date not later than the build of the APK.
 - Before it asks for the password it shows the commit, version, channel, number and hash. A key without a password is refused.
 - **Before you type the password, check on GitHub on the phone:**
