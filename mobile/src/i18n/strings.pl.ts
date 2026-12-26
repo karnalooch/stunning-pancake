@@ -241,7 +241,7 @@ export const stringsPl = {
     setUp: 'Ustaw ekran jazdy',
     settingsHint: 'Dane w polach i ich układ',
     simple: 'Prosty ekran jazdy',
-    simpleHint: 'Stałe pola, bez mapy. Twój układ zostanie zapisany.',
+    simpleHint: 'Stałe pola, bez mapy. Twój układ zostaje zapisany.',
     simpleLocked: 'Zmienisz to przed jazdą albo na pauzie.',
     simpleInEditor: 'Układ zobaczysz po wyłączeniu prostego ekranu jazdy.',
   },

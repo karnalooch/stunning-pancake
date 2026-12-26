@@ -501,7 +501,7 @@ test('"Simple ride screen" on pause: fixed fields at once, the recording and the
   const calls = () => [startRideSession, pauseRideSession, resumeRideSession, stopRideSession].map((one) => jest.mocked(one).mock.calls.length);
 
   await press('ride-set-up-screen');
-  expect(simpleSaid()).toEqual(['switch', { checked: false }, 'Prosty ekran jazdy, Stałe pola, bez mapy. Twój układ zostanie zapisany.']);
+  expect(simpleSaid()).toEqual(['switch', { checked: false }, 'Prosty ekran jazdy, Stałe pola, bez mapy. Twój układ zostaje zapisany.']);
   await press('settings-simple-ride');
   expect(simpleRow().accessibilityState).toEqual({ checked: true });
   expect(mockStore.get(SIMPLE_RIDE_STORAGE_KEY)).toBe('true');
