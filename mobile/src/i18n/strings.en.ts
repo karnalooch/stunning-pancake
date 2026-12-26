@@ -168,7 +168,7 @@ export const stringsEn = {
   rideGap: {
     length: 'about {km} not recorded',
     notCounted: 'The phone did not record a part of the route. It is not included in the distance.',
-    onMap: 'On the map a straight line joins it.',
+    onMap: 'A straight line joins it.',
     noAverage: 'not known, because the phone did not record a part of the ride',
     noAverageWhy: 'That is why there is no average speed.',
     noAverageShort: 'gap in recording',
@@ -225,6 +225,7 @@ export const stringsEn = {
     rideStartedNoChange: 'You are moving. Editing is closed.',
     restorePrevious: 'Restore previous layout',
     saveFailed: 'The layout could not be saved.',
+    editorFailed: 'The editor closed after an error. The last saved layout stays.',
     field: 'Field',
     size: 'Size',
     sizes: { small: 'Small', wide: 'Wide', large: 'Large' },
@@ -239,6 +240,10 @@ export const stringsEn = {
     changeData: 'Change data',
     setUp: 'Set up ride screen',
     settingsHint: 'Data in the fields and their layout',
+    simple: 'Simple ride screen',
+    simpleHint: 'Fixed fields, no map. Your layout stays saved.',
+    simpleLocked: 'You can change this before a ride or when paused.',
+    simpleInEditor: 'You will see this layout after you turn off the simple ride screen.',
   },
   rideNumbers: { noPositionsSince: 'No new positions since {time}' },
   rideStatusAlpine: {
@@ -445,6 +450,21 @@ export const stringsEn = {
     leaveUnavailable: 'You cannot leave right now. You are still taking part.',
     leaveFailed: 'Leaving failed. Try again in a moment.',
     busy: 'The server is busy. Try again in {n} s.',
+  },
+
+  maps: {
+    title: 'Maps',
+    settingsHint:
+      'The map provider, OpenFreeMap, will see the IP address of your phone and the area you look at, so roughly where you ride.',
+    offTitle: 'Maps are off',
+    offBody:
+      'Once they are on, the map provider, OpenFreeMap, will see the IP address of your phone and the area you look at, so roughly where you ride.',
+    offRoute:
+      'Maps are off. Once they are on, the map provider, OpenFreeMap, will see the IP address of your phone and the area you look at.',
+    turnOn: 'Turn on maps',
+    turnedOn: 'Maps are on',
+    offNotSaved:
+      'Your phone did not save that maps are off. They stay off until you close the app. Check this switch when you open it again.',
   },
 
   tabsAlpine: {

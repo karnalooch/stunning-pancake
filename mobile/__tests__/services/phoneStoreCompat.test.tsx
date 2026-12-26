@@ -248,6 +248,58 @@ describe.each(released)('$name and the present code', ({ name, commit }) => {
     screen.close();
   });
 
+  // The older version has no switch and shows every map; it must not touch the choice (#719).
+  test('the switch of the maps: off after a patch, the choice kept after its withdrawal and return', async () => {
+    const maps = () => launch(PRESENT)<typeof import('../../src/map/mapsSwitch')>('map/mapsSwitch');
+    const old = async () => {
+      const screen = await draw(launch(before.source));
+      expect(screen.now()).toMatchObject({ start: 'object', theme: expect.stringMatching(/^grandPrix/) });
+      await screen.change();
+      screen.close();
+    };
+    await old();
+    for (const on of [true, false]) {
+      const now = maps();
+      expect(now.useMapsSwitch.getState().on).toBe(!on);
+      now.setMapsOn(on);
+      await old();
+      expect(maps().useMapsSwitch.getState().on).toBe(on);
+    }
+    const screen = await draw(launch(PRESENT));
+    expect(screen.now()).toMatchObject({ locale: 'en', theme: 'grandPrixNight' });
+    screen.close();
+  });
+
+  // The older version has no "Simple ride screen" and must not touch the choice (#719).
+  test('the simple ride screen: off after a patch, the choice kept after its withdrawal and return', async () => {
+    const simple = () => launch(PRESENT)<typeof import('../../src/ride/simpleRide')>('ride/simpleRide');
+    const old = async () => {
+      const screen = await draw(launch(before.source));
+      await screen.change();
+      screen.close();
+    };
+    await old();
+    for (const on of [true, false]) {
+      const now = simple();
+      expect(now.useSimpleRide.getState().on).toBe(!on);
+      now.setSimpleRide(on);
+      await old();
+      expect(simple().useSimpleRide.getState().on).toBe(on);
+    }
+  });
+
+  // The released versions do not know the marker of the map (#719): it has to outlive them.
+  test('a running map marker stays through a withdrawn patch and is then taken for a crash', async () => {
+    const guard = (fromVersion: Use) => fromVersion<typeof import('../../src/map/mapCrashGuard')>('map/mapCrashGuard');
+    expect(guard(launch(present.source)).armMap('7')).toBe(true);
+    const screen = await draw(launch(before.source));
+    await screen.change();
+    screen.close();
+    const after = guard(launch(present.source));
+    expect(after.mapState('7')).toBe('manual');
+    expect(after.armMap('7')).toBe(false);
+  });
+
   // A value only the other version knows: the app starts with the usual one.
   describe.each([before, present])('settings nobody knows: $name', ({ source }) => {
     test.each(['', 'de', '{', 'null', '7', '{"a":1}', '["x",null]'])('%p', async (value) => {

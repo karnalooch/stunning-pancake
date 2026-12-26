@@ -54,6 +54,7 @@ import { HistoryAlpine } from '../../src/screens/alpine/HistoryAlpine';
 import { RideSummaryAlpine } from '../../src/screens/alpine/RideSummaryAlpine';
 import { SettingsAlpine } from '../../src/screens/alpine/SettingsAlpine';
 import { useI18n } from '../../src/i18n/useI18n';
+import { setMapsOn, useMapsSwitch } from '../../src/map/mapsSwitch';
 import { RiderPreferencesService } from '../../src/services/RiderPreferencesService';
 import { useAppUpdate } from '../../src/updates/appUpdate';
 
@@ -265,6 +266,20 @@ describe('one ride', () => {
     expect(find('activity-detail-route-map')).toBeDefined();
   });
 
+  test('maps off: the line of the route with the reason; one tap brings the map, the ride stays', async () => {
+    mockGetDetail.mockResolvedValue({ ...RIDE, route_coords: [[21, 52], [21.01, 52.01]] });
+    await show(<ActivityAlpine activityId={7} onBack={noop} />);
+    expect(find('route-line')).toBeDefined();
+    expect(text()).toContain('Mapy są wyłączone. Po włączeniu dostawca map OpenFreeMap zobaczy');
+    await press('maps-turn-on');
+    expect(find('route-line')).toBeUndefined();
+    expect(find('activity-detail-route-map')).toBeDefined();
+    expect(text()).toContain('12,40 km');
+    act(() => setMapsOn(false));
+    expect(find('route-line')).toBeDefined();
+    expect(mockGetDetail).toHaveBeenCalledTimes(1);
+  });
+
   test('a gap: its length, that it is not in the distance, and the straight line on the map (#497)', async () => {
     mockGaps = { 7: 712 };
     const route_coords = [[21, 52], [21.01, 52.01]];
@@ -276,7 +291,7 @@ describe('one ride', () => {
       tree.root.findAll((n) => /^Śr\. z postojami/.test(n.props.accessibilityLabel ?? ''))[0]!.props.accessibilityLabel as string;
     expect(average()).toMatch(/, nieznana, bo telefon nie zapisał części jazdy$/);
     expect(text()).not.toContain('km/h');
-    expect(text()).toContain('nie ma w dystansie. Dlatego nie liczymy średniej prędkości. Na mapie łączy go prosta linia.');
+    expect(text()).toContain('nie ma w dystansie. Dlatego nie liczymy średniej prędkości. Łączy go prosta linia.');
     act(() => tree.unmount());
     mockGetDetail.mockResolvedValue({ ...RIDE, route_coords: [] });
     await show(<ActivityAlpine activityId={7} onBack={noop} />);
@@ -575,6 +590,11 @@ describe('settings', () => {
     <SettingsAlpine username="rider" onBack={noop} onOpenHistory={noop} onOpenGps={noop} onSendUnsent={noop} onOpenFontLicences={noop} onOpenMapLicence={noop} onOpenLicences={noop} onLogout={noop} />
   );
 
+  test('the grid is off in this build: neither its layout nor the simple ride screen is offered', async () => {
+    await show(settings);
+    expect([find('settings-ride-layout'), find('settings-simple-ride')]).toEqual([undefined, undefined]);
+  });
+
   test('switches tell their state and are stored', async () => {
     RiderPreferencesService.setVoiceCuesEnabled(true);
     await show(settings);
@@ -596,6 +616,33 @@ describe('settings', () => {
     expect(RiderPreferencesService.isHapticsEnabled()).toBe(false);
     await press('settings-haptics');
     expect(RiderPreferencesService.isHapticsEnabled()).toBe(true);
+  });
+
+  test('maps: off at first, the reason stands in the row, and one tap turns them on and off', async () => {
+    await show(settings);
+    const row = () => find('settings-maps')!.props;
+    expect([row().checked, row().value]).toEqual([false, 'Wył.']);
+    expect(row().detail).toContain('Dostawca map OpenFreeMap zobaczy adres IP telefonu i oglądany obszar');
+    // The screen reader reads the label of the switch instead of the texts inside it.
+    const [shown] = tree.root.findAll((n) => typeof n.type === 'string' && n.props.testID === 'settings-maps');
+    expect(shown!.props.accessibilityLabel).toBe(`Mapy, ${row().detail}`);
+    await press('settings-maps');
+    expect([row().checked, row().value, useMapsSwitch.getState().on]).toEqual([true, 'Wł.', true]);
+    await press('settings-maps');
+    expect([row().checked, useMapsSwitch.getState().on]).toEqual([false, false]);
+  });
+
+  test('maps that could not be stored as off: the screen says it holds only until the app is closed', async () => {
+    await show(settings);
+    expect(find('settings-maps-unsaved')).toBeUndefined();
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(noop);
+    announce.mockClear();
+    await act(async () => useMapsSwitch.setState({ on: false, offNotSaved: true }));
+    expect(text()).toContain('Telefon nie zapisał wyłączenia map. Mapy są wyłączone do zamknięcia aplikacji.');
+    expect(announce.mock.calls).toEqual([[expect.stringContaining('Telefon nie zapisał wyłączenia map.')]]);
+    announce.mockRestore();
+    await press('settings-maps');
+    expect(find('settings-maps-unsaved')).toBeUndefined();
   });
 
   test('language: changes the whole screen and back', async () => {
