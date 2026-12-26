@@ -168,7 +168,7 @@ export const stringsPl = {
   rideGap: {
     length: 'ok. {km} bez zapisu',
     notCounted: 'Telefon nie zapisał części trasy. Tego odcinka nie ma w dystansie.',
-    onMap: 'Na mapie łączy go prosta linia.',
+    onMap: 'Łączy go prosta linia.',
     noAverage: 'nieznana, bo telefon nie zapisał części jazdy',
     noAverageWhy: 'Dlatego nie liczymy średniej prędkości.',
     noAverageShort: 'przerwa w zapisie',
@@ -178,7 +178,7 @@ export const stringsPl = {
   },
   rideLayout: {
     title: 'Ekran jazdy',
-    sample: 'Przykładowe dane. Zmiany zapisze „Gotowe”.',
+    saveHint: 'Zmiany zapisze „Gotowe”.',
     hint: 'Przytrzymaj pole i przeciągnij je. Róg zmienia rozmiar. Dotknij, aby zobaczyć więcej.',
     fields: {
       speed: 'Prędkość',
@@ -190,11 +190,12 @@ export const stringsPl = {
       battery: 'Bateria',
       map: 'Mapa',
     },
-    shortFields: { avgSpeed: 'Średnia', time: 'Czas', elevation: 'Przewyż.' },
+    shortFields: { avgSpeed: 'Średnia', time: 'Czas', elevation: 'Przewyższ.' },
     mapPlaceholder: 'Tutaj będzie mapa.',
     screenOf: 'Ekran {n} z {count}',
     previous: 'Poprzedni ekran',
     next: 'Następny ekran',
+    screenHint: 'Zmienia pola na ekranie jazdy.',
     addScreen: 'Dodaj ekran',
     removeScreen: 'Usuń ekran',
     removeScreenTitle: 'Usunąć ekran {n}?',
@@ -206,6 +207,7 @@ export const stringsPl = {
     reset: 'Przywróć domyślny',
     resetTitle: 'Przywrócić domyślny układ?',
     resetBody: 'Wrócą dwa ekrany i ich pola.',
+    resetBodyOne: 'Wróci jeden ekran i jego pola.',
     restore: 'Przywróć',
     cancel: 'Anuluj',
     done: 'Gotowe',
@@ -223,6 +225,7 @@ export const stringsPl = {
     rideStartedNoChange: 'Ruszasz. Edycja zamknięta.',
     restorePrevious: 'Przywróć poprzedni układ',
     saveFailed: 'Nie udało się zapisać układu.',
+    editorFailed: 'Edytor zamknął się po błędzie. Zostaje ostatni zapisany układ.',
     field: 'Pole',
     size: 'Rozmiar',
     sizes: { small: 'Małe', wide: 'Szerokie', large: 'Duże' },
@@ -234,6 +237,13 @@ export const stringsPl = {
     data: 'Dane w polu',
     largeOnly: 'tylko duże',
     resize: 'Zmień rozmiar',
+    changeData: 'Zmień dane',
+    setUp: 'Ustaw ekran jazdy',
+    settingsHint: 'Dane w polach i ich układ',
+    simple: 'Prosty ekran jazdy',
+    simpleHint: 'Stałe pola, bez mapy. Twój układ zostaje zapisany.',
+    simpleLocked: 'Zmienisz to przed jazdą albo na pauzie.',
+    simpleInEditor: 'Układ zobaczysz po wyłączeniu prostego ekranu jazdy.',
   },
   rideNumbers: { noPositionsSince: 'Brak nowych pozycji od {time}' },
   rideStatusAlpine: {
@@ -439,6 +449,23 @@ export const stringsPl = {
     leaveUnavailable: 'Nie można się teraz wypisać. Nadal bierzesz udział.',
     leaveFailed: 'Nie udało się wypisać. Spróbuj jeszcze raz za chwilę.',
     busy: 'Serwer jest zajęty. Spróbuj ponownie za {n} s.',
+  },
+
+  // Board MAPA-JAZDA-01, word for word.
+  maps: {
+    title: 'Mapy',
+    settingsHint:
+      'Dostawca map OpenFreeMap zobaczy adres IP telefonu i oglądany obszar, czyli w przybliżeniu okolicę, w której jedziesz.',
+    offTitle: 'Mapy są wyłączone',
+    offBody:
+      'Po włączeniu dostawca map OpenFreeMap zobaczy adres IP telefonu i oglądany obszar, czyli w przybliżeniu okolicę, w której jedziesz.',
+    offRoute: 'Mapy są wyłączone. Po włączeniu dostawca map OpenFreeMap zobaczy adres IP telefonu i oglądany obszar.',
+    turnOn: 'Włącz mapy',
+    // Not on the board: said by the screen reader, the button that had the focus is gone.
+    turnedOn: 'Mapy są włączone',
+    // Not on the board: the switch could not be stored as off (#719).
+    offNotSaved:
+      'Telefon nie zapisał wyłączenia map. Mapy są wyłączone do zamknięcia aplikacji. Po ponownym otwarciu sprawdź ten przełącznik.',
   },
 
   tabsAlpine: {

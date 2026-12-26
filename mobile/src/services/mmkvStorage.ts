@@ -18,7 +18,8 @@ export interface AppMmkvConfig {
 export interface AppMmkvStorage {
   getString(key: string): string | undefined;
   set(key: string, value: AppMmkvValue): void;
-  delete(key: string): void;
+  /** MMKV does not throw when it cannot remove: it answers `false`, also for a key that is not there. */
+  delete(key: string): boolean | void;
   clearAll(): void;
   getAllKeys(): string[];
   contains(key: string): boolean;
@@ -34,9 +35,7 @@ export function createAppMmkv(config?: AppMmkvConfig): AppMmkvStorage {
     set: (key, value) => {
       native.set(key, value);
     },
-    delete: (key) => {
-      native.remove(key);
-    },
+    delete: (key) => native.remove(key),
     clearAll: () => {
       native.clearAll();
     },

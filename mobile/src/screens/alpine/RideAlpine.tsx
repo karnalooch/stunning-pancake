@@ -1,14 +1,15 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AlpineRideActions, type RideAction } from '../../components/ride/alpine/AlpineRideActions';
 import { useBrightnessBelt } from '../../components/ride/brightness/useBrightnessBelt';
-import { RideLocationNotice, type RideLocationProblem } from '../../components/ride/alpine/RideLocationNotice';
+import { RideLocationNotice, useRideLocationProblem, type RideLocationProblem } from '../../components/ride/alpine/RideLocationNotice';
 import { RideNumbers, type RideNumbersProps } from '../../components/ride/alpine/RideNumbers';
 import { RideStatus } from '../../components/ride/alpine/RideStatus';
 import { rideReading } from '../../components/ride/alpine/rideReading';
-import { RideGrid } from '../../components/ride/grid/RideGrid';
 import { RideGridBoundary } from '../../components/ride/grid/RideGridBoundary';
+import { EditableRideGrid } from '../../components/ride/layoutEditor/EditableRideGrid';
+import { LayoutNotice } from '../../components/ride/layoutEditor/LayoutNotice';
 import { useI18n } from '../../i18n/useI18n';
 import { AlpineButton } from '../../presentation/alpine/AlpineButton';
 import { AlpineScreen } from '../../presentation/alpine/AlpineScreen';
@@ -16,6 +17,7 @@ import { AlpineText } from '../../presentation/alpine/AlpineText';
 import { UnsentNotice } from '../../presentation/alpine/AppParts';
 import { alpineColumnWidth, alpineGradient } from '../../presentation/alpine/styleHelpers';
 import { useRideGrid } from '../../ride/rideGrid';
+import { RIDE_GRID_ENABLED } from '../../ride/rideViews';
 import { RiderPreferencesService } from '../../services/RiderPreferencesService';
 import { HapticService } from '../../services/HapticService';
 import { VoiceCueService } from '../../services/VoiceCueService';
@@ -75,6 +77,8 @@ interface RideAlpineProps {
   visible?: boolean;
   /** Night palette (the app's own day/night, not a separate setting). */
   night?: boolean;
+  /** Opens the part of Settings about rides; offered on pause only. */
+  onSetUpScreen?: () => void;
   /** The way out when the screen is opened without a ride (link, old notification). */
   onBackToToday?: () => void;
 }
@@ -111,6 +115,7 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
   onGpsRecoveryPress,
   visible = true,
   night = false,
+  onSetUpScreen,
   onBackToToday,
 }) => {
   useAlpineFonts();
@@ -155,6 +160,13 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
     night,
   });
   const grid = useRideGrid(rideId);
+  /** The ride whose layout is being edited. */
+  const [edited, setEdited] = useState<string | null>(null);
+  // STOP, the end of the ride, another ride and a grid that failed close the editor in the same
+  // frame, without asking or saving; a failed STOP comes back to the fields.
+  const editing = edited !== null && edited === rideId && grid.on && !isStopping && (isRecording || isPaused);
+  if (edited !== null && !editing) setEdited(null);
+  const unsolved = useRideLocationProblem(isRecording || isPaused ? locationProblem : null);
 
   if (!isRecording && !isPaused) {
     return (
@@ -185,6 +197,17 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
     },
     { t, locale },
   );
+  /** The status bar says it first; the numbers stay where they are. */
+  const unsent = unsentOnScreen ? (
+    <View style={styles.unsent}>
+      <UnsentNotice visible busy={gpsRecoveryBusy} onPress={onGpsRecoveryPress} />
+    </View>
+  ) : null;
+  const location = unsolved ? (
+    <View style={styles.unsent}>
+      <RideLocationNotice key={unsolved} problem={unsolved} />
+    </View>
+  ) : null;
   const fields: RideNumbersProps = { reading, compact, numbers, visible, night };
 
   return (
@@ -203,7 +226,12 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
       >
         {/* No padding here: the belt is placed by where the sun button is. */}
         <View style={styles.scroll}>
-          <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
+          {/* The editor scrolls its fields itself, between the status bar and the buttons. */}
+          <ScrollView
+            style={styles.scroll}
+            scrollEnabled={!editing}
+            contentContainerStyle={[styles.content, editing ? styles.editing : null]}
+          >
             <RideStatus
               isPaused={isPaused}
               isStopping={isStopping}
@@ -214,42 +242,47 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
               night={night}
             />
 
+            {RIDE_GRID_ENABLED ? <LayoutNotice rideId={rideId} shown={visible && !isStopping} night={night} /> : null}
+
+            {/* Outside the grid, so it is there with the fixed fields too. The pause decides, not the speed. */}
+            {RIDE_GRID_ENABLED && onSetUpScreen && isPaused && !isStopping && !editing ? (
+              <AlpineButton
+                testID="ride-set-up-screen"
+                tone={night ? 'ride' : 'secondary'}
+                night={night}
+                arrow={false}
+                label={t.rideLayout.setUp}
+                onPress={onSetUpScreen}
+                style={styles.setUp}
+              />
+            ) : null}
+
             {grid.on ? (
-              <>
-                <RideGridBoundary key={rideId} fallback={<RideNumbers {...fields} />} onError={grid.fail}>
-                  <RideGrid
-                    {...fields}
-                    elevationGainM={liveElevationGainM}
-                    locked={brightness.open}
-                    onError={grid.fail}
-                  />
-                </RideGridBoundary>
-                {/* The rider's layout may have no average, but the reason for its absence always shows. */}
-                {reading.noAverage ? (
-                  <AlpineText
-                    testID="ride-no-average"
-                    color={night ? ALPINE_NIGHT_RIDE.ink : ALPINE_DAY.ink}
-                    style={styles.noAverage}
-                  >
-                    {`${text.avgSpeed}: ${t.rideGap.noAverage}`}
-                  </AlpineText>
-                ) : null}
-              </>
+              <RideGridBoundary key={rideId} fallback={<RideNumbers {...fields} />} onError={grid.fail}>
+                <EditableRideGrid
+                  {...fields}
+                  ride={{ isRecording, ridePaused: isPaused, rideId, liveDistanceKm }}
+                  stopping={isStopping}
+                  editing={editing}
+                  onEditing={(open) => setEdited(open ? rideId : null)}
+                  footer={
+                    <>
+                      {location}
+                      {unsent}
+                    </>
+                  }
+                  elevationGainM={liveElevationGainM}
+                  locked={brightness.open}
+                  onError={grid.fail}
+                />
+              </RideGridBoundary>
             ) : (
               <RideNumbers {...fields} />
             )}
 
-            {locationProblem ? (
-              <View style={styles.unsent}>
-                <RideLocationNotice key={locationProblem} problem={locationProblem} />
-              </View>
-            ) : null}
-            {/* The status bar says it first; the numbers stay where they are. */}
-            {unsentOnScreen ? (
-              <View style={styles.unsent}>
-                <UnsentNotice visible busy={gpsRecoveryBusy} onPress={onGpsRecoveryPress} />
-              </View>
-            ) : null}
+            {/* In the editor both scroll with the fields: with a large text there is no room for them and it. */}
+            {editing ? null : location}
+            {editing ? null : unsent}
           </ScrollView>
           {brightness.backdrop}
           <AlpineRideActions
@@ -262,7 +295,11 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
             night={night}
             onPause={onPause}
             onResume={onResume}
-            onStop={() => onStop?.()}
+            onStop={() => {
+              onStop?.();
+              // Here too: a STOP that fails at once may never get to be drawn as `isStopping`.
+              setEdited(null);
+            }}
             resumeTestID="ride-paused-resume"
             stopTestID={isPaused ? 'ride-paused-stop' : 'ride-stop-button'}
           />
@@ -278,7 +315,9 @@ const styles = StyleSheet.create({
   column: { flex: 1, width: '100%', maxWidth: ALPINE_MAX_WIDTH, alignSelf: 'center', paddingBottom: 12 },
   scroll: { flex: 1 },
   content: { flexGrow: 1, paddingTop: 18.4, paddingBottom: 8 },
-  noAverage: { textAlign: 'center' },
+  setUp: { marginTop: 10, minHeight: 48, paddingVertical: 4 },
+  // Exactly the height of the screen, so only the fields in the editor scroll.
+  editing: { flexShrink: 1, flexBasis: 0 },
   noRide: { marginTop: 12, marginBottom: 20 },
   unsent: { marginTop: 12 },
 });

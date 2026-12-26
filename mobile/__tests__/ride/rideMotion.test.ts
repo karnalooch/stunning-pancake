@@ -1,5 +1,5 @@
 /** Standing has to be proven, from fresh positions; everything else counts as moving (#719, P1). */
-import { expireMotion, FRESH_MS, trackMotion, UNKNOWN_MOTION, type MotionTrack } from '../../src/ride/rideMotion';
+import { expireMotion, FRESH_MS, resumeMotion, trackMotion, UNKNOWN_MOTION, type MotionTrack } from '../../src/ride/rideMotion';
 
 const EDGE = 5 / 3.6; // 5 km/h
 type Look = { north?: number; speed?: number | null; accuracy?: number | null; distance?: number; taken?: number };
@@ -88,6 +88,62 @@ test('a position from much later than the last one begins anew also when the clo
   stand();
   expect(look(12, { taken: 80 })).toBe(false);
   expect(look(14, { taken: 82 })).toBe(false);
+});
+
+describe('after a break in looking, as with the screen off', () => {
+  const back = (s: number) => {
+    track = resumeMotion(track, s * 1000);
+    return track.standing;
+  };
+
+  test('standing goes on, through the first position and until there are 8 s of new ones', () => {
+    stand();
+    expect(back(40)).toBe(true);
+    expect(looks(40, 60)).not.toContain(false);
+  });
+
+  test('also when the first position is one from the middle of the break, and with a GPS that wandered', () => {
+    stand();
+    back(40);
+    expect(look(40, { taken: 25, north: 9 })).toBe(true);
+    expect(looks(42, 60, () => ({ north: 15 }))).not.toContain(false);
+  });
+
+  test('a riding speed ends it with the first new position', () => {
+    stand();
+    back(40);
+    expect(look(40, { north: 150, speed: 6 })).toBe(false);
+    expect(looks(42, 60, (s) => ({ north: 150 + (s - 40) * 6, speed: 6 }))).not.toContain(true);
+  });
+
+  test('riding without a known speed (0 on Android) ends it when 8 s of the way are known', () => {
+    stand();
+    back(40);
+    expect(looks(40, 50, (s) => ({ north: 150 + (s - 40) * 4, speed: 0 })).at(-1)).toBe(false);
+  });
+
+  test('moving off later ends it as always', () => {
+    stand();
+    back(40);
+    looks(40, 44);
+    expect(looks(46, 50, () => ({ speed: 6 })).at(-1)).toBe(false);
+  });
+
+  test('a phone still silent for 5 s after it: nothing is known', () => {
+    stand();
+    back(40);
+    expect(expireMotion(track, 40_000 + FRESH_MS).standing).toBe(true);
+    expect(expireMotion(track, 40_000 + FRESH_MS + 1).standing).toBe(false);
+    expect(look(46, { taken: 10 })).toBe(false); // only the old position again
+  });
+
+  test('who was not standing has to prove it from the beginning; a short break changes nothing', () => {
+    looks(0, 6);
+    expect(back(40)).toBe(false);
+    expect(looks(40, 50)).toEqual([false, false, false, false, false, true]);
+    const before = track;
+    expect(resumeMotion(track, 53_000)).toBe(before);
+  });
 });
 
 test('the phone clock set back: nothing is known until 8 s of the new time', () => {

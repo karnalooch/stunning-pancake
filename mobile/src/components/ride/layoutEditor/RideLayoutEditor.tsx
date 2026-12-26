@@ -1,19 +1,20 @@
 /**
- * Editor of the ride screen layout (UKLAD-JAZDY-02, MAPA-JAZDA-01), on sample data.
+ * Editor of the ride screen layout (UKLAD-JAZDY-02, MAPA-JAZDA-01).
  *
- * Not reachable from the app yet: nothing imports it. Changes live in a draft in
- * memory; only "Done" saves them, so a killed app keeps the last saved layout.
- * "Cancel" and system "Back" drop them, after asking. It writes nothing but the
- * layout.
+ * It gets the present values ready and reads nothing of the recording. Changes
+ * live in a draft in memory; only "Done" saves them, so a killed app keeps the
+ * last saved layout. "Cancel" and system "Back" drop them, after asking. It
+ * writes nothing but the layout. Whoever takes it off the screen, as STOP does,
+ * drops the draft at once.
  *
  * Editing is allowed before a ride, on pause and while standing (UKLAD-JAZDY-02,
  * decision 4). When the ride starts moving, the finished changes are saved (a
- * held field and an open panel or question count for nothing), the editor closes
- * and only a message is left for a few seconds, then `onClose`. The host shows
- * the ride screen under it and keeps it mounted until then. The layout from
- * before that edit can be brought back once, in the same ride.
+ * held field and an open panel or question count for nothing) and the editor
+ * closes with a message for the ride screen. The layout from before that edit can
+ * be brought back once, in the same ride. A layout that was just taken back this
+ * way is never offered again.
  */
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
   BackHandler,
@@ -32,6 +33,8 @@ import { AlpineText } from '../../../presentation/alpine/AlpineText';
 import { Rows, SectionTitle } from '../../../presentation/alpine/AppParts';
 import { getAlpineIcon } from '../../../presentation/alpine/icons';
 import { alpineColumnWidth } from '../../../presentation/alpine/styleHelpers';
+import { guardWith } from '../../../ride/guard';
+import { RIDE_MAP_ENABLED } from '../../../ride/rideViews';
 import {
   GRID_HEIGHT_BUDGET_DP,
   MAX_SCREENS,
@@ -49,57 +52,107 @@ import {
   saveScreenLayout,
   serializeScreenLayout,
   setFieldData,
+  shownScreens,
   type FieldData,
   type FieldSize,
   type ScreenKind,
   type ScreenLayout,
 } from '../../../ride/screenLayout';
-import { ALPINE_DAY } from '../../../theme/alpineIvory';
+import { useSimpleRide } from '../../../ride/simpleRide';
+import { ALPINE_NIGHT_RIDE } from '../../../theme/alpineIvory';
 import { ALPINE_SCREEN_PADDING } from '../../../theme/alpineIvoryParts';
+import type { RideReading } from '../alpine/rideReading';
+import { RideValue } from '../grid/RideValue';
+import { RIDE_SIDE } from '../grid/fieldSizes';
 import { Choice } from './Choice';
-import { LayoutGrid, sampleText } from './LayoutGrid';
+import { LayoutGrid } from './LayoutGrid';
+import { editorLook } from './editorLook';
 
 const SIZES: FieldSize[] = ['small', 'wide', 'large'];
 const DATA: FieldData[] = ['speed', 'distance', 'time', 'avgSpeed', 'elevation', 'clock', 'battery', 'map'];
 type Question = 'reset' | 'remove' | 'add' | 'discard';
-/** How long the message stays after movement closed the editor. */
-export const NOTICE_MS = 5000;
 /** `moving`: riding, neither paused nor standing. Telling them apart is the host's job. */
 export type RideStillness = 'none' | 'paused' | 'standing' | 'moving';
 
 export interface RideLayoutEditorProps {
   ride: RideStillness;
-  /** The ride being recorded or paused; null when there is none. */
+  /**
+   * The ride being recorded or paused; null when there is none. It has to come no later than
+   * `moving`, in the same render (`useRideMotion` does that): the way back is kept for this ride.
+   */
   rideId: string | null;
-  onClose: () => void;
+  /** The present values as on the ride screen. Without a ride the fields show dashes. */
+  reading: RideReading | null;
+  elevationGainM?: number;
+  /** Night colours: only when opened from a ride, Settings stay in day ones. */
+  night?: boolean;
+  /** A part of the ride screen, above its buttons; otherwise a screen of its own. */
+  embedded?: boolean;
+  /** The screen of the layout to begin with. */
+  firstScreen?: number;
+  /** No other screen covers it: only then the system "Back" is for the editor. */
+  shown?: boolean;
+  /** Something of the ride screen, at the end of what scrolls. */
+  footer?: React.ReactNode;
+  /** With a message when the movement closed it. */
+  onClose: (message?: string) => void;
+  /** A failure in a touch, a gesture or a timer, which no error boundary sees. The draft is lost. */
+  onError: (error: unknown) => void;
   storage?: Parameters<typeof loadScreenLayout>[0];
 }
 
-export function RideLayoutEditor({ ride, rideId, onClose, storage = getAppStorage() }: RideLayoutEditorProps) {
-  const { t, locale } = useI18n();
+export function RideLayoutEditor({
+  ride,
+  rideId,
+  reading,
+  elevationGainM = 0,
+  night = false,
+  embedded = false,
+  firstScreen = 0,
+  shown = true,
+  footer,
+  onClose,
+  onError,
+  storage: givenStorage,
+}: RideLayoutEditorProps) {
+  const { t } = useI18n();
   const copy = t.rideLayout;
   const { width, fontScale = 1 } = useWindowDimensions();
+  const [storage] = useState(() => givenStorage ?? getAppStorage());
   const [saved] = useState(() => loadScreenLayout(storage));
   const [draft, setDraft] = useState<ScreenLayout>(saved);
-  const [page, setPage] = useState(0);
+  const [page, setPage] = useState(firstScreen);
   const [selected, setSelected] = useState<number | null>(null);
   const [question, setQuestion] = useState<Question | null>(null);
   const [failed, setFailed] = useState(false);
-  /** Set once movement has closed the editor; stopping again does not reopen it. */
-  const [notice, setNotice] = useState<string | null>(() => (ride === 'moving' ? copy.notWhileMoving : null));
+  const [refused] = useState(ride === 'moving');
   /** What there was when movement began; a gesture that ends later changes nothing. */
-  const [ending, setEnding] = useState<{ draft: ScreenLayout; saved: ScreenLayout; rideId: string | null } | null>(null);
+  const [ending, setEnding] = useState<{
+    draft: ScreenLayout;
+    saved: ScreenLayout;
+    /** The way back: the layout before this edit, or the one already brought back in it. */
+    base: ScreenLayout;
+    rideId: string | null;
+  } | null>(null);
   const [previous] = useState(() => loadPreviousLayout(storage));
   const [restored, setRestored] = useState(false);
-  const close = useRef(onClose);
+  const simple = useSimpleRide((state) => state.on);
+  const host = useRef({ onClose, onError });
+  const guard = useMemo(() => guardWith(onError), [onError]);
+  const { ink, mark } = editorLook(night);
+  const values = { reading: ride === 'none' ? null : reading, elevationGainM, night, guard };
   const list = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
-  const screen = Math.min(page, draft.screens.length - 1);
-  const count = draft.screens.length;
-  const fields = draft.screens[screen]!.fields;
+  // Without a map in the app the untouched default second screen is left out, as in the ride. Only
+  // the last one can be, so the places are those of the draft; the open one never disappears.
+  const screens = page > 0 ? draft.screens : shownScreens(draft, RIDE_MAP_ENABLED);
+  const screen = Math.min(page, screens.length - 1);
+  const count = screens.length;
+  const fields = screens[screen]!.fields;
   const column = alpineColumnWidth(width);
+  const side = column * (embedded ? RIDE_SIDE : ALPINE_SCREEN_PADDING);
   const grid = {
-    width: column * (1 - 2 * ALPINE_SCREEN_PADDING),
+    width: column - 2 * side,
     // Larger text gets higher fields; the whole editor scrolls.
     height: GRID_HEIGHT_BUDGET_DP * Math.min(Math.max(fontScale, 1), 1.4),
   };
@@ -112,47 +165,60 @@ export function RideLayoutEditor({ ride, rideId, onClose, storage = getAppStorag
   }, [changed, onClose]);
 
   useEffect(() => {
-    close.current = onClose;
-  }, [onClose]);
+    host.current = { onClose, onError };
+  }, [onClose, onError]);
 
-  if (ride === 'moving' && notice === null && ending === null) setEnding({ draft, saved, rideId });
+  // A part of the ride screen has no title and no change of screen to tell a screen reader about it.
+  useEffect(() => {
+    if (embedded && !refused) AccessibilityInfo.announceForAccessibility(copy.title);
+  }, [embedded, refused, copy]);
+
+  if (ride === 'moving' && ending === null) {
+    setEnding({ draft, saved, base: restored && previous ? previous.layout : saved, rideId });
+  }
 
   useEffect(() => {
     if (ending === null) return;
+    let mounted = true;
+    const close = (message: string) => {
+      // Through the ref: the host may pass a new function every second.
+      if (mounted) guardWith(host.current.onError)(host.current.onClose)(message);
+    };
     const edited = serializeScreenLayout(ending.draft) !== serializeScreenLayout(ending.saved);
     // The message comes with the answer of the save, so it never claims too much.
     void Promise.resolve()
       .then(() => {
-        if (!edited) return copy.rideStartedNoChange;
+        if (!edited) return refused ? copy.notWhileMoving : copy.rideStartedNoChange;
         saveScreenLayout(storage, ending.draft);
         try {
-          if (ending.rideId) rememberPreviousLayout(storage, { rideId: ending.rideId, layout: ending.saved });
+          const { rideId: id, base } = ending;
+          // Without the number of the ride an older way back must not stay: it is not from before this edit.
+          if (!id || serializeScreenLayout(ending.draft) === serializeScreenLayout(base)) forgetPreviousLayout(storage);
+          else rememberPreviousLayout(storage, { rideId: id, layout: base });
         } catch {
           // Only the way back is lost; the changes are saved.
         }
         return copy.rideStarted;
       })
-      .then(setNotice, () => setNotice(copy.rideStartedNotSaved));
-  }, [ending, storage, copy]);
+      .then(close, () => close(copy.rideStartedNotSaved));
+    return () => {
+      mounted = false;
+    };
+  }, [ending, refused, storage, copy]);
 
   useEffect(() => {
-    if (notice === null) return;
-    AccessibilityInfo.announceForAccessibility(notice);
-    // Through the ref: a host that passes a new function every second must not restart the time.
-    const timer = setTimeout(() => close.current(), NOTICE_MS);
-    return () => clearTimeout(timer);
-  }, [notice]);
-
-  useEffect(() => {
+    if (!shown) return;
     const back = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (notice !== null || ending) onClose();
-      else if (question) setQuestion(null);
-      else if (selected !== null) setSelected(null);
-      else cancel();
+      guard(() => {
+        if (ending) return;
+        if (question) setQuestion(null);
+        else if (selected !== null) setSelected(null);
+        else cancel();
+      })();
       return true;
     });
     return () => back.remove();
-  }, [notice, ending, question, selected, cancel, onClose]);
+  }, [shown, ending, question, selected, cancel, guard]);
 
   const arrow = (testID: string, step: -1 | 1, label: string) => {
     const off = step < 0 ? screen === 0 : screen === count - 1;
@@ -163,10 +229,10 @@ export function RideLayoutEditor({ ride, rideId, onClose, storage = getAppStorag
         accessibilityLabel={label}
         accessibilityState={{ disabled: off }}
         disabled={off}
-        onPress={() => setPage(screen + step)}
-        style={[styles.arrow, off ? styles.arrowOff : null]}
+        onPress={guard(() => setPage(screen + step))}
+        style={[styles.arrow, night ? styles.arrowNight : { borderColor: mark }, off ? styles.arrowOff : null]}
       >
-        <Image accessible={false} source={getAlpineIcon('day', step < 0 ? 'ui-arrow-left' : 'ui-arrow-right')} style={styles.icon} />
+        <Image accessible={false} source={getAlpineIcon(night ? 'night' : 'day', step < 0 ? 'ui-arrow-left' : 'ui-arrow-right')} style={styles.icon} />
       </Pressable>
     );
   };
@@ -193,11 +259,12 @@ export function RideLayoutEditor({ ride, rideId, onClose, storage = getAppStorag
     <AlpineButton
       testID={testID}
       accessibilityHint={hint}
-      tone="secondary"
+      tone={night ? 'ride' : 'secondary'}
+      night={night}
       arrow={false}
       label={label}
       disabled={disabled}
-      onPress={onPress}
+      onPress={guard(onPress)}
       style={styles.button}
     />
   );
@@ -208,24 +275,19 @@ export function RideLayoutEditor({ ride, rideId, onClose, storage = getAppStorag
     </View>
   );
 
-  if (notice !== null || ending || ride === 'moving') {
-    return notice === null ? null : (
-      <View testID="layout-notice" accessibilityRole="alert" style={styles.notice}>
-        <AlpineText variant="label">{notice}</AlpineText>
-      </View>
-    );
-  }
+  if (ending || ride === 'moving') return null;
+
+  const answer = (layout: ScreenLayout, show: number) => {
+    setDraft(layout);
+    setPage(show);
+    setQuestion(null);
+  };
+  const add = (kind: ScreenKind) => answer(addScreen(draft, kind, RIDE_MAP_ENABLED), count);
 
   if (question) {
-    const answer = (layout: ScreenLayout, show: number) => {
-      setDraft(layout);
-      setPage(show);
-      setQuestion(null);
-    };
-    const add = (kind: ScreenKind) => answer(addScreen(draft, kind), count);
     return (
-      <AlpineScreen key="question" testID="layout-question">
-        <AlpineText variant="title" maxFontSizeMultiplier={1.4} style={styles.gap}>
+      <Page key="question" testID="layout-question" embedded={embedded} night={night}>
+        <AlpineText variant="title" color={ink} maxFontSizeMultiplier={1.4} style={styles.gap}>
           {question === 'add'
             ? copy.newScreen
             : question === 'reset'
@@ -235,9 +297,11 @@ export function RideLayoutEditor({ ride, rideId, onClose, storage = getAppStorag
                 : copy.removeScreenTitle.replace('{n}', String(screen + 1))}
         </AlpineText>
         {question === 'add' ? null : (
-          <AlpineText style={styles.gap}>
+          <AlpineText color={ink} style={styles.gap}>
             {question === 'reset'
-              ? copy.resetBody
+              ? RIDE_MAP_ENABLED
+                ? copy.resetBody
+                : copy.resetBodyOne
               : question === 'discard'
                 ? copy.discardBody
                 : copy.removeScreenBody}
@@ -252,24 +316,26 @@ export function RideLayoutEditor({ ride, rideId, onClose, storage = getAppStorag
           ) : question === 'reset' ? (
             button('layout-confirm', copy.restore, () => answer(createDefaultScreenLayout(), 0))
           ) : question === 'discard' ? (
-            button('layout-confirm', copy.discard, onClose)
+            button('layout-confirm', copy.discard, () => onClose())
           ) : (
             button('layout-confirm', copy.remove, () =>
-              answer(removeScreen(draft, screen), Math.max(0, screen - 1)),
+              answer(removeScreen(draft, screen, RIDE_MAP_ENABLED), Math.max(0, screen - 1)),
             )
           )}
           {button('layout-dismiss', question === 'discard' ? copy.keepEditing : copy.cancel, () =>
             setQuestion(null),
           )}
         </View>
-      </AlpineScreen>
+      </Page>
     );
   }
 
   const field = selected === null ? undefined : fields[selected];
   if (field && selected !== null) {
-    const spare = DATA.find((data) => addField(draft, screen, { data, size: 'small' }) !== draft);
-    const allShown = DATA.every((data) => data === 'map' || fields.some((f) => f.data === data));
+    // The map is no choice before the app has one, but a field that has it still says so.
+    const offered = DATA.filter((data) => data !== 'map' || RIDE_MAP_ENABLED || field.data === 'map');
+    const spare = offered.find((data) => addField(draft, screen, { data, size: 'small' }) !== draft);
+    const allShown = offered.every((data) => data === 'map' || fields.some((f) => f.data === data));
     const noAdding = spare ? undefined : allShown ? copy.addAllUsed : copy.addNoRoom;
     const isMap = field.data === 'map';
     const move = (step: -1 | 1) => {
@@ -281,12 +347,12 @@ export function RideLayoutEditor({ ride, rideId, onClose, storage = getAppStorag
     const canMove = (step: -1 | 1) => moveField(draft, screen, selected, selected + step) !== draft;
     return (
       // The keys give every view its own scroll position.
-      <AlpineScreen key="field" testID="layout-field-panel">
+      <Page key="field" testID="layout-field-panel" embedded={embedded} night={night}>
         {button('layout-back', t.auth.backToWelcome, () => setSelected(null))}
-        <AlpineText variant="title" maxFontSizeMultiplier={1.4} style={styles.gap}>
+        <AlpineText variant="title" color={ink} maxFontSizeMultiplier={1.4} style={styles.gap}>
           {`${copy.field}: ${copy.fields[field.data]}`}
         </AlpineText>
-        <SectionTitle>{copy.size}</SectionTitle>
+        <SectionTitle color={ink}>{copy.size}</SectionTitle>
         <View accessibilityRole="radiogroup" accessibilityLabel={copy.size}>
           <Rows>
             {SIZES.map((size) => {
@@ -299,7 +365,8 @@ export function RideLayoutEditor({ ride, rideId, onClose, storage = getAppStorag
                   label={copy.sizes[size]}
                   selected={current}
                   reason={current || next !== draft ? undefined : isMap ? copy.mapOnlyLarge : copy.noRoom}
-                  onPress={() => setDraft(next)}
+                  night={night}
+                  onPress={guard(() => setDraft(next))}
                 />
               );
             })}
@@ -322,59 +389,101 @@ export function RideLayoutEditor({ ride, rideId, onClose, storage = getAppStorag
               noAdding,
             ),
             button(
-                'layout-remove-field',
-                copy.removeField,
-                () => {
-                  setDraft(removeField(draft, screen, selected));
-                  setSelected(null);
-                },
-                removeField(draft, screen, selected) === draft,
-              ),
+              'layout-remove-field',
+              copy.removeField,
+              () => {
+                setDraft(removeField(draft, screen, selected));
+                setSelected(null);
+              },
+              removeField(draft, screen, selected) === draft,
+            ),
           )}
-          {noAdding ? <AlpineText>{noAdding}</AlpineText> : null}
+          {noAdding ? <AlpineText color={ink}>{noAdding}</AlpineText> : null}
         </View>
-        <SectionTitle>{copy.data}</SectionTitle>
+        <SectionTitle color={ink}>{copy.data}</SectionTitle>
         <View accessibilityRole="radiogroup" accessibilityLabel={copy.data}>
           <Rows>
-            {DATA.map((data) => {
+            {offered.map((data) => {
               const next = setFieldData(draft, screen, selected, data);
               const current = data === field.data;
-              const sample = data === 'map' ? null : sampleText(data, locale);
               const blocked = !current && next === draft;
-              return (
+              const choice = (value: string, spoken?: string) => (
                 <Choice
                   key={data}
                   testID={`layout-data-${data}`}
                   label={copy.fields[data]}
-                  value={sample ? [sample.value, sample.unit].filter(Boolean).join(' ') : copy.largeOnly}
+                  value={value}
+                  spoken={spoken}
                   selected={current}
                   reason={blocked ? (data === 'map' ? copy.mapNoRoom : copy.noRoom) : undefined}
-                  onPress={() => {
+                  night={night}
+                  onPress={guard(() => {
                     setDraft(next);
                     setSelected(next.screens[screen]!.fields.findIndex((f) => f.data === data));
-                  }}
+                  })}
                 />
+              );
+              if (data === 'map') return choice(copy.largeOnly);
+              return (
+                <RideValue key={data} {...values} data={data} shown>
+                  {({ value, unit, spoken }) => choice([value, unit].filter(Boolean).join(' '), spoken)}
+                </RideValue>
               );
             })}
           </Rows>
         </View>
-      </AlpineScreen>
+      </Page>
     );
   }
 
   return (
-    // Its own list, from gesture-handler: a pull on a field's corner must not scroll it.
-    <AlpineScreen key="editor" testID="layout-editor" scroll={false} contentStyle={styles.bare}>
+    <Page key="editor" testID="layout-editor" embedded={embedded} night={night} scroll={false}>
+      {/* Above the fields and out of the scrolled part, so both are always within reach. */}
+      <View testID="layout-bar" style={styles.bar}>
+        <AlpineButton
+          testID="layout-cancel"
+          tone={night ? 'ride' : 'secondary'}
+          night={night}
+          arrow={false}
+          label={copy.cancel}
+          onPress={guard(cancel)}
+          style={styles.barButton}
+        />
+        <AlpineButton
+          testID="layout-done"
+          tone={night ? 'ride' : 'primary'}
+          night={night}
+          arrow={false}
+          label={copy.done}
+          onPress={guard(done)}
+          style={styles.barButton}
+        />
+      </View>
+      {failed ? (
+        <AlpineText color={ink} accessibilityLiveRegion="assertive" style={styles.failed}>
+          {copy.saveFailed}
+        </AlpineText>
+      ) : null}
+      {/* From gesture-handler: a pull on a field's corner must not scroll it. */}
       <ScrollView
         ref={list}
         testID="layout-scroll"
-        contentContainerStyle={[styles.scrolled, { paddingHorizontal: column * ALPINE_SCREEN_PADDING }]}
+        // From edge to edge, so nothing is cut off at the sides.
+        style={[styles.fill, { marginHorizontal: -side }]}
+        contentContainerStyle={[styles.scrolled, { paddingHorizontal: side }]}
       >
-        <AlpineText variant="title" maxFontSizeMultiplier={1.4}>
-          {copy.title}
-        </AlpineText>
-        <AlpineText style={styles.gap}>{copy.sample}</AlpineText>
+        {embedded ? null : (
+          <AlpineText variant="title" color={ink} maxFontSizeMultiplier={1.4} style={styles.gap}>
+            {copy.title}
+          </AlpineText>
+        )}
+        {simple ? (
+          <AlpineText testID="layout-simple-ride" color={ink} style={styles.gap}>
+            {copy.simpleInEditor}
+          </AlpineText>
+        ) : null}
         <LayoutGrid
+          {...values}
           layout={draft}
           screen={screen}
           grid={grid}
@@ -385,44 +494,70 @@ export function RideLayoutEditor({ ride, rideId, onClose, storage = getAppStorag
         <View style={styles.stack}>
           <View style={styles.pager}>
             {arrow('layout-previous', -1, copy.previous)}
-            <AlpineText variant="label" accessibilityLiveRegion="polite" style={styles.pagerText}>
+            <AlpineText variant="label" color={ink} accessibilityLiveRegion="polite" style={styles.pagerText}>
               {copy.screenOf.replace('{n}', String(screen + 1)).replace('{count}', String(count))}
             </AlpineText>
             {arrow('layout-next', 1, copy.next)}
           </View>
           {pair(
-            button('layout-add-screen', copy.addScreen, () => setQuestion('add'), count >= MAX_SCREENS),
+            button(
+              'layout-add-screen',
+              copy.addScreen,
+              // One kind of screen is nothing to ask about.
+              () => (RIDE_MAP_ENABLED ? setQuestion('add') : add('numbers')),
+              count >= MAX_SCREENS,
+            ),
             button('layout-remove-screen', copy.removeScreen, () => setQuestion('remove'), count <= 1),
           )}
-          <AlpineText>{copy.hint}</AlpineText>
+          <AlpineText color={ink}>{`${copy.hint} ${copy.saveHint}`}</AlpineText>
           {!restored && previous && previous.rideId === rideId
-          ? button('layout-restore-previous', copy.restorePrevious, () => {
-              setDraft(previous.layout);
-              setPage(0);
-              setRestored(true);
-            })
-          : null}
-        {button('layout-reset', copy.reset, () => setQuestion('reset'))}
-          {failed ? <AlpineText accessibilityLiveRegion="assertive">{copy.saveFailed}</AlpineText> : null}
-          {button('layout-cancel', copy.cancel, cancel)}
-          <AlpineButton testID="layout-done" arrow={false} label={copy.done} onPress={done} />
+            ? button('layout-restore-previous', copy.restorePrevious, () => {
+                setDraft(previous.layout);
+                setPage(0);
+                setRestored(true);
+              })
+            : null}
+          {button('layout-reset', copy.reset, () => setQuestion('reset'))}
         </View>
+        {footer}
       </ScrollView>
-    </AlpineScreen>
+    </Page>
+  );
+}
+
+interface PageProps {
+  testID: string;
+  embedded: boolean;
+  night: boolean;
+  /** `false`: the content scrolls itself. */
+  scroll?: boolean;
+  children: React.ReactNode;
+}
+
+/** One view of the editor: a whole screen, or the place of the fields on the ride screen. */
+function Page({ testID, embedded, night, scroll = true, children }: PageProps) {
+  if (!embedded) {
+    return (
+      <AlpineScreen testID={testID} night={night} scroll={scroll}>
+        {children}
+      </AlpineScreen>
+    );
+  }
+  return (
+    <View testID={testID} style={[styles.fill, styles.embedded]}>
+      {scroll ? <ScrollView style={styles.fill}>{children}</ScrollView> : children}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  bare: { paddingHorizontal: 0, paddingVertical: 0 },
-  scrolled: { paddingVertical: 16 },
-  notice: {
-    margin: 12,
-    padding: 12,
-    borderRadius: 16,
-    borderWidth: 2,
-    borderColor: ALPINE_DAY.label,
-    backgroundColor: ALPINE_DAY.field,
-  },
+  fill: { flex: 1 },
+  embedded: { marginTop: 10 },
+  scrolled: { paddingVertical: 12 },
+  bar: { flexDirection: 'row', gap: 10 },
+  // Half of the row each, with room for the whole word at 200 % text on a 360 px screen.
+  barButton: { flex: 1, width: 'auto', minWidth: 0, minHeight: 48, paddingVertical: 4, paddingHorizontal: 2 },
+  failed: { marginTop: 8 },
   gap: { marginBottom: 12 },
   pager: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   pagerText: { flex: 1, textAlign: 'center' },
@@ -431,10 +566,10 @@ const styles = StyleSheet.create({
     height: 48,
     borderRadius: 16,
     borderWidth: 2,
-    borderColor: ALPINE_DAY.label,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  arrowNight: { borderColor: ALPINE_NIGHT_RIDE.speedBorder, backgroundColor: ALPINE_NIGHT_RIDE.speedFace },
   arrowOff: { opacity: 0.38 },
   icon: { width: 24, height: 24 },
   stack: { gap: 10, marginTop: 12, marginBottom: 12 },

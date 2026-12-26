@@ -25,6 +25,7 @@ import {
   saveScreenLayout,
   serializeScreenLayout,
   setFieldData,
+  shownScreens,
   sizeForDrag,
   type Field,
   type FieldData,
@@ -233,19 +234,61 @@ describe('fields and screens', () => {
   });
 
   it('holds from one to three screens', () => {
-    const three = addScreen(createDefaultScreenLayout(), 'numbers');
+    const three = addScreen(createDefaultScreenLayout(), 'numbers', true);
     expect(three.screens).toHaveLength(3);
-    expect(addScreen(three, 'map')).toBe(three);
-    const single = removeScreen(removeScreen(three, 0), 0);
+    expect(addScreen(three, 'map', true)).toBe(three);
+    const single = removeScreen(removeScreen(three, 0, true), 0, true);
     expect(single.screens).toHaveLength(1);
-    expect(removeScreen(single, 0)).toBe(single);
+    expect(removeScreen(single, 0, true)).toBe(single);
+  });
+});
+
+describe('a version without a map', () => {
+  const layout = createDefaultScreenLayout();
+  const first = layout.screens[0]!;
+
+  it('leaves out the untouched default second screen and keeps it stored', () => {
+    expect(shownScreens(layout, false)).toEqual([first]);
+    expect(layout).toEqual(createDefaultScreenLayout());
+    expect(shownScreens(layout, true)).toEqual(layout.screens);
+    expect(shownScreens(parseScreenLayout(serializeScreenLayout(layout)), false)).toEqual([first]);
+  });
+
+  it('keeps it when the first screen changes', () => {
+    const changed = moveField(layout, 0, 0, 1);
+    expect(shownScreens(changed, false)).toEqual([changed.screens[0]]);
+    expect(shownScreens(changed, true)).toEqual([changed.screens[0], layout.screens[1]]);
+  });
+
+  it('always shows screens arranged by the rider', () => {
+    const arranged = [
+      moveField(layout, 1, 1, 2),
+      removeField(layout, 1, 0),
+      addScreen(layout, 'numbers', true),
+      one(f('map', 'large'), f('speed'), f('distance')),
+      { screens: [first, first] },
+    ];
+    for (const own of arranged) expect(shownScreens(own, false)).toEqual(own.screens);
+  });
+
+  it("puts the rider's own second screen in the place of the hidden one", () => {
+    const own = addScreen(layout, 'numbers', false);
+    expect(own.screens).toEqual([first, first]);
+    expect(shownScreens(own, false)).toHaveLength(2);
+    expect(addScreen(own, 'numbers', false).screens).toHaveLength(3);
+    expect(addScreen(layout, 'numbers', true).screens).toEqual([...layout.screens, first]);
+    // Taken away again, it gives the place back; with a map in the app nothing is hidden to come back.
+    const two = addScreen(own, 'numbers', false);
+    expect(removeScreen(two, 2, false)).toEqual(own);
+    expect(removeScreen(own, 1, false)).toEqual(layout);
+    expect(removeScreen(own, 1, true).screens).toHaveLength(1);
   });
 });
 
 describe('stored layout', () => {
   it('survives a save and load', () => {
     const storage = memoryStorage();
-    const layout = moveField(addScreen(createDefaultScreenLayout(), 'map'), 0, 1, 2);
+    const layout = moveField(addScreen(createDefaultScreenLayout(), 'map', true), 0, 1, 2);
     saveScreenLayout(storage, layout);
     expect(loadScreenLayout(storage)).toEqual(layout);
     expect(JSON.parse(storage.values.get(SCREEN_LAYOUT_STORAGE_KEY)!).version).toBe(1);
