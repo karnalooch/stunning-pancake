@@ -394,8 +394,12 @@ describe('an error of the map alone', () => {
     await update({ isPaused: true, isRecording: false });
     await press('ride-map-again');
     await failOnce();
+    const OFF = 'Mapa zostaje wyłączona do końca tej jazdy.';
+    expect(texts()).toContain(`Mapa wyłączyła się po błędzie|${OFF}`);
     expect(has('ride-map-again')).toBe(false);
     expect(maps()).toHaveLength(0);
+    await update({ isPaused: false, isRecording: true });
+    expect(texts()).toContain(`Mapa wyłączyła się po błędzie|Zapis jazdy trwa dalej.|${OFF}`);
   });
 });
 

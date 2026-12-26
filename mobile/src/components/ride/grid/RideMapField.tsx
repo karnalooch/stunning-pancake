@@ -289,7 +289,14 @@ export function RideMapField({ map, width, night, shown, open, stopping, onEdit 
         {...message}
         icon={ALPINE_STATUS_ICONS.alert}
         title={copy.failed}
-        lines={paused ? [] : state === 'manual' ? [copy.recording, copy.onPause] : [copy.recording]}
+        // After the second failure nothing turns it on in this ride, and the field says so.
+        lines={
+          forRide
+            ? [...(paused ? [] : [copy.recording]), copy.offForRide]
+            : paused
+              ? []
+              : [copy.recording, copy.onPause]
+        }
       >
         {again}
       </Message>
