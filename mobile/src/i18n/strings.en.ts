@@ -323,6 +323,17 @@ export const stringsEn = {
     account: 'Account',
     signedInAs: 'Signed in as',
   },
+  logoutConfirm: {
+    title: 'Log out?',
+    body: 'To come back, you will have to sign in again.',
+    unsentTitle: 'You have unsent rides',
+    unsentBody: 'Waiting to be sent: {n}. Send them first, then log out.',
+    cancel: 'Cancel',
+    confirm: 'Log out',
+    openRideTitle: 'You have an unfinished ride',
+    openRideBody: 'After you log out, your route will not be recorded. End the ride first, then log out.',
+    confirmAnyway: 'Log out anyway',
+  },
   feedback: {
     title: 'Send feedback',
     entryHint: 'A problem, a comment or an idea',
