@@ -67,6 +67,7 @@ import { trackEngagement } from '../services/EngagementAnalytics';
 import type { RideEdgeMessage } from '../services/apiRetry';
 import { startFeedbackDelivery } from '../services/feedbackQueue';
 import { getRideGapM } from '../services/rideGaps';
+import { ALPINE_NIGHT_RIDE } from '../theme/alpineIvory';
 import { EdgeStateBanner } from '../components/ui/EdgeStateBanner';
 import { mobileLinking } from '../navigation/linking';
 import { RIDE_GRID_ENABLED } from '../ride/rideViews';
@@ -129,7 +130,11 @@ function leave(navigation: RootScreenProps<keyof RootStackParamList>['navigation
   else navigation.replace('MainTabs', { screen: 'Today' });
 }
 
-/** Only the ride screen has night colours; the screen stays mounted behind the others. */
+/** Under a screen opened from the ride, so it does not flash light while it slides in at night. */
+const fromRideStyle = (night: boolean) =>
+  night ? { backgroundColor: ALPINE_NIGHT_RIDE.screenFace.colors[0] } : undefined;
+
+/** Only what is opened from a ride has night colours; the screens stay mounted behind the others. */
 function LightStatusBar() {
   return useIsFocused() ? <StatusBar barStyle="light-content" /> : null;
 }
@@ -625,25 +630,26 @@ export function NavigationShell(props: NavigationShellProps) {
           {RIDE_GRID_ENABLED ? (
             <Stack.Screen
               name="RideSettings"
-              options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
+              options={{ presentation: 'modal', animation: 'slide_from_bottom', contentStyle: fromRideStyle(night) }}
             >
               {({ navigation }: RootScreenProps<'RideSettings'>) => (
-                <RideSettingsAlpine
-                  onBack={() => leave(navigation)}
-                  onOpenHistory={() => navigation.navigate('TrainingLog')}
-                  onOpenGps={() => navigation.navigate('GpsDiagnostics')}
-                  onOpenRideLayout={canEditLayout ? () => navigation.navigate('RideLayout', { fromRide: true }) : undefined}
-                  gpsRecoveryBusy={gpsRecoveryBusy}
-                  onSendUnsent={onGpsRecoveryPress}
-                  rideEdgeMessage={rideEdgeMessage}
-                  onDismissRideEdgeMessage={clearRideEdgeMessage}
-                />
+                <>
+                  {night ? <LightStatusBar /> : null}
+                  <RideSettingsAlpine
+                    night={night}
+                    onBack={() => leave(navigation)}
+                    onOpenRideLayout={canEditLayout ? () => navigation.navigate('RideLayout', { fromRide: true }) : undefined}
+                  />
+                </>
               )}
             </Stack.Screen>
           ) : null}
           {RIDE_GRID_ENABLED ? (
             // No swipe back on iOS: it would drop the changes without asking.
-            <Stack.Screen name="RideLayout" options={{ gestureEnabled: false }}>
+            <Stack.Screen
+              name="RideLayout"
+              options={({ route }) => ({ gestureEnabled: false, contentStyle: fromRideStyle(night && route.params.fromRide) })}
+            >
               {({ navigation, route }: RootScreenProps<'RideLayout'>) => (
                 <>
                   {night && route.params.fromRide ? <LightStatusBar /> : null}

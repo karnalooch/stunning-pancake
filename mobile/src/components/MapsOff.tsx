@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet } from 'react-native';
+import { AccessibilityInfo, StyleSheet } from 'react-native';
 import { useI18n } from '../i18n/useI18n';
 import { setMapsOn } from '../map/mapsSwitch';
 import { AlpineButton } from '../presentation/alpine/AlpineButton';
@@ -10,7 +10,11 @@ import { ALPINE_TODAY } from '../theme/alpineIvoryParts';
 /** One tap turns on every map; the reason has to stand above it. */
 export function TurnMapsOn() {
   const { t } = useI18n();
-  return <AlpineButton testID="maps-turn-on" tone="ride" label={t.maps.turnOn} onPress={() => setMapsOn(true)} />;
+  const turnOn = () => {
+    setMapsOn(true);
+    AccessibilityInfo.announceForAccessibility(t.maps.turnedOn);
+  };
+  return <AlpineButton testID="maps-turn-on" tone="ride" label={t.maps.turnOn} onPress={turnOn} />;
 }
 
 /** In the place of a map while the maps are off (MAPA-JAZDA-01, `03`). */

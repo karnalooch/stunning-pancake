@@ -4,6 +4,7 @@
  */
 import 'react-native-gesture-handler/jestSetup';
 import React from 'react';
+import { AppState } from 'react-native';
 import { State } from 'react-native-gesture-handler';
 import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 import TestRenderer, { act } from 'react-test-renderer';
@@ -17,7 +18,8 @@ jest.mock('react-native-safe-area-context', () => {
   return { SafeAreaView: View };
 });
 jest.mock('../../src/hooks/useBatteryPct', () => ({ useBatteryPct: () => 76 }));
-jest.mock('expo-location', () => ({ getLastKnownPositionAsync: async () => null }));
+let mockPosition: () => Promise<unknown> = async () => null;
+jest.mock('expo-location', () => ({ getLastKnownPositionAsync: () => mockPosition() }));
 
 import { RideLayoutEditor } from '../../src/components/ride/layoutEditor/RideLayoutEditor';
 import { useRideMotion } from '../../src/hooks/useRideMotion';
@@ -69,4 +71,46 @@ test('from no ride to moving: the layout from before the edit is kept for the ri
   expect(previous.rideId).toBe('501');
   expect(serializeScreenLayout(previous.layout)).toBe(serializeScreenLayout(createDefaultScreenLayout()));
   act(() => tree.unmount());
+});
+
+test('screen off on a stop without any way, the phone silent after it: standing, until the silence is too long', async () => {
+  jest.useFakeTimers({ now: Date.parse('2026-12-26T10:00:00Z') });
+  jest.spyOn(performance, 'now').mockImplementation(() => Date.now());
+  const listeners = new Set<(state: string) => void>();
+  jest.spyOn(AppState, 'addEventListener').mockImplementation(((_: string, changed: (state: string) => void) => {
+    listeners.add(changed);
+    return { remove: () => void listeners.delete(changed) };
+  }) as never);
+  const appState = (state: string) => act(async () => listeners.forEach((changed) => changed(state)));
+  const pass = (ms: number) => act(async () => void (await jest.advanceTimersByTimeAsync(ms)));
+  mockPosition = async () => ({
+    coords: { latitude: 52, longitude: 21, accuracy: 5, speed: 0 },
+    timestamp: Date.now(),
+  });
+
+  let seen = '';
+  function Watch({ ride }: { ride: Ride }) {
+    seen = useRideMotion(ride, true).motion;
+    return null;
+  }
+  let tree!: TestRenderer.ReactTestRenderer;
+  await act(async () => {
+    tree = TestRenderer.create(<Watch ride={{ isRecording: true, ridePaused: false, rideId: '501', liveDistanceKm: 1 }} />);
+  });
+  await pass(12_000);
+  expect(seen).toBe('standing');
+
+  await appState('background');
+  await pass(60_000);
+  mockPosition = () => new Promise(() => undefined);
+  await appState('active');
+  expect(seen).toBe('standing');
+  await pass(4_000);
+  expect(seen).toBe('standing');
+  await pass(2_000);
+  expect(seen).toBe('moving');
+
+  act(() => tree.unmount());
+  jest.useRealTimers();
+  jest.restoreAllMocks();
 });

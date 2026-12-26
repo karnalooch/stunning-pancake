@@ -74,12 +74,15 @@ Decyzje Doradcy z 24.12.2026.
 
 1. **Wejście z jazdy:** przytrzymanie pola przez 0,6 s, na pauzie i na postoju wykrytym z GPS. Czytnik ekranu ma na polu działanie „Zmień dane”. W ruchu nic się nie zmienia, a przez 5 s widać „Układ zmienisz na postoju albo na pauzie.”
 2. **Przyciski:** „Anuluj” i „Gotowe” stoją w jednym rzędzie nad polami i się nie przewijają. Dolny rząd (słońce, „Pauza” albo „Wznów”, „Zakończ”) zostaje bez zmian i w miejscu. Przycisków „Układ” i „Belka” nie ma, dopóki belki nie da się edytować.
-3. **Komunikaty** po zamknięciu edytora stoją nad polami, w miejscu „Anuluj” i „Gotowe”, a nie pod przyciskami, jak na planszach UKLAD-JAZDY-01: tam przesunęłyby dolny rząd.
+3. **Komunikaty** po zamknięciu edytora stoją nad polami, w miejscu „Anuluj” i „Gotowe”, a nie pod przyciskami, jak na planszach UKLAD-JAZDY-01: tam przesunęłyby dolny rząd. To świadome odstępstwo od planszy (decyzja Doradcy z 24.12.2026): pojawienie się i zniknięcie komunikatu nie przesuwa „Pauza” i „Zakończ” ani nie zasłania „Ustaw ekran jazdy”. Błąd samego komunikatu nic nie pokazuje i niczego nie zabiera.
 4. **Co zamyka edytor:** „Pauza” zostawia go otwartym. „Wznów”, także spoza ekranu jazdy, działa jak ruszenie. „Zakończ”, koniec jazdy i zmiana konta zamykają go od razu, bez pytania i bez zapisu układu; po nieudanym „Zakończ” wraca ekran jazdy. „Wstecz” zamyka edytor, nie jazdę.
-5. **Błąd edytora** zamyka tylko edytor: wraca ekran jazdy z siatką i ostatnio zapisanym układem.
+5. **Błąd edytora** zamyka tylko edytor: wraca ekran jazdy z siatką i ostatnio zapisanym układem, z tekstem „Edytor zamknął się po błędzie. Zostaje ostatni zapisany układ.”
 6. **Ustawienia → Jazdy → „Ekran jazdy”** otwiera edytor przed jazdą (kreski zamiast liczb) i na pauzie. W czasie jazdy bez pauzy pozycja jest nieaktywna, z tekstem „Układ zmienisz na postoju albo na pauzie.”; na postoju edytor otwiera przytrzymanie pola.
-7. **„Ustaw ekran jazdy”** stoi na pauzie w rzędzie pod belką stanu, poza siatką, więc działa także po jej błędzie. Otwiera tylko część „Jazdy” Ustawień, bez konta i wylogowania. Zmienia wysokość pól, nigdy miejsce dolnego rzędu. Wejście i powrót nie zmieniają stanu jazdy.
-8. **Edytor z Ustawień w czasie jazdy:** wznowienie zapisuje dokończone zmiany i wraca na ekran jazdy, STOP wraca tam od razu, bez zapisu. Ustawienia są w kolorach dziennych, a edytor otwarty z jazdy w nocnych.
+7. **„Ustaw ekran jazdy”** stoi na pauzie w rzędzie pod belką stanu, poza siatką, więc działa także po jej błędzie. Otwiera tylko to, co dotyczy ekranu jazdy w części „Jazdy” Ustawień: bez „Historii jazd”, „GPS i uprawnień”, konta, wylogowania i „Wyślij niewysłane jazdy” (decyzja Doradcy z 26.12.2026); automatyczna wysyłka działa bez zmian. Zmienia wysokość pól, nigdy miejsce dolnego rzędu. Wejście i powrót nie zmieniają stanu jazdy.
+8. **Edytor z Ustawień w czasie jazdy:** wznowienie zapisuje dokończone zmiany i wraca na ekran jazdy, STOP wraca tam od razu, bez zapisu. Ustawienia i edytor otwarte z jazdy mają te same kolory dzienne albo nocne co ekran jazdy, razem z tłem przy przejściu i paskiem stanu; nocą bez logo, które jest tylko na jasne tło. Zwykłe Ustawienia są zawsze dzienne.
+9. **Zgaszony ekran albo inna aplikacja na postoju:** brak odczytów z tego czasu nie jest dowodem ruchu, więc edytor zostaje otwarty, o ile dystans jazdy urósł w tym czasie o mniej niż 6 m; inaczej edytor zamyka się od razu po powrocie. Po powrocie zamyka go pierwsza nowa pozycja z prędkością od 5 km/h, a dalej zwykła reguła postoju. Gdy telefon przez 5 s po powrocie nie poda nowej pozycji, edytor zamyka się jak przy każdej ciszy GPS.
+10. **Niewysłane punkty:** w edytorze ramka z „Wyślij” przewija się razem z polami, na końcu, więc przy tekście 200% nie zabiera im miejsca.
+11. **Czytnik ekranu:** po otwarciu edytora z ekranu jazdy słychać „Ekran jazdy”, a po zamknięciu bez komunikatu „Jazda”.
 
 ### Do poprawy przy wdrożeniu, bez nowej rundy
 

@@ -43,7 +43,7 @@ export function RideLayoutAlpine({ isRecording, rideId, elevationGainM, night, o
   };
   const failed = (error: unknown) => {
     console.warn(`[RIDE] layout editor closed ${crashCode(error)}`, errorName(error));
-    close(t.rideLayout.saveFailed);
+    close(t.rideLayout.editorFailed);
   };
   return (
     // The colour of the screen stays while the closed editor slides away.

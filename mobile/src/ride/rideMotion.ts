@@ -15,7 +15,7 @@ export type RideMotion = 'none' | 'standing' | 'moving';
 /** 5 km/h in m/s: from here on it is riding. */
 const MOVING_MS = 5 / 3.6;
 const MOVING_FOR_MS = 3_000;
-const STANDING_BELOW_M = 6;
+export const STANDING_BELOW_M = 6;
 const STANDING_FOR_MS = 8_000;
 /** Readings come every 2 s; after a longer silence than this nothing is known. */
 export const FRESH_MS = 5_000;
@@ -53,6 +53,17 @@ export function expireMotion(track: MotionTrack, nowMs: number): MotionTrack {
 }
 
 /**
+ * The first look after a time when nobody looked: the screen was off, or another app or screen was
+ * in front. No readings from then are no proof of riding, so a bicycle that stood still stands
+ * until the first new position says otherwise, but no longer than any silence may last.
+ */
+export function resumeMotion(track: MotionTrack, nowMs: number): MotionTrack {
+  const now = expireMotion(track, nowMs);
+  if (now === track || !track.standing || !track.newest) return now;
+  return { ...UNKNOWN_MOTION, standing: true, newest: { ...track.newest, atMs: nowMs } };
+}
+
+/**
  * One look at the phone. `distanceM` is the distance of the ride on the screen, `nowMs` a clock
  * nobody can set (LESSONS, 1).
  */
@@ -73,19 +84,24 @@ export function trackMotion(
   // Fresh is only what follows another one closely, also by its own time: a single position may be
   // one from long ago, the first after a gap, or one after the phone clock was changed.
   const step = track.newest ? position.timestamp - track.newest.timestamp : Infinity;
-  if (step < 0 || step > FRESH_MS) return { ...UNKNOWN_MOTION, newest };
+  const fast = speed >= MOVING_MS;
+  // Only `resumeMotion` gives standing without readings: a riding speed ends it at once, and a
+  // position from after the break is only the first of the new ones.
+  const resumed = track.standing && track.readings.length === 0;
+  if (step < 0 || (resumed && fast) || (step > FRESH_MS && !resumed)) return { ...UNKNOWN_MOTION, newest };
+  if (step > FRESH_MS) return { ...track, newest };
 
   const reading = { atMs: nowMs, lat, lon, distanceM };
   const readings = [...track.readings, reading];
   while (readings.length > 1 && nowMs - readings[1]!.atMs >= STANDING_FOR_MS) readings.shift();
 
-  const fast = speed >= MOVING_MS;
   const fastSinceMs = fast ? (track.fastSinceMs ?? nowMs) : null;
   const next = { newest, readings, fastSinceMs };
   if (fastSinceMs !== null && nowMs - fastSinceMs >= MOVING_FOR_MS) return { ...next, standing: false };
 
   const coveredMs = nowMs - readings[0]!.atMs;
-  if (coveredMs < STANDING_FOR_MS) return { ...next, standing: false };
+  // Standing with less than 8 s of readings is one from before a break.
+  if (coveredMs < STANDING_FOR_MS) return { ...next, standing: track.standing };
   const wayM = Math.max(
     distanceM - readings[0]!.distanceM,
     ...readings.map((r) => haversineM(r.lat, r.lon, lat, lon)),

@@ -3,7 +3,7 @@ import React, { useContext, useEffect, useRef } from 'react';
 import { AccessibilityInfo, Image, StyleSheet, View } from 'react-native';
 import { useI18n } from '../../i18n/useI18n';
 import type { RideEdgeMessage } from '../../services/apiRetry';
-import { ALPINE_DAY } from '../../theme/alpineIvory';
+import { ALPINE_DAY, ALPINE_NIGHT_RIDE } from '../../theme/alpineIvory';
 import { ALPINE_TITLE_MAX_SCALE, ALPINE_TODAY } from '../../theme/alpineIvoryParts';
 import { EntryBackRow, EntryLink, EntryLogo, EntryNotice, EntryProgress } from '../entry/parts';
 import { AlpineButton } from './AlpineButton';
@@ -12,6 +12,7 @@ import { AlpineText } from './AlpineText';
 import { AlpineTile } from './AlpineTile';
 import { SettingsButton } from './SettingsButton';
 import { getAlpineIcon } from './icons';
+import { alpineGradient } from './styleHelpers';
 
 export function SectionTitle({ children, color }: { children: string; color?: string }) {
   return (
@@ -26,18 +27,21 @@ export function SubScreen({
   title,
   onBack,
   testID,
+  night = false,
   children,
 }: {
   title: string;
   onBack: () => void;
   testID: string;
+  /** Night colours of a ride; only for a screen opened from it. */
+  night?: boolean;
   children: React.ReactNode;
 }) {
   const { t } = useI18n();
   return (
-    <AlpineScreen testID={testID} contentStyle={styles.sub}>
-      <EntryBackRow label={t.auth.backToWelcome} onPress={onBack} />
-      <AlpineText variant="title" maxFontSizeMultiplier={ALPINE_TITLE_MAX_SCALE} style={styles.title}>
+    <AlpineScreen testID={testID} night={night} contentStyle={styles.sub}>
+      <EntryBackRow label={t.auth.backToWelcome} onPress={onBack} night={night} />
+      <AlpineText variant="title" color={night ? ALPINE_NIGHT_RIDE.ink : undefined} maxFontSizeMultiplier={ALPINE_TITLE_MAX_SCALE} style={styles.title}>
         {title}
       </AlpineText>
       {children}
@@ -228,6 +232,7 @@ export function Row({
   onPress,
   checked,
   spokenValue = value,
+  night = false,
   testID,
 }: {
   label: string;
@@ -240,8 +245,11 @@ export function Row({
   onPress?: () => void;
   /** Makes the row a switch. */
   checked?: boolean;
+  /** Night colours of a ride. */
+  night?: boolean;
   testID?: string;
 }) {
+  const ink = night ? ALPINE_NIGHT_RIDE.ink : ALPINE_DAY.inkButton;
   const isSwitch = checked !== undefined;
   const spoken = [label, spokenValue, detail, strong].filter(Boolean).join(', ');
   // A switch tells its state itself, so its name has no value, only what the rider agrees to.
@@ -253,22 +261,26 @@ export function Row({
       accessibilityRole={isSwitch ? 'switch' : undefined}
       accessibilityState={isSwitch ? { checked } : undefined}
       accessibilityLabel={isSwitch ? switchLabel : spoken}
-      style={[styles.row, value ? styles.rowWrap : null]}
+      style={[styles.row, value ? styles.rowWrap : null, night ? styles.rowNight : null]}
     >
       <View style={styles.rowText}>
-        <AlpineText variant="label" color={ALPINE_DAY.inkButton}>
+        <AlpineText variant="label" color={ink}>
           {label}
         </AlpineText>
-        {detail ? <AlpineText variant="caption">{detail}</AlpineText> : null}
+        {detail ? (
+          <AlpineText variant="caption" color={night ? ink : undefined}>
+            {detail}
+          </AlpineText>
+        ) : null}
         {strong ? (
-          <AlpineText variant="label" color={ALPINE_DAY.inkButton}>
+          <AlpineText variant="label" color={ink}>
             {strong}
           </AlpineText>
         ) : null}
       </View>
-      {value ? <AlpineText color={ALPINE_DAY.inkButton}>{value}</AlpineText> : null}
+      {value ? <AlpineText color={ink}>{value}</AlpineText> : null}
       {onPress && !isSwitch && !value ? (
-        <Image accessible={false} source={getAlpineIcon('day', 'ui-arrow-right')} style={styles.icon} />
+        <Image accessible={false} source={getAlpineIcon(night ? 'night' : 'day', 'ui-arrow-right')} style={styles.icon} />
       ) : null}
     </AlpineTile>
   );
@@ -319,6 +331,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 13.6,
   },
   rowWrap: { flexWrap: 'wrap', alignContent: 'center' },
+  rowNight: {
+    borderColor: ALPINE_NIGHT_RIDE.speedBorder,
+    // A gradient too: a background colour would not cover the one of the tile.
+    ...alpineGradient({ colors: [ALPINE_NIGHT_RIDE.speedFace, ALPINE_NIGHT_RIDE.speedFace] }),
+  },
   rowText: { flexShrink: 1, flexGrow: 1, minWidth: '50%' },
   icon: { width: 24, height: 24 },
 });
