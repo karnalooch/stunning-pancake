@@ -859,6 +859,24 @@ export function getOpenRideState(): 'active' | 'paused' | 'unknown' | null {
 }
 
 /**
+ * The number of the signed-in account's ride being recorded or paused. Null when there is none,
+ * its STOP is recorded or the store cannot be read. Only reads the store; never throws.
+ */
+export function getOpenRideId(): number | null {
+  try {
+    const storage = getGpsStorage();
+    const state = storage && loadTrackingState(storage);
+    if (!storage || !state?.activityId || !(state.isTracking || state.isPaused)) return null;
+    if (!isActiveGpsOwner(state.userId)) return null;
+    const ended = peekPendingFinalizations(storage).some((e) => e.activity_id === state.activityId);
+    return ended ? null : state.activityId;
+  } catch (error) {
+    console.warn('[GPS] ride number unreadable', errorName(error));
+    return null;
+  }
+}
+
+/**
  * End the open ride without the main screens (#560): after a crash, also when nobody or
  * another account is signed in. STOP leaves such a ride to its owner; here its end is
  * recorded, still for the account that started it, and only that account sends it.
