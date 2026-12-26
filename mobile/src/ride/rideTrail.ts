@@ -23,9 +23,13 @@ export interface RideTrail {
   broken: boolean;
   /** The value seen before there was a GPS signal: a point recorded earlier. */
   stored: TrailPoint | null;
+  /** The screen had no readings for a while during the ride, and nothing new since. */
+  missed: boolean;
+  /** The line has a gap over such a while. */
+  gapped: boolean;
 }
 
-export const EMPTY_TRAIL: RideTrail = { position: null, segments: [], input: null, readAtMs: null, broken: false, stored: null };
+export const EMPTY_TRAIL: RideTrail = { position: null, segments: [], input: null, readAtMs: null, broken: false, stored: null, missed: false, gapped: false };
 
 export interface TrailReading {
   coord: TrailPoint | null;
@@ -69,6 +73,7 @@ export function readTrail(trail: RideTrail, { coord, paused, gpsSignal }: TrailR
     input: coord,
     readAtMs: isRead ? nowMs : trail.readAtMs,
     broken: trail.broken || gap || paused || coord === null,
+    missed: trail.missed || (gap && !paused),
   };
   if (coord === null) return next;
   if (trail.position === null && !gpsSignal && !paused) return { ...next, stored: coord };
@@ -87,5 +92,8 @@ export function readTrail(trail: RideTrail, { coord, paused, gpsSignal }: TrailR
   const segments = joins ? [...next.segments.slice(0, -1), [...segment, position]] : [...next.segments, [position]];
   next.segments = count(segments) > MAX_TRAIL_POINTS ? thin(segments) : segments;
   next.broken = false;
+  // Only a line that was there before has a gap.
+  next.gapped = trail.gapped || (next.missed && !joins && segment !== undefined);
+  next.missed = false;
   return next;
 }

@@ -1,5 +1,5 @@
 /**
- * The marker of a running map (#719, P6a, conditions M1–M3). Nothing uses it yet.
+ * The marker of a running map (#719, P6a, conditions M1–M3), used by the map of the ride screen.
  *
  * A native crash of MapLibre, or the memory it takes, ends the whole process, and no error
  * boundary sees it. So "the map is running" is stored before the map mounts and taken away a
@@ -36,9 +36,11 @@ interface Guard {
   held: boolean;
   /** The map may be mounted. */
   running: boolean;
+  /** The last failure ended the process, so nobody saw it happen. */
+  closed: boolean;
 }
 
-const NEVER_USED: Guard = { rideId: null, failures: 0, held: false, running: false };
+const NEVER_USED: Guard = { rideId: null, failures: 0, held: false, running: false, closed: false };
 const DAMAGED: Guard = { ...NEVER_USED, held: true };
 
 /** The running marker was written by this process, so it is no sign of a crash. */
@@ -53,14 +55,14 @@ function read(storage: Storage): Guard {
   const raw = storage.getString(MAP_GUARD_KEY);
   if (raw === undefined) return NEVER_USED;
   try {
-    const { rideId, failures, held, running } = JSON.parse(raw) as Partial<Guard>;
+    const { rideId, failures, held, running, closed } = JSON.parse(raw) as Partial<Guard>;
     const whole =
       (rideId === null || typeof rideId === 'string') &&
       Number.isInteger(failures) &&
       failures! >= 0 &&
       typeof held === 'boolean' &&
       typeof running === 'boolean';
-    return whole ? { rideId, failures: failures!, held, running } : DAMAGED;
+    return whole ? { rideId, failures: failures!, held, running, closed: closed === true } : DAMAGED;
   } catch {
     return DAMAGED;
   }
@@ -84,13 +86,14 @@ const failed = (guard: Guard, rideId: string | null): Guard => ({
   failures: failuresIn(guard, rideId) + 1,
   held: true,
   running: false,
+  closed: false,
 });
 
 /** The guard as it stands, with the crash of an earlier process counted. */
 function settled(storage: Storage): Guard {
   const guard = read(storage);
   if (!guard.running || armedHere) return guard;
-  const next = failed(guard, guard.rideId);
+  const next = { ...failed(guard, guard.rideId), closed: true };
   // When this write fails the marker stays, and the same crash is counted again from it.
   write(storage, next);
   return next;
@@ -111,6 +114,19 @@ export function mapState(rideId: string | null, storage: Storage = getAppStorage
   }
 }
 
+/**
+ * The failure the rider has not answered yet: in which ride, and whether the app closed with it.
+ * Only read, apart from counting the crash of an earlier process as every read does.
+ */
+export function mapFailure(storage: Storage = getAppStorage()): { rideId: string | null; closed: boolean } | null {
+  try {
+    const { held, rideId, closed } = settled(storage);
+    return held ? { rideId, closed } : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Call before mounting the map (M1). Mount it only when this returns true. Never throws. */
 export function armMap(rideId: string, storage: Storage = getAppStorage()): boolean {
   if (lostFailure) return false;
@@ -120,7 +136,8 @@ export function armMap(rideId: string, storage: Storage = getAppStorage()): bool
     stopWaiting();
     releasedAt = null;
     armedHere = true;
-    if (write(storage, { rideId, failures: failuresIn(guard, rideId), held: false, running: true })) return true;
+    const failures = failuresIn(guard, rideId);
+    if (write(storage, { rideId, failures, held: false, running: true, closed: false })) return true;
     releaseMap(storage); // the write may have reached the storage all the same
     return false;
   } catch {

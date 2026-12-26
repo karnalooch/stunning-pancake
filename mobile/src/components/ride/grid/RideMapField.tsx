@@ -1,0 +1,350 @@
+/**
+ * The map as a field of the ride screen (MAPA-JAZDA-01, #719, P6b). It gets copies of the position
+ * and of the line, reads nothing of the recording and has nothing that could steer it.
+ *
+ * MapLibre is mounted only for a map the rider can see, with a position of this ride and with the
+ * marker of the crash guard stored. In every other case the field says why, or stays empty.
+ */
+import React, { useEffect, useMemo, useState } from 'react';
+import { Image, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type ImageSourcePropType } from 'react-native';
+import NetInfo from '@react-native-community/netinfo';
+import { useIsFocused } from '@react-navigation/native';
+import { useMapCrashGuard } from '../../../hooks/useMapCrashGuard';
+import { useRideTrail } from '../../../hooks/useRideTrail';
+import { useI18n } from '../../../i18n/useI18n';
+import { mapFailure } from '../../../map/mapCrashGuard';
+import { RIDE_MAP_ZOOM } from '../../../map/mapStyle';
+import { useMapsSwitch } from '../../../map/mapsSwitch';
+import { AlpineButton } from '../../../presentation/alpine/AlpineButton';
+import { AlpineText } from '../../../presentation/alpine/AlpineText';
+import { ALPINE_STATUS_ICONS, RIDE_STATUS_ICONS } from '../../../presentation/alpine/icons';
+import { guardWith, type Guard } from '../../../ride/guard';
+import type { TrailPoint } from '../../../ride/rideTrail';
+import { RIDE_MAP_ENABLED } from '../../../ride/rideViews';
+import { crashCode, errorName } from '../../../services/appError';
+import { ALPINE_DAY, ALPINE_NIGHT_RIDE } from '../../../theme/alpineIvory';
+import { ALPINE_RIDE_SPEED_DAY, ALPINE_TODAY } from '../../../theme/alpineIvoryParts';
+import { TurnMapsOn } from '../../MapsOff';
+import { RideMapView } from '../../RideMapView';
+import { RIDE_FIELD_FACE } from '../alpine/RideField';
+import { EDIT_HOLD_MS } from './RideGridField';
+import { RideMapBoundary } from './RideMapBoundary';
+
+/** From this distance the line begins in the middle of a ride, after a new start of the app. */
+const STARTED_KM = 0.1;
+
+type Zoom = keyof typeof RIDE_MAP_ZOOM;
+
+export interface RideMapFacts {
+  accountId: number | null;
+  rideId: string | null;
+  /** `liveCoord` of the screen: the last recorded point. */
+  coord: TrailPoint | null;
+  gpsSignal: boolean;
+  paused: boolean;
+  distanceKm: number;
+}
+
+/**
+ * What the map of one ride keeps while it is not on the screen. Call it in a part that stays
+ * mounted with the grid: the line, the chosen zoom and the notes closed by the rider live here.
+ */
+export function useRideMap({ accountId, rideId, coord, gpsSignal, paused, distanceKm }: RideMapFacts) {
+  // A version without a map keeps no line.
+  const at = RIDE_MAP_ENABLED ? coord : null;
+  const { position, segments, gapped } = useRideTrail({ accountId, rideId, coord: at, gpsSignal, paused });
+
+  /** The first value may be a point recorded before a crash; only another one shows recording. */
+  const [first, setFirst] = useState<TrailPoint | null>(null);
+  const [recorded, setRecorded] = useState(false);
+  if (at && !first) setFirst(at);
+  else if (at && first && !recorded && (at[0] !== first[0] || at[1] !== first[1])) setRecorded(true);
+
+  /** Whether the line began in the middle of the ride; decided with its first position. */
+  const [late, setLate] = useState<boolean>();
+  if (position && late === undefined) setLate(distanceKm >= STARTED_KM);
+
+  const [zoom, setZoom] = useState<Zoom>('near');
+  const [closed, setClosed] = useState({ restart: false, gap: false });
+  const note: 'restart' | 'gap' | null = late && !closed.restart ? 'restart' : gapped && !closed.gap ? 'gap' : null;
+
+  return {
+    rideId,
+    paused,
+    position,
+    segments,
+    recorded,
+    zoom,
+    setZoom,
+    note,
+    closeNote: () => note && setClosed((now) => ({ ...now, [note]: true })),
+  };
+}
+
+export type RideMapShared = ReturnType<typeof useRideMap>;
+
+function useOffline(guard: Guard) {
+  const [offline, setOffline] = useState(false);
+  useEffect(() => {
+    let stop: (() => void) | undefined;
+    guard(() => {
+      stop = NetInfo.addEventListener(
+        guard((state: { isConnected: boolean | null; isInternetReachable: boolean | null }) =>
+          setOffline(state.isConnected === false || state.isInternetReachable === false),
+        ),
+      );
+    })();
+    return () => guard(() => stop?.())();
+  }, [guard]);
+  return offline;
+}
+
+interface LiveMapProps {
+  map: RideMapShared;
+  position: TrailPoint;
+  night: boolean;
+  guard: Guard;
+  editActions: Pick<React.ComponentProps<typeof View>, 'accessibilityActions' | 'onAccessibilityAction'>;
+}
+
+/** The map with what lies over it. Everything in it is inside the boundary of the map. */
+function LiveMap({ map, position, night, guard, editActions }: LiveMapProps) {
+  const { t } = useI18n();
+  const copy = t.rideMap;
+  const offline = useOffline(guard);
+  const [styleFailed, setStyleFailed] = useState(false);
+  const loadFailed = useMemo(() => guard(setStyleFailed), [guard]);
+  const ink = night ? ALPINE_NIGHT_RIDE.ink : ALPINE_DAY.ink;
+  const face = night ? ALPINE_NIGHT_RIDE.speedFace : ALPINE_DAY.bgTop;
+  const note = offline || styleFailed ? copy.offline : map.note === 'restart' ? copy.restart : map.note === 'gap' ? copy.gap : null;
+  const closable = note !== null && note !== copy.offline;
+
+  return (
+    <View style={styles.live}>
+      <View accessible accessibilityLabel={t.rideLayout.fields.map} {...editActions} style={StyleSheet.absoluteFill}>
+        <RideMapView
+          userCoordinate={position}
+          zoomLevel={RIDE_MAP_ZOOM[map.zoom]}
+          routeSegments={map.segments}
+          gestures={false}
+          night={night}
+          onLoadFailed={loadFailed}
+        />
+      </View>
+      <View style={[styles.levels, { backgroundColor: face }]}>
+        {(['near', 'far'] as const).map((level) => {
+          const on = map.zoom === level;
+          return (
+            <Pressable
+              key={level}
+              testID={`ride-map-${level}`}
+              accessibilityRole="button"
+              accessibilityState={{ selected: on }}
+              onPress={guard(() => map.setZoom(level))}
+              style={[styles.level, on ? { backgroundColor: ink } : null]}
+            >
+              <AlpineText color={on ? face : ink} maxFontSizeMultiplier={1.3} style={styles.levelText}>
+                {level === 'near' ? copy.near : copy.far}
+              </AlpineText>
+            </Pressable>
+          );
+        })}
+      </View>
+      {note ? (
+        <Pressable
+          testID="ride-map-note"
+          accessibilityRole={closable ? 'button' : 'text'}
+          disabled={!closable}
+          onPress={guard(() => map.closeNote())}
+          style={[styles.note, { backgroundColor: face }]}
+        >
+          <AlpineText color={ink} maxFontSizeMultiplier={1.5} style={styles.centred}>
+            {note}
+          </AlpineText>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+interface MessageProps {
+  testID: string;
+  night: boolean;
+  icon?: ImageSourcePropType;
+  title?: string;
+  lines?: string[];
+  children?: React.ReactNode;
+  editActions: LiveMapProps['editActions'];
+}
+
+/** A state of the map in words, in the place of the map. A screen reader hears it as one sentence. */
+function Message({ testID, night, icon, title, lines = [], children, editActions }: MessageProps) {
+  const { fontScale = 1 } = useWindowDimensions();
+  const ink = night ? ALPINE_NIGHT_RIDE.ink : ALPINE_DAY.ink;
+  return (
+    // With a large text the field scrolls, so the button stays reachable.
+    <ScrollView nestedScrollEnabled contentContainerStyle={styles.message}>
+      <View testID={testID} accessible accessibilityLabel={[title, ...lines].filter(Boolean).join('. ').replace(/\.\./g, '.')} {...editActions} style={styles.words}>
+        {icon && fontScale <= 1 ? (
+          <Image accessible={false} source={icon} style={[styles.icon, { tintColor: ink }]} />
+        ) : null}
+        {title ? (
+          <AlpineText color={ink} style={styles.title}>
+            {title}
+          </AlpineText>
+        ) : null}
+        {lines.map((line) => (
+          <AlpineText key={line} color={ink} style={styles.centred}>
+            {line}
+          </AlpineText>
+        ))}
+      </View>
+      {children}
+    </ScrollView>
+  );
+}
+
+interface RideMapFieldProps {
+  map: RideMapShared;
+  width: number;
+  night: boolean;
+  /** The ride card is in front. */
+  shown: boolean;
+  /** This screen of the grid is the open one. */
+  open: boolean;
+  /** STOP was pressed. */
+  stopping: boolean;
+  /** The field was held, or a screen reader asked to change it. */
+  onEdit?: () => void;
+}
+
+export function RideMapField({ map, width, night, shown, open, stopping, onEdit }: RideMapFieldProps) {
+  const { t } = useI18n();
+  const copy = t.rideMap;
+  const { rideId, paused, position, recorded } = map;
+  const mapsOn = useMapsSwitch((s) => s.on);
+  const focused = useIsFocused();
+  // All that `MapGate` asks for too, so the marker is stored only for a map that will be there.
+  const wanted = mapsOn && focused && shown && open && !stopping && position !== null;
+  const { mayMount, state, fail, allowAgain } = useMapCrashGuard(rideId, wanted);
+  const onMapError = useMemo(
+    () => (error: unknown) => {
+      console.warn(`[RIDE] map off ${crashCode(error)}`, errorName(error));
+      fail();
+    },
+    [fail],
+  );
+  const guard = useMemo(() => guardWith(onMapError), [onMapError]);
+
+  const editActions = {
+    accessibilityActions: onEdit ? [{ name: 'edit', label: t.rideLayout.changeData }] : undefined,
+    onAccessibilityAction: onEdit && guard(onEdit),
+  };
+  const message = { night, editActions };
+
+  const afterFailure = () => {
+    const failure = mapFailure();
+    const forRide = state === 'off-for-ride';
+    const again =
+      paused && state === 'manual' && !stopping ? (
+        <AlpineButton
+          testID="ride-map-again"
+          tone="ride"
+          night={night}
+          label={copy.again}
+          onPress={guard(() => allowAgain(paused))}
+        />
+      ) : null;
+    if (state === 'unavailable') {
+      return <Message testID="ride-map-unavailable" {...message} icon={ALPINE_STATUS_ICONS.alert} title={copy.unavailable} lines={[copy.recording]} />;
+    }
+    // Of an earlier ride: neither "the app closed" nor anything about this recording would be true.
+    if (failure && failure.rideId !== null && failure.rideId !== rideId) {
+      return (
+        <Message testID="ride-map-previous" {...message} icon={ALPINE_STATUS_ICONS.alert} lines={paused ? [copy.previous] : [copy.previous, copy.onPause]}>
+          {again}
+        </Message>
+      );
+    }
+    if (failure?.closed) {
+      const text = paused
+        ? [copy.closedPaused, forRide ? copy.offForRide : copy.isOff]
+        : !recorded
+          ? [copy.closedResuming]
+          : [copy.closedWorking, forRide ? copy.offForRide : `${copy.isOff} ${copy.onPause}`];
+      return (
+        <Message testID="ride-map-closed" {...message} icon={ALPINE_STATUS_ICONS.alert} lines={text}>
+          {again}
+        </Message>
+      );
+    }
+    return (
+      <Message
+        testID="ride-map-failed"
+        {...message}
+        icon={ALPINE_STATUS_ICONS.alert}
+        title={copy.failed}
+        lines={paused ? [] : state === 'manual' ? [copy.recording, copy.onPause] : [copy.recording]}
+      >
+        {again}
+      </Message>
+    );
+  };
+
+  return (
+    <Pressable
+      testID={open ? 'ride-map' : undefined}
+      accessible={false}
+      focusable={false}
+      delayLongPress={EDIT_HOLD_MS}
+      onLongPress={onEdit && guard(onEdit)}
+      style={[styles.field, night ? RIDE_FIELD_FACE.night : RIDE_FIELD_FACE.day, { width }]}
+    >
+      {!mapsOn ? (
+        <Message testID="ride-map-off" {...message} title={t.maps.offTitle} lines={[t.maps.offBody]}>
+          <TurnMapsOn night={night} />
+        </Message>
+      ) : state !== 'ready' ? (
+        afterFailure()
+      ) : position === null ? (
+        <Message testID="ride-map-waiting" {...message} icon={RIDE_STATUS_ICONS['gps-searching']} title={copy.waiting} />
+      ) : mayMount ? (
+        <RideMapBoundary onError={onMapError}>
+          <LiveMap map={map} position={position} night={night} guard={guard} editActions={editActions} />
+        </RideMapBoundary>
+      ) : null}
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  field: { borderWidth: 2, borderRadius: ALPINE_RIDE_SPEED_DAY.radius, overflow: 'hidden' },
+  live: { flex: 1 },
+  levels: { position: 'absolute', top: 8, right: 8, borderRadius: 20, padding: 2, rowGap: 2 },
+  level: {
+    minWidth: 76,
+    minHeight: 48,
+    paddingHorizontal: 8,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  levelText: { fontWeight: '700' },
+  // Above the names of the map sources, which have to stay visible.
+  note: {
+    position: 'absolute',
+    left: 8,
+    right: 8,
+    bottom: 48,
+    minHeight: 48,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 12,
+    justifyContent: 'center',
+  },
+  message: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: 8, padding: 12 },
+  words: { alignItems: 'center', gap: 6 },
+  icon: { width: 32, height: 32 },
+  title: { ...ALPINE_TODAY.heading, textAlign: 'center' },
+  centred: { textAlign: 'center' },
+});

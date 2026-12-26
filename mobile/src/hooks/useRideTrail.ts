@@ -11,10 +11,10 @@ export interface RideTrailFacts {
   paused: boolean;
 }
 
-type View = Pick<RideTrail, 'position' | 'segments'>;
+type View = Pick<RideTrail, 'position' | 'segments' | 'gapped'>;
 
 /**
- * Where the map of the ride stands and the line behind it (#719, P6b). Nothing uses it yet.
+ * Where the map of the ride stands and the line behind it (#719, P6b).
  *
  * Call it in a part that stays mounted while the numbers are shown, or the line gets a gap there.
  * Another ride or account starts with nothing. Both values change only when what is drawn changes,
@@ -29,11 +29,13 @@ export function useRideTrail({ accountId, rideId, coord, gpsSignal, paused }: Ri
     const before = kept.current.ride === ride ? kept.current.trail : EMPTY_TRAIL;
     const trail = ride === null ? EMPTY_TRAIL : readTrail(before, { coord, paused, gpsSignal }, monotonicNowMs());
     kept.current = { ride, trail };
-    const { position, segments } = trail;
+    const { position, segments, gapped } = trail;
     // The time of a reading is known only here, never during a render.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setShown((now) =>
-      now.ride === ride && now.position === position && now.segments === segments ? now : { ride, position, segments },
+      now.ride === ride && now.position === position && now.segments === segments && now.gapped === gapped
+        ? now
+        : { ride, position, segments, gapped },
     );
   }, [ride, coord, gpsSignal, paused]);
 

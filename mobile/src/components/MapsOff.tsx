@@ -8,13 +8,13 @@ import { AlpineTile } from '../presentation/alpine/AlpineTile';
 import { ALPINE_TODAY } from '../theme/alpineIvoryParts';
 
 /** One tap turns on every map; the reason has to stand above it. */
-export function TurnMapsOn() {
+export function TurnMapsOn({ night = false }: { night?: boolean }) {
   const { t } = useI18n();
   const turnOn = () => {
     setMapsOn(true);
     AccessibilityInfo.announceForAccessibility(t.maps.turnedOn);
   };
-  return <AlpineButton testID="maps-turn-on" tone="ride" label={t.maps.turnOn} onPress={turnOn} />;
+  return <AlpineButton testID="maps-turn-on" tone="ride" night={night} label={t.maps.turnOn} onPress={turnOn} />;
 }
 
 /** In the place of a map while the maps are off (MAPA-JAZDA-01, `03`). */
