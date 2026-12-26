@@ -57,11 +57,12 @@ class DrivingApkWorkflowTests(unittest.TestCase):
         self.assertEqual(set(doc()["on"]), {"workflow_dispatch"})
         self.assertNotIn("workflow_call", doc()["on"])
 
-    def test_no_run_time_inputs_endpoints_come_only_from_secrets(self):
+    def test_only_revision_guard_endpoints_come_only_from_secrets(self):
         trigger = doc()["on"]["workflow_dispatch"]
-        self.assertFalse(trigger and trigger.get("inputs"))
+        self.assertEqual(set(trigger["inputs"]), {"expected_sha"})
         raw = text()
-        self.assertNotIn("${{ inputs.", raw)
+        self.assertIn('test "$APPROVED_SHA" = "$SOURCE_SHA" || exit 1', raw)
+        self.assertIn('APPROVED_SHA: ${{ inputs.expected_sha }}', raw)
         self.assertNotIn("INPUT_API_URL", raw)
         for secret in (
             "DRIVING_APK_API_URL",
