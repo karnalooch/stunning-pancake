@@ -11,7 +11,8 @@ jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
 }));
 jest.mock('react-native-safe-area-context', () => ({ SafeAreaView: jest.requireActual('react-native').View }));
 jest.mock('../../src/ride/rideViews', () => ({ RIDE_GRID_ENABLED: true, RIDE_MAP_ENABLED: true }));
-jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: jest.fn() }), useIsFocused: () => true }));
+const mockNavigate = jest.fn();
+jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: mockNavigate }), useIsFocused: () => true }));
 
 let mockStored: Map<string, string>;
 let mockDropWrites = false;
@@ -80,7 +81,7 @@ import { Map as LibreMap } from '@maplibre/maplibre-react-native';
 import { useI18n } from '../../src/i18n/useI18n';
 import { MAP_GUARD_KEY } from '../../src/map/mapCrashGuard';
 import { MAP_STYLE_4VELO, MAP_STYLE_4VELO_NIGHT } from '../../src/map/mapStyle';
-import { setMapsOn } from '../../src/map/mapsSwitch';
+import { setMapsOn, useMapsSwitch } from '../../src/map/mapsSwitch';
 import type { TrailPoint } from '../../src/ride/rideTrail';
 import { RideAlpine } from '../../src/screens/alpine/RideAlpine';
 
@@ -360,6 +361,29 @@ describe('an error of the map alone', () => {
     await mount();
     await swipeTo(1);
     await fails(() => act(async () => mockNetwork.forEach((listener) => listener(null))));
+  });
+
+  test.each([
+    ['the button of the map sources', 'map-sources'],
+    ['turning the maps on', 'maps-turn-on'],
+  ])('in %s', async (_name, button) => {
+    let stop = () => undefined as void;
+    if (button === 'maps-turn-on') act(() => setMapsOn(false));
+    await mount();
+    await swipeTo(1);
+    mockNavigate.mockImplementationOnce(() => {
+      throw new Error('made up');
+    });
+    if (button === 'maps-turn-on') {
+      stop = useMapsSwitch.subscribe(() => {
+        throw new Error('made up');
+      });
+    }
+    await press(button);
+    stop();
+    expect(texts()).toContain('Mapa wyłączyła się po błędzie');
+    expect(maps()).toHaveLength(0);
+    expect(has('ride-grid')).toBe(true);
   });
 
   test('a second one keeps the map off until the end of the ride', async () => {

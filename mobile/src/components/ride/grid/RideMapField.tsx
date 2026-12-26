@@ -133,6 +133,7 @@ function LiveMap({ map, position, night, guard, editActions }: LiveMapProps) {
           gestures={false}
           night={night}
           onLoadFailed={loadFailed}
+          guard={guard}
         />
       </View>
       <View style={[styles.levels, { backgroundColor: face }]}>
@@ -306,7 +307,7 @@ export function RideMapField({ map, width, night, shown, open, stopping, onEdit 
     >
       {!mapsOn ? (
         <Message testID="ride-map-off" {...message} title={t.maps.offTitle} lines={[t.maps.offBody]}>
-          <TurnMapsOn night={night} />
+          <TurnMapsOn night={night} guard={guard} />
         </Message>
       ) : state !== 'ready' ? (
         afterFailure()

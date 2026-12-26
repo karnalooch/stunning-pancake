@@ -5,6 +5,7 @@ import { useI18n } from '../i18n/useI18n';
 import { MAP_SOURCES } from '../map/mapSources';
 import type { RootStackParamList } from '../navigation/types';
 import { AlpineText } from '../presentation/alpine/AlpineText';
+import { unguarded, type Guard } from '../ride/guard';
 import { ALPINE_DAY, ALPINE_NIGHT_RIDE } from '../theme/alpineIvory';
 
 const NAMES = MAP_SOURCES.map(({ name }) => name);
@@ -14,7 +15,7 @@ const NAMES = MAP_SOURCES.map(({ name }) => name);
  * which has the links also offline. The map's own button is not used: it is 21 dp wide, shows
  * no names until it is pressed, and its list has links only when the source gives them as HTML.
  */
-export function MapSourcesButton({ night = false }: { night?: boolean }) {
+export function MapSourcesButton({ night = false, guard = unguarded }: { night?: boolean; guard?: Guard }) {
   const { t } = useI18n();
   const navigation = useNavigation<NavigationProp<RootStackParamList>>();
   return (
@@ -22,7 +23,7 @@ export function MapSourcesButton({ night = false }: { night?: boolean }) {
       testID="map-sources"
       accessibilityRole="button"
       accessibilityLabel={`${t.appAlpine.mapSources}: ${NAMES.join(', ')}`}
-      onPress={() => navigation.navigate('MapLicence')}
+      onPress={guard(() => navigation.navigate('MapLicence'))}
       style={styles.button}
     >
       {/* Larger text would take a second line and reach the route; Settings has it in any size. */}

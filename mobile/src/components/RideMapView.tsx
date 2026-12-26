@@ -21,6 +21,7 @@ import {
 import { APPROVED_ASSETS } from '../assets/approvedAssets';
 import { MapGate } from './MapGate';
 import { MapSourcesButton } from './MapSourcesButton';
+import type { Guard } from '../ride/guard';
 
 export interface RideMapViewProps {
   /** [longitude, latitude] — when provided, map centers on rider position. */
@@ -40,6 +41,8 @@ export interface RideMapViewProps {
   night?: boolean;
   /** True when the style could not be loaded, false once a map has loaded. */
   onLoadFailed?: (failed: boolean) => void;
+  /** Around what a touch on the map's own button does, which no error boundary watches. */
+  guard?: Guard;
 }
 
 /**
@@ -66,6 +69,7 @@ const LibreRideMap: React.FC<RideMapViewProps> = ({
   gestures = true,
   night = false,
   onLoadFailed,
+  guard,
 }) => {
   const cameraRef = useRef<CameraRef>(null);
   const center = userCoordinate ?? FALLBACK_CENTER;
@@ -195,7 +199,7 @@ const LibreRideMap: React.FC<RideMapViewProps> = ({
           </View>
         </View>
       )}
-      <MapSourcesButton night={night} />
+      <MapSourcesButton night={night} guard={guard} />
     </View>
   );
 };
