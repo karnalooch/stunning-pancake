@@ -458,7 +458,6 @@ export const stringsEn = {
     tryLater: 'Try again in a moment.',
     lastRoute: 'Your last route',
     city: 'Your city',
-    noRanking: 'The city ranking does not work yet.',
     routeLoading: 'Loading the route…',
     routeEmpty: 'Your route will appear after your first ride.',
     newerRouteWaiting: 'A newer ride is waiting to be sent. Its route will appear once it is sent.',

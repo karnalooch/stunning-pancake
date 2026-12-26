@@ -459,7 +459,6 @@ export const stringsPl = {
     tryLater: 'Spróbuj jeszcze raz za chwilę.',
     lastRoute: 'Twoja ostatnia trasa',
     city: 'Twoje miasto',
-    noRanking: 'Ranking miasta jeszcze nie działa.',
     routeLoading: 'Pobieranie trasy…',
     routeEmpty: 'Trasa pojawi się po pierwszej jeździe.',
     newerRouteWaiting: 'Nowsza jazda czeka na wysłanie. Jej trasa pojawi się po wysłaniu.',

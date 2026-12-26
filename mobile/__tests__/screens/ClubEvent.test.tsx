@@ -317,10 +317,9 @@ test('left, but the state cannot be read: the card without the ranking', async (
 test.each<['pl' | 'en', RegExp]>([
   ['pl', /jeszcze nie działa/],
   ['en', /does not work .*yet/],
-])('%s: the tab and the join window say the same about the city ranking and who sees', (locale, notYet) => {
+])('%s: the join window says what there is about the city ranking and who sees', (locale, notYet) => {
   act(() => useI18n.getState().setLocale(locale));
-  const { tabsAlpine, clubEvent } = useI18n.getState().t;
-  expect(tabsAlpine.noRanking).toMatch(notYet);
+  const { clubEvent } = useI18n.getState().t;
   expect(clubEvent.cityRanking).toMatch(notYet);
   const who = locale === 'pl' ? /administrator i moderator Twojej organizacji/i : /administrator and moderator of your organisation/i;
   for (const sentence of [clubEvent.organiser, clubEvent.privacyRanking]) {
