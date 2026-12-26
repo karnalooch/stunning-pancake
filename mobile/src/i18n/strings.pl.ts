@@ -324,6 +324,17 @@ export const stringsPl = {
     account: 'Konto',
     signedInAs: 'Zalogowano jako',
   },
+  logoutConfirm: {
+    title: 'Wylogować się?',
+    body: 'Żeby wrócić, trzeba będzie zalogować się ponownie.',
+    unsentTitle: 'Masz niewysłane jazdy',
+    unsentBody: 'Czekają na wysłanie: {n}. Najpierw je wyślij, a potem się wyloguj.',
+    cancel: 'Anuluj',
+    confirm: 'Wyloguj',
+    openRideTitle: 'Masz niezakończoną jazdę',
+    openRideBody: 'Po wylogowaniu trasa nie będzie się zapisywać. Najpierw zakończ jazdę, a potem się wyloguj.',
+    confirmAnyway: 'Wyloguj mimo to',
+  },
   feedback: {
     title: 'Zgłoś uwagę',
     entryHint: 'Błąd, uwaga albo pomysł',
