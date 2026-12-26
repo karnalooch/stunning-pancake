@@ -8,8 +8,10 @@ jest.mock('react-native-safe-area-context', () =>
 );
 jest.mock('../../src/hooks/useMotionPolicy', () => ({ useMotionPolicy: () => ({ allowSpriteAnim: false }) }));
 const mockCount = jest.fn<number | null, [number]>();
+const mockOpenRide = jest.fn<number | null, []>();
 jest.mock('../../src/services/GpsSyncManager', () => ({
   countRidesWaitingToBeSent: (owner: number) => mockCount(owner),
+  getOpenRideId: () => mockOpenRide(),
   isRideTrackingActive: () => false,
 }));
 
@@ -29,11 +31,18 @@ const words = (testID: string) =>
   found(testID)[0]!.findAllByType('Text' as never).map((n) => [n.props.children].flat().join(''));
 const isOpen = () => found('logout-sheet').length > 0;
 
+const OPEN_RIDE = [
+  'Masz niezakończoną jazdę',
+  'Po wylogowaniu trasa nie będzie się zapisywać. Najpierw zakończ jazdę, a potem się wyloguj.',
+  'Anuluj',
+  'Wyloguj mimo to',
+];
 const PLAIN = ['Wylogować się?', 'Żeby wrócić, trzeba będzie zalogować się ponownie.', 'Anuluj', 'Wyloguj'];
 
 beforeEach(async () => {
   jest.clearAllMocks();
   mockCount.mockReset().mockReturnValue(0);
+  mockOpenRide.mockReset().mockReturnValue(null);
   setActiveGpsOwner(1);
   act(() => useI18n.getState().setLocale('pl'));
   await act(async () => {
@@ -77,6 +86,31 @@ test('unsent rides of the signed-in account: their number, read each time the wi
   expect(onLogout).toHaveBeenCalledTimes(1);
 });
 
+// A negative number: a ride started without coverage, numbered only on the phone.
+test.each([[9, 0], [9, 2], [-1_700_000_000, 0]])(
+  'a ride that was not ended (%i), with %i unsent: only the window about it',
+  async (id, unsent) => {
+    mockOpenRide.mockReturnValue(id);
+    mockCount.mockReturnValue(unsent);
+    await press('profile-logout-button');
+    expect(words('logout-sheet')).toEqual(OPEN_RIDE);
+    await press('logout-cancel');
+    expect(isOpen()).toBe(false);
+    expect(onLogout).not.toHaveBeenCalled();
+
+    // Ended in the meantime: the window is read again.
+    mockOpenRide.mockReturnValue(null);
+    await press('profile-logout-button');
+    expect(words('logout-sheet')[0]).toBe(unsent ? 'Masz niewysłane jazdy' : 'Wylogować się?');
+    await press('logout-cancel');
+
+    mockOpenRide.mockReturnValue(id);
+    await press('profile-logout-button');
+    await press('logout-confirm');
+    expect(onLogout).toHaveBeenCalledTimes(1);
+  },
+);
+
 test('in English', async () => {
   act(() => useI18n.getState().setLocale('en'));
   await press('profile-logout-button');
@@ -87,6 +121,15 @@ test('in English', async () => {
   expect(words('logout-sheet')).toEqual([
     'You have unsent rides',
     'Waiting to be sent: 2. Send them first, then log out.',
+    'Cancel',
+    'Log out anyway',
+  ]);
+  await press('logout-cancel');
+  mockOpenRide.mockReturnValue(9);
+  await press('profile-logout-button');
+  expect(words('logout-sheet')).toEqual([
+    'You have an unfinished ride',
+    'After you log out, your route will not be recorded. End the ride first, then log out.',
     'Cancel',
     'Log out anyway',
   ]);
@@ -125,7 +168,8 @@ test('a double touch signs out once, and "Wyloguj" right after "Anuluj" does not
 });
 
 test.each([
-  ['throws', () => mockCount.mockImplementation(() => { throw new Error('unreadable'); })],
+  ['throws at the open ride', () => mockOpenRide.mockImplementation(() => { throw new Error('unreadable'); })],
+  ['throws at the number', () => mockCount.mockImplementation(() => { throw new Error('unreadable'); })],
   ['is not open yet', () => mockCount.mockReturnValue(null)],
 ])('the store of rides %s: the plain question, signing out still works', async (_name, fail) => {
   fail();

@@ -328,7 +328,9 @@ export const stringsEn = {
     unsentBody: 'Waiting to be sent: {n}. Send them first, then log out.',
     cancel: 'Cancel',
     confirm: 'Log out',
-    unsentConfirm: 'Log out anyway',
+    openRideTitle: 'You have an unfinished ride',
+    openRideBody: 'After you log out, your route will not be recorded. End the ride first, then log out.',
+    confirmAnyway: 'Log out anyway',
   },
   feedback: {
     title: 'Send feedback',

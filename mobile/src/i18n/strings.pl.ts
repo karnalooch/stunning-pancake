@@ -329,7 +329,9 @@ export const stringsPl = {
     unsentBody: 'Czekają na wysłanie: {n}. Najpierw je wyślij, a potem się wyloguj.',
     cancel: 'Anuluj',
     confirm: 'Wyloguj',
-    unsentConfirm: 'Wyloguj mimo to',
+    openRideTitle: 'Masz niezakończoną jazdę',
+    openRideBody: 'Po wylogowaniu trasa nie będzie się zapisywać. Najpierw zakończ jazdę, a potem się wyloguj.',
+    confirmAnyway: 'Wyloguj mimo to',
   },
   feedback: {
     title: 'Zgłoś uwagę',
