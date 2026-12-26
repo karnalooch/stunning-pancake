@@ -17,6 +17,7 @@ import {
   resolveRideMapStyle,
 } from '../map/mapStyle';
 import { APPROVED_ASSETS } from '../assets/approvedAssets';
+import { MapGate } from './MapGate';
 import { MapSourcesButton } from './MapSourcesButton';
 
 export interface RideMapViewProps {
@@ -39,7 +40,13 @@ export interface RideMapViewProps {
 const ROUTE_TOLERANCE = 0.05;
 const FALLBACK_CENTER: [number, number] = [21.01, 52.23];
 
-export const RideMapView: React.FC<RideMapViewProps> = ({
+export const RideMapView: React.FC<RideMapViewProps> = (props) => (
+  <MapGate>
+    <LibreRideMap {...props} />
+  </MapGate>
+);
+
+const LibreRideMap: React.FC<RideMapViewProps> = ({
   userCoordinate,
   zoomLevel = DEFAULT_RIDE_MAP_ZOOM,
   cyclistState = 'cruise',

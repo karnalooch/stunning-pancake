@@ -109,7 +109,7 @@ Proofy mobile potwierdzają pierwszą właściwość. Druga wymaga osobnego SLO 
 
 ## Usługi zewnętrzne i aktualizacje
 
-Kafelki mapy pochodzą z OpenFreeMap. Django ma też adresy odczytu dla własnych, podpisanych poprawek aplikacji (`api/mobile-updates/`); w Driving APK OTA jest dziś wyłączone ([runbook mobile](operations/MOBILE.md)).
+Kafelki mapy pochodzą z OpenFreeMap; w aplikacji mobilnej dopiero po włączeniu map przez rowerzystę ([licencje map](compliance/MAP_BASEMAP_LICENSING.md)). Django ma też adresy odczytu dla własnych, podpisanych poprawek aplikacji (`api/mobile-updates/`); w Driving APK OTA jest dziś wyłączone ([runbook mobile](operations/MOBILE.md)).
 
 ## Dalej
 

@@ -56,7 +56,8 @@ jest.mock('../../src/components/DevEnvironmentBanner', () => ({ DevEnvironmentBa
 jest.mock('../../src/components/RideMapView', () => {
   const { createElement } = jest.requireActual('react');
   const { MapSourcesButton } = jest.requireActual('../../src/components/MapSourcesButton');
-  return { RideMapView: () => createElement(MapSourcesButton) };
+  const { MapGate } = jest.requireActual('../../src/components/MapGate');
+  return { RideMapView: () => createElement(MapGate, null, createElement(MapSourcesButton)) };
 });
 let mockRoute: [number, number][] = [];
 jest.mock('../../src/hooks/useMotionPolicy', () => ({ useMotionPolicy: () => ({ allowSpriteAnim: false }) }));
@@ -97,6 +98,7 @@ import { NavigationShell } from '../../src/bootstrap/NavigationShell';
 import * as brightness from '../../src/components/ride/brightness/useRideBrightness';
 import { ROUTE_PATHS } from '../../src/navigation/routeContract';
 import { usePresentation } from '../../src/presentation/usePresentation';
+import { setMapsOn } from '../../src/map/mapsSwitch';
 import { useI18n } from '../../src/i18n/useI18n';
 import { RideAlpine } from '../../src/screens/alpine/RideAlpine';
 
@@ -352,14 +354,20 @@ test.each([
 
 test('a tap on the sources written on a map opens their links, and back returns to the map', async () => {
   mockRoute = [[1, 1], [1.01, 1.01]];
-  act(() => useI18n.getState().setLocale('pl'));
+  act(() => {
+    useI18n.getState().setLocale('pl');
+    setMapsOn(true);
+  });
   await open(`fourvelo://${ROUTE_PATHS.discover}`);
   await press('map-sources');
   expect(has('map-licence-screen')).toBe(true);
+  // The tab stays under the open screen, but its map does not (#719).
+  expect([has('discover-map'), has('map-sources')]).toEqual([true, false]);
   expect(has('map-source-OpenMapTiles')).toBe(true);
   await pressBack('Wróć');
   expect(has('map-licence-screen')).toBe(false);
   expect(has('discover-screen')).toBe(true);
+  expect(has('map-sources')).toBe(true);
   mockRoute = [];
 });
 

@@ -2,7 +2,7 @@
 import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 
-jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({}) }));
+jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({}), useIsFocused: () => true }));
 jest.mock('@maplibre/maplibre-react-native', () => {
   const part = ({ children }: { children?: React.ReactNode }) => children ?? null;
   return { Map: part, Camera: () => null, GeoJSONSource: part, Layer: () => null };
@@ -10,6 +10,7 @@ jest.mock('@maplibre/maplibre-react-native', () => {
 
 import { Layer } from '@maplibre/maplibre-react-native';
 import { RideMapView } from '../../src/components/RideMapView';
+import { setMapsOn } from '../../src/map/mapsSwitch';
 
 // Made-up winding route.
 const route = Array.from(
@@ -20,6 +21,7 @@ const route = Array.from(
 test('the map gets every point and moves the line by less than anyone can see', () => {
   let tree!: TestRenderer.ReactTestRenderer;
   act(() => {
+    setMapsOn(true);
     tree = TestRenderer.create(<RideMapView routeCoordinates={route} />);
   });
   const source = tree.root.findByProps({ id: 'ride-route' });

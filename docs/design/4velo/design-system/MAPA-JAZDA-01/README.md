@@ -25,10 +25,11 @@
 
 - **Po ponownym uruchomieniu:** „Ślad rysuje się od tej chwili. Zapis jazdy trwa dalej.” na dole mapy. Napis znika po dotknięciu.
 - **Brak sieci:** „Brak sieci. Widać sam ślad.” w tym samym miejscu. Ten stan **zastępuje ekrany `05` i `06` z [UKLAD-JAZDY-02](../UKLAD-JAZDY-02/README.md)**, na których napisu nie ma.
-- **Jeden wyłącznik:** „Mapy” w Ustawieniach obejmuje wszystkie mapy (jazda, Odkrywaj, szczegóły jazdy). U testerów wyłączone od początku, w MVP Adama włączone. Dopóki są wyłączone, aplikacja niczego nie pobiera od dostawcy.
+- **Jeden wyłącznik:** „Mapy” w Ustawieniach obejmuje wszystkie mapy (jazda, Odkrywaj, szczegóły jazdy). Wyłączone od początku u wszystkich, bez osobnej wersji (#719 zastępuje wcześniejsze „w MVP Adama włączone”). Dopóki są wyłączone, aplikacja niczego nie pobiera od dostawcy.
 - **Wyłączona:** w miejscu mapy zdanie o dostawcy, „Więcej o prywatności” i „Włącz mapy”. Bez rysunku mapy.
 - **Zapisana trasa przy wyłączonych mapach:** sama linia trasy bez podkładu, pod nią zdanie o dostawcy i „Włącz mapy” (`29`, `30`). Odkrywaj ma to samo (osobnego ekranu nie rysowano).
-- **Dziś w kodzie** mapa zapisanej trasy (Odkrywaj i szczegóły jazdy) pobiera dane od OpenFreeMap bez żadnego wyłącznika; wdrożenie musi ją nim objąć.
+- **W kodzie (P5):** wyłącznik i mapy zapisanej trasy działają od razu, bez stałej. MapLibre powstaje tylko przez `MapGate`: mapy włączone, ekran widoczny, aplikacja na wierzchu. Wybór jest wspólny dla telefonu, a nie dla konta; nieudany odczyt znaczy „wyłączone”.
+- **Różnice P5 wobec planszy:** „Więcej o prywatności” pojawi się razem z adresem; „Nie wygaszaj ekranu przy mapie” wejdzie z P7b; w Odkrywaj sama linia nie ma kropek początku i końca.
 - **Po awarii:** w czasie jazdy bez przycisku: „Zapis jazdy trwa dalej. Włączysz ją na pauzie.” „Włącz mapę ponownie” jest tylko na pauzie.
 - **Druga awaria w tej samej jeździe:** mapa zostaje wyłączona do końca tej jazdy, bez przycisku i bez zapowiedzi włączenia na pauzie (osobnego ekranu nie rysowano).
 - **Czekam na GPS:** puste pole z napisem, bez znacznika i przełącznika przybliżenia; ikona GPS na belce pokazuje szukanie.
