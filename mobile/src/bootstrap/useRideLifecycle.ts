@@ -11,6 +11,7 @@ import {
 } from '../services/rideSessionService';
 import type { ActivitySportType } from '../services/api';
 import {
+  getOpenRideId,
   getOpenRideState,
   getGpsSyncStatus,
   hasUnfinishedRideOf,
@@ -81,6 +82,8 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
 
   const [isRecording, setIsRecording] = useState(false);
   const [ridePaused, setRidePaused] = useState(false);
+  /** Always set together with `isRecording`: a ride is never shown before its number. */
+  const [rideId, setRideId] = useState<string | null>(null);
   /** From pressing STOP until its result. */
   const [rideStopping, setRideStopping] = useState(false);
   const [liveSpeed, setLiveSpeed] = useState(0);
@@ -157,6 +160,8 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
   const applyRestoredRideState = useCallback(
     (restored: 'active' | 'paused' | null) => {
       if (!restored) return false;
+      const id = getOpenRideId();
+      setRideId(id === null ? null : String(id));
       setIsRecording(true);
       setRidePaused(restored === 'paused');
       if (restored === 'paused') setLiveSpeed(0);
@@ -168,6 +173,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
   const clearLiveRide = useCallback(() => {
     rideViewRef.current += 1;
     setIsRecording(false);
+    setRideId(null);
     setRidePaused(false);
     setRideStopping(false);
     setLiveSpeed(0);
@@ -366,13 +372,14 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
       const { sameAccount } = captureView();
       try {
         wireGpsStatsCallback(userId);
-        await startRideSession({
+        const id = await startRideSession({
           type: activityType,
           event_id: eventId,
           userId,
         });
         if (!sameAccount()) return false;
         rideViewRef.current += 1;
+        setRideId(String(id));
         setIsRecording(true);
         setRidePaused(false);
         setRideStopping(false);
@@ -625,6 +632,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
 
   return {
     isRecording,
+    rideId,
     ridePaused,
     rideStopping,
     pause,

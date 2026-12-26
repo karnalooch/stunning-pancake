@@ -75,6 +75,8 @@ Edycja zamyka się, gdy prędkość wynosi co najmniej 5 km/h przez 3 s. Bez GPS
 
 Reguła opiera się na dystansie, bo sama prędkość może na postoju pokazywać ostatni odczyt: pozycje przychodzą dopiero po 2 m ruchu (`GpsSyncManager.ts`, `gpsSignal.ts`). Reguła tylko czyta dane ekranu, nie zmienia zapisu ani wysyłki. **Progi (6 m, 8 s, 5 km/h, 3 s) są do sprawdzenia na jeździe.**
 
+Uzupełnienie po kontroli planu #719 (P1, `mobile/src/ride/rideMotion.ts`): sam dystans myli się w pierwszej minucie po START i po przerwie w zapisie, więc postój wymaga też aktualnej prędkości poniżej 5 km/h i co najmniej 8 s świeżych odczytów pozycji znanej telefonowi. Odczyt jest świeży, gdy następuje najwyżej 5 s po poprzednim, i liczy się tylko przy dokładności do 20 m. Bez tego jazda jest traktowana jak ruch, nigdy jak postój.
+
 **Próba w czasie jazdy:** nic się nie zmienia, pod przyciskami przez 5 s: „Układ zmienisz na postoju albo na pauzie.”
 
 **Ruszenie w trakcie edycji:** edycja, lista albo belka zamykają się, wraca ekran jazdy z już zapisanymi zmianami i komunikat „Ruszasz. Edycja zamknięta, zmiany są zapisane.”
