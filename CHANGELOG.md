@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Ride screen
+- Stara pozycja z pamięci telefonu, podana ponownie po 5 s od Startu lub wznowienia, nie zostaje już punktem jazdy, nie zawyża dystansu i nie wstrzymuje zapisu prawdziwych pozycji: czeka, aż następne rozstrzygną, czy rowerzysta naprawdę tam jest (#780). Granica: przy miejscu bliższym niż ok. 100 m na sekundę między pozycjami bez zmian. Progi, serwer i format zapisu bez zmian; nie ma tego w 0.3.20.
 - Cofnięcie zegara telefonu w chwili, gdy po Starcie lub wznowieniu czeka stara pozycja, nie wstrzymuje już zapisu jazdy, a droga od starego miejsca nie wchodzi do dystansu (#899). Progi, serwer i format zapisu bez zmian; nie ma tego w 0.3.20.
 - Aplikacja otwarta z zaległą jazdą, której wysyłka ruszyła przed wczytaniem kodu, nie gubi już pozycji następnych jazd (#910). Łatki `expo-modules-core` i `expo-task-manager`: JS jest zamykany tylko, gdy nie ma żadnego ekranu, a odbiorca pozycji zostaje. Zmiana natywna, wymaga nowego APK; budowa sprawdza, że łatki są w gotowym pliku.
 - Ikona GPS nie jest już zdrowa, gdy zapis nie dostał żadnej pozycji, a telefon zna ją dzięki innej aplikacji (#912). Po 30 s ekran mówi „Brak GPS”. Tylko JS.

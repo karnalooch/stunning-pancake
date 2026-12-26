@@ -15,6 +15,7 @@ import { firebaseCapture } from './FirebaseService';
 import {
   acceptGpsPoint,
   createGpsFilterState,
+  evaluateGpsPoint,
   gpsFilterStateAfterPause,
   gpsFilterStateForHeld,
   DEFAULT_GPS_FILTER_PROFILE,
@@ -407,8 +408,10 @@ async function startProducerForRide(
  * for its owner. Returns whether there was one to pause.
  */
 function suspendRecordingRide(storage: GpsStorageAdapter): boolean {
-  const state = loadTrackingState(storage);
+  let state = loadTrackingState(storage);
   if (!state?.activityId || !state.isTracking || state.isPaused) return false;
+  // What waits after it is only in the memory of this process.
+  if (isRepeated(state)) state = settleHeldPosition(storage, state);
   noteOpenRideTime(storage);
   storage.set(
     GPS_STORAGE_KEYS.TRACKING_STATE,
@@ -1395,9 +1398,11 @@ async function recordLocations({
     const delivery = newDelivery(locations);
     for (const loc of locations) {
       noteRecordedPosition(loc);
+      if (_leftOut?.activityId === activityId && isSamePlace(_leftOut.place, loc)) continue;
       const held = state.heldPosition;
       let passedOver: Arrived | undefined;
       let clockWasBack = false;
+      let againAt = false;
       if (held && isHeldAfterGap(state)) {
         const decided = decideAfterGap(storage, state, held, loc);
         if (!decided) continue;
@@ -1406,16 +1411,32 @@ async function recordLocations({
         // It decides only if it can be recorded itself: a ride never ends without a point.
         if (!isAccurateEnough(loc)) continue;
         clockWasBack = isClockSetBack(state, held, loc);
-        if (loc.timestamp <= held.position.timestamp && !clockWasBack) continue;
-        if (!clockWasBack && tooSoonToDecide(state, loc, held)) continue;
-        // Left out together with the record of this position, in one write.
-        if (!clockWasBack && wasBeforeStart(state, held, loc)) state = { ...state, heldPosition: undefined };
-        else state = settleHeldPosition(storage, state);
-        if (clockWasBack) state = afterHeldOnOtherClock(storage, state, held, loc);
+        if (isRepeated(state)) {
+          // After a clock set back it is recorded, and the filter tells the rest as for any other point.
+          const decided = clockWasBack
+            ? settleHeldPosition(storage, state)
+            : decideRepeated(storage, state, held, { position: loc, delivery, wallMs: Date.now(), rideMs: rideNowMs(storage) });
+          if (!decided) continue;
+          state = decided;
+        } else {
+          if (loc.timestamp <= held.position.timestamp && !clockWasBack) continue;
+          if (!clockWasBack && tooSoonToDecide(state, loc, held)) continue;
+          // Left out together with the record of this position, or the note about it, in one write.
+          if (!clockWasBack && wasBeforeStart(state, held, loc)) {
+            state = { ...state, heldPosition: undefined };
+            againAt = isSamePlace(held.position, loc);
+          } else state = settleHeldPosition(storage, state);
+          if (clockWasBack) state = afterHeldOnOtherClock(storage, state, held, loc);
+        }
       }
       // By a clock set back every position is from before the start.
       if (!clockWasBack && mayBeFromBeforeStart(storage, state, loc)) {
         state = holdPosition(storage, state, loc);
+        continue;
+      }
+      if (againAt) {
+        state = holdPosition(storage, state, loc);
+        _repeated = waitWith(loc, { position: loc, delivery, wallMs: Date.now(), rideMs: rideNowMs(storage) });
         continue;
       }
       if (isFirstAfterGap(storage, state, loc)) {
@@ -1490,9 +1511,13 @@ function isClockSetBack(state: TrackingState, held: HeldPosition, loc: Position)
   const since = state.recordingSince;
   if (!since) return false;
   if (since.wallMs !== _sinceHere?.wallMs || since.offsetMs !== _sinceHere.offsetMs) {
-    return loc.timestamp < held.position.timestamp;
+    if (loc.timestamp >= held.position.timestamp) return false;
+    // A repeated one is of the time it came at: one older position after it says nothing (#780).
+    return !isRepeated(state) || Date.now() < held.position.timestamp;
   }
-  return since.offsetMs - readClock().offsetMs > CLOCK_CHANGED_MS;
+  const backMs = since.offsetMs - readClock().offsetMs;
+  // By the clock before that, a remembered position is still older than the held one.
+  return backMs > CLOCK_CHANGED_MS && loc.timestamp + backMs > held.position.timestamp;
 }
 
 /**
@@ -1526,10 +1551,11 @@ function tooSoonToDecide(state: TrackingState, loc: Position, held: HeldPosition
   const now = readClock();
   if (!isSameClock(since, now) || now.wallMs - since.wallMs >= OLD_POSITIONS_MS) return false;
   // The same place again, with a newer time, is the remembered position handed over twice (#701).
-  const samePlace =
-    loc.coords.latitude === held.position.coords.latitude &&
-    loc.coords.longitude === held.position.coords.longitude;
-  return samePlace || since.wallMs - loc.timestamp > BEFORE_START_MS;
+  return isSamePlace(held.position, loc) || since.wallMs - loc.timestamp > BEFORE_START_MS;
+}
+
+function isSamePlace(a: Position, b: Position): boolean {
+  return a.coords.latitude === b.coords.latitude && a.coords.longitude === b.coords.longitude;
 }
 
 /**
@@ -1550,8 +1576,120 @@ interface Arrived {
   position: Position;
   delivery: PointDelivery;
   wallMs: number;
+  /** By the clock of the ride; only for a repeated one and those after it. */
+  rideMs?: number;
   /** The one that waited before it and was left out because of it. */
   passedOver?: Arrived;
+}
+
+/**
+ * The place from before the start, given again later with a fresh time (#780). It may be the
+ * remembered position once more, or the rider really stands there. So it is held too, in place of
+ * the first one, and the positions after it tell.
+ */
+interface Repeated {
+  heldMs: number;
+  /** When the wait began, by the clock nobody can set. */
+  sincePerfMs: number;
+  /** The held one; another process does not know how it came. */
+  first?: Arrived;
+  /** What came after it, in order. */
+  after: Arrived[];
+  /** The latest position in that place which would be recorded. */
+  place: Position;
+  /** The latest ones in a row that nobody reaches from there, but one from another. */
+  against: Arrived[];
+}
+
+/** Only for this very process: the ride has the held one in its state. */
+let _repeated: Repeated | null = null;
+
+/** The place that turned out not to be the rider's: given once more in the ride, it is no position of it. */
+let _leftOut: { activityId: number; place: Position } | null = null;
+
+function waitWith(held: Position, first?: Arrived): Repeated {
+  return { heldMs: held.timestamp, sincePerfMs: monotonicNowMs(), first, after: [], place: held, against: [] };
+}
+
+/** The held position is not the first one, from before the start, but its place given again. */
+function isRepeated(state: TrackingState): boolean {
+  const { heldPosition: held, recordingSince: since } = state;
+  return held != null && since != null && !state.lastCoord && since.wallMs - held.position.timestamp <= BEFORE_START_MS;
+}
+
+function repeatedHere(held: HeldPosition): Repeated {
+  if (_repeated?.heldMs !== held.position.timestamp) _repeated = waitWith(held.position);
+  return _repeated;
+}
+
+/**
+ * The next position after a repeated one. When it can be reached from there, the rider was there:
+ * all that waits is recorded, as if at once. The same when nothing told for as long as a gap. When
+ * a few in a row agree with one another and none can be reached from there, that place is left out
+ * and they are recorded. Null: this position decides nothing.
+ */
+function decideRepeated(
+  storage: GpsStorageAdapter,
+  state: TrackingState,
+  held: HeldPosition,
+  came: Arrived,
+): TrackingState | null {
+  const activityId = state.activityId!;
+  const { clockBackRun, gapBreakS, minTimeDeltaS } = DEFAULT_GPS_FILTER_PROFILE;
+  const waiting = repeatedHere(held);
+  // The process ended between the record and the end of the note about it.
+  if (peekNextPointSeq(storage, activityId) > held.nextSeq) return settleHeldPosition(storage, state);
+  if (monotonicNowMs() - waiting.sincePerfMs > gapBreakS * 1000) return settleHeldPosition(storage, state);
+
+  const loc = came.position;
+  const isLater = (than: Position) => loc.timestamp - than.timestamp >= minTimeDeltaS * 1000;
+  if (!isLater(held.position)) return null;
+  const filterState = loadFilterState(storage, activityId);
+  const tooFastFrom = (from: Position) => isTooFast(asPoint(from, filterState), asPoint(loc, filterState));
+  if (!isLater(waiting.place)) {
+    // From before the latest one there: it does not tell where the rider is now.
+  } else if (isSamePlace(waiting.place, loc)) {
+    // As the filter does: what comes next is compared with the last one it records.
+    const point = { ...asPoint(loc, filterState), speed_ms: loc.coords.speed ?? 0 } as GpsPoint;
+    const last = asPoint(waiting.place, filterState) as GpsPoint;
+    if (evaluateGpsPoint(point, { ...filterState, lastAccepted: last }).accept) waiting.place = loc;
+    waiting.against = [];
+  } else if (!tooFastFrom(waiting.place)) {
+    return settleHeldPosition(storage, state);
+  } else {
+    const before = waiting.against.at(-1)?.position;
+    waiting.against = before && isLater(before) && !tooFastFrom(before) ? [...waiting.against, came] : [came];
+    if (waiting.against.length >= clockBackRun) {
+      _repeated = null;
+      _leftOut = { activityId, place: held.position };
+      _filterStateByActivity.set(activityId, gpsFilterStateForHeld(filterState));
+      // Left out together with the record of the first of them, in one write.
+      let next: TrackingState = { ...state, heldPosition: undefined };
+      for (const one of agreeingBefore(came, waiting.after, held.position, filterState)) next = recordArrived(storage, next, one);
+      return next;
+    }
+  }
+  waiting.after.push(came);
+  return null;
+}
+
+/** Those of `earlier` from which one gets to `last`, also when the wrong `place` came in between. */
+function agreeingBefore(last: Arrived, earlier: Arrived[], place: Position, filterState: GpsFilterState): Arrived[] {
+  const agreeing: Arrived[] = [];
+  let next = last;
+  for (const one of [...earlier].reverse()) {
+    const laterMs = next.position.timestamp - one.position.timestamp;
+    if (isSamePlace(place, one.position) || laterMs < DEFAULT_GPS_FILTER_PROFILE.minTimeDeltaS * 1000) continue;
+    if (isTooFast(asPoint(one.position, filterState), asPoint(next.position, filterState))) continue;
+    agreeing.unshift(one);
+    next = one;
+  }
+  return agreeing;
+}
+
+/** Recorded as if at once, when it came. */
+function recordArrived(storage: GpsStorageAdapter, state: TrackingState, { position, delivery, wallMs, rideMs }: Arrived): TrackingState {
+  return recordPosition(storage, state, state.activityId!, position, delivery, wallMs, rideMs).state;
 }
 
 /** The position held after a gap by this very process; another one knows only what is stored. */
@@ -1654,6 +1792,7 @@ function settleHeldPosition(storage: GpsStorageAdapter, state: TrackingState): T
     return rest;
   }
   const afterGap = isHeldAfterGap(state);
+  const waiting = isRepeated(state) ? repeatedHere(held) : undefined;
   const filterState = loadFilterState(storage, activityId);
   // It may know the next position, whose record the end of the process prevented.
   if (!afterGap || !filterState.lastAccepted || filterState.lastAccepted.timestamp >= asPoint(held.position, filterState).timestamp) {
@@ -1663,12 +1802,14 @@ function settleHeldPosition(storage: GpsStorageAdapter, state: TrackingState): T
     ...rest,
     resumeSegmentBreakPending: held.segmentBreak ?? rest.resumeSegmentBreakPending,
   };
-  // After a gap it is recorded as if at once, when it came: that is when a stop may have begun.
-  const here = afterGap ? arrivedHere(held) : undefined;
-  const cameAtMs = afterGap ? (here?.wallMs ?? held.position.timestamp) : undefined;
-  const settled = recordPosition(storage, asHeld, activityId, held.position, here?.delivery, cameAtMs).state;
+  // After a gap, or repeated, it is recorded as if at once, when it came: that is when a stop may have begun.
+  const here = afterGap ? arrivedHere(held) : waiting?.first;
+  const cameAtMs = afterGap || waiting ? (here?.wallMs ?? held.position.timestamp) : undefined;
+  let settled = recordPosition(storage, asHeld, activityId, held.position, here?.delivery, cameAtMs, here?.rideMs).state;
   // Another process may have recorded it and sent what followed before the power was lost.
   if (!here) _numberedHere.delete(activityId);
+  if (waiting) _repeated = null;
+  for (const one of waiting?.after ?? []) settled = recordArrived(storage, settled, one);
   return settled;
 }
 
@@ -1690,6 +1831,8 @@ function recordPosition(
   delivery?: PointDelivery,
   /** When it came by the phone clock, if it waited since. */
   cameAtMs?: number,
+  /** The ride time then. */
+  cameRideMs?: number,
 ): { state: TrackingState; numbers: RideNumbers | null } {
   const currentStats = loadCurrentStats(storage);
 
@@ -1825,8 +1968,9 @@ function recordPosition(
   };
   // The ride time at which this position was taken, also when it came late: its age is told by
   // the phone clock, the ride time by the ride's own one, as on the screen (#772).
-  const ageMs = Math.max(0, Date.now() - loc.timestamp);
-  const rideS = rideElapsedSeconds(state, loadWallStartMs(storage), rideNowMs(storage) - ageMs);
+  // For one that waited, both are of the time it came: the phone clock may have been set since (#780).
+  const ageMs = Math.max(0, (cameRideMs === undefined ? Date.now() : cameAtMs ?? Date.now()) - loc.timestamp);
+  const rideS = rideElapsedSeconds(state, loadWallStartMs(storage), (cameRideMs ?? rideNowMs(storage)) - ageMs);
   const newStats = countFromStartFix(counted, candidate, rideS);
 
   appendToBuffer(storage, {
@@ -2143,7 +2287,7 @@ export class GpsSyncManager {
     if (!state.isTracking) return false;
 
     // Before the stop is closed: after a gap it begins at the held position.
-    if (isHeldAfterGap(state)) state = settleHeldPosition(storage, state);
+    if (isHeldAfterGap(state) || isRepeated(state)) state = settleHeldPosition(storage, state);
     noteOpenRideTime(storage);
     const pausedState = pauseTrackingState(state, rideNowMs(storage));
 
