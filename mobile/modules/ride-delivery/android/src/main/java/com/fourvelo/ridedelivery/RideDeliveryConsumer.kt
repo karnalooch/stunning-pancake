@@ -32,6 +32,7 @@ class RideDeliveryConsumer(context: Context, taskManagerUtils: TaskManagerUtilsI
 
   override fun didUnregister() {
     task = null
+    context?.let { RideDeliveryWork.cancel(it.applicationContext) }
   }
 
   override fun didReceiveBroadcast(intent: Intent) {

@@ -919,7 +919,7 @@ jobs:
           unset THIRD_PARTY_NOTICES_ROOT
           node scripts/compliance/generate-third-party-notices.mjs --check
           # Open source notices shipped in the app: a missing licence text fails.
-          node --test scripts/compliance/app-licences.test.mjs
+          node --test scripts/compliance/app-licences.test.mjs scripts/compliance/native-licences.test.mjs
           node scripts/compliance/generate-app-licences.mjs --check
 
   # ──────────────────────────────────────────

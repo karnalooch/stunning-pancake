@@ -233,8 +233,7 @@ export const hideFix = () => set({ hidden: true, result: null });
 export function reportCrash(): void {
   set({ crashed: true, hidden: false });
   // The screens may have failed before the store was open.
-  void watchRide();
-  void checkForFix();
+  void watchRide().then(() => checkForFix());
 }
 
 /** First what ride there is: before the store is open nobody knows, and a ride must not be asked over. */

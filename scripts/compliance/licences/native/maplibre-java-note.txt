@@ -1,0 +1,1 @@
+The published metadata (POM) of org.maplibre.gl:android-sdk-geojson and android-sdk-turf 6.0.1 names the Apache License 2.0, while the LICENSE file of their repository (https://github.com/maplibre/maplibre-java, tag 6.0.1) is MIT. Both texts follow.
