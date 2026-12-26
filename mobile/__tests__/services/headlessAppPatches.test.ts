@@ -93,6 +93,13 @@ test('the patched libraries are compiled, not taken as ready files', () => {
     // A library with a `publication` comes as a ready AAR, without the patch, unless it is listed.
     if (config.android.publication) expect(compiled).toContain(name);
   }
+  // Compiled here, so it is no Maven library any more: the native licence list must not name it.
+  const { maven } = JSON.parse(readFileSync(join(ROOT, 'scripts/compliance/licences/native/native.json'), 'utf8'));
+  for (const name of compiled) {
+    const dir = packageDir(name, name === 'unimodules-app-loader' ? TASK_MANAGER : __dirname);
+    const { publication } = JSON.parse(readFileSync(join(dir, 'expo-module.config.json'), 'utf8')).android;
+    expect(maven).not.toHaveProperty([`${publication.groupId}:${publication.artifactId}:${publication.version}`]);
+  }
   // Gradle knows this one, which expo-task-manager needs as a project, only when it is listed too.
   const gradle = readFileSync(join(TASK_MANAGER, 'android/build.gradle'), 'utf8');
   for (const [, project] of gradle.matchAll(/project\(':([^']+)'\)/g)) expect(compiled).toContain(project);

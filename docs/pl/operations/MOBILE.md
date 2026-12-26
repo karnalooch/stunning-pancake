@@ -287,7 +287,7 @@ Listę wejść i jeden odcisk części natywnej commitu liczy `scripts/mobile_na
 
 Lane Mobile w CI porównuje te reguły z zainstalowanymi pakietami (`--check-installed node_modules`). Gdy pakiet z kodem natywnym nie jest liczony, kontrola jest czerwona: dopisz go do `NATIVE_EXACT` lub `NATIVE_PREFIXES`.
 
-Łatka działa tylko w pakiecie, który Gradle kompiluje. Pakiet Expo z polem `publication` w `expo-module.config.json` przychodzi jako gotowy plik AAR, bez łatki, dopóki nie stoi w `expo.autolinking.android.buildFromSource` (`mobile/package.json`). `expo-task-manager` wymaga tam też `unimodules-app-loader`; `expo-modules-core` jest kompilowany zawsze. Pilnuje tego `headlessAppPatches.test.ts`. Gotowy APK sprawdza `python scripts/driving_apk_verify.py apk-patches <plik.apk>`: szuka w skompilowanym kodzie tekstów, które ma tylko kod po łatce. Budowa driving APK robi to sama; nowa łatka potrzebuje wpisu w `PATCH_MARKERS`.
+Łatka działa tylko w pakiecie, który Gradle kompiluje. Pakiet Expo z polem `publication` w `expo-module.config.json` przychodzi jako gotowy plik AAR, bez łatki, dopóki nie stoi w `expo.autolinking.android.buildFromSource` (`mobile/package.json`). `expo-task-manager` wymaga tam też `unimodules-app-loader`; `expo-modules-core` jest kompilowany zawsze. Pilnuje tego `headlessAppPatches.test.ts`. Gotowy APK sprawdza `python scripts/driving_apk_verify.py apk-patches <plik.apk>`: szuka w skompilowanym kodzie tekstów, które ma tylko kod po łatce. Budowa driving APK robi to sama; nowa łatka potrzebuje wpisu w `PATCH_MARKERS`. Pakiet dodany do `buildFromSource` nie jest już biblioteką Maven, więc skreśl go z `scripts/compliance/licences/native/native.json`; jego licencja zostaje w spisie pakietów npm.
 
 ### Oszczędna bramka Android Native Smoke
 

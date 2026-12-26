@@ -281,8 +281,6 @@
     "host.exp.exponent:expo.modules.securestore:55.0.18": "expo",
     "host.exp.exponent:expo.modules.sharing:55.0.25": "expo",
     "host.exp.exponent:expo.modules.speech:55.0.18": "expo",
-    "host.exp.exponent:expo.modules.taskmanager:55.0.20": "expo",
-    "host.exp.exponent:org.unimodules.apploader:55.0.5": "expo",
     "io.github.zhongwuzw:annotation:2.4.1": "mmkv",
     "io.github.zhongwuzw:mmkv:2.4.1": "mmkv",
     "javax.inject:javax.inject:1": "apache",
