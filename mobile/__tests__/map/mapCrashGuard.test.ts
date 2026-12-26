@@ -21,6 +21,9 @@ const storage = {
   },
 };
 jest.mock('../../src/bootstrap/storage', () => ({ getAppStorage: () => storage }));
+/** Time that passes while no timer runs, as in the background. */
+let mockSlept = 0;
+jest.mock('../../src/services/monotonicClock', () => ({ monotonicNowMs: () => performance.now() + mockSlept }));
 
 /** The process dies with all its timers, and the app starts again. */
 function start(): Guard {
@@ -46,6 +49,7 @@ beforeEach(() => {
   kept = new Map();
   writes = 'work';
   reads = 'work';
+  mockSlept = 0;
   jest.useFakeTimers();
 });
 afterEach(() => jest.useRealTimers());
@@ -79,7 +83,7 @@ describe('M1: stored and read back before the map mounts', () => {
     crash('7').allowMapAgain(paused('7'));
     expect([...kept.keys()]).toEqual(['map_crash_guard_v1']);
     const source = fs.readFileSync(`${__dirname}/../../src/map/mapCrashGuard.ts`, 'utf8');
-    expect(source.match(/from '[^']+'/g)).toEqual(["from '../bootstrap/storage'"]);
+    expect(source.match(/from '[^']+'/g)).toEqual(["from '../bootstrap/storage'", "from '../services/monotonicClock'"]);
   });
 });
 
@@ -99,6 +103,45 @@ describe('M2: the marker goes a few seconds after the map', () => {
     passed();
     expect(start().mapState('7')).toBe('ready');
     expect(stored()).toEqual({ rideId: '7', failures: 0, held: false, running: false });
+  });
+
+  test('M2: in the background the timers stand: a position after 6 s takes the marker away', () => {
+    const guard = start();
+    guard.armMap('7');
+    guard.releaseMap();
+    mockSlept = 6_000;
+    guard.releaseIfDue();
+    expect(start().mapState('7')).toBe('ready');
+  });
+
+  test('M2: in the background a death after 3 s still counts, also with a position then', () => {
+    const guard = start();
+    guard.armMap('7');
+    guard.releaseMap();
+    mockSlept = 3_000;
+    guard.releaseIfDue();
+    expect(start().mapState('7')).toBe('manual');
+  });
+
+  test('M2: a position takes nothing away from a map that is mounted', () => {
+    const guard = start();
+    guard.armMap('7');
+    guard.releaseMap();
+    expect(guard.armMap('7')).toBe(true);
+    mockSlept = 60_000;
+    guard.releaseIfDue();
+    expect(start().mapState('7')).toBe('manual');
+  });
+
+  test('M2: a timer that runs a moment early waits for the rest', () => {
+    const guard = start();
+    guard.armMap('7');
+    guard.releaseMap();
+    mockSlept = -1;
+    passed();
+    expect(stored().running).toBe(true);
+    passed(1);
+    expect(stored().running).toBe(false);
   });
 
   test('M2: a map mounted again within them keeps its marker', () => {

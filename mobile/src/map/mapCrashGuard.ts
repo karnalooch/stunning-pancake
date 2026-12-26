@@ -9,6 +9,7 @@
  * and it never changes the setting of the maps or a route.
  */
 import { getAppStorage, type AppStorage } from '../bootstrap/storage';
+import { monotonicNowMs } from '../services/monotonicClock';
 
 export const MAP_GUARD_KEY = 'map_crash_guard_v1';
 /** A crash may follow the end of the map or the move to the background (M2). */
@@ -44,6 +45,8 @@ const DAMAGED: Guard = { ...NEVER_USED, held: true };
 let armedHere = false;
 /** A failure could not be stored: without it the next crash would not be counted right. */
 let lostFailure = false;
+/** When the map was let go, while its marker still waits to be taken away. */
+let releasedAt: number | null = null;
 let release: ReturnType<typeof setTimeout> | null = null;
 
 function read(storage: Storage): Guard {
@@ -114,8 +117,8 @@ export function armMap(rideId: string, storage: Storage = getAppStorage()): bool
   try {
     const guard = settled(storage);
     if (stateOf(guard, rideId) !== 'ready') return false;
-    if (release) clearTimeout(release);
-    release = null;
+    stopWaiting();
+    releasedAt = null;
     armedHere = true;
     if (write(storage, { rideId, failures: failuresIn(guard, rideId), held: false, running: true })) return true;
     releaseMap(storage); // the write may have reached the storage all the same
@@ -125,21 +128,48 @@ export function armMap(rideId: string, storage: Storage = getAppStorage()): bool
   }
 }
 
+function stopWaiting(): void {
+  if (release) clearTimeout(release);
+  release = null;
+}
+
+function waitToRelease(storage: Storage, ms: number): void {
+  stopWaiting();
+  release = setTimeout(() => {
+    release = null;
+    releaseIfDue(storage);
+    // A timer may run a moment before the clock says so.
+    const left = releasedAt === null ? 0 : releasedAt + RELEASE_AFTER_MS - monotonicNowMs();
+    if (left > 0) waitToRelease(storage, Math.ceil(left));
+  }, ms);
+}
+
 /** The map is gone or the app left the screen: the marker goes a while later (M2). */
 export function releaseMap(storage: Storage = getAppStorage()): void {
   if (!armedHere) return;
-  if (release) clearTimeout(release);
-  release = setTimeout(() => {
-    release = null;
-    // The failure that could not be stored is known only from this marker.
-    if (lostFailure) return;
-    try {
-      const guard = read(storage);
-      if (write(storage, { ...guard, running: false })) armedHere = false;
-    } catch {
-      // The marker stays: the next start takes it for a crash, which only turns the map off.
-    }
-  }, RELEASE_AFTER_MS);
+  releasedAt = monotonicNowMs();
+  waitToRelease(storage, RELEASE_AFTER_MS);
+}
+
+/**
+ * Takes the marker of a map let go long enough ago away. Never throws.
+ *
+ * React Native stops the timers in the background, so the timer of `releaseMap` alone would
+ * leave the marker behind a dark screen. P6b also calls this when a position arrives there,
+ * outside the recording of the ride. Without either, a kill there is taken for a crash.
+ */
+export function releaseIfDue(storage: Storage = getAppStorage()): void {
+  // The failure that could not be stored is known only from this marker.
+  if (releasedAt === null || lostFailure) return;
+  try {
+    if (monotonicNowMs() - releasedAt < RELEASE_AFTER_MS) return;
+    if (!write(storage, { ...read(storage), running: false })) return;
+    armedHere = false;
+    releasedAt = null;
+    stopWaiting();
+  } catch {
+    // The marker stays: the next start takes it for a crash, which only turns the map off.
+  }
 }
 
 /**
