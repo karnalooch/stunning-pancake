@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Ride screen
+- Groundwork for the map as a field (#719, P6a), used by nothing yet: a marker in the memory of the app is stored and read back before a map may mount, and goes a few seconds after the map or after the app leaves the screen. A crash with the map leaves it off until the rider turns it on by hand on a pause or before the next ride; a second one in the same ride, until that ride ends. Recording and the „Maps” setting are not touched.
 - Aplikacja otwarta z zaległą jazdą, której wysyłka ruszyła przed wczytaniem kodu, nie gubi już pozycji następnych jazd (#910). Łatki `expo-modules-core` i `expo-task-manager`: JS jest zamykany tylko, gdy nie ma żadnego ekranu, a odbiorca pozycji zostaje. Zmiana natywna, wymaga nowego APK; budowa sprawdza, że łatki są w gotowym pliku.
 - Ikona GPS nie jest już zdrowa, gdy zapis nie dostał żadnej pozycji, a telefon zna ją dzięki innej aplikacji (#912). Po 30 s ekran mówi „Brak GPS”. Tylko JS.
 - START i wznowienie po pauzie sprawdzają, czy lokalizacja telefonu jest włączona (#911). Wyłączona: komunikat z przyciskiem do ustawień zamiast jazdy bez punktów, a wstrzymana jazda czeka dalej. O przybliżonej lokalizacji mówi ekran jazdy. Tylko JS.

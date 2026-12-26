@@ -215,6 +215,18 @@ describe.each(released)('$name and the present code', ({ name, commit }) => {
     });
   });
 
+  // The released versions do not know the marker of the map (#719): it has to outlive them.
+  test('a running map marker stays through a withdrawn patch and is then taken for a crash', async () => {
+    const guard = (fromVersion: Use) => fromVersion<typeof import('../../src/map/mapCrashGuard')>('map/mapCrashGuard');
+    expect(guard(launch(present.source)).armMap('7')).toBe(true);
+    const screen = await draw(launch(before.source));
+    await screen.change();
+    screen.close();
+    const after = guard(launch(present.source));
+    expect(after.mapState('7')).toBe('manual');
+    expect(after.armMap('7')).toBe(false);
+  });
+
   // A value only the other version knows: the app starts with the usual one.
   describe.each([before, present])('settings nobody knows: $name', ({ source }) => {
     test.each(['', 'de', '{', 'null', '7', '{"a":1}', '["x",null]'])('%p', async (value) => {
