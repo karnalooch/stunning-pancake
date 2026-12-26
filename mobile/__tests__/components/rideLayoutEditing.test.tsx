@@ -49,7 +49,7 @@ jest.mock('expo-brightness', () => ({
   setBrightnessAsync: async () => undefined,
   restoreSystemBrightnessAsync: async () => undefined,
 }));
-jest.mock('expo', () => ({ requireOptionalNativeModule: () => ({}) }));
+jest.mock('expo', () => ({ requireOptionalNativeModule: () => ({}), isRunningInExpoGo: () => false }));
 jest.mock('../../src/theme/useAlpineFonts', () => ({ useAlpineFonts: () => undefined }));
 jest.mock('../../src/services/HapticService', () => ({ HapticService: { trigger: jest.fn() } }));
 jest.mock('../../src/services/VoiceCueService', () => ({

@@ -27,7 +27,7 @@ import {
 import { getGpsSessionEpoch, subscribeActiveGpsOwner } from '../services/gpsOwner';
 import { errorName, isNoConnection } from '../services/appError';
 import { HapticService } from '../services/HapticService';
-import { LocationPermissionError } from '../services/locationPermission';
+import { isLocationApproximate, LocationPermissionError } from '../services/locationPermission';
 import { AppRestartingError, LocalRideNotSavedError } from '../services/rideActions';
 import { recordRideComplete } from '../game/progression';
 import { syncRideQuestProgress } from '../game/quests';
@@ -357,6 +357,15 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
     }
   }, [captureView, pushEdge, refreshGpsRecoveryFlag, t]);
 
+  /** The ride goes on, but the phone gives only an approximate place, which is not recorded. */
+  const warnIfApproximate = useCallback(
+    async (still: () => boolean) => {
+      if (!(await isLocationApproximate()) || !still()) return;
+      pushEdge({ title: t.gpsAlpine.preciseTitle, message: t.gpsAlpine.preciseBody, variant: 'warning' });
+    },
+    [pushEdge, t],
+  );
+
   const handleStartRide = useCallback(
     async (activityType: ActivitySportType = 'BIKE', eventId?: number) => {
       const userId = userIdRef.current;
@@ -377,13 +386,17 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
         refreshGpsRecoveryFlag();
         vibrate('ride_start');
         options.onStartRideSuccess?.();
+        void warnIfApproximate(captureView().sameRide);
         return true;
       } catch (e: unknown) {
         if (!sameAccount()) return false;
         let msg = e instanceof Error ? e.message : t.errors.startRide;
         if (e instanceof LocationPermissionError) {
-          msg =
-            e.missing === 'background' ? t.rideMessages.locationAlways : t.rideMessages.locationOff;
+          msg = {
+            foreground: t.rideMessages.locationOff,
+            background: t.rideMessages.locationAlways,
+            services: t.rideMessages.locationServicesOff,
+          }[e.missing];
         }
         if (e instanceof AppRestartingError) msg = t.appUpdate.restarting;
         if (e instanceof LocalRideNotSavedError) msg = t.errors.startRide;
@@ -397,7 +410,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
         return false;
       }
     },
-    [captureView, refreshGpsRecoveryFlag, wireGpsStatsCallback, options, t],
+    [captureView, refreshGpsRecoveryFlag, warnIfApproximate, wireGpsStatsCallback, options, t],
   );
 
   const pause = useCallback(async () => {
@@ -462,19 +475,21 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
       }
       setRidePaused(false);
       vibrate('ride_resume');
+      void warnIfApproximate(sameRide);
       return true;
     } catch (e) {
       console.warn('[GPS] resume ride failed', e);
       if (!sameRide()) return false;
       vibrate('ride_warning');
-      pushEdge({
-        title: t.rideMessages.resumeError,
-        message: t.rideMessages.resumeErrorBody,
-        variant: 'warning',
-      });
+      const told = !(e instanceof LocationPermissionError)
+        ? { title: t.rideMessages.resumeError, message: t.rideMessages.resumeErrorBody }
+        : e.missing === 'services'
+          ? { title: t.rideMessages.resumeLocationOff, message: t.rideMessages.resumeLocationOffBody }
+          : { title: t.gpsAlpine.permissionTitle, message: t.gpsAlpine.permissionBody };
+      pushEdge({ ...told, variant: 'warning' });
       return false;
     }
-  }, [isRecording, pushEdge, ridePaused, t]);
+  }, [isRecording, pushEdge, ridePaused, t, warnIfApproximate]);
 
   const stopRideOnce = useCallback(async (): Promise<RideStopResult> => {
     const userId = userIdRef.current;

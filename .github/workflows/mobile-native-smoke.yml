@@ -303,6 +303,28 @@ jobs:
             --android-dir mobile/android \
             --git-sha "$(git rev-parse HEAD)"
 
+      # Every Maven library of the release, from Gradle itself. Nothing is compiled for it.
+      - name: Inventory of the native libraries of the release
+        working-directory: mobile/android
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/artifacts/native-licences"
+          ./gradlew :app:licenseeAndroidRelease --no-daemon --stacktrace
+          cp app/build/reports/licensee/androidRelease/artifacts.json "$GITHUB_WORKSPACE/artifacts/native-licences/"
+          ./gradlew :app:dependencies --configuration releaseRuntimeClasspath --no-daemon -q \
+            > "$GITHUB_WORKSPACE/artifacts/native-licences/releaseRuntimeClasspath.txt"
+          node "$GITHUB_WORKSPACE/scripts/compliance/check-native-licences.mjs" app/build/reports/licensee/androidRelease/artifacts.json
+
+      - name: Upload the inventory
+        # Also after a failed check: the list is updated from it.
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: native-licences-${{ github.run_id }}
+          path: artifacts/native-licences
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Compile Android debug APK
         working-directory: mobile/android
         run: ./gradlew assembleDebug --no-daemon --stacktrace
