@@ -1,0 +1,327 @@
+package android.annotation
+
+annotation class SuppressLint(vararg val value: String)
+
+package androidx.annotation
+
+annotation class NonNull
+annotation class Nullable
+
+package javax.annotation
+
+annotation class Nullable
+
+package android.app
+
+open class Activity
+
+open class Application : android.content.Context() {
+  interface ActivityLifecycleCallbacks {
+    fun onActivityCreated(activity: Activity, savedInstanceState: android.os.Bundle?)
+    fun onActivityStarted(activity: Activity)
+    fun onActivityResumed(activity: Activity)
+    fun onActivityPaused(activity: Activity)
+    fun onActivityStopped(activity: Activity)
+    fun onActivitySaveInstanceState(activity: Activity, outState: android.os.Bundle)
+    fun onActivityDestroyed(activity: Activity)
+  }
+
+  val callbacks = mutableListOf<ActivityLifecycleCallbacks>()
+
+  fun registerActivityLifecycleCallbacks(callback: ActivityLifecycleCallbacks) {
+    callbacks.add(callback)
+  }
+}
+
+class PendingIntent
+
+package android.app.job
+
+class JobParameters {
+  val extras = android.os.PersistableBundle()
+}
+
+open class JobService {
+  fun jobFinished(params: JobParameters, again: Boolean) = Unit
+}
+
+package android.content
+
+open class Context {
+  open val applicationContext: Context get() = this
+  val mainLooper: android.os.Looper get() = android.os.Looper.getMainLooper()
+
+  fun getSharedPreferences(name: String, mode: Int): SharedPreferences = SharedPreferences()
+
+  companion object {
+    const val MODE_PRIVATE = 0
+  }
+}
+
+class Intent {
+  val action: String? = null
+  val data: android.net.Uri? = null
+}
+
+class SharedPreferences {
+  fun getString(key: String, other: String): String = other
+  fun edit() = this
+  fun putString(key: String, value: String) = this
+  fun remove(key: String) = this
+  fun apply() = Unit
+}
+
+package android.content.res
+
+class Configuration
+
+package android.net
+
+class Uri {
+  fun getQueryParameter(name: String): String? = null
+}
+
+package android.os
+
+open class BaseBundle {
+  private val values = HashMap<String, Any?>()
+
+  fun getString(key: String): String? = values[key] as String?
+  fun putString(key: String, value: String?) = values.set(key, value)
+  fun getBundle(key: String): Bundle? = values[key] as Bundle?
+  fun putBundle(key: String, value: Bundle?) = values.set(key, value)
+}
+
+class Bundle : BaseBundle()
+class PersistableBundle : BaseBundle()
+
+class Looper {
+  companion object {
+    private val main = Looper()
+
+    @JvmStatic
+    fun getMainLooper(): Looper = main
+  }
+}
+
+/** The time of the test. Every handler runs its work in the order of this one clock. */
+object Clock {
+  private class Work(val at: Long, val run: Runnable)
+
+  private val waiting = mutableListOf<Work>()
+  var now = 0L
+    private set
+
+  fun post(delayMs: Long, run: Runnable) {
+    waiting.add(Work(now + delayMs, run))
+  }
+
+  fun advance(ms: Long) {
+    val end = now + ms
+    while (true) {
+      val next = waiting.filter { it.at <= end }.minByOrNull { it.at } ?: break
+      waiting.remove(next)
+      now = next.at
+      next.run.run()
+    }
+    now = end
+  }
+}
+
+class Handler(looper: Looper?) {
+  constructor() : this(null)
+
+  fun post(run: Runnable): Boolean = postDelayed(run, 0)
+
+  fun postDelayed(run: Runnable, delayMs: Long): Boolean {
+    Clock.post(delayMs, run)
+    return true
+  }
+}
+
+package android.util
+
+object Log {
+  val lines = mutableListOf<String>()
+
+  @JvmStatic fun i(tag: String, text: String): Int = add(text)
+  @JvmStatic fun w(tag: String, text: String): Int = add(text)
+  @JvmStatic fun e(tag: String, text: String?): Int = add(text)
+
+  private fun add(text: String?): Int {
+    lines.add("$text")
+    return 0
+  }
+}
+
+package org.json
+
+class JSONObject(map: Map<*, *>)
+
+package com.facebook.react
+
+import com.facebook.react.bridge.ReactContext
+
+interface ReactInstanceEventListener {
+  fun onReactContextInitialized(context: ReactContext)
+}
+
+interface ReactHost {
+  val lifecycleState: com.facebook.react.common.LifecycleState
+  val currentReactContext: ReactContext?
+  fun addReactInstanceEventListener(listener: ReactInstanceEventListener)
+  fun removeReactInstanceEventListener(listener: ReactInstanceEventListener)
+  fun start()
+  fun destroy(reason: String, ex: Exception?)
+}
+
+interface ReactApplication {
+  val reactHost: ReactHost?
+}
+
+package com.facebook.react.bridge
+
+class ReactContext(private val app: android.content.Context) : android.content.Context() {
+  override val applicationContext get() = app
+}
+
+class WritableNativeMap
+
+object UiThreadUtil {
+  @JvmStatic
+  fun runOnUiThread(run: Runnable): Boolean = runOnUiThread(run, 0)
+
+  @JvmStatic
+  fun runOnUiThread(run: Runnable, delayInMs: Long): Boolean {
+    android.os.Clock.post(delayInMs, run)
+    return true
+  }
+}
+
+package com.facebook.react.common
+
+enum class LifecycleState { BEFORE_CREATE, BEFORE_RESUME, RESUMED }
+
+package com.facebook.react.jstasks
+
+class HeadlessJsTaskConfig(
+  key: String, data: com.facebook.react.bridge.WritableNativeMap, timeout: Long, inForeground: Boolean
+)
+
+class HeadlessJsTaskContext {
+  fun startTask(config: HeadlessJsTaskConfig): Int = 1
+  fun finishTask(id: Int) = Unit
+
+  companion object {
+    private val only = HeadlessJsTaskContext()
+
+    @JvmStatic
+    fun getInstance(context: com.facebook.react.bridge.ReactContext) = only
+  }
+}
+
+package expo.modules.core
+
+import android.content.Context
+import expo.modules.core.interfaces.ApplicationLifecycleListener
+import expo.modules.core.interfaces.InternalModule
+
+open class BasePackage {
+  open fun createInternalModules(context: Context): List<InternalModule> = emptyList()
+  open fun createApplicationLifecycleListeners(context: Context): List<ApplicationLifecycleListener> = emptyList()
+}
+
+package expo.modules.core.interfaces
+
+interface InternalModule
+interface Package
+
+package expo.modules.adapters.react.services
+
+class EventEmitterModule(context: com.facebook.react.bridge.ReactContext) : expo.modules.core.interfaces.InternalModule
+class UIManagerModuleWrapper(context: com.facebook.react.bridge.ReactContext) : expo.modules.core.interfaces.InternalModule
+
+package expo.modules.adapters.react.permissions
+
+class PermissionsService(context: android.content.Context) : expo.modules.core.interfaces.InternalModule
+
+package expo.modules.apploader
+
+object AppLoaderProvider {
+  private val loader = expo.modules.adapters.react.apploader.RNHeadlessAppLoader()
+
+  @JvmStatic
+  fun getLoader(name: String, context: android.content.Context): HeadlessAppLoader = loader
+}
+
+package expo.modules.taskManager
+
+import android.content.Context
+import android.os.Bundle
+import android.os.PersistableBundle
+import expo.modules.interfaces.taskManager.TaskExecutionCallback
+import expo.modules.interfaces.taskManager.TaskInterface
+
+object TaskBroadcastReceiver {
+  const val INTENT_ACTION = "expo.modules.taskManager.TaskBroadcastReceiver"
+}
+
+object Utils {
+  @JvmStatic fun getConsumerVersion(consumer: Class<*>): Int = 0
+  @JvmStatic fun jsonToMap(json: String): Map<String, Any>? = null
+  @JvmStatic fun unversionedClassForClass(consumer: Class<*>?): Class<*>? = consumer
+}
+
+class TaskManagerUtils : expo.modules.interfaces.taskManager.TaskManagerUtilsInterface {
+  override fun createTaskIntent(context: Context, task: TaskInterface) = android.app.PendingIntent()
+  override fun cancelTaskIntent(context: Context, appId: String, taskName: String) = Unit
+  override fun scheduleJob(context: Context, task: TaskInterface, data: List<PersistableBundle>) = Unit
+  override fun executeTask(task: TaskInterface, data: Bundle, callback: TaskExecutionCallback?) = Unit
+  override fun cancelScheduledJob(context: Context, jobId: Int) = Unit
+  override fun extractDataFromJobParams(params: android.app.job.JobParameters) = emptyList<PersistableBundle>()
+
+  companion object {
+    @JvmStatic fun mapToBundle(map: Map<String, Any>?) = Bundle()
+  }
+}
+
+package expo.modules.taskManager.repository
+
+import android.content.SharedPreferences
+import android.os.Bundle
+import expo.modules.interfaces.taskManager.TaskInterface
+
+class TasksAndEventsRepository {
+  class AppConfig {
+    @JvmField var appUrl: String? = null
+    @JvmField var tasks: MutableMap<String, Any>? = null
+  }
+
+  private val events = HashMap<String, MutableList<Bundle>>()
+
+  fun putEvents(key: String, list: MutableList<Bundle>) = events.set(key, list)
+  fun putEventForAppScopeKey(key: String, body: Bundle) {
+    events.getValue(key).add(body)
+  }
+  fun hasEvents(key: String) = key in events
+  fun removeEvents(key: String) {
+    events.remove(key)
+  }
+  fun getEvents(key: String): List<Bundle>? = events[key]
+
+  fun tasksExist() = true
+  fun createTasks() = Unit
+  fun allAppScopeKeysWithTasks() = emptySet<String>()
+  fun getTasks(key: String): MutableMap<String, TaskInterface>? = null
+  fun hasTasks(key: String) = false
+  fun putTasks(key: String, tasks: Map<String, TaskInterface>) = Unit
+  fun removeTasks(key: String) = Unit
+  fun removeTask(key: String, name: String) = Unit
+  fun persistTasksForAppScopeKey(preferences: SharedPreferences?, key: String) = Unit
+  fun readPersistedTasks(preferences: SharedPreferences?) = emptyMap<String, AppConfig>()
+
+  companion object {
+    @JvmStatic
+    fun create(context: android.content.Context) = TasksAndEventsRepository()
+  }
+}
