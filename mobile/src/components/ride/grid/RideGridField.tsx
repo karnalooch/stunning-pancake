@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions } from 'react-native';
 import { useI18n } from '../../../i18n/useI18n';
 import { AlpineText } from '../../../presentation/alpine/AlpineText';
 import type { Guard } from '../../../ride/guard';
@@ -90,19 +90,30 @@ interface RideGridFieldProps extends Omit<RideNumbersProps, 'visible'> {
   /** This screen of the grid is the open one. Only it has names for tests and counts seconds. */
   open: boolean;
   guard: Guard;
+  /** The field was held, or a screen reader asked to change it. */
+  onEdit?: () => void;
 }
 
+/** Longer than a touch that begins a swipe, shorter than the hold that ends a ride. */
+export const EDIT_HOLD_MS = 600;
+
 /** One field of the grid; "—" wherever the fixed fields have it. */
-export function RideGridField({ field, column, compact, numbers, night, shown, open, ...facts }: RideGridFieldProps) {
+export function RideGridField({ field, column, compact, numbers, night, shown, open, onEdit, ...facts }: RideGridFieldProps) {
   const { t } = useI18n();
   const { data, size } = field;
   const testID = open ? TEST_IDS[data] : undefined;
   return (
     <RideValue {...facts} data={data} shown={shown && (open || data !== 'time')}>
       {(value) => (
-        <View
+        <Pressable
           testID={testID}
           accessible
+          // Not a button: a screen reader offers no "tap" that would do nothing.
+          focusable={false}
+          delayLongPress={EDIT_HOLD_MS}
+          onLongPress={onEdit && facts.guard(onEdit)}
+          accessibilityActions={onEdit ? [{ name: 'edit', label: t.rideLayout.changeData }] : undefined}
+          onAccessibilityAction={onEdit && facts.guard(onEdit)}
           accessibilityLabel={`${t.rideLayout.fields[data]}: ${value.spoken ?? [value.value, value.unit].filter(Boolean).join(' ')}`}
           style={[
             styles.field,
@@ -113,7 +124,7 @@ export function RideGridField({ field, column, compact, numbers, night, shown, o
           ]}
         >
           <FieldTexts {...value} field={field} column={column} numbers={numbers} night={night} testID={testID} />
-        </View>
+        </Pressable>
       )}
     </RideValue>
   );

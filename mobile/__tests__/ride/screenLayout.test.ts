@@ -237,9 +237,9 @@ describe('fields and screens', () => {
     const three = addScreen(createDefaultScreenLayout(), 'numbers', true);
     expect(three.screens).toHaveLength(3);
     expect(addScreen(three, 'map', true)).toBe(three);
-    const single = removeScreen(removeScreen(three, 0), 0);
+    const single = removeScreen(removeScreen(three, 0, true), 0, true);
     expect(single.screens).toHaveLength(1);
-    expect(removeScreen(single, 0)).toBe(single);
+    expect(removeScreen(single, 0, true)).toBe(single);
   });
 });
 
@@ -277,6 +277,11 @@ describe('a version without a map', () => {
     expect(shownScreens(own, false)).toHaveLength(2);
     expect(addScreen(own, 'numbers', false).screens).toHaveLength(3);
     expect(addScreen(layout, 'numbers', true).screens).toEqual([...layout.screens, first]);
+    // Taken away again, it gives the place back; with a map in the app nothing is hidden to come back.
+    const two = addScreen(own, 'numbers', false);
+    expect(removeScreen(two, 2, false)).toEqual(own);
+    expect(removeScreen(own, 1, false)).toEqual(layout);
+    expect(removeScreen(own, 1, true).screens).toHaveLength(1);
   });
 });
 

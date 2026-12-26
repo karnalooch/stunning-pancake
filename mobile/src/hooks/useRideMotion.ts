@@ -10,7 +10,7 @@ const READ_EVERY_MS = 2_000;
 type Ride = Pick<RideController, 'isRecording' | 'ridePaused' | 'rideId' | 'liveDistanceKm'>;
 
 /**
- * Whether the ride stands or moves, for the ride screen (#719). Nothing uses it yet.
+ * Whether the ride stands or moves, for the ride screen (#719).
  *
  * Reads the position the phone already knows, as useGpsQuality does: it switches nothing on and
  * recording knows nothing of it. Both values come from the same render, so whoever sees `moving`
@@ -25,7 +25,7 @@ export function useRideMotion(ride: Ride, shown: boolean): { motion: RideMotion;
   // During the render, not after it: what was known of another ride is never shown for this one.
   if (known.watched !== watched) setKnown({ watched, track: UNKNOWN_MOTION });
 
-  const read = useCallback(() => {
+  const look = useCallback(() => {
     // At once: after a return from the background the answer of the phone is still to come.
     const askedMs = monotonicNowMs();
     setKnown((now) => {
@@ -44,6 +44,14 @@ export function useRideMotion(ride: Ride, shown: boolean): { motion: RideMotion;
       () => undefined, // location is off: the silence alone ends what was known
     );
   }, [watched, liveDistanceKm]);
+  const read = useCallback(() => {
+    try {
+      look();
+    } catch {
+      // In a timer nobody would catch it. Nothing known means `moving`.
+      setKnown({ watched, track: UNKNOWN_MOTION });
+    }
+  }, [look, watched]);
   useWhileShown(watched !== null, READ_EVERY_MS, read);
 
   if (!riding) return { motion: 'none', rideId };

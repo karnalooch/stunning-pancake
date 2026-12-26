@@ -4,7 +4,7 @@
 
 **Status: plansza zatwierdzona** (decyzja Doradcy z upoważnienia Adama, 2026-12-21), SHA `97fb6b5a6c6bbd817a53b579d073dc1340dcf73e`. Końcowy wygląd Adam ocenia na telefonie.
 
-**Stan kodu (24.12.2026):** logika układu (#821) i widok edycji ([#836](https://github.com/karnalooch/stunning-pancake/pull/836), `134d0c04`) są na `main`, ale edytor nie jest podłączony do aplikacji. Od kroku P3 pokazuje bieżące wartości (bez jazdy kreski, a godzinę i baterię zawsze) i zna kolory nocne, których używa tylko otwarty z jazdy. Siatka do odczytu na ekranie jazdy (#719, krok P2) jest w kodzie, wyłączona stałą `RIDE_GRID_ENABLED` w `mobile/src/ride/rideViews.ts`. Mapy jeszcze nie ma (`RIDE_MAP_ENABLED` w tym samym pliku): siatka jej nie rysuje, ale zostawia ją w zapisanym układzie. Nieruszony domyślny drugi ekran jest wtedy ukryty, a własny ekran z samą mapą pokazuje prędkość. Błąd siatki przywraca dotychczasowe pola do końca jazdy, także po restarcie.
+**Stan kodu (24.12.2026):** logika układu (#821) i widok edycji ([#836](https://github.com/karnalooch/stunning-pancake/pull/836), `134d0c04`) są na `main`. Edytor pokazuje bieżące wartości (bez jazdy kreski, a godzinę i baterię zawsze) i zna kolory nocne, których używa tylko otwarty z jazdy. Od kroku P4 otwiera go przytrzymanie pola siatki. Siatka na ekranie jazdy (#719, krok P2) i wszystkie wejścia do edytora są w kodzie, wyłączona stałą `RIDE_GRID_ENABLED` w `mobile/src/ride/rideViews.ts`. Mapy jeszcze nie ma (`RIDE_MAP_ENABLED` w tym samym pliku): siatka jej nie rysuje, ale zostawia ją w zapisanym układzie. Nieruszony domyślny drugi ekran jest wtedy ukryty, a własny ekran z samą mapą pokazuje prędkość. Błąd siatki przywraca dotychczasowe pola do końca jazdy, także po restarcie.
 
 **Wysokość siatki:** na planszy (360 × 800 dp, tekst 100%) pola mają ok. 562 dp (od 96 do 658 dp). Limit 540 dp z `screenLayout.ts` mieści się na planszy; na telefonie z paskiem nawigacji Androida miejsca będzie mniej, wtedy pola się przewijają, a przyciski zostają. Pomiar na telefonie jest konieczny przed włączeniem siatki.
 
@@ -32,7 +32,7 @@ Ciąg dalszy [UKLAD-JAZDY-01](../UKLAD-JAZDY-01/README.md) (zatwierdzone). Etapy
 - **Przeciąganie:** zmienia tylko kolejność, reszta układa się sama. Pojedyncze małe pole zostawia pustą połowę rzędu.
 - **Rozmiar:** w oknie „Pole”, nad listą danych. Są tam też „Dodaj pole” i „Usuń pole”. Rozmiar, który się nie mieści, jest niedostępny; aplikacja sama niczego nie usuwa.
 - **Ekrany:** najwyżej trzy, domyślnie dwa (liczby; mapa z dwoma polami). Kropki pokazują, który jest otwarty. W edycji zamiast kropek: poprzedni, następny, dodaj, usuń.
-- **Stałe:** belka stanu, słońce, „Pauza” i „Zakończ” stoją w miejscu na każdym ekranie. W edycji dolny rząd to „Układ”, „Belka”, „Gotowe”, jak w UKLAD-JAZDY-01.
+- **Stałe:** belka stanu, słońce, „Pauza” i „Zakończ” stoją w miejscu na każdym ekranie. W edycji dolny rząd się nie zmienia (zobacz „Zmiany przy podłączeniu edytora”).
 - **Przesuwanie:** tylko obszar pól; zablokowane w edycji i przy otwartej belce jasności.
 - **Mapa:** rodzaj pola, tylko duże i jedno. Sama podąża, bez gestów; przycisk przełącza dwa przybliżenia („+” i „−”). Podpis „© OpenMapTiles © OpenStreetMap” jest zawsze widoczny.
 - **Edycja:** przed jazdą, na pauzie i na postoju wykrytym z GPS, według reguły z UKLAD-JAZDY-01. Napisy na ekranach `09`–`12` mówią o przeciąganiu, nie o tym, kiedy edycja jest dostępna.
@@ -65,8 +65,18 @@ Zmiana zatwierdzona przez Doradcę 23.12.2026.
 
 Decyzje Doradcy z 24.12.2026.
 
-1. **Drugi ekran bez mapy:** dopóki wersja aplikacji nie ma mapy, nieruszony domyślny drugi ekran się nie pokazuje: jeden ekran, bez kropek i przesuwania. Zapisany układ się nie zmienia, więc ekran wróci razem z mapą. Decyduje mapa w wersji aplikacji, nie wyłącznik mapy. Ekrany ułożone przez użytkownika są zawsze widoczne; własny drugi ekran zajmuje miejsce ukrytego. Edytor pokazuje te same ekrany i nie proponuje mapy, dopóki wersja jej nie ma: „Dodaj ekran” od razu dodaje ekran liczb.
+1. **Drugi ekran bez mapy:** dopóki wersja aplikacji nie ma mapy, nieruszony domyślny drugi ekran się nie pokazuje: jeden ekran, bez kropek i przesuwania. Zapisany układ się nie zmienia, więc ekran wróci razem z mapą. Decyduje mapa w wersji aplikacji, nie wyłącznik mapy. Ekrany ułożone przez użytkownika są zawsze widoczne; własny drugi ekran zajmuje miejsce ukrytego. Edytor pokazuje te same ekrany i nie proponuje mapy, dopóki wersja jej nie ma: „Dodaj ekran” od razu dodaje ekran liczb. Po usunięciu ostatniego własnego ekranu wraca ukryty domyślny.
 2. **Brak średniej:** powód stoi w polu, jeśli mieści się tam w całości. Jeśli nie, w polu jest „—”, a zdanie pod siatką, tylko na ekranie z polem średniej. Czytnik ekranu podaje powód raz, przy polu.
+
+### Zmiany przy podłączeniu edytora
+
+Decyzje Doradcy z 24.12.2026.
+
+1. **Wejście z jazdy:** przytrzymanie pola przez 0,6 s, na pauzie i na postoju wykrytym z GPS. Czytnik ekranu ma na polu działanie „Zmień dane”. W ruchu nic się nie zmienia, a przez 5 s widać „Układ zmienisz na postoju albo na pauzie.”
+2. **Przyciski:** „Anuluj” i „Gotowe” stoją w jednym rzędzie nad polami i się nie przewijają. Dolny rząd (słońce, „Pauza” albo „Wznów”, „Zakończ”) zostaje bez zmian i w miejscu. Przycisków „Układ” i „Belka” nie ma, dopóki belki nie da się edytować.
+3. **Komunikaty** po zamknięciu edytora stoją nad polami, w miejscu „Anuluj” i „Gotowe”, a nie pod przyciskami, jak na planszach UKLAD-JAZDY-01: tam przesunęłyby dolny rząd.
+4. **Co zamyka edytor:** „Pauza” zostawia go otwartym. „Wznów”, także spoza ekranu jazdy, działa jak ruszenie. „Zakończ”, koniec jazdy i zmiana konta zamykają go od razu, bez pytania i bez zapisu układu; po nieudanym „Zakończ” wraca ekran jazdy. „Wstecz” zamyka edytor, nie jazdę.
+5. **Błąd edytora** zamyka tylko edytor: wraca ekran jazdy z siatką i ostatnio zapisanym układem.
 
 ### Do poprawy przy wdrożeniu, bez nowej rundy
 

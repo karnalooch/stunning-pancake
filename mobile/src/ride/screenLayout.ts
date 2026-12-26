@@ -1,11 +1,11 @@
 /**
  * Pure model of the ride screen layout from UKLAD-JAZDY-02 (#719).
  *
- * Read by the grid of the ride screen, which is switched off (`rideViews.ts`);
- * the editor shows the same screens and is not connected yet. A screen is an ordered list of fields on a
- * two-column grid. Positions are always derived from the order, so fields
- * cannot overlap or leave the grid. Every operation returns a new layout, or
- * the very same object when the change is not allowed.
+ * Read by the grid of the ride screen, which is switched off (`rideViews.ts`),
+ * and changed by its editor. A screen is an ordered list of fields on a two-column
+ * grid. Positions are always derived from the order, so fields cannot overlap or
+ * leave the grid. Every operation returns a new layout, or the very same object
+ * when the change is not allowed.
  */
 import type { AppStorage } from '../bootstrap/storage';
 
@@ -303,9 +303,14 @@ export function addScreen(layout: ScreenLayout, kind: ScreenKind, mapInApp: bool
   return { screens: [...layout.screens, defaultScreen(kind)] };
 }
 
-export function removeScreen(layout: ScreenLayout, screen: number): ScreenLayout {
+/**
+ * Where the default second screen would be left out it comes back in the place of the last own one
+ * (decision of 24.12.2026): nobody sees that it is gone, so it must not disappear for good.
+ */
+export function removeScreen(layout: ScreenLayout, screen: number, mapInApp: boolean): ScreenLayout {
   if (layout.screens.length <= 1 || !layout.screens[screen]) return layout;
-  return { screens: layout.screens.filter((_, i) => i !== screen) };
+  const screens = layout.screens.filter((_, i) => i !== screen);
+  return { screens: !mapInApp && screens.length === 1 ? [...screens, defaultScreen('map')] : screens };
 }
 
 export function serializeScreenLayout(layout: ScreenLayout): string {
