@@ -390,7 +390,7 @@ describe('GPS', () => {
 describe('phone settings that can interrupt a ride', () => {
   const os = Platform.OS;
   const problems = () => ['gps-location', 'gps-precise', 'gps-battery', 'gps-notifications'].filter((id) => find(id));
-  const value = (id: string) => find(id)!.props.value;
+  const value = (id: string) => find(id)!.props.value ?? find(id)!.props.detail;
   const screen = <GpsAlpine onBack={noop} onSendUnsent={noop} />;
   beforeEach(() => {
     Platform.OS = 'android';
@@ -431,10 +431,10 @@ describe('phone settings that can interrupt a ride', () => {
     ];
     for (const label of labels) {
       const node = tree.root.findAll((n) => (n.type as unknown) === 'Text' && n.props.children === label)[0]!;
-      // The row: the nearest view around the label that lays its children out in a row or a column.
+      // The row that holds the label: with large text its value is under the label, not beside it.
       let row = node.parent!;
-      while (!((row.type as unknown) === 'View' && StyleSheet.flatten(row.props.style)?.flexDirection)) row = row.parent!;
-      expect([label, StyleSheet.flatten(row.props.style).flexDirection]).toEqual([label, whole ? 'column' : 'row']);
+      while (row.props.label !== label) row = row.parent!;
+      expect([label, row.props.value === undefined, typeof row.props.detail === 'string']).toEqual([label, whole, whole]);
       expect(node.props.numberOfLines).toBeUndefined();
       expect(node.props.allowFontScaling).not.toBe(false);
     }

@@ -56,7 +56,9 @@ export function GpsAlpine({
   const android = Platform.OS === 'android';
   // Beside its value a long label such as "Powiadomienia" gets half the row; above 115% text
   // on a narrow phone that is less than the word needs (#926).
-  const stacked = useWindowDimensions().fontScale > 1.15;
+  // With large text the value goes under the label, as `detail`, and the label gets the whole row.
+  const large = useWindowDimensions().fontScale > 1.15;
+  const shown = (value: string) => (large ? { detail: value } : { value });
   const [checks, setChecks] = useState<Awaited<ReturnType<typeof readChecks>> | 'loading' | 'error'>('loading');
   const refresh = useCallback(() => readChecks().then(setChecks, () => setChecks('error')), []);
 
@@ -136,34 +138,30 @@ export function GpsAlpine({
             />
           ) : null}
           <Rows>
-            <Row stacked={stacked} label={copy.foreground} value={checks.foreground ? copy.allowed : copy.notAllowed} />
+            <Row label={copy.foreground} {...shown(checks.foreground ? copy.allowed : copy.notAllowed)} />
             {checks.foreground ? (
               <Row
-                stacked={stacked}
                 testID="gps-precise-row"
                 label={copy.precise}
-                value={{ ok: copy.preciseOk, bad: copy.preciseBad, unknown: copy.unknown }[checks.precise]}
+                {...shown({ ok: copy.preciseOk, bad: copy.preciseBad, unknown: copy.unknown }[checks.precise])}
               />
             ) : null}
-            <Row stacked={stacked} label={copy.background} value={checks.background ? copy.allowed : copy.notAllowed} />
+            <Row label={copy.background} {...shown(checks.background ? copy.allowed : copy.notAllowed)} />
             {android ? (
               <Row
-                stacked={stacked}
                 testID="gps-battery-row"
                 label={copy.battery}
-                value={{ ok: copy.batteryOk, bad: copy.batteryBad, unknown: copy.unknown }[checks.battery]}
+                {...shown({ ok: copy.batteryOk, bad: copy.batteryBad, unknown: copy.unknown }[checks.battery])}
               />
             ) : null}
             <Row
-              stacked={stacked}
               testID="gps-notifications-row"
               label={copy.notifications}
-              value={{ ok: copy.notificationsOk, bad: copy.notAllowed, unknown: copy.unknown }[checks.notifications]}
+              {...shown({ ok: copy.notificationsOk, bad: copy.notAllowed, unknown: copy.unknown }[checks.notifications])}
             />
             <Row
-              stacked={stacked}
               label={copy.recording}
-              value={checks.running ? copy.working : checks.riding ? copy.notWorking : copy.noRide}
+              {...shown(checks.running ? copy.working : checks.riding ? copy.notWorking : copy.noRide)}
             />
             <Row testID="gps-sending" label={copy.sending} detail={[paused, waiting, numbering, refused].filter(Boolean).join('. ')} />
           </Rows>
