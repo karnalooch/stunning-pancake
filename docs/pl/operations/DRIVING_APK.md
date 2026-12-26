@@ -3,17 +3,29 @@
 |--|--|
 | **Status** | Active |
 | **Owner role** | Platform maintainer |
-| **Last reviewed** | 2026-12-23 |
+| **Last reviewed** | 2026-12-26 |
 | **Audience** | Operator |
 | **lang** | pl |
 | **translation** | [English](../../en/operations/DRIVING_APK.md) |
 | **translation_status** | reviewed |
-| **translation_reviewed** | 2026-12-23 |
+| **translation_reviewed** | 2026-12-26 |
 | **canonical_path** | docs/pl/operations/DRIVING_APK.md |
 
 ---
 
-Ręczny workflow GitHub Actions `.github/workflows/driving-apk.yml` buduje **release APK do jazdy testowej** z prywatnym backendem HTTPS (np. [Tailscale Serve](./HOME_LAB.md) na komputerze testowym). Nigdy nie startuje na push, pull request ani harmonogramie, nie używa EAS i nie zmienia profili `pilot-local`, preview i production. Tylko dane testowe. Workflow nie ma pól wejściowych, ma tylko `contents: read`, retencja 3 dni.
+Ręczny workflow GitHub Actions `.github/workflows/driving-apk.yml` buduje **release APK do jazdy testowej** z prywatnym backendem HTTPS (np. [Tailscale Serve](./HOME_LAB.md) na komputerze testowym). Nigdy nie startuje na push, pull request ani harmonogramie, nie używa EAS i nie zmienia profili `pilot-local`, preview i production. Tylko dane testowe. Workflow przyjmuje tylko opcjonalny `expected_sha`, ma tylko `contents: read`, retencja 3 dni.
+
+<!-- GUI -->
+## Podpisz wydanie 4VELO na Windows
+
+1. Rozpakuj cały zaufany ZIP do prywatnego katalogu, po sprawdzeniu jego SHA-256 z osobnego źródła. Kliknij dwukrotnie „Podpisz wydanie 4VELO.exe”. „Demo bez nośnika” wykonuje F4–F11 na sztucznym APK i jednorazowym kluczu.
+2. Pełna próba z przygotowanym kluczem próbnym z 26.12 wymaga konta podpis bez GitHub CLI skonfigurowanego na tym koncie, tokenów, sieci, agentów i zdalnych pulpitów. Uruchom ponownie komputer i zaloguj się tylko na podpis. Wybierz „Próba OTA”. Porównaj odcisk i sumę z kartką i telefonem. Włóż próbny nośnik dopiero na prośbę programu. F4 i F5 mają odrzucić złą sumę i złe hasło. W F6 wpisz poprawne hasło. Poczekaj na F11 i komunikat „PRÓBA UDANA”. Wyjmij klucz przed włączeniem sieci. Program sam nie zmienia usług ani sieci.
+3. Budowa po scaleniu workflow wymaga konta online z GitHub CLI w Program Files i uprawnieniami odczytu kodu oraz uruchamiania Actions. Odłącz nośniki, wybierz „Zbuduj”, potwierdź main. Po sukcesie wybierz „Pobierz” dla tego samego main i podaj numer z adresu /runs/. W Public\Documents\4velo-wydania zostaw tylko jeden zaszyfrowany ZIP. Obecny APK ma wyłączone OTA, więc workflow OTA odmówi budowy.
+4. Offline na koncie podpis wybierz „Sprawdź i podpisz wydanie”. Na telefonie sprawdź udany przebieg, CI main, SHA i wersję. Przepisz SHA-256 jawnej paczki, podaj hasło właściwego klucza. Wynik znajdziesz w folderze Wynik-4VELO w profilu. Zachowaj rejestr OTA i jego kopię. Wyjmij nośnik. Wysyłka wyłączona.
+
+Wymagania dla operatora. Próba używa plików app.apk, paczka.zip i paczka2.zip w Public\Documents\4velo-ota, certyfikatu ota-cert.pem z profilu w 4VELO-OTA i 4VELO-OTA\ota-key.pem z nośnika. Nie może istnieć rejestr. Wymagany Git for Windows z zatwierdzonym OpenSSL. Wyniki próby są tymczasowe.
+Dla wydań w prywatnym folderze 4VELO-OTA potrzebne są osobne certyfikaty ota-cert.pem, signing-cert.pem z niezależnie zatwierdzonymi odciskami OTA.sha256 i APK.sha256 oraz para transportowa decrypt-cert.pem i decrypt-key.pem. OTA wymaga też podpisanego app.apk i istniejącego niepustego ota-rejestr.jsonl. Klucze podpisu to zaszyfrowane PEM w 4VELO-OTA\ota-key.pem lub 4VELO-APK\signing-key.pem na nośniku. APK wymaga Microsoft JDK 17.0.18.8-hotspot. Brak pliku lub niezgodność oznacza STOP. Nie kopiuj kluczy produkcyjnych do próby.
+<!-- GUI -->
 
 ## Jednorazowa konfiguracja (sekrety repozytorium)
 
