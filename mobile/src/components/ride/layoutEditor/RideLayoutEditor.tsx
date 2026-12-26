@@ -58,6 +58,7 @@ import {
   type ScreenKind,
   type ScreenLayout,
 } from '../../../ride/screenLayout';
+import { useSimpleRide } from '../../../ride/simpleRide';
 import { ALPINE_NIGHT_RIDE } from '../../../theme/alpineIvory';
 import { ALPINE_SCREEN_PADDING } from '../../../theme/alpineIvoryParts';
 import type { RideReading } from '../alpine/rideReading';
@@ -135,6 +136,7 @@ export function RideLayoutEditor({
   } | null>(null);
   const [previous] = useState(() => loadPreviousLayout(storage));
   const [restored, setRestored] = useState(false);
+  const simple = useSimpleRide((state) => state.on);
   const host = useRef({ onClose, onError });
   const guard = useMemo(() => guardWith(onError), [onError]);
   const { ink, mark } = editorLook(night);
@@ -475,6 +477,11 @@ export function RideLayoutEditor({
             {copy.title}
           </AlpineText>
         )}
+        {simple ? (
+          <AlpineText testID="layout-simple-ride" color={ink} style={styles.gap}>
+            {copy.simpleInEditor}
+          </AlpineText>
+        ) : null}
         <LayoutGrid
           {...values}
           layout={draft}
