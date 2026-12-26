@@ -4,6 +4,7 @@ import json
 import os
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 from unittest import mock
 
@@ -242,6 +243,42 @@ class DrivingApkVerifyTests(unittest.TestCase):
                 v.find_build_tools(str(home))
             (pinned / v.BUILD_TOOLS_BINARIES[-1]).write_text("")
             self.assertEqual(v.find_build_tools(str(home)), pinned)
+
+    def apk(self, tmp: str, *dexes: str) -> str:
+        path = Path(tmp) / "app.apk"
+        with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
+            for i, text in enumerate(dexes, start=1):
+                archive.writestr(f"classes{i if i > 1 else ''}.dex", b"dex\n\0" + text.encode())
+            # Only compiled code counts.
+            archive.writestr("assets/notes.txt", "\0".join(sum(v.PATCH_MARKERS.values(), ())))
+        return str(path)
+
+    def test_every_patch_must_be_in_the_compiled_code_of_the_apk(self):
+        markers = [marker for texts in v.PATCH_MARKERS.values() for marker in texts]
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
+            half = len(markers) // 2
+            apk = self.apk(tmp, "\0".join(markers[:half]), "\0".join(markers[half:]))
+            self.assertEqual(v.main(["x", "apk-patches", apk]), 0)
+            for missing in markers:
+                with self.subTest(missing=missing):
+                    apk = self.apk(tmp, "\0".join(m for m in markers if m != missing))
+                    with contextlib.redirect_stderr(io.StringIO()) as err:
+                        self.assertEqual(v.main(["x", "apk-patches", apk]), 1)
+                    self.assertIn(missing, err.getvalue())
+            with contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(v.main(["x", "apk-patches", self.apk(tmp)]), 1)
+                self.assertEqual(v.main(["x", "apk-patches", str(Path(tmp) / "none.apk")]), 1)
+
+    def test_every_patch_has_a_text_that_only_the_patched_code_has(self):
+        patches = {}
+        for path in (Path(__file__).parents[1] / "patches").glob("*.patch"):
+            patches[path.name.rsplit("@", 1)[0]] = path.read_text(encoding="utf-8").splitlines()
+        self.assertEqual(set(patches), set(v.PATCH_MARKERS))
+        for library, markers in v.PATCH_MARKERS.items():
+            for marker in markers:
+                with self.subTest(marker=marker):
+                    found = [line[0] for line in patches[library] if marker in line]
+                    self.assertEqual(found, ["+"])
 
 
 def fp_colon(fp: str) -> str:

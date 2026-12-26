@@ -80,3 +80,5 @@ minimumReleaseAgeExclude:
 
 patchedDependencies:
   expo-location@55.1.15: patches/expo-location@55.1.15.patch
+  expo-modules-core@55.0.27: patches/expo-modules-core@55.0.27.patch
+  expo-task-manager@55.0.20: patches/expo-task-manager@55.0.20.patch
