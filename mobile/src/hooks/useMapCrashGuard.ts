@@ -2,6 +2,12 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 import { allowMapAgain, armMap, mapState, releaseMap, reportMapError } from '../map/mapCrashGuard';
 
+function watchAppState(changed: () => void) {
+  const change = AppState.addEventListener('change', changed);
+  return () => change.remove();
+}
+const isInFront = () => AppState.currentState === 'active';
+
 /**
  * Whether the map may be mounted now (#719, P6a). Nothing uses it yet.
  *
@@ -9,12 +15,6 @@ import { allowMapAgain, armMap, mapState, releaseMap, reportMapError } from '../
  * wanted, its ride is known and the app is in front. The caller mounts the map by it alone,
  * calls `fail` from the error boundary of the map and `allowAgain` from the button.
  */
-function watchAppState(changed: () => void) {
-  const change = AppState.addEventListener('change', changed);
-  return () => change.remove();
-}
-const isInFront = () => AppState.currentState === 'active';
-
 export function useMapCrashGuard(rideId: string | null, wanted: boolean) {
   const inFront = useSyncExternalStore(watchAppState, isInFront);
 

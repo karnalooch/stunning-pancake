@@ -4,10 +4,11 @@ import { AppState, type AppStateStatus } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 
 const mockKept = new Map<string, string>();
+let mockDrops = false;
 jest.mock('../../src/bootstrap/storage', () => ({
   getAppStorage: () => ({
     getString: (key: string) => mockKept.get(key),
-    set: (key: string, value: string) => void mockKept.set(key, value),
+    set: (key: string, value: string) => void (mockDrops || mockKept.set(key, value)),
   }),
 }));
 
@@ -26,8 +27,9 @@ function Map_() {
   return null;
 }
 function Screen({ rideId, wanted }: { rideId: string | null; wanted: boolean }) {
-  got.guard = useMapCrashGuard(rideId, wanted);
-  return got.guard.mayMount ? <Map_ /> : null;
+  const guard = useMapCrashGuard(rideId, wanted);
+  Object.assign(got, { guard });
+  return guard.mayMount ? <Map_ /> : null;
 }
 const show = (rideId: string | null, wanted = true) =>
   act(() => void (tree ? tree.update(<Screen rideId={rideId} wanted={wanted} />) : (tree = TestRenderer.create(<Screen rideId={rideId} wanted={wanted} />))));
@@ -36,6 +38,7 @@ const passed = () => act(() => void jest.advanceTimersByTime(RELEASE_AFTER_MS));
 
 beforeEach(() => {
   mockKept.clear();
+  mockDrops = false;
   atMount = [];
   tree = undefined as never;
   jest.useFakeTimers();
@@ -60,6 +63,12 @@ test('M1: the map mounts only after the marker is stored', () => {
   show('7');
   expect(mounted()).toBe(true);
   expect(atMount).toEqual([true]);
+});
+
+test('M1: a marker that does not stay in the memory: no map', () => {
+  mockDrops = true;
+  show('7');
+  expect(mounted()).toBe(false);
 });
 
 test('without the number of the ride, or unwanted, nothing is stored and nothing mounts', () => {
