@@ -596,6 +596,15 @@ describe('settings', () => {
     expect([row().checked, useMapsSwitch.getState().on]).toEqual([false, false]);
   });
 
+  test('maps that could not be stored as off: the screen says it holds only until the app is closed', async () => {
+    await show(settings);
+    expect(find('settings-maps-unsaved')).toBeUndefined();
+    await act(async () => useMapsSwitch.setState({ on: false, offNotSaved: true }));
+    expect(text()).toContain('Telefon nie zapisał wyłączenia map. Są wyłączone do zamknięcia aplikacji.');
+    await press('settings-maps');
+    expect(find('settings-maps-unsaved')).toBeUndefined();
+  });
+
   test('language: changes the whole screen and back', async () => {
     await show(settings);
     expect(find('settings-language')!.props.value).toBe('Polski');

@@ -4,6 +4,7 @@
  */
 import { create } from 'zustand';
 import { getAppStorage } from '../bootstrap/storage';
+import { errorName } from '../services/appError';
 
 export const MAPS_STORAGE_KEY = 'maps_enabled';
 
@@ -16,14 +17,42 @@ function readMapsOn(): boolean {
   }
 }
 
-export const useMapsSwitch = create<{ on: boolean }>(() => ({ on: readMapsOn() }));
+/** `offNotSaved`: the maps are off now, but the phone may still hold the consent. */
+export const useMapsSwitch = create<{ on: boolean; offNotSaved: boolean }>(() => ({ on: readMapsOn(), offNotSaved: false }));
+
+/** Whether the next start of the app will read what was just chosen. */
+function store(on: boolean): boolean {
+  try {
+    getAppStorage().set(MAPS_STORAGE_KEY, on ? 'true' : 'false');
+    return true;
+  } catch {
+    // A turning on that is not stored is off again at the next start, which asks for nothing.
+    if (on) return true;
+  }
+  try {
+    getAppStorage().delete(MAPS_STORAGE_KEY); // no value means off
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** The tiles kept on the phone show where the rider has looked. A failure changes nothing of the switch. */
+function clearTiles(): void {
+  const report = (error: unknown) => console.warn('[MAPS] the tile cache was not cleared', errorName(error));
+  try {
+    // Loaded here: only this way asks MapLibre for anything outside a drawn map.
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { OfflineManager } = require('@maplibre/maplibre-react-native') as typeof import('@maplibre/maplibre-react-native');
+    OfflineManager.clearAmbientCache().catch(report);
+  } catch (error) {
+    report(error);
+  }
+}
 
 /** Works at once on every open screen. Touches neither the routes nor the ride layout. */
 export function setMapsOn(on: boolean): void {
-  useMapsSwitch.setState({ on });
-  try {
-    getAppStorage().set(MAPS_STORAGE_KEY, on ? 'true' : 'false');
-  } catch {
-    // Holds until the app is closed.
-  }
+  useMapsSwitch.setState({ on, offNotSaved: false });
+  if (!store(on)) useMapsSwitch.setState({ offNotSaved: true });
+  if (!on) clearTiles();
 }

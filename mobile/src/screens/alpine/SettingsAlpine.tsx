@@ -7,6 +7,7 @@ import { useI18n } from '../../i18n/useI18n';
 import { setMapsOn, useMapsSwitch } from '../../map/mapsSwitch';
 import { AlpineButton } from '../../presentation/alpine/AlpineButton';
 import { AlpineText } from '../../presentation/alpine/AlpineText';
+import { EntryNotice } from '../../presentation/entry/parts';
 import { EdgeNotice, Row, Rows, SectionTitle, SubScreen } from '../../presentation/alpine/AppParts';
 import { RIDE_GRID_ENABLED } from '../../ride/rideViews';
 import type { RideEdgeMessage } from '../../services/apiRetry';
@@ -98,6 +99,7 @@ export function SettingsAlpine(props: SettingsAlpineProps) {
   const [haptics, setHaptics] = useState(RiderPreferencesService.isHapticsEnabled());
   const [voiceCues, setVoiceCues] = useState(RiderPreferencesService.isVoiceCuesEnabled());
   const mapsOn = useMapsSwitch((s) => s.on);
+  const mapsOffNotSaved = useMapsSwitch((s) => s.offNotSaved);
   /** Number of the last copying; 0 when its answer is gone. */
   const [copied, setCopied] = useState(0);
   const build = getAppBuild();
@@ -134,6 +136,11 @@ export function SettingsAlpine(props: SettingsAlpineProps) {
           checked={mapsOn}
           onPress={() => setMapsOn(!mapsOn)}
         />
+        {mapsOffNotSaved ? (
+          <EntryNotice error testID="settings-maps-unsaved">
+            <AlpineText>{t.maps.offNotSaved}</AlpineText>
+          </EntryNotice>
+        ) : null}
       </Rows>
 
       <SectionTitle>{copy.app}</SectionTitle>
