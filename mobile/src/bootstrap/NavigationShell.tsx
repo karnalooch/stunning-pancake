@@ -78,6 +78,7 @@ export type NavigationShellProps = {
   /** Restarted without coverage during a ride: open on pause/STOP, not on Today. */
   openOnRide: boolean;
   isRecording: boolean;
+  rideId: string | null;
   ridePaused: boolean;
   rideStopping: boolean;
   onPauseRide: () => Promise<boolean>;
@@ -168,6 +169,7 @@ function MainTabs({
   user,
   openOnRide,
   isRecording,
+  rideId,
   ridePaused,
   rideStopping,
   onPauseRide,
@@ -412,6 +414,8 @@ function MainTabs({
                 {...rideProps}
                 isRecording={isRecording}
                 isStopping={rideStopping}
+                rideId={rideId}
+                liveElevationGainM={liveElevationGainM}
                 unsentPoints={unsentPoints}
                 unrecordedKm={unrecordedKm}
                 unrecordedS={unrecordedS}
@@ -441,6 +445,7 @@ export function NavigationShell(props: NavigationShellProps) {
     user,
     openOnRide,
     isRecording,
+    rideId,
     ridePaused,
     rideStopping,
     onPauseRide,
@@ -560,6 +565,7 @@ export function NavigationShell(props: NavigationShellProps) {
                 user={user}
                 openOnRide={openOnRide}
                 isRecording={isRecording}
+                rideId={rideId}
                 ridePaused={ridePaused}
                 rideStopping={rideStopping}
                 onPauseRide={onPauseRide}
