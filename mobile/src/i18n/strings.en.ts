@@ -178,7 +178,7 @@ export const stringsEn = {
   },
   rideLayout: {
     title: 'Ride screen',
-    sample: 'Sample data. “Done” saves the changes.',
+    saveHint: '“Done” saves the changes.',
     hint: 'Hold a field and drag it. The corner changes its size. Tap for more.',
     fields: {
       speed: 'Speed',
@@ -207,6 +207,7 @@ export const stringsEn = {
     reset: 'Restore default',
     resetTitle: 'Restore the default layout?',
     resetBody: 'Two screens and their fields come back.',
+    resetBodyOne: 'One screen and its fields come back.',
     restore: 'Restore',
     cancel: 'Cancel',
     done: 'Done',

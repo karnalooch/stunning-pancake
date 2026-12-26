@@ -2,7 +2,7 @@
  * Pure model of the ride screen layout from UKLAD-JAZDY-02 (#719).
  *
  * Read by the grid of the ride screen, which is switched off (`rideViews.ts`);
- * the editor is not connected yet. A screen is an ordered list of fields on a
+ * the editor shows the same screens and is not connected yet. A screen is an ordered list of fields on a
  * two-column grid. Positions are always derived from the order, so fields
  * cannot overlap or leave the grid. Every operation returns a new layout, or
  * the very same object when the change is not allowed.
@@ -104,8 +104,8 @@ export function shownScreens(layout: ScreenLayout, mapInApp: boolean): RideScree
 }
 
 /** Rows of the grid: small fields pair up, wide and large ones stand alone. */
-export function rowsOf(fields: readonly Field[]): Field[][] {
-  const rows: Field[][] = [];
+export function rowsOf<T extends Field>(fields: readonly T[]): T[][] {
+  const rows: T[][] = [];
   for (const field of fields) {
     const last = rows[rows.length - 1];
     if (field.size === 'small' && last?.length === 1 && last[0]?.size === 'small') {
@@ -297,7 +297,7 @@ export function removeField(layout: ScreenLayout, screen: number, index: number)
 }
 
 /** Where the default second screen is left out, the rider's own one takes its place. */
-export function addScreen(layout: ScreenLayout, kind: ScreenKind, mapInApp = true): ScreenLayout {
+export function addScreen(layout: ScreenLayout, kind: ScreenKind, mapInApp: boolean): ScreenLayout {
   if (!mapInApp && hasUntouchedMapScreen(layout)) return { screens: [layout.screens[0]!, defaultScreen(kind)] };
   if (layout.screens.length >= MAX_SCREENS) return layout;
   return { screens: [...layout.screens, defaultScreen(kind)] };
