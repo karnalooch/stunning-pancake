@@ -477,6 +477,19 @@ test('a crash of the screens brings the fix back on the screen and asks for a ne
   expect(state().fix).toBe(3);
 });
 
+test('the screens fail before the store is open: asks once the ride state is known', async () => {
+  const store = held<object>();
+  mockInit.mockReturnValue(store.promise);
+  mockRide = 'unknown';
+  reportCrash();
+  await run();
+  expect(mockUpdates.checkForUpdateAsync).not.toHaveBeenCalled();
+  mockRide = null;
+  store.done({});
+  await run();
+  expect(mockUpdates.checkForUpdateAsync).toHaveBeenCalledTimes(1);
+});
+
 test('asked for a fix when there is none: says so', async () => {
   mockUpdates.checkForUpdateAsync.mockResolvedValue(NOTHING);
   await checkForFix({ asked: true });

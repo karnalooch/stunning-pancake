@@ -21,6 +21,7 @@ jest.mock('../../src/services/rideSessionService', () => ({
   startRideSession: jest.fn(),
 }));
 jest.mock('../../src/services/GpsSyncManager', () => ({
+  getOpenRideId: () => 501,
   getOpenRideState: () => null,
   getGpsSyncStatus: () => ({ pendingPoints: 0 }),
   hasUnfinishedRideOf: async () => false,

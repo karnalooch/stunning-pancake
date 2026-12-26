@@ -11,6 +11,7 @@ import {
 } from '../services/rideSessionService';
 import type { ActivitySportType } from '../services/api';
 import {
+  getOpenRideId,
   getOpenRideState,
   getGpsSyncStatus,
   hasUnfinishedRideOf,
@@ -26,7 +27,7 @@ import {
 import { getGpsSessionEpoch, subscribeActiveGpsOwner } from '../services/gpsOwner';
 import { errorName, isNoConnection } from '../services/appError';
 import { HapticService } from '../services/HapticService';
-import { LocationPermissionError } from '../services/locationPermission';
+import { isLocationApproximate, LocationPermissionError } from '../services/locationPermission';
 import { AppRestartingError, LocalRideNotSavedError } from '../services/rideActions';
 import { recordRideComplete } from '../game/progression';
 import { syncRideQuestProgress } from '../game/quests';
@@ -81,6 +82,8 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
 
   const [isRecording, setIsRecording] = useState(false);
   const [ridePaused, setRidePaused] = useState(false);
+  /** Always set together with `isRecording`: a ride is never shown before its number. */
+  const [rideId, setRideId] = useState<string | null>(null);
   /** From pressing STOP until its result. */
   const [rideStopping, setRideStopping] = useState(false);
   const [liveSpeed, setLiveSpeed] = useState(0);
@@ -157,6 +160,8 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
   const applyRestoredRideState = useCallback(
     (restored: 'active' | 'paused' | null) => {
       if (!restored) return false;
+      const id = getOpenRideId();
+      setRideId(id === null ? null : String(id));
       setIsRecording(true);
       setRidePaused(restored === 'paused');
       if (restored === 'paused') setLiveSpeed(0);
@@ -168,6 +173,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
   const clearLiveRide = useCallback(() => {
     rideViewRef.current += 1;
     setIsRecording(false);
+    setRideId(null);
     setRidePaused(false);
     setRideStopping(false);
     setLiveSpeed(0);
@@ -351,32 +357,46 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
     }
   }, [captureView, pushEdge, refreshGpsRecoveryFlag, t]);
 
+  /** The ride goes on, but the phone gives only an approximate place, which is not recorded. */
+  const warnIfApproximate = useCallback(
+    async (still: () => boolean) => {
+      if (!(await isLocationApproximate()) || !still()) return;
+      pushEdge({ title: t.gpsAlpine.preciseTitle, message: t.gpsAlpine.preciseBody, variant: 'warning' });
+    },
+    [pushEdge, t],
+  );
+
   const handleStartRide = useCallback(
     async (activityType: ActivitySportType = 'BIKE', eventId?: number) => {
       const userId = userIdRef.current;
       const { sameAccount } = captureView();
       try {
         wireGpsStatsCallback(userId);
-        await startRideSession({
+        const id = await startRideSession({
           type: activityType,
           event_id: eventId,
           userId,
         });
         if (!sameAccount()) return false;
         rideViewRef.current += 1;
+        setRideId(String(id));
         setIsRecording(true);
         setRidePaused(false);
         setRideStopping(false);
         refreshGpsRecoveryFlag();
         vibrate('ride_start');
         options.onStartRideSuccess?.();
+        void warnIfApproximate(captureView().sameRide);
         return true;
       } catch (e: unknown) {
         if (!sameAccount()) return false;
         let msg = e instanceof Error ? e.message : t.errors.startRide;
         if (e instanceof LocationPermissionError) {
-          msg =
-            e.missing === 'background' ? t.rideMessages.locationAlways : t.rideMessages.locationOff;
+          msg = {
+            foreground: t.rideMessages.locationOff,
+            background: t.rideMessages.locationAlways,
+            services: t.rideMessages.locationServicesOff,
+          }[e.missing];
         }
         if (e instanceof AppRestartingError) msg = t.appUpdate.restarting;
         if (e instanceof LocalRideNotSavedError) msg = t.errors.startRide;
@@ -390,7 +410,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
         return false;
       }
     },
-    [captureView, refreshGpsRecoveryFlag, wireGpsStatsCallback, options, t],
+    [captureView, refreshGpsRecoveryFlag, warnIfApproximate, wireGpsStatsCallback, options, t],
   );
 
   const pause = useCallback(async () => {
@@ -455,19 +475,21 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
       }
       setRidePaused(false);
       vibrate('ride_resume');
+      void warnIfApproximate(sameRide);
       return true;
     } catch (e) {
       console.warn('[GPS] resume ride failed', e);
       if (!sameRide()) return false;
       vibrate('ride_warning');
-      pushEdge({
-        title: t.rideMessages.resumeError,
-        message: t.rideMessages.resumeErrorBody,
-        variant: 'warning',
-      });
+      const told = !(e instanceof LocationPermissionError)
+        ? { title: t.rideMessages.resumeError, message: t.rideMessages.resumeErrorBody }
+        : e.missing === 'services'
+          ? { title: t.rideMessages.resumeLocationOff, message: t.rideMessages.resumeLocationOffBody }
+          : { title: t.gpsAlpine.permissionTitle, message: t.gpsAlpine.permissionBody };
+      pushEdge({ ...told, variant: 'warning' });
       return false;
     }
-  }, [isRecording, pushEdge, ridePaused, t]);
+  }, [isRecording, pushEdge, ridePaused, t, warnIfApproximate]);
 
   const stopRideOnce = useCallback(async (): Promise<RideStopResult> => {
     const userId = userIdRef.current;
@@ -610,6 +632,7 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
 
   return {
     isRecording,
+    rideId,
     ridePaused,
     rideStopping,
     pause,

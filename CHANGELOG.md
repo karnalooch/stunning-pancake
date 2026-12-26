@@ -4,6 +4,10 @@
 
 ### Ride screen
 - Cofnięcie zegara telefonu w chwili, gdy po Starcie lub wznowieniu czeka stara pozycja, nie wstrzymuje już zapisu jazdy, a droga od starego miejsca nie wchodzi do dystansu (#899). Progi, serwer i format zapisu bez zmian; nie ma tego w 0.3.20.
+- Aplikacja otwarta z zaległą jazdą, której wysyłka ruszyła przed wczytaniem kodu, nie gubi już pozycji następnych jazd (#910). Łatki `expo-modules-core` i `expo-task-manager`: JS jest zamykany tylko, gdy nie ma żadnego ekranu, a odbiorca pozycji zostaje. Zmiana natywna, wymaga nowego APK; budowa sprawdza, że łatki są w gotowym pliku.
+- Ikona GPS nie jest już zdrowa, gdy zapis nie dostał żadnej pozycji, a telefon zna ją dzięki innej aplikacji (#912). Po 30 s ekran mówi „Brak GPS”. Tylko JS.
+- START i wznowienie po pauzie sprawdzają, czy lokalizacja telefonu jest włączona (#911). Wyłączona: komunikat z przyciskiem do ustawień zamiast jazdy bez punktów, a wstrzymana jazda czeka dalej. O przybliżonej lokalizacji mówi ekran jazdy. Tylko JS.
+- Otwarcie aplikacji w chwili, gdy Android wysyła w tle zaległą jazdę, nie wyłącza już zapisu pozycji w następnych jazdach (#910). Tylko JS.
 - Restart telefonu w trakcie jazdy przy cofniętym zegarze nie zeruje już czasu jazdy, a koniec nigdy nie jest przed startem (#875). Czas może wyjść za krótki o czas wyłączenia telefonu, nigdy za długi. Tylko JS; zapis w telefonie ma jedno dodatkowe pole, które 0.3.19 pomija.
 - Podsumowanie po STOP pokazuje ten sam dystans i tę samą część niezapisaną, które trafiają do zapisu i na serwer; wcześniej brało je z ekranu, więc mogło pominąć ostatnie pozycje (#864).
 - Zła pierwsza pozycja po przerwie w zapisie (ponad 90 s, np. restart telefonu) nie zawyża już dystansu i nie wstrzymuje zapisu trasy: czeka na następną i jest pomijana, gdy droga między nimi jest niemożliwa (#876). Progi, serwer i format zapisu bez zmian.
@@ -31,6 +35,7 @@
 - Removed Garmin Connect password sign-in, the upload of simulated rides to Garmin and temporary Mail.tm mailboxes, with their endpoint, panel fields and the `garminconnect` library (#706). The Siedlce simulation still creates rides in 4VELO and needs no accounts; it now creates the number of athletes chosen in the panel. Simulated rides are no longer marked as coming from Garmin. Accounts saved earlier stay in the database, unused.
 
 ### Mobile platform
+- In Polish, the build number is now labelled „Build” instead of „Numer budowy”, in Settings („O aplikacji”) and in the data attached to a report. JS only.
 - A restart into a fix waits, for 20 s at most, for every request of a ride that is on its way (points, the ride's number, the route, the end) and for a renewal of the session, until the result is stored on the phone; what only waits holds nothing back. An app started by Android in the background no longer asks for fixes, nor does one opened with a ride going on. Fixes are still off (#884).
 - The average speed on the ride screen and in the ride summary leaves out standing without a pause (lights, a rest), not only pauses and known gaps; the distance and the ride time do not change. The server and the ride details in History still count the whole ride time, and the app labels that average “Avg. with stops” (item 141).
 - The picture on Welcome, Ready and Today is replaced by a new AI-generated one (variant B, 908x606, smaller file); its provenance entry is updated and records the rights assessment (public and commercial use cleared by the lawyer's assessment, not a legal opinion); the artist signed it off and its status is `approved`.
@@ -50,7 +55,7 @@
 - The summary is shown within 2 seconds of STOP also without a connection, from what is on the phone; the sending goes on in the background. "No ride is in progress" no longer flashes before it (#658).
 - The ride history and city data kept for use without coverage are deleted after 15 minutes; before they were only no longer shown (#676).
 - "Check GPS" also reads battery saving and the notification permission, opens the right settings or says where to look, and lists what the app cannot read. The start screen warns calmly when the phone may interrupt the recording. The notification during a ride is in the language of the app (#503).
-- "Check GPS" and Start warn when the phone gives only an approximate location: the route would be inaccurate or not recorded at all (#516).
+- "Check GPS" and Start warn when the phone gives only an approximate location: without precise location the route is not recorded (#516, #911).
 - "Check GPS" shows how to stop the phone from putting the app to sleep, only for the brand in hand: Xiaomi (also Redmi and POCO) or Samsung (#511).
 - "End" says from the start that it has to be held and shows the progress of the hold; at 200 % text the speed stays visible (#424).
 - Sending unsent rides says "uploaded" only when something waited and all of it arrived; otherwise it says that nothing waits, or that the data is safe on the phone. The message does not stay after sign-out; it appears right above the button, is scrolled into view and read aloud.
@@ -146,6 +151,26 @@
 - The server can hand out signed fixes of the app to phones (#560). It is off by default, there is no fix on it, and the app does not ask yet. The server holds no key: it only passes on packages signed elsewhere, after checking the signature, the channel, the version and every file.
 - The server also refuses a signed fix that phones would reject or silently take in another way: a certificate not made for signing code, a date in another form, a file without its extension or under a key that is not the hash of its content (#560).
 - Home lab: "Send feedback" no longer answers 404 over the private address. The whole prefix is published, also the operators' list and closing, which require their role. A test compares every address the app uses with the published list (#557).
+
+## v0.3.22-dev (2026-12-26) — Odbiorca pozycji zostaje (#481)
+
+- Aplikacja otwarta w chwili, gdy Android oddaje jej zdarzenie, zapisuje następne jazdy (#910). Domyka okno, które zostało w 0.3.21.
+- Zmiana w części natywnej: łatki `expo-modules-core` i `expo-task-manager`. OTA pozostaje wyłączone.
+
+## v0.3.21-dev (2026-12-25) — Puste jazdy (#481)
+
+- Otwarcie aplikacji w trakcie wysyłki w tle nie wyłącza zapisu następnej jazdy (#910). Zostaje krótkie okno, gdy ekran powstaje, zanim ruszy kod JS.
+- START i wznowienie po pauzie sprawdzają, czy lokalizacja telefonu jest włączona (#911).
+- Ikona GPS jest zdrowa dopiero, gdy zapis dostał własną pozycję (#912).
+- Bez zmian w części natywnej. OTA pozostaje wyłączone.
+
+## v0.3.20-dev (2026-12-23) — Licencje open source (#800)
+
+- W Ustawieniach jest ekran „Licencje open source”: biblioteki, czcionki i części natywne z pełnym tekstem licencji, bez internetu.
+- Spis części natywnych powstaje z wtyczki Licensee (nic nigdzie nie wysyła) i ręcznej listy bibliotek C++; budowa APK zatrzymuje się, gdy biblioteka wydania nie jest na liście.
+- Biblioteki Google (Play services, Install Referrer) nie są open source; spis podaje ich warunki i noty, które Google w nich dostarcza.
+- Wysyłka jazdy w tle ponawia próbę, gdy aplikacja nie odbierze sygnału, zamiast uznać ją za udaną (#863).
+- Po awarii ekranów aplikacja pyta o poprawkę dopiero, gdy wie, czy trwa jazda (poprawki pozostają wyłączone).
 
 ## v0.3.19-dev (2026-12-23) — Przerwa po cofniętym zegarze liczy uśpienie (#773)
 

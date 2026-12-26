@@ -382,8 +382,12 @@ async function startProducerForRide(
   alreadyRegistered = false,
 ): Promise<boolean> {
   if (!isRecordingRide(storage, activityId)) return false;
-  resetGpsSignal();
-  if (!alreadyRegistered) _taskStartedHere = true;
+  if (!alreadyRegistered) {
+    // Not when a running task is only ordered again (the account was confirmed, the screens
+    // were made anew): that would call a dead recording healthy (#912).
+    resetGpsSignal();
+    _taskStartedHere = true;
+  }
   const notification = useI18n.getState().t.rideNotification;
   await Location.startLocationUpdatesAsync(LOCATION_TASK_NAME, {
     ...RESOLUTION_CONFIG[resolution],
@@ -851,6 +855,24 @@ export function getOpenRideState(): 'active' | 'paused' | 'unknown' | null {
   } catch (error) {
     console.warn('[GPS] ride state unreadable', errorName(error));
     return 'unknown';
+  }
+}
+
+/**
+ * The number of the signed-in account's ride being recorded or paused. Null when there is none,
+ * its STOP is recorded or the store cannot be read. Only reads the store; never throws.
+ */
+export function getOpenRideId(): number | null {
+  try {
+    const storage = getGpsStorage();
+    const state = storage && loadTrackingState(storage);
+    if (!storage || !state?.activityId || !(state.isTracking || state.isPaused)) return null;
+    if (!isActiveGpsOwner(state.userId)) return null;
+    const ended = peekPendingFinalizations(storage).some((e) => e.activity_id === state.activityId);
+    return ended ? null : state.activityId;
+  } catch (error) {
+    console.warn('[GPS] ride number unreadable', errorName(error));
+    return null;
   }
 }
 
@@ -2164,6 +2186,17 @@ export class GpsSyncManager {
       return true;
     }
     if (!state.isPaused) return false;
+
+    // The pause took the location task away, so it is ordered anew here, as at START (#911).
+    // Nothing of the ride has changed yet: refused, it stays paused.
+    const pausedRide = state.activityId;
+    await requireRideLocationPermissions(() => undefined);
+    // The phone's question can wait for minutes: meanwhile the ride may have ended or resumed.
+    state = loadTrackingState(storage);
+    if (getGpsSessionEpoch() !== epoch || !state || state.activityId !== pausedRide || !isActiveGpsOwner(state.userId)) {
+      return false;
+    }
+    if (!state.isPaused) return state.isTracking;
 
     state = settleHeldPosition(storage, state);
     const activityId = state.activityId!;
