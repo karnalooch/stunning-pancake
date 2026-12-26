@@ -89,6 +89,20 @@ export function createDefaultScreenLayout(): ScreenLayout {
   return { screens: [defaultScreen('numbers'), defaultScreen('map')] };
 }
 
+/** The second screen is the default one with a map, never changed by the rider. */
+function hasUntouchedMapScreen({ screens }: ScreenLayout): boolean {
+  return screens.length === 2 && JSON.stringify(screens[1]) === JSON.stringify(defaultScreen('map'));
+}
+
+/**
+ * The screens to show. A version without a map leaves out the untouched default second screen,
+ * which would be two stretched fields. It stays in the layout and comes back together with the map;
+ * a screen arranged by the rider always shows.
+ */
+export function shownScreens(layout: ScreenLayout, mapInApp: boolean): RideScreen[] {
+  return !mapInApp && hasUntouchedMapScreen(layout) ? layout.screens.slice(0, 1) : layout.screens;
+}
+
 /** Rows of the grid: small fields pair up, wide and large ones stand alone. */
 export function rowsOf(fields: readonly Field[]): Field[][] {
   const rows: Field[][] = [];
@@ -282,7 +296,9 @@ export function removeField(layout: ScreenLayout, screen: number, index: number)
   return withFields(layout, screen, fields.filter((_, i) => i !== index));
 }
 
-export function addScreen(layout: ScreenLayout, kind: ScreenKind): ScreenLayout {
+/** Where the default second screen is left out, the rider's own one takes its place. */
+export function addScreen(layout: ScreenLayout, kind: ScreenKind, mapInApp = true): ScreenLayout {
+  if (!mapInApp && hasUntouchedMapScreen(layout)) return { screens: [layout.screens[0]!, defaultScreen(kind)] };
   if (layout.screens.length >= MAX_SCREENS) return layout;
   return { screens: [...layout.screens, defaultScreen(kind)] };
 }

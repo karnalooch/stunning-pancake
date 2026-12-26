@@ -195,6 +195,7 @@ export const stringsEn = {
     screenOf: 'Screen {n} of {count}',
     previous: 'Previous screen',
     next: 'Next screen',
+    screenHint: 'Changes the fields on the ride screen.',
     addScreen: 'Add screen',
     removeScreen: 'Remove screen',
     removeScreenTitle: 'Remove screen {n}?',

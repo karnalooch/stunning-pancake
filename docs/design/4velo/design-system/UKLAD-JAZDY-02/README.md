@@ -4,9 +4,11 @@
 
 **Status: plansza zatwierdzona** (decyzja Doradcy z upoważnienia Adama, 2026-12-21), SHA `97fb6b5a6c6bbd817a53b579d073dc1340dcf73e`. Końcowy wygląd Adam ocenia na telefonie.
 
-**Stan kodu (24.12.2026):** logika układu (#821) i widok edycji na przykładowych danych ([#836](https://github.com/karnalooch/stunning-pancake/pull/836), `134d0c04`) są na `main`, ale edytor nie jest podłączony do aplikacji. Siatka do odczytu na ekranie jazdy (#719, krok P2) jest w kodzie, wyłączona stałą `RIDE_GRID_ENABLED` w `mobile/src/ride/rideViews.ts`. Mapy jeszcze nie ma: siatka jej nie rysuje, ale zostawia ją w zapisanym układzie, a ekran z samą mapą pokazuje prędkość. Błąd siatki przywraca dotychczasowe pola do końca jazdy, także po restarcie.
+**Stan kodu (24.12.2026):** logika układu (#821) i widok edycji na przykładowych danych ([#836](https://github.com/karnalooch/stunning-pancake/pull/836), `134d0c04`) są na `main`, ale edytor nie jest podłączony do aplikacji. Siatka do odczytu na ekranie jazdy (#719, krok P2) jest w kodzie, wyłączona stałą `RIDE_GRID_ENABLED` w `mobile/src/ride/rideViews.ts`. Mapy jeszcze nie ma (`RIDE_MAP_ENABLED` w tym samym pliku): siatka jej nie rysuje, ale zostawia ją w zapisanym układzie. Nieruszony domyślny drugi ekran jest wtedy ukryty, a własny ekran z samą mapą pokazuje prędkość. Błąd siatki przywraca dotychczasowe pola do końca jazdy, także po restarcie.
 
 **Wysokość siatki:** na planszy (360 × 800 dp, tekst 100%) pola mają ok. 562 dp (od 96 do 658 dp). Limit 540 dp z `screenLayout.ts` mieści się na planszy; na telefonie z paskiem nawigacji Androida miejsca będzie mniej, wtedy pola się przewijają, a przyciski zostają. Pomiar na telefonie jest konieczny przed włączeniem siatki.
+
+**Wielkość liczb:** liczona z szerokości znaków kroju aplikacji (`mobile/src/components/ride/grid/fieldSizes.ts`), żeby liczba nigdy nie była ucięta. Liczba ma co najmniej 40 dp, czas w małym polu 33 dp; gdy brakuje miejsca, najpierw maleje jednostka. Na telefonie jeszcze nie zmierzono.
 
 Ciąg dalszy [UKLAD-JAZDY-01](../UKLAD-JAZDY-01/README.md) (zatwierdzone). Etapy 1 i 2 z #704 idą pierwsze. Każdy ekran to osobny plik w [`ekrany/`](ekrany/) (360 × 800 dp, 3×). Liczby, miejsce i trasa są zmyślone; mapa jest rysunkiem, nie obrazem z dostawcy.
 
@@ -58,6 +60,13 @@ Zmiana zatwierdzona przez Doradcę 23.12.2026.
    - Komunikat: „Ruszasz. Edycja zamknięta, zmiany są zapisane.”, a bez zmian „Ruszasz. Edycja zamknięta.”
    - Telefon pamięta jeden układ sprzed tej edycji. Po następnym zatrzymaniu edytor ma „Przywróć poprzedni układ”. Przycisk znika po użyciu, po „Gotowe” albo po końcu jazdy. W ruchu nie ma żadnego przycisku cofania.
    - Błąd zapisu układu nie wpływa na zapis jazdy: zostaje poprzedni układ, a komunikat nie mówi, że zmiany zapisano.
+
+### Zmiany przy wdrożeniu siatki
+
+Decyzje Doradcy z 24.12.2026.
+
+1. **Drugi ekran bez mapy:** dopóki wersja aplikacji nie ma mapy, nieruszony domyślny drugi ekran się nie pokazuje: jeden ekran, bez kropek i przesuwania. Zapisany układ się nie zmienia, więc ekran wróci razem z mapą. Decyduje mapa w wersji aplikacji, nie wyłącznik mapy. Ekrany ułożone przez użytkownika są zawsze widoczne; własny drugi ekran zajmuje miejsce ukrytego.
+2. **Brak średniej:** powód stoi w polu, jeśli mieści się tam w całości. Jeśli nie, w polu jest „—”, a zdanie pod siatką, tylko na ekranie z polem średniej. Czytnik ekranu podaje powód raz, przy polu.
 
 ### Do poprawy przy wdrożeniu, bez nowej rundy
 

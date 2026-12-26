@@ -34,8 +34,6 @@ interface RideFieldProps {
   main?: boolean;
   /** Little height: less room around the number, the same number. */
   compact?: boolean;
-  /** A field of a chosen size (#719): one line of text, and a number made smaller only when it does not fit. */
-  fit?: boolean;
   night?: boolean;
   testID?: string;
   style?: StyleProp<ViewStyle>;
@@ -55,7 +53,6 @@ export function RideField({
   size,
   main = false,
   compact = false,
-  fit = false,
   night = false,
   testID,
   style,
@@ -69,11 +66,7 @@ export function RideField({
       accessibilityLabel={accessibilityLabel}
       style={[styles.field, main ? styles.main : null, compact ? styles.compact : null, night ? RIDE_FIELD_FACE.night : RIDE_FIELD_FACE.day, style]}
     >
-      <AlpineText
-        color={ink}
-        style={styles.centred}
-        {...(fit ? { numberOfLines: 1, maxFontSizeMultiplier: main ? undefined : MAX_SCALE } : null)}
-      >
+      <AlpineText color={ink} style={styles.centred}>
         {label}
       </AlpineText>
       {cause ? (
@@ -94,7 +87,6 @@ export function RideField({
           color={ink}
           // The numbers are already 2 to 6 times the body text; more would push them off the screen.
           maxFontSizeMultiplier={main ? 1.15 : MAX_SCALE}
-          {...(fit ? { numberOfLines: 1, adjustsFontSizeToFit: true } : null)}
           style={[styles.value, { fontSize: size, lineHeight: size * (main ? 1.05 : 1.2), letterSpacing: size * -0.06 }]}
         >
           {value}

@@ -147,6 +147,14 @@ async function holdEnd(testID: string) {
   await press(() => jest.advanceTimersByTimeAsync(1000));
 }
 
+/** The rider's own second screen, so there is something to swipe to. */
+const TWO_SCREENS = JSON.stringify({
+  version: 1,
+  screens: [['speed', 'distance', 'time'], ['avgSpeed', 'elevation', 'clock', 'battery']].map((screen) => ({
+    fields: screen.map((data) => ({ data, size: 'small' })),
+  })),
+});
+
 type Look = 'the fixed fields' | 'the grid' | 'a failing grid';
 
 /** START, riding, pause, resume, a restart, a failed STOP, riding on and STOP. */
@@ -159,10 +167,13 @@ async function record(look: Look) {
   mockGridEnabled = look !== 'the fixed fields';
   resetWorld();
   mockAppStore.clear();
+  mockAppStore.set('ride_screen_layout', TWO_SCREENS);
   north = 0;
   failedAction = null;
   const swipe = async (page: number) => {
-    if (look === 'the grid') await scroll({ nativeEvent: { contentOffset: { x: page * 454, y: 0 } } });
+    if (look !== 'the grid') return;
+    await scroll({ nativeEvent: { contentOffset: { x: page * 454, y: 0 } } });
+    expect(find('ride-grid-dots').props.accessibilityLabel).toBe(`Ekran ${page + 1} z 2`);
   };
   await launch();
   expect(has('ride-none')).toBe(true);

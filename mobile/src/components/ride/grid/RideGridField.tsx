@@ -1,44 +1,19 @@
 import React from 'react';
-import { useWindowDimensions } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useBatteryPct } from '../../../hooks/useBatteryPct';
 import { useI18n } from '../../../i18n/useI18n';
+import { AlpineText } from '../../../presentation/alpine/AlpineText';
 import { rideClock, rideMinutes } from '../../../presentation/alpine/rideFormat';
 import type { Guard } from '../../../ride/guard';
-import {
-  GRID_GAP_DP,
-  MIN_LARGE_ROW_HEIGHT_DP,
-  MIN_ROW_HEIGHT_DP,
-  type Field,
-  type FieldData,
-  type FieldSize,
-} from '../../../ride/screenLayout';
-import { ALPINE_TYPE } from '../../../theme/alpineIvory';
-import { RideField } from '../alpine/RideField';
-import { rideSpeedSize, type RideNumbersProps } from '../alpine/RideNumbers';
+import type { Field, FieldData } from '../../../ride/screenLayout';
+import { ALPINE_DAY, ALPINE_FONT_FAMILY, ALPINE_NIGHT_RIDE, ALPINE_TYPE } from '../../../theme/alpineIvory';
+import { ALPINE_RIDE_SPEED_DAY } from '../../../theme/alpineIvoryParts';
+import { RIDE_FIELD_FACE } from '../alpine/RideField';
+import type { RideNumbersProps } from '../alpine/RideNumbers';
 import { NO_VALUE, type RideReading } from '../alpine/rideReading';
 import { useClock } from '../alpine/RideStatus';
 import { useRideSeconds } from '../alpine/useRideSeconds';
-
-/** The side padding of the ride screen, as a part of the column. */
-export const RIDE_SIDE = 0.045;
-
-/** From the approved board: readable from the handlebar; the ride time has eight characters. */
-const NUMBER = 40;
-const SMALL_TIME = 33;
-const LABEL_LINE = 16 * ALPINE_TYPE.leadingBody;
-
-/** The least a row needs for its texts, never below the approved minimum of the field. */
-export function rowMinHeight(
-  size: FieldSize,
-  { column, compact, numbers, fontScale }: { column: number; compact: boolean; numbers: number; fontScale: number },
-): number {
-  const enlarged = Math.min(fontScale, 1.5);
-  if (size !== 'large') {
-    return Math.max(MIN_ROW_HEIGHT_DP, (compact ? 14 : 24.8) + (LABEL_LINE + NUMBER * 1.2) * enlarged);
-  }
-  const number = rideSpeedSize(column, numbers) * 1.05 * Math.min(fontScale, 1.15);
-  return Math.max(MIN_LARGE_ROW_HEIGHT_DP, (compact ? 14 : 32.8) + LABEL_LINE * fontScale + number);
-}
+import { CAUSE, FIELD_PADDING, NUMBER_LINE, TEXT_MAX_SCALE, TRACKING_EM, causeFits, fieldWidth, numberSizes } from './fieldSizes';
 
 /** The old names stay, so what looks for a field finds it in both looks of the screen. */
 const TEST_IDS: Record<Exclude<FieldData, 'map'>, string> = {
@@ -56,6 +31,8 @@ interface Value {
   unit?: string;
   /** Read aloud in place of the value. */
   spoken?: string;
+  /** Why there is only a dash, under it. */
+  cause?: string;
 }
 
 interface FieldProps extends Omit<RideNumbersProps, 'visible'> {
@@ -69,12 +46,10 @@ interface FieldProps extends Omit<RideNumbersProps, 'visible'> {
   guard: Guard;
 }
 
-function plainValue(data: FieldData, reading: RideReading, elevationGainM: number, unknownAverage: string): Value {
+function plainValue(data: FieldData, reading: RideReading, elevationGainM: number): Value {
   switch (data) {
     case 'distance':
       return { value: reading.distance, unit: 'km' };
-    case 'avgSpeed':
-      return { value: reading.average, unit: 'km/h', spoken: reading.noAverage ? unknownAverage : undefined };
     case 'elevation':
       return { value: reading.measured ? String(Math.round(elevationGainM)) : NO_VALUE, unit: 'm' };
     default:
@@ -82,28 +57,63 @@ function plainValue(data: FieldData, reading: RideReading, elevationGainM: numbe
   }
 }
 
-function Shown({ value, unit, spoken, ...props }: FieldProps & Value) {
+function Shown({ value, unit, spoken, cause, ...props }: FieldProps & Value) {
   const { t } = useI18n();
   const { fontScale = 1 } = useWindowDimensions();
-  const { data, size } = props.field;
+  const { column, compact, night, field } = props;
+  const { data, size } = field;
   const { fields, shortFields } = t.rideLayout;
   const large = size === 'large';
   const short = size === 'small' && fontScale > 1 ? (shortFields as Partial<Record<FieldData, string>>)[data] : undefined;
-  const row = props.column * (1 - 2 * RIDE_SIDE);
+  const testID = props.open && data !== 'map' ? TEST_IDS[data] : undefined;
+  const ink = night ? ALPINE_NIGHT_RIDE.ink : ALPINE_DAY.ink;
+  const enlarged = Math.min(fontScale, TEXT_MAX_SCALE);
+  const label = 16 * (large ? fontScale : enlarged);
+  const sizes = numberSizes(field, { value, unit, column, numbers: props.numbers, fontScale });
+  // Every size is final here, so the phone enlarges nothing once more.
+  const own = { allowFontScaling: false, color: ink };
   return (
-    <RideField
-      testID={props.open && data !== 'map' ? TEST_IDS[data] : undefined}
-      fit
-      main={large}
-      compact={props.compact}
-      label={short ?? fields[data]}
-      value={value}
-      unit={unit}
+    <View
+      testID={testID}
+      accessible
       accessibilityLabel={`${fields[data]}: ${spoken ?? [value, unit].filter(Boolean).join(' ')}`}
-      size={large ? rideSpeedSize(props.column, props.numbers) : data === 'time' && size === 'small' ? SMALL_TIME : NUMBER}
-      night={props.night}
-      style={{ width: size === 'small' ? (row - GRID_GAP_DP) / 2 : row }}
-    />
+      style={[
+        styles.field,
+        large ? styles.large : null,
+        compact ? styles.compact : null,
+        night ? RIDE_FIELD_FACE.night : RIDE_FIELD_FACE.day,
+        { width: fieldWidth(size, column) },
+      ]}
+    >
+      <AlpineText {...own} numberOfLines={1} style={{ fontSize: label, lineHeight: label * ALPINE_TYPE.leadingBody }}>
+        {short ?? fields[data]}
+      </AlpineText>
+      {cause ? (
+        <>
+          <AlpineText {...own} style={[styles.value, { fontSize: CAUSE.dash, lineHeight: CAUSE.dashLine }]}>
+            {value}
+          </AlpineText>
+          <AlpineText
+            {...own}
+            testID={testID && `${testID}-cause`}
+            style={{ fontSize: CAUSE.size * enlarged, lineHeight: CAUSE.line * enlarged }}
+          >
+            {cause}
+          </AlpineText>
+        </>
+      ) : (
+        <AlpineText
+          {...own}
+          style={[
+            styles.value,
+            { fontSize: sizes.number, lineHeight: sizes.number * NUMBER_LINE, letterSpacing: sizes.number * TRACKING_EM },
+          ]}
+        >
+          {value}
+          {unit ? <AlpineText {...own} style={[styles.unit, { fontSize: sizes.unit }]}>{` ${unit}`}</AlpineText> : null}
+        </AlpineText>
+      )}
+    </View>
   );
 }
 
@@ -123,12 +133,38 @@ function BatteryField(props: FieldProps) {
   return <Shown {...props} value={pct == null ? NO_VALUE : String(Math.round(pct))} unit="%" />;
 }
 
+/** The reason of a missing average stands in the field only when it fits there whole (see `RideGrid`). */
+function AverageField(props: FieldProps) {
+  const { t } = useI18n();
+  const { fontScale = 1 } = useWindowDimensions();
+  const { average, noAverage } = props.reading;
+  if (!noAverage) return <Shown {...props} value={average} unit="km/h" />;
+  const cause = t.rideGap.noAverageShort;
+  const fits = causeFits(cause, props.field.size, props.column, fontScale);
+  return <Shown {...props} value={average} spoken={t.rideGap.noAverage} cause={fits ? cause : undefined} />;
+}
+
 /** One field of the grid; "—" wherever the fixed fields have it. */
 export function RideGridField(props: FieldProps) {
-  const { t } = useI18n();
   const { data } = props.field;
   if (data === 'time') return <TimeField {...props} />;
   if (data === 'clock') return <ClockField {...props} />;
   if (data === 'battery') return <BatteryField {...props} />;
-  return <Shown {...props} {...plainValue(data, props.reading, props.elevationGainM, t.rideGap.noAverage)} />;
+  if (data === 'avgSpeed') return <AverageField {...props} />;
+  return <Shown {...props} {...plainValue(data, props.reading, props.elevationGainM)} />;
 }
+
+const styles = StyleSheet.create({
+  field: {
+    paddingVertical: 10.4,
+    paddingHorizontal: FIELD_PADDING,
+    borderWidth: 2,
+    borderRadius: ALPINE_RIDE_SPEED_DAY.radius,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  large: { paddingTop: 18.4 },
+  compact: { paddingTop: 5, paddingBottom: 5 },
+  value: { fontFamily: ALPINE_FONT_FAMILY.bold, fontVariant: ['tabular-nums'], textAlign: 'center' },
+  unit: { fontFamily: ALPINE_FONT_FAMILY.regular, letterSpacing: 0 },
+});
