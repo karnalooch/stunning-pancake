@@ -15,6 +15,7 @@ export const MAP_NOTICE: readonly string[] = [
   '- upstream file: `styles/liberty/style.json`',
   '- upstream blob used for this fork: `959df4602c8dc957cbd89c75464dda335e5b01db`',
   '- editor/workflow: Maputnik-compatible MapLibre Style JSON',
+  'The night style `4velo-ride-night-v1.json` is the same derivative in 4VELO night colours; everything below applies to it too.',
   '## Required visible attribution',
   'Browsable maps using this style/data must retain visible attribution for:',
   '- **OpenMapTiles** — https://openmaptiles.org/',

@@ -13,6 +13,8 @@ import {
   RIDE_ROUTE_CASING_COLOR,
   RIDE_ROUTE_COLOR,
   RIDE_ROUTE_END_COLOR,
+  RIDE_ROUTE_NIGHT_CASING_COLOR,
+  RIDE_ROUTE_NIGHT_COLOR,
   RIDE_ROUTE_START_COLOR,
   resolveRideMapStyle,
 } from '../map/mapStyle';
@@ -31,6 +33,11 @@ export interface RideMapViewProps {
   showRiderMarker?: boolean;
   /** A dot where the saved route begins and where it ends. */
   showRouteEnds?: boolean;
+  /** The line in segments, drawn instead of `routeCoordinates`; nothing joins two of them. */
+  routeSegments?: readonly (readonly [number, number][])[];
+  /** False: the map takes no touch, so a swipe over it reaches what is around it. */
+  gestures?: boolean;
+  night?: boolean;
 }
 
 /**
@@ -53,29 +60,34 @@ const LibreRideMap: React.FC<RideMapViewProps> = ({
   routeCoordinates = [],
   showRiderMarker = true,
   showRouteEnds = false,
+  routeSegments,
+  gestures = true,
+  night = false,
 }) => {
   const cameraRef = useRef<CameraRef>(null);
   const center = userCoordinate ?? FALLBACK_CENTER;
   const mapStyle = useMemo<string | StyleSpecification>(
-    () => resolveRideMapStyle() as string | StyleSpecification,
-    [],
+    () => resolveRideMapStyle(night) as string | StyleSpecification,
+    [night],
   );
+  const casingColor = night ? RIDE_ROUTE_NIGHT_CASING_COLOR : RIDE_ROUTE_CASING_COLOR;
   const routeGeoJson = useMemo(() => {
-    if (!routeCoordinates.length) return null;
+    // A segment of one point is no line.
+    const lines = routeSegments
+      ? routeSegments.filter((segment) => segment.length > 1)
+      : routeCoordinates.length
+        ? [routeCoordinates]
+        : [];
+    if (!lines.length) return null;
     return {
       type: 'FeatureCollection',
-      features: [
-        {
-          type: 'Feature',
-          properties: {},
-          geometry: {
-            type: 'LineString',
-            coordinates: routeCoordinates,
-          },
-        },
-      ],
+      features: lines.map((coordinates) => ({
+        type: 'Feature',
+        properties: {},
+        geometry: { type: 'LineString', coordinates },
+      })),
     } as unknown as GeoJSON.FeatureCollection;
-  }, [routeCoordinates]);
+  }, [routeCoordinates, routeSegments]);
 
   const endsGeoJson = useMemo(() => {
     if (!showRouteEnds || routeCoordinates.length < 2) return null;
@@ -103,65 +115,69 @@ const LibreRideMap: React.FC<RideMapViewProps> = ({
 
   return (
     <View style={styles.wrap}>
-      <Map
-        style={StyleSheet.absoluteFill}
-        mapStyle={mapStyle}
-        logo={false}
-        // `MapSourcesButton` takes its place.
-        attribution={false}
-        touchZoom
-        dragPan
-        touchPitch={false}
-        touchRotate={false}
-      >
-        <Camera
-          ref={cameraRef}
-          initialViewState={{ center, zoom: zoomLevel }}
-        />
-        {routeGeoJson ? (
-          <GeoJSONSource id="ride-route" data={routeGeoJson} tolerance={ROUTE_TOLERANCE}>
-            <Layer
-              id="ride-route-casing"
-              type="line"
-              source="ride-route"
-              style={{
-                lineColor: RIDE_ROUTE_CASING_COLOR,
-                lineWidth: 8,
-                lineCap: 'round',
-                lineJoin: 'round',
-                lineOpacity: 0.92,
-              }}
-            />
-            <Layer
-              id="ride-route-line"
-              type="line"
-              source="ride-route"
-              style={{
-                lineColor: RIDE_ROUTE_COLOR,
-                lineWidth: 4.5,
-                lineCap: 'round',
-                lineJoin: 'round',
-                lineOpacity: 1,
-              }}
-            />
-          </GeoJSONSource>
-        ) : null}
-        {endsGeoJson ? (
-          <GeoJSONSource id="ride-route-ends" data={endsGeoJson}>
-            <Layer
-              id="ride-route-ends-dots"
-              type="circle"
-              source="ride-route-ends"
-              style={{
-                circleColor: ['get', 'color'],
-                circleRadius: 6,
-                circleStrokeColor: RIDE_ROUTE_CASING_COLOR,
-                circleStrokeWidth: 2,
-              }}
-            />
-          </GeoJSONSource>
-        ) : null}
-      </Map>
+      <View style={StyleSheet.absoluteFill} pointerEvents={gestures ? 'auto' : 'none'}>
+        <Map
+          style={StyleSheet.absoluteFill}
+          mapStyle={mapStyle}
+          logo={false}
+          // `MapSourcesButton` takes its place.
+          attribution={false}
+          touchZoom={gestures}
+          dragPan={gestures}
+          doubleTapZoom={gestures}
+          doubleTapHoldZoom={gestures}
+          touchPitch={false}
+          touchRotate={false}
+        >
+          <Camera
+            ref={cameraRef}
+            initialViewState={{ center, zoom: zoomLevel }}
+          />
+          {routeGeoJson ? (
+            <GeoJSONSource id="ride-route" data={routeGeoJson} tolerance={ROUTE_TOLERANCE}>
+              <Layer
+                id="ride-route-casing"
+                type="line"
+                source="ride-route"
+                style={{
+                  lineColor: casingColor,
+                  lineWidth: 8,
+                  lineCap: 'round',
+                  lineJoin: 'round',
+                  lineOpacity: 0.92,
+                }}
+              />
+              <Layer
+                id="ride-route-line"
+                type="line"
+                source="ride-route"
+                style={{
+                  lineColor: night ? RIDE_ROUTE_NIGHT_COLOR : RIDE_ROUTE_COLOR,
+                  lineWidth: 4.5,
+                  lineCap: 'round',
+                  lineJoin: 'round',
+                  lineOpacity: 1,
+                }}
+              />
+            </GeoJSONSource>
+          ) : null}
+          {endsGeoJson ? (
+            <GeoJSONSource id="ride-route-ends" data={endsGeoJson}>
+              <Layer
+                id="ride-route-ends-dots"
+                type="circle"
+                source="ride-route-ends"
+                style={{
+                  circleColor: ['get', 'color'],
+                  circleRadius: 6,
+                  circleStrokeColor: casingColor,
+                  circleStrokeWidth: 2,
+                }}
+              />
+            </GeoJSONSource>
+          ) : null}
+        </Map>
+      </View>
       {userCoordinate && showRiderMarker && (
         <View style={styles.markerWrap} pointerEvents="none">
           <View style={styles.markerOffset}>
@@ -174,7 +190,7 @@ const LibreRideMap: React.FC<RideMapViewProps> = ({
           </View>
         </View>
       )}
-      <MapSourcesButton />
+      <MapSourcesButton night={night} />
     </View>
   );
 };
