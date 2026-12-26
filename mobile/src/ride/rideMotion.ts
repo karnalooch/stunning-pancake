@@ -15,7 +15,7 @@ export type RideMotion = 'none' | 'standing' | 'moving';
 /** 5 km/h in m/s: from here on it is riding. */
 const MOVING_MS = 5 / 3.6;
 const MOVING_FOR_MS = 3_000;
-const STANDING_BELOW_M = 6;
+export const STANDING_BELOW_M = 6;
 const STANDING_FOR_MS = 8_000;
 /** Readings come every 2 s; after a longer silence than this nothing is known. */
 export const FRESH_MS = 5_000;
