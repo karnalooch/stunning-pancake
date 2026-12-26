@@ -455,7 +455,7 @@ describe('phone settings that can interrupt a ride', () => {
     const open = jest.spyOn(Linking, 'openSettings').mockResolvedValue(undefined);
     await show(screen);
     expect(problems()).toEqual(['gps-precise']);
-    expect(text()).toContain('Dokładna lokalizacja jest wyłączona|Trasa będzie niedokładna');
+    expect(text()).toContain('Dokładna lokalizacja jest wyłączona|Bez niej trasa się nie zapisze.');
     expect(value('gps-precise-row')).toBe('Wyłączona');
     await press('gps-precise-open');
     expect(open).toHaveBeenCalledTimes(1);
@@ -601,6 +601,19 @@ describe('settings', () => {
     expect([row().checked, useMapsSwitch.getState().on]).toEqual([false, false]);
   });
 
+  test('maps that could not be stored as off: the screen says it holds only until the app is closed', async () => {
+    await show(settings);
+    expect(find('settings-maps-unsaved')).toBeUndefined();
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(noop);
+    announce.mockClear();
+    await act(async () => useMapsSwitch.setState({ on: false, offNotSaved: true }));
+    expect(text()).toContain('Telefon nie zapisał wyłączenia map. Mapy są wyłączone do zamknięcia aplikacji.');
+    expect(announce.mock.calls).toEqual([[expect.stringContaining('Telefon nie zapisał wyłączenia map.')]]);
+    announce.mockRestore();
+    await press('settings-maps');
+    expect(find('settings-maps-unsaved')).toBeUndefined();
+  });
+
   test('language: changes the whole screen and back', async () => {
     await show(settings);
     expect(find('settings-language')!.props.value).toBe('Polski');
@@ -643,8 +656,8 @@ describe('settings', () => {
       Object.assign(mockExpoConfig, { version: '0.3.14', extra: { build: { number: 9, sha: '7979510' } } });
       mockInstalled = JSON.stringify(mockExpoConfig);
       await show(settings);
-      expect(text()).toContain('|Wersja 0.3.14|Numer budowy: 9\nPoprawka: brak\nKod: 7979510|Kopiuj');
-      expect(spoken()).toBe('Wersja 0.3.14, Kopiuj, Numer budowy: 9\nPoprawka: brak\nKod: 7979510');
+      expect(text()).toContain('|Wersja 0.3.14|Build: 9\nPoprawka: brak\nKod: 7979510|Kopiuj');
+      expect(spoken()).toBe('Wersja 0.3.14, Kopiuj, Build: 9\nPoprawka: brak\nKod: 7979510');
       await press('settings-build');
       expect(copy).toHaveBeenCalledWith('4VELO 0.3.14 (9) 7979510');
       expect(announce).toHaveBeenLastCalledWith('Skopiowano');
@@ -655,7 +668,7 @@ describe('settings', () => {
       mockInstalled = JSON.stringify({ version: '0.3.14', extra: { build: { number: 9, sha: '7979510' } } });
       Object.assign(mockExpoConfig, { version: '0.3.14', extra: { build: { number: 12, patch: 2, sha: 'abcdef0' } } });
       await show(settings);
-      expect(text()).toContain('Numer budowy: 9\nPoprawka: 2\nKod: abcdef0');
+      expect(text()).toContain('Build: 9\nPoprawka: 2\nKod: abcdef0');
       await press('settings-build');
       expect(copy).toHaveBeenCalledWith('4VELO 0.3.14 (9.2) abcdef0');
     });
@@ -665,7 +678,7 @@ describe('settings', () => {
       mockInstalled = '{broken';
       await show(settings);
       expect(text()).toContain('Wersja 0.3.14|Poprawka: brak|Kopiuj');
-      expect(text()).not.toMatch(/Numer budowy|Kod:|undefined/);
+      expect(text()).not.toMatch(/Build:|Kod:|undefined/);
       await press('settings-build');
       expect(copy).toHaveBeenCalledWith('4VELO 0.3.14');
     });

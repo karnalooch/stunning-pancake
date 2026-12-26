@@ -129,8 +129,8 @@ export const stringsPl = {
     gpsWizard: 'Sprawdź GPS',
     riskTitle: 'Zapis jazdy może się przerwać',
     riskLocation: 'Telefon nie pozwala 4VELO na stałą lokalizację. Zobacz „Sprawdź GPS” poniżej.',
-    riskApproximateTitle: 'Trasa będzie niedokładna',
-    riskApproximate: 'Dokładna lokalizacja jest wyłączona, więc trasa może się nawet nie zapisać. Zobacz „Sprawdź GPS” poniżej.',
+    riskApproximateTitle: 'Trasa się nie zapisze',
+    riskApproximate: 'Dokładna lokalizacja jest wyłączona, a bez niej 4VELO nie zapisze trasy. Zobacz „Sprawdź GPS” poniżej.',
     riskBattery: 'Telefon oszczędza baterię także kosztem 4VELO. Możesz jechać, ale lepiej najpierw zobacz „Sprawdź GPS” poniżej.',
     inProgress: 'Jazda trwa. Możesz do niej wrócić.',
   },
@@ -313,7 +313,7 @@ export const stringsPl = {
     mapLicence: 'Źródła i licencja mapy',
     mapLicenceIntro: 'Mapa powstaje z tych danych. Poniżej jest pełny tekst licencji, po angielsku.',
     version: 'Wersja',
-    buildNumber: 'Numer budowy',
+    buildNumber: 'Build',
     patch: 'Poprawka',
     noPatch: 'brak',
     buildCode: 'Kod',
@@ -353,7 +353,7 @@ export const stringsPl = {
     yes: 'tak',
     no: 'nie',
     appVersion: 'Wersja aplikacji',
-    buildNumber: 'Numer budowy',
+    buildNumber: 'Build',
     phone: 'Telefon',
     location: 'Zgoda na lokalizację',
     always: 'zawsze',
@@ -463,6 +463,9 @@ export const stringsPl = {
     turnOn: 'Włącz mapy',
     // Not on the board: said by the screen reader, the button that had the focus is gone.
     turnedOn: 'Mapy są włączone',
+    // Not on the board: the switch could not be stored as off (#719).
+    offNotSaved:
+      'Telefon nie zapisał wyłączenia map. Mapy są wyłączone do zamknięcia aplikacji. Po ponownym otwarciu sprawdź ten przełącznik.',
   },
 
   tabsAlpine: {
@@ -499,7 +502,7 @@ export const stringsPl = {
     preciseOk: 'Włączona',
     preciseBad: 'Wyłączona',
     preciseTitle: 'Dokładna lokalizacja jest wyłączona',
-    preciseBody: 'Trasa będzie niedokładna albo w ogóle się nie zapisze. W ustawieniach aplikacji, w zgodzie na lokalizację, włącz dokładną lokalizację.',
+    preciseBody: 'Bez niej trasa się nie zapisze. W ustawieniach aplikacji, w zgodzie na lokalizację, włącz dokładną lokalizację.',
     allowed: 'Dozwolona',
     notAllowed: 'Brak zgody',
     recording: 'Zapis w tle',
@@ -526,6 +529,7 @@ export const stringsPl = {
     notificationsBody: 'Jazda się zapisze, ale telefon nie pokaże, że zapis trwa.',
     cannotOpen: 'Nie udało się otworzyć ustawień.',
     whereLocation: 'Otwórz ustawienia telefonu, znajdź aplikację 4VELO, a w niej zgodę na lokalizację.',
+    whereServices: 'Otwórz ustawienia telefonu i włącz lokalizację.',
     whereBattery: 'Otwórz ustawienia telefonu, znajdź aplikację 4VELO, a w niej baterię.',
     whereNotifications: 'Otwórz ustawienia telefonu, znajdź aplikację 4VELO, a w niej powiadomienia.',
     tipsTitle: 'Sprawdź sam w telefonie',
@@ -688,6 +692,11 @@ export const stringsPl = {
       '4VELO nie może zapisać trasy bez dostępu do lokalizacji. Otwórz Ustawienia telefonu → Aplikacje → 4VELO → Uprawnienia → Lokalizacja i wybierz „Zawsze zezwalaj”. Potem naciśnij START jeszcze raz.',
     locationAlways:
       '4VELO potrzebuje lokalizacji także przy wygaszonym ekranie. Otwórz Ustawienia telefonu → Aplikacje → 4VELO → Uprawnienia → Lokalizacja i wybierz „Zawsze zezwalaj”. Potem naciśnij START jeszcze raz.',
+    locationServicesOff:
+      'Lokalizacja w telefonie jest wyłączona, a bez niej trasa się nie zapisze. Włącz ją i naciśnij START jeszcze raz.',
+    resumeLocationOff: 'Lokalizacja w telefonie jest wyłączona',
+    resumeLocationOffBody:
+      'Jazda czeka wstrzymana, dotychczasowy zapis jest bezpieczny. Włącz lokalizację, a potem wznów jazdę.',
     resumeError: 'Nie udało się wznowić jazdy',
     resumeErrorBody: 'Nagrywanie GPS nadal jest wstrzymane. Spróbuj ponownie.',
   },

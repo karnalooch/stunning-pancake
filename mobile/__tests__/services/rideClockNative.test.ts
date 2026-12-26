@@ -35,7 +35,7 @@ jest.mock('axios', () => require('./support/gpsWorld').factories.axios());
 const mockNative = { offset: 5_000_000 };
 jest.mock('../../src/services/monotonicClock', () => ({
   monotonicNowMs: () => mockNative.offset + performance.now(),
-  monotonicIsBootBased: () => true,
+  readMonotonic: () => ({ ms: mockNative.offset + performance.now(), sinceBoot: true }),
 }));
 
 jest.setTimeout(30_000);
@@ -181,14 +181,18 @@ describe('with the native clock', () => {
     expect(Number.isFinite(end!.ride_seconds ?? 0)).toBe(true);
   });
 
-  test('the phone restarts a little after the set-back (its clock starts lower): the phone clock is used, not a made-up time', async () => {
+  test('the phone restarts after the set-back (its clock starts lower): the time before it is kept, the end is after the start (#875)', async () => {
     await ridenThenSetBack();
-    mockNative.offset -= 50_000;
+    // The phone runs for 40 s when the app is opened again; the app itself starts for 5 s.
+    mockNative.offset = 35_000 - performance.now();
     startProcess();
     await pass(3);
     await m.endOpenRideOnPhone();
     const [end] = pending();
-    expect(Math.abs(new Date(end!.end_time!).getTime() - Date.now())).toBeLessThan(5_000);
+    // About 11 s before the restart, then all the time the phone runs.
+    expect(end!.ride_seconds!).toBeGreaterThanOrEqual(11 + 40 + 3 - 2);
+    expect(end!.ride_seconds!).toBeLessThanOrEqual(11 + 40 + 3 + 2);
+    expect(new Date(end!.end_time!).getTime()).toBeGreaterThanOrEqual(startedAt + end!.ride_seconds! * S);
   });
 
   test('the phone clock set forward: it is the truth, the ride clock does not hold it back', async () => {
