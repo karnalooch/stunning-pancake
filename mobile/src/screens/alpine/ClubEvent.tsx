@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Image, Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Image, Modal, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useClubEvent } from '../../hooks/useClubEvent';
 import { useRefreshOnFocus } from '../../hooks/useRefreshOnFocus';
 import { useI18n } from '../../i18n/useI18n';
@@ -9,12 +8,12 @@ import { AboveTabBarContext, AlpineScreen } from '../../presentation/alpine/Alpi
 import { AlpineText } from '../../presentation/alpine/AlpineText';
 import { AlpineTile } from '../../presentation/alpine/AlpineTile';
 import { LoadingNotice, SectionTitle } from '../../presentation/alpine/AppParts';
+import { ConfirmSheet } from '../../presentation/alpine/ConfirmSheet';
 import { ALPINE_EYE_ICON, ALPINE_STATUS_ICONS } from '../../presentation/alpine/icons';
-import { alpineGradient } from '../../presentation/alpine/styleHelpers';
 import { EntryBackRow, EntryLink, EntryNotice } from '../../presentation/entry/parts';
 import { EventService, type EventSummary, type LeaderboardEntry } from '../../services/api';
 import { NetworkAppError, isNoConnection } from '../../services/appError';
-import { ALPINE_DAY, ALPINE_DAY_COMPONENT, ALPINE_RADIUS } from '../../theme/alpineIvory';
+import { ALPINE_DAY, ALPINE_RADIUS } from '../../theme/alpineIvory';
 import { ALPINE_CLUB } from '../../theme/alpineIvoryParts';
 
 /** `unknown`: no answer or an error of the server, which may have done it all the same. */
@@ -328,41 +327,30 @@ export function ClubEvent() {
       ) : null}
 
       {leaving ? (
-        <Modal visible transparent onRequestClose={closeSheet}>
-          <View style={styles.veil}>
-            <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={closeSheet} />
-            <SafeAreaView testID="club-leave-sheet" edges={['bottom']} style={styles.sheet} accessibilityViewIsModal>
-              <ScrollView style={styles.shrink} contentContainerStyle={styles.sheetText}>
-                <AlpineText variant="label" accessibilityRole="header" style={styles.sheetTitle}>
-                  {copy.leaveTitle}
-                </AlpineText>
-                <AlpineText>{copy.leaveBody}</AlpineText>
-              </ScrollView>
-              {leaveProblem ? (
-                <EntryNotice error testID="club-leave-problem">
-                  <AlpineText>{leaveProblem}</AlpineText>
-                </EntryNotice>
-              ) : null}
-              <AlpineButton
-                testID="club-leave-confirm"
-                tone="secondary"
-                arrow={false}
-                label={copy.leave}
-                busy={quitting.busy}
-                disabled={quitting.waiting}
-                onPress={() => void leave(leaving)}
-              />
-              <AlpineButton
-                testID="club-leave-stay"
-                tone="secondary"
-                arrow={false}
-                label={copy.stay}
-                busy={quitting.busy}
-                onPress={closeSheet}
-              />
-            </SafeAreaView>
-          </View>
-        </Modal>
+        <ConfirmSheet testID="club-leave-sheet" title={copy.leaveTitle} body={copy.leaveBody} onClose={closeSheet}>
+          {leaveProblem ? (
+            <EntryNotice error testID="club-leave-problem">
+              <AlpineText>{leaveProblem}</AlpineText>
+            </EntryNotice>
+          ) : null}
+          <AlpineButton
+            testID="club-leave-confirm"
+            tone="secondary"
+            arrow={false}
+            label={copy.leave}
+            busy={quitting.busy}
+            disabled={quitting.waiting}
+            onPress={() => void leave(leaving)}
+          />
+          <AlpineButton
+            testID="club-leave-stay"
+            tone="secondary"
+            arrow={false}
+            label={copy.stay}
+            busy={quitting.busy}
+            onPress={closeSheet}
+          />
+        </ConfirmSheet>
       ) : null}
     </View>
   );
@@ -447,25 +435,10 @@ const styles = StyleSheet.create({
   km: { fontSize: 20, lineHeight: 30, fontVariant: ['tabular-nums'] },
   kmBelow: { flexBasis: '100%', textAlign: 'right' },
   fill: { flex: 1 },
-  shrink: { flexShrink: 1 },
   consent: { gap: 8 },
   seen: { gap: 6, paddingHorizontal: 16, paddingVertical: 12 },
   seenList: { flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
   eye: { width: 28, height: 28 },
   more: { alignSelf: 'flex-start', paddingHorizontal: 0 },
   footer: { gap: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: ALPINE_DAY.line },
-  veil: { flex: 1, justifyContent: 'flex-end', backgroundColor: ALPINE_CLUB.scrim },
-  sheet: {
-    maxHeight: '92%',
-    margin: 8,
-    gap: 8,
-    padding: 18,
-    borderWidth: 2,
-    borderColor: ALPINE_DAY.edgeLight,
-    borderRadius: 26,
-    backgroundColor: ALPINE_DAY.bgTop,
-    ...alpineGradient(ALPINE_DAY_COMPONENT.cardFace),
-  },
-  sheetText: { gap: 8 },
-  sheetTitle: { fontSize: 22, lineHeight: 30 },
 });

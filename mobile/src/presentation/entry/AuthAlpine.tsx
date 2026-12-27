@@ -10,6 +10,7 @@ import { ALPINE_DAY } from '../../theme/alpineIvory';
 import { EndOpenRide } from '../../updates/EndOpenRide';
 import { AlpineButton } from '../alpine/AlpineButton';
 import { AlpineText } from '../alpine/AlpineText';
+import { ALPINE_WELCOME_HERO } from '../alpine/icons';
 import {
   EntryBackRow,
   EntryField,
@@ -57,6 +58,7 @@ function Welcome({ onModeChange }: Pick<AuthAlpineProps, 'onModeChange'>) {
       <RideLeftOpen style={{ marginHorizontal: side }} />
       <EntryHero
         testID="auth-welcome-hero-alpine"
+        source={ALPINE_WELCOME_HERO}
         width={column}
         height={Math.min(column * 0.67, height * 0.31)}
         focusY={0.5}

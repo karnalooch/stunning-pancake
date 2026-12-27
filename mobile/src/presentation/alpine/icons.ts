@@ -75,8 +75,11 @@ export const ALPINE_LOGO: ImageSourcePropType = require('../../../assets/ui/alpi
  */
 export const ALPINE_SETTINGS_ICON: ImageSourcePropType = require('../../../assets/ui/alpine/ui-koronka.png');
 
-/** Cyclist illustration of the entry screens (provenance: `auth_welcome_hero_v1` in ASSET_GOVERNANCE_V1). */
+/** Cyclist illustration of Today and "Ready" (provenance: `auth_welcome_hero_v1` in ASSET_GOVERNANCE_V1). */
 export const ALPINE_HERO: ImageSourcePropType = require('../../../assets/ui/alpine/hero.png');
+
+/** Two riders, Welcome only (provenance: `auth_welcome_hero_v2` in ASSET_GOVERNANCE_V1). */
+export const ALPINE_WELCOME_HERO: ImageSourcePropType = require('../../../assets/ui/alpine/hero-welcome.png');
 
 /** Who sees what, on the consent to an event (KLUB-01; the eye of PIERWSZA-JAZDA-01). Day only. */
 export const ALPINE_EYE_ICON: ImageSourcePropType = require('../../../assets/ui/alpine/ui-eye.png');

@@ -150,7 +150,10 @@ describe('START without a network (#796)', () => {
     const local = await press();
     for (const metres of [0, 10, 20]) await go(metres);
     launch();
+    // Known by its number of the phone before anything is recovered: the warning at sign-out asks for it.
+    expect(m.getOpenRideId()).toBe(local);
     await m.recoverGpsDataOnLaunch();
+    expect(m.getOpenRideId()).toBe(local);
     expect(m.getOpenRideState()).toBe('active');
     expect(world().sessionCreates).toBe(0);
     for (const metres of [30, 40]) await go(metres);
