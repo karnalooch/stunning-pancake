@@ -345,7 +345,6 @@ def install_pytest_redis() -> FakeRedis:
         "activities.wipe_state",
         "activities.admin_stats",
         "activities.views",
-        "activities.wearables",
         "activities.leaderboards",
         "activities.leaderboard_credit",
         "activities.heatmap",

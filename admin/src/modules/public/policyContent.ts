@@ -50,7 +50,6 @@ Rankingi mogą uwzględniać **normalizację**, aby porównywać uczestników o 
 
 ### Flaga do moderacji
 
-- Import z Garmina — może mieć niższą wagę w rankingu z nagrodami.
 - Podejrzenie nordic walking vs bieg (odcinki >4 m/s przy typie WALK).
 - Niski verification_score bez jednoznacznego hard reject.
 
@@ -87,13 +86,13 @@ Rankingi mogą uwzględniać **normalizację**, aby porównywać uczestników o 
 
 ## 7. Rola moderatora vs automat
 
-Automat odrzuca V-max i teleport. Moderator może cofnąć false positive, zaakceptować import wearable z uzasadnieniem i wykluczyć z eventu przy powtarzalnych naruszeniach.
+Automat odrzuca V-max i teleport. Moderator może cofnąć false positive i wykluczyć z eventu przy powtarzalnych naruszeniach.
 
 ---
 
 ## 8. Integracje zewnętrzne
 
-Import z Garmina może być oflagowany. W ligach z nagrodami organizator może wymagać natywnego GPS z aplikacji 4VELO.
+4VELO nie łączy się z kontami producentów liczników ani innymi platformami sportowymi. Jazdy nagrywa aplikacja 4VELO.
 
 ---
 
@@ -152,7 +151,6 @@ Leaderboards may use **normalization** to compare participants with different fi
 
 ### Moderation flag
 
-- Garmin import — may have lower weight in prize leaderboards.
 - Suspected nordic walking vs running (segments >4 m/s with WALK type).
 - Low verification_score without clear hard reject.
 
@@ -189,13 +187,13 @@ Leaderboards may use **normalization** to compare participants with different fi
 
 ## 7. Moderator vs automation
 
-Automation rejects V-max and teleport. Moderator can reverse false positives, accept wearable import with justification, and exclude from event for repeat violations.
+Automation rejects V-max and teleport. Moderator can reverse false positives and exclude from event for repeat violations.
 
 ---
 
 ## 8. External integrations
 
-Garmin import may be flagged. Prize leagues may require native GPS from the 4VELO app.
+4VELO does not connect to bike computer vendors or other sport platforms. Rides are recorded by the 4VELO app.
 
 ---
 

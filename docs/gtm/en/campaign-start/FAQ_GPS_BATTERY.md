@@ -71,7 +71,7 @@ Usually a few minutes. Complex cases — up to 48 h. Status in training history.
 
 ### Garmin
 
-You can connect in profile. Imported activities may be **flagged** — prize campaigns may require recording in the 4VELO app.
+4VELO does not connect to a Garmin account. Record your campaign rides in the 4VELO app.
 
 ---
 

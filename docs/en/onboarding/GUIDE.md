@@ -37,14 +37,13 @@ The platform uses containerization to ensure consistency between environments.
 ```Optional: load simulator - [operations/SIMULATOR.md](../operations/SIMULATOR.md).
 
 ## 2. User Onboarding (Wizard Flow)
-The mobile application guides the user through a 7-step inception process:
+The mobile application guides the user through a 6-step inception process:
 1. **Splash**: 4VELO logo on ivory, then the same logo with "Loading…" (or "Downloading update…").
 2. **Permissions**: GPS (Always), Motion, Bluetooth.
-3. **Integrations**: Garmin OAuth.
-4. **Biometrics**: Height, weight, gender (Auto-sync or Manual).
-5. **Anti-Cheat**: Calibration and acceptance of fairness principles.
-6. **Legal**: Acceptance of GDPR and Regulations.
-7. **Identity**: Generate Athlete QR Identity.
+3. **Biometrics**: Height, weight, gender (Auto-sync or Manual).
+4. **Anti-Cheat**: Calibration and acceptance of fairness principles.
+5. **Legal**: Acceptance of GDPR and Regulations.
+6. **Identity**: Generate Athlete QR Identity.
 
 ## 3. New Tenant Onboarding Process (Tenant)
 1. Creating a record in the `Tenant` table (Owner Panel).
