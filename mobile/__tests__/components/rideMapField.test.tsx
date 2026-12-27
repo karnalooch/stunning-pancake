@@ -482,6 +482,32 @@ describe('the way ridden (#964)', () => {
     expect(find('ride-map-look').props.accessibilityLabel).toContain('Widok z góry');
   });
 
+  test.each([
+    ['another way was known before', ride30],
+    ['none was known', async () => undefined],
+  ])('is right at once after a dark screen, from the line of the recording: %s', async (_name, before) => {
+    await mount({ liveCoord: east(0) });
+    await swipeTo(1);
+    await before();
+    AppState.currentState = 'background';
+    await update({ liveSpeed: 6 });
+    expect(maps()).toHaveLength(0);
+    // Behind the dark screen the ride turned south; the recording hands its line over on the way back.
+    const south = Array.from({ length: 10 }, (_, i): TrailPoint => [east(40)[0], at(-10 * i)[1]]);
+    const moves = mockMoves.length;
+    AppState.currentState = 'active';
+    await act(async () =>
+      showRecordedLine({ ride: `1/${props.rideId}`, segments: [[0, 10, 20, 30].map(east).concat(south)], gapped: false }),
+    );
+    await update({ liveSpeed: 5 });
+    expect(maps()).toHaveLength(1);
+    // No move of the map, not even the first one, shows the old way or north.
+    expect(mockMoves.length).toBeGreaterThan(moves);
+    for (const move of mockMoves.slice(moves)) expect(move).toMatchObject({ bearing: 180, pitch: 45, center: south.at(-1) });
+    expect(turned('ride-marker-rider-v1')).toEqual([{ rotate: '0deg' }]);
+    await act(async () => showRecordedLine(null));
+  });
+
   test('stays on a pause', async () => {
     await mount({ liveCoord: east(0) });
     await swipeTo(1);
