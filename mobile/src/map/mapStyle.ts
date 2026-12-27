@@ -20,6 +20,9 @@ export const RIDE_ROUTE_NIGHT_COLOR = '#FFE0A6';
 export const RIDE_ROUTE_NIGHT_CASING_COLOR = '#14181B';
 export const RIDE_ROUTE_START_COLOR = '#456127';
 export const RIDE_ROUTE_END_COLOR = '#8E2921';
+/** The route from a file (#933), under the line ridden and unlike it. */
+export const RIDE_GUIDE_COLOR = '#8A3FA0';
+export const RIDE_GUIDE_NIGHT_COLOR = '#7FC8FF';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 export const MAP_STYLE_4VELO = require('../../assets/map/4velo-ride-v1.json') as object;

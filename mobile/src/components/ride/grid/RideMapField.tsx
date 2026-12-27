@@ -43,13 +43,15 @@ export interface RideMapFacts {
   gpsSignal: boolean;
   paused: boolean;
   distanceKm: number;
+  /** The route being followed; not given in a version without that. */
+  guideSegments?: readonly (readonly TrailPoint[])[];
 }
 
 /**
  * What the map of one ride keeps while it is not on the screen. Call it in a part that stays
  * mounted with the grid: the line, the chosen zoom and the notes closed by the rider live here.
  */
-export function useRideMap({ accountId, rideId, coord, gpsSignal, paused, distanceKm }: RideMapFacts) {
+export function useRideMap({ accountId, rideId, coord, gpsSignal, paused, distanceKm, guideSegments }: RideMapFacts) {
   // A version without a map keeps no line.
   const at = RIDE_MAP_ENABLED ? coord : null;
   const { position, segments, gapped } = useRideTrail({ accountId, rideId, coord: at, gpsSignal, paused });
@@ -73,6 +75,7 @@ export function useRideMap({ accountId, rideId, coord, gpsSignal, paused, distan
     paused,
     position,
     segments,
+    guideSegments,
     recorded,
     zoom,
     setZoom,
@@ -131,6 +134,7 @@ function LiveMap({ map, position, night, guard, editActions }: LiveMapProps) {
           userCoordinate={position}
           zoomLevel={RIDE_MAP_ZOOM[map.zoom]}
           routeSegments={map.segments}
+          guideSegments={map.guideSegments}
           gestures={false}
           night={night}
           onLoadFailed={loadFailed}

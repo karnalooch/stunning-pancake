@@ -18,6 +18,8 @@
  *   - ride_pause          — two pulses
  *   - ride_end            — three strong pulses
  *   - ride_warning        — two pairs: look at the screen
+ *   - route_left          — four slow strong pulses: off the route
+ *   - route_back          — three quick pulses: on it again
  *
  * Usage:
  *   import { HapticService, HapticPattern } from '../services/HapticService';
@@ -45,7 +47,9 @@ export type HapticPattern =
     | 'ride_resume'
     | 'ride_pause'
     | 'ride_end'
-    | 'ride_warning';
+    | 'ride_warning'
+    | 'route_left'
+    | 'route_back';
 
 /** A single haptic event within a pattern sequence */
 interface HapticEvent {
@@ -139,6 +143,14 @@ const PATTERNS: Record<HapticPattern, HapticEvent[]> = {
         { type: 'impact', style: Haptics.ImpactFeedbackStyle.Medium, delayMs: 450 },
         { type: 'impact', style: Haptics.ImpactFeedbackStyle.Medium, delayMs: 550 },
     ],
+
+    // Following a route (#933): neither count nor rhythm of any pattern above.
+    route_left: [0, 300, 600, 900].map((delayMs) => ({
+        type: 'impact', style: Haptics.ImpactFeedbackStyle.Heavy, delayMs,
+    })),
+    route_back: [0, 120, 240].map((delayMs) => ({
+        type: 'impact', style: Haptics.ImpactFeedbackStyle.Medium, delayMs,
+    })),
 };
 
 /** How long one pulse lasts (ms): the lengths expo-haptics uses without control of strength. */

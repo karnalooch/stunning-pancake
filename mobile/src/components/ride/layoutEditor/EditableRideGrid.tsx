@@ -17,7 +17,7 @@ import { RideLayoutEditor } from './RideLayoutEditor';
 interface EditableRideGridProps extends Omit<RideGridProps, 'onEdit' | 'openAt' | 'map' | 'stopping'> {
   ride: Parameters<typeof useRideMotion>[0];
   /** What the map needs beyond the ride: the account and the position on the screen. */
-  position: Pick<RideMapFacts, 'accountId' | 'coord' | 'gpsSignal'>;
+  position: Pick<RideMapFacts, 'accountId' | 'coord' | 'gpsSignal' | 'guideSegments'>;
   /** STOP was pressed: nothing opens until its result. */
   stopping: boolean;
   editing: boolean;
