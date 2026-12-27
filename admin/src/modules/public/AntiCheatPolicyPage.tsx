@@ -70,7 +70,7 @@ export const AntiCheatPolicyPage: React.FC = () => {
             <Title order={1} style={{ fontSize: 28, fontWeight: 800 }}>
               {lang === 'pl' ? 'Polityka Anti-Cheat i Scoring' : 'Anti-Cheat and Scoring Policy'}
             </Title>
-            <Text size="sm" c="dimmed">4VELO Platform · v1.0 · 2026-06-12</Text>
+            <Text size="sm" c="dimmed">4VELO Platform · v1.1 · 2026-12-27</Text>
           </Box>
         </Group>
 
