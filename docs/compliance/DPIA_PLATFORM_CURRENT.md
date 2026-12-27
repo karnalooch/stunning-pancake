@@ -96,7 +96,7 @@ Przykładowo:
 ## 6. Automated decision-making / art. 22
 
 4VELO posiada automatyczne hard reject, verification score, ML anomaly detection
-oraz opcjonalny mechanizm auto-ban. Art. 22 RODO ma zastosowanie, gdy decyzja
+oraz opcjonalne automatyczne odrzucanie jazd. Art. 22 RODO ma zastosowanie, gdy decyzja
 jest oparta wyłącznie na automatycznym przetwarzaniu i wywołuje skutki prawne
 lub podobnie istotnie wpływa na osobę.
 
@@ -106,7 +106,7 @@ Dlatego przed pilotem obowiązuje zasada:
 - gdy wynik może oznaczać utratę istotnej nagrody, wykluczenie z wydarzenia,
   blokadę konta lub inny istotny skutek, musi istnieć realna możliwość
   interwencji człowieka, przedstawienia stanowiska i zakwestionowania decyzji;
-- konfiguracja auto-ban i automatycznych hard rejectów musi zostać przeglądnięta
+- konfiguracja automatycznego odrzucania jazd i hard rejectów musi zostać przeglądnięta
   przed każdą kampanią, w której taki skutek jest możliwy;
 - moderator musi mieć uprawnienie i informacje pozwalające faktycznie zmienić
   decyzję — review nie może być wyłącznie formalnym kliknięciem.
