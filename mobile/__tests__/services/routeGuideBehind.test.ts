@@ -167,6 +167,8 @@ beforeEach(async () => {
     now: new Date('2026-12-27T12:00:00Z'),
     doNotFake: ['performance', 'setImmediate', 'clearImmediate', 'nextTick', 'queueMicrotask', 'hrtime'],
   });
+  // Otherwise the time of the ride would depend on how fast this computer is.
+  jest.spyOn(performance, 'now').mockImplementation(() => Date.now());
   startProcess();
   await ride.startTracking(RIDE);
 });
