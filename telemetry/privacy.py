@@ -49,8 +49,23 @@ def load_zones_from_rows(rows) -> None:
         )
 
 
-async def privacy_zones_sync() -> None:
-    """Listen for privacy zone updates from Django via Redis."""
+async def load_zones(pool) -> None:
+    """Replace the cache with the zones stored in the database; keep it when the read fails."""
+    async with pool.acquire() as conn:
+        rows = await conn.fetch(
+            "SELECT user_id, ST_Y(center::geometry) as lat, "
+            "ST_X(center::geometry) as lon, radius, id FROM activities_privacyzone"
+        )
+    load_zones_from_rows(rows)
+    logger.info("privacy_zones: loaded %d zones for %d users", len(rows), len(zones))
+
+
+async def privacy_zones_sync(pool) -> None:
+    """Listen for privacy zone updates from Django via Redis.
+
+    Redis keeps no messages for an absent listener, so the zones are read from the database
+    after every subscription, also the silent one the client makes after a reconnect.
+    """
     import asyncio
 
     import redis.asyncio as redis_lib
@@ -63,6 +78,10 @@ async def privacy_zones_sync() -> None:
             async with client.pubsub() as pubsub:
                 await pubsub.subscribe(ZONE_UPDATE_CHANNEL)
                 async for message in pubsub.listen():
+                    if message["type"] == "subscribe":
+                        # Changes made during the read wait in the channel and come after it.
+                        await load_zones(pool)
+                        continue
                     if message["type"] != "message":
                         continue
                     data = json.loads(message["data"])
@@ -93,5 +112,5 @@ async def privacy_zones_sync() -> None:
                                 uid,
                             )
         except Exception as exc:
-            logger.error("privacy_zones_sync: connection error (%s). Retrying in 5s...", exc)
+            logger.error("privacy_zones_sync: error (%s). Retrying in 5s...", exc)
             await asyncio.sleep(5)

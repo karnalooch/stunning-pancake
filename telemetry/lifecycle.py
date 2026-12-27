@@ -14,7 +14,7 @@ from config import SKIP_BROADCAST, SKIP_DB
 from db import close_pool, flush_insert_buffer, wait_for_pool
 from ingest_queue import queue_enabled, start_drain_worker, stop_drain_worker
 from ingest_service import get_ingest_redis
-from privacy import load_zones_from_rows, privacy_zones_sync, zones
+from privacy import load_zones, privacy_zones_sync
 from schema import assert_schema_ready
 
 logger = logging.getLogger("telemetry")
@@ -27,22 +27,12 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         await assert_schema_ready(conn)
 
     try:
-        async with pool.acquire() as conn:
-            rows = await conn.fetch(
-                "SELECT user_id, ST_Y(center::geometry) as lat, "
-                "ST_X(center::geometry) as lon, radius, id FROM activities_privacyzone"
-            )
-        load_zones_from_rows(rows)
-        logger.info(
-            "privacy_zones: loaded %d zones for %d users",
-            len(rows),
-            len(zones),
-        )
+        await load_zones(pool)
     except Exception as exc:
         logger.warning("privacy_zones: initial load skipped (table missing or empty): %s", exc)
 
     asyncio.create_task(traccar_redis_bridge())
-    asyncio.create_task(privacy_zones_sync())
+    asyncio.create_task(privacy_zones_sync(pool))
     if queue_enabled() and not SKIP_DB:
         start_drain_worker(await get_ingest_redis(), flush_insert_buffer)
     if SKIP_DB:
