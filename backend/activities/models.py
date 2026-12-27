@@ -98,6 +98,14 @@ class Activity(models.Model):
 
     created_at = models.DateTimeField(auto_now_add=True)
 
+    # One rider, one ride at a time (ride_overlap.py). Written by the server only.
+    # First and last recorded point of the ride, counted once by its verification.
+    recorded_from = models.DateTimeField(null=True, blank=True, editable=False)
+    recorded_to = models.DateTimeField(null=True, blank=True, editable=False)
+    # A counted ride of the same rider at the same time; only a moderator clears it.
+    # A plain number, so that the mark does not go with the other ride.
+    overlaps_activity_id = models.BigIntegerField(null=True, blank=True, editable=False)
+
     # GPX archive (P2 F2)
     gpx_storage_key = models.CharField(max_length=512, blank=True, default="")
     gpx_sha256 = models.CharField(max_length=64, blank=True, default="")

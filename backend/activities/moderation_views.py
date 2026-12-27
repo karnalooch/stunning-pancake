@@ -1,5 +1,6 @@
 """Moderation queue API — SSOT for TENANT_MODERATOR / TENANT_ADMIN inbox."""
 
+from django.db import transaction
 from django.utils import timezone
 from rest_framework import permissions, status
 from rest_framework.exceptions import PermissionDenied
@@ -9,6 +10,7 @@ from rest_framework.views import APIView
 from users.permissions import IsAdminOrModerator
 
 from .models import Activity
+from .ride_overlap import lock_rider
 
 MODERATION_TENANT_ROLES = ("TENANT_ADMIN", "TENANT_MODERATOR")
 MODERATION_ALLOWED_ASSIGNEE_ROLES = MODERATION_TENANT_ROLES + ("GLOBAL_OWNER",)
@@ -69,6 +71,9 @@ def _queue_row(activity: Activity) -> dict:
         "tenant_id": str(activity.tenant_id) if activity.tenant_id else None,
         "assignee_id": assignee.id if assignee else None,
         "assignee_username": assignee.username if assignee else None,
+        # Why it waits, and the ride it shares its time with.
+        "reason": "overlaps_own_ride" if activity.overlaps_activity_id else None,
+        "overlaps_activity_id": activity.overlaps_activity_id,
     }
 
 
@@ -130,28 +135,44 @@ def record_moderation_audit(request, activity: Activity, action: str, details: d
 
 
 def apply_moderation_approve(request, activity: Activity) -> dict:
-    activity.is_verified = True
-    activity.verification_score = 1.0
-    activity.moderated_at = timezone.now()
-    activity.moderated_by = request.user
-    activity.rejection_reason = ""
-    activity.rejection_notes = ""
-    activity.save(
-        update_fields=[
-            "is_verified",
-            "verification_score",
-            "moderated_at",
-            "moderated_by",
-            "rejection_reason",
-            "rejection_notes",
-        ]
-    )
+    # The same lock as the verification, so that it sees this decision before it counts
+    # another ride of the same time.
+    with transaction.atomic():
+        if not lock_rider(activity.user_id):
+            raise PermissionDenied("The rider of this activity is not visible.")
+        # Read under the lock: a verification may have marked the ride a moment ago.
+        overlapped = (
+            Activity.objects.filter(pk=activity.pk)
+            .values_list("overlaps_activity_id", flat=True)
+            .first()
+        )
+        activity.is_verified = True
+        activity.verification_score = 1.0
+        activity.moderated_at = timezone.now()
+        activity.moderated_by = request.user
+        activity.rejection_reason = ""
+        activity.rejection_notes = ""
+        activity.overlaps_activity_id = None
+        activity.save(
+            update_fields=[
+                "is_verified",
+                "verification_score",
+                "moderated_at",
+                "moderated_by",
+                "rejection_reason",
+                "rejection_notes",
+                "overlaps_activity_id",
+            ]
+        )
 
     from activities.leaderboard_credit import credit_verified_activity
 
     credited = credit_verified_activity(activity)
 
-    record_moderation_audit(request, activity, "MODERATION_APPROVE")
+    details = {"activity_id": activity.id}
+    if overlapped:
+        details["overlaps_activity_id"] = overlapped
+    record_moderation_audit(request, activity, "MODERATION_APPROVE", details)
     from activities.admin_stats import invalidate_dashboard_stats_cache
 
     invalidate_dashboard_stats_cache(str(activity.tenant_id) if activity.tenant_id else None)

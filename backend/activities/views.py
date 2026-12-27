@@ -75,6 +75,8 @@ class ActivityViewSet(viewsets.ModelViewSet):
 
     serializer_class = ActivitySerializer
     permission_classes = (permissions.IsAuthenticated,)
+    # No DELETE (405): a ride cannot be taken back out of what it was counted in.
+    http_method_names = ["get", "post", "put", "patch", "head", "options"]
 
     def get_serializer_class(self):
         if self.action in ("create", "update", "partial_update"):
@@ -86,6 +88,15 @@ class ActivityViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         serializer.save(user=self.request.user)
+
+    def perform_update(self, serializer):
+        # The whole row is saved, so it is locked and read again: what a finalization, the
+        # verification or a moderator wrote in the meantime stays.
+        with transaction.atomic():
+            serializer.instance = get_object_or_404(
+                self.get_queryset().select_for_update(), pk=serializer.instance.pk
+            )
+            serializer.save()
 
     @extend_schema(
         request=None,

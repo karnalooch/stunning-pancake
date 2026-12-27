@@ -28,6 +28,8 @@ def validate_activity_on_completion(sender, instance, created, **kwargs):
         return
     if created or instance.moderated_at:  # a moderator has decided
         return
+    if instance.overlaps_activity_id:  # waits for a moderator
+        return
 
     try:
         from core.redis_cluster import get_redis

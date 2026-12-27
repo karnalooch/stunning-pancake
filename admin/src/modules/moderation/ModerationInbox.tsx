@@ -316,6 +316,11 @@ export const ModerationInbox: React.FC = () => {
                             {a.user || a.username}
                           </Anchor>
                           <QueueAgeBadge createdAt={a.created_at} />
+                          {a.overlaps_activity_id && (
+                            <Anchor component={Link} to={`/owner/activities/${a.overlaps_activity_id}`} display="block" size="xs">
+                              {t.moderation.sameTimeAs} #{a.overlaps_activity_id}
+                            </Anchor>
+                          )}
                         </Table.Td>
                         <Table.Td>{a.type}</Table.Td>
                         <Table.Td>{a.distance ? `${(a.distance / 1000).toFixed(1)} km` : '—'}</Table.Td>

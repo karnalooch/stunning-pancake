@@ -244,6 +244,13 @@ class ActivityInputSerializer(ActivitySerializer):
             "distance",
         )
 
+    def update(self, instance, validated_data):
+        if instance.end_time:
+            # A finished ride keeps its sport and start, like its end and distance.
+            validated_data.pop("type", None)
+            validated_data.pop("start_time", None)
+        return super().update(instance, validated_data)
+
 
 class ActivityCreateSerializer(serializers.ModelSerializer):
     """

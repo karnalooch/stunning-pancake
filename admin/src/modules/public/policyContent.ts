@@ -4,7 +4,7 @@
 
 export const POLICY_PL = `# Polityka Anti-Cheat i Scoring — 4VELO
 
-**Wersja:** 1.1 · **Ostatnia aktualizacja:** 2026-12-27
+**Wersja:** 1.2 · **Ostatnia aktualizacja:** 2026-12-27
 
 ---
 
@@ -48,6 +48,7 @@ Automat zalicza aktywność albo zostawia ją bez zaliczenia. Niezaliczona aktyw
 - aktywność nie przechodzi któregoś ze sprawdzeń z punktu 3,
 - trasa jest prawie prostą linią,
 - identyczna trasa została zapisana na innym koncie,
+- w tym samym czasie (ponad minutę) masz już inną zaliczoną aktywność; moderator widzi, którą,
 - aktywność pochodzi z importu z zewnętrznego źródła,
 - jest oznaczona jako symulacja lub test.
 
@@ -84,7 +85,7 @@ Moderator może zaakceptować albo odrzucić aktywność i zmienić wcześniejsz
 
 export const POLICY_EN = `# Anti-Cheat and Scoring Policy — 4VELO
 
-**Version:** 1.1 · **Last updated:** 2026-12-27
+**Version:** 1.2 · **Last updated:** 2026-12-27
 
 ---
 
@@ -128,6 +129,7 @@ The automatic check either confirms an activity or leaves it unconfirmed. An unc
 - the activity fails one of the checks in section 3,
 - the track is almost a straight line,
 - an identical route was recorded on another account,
+- you already have another counted activity at the same time (for more than a minute); the moderator sees which one,
 - the activity was imported from an external source,
 - it is marked as a simulation or test.
 
