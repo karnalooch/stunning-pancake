@@ -132,6 +132,11 @@ export function loadGuideRoute(): Promise<GuideRoute | null> {
   });
 }
 
+/** Whether a route is stored, of whoever: said where nobody is signed in. Reads no key. */
+export function guideRouteKept(): Promise<boolean> {
+  return inTurn(async () => ROUTE_GUIDE_ENABLED && appMmkvExists(GUIDE_ROUTE_STORAGE_ID)).catch(() => false);
+}
+
 /** Each step on its own: one that fails does not stop the other. */
 async function removeAll(): Promise<void> {
   try {
