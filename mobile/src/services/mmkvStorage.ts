@@ -25,6 +25,8 @@ export interface AppMmkvStorage {
   clearAll(): void;
   getAllKeys(): string[];
   contains(key: string): boolean;
+  /** Changes the key of an open AES-256 store. Opening it again with another key does not: MMKV ignores that key. */
+  encryptAes256(encryptionKey: string): void;
 }
 
 export function createAppMmkv(): AppMmkvStorage;
@@ -43,6 +45,9 @@ export function createAppMmkv(config?: AppMmkvConfig): AppMmkvStorage {
     },
     getAllKeys: () => native.getAllKeys(),
     contains: (key) => native.contains(key),
+    encryptAes256: (encryptionKey) => {
+      native.encrypt(encryptionKey, 'AES-256');
+    },
   };
 }
 
@@ -51,7 +56,11 @@ export function appMmkvExists(id: string): boolean {
   return existsMMKV(id);
 }
 
-/** Removes the files of a store without its key. Answers `false` when nothing was removed. */
+/**
+ * Removes the files of a store without its key. Answers `false` when nothing was removed.
+ * Only for a store not opened since the app started: MMKV frees an open one, but its JS object
+ * stays, and the library calls it at every return to the app, which ends the process (#952).
+ */
 export function deleteAppMmkv(id: string): boolean {
   return deleteMMKV(id);
 }
