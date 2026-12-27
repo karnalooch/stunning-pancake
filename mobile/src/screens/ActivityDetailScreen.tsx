@@ -1,6 +1,6 @@
 /* eslint-disable react-hooks/set-state-in-effect -- T94 legacy lint baseline: preserve existing mount/load behavior while real mobile lint is activated. */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 import * as Haptics from 'expo-haptics';
@@ -14,6 +14,9 @@ import { ProductCard } from '../components/product/ProductCard';
 import { Metric } from '../components/product/Metric';
 import { PrimaryButton } from '../components/product/PrimaryButton';
 import { RideMapView } from '../components/RideMapView';
+import { RouteLine } from '../components/ride/alpine/RouteLine';
+import { useMapsSwitch } from '../map/mapsSwitch';
+import { useRideHoldsMaps } from '../map/useRideHoldsMaps';
 import { EmptyState } from '../components/ui/EmptyState';
 import { SkeletonBlock } from '../components/ui/SkeletonBlock';
 import { EdgeStateBanner } from '../components/ui/EdgeStateBanner';
@@ -137,6 +140,10 @@ export const ActivityDetailScreen: React.FC<ActivityDetailScreenProps> = ({
   const s = stylesheet;
   const semantic = getSemanticColors(theme.colors);
   const localeTag = locale === 'pl' ? 'pl-PL' : 'en-US';
+  const mapsOn = useMapsSwitch((state) => state.on);
+  const rideHolds = useRideHoldsMaps();
+  // The screen without the padding of its content, of the card and the card's border.
+  const lineWidth = useWindowDimensions().width - 66;
 
   const [detail, setDetail] = useState<ActivityDetail | null>(null);
   const [fallback, setFallback] = useState<ActivityItem | null>(null);
@@ -310,7 +317,12 @@ export const ActivityDetailScreen: React.FC<ActivityDetailScreenProps> = ({
 
           <ProductCard>
             <Text style={s.sectionTitle}>{t.activityDetail.route}</Text>
-            {routeCoordinates.length >= 2 && viewport.center ? (
+            {routeCoordinates.length >= 2 && mapsOn && rideHolds ? (
+              <View style={{ marginTop: 12 }} testID="activity-detail-route-map">
+                <RouteLine route={routeCoordinates} width={lineWidth} />
+                <Text style={s.body}>{t.maps.afterRide}</Text>
+              </View>
+            ) : routeCoordinates.length >= 2 && viewport.center ? (
               <View style={s.mapWrap} testID="activity-detail-route-map">
                 <RideMapView
                   userCoordinate={viewport.center}

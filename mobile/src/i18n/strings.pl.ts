@@ -473,6 +473,7 @@ export const stringsPl = {
     offBody:
       'Po włączeniu dostawca map OpenFreeMap zobaczy adres IP telefonu i oglądany obszar, czyli w przybliżeniu okolicę, w której jedziesz.',
     offRoute: 'Mapy są wyłączone. Po włączeniu dostawca map OpenFreeMap zobaczy adres IP telefonu i oglądany obszar.',
+    afterRide: 'Mapa wróci po zakończeniu jazdy.',
     turnOn: 'Włącz mapy',
     // Not on the board: said by the screen reader, the button that had the focus is gone.
     turnedOn: 'Mapy są włączone',

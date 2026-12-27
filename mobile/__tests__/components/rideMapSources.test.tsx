@@ -25,6 +25,8 @@ jest.mock('../../src/components/ui/SkeletonBlock', () => ({ SkeletonBlock: () =>
 const mockPois = jest.fn();
 jest.mock('../../src/services/api', () => ({ POIService: { getPOIs: () => mockPois() } }));
 
+// No ride: what a ride does to these maps is in `mapsDuringRide.test.tsx`.
+jest.mock('../../src/map/useRideHoldsMaps', () => ({ useRideHoldsMaps: () => false }));
 import { RideMapView } from '../../src/components/RideMapView';
 import { useI18n } from '../../src/i18n/useI18n';
 import { setMapsOn } from '../../src/map/mapsSwitch';

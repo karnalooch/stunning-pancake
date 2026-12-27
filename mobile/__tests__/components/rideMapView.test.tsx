@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 
 const mockEase = jest.fn();
+jest.mock('../../src/map/useRideHoldsMaps', () => ({ useRideHoldsMaps: () => false }));
 jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: jest.fn() }), useIsFocused: () => true }));
 jest.mock('@maplibre/maplibre-react-native', () => {
   const { forwardRef, useImperativeHandle } = jest.requireActual('react');
