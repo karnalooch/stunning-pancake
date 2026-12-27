@@ -233,16 +233,25 @@ test('everything needed for rides is in Settings, one tap from Today', async () 
   expect(oldLook()).toEqual([]);
 });
 
-test('the configurable ride screen is switched off: no way to it in Settings or on a paused ride (#719)', async () => {
+test('the configurable ride screen is on: Settings and a paused ride lead to it (#719)', async () => {
   await open(null);
   await press('home-settings');
   expect(has('settings-gps')).toBe(true);
-  expect(has('settings-ride-layout')).toBe(false);
+  expect(has('settings-ride-layout')).toBe(true);
+  expect(has('settings-simple-ride')).toBe(true);
   act(() => tree.unmount());
   await open(null, { openOnRide: true, isRecording: true, ridePaused: true, rideId: '501' });
   expect(has('ride-paused-screen')).toBe(true);
-  expect(has('ride-set-up-screen')).toBe(false);
-  expect(JSON.stringify(tree.toJSON())).not.toMatch(/Ustaw ekran jazdy|Zmień dane/);
+  expect(has('ride-grid')).toBe(true);
+  // Without a map in the app there is one screen: no dots to another one.
+  expect(has('ride-grid-dots')).toBe(false);
+  await press('ride-set-up-screen');
+  expect(has('ride-settings-screen')).toBe(true);
+  expect(has('settings-ride-layout')).toBe(true);
+  expect(has('settings-simple-ride')).toBe(true);
+  // Only the part about rides: no account, history or GPS from a ride.
+  expect(has('settings-history')).toBe(false);
+  expect(has('settings-gps')).toBe(false);
 });
 
 test('a screen in preparation leads to Settings', async () => {
