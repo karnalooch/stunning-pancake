@@ -128,9 +128,9 @@ Czas po zmianie zegara telefonu, stan na `main`:
 
 Otwarte są też: zakończenie z `distance` spoza skończonych liczb nieujemnych jest nadal przyjmowane (#804), a przy ochronie burst drugi telefon może zamknąć jazdę pierwszego jako pustą (#806).
 
-## Trasa z pliku GPX (#933, wyłączone)
+## Trasa z pliku GPX (#933, włączone w #947)
 
-To nie są dane jazdy i nie należą do łańcucha trwałości: po utracie wystarczy wybrać plik jeszcze raz. Trasa może wskazywać, gdzie ktoś mieszka, więc ma osobny plik MMKV (`guide-route-encrypted-v1`, AES-256) i osobny klucz w SecureStore, inny niż jazdy i zgłoszenia. Trzymane są tylko uproszczona linia, nazwa do pokazania i numer konta; najwyżej jedna trasa, bez kopii pliku, nic na serwerze ani w logach. Wylogowanie usuwa plik i klucz; inne konto potwierdzone przez serwer też je usuwa, co kończy również nieudane wcześniej usunięcie. Wygaśnięcie sesji niczego nie usuwa. Bez SecureStore trasa nie jest zapisywana, a nagrywanie działa jak dotąd. Przy `ROUTE_GUIDE_ENABLED = false` nie powstaje ani plik, ani klucz. Wydane wersje jej nie usuwają, więc cofając włączoną funkcję zostawiamy usuwanie w kodzie.
+To nie są dane jazdy i nie należą do łańcucha trwałości: po utracie wystarczy wybrać plik jeszcze raz. Trasa może wskazywać, gdzie ktoś mieszka, więc ma osobny plik MMKV (`guide-route-encrypted-v1`, AES-256) i osobny klucz w SecureStore, inny niż jazdy i zgłoszenia. Trzymane są tylko uproszczona linia, nazwa do pokazania i numer konta; najwyżej jedna trasa, bez kopii pliku, nic na serwerze ani w logach. Wylogowanie i „Usuń trasę” czyszczą magazyn i usuwają jego klucz; inne konto potwierdzone przez serwer robi to samo, co kończy również nieudane wcześniej usunięcie. Pusty plik, bez klucza nie do odczytania, znika po następnym uruchomieniu aplikacji, gdy serwer potwierdzi konto: skasowanie otwartego magazynu zamyka aplikację (#952). Następna trasa dostaje nowy klucz. Wygaśnięcie sesji niczego nie usuwa. Bez SecureStore trasa nie jest zapisywana, a nagrywanie działa jak dotąd. Plik i klucz powstają dopiero po wczytaniu trasy; przy `ROUTE_GUIDE_ENABLED = false` nie powstają. Wydane wersje jej nie usuwają, więc cofając włączoną funkcję zostawiamy usuwanie w kodzie.
 
 ## Powiązane
 

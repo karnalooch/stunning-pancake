@@ -19,6 +19,7 @@ const mockSync = { pendingPoints: 0, ingestPaused: false, pauseUntil: 0, ridesWa
 jest.mock('../../src/services/GpsSyncManager', () => ({
   getGpsSyncStatus: () => ({ ...mockSync }),
   isRideTrackingActive: () => false,
+  getOpenRideState: () => null,
   isTrackingRecoveryPending: () => mockOverdue,
 }));
 jest.mock('../../src/services/gpsEncryptedStorage', () => ({ initializeGpsStorage: async () => ({}) }));
@@ -596,7 +597,7 @@ describe('settings', () => {
     await show(settings);
     expect(find('settings-ride-layout')).toBeDefined();
     expect(find('settings-simple-ride')).toBeDefined();
-    expect(find('settings-keep-screen-on')).toBeUndefined();
+    expect(find('settings-keep-screen-on')).toBeDefined();
   });
 
   test('switches tell their state and are stored', async () => {

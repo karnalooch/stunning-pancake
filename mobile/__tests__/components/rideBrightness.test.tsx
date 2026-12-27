@@ -14,6 +14,8 @@ const mockLibrary = {
 };
 jest.mock('expo-brightness', () => mockLibrary);
 jest.mock('expo', () => ({ requireOptionalNativeModule: () => mockModule }));
+// The stored route has its own tests (routeGuide*, guideRoute*): none here.
+jest.mock('../../src/services/guideRouteStore', () => ({ loadGuideRoute: async () => null }));
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   __esModule: true,
   default: () => mockWindow,

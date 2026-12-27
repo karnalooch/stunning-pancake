@@ -7,7 +7,7 @@ import { useI18n } from '../../src/i18n/useI18n';
 import { AuthAlpine } from '../../src/presentation/entry/AuthAlpine';
 import { getGpsSessionEpoch, setActiveGpsOwner } from '../../src/services/gpsOwner';
 import { __closeGuideRouteStoreForTests, clearGuideRoute, GUIDE_ROUTE_STORAGE_ID, saveGuideRoute } from '../../src/services/guideRouteStore';
-import { __resetMMKVMock, deleteMMKV, existsMMKV } from '../__mocks__/react-native-mmkv';
+import { __resetMMKVMock, __returnToAppMMKVMock, createMMKV, existsMMKV } from '../__mocks__/react-native-mmkv';
 
 jest.mock('../../src/ride/routeGuideSwitch', () => ({ ROUTE_GUIDE_ENABLED: true }));
 jest.mock('react-native-safe-area-context', () =>
@@ -50,6 +50,8 @@ jest.mock('../../src/services/gpsEncryptedStorage', () => ({ initializeGpsStorag
 
 const store = jest.mocked(SecureStore);
 const keystore = new Map<string, string>();
+/** What the store still holds; the file itself may stay until the next start of the app (#952). */
+const left = () => (existsMMKV(GUIDE_ROUTE_STORAGE_ID) ? createMMKV({ id: GUIDE_ROUTE_STORAGE_ID }).getAllKeys() : []);
 const settle = () => act(async () => void (await new Promise(setImmediate)));
 
 let session!: ReturnType<typeof useAuthSession>;
@@ -97,8 +99,9 @@ beforeEach(async () => {
 test('signing out removes the route and its key', async () => {
   await act(async () => session.handleLogout());
   await settle();
-  expect(existsMMKV(GUIDE_ROUTE_STORAGE_ID)).toBe(false);
+  expect(left()).toEqual([]);
   expect(keystore.size).toBe(0);
+  expect(() => __returnToAppMMKVMock()).not.toThrow(); // #952
 });
 
 test('a removal that never ends does not hold the sign-out', async () => {
@@ -111,28 +114,26 @@ test('a removal that never ends does not hold the sign-out', async () => {
 });
 
 test('a removal that fails does not keep the rider signed in, and the next account finishes it', async () => {
-  (deleteMMKV as jest.Mock).mockImplementationOnce(() => {
-    throw new Error('busy');
-  });
   store.deleteItemAsync.mockRejectedValueOnce(new Error('busy'));
   await act(async () => session.handleLogout());
   await settle();
   expect(session.auth.isAuthenticated.get()).toBe(false);
-  expect(existsMMKV(GUIDE_ROUTE_STORAGE_ID)).toBe(true);
+  expect(keystore.size).toBe(1);
   await signIn(2);
-  expect(existsMMKV(GUIDE_ROUTE_STORAGE_ID)).toBe(false);
+  expect(left()).toEqual([]);
   expect(keystore.size).toBe(0);
 });
 
 test('an expired session keeps the route for the same rider; another rider removes it', async () => {
   await act(async () => mockExpire!());
   await settle();
-  expect(existsMMKV(GUIDE_ROUTE_STORAGE_ID)).toBe(true);
+  expect(left()).toEqual(['route']);
   await signIn(1);
-  expect(existsMMKV(GUIDE_ROUTE_STORAGE_ID)).toBe(true);
+  expect(left()).toEqual(['route']);
   await act(async () => mockExpire!());
   await signIn(2);
-  expect(existsMMKV(GUIDE_ROUTE_STORAGE_ID)).toBe(false);
+  expect(left()).toEqual([]);
+  expect(keystore.size).toBe(0);
 });
 
 /** What the sign-in screen, opened now, says about a ride that was not ended. */
