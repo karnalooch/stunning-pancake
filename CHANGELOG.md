@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Rides (server)
+- Sprawdzanie jazdy z siecią dróg (BRouter) nie zawyża już długości i nie zmienia zapisanej trasy (#971): router jest pytany o krótkie odcinki, a wynik porównywany z nagraniem. Progi bez zmian. BRouter pozostaje wyłączony; zmiana wymaga wdrożenia serwera.
 - Jazda, której czas przez ponad minutę pokrywa się z zaliczoną jazdą tej samej osoby, nie jest zaliczana automatycznie: zostaje w historii i czeka na moderatora, który widzi, z którą się nakłada (#962). Dotyczy też jazd z telefonu; zapis jazdy bez zmian.
 - Jazdy nie można już usunąć przez API (405), a po zakończeniu nie zmienia się jej rodzaj ani czas startu. Usunięcie na prośbę osoby opisuje kontrakt T72. Wymaga wdrożenia serwera z migracją `activities.0044`.
 

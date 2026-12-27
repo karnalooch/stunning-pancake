@@ -4,12 +4,12 @@
 |--|--|
 | **Status** | ✅ Active |
 | **Owner role** | Documentation maintainer |
-| **Last reviewed** | 2026-06-04 |
+| **Last reviewed** | 2026-12-27 |
 | **Audience** | See canonical document |
 | **lang** | en |
 | **translation** | [Polski](../../pl/operations/BROUTER.md) |
 | **translation_status** | reviewed |
-| **translation_reviewed** | 2026-06-04 |
+| **translation_reviewed** | 2026-12-27 |
 | **canonical_path** | docs/en/operations/BROUTER.md |
 
 ---
@@ -18,7 +18,7 @@
 |--|--|
 | **Status** | ✅ Active |
 | **Owner role** | Platform Operator |
-| **Last reviewed** | 2026-06-03 |
+| **Last reviewed** | 2026-12-27 |
 | **Audience** | Platform Operator |
 
 **Image:** `infrastructure/brouter/Dockerfile` (BRouter 1.7.9, `RouteServer` HTTP :17777) · **Caps:** [RAILWAY_CELERY_MEMORY.md](./RAILWAY_CELERY_MEMORY.md)
@@ -77,6 +77,16 @@ Build/volume details: [infrastructure/brouter/README.md](../../../infrastructure
 
 ---
 
-## Anti-cheat (production)
+## Anti-cheat: checking a ride
 
-User route validation: `BRouterService` in `backend/activities/services.py` — profiles `bicycle`, `foot-all`, etc. Same server as the simulator, separate code path from live sim.
+Code: `backend/activities/route_check.py`, called from `process_activity_async`; the requests are sent by `BRouterService.find_way`. Same server as the simulator, separate code path from live sim.
+
+- The router is asked for the way between two recorded places at a time, not through every point of the ride. Where the road does not follow the recording, a shorter leg is tried (#971).
+- The length and the course of every leg are compared with what the phone recorded. The differences add up, and a leg without a road counts as not confirmed.
+- The router only confirms the ride. `Activity.route_path` stays as it was stored.
+- When the router does not answer, or the ride needs too many requests, the ride is not verified and waits for a moderator.
+- Legs of rides are not kept in the route cache in Redis.
+
+**Before switching it on for real rides:** the BRouter container logs every request together with its coordinates. Turn that log off or limit it first.
+
+Rides made on an emulator usually do not follow roads, so they cannot show whether verification works.

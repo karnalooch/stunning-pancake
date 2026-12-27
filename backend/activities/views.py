@@ -11,8 +11,7 @@ from rest_framework.decorators import action
 from rest_framework.renderers import BaseRenderer
 from rest_framework.response import Response
 
-from core.redis_cluster import get_redis
-
+from . import anti_cheat_config
 from .live_map_rbac import LiveMapAccess, OperatorAccess, has_live_map_access
 from .models import POI, Activity, PrivacyZone, Voucher
 from .serializers import (
@@ -35,37 +34,63 @@ class TelemetryConfigView(views.APIView):
     Stored in Redis for real-time dynamic updates across the cluster.
     """
 
-    permission_classes = (permissions.IsAuthenticated,)
+    def get_permissions(self):
+        # Operators read it; who may write is checked in post().
+        if self.request.method == "POST":
+            return [permissions.IsAuthenticated()]
+        return [OperatorAccess()]
 
     def get(self, request):
         try:
-            r = get_redis()
-            config_raw = r.get("telemetry:config")
-            if config_raw:
-                try:
-                    return Response(json.loads(config_raw))
-                except Exception:
-                    pass
-        except Exception:
-            pass
-
-        # Defaults matching the Admin UI state
-        return Response({"brouterCutoff": 1.5, "mlSensitivity": 0.8, "autoBan": True})
+            _, config, version = anti_cheat_config.read_state()
+        except anti_cheat_config.ConfigUnavailable:
+            return self._unavailable()
+        return Response({**config, "version": version})
 
     def post(self, request):
-        role = getattr(request.user, "role", None)
-        if role not in ("GLOBAL_OWNER", "TENANT_ADMIN"):
+        # One setting for the whole platform, so no organisation may change it.
+        if getattr(request.user, "role", None) != "GLOBAL_OWNER":
             return Response(
-                {"detail": "Only platform or tenant admins may change anti-cheat config."},
+                {"detail": "Only the platform owner may change anti-cheat config."},
                 status=status.HTTP_403_FORBIDDEN,
             )
+        data = request.data if isinstance(request.data, dict) else {}
+        invalid = [
+            key
+            for key in anti_cheat_config.DEFAULTS
+            if key not in data or not anti_cheat_config.value_ok(key, data[key])
+        ]
+        # The version of the setting the sender saw, so that nobody else's change is lost.
+        if type(data.get("version")) is not int:
+            invalid.append("version")
+        if invalid:
+            return Response(
+                {"detail": f"Missing or invalid anti-cheat values: {', '.join(invalid)}."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        config = {key: data[key] for key in anti_cheat_config.DEFAULTS}
         try:
-            r = get_redis()
-            config = request.data
-            r.set("telemetry:config", json.dumps(config))
-            return Response({"status": "ok", "config": config})
-        except Exception:
-            return Response({"status": "ok", "config": request.data})
+            outcome, version = anti_cheat_config.change_config(request, config, data["version"])
+        except anti_cheat_config.ConfigUnavailable:
+            return self._unavailable()
+        if outcome == "conflict":
+            return Response(
+                {"detail": "The anti-cheat config was changed meanwhile. Read it again."},
+                status=status.HTTP_409_CONFLICT,
+            )
+        if outcome == "unknown":
+            return Response(
+                {"detail": "It is not known whether the change was saved.", "outcome": outcome},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+        return Response({"status": "ok", "config": config, "version": version})
+
+    @staticmethod
+    def _unavailable():
+        return Response(
+            {"detail": "Anti-cheat config is temporarily unavailable."},
+            status=status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
 
 
 class ActivityViewSet(viewsets.ModelViewSet):

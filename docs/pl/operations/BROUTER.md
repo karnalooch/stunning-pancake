@@ -5,12 +5,12 @@
 |--|--|
 | **Status** | ✅ Active |
 | **Owner role** | Documentation maintainer |
-| **Last reviewed** | 2026-06-04 |
+| **Last reviewed** | 2026-12-27 |
 | **Audience** | See canonical document |
 | **lang** | pl |
 | **translation** | [English](../../en/operations/BROUTER.md) |
 | **translation_status** | reviewed |
-| **translation_reviewed** | 2026-06-04 |
+| **translation_reviewed** | 2026-12-27 |
 | **canonical_path** | docs/pl/operations/BROUTER.md |
 
 ---
@@ -19,7 +19,7 @@
 |--|--|
 | **Status** | ✅ Active |
 | **Owner role** | Platform Operator |
-| **Last reviewed** | 2026-06-03 |
+| **Last reviewed** | 2026-12-27 |
 | **Audience** | Platform Operator |
 
 **Obraz:** `infrastructure/brouter/Dockerfile` (BRouter 1.7.9, `RouteServer` HTTP :17777) · **Caps:** [RAILWAY_CELERY_MEMORY.md](./RAILWAY_CELERY_MEMORY.md)
@@ -78,6 +78,16 @@ Szczegóły build/volume: [infrastructure/brouter/README.md](../../../infrastruc
 
 ---
 
-## Anti-cheat (produkcja)
+## Anti-cheat: sprawdzanie jazdy
 
-Walidacja tras użytkowników: `BRouterService` w `backend/activities/services.py` — profile `bicycle`, `foot-all`, itd. To ten sam serwer co symulator, ale osobna ścieżka kodu niż live sim.
+Kod: `backend/activities/route_check.py`, wywoływany z `process_activity_async`; zapytania wysyła `BRouterService.find_way`. To ten sam serwer co symulator, ale osobna ścieżka kodu niż live sim.
+
+- Router jest pytany o drogę między dwoma zapisanymi miejscami naraz, a nie przez wszystkie punkty jazdy. Gdy droga nie zgadza się z nagraniem, próbowany jest krótszy odcinek (#971).
+- Długość i przebieg każdego odcinka są porównywane z tym, co zapisał telefon. Różnice się sumują, a odcinek bez drogi liczy się jako niepotwierdzony.
+- Router tylko potwierdza jazdę. `Activity.route_path` zostaje taki, jak go zapisano.
+- Gdy router nie odpowiada albo jazda wymaga zbyt wielu zapytań, jazda nie jest zaliczana i czeka na moderatora.
+- Odcinki jazd nie trafiają do pamięci podręcznej tras w Redis.
+
+**Przed włączeniem dla prawdziwych jazd:** kontener BRouter wypisuje do logu każde zapytanie razem ze współrzędnymi. Najpierw wyłącz lub ogranicz ten log.
+
+Jazdy z emulatora zwykle nie biegną po drogach, więc nie nadają się do sprawdzania, czy zaliczanie działa.

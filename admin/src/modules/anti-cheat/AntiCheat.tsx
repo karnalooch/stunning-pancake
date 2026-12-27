@@ -28,21 +28,32 @@ interface AnomalyRow {
 export const AntiCheat: React.FC = () => {
   const { user } = useAuth();
   const { t } = useI18n();
-  const readOnly = user?.role === 'TENANT_MODERATOR';
-  const [config, setConfig] = useState({ brouterCutoff: 1.5, mlSensitivity: 0.8, autoBan: true });
+  // One setting for the whole platform: only its owner changes it.
+  const readOnly = user?.role !== 'GLOBAL_OWNER';
+  const [config, setConfig] = useState({ brouterCutoff: 1.5, mlSensitivity: 0.8, autoBan: true, version: 0 });
+  // What the server confirmed; null until it was read, and then nothing may be changed.
+  const [saved, setSaved] = useState<typeof config | null>(null);
+  const [saving, setSaving] = useState(false);
   const [anomalies, setAnomalies] = useState<AnomalyRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [rejectId, setRejectId] = useState<number | null>(null);
   const [rejecting, setRejecting] = useState(false);
 
+  const loadConfig = useCallback(
+    () => apiClient.get('/activities/telemetry/config/').then(
+      (res) => { setConfig(res.data); setSaved(res.data); },
+      (error) => { setSaved(null); throw error; },
+    ),
+    [],
+  );
+
   const fetchData = useCallback(() => {
     setLoading(true);
     Promise.all([
-      apiClient.get('/activities/telemetry/config/'),
+      loadConfig(),
       apiClient.get('/activities/telemetry/anomalies/'),
     ])
-      .then(([cfgRes, anomRes]) => {
-        setConfig(cfgRes.data);
+      .then(([, anomRes]) => {
         const raw = anomRes.data;
         setAnomalies(Array.isArray(raw) ? raw : raw?.results ?? []);
       })
@@ -50,20 +61,33 @@ export const AntiCheat: React.FC = () => {
         notifications.show({ title: t.antiCheat.title, message: t.antiCheat.loadFailed, color: 'red' });
       })
       .finally(() => setLoading(false));
-  }, [t.antiCheat.title, t.antiCheat.loadFailed]);
+  }, [loadConfig, t.antiCheat.title, t.antiCheat.loadFailed]);
 
   useEffect(() => { fetchData(); }, [fetchData]);
 
-  const updateConfig = async (key: string, value: unknown) => {
-    if (readOnly) return;
-    const updated = { ...config, [key]: value };
+  const updateConfig = async <K extends keyof typeof config>(key: K, value: (typeof config)[K]) => {
+    if (readOnly || !saved) return;
+    const updated = { ...saved, [key]: value };
     setConfig(updated);
+    if (value === saved[key]) return;
+    setSaving(true);
     try {
-      await apiClient.post('/activities/telemetry/config/', updated);
-    } catch {
-      notifications.show({ title: t.antiCheat.detectionConfig, message: t.antiCheat.configSaveFailed, color: 'red' });
+      const res = await apiClient.post('/activities/telemetry/config/', updated);
+      const confirmed = { ...updated, version: res.data.version };
+      setConfig(confirmed);
+      setSaved(confirmed);
+    } catch (e: unknown) {
+      setConfig(saved);
+      const conflict = (e as { response?: { status?: number } })?.response?.status === 409;
+      notifications.show({ title: t.antiCheat.detectionConfig, message: conflict ? t.antiCheat.configConflict : t.antiCheat.configSaveFailed, color: 'red' });
+      // The server may hold something else than before: show what it has, or lock.
+      await loadConfig().catch(() => {});
+    } finally {
+      setSaving(false);
     }
   };
+
+  const locked = !saved || saving;
 
   const handleApprove = async (id: number) => {
     try {
@@ -104,23 +128,29 @@ export const AntiCheat: React.FC = () => {
         </Alert>
       )}
 
+      {!loading && !saved && (
+        <Alert color="red" mb="md" title={t.antiCheat.detectionConfig}>
+          {t.antiCheat.loadFailed}
+        </Alert>
+      )}
+
       <SimpleGrid cols={{ base: 1, sm: 2, md: 4 }} mb="xl" spacing="md">
         <Card style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 14, padding: 18 }}>
           <Group gap="sm">
             <ThemeIcon size={36} radius="md" color="indigo" variant="light"><Gauge size={18} /></ThemeIcon>
-            <Box><Text size="xs" c="dimmed">{t.antiCheat.brouterCutoff}</Text><Text fw={700}>{config.brouterCutoff}x</Text></Box>
+            <Box><Text size="xs" c="dimmed">{t.antiCheat.brouterCutoff}</Text><Text fw={700}>{saved ? `${config.brouterCutoff}x` : '—'}</Text></Box>
           </Group>
         </Card>
         <Card style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 14, padding: 18 }}>
           <Group gap="sm">
             <ThemeIcon size={36} radius="md" color="violet" variant="light"><Zap size={18} /></ThemeIcon>
-            <Box><Text size="xs" c="dimmed">{t.antiCheat.mlSensitivity}</Text><Text fw={700}>{config.mlSensitivity}</Text></Box>
+            <Box><Text size="xs" c="dimmed">{t.antiCheat.mlSensitivity}</Text><Text fw={700}>{saved ? config.mlSensitivity : '—'}</Text></Box>
           </Group>
         </Card>
         <Card style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 14, padding: 18 }}>
           <Group gap="sm">
-            <ThemeIcon size={36} radius="md" color={config.autoBan ? 'red' : 'green'} variant="light"><ShieldAlert size={18} /></ThemeIcon>
-            <Box><Text size="xs" c="dimmed">{t.antiCheat.autoBan}</Text><Text fw={700} c={config.autoBan ? 'red' : 'green'}>{config.autoBan ? t.antiCheat.autoBanOn : t.antiCheat.autoBanOff}</Text></Box>
+            <ThemeIcon size={36} radius="md" color={!saved ? 'gray' : config.autoBan ? 'red' : 'green'} variant="light"><ShieldAlert size={18} /></ThemeIcon>
+            <Box><Text size="xs" c="dimmed">{t.antiCheat.autoBan}</Text><Text fw={700} c={!saved ? 'dimmed' : config.autoBan ? 'red' : 'green'}>{!saved ? '—' : config.autoBan ? t.antiCheat.autoBanOn : t.antiCheat.autoBanOff}</Text></Box>
           </Group>
         </Card>
         <Card style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 14, padding: 18 }}>
@@ -138,15 +168,15 @@ export const AntiCheat: React.FC = () => {
           <Stack gap="xl">
             <Group justify="space-between" wrap="nowrap">
               <Stack gap={2}><Text fw={600}>{t.antiCheat.brouterCutoff}</Text><Text size="xs" c="dimmed">{t.antiCheat.brouterDesc}</Text></Stack>
-              <Slider value={config.brouterCutoff} onChange={(v) => updateConfig('brouterCutoff', v)} min={1.0} max={3.0} step={0.1} w={200} marks={[{ value: 1.5, label: '1.5' }, { value: 2.0, label: '2.0' }, { value: 3.0, label: '3.0' }]} color="indigo" />
+              <Slider value={config.brouterCutoff} disabled={locked} onChange={(v) => setConfig((c) => ({ ...c, brouterCutoff: v }))} onChangeEnd={(v) => void updateConfig('brouterCutoff', v)} min={1.0} max={3.0} step={0.1} w={200} marks={[{ value: 1.5, label: '1.5' }, { value: 2.0, label: '2.0' }, { value: 3.0, label: '3.0' }]} color="indigo" />
             </Group>
             <Group justify="space-between" wrap="nowrap">
               <Stack gap={2}><Text fw={600}>{t.antiCheat.mlSensitivity}</Text><Text size="xs" c="dimmed">{t.antiCheat.mlDesc}</Text></Stack>
-              <Slider value={config.mlSensitivity} onChange={(v) => updateConfig('mlSensitivity', v)} min={0.5} max={1.0} step={0.05} w={200} marks={[{ value: 0.5, label: '0.5' }, { value: 0.8, label: '0.8' }, { value: 1.0, label: '1.0' }]} color="violet" />
+              <Slider value={config.mlSensitivity} disabled={locked} onChange={(v) => setConfig((c) => ({ ...c, mlSensitivity: v }))} onChangeEnd={(v) => void updateConfig('mlSensitivity', v)} min={0.5} max={1.0} step={0.05} w={200} marks={[{ value: 0.5, label: '0.5' }, { value: 0.8, label: '0.8' }, { value: 1.0, label: '1.0' }]} color="violet" />
             </Group>
             <Group justify="space-between">
               <Stack gap={2}><Text fw={600}>{t.antiCheat.autoBan}</Text><Text size="xs" c="dimmed">{t.antiCheat.autoBanDesc}</Text></Stack>
-              <Switch checked={config.autoBan} onChange={(e) => updateConfig('autoBan', e.currentTarget.checked)} color="red" size="md" />
+              <Switch disabled={locked} checked={config.autoBan} onChange={(e) => updateConfig('autoBan', e.currentTarget.checked)} color="red" size="md" />
             </Group>
           </Stack>
         </Card>
