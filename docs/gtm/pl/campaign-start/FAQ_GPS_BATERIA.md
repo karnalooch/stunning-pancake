@@ -75,7 +75,7 @@ Tak — zalecane przy długich trasach rowerowych.
 
 ### Garmin
 
-Możesz połączyć konto w profilu. Importowane aktywności mogą być **oflagowane** — w kampaniach z nagrodami organizator może wymagać nagrywania w aplikacji 4VELO.
+4VELO nie łączy się z kontem Garmin. Do kampanii nagrywaj jazdę w aplikacji 4VELO.
 
 ---
 
