@@ -125,7 +125,7 @@ import { positionWatcher, type RecordingRide } from './recordedPositions';
 import { isRideActionRunning } from './rideActions';
 import { asRideRequest, rideRequest, type RideRequest } from './rideRequests';
 import { LocationPermissionError, requireRideLocationPermissions } from './locationPermission';
-import { clearRideNumbers, showRideNumbers } from './rideNotification';
+import { clearRideNumbers, noteRideSaved, showRideNumbers } from './rideNotification';
 import { cancelRideDelivery, scheduleRideDelivery } from './rideDeliveryWork';
 import { isRefreshAnswerLost, noteServerWait, serverWaitLeftMs } from './serverWait';
 import { waitOnScreen } from './waitOnScreen';
@@ -389,6 +389,8 @@ async function startProducerForRide(
     // were made anew): that would call a dead recording healthy (#912).
     resetGpsSignal();
     _taskStartedHere = true;
+    // From here on Android itself watches that positions get stored (#973).
+    noteRideSaved();
   }
   const notification = useI18n.getState().t.rideNotification;
   await Location.startLocationUpdatesAsync(LOCATION_TASK_NAME, {
@@ -1361,6 +1363,7 @@ export function holdAppStartedInBackground(): boolean {
  */
 TaskManager.defineTask(LOCATION_TASK_NAME, async (event) => {
   const keepOpen = Platform.OS === 'android' && !_taskStartedHere && !_keepsAppOpen;
+  noteTaskEvent(event, keepOpen ? 'came, will be held' : 'came');
   if (!keepOpen) return recordThenFreeMap(event);
   _keepsAppOpen = true;
   try {
@@ -1371,14 +1374,28 @@ TaskManager.defineTask(LOCATION_TASK_NAME, async (event) => {
   return new Promise<void>(() => undefined);
 });
 
+/** This run of JS: a reload begins a new one in the same process. */
+const JS_RUN = Math.random().toString(36).slice(2, 8);
+
+/**
+ * Which run of JS got which event of Android, and what became of it (#973): an event held by a run
+ * that is gone may keep the timers of the next one still. Only names and numbers of events, no place.
+ * In a release build only: that is what the trials run.
+ */
+function noteTaskEvent(event: { executionInfo?: { eventId?: string } }, what: string): void {
+  if (!__DEV__) console.info(`[GPS EVENT] run=${JS_RUN} id=${event.executionInfo?.eventId ?? '-'} ${what}`);
+}
+
 /**
  * The timers stand behind a dark screen, so a position is what takes the marker of a map that is
  * gone away (#719). Only after the recording, whose result, also an error, stays as it is.
  */
-async function recordThenFreeMap(event: Parameters<typeof recordLocations>[0]): Promise<void> {
+async function recordThenFreeMap(event: TaskManager.TaskManagerTaskBody): Promise<void> {
+  let outcome: SaveOutcome = 'failed';
   try {
-    await recordLocations(event);
+    outcome = await recordLocations(event);
   } finally {
+    noteTaskEvent(event, outcome);
     try {
       releaseIfDue();
     } catch {
@@ -1394,7 +1411,7 @@ async function recordThenFreeMap(event: Parameters<typeof recordLocations>[0]): 
 }
 
 /** The ride being recorded, whoever is signed in; null on pause and after STOP. Only reads the store. */
-function recordingRide(): RecordingRide | null {
+export function recordingRide(): RecordingRide | null {
   const storage = getGpsStorage();
   const state = storage && loadTrackingState(storage);
   if (!storage || !state?.activityId || state.userId == null || !state.isTracking || state.isPaused) return null;
@@ -1410,21 +1427,25 @@ async function stopLeftoverProducer(storage: GpsStorageAdapter): Promise<void> {
   if (!_taskStartedHere) await stopProducerIfIdle(storage, 'GPS_LOCATION_STOP_FAILED');
 }
 
+/** `refused`: the filter took none of the positions; `no ride`: a pause, an ended ride or no positions. */
+type SaveOutcome = 'stored' | 'refused' | 'no ride' | 'failed';
+
 async function recordLocations({
   data,
   error,
-}: Pick<TaskManager.TaskManagerTaskBody, 'data' | 'error'>): Promise<void> {
+}: Pick<TaskManager.TaskManagerTaskBody, 'data' | 'error'>): Promise<SaveOutcome> {
   if (error) {
     firebaseCapture(error, 'BACKGROUND_LOCATION_TASK_ERROR');
-    return;
+    return 'failed';
   }
 
   const storage = await initializeGpsStorage();
   if (!storage) {
     firebaseCapture(new Error('Durable encrypted GPS storage unavailable'), 'GPS_STORAGE_UNAVAILABLE');
-    return;
+    return 'failed';
   }
 
+  let outcome: SaveOutcome = 'no ride';
   if (data) {
     const { locations } = data as { locations: Location.LocationObject[] };
     renumberAfterLoss(storage);
@@ -1433,17 +1454,21 @@ async function recordLocations({
     if (state?.activityId && loadPendingFinalization(storage, state.activityId)) {
       normalizeStopIntent(storage);
       await stopLeftoverProducer(storage);
-      return;
+      return outcome;
     }
-    if (state?.isPaused) return;
-    if (!state?.isTracking) return stopLeftoverProducer(storage);
+    if (state?.isPaused) return outcome;
+    if (!state?.isTracking) {
+      await stopLeftoverProducer(storage);
+      return outcome;
+    }
     const activityId = state.activityId;
-    if (activityId == null) return;
+    if (activityId == null) return outcome;
 
     ensureBufferSchema(storage);
     noteRideTime(storage);
 
     let numbers: RideNumbers | null = null;
+    outcome = 'refused';
     const delivery = newDelivery(locations);
     for (const loc of locations) {
       noteRecordedPosition(loc);
@@ -1468,6 +1493,7 @@ async function recordLocations({
       // By a clock set back every position is from before the start.
       if (!clockWasBack && mayBeFromBeforeStart(storage, state, loc)) {
         state = holdPosition(storage, state, loc);
+        outcome = 'stored';
         continue;
       }
       if (isFirstAfterGap(storage, state, loc)) {
@@ -1475,12 +1501,16 @@ async function recordLocations({
         _heldAfterGap = { position: loc, delivery, wallMs: Date.now(), passedOver };
         // GPS is back: said at once. The way through the gap is not in the distance anyway.
         numbers = { distanceM: loadCurrentStats(storage).distanceM, speedMs: loc.coords.speed, gpsTimeMs: loc.timestamp };
+        outcome = 'stored';
         continue;
       }
       const recorded = recordPosition(storage, state, activityId, loc, delivery);
       state = recorded.state;
       numbers = recorded.numbers ?? numbers;
+      if (recorded.numbers) outcome = 'stored';
     }
+    // A refused position is not a fault of the saving: it works, and GPS is poor or stands still.
+    noteRideSaved();
     if (numbers) {
       showRideNumbers(LOCATION_TASK_NAME, storage, state.accumulatedPausedMs ?? 0, numbers);
       // Notes since when the points wait, also while no screen is open.
@@ -1489,6 +1519,7 @@ async function recordLocations({
     // Only now, when the positions are stored.
     sendRideWhileHidden();
   }
+  return outcome;
 }
 
 type RideNumbers = Parameters<typeof showRideNumbers>[3];

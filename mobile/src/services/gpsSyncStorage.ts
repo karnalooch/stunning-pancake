@@ -30,6 +30,8 @@ export const GPS_STORAGE_KEYS = {
   PENDING_METRICS: 'gps_pending_metrics',
   /** The oldest unsent point of the running ride and since when it waits. */
   WAITING_SINCE: 'gps_waiting_since',
+  /** The last reload after a fatal error, and how many the ride had (crashReload.ts). */
+  CRASH_RELOAD: 'gps_crash_reload',
 } as const;
 
 export type OutboxState = 'pending' | 'syncing' | 'acked';

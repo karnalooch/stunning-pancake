@@ -29,6 +29,8 @@ type RideNotificationModule = {
     show: boolean,
   ): void;
   clear(): void;
+  /** Missing in a build older than #973. */
+  rideSaved?(channel: string, title: string, text: string): void;
 };
 
 let shownAt: number | null = null;
@@ -105,7 +107,22 @@ export function showRideNumbers(
 }
 
 /**
- * Before the GPS service stops (pause, end of the ride). It waits, at most 300 ms, until the
+ * The ride starts, or all positions received so far are stored (#973). From then on Android watches
+ * by itself: positions handed over and not followed by this call for 20 s bring up one silent
+ * notification, which the next call or `clearRideNumbers` takes away. It needs no JS for that.
+ * Without the permission for notifications the rider sees nothing.
+ */
+export function noteRideSaved(): void {
+  try {
+    const { channel, title, body } = useI18n.getState().t.rideNotSaved;
+    native()?.rideSaved?.(channel, title, body);
+  } catch {
+    // The ride is recorded, only not watched.
+  }
+}
+
+/**
+ * Before the GPS service stops (pause, end of the ride); it also ends the watching above. It waits, at most 300 ms, until the
  * native side shows nothing any more; stop the service right after it, with no `await` between.
  */
 export function clearRideNumbers(): void {

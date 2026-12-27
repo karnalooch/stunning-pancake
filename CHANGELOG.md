@@ -16,6 +16,11 @@
 - Klub: karta „Ranking miasta jeszcze nie działa” zniknęła; nic w jej miejsce nie doszło. Tylko JS (#926).
 - „GPS i uprawnienia”: przy tekście większym niż 115% wartość stoi pod nazwą wiersza, więc „Powiadomienia” nie łamie się w środku słowa. Tylko JS (#926).
 
+### Recording after a crash (prototyp, #973)
+- Po krytycznym błędzie JS w trakcie jazdy aplikacja przeładowuje się sama i ta sama jazda jest zapisywana dalej, najwyżej raz na 10 minut i 3 razy na jazdę. Pozostałe błędy obsługuje to, co dotąd.
+- Gdy telefon oddaje pozycje, a aplikacja ich nie zapisuje, Android pokazuje jedno ciche powiadomienie „4VELO: zapis jazdy stoi”. Bez zgody na powiadomienia go nie widać.
+- Niesprawdzone na telefonie i w natywnej kompilacji.
+
 ### Ride screen
 - Ślad na mapie jazdy obejmuje drogę przejechaną przy zgaszonym ekranie (#964): powstaje z punktów zapisanych w telefonie, a nie z odczytów ekranu, który wtedy stoi. Komunikat o przerwie zostaje tam, gdzie przerwę ma sam zapis; po zamknięciu aplikacji przez Android mapa mówi, że brakuje początku śladu. Zapis i wysyłka jazdy bez zmian; tylko JS. Niesprawdzone na telefonie i emulatorze.
 - Leaving the route told with the screen off (#933, A1), still switched off (`ROUTE_GUIDE_BEHIND_ENABLED = false`, works only together with `ROUTE_GUIDE_ENABLED`): after a position is stored the GPS task counts as the ride screen does; the phone vibrates and shows one notification without a sound. The recording neither waits for it nor hears of its errors. Finding the place on a long route measures only the near part of it, with the same result. JS only.
@@ -180,6 +185,10 @@
 - The server can hand out signed fixes of the app to phones (#560). It is off by default, there is no fix on it, and the app does not ask yet. The server holds no key: it only passes on packages signed elsewhere, after checking the signature, the channel, the version and every file.
 - The server also refuses a signed fix that phones would reject or silently take in another way: a certificate not made for signing code, a date in another form, a file without its extension or under a key that is not the hash of its content (#560).
 - Home lab: "Send feedback" no longer answers 404 over the private address. The whole prefix is published, also the operators' list and closing, which require their role. A test compares every address the app uses with the published list (#557).
+
+## v0.3.24-dev (2026-12-27) — Zapis jazdy po błędzie, prototyp (#973)
+
+- Wersja 0.3.24-dev: zmienił się moduł `ride-notification` i łatka `expo-location`, więc zmiana wymaga nowego APK, a poprawki OTA z nowego kodu pasują dopiero do niego.
 
 ## v0.3.23-dev (2026-12-26) — Ekran nie gaśnie przy mapie (#719)
 

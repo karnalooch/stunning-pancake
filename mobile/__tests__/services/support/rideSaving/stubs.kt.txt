@@ -1,0 +1,171 @@
+package fake
+
+/** The clocks of a phone: one that runs always, and one that stops while the phone sleeps. */
+object Phone {
+  var now = 0L
+  private var awake = 0L
+  private class Job(val at: Long, val run: Runnable)
+  private val jobs = mutableListOf<Job>()
+  var notificationsOn = true
+  var broken = false
+  /** Every notification that came up, and what is there now. */
+  val cameUp = mutableListOf<String>()
+  var shown: android.app.Notification? = null
+  val kept = mutableMapOf<String, String>()
+
+  fun post(run: Runnable, delayMs: Long) { jobs += Job(awake + delayMs, run) }
+  fun remove(run: Runnable) { jobs.removeAll { it.run === run } }
+
+  fun pass(ms: Long) {
+    val until = awake + ms
+    while (true) {
+      val next = jobs.filter { it.at <= until }.minByOrNull { it.at } ?: break
+      jobs.remove(next)
+      now += next.at - awake
+      awake = next.at
+      next.run.run()
+    }
+    now += until - awake
+    awake = until
+  }
+
+  fun sleep(ms: Long) { now += ms }
+}
+
+package android.app
+
+import fake.Phone
+
+class Notification(val channel: String, val title: String, val text: String) {
+  class BigTextStyle { fun bigText(text: String) = apply { check(text.isNotEmpty()) } }
+
+  @Suppress("UNUSED_PARAMETER")
+  class Builder(context: android.content.Context, private val channel: String) {
+    private var title = ""
+    private var text = ""
+    fun setSmallIcon(icon: Int) = apply { check(icon != 0) }
+    fun setContentTitle(title: String) = apply { this.title = title }
+    fun setContentText(text: String) = apply { this.text = text }
+    fun setStyle(style: BigTextStyle) = this
+    fun setCategory(category: String) = this
+    fun setVisibility(visibility: Int) = apply { check(visibility == VISIBILITY_PUBLIC) }
+    fun setContentIntent(open: PendingIntent?) = apply { checkNotNull(open) }
+    fun build() = Notification(channel, title, text)
+  }
+
+  companion object {
+    const val VISIBILITY_PUBLIC = 1
+    const val CATEGORY_ERROR = "err"
+  }
+}
+
+class NotificationChannel(val id: String, val name: CharSequence, val importance: Int) {
+  var sound: Any? = "default"
+  var vibrates = true
+  var lockscreenVisibility = 0
+  @Suppress("UNUSED_PARAMETER")
+  fun setSound(sound: Any?, how: Any?) { this.sound = sound }
+  fun enableVibration(on: Boolean) { vibrates = on }
+  @Suppress("UNUSED_PARAMETER")
+  fun setShowBadge(on: Boolean) = Unit
+}
+
+class NotificationManager {
+  private var channel: NotificationChannel? = null
+  fun areNotificationsEnabled() = Phone.notificationsOn
+  fun createNotificationChannel(channel: NotificationChannel) { this.channel = channel }
+  @Suppress("UNUSED_PARAMETER")
+  fun notify(id: Int, notification: Notification) {
+    check(!Phone.broken) { "broken" }
+    val channel = checkNotNull(channel)
+    check(channel.id == notification.channel && channel.importance == IMPORTANCE_HIGH)
+    check(channel.sound == null && !channel.vibrates && channel.lockscreenVisibility == Notification.VISIBILITY_PUBLIC)
+    if (!Phone.notificationsOn) return
+    Phone.shown = notification
+    Phone.cameUp += notification.title
+  }
+  @Suppress("UNUSED_PARAMETER")
+  fun cancel(id: Int) { Phone.shown = null }
+
+  companion object { const val IMPORTANCE_HIGH = 4 }
+}
+
+class PendingIntent {
+  companion object {
+    const val FLAG_IMMUTABLE = 1
+    @Suppress("UNUSED_PARAMETER")
+    fun getActivity(context: android.content.Context, code: Int, intent: android.content.Intent, flags: Int): PendingIntent {
+      check(flags == FLAG_IMMUTABLE)
+      return PendingIntent()
+    }
+  }
+}
+
+package android.content
+
+import android.app.NotificationManager
+import fake.Phone
+
+class Intent
+class ApplicationInfo { val icon = 7 }
+class PackageManager {
+  @Suppress("UNUSED_PARAMETER")
+  fun getLaunchIntentForPackage(name: String): Intent? = Intent()
+}
+
+class SharedPreferences {
+  @Suppress("UNUSED_PARAMETER")
+  fun getString(key: String, other: String?): String? = Phone.kept[key]
+  fun edit() = Editor()
+  class Editor {
+    private val work = mutableListOf<() -> Unit>()
+    fun putString(key: String, value: String) = apply { work += { Phone.kept[key] = value } }
+    fun clear() = apply { work += { Phone.kept.clear() } }
+    fun apply() { work.forEach { it() } }
+  }
+}
+
+class Context {
+  val packageName = "app"
+  val packageManager = PackageManager()
+  val applicationInfo = ApplicationInfo()
+  private val manager = NotificationManager()
+  @Suppress("UNCHECKED_CAST")
+  fun <T> getSystemService(type: Class<T>): T? = if (type == NotificationManager::class.java) manager as T else null
+  @Suppress("UNUSED_PARAMETER")
+  fun getSharedPreferences(name: String, mode: Int) = SharedPreferences()
+
+  companion object { const val MODE_PRIVATE = 0 }
+}
+
+package android.os
+
+import fake.Phone
+
+class Looper
+class HandlerThread(val name: String) {
+  val looper = Looper()
+  fun start() = Unit
+}
+
+@Suppress("UNUSED_PARAMETER")
+class Handler(looper: Looper) {
+  fun post(run: Runnable) = Phone.post(run, 0)
+  fun postDelayed(run: Runnable, delayMs: Long) = Phone.post(run, delayMs)
+  fun removeCallbacks(run: Runnable) = Phone.remove(run)
+}
+
+object SystemClock { fun elapsedRealtime() = Phone.now }
+
+package android.util
+
+object Log {
+  val lines = mutableListOf<String>()
+  fun w(tag: String, message: String): Int { lines += "$tag: $message"; return 0 }
+  fun w(tag: String, message: String, error: Throwable): Int = w(tag, "$message: ${error.message}")
+}
+
+package expo.modules.location.taskConsumers
+
+/** The one line of our patch of expo-location that this needs. */
+class LocationTaskConsumer { companion object { var onHandedOver: (() -> Unit)? = null } }

@@ -14,7 +14,9 @@ android {
   }
 }
 
-// React Native itself, for HttpConnections.kt; the app has it already.
+// React Native itself, for HttpConnections.kt; the app has it already. expo-location, for
+// RideSaving.kt: our patch tells it when positions go to JS.
 dependencies {
+  implementation project(':expo-location')
   implementation 'com.facebook.react:react-android'
 }

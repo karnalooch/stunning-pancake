@@ -1,5 +1,5 @@
 diff --git a/android/src/main/java/expo/modules/location/taskConsumers/LocationTaskConsumer.kt b/android/src/main/java/expo/modules/location/taskConsumers/LocationTaskConsumer.kt
-index b4f6c06ab28e48d377e7ae7e63f334792b2c9633..150b19e7fa0ca7d9644b6e776de5c726a8930b41 100644
+index b4f6c06ab28e48d377e7ae7e63f334792b2c9633..189656b67dd1c20543d388354bb990ab3e5622b5 100644
 --- a/android/src/main/java/expo/modules/location/taskConsumers/LocationTaskConsumer.kt
 +++ b/android/src/main/java/expo/modules/location/taskConsumers/LocationTaskConsumer.kt
 @@ -83,15 +83,9 @@ class LocationTaskConsumer(context: Context, taskManagerUtils: TaskManagerUtilsI
@@ -51,6 +51,29 @@ index b4f6c06ab28e48d377e7ae7e63f334792b2c9633..150b19e7fa0ca7d9644b6e776de5c726
    }
  
    private fun preparePendingIntent(): PendingIntent {
+@@ -330,6 +328,7 @@ class LocationTaskConsumer(context: Context, taskManagerUtils: TaskManagerUtilsI
+     if (locationBundles.isNotEmpty() && mTask != null) {
+       val data = Bundle()
+       data.putParcelableArrayList("locations", locationBundles)
++      onHandedOver?.invoke()
+       mTask?.execute(data, null, callback)
+     } else {
+       callback.onFinished(null)
+@@ -353,6 +352,14 @@ class LocationTaskConsumer(context: Context, taskManagerUtils: TaskManagerUtilsI
+     private const val TAG = "LocationTaskConsumer"
+     private const val FOREGROUND_SERVICE_KEY = "foregroundService"
+     private var sLastTimestamp: Long = 0
++
++    /**
++     * 4VELO #973: told that positions go to JS now, without them. The ride-notification module
++     * watches with it whether JS stores them.
++     */
++    @Volatile
++    var onHandedOver: (() -> Unit)? = null
++
+     fun shouldUseForegroundService(options: Map<String?, Any?>): Boolean {
+       return options.containsKey(FOREGROUND_SERVICE_KEY)
+     }
 diff --git a/android/src/main/java/expo/modules/location/services/LocationTaskService.kt b/android/src/main/java/expo/modules/location/services/LocationTaskService.kt
 index 4b30e78..2edb52c 100644
 --- a/android/src/main/java/expo/modules/location/services/LocationTaskService.kt
