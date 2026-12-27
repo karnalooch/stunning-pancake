@@ -8,7 +8,7 @@ Optimized Pipeline:
 1. Privacy masking.
 2. Recorded times of the points (gps_points) - without them speed cannot be checked.
 3. Lightweight Heuristics (V-max) - REJECTS WITHOUT BROUTER if suspicious.
-4. BRouter (only if clean) - Map matching & topology validation.
+4. BRouter (only if clean) - does the road network confirm the recorded way.
 5. Redis & PG Leaderboard updates.
 """
 
@@ -24,7 +24,7 @@ from users.push_tasks import send_city_ranking_push
 
 logger = logging.getLogger(__name__)
 
-# Every recorded part of a ride is one request to the router.
+# A ride in more parts than this is left to a moderator.
 MAX_ROUTED_PARTS = 20
 MIN_ROUTED_PART_M = 100
 
@@ -57,20 +57,19 @@ def process_activity_async(self, activity_id: int) -> dict:
     """
     import json
 
-    from django.contrib.gis.geos import LineString
     from django.db import transaction
 
     from activities.gpx_forensics import route_fingerprint, scan_activity_forensics
     from activities.models import Activity
     from activities.ride_overlap import lock_rider, overlapping_ride
-    from activities.ride_points import recorded_points, thin
+    from activities.ride_points import recorded_points
+    from activities.route_check import RoadCheck, RouterUnavailable, check_roads
     from activities.services import BRouterService, PrivacyService
     from activities.signal_processing import (
         ProcessingResult,
         analyze_anomalies,
         fast_rejection_gate,
         motion_steps,
-        process_gps_track,
         split_at_gaps,
         total_distance_m,
     )
@@ -113,6 +112,7 @@ def process_activity_async(self, activity_id: int) -> dict:
     if masked_path is not activity.route_path:
         # Every later exit keeps this route, also when nothing is left of it.
         Activity.objects.filter(pk=activity_id).update(route_path=masked_path)
+        activity.route_path = masked_path
     if not masked_path:
         return {"status": "skipped", "reason": "masked_empty"}
 
@@ -205,46 +205,25 @@ def process_activity_async(self, activity_id: int) -> dict:
     # --- Step 3: BRouter validation (Only if clean) ---
     # Nobody knows the way through a gap in the recording, so each part is checked apart.
     parts = [p for p in split_at_gaps(raw_points) if total_distance_m(p) >= MIN_ROUTED_PART_M]
-    processing = ProcessingResult()
-    router_m = 0.0
+    tolerance = 0.10 * brouter_multiplier  # e.g. 1.5x = 0.15
+    roads = RoadCheck()
     routed = 0 < len(parts) <= MAX_ROUTED_PARTS
-    if not routed:
-        logger.warning("activity.not_routed activity_id=%d parts=%d", activity_id, len(parts))
-    for part in parts if routed else ():
-        points = thin(part)
-        brouter_result = BRouterService.validate_track(
-            activity.type, [(p.lon, p.lat) for p in points]
-        )
-        if not brouter_result.get("success"):
+    if routed:
+        try:
+            roads = check_roads(
+                parts, lambda a, b: BRouterService.find_way(activity.type, a, b), tolerance
+            )
+        except RouterUnavailable as exc:
             routed = False
-            break
-        # Full processing (Viterbi Map Matching)
-        matched = process_gps_track(
-            raw_points=points,
-            activity_type=activity.type,
-            brouter_result=brouter_result,
-        )
-        router_m += float(brouter_result["brouter_distance"])
-        processing.smoothed_points += matched.smoothed_points
-        processing.matched_points += matched.matched_points
-        processing.total_distance_m += matched.total_distance_m
-
-    # Without the road there is nothing to match to: the recorded route stays as it is.
-    if routed and len(processing.matched_points) >= 2:
-        matched_coords = [(p.lon, p.lat) for p in processing.matched_points]
-        activity.route_path = LineString(matched_coords, srid=4326)
+            logger.warning("activity.router_unavailable activity_id=%d reason=%s", activity_id, exc)
+    else:
+        logger.warning("activity.not_routed activity_id=%d parts=%d", activity_id, len(parts))
+    processing = ProcessingResult(total_distance_m=roads.recorded_m)
 
     # --- Step 4: Final verification scoring ---
-    is_verified = False
-    verification_score = 0.0
-
-    if routed and processing.total_distance_m > 0:
-        ratio = abs(router_m - processing.total_distance_m) / processing.total_distance_m
-        verification_score = 1.0 - ratio
-
-        # Use dynamic tolerance: base 0.10 * multiplier (e.g. 1.5x = 0.15)
-        tolerance = 0.10 * brouter_multiplier
-        is_verified = ratio < tolerance
+    # The router only confirms the ride: the recorded route stays as it is.
+    is_verified = routed and roads.ratio < tolerance
+    verification_score = max(0.0, 1.0 - roads.ratio) if routed else 0.0
 
     # The credited kilometres are the ones the phone sent, so they must have been recorded.
     mismatch = start_fix_mismatch(activity, raw_points)
@@ -304,7 +283,6 @@ def process_activity_async(self, activity_id: int) -> dict:
         saved = undecided.update(
             is_verified=is_verified,
             verification_score=verification_score,
-            route_path=activity.route_path,
             gpx_forensics_flags=activity.gpx_forensics_flags,
             overlaps_activity_id=overlaps,
         )

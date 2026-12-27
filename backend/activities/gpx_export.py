@@ -247,8 +247,8 @@ def timed_track(activity) -> list[list[TimedPoint]] | None:
     """Segments of the ride with recorded times, or None when some of the times are gone.
 
     Only for the owner of the ride. A point gets in when it is outside the owner's privacy
-    zones of today. ``route_path`` is not consulted: it is simplified when saved and may be
-    smoothed later, so its points are not the recorded ones.
+    zones of today. ``route_path`` is not consulted: it is simplified when saved, so its
+    points are not all the recorded ones.
     """
     from .services import PrivacyService
 
