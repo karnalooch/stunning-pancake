@@ -3,7 +3,7 @@
 | | |
 |--|--|
 | **Status** | Active — public |
-| **Version** | 1.1 |
+| **Version** | 1.2 |
 | **Date** | 2026-12-27 |
 | **Last updated** | 2026-12-27 |
 | **Owner** | Product / Trust |
@@ -55,6 +55,7 @@ The automatic check either confirms an activity or leaves it unconfirmed. An unc
 - the activity fails one of the checks in section 3,
 - the track is almost a straight line,
 - an identical route was recorded on another account,
+- you already have another counted activity at the same time (for more than a minute); the moderator sees which one,
 - the activity was imported from an external source,
 - it is marked as a simulation or test.
 
@@ -86,7 +87,7 @@ A moderator can accept or reject an activity and change an earlier verification 
 
 ---
 
-**Version:** 1.1 · **Date:** 2026-12-27
+**Version:** 1.2 · **Date:** 2026-12-27
 
 ---
 

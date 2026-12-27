@@ -23,7 +23,7 @@
 
 ## Zasady
 
-- **Po ponownym uruchomieniu:** „Ślad rysuje się od tej chwili. Zapis jazdy trwa dalej.” na dole mapy. Napis znika po dotknięciu.
+- **Po ponownym uruchomieniu:** na planszy „Ślad rysuje się od tej chwili. Zapis jazdy trwa dalej.” na dole mapy; od #964 w kodzie „Na mapie brakuje początku śladu. Zapis jazdy trwa dalej.” i tylko wtedy, gdy w śladzie brakuje co najmniej 0,1 km jazdy. Napis znika po dotknięciu.
 - **Brak sieci:** „Brak sieci. Widać sam ślad.” w tym samym miejscu. Ten stan **zastępuje ekrany `05` i `06` z [UKLAD-JAZDY-02](../UKLAD-JAZDY-02/README.md)**, na których napisu nie ma.
 - **Jeden wyłącznik:** „Mapy” w Ustawieniach obejmuje wszystkie mapy (jazda, Odkrywaj, szczegóły jazdy). Wyłączone od początku u wszystkich, bez osobnej wersji (#719 zastępuje wcześniejsze „w MVP Adama włączone”). Dopóki są wyłączone, aplikacja niczego nie pobiera od dostawcy.
 - **Wyłączona:** w miejscu mapy zdanie o dostawcy, „Więcej o prywatności” i „Włącz mapy”. Bez rysunku mapy.

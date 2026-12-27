@@ -97,6 +97,7 @@ import { useI18n } from '../../src/i18n/useI18n';
 import { MAP_GUARD_KEY } from '../../src/map/mapCrashGuard';
 import { RIDE_SCREEN_STYLE, RIDE_SCREEN_STYLE_NIGHT } from '../../src/map/mapStyle';
 import { setMapsOn, useMapsSwitch } from '../../src/map/mapsSwitch';
+import { showRecordedLine } from '../../src/ride/recordedLine';
 import type { TrailPoint } from '../../src/ride/rideTrail';
 import { RideAlpine } from '../../src/screens/alpine/RideAlpine';
 
@@ -276,9 +277,25 @@ describe('the line and the notes', () => {
   test('after a new start in the middle of a ride, until touched', async () => {
     await mount({ liveDistanceKm: 3 });
     await swipeTo(1);
-    expect(texts()).toContain('Ślad rysuje się od tej chwili. Zapis jazdy trwa dalej.');
+    expect(texts()).toContain('Na mapie brakuje początku śladu. Zapis jazdy trwa dalej.');
     await press('ride-map-note');
     expect(has('ride-map-note')).toBe(false);
+  });
+
+  test('the line of the recording has no gap after a dark screen, and lacks its beginning only when it does (#964)', async () => {
+    const line150 = [Array.from({ length: 16 }, (_, i) => at(i * 10))];
+    const recorded = (segments: TrailPoint[][], gapped = false) =>
+      act(async () => showRecordedLine({ ride: `1/${props.rideId}`, segments, gapped }));
+    await mount({ liveDistanceKm: 0.15 });
+    await swipeTo(1);
+    // The screen alone began in the middle; the recording has all of it.
+    expect(texts()).toContain('Na mapie brakuje początku śladu.');
+    await recorded(line150);
+    expect(line()).toEqual(line150);
+    expect(has('ride-map-note')).toBe(false);
+    await recorded([line150[0]!, [at(900)]], true);
+    expect(texts()).toContain('Ślad na mapie ma przerwę. Zapis jazdy trwa dalej.');
+    await act(async () => showRecordedLine(null));
   });
 
   test('a gap is told once, after the first new point', async () => {
@@ -672,6 +689,7 @@ test('the files of the map import nothing of the recording or of its store', () 
     'ride/rideTrail.ts',
     'ride/travelBearing.ts',
     'map/rideMapCamera.ts',
+    'ride/recordedLine.ts',
     'map/mapCrashGuard.ts',
   ];
   for (const file of files) {

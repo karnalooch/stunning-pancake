@@ -1200,6 +1200,8 @@ class AntiCheatEngine:
             flags = getattr(a, "gpx_forensics_flags", None) or []
             if flags:
                 desc = f"{desc}; flags: {', '.join(flags)}"
+            if a.overlaps_activity_id:
+                desc = f"{desc}; same time as ride #{a.overlaps_activity_id}"
 
             result.append(
                 {

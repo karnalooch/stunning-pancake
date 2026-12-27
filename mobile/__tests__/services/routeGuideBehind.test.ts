@@ -410,7 +410,7 @@ const FAULTS: [string, () => void, string[]][] = [
   ['the channel rejects', () => void mockChannel.mockImplementation(rejects), ['route_left']],
   ['the notification rejects', () => void mockShow.mockImplementation(rejects), ['route_left']],
   ['the removal rejects', () => void mockDismiss.mockImplementation(rejects), ['route_left']],
-  ['whoever looks throws', () => require('../../src/services/recordedPositions').watchRecordedPositions(fails), []],
+  ['another watcher throws', () => require('../../src/services/recordedPositions').watchRecordedPositions(fails), ['route_left']],
 ];
 
 /** `held`: Android brought the app back and its first event is never finished (#493). */

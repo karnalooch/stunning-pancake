@@ -247,6 +247,7 @@ export const stringsPl = {
     activitiesTab: 'Aktywności',
     eventsDraftTab: 'Wydarzenia DRAFT',
     selectRow: 'Zaznacz wiersz',
+    sameTimeAs: 'Ten sam czas co jazda',
     bulkApproveDone: 'Zatwierdzono hurtowo',
     bulkApproveDoneMsg: 'Zaznaczone aktywności zatwierdzone',
     bulkApproveFailed: 'Hurtowe zatwierdzenie nie powiodło się',

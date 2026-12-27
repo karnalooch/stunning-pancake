@@ -15,6 +15,7 @@ Optimized Pipeline:
 from __future__ import annotations
 
 import logging
+from datetime import UTC, datetime
 
 import requests
 from celery import shared_task
@@ -57,9 +58,11 @@ def process_activity_async(self, activity_id: int) -> dict:
     import json
 
     from django.contrib.gis.geos import LineString
+    from django.db import transaction
 
     from activities.gpx_forensics import route_fingerprint, scan_activity_forensics
     from activities.models import Activity
+    from activities.ride_overlap import lock_rider, overlapping_ride
     from activities.ride_points import recorded_points, thin
     from activities.services import BRouterService, PrivacyService
     from activities.signal_processing import (
@@ -94,9 +97,15 @@ def process_activity_async(self, activity_id: int) -> dict:
     if activity.moderated_at:
         return {"status": "skipped", "reason": "moderated"}
 
+    if activity.overlaps_activity_id:
+        return {"status": "skipped", "reason": "overlaps_own_ride"}
+
     # A moderator or another run of this task may decide while this runs; that decision stays.
     undecided = Activity.objects.filter(
-        pk=activity_id, moderated_at__isnull=True, is_verified=False
+        pk=activity_id,
+        moderated_at__isnull=True,
+        is_verified=False,
+        overlaps_activity_id__isnull=True,
     )
 
     # --- Step 1: Privacy masking ---
@@ -113,6 +122,14 @@ def process_activity_async(self, activity_id: int) -> dict:
     if raw_points is None:
         logger.warning("activity.no_point_times activity_id=%d", activity_id)
         return {"status": "skipped", "reason": "no_point_times"}
+
+    # When the ride was ridden, from the same points as everything below. Counted once.
+    if raw_points and activity.recorded_from is None:
+        activity.recorded_from = datetime.fromtimestamp(raw_points[0].timestamp, tz=UTC)
+        activity.recorded_to = datetime.fromtimestamp(raw_points[-1].timestamp, tz=UTC)
+        Activity.objects.filter(pk=activity_id, recorded_from__isnull=True).update(
+            recorded_from=activity.recorded_from, recorded_to=activity.recorded_to
+        )
 
     # --- Step 2: FAST SELECTION GATE (Layer 1 Anti-Cheat) ---
     # O(N) pure math — no DB, no network. Catches trams, cars, GPS spoofs.
@@ -273,12 +290,24 @@ def process_activity_async(self, activity_id: int) -> dict:
             verification_score = min(verification_score, 0.28)
 
     # --- Step 6: Persist results ---
-    saved = undecided.update(
-        is_verified=is_verified,
-        verification_score=verification_score,
-        route_path=activity.route_path,
-        gpx_forensics_flags=activity.gpx_forensics_flags,
-    )
+    # Under the rider's lock, so that of two rides of one time at most one is counted.
+    # Short on purpose: no router or other service is called while it is held.
+    with transaction.atomic():
+        if not lock_rider(activity.user_id):
+            logger.error("activity.rider_not_visible activity_id=%d", activity_id)
+            return {"status": "skipped", "reason": "rider_not_visible"}
+        overlaps = overlapping_ride(activity)
+        if overlaps:
+            logger.info("activity.overlaps_own_ride activity_id=%d", activity_id)
+            is_verified = False
+            verification_score = min(verification_score, 0.28)
+        saved = undecided.update(
+            is_verified=is_verified,
+            verification_score=verification_score,
+            route_path=activity.route_path,
+            gpx_forensics_flags=activity.gpx_forensics_flags,
+            overlaps_activity_id=overlaps,
+        )
     if not saved:
         return {"status": "skipped", "reason": "decided_meanwhile"}
 
