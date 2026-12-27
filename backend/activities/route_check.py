@@ -105,10 +105,12 @@ def check_roads(
 
             recorded = way[end] - way[start]
             apart = recorded if leg is None else abs(leg.distance_m - recorded)
-            follows = leg is not None and all(
+            as_long = leg is not None and apart <= tolerance * recorded
+            shortest = wanted <= MIN_LEG_M
+            follows = (as_long or (shortest and leg is not None)) and all(
                 _off_line_m(p, leg.line) <= NEAR_ROAD_M for p in part[start : end + 1]
             )
-            if not (follows and apart <= tolerance * recorded) and wanted > MIN_LEG_M:
+            if not (as_long and follows) and not shortest:
                 wanted = max(wanted / 2, MIN_LEG_M)
                 continue
             check.unconfirmed_m += apart if follows else max(apart, recorded)

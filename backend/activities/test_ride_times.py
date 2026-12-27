@@ -405,11 +405,12 @@ class VerificationTest(TestCase):
                     radius=300,
                 )
                 self.assertEqual(self.process(activity)["status"], "done")
-                nearest = min(
-                    haversine_m(hidden.lat, hidden.lon, lat, lon)
-                    for lon, lat in activity.route_path.coords
-                )
-                self.assertGreater(nearest, 50)  # one point in the middle joins the two ends
+                inside = [
+                    place
+                    for place in activity.route_path.coords
+                    if haversine_m(hidden.lat, hidden.lon, place[1], place[0]) < 250
+                ]
+                self.assertLessEqual(len(inside), 1)  # the middle of the line that joins the ends
                 transaction.set_rollback(True)
 
     def test_a_moderator_has_the_last_word(self):
