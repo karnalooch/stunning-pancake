@@ -5,7 +5,7 @@ import { useI18n } from '../i18n/useI18n';
 import { MAP_SOURCES } from '../map/mapSources';
 import type { RootStackParamList } from '../navigation/types';
 import { AlpineText } from '../presentation/alpine/AlpineText';
-import { ALPINE_DAY } from '../theme/alpineIvory';
+import { ALPINE_DAY, ALPINE_NIGHT_RIDE } from '../theme/alpineIvory';
 
 const NAMES = MAP_SOURCES.map(({ name }) => name);
 
@@ -14,7 +14,7 @@ const NAMES = MAP_SOURCES.map(({ name }) => name);
  * which has the links also offline. The map's own button is not used: it is 21 dp wide, shows
  * no names until it is pressed, and its list has links only when the source gives them as HTML.
  */
-export function MapSourcesButton() {
+export function MapSourcesButton({ night = false }: { night?: boolean }) {
   const { t } = useI18n();
   const navigation = useNavigation<NavigationProp<RootStackParamList>>();
   return (
@@ -26,7 +26,12 @@ export function MapSourcesButton() {
       style={styles.button}
     >
       {/* Larger text would take a second line and reach the route; Settings has it in any size. */}
-      <AlpineText variant="caption" maxFontSizeMultiplier={1.3} style={styles.label}>
+      <AlpineText
+        variant="caption"
+        color={night ? ALPINE_NIGHT_RIDE.ink : undefined}
+        maxFontSizeMultiplier={1.3}
+        style={[styles.label, night ? styles.labelNight : null]}
+      >
         {NAMES.map((name) => `©\u00a0${name}`).join(' ')}
       </AlpineText>
     </Pressable>
@@ -53,4 +58,5 @@ const styles = StyleSheet.create({
     textAlign: 'right',
     backgroundColor: ALPINE_DAY.bgTop,
   },
+  labelNight: { backgroundColor: ALPINE_NIGHT_RIDE.speedFace },
 });

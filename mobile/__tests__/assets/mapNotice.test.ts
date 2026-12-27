@@ -10,7 +10,8 @@ test('Settings has the whole notice of the map style', () => {
 });
 
 test('the notice names the font of the map style', () => {
-  const fonts = read('4velo-ride-v1.json').match(/"text-font":\s*\[[^\]]*\]/g) ?? [];
+  const fonts = ['4velo-ride-v1.json', '4velo-ride-night-v1.json']
+    .flatMap((file) => read(file).match(/"text-font":\s*\[[^\]]*\]/g) ?? []);
   expect(fonts.length).toBeGreaterThan(0);
   for (const font of fonts) expect(font).toMatch(/\[\s*"Noto Sans (Regular|Italic|Bold)"\s*\]/);
   expect(MAP_NOTICE.filter((line) => line.startsWith('- Noto Sans fonts: Copyright'))).toHaveLength(1);

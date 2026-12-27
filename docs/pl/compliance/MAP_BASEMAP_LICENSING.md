@@ -103,4 +103,6 @@ Mobile nie używa już MapLibre demo ani bezpośredniego publicznego rastra `til
 
 Kanoniczny styl to wersjonowany `mobile/assets/map/4velo-ride-v1.json`, edytowalny w Maputniku i oparty o źródła OpenFreeMap. Deployment może jawnie ustawić `EXPO_PUBLIC_MAP_STYLE_URL`, ale attribution OpenMapTiles/OSM pozostaje obowiązkowe.
 
+Nocny wariant `mobile/assets/map/4velo-ride-night-v1.json` (#719) to te same warstwy i źródła w nocnych kolorach; obejmuje go ta sama nota licencyjna.
+
 OpenFreeMap public instance nie ma SLA; przy większej skali pozostaje możliwość self-hostingu albo zgodnego dostawcy.
