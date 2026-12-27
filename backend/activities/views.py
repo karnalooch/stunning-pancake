@@ -29,6 +29,19 @@ from .social import SocialSharingService
 logger = logging.getLogger(__name__)
 
 
+ANTI_CHEAT_DEFAULTS = {"brouterCutoff": 1.5, "mlSensitivity": 0.8, "autoBan": True}
+# The same ranges as the sliders of the admin panel.
+ANTI_CHEAT_RANGES = {"brouterCutoff": (1.0, 3.0), "mlSensitivity": (0.5, 1.0)}
+
+
+def _anti_cheat_value_ok(key, value) -> bool:
+    if key == "autoBan":
+        return isinstance(value, bool)
+    low, high = ANTI_CHEAT_RANGES[key]
+    # bool is an int in Python; NaN and infinity fail the comparison.
+    return type(value) in (int, float) and low <= value <= high
+
+
 class TelemetryConfigView(views.APIView):
     """
     View for getting and setting anti-cheat configuration.
@@ -38,34 +51,49 @@ class TelemetryConfigView(views.APIView):
     permission_classes = (permissions.IsAuthenticated,)
 
     def get(self, request):
+        stored = {}
         try:
-            r = get_redis()
-            config_raw = r.get("telemetry:config")
+            config_raw = get_redis().get("telemetry:config")
             if config_raw:
-                try:
-                    return Response(json.loads(config_raw))
-                except Exception:
-                    pass
+                stored = json.loads(config_raw)
         except Exception:
             pass
+        if not isinstance(stored, dict):
+            stored = {}
 
-        # Defaults matching the Admin UI state
-        return Response({"brouterCutoff": 1.5, "mlSensitivity": 0.8, "autoBan": True})
+        return Response(
+            {
+                key: stored[key]
+                if key in stored and _anti_cheat_value_ok(key, stored[key])
+                else default
+                for key, default in ANTI_CHEAT_DEFAULTS.items()
+            }
+        )
 
     def post(self, request):
-        role = getattr(request.user, "role", None)
-        if role not in ("GLOBAL_OWNER", "TENANT_ADMIN"):
+        # One setting for the whole platform, so no organisation may change it.
+        if getattr(request.user, "role", None) != "GLOBAL_OWNER":
             return Response(
-                {"detail": "Only platform or tenant admins may change anti-cheat config."},
+                {"detail": "Only the platform owner may change anti-cheat config."},
                 status=status.HTTP_403_FORBIDDEN,
             )
+        data = request.data if isinstance(request.data, dict) else {}
+        invalid = [
+            key
+            for key in ANTI_CHEAT_DEFAULTS
+            if key not in data or not _anti_cheat_value_ok(key, data[key])
+        ]
+        if invalid:
+            return Response(
+                {"detail": f"Missing or invalid anti-cheat values: {', '.join(invalid)}."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        config = {key: data[key] for key in ANTI_CHEAT_DEFAULTS}
         try:
-            r = get_redis()
-            config = request.data
-            r.set("telemetry:config", json.dumps(config))
+            get_redis().set("telemetry:config", json.dumps(config))
             return Response({"status": "ok", "config": config})
         except Exception:
-            return Response({"status": "ok", "config": request.data})
+            return Response({"status": "ok", "config": config})
 
 
 class ActivityViewSet(viewsets.ModelViewSet):

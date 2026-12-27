@@ -9,6 +9,7 @@ import { TenantScopeBanner } from '../../core/components/TenantScopeBanner';
 import { useAuth } from '../../core/auth/useAuth';
 import { useTenantScope } from '../../hooks/useTenantScope';
 import { TenantFilterBanner } from '../../core/components/TenantFilterBanner';
+import { RejectReasonModal } from '../moderation/RejectReasonModal';
 
 interface ActivityItem {
     id: number;
@@ -45,6 +46,7 @@ export const ActivitiesList: React.FC = () => {
     const [error, setError] = useState<string | null>(null);
     const [selected, setSelected] = useState<Set<number>>(new Set());
     const [bulkLoading, setBulkLoading] = useState(false);
+    const [rejectOpen, setRejectOpen] = useState(false);
     const navigate = useNavigate();
 
     // Advanced filters
@@ -112,7 +114,7 @@ export const ActivitiesList: React.FC = () => {
         }
     };
 
-    const handleBulkAction = async (action: 'approve' | 'reject') => {
+    const handleBulkAction = async (action: 'approve' | 'reject', body?: { reason: string; notes: string }) => {
         if (selected.size === 0) return;
         setBulkLoading(true);
         let success = 0;
@@ -120,7 +122,7 @@ export const ActivitiesList: React.FC = () => {
 
         for (const id of selected) {
             try {
-                await apiClient.post(`/activities/admin/${action}/${id}/`);
+                await apiClient.post(`/activities/admin/${action}/${id}/`, body);
                 success++;
             } catch {
                 failed++;
@@ -134,6 +136,7 @@ export const ActivitiesList: React.FC = () => {
         });
 
         setSelected(new Set());
+        setRejectOpen(false);
         setBulkLoading(false);
         // Reload
         setLoading(true);
@@ -301,7 +304,7 @@ export const ActivitiesList: React.FC = () => {
                         variant="light"
                         leftSection={<X size={14} />}
                         loading={bulkLoading}
-                        onClick={() => handleBulkAction('reject')}
+                        onClick={() => setRejectOpen(true)}
                     >
                         Reject Selected
                     </Button>
@@ -432,6 +435,16 @@ export const ActivitiesList: React.FC = () => {
                 <Group justify="center" mt="md">
                     <Pagination total={Math.ceil(total / PAGE_SIZE)} value={page} onChange={setPage} />
                 </Group>
+            )}
+
+            {/* Mounted only while open, so every group starts without a reason. */}
+            {rejectOpen && (
+                <RejectReasonModal
+                    opened
+                    onClose={() => setRejectOpen(false)}
+                    onConfirm={(reason, notes) => void handleBulkAction('reject', { reason, notes })}
+                    loading={bulkLoading}
+                />
             )}
         </Box>
     );
