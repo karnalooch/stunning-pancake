@@ -286,6 +286,7 @@ export const stringsEn = {
     systemClean: 'No low-score anomalies — system clean',
     loadFailed: 'Failed to load data',
     configSaveFailed: 'Save failed',
+    configConflict: 'The settings were changed meanwhile. Check the current values and try again.',
     actionFailed: 'Action failed',
     severity: 'Severity',
     issue: 'Issue',

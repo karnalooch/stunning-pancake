@@ -55,10 +55,9 @@ def process_activity_async(self, activity_id: int) -> dict:
     Optimized async pipeline for a completed activity.
     Implements Milestone 2 'Lightweight Heuristics' (Constitution §24.3).
     """
-    import json
-
     from django.db import transaction
 
+    from activities.anti_cheat_config import read_config
     from activities.gpx_forensics import route_fingerprint, scan_activity_forensics
     from activities.models import Activity
     from activities.ride_overlap import lock_rider, overlapping_ride
@@ -74,15 +73,12 @@ def process_activity_async(self, activity_id: int) -> dict:
         total_distance_m,
     )
     from activities.start_fix import start_fix_mismatch
-    from core.redis_cluster import get_redis
 
-    # Fetch dynamic config
-    r = get_redis()
-    config_raw = r.get("telemetry:config")
-    config = json.loads(config_raw) if config_raw else {}
-    brouter_multiplier = config.get("brouterCutoff", 1.5)
-    ml_sensitivity = config.get("mlSensitivity", 0.8)
-    auto_ban = config.get("autoBan", True)
+    # An unreachable store fails the task and the ride stays undecided.
+    config = read_config()
+    brouter_multiplier = config["brouterCutoff"]
+    ml_sensitivity = config["mlSensitivity"]
+    auto_ban = config["autoBan"]
 
     try:
         activity = Activity.objects.select_related("user").get(pk=activity_id)

@@ -47,6 +47,15 @@ CLUSTER_MODE = bool(REDIS_CLUSTER_NODES_RAW)
 
 _client = None
 
+# One-key scripts. A script runs on the primary also in a cluster, where a plain GET may be
+# answered by a replica.
+READ_PRIMARY_SCRIPT = "return redis.call('GET', KEYS[1])"
+SET_IF_UNCHANGED_SCRIPT = """
+if (redis.call('GET', KEYS[1]) or '') ~= ARGV[1] then return 0 end
+redis.call('SET', KEYS[1], ARGV[2])
+return 1
+"""
+
 
 # ---------------------------------------------------------------------------
 # Connection factory (auto-selects standalone vs cluster)
