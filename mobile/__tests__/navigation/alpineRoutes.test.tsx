@@ -82,6 +82,7 @@ jest.mock('../../src/services/HapticService', () => ({ HapticService: { trigger:
 jest.mock('../../src/services/GpsSyncManager', () => ({
   getGpsSyncStatus: () => ({ pendingPoints: 3, ingestPaused: false, pauseUntil: 0 }),
   isRideTrackingActive: () => false,
+  getOpenRideState: () => null,
   hasRideWaitingToBeSent: () => true,
   isRideWaitingToBeSent: () => true,
   lastMomentOfWaitingRides: () => 1,
@@ -245,8 +246,8 @@ test('the configurable ride screen is on: Settings and a paused ride lead to it 
   await open(null, { openOnRide: true, isRecording: true, ridePaused: true, rideId: '501' });
   expect(has('ride-paused-screen')).toBe(true);
   expect(has('ride-grid')).toBe(true);
-  // Without a map in the app there is one screen: no dots to another one.
-  expect(has('ride-grid-dots')).toBe(false);
+  // With the map there is a second screen, so the dots show.
+  expect(has('ride-grid-dots')).toBe(true);
   await press('ride-set-up-screen');
   expect(has('ride-settings-screen')).toBe(true);
   expect(has('settings-ride-layout')).toBe(true);

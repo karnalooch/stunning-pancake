@@ -12,6 +12,8 @@ jest.mock('react-native-safe-area-context', () => {
   const { View } = jest.requireActual('react-native');
   return { SafeAreaView: View };
 });
+// The map field of the grid asks whether its screen is in front; there is no navigator here.
+jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: jest.fn() }), useIsFocused: () => true }));
 jest.mock('../../src/theme/useAlpineFonts', () => ({ useAlpineFonts: () => undefined }));
 jest.mock('../../src/hooks/useBatteryPct', () => ({ useBatteryPct: () => 81.6 }));
 jest.mock('../../src/hooks/useWhileShown', () => ({ useWhileShown: () => undefined }));
@@ -23,6 +25,8 @@ jest.mock('../../src/services/VoiceCueService', () => ({
 jest.mock('../../src/services/RiderPreferencesService', () => ({
   RiderPreferencesService: { isVoiceCuesEnabled: () => true },
 }));
+
+jest.mock('../../src/services/guideRouteStore', () => ({ loadGuideRoute: async () => null }));
 
 import { STOP_HOLD_MS } from '../../src/components/ride/useHoldToEnd';
 import { RideField } from '../../src/components/ride/alpine/RideField';
@@ -123,7 +127,7 @@ test('riding: measured numbers, a bar without words and both actions', () => {
 });
 
 test('the configurable grid is on: a ride with a number has it, and the simple ride screen brings the fixed fields back (#719)', () => {
-  expect([RIDE_GRID_ENABLED, RIDE_MAP_ENABLED]).toEqual([true, false]);
+  expect([RIDE_GRID_ENABLED, RIDE_MAP_ENABLED]).toEqual([true, true]);
   mount({ unrecordedKm: 0.7 });
   const fixed = JSON.stringify(tree.toJSON());
   act(() => tree.unmount());

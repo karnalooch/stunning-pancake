@@ -52,6 +52,8 @@ jest.mock('expo-brightness', () => ({
   restoreSystemBrightnessAsync: async () => undefined,
 }));
 jest.mock('expo', () => ({ requireOptionalNativeModule: () => ({}), isRunningInExpoGo: () => false }));
+// The stored route has its own tests (routeGuide*, guideRoute*): none here.
+jest.mock('../../src/services/guideRouteStore', () => ({ loadGuideRoute: async () => null }));
 jest.mock('../../src/theme/useAlpineFonts', () => ({ useAlpineFonts: () => undefined }));
 jest.mock('../../src/services/HapticService', () => ({ HapticService: { trigger: jest.fn() } }));
 jest.mock('../../src/services/VoiceCueService', () => ({
