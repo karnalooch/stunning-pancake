@@ -39,7 +39,7 @@ export interface TrailReading {
 
 const METRES_PER_DEGREE = 111_320;
 
-function distanceM([lngA, latA]: TrailPoint, [lngB, latB]: TrailPoint): number {
+export function distanceM([lngA, latA]: TrailPoint, [lngB, latB]: TrailPoint): number {
   const x = (((lngB - lngA + 540) % 360) - 180) * Math.cos((((latA + latB) / 2) * Math.PI) / 180);
   return Math.hypot(x, latB - latA) * METRES_PER_DEGREE;
 }
@@ -56,6 +56,17 @@ function thin(segments: RideTrail['segments']): RideTrail['segments'] {
   while (total > MAX_TRAIL_POINTS) total -= thinned.shift()!.length;
   return thinned;
 }
+
+/** Kept within the limit of points. */
+export const trimTrail = (segments: RideTrail['segments']): RideTrail['segments'] => {
+  let kept = segments;
+  while (count(kept) > MAX_TRAIL_POINTS) kept = thin(kept);
+  return kept;
+};
+
+/** How much way the line shows, in km. */
+export const trailKm = (segments: RideTrail['segments']): number =>
+  segments.reduce((sum, segment) => segment.reduce((m, point, i) => (i ? m + distanceM(segment[i - 1]!, point) : m), sum), 0) / 1000;
 
 /**
  * The trail after one look of the screen. `nowMs` is of a monotonic clock that counts sleep.
