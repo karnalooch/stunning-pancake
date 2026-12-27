@@ -50,7 +50,7 @@ Anti-cheat checks physical movement parameters. Common reasons:
 - Route inconsistent with roads (cycling routing).
 - Suspected GPS spoofing.
 
-Details: [Anti-Cheat Policy](../trust/ANTI_CHEAT_SCORING_POLICY.md). You may **appeal** (e.g. downhill, GPS error).
+Details: [Anti-Cheat Policy](../trust/ANTI_CHEAT_SCORING_POLICY.md).
 
 ### How long does verification take?
 
