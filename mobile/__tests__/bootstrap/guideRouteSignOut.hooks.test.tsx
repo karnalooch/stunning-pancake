@@ -1,13 +1,25 @@
-/** The route of one rider (#933) and the sign-in screens: when it goes and when it stays. */
+/** The route of one rider (#933) and the sign-in screens: when it goes, stays and is spoken of. */
 import React from 'react';
 import { act, create } from 'react-test-renderer';
 import * as SecureStore from 'expo-secure-store';
 import { useAuthSession } from '../../src/bootstrap/useAuthSession';
+import { useI18n } from '../../src/i18n/useI18n';
+import { AuthAlpine } from '../../src/presentation/entry/AuthAlpine';
 import { getGpsSessionEpoch, setActiveGpsOwner } from '../../src/services/gpsOwner';
-import { __closeGuideRouteStoreForTests, GUIDE_ROUTE_STORAGE_ID, saveGuideRoute } from '../../src/services/guideRouteStore';
+import { __closeGuideRouteStoreForTests, clearGuideRoute, GUIDE_ROUTE_STORAGE_ID, saveGuideRoute } from '../../src/services/guideRouteStore';
 import { __resetMMKVMock, deleteMMKV, existsMMKV } from '../__mocks__/react-native-mmkv';
 
 jest.mock('../../src/ride/routeGuideSwitch', () => ({ ROUTE_GUIDE_ENABLED: true }));
+jest.mock('react-native-safe-area-context', () =>
+  jest.requireActual('react-native-safe-area-context/jest/mock').default,
+);
+// Only what is said above the button that ends a ride left open; the button has its own tests.
+jest.mock('../../src/updates/EndOpenRide', () => ({
+  EndOpenRide: ({ note }: { note: string }) => {
+    const { Text: Note } = require('react-native');
+    return <Note testID="ride-left-note">{note}</Note>;
+  },
+}));
 jest.mock('expo-crypto', () => ({ getRandomBytesAsync: async (size: number) => new Uint8Array(size).fill(1) }));
 let mockAccount = 1;
 let mockExpire: (() => void) | null = null;
@@ -121,4 +133,39 @@ test('an expired session keeps the route for the same rider; another rider remov
   await act(async () => mockExpire!());
   await signIn(2);
   expect(existsMMKV(GUIDE_ROUTE_STORAGE_ID)).toBe(false);
+});
+
+/** What the sign-in screen, opened now, says about a ride that was not ended. */
+async function noteOnSignInScreen(): Promise<string> {
+  let tree!: ReturnType<typeof create>;
+  await act(async () => {
+    tree = create(
+      <AuthAlpine auth={session.auth} onSubmit={jest.fn()} onModeChange={jest.fn()}
+        onSocialLogin={jest.fn()} onDismissBanner={jest.fn()} />,
+    );
+  });
+  await settle();
+  const note = tree.root.findAllByProps({ testID: 'ride-left-note' })[0]!.props.children as string;
+  await act(async () => tree.unmount());
+  return note;
+}
+
+test('the sign-in screen speaks of guidance only while a route is kept', async () => {
+  const { t } = useI18n.getState();
+  await act(async () => mockExpire!());
+  await settle();
+  expect(await noteOnSignInScreen()).toBe(`${t.entry.rideLeftOpen} ${t.routeGuide.afterSignIn}`);
+
+  await signIn(1);
+  await act(async () => session.handleLogout());
+  await settle();
+  expect(await noteOnSignInScreen()).toBe(t.entry.rideLeftOpen);
+});
+
+test('the sign-in screen without a route says nothing about guidance', async () => {
+  await act(async () => void (await clearGuideRoute()));
+  await act(async () => mockExpire!());
+  await settle();
+  const { t } = useI18n.getState();
+  expect(await noteOnSignInScreen()).toBe(t.entry.rideLeftOpen);
 });
