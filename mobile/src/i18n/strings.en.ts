@@ -478,6 +478,28 @@ export const stringsEn = {
       'Your phone did not save that maps are off. They stay off until you close the app. Check this switch when you open it again.',
   },
 
+  // Board MAPA-JAZDA-01 and the texts after a crash of the map (#719).
+  rideMap: {
+    near: 'Near',
+    far: 'Far',
+    waiting: 'Waiting for GPS',
+    restart: 'The route line starts here. Your ride is still being recorded.',
+    gap: 'The line on the map has a gap. The ride is still being recorded.',
+    offline: 'Offline. Only your route line is shown.',
+    failed: 'The map turned off after an error',
+    recording: 'The ride is still being recorded.',
+    onPause: 'You can turn it on when paused.',
+    again: 'Turn the map on again',
+    closedResuming: 'The app closed. Resuming ride recording.',
+    closedWorking: 'Recording is working again, but your route may have a gap.',
+    closedPaused: 'The app closed. Your route may have a gap.',
+    isOff: 'The map is off.',
+    offForRide: 'The map stays off for the rest of this ride.',
+    previous: 'The map is off after a crash.',
+    unavailable: 'The map is not available right now.',
+    settingsDetail: 'The map on the ride screen was turned off after a crash.',
+  },
+
   tabsAlpine: {
     results: 'Your results',
     distance: 'distance',

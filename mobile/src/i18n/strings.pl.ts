@@ -481,6 +481,28 @@ export const stringsPl = {
       'Telefon nie zapisał wyłączenia map. Mapy są wyłączone do zamknięcia aplikacji. Po ponownym otwarciu sprawdź ten przełącznik.',
   },
 
+  // Board MAPA-JAZDA-01 and the texts after a crash of the map (#719).
+  rideMap: {
+    near: 'Blisko',
+    far: 'Daleko',
+    waiting: 'Czekam na GPS',
+    restart: 'Ślad rysuje się od tej chwili. Zapis jazdy trwa dalej.',
+    gap: 'Ślad na mapie ma przerwę. Zapis jazdy trwa dalej.',
+    offline: 'Brak sieci. Widać sam ślad.',
+    failed: 'Mapa wyłączyła się po błędzie',
+    recording: 'Zapis jazdy trwa dalej.',
+    onPause: 'Włączysz ją na pauzie.',
+    again: 'Włącz mapę ponownie',
+    closedResuming: 'Aplikacja się zamknęła. Wznawiamy zapis jazdy.',
+    closedWorking: 'Zapis znów działa, ale w trasie może być przerwa.',
+    closedPaused: 'Aplikacja się zamknęła. W trasie może być przerwa.',
+    isOff: 'Mapa jest wyłączona.',
+    offForRide: 'Mapa zostaje wyłączona do końca tej jazdy.',
+    previous: 'Mapa jest wyłączona po awarii.',
+    unavailable: 'Mapa jest teraz niedostępna.',
+    settingsDetail: 'Mapa na ekranie jazdy wyłączyła się po awarii.',
+  },
+
   tabsAlpine: {
     results: 'Twoje wyniki',
     distance: 'dystans',

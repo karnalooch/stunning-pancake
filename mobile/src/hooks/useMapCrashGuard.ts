@@ -9,7 +9,7 @@ function watchAppState(changed: () => void) {
 const isInFront = () => AppState.currentState === 'active';
 
 /**
- * Whether the map may be mounted now (#719, P6a). Nothing uses it yet.
+ * Whether the map may be mounted now (#719, P6a).
  *
  * `mayMount` is true only after the marker is stored and read back, and only while the map is
  * wanted, its ride is known and the app is in front. The caller mounts the map by it alone,

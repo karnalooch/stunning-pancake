@@ -34,7 +34,7 @@ import { useAlpineFonts } from '../../theme/useAlpineFonts';
 
 /**
  * ALPINE IVORY ride screen with its pause (#424 PR-10): a status bar and a plain readable counter,
- * no map and no decoration. Same facts, voice cues and testIDs as
+ * no decoration; a map only as a field of the grid, in a version that has it. Same facts, voice cues and testIDs as
  * `ActiveRideHUDScreen`. What is not measured is shown as "—", never as a number:
  * a speed without GPS is not a speed. Heart rate comes back together with sensors.
  */
@@ -42,6 +42,8 @@ interface RideAlpineProps {
   isRecording: boolean;
   /** The number of the ride in progress; without it there is no configurable grid. */
   rideId?: string | null;
+  /** Whose ride it is; the line on the map is kept for one account. */
+  accountId?: number | null;
   isPaused?: boolean;
   /** STOP was pressed and has no result yet; without a server that takes about 30 s. */
   isStopping?: boolean;
@@ -92,6 +94,7 @@ const ROOMY_NUMBERS = 1.2;
 export const RideAlpine: React.FC<RideAlpineProps> = ({
   isRecording,
   rideId = null,
+  accountId = null,
   isPaused = false,
   isStopping = false,
   failedAction = null,
@@ -262,6 +265,7 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
                 <EditableRideGrid
                   {...fields}
                   ride={{ isRecording, ridePaused: isPaused, rideId, liveDistanceKm }}
+                  position={{ accountId, coord: liveCoord, gpsSignal }}
                   stopping={isStopping}
                   editing={editing}
                   onEditing={(open) => setEdited(open ? rideId : null)}

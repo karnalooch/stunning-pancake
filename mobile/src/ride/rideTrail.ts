@@ -21,9 +21,15 @@ export interface RideTrail {
   readAtMs: number | null;
   /** The next new value starts a segment. */
   broken: boolean;
+  /** The value seen before there was a GPS signal: a point recorded earlier. */
+  stored: TrailPoint | null;
+  /** The screen had no readings for a while during the ride, and nothing new since. */
+  missed: boolean;
+  /** The line has a gap over such a while. */
+  gapped: boolean;
 }
 
-export const EMPTY_TRAIL: RideTrail = { position: null, segments: [], input: null, readAtMs: null, broken: false };
+export const EMPTY_TRAIL: RideTrail = { position: null, segments: [], input: null, readAtMs: null, broken: false, stored: null, missed: false, gapped: false };
 
 export interface TrailReading {
   coord: TrailPoint | null;
@@ -55,7 +61,8 @@ function thin(segments: RideTrail['segments']): RideTrail['segments'] {
  * The trail after one look of the screen. `nowMs` is of a monotonic clock that counts sleep.
  *
  * The first position counts once the phone has a GPS signal, or on a pause, where the last point
- * of the ride is enough. After any break the old value, which the screen still holds, adds nothing:
+ * of the ride is enough. A value seen before the signal was recorded earlier, so it only places the
+ * map and the line starts with the first other value. After any break the old value, which the screen still holds, adds nothing:
  * the new segment starts with the first other value.
  */
 export function readTrail(trail: RideTrail, { coord, paused, gpsSignal }: TrailReading, nowMs: number): RideTrail {
@@ -66,18 +73,27 @@ export function readTrail(trail: RideTrail, { coord, paused, gpsSignal }: TrailR
     input: coord,
     readAtMs: isRead ? nowMs : trail.readAtMs,
     broken: trail.broken || gap || paused || coord === null,
+    missed: trail.missed || (gap && !paused),
   };
-  if (coord === null || (trail.position === null && !gpsSignal && !paused)) return next;
+  if (coord === null) return next;
+  if (trail.position === null && !gpsSignal && !paused) return { ...next, stored: coord };
   if (trail.position !== null && trail.position[0] === coord[0] && trail.position[1] === coord[1]) return next;
 
   const position: TrailPoint = [coord[0], coord[1]];
   next.position = position;
   if (paused) return next;
+  const { stored } = trail;
+  if (trail.position === null && stored !== null && stored[0] === coord[0] && stored[1] === coord[1]) {
+    return { ...next, broken: true };
+  }
 
   const segment = next.segments.at(-1);
   const joins = !next.broken && segment !== undefined && distanceM(segment.at(-1)!, position) <= TRAIL_JUMP_M;
   const segments = joins ? [...next.segments.slice(0, -1), [...segment, position]] : [...next.segments, [position]];
   next.segments = count(segments) > MAX_TRAIL_POINTS ? thin(segments) : segments;
   next.broken = false;
+  // Only a line that was there before has a gap.
+  next.gapped = trail.gapped || (next.missed && !joins && segment !== undefined);
+  next.missed = false;
   return next;
 }
