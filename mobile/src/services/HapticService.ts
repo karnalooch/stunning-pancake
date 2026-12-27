@@ -19,7 +19,7 @@
  *   - ride_end            — three strong pulses
  *   - ride_warning        — two pairs: look at the screen
  *   - route_left          — four slow strong pulses: off the route
- *   - route_back          — three quick pulses: on it again
+ *   - route_back          — five quick pulses: on it again
  *
  * Usage:
  *   import { HapticService, HapticPattern } from '../services/HapticService';
@@ -144,11 +144,13 @@ const PATTERNS: Record<HapticPattern, HapticEvent[]> = {
         { type: 'impact', style: Haptics.ImpactFeedbackStyle.Medium, delayMs: 550 },
     ],
 
-    // Following a route (#933): neither count nor rhythm of any pattern above.
+    // Following a route (#933): the two differ from each other, and `route_back` by its number
+    // of pulses from every ride pattern. `route_left` has four, as `ride_warning`: slow and even
+    // where the warning comes in two pairs.
     route_left: [0, 300, 600, 900].map((delayMs) => ({
         type: 'impact', style: Haptics.ImpactFeedbackStyle.Heavy, delayMs,
     })),
-    route_back: [0, 120, 240].map((delayMs) => ({
+    route_back: [0, 120, 240, 360, 480].map((delayMs) => ({
         type: 'impact', style: Haptics.ImpactFeedbackStyle.Medium, delayMs,
     })),
 };
