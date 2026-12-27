@@ -124,6 +124,20 @@ class FakeRedis:
             return None
         return val.decode() if isinstance(val, bytes) else val
 
+    def eval(self, script: str, numkeys: int, *args: str) -> Any:
+        """Only the two scripts of ``core.redis_cluster``."""
+        from core.redis_cluster import READ_PRIMARY_SCRIPT, SET_IF_UNCHANGED_SCRIPT
+
+        if script == READ_PRIMARY_SCRIPT:
+            return self.get(args[0])
+        if script == SET_IF_UNCHANGED_SCRIPT:
+            key, expected, value = args
+            if (self.get(key) or "") != expected:
+                return 0
+            self.set(key, value)
+            return 1
+        raise NotImplementedError("FakeRedis does not run this script")
+
     def getdel(self, key: str) -> Any:
         """Atomic GETDEL — returns the value and removes the key in one step.
 
