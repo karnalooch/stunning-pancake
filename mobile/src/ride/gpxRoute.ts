@@ -35,7 +35,7 @@ export const MAX_SIMPLIFY_WORK = 5_000_000;
  */
 const PIECE_POINTS = 500;
 const MAX_DEPTH = 64;
-const M_PER_DEGREE = 111_320;
+export const M_PER_DEGREE = 111_320;
 
 export function isRoutePoint(lat: unknown, lon: unknown): boolean {
   return (

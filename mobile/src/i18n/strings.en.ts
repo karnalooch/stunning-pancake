@@ -136,6 +136,7 @@ export const stringsEn = {
     unnamed: 'no name',
     off: 'You are off the route (about {m} m)',
     back: 'Back on the route',
+    channel: 'Route guidance',
     remaining: 'To the end of the route: {km}',
     waiting: 'Route loaded. Waiting for your position.',
     afterSignIn: 'Route guidance comes back when you sign in to the same account. Signing in to another one removes the route.',

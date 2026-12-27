@@ -7,6 +7,8 @@ import './src/security/installRedaction';
 import './src/theme/unistylesSetup';
 // Defined before anything else runs: Android may start the app only for this task.
 import './src/services/rideDeliveryTask';
+// After it: the location task has to be there first. Does nothing while the feature is off (#933).
+import './src/services/routeGuideBehind';
 
 import { registerRootComponent } from 'expo';
 

@@ -1,4 +1,5 @@
 /** On the route or off it (#933). Only made-up lines, near 0°, 0°. */
+import * as gpxRoute from '../../src/ride/gpxRoute';
 import {
   guideStep,
   initialGuideState,
@@ -154,4 +155,48 @@ test('starting far from the route gives one signal after three positions', () =>
   for (const e of [0, 20, 40, 60, 80, 100]) r.to(e, 400);
   expect(r.events).toEqual(['left']);
   expect(r.state().remainingM).toBeNull();
+});
+
+describe('a long route is not measured edge by edge', () => {
+  /** The same route in one box around the whole world: every edge is measured. */
+  const inOneBox = (route: ReturnType<typeof prepared>) => ({
+    ...route,
+    boxes: [{ from: 0, to: route.edges.length, south: -90, north: 90, west: -180, east: 180, mPerLon: 0 }],
+  });
+
+  test('the answer is the same, also near the pole and over the 180th meridian', () => {
+    let seed = 7;
+    const chance = () => (seed = (seed * 48_271) % 2_147_483_647) / 2_147_483_647;
+    const around = (lon: number) => ((lon + 540) % 360) - 180;
+    for (const [lat0, lon0] of [[0, 0], [52, 179.99], [-70, -179.99], [88, 0]] as const) {
+      let [lat, lon] = [lat0 as number, lon0 as number];
+      const segments = [0, 1, 2].map(() =>
+        Array.from({ length: 150 }, () => ({ lat: (lat += (chance() - 0.45) * 0.002), lon: around((lon += (chance() - 0.5) * 0.003)) })),
+      );
+      const route = prepareRoute({ name: null, segments });
+      const whole = inOneBox(route);
+      const places = segments.flat();
+      let state = initialGuideState();
+      for (let i = 0; i < 150; i += 1) {
+        const near = places[Math.floor(chance() * places.length)]!;
+        const off = (i % 3) * 0.01;
+        const sample = { lat: near.lat + (chance() - 0.5) * off, lon: around(near.lon + (chance() - 0.5) * off), accuracyM: 5 };
+        const step = guideStep(route, state, sample);
+        expect(step).toEqual(guideStep(whole, state, sample));
+        state = step.state;
+      }
+    }
+  });
+
+  test('off a route of 5000 points only a small part of it is measured', () => {
+    const route = prepareRoute({
+      name: null,
+      segments: [Array.from({ length: 5_000 }, (_, i) => ({ lat: 1 + i * 0.0002, lon: 0.001 * Math.sin(i / 7) }))],
+    });
+    const measured = jest.spyOn(gpxRoute, 'toSegment');
+    guideStep(route, { ...initialGuideState(), skip: false }, { lat: 1.5, lon: 0.005, accuracyM: 5 });
+    expect(measured.mock.calls.length).toBeLessThan(500);
+    expect(measured.mock.calls.length).toBeGreaterThan(0);
+    measured.mockRestore();
+  });
 });

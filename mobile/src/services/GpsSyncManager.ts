@@ -121,6 +121,7 @@ import {
   markLocalRideFinished,
   resetRefusedLocalRides,
 } from './rideIds';
+import { positionWatcher, type RecordingRide } from './recordedPositions';
 import { isRideActionRunning } from './rideActions';
 import { asRideRequest, rideRequest, type RideRequest } from './rideRequests';
 import { LocationPermissionError, requireRideLocationPermissions } from './locationPermission';
@@ -1383,7 +1384,22 @@ async function recordThenFreeMap(event: Parameters<typeof recordLocations>[0]): 
     } catch {
       // The map is never a reason to lose a ride.
     }
+    try {
+      const { locations } = (event.data ?? {}) as { locations?: Position[] };
+      positionWatcher()?.(recordingRide, locations ?? []);
+    } catch {
+      // Nor is whoever looks at the positions (#933).
+    }
   }
+}
+
+/** The ride being recorded, whoever is signed in; null on pause and after STOP. Only reads the store. */
+function recordingRide(): RecordingRide | null {
+  const storage = getGpsStorage();
+  const state = storage && loadTrackingState(storage);
+  if (!storage || !state?.activityId || state.userId == null || !state.isTracking || state.isPaused) return null;
+  if (peekPendingFinalizations(storage).some((e) => e.activity_id === state.activityId)) return null;
+  return { id: state.activityId, owner: state.userId, sinceMs: state.recordingSince?.wallMs ?? null };
 }
 
 /**
