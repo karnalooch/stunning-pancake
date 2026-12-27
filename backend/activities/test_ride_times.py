@@ -8,13 +8,13 @@ from unittest import skipUnless
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
-from django.contrib.gis.geos import LineString
+from django.contrib.gis.geos import LineString, Point
 from django.core.management import call_command
 from django.db import connection, transaction
 from django.test import SimpleTestCase, TestCase
 
 from activities.gpx_forensics import scan_activity_forensics
-from activities.models import Activity
+from activities.models import Activity, PrivacyZone
 from activities.signal_processing import (
     GpsKalmanSmoother,
     GpsPoint,
@@ -190,14 +190,14 @@ class SmootherTest(SimpleTestCase):
 
 
 def router(_sport, coords, **_):
-    """The road goes exactly where the ride did."""
+    """A straight road between any two places."""
     length = sum(
         haversine_m(a[1], a[0], b[1], b[0]) for a, b in zip(coords, coords[1:], strict=False)
     )
     return {
         "success": True,
         "brouter_distance": length,
-        "raw_data": {"features": [{"geometry": {"coordinates": [list(c) for c in coords]}}]},
+        "coordinates": [(lat, lon) for lon, lat in coords],
     }
 
 
@@ -273,8 +273,11 @@ class VerificationTest(TestCase):
 
     def test_an_honest_ride_is_verified_and_credited(self):
         activity = self.ride(track(SHORT_RIDE))
+        activity.refresh_from_db()
+        before = activity.route_path.coords
         self.assertEqual(self.process(activity), {"status": "done", "verified": True})
         self.assertTrue(activity.is_verified)
+        self.assertEqual(activity.route_path.coords, before)
         self.credit.assert_called_once()
         self.assertEqual(scan_activity_forensics(activity), [])
 
@@ -335,7 +338,9 @@ class VerificationTest(TestCase):
         ]
         activity = self.ride(points)
         self.assertEqual(self.process(activity), {"status": "done", "verified": True})
-        self.assertEqual(self.router.call_count, 2)
+        legs = [call.args[1] for call in self.router.call_args_list]
+        self.assertTrue(all(len(leg) == 2 for leg in legs))
+        self.assertLess(max(haversine_m(a[1], a[0], b[1], b[0]) for a, b in legs), 1100)
         self.assertEqual(scan_activity_forensics(activity), [])
 
     def test_the_way_of_a_gap_may_not_be_claimed(self):
@@ -372,6 +377,40 @@ class VerificationTest(TestCase):
         before = activity.route_path.coords
         self.assertEqual(self.process(activity), {"status": "done", "verified": False})
         self.assertEqual(activity.route_path.coords, before)
+
+    def test_a_ride_the_road_does_not_confirm_keeps_its_route(self):
+        def longer(sport, coords, **kwargs):
+            answer = router(sport, coords, **kwargs)
+            return {**answer, "brouter_distance": answer["brouter_distance"] * 1.5}
+
+        self.router.side_effect = longer
+        activity = self.ride(track(SHORT_RIDE))
+        activity.refresh_from_db()
+        before = activity.route_path.coords
+        self.assertEqual(self.process(activity), {"status": "done", "verified": False})
+        self.assertGreater(activity.verification_score, 0)
+        self.assertEqual(activity.route_path.coords, before)
+        self.credit.assert_not_called()
+
+    def test_a_hidden_place_does_not_come_back(self):
+        points = track(SHORT_RIDE)
+        for answer in (router, lambda *_, **__: {"success": False, "error": "off"}):
+            with self.subTest(answer), transaction.atomic():
+                self.router.side_effect = answer
+                activity = self.ride(points)
+                hidden = points[300]
+                PrivacyZone.objects.create(
+                    user=self.user,
+                    center=Point(hidden.lon, hidden.lat, srid=4326),
+                    radius=300,
+                )
+                self.assertEqual(self.process(activity)["status"], "done")
+                nearest = min(
+                    haversine_m(hidden.lat, hidden.lon, lat, lon)
+                    for lon, lat in activity.route_path.coords
+                )
+                self.assertGreater(nearest, 50)  # one point in the middle joins the two ends
+                transaction.set_rollback(True)
 
     def test_a_moderator_has_the_last_word(self):
         activity = self.ride(track(SHORT_RIDE), moderated_at=START, rejection_reason="OTHER")

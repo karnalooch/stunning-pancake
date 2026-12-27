@@ -9,7 +9,8 @@ from django.utils import timezone
 from requests.adapters import HTTPAdapter
 
 from .models import PrivacyZone
-from .signal_processing import haversine_m
+from .route_check import Leg, RouterUnavailable
+from .signal_processing import GpsPoint, haversine_m
 
 logger = logging.getLogger(__name__)
 
@@ -168,7 +169,29 @@ class BRouterService:
         return []
 
     @classmethod
-    def validate_track(cls, activity_type, coordinates, profile: str | None = None):
+    def find_way(cls, activity_type: str, start: GpsPoint, end: GpsPoint) -> Leg | None:
+        """
+        The way between two recorded places of a ride, or None when the network has none.
+
+        Not cached: these are places where the rider was. The error text stays here too,
+        because it may hold the address of the request with the places in it.
+        """
+        result = cls.validate_track(
+            activity_type, [(start.lon, start.lat), (end.lon, end.lat)], cached=False
+        )
+        if result.get("success"):
+            return Leg(float(result["brouter_distance"]), result["coordinates"])
+        if "raw_data" in result:  # an answer without a line: both ends are in one place
+            return None
+        code = (result.get("classification") or {}).get("code")
+        if code == cls.UNROUTABLE_ERROR_CODE:
+            return None
+        raise RouterUnavailable(code or "bad answer")
+
+    @classmethod
+    def validate_track(
+        cls, activity_type, coordinates, profile: str | None = None, *, cached: bool = True
+    ):
         """
         Sends a track to BRouter to check if it's feasible for the given activity type.
         Optional profile override (e.g. trekking fallback when bicycle cannot snap pass=0).
@@ -186,8 +209,7 @@ class BRouterService:
 
         cache_key = f"{{sim}}:routes:cache:{hashlib.sha256(f'{activity_type}:{profile}:{coord_str}'.encode()).hexdigest()}"
         try:
-            r = get_redis()
-            cached_data = r.get(cache_key)
+            cached_data = get_redis().get(cache_key) if cached else None
             if cached_data:
                 return json.loads(
                     cached_data.decode() if isinstance(cached_data, bytes) else cached_data
@@ -237,8 +259,9 @@ class BRouterService:
                         "coordinates": points,
                     }
                     try:
-                        r = get_redis()
-                        r.setex(cache_key, 604800, json.dumps(result))  # 7 days cache
+                        if cached:
+                            r = get_redis()
+                            r.setex(cache_key, 604800, json.dumps(result))  # 7 days cache
                     except Exception as exc:
                         logger.warning("Failed to save to routing cache: %s", exc)
                     return result

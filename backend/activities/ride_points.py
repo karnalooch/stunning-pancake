@@ -10,7 +10,6 @@ import logging
 from datetime import timedelta
 from typing import TYPE_CHECKING
 
-from django.contrib.gis.geos import LineString
 from django.db import DatabaseError
 
 from .gpx_export import timed_track
@@ -58,20 +57,3 @@ def distance_mismatch(claimed_m: float | None, recorded_m: float) -> float | Non
 def average_speed(distance_m: float, duration: timedelta | None) -> float | None:
     seconds = duration.total_seconds() if duration else 0
     return distance_m / seconds if seconds > 0 else None
-
-
-def thin(points: list[GpsPoint]) -> list[GpsPoint]:
-    """The points that make the shape, as ``Activity.save`` leaves them, with their times."""
-    if len(points) <= 100:
-        return points
-    line = LineString([(p.lon, p.lat) for p in points], srid=4326).simplify(
-        tolerance=0.00001, preserve_topology=True
-    )
-    kept: list[GpsPoint] = []
-    rest = iter(points)
-    for place in line.coords:  # some of the points, in their order
-        for point in rest:
-            if (point.lon, point.lat) == place[:2]:
-                kept.append(point)
-                break
-    return kept

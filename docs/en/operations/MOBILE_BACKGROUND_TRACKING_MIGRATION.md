@@ -115,7 +115,7 @@ The backend (Constitution §24.2) verifies telemetry in layers; wrong client par
 | Fast Selection Gate | Reject teleports/vehicles | `accuracy` | `HIGH_ACCURACY` (GNSS only, not network/BTS) |
 | Kalman (`GpsKalmanSmoother`) | Drift smoothing | `distanceFilter` | `0` or max 2–3 m (dense stream) |
 | V-Max kinematics | Speed limits (RUN 12, BIKE 25, WALK 3.5 m/s) | `onUpdateInterval` | Stable throttle (e.g. 1 s sample, 3 s UI) |
-| BRouter / Viterbi HMM | Map matching to OSM | frequency | Constant, no artificial gaps |
+| BRouter | Comparing the ride with OSM roads | frequency | Constant, no artificial gaps |
 | ML Isolation Forest | Dense kinematic features | point density | Do not truncate (high density) |
 
 **Forbidden:** high `distanceFilter` (15–20 m) "for battery" — it breaks Kalman and under-counts distance.
