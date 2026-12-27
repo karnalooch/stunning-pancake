@@ -61,9 +61,9 @@ Violations may result in: warning, activity exclusion, campaign exclusion, loss 
 
 Material prizes may require additional moderator verification. Organizer may require in-person collection.
 
-## §8 Appeals
+## §8 Unconfirmed activities
 
-Participants may appeal rejected activities per [Anti-Cheat Policy](../trust/ANTI_CHEAT_SCORING_POLICY.md) §6. Contact: `[SUPPORT_EMAIL]`.
+The [Anti-Cheat Policy](../trust/ANTI_CHEAT_SCORING_POLICY.md) describes what counts. Questions about an unconfirmed activity: `[SUPPORT_EMAIL]`.
 
 ## §9 Personal data
 

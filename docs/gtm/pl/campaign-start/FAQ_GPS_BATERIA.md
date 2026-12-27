@@ -50,7 +50,7 @@ System anti-cheat sprawdza fizyczne parametry ruchu. Najczęstsze powody:
 - Trasa niezgodna z drogami (rower poza dozwolonym routingiem).
 - Podejrzenie fałszowania GPS.
 
-Szczegóły: [Polityka Anti-Cheat](../trust/ANTI_CHEAT_SCORING_POLICY.md). Możesz złożyć **odwołanie** (np. zjazd z góry, błąd GPS).
+Szczegóły: [Polityka Anti-Cheat](../trust/ANTI_CHEAT_SCORING_POLICY.md).
 
 ### Jak długo trwa weryfikacja?
 

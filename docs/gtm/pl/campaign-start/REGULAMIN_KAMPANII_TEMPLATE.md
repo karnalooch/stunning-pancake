@@ -61,9 +61,9 @@ Naruszenie może skutkować: ostrzeżeniem, wykluczeniem aktywności z rankingu,
 
 Przy nagrodach o wartości materialnej zwycięzcy mogą podlegać dodatkowej weryfikacji moderatora. Organizator może wymagać obecności osobistej przy odbiorze nagrody.
 
-## §8 Odwołania
+## §8 Niezaliczone aktywności
 
-Uczestnik może złożyć odwołanie od odrzucenia aktywności zgodnie z [Polityką Anti-Cheat](../trust/ANTI_CHEAT_SCORING_POLICY.md) §6. Kontakt: `[EMAIL_SUPPORT]`.
+Zasady zaliczania opisuje [Polityka Anti-Cheat](../trust/ANTI_CHEAT_SCORING_POLICY.md). Pytania o niezaliczoną aktywność: `[EMAIL_SUPPORT]`.
 
 ## §9 Dane osobowe
 
