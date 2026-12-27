@@ -255,13 +255,18 @@ def application_id(manifest: bytes) -> str:
             found = []
             for number in range(count):
                 at = chunk.body + first + number * size
-                namespace, name = struct.unpack_from("<II", manifest, at)
+                namespace, name, raw = struct.unpack_from("<III", manifest, at)
                 kind, value = struct.unpack_from("<BI", manifest, at + 15)
-                if namespace == _NONE and pool[name] == "package" and kind == _IS_STRING:
-                    found.append(pool[value])
-            if len(found) == 1:
-                return found[0]
-            break
+                if namespace == _NONE and pool[name] == "package":
+                    found.append((raw, kind, value))
+            if len(found) != 1:
+                break
+            # Android takes the raw text of an attribute when there is one, not the typed value,
+            # so both have to say the same.
+            ((raw, kind, value),) = found
+            if kind != _IS_STRING or raw == _NONE or pool[raw] != pool[value]:
+                raise ApkError("the two forms of the package name differ")
+            return pool[value]
     raise ApkError("the manifest does not name exactly one package")
 
 

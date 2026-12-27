@@ -253,6 +253,13 @@ class OfflineTests(unittest.TestCase):
                     offline.release(*args, refused)
             with self.assertRaises(offline.ota.Refused):
                 offline.release(*args[:6], lambda _: "wrong", out, yes)
+
+            # A refusal or a cancel while the password is asked for is not a wrong password.
+            def cancel(_):
+                raise Stop("Anulowano.")
+
+            with self.assertRaisesRegex(Stop, "Anulowano"):
+                offline.release(*args[:6], cancel, out, lambda _: True)
             self.assertFalse(register.exists() or mark.exists() or out.exists())
 
             result = offline.release(*args, yes)
@@ -291,7 +298,18 @@ class OfflineTests(unittest.TestCase):
             "extra": {"build": {"number": 42, "sha": SHA[:7]}},
         }
         fp = offline.fingerprint(offline.certificate(cert)).upper()
-        for package in (None, "com.sport.athlete.e2e", "com.example.other"):
+        ours, evil = offline.APPLICATION_ID, "com.example.evil"
+        read = offline.driving_apk_ota.application_id
+        self.assertEqual(read(manifest([], package=[(ours, ours)])), ours)
+        for package in (
+            None,
+            "com.sport.athlete.e2e",
+            "com.example.other",
+            [(evil, ours)],  # Android reads the raw text: this APK would install as the other one.
+            [(ours, evil)],
+            [(None, ours)],
+            [(evil, 7), (ours, ours)],  # Android takes the first attribute of the name.
+        ):
             buf = io.BytesIO()
             with zipfile.ZipFile(buf, "w") as z:
                 z.writestr("AndroidManifest.xml", manifest([], package=package))
@@ -549,6 +567,56 @@ class DownloadTests(unittest.TestCase):
         with patch.object(actions.subprocess, "run", side_effect=expired):
             with self.assertRaisesRegex(Stop, "w wyznaczonym czasie"):
                 actions.api("actions/artifacts/1/zip", binary=True)
+
+
+SHELL = str(gui.PS) if gui.PS.is_file() else shutil.which("pwsh")
+
+
+@unittest.skipUnless(SHELL, "PowerShell")
+class NetworkCheckTests(unittest.TestCase):
+    """The network lines of the isolation check, with made-up network cards."""
+
+    CALL = "[Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces()"
+
+    @staticmethod
+    def card(kind, status="Up"):
+        net = "[Net.NetworkInformation."
+        return (
+            "([pscustomobject]@{} "
+            "| Add-Member -PassThru ScriptMethod get_OperationalStatus "
+            f"{{{net}OperationalStatus]'{status}'}} "
+            "| Add-Member -PassThru ScriptMethod get_NetworkInterfaceType "
+            f"{{{net}NetworkInterfaceType]'{kind}'}})"
+        )
+
+    def status(self, *cards, call=None):
+        self.assertEqual(gui.CHECK.count(self.CALL), 1)
+        network = gui.CHECK.split("if (Get-Process")[0]
+        script = network.replace(self.CALL, call or f"@({','.join(cards)})") + "exit 0\n"
+        return subprocess.run(
+            [SHELL, "-NoProfile", "-NonInteractive", "-Command", script],
+            capture_output=True,
+            timeout=60,
+        ).returncode
+
+    def test_every_connected_card_counts_also_a_virtual_one(self):
+        self.assertEqual(self.status(self.card("Ethernet")), 11)  # also vEthernet of Hyper-V
+        self.assertEqual(self.status(self.card("Loopback"), self.card("Wireless80211")), 11)
+        self.assertEqual(self.status(self.card("Loopback"), self.card("Tunnel")), 0)
+        self.assertEqual(self.status(self.card("Loopback"), self.card("Ethernet", "Down")), 0)
+
+    def test_a_failed_read_refuses(self):
+        broken = (
+            "([pscustomobject]@{} | Add-Member -PassThru ScriptMethod get_OperationalStatus "
+            "{throw 'no status'})"
+        )
+        for failed in (
+            self.status(call="$(throw 'no list')"),
+            self.status(broken),
+            self.status(call="@()"),
+        ):
+            # Neither free nor "unplug the cable": the check could not be made.
+            self.assertNotIn(failed, (0, 11))
 
 
 class AccountTests(unittest.TestCase):

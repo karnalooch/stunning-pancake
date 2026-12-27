@@ -23,7 +23,10 @@ LOCAL = Path.home() / "4VELO-OTA"
 PS = Path(r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe")
 CHECK = r"""
 $ErrorActionPreference = 'Stop'
-if ([Net.NetworkInformation.NetworkInterface]::GetIsNetworkAvailable()) {exit 11}
+$nics = [Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces()
+if (-not $nics) {exit 1}
+$up = $nics | Where-Object { $_.get_OperationalStatus() -eq 'Up' -and $_.get_NetworkInterfaceType() -notin 'Loopback','Tunnel' }
+if ($up) {exit 11}
 if (Get-Process | Where-Object ProcessName -Match 'orca|claude|codex|vmmem|node|teamviewer|anydesk|rustdesk|cowork|runner|hqserver|python|^gh$') {exit 12}
 if (Get-Service | Where-Object {$_.Name -match 'TeamViewer|AnyDesk|RustDesk|CodexSandbox|CoworkVM|actions\.runner' -and $_.Status -ne 'Stopped'}) {exit 13}
 exit 0
