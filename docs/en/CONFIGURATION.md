@@ -341,25 +341,9 @@ message = Mail(
 sg.send(message)
 ```---
 
-## 🔗 OAuth (Garmin) Setup
+## 🔗 Bike computer and platform integrations
 
-> Strava is not supported: an account cannot be connected, rides cannot be imported, and no environment variable turns it on.
-
-### Garmin OAuth
-
-1. Register the application at [developer.garmin.com](https://developer.garmin.com)
-2. Copy Consumer Key and Consumer Secret
-3. Set up a callback URL```bash
-GARMIN_CLIENT_ID=your-consumer-key
-GARMIN_CLIENT_SECRET=your-consumer-secret
-GARMIN_REDIRECT_URI=https://sport-platform.com/api/activities/wearables/garmin/callback/
-```### Endpointy OAuth
-
-| Endpoint | Opis |
-|----------|------|
-| `/api/activities/wearables/garmin/auth/` | URL autoryzacji Garmin |
-| `/api/activities/wearables/garmin/callback/` | Callback Garmin |
-| `/api/activities/wearables/sync/` | Manualna synchronizacja |
+None. 4VELO does not connect to Garmin, Strava or other service accounts, and no environment variable turns it on. Connections and rides stored earlier stay in the database.
 
 ---
 

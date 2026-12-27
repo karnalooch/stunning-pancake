@@ -47,8 +47,7 @@ Naruszenie może skutkować: ostrzeżeniem, wykluczeniem aktywności z rankingu,
 
 1. Aktywności są weryfikowane automatycznie (anti-cheat 4 warstwy) i przez moderatorów.
 2. Organizator może wymagać **natywnego GPS z aplikacji 4VELO** dla aktywności liczonych do rankingu z nagrodami.
-3. Import Garmin może być dozwolony z **niższą wagą** lub wyłącznie informacyjnie — zgodnie z ustawieniami kampanii.
-4. Status aktywności: zweryfikowana / w kolejce / odrzucona / oflagowana — widoczny w aplikacji.
+3. Status aktywności: zweryfikowana / w kolejce / odrzucona / oflagowana — widoczny w aplikacji.
 
 ## §6 Ranking i normalizacja
 
@@ -62,9 +61,9 @@ Naruszenie może skutkować: ostrzeżeniem, wykluczeniem aktywności z rankingu,
 
 Przy nagrodach o wartości materialnej zwycięzcy mogą podlegać dodatkowej weryfikacji moderatora. Organizator może wymagać obecności osobistej przy odbiorze nagrody.
 
-## §8 Odwołania
+## §8 Niezaliczone aktywności
 
-Uczestnik może złożyć odwołanie od odrzucenia aktywności zgodnie z [Polityką Anti-Cheat](../trust/ANTI_CHEAT_SCORING_POLICY.md) §6. Kontakt: `[EMAIL_SUPPORT]`.
+Zasady zaliczania opisuje [Polityka Anti-Cheat](../trust/ANTI_CHEAT_SCORING_POLICY.md). Pytania o niezaliczoną aktywność: `[EMAIL_SUPPORT]`.
 
 ## §9 Dane osobowe
 

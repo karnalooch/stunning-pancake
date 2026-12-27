@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Integrations
+- Integracja Garmin jest wyłączona (#954): adresy `wearables/garmin/*` i `wearables/sync/` zwracają 404, a karta Garmin zniknęła ze starego ekranu ustawień. Zapisane połączenia i jazdy zostają w bazie. Wymaga wdrożenia serwera.
+
 ### App screens
 - W czasie jazdy (także na pauzie) Odkrywaj i szczegóły zapisanej jazdy nie montują mapy: zostaje linia trasy i „Mapa wróci po zakończeniu jazdy.”, a po STOP mapy wracają. Tylko JS (#719).
 - Podsumowanie jazdy: nagłówek „Jazda zapisana” z małym stanem „Wysłana” albo „Czeka na wysłanie”; „Wysłana” tylko po potwierdzeniu z serwera. „Udostępnij” jest wyraźniejsze, powrót spokojniejszy. Tylko JS (#926).

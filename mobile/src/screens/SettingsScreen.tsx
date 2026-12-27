@@ -1,14 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { Linking, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StyleSheet } from 'react-native-unistyles';
 import * as Haptics from 'expo-haptics';
 
-import { PrimaryButton } from '../components/product/PrimaryButton';
 import { ProductCard } from '../components/product/ProductCard';
 import { useI18n } from '../i18n/useI18n';
 import { useImmersiveTheme } from '../hooks/useImmersiveTheme';
-import { PrivacyService, WearableService } from '../services/api';
+import { PrivacyService } from '../services/api';
 import { RiderPreferencesService } from '../services/RiderPreferencesService';
 import { getSemanticColors } from '../theme/semantic';
 import { PRODUCT_TYPOGRAPHY } from '../theme/typography';
@@ -92,9 +91,6 @@ const stylesheet = StyleSheet.create((theme) => {
     valueActive: {
       color: semantic.selection.active,
     },
-    statusSuccess: {
-      color: semantic.status.success,
-    },
     inputGroup: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -112,10 +108,6 @@ const stylesheet = StyleSheet.create((theme) => {
       textAlign: 'center',
       backgroundColor: semantic.surface.interactive,
     },
-    actionStack: {
-      gap: 10,
-      marginTop: 2,
-    },
   };
 });
 
@@ -129,9 +121,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ embedded = false
   const { t, locale, toggleLocale } = useI18n();
   const { enabled: immersiveEnabled, toggle: toggleImmersive } = useImmersiveTheme();
   const [section, setSection] = useState<SettingsSection>('general');
-  const [wearables, setWearables] = useState<{
-    garmin: { connected: boolean; last_sync?: string };
-  } | null>(null);
   const [privacyZoneCount, setPrivacyZoneCount] = useState<number | null>(null);
   const [weightKg, setWeightKg] = useState(RiderPreferencesService.getWeightKg());
   const [maxHr, setMaxHr] = useState(RiderPreferencesService.getMaxHr());
@@ -139,30 +128,10 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ embedded = false
   const [voiceCues, setVoiceCues] = useState(RiderPreferencesService.isVoiceCuesEnabled());
 
   useEffect(() => {
-    WearableService.getStatus()
-      .then(setWearables)
-      .catch(() => setWearables(null));
     PrivacyService.getZones()
       .then((rows) => setPrivacyZoneCount(Array.isArray(rows) ? rows.length : 0))
       .catch(() => setPrivacyZoneCount(null));
   }, []);
-
-  const fmtWearable = (connected: boolean, lastSync?: string) => {
-    if (!connected) return t.settings.notConnected;
-    if (lastSync) return `${t.settings.connected} · ${lastSync}`;
-    return t.settings.connected;
-  };
-
-  const openGarminAuth = async () => {
-    try {
-      const payload = await WearableService.getGarminAuthUrl();
-      if (payload?.auth_url) {
-        await Linking.openURL(payload.auth_url);
-      }
-    } catch {
-      // Keep screen resilient: user still sees status cards.
-    }
-  };
 
   const renderGeneral = () => (
     <View style={s.rowStack}>
@@ -260,36 +229,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ embedded = false
           </View>
         </View>
       </ProductCard>
-
-      {[
-        {
-          key: 'garmin',
-          label: t.settings.garmin,
-          status: wearables?.garmin,
-          onConnect: () => void openGarminAuth(),
-        },
-      ].map((item) => (
-        <ProductCard key={item.key}>
-          <View style={s.rowStack}>
-            <View style={s.row}>
-              <Text style={s.label}>{item.label}</Text>
-              <Text style={[s.value, item.status?.connected && s.statusSuccess]}>
-                {fmtWearable(item.status?.connected ?? false, item.status?.last_sync)}
-              </Text>
-            </View>
-            <PrimaryButton label={t.settings.connect} onPress={item.onConnect} variant="secondary" />
-          </View>
-        </ProductCard>
-      ))}
-
-      <View style={s.actionStack}>
-        <PrimaryButton
-          label={t.settings.syncNow}
-          onPress={() => {
-            WearableService.sync().catch(() => {});
-          }}
-        />
-      </View>
     </View>
   );
 
