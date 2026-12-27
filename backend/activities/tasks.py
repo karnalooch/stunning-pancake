@@ -134,6 +134,8 @@ def process_activity_async(self, activity_id: int) -> dict:
     # --- Step 2: FAST SELECTION GATE (Layer 1 Anti-Cheat) ---
     # O(N) pure math — no DB, no network. Catches trams, cars, GPS spoofs.
     gate = fast_rejection_gate(raw_points, activity.type)
+    # With automatic rejection off, what a detector calls suspicious waits for a moderator.
+    suspicious = not gate["passed"]
     if not gate["passed"] and auto_ban:
         logger.warning(
             "activity.rejected_gate activity_id=%d reason=%s details=%s",
@@ -158,7 +160,9 @@ def process_activity_async(self, activity_id: int) -> dict:
     try:
         from activities.ml_anomaly import is_ml_anomaly
 
-        if is_ml_anomaly(raw_points, sensitivity=ml_sensitivity) and auto_ban:
+        ml_anomaly = is_ml_anomaly(raw_points, sensitivity=ml_sensitivity)
+        suspicious = suspicious or bool(ml_anomaly)
+        if ml_anomaly and auto_ban:
             logger.warning("activity.rejected_ml activity_id=%d", activity_id)
             undecided.update(is_verified=False, verification_score=0.0)
             try:
@@ -174,6 +178,7 @@ def process_activity_async(self, activity_id: int) -> dict:
     # --- Step 3: Lightweight V-max Heuristics (Layer 2 Anti-Cheat) ---
     analysis = analyze_anomalies(motion_steps(raw_points), activity.type)
 
+    suspicious = suspicious or analysis["is_suspicious"]
     if analysis["is_suspicious"] and auto_ban:
         logger.warning(
             "activity.rejected_early activity_id=%d reason=%s", activity_id, analysis["reason"]
@@ -267,6 +272,12 @@ def process_activity_async(self, activity_id: int) -> dict:
             )
             is_verified = False
             verification_score = min(verification_score, 0.28)
+
+    # Last, so that the checks above still run and leave their marks for the moderator.
+    if suspicious:
+        logger.info("activity.suspicious_for_moderator activity_id=%d", activity_id)
+        is_verified = False
+        verification_score = min(verification_score, 0.28)
 
     # --- Step 6: Persist results ---
     # Under the rider's lock, so that of two rides of one time at most one is counted.

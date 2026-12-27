@@ -281,7 +281,7 @@ export const stringsEn = {
     detectionConfig: 'Detection Configuration',
     brouterDesc: 'GPS vs map distance ratio',
     mlDesc: 'IsolationForest anomaly threshold',
-    autoBanDesc: 'Rides the automatic check finds suspicious are rejected without a moderator',
+    autoBanDesc: 'On: rides the system finds suspicious are rejected without a moderator. Off: they wait for a moderator',
     recentAnomalies: 'Recent Anomalies',
     systemClean: 'No low-score anomalies — system clean',
     loadFailed: 'Failed to load data',

@@ -200,7 +200,7 @@ Odpowiedź nie zawiera tokenu `refresh`: podglądu nie można przedłużyć. Ko�
 | `/telemetry/live/` | GET | Live telemetry (HTTP) | Global Owner; Tenant Admin / Moderator z tenantem |
 | `/telemetry/anomalies/` | GET | Lista anomalii (bez jazd już ocenionych) | GLOBAL_OWNER; TENANT_ADMIN / TENANT_MODERATOR (własna organizacja) |
 | `/telemetry/config/` | GET | Konfiguracja telemetrii | Authenticated |
-| `/telemetry/config/` | POST | Aktualizacja konfiguracji anti-cheat (jedna dla platformy): `brouterCutoff` 1.0–3.0, `mlSensitivity` 0.5–1.0, `autoBan` (automatyczne odrzucanie jazd) `true`/`false`; wymagane wszystkie trzy, inaczej 400 | GLOBAL_OWNER |
+| `/telemetry/config/` | POST | Aktualizacja konfiguracji anti-cheat (jedna dla platformy): `brouterCutoff` 1.0–3.0, `mlSensitivity` 0.5–1.0, `autoBan` (automatyczne odrzucanie jazd; po wyłączeniu podejrzana jazda czeka na moderatora i nie jest zaliczana) `true`/`false`; wymagane wszystkie trzy, inaczej 400 | GLOBAL_OWNER |
 
 `POST /sessions/` przyjmuje `type`, `start_time`, `event_id` i `client_request_id`; wysłane `end_time`, `distance` i `route_path` są pomijane. `POST /sessions/<id>/finalize-durable/` zapisuje `distance` tylko od 0 do 2 000 000 m; inną liczbę pomija i kończy jazdę.
 

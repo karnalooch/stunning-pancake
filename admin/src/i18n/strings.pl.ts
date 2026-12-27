@@ -281,7 +281,7 @@ export const stringsPl = {
     detectionConfig: 'Konfiguracja detekcji',
     brouterDesc: 'Stosunek GPS do dystansu mapy',
     mlDesc: 'Próg anomalii IsolationForest',
-    autoBanDesc: 'Jazdy, które automat uzna za podejrzane, są odrzucane bez udziału moderatora',
+    autoBanDesc: 'Włączone: jazdy uznane przez automat za podejrzane są odrzucane bez udziału moderatora. Wyłączone: czekają na moderatora',
     recentAnomalies: 'Ostatnie anomalie',
     systemClean: 'Brak anomalii — system czysty',
     loadFailed: 'Nie udało się załadować danych',
