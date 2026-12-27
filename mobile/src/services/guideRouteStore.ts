@@ -28,9 +28,14 @@ function inTurn<T>(operation: () => Promise<T>): Promise<T> {
 }
 
 let storage: AppMmkvStorage | null = null;
+/**
+ * The store once it was opened, also after a removal: until the app starts again it is emptied
+ * and gets a new key, but its file is not deleted (#952, see deleteAppMmkv).
+ */
+let opened: AppMmkvStorage | null = null;
 
 const openWith = (encryptionKey: string) =>
-  createAppMmkv({ id: GUIDE_ROUTE_STORAGE_ID, encryptionKey, encryptionType: 'AES-256' });
+  (opened ??= createAppMmkv({ id: GUIDE_ROUTE_STORAGE_ID, encryptionKey, encryptionType: 'AES-256' }));
 
 /** The store as it is; null when there is nothing to read it with. Creates no key and no file. */
 async function openExisting(): Promise<AppMmkvStorage | null> {
@@ -49,10 +54,15 @@ async function openForWriting(): Promise<AppMmkvStorage | null> {
   if (stored) return (storage ??= openWith(stored));
   // Without its key an old file cannot be read.
   storage = null;
-  if (appMmkvExists(GUIDE_ROUTE_STORAGE_ID)) deleteAppMmkv(GUIDE_ROUTE_STORAGE_ID);
+  if (!opened && appMmkvExists(GUIDE_ROUTE_STORAGE_ID)) deleteAppMmkv(GUIDE_ROUTE_STORAGE_ID);
   // 16 random bytes: 32 characters, the whole length of an AES-256 key of MMKV.
   const bytes = await Crypto.getRandomBytesAsync(16);
   const key = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+  if (opened) {
+    // Before the keystore gets the key: a store left with another one could not be read after a restart.
+    opened.clearAll();
+    opened.encryptAes256(key);
+  }
   await SecureStore.setItemAsync(GUIDE_ROUTE_KEY_ALIAS, key, {
     keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK,
   });
@@ -132,21 +142,26 @@ export function loadGuideRoute(): Promise<GuideRoute | null> {
   });
 }
 
-/** Whether a route is stored, of whoever: said where nobody is signed in. Reads no key. */
+/** Whether a route is stored, of whoever: said where nobody is signed in. A removed one can leave an empty file. */
 export function guideRouteKept(): Promise<boolean> {
-  return inTurn(async () => ROUTE_GUIDE_ENABLED && appMmkvExists(GUIDE_ROUTE_STORAGE_ID)).catch(() => false);
+  return inTurn(async () => ROUTE_GUIDE_ENABLED && ((await openExisting())?.contains(VALUE_KEY) ?? false)).catch(
+    () => false,
+  );
 }
 
-/** Each step on its own: one that fails does not stop the other. */
+/**
+ * Each step on its own: one that fails does not stop the other. The file of a store opened since
+ * the app started stays, empty and without its key; the next start deletes it at a confirmed account.
+ */
 async function removeAll(): Promise<void> {
   try {
-    storage?.clearAll();
+    opened?.clearAll();
   } catch {
     // The file and the key go below.
   }
   storage = null;
   try {
-    if (appMmkvExists(GUIDE_ROUTE_STORAGE_ID)) deleteAppMmkv(GUIDE_ROUTE_STORAGE_ID);
+    if (!opened && appMmkvExists(GUIDE_ROUTE_STORAGE_ID)) deleteAppMmkv(GUIDE_ROUTE_STORAGE_ID);
   } catch {
     // Without its key the file cannot be read; tried again at the next confirmed account.
   }
@@ -183,5 +198,6 @@ export function reconcileGuideRoute(userId: number): Promise<void> {
 /** Test-only: as after a restart of the app. */
 export function __closeGuideRouteStoreForTests(): void {
   storage = null;
+  opened = null;
   queue = Promise.resolve();
 }
