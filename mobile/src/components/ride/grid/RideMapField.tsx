@@ -32,7 +32,7 @@ import { AlpineButton } from '../../../presentation/alpine/AlpineButton';
 import { AlpineText } from '../../../presentation/alpine/AlpineText';
 import { ALPINE_STATUS_ICONS, RIDE_STATUS_ICONS } from '../../../presentation/alpine/icons';
 import { guardWith, type Guard } from '../../../ride/guard';
-import { trailKm, type TrailPoint } from '../../../ride/rideTrail';
+import type { TrailPoint } from '../../../ride/rideTrail';
 import { RIDE_MAP_ENABLED } from '../../../ride/rideViews';
 import { NO_TRAVEL, readTravel } from '../../../ride/travelBearing';
 import { crashCode, errorName } from '../../../services/appError';
@@ -42,9 +42,6 @@ import { TurnMapsOn } from '../../MapsOff';
 import { RIDE_FIELD_FACE } from '../alpine/RideField';
 import { EDIT_HOLD_MS } from './RideGridField';
 import { RideMapBoundary } from './RideMapBoundary';
-
-/** With this much of the ride missing the line begins in its middle, after a new start of the app. */
-const STARTED_KM = 0.1;
 
 /** The names of the map sources lie over the map from here down. */
 const SOURCES_DP = 48;
@@ -69,19 +66,13 @@ export interface RideMapFacts {
 export function useRideMap({ accountId, rideId, coord, gpsSignal, paused, distanceKm, guideSegments }: RideMapFacts) {
   // A version without a map keeps no line.
   const at = RIDE_MAP_ENABLED ? coord : null;
-  const { position, segments, gapped, recorded: ofRecording } = useRideTrail({ accountId, rideId, coord: at, gpsSignal, paused });
+  const { position, segments, gapped, fromStart } = useRideTrail({ accountId, rideId, coord: at, gpsSignal, paused, distanceKm });
 
   /** The first value may be a point recorded before a crash; only another one shows recording. */
   const [first, setFirst] = useState<TrailPoint | null>(null);
   const [recorded, setRecorded] = useState(false);
   if (at && !first) setFirst(at);
   else if (at && first && !recorded && (at[0] !== first[0] || at[1] !== first[1])) setRecorded(true);
-
-  /** Whether the line lacks the beginning of the ride; decided once for the line of each source. */
-  const [begun, setBegun] = useState<{ ofRecording: boolean; late: boolean }>();
-  if (segments.length > 0 && begun?.ofRecording !== ofRecording) {
-    setBegun({ ofRecording, late: distanceKm - trailKm(segments) >= STARTED_KM });
-  }
 
   const [travel, setTravel] = useState(NO_TRAVEL);
   const travelNow = readTravel(travel, segments.at(-1));
@@ -90,7 +81,8 @@ export function useRideMap({ accountId, rideId, coord, gpsSignal, paused, distan
   const [zoom, setZoom] = useState<number>(RIDE_MAP_ZOOM.near);
   const [look, setLook] = useState<RideMapLook>('navigation');
   const [closed, setClosed] = useState({ restart: false, gap: false });
-  const note: 'restart' | 'gap' | null = begun?.late && !closed.restart ? 'restart' : gapped && !closed.gap ? 'gap' : null;
+  const late = segments.length > 0 && !fromStart;
+  const note: 'restart' | 'gap' | null = late && !closed.restart ? 'restart' : gapped && !closed.gap ? 'gap' : null;
 
   return {
     rideId,

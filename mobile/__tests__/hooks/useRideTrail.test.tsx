@@ -25,7 +25,7 @@ function show(change: Partial<RideTrailFacts>, afterMs = 2_000) {
 }
 
 beforeEach(() => {
-  facts = { accountId: 1, rideId: '7', coord: null, gpsSignal: true, paused: false };
+  facts = { accountId: 1, rideId: '7', coord: null, gpsSignal: true, paused: false, distanceKm: 0 };
   seen = [];
 });
 afterEach(() => {
@@ -43,6 +43,15 @@ test('the same value in a new array gives the same position and line', () => {
   expect(again.segments).toEqual([[[21, 52], [21, 52.0001]]]);
 });
 
+test('whether the line of the screen has the beginning is told when it begins, and stays (#964)', () => {
+  show({ coord: [21, 52] });
+  // The ride gets longer than its line: the line loses points when it is long.
+  expect(show({ coord: [21, 52.0001], distanceKm: 40 }).fromStart).toBe(true);
+  // This one began in the middle of its ride.
+  show({ rideId: '8', coord: [21, 52.0002], distanceKm: 3 });
+  expect(show({ coord: [21, 52.0003] }).fromStart).toBe(false);
+});
+
 test.each([
   ['ride', { rideId: '8' }],
   ['account', { accountId: 2 }],
@@ -58,7 +67,7 @@ test.each([
 
 describe('the line of the recording (#964)', () => {
   const dark: TrailPoint[][] = [[[21, 52], [21, 52.0001], [21, 52.0002], [21, 52.0003]]];
-  const record = (ride: string, segments = dark, gapped = false) => act(() => showRecordedLine({ ride, segments, gapped }));
+  const record = (ride: string, segments = dark, gapped = false) => act(() => showRecordedLine({ ride, segments, gapped, fromStart: true }));
 
   test('is drawn instead of the one of the screen, with the rider at its end and without its gap', () => {
     show({ coord: [21, 52] });
@@ -66,7 +75,7 @@ describe('the line of the recording (#964)', () => {
     const own = show({ coord: [21, 52.0003] }, 600_000); // a dark screen
     expect(own).toMatchObject({ gapped: true, recorded: false });
     record('1/7');
-    expect(seen.at(-1)).toEqual({ position: dark[0]![3], segments: dark, gapped: false, recorded: true });
+    expect(seen.at(-1)).toEqual({ position: dark[0]![3], segments: dark, gapped: false, fromStart: true, recorded: true });
     // The same line again changes nothing for the map.
     const before = seen.at(-1)!;
     const after = show({ coord: [21, 52.0003] });

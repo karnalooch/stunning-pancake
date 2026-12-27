@@ -284,8 +284,8 @@ describe('the line and the notes', () => {
 
   test('the line of the recording has no gap after a dark screen, and lacks its beginning only when it does (#964)', async () => {
     const line150 = [Array.from({ length: 16 }, (_, i) => at(i * 10))];
-    const recorded = (segments: TrailPoint[][], gapped = false) =>
-      act(async () => showRecordedLine({ ride: `1/${props.rideId}`, segments, gapped }));
+    const recorded = (segments: TrailPoint[][], gapped = false, fromStart = true) =>
+      act(async () => showRecordedLine({ ride: `1/${props.rideId}`, segments, gapped, fromStart }));
     await mount({ liveDistanceKm: 0.15 });
     await swipeTo(1);
     // The screen alone began in the middle; the recording has all of it.
@@ -295,6 +295,19 @@ describe('the line and the notes', () => {
     expect(has('ride-map-note')).toBe(false);
     await recorded([line150[0]!, [at(900)]], true);
     expect(texts()).toContain('Ślad na mapie ma przerwę. Zapis jazdy trwa dalej.');
+    await recorded(line150, false, false);
+    expect(texts()).toContain('Na mapie brakuje początku śladu.');
+    await act(async () => showRecordedLine(null));
+  });
+
+  test('a long line that lost points is shorter than the ride, and still has its beginning (#964)', async () => {
+    await act(async () =>
+      showRecordedLine({ ride: `1/${props.rideId}`, segments: [[at(0), at(900)]], gapped: false, fromStart: true }),
+    );
+    await mount({ liveDistanceKm: 60 });
+    await swipeTo(1);
+    expect(line()).toEqual([[at(0), at(900)]]);
+    expect(has('ride-map-note')).toBe(false);
     await act(async () => showRecordedLine(null));
   });
 
@@ -497,7 +510,7 @@ describe('the way ridden (#964)', () => {
     const moves = mockMoves.length;
     AppState.currentState = 'active';
     await act(async () =>
-      showRecordedLine({ ride: `1/${props.rideId}`, segments: [[0, 10, 20, 30].map(east).concat(south)], gapped: false }),
+      showRecordedLine({ ride: `1/${props.rideId}`, segments: [[0, 10, 20, 30].map(east).concat(south)], gapped: false, fromStart: true }),
     );
     await update({ liveSpeed: 5 });
     expect(maps()).toHaveLength(1);

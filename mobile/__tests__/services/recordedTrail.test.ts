@@ -252,6 +252,44 @@ describe('numbers that do not follow each other', () => {
   });
 });
 
+describe('whether the line has the beginning of the ride', () => {
+  const fromStart = () => (screen('active'), trail.recordedLine()!.fromStart);
+  /** The limit of points, as a long ride meets it: of every segment only the ends stay. */
+  const trimmed = () => {
+    const lines = require('../../src/ride/rideTrail') as typeof import('../../src/ride/rideTrail');
+    jest.spyOn(lines, 'trimTrail').mockImplementation((segments) => segments.map((s) => [s[0]!, s.at(-1)!]));
+  };
+  /** 20 m to and fro: the line between its ends is much shorter than the way. */
+  const toAndFro = async () => {
+    for (let i = 0; i < 20; i += 1) await deliver(place(1 + (i % 2)));
+  };
+
+  test('a long line that lost points still has it, also in a new process with the whole ride on the phone', async () => {
+    world().online = false;
+    trimmed();
+    await toAndFro();
+    expect(fromStart()).toBe(true);
+    expect(steps()!.flat().length).toBeLessThan(5);
+    startProcess();
+    trimmed();
+    await go(1);
+    expect(fromStart()).toBe(true);
+    expect(steps()!.flat().length).toBeLessThan(5);
+  });
+
+  test('not after a new process, with the first points already on the server', async () => {
+    m.startGpsBackgroundSync();
+    await go(60);
+    expect(world().batches.length).toBeGreaterThan(0);
+    startProcess();
+    await go(1);
+    expect(fromStart()).toBe(false);
+    // Told once: it does not come back with a longer line.
+    await go(20);
+    expect(fromStart()).toBe(false);
+  });
+});
+
 describe('whose line it is, and when it goes', () => {
   const line = () => (screen('active'), trail.recordedLine());
 
