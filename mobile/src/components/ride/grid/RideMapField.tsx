@@ -20,7 +20,7 @@ import { AlpineButton } from '../../../presentation/alpine/AlpineButton';
 import { AlpineText } from '../../../presentation/alpine/AlpineText';
 import { ALPINE_STATUS_ICONS, RIDE_STATUS_ICONS } from '../../../presentation/alpine/icons';
 import { guardWith, type Guard } from '../../../ride/guard';
-import type { TrailPoint } from '../../../ride/rideTrail';
+import { trailKm, type TrailPoint } from '../../../ride/rideTrail';
 import { RIDE_MAP_ENABLED } from '../../../ride/rideViews';
 import { crashCode, errorName } from '../../../services/appError';
 import { ALPINE_DAY, ALPINE_NIGHT_RIDE } from '../../../theme/alpineIvory';
@@ -30,7 +30,7 @@ import { RIDE_FIELD_FACE } from '../alpine/RideField';
 import { EDIT_HOLD_MS } from './RideGridField';
 import { RideMapBoundary } from './RideMapBoundary';
 
-/** From this distance the line begins in the middle of a ride, after a new start of the app. */
+/** With this much of the ride missing the line begins in its middle, after a new start of the app. */
 const STARTED_KM = 0.1;
 
 type Zoom = keyof typeof RIDE_MAP_ZOOM;
@@ -54,7 +54,7 @@ export interface RideMapFacts {
 export function useRideMap({ accountId, rideId, coord, gpsSignal, paused, distanceKm, guideSegments }: RideMapFacts) {
   // A version without a map keeps no line.
   const at = RIDE_MAP_ENABLED ? coord : null;
-  const { position, segments, gapped } = useRideTrail({ accountId, rideId, coord: at, gpsSignal, paused });
+  const { position, segments, gapped, recorded: ofRecording } = useRideTrail({ accountId, rideId, coord: at, gpsSignal, paused });
 
   /** The first value may be a point recorded before a crash; only another one shows recording. */
   const [first, setFirst] = useState<TrailPoint | null>(null);
@@ -62,13 +62,15 @@ export function useRideMap({ accountId, rideId, coord, gpsSignal, paused, distan
   if (at && !first) setFirst(at);
   else if (at && first && !recorded && (at[0] !== first[0] || at[1] !== first[1])) setRecorded(true);
 
-  /** Whether the line began in the middle of the ride; decided with its first position. */
-  const [late, setLate] = useState<boolean>();
-  if (position && late === undefined) setLate(distanceKm >= STARTED_KM);
+  /** Whether the line lacks the beginning of the ride; decided once for the line of each source. */
+  const [begun, setBegun] = useState<{ ofRecording: boolean; late: boolean }>();
+  if (segments.length > 0 && begun?.ofRecording !== ofRecording) {
+    setBegun({ ofRecording, late: distanceKm - trailKm(segments) >= STARTED_KM });
+  }
 
   const [zoom, setZoom] = useState<Zoom>('near');
   const [closed, setClosed] = useState({ restart: false, gap: false });
-  const note: 'restart' | 'gap' | null = late && !closed.restart ? 'restart' : gapped && !closed.gap ? 'gap' : null;
+  const note: 'restart' | 'gap' | null = begun?.late && !closed.restart ? 'restart' : gapped && !closed.gap ? 'gap' : null;
 
   return {
     rideId,

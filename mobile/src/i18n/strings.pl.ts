@@ -510,7 +510,7 @@ export const stringsPl = {
     near: 'Blisko',
     far: 'Daleko',
     waiting: 'Czekam na GPS',
-    restart: 'Ślad rysuje się od tej chwili. Zapis jazdy trwa dalej.',
+    restart: 'Na mapie brakuje początku śladu. Zapis jazdy trwa dalej.',
     gap: 'Ślad na mapie ma przerwę. Zapis jazdy trwa dalej.',
     offline: 'Brak sieci. Widać sam ślad.',
     failed: 'Mapa wyłączyła się po błędzie',

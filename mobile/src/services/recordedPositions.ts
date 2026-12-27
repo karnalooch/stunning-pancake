@@ -4,6 +4,7 @@
  * for it, and whoever comes does not import GpsSyncManager.
  */
 import type { LocationObject } from 'expo-location';
+import { errorName } from './appError';
 
 /** The ride being recorded now, neither paused nor ended; `sinceMs` changes with every resume. */
 export type RecordingRide = { id: number; owner: number; sinceMs: number | null };
@@ -11,10 +12,21 @@ export type RecordedPosition = Pick<LocationObject, 'coords' | 'timestamp'>;
 /** Not awaited: it must end by itself and quickly. `ride` asks the store, so it is true when called. */
 export type PositionWatcher = (ride: () => RecordingRide | null, positions: RecordedPosition[]) => void;
 
-let watcher: PositionWatcher | null = null;
+const watchers = new Set<PositionWatcher>();
 
-export function watchRecordedPositions(next: PositionWatcher | null): void {
-  watcher = next;
+export function watchRecordedPositions(watcher: PositionWatcher): void {
+  watchers.add(watcher);
 }
 
-export const positionWatcher = (): PositionWatcher | null => watcher;
+/** An error of one is neither the recording's nor another watcher's. */
+const tellAll: PositionWatcher = (ride, positions) => {
+  for (const watcher of watchers) {
+    try {
+      watcher(ride, positions);
+    } catch (error) {
+      console.warn('[GPS] watcher of positions', errorName(error));
+    }
+  }
+};
+
+export const positionWatcher = (): PositionWatcher | null => (watchers.size > 0 ? tellAll : null);

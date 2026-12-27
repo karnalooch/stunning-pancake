@@ -9,6 +9,8 @@ import './src/theme/unistylesSetup';
 import './src/services/rideDeliveryTask';
 // After it: the location task has to be there first. Does nothing while the feature is off (#933).
 import './src/services/routeGuideBehind';
+// Also here: the line of the ride has to grow in an app that Android brought back without a screen (#964).
+import './src/services/recordedTrail';
 
 import { registerRootComponent } from 'expo';
 
