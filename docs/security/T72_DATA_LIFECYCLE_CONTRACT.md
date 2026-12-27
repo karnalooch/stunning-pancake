@@ -79,54 +79,55 @@ points = (
 print(ride.type, ride.start_time, ride.end_time, ride.distance, ride.is_verified, "points:", points)
 ```
 
-**2. Delete.** In the same shell. A file that cannot be removed stops the script before anything else is touched.
+**2. Delete.** In the same shell, the whole block at once. A pasted shell goes on to the next line after an error, so the step is one function, called once at the end: an error stops the function and nothing after it runs. A file that cannot be removed leaves the ride, its points and its kilometres as they were. Keep the function without blank lines: in a shell a blank line ends it.
 
 ```python
-from django.db import connection, transaction
-from activities.gpx_storage import delete_storage_uri_strict
-from activities.leaderboard_credit import revoke_activity_credit
-from core.rls import clear_all_context
-
-# Files outside the database: the GPX archive and the ready export packages, which contain the ride.
-delete_storage_uri_strict(ride.gpx_storage_key)
-for export in ride.user.data_exports.all():
-    delete_storage_uri_strict(export.storage_uri)
-    export.delete()
-
-# Kilometres on the city board and in events, while the ride is still there.
-print("credit taken back:", revoke_activity_credit(ride))
-
-with transaction.atomic(), connection.cursor() as cursor:
-    # The ledger is append-only: a correction, not a deleted row.
-    if points:
-        PointsLedger.objects.create(
-            user_id=RIDER, delta=-points, reason="ADMIN_ADJUST", reference_id=f"ride-deleted:{RIDE}"
-        )
-    # Live map history, found by the devices and the time of the points of this ride.
-    cursor.execute("SELECT to_regclass('telemetry.live_position_events')")
-    if cursor.fetchone()[0]:
+def delete_ride():
+    from django.db import connection, transaction
+    from activities.gpx_storage import delete_storage_uri_strict
+    from activities.leaderboard_credit import revoke_activity_credit
+    from core.rls import clear_all_context
+    # Files outside the database: the GPX archive and the ready export packages, which contain the ride.
+    delete_storage_uri_strict(ride.gpx_storage_key)
+    for export in ride.user.data_exports.all():
+        delete_storage_uri_strict(export.storage_uri)
+        export.delete()
+    # Kilometres on the city board and in events, while the ride is still there.
+    print("credit taken back:", revoke_activity_credit(ride))
+    with transaction.atomic(), connection.cursor() as cursor:
+        # The ledger is append-only: a correction, not a deleted row.
+        if points:
+            PointsLedger.objects.create(
+                user_id=RIDER, delta=-points, reason="ADMIN_ADJUST", reference_id=f"ride-deleted:{RIDE}"
+            )
+        # Live map history, found by the devices and the time of the points of this ride.
+        cursor.execute("SELECT to_regclass('telemetry.live_position_events')")
+        if cursor.fetchone()[0]:
+            cursor.execute(
+                "DELETE FROM telemetry.live_position_events e USING ("
+                " SELECT device_id, min(time) AS first, max(time) AS last FROM gps_points"
+                " WHERE activity_id = %s AND user_id = %s GROUP BY device_id) ride"
+                " WHERE e.device_id = ride.device_id AND e.time BETWEEN ride.first AND ride.last",
+                [RIDE, RIDER],
+            )
+        cursor.execute("DELETE FROM gps_points WHERE activity_id = %s AND user_id = %s", [RIDE, RIDER])
         cursor.execute(
-            "DELETE FROM telemetry.live_position_events e USING ("
-            " SELECT device_id, min(time) AS first, max(time) AS last FROM gps_points"
-            " WHERE activity_id = %s AND user_id = %s GROUP BY device_id) ride"
-            " WHERE e.device_id = ride.device_id AND e.time BETWEEN ride.first AND ride.last",
+            "DELETE FROM telemetry_ingest_receipts WHERE activity_id = %s AND user_id = %s",
             [RIDE, RIDER],
         )
-    cursor.execute("DELETE FROM gps_points WHERE activity_id = %s AND user_id = %s", [RIDE, RIDER])
-    cursor.execute(
-        "DELETE FROM telemetry_ingest_receipts WHERE activity_id = %s AND user_id = %s",
-        [RIDE, RIDER],
-    )
-    ride.delete()
+        ride.delete()
+    clear_all_context()
 
-clear_all_context()
+delete_ride()
 ```
+
+If the function stops after it printed `credit taken back: True`, the kilometres are already taken back. Running it again prints `False`: do not subtract them by hand a second time.
 
 **3. Check by hand.** The script does not decide these; the project owner does:
 
 - reward vouchers bought with points (`rewards.Voucher`, `user_id`), and vouchers from places on a route (`activities.Voucher`, `redeemed_by_id`): neither names the ride;
 - achievements in events (`events.Achievement`) whose distance is no longer reached;
-- when step 2 printed `credit taken back: False` for a ride that had been counted (the record of a credit is kept for 90 days): the person's kilometres and ride count in the events that were on when the ride started (`events.Participation`). The city board is rebuilt from the rides within 15 minutes.
+- when step 2 printed `credit taken back: False`, and no earlier run for this ride printed `True`, for a ride that had been counted (the record of a credit is kept for 90 days): the person's kilometres and ride count in the events that were on when the ride started (`events.Participation`). The city board is rebuilt from the rides within 15 minutes.
 
 **4. When the rest goes.** Statistics and department rankings are counted from the rides, so the ride leaves them at once or with their next refresh; cached sums expire on their own. Database backups are not edited: they keep the ride until they expire, at most as long as [T75, Retention and disposal](T75_TRANSPORT_BACKUP_CONFIDENTIALITY.md#retention-and-disposal) allows. Keep the number of the deleted ride and the date outside the database, as for deleted accounts, and delete it again before a restored copy goes live. The audit log (T70) keeps its entries, which name the ride by its number only. Copies on the person's phone and files they have downloaded are theirs.
 
