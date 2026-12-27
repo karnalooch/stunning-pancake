@@ -247,6 +247,7 @@ export const stringsEn = {
     activitiesTab: 'Activities',
     eventsDraftTab: 'Events DRAFT',
     selectRow: 'Select row',
+    sameTimeAs: 'Same time as ride',
     bulkApproveDone: 'Bulk approved',
     bulkApproveDoneMsg: 'Selected activities approved',
     bulkApproveFailed: 'Bulk approve failed',
