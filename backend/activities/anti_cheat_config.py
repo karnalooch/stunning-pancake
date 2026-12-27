@@ -50,15 +50,6 @@ def _decode(raw) -> tuple[dict, int]:
     return config, version if type(version) is int else 0
 
 
-def read_config() -> dict:
-    """The setting the ride verification works with."""
-    try:
-        raw = redis_cluster.get_redis().get(KEY)
-    except Exception as exc:
-        raise ConfigUnavailable from exc
-    return _decode(raw)[0]
-
-
 def _read_primary():
     return redis_cluster.get_redis().eval(redis_cluster.READ_PRIMARY_SCRIPT, 1, KEY)
 
@@ -76,6 +67,11 @@ def read_state() -> tuple[str | None, dict, int]:
         raise ConfigUnavailable from exc
     config, version = _decode(raw)
     return raw, config, version
+
+
+def read_config() -> dict:
+    """The setting the ride verification works with: the same reading as the panel's."""
+    return read_state()[1]
 
 
 def _audit(request, action, status_code, details) -> None:

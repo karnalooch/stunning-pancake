@@ -14,7 +14,7 @@ from rest_framework.test import APIClient
 from activities import anti_cheat_config
 from activities.anti_cheat_config import ConfigUnavailable, read_config
 from core.fake_redis import FakeRedis
-from core.redis_cluster import SET_IF_UNCHANGED_SCRIPT
+from core.redis_cluster import READ_PRIMARY_SCRIPT, SET_IF_UNCHANGED_SCRIPT
 from users.models import AuditLog, Tenant, User
 
 pytestmark = pytest.mark.django_db
@@ -44,14 +44,13 @@ class Store(FakeRedis):
     def __init__(self):
         super().__init__()
         self.before_write = self.after_write = None
-        self.down = False
 
-    def get(self, key):
-        if self.down:
-            raise ConnectionError
-        return super().get(key)
+    def primary(self, key):
+        return FakeRedis.get(self, key)
 
     def eval(self, script, numkeys, *args):
+        if script == READ_PRIMARY_SCRIPT:
+            return self.primary(args[0])
         writing = script == SET_IF_UNCHANGED_SCRIPT
         if writing and self.before_write:
             self.before_write()
@@ -279,6 +278,16 @@ def test_of_two_writes_at_once_redis_takes_one():
                 assert anti_cheat_config._read_primary() == ["a", "b"][taken.index(True)]
         finally:
             client.delete(key)
+
+
+def test_a_replica_that_is_behind_is_not_asked(redis):
+    off = {**DEFAULTS, "autoBan": False}
+    redis.set(KEY, json.dumps({**off, "version": 1}))
+    # A plain GET may be answered by a replica, which still has the setting from before.
+    redis.get = lambda key: json.dumps({**DEFAULTS, "version": 0})
+
+    assert read_config() == off
+    assert _client("GLOBAL_OWNER").get(URL).json() == {**off, "version": 1}
 
 
 def test_saving_the_same_values_is_not_a_change(redis):
