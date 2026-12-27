@@ -294,17 +294,18 @@ describe('whose line it is, and when it goes', () => {
   });
 
   test('signing out takes it at once, also behind a dark screen; another account too', async () => {
-    for (const leave of [() => m.setActiveGpsOwner(null), () => m.setActiveGpsOwner(2)]) {
+    for (const next of [null, 2]) {
       m.setActiveGpsOwner(1);
       await go(3);
       ask();
       screen('active');
       screen('background');
-      leave();
+      m.setActiveGpsOwner(next);
       expect(trail.recordedLine()).toBeNull();
-      // Nor does the ride of the first account come back to the second one.
-      ask();
-      if (leave.toString().includes('2')) expect(line()).toBeNull();
+      // Nor does it come back with the next positions, or on the screen of the other account.
+      await go(2);
+      if (next === 2) ask();
+      expect(line()).toBeNull();
       screen('background');
       resetWorld();
       world().serverOwners.set(RIDE, 1);
