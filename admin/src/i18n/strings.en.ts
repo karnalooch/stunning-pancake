@@ -259,6 +259,11 @@ export const stringsEn = {
     decisionTitle: 'Moderation decision',
     assigneeUnknown: '—',
     queueAgeHours: 'In queue {hours} hours',
+    holdReasons: {
+      held_gate: 'Held: track check',
+      held_ml: 'Held: unusual pattern',
+      held_speed: 'Held: speed',
+    },
     reasons: {
       GPS_SPOOF: 'GPS spoofing suspected',
       DISTANCE_MISMATCH: 'Distance mismatch',

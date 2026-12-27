@@ -316,6 +316,11 @@ export const ModerationInbox: React.FC = () => {
                             {a.user || a.username}
                           </Anchor>
                           <QueueAgeBadge createdAt={a.created_at} />
+                          {a.hold_reasons?.map((code: string) => (
+                            <Badge key={code} size="sm" color="orange" variant="light" ml={4}>
+                              {t.moderation.holdReasons[code as keyof typeof t.moderation.holdReasons] ?? code}
+                            </Badge>
+                          ))}
                           {a.overlaps_activity_id && (
                             <Anchor component={Link} to={`/owner/activities/${a.overlaps_activity_id}`} display="block" size="xs">
                               {t.moderation.sameTimeAs} #{a.overlaps_activity_id}

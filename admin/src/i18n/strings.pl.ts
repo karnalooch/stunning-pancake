@@ -259,6 +259,11 @@ export const stringsPl = {
     decisionTitle: 'Decyzja moderacyjna',
     assigneeUnknown: '—',
     queueAgeHours: 'W kolejce {hours} godzin',
+    holdReasons: {
+      held_gate: 'Wstrzymana: kontrola śladu',
+      held_ml: 'Wstrzymana: nietypowy przebieg',
+      held_speed: 'Wstrzymana: prędkość',
+    },
     reasons: {
       GPS_SPOOF: 'Podejrzenie fałszowania GPS',
       DISTANCE_MISMATCH: 'Niezgodność dystansu',
