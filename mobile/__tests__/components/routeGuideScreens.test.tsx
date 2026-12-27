@@ -39,7 +39,7 @@ import { RideMapView } from '../../src/components/RideMapView';
 import { RouteGuideBar } from '../../src/components/ride/alpine/RouteGuideBar';
 import { useI18n } from '../../src/i18n/useI18n';
 import { setMapsOn } from '../../src/map/mapsSwitch';
-import { guideProgress, keepGuideProgress } from '../../src/ride/guideProgress';
+import { forgetGuide, guideProgress, keepGuideProgress } from '../../src/ride/guideProgress';
 import { prepareRoute } from '../../src/ride/routeGuide';
 import { RouteFileCard } from '../../src/screens/alpine/RouteFileCard';
 import { HapticService } from '../../src/services/HapticService';
@@ -185,6 +185,17 @@ test('told behind a dark screen: seen at once in front, and not told again', asy
   expect(felt()).toEqual([]);
   await reading(5);
   expect(felt()).toEqual(['route_back']);
+});
+
+test('a position that comes after the bar is gone is not kept', async () => {
+  let answer!: (position: Location.LocationObject) => void;
+  jest.mocked(Location.getLastKnownPositionAsync).mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+  await mount(bar());
+  await act(async () => tree.update(<Text>sign in</Text>));
+  forgetGuide();
+  at(100);
+  await act(async () => answer(mockPosition as Location.LocationObject));
+  expect(guideProgress(`1/${ride}`).last).toBeNull();
 });
 
 test('the route lies under the line ridden, on a source of its own; a single point is no line', async () => {

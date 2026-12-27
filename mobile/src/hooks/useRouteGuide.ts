@@ -43,7 +43,11 @@ export function useRouteGuide(
       // What was told behind the screen is seen at once.
       if (next === 'active') setState(told);
     });
-    return () => change.remove();
+    return () => {
+      // An answer still on its way must not bring back what a sign-out has just forgotten.
+      round.current += 1;
+      change.remove();
+    };
   }, [ride, running]);
 
   const read = useCallback(() => {
