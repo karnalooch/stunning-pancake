@@ -9,6 +9,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type ImageSourcePropType } from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
 import { useIsFocused } from '@react-navigation/native';
+import { useKeepScreenOnWithMap } from '../../../hooks/useKeepScreenOnWithMap';
 import { useMapCrashGuard } from '../../../hooks/useMapCrashGuard';
 import { useRideTrail } from '../../../hooks/useRideTrail';
 import { useI18n } from '../../../i18n/useI18n';
@@ -240,6 +241,8 @@ export function RideMapField({ map, width, night, shown, open, stopping, onEdit 
     [fail],
   );
   const guard = useMemo(() => guardWith(onMapError), [onMapError]);
+  // The field exists only in a ride that goes on. Without the map on it the screen sleeps as usual (P7b).
+  useKeepScreenOnWithMap({ recording: rideId !== null, paused, stopping, mapVisible: mayMount && state === 'ready' });
 
   const editActions = {
     accessibilityActions: onEdit ? [{ name: 'edit', label: t.rideLayout.changeData }] : undefined,

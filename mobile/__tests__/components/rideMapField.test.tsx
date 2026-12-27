@@ -26,6 +26,13 @@ jest.mock('../../src/bootstrap/storage', () => ({
 }));
 jest.mock('../../src/services/monotonicClock', () => ({ monotonicNowMs: () => Date.now() }));
 
+const mockKeep = jest.fn(async () => undefined);
+const mockRelease = jest.fn(async () => undefined);
+jest.mock('expo-keep-awake', () => ({
+  activateKeepAwakeAsync: () => mockKeep(),
+  deactivateKeepAwake: () => mockRelease(),
+}));
+
 /** Where the map is made to throw. */
 let mockThrows: 'render' | 'effect' | null = null;
 /** The stored marker at every mount of MapLibre. */
@@ -400,6 +407,61 @@ describe('an error of the map alone', () => {
     expect(maps()).toHaveLength(0);
     await update({ isPaused: false, isRecording: true });
     expect(texts()).toContain(`Mapa wyłączyła się po błędzie|Zapis jazdy trwa dalej.|${OFF}`);
+  });
+});
+
+describe('the screen stays on only with the map in sight (P7b)', () => {
+  /** Whether the screen is held now: one request more than releases. */
+  const held = () => mockKeep.mock.calls.length - mockRelease.mock.calls.length;
+  const onMap = async (change: Partial<Props> = {}) => {
+    await mount(change);
+    await swipeTo(1);
+    expect(held()).toBe(1);
+  };
+
+  test('not on the numbers, also after the map was shown', async () => {
+    await mount();
+    expect(held()).toBe(0);
+    await swipeTo(1);
+    expect(held()).toBe(1);
+    await swipeTo(0);
+    expect(held()).toBe(0);
+  });
+
+  test.each([
+    ['on a pause', { isPaused: true, isRecording: false }],
+    ['behind another tab', { visible: false }],
+    ['after STOP was pressed', { isStopping: true }],
+    ['after the ride', { isRecording: false, rideId: null }],
+  ] as const)('not %s', async (_name, change) => {
+    await onMap();
+    await update(change);
+    expect(held()).toBe(0);
+  });
+
+  test('not after a failure of the map', async () => {
+    await onMap();
+    mockThrows = 'effect';
+    await press('ride-map-far');
+    expect(maps()).toHaveLength(0);
+    expect(held()).toBe(0);
+  });
+
+  test('not with the maps off, nor before a position', async () => {
+    act(() => setMapsOn(false));
+    await mount({ liveCoord: null });
+    await swipeTo(1);
+    await press('maps-turn-on');
+    expect(texts()).toContain('Czekam na GPS');
+    expect(held()).toBe(0);
+    await go(0);
+    expect(held()).toBe(1);
+  });
+
+  test('released when the ride screen goes away', async () => {
+    await onMap();
+    await act(async () => tree.unmount());
+    expect(held()).toBe(0);
   });
 });
 
