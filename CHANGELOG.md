@@ -10,6 +10,7 @@
 - „GPS i uprawnienia”: przy tekście większym niż 115% wartość stoi pod nazwą wiersza, więc „Powiadomienia” nie łamie się w środku słowa. Tylko JS (#926).
 
 ### Ride screen
+- Wyłączenie „Map” w Ustawieniach w trakcie jazdy nie kończy się już białym ekranem i przerwaną wysyłką punktów (#950). MapLibre był ładowany drugi raz, z innego pliku pakietu. Zapis jazdy bez zmian; tylko JS. Niesprawdzone na telefonie.
 - Na ekranie jazdy jest mapa ze śladem (#719), a na Starcie można wczytać trasę z pliku GPX: ekran jazdy mówi o zejściu z trasy, o powrocie i ile zostało do końca (#933). Ostrzeżeń przy zgaszonym ekranie nie ma. Zapis i wysyłka bez zmian. Niesprawdzone na telefonie (#947).
 - Screens for following a route from a GPX file (#933, A0-2), switched on by #947: loading and removing the file on Start, a bar on the ride screen that says when the rider leaves the route, when they are back and how much is left, with vibrations of its own, and the route on the map under the line ridden. Warnings only with the app in front. Recording and sending rides are not touched; JS only.
 - Groundwork for following a route from a GPX file (#933, A0-1), with no screen: reading the file, the distance from the line and to its end, and keeping one route per phone encrypted, with a key of its own. Signing out removes it, and so does another account signing in. Recording and sending rides are not touched; JS only.
