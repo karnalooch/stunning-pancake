@@ -115,7 +115,7 @@ Backend (Konstytucja §24.2) weryfikuje telemetrię w warstwach; złe parametry 
 | Fast Selection Gate | Odsiew teleportów/pojazdów | `accuracy` | `HIGH_ACCURACY` (tylko GNSS, nie sieć/BTS) |
 | Kalman (`GpsKalmanSmoother`) | Wygładzanie driftu | `distanceFilter` | `0` lub max 2–3 m (gęsty strumień) |
 | V-Max kinematics | Limity prędkości (RUN 12, BIKE 25, WALK 3,5 m/s) | `onUpdateInterval` | Stabilny throttle (np. 1 s sample, 3 s UI) |
-| BRouter / Viterbi HMM | Map matching do OSM | częstotliwość | Stała, bez sztucznych przerw |
+| BRouter | Porównanie jazdy z drogami OSM | częstotliwość | Stała, bez sztucznych przerw |
 | ML Isolation Forest | Gęste cechy kinetyczne | gęstość punktów | Nie obcinać (wysoka gęstość) |
 
 **Zakaz:** wysokiego `distanceFilter` (15–20 m) "dla baterii" — psuje Kalmana i zaniża dystans.

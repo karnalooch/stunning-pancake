@@ -21,10 +21,7 @@ Pipeline (Milestone 2+):
   [3] V-max kinematic check          (per-sport biomechanical ceiling)
     │ PASS
     ▼
-  [4] BRouter topological validation  (expensive — only reached if clean)
-    │
-    ▼
-  [5] Viterbi HMM map matching
+  [4] BRouter, route_check.py         (expensive — only reached if clean)
 """
 
 import logging

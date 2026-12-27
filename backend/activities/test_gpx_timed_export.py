@@ -549,7 +549,7 @@ class GpxFromStoredPointsTest(_ExportCase):
         self.store(activity, self.LONG)
         activity.refresh_from_db()
         before = activity.route_path.coords
-        road = [[lon, lat + 0.0001] for lon, lat in before]
+        road = [(lat + 0.0001, lon) for lon, lat in before]
         passed = {"passed": True, "reason": "", "details": {}}
         calm = {
             "is_suspicious": False,
@@ -568,14 +568,14 @@ class GpxFromStoredPointsTest(_ExportCase):
                 return_value={
                     "success": True,
                     "brouter_distance": 1,
-                    "raw_data": {"features": [{"geometry": {"coordinates": road}}]},
+                    "coordinates": road,
                 },
             ),
         ):
             redis.return_value.get.return_value = None
             self.assertEqual(process_activity_async(activity.pk)["status"], "done")
         activity.refresh_from_db()
-        self.assertNotEqual(activity.route_path.coords, before)  # moved onto the road
+        self.assertEqual(activity.route_path.coords, before)
         self.assert_whole(activity)
 
     def numbered(self, *seqs):
