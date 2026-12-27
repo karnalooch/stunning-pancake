@@ -1,10 +1,10 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
-  Box, Text, Title, Group, Badge, Card, Skeleton, Alert, Stack, Button,
+  Box, Text, Title, Group, Badge, Card, Skeleton, Alert, Stack, Button, Anchor,
 } from '@mantine/core';
 import { Download } from 'lucide-react';
 import { MapPin, Clock, ShieldCheck, Bike, Footprints, PersonStanding } from 'lucide-react';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, ResponsiveContainer, Tooltip } from 'recharts';
 import { apiClient } from '../../api/client';
 import { ActivityRouteMap } from '../../core/components/ActivityRouteMap';
@@ -28,6 +28,7 @@ interface ActivityDetailData {
   route_coords: Array<[number, number]> | null;
   gpx_sha256?: string | null;
   gpx_forensics_flags?: string[];
+  overlaps_activity_id?: number | null;
   rejection_reason?: string;
   rejection_notes?: string;
   user_info: { id: number; username: string; role: string };
@@ -208,6 +209,13 @@ export const ActivityDetail: React.FC = () => {
           {data.verification_score < 0.3 && !data.is_verified && (
             <Alert color="red" variant="light" title={t.activity.lowConfidence}>
               {t.activity.lowConfidenceDesc}
+            </Alert>
+          )}
+          {data.overlaps_activity_id && (
+            <Alert color="orange" variant="light">
+              <Anchor component={Link} to={`/owner/activities/${data.overlaps_activity_id}`}>
+                {t.moderation.sameTimeAs} #{data.overlaps_activity_id}
+              </Anchor>
             </Alert>
           )}
           {Array.isArray(data.gpx_forensics_flags) && data.gpx_forensics_flags.length > 0 && (

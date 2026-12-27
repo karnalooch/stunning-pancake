@@ -3,7 +3,7 @@
 | | |
 |--|--|
 | **Status** | Active — public |
-| **Wersja** | 1.1 |
+| **Wersja** | 1.2 |
 | **Data** | 2026-12-27 |
 | **Ostatnia aktualizacja** | 2026-12-27 |
 | **Owner** | Product / Trust |
@@ -55,6 +55,7 @@ Automat zalicza aktywność albo zostawia ją bez zaliczenia. Niezaliczona aktyw
 - aktywność nie przechodzi któregoś ze sprawdzeń z punktu 3,
 - trasa jest prawie prostą linią,
 - identyczna trasa została zapisana na innym koncie,
+- w tym samym czasie (ponad minutę) masz już inną zaliczoną aktywność; moderator widzi, którą,
 - aktywność pochodzi z importu z zewnętrznego źródła,
 - jest oznaczona jako symulacja lub test.
 
@@ -86,7 +87,7 @@ Moderator może zaakceptować albo odrzucić aktywność i zmienić wcześniejsz
 
 ---
 
-**Wersja:** 1.1 · **Data:** 2026-12-27
+**Wersja:** 1.2 · **Data:** 2026-12-27
 
 ---
 

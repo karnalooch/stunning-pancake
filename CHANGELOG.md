@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Rides (server)
+- Jazda, której czas przez ponad minutę pokrywa się z zaliczoną jazdą tej samej osoby, nie jest zaliczana automatycznie: zostaje w historii i czeka na moderatora, który widzi, z którą się nakłada (#962). Dotyczy też jazd z telefonu; zapis jazdy bez zmian.
+- Jazdy nie można już usunąć przez API (405), a po zakończeniu nie zmienia się jej rodzaj ani czas startu. Usunięcie na prośbę osoby opisuje kontrakt T72. Wymaga wdrożenia serwera z migracją `activities.0044`.
+
 ### Integrations
 - Integracja Garmin jest wyłączona (#954): adresy `wearables/garmin/*` i `wearables/sync/` zwracają 404, a karta Garmin zniknęła ze starego ekranu ustawień. Zapisane połączenia i jazdy zostają w bazie. Wymaga wdrożenia serwera.
 

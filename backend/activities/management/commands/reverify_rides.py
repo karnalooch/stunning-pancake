@@ -31,6 +31,7 @@ class Command(BaseCommand):
         rides = Activity.objects.filter(
             is_verified=False,
             moderated_at__isnull=True,
+            overlaps_activity_id__isnull=True,  # waits for a moderator
             end_time__isnull=False,
             route_path__isnull=False,
             tenant__isnull=False,

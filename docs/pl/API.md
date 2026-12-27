@@ -190,7 +190,7 @@ Odpowiedź nie zawiera tokenu `refresh`: podglądu nie można przedłużyć. Ko�
 | `/sessions/` | POST | Utworzenie aktywności | Authenticated |
 | `/sessions/<id>/` | GET | Szczegóły aktywności | Authenticated |
 | `/sessions/<id>/` | PUT/PATCH | Aktualizacja aktywności | Owner, Admin |
-| `/sessions/<id>/` | DELETE | Usunięcie aktywności | Owner, Admin |
+| `/sessions/<id>/` | DELETE | Nie ma: 405 dla każdej roli | — |
 | `/sessions/<id>/finalize-durable/` | POST | Zakończenie jazdy po potwierdzeniu wysłanych punktów ([kontrakt](DATA_RESILIENCE.md)) | Owner |
 | `/privacy-zones/` | GET | Lista stref prywatności | Authenticated |
 | `/privacy-zones/` | POST | Utworzenie strefy prywatności | Authenticated |
@@ -203,6 +203,10 @@ Odpowiedź nie zawiera tokenu `refresh`: podglądu nie można przedłużyć. Ko�
 | `/telemetry/config/` | POST | Aktualizacja konfiguracji | Authenticated |
 
 `POST /sessions/` przyjmuje `type`, `start_time`, `event_id` i `client_request_id`; wysłane `end_time`, `distance` i `route_path` są pomijane. `POST /sessions/<id>/finalize-durable/` zapisuje `distance` tylko od 0 do 2 000 000 m; inną liczbę pomija i kończy jazdę.
+
+Jazdy nie można usunąć przez API (`DELETE` daje 405); usunięcie na prośbę osoby wykonuje obsługa według [procedury](../security/T72_DATA_LIFECYCLE_CONTRACT.md#deleting-one-ride-on-a-persons-request). Po zakończeniu jazdy `PUT`/`PATCH` pomija `type` i `start_time`.
+
+Automat nie zalicza jazdy, której czas przez ponad 60 s pokrywa się z zaliczoną jazdą tej samej osoby. Jazda zostaje zapisana i widoczna w historii i czeka na moderatora; `GET /admin/moderation/queue/` podaje dla niej `reason: "overlaps_own_ride"` i `overlaps_activity_id` (poza tym oba pola są `null`). Czas jazdy to czas od pierwszego do ostatniego zapisanego punktu, a gdy serwer go nie ma, od `start_time` do `end_time`. Zatwierdzenie przez moderatora zalicza jazdę i zdejmuje oznaczenie.
 
 ### Admin Activities
 
