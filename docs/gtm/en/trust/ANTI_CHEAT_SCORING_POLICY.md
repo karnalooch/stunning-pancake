@@ -3,9 +3,9 @@
 | | |
 |--|--|
 | **Status** | Active — public |
-| **Version** | 1.0 |
-| **Date** | 2026-06-12 |
-| **Last updated** | 2026-06-12 |
+| **Version** | 1.1 |
+| **Date** | 2026-12-27 |
+| **Last updated** | 2026-12-27 |
 | **Owner** | Product / Trust |
 | **Audience** | League participants, organizers, decision-makers |
 | **lang** | en |
@@ -21,126 +21,72 @@ The 4VELO platform supports only three disciplines:
 
 | Discipline | System type | Description |
 |------------|-------------|-------------|
-| Cycling | `BIKE` | Road, MTB, urban cycling |
-| Running | `RUN` | Running, jogging |
-| Nordic walking | `WALK` | Nordic walking (poles); classified as walking with speed validation |
-
-Activities outside this scope are not supported in 4VELO campaigns and leagues.
+| Cycling | BIKE | Bicycle |
+| Running | RUN | Running, jogging |
+| Nordic walking | WALK | Nordic walking |
 
 ---
 
 ## 2. Score normalization (scoring)
 
-Leaderboards may use **normalization** to compare participants with different fitness levels and conditions:
-
-- Base score comes from verified GPS distance (or imported source with appropriate flag).
-- Campaign organizer (tenant) may enable a per-participant normalization factor (e.g. fitness profile).
-- **Internal formula details are not published** — this prevents intentional gaming of the system.
-- For prize leagues, only activities with **verified** status (`is_verified=true`) count by default.
+- Only activities with the **Verified** status count toward events and leaderboards.
+- In an event a participant's score is their verified kilometres.
+- In competitions between organizations the group's kilometres are multiplied by a discipline factor and divided by the number of participants from that group.
 
 ---
 
-## 3. Anti-cheat system — four layers
+## 3. Automatic verification
 
-Every activity passes automatic verification in layers:
+A finished activity is checked automatically:
 
-| Layer | What it checks | Detection examples |
-|-------|----------------|-------------------|
-| **1 — Kinematic gate** | Physically impossible movement | Teleport >500 m, acceleration >6 m/s², constant speed (CV <5%), straight line >92% |
-| **1.5 — ML anomalies** | Statistical patterns atypical for humans | Unnatural speed distribution, segments, time ratios |
-| **2 — Speed limits (V-max)** | Maximum speed per discipline | RUN 12 m/s (~43 km/h) · BIKE 25 m/s (~90 km/h) · WALK 3.5 m/s (~12.6 km/h) |
-| **3 — Route validation** | Route vs road/path network | Unroutable track, large GPS vs topology distance mismatch |
-| **4 — Verification score** | Combined trust score 0–1 | Low score → moderation queue or rejection |
-
-Additionally **forensics** (batch analysis): duplicate route fingerprint, metadata distance mismatch, wearable import (Garmin), simulated activity.
+| What we check | Examples |
+|---------------|----------|
+| Physically possible movement | Position jump of more than 500 m, sudden accelerations, unnaturally constant speed |
+| Speed for the discipline | Sustained excess: RUN 12 m/s · BIKE 25 m/s · WALK 3.5 m/s (with a 10% margin) |
+| Match with the road network | A track that cannot be matched to roads and paths |
+| Data consistency | Distance that does not agree with the recorded points |
 
 ---
 
-## 4. What disqualifies or flags an activity
+## 4. When an activity is not confirmed automatically
 
-### Automatic rejection (hard reject)
+The automatic check either confirms an activity or leaves it unconfirmed. An unconfirmed activity does not count until a moderator accepts it. This happens among others when:
 
-- Speed exceeding V-max for the discipline (repeated or sustained).
-- GPS point teleportation (location jump without physical travel).
-- Route impossible to ride/run (e.g. motorway where cycling is not allowed).
-- Duplicate route (same fingerprint across accounts or events).
-- Activity marked as simulation/test.
+- the activity fails one of the checks in section 3,
+- the track is almost a straight line,
+- an identical route was recorded on another account,
+- the activity was imported from an external source,
+- it is marked as a simulation or test.
 
-### Moderation flag (soft flag)
-
-- Import from external source (Garmin) — may have lower weight in prize leaderboards.
-- Suspected nordic walking vs running (long segments >4 m/s with WALK type).
-- Low `verification_score` without clear hard reject.
-- Unusual but possible speed profile (e.g. downhill).
-
-### Prohibited behaviour (league rules)
-
-Regardless of automation, **campaign rules** prohibit:
+### Prohibited behaviour
 
 - Motor vehicle travel with GPS enabled.
-- Location spoofing (fake GPS apps).
-- Submitting someone else's GPX file or route recording.
-- Account sharing ("mule") to artificially inflate distance.
-- Rewarding activities inconsistent with the selected discipline.
+- Location spoofing.
+- Someone else's GPX file or recording.
+- Account sharing to inflate kilometres.
+- Submitting activities that do not match the discipline.
 
-For material prizes, the organizer may require additional moderator verification.
+These rules apply also when the automatic check does not detect a breach.
 
 ---
 
 ## 5. Activity status in the app
 
-| Status | Meaning for participant |
-|--------|-------------------------|
-| **Verified** | Activity counts toward leaderboard |
-| **In queue** | Automatic or manual verification in progress |
-| **Rejected** | Does not count; reason available in training history |
-| **Flagged** | Visible with caveat; moderator decision pending |
-
-If your route was rejected, check: no motor vehicle, GPS did not "jump", route matched roads (cycling). GPS FAQ: [campaign-start/FAQ_GPS_BATTERY.md](../campaign-start/FAQ_GPS_BATTERY.md).
+| Status | Meaning |
+|--------|---------|
+| Verified | Counts toward results |
+| Waiting for verification | Not checked yet, or not confirmed automatically |
+| Rejected | Rejected by a moderator; does not count, the reason is shown in the details |
 
 ---
 
-## 6. Appeal process
+## 6. Role of the moderator
 
-1. **Submit** — in app (activity details → "Submit appeal") or email to tenant / platform operator support.
-2. **Required information** — date, discipline, brief description (e.g. "downhill", "GPS in tunnel").
-3. **Review** — moderator checks metrics (average speed, profile, forensics flags). **We do not publish public cheating accusations** in league chats.
-4. **Decision** — restore activity · uphold rejection · warning · event exclusion (for repeat violations).
-5. **Target SLA** — first response within **5 business days**; final decision within **10 business days** of complete submission.
-
-Tenant moderator operational target: **<60 s** to review a single case in the panel (when data is available).
+A moderator can accept or reject an activity and change an earlier verification result. A rejection needs a reason and takes back the credited kilometres.
 
 ---
 
-## 7. Moderator vs automation
-
-| Element | Automation | Moderator |
-|---------|------------|-----------|
-| V-max / teleport rejection | Yes | Can reverse (false positive) |
-| Anti-cheat SOC queue | Prioritized by `verification_score` | Review and decision |
-| Garmin import | Default flag | Can accept with justification |
-| Disputes between participants | — | Decision per rules + data |
-| Event / account ban | Per auto_ban rule (if enabled) | Always available manually |
-
-Platform operator (GLOBAL_OWNER) has access to full moderation audit log.
-
----
-
-## 8. External integrations
-
-Import from **Garmin** is technically allowed, but:
-
-- Imported activity may be **flagged** (`wearable_imported`).
-- In prize leagues, organizer may require **native GPS from the 4VELO app** for leaderboard eligibility.
-- Import does not bypass anti-cheat layers — metadata and route fingerprint are still analyzed.
-
----
-
-## 9. Policy updates
-
-Threshold or scope changes are published with **at least 7 days' notice** before a new season starts. Ongoing campaigns use the version effective on season start date.
-
-**Version:** 1.0 · **Date:** 2026-06-12
+**Version:** 1.1 · **Date:** 2026-12-27
 
 ---
 

@@ -47,8 +47,7 @@ Violations may result in: warning, activity exclusion, campaign exclusion, loss 
 
 1. Activities verified automatically (4-layer anti-cheat) and by moderators.
 2. Organizer may require **native GPS from 4VELO app** for prize leaderboard eligibility.
-3. Garmin import may be allowed with **lower weight** or informational only.
-4. Activity status: verified / in queue / rejected / flagged — visible in app.
+3. Activity status: verified / in queue / rejected / flagged — visible in app.
 
 ## §6 Leaderboard and normalization
 
@@ -62,9 +61,9 @@ Violations may result in: warning, activity exclusion, campaign exclusion, loss 
 
 Material prizes may require additional moderator verification. Organizer may require in-person collection.
 
-## §8 Appeals
+## §8 Unconfirmed activities
 
-Participants may appeal rejected activities per [Anti-Cheat Policy](../trust/ANTI_CHEAT_SCORING_POLICY.md) §6. Contact: `[SUPPORT_EMAIL]`.
+The [Anti-Cheat Policy](../trust/ANTI_CHEAT_SCORING_POLICY.md) describes what counts. Questions about an unconfirmed activity: `[SUPPORT_EMAIL]`.
 
 ## §9 Personal data
 

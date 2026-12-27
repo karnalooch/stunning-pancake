@@ -50,7 +50,7 @@ Anti-cheat checks physical movement parameters. Common reasons:
 - Route inconsistent with roads (cycling routing).
 - Suspected GPS spoofing.
 
-Details: [Anti-Cheat Policy](../trust/ANTI_CHEAT_SCORING_POLICY.md). You may **appeal** (e.g. downhill, GPS error).
+Details: [Anti-Cheat Policy](../trust/ANTI_CHEAT_SCORING_POLICY.md).
 
 ### How long does verification take?
 
@@ -71,7 +71,7 @@ Usually a few minutes. Complex cases — up to 48 h. Status in training history.
 
 ### Garmin
 
-You can connect in profile. Imported activities may be **flagged** — prize campaigns may require recording in the 4VELO app.
+4VELO does not connect to a Garmin account. Record your campaign rides in the 4VELO app.
 
 ---
 

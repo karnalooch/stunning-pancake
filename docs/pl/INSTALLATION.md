@@ -349,9 +349,6 @@ python manage.py reverify_rides --apply    # ponowna weryfikacja; można podać 
 | `SENDGRID_API_KEY` | Klucz API SendGrid (emaile) |
 | `FROM_EMAIL` | Adres nadawcy emaili |
 | `FROM_NAME` | Nazwa nadawcy emaili |
-| `GARMIN_CLIENT_ID` | Client ID Garmin OAuth |
-| `GARMIN_CLIENT_SECRET` | Client Secret Garmin OAuth |
-| `GARMIN_REDIRECT_URI` | Redirect URI Garmin |
 | `OPENAI_API_KEY` | Klucz API OpenAI (LLM coaching) |
 | `GOOGLE_API_KEY` | Klucz API Google (generowanie obrazów) |
 | `SENTRY_DSN` | DSN Sentry (monitoring) |

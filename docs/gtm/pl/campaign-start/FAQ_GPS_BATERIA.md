@@ -50,7 +50,7 @@ System anti-cheat sprawdza fizyczne parametry ruchu. Najczęstsze powody:
 - Trasa niezgodna z drogami (rower poza dozwolonym routingiem).
 - Podejrzenie fałszowania GPS.
 
-Szczegóły: [Polityka Anti-Cheat](../trust/ANTI_CHEAT_SCORING_POLICY.md). Możesz złożyć **odwołanie** (np. zjazd z góry, błąd GPS).
+Szczegóły: [Polityka Anti-Cheat](../trust/ANTI_CHEAT_SCORING_POLICY.md).
 
 ### Jak długo trwa weryfikacja?
 
@@ -75,7 +75,7 @@ Tak — zalecane przy długich trasach rowerowych.
 
 ### Garmin
 
-Możesz połączyć konto w profilu. Importowane aktywności mogą być **oflagowane** — w kampaniach z nagrodami organizator może wymagać nagrywania w aplikacji 4VELO.
+4VELO nie łączy się z kontem Garmin. Do kampanii nagrywaj jazdę w aplikacji 4VELO.
 
 ---
 

@@ -37,7 +37,6 @@ describe('T83-D Frozen UI secondary-surface contract', () => {
     const source = read('screens/SettingsScreen.tsx');
 
     expect(source).toContain('<ProductCard');
-    expect(source).toContain('<PrimaryButton');
     expect(source).toContain('PRODUCT_TYPOGRAPHY');
     expect(source).toContain('getSemanticColors');
     expect(source).not.toContain("from '../theme/fonts'");

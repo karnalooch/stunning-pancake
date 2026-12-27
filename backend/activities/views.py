@@ -25,80 +25,8 @@ from .serializers import (
     RiderActivityDetailSerializer,
 )
 from .social import SocialSharingService
-from .wearables import GarminService, _resolve_oauth_state
 
 logger = logging.getLogger(__name__)
-
-
-class GarminAuthView(views.APIView):
-    """
-    Returns the Garmin OAuth authorization URL.
-    """
-
-    permission_classes = (permissions.IsAuthenticated,)
-
-    def get(self, request):
-        url = GarminService.get_auth_url(request.user.id)
-        return Response({"auth_url": url})
-
-
-class GarminCallbackView(views.APIView):
-    """
-    Handles the Garmin OAuth callback.
-    """
-
-    permission_classes = (permissions.AllowAny,)
-
-    def get(self, request):
-        code = request.query_params.get("code")
-        nonce = request.query_params.get("state")
-
-        if not code or not nonce:
-            return Response({"error": "missing code or state"}, status=status.HTTP_400_BAD_REQUEST)
-
-        user_id = _resolve_oauth_state(nonce)
-        if not user_id:
-            return Response(
-                {"error": "invalid or expired state"}, status=status.HTTP_400_BAD_REQUEST
-            )
-
-        from django.contrib.auth import get_user_model
-
-        User = get_user_model()
-        try:
-            user = User.objects.get(pk=user_id)
-            integration = GarminService.exchange_code(user, code)
-            if integration:
-                return Response({"status": "success", "message": "Garmin connected."})
-        except User.DoesNotExist:
-            pass
-
-        return Response({"error": "connection failed"}, status=status.HTTP_400_BAD_REQUEST)
-
-
-class WearableSyncView(views.APIView):
-    """
-    Triggers a manual sync for all active wearable integrations.
-    """
-
-    permission_classes = (permissions.IsAuthenticated,)
-
-    def post(self, request):
-        integrations = request.user.wearables.filter(is_active=True)
-        results = {}
-        for integration in integrations:
-            if integration.service == "GARMIN":
-                count = GarminService.sync_activities(integration)
-                results["GARMIN"] = count
-        return Response({"status": "sync complete", "results": results})
-
-    def get(self, request):
-        """Returns wearable connection status for all services."""
-        return Response(
-            {
-                "garmin": GarminService.get_status(request.user),
-            }
-        )
 
 
 class TelemetryConfigView(views.APIView):

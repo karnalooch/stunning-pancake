@@ -4,7 +4,7 @@
 
 export const POLICY_PL = `# Polityka Anti-Cheat i Scoring — 4VELO
 
-**Wersja:** 1.0 · **Ostatnia aktualizacja:** 2026-06-12
+**Wersja:** 1.1 · **Ostatnia aktualizacja:** 2026-12-27
 
 ---
 
@@ -16,51 +16,50 @@ Platforma 4VELO obsługuje wyłącznie trzy dyscypliny:
 |------------|----------------|------|
 | Rower | BIKE | Jazda rowerem |
 | Bieg | RUN | Bieganie, jogging |
-| Nordic walking | WALK | Nordic walking z walidacją prędkości |
+| Nordic walking | WALK | Nordic walking |
 
 ---
 
 ## 2. Normalizacja wyniku (scoring)
 
-Rankingi mogą uwzględniać **normalizację**, aby porównywać uczestników o różnej sprawności. Organizator kampanii (tenant) może włączyć współczynnik normalizacji per uczestnik. **Szczegóły formuł wewnętrznych nie są publikowane.** Do rankingu z nagrodami domyślnie liczą się aktywności ze statusem **zweryfikowana**.
+- Do wydarzeń i rankingów liczą się tylko aktywności ze statusem **Zweryfikowano**.
+- W wydarzeniu wynikiem uczestnika są zweryfikowane kilometry.
+- W rozgrywkach między organizacjami suma kilometrów grupy jest mnożona przez współczynnik dyscypliny i dzielona przez liczbę uczestników z tej grupy.
 
 ---
 
-## 3. System Anti-Cheat — cztery warstwy
+## 3. Automatyczna weryfikacja
 
-| Warstwa | Co sprawdza | Przykłady wykrycia |
-|---------|-------------|-------------------|
-| 1 — Bramka kinetyczna | Fizyczna niemożliwość ruchu | Teleport >500 m, przyspieszenie >6 m/s² |
-| 1.5 — ML anomalii | Wzorce statystyczne | Nienaturalny rozkład prędkości |
-| 2 — Limity prędkości | V-max per dyscyplina | RUN 12 m/s · BIKE 25 m/s · WALK 3,5 m/s |
-| 3 — Walidacja trasy | Zgodność z siecią dróg | Trasa nieroutowalna |
-| 4 — Score weryfikacyjny | Wynik zaufania 0–1 | Niski score → moderacja lub odrzucenie |
+Po zakończeniu aktywność jest sprawdzana automatycznie:
+
+| Co sprawdzamy | Przykłady |
+|---------------|-----------|
+| Fizyczna możliwość ruchu | Skok pozycji o ponad 500 m, gwałtowne przyspieszenia, nienaturalnie stała prędkość |
+| Prędkość dla dyscypliny | Dłuższe przekroczenie: RUN 12 m/s · BIKE 25 m/s · WALK 3,5 m/s (z marginesem 10%) |
+| Zgodność z siecią dróg | Trasa, której nie da się dopasować do dróg i ścieżek |
+| Spójność danych | Dystans niezgodny z zapisanymi punktami |
 
 ---
 
-## 4. Co dyskwalifikuje lub flaguje aktywność
+## 4. Kiedy aktywność nie jest zaliczana automatycznie
 
-### Automatyczne odrzucenie
+Automat zalicza aktywność albo zostawia ją bez zaliczenia. Niezaliczona aktywność nie liczy się do wyników, dopóki moderator jej nie zaakceptuje. Tak dzieje się między innymi, gdy:
 
-- Prędkość przekraczająca V-max dla danej dyscypliny.
-- Teleportacja punktów GPS.
-- Trasa niemożliwa do przejechania/przebiegnięcia.
-- Duplikat trasy (ten sam fingerprint w wielu kontach).
-- Aktywność oznaczona jako symulacja/test.
+- aktywność nie przechodzi któregoś ze sprawdzeń z punktu 3,
+- trasa jest prawie prostą linią,
+- identyczna trasa została zapisana na innym koncie,
+- aktywność pochodzi z importu z zewnętrznego źródła,
+- jest oznaczona jako symulacja lub test.
 
-### Flaga do moderacji
-
-- Import z Garmina — może mieć niższą wagę w rankingu z nagrodami.
-- Podejrzenie nordic walking vs bieg (odcinki >4 m/s przy typie WALK).
-- Niski verification_score bez jednoznacznego hard reject.
-
-### Zabronione zachowania (regulamin ligi)
+### Zabronione zachowania
 
 - Jazda pojazdem silnikowym z włączonym GPS.
-- Spoofing lokalizacji.
-- Cudzy GPX / nagranie trasy innej osoby.
-- Udostępnianie konta („mule”).
-- Nagradzanie aktywności niezgodnych z dyscypliną.
+- Fałszowanie lokalizacji.
+- Cudzy plik GPX lub nagranie trasy innej osoby.
+- Udostępnianie konta w celu nabijania kilometrów.
+- Zgłaszanie aktywności niezgodnych z dyscypliną.
+
+Zakazy obowiązują także wtedy, gdy automat nie wykryje ich naruszenia.
 
 ---
 
@@ -68,45 +67,24 @@ Rankingi mogą uwzględniać **normalizację**, aby porównywać uczestników o 
 
 | Status | Znaczenie |
 |--------|-----------|
-| Zweryfikowana | Liczy się do rankingu |
-| W kolejce | Trwa weryfikacja |
-| Odrzucona | Nie liczy się; powód w historii |
-| Oflagowana | Decyzja moderatora w toku |
+| Zweryfikowano | Liczy się do wyników |
+| Oczekuje na weryfikację | Jeszcze nie sprawdzona albo niezaliczona automatycznie |
+| Odrzucono | Odrzucona przez moderatora; nie liczy się, powód widać w szczegółach |
 
 ---
 
-## 6. Proces odwołania (appeal)
+## 6. Rola moderatora
 
-1. **Zgłoszenie** — w aplikacji lub e-mail supportu tenanta.
-2. **Wymagane informacje** — data, dyscyplina, opis sytuacji.
-3. **Przegląd** — moderator sprawdza metryki. Brak publicznych oskarżeń w czatach ligi.
-4. **Decyzja** — przywrócenie · utrzymanie odrzucenia · ostrzeżenie · wykluczenie.
-5. **SLA** — pierwsza odpowiedź w **5 dni roboczych**; decyzja w **10 dni roboczych**.
+Moderator może zaakceptować albo odrzucić aktywność i zmienić wcześniejszy wynik weryfikacji. Odrzucenie wymaga powodu i cofa naliczone kilometry.
 
 ---
-
-## 7. Rola moderatora vs automat
-
-Automat odrzuca V-max i teleport. Moderator może cofnąć false positive, zaakceptować import wearable z uzasadnieniem i wykluczyć z eventu przy powtarzalnych naruszeniach.
-
----
-
-## 8. Integracje zewnętrzne
-
-Import z Garmina może być oflagowany. W ligach z nagrodami organizator może wymagać natywnego GPS z aplikacji 4VELO.
-
----
-
-## 9. Aktualizacje polityki
-
-Zmiany publikujemy z min. **7-dniowym wyprzedzeniem** przed startem nowego sezonu.
 
 *Pełna wersja dokumentu: docs/gtm/pl/trust/ANTI_CHEAT_SCORING_POLICY.md*
 `;
 
 export const POLICY_EN = `# Anti-Cheat and Scoring Policy — 4VELO
 
-**Version:** 1.0 · **Last updated:** 2026-06-12
+**Version:** 1.1 · **Last updated:** 2026-12-27
 
 ---
 
@@ -118,90 +96,68 @@ The 4VELO platform supports only three disciplines:
 |------------|-------------|-------------|
 | Cycling | BIKE | Bicycle |
 | Running | RUN | Running, jogging |
-| Nordic walking | WALK | Nordic walking with speed validation |
+| Nordic walking | WALK | Nordic walking |
 
 ---
 
 ## 2. Score normalization (scoring)
 
-Leaderboards may use **normalization** to compare participants with different fitness levels. Campaign organizer (tenant) may enable per-participant normalization. **Internal formula details are not published.** For prize leagues, only **verified** activities count by default.
+- Only activities with the **Verified** status count toward events and leaderboards.
+- In an event a participant's score is their verified kilometres.
+- In competitions between organizations the group's kilometres are multiplied by a discipline factor and divided by the number of participants from that group.
 
 ---
 
-## 3. Anti-cheat system — four layers
+## 3. Automatic verification
 
-| Layer | What it checks | Detection examples |
-|-------|----------------|-------------------|
-| 1 — Kinematic gate | Physically impossible movement | Teleport >500 m, acceleration >6 m/s² |
-| 1.5 — ML anomalies | Statistical patterns | Unnatural speed distribution |
-| 2 — Speed limits | V-max per discipline | RUN 12 m/s · BIKE 25 m/s · WALK 3.5 m/s |
-| 3 — Route validation | Road/path network match | Unroutable track |
-| 4 — Verification score | Trust score 0–1 | Low score → moderation or rejection |
+A finished activity is checked automatically:
+
+| What we check | Examples |
+|---------------|----------|
+| Physically possible movement | Position jump of more than 500 m, sudden accelerations, unnaturally constant speed |
+| Speed for the discipline | Sustained excess: RUN 12 m/s · BIKE 25 m/s · WALK 3.5 m/s (with a 10% margin) |
+| Match with the road network | A track that cannot be matched to roads and paths |
+| Data consistency | Distance that does not agree with the recorded points |
 
 ---
 
-## 4. What disqualifies or flags an activity
+## 4. When an activity is not confirmed automatically
 
-### Automatic rejection
+The automatic check either confirms an activity or leaves it unconfirmed. An unconfirmed activity does not count until a moderator accepts it. This happens among others when:
 
-- Speed exceeding V-max for the discipline.
-- GPS point teleportation.
-- Route impossible to ride/run.
-- Duplicate route (same fingerprint across accounts).
-- Activity marked as simulation/test.
+- the activity fails one of the checks in section 3,
+- the track is almost a straight line,
+- an identical route was recorded on another account,
+- the activity was imported from an external source,
+- it is marked as a simulation or test.
 
-### Moderation flag
-
-- Garmin import — may have lower weight in prize leaderboards.
-- Suspected nordic walking vs running (segments >4 m/s with WALK type).
-- Low verification_score without clear hard reject.
-
-### Prohibited behaviour (league rules)
+### Prohibited behaviour
 
 - Motor vehicle travel with GPS enabled.
 - Location spoofing.
-- Someone else's GPX / recording.
-- Account sharing ("mule").
-- Rewarding activities inconsistent with discipline.
+- Someone else's GPX file or recording.
+- Account sharing to inflate kilometres.
+- Submitting activities that do not match the discipline.
+
+These rules apply also when the automatic check does not detect a breach.
 
 ---
 
 ## 5. Activity status in the app
 
 | Status | Meaning |
-|--------|-----------|
-| Verified | Counts toward leaderboard |
-| In queue | Verification in progress |
-| Rejected | Does not count; reason in history |
-| Flagged | Moderator decision pending |
+|--------|---------|
+| Verified | Counts toward results |
+| Waiting for verification | Not checked yet, or not confirmed automatically |
+| Rejected | Rejected by a moderator; does not count, the reason is shown in the details |
 
 ---
 
-## 6. Appeal process
+## 6. Role of the moderator
 
-1. **Submit** — in app or tenant support email.
-2. **Required information** — date, discipline, brief description.
-3. **Review** — moderator checks metrics. No public accusations in league chats.
-4. **Decision** — restore · uphold rejection · warning · exclusion.
-5. **SLA** — first response within **5 business days**; final decision within **10 business days**.
+A moderator can accept or reject an activity and change an earlier verification result. A rejection needs a reason and takes back the credited kilometres.
 
 ---
-
-## 7. Moderator vs automation
-
-Automation rejects V-max and teleport. Moderator can reverse false positives, accept wearable import with justification, and exclude from event for repeat violations.
-
----
-
-## 8. External integrations
-
-Garmin import may be flagged. Prize leagues may require native GPS from the 4VELO app.
-
----
-
-## 9. Policy updates
-
-Changes published with at least **7 days' notice** before a new season starts.
 
 *Full document: docs/gtm/en/trust/ANTI_CHEAT_SCORING_POLICY.md*
 `;

@@ -41,8 +41,6 @@ from .views import (
     ActivityViewSet,
     AIInsightsView,
     AnomalyListView,
-    GarminAuthView,
-    GarminCallbackView,
     LiveMapWebhookDetailView,
     LiveMapWebhookListCreateView,
     LiveMapWebhookTestView,
@@ -56,7 +54,6 @@ from .views import (
     TelemetryLiveStreamView,
     TelemetryLiveView,
     VoucherRedeemView,
-    WearableSyncView,
 )
 
 router = DefaultRouter()
@@ -127,10 +124,6 @@ urlpatterns = [
     ),
     path("telemetry/anomalies/", AnomalyListView.as_view(), name="telemetry-anomalies"),
     path("telemetry/config/", TelemetryConfigView.as_view(), name="telemetry-config"),
-    # Wearables (Milestone 4)
-    path("wearables/garmin/auth/", GarminAuthView.as_view(), name="garmin-auth"),
-    path("wearables/garmin/callback/", GarminCallbackView.as_view(), name="garmin-callback"),
-    path("wearables/sync/", WearableSyncView.as_view(), name="wearable-sync"),
     # Phase 9: Payments
     path("payments/checkout/", CreateCheckoutSessionView.as_view(), name="checkout"),
     path("payments/webhook/", StripeWebhookView.as_view(), name="stripe-webhook"),
