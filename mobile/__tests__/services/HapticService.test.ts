@@ -34,7 +34,7 @@ test('the switch in Settings decides', () => {
   expect(calls()).toEqual([4, 3]);
 });
 
-test('start and resume, pause and end differ by the number of pulses', () => {
+test('start and resume, pause, end and back on the route differ by the number of pulses', () => {
   jest.useFakeTimers();
   const pulses = (pattern: HapticPattern) => {
     mockImpact.mockClear();
@@ -44,6 +44,8 @@ test('start and resume, pause and end differ by the number of pulses', () => {
   };
   jest.replaceProperty(Platform, 'OS', 'ios');
   expect((['ride_start', 'ride_resume', 'ride_pause', 'ride_end', 'ride_warning'] as const).map(pulses)).toEqual([1, 1, 2, 3, 4]);
+  // Five: no ride pattern, and not the four of leaving the route.
+  expect((['route_left', 'route_back'] as const).map(pulses)).toEqual([4, 5]);
   jest.useRealTimers();
 });
 
@@ -56,7 +58,7 @@ describe('Android', () => {
     ['ride_end', [0, 61, 119, 61, 119, 61]],
     ['ride_warning', [0, 43, 57, 43, 307, 43, 57, 43]],
     ['route_left', [0, 61, 239, 61, 239, 61, 239, 61]],
-    ['route_back', [0, 43, 77, 43, 77, 43]],
+    ['route_back', [0, 43, 77, 43, 77, 43, 77, 43, 77, 43]],
     ['button_press', [0, 20, 30, 43]],
     ['achievement_unlock', [0, 61, 39, 61]],
     ['level_up', [0, 20, 60, 43, 37, 61]],

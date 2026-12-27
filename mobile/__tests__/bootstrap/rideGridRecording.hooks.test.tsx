@@ -2,7 +2,8 @@
 /**
  * One ride recorded a few times: with the fixed fields, with the rider's grid (#719, P2), with a
  * grid that fails on the way, with the layout edited during the ride (P4), and with the map as a
- * field (P6b): working, and throwing in its render, its effect and an event.
+ * field (P6b): working, and throwing in its render, its effect and an event, and with a route
+ * followed on the screen (#933).
  * Points, distance and the final package have to be the same.
  * Real screen and hooks on the real GPS pipeline; the phone, the server and the time are fake.
  */
@@ -12,6 +13,25 @@ jest.setTimeout(180_000);
 
 let mockGridEnabled = false;
 let mockMapEnabled = false;
+/** The route followed (#933): none (switched off), or one the rider is on, away from, or that fails. */
+let mockGuide: 'on' | 'off' | 'broken' | 'throws' | null = null;
+let mockFelt: string[] = [];
+let mockLoads = 0;
+jest.mock('../../src/ride/routeGuideSwitch', () => ({
+  get ROUTE_GUIDE_ENABLED() {
+    return mockGuide !== null;
+  },
+}));
+jest.mock('../../src/services/guideRouteStore', () => ({
+  loadGuideRoute: async () => {
+    mockLoads += 1;
+    // The rider goes north along 21°E. A broken route: preparing it throws.
+    const line = mockGuide === 'on'
+      ? [{ lat: 51.999, lon: 21 }, { lat: 52.05, lon: 21 }]
+      : [{ lat: 51.9, lon: 21.02 }, { lat: 52.1, lon: 21.02 }];
+    return { name: null, segments: mockGuide === 'broken' ? null : [line] };
+  },
+}));
 jest.mock('../../src/ride/rideViews', () => ({
   get RIDE_GRID_ENABLED() {
     return mockGridEnabled;
@@ -110,7 +130,15 @@ jest.mock('expo-battery', () => ({
   addBatteryLevelListener: () => ({ remove: () => undefined }),
 }));
 jest.mock('../../src/theme/useAlpineFonts', () => ({ useAlpineFonts: () => undefined }));
-jest.mock('../../src/services/HapticService', () => ({ HapticService: { trigger: () => undefined } }));
+jest.mock('../../src/services/HapticService', () => ({
+  HapticService: {
+    trigger: (pattern: string) => {
+      if (!pattern.startsWith('route')) return;
+      mockFelt.push(pattern);
+      if (mockGuide === 'throws') throw new Error('made up');
+    },
+  },
+}));
 jest.mock('../../src/services/VoiceCueService', () => ({
   VoiceCueService: { setLanguage: () => undefined, setEnabled: () => undefined, speak: async () => undefined },
 }));
@@ -183,6 +211,7 @@ async function go(seconds: number): Promise<void> {
         const coords = {
           latitude: 52 + (north / 6371e3) * (180 / Math.PI), longitude: 21, altitude: 100 + north / 50, accuracy: 5, speed: 5,
         };
+        world().lastKnown = () => ({ coords, timestamp: Date.now() }) as never;
         await world().taskHandler!({ data: { locations: [{ coords, timestamp: Date.now() }] } });
       }
       await tick(5);
@@ -215,7 +244,10 @@ const MAP_LOOKS = ['a map', 'a map throwing in render', 'a map throwing in an ef
 type Look = 'the fixed fields' | 'the grid' | 'a failing grid' | 'an edited grid' | (typeof MAP_LOOKS)[number];
 
 /** START, riding, pause, resume, a restart, a failed STOP, riding on and STOP. */
-async function record(look: Look) {
+async function record(look: Look, guide: typeof mockGuide = null) {
+  mockGuide = guide;
+  mockFelt = [];
+  mockLoads = 0;
   jest.useFakeTimers({
     now: Date.parse('2026-12-24T10:00:00Z'),
     doNotFake: ['setImmediate', 'clearImmediate', 'nextTick', 'queueMicrotask'],
@@ -256,6 +288,7 @@ async function record(look: Look) {
   expect(ride.isRecording).toBe(true);
   expect(has('ride-grid')).toBe(mockGridEnabled);
   await go(20);
+  const barShown = has('route-guide');
   await swipe(1);
   if (look === 'a map throwing in an event') await press(() => mockNetwork.forEach((listener) => listener(null)));
   if (withMap) {
@@ -328,8 +361,12 @@ async function record(look: Look) {
   };
   kill();
   jest.useRealTimers();
+  seen = { loads: mockLoads, barShown, felt: mockFelt };
   return result;
 }
+
+/** What the route did in the last ride. */
+let seen: { loads: number; barShown: boolean; felt: string[] };
 
 afterEach(() => {
   jest.useRealTimers();
@@ -354,4 +391,25 @@ test('the same ride with a map and with a map that fails', async () => {
   jest.spyOn(console, 'error').mockImplementation(() => undefined);
   const fixed = await record('the fixed fields');
   for (const look of MAP_LOOKS) expect([look, await record(look)]).toEqual([look, fixed]);
+});
+
+test('the same ride with a route followed, also one that is broken or throws', async () => {
+  jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+  jest.spyOn(console, 'log').mockImplementation(() => undefined);
+  jest.spyOn(console, 'error').mockImplementation(() => undefined);
+  const fixed = await record('the fixed fields');
+  expect(seen).toEqual({ loads: 0, barShown: false, felt: [] });
+  // One load in each of the two processes; off the route it says so once in each.
+  const twice = ['route_left', 'route_left'];
+  for (const [look, guide, barShown, felt] of [
+    ['the fixed fields', 'on', true, []],
+    ['the fixed fields', 'off', true, twice],
+    ['the fixed fields', 'broken', false, []],
+    ['the fixed fields', 'throws', false, twice],
+    ['the grid', 'on', true, []],
+    ['a map', 'off', true, twice],
+  ] as const) {
+    expect([look, guide, await record(look, guide)]).toEqual([look, guide, fixed]);
+    expect([look, guide, seen]).toEqual([look, guide, { loads: 2, barShown, felt }]);
+  }
 });
