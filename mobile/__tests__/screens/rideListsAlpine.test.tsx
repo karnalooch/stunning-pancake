@@ -596,6 +596,7 @@ describe('settings', () => {
     await show(settings);
     expect(find('settings-ride-layout')).toBeDefined();
     expect(find('settings-simple-ride')).toBeDefined();
+    expect(find('settings-keep-screen-on')).toBeUndefined();
   });
 
   test('switches tell their state and are stored', async () => {

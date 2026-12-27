@@ -292,6 +292,24 @@ describe.each(released)('$name and the present code', ({ name, commit }) => {
     }
   });
 
+  // The older version has no "keep the screen on with the map" and must not touch the choice (#719).
+  test('the screen with the map: on after a patch, the choice kept after its withdrawal and return', async () => {
+    const choice = () => launch(PRESENT)<typeof import('../../src/map/keepScreenOn')>('map/keepScreenOn');
+    const old = async () => {
+      const screen = await draw(launch(before.source));
+      await screen.change();
+      screen.close();
+    };
+    await old();
+    for (const on of [false, true]) {
+      const now = choice();
+      expect(now.useKeepScreenOnChoice.getState().on).toBe(!on);
+      now.setKeepScreenOn(on);
+      await old();
+      expect(choice().useKeepScreenOnChoice.getState().on).toBe(on);
+    }
+  });
+
   // The released versions have no route from a file (#933): they neither show it nor remove it,
   // so a withdrawn version that kept one leaves it on the phone, unreadable to them.
   test('the route from a file stays through a withdrawn patch and opens after its return', async () => {

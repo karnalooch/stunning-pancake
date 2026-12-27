@@ -31,7 +31,13 @@ jest.mock('../../src/screens/RideSummaryScreen', () => mockOld('RideSummaryScree
 jest.mock('../../src/screens/VisionGalleryScreen', () => mockOld('VisionGalleryScreen'));
 jest.mock('../../src/components/ui/EdgeStateBanner', () => mockOld('EdgeStateBanner'));
 jest.setTimeout(30_000);
-jest.mock('../../src/ride/rideViews', () => ({ RIDE_GRID_ENABLED: true, RIDE_MAP_ENABLED: false }));
+let mockMapBuilt = false;
+jest.mock('../../src/ride/rideViews', () => ({
+  RIDE_GRID_ENABLED: true,
+  get RIDE_MAP_ENABLED() {
+    return mockMapBuilt;
+  },
+}));
 const mockStore = new Map<string, string>();
 jest.mock('../../src/bootstrap/storage', () => ({
   ...jest.requireActual('../../src/bootstrap/storage'),
@@ -234,6 +240,7 @@ const background = (testID: string) => StyleSheet.flatten(all(testID)[0]!.props.
 afterEach(() => {
   act(() => tree.unmount());
   mockTheme = 'grandPrix';
+  mockMapBuilt = false;
 });
 
 test('the whole ride with the grid', async () => {
@@ -565,6 +572,31 @@ test('"Simple ride screen" set before a ride: the ride starts with the fixed fie
   await settle();
   expect(ride).toMatchObject({ isRecording: true, rideId: '501' });
   expect(all('ride-grid')).toHaveLength(0);
+});
+
+test('"Keep the screen on with the map" is offered only when the ride screen can draw a map', async () => {
+  jest.spyOn(Linking, 'getInitialURL').mockResolvedValue(null);
+  mockStore.clear();
+  mockOpenRide = null;
+  for (const built of [false, true]) {
+    mockMapBuilt = built;
+    await act(async () => {
+      tree = TestRenderer.create(<App />);
+    });
+    await act(async () => void (await ride.onUserSessionReady(USER.id)));
+    await settle();
+    await press('home-settings');
+    expect(all('settings-keep-screen-on')).toHaveLength(built ? 1 : 0);
+    if (!built) act(() => tree.unmount());
+  }
+  const row = () => all('settings-keep-screen-on')[0]!.props;
+  expect([row().accessibilityState, row().accessibilityLabel]).toEqual([
+    { checked: true },
+    'Nie wygaszaj ekranu przy mapie, Tylko na ekranie mapy. Zużywa więcej baterii.',
+  ]);
+  await press('settings-keep-screen-on');
+  expect(row().accessibilityState).toEqual({ checked: false });
+  expect(mockStore.get('map_keep_screen_on')).toBe('false');
 });
 
 test('Settings before a ride: dashes, and a failure comes back to Settings', async () => {
