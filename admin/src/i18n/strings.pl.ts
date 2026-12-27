@@ -286,6 +286,7 @@ export const stringsPl = {
     systemClean: 'Brak anomalii — system czysty',
     loadFailed: 'Nie udało się załadować danych',
     configSaveFailed: 'Zapis konfiguracji nie powiódł się',
+    configConflict: 'Ktoś zmienił ustawienia w międzyczasie. Sprawdź aktualne wartości i spróbuj ponownie.',
     actionFailed: 'Akcja nie powiodła się',
     severity: 'Ważność',
     issue: 'Problem',

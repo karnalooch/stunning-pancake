@@ -30,7 +30,7 @@ export const AntiCheat: React.FC = () => {
   const { t } = useI18n();
   // One setting for the whole platform: only its owner changes it.
   const readOnly = user?.role !== 'GLOBAL_OWNER';
-  const [config, setConfig] = useState({ brouterCutoff: 1.5, mlSensitivity: 0.8, autoBan: true });
+  const [config, setConfig] = useState({ brouterCutoff: 1.5, mlSensitivity: 0.8, autoBan: true, version: 0 });
   // What the server confirmed; null until it was read, and then nothing may be changed.
   const [saved, setSaved] = useState<typeof config | null>(null);
   const [saving, setSaving] = useState(false);
@@ -39,13 +39,18 @@ export const AntiCheat: React.FC = () => {
   const [rejectId, setRejectId] = useState<number | null>(null);
   const [rejecting, setRejecting] = useState(false);
 
+  const loadConfig = useCallback(
+    () => apiClient.get('/activities/telemetry/config/').then(
+      (res) => { setConfig(res.data); setSaved(res.data); },
+      (error) => { setSaved(null); throw error; },
+    ),
+    [],
+  );
+
   const fetchData = useCallback(() => {
     setLoading(true);
     Promise.all([
-      apiClient.get('/activities/telemetry/config/').then(
-        (res) => { setConfig(res.data); setSaved(res.data); },
-        (error) => { setSaved(null); throw error; },
-      ),
+      loadConfig(),
       apiClient.get('/activities/telemetry/anomalies/'),
     ])
       .then(([, anomRes]) => {
@@ -56,7 +61,7 @@ export const AntiCheat: React.FC = () => {
         notifications.show({ title: t.antiCheat.title, message: t.antiCheat.loadFailed, color: 'red' });
       })
       .finally(() => setLoading(false));
-  }, [t.antiCheat.title, t.antiCheat.loadFailed]);
+  }, [loadConfig, t.antiCheat.title, t.antiCheat.loadFailed]);
 
   useEffect(() => { fetchData(); }, [fetchData]);
 
@@ -67,11 +72,16 @@ export const AntiCheat: React.FC = () => {
     if (value === saved[key]) return;
     setSaving(true);
     try {
-      await apiClient.post('/activities/telemetry/config/', updated);
-      setSaved(updated);
-    } catch {
+      const res = await apiClient.post('/activities/telemetry/config/', updated);
+      const confirmed = { ...updated, version: res.data.version };
+      setConfig(confirmed);
+      setSaved(confirmed);
+    } catch (e: unknown) {
       setConfig(saved);
-      notifications.show({ title: t.antiCheat.detectionConfig, message: t.antiCheat.configSaveFailed, color: 'red' });
+      const conflict = (e as { response?: { status?: number } })?.response?.status === 409;
+      notifications.show({ title: t.antiCheat.detectionConfig, message: conflict ? t.antiCheat.configConflict : t.antiCheat.configSaveFailed, color: 'red' });
+      // The server may hold something else than before: show what it has, or lock.
+      await loadConfig().catch(() => {});
     } finally {
       setSaving(false);
     }

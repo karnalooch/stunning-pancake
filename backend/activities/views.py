@@ -11,8 +11,6 @@ from rest_framework.decorators import action
 from rest_framework.renderers import BaseRenderer
 from rest_framework.response import Response
 
-from users.models import AuditLog
-
 from . import anti_cheat_config
 from .live_map_rbac import LiveMapAccess, OperatorAccess, has_live_map_access
 from .models import POI, Activity, PrivacyZone, Voucher
@@ -44,9 +42,10 @@ class TelemetryConfigView(views.APIView):
 
     def get(self, request):
         try:
-            return Response(anti_cheat_config.read_config())
+            _, config, version = anti_cheat_config.read_state()
         except anti_cheat_config.ConfigUnavailable:
             return self._unavailable()
+        return Response({**config, "version": version})
 
     def post(self, request):
         # One setting for the whole platform, so no organisation may change it.
@@ -61,6 +60,9 @@ class TelemetryConfigView(views.APIView):
             for key in anti_cheat_config.DEFAULTS
             if key not in data or not anti_cheat_config.value_ok(key, data[key])
         ]
+        # The version of the setting the sender saw, so that nobody else's change is lost.
+        if type(data.get("version")) is not int:
+            invalid.append("version")
         if invalid:
             return Response(
                 {"detail": f"Missing or invalid anti-cheat values: {', '.join(invalid)}."},
@@ -68,10 +70,20 @@ class TelemetryConfigView(views.APIView):
             )
         config = {key: data[key] for key in anti_cheat_config.DEFAULTS}
         try:
-            self._save(request, config)
+            outcome, version = anti_cheat_config.change_config(request, config, data["version"])
         except anti_cheat_config.ConfigUnavailable:
             return self._unavailable()
-        return Response({"status": "ok", "config": config})
+        if outcome == "conflict":
+            return Response(
+                {"detail": "The anti-cheat config was changed meanwhile. Read it again."},
+                status=status.HTTP_409_CONFLICT,
+            )
+        if outcome == "unknown":
+            return Response(
+                {"detail": "It is not known whether the change was saved.", "outcome": outcome},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+        return Response({"status": "ok", "config": config, "version": version})
 
     @staticmethod
     def _unavailable():
@@ -79,26 +91,6 @@ class TelemetryConfigView(views.APIView):
             {"detail": "Anti-cheat config is temporarily unavailable."},
             status=status.HTTP_503_SERVICE_UNAVAILABLE,
         )
-
-    @staticmethod
-    def _save(request, config):
-        previous = anti_cheat_config.read_config()
-        changes = {
-            key: {"from": previous[key], "to": value}
-            for key, value in config.items()
-            if previous[key] != value
-        }
-        # A change without its audit row is not saved, and no row stays for a failed save.
-        with transaction.atomic():
-            if changes:
-                AuditLog.objects.create(
-                    impersonator=request.user,
-                    action="ANTI_CHEAT_CONFIG_CHANGE",
-                    status_code=status.HTTP_200_OK,
-                    ip_address=request.META.get("REMOTE_ADDR"),
-                    details={"changes": changes},
-                )
-            anti_cheat_config.write_config(config)
 
 
 class ActivityViewSet(viewsets.ModelViewSet):

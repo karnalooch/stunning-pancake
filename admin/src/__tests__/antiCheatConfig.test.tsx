@@ -13,7 +13,7 @@ vi.mock('../core/auth/useAuth', () => ({ useAuth: () => ({ user: { role: auth.ro
 beforeEach(() => {
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
   api.get.mockImplementation(async (url: string) => ({
-    data: url.includes('anomalies') ? [] : { brouterCutoff: 1.5, mlSensitivity: 0.8, autoBan: true },
+    data: url.includes('anomalies') ? [] : { brouterCutoff: 1.5, mlSensitivity: 0.8, autoBan: true, version: 3 },
   }));
 });
 
@@ -73,7 +73,24 @@ it('goes back to the previous value when saving fails', async () => {
     brouterCutoff: 1.5,
     mlSensitivity: 0.8,
     autoBan: false,
+    version: 3,
   });
   await waitFor(() => expect(autoReject().disabled).toBe(false));
   expect(autoReject().checked).toBe(true);
+});
+
+it('shows what the server holds after a save without a clear answer', async () => {
+  api.post.mockImplementation(async () => {
+    api.get.mockImplementation(async (url: string) => ({
+      data: url.includes('anomalies') ? [] : { brouterCutoff: 1.5, mlSensitivity: 0.8, autoBan: false, version: 4 },
+    }));
+    throw new Error('503');
+  });
+  renderOwner();
+  await screen.findByText(/system clean|system czysty/);
+
+  fireEvent.click(autoReject());
+
+  await waitFor(() => expect(autoReject().disabled).toBe(false));
+  expect(autoReject().checked).toBe(false);
 });
