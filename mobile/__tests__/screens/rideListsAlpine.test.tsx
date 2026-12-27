@@ -47,6 +47,8 @@ jest.mock('expo-location', () => ({
   hasStartedLocationUpdatesAsync: async () => false,
 }));
 
+// No ride: what a ride does to these maps is in `mapsDuringRide.test.tsx`.
+jest.mock('../../src/map/useRideHoldsMaps', () => ({ useRideHoldsMaps: () => false }));
 import { NetworkAppError } from '../../src/services/appError';
 import { ActivityAlpine } from '../../src/screens/alpine/ActivityAlpine';
 import { GpsAlpine } from '../../src/screens/alpine/GpsAlpine';

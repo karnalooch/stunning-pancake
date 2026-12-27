@@ -473,12 +473,35 @@ export const stringsPl = {
     offBody:
       'Po włączeniu dostawca map OpenFreeMap zobaczy adres IP telefonu i oglądany obszar, czyli w przybliżeniu okolicę, w której jedziesz.',
     offRoute: 'Mapy są wyłączone. Po włączeniu dostawca map OpenFreeMap zobaczy adres IP telefonu i oglądany obszar.',
+    afterRide: 'Mapa wróci po zakończeniu jazdy.',
     turnOn: 'Włącz mapy',
     // Not on the board: said by the screen reader, the button that had the focus is gone.
     turnedOn: 'Mapy są włączone',
     // Not on the board: the switch could not be stored as off (#719).
     offNotSaved:
       'Telefon nie zapisał wyłączenia map. Mapy są wyłączone do zamknięcia aplikacji. Po ponownym otwarciu sprawdź ten przełącznik.',
+  },
+
+  // Board MAPA-JAZDA-01 and the texts after a crash of the map (#719).
+  rideMap: {
+    near: 'Blisko',
+    far: 'Daleko',
+    waiting: 'Czekam na GPS',
+    restart: 'Ślad rysuje się od tej chwili. Zapis jazdy trwa dalej.',
+    gap: 'Ślad na mapie ma przerwę. Zapis jazdy trwa dalej.',
+    offline: 'Brak sieci. Widać sam ślad.',
+    failed: 'Mapa wyłączyła się po błędzie',
+    recording: 'Zapis jazdy trwa dalej.',
+    onPause: 'Włączysz ją na pauzie.',
+    again: 'Włącz mapę ponownie',
+    closedResuming: 'Aplikacja się zamknęła. Wznawiamy zapis jazdy.',
+    closedWorking: 'Zapis znów działa, ale w trasie może być przerwa.',
+    closedPaused: 'Aplikacja się zamknęła. W trasie może być przerwa.',
+    isOff: 'Mapa jest wyłączona.',
+    offForRide: 'Mapa zostaje wyłączona do końca tej jazdy.',
+    previous: 'Mapa jest wyłączona po awarii.',
+    unavailable: 'Mapa jest teraz niedostępna.',
+    settingsDetail: 'Mapa na ekranie jazdy wyłączyła się po awarii.',
   },
 
   tabsAlpine: {

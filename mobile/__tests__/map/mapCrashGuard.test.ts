@@ -280,7 +280,17 @@ describe('M3: after a crash', () => {
       expect(guard.armMap('7')).toBe(false);
       expect(guard.mapState('7')).toBe('manual');
     }
-    expect(stored()).toEqual({ rideId: '7', failures: 1, held: true, running: false });
+    expect(stored()).toEqual({ rideId: '7', failures: 1, held: true, running: false, closed: true });
+  });
+
+  test('which failure waits for an answer: in which ride, and whether the app closed with it', () => {
+    expect(crash('7').mapFailure()).toEqual({ rideId: '7', closed: true });
+    const guard = start();
+    expect(guard.allowMapAgain(paused('7'))).toBe(true);
+    expect(guard.mapFailure()).toBeNull();
+    expect(guard.armMap('8')).toBe(true);
+    guard.reportMapError('8');
+    expect(guard.mapFailure()).toEqual({ rideId: '8', closed: false });
   });
 
   test('M3: the rider turns it on on a pause, not while riding and not without the number of the ride', () => {

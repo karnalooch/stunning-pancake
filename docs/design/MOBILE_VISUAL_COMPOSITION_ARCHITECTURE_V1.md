@@ -79,6 +79,8 @@ The canonical mobile basemap style is:
 
 `mobile/assets/map/4velo-ride-v1.json`
 
+Its night variant, with the same layers and sources, is `mobile/assets/map/4velo-ride-night-v1.json`.
+
 It is a repository-owned, Maputnik-editable MapLibre Style JSON derived from OpenFreeMap Liberty with preserved upstream provenance/license notice.
 
 Rules:

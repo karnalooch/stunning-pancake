@@ -19,18 +19,21 @@ import { alpineColumnWidth } from '../../../presentation/alpine/styleHelpers';
 import { AlpineText } from '../../../presentation/alpine/AlpineText';
 import { guardWith } from '../../../ride/guard';
 import { RIDE_MAP_ENABLED } from '../../../ride/rideViews';
-import { GRID_GAP_DP, loadScreenLayout, rowsOf, shownScreens, type RideScreen } from '../../../ride/screenLayout';
+import { GRID_GAP_DP, loadScreenLayout, rowsOf, shownScreens, type Field, type RideScreen } from '../../../ride/screenLayout';
 import { ALPINE_DAY, ALPINE_NIGHT_RIDE } from '../../../theme/alpineIvory';
 import type { RideNumbersProps } from '../alpine/RideNumbers';
 import { RideGridField, type NumberField } from './RideGridField';
-import { RIDE_SIDE, causeFits, rowMinHeight, rowWeight } from './fieldSizes';
+import { RIDE_SIDE, causeFits, fieldWidth, rowMinHeight, rowWeight } from './fieldSizes';
+import { RideMapField, type RideMapShared } from './RideMapField';
+
+const isNumber = (field: Field): field is NumberField => field.data !== 'map';
 
 /**
- * The fields that can be drawn. There is no map yet: it stays in the saved layout and only its
- * place goes to the others. A screen with nothing but the map shows the speed.
+ * The fields that can be drawn. Without a map the map stays in the saved layout and only its
+ * place goes to the others, and a screen with nothing but the map shows the speed.
  */
-export function drawnFields({ fields }: RideScreen): NumberField[] {
-  const drawn = fields.filter((field): field is NumberField => field.data !== 'map');
+export function drawnFields({ fields }: RideScreen, map: boolean): Field[] {
+  const drawn = map ? fields : fields.filter(isNumber);
   return drawn.length > 0 ? drawn : [{ data: 'speed', size: 'large' }];
 }
 
@@ -50,9 +53,14 @@ export interface RideGridProps extends RideNumbersProps {
   openAt?: number;
   /** A field of this screen was held. Without it the fields are only read. */
   onEdit?: (screen: number) => void;
+  /** What the map of this ride keeps; without it no map is drawn. */
+  map?: RideMapShared;
+  /** STOP was pressed: the map is taken away. */
+  stopping?: boolean;
 }
 
-export function RideGrid({ locked, onError, visible, openAt, onEdit, ...shared }: RideGridProps) {
+export function RideGrid({ locked, onError, visible, openAt, onEdit, map, stopping = false, ...shared }: RideGridProps) {
+  const drawsMap = RIDE_MAP_ENABLED && map !== undefined;
   const { night, compact } = shared;
   const { t } = useI18n();
   const { width, fontScale = 1 } = useWindowDimensions();
@@ -80,7 +88,7 @@ export function RideGrid({ locked, onError, visible, openAt, onEdit, ...shared }
     copy.screenOf.replace('{n}', String(index + 1)).replace('{count}', String(screens.length));
 
   // A reason too long for the field stands under the grid, only while that field shows.
-  const average = drawnFields(screens[page]!).find(({ data }) => data === 'avgSpeed');
+  const average = drawnFields(screens[page]!, drawsMap).find(({ data }) => data === 'avgSpeed');
   const reasonBelow =
     shared.reading.noAverage && average && !causeFits(t.rideGap.noAverageShort, average.size, column, fontScale);
 
@@ -133,7 +141,7 @@ export function RideGrid({ locked, onError, visible, openAt, onEdit, ...shared }
               importantForAccessibility={open ? 'auto' : 'no-hide-descendants'}
               style={[styles.page, { width: column, paddingHorizontal: column * RIDE_SIDE }]}
             >
-              {rowsOf(drawnFields(screen)).map((row) => (
+              {rowsOf(drawnFields(screen, drawsMap)).map((row) => (
                 <View
                   key={row[0]!.data}
                   style={[
@@ -144,18 +152,32 @@ export function RideGrid({ locked, onError, visible, openAt, onEdit, ...shared }
                     },
                   ]}
                 >
-                  {row.map((field) => (
-                    <RideGridField
-                      key={field.data}
-                      {...shared}
-                      field={field}
-                      column={column}
-                      shown={visible}
-                      open={open}
-                      guard={guard}
-                      onEdit={onEdit && !locked ? () => onEdit(index) : undefined}
-                    />
-                  ))}
+                  {row.map((field) => {
+                    const edit = onEdit && !locked ? () => onEdit(index) : undefined;
+                    return isNumber(field) ? (
+                      <RideGridField
+                        key={field.data}
+                        {...shared}
+                        field={field}
+                        column={column}
+                        shown={visible}
+                        open={open}
+                        guard={guard}
+                        onEdit={edit}
+                      />
+                    ) : (
+                      <RideMapField
+                        key={field.data}
+                        map={map!}
+                        width={fieldWidth(field.size, column)}
+                        night={night}
+                        shown={visible}
+                        open={open}
+                        stopping={stopping}
+                        onEdit={edit}
+                      />
+                    );
+                  })}
                 </View>
               ))}
             </View>

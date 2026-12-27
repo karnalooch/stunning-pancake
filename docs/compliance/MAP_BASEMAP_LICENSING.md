@@ -27,7 +27,7 @@
 |--------|----------------|-----------|
 | Admin live map (`LiveMap.tsx`) | Positron (light) | `https://tiles.openfreemap.org/styles/positron` |
 | Admin global heatmap (`GlobalHeatmap.tsx`) | Dark | `https://tiles.openfreemap.org/styles/dark` |
-| Mobile Ride / Explore | **4VELO Ride v1** (repo-owned Liberty fork) | `mobile/assets/map/4velo-ride-v1.json` → OpenFreeMap sources |
+| Mobile Ride / Explore | **4VELO Ride v1** (repo-owned Liberty fork) | `mobile/assets/map/4velo-ride-v1.json` (night colours, same layers: `4velo-ride-night-v1.json`) → OpenFreeMap sources |
 
 **Host:** [OpenFreeMap](https://openfreemap.org/) public tile instance (`tiles.openfreemap.org`).
 

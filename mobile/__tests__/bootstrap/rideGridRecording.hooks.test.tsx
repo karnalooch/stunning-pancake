@@ -1,7 +1,9 @@
 /* eslint-env jest */
 /**
  * One ride recorded a few times: with the fixed fields, with the rider's grid (#719, P2), with a
- * grid that fails on the way and with the layout edited during the ride (P4). Points, distance and the final package have to be the same.
+ * grid that fails on the way, with the layout edited during the ride (P4), and with the map as a
+ * field (P6b): working, and throwing in its render, its effect and an event.
+ * Points, distance and the final package have to be the same.
  * Real screen and hooks on the real GPS pipeline; the phone, the server and the time are fake.
  */
 import { resetWorld, world } from '../services/support/gpsWorld';
@@ -9,24 +11,68 @@ import { resetWorld, world } from '../services/support/gpsWorld';
 jest.setTimeout(180_000);
 
 let mockGridEnabled = false;
+let mockMapEnabled = false;
 jest.mock('../../src/ride/rideViews', () => ({
   get RIDE_GRID_ENABLED() {
     return mockGridEnabled;
   },
+  get RIDE_MAP_ENABLED() {
+    return mockMapEnabled;
+  },
 }));
+jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: () => undefined }), useIsFocused: () => true }));
+/** Where the map is made to throw, and how often it was mounted. */
+let mockThrows: 'render' | 'effect' | null = null;
+let mockMounts = 0;
+jest.mock('@maplibre/maplibre-react-native', () => {
+  const { forwardRef, useImperativeHandle, useState } = jest.requireActual('react');
+  const Map = ({ children }: { children?: React.ReactNode }) => {
+    useState(() => (mockMounts += 1));
+    if (mockThrows === 'render') throw new Error('made up');
+    return children ?? null;
+  };
+  const Camera = forwardRef((_: object, ref: unknown) => {
+    useImperativeHandle(ref, () => ({
+      easeTo: () => {
+        if (mockThrows === 'effect') throw new Error('made up');
+      },
+    }));
+    return null;
+  });
+  return { Map, Camera, GeoJSONSource: ({ children }: { children?: React.ReactNode }) => children, Layer: () => null };
+});
 /** The other store of the phone, with the layout; it stays when the process ends. */
 const mockAppStore = new Map<string, string>();
 jest.mock('../../src/bootstrap/storage', () => ({
   getAppStorage: () => ({
     getString: (key: string) => mockAppStore.get(key),
     set: (key: string, value: string) => void mockAppStore.set(key, value),
+    delete: (key: string) => mockAppStore.delete(key),
+    contains: (key: string) => mockAppStore.has(key),
   }),
 }));
 jest.mock('../../src/services/gpsBackgroundProofLogging', () => ({
   isGpsBackgroundProofEnabled: () => false,
   logGpsBackgroundProof: () => undefined,
 }));
-jest.mock('@react-native-community/netinfo', () => require('../services/support/gpsWorld').factories.netInfo());
+/** The listeners of the app and of the map; a broken state makes the one of the map throw. */
+let mockNetwork: ((state: unknown) => void)[] = [];
+jest.mock('@react-native-community/netinfo', () => {
+  const real = require('../services/support/gpsWorld').factories.netInfo();
+  const api = real.default ?? real;
+  const add = api.addEventListener;
+  api.addEventListener = (listener: (state: unknown) => void) => {
+    // Only the map's: the recording's own listeners are not to be called from the test.
+    const stop = add(listener);
+    if (!String(new Error().stack).includes('RideMapField')) return stop;
+    mockNetwork.push(listener);
+    return () => {
+      mockNetwork = mockNetwork.filter((one) => one !== listener);
+      stop();
+    };
+  };
+  return real;
+});
 jest.mock('expo-location', () => require('../services/support/gpsWorld').factories.location());
 jest.mock('expo-task-manager', () => require('../services/support/gpsWorld').factories.taskManager());
 jest.mock('../../src/services/FirebaseService', () => ({
@@ -95,6 +141,7 @@ async function launch(): Promise<void> {
   /* eslint-disable @typescript-eslint/no-require-imports */
   const { AppState } = require('react-native') as typeof import('react-native');
   jest.spyOn(AppState, 'addEventListener').mockReturnValue({ remove: () => undefined } as never);
+  AppState.currentState = 'active'; // the map is mounted only in front
   const React = require('react') as typeof import('react');
   const TestRenderer = require('react-test-renderer') as typeof import('react-test-renderer');
   const { useRideLifecycle } = require('../../src/bootstrap/useRideLifecycle');
@@ -155,7 +202,17 @@ const TWO_SCREENS = JSON.stringify({
   })),
 });
 
-type Look = 'the fixed fields' | 'the grid' | 'a failing grid' | 'an edited grid';
+/** The second screen is the map; the fields the test holds stay on both. */
+const MAP_SCREEN = JSON.stringify({
+  version: 1,
+  screens: [
+    { fields: ['speed', 'distance', 'time'].map((data) => ({ data, size: 'small' })) },
+    { fields: [{ data: 'map', size: 'large' }, { data: 'speed', size: 'small' }] },
+  ],
+});
+
+const MAP_LOOKS = ['a map', 'a map throwing in render', 'a map throwing in an effect', 'a map throwing in an event'] as const;
+type Look = 'the fixed fields' | 'the grid' | 'a failing grid' | 'an edited grid' | (typeof MAP_LOOKS)[number];
 
 /** START, riding, pause, resume, a restart, a failed STOP, riding on and STOP. */
 async function record(look: Look) {
@@ -167,11 +224,16 @@ async function record(look: Look) {
   mockGridEnabled = look !== 'the fixed fields';
   resetWorld();
   mockAppStore.clear();
-  mockAppStore.set('ride_screen_layout', TWO_SCREENS);
+  const withMap = (MAP_LOOKS as readonly string[]).includes(look);
+  mockMapEnabled = withMap;
+  mockThrows = look === 'a map throwing in render' ? 'render' : look === 'a map throwing in an effect' ? 'effect' : null;
+  mockMounts = 0;
+  if (withMap) mockAppStore.set('maps_enabled', 'true');
+  mockAppStore.set('ride_screen_layout', withMap ? MAP_SCREEN : TWO_SCREENS);
   north = 0;
   failedAction = null;
   const swipe = async (page: number) => {
-    if (look !== 'the grid') return;
+    if (look !== 'the grid' && !withMap) return;
     await scroll({ nativeEvent: { contentOffset: { x: page * 454, y: 0 } } });
     expect(find('ride-grid-dots').props.accessibilityLabel).toBe(`Ekran ${page + 1} z 2`);
   };
@@ -195,6 +257,11 @@ async function record(look: Look) {
   expect(has('ride-grid')).toBe(mockGridEnabled);
   await go(20);
   await swipe(1);
+  if (look === 'a map throwing in an event') await press(() => mockNetwork.forEach((listener) => listener(null)));
+  if (withMap) {
+    expect(mockMounts).toBeGreaterThan(0);
+    expect([look, has('ride-map-failed')]).toEqual([look, look !== 'a map']);
+  }
   if (look === 'a failing grid') {
     await scroll({});
     expect(has('ride-grid')).toBe(false);
@@ -209,14 +276,14 @@ async function record(look: Look) {
   await press(() => find('ride-paused-resume').props.onPress());
   expect(ride.ridePaused).toBe(false);
   expect(has('layout-editor')).toBe(false);
-  expect(layout() !== TWO_SCREENS).toBe(look === 'an edited grid');
+  expect(layout() !== (withMap ? MAP_SCREEN : TWO_SCREENS)).toBe(look === 'an edited grid');
   await go(30);
 
   kill();
   await launch();
   expect(ride.isRecording).toBe(true);
   // A grid that failed does not come back in this ride, also after a restart.
-  expect(has('ride-grid')).toBe(look === 'the grid' || look === 'an edited grid');
+  expect(has('ride-grid')).toBe(look === 'the grid' || look === 'an edited grid' || withMap);
   await go(20);
 
   const distance = ride.liveDistanceKm;
@@ -235,7 +302,7 @@ async function record(look: Look) {
   expect([ride.isRecording, ride.rideStopping]).toEqual([true, false]);
   expect(has('layout-editor')).toBe(false);
   expect(layout()).toBe(before); // STOP drops what was not finished with "Done"
-  expect(has('ride-grid')).toBe(look === 'the grid' || look === 'an edited grid');
+  expect(has('ride-grid')).toBe(look === 'the grid' || look === 'an edited grid' || withMap);
   await swipe(1);
   await go(20);
   expect(ride.liveDistanceKm).toBeGreaterThan(distance);
@@ -279,4 +346,12 @@ test('the same ride with the fixed fields, with the grid, with a grid that fails
   expect(await record('the grid')).toEqual(fixed);
   expect(await record('a failing grid')).toEqual(fixed);
   expect(await record('an edited grid')).toEqual(fixed);
+});
+
+test('the same ride with a map and with a map that fails', async () => {
+  jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+  jest.spyOn(console, 'log').mockImplementation(() => undefined);
+  jest.spyOn(console, 'error').mockImplementation(() => undefined);
+  const fixed = await record('the fixed fields');
+  for (const look of MAP_LOOKS) expect([look, await record(look)]).toEqual([look, fixed]);
 });
