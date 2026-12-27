@@ -11,6 +11,7 @@ import { PageHeader } from '../../core/components/PageHeader';
 import { severityColor, severityLabel } from '../../utils/anomalySeverity';
 import { useAuth } from '../../core/auth/useAuth';
 import { useI18n } from '../../i18n/useI18n';
+import { RejectReasonModal } from '../moderation/RejectReasonModal';
 
 interface AnomalyRow {
   id: string;
@@ -31,6 +32,8 @@ export const AntiCheat: React.FC = () => {
   const [config, setConfig] = useState({ brouterCutoff: 1.5, mlSensitivity: 0.8, autoBan: true });
   const [anomalies, setAnomalies] = useState<AnomalyRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [rejectId, setRejectId] = useState<number | null>(null);
+  const [rejecting, setRejecting] = useState(false);
 
   const fetchData = useCallback(() => {
     setLoading(true);
@@ -62,17 +65,32 @@ export const AntiCheat: React.FC = () => {
     }
   };
 
-  const handleAction = async (id: number, action: 'approve' | 'reject') => {
+  const handleApprove = async (id: number) => {
     try {
-      await apiClient.post(`/activities/admin/${action}/${id}/`);
-      notifications.show({
-        title: 'Done',
-        message: `Activity ${action}d.`,
-        color: action === 'approve' ? 'green' : 'orange',
-      });
+      await apiClient.post(`/activities/admin/approve/${id}/`);
+      notifications.show({ title: 'Done', message: 'Activity approved.', color: 'green' });
       fetchData();
     } catch {
       notifications.show({ title: 'Error', message: 'Action failed.', color: 'red' });
+    }
+  };
+
+  const handleReject = async (reason: string, notes: string) => {
+    if (rejectId === null) return;
+    setRejecting(true);
+    try {
+      await apiClient.post(`/activities/admin/reject/${rejectId}/`, { reason, notes });
+      notifications.show({ title: t.moderation.rejected, message: reason, color: 'orange' });
+      setRejectId(null);
+      fetchData();
+    } catch (e: any) {
+      notifications.show({
+        title: t.common.error,
+        message: e?.response?.data?.detail || t.moderation.rejectFailed,
+        color: 'red',
+      });
+    } finally {
+      setRejecting(false);
     }
   };
 
@@ -197,8 +215,8 @@ export const AntiCheat: React.FC = () => {
                       >
                         {t.antiCheat.showOnMap}
                       </Button>
-                      <Button size="xs" color="green" variant="light" leftSection={<Check size={12} />} onClick={() => handleAction(a.activity_id, 'approve')}>{t.moderation.approve}</Button>
-                      <Button size="xs" color="red" variant="light" leftSection={<X size={12} />} onClick={() => handleAction(a.activity_id, 'reject')}>{t.moderation.reject}</Button>
+                      <Button size="xs" color="green" variant="light" leftSection={<Check size={12} />} onClick={() => handleApprove(a.activity_id)}>{t.moderation.approve}</Button>
+                      <Button size="xs" color="red" variant="light" leftSection={<X size={12} />} onClick={() => setRejectId(a.activity_id)}>{t.moderation.reject}</Button>
                     </Group>
                   </Table.Td>
                 </Table.Tr>
@@ -207,6 +225,14 @@ export const AntiCheat: React.FC = () => {
           </Table>
         )}
       </Card>
+
+      <RejectReasonModal
+        key={rejectId ?? 'closed'}
+        opened={rejectId !== null}
+        onClose={() => setRejectId(null)}
+        onConfirm={(reason, notes) => void handleReject(reason, notes)}
+        loading={rejecting}
+      />
     </Box>
   );
 };
