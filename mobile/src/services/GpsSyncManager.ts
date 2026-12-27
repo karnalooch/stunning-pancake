@@ -132,6 +132,7 @@ import { waitOnScreen } from './waitOnScreen';
 import { settleUnrecordedIntent } from './sessionDurability';
 import { monotonicNowMs } from './monotonicClock';
 import { releaseIfDue } from '../map/mapCrashGuard';
+import { leaveRecordedLine } from '../ride/recordedLine';
 import { startSessionRetry } from '../bootstrap/sessionRetry';
 import {
   isGpsBackgroundProofEnabled,
@@ -934,6 +935,12 @@ export async function endOpenRideOnPhone(): Promise<void> {
     } catch (error) {
       console.warn('[GPS] ended ride not tidied up', errorName(error));
     }
+  }
+  // No ride screen is there to say it (#964). Whatever comes of it, GPS goes off below.
+  try {
+    leaveRecordedLine();
+  } catch (error) {
+    console.warn('[RIDE] line of the ended ride', errorName(error));
   }
   try {
     stopGpsBackgroundSync();

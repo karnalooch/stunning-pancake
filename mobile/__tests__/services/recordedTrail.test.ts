@@ -271,6 +271,28 @@ describe('whose line it is, and when it goes', () => {
     expect(trail.recordedLine()).toBeNull();
   });
 
+  test('a ride ended without its screen, after a crash, takes it too', async () => {
+    await go(3);
+    expect(line()).not.toBeNull();
+    await m.endOpenRideOnPhone();
+    expect(trail.recordedLine()).toBeNull();
+  });
+
+  test('an error there stops neither the end of the ride nor GPS going off', async () => {
+    await go(3);
+    const left = jest.fn(() => {
+      throw new Error('made up 52.0012');
+    });
+    trail.onRecordedLineLeft(left);
+    await m.endOpenRideOnPhone();
+    expect(left).toHaveBeenCalledTimes(1);
+    expect(m.getOpenRideState()).toBeNull();
+    expect(stored('pending_finalizations')).toEqual([expect.objectContaining({ activity_id: RIDE })]);
+    expect(world().taskRegistered).toBe(false);
+    expect(warned).toHaveBeenCalledWith('[RIDE] line of the ended ride', 'Error');
+    expect(JSON.stringify(warned.mock.calls)).not.toContain('52.0012');
+  });
+
   test('signing out takes it at once, also behind a dark screen; another account too', async () => {
     for (const leave of [() => m.setActiveGpsOwner(null), () => m.setActiveGpsOwner(2)]) {
       m.setActiveGpsOwner(1);
