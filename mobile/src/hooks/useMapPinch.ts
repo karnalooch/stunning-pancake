@@ -8,10 +8,67 @@ interface MapPinch {
   chosen: number;
   /** Called once, when the fingers go. */
   onChosen: (zoom: number) => void;
-  /** Two fingers are on the map: nothing under it may scroll until they go. */
+  /** Two fingers are down: nothing under them may scroll until they go. */
   onHeld?: (held: boolean) => void;
+  /** The fingers on the grid this map is in. */
+  fingers: GridFingers;
   guard: Guard;
 }
+
+/** What a map does with two fingers. */
+interface MapFingers {
+  touch: (event: { numberOfTouches: number }) => void;
+  start: () => void;
+  spread: (event: { scale: number }) => void;
+  letGo: () => void;
+}
+
+/**
+ * The gestures of the grid (#964): the swipe between its screens and the pinch, which it hands to the
+ * map that is there now. The pinch is on the whole grid and goes on beside the swipe, because of the
+ * finger that swipes first: a gesture on the map alone would never see one that came down outside of
+ * it, and Android cancels every gesture that is not told to go on beside a scroll that began.
+ *
+ * `onDropped`: Android took a swipe away under the finger.
+ */
+export function createGridFingers(onDropped: () => void) {
+  let map: MapFingers | null = null;
+  // Not written in place below: the Babel plugin of Reanimated makes a worklet of a function written in
+  // a gesture, and that one would keep `map` as it is now, so no map at all.
+  const on: MapFingers & { swiped: (event: unknown, ended: boolean) => void } = {
+    touch: (event) => map?.touch(event),
+    start: () => map?.start(),
+    spread: (event) => map?.spread(event),
+    letGo: () => map?.letGo(),
+    swiped: (_event, ended) => {
+      if (!ended) onDropped();
+    },
+  };
+  // Set as in the ScrollView of the gesture handler.
+  const swipe = Gesture.Native()
+    .withTestId('ride-grid-swipe')
+    .runOnJS(true)
+    .disallowInterruption(true)
+    .shouldCancelWhenOutside(false)
+    .onEnd(on.swiped);
+  const pinch = Gesture.Pinch()
+    .withTestId('ride-map-pinch')
+    .runOnJS(true)
+    .onTouchesDown(on.touch)
+    .onStart(on.start)
+    .onUpdate(on.spread)
+    .onFinalize(on.letGo);
+  return {
+    gesture: Gesture.Simultaneous(swipe, pinch),
+    handTo(next: MapFingers) {
+      map = next;
+      return () => {
+        if (map === next) map = null;
+      };
+    },
+  };
+}
+export type GridFingers = ReturnType<typeof createGridFingers>;
 
 const inRange = (zoom: number) =>
   Math.round(Math.min(RIDE_MAP_ZOOM_RANGE.max, Math.max(RIDE_MAP_ZOOM_RANGE.min, zoom)) * 100) / 100;
@@ -22,13 +79,18 @@ function createPinch(show: (zoom: number | null) => void) {
   let from = 0;
   let zoom: number | null = null;
   let frame: number | null = null;
+  const hold = (onHeld: MapPinch['onHeld']) => {
+    if (held) return;
+    held = true;
+    onHeld?.(true);
+  };
   return {
     touch(fingers: number, onHeld: MapPinch['onHeld']) {
-      if (fingers < 2 || held) return;
-      held = true;
-      onHeld?.(true);
+      if (fingers >= 2) hold(onHeld);
     },
-    start(chosen: number) {
+    start(chosen: number, onHeld: MapPinch['onHeld']) {
+      // Both fingers may be older than this map: a swipe brought it under them.
+      hold(onHeld);
       from = chosen;
       zoom = chosen;
     },
@@ -63,18 +125,20 @@ function createPinch(show: (zoom: number | null) => void) {
  * map taken away, also because the app left the screen. `onChosen` and `onHeld` have to stay the same
  * functions: another one ends the gesture.
  */
-export function useMapPinch({ chosen, onChosen, onHeld, guard }: MapPinch) {
+export function useMapPinch({ chosen, onChosen, onHeld, fingers, guard }: MapPinch) {
   const [live, setLive] = useState<number | null>(null);
   const [pinch] = useState(() => createPinch(setLive));
   useEffect(() => () => pinch.letGo({ onChosen, onHeld }), [pinch, onChosen, onHeld]);
+  useEffect(
+    () =>
+      fingers.handTo({
+        touch: guard(({ numberOfTouches }) => pinch.touch(numberOfTouches, onHeld)),
+        start: guard(() => pinch.start(chosen, onHeld)),
+        spread: guard(({ scale }) => pinch.spread(scale, guard)),
+        letGo: guard(() => pinch.letGo({ onChosen, onHeld })),
+      }),
+    [fingers, pinch, chosen, onChosen, onHeld, guard],
+  );
 
-  const gesture = Gesture.Pinch()
-    .withTestId('ride-map-pinch')
-    .runOnJS(true)
-    .onTouchesDown(guard(({ numberOfTouches }) => pinch.touch(numberOfTouches, onHeld)))
-    .onStart(guard(() => pinch.start(chosen)))
-    .onUpdate(guard(({ scale }) => pinch.spread(scale, guard)))
-    .onFinalize(guard(() => pinch.letGo({ onChosen, onHeld })));
-
-  return { gesture, zoom: live ?? chosen, pinching: live !== null };
+  return { zoom: live ?? chosen, pinching: live !== null };
 }

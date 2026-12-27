@@ -5,6 +5,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
+  AppState,
   ScrollView,
   StyleSheet,
   View,
@@ -13,7 +14,9 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native';
+import { GestureDetector } from 'react-native-gesture-handler';
 import { getAppStorage } from '../../../bootstrap/storage';
+import { createGridFingers } from '../../../hooks/useMapPinch';
 import { useI18n } from '../../../i18n/useI18n';
 import { alpineColumnWidth } from '../../../presentation/alpine/styleHelpers';
 import { AlpineText } from '../../../presentation/alpine/AlpineText';
@@ -57,7 +60,7 @@ export interface RideGridProps extends RideNumbersProps {
   map?: RideMapShared;
   /** STOP was pressed: the map is taken away. */
   stopping?: boolean;
-  /** Two fingers are on the map: the screens stand still. */
+  /** Two fingers hold a screen with a map: the screens stand still. */
   mapHeld?: boolean;
   onMapHeld?: (held: boolean) => void;
 }
@@ -107,13 +110,22 @@ export function RideGrid({ locked, onError, visible, openAt, onEdit, map, stoppi
       laidOut.current = contentWidth;
       pager.current?.scrollTo({ x: page * column, animated: false });
     })();
-  // A swipe stopped by a second finger would leave two halves of screens: the open one comes back.
-  const wasHeld = useRef(mapHeld);
+  /** How many times a swipe may have been taken away under the finger: by Android, or as the app left. */
+  const [dropped, setDropped] = useState(0);
+  const [fingers] = useState(() => createGridFingers(() => setDropped((times) => times + 1)));
   useEffect(() => {
-    if (wasHeld.current === mapHeld) return;
-    wasHeld.current = mapHeld;
-    guard(() => pager.current?.scrollTo({ x: page * column, animated: true }))();
-  }, [mapHeld, page, column, guard]);
+    const change = AppState.addEventListener('change', () => setDropped((times) => times + 1));
+    return () => change.remove();
+  }, []);
+  // React Native puts a page right only when the finger is lifted. A swipe stopped by a second finger,
+  // or taken away, would leave two halves of screens: the open one comes back.
+  const settled = useRef({ mapHeld, dropped });
+  useEffect(() => {
+    const before = settled.current;
+    if (before.mapHeld === mapHeld && before.dropped === dropped) return;
+    settled.current = { mapHeld, dropped };
+    guard(() => pager.current?.scrollTo({ x: page * column, animated: before.dropped === dropped }))();
+  }, [mapHeld, dropped, page, column, guard]);
   const step = (event: AccessibilityActionEvent) =>
     guard(() => {
       const to = page + (['next', 'increment'].includes(event.nativeEvent.actionName) ? 1 : -1);
@@ -125,77 +137,80 @@ export function RideGrid({ locked, onError, visible, openAt, onEdit, map, stoppi
 
   return (
     <View testID="ride-grid" style={styles.grid}>
-      <ScrollView
-        ref={pager}
-        testID="ride-grid-pager"
-        horizontal
-        pagingEnabled
-        scrollEnabled={!locked && !mapHeld && screens.length > 1}
-        showsHorizontalScrollIndicator={false}
-        overScrollMode="never"
-        contentOffset={opening}
-        scrollEventThrottle={16}
-        onScroll={follow}
-        onMomentumScrollEnd={follow}
-        onContentSizeChange={settle}
-        // Over the side padding, so a page moves from edge to edge.
-        style={[styles.pager, { marginHorizontal: -column * RIDE_SIDE }]}
-      >
-        {screens.map((screen, index) => {
-          const open = index === page;
-          return (
-            <View
-              key={index}
-              testID={open ? 'active-ride-metrics' : undefined}
-              accessibilityElementsHidden={!open}
-              importantForAccessibility={open ? 'auto' : 'no-hide-descendants'}
-              style={[styles.page, { width: column, paddingHorizontal: column * RIDE_SIDE }]}
-            >
-              {rowsOf(drawnFields(screen, drawsMap)).map((row) => (
-                <View
-                  key={row[0]!.data}
-                  style={[
-                    styles.row,
-                    {
-                      flexGrow: rowWeight(row[0]!.size, fontScale),
-                      minHeight: rowMinHeight(row[0]!.size, { column, compact, numbers: shared.numbers, fontScale }),
-                    },
-                  ]}
-                >
-                  {row.map((field) => {
-                    const edit = onEdit && !locked ? () => onEdit(index) : undefined;
-                    return isNumber(field) ? (
-                      <RideGridField
-                        key={field.data}
-                        {...shared}
-                        field={field}
-                        column={column}
-                        shown={visible}
-                        open={open}
-                        guard={guard}
-                        onEdit={edit}
-                      />
-                    ) : (
-                      <RideMapField
-                        key={field.data}
-                        map={map!}
-                        width={fieldWidth(field.size, column)}
-                        night={night}
-                        shown={visible}
-                        open={open}
-                        stopping={stopping}
-                        onEdit={edit}
-                        held={mapHeld}
-                        onHeld={onMapHeld}
-                      />
-                    );
-                  })}
-                </View>
-              ))}
-            </View>
-          );
-        })}
-      </ScrollView>
+      <GestureDetector gesture={fingers.gesture}>
+        <ScrollView
+          ref={pager}
+          testID="ride-grid-pager"
+          horizontal
+          pagingEnabled
+          scrollEnabled={!locked && !mapHeld && screens.length > 1}
+          showsHorizontalScrollIndicator={false}
+          overScrollMode="never"
+          contentOffset={opening}
+          scrollEventThrottle={16}
+          onScroll={follow}
+          onMomentumScrollEnd={follow}
+          onContentSizeChange={settle}
+          // Over the side padding, so a page moves from edge to edge.
+          style={[styles.pager, { marginHorizontal: -column * RIDE_SIDE }]}
+        >
+          {screens.map((screen, index) => {
+            const open = index === page;
+            return (
+              <View
+                key={index}
+                testID={open ? 'active-ride-metrics' : undefined}
+                accessibilityElementsHidden={!open}
+                importantForAccessibility={open ? 'auto' : 'no-hide-descendants'}
+                style={[styles.page, { width: column, paddingHorizontal: column * RIDE_SIDE }]}
+              >
+                {rowsOf(drawnFields(screen, drawsMap)).map((row) => (
+                  <View
+                    key={row[0]!.data}
+                    style={[
+                      styles.row,
+                      {
+                        flexGrow: rowWeight(row[0]!.size, fontScale),
+                        minHeight: rowMinHeight(row[0]!.size, { column, compact, numbers: shared.numbers, fontScale }),
+                      },
+                    ]}
+                  >
+                    {row.map((field) => {
+                      // Two resting fingers ask for a zoom, not for the editor.
+                      const edit = onEdit && !locked && !mapHeld ? () => onEdit(index) : undefined;
+                      return isNumber(field) ? (
+                        <RideGridField
+                          key={field.data}
+                          {...shared}
+                          field={field}
+                          column={column}
+                          shown={visible}
+                          open={open}
+                          guard={guard}
+                          onEdit={edit}
+                        />
+                      ) : (
+                        <RideMapField
+                          key={field.data}
+                          map={map!}
+                          width={fieldWidth(field.size, column)}
+                          night={night}
+                          shown={visible}
+                          open={open}
+                          stopping={stopping}
+                          onEdit={edit}
+                          fingers={fingers}
+                          onHeld={onMapHeld}
+                        />
+                      );
+                    })}
+                  </View>
+                ))}
+              </View>
+            );
+          })}
+        </ScrollView>
+      </GestureDetector>
       {screens.length > 1 ? (
         <View
           testID="ride-grid-dots"

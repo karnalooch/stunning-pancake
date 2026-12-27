@@ -4,7 +4,7 @@ import fs from 'fs';
 import path from 'path';
 import React from 'react';
 import { AccessibilityInfo, AppState, Platform, ScrollView, StyleSheet } from 'react-native';
-import { State } from 'react-native-gesture-handler';
+import { GestureDetector, State, type GestureType } from 'react-native-gesture-handler';
 import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 import TestRenderer, { act } from 'react-test-renderer';
 
@@ -408,6 +408,66 @@ describe('zoom with two fingers (#964)', () => {
     expect(scrollTo).toHaveBeenLastCalledWith({ x: 360, y: undefined, animated: true });
     await end();
     expect(scrollTo).toHaveBeenCalledTimes(2);
+  });
+
+  describe('when one finger already swipes the screens', () => {
+    /** 0.7 is a screen under a finger that has moved it by a third. */
+    const scrollTo = () => jest.spyOn(tree.root.findAllByType(ScrollView)[1]!.instance, 'scrollTo');
+
+    test('the second one brings the whole screen back at once and zooms', async () => {
+      await onMap();
+      await touch(1);
+      await swipeTo(0.7);
+      expect(pagerScrolls()).toBe(true);
+      const scrolled = scrollTo();
+      await touch(2);
+      expect(scrolled).toHaveBeenCalledTimes(1);
+      expect(scrolled).toHaveBeenLastCalledWith({ x: 360, y: undefined, animated: true });
+      expect(pagerScrolls()).toBe(false);
+      await start();
+      await spread(2);
+      await pass(20);
+      expect(zoom()).toBe(17);
+      await end();
+      expect(pagerScrolls()).toBe(true);
+    });
+
+    test('also when it came down on the numbers, before there was a map', async () => {
+      await mount();
+      await touch(1);
+      await swipeTo(0.6);
+      expect(maps()).toHaveLength(1);
+      const scrolled = scrollTo();
+      await touch(2);
+      expect(scrolled).toHaveBeenLastCalledWith({ x: 360, y: undefined, animated: true });
+      await start();
+      await spread(0.5);
+      await end();
+      expect(zoom()).toBe(15);
+    });
+
+    test('a map that comes under two spreading fingers holds the screens too', async () => {
+      await mount();
+      await touch(2);
+      expect(pagerScrolls()).toBe(true); // no map yet
+      await swipeTo(0.6);
+      await start();
+      expect(pagerScrolls()).toBe(false);
+      await end();
+      expect(pagerScrolls()).toBe(true);
+    });
+
+    test('the pinch goes on beside the swipe: both are on the pager', async () => {
+      await onMap();
+      const gestures = () => ['ride-map-pinch', 'ride-grid-swipe'].map((id) => getByGestureTestId(id) as GestureType);
+      expect(tree.root.findByType(GestureDetector).findAllByProps({ testID: 'ride-grid-pager' }).length).toBeGreaterThan(0);
+      await go(10, 20, 30); // every render ties them again
+      const [spreads, swipe] = gestures();
+      expect(spreads!.config.simultaneousWith).toEqual([swipe!.handlerTag]);
+      expect(swipe!.config).toMatchObject({
+        simultaneousWith: [spreads!.handlerTag], disallowInterruption: true, shouldCancelWhenOutside: false,
+      });
+    });
   });
 
   test('two resting fingers do not open the editor', async () => {

@@ -18,10 +18,9 @@ import {
 } from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
 import { useIsFocused } from '@react-navigation/native';
-import { GestureDetector } from 'react-native-gesture-handler';
 import { useKeepScreenOnWithMap } from '../../../hooks/useKeepScreenOnWithMap';
 import { useMapCrashGuard } from '../../../hooks/useMapCrashGuard';
-import { useMapPinch } from '../../../hooks/useMapPinch';
+import { useMapPinch, type GridFingers } from '../../../hooks/useMapPinch';
 import { useRideTrail } from '../../../hooks/useRideTrail';
 import { useI18n } from '../../../i18n/useI18n';
 import { mapFailure } from '../../../map/mapCrashGuard';
@@ -124,12 +123,13 @@ interface LiveMapProps {
   position: TrailPoint;
   night: boolean;
   guard: Guard;
+  fingers: GridFingers;
   onHeld?: (held: boolean) => void;
   editActions: Pick<React.ComponentProps<typeof View>, 'accessibilityActions' | 'onAccessibilityAction'>;
 }
 
 /** The map with what lies over it. Everything in it is inside the boundary of the map. */
-function LiveMap({ map, position, night, guard, onHeld, editActions }: LiveMapProps) {
+function LiveMap({ map, position, night, guard, fingers, onHeld, editActions }: LiveMapProps) {
   const { t } = useI18n();
   const copy = t.rideMap;
   const offline = useOffline(guard);
@@ -139,7 +139,7 @@ function LiveMap({ map, position, night, guard, onHeld, editActions }: LiveMapPr
   const face = night ? ALPINE_NIGHT_RIDE.speedFace : ALPINE_DAY.bgTop;
   const note = offline || styleFailed ? copy.offline : map.note === 'restart' ? copy.restart : map.note === 'gap' ? copy.gap : null;
   const closable = note !== null && note !== copy.offline;
-  const { gesture, zoom, pinching } = useMapPinch({ chosen: map.zoom, onChosen: map.setZoom, onHeld, guard });
+  const { zoom, pinching } = useMapPinch({ chosen: map.zoom, onChosen: map.setZoom, onHeld, fingers, guard });
   const [height, setHeight] = useState(0);
   const [noteY, setNoteY] = useState<number | null>(null);
   const { bearing, pitch, share } = lookFrom(map.look, map.travelDeg);
@@ -160,27 +160,19 @@ function LiveMap({ map, position, night, guard, onHeld, editActions }: LiveMapPr
 
   return (
     <View testID="ride-map-live" onLayout={guard((e: LayoutChangeEvent) => setHeight(e.nativeEvent.layout.height))} style={styles.live}>
-      <GestureDetector gesture={gesture}>
-        <View
-          collapsable={false}
-          accessible
-          accessibilityLabel={t.rideLayout.fields.map}
-          {...editActions}
-          style={StyleSheet.absoluteFill}
-        >
-          <RideMapView
-            userCoordinate={position}
-            zoomLevel={zoom}
-            routeSegments={map.segments}
-            guideSegments={map.guideSegments}
-            gestures={false}
-            night={night}
-            camera={camera}
-            onLoadFailed={loadFailed}
-            guard={guard}
-          />
-        </View>
-      </GestureDetector>
+      <View accessible accessibilityLabel={t.rideLayout.fields.map} {...editActions} style={StyleSheet.absoluteFill}>
+        <RideMapView
+          userCoordinate={position}
+          zoomLevel={zoom}
+          routeSegments={map.segments}
+          guideSegments={map.guideSegments}
+          gestures={false}
+          night={night}
+          camera={camera}
+          onLoadFailed={loadFailed}
+          guard={guard}
+        />
+      </View>
       <Pressable
         testID="ride-map-look"
         accessibilityRole="button"
@@ -282,12 +274,12 @@ interface RideMapFieldProps {
   stopping: boolean;
   /** The field was held, or a screen reader asked to change it. */
   onEdit?: () => void;
-  /** Two fingers are on the map, and who is told about it. */
-  held?: boolean;
+  /** The fingers on the grid, and who is told that two of them hold it. */
+  fingers: GridFingers;
   onHeld?: (held: boolean) => void;
 }
 
-export function RideMapField({ map, width, night, shown, open, stopping, onEdit, held = false, onHeld }: RideMapFieldProps) {
+export function RideMapField({ map, width, night, shown, open, stopping, onEdit, fingers, onHeld }: RideMapFieldProps) {
   const { t } = useI18n();
   const copy = t.rideMap;
   const { rideId, paused, position, recorded } = map;
@@ -375,8 +367,7 @@ export function RideMapField({ map, width, night, shown, open, stopping, onEdit,
       accessible={false}
       focusable={false}
       delayLongPress={EDIT_HOLD_MS}
-      // Two fingers that rest on the map ask for a zoom, not for the editor.
-      onLongPress={onEdit && !held ? guard(onEdit) : undefined}
+      onLongPress={onEdit && guard(onEdit)}
       style={[styles.field, night ? RIDE_FIELD_FACE.night : RIDE_FIELD_FACE.day, { width }]}
     >
       {!mapsOn ? (
@@ -389,7 +380,7 @@ export function RideMapField({ map, width, night, shown, open, stopping, onEdit,
         <Message testID="ride-map-waiting" {...message} icon={RIDE_STATUS_ICONS['gps-searching']} title={copy.waiting} />
       ) : mayMount ? (
         <RideMapBoundary onError={onMapError}>
-          <LiveMap map={map} position={position} night={night} guard={guard} onHeld={onHeld} editActions={editActions} />
+          <LiveMap map={map} position={position} night={night} guard={guard} fingers={fingers} onHeld={onHeld} editActions={editActions} />
         </RideMapBoundary>
       ) : null}
     </Pressable>
