@@ -156,18 +156,30 @@ test('only these two files draw with MapLibre, each inside the gate, and only th
     .filter((name) => /\.[jt]sx?$/.test(name))
     .map((name) => ({ name: name.split(path.sep).join('/'), code: fs.readFileSync(path.join(root, name), 'utf8') }));
   const using = files.filter(({ code }) => /['"]@maplibre\//.test(code));
-  // The switch draws nothing: it only clears the tiles when the maps are turned off.
+  // The tile cache draws nothing: the switch only clears it when the maps are turned off.
   expect(using.map(({ name }) => name).sort()).toEqual([
     'components/RideMapView.tsx',
-    'map/mapsSwitch.ts',
+    'map/tileCache.ts',
     'screens/ExploreMapScreen.tsx',
   ]);
-  expect(using.find(({ name }) => name === 'map/mapsSwitch.ts')!.code).not.toContain('<Map');
-  for (const { code } of using.filter(({ name }) => name !== 'map/mapsSwitch.ts')) {
+  expect(using.find(({ name }) => name === 'map/tileCache.ts')!.code).not.toContain('<Map');
+  for (const { code } of using.filter(({ name }) => name !== 'map/tileCache.ts')) {
     expect(code.match(/<Map\b/g)).toHaveLength(1);
     expect(code).toContain('<MapGate');
   }
   expect(files.filter(({ code }) => hosts(code).has('tiles.openfreemap.org')).map(({ name }) => name)).toEqual(['map/mapStyle.ts']);
+});
+
+/**
+ * MapLibre has one file for `import` and another for `require`. The app imports it, so a `require` loads
+ * the second one, registers the native views again and ends the app: a white screen in the middle of a ride (#950).
+ */
+test('nothing loads MapLibre with require', () => {
+  const root = path.resolve(__dirname, '../../src');
+  const requiring = (fs.readdirSync(root, { recursive: true }) as string[])
+    .filter((name) => /\.[jt]sx?$/.test(name))
+    .filter((name) => /\brequire\(\s*['"`]@maplibre\//.test(fs.readFileSync(path.join(root, name), 'utf8')));
+  expect(requiring).toEqual([]);
 });
 
 /** The reason names OpenFreeMap, so the style of the app must not ask anybody else. */

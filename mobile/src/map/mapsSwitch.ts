@@ -42,10 +42,10 @@ function store(on: boolean): boolean {
 function clearTiles(): void {
   const report = (error: unknown) => console.warn('[MAPS] the tile cache was not cleared', errorName(error));
   try {
-    // Loaded here: only this way asks MapLibre for anything outside a drawn map.
+    // Loaded here: only this way asks MapLibre for anything outside a drawn map. Never the package itself, see the file.
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { OfflineManager } = require('@maplibre/maplibre-react-native') as typeof import('@maplibre/maplibre-react-native');
-    OfflineManager.clearAmbientCache().catch(report);
+    const { clearTileCache } = require('./tileCache') as typeof import('./tileCache');
+    clearTileCache().catch(report);
   } catch (error) {
     report(error);
   }
