@@ -485,7 +485,8 @@ export function updateOutboxEntry(
   );
 }
 
-function loadPointSeqState(storage: GpsStorageAdapter): Record<string, number> {
+/** The last number given in each ride. Only reads. */
+export function loadPointSeqState(storage: GpsStorageAdapter): Record<string, number> {
   const state = parseJson<unknown>(storage.getString(GPS_STORAGE_KEYS.POINT_SEQ_STATE), {});
   return isRecord(state) ? (state as Record<string, number>) : {};
 }

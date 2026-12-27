@@ -507,7 +507,7 @@ export const stringsEn = {
     near: 'Near',
     far: 'Far',
     waiting: 'Waiting for GPS',
-    restart: 'The route line starts here. Your ride is still being recorded.',
+    restart: 'The map is missing the start of your route line. Your ride is still being recorded.',
     gap: 'The line on the map has a gap. The ride is still being recorded.',
     offline: 'Offline. Only your route line is shown.',
     failed: 'The map turned off after an error',
