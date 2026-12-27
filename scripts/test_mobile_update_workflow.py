@@ -34,7 +34,7 @@ def position(text: str) -> int:
 class MobileUpdateWorkflowTests(unittest.TestCase):
     def test_runs_only_by_hand_and_only_from_main(self):
         self.assertEqual(set(FIX["on"]), {"workflow_dispatch"})
-        self.assertEqual(set(FIX["on"]["workflow_dispatch"]["inputs"]), {"number"})
+        self.assertEqual(set(FIX["on"]["workflow_dispatch"]["inputs"]), {"number", "expected_sha"})
         self.assertLess(position('"$GITHUB_REF" != "refs/heads/main"'), position("make --export"))
 
     def test_can_only_read(self):
@@ -96,13 +96,16 @@ class MobileUpdateWorkflowTests(unittest.TestCase):
         self.assertEqual(uploads, [JOB["steps"][-1]])
         self.assertEqual(
             uploads[0]["with"]["path"].split(),
-            ["artifacts/mobile-update/*.zip.cms", "artifacts/mobile-update/SHA256SUMS"],
+            ["artifacts/mobile-update/*.zip.cms", "artifacts/mobile-update/SHA256SUMS",
+             "artifacts/mobile-update/manifest.json"],
         )
         run = JOB["steps"][position("openssl cms")]["run"]
         self.assertIn("openssl cms -encrypt -binary -aes-256-cbc -outform DER", run)
 
     def test_summary_gives_what_the_signing_tool_asks_for(self):
         run = JOB["steps"][position("openssl cms")]["run"]
+        for field in ("plainPackageSha256", "encryptedFileSha256", "sourceSha", "workflowRunId", "versionName"):
+            self.assertIn(field, run)
         summary = run[run.index("### Fix of") :]
         self.assertIn("$SOURCE_SHA\\`", summary)
         self.assertIn("$PACKAGE_SHA256\\`", summary)

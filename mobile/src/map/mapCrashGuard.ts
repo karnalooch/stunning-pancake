@@ -1,5 +1,6 @@
 /**
- * The marker of a running map (#719, P6a, conditions M1–M3), used by the map of the ride screen.
+ * The marker of a running map (#719, conditions M1–M3). Only the map of the ride screen arms it, and
+ * that map is switched off (`rideViews.ts`).
  *
  * A native crash of MapLibre, or the memory it takes, ends the whole process, and no error
  * boundary sees it. So "the map is running" is stored before the map mounts and taken away a
@@ -8,6 +9,7 @@
  * Everything fails towards "no map". It lives in the memory of the app, never in the GPS store,
  * and it never changes the setting of the maps or a route.
  */
+import { AppState } from 'react-native';
 import { getAppStorage, type AppStorage } from '../bootstrap/storage';
 import { monotonicNowMs } from '../services/monotonicClock';
 
@@ -50,6 +52,12 @@ let lostFailure = false;
 /** When the map was let go, while its marker still waits to be taken away. */
 let releasedAt: number | null = null;
 let release: ReturnType<typeof setTimeout> | null = null;
+/**
+ * The marker went while the app was behind. React Native changes no views there, so the native
+ * map is still alive, and MapLibre wakes it at the return, before the view is removed.
+ */
+let oldViewLeft = false;
+let watchesReturn = false;
 
 function read(storage: Storage): Guard {
   const raw = storage.getString(MAP_GUARD_KEY);
@@ -132,8 +140,10 @@ export function armMap(rideId: string, storage: Storage = getAppStorage()): bool
   try {
     const guard = settled(storage);
     if (stateOf(guard, rideId) !== 'ready') return false;
+    watchReturn();
     stopWaiting();
     releasedAt = null;
+    oldViewLeft = false; // it goes under the marker of the new one
     armedHere = true;
     const failures = failuresIn(guard, rideId);
     if (write(storage, { rideId, failures, held: false, running: true })) return true;
@@ -160,6 +170,34 @@ function waitToRelease(storage: Storage, ms: number): void {
   }, ms);
 }
 
+function watchReturn(): void {
+  if (watchesReturn) return;
+  AppState.addEventListener('change', (state) => {
+    if (state === 'active') markOldView();
+  });
+  watchesReturn = true;
+}
+
+/**
+ * The app is in front again and the native map let go behind wakes up for a moment: it is marked
+ * at once, outside React and also when no map is to return, and for the usual time from now.
+ * The failures and the hold stay as they are.
+ */
+function markOldView(): void {
+  if (releasedAt === null && !oldViewLeft) return;
+  try {
+    const storage = getAppStorage();
+    if (oldViewLeft) {
+      const guard = read(storage);
+      armedHere = true;
+      write(storage, { ...guard, running: true });
+    }
+    releaseMap(storage);
+  } catch {
+    // Nothing can be marked: this return goes on without it.
+  }
+}
+
 /** The map is gone or the app left the screen: the marker goes a while later (M2). */
 export function releaseMap(storage: Storage = getAppStorage()): void {
   if (!armedHere) return;
@@ -171,8 +209,8 @@ export function releaseMap(storage: Storage = getAppStorage()): void {
  * Takes the marker of a map let go long enough ago away. Never throws.
  *
  * React Native stops the timers in the background, so the timer of `releaseMap` alone would
- * leave the marker behind a dark screen. P6b also calls this when a position arrives there,
- * outside the recording of the ride. Without either, a kill there is taken for a crash.
+ * leave the marker behind a dark screen. The location task also calls this when a position
+ * arrives, after it is recorded. Without either, a kill there is taken for a crash.
  */
 export function releaseIfDue(storage: Storage = getAppStorage()): void {
   // The failure that could not be stored is known only from this marker.
@@ -180,6 +218,7 @@ export function releaseIfDue(storage: Storage = getAppStorage()): void {
   try {
     if (monotonicNowMs() - releasedAt < RELEASE_AFTER_MS) return;
     if (!write(storage, { ...read(storage), running: false })) return;
+    oldViewLeft = AppState.currentState !== 'active';
     armedHere = false;
     releasedAt = null;
     stopWaiting();

@@ -16,7 +16,13 @@ import { useMapCrashGuard } from '../../src/hooks/useMapCrashGuard';
 import { RELEASE_AFTER_MS } from '../../src/map/mapCrashGuard';
 
 const stored = () => JSON.parse(mockKept.get('map_crash_guard_v1')!) as { running: boolean; failures: number };
-let goTo: (state: AppStateStatus) => void;
+/** The guard listens once for the whole life of the app, so its listener outlives a test. */
+const listeners = new Set<(state: AppStateStatus) => void>();
+const goTo = (state: AppStateStatus) =>
+  act(() => {
+    (AppState as { currentState: string }).currentState = state;
+    [...listeners].forEach((listener) => listener(state));
+  });
 const got = {} as { guard: ReturnType<typeof useMapCrashGuard> };
 let tree: TestRenderer.ReactTestRenderer;
 /** The marker as it was in the memory when the map was mounted. */
@@ -44,12 +50,8 @@ beforeEach(() => {
   jest.useFakeTimers();
   (AppState as { currentState: string }).currentState = 'active';
   jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, listener) => {
-    goTo = (state) =>
-      act(() => {
-        (AppState as { currentState: string }).currentState = state;
-        listener(state);
-      });
-    return { remove: () => undefined };
+    listeners.add(listener);
+    return { remove: () => listeners.delete(listener) } as never;
   });
 });
 afterEach(() => {
@@ -105,6 +107,19 @@ test.each(['background', 'inactive'] as const)('M2: in %s the map goes, then its
   goTo('active');
   expect(mounted()).toBe(true);
   expect(atMount).toEqual([true, true]);
+});
+
+test('M2: back in front with no map wanted any more, the old native view is marked for 5 s', () => {
+  show('7');
+  goTo('background');
+  passed();
+  show('7', false);
+  expect(stored().running).toBe(false);
+  goTo('active');
+  expect(mounted()).toBe(false);
+  expect(stored().running).toBe(true);
+  passed();
+  expect(stored().running).toBe(false);
 });
 
 test('another ride gets its own marker before its map', () => {

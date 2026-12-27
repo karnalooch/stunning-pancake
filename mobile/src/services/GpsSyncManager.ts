@@ -130,6 +130,7 @@ import { isRefreshAnswerLost, noteServerWait, serverWaitLeftMs } from './serverW
 import { waitOnScreen } from './waitOnScreen';
 import { settleUnrecordedIntent } from './sessionDurability';
 import { monotonicNowMs } from './monotonicClock';
+import { releaseIfDue } from '../map/mapCrashGuard';
 import { startSessionRetry } from '../bootstrap/sessionRetry';
 import {
   isGpsBackgroundProofEnabled,
@@ -799,6 +800,25 @@ export function hasRideWaitingToBeSent(owner: number): boolean {
   );
 }
 
+/**
+ * Read-only: how many stopped rides of this account `hasRideWaitingToBeSent` is about. Null when
+ * the store is not readable now: then it is not known, which is not the same as none.
+ */
+export function countRidesWaitingToBeSent(owner: number): number | null {
+  const storage = getGpsStorage();
+  if (!storage) return null;
+  const current = currentRideId(storage);
+  const { buffered, batches } = undeliveredOf(storage, owner);
+  const withPoints = [
+    ...buffered.map((p) => p.activity_id),
+    ...batches.map((e) => e.activity_id ?? e.points[0]?.activity_id),
+  ].filter((id) => id !== current);
+  const ended = peekPendingFinalizations(storage)
+    .filter((e) => ownerOfFinalization(storage, e) === owner)
+    .map((e) => e.activity_id);
+  return new Set([...withPoints, ...ended]).size;
+}
+
 /** Read-only: the same about one stopped ride. */
 export function isRideWaitingToBeSent(rideId: number): boolean {
   const storage = getGpsStorage();
@@ -1340,15 +1360,31 @@ export function holdAppStartedInBackground(): boolean {
  */
 TaskManager.defineTask(LOCATION_TASK_NAME, async (event) => {
   const keepOpen = Platform.OS === 'android' && !_taskStartedHere && !_keepsAppOpen;
-  if (!keepOpen) return recordLocations(event);
+  if (!keepOpen) return recordThenFreeMap(event);
   _keepsAppOpen = true;
   try {
-    await recordLocations(event);
+    await recordThenFreeMap(event);
   } catch (error) {
     firebaseCapture(error, 'BACKGROUND_LOCATION_TASK_ERROR');
   }
   return new Promise<void>(() => undefined);
 });
+
+/**
+ * The timers stand behind a dark screen, so a position is what takes the marker of a map that is
+ * gone away (#719). Only after the recording, whose result, also an error, stays as it is.
+ */
+async function recordThenFreeMap(event: Parameters<typeof recordLocations>[0]): Promise<void> {
+  try {
+    await recordLocations(event);
+  } finally {
+    try {
+      releaseIfDue();
+    } catch {
+      // The map is never a reason to lose a ride.
+    }
+  }
+}
 
 /**
  * The process ended after the end of the ride was recorded and before GPS was off: Android

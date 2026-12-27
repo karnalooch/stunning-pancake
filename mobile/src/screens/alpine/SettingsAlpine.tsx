@@ -18,6 +18,7 @@ import { getOpenRideState } from '../../services/GpsSyncManager';
 import { RiderPreferencesService } from '../../services/RiderPreferencesService';
 import { ALPINE_NIGHT_RIDE } from '../../theme/alpineIvory';
 import { installFix, useAppUpdate } from '../../updates/appUpdate';
+import { LogoutSheet, readLogoutWarning, type LogoutWarning } from './LogoutSheet';
 
 /** How long "Copied" stays, so that the next copying can be seen too. */
 const COPIED_MS = 3000;
@@ -149,6 +150,8 @@ export function SettingsAlpine(props: SettingsAlpineProps) {
   }, [mapsOffNotSaved, t.maps.offNotSaved]);
   /** Number of the last copying; 0 when its answer is gone. */
   const [copied, setCopied] = useState(0);
+  /** The question before signing out, with what was read when it was opened. */
+  const [leaving, setLeaving] = useState<{ warning: LogoutWarning } | null>(null);
   const build = getAppBuild();
   const { fix, step, rideOpen } = useAppUpdate();
   useEffect(() => {
@@ -268,8 +271,11 @@ export function SettingsAlpine(props: SettingsAlpineProps) {
         tone="secondary"
         arrow={false}
         label={t.common.logout}
-        onPress={props.onLogout}
+        onPress={() => setLeaving({ warning: readLogoutWarning() })}
       />
+      {leaving ? (
+        <LogoutSheet warning={leaving.warning} onClose={() => setLeaving(null)} onLogout={props.onLogout} />
+      ) : null}
     </SubScreen>
   );
 }
