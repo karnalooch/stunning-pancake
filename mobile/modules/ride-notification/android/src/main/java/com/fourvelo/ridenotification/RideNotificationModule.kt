@@ -9,17 +9,17 @@ class RideNotificationModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("RideNotification")
 
-    // Before the first line of JS: the ride may go on in a process whose JS never gets that far.
-    OnCreate {
-      appContext.reactContext?.applicationContext?.let { RideSaving.restore(it) }
-    }
-
-    // The ride starts, or all the positions JS got so far are stored (#973).
-    Function("rideSaved") { channel: String, title: String, text: String ->
+    // The recording of a ride starts or is resumed (#973); `clear` ends the watching.
+    Function("watchSaving") { leg: String, channel: String, title: String, text: String ->
       appContext.reactContext?.applicationContext?.let { context ->
-        RideSaving.saved(context, RideSaving.Words(channel, title, text))
+        RideSaving.start(context, leg, RideSaving.Words(channel, title, text))
       }
       Unit
+    }
+
+    // JS has stored the positions of the delivery with this number.
+    Function("deliverySaved") { leg: String, number: Double ->
+      RideSaving.saved(leg, number.toLong())
     }
 
     Function("update") { taskName: String, startedAtMs: Double, afterMs: List<Double>, texts: List<String>, ageMs: Double, show: Boolean ->

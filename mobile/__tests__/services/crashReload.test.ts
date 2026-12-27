@@ -32,12 +32,14 @@ const mockReload = jest.fn<Promise<void>, [string]>();
 /** The clock of the phone's boot; null: a build without it. */
 let mockBoot: number | null = 0;
 const mockSaved = jest.fn();
+const mockWatch = jest.fn();
+const mockClear = jest.fn();
 jest.mock('expo', () => ({
   ...jest.requireActual('expo'),
   reloadAppAsync: (reason: string) => mockReload(reason),
   requireOptionalNativeModule: (name: string) =>
     name === 'RideNotification' && mockBoot !== null
-      ? { elapsedRealtimeMs: () => mockBoot, update: () => undefined, clear: () => undefined, rideSaved: mockSaved }
+      ? { elapsedRealtimeMs: () => mockBoot, update: () => undefined, clear: mockClear, watchSaving: mockWatch, deliverySaved: mockSaved }
       : null,
 }));
 
@@ -81,11 +83,12 @@ function startJs({ ready = true, screen = true } = {}): void {
 }
 
 let step = 0;
+/** The number of the delivery is that of the step. */
 async function deliver(): Promise<void> {
   pass(5_000);
   step += 1;
   const coords = { latitude: 52 + step * 0.0002, longitude: 21, altitude: 100, speed: 4, accuracy: 5 };
-  const event = { data: { locations: [{ coords, timestamp: Date.now() }] }, executionInfo: { eventId: `e${step}` } };
+  const event = { data: { locations: [{ coords, timestamp: Date.now() }], delivery: step }, executionInfo: { eventId: `e${step}` } };
   world().taskHandler!(event).catch(() => undefined);
   for (let i = 0; i < 40; i += 1) await new Promise((r) => setImmediate(r));
 }
@@ -105,7 +108,7 @@ beforeEach(async () => {
   mockOta = false;
   mockBoot = 5_000_000;
   mockReload.mockReset().mockResolvedValue(undefined);
-  [before, mockCapture, mockSaved].forEach((mock) => mock.mockReset());
+  [before, mockCapture, mockSaved, mockWatch, mockClear].forEach((mock) => mock.mockReset());
   jest.spyOn(console, 'warn').mockImplementation(() => undefined);
   jest.spyOn(console, 'info').mockImplementation(() => undefined);
   jest.useFakeTimers({ now: new Date('2026-12-27T12:00:00Z') });
@@ -238,16 +241,76 @@ test.each<[string, () => unknown]>([
   expect(before.mock.calls).toEqual([[error, true]]);
 });
 
-test('Android is told that the ride is saved at its start and after each delivery, not when the store fails', async () => {
-  const calls = mockSaved.mock.calls.length;
-  expect(calls).toBe(3);
-  await deliver();
-  expect(mockSaved).toHaveBeenCalledTimes(calls + 1);
-  world().onWrite = () => {
-    throw new Error('full');
+describe('Android watches the saving', () => {
+  const leg = () => String((JSON.parse(world().mem.get('tracking_state')!) as { recordingSince: { wallMs: number } }).recordingSince.wallMs);
+  const full = () => {
+    world().onWrite = () => {
+      throw new Error('full');
+    };
   };
-  await deliver();
-  expect(mockSaved).toHaveBeenCalledTimes(calls + 1);
+
+  test('from the start on, and hears the number of each stored delivery', () => {
+    expect(mockWatch.mock.calls).toEqual([[leg(), expect.any(String), expect.any(String), expect.any(String)]]);
+    expect(mockSaved.mock.calls).toEqual([[leg(), 1], [leg(), 2]]);
+  });
+
+  test('delivery 3 stored, a fatal error before 4 is: only 3 is named, and the new JS goes on with 5', async () => {
+    const mine = leg();
+    await deliver();
+    full();
+    await deliver();
+    world().onWrite = null;
+    crash();
+    expect(mockSaved).toHaveBeenLastCalledWith(mine, 3);
+    startJs();
+    await deliver();
+    expect(mockSaved.mock.calls.map(([, number]) => number)).toEqual([1, 2, 3, 5]);
+    expect(mockSaved).toHaveBeenLastCalledWith(mine, 5);
+  });
+
+  test('a delivery handled after the pause is not named, and the resume is another stretch', async () => {
+    const mine = leg();
+    await ride.pauseTracking();
+    expect(mockClear).toHaveBeenCalled();
+    await deliver();
+    expect(mockSaved).toHaveBeenCalledTimes(2);
+    await ride.resumeTracking();
+    expect(leg()).not.toBe(mine);
+    expect(mockWatch).toHaveBeenLastCalledWith(leg(), expect.any(String), expect.any(String), expect.any(String));
+    await deliver();
+    expect(mockSaved).toHaveBeenLastCalledWith(leg(), 4);
+  });
+
+  test('a resume while the phone still has the task watches too', async () => {
+    await ride.pauseTracking();
+    world().taskRegistered = true;
+    mockWatch.mockClear();
+    await ride.resumeTracking();
+    expect(mockWatch).toHaveBeenCalledTimes(1);
+  });
+
+  test.each(['start', 'resume'] as const)('a failed %s leaves neither the watching nor the task', async (what) => {
+    if (what === 'start') await ride.stopTracking();
+    else await ride.pauseTracking();
+    // The phone registers the task and then refuses.
+    const refusing = (_ok: unknown, fail: (error: Error) => void) => {
+      world().taskRegistered = true;
+      fail(new Error('refused'));
+    };
+    world().nativeStartGate = { then: refusing } as unknown as Promise<void>;
+    mockClear.mockClear();
+    world().serverOwners.set(RIDE + 1, 1);
+    await expect(what === 'start' ? ride.startTracking(RIDE + 1) : ride.resumeTracking()).rejects.toThrow('refused');
+    expect(world().taskRegistered).toBe(false);
+    expect(mockClear.mock.invocationCallOrder.at(-1)).toBeGreaterThan(mockWatch.mock.invocationCallOrder.at(-1)!);
+  });
+
+  test('an account that signs out ends it', async () => {
+    m.setActiveGpsOwner(null);
+    expect(mockClear).toHaveBeenCalled();
+    await deliver();
+    expect(mockSaved).toHaveBeenCalledTimes(2);
+  });
 });
 
 test('the log tells which run of JS got which event and what became of it, without a place', async () => {
@@ -265,10 +328,10 @@ test('the log tells which run of JS got which event and what became of it, witho
   const events = lines.map(([line]) => String(line)).filter((line) => line.startsWith('[GPS EVENT]'));
   // The first event of a run that did not start the ride is held (#493).
   expect(events.map((line) => line.replace(/run=\w+/, 'run'))).toEqual([
-    '[GPS EVENT] run id=e3 came, will be held',
-    '[GPS EVENT] run id=e3 stored',
-    '[GPS EVENT] run id=e4 came',
-    '[GPS EVENT] run id=e4 no ride',
+    '[GPS EVENT] run id=e3 delivery=3 came, will be held',
+    '[GPS EVENT] run id=e3 delivery=3 stored',
+    '[GPS EVENT] run id=e4 delivery=4 came',
+    '[GPS EVENT] run id=e4 delivery=4 no ride',
   ]);
   expect(new Set(events.map((line) => /run=(\w+)/.exec(line)?.[1])).size).toBe(1);
 });

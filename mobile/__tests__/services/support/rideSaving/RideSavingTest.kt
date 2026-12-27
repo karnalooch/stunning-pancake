@@ -5,7 +5,7 @@ import android.util.Log
 import expo.modules.location.taskConsumers.LocationTaskConsumer
 import fake.Phone
 
-/* The real RideSaving.kt on a JVM: run by __tests__/services/rideSavingAndroid.test.ts. */
+/* The real RideSaving.kt and RideSavingStart.kt on a JVM: run by __tests__/services/rideSavingAndroid.test.ts. */
 
 private val context = Context()
 private val words = RideSaving.Words("channel", "it stands", "open the app")
@@ -17,30 +17,35 @@ private fun check(what: String, got: Any?, expected: Any?) {
   println("FAIL $what: $got, expected $expected")
 }
 
-/** GPS hands positions over; `stored` says whether JS then stores them. */
-private fun position(stored: Boolean = false) {
-  LocationTaskConsumer.onHandedOver?.invoke()
-  Phone.pass(100)
-  if (stored) saved()
-}
-private fun saved() { RideSaving.saved(context, words); Phone.pass(0) }
+/** GPS hands positions over to JS; the number this delivery got. */
+private fun position(): Long = LocationTaskConsumer.onHandedOver!!.invoke().also { Phone.pass(100) }
+private fun saved(number: Long, leg: String = "leg") { RideSaving.saved(leg, number); Phone.pass(0) }
+private fun start(leg: String = "leg") { RideSaving.start(context, leg, words); Phone.pass(0) }
+private fun stop() { RideSaving.stop(); Phone.pass(0) }
 private fun up() = Phone.shown != null
 private fun begin() {
-  RideSaving.stop()
+  stop()
   Phone.pass(60_000)
   Phone.cameUp.clear()
   Phone.notificationsOn = true
   Phone.broken = false
   Log.lines.clear()
-  saved()
+  start()
+}
+
+/** A new process: Android makes the provider, and nothing but the store is left of the old one. */
+private fun newProcess() {
+  val watch = RideSaving::class.java.getDeclaredField("watch").apply { isAccessible = true }
+  watch.set(RideSaving, null)
+  LocationTaskConsumer.onHandedOver = null
+  RideSavingStart().also { it.context = context }.onCreate()
 }
 
 fun main() {
-  RideSaving.restore(context)
-  Phone.pass(0)
+  newProcess()
 
   begin()
-  repeat(100) { position(stored = true); Phone.pass(5_000) }
+  repeat(100) { saved(position()); Phone.pass(5_000) }
   check("a ride that is saved", Phone.cameUp.size, 0)
   Phone.pass(3_600_000)
   check("an hour without GPS", Phone.cameUp.size, 0)
@@ -49,49 +54,107 @@ fun main() {
   position()
   Phone.pass(19_800)
   check("not before the limit", up(), false)
-  Phone.pass(200)
+  Phone.pass(100)
   check("one position nobody stored", up(), true)
   check("what it says", Phone.shown?.title to Phone.shown?.text, words.title to words.text)
-  repeat(100) { position(); Phone.pass(5_000) }
+  repeat(700) { position(); Phone.pass(5_000) }
   check("once for all of it", Phone.cameUp.size, 1)
-  position(stored = true)
+  saved(position())
   check("it goes when the saving goes on", up(), false)
   position()
   Phone.pass(20_000)
   check("the next time it stops", Phone.cameUp.size, 2)
-  RideSaving.stop()
-  Phone.pass(0)
+  stop()
   check("it goes at a pause and at the end", up(), false)
   repeat(10) { position(); Phone.pass(5_000) }
   check("no ride: nobody watches", Phone.cameUp.size, 2)
 
-  // The phone sleeps between two positions, and JS stores the first one only afterwards.
+  // A and B go to JS, JS stores A and dies before B.
+  begin()
+  val a = position()
+  Phone.pass(3_000)
+  val b = position()
+  check("numbers grow", b > a, true)
+  saved(a)
+  Phone.pass(19_800)
+  check("B is not late yet", up(), false)
+  Phone.pass(100)
+  check("storing A does not store B", up(), true)
+  saved(a)
+  check("A once more proves nothing", up(), true)
+  saved(b)
+  check("B stored late", up(), false)
+  Phone.pass(60_000)
+  check("and nothing else waits", Phone.cameUp.size, 1)
+
+  // JS loses B and goes on with C, as after a reload.
   begin()
   position()
-  Phone.sleep(900_000)
+  saved(position())
+  Phone.pass(60_000)
+  check("the saving goes on", Phone.cameUp.size, 0)
+  check("the lost one is in the log", Log.lines.any { it.contains("1 deliveries before number") }, true)
+
+  // JS works off a queue after it has been late: the alert does not come back for each of them.
+  begin()
+  val late = List(6) { position().also { Phone.pass(5_000) } }
+  check("late", Phone.cameUp.size, 1)
+  late.forEach { saved(it); Phone.pass(1_000) }
+  check("one by one", up() to Phone.cameUp.size, false to 1)
+
+  // Answers that come too late: after a pause, and after the resume that followed it.
+  begin()
+  val old = position()
+  stop()
+  saved(old)
   position()
+  Phone.pass(60_000)
+  check("a late answer does not begin the watching anew", Phone.cameUp.size, 0)
+  check("nor in the store", Phone.kept.isEmpty(), true)
+  start("next leg")
+  position()
+  saved(old)
+  saved(old + 100)
+  Phone.pass(20_000)
+  check("an answer of another leg stores nothing of this one", up(), true)
+
+  // The same leg is started once more (the account was confirmed): what waits goes on waiting.
+  begin()
+  position()
+  Phone.pass(10_000)
+  start()
+  Phone.pass(9_900)
+  check("started again in between", up(), true)
+  start()
+  check("the alert stays", up() to Phone.cameUp.size, true to 1)
+
+  // The phone sleeps between two positions, and JS stores the first one only afterwards.
+  begin()
+  val before = position()
+  Phone.sleep(900_000)
+  val after = position()
   check("JS slept too", up(), false)
-  saved()
+  saved(before)
+  saved(after)
   Phone.pass(60_000)
   check("and stored both", Phone.cameUp.size, 0)
   // Awake for a moment with each position, never for 20 s in all.
   repeat(3) { position(); Phone.sleep(60_000) }
   check("three of them in a sleeping phone", up(), true)
 
-  // Android starts the app anew: JS never gets to its code. As a new process, but the words are kept.
+  // Android starts the app without a screen and JS never gets to its code. The first position comes
+  // before the thread of RideSaving has done anything.
   begin()
-  val field = RideSaving::class.java.getDeclaredField("words").apply { isAccessible = true }
-  field.set(RideSaving, null)
-  LocationTaskConsumer.onHandedOver = null
-  RideSaving.restore(context)
-  Phone.pass(0)
+  newProcess()
   position()
-  Phone.pass(20_000)
-  check("a new process without JS", up(), true)
-  RideSaving.stop()
+  Phone.pass(19_900)
+  check("a new process without JS, from its first position", up(), true)
+  newProcess()
   Phone.pass(0)
-  RideSaving.restore(context)
-  Phone.pass(0)
+  saved(position())
+  check("a third one takes the alert of the second away", up(), false)
+  stop()
+  newProcess()
   position()
   Phone.pass(20_000)
   check("a new process after the ride", up(), false)

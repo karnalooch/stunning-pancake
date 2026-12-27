@@ -1,1 +1,9 @@
-<manifest />
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application>
+    <!-- Runs with every start of the process, also one without a screen and without JS (#973). It serves no data. -->
+    <provider
+      android:name="com.fourvelo.ridenotification.RideSavingStart"
+      android:authorities="${applicationId}.ridesaving"
+      android:exported="false" />
+  </application>
+</manifest>

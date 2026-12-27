@@ -125,7 +125,7 @@ import { positionWatcher, type RecordingRide } from './recordedPositions';
 import { isRideActionRunning } from './rideActions';
 import { asRideRequest, rideRequest, type RideRequest } from './rideRequests';
 import { LocationPermissionError, requireRideLocationPermissions } from './locationPermission';
-import { clearRideNumbers, noteRideSaved, showRideNumbers } from './rideNotification';
+import { clearRideNumbers, noteDeliverySaved, showRideNumbers, watchRideSaving } from './rideNotification';
 import { cancelRideDelivery, scheduleRideDelivery } from './rideDeliveryWork';
 import { isRefreshAnswerLost, noteServerWait, serverWaitLeftMs } from './serverWait';
 import { waitOnScreen } from './waitOnScreen';
@@ -389,9 +389,9 @@ async function startProducerForRide(
     // were made anew): that would call a dead recording healthy (#912).
     resetGpsSignal();
     _taskStartedHere = true;
-    // From here on Android itself watches that positions get stored (#973).
-    noteRideSaved();
   }
+  // From here on Android itself watches that positions get stored (#973).
+  watchRideSaving(loadTrackingState(storage)?.recordingSince?.wallMs);
   const notification = useI18n.getState().t.rideNotification;
   await Location.startLocationUpdatesAsync(LOCATION_TASK_NAME, {
     ...RESOLUTION_CONFIG[resolution],
@@ -404,6 +404,23 @@ async function startProducerForRide(
   if (isRecordingRide(storage, activityId)) return true;
   await stopProducerIfIdle(storage, 'GPS_LOCATION_LATE_START_STOP_FAILED');
   return false;
+}
+
+/**
+ * The recording did not begin, and the store says so already. Nothing may go on as if it had: neither
+ * a producer the phone registered before it failed, nor the watching of the saving (#973).
+ */
+async function undoFailedStart(storage: GpsStorageAdapter): Promise<void> {
+  // Another start came first and works.
+  if (recordingRide()) return;
+  clearRideNumbers();
+  let registered = false;
+  try {
+    registered = await Location.hasStartedLocationUpdatesAsync(LOCATION_TASK_NAME);
+  } catch {
+    registered = false;
+  }
+  if (registered) await stopProducerIfIdle(storage, 'GPS_LOCATION_LATE_START_STOP_FAILED');
 }
 
 /**
@@ -1382,8 +1399,10 @@ const JS_RUN = Math.random().toString(36).slice(2, 8);
  * that is gone may keep the timers of the next one still. Only names and numbers of events, no place.
  * In a release build only: that is what the trials run.
  */
-function noteTaskEvent(event: { executionInfo?: { eventId?: string } }, what: string): void {
-  if (!__DEV__) console.info(`[GPS EVENT] run=${JS_RUN} id=${event.executionInfo?.eventId ?? '-'} ${what}`);
+function noteTaskEvent(event: { data?: unknown; executionInfo?: { eventId?: string } }, what: string): void {
+  if (__DEV__) return;
+  const { delivery } = (event.data ?? {}) as { delivery?: number };
+  console.info(`[GPS EVENT] run=${JS_RUN} id=${event.executionInfo?.eventId ?? '-'} delivery=${delivery ?? '-'} ${what}`);
 }
 
 /**
@@ -1447,7 +1466,7 @@ async function recordLocations({
 
   let outcome: SaveOutcome = 'no ride';
   if (data) {
-    const { locations } = data as { locations: Location.LocationObject[] };
+    const { locations, delivery: deliveryNumber } = data as { locations: Location.LocationObject[]; delivery?: number };
     renumberAfterLoss(storage);
     let state = loadTrackingState(storage);
 
@@ -1510,7 +1529,7 @@ async function recordLocations({
       if (recorded.numbers) outcome = 'stored';
     }
     // A refused position is not a fault of the saving: it works, and GPS is poor or stands still.
-    noteRideSaved();
+    noteDeliverySaved(state.recordingSince?.wallMs, deliveryNumber);
     if (numbers) {
       showRideNumbers(LOCATION_TASK_NAME, storage, state.accumulatedPausedMs ?? 0, numbers);
       // Notes since when the points wait, also while no screen is open.
@@ -2169,6 +2188,7 @@ export class GpsSyncManager {
           JSON.stringify({ ...state, isTracking: false, isPaused: false, pausedAtMs: null, pausedWallMs: null }),
         );
       }
+      await undoFailedStart(storage);
       await retryPendingFinalization();
       continueDelivery();
       throw error;
@@ -2316,6 +2336,7 @@ export class GpsSyncManager {
       }
 
       if (!started) started = await startProducerForRide(storage, activityId, resolution);
+      else watchRideSaving(activeState.recordingSince?.wallMs);
       // Suspended or stopped while this waited: that decision stands.
       if (!started || !isRecordingRide(storage, activityId)) return false;
     } catch (error) {
@@ -2331,6 +2352,7 @@ export class GpsSyncManager {
         );
       }
       firebaseCapture(error, 'GPS_LOCATION_RESUME_FAILED');
+      await undoFailedStart(storage);
       throw error;
     }
 

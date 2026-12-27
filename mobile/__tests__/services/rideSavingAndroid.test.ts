@@ -1,6 +1,6 @@
 /* eslint-env jest */
 /**
- * The real RideSaving.kt on a plain JVM (#973): a ride that is not being saved brings up one
+ * The real RideSaving.kt and RideSavingStart.kt on a plain JVM (#973): a ride that is not being saved brings up one
  * notification, and a missing GPS signal or a sleeping phone does not.
  * It needs `kotlinc`, which the CI runner has; without it the test is skipped, in CI it fails.
  */
@@ -10,7 +10,8 @@ import { tmpdir } from 'os';
 import { dirname, join } from 'path';
 
 const SUPPORT = join(__dirname, 'support/rideSaving');
-const SOURCE = '../../modules/ride-notification/android/src/main/java/com/fourvelo/ridenotification/RideSaving.kt';
+const MAIN = join(__dirname, '../../modules/ride-notification/android/src/main');
+const SOURCES = ['RideSaving.kt', 'RideSavingStart.kt'].map((f) => join(MAIN, 'java/com/fourvelo/ridenotification', f));
 const hasKotlin = spawnSync('kotlinc', ['-version']).status === 0;
 
 /** Every package of the stubs in its own file, as Kotlin wants it. */
@@ -26,7 +27,7 @@ const stubs = (out: string) =>
   try {
     const jar = join(out, 'test.jar');
     execFileSync('kotlinc', [
-      ...stubs(out), join(__dirname, SOURCE), join(SUPPORT, 'RideSavingTest.kt'), '-nowarn', '-include-runtime', '-d', jar,
+      ...stubs(out), ...SOURCES, join(SUPPORT, 'RideSavingTest.kt'), '-nowarn', '-include-runtime', '-d', jar,
     ], { stdio: 'pipe' });
     const run = spawnSync('java', ['-cp', jar, 'com.fourvelo.ridenotification.RideSavingTestKt'], { encoding: 'utf8' });
     expect(`${run.stdout}${run.stderr}`.trim()).toBe('ok');
@@ -35,12 +36,23 @@ const stubs = (out: string) =>
   }
 }, 180_000);
 
-test('expo-location tells it at the one place where positions go to JS', () => {
+test('Android makes RideSavingStart in every process, for this app only', () => {
+  const manifest = readFileSync(join(MAIN, 'AndroidManifest.xml'), 'utf8');
+  expect(manifest.match(/<provider[^>]*>/)?.[0].replace(/\s+/g, ' ')).toBe(
+    '<provider android:name="com.fourvelo.ridenotification.RideSavingStart" ' +
+      'android:authorities="${applicationId}.ridesaving" android:exported="false" />',
+  );
+});
+
+test('expo-location numbers a delivery at the one place where it goes to JS, and a fault there stops nothing', () => {
   const dir = dirname(require.resolve('expo-location/package.json', { paths: [__dirname] }));
   const consumer = readFileSync(
     join(dir, 'android/src/main/java/expo/modules/location/taskConsumers/LocationTaskConsumer.kt'),
     'utf8',
   );
-  expect(consumer.match(/onHandedOver\?\.invoke\(\)\s+mTask\?\.execute\(data, null, callback\)/g)).toHaveLength(1);
+  expect(consumer.replace(/\s+/g, ' ')).toContain(
+    'try { onHandedOver?.invoke()?.let { data.putDouble("delivery", it.toDouble()) } } ' +
+      'catch (e: Throwable) { Log.w(TAG, "Delivery without a number", e) } mTask?.execute(data, null, callback)',
+  );
   expect(consumer.match(/\.execute\(/g)).toHaveLength(1);
 });

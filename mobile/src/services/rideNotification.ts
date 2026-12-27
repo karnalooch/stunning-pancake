@@ -30,7 +30,8 @@ type RideNotificationModule = {
   ): void;
   clear(): void;
   /** Missing in a build older than #973. */
-  rideSaved?(channel: string, title: string, text: string): void;
+  watchSaving?(leg: string, channel: string, title: string, text: string): void;
+  deliverySaved?(leg: string, delivery: number): void;
 };
 
 let shownAt: number | null = null;
@@ -107,17 +108,34 @@ export function showRideNumbers(
 }
 
 /**
- * The ride starts, or all positions received so far are stored (#973). From then on Android watches
- * by itself: positions handed over and not followed by this call for 20 s bring up one silent
- * notification, which the next call or `clearRideNumbers` takes away. It needs no JS for that.
- * Without the permission for notifications the rider sees nothing.
+ * One stretch of recording, for the watching below: the moment of its start or resume. It stays the
+ * same when the ride gets its number from the server, and another ride or account has another one.
  */
-export function noteRideSaved(): void {
+const legOf = (sinceMs: number | null | undefined) => String(sinceMs ?? 0);
+
+/**
+ * The recording starts or is resumed (#973). From then on Android watches by itself: a delivery of
+ * positions that `noteDeliverySaved` does not name within 20 s brings up one silent notification.
+ * It goes when the saving goes on, and with `clearRideNumbers`. It needs no JS for that. Without the
+ * permission for notifications the rider sees nothing. Called again for the same stretch it changes
+ * nothing.
+ */
+export function watchRideSaving(sinceMs: number | null | undefined): void {
   try {
     const { channel, title, body } = useI18n.getState().t.rideNotSaved;
-    native()?.rideSaved?.(channel, title, body);
+    native()?.watchSaving?.(legOf(sinceMs), channel, title, body);
   } catch {
     // The ride is recorded, only not watched.
+  }
+}
+
+/** The positions of this one delivery are stored; `delivery` is the number Android gave it. */
+export function noteDeliverySaved(sinceMs: number | null | undefined, delivery: unknown): void {
+  if (typeof delivery !== 'number') return;
+  try {
+    native()?.deliverySaved?.(legOf(sinceMs), delivery);
+  } catch {
+    // Android then says that the ride is not being saved, although it is.
   }
 }
 

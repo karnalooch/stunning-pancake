@@ -3,7 +3,8 @@ package fake
 /** The clocks of a phone: one that runs always, and one that stops while the phone sleeps. */
 object Phone {
   var now = 0L
-  private var awake = 0L
+  var awake = 0L
+    private set
   private class Job(val at: Long, val run: Runnable)
   private val jobs = mutableListOf<Job>()
   var notificationsOn = true
@@ -104,9 +105,21 @@ class PendingIntent {
 package android.content
 
 import android.app.NotificationManager
+import android.database.Cursor
+import android.net.Uri
 import fake.Phone
 
 class Intent
+class ContentValues
+abstract class ContentProvider {
+  var context: Context? = null
+  abstract fun onCreate(): Boolean
+  abstract fun query(uri: Uri, columns: Array<String>?, which: String?, args: Array<String>?, order: String?): Cursor?
+  abstract fun getType(uri: Uri): String?
+  abstract fun insert(uri: Uri, values: ContentValues?): Uri?
+  abstract fun delete(uri: Uri, which: String?, args: Array<String>?): Int
+  abstract fun update(uri: Uri, values: ContentValues?, which: String?, args: Array<String>?): Int
+}
 class ApplicationInfo { val icon = 7 }
 class PackageManager {
   @Suppress("UNUSED_PARAMETER")
@@ -121,11 +134,12 @@ class SharedPreferences {
     private val work = mutableListOf<() -> Unit>()
     fun putString(key: String, value: String) = apply { work += { Phone.kept[key] = value } }
     fun clear() = apply { work += { Phone.kept.clear() } }
-    fun apply() { work.forEach { it() } }
+    fun commit(): Boolean { work.forEach { it() }; return true }
   }
 }
 
 class Context {
+  val applicationContext get() = this
   val packageName = "app"
   val packageManager = PackageManager()
   val applicationInfo = ApplicationInfo()
@@ -137,6 +151,14 @@ class Context {
 
   companion object { const val MODE_PRIVATE = 0 }
 }
+
+package android.database
+
+interface Cursor
+
+package android.net
+
+class Uri
 
 package android.os
 
@@ -155,7 +177,10 @@ class Handler(looper: Looper) {
   fun removeCallbacks(run: Runnable) = Phone.remove(run)
 }
 
-object SystemClock { fun elapsedRealtime() = Phone.now }
+object SystemClock {
+  fun elapsedRealtime() = Phone.now
+  fun uptimeMillis() = Phone.awake
+}
 
 package android.util
 
@@ -168,4 +193,4 @@ object Log {
 package expo.modules.location.taskConsumers
 
 /** The one line of our patch of expo-location that this needs. */
-class LocationTaskConsumer { companion object { var onHandedOver: (() -> Unit)? = null } }
+class LocationTaskConsumer { companion object { var onHandedOver: (() -> Long)? = null } }

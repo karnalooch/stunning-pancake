@@ -1,5 +1,5 @@
 diff --git a/android/src/main/java/expo/modules/location/taskConsumers/LocationTaskConsumer.kt b/android/src/main/java/expo/modules/location/taskConsumers/LocationTaskConsumer.kt
-index b4f6c06ab28e48d377e7ae7e63f334792b2c9633..189656b67dd1c20543d388354bb990ab3e5622b5 100644
+index b4f6c06ab28e48d377e7ae7e63f334792b2c9633..880c6688733dadb0365a7e2abf57a48ca8e681d6 100644
 --- a/android/src/main/java/expo/modules/location/taskConsumers/LocationTaskConsumer.kt
 +++ b/android/src/main/java/expo/modules/location/taskConsumers/LocationTaskConsumer.kt
 @@ -83,15 +83,9 @@ class LocationTaskConsumer(context: Context, taskManagerUtils: TaskManagerUtilsI
@@ -51,25 +51,30 @@ index b4f6c06ab28e48d377e7ae7e63f334792b2c9633..189656b67dd1c20543d388354bb990ab
    }
  
    private fun preparePendingIntent(): PendingIntent {
-@@ -330,6 +328,7 @@ class LocationTaskConsumer(context: Context, taskManagerUtils: TaskManagerUtilsI
+@@ -330,6 +328,12 @@ class LocationTaskConsumer(context: Context, taskManagerUtils: TaskManagerUtilsI
      if (locationBundles.isNotEmpty() && mTask != null) {
        val data = Bundle()
        data.putParcelableArrayList("locations", locationBundles)
-+      onHandedOver?.invoke()
++      // 4VELO #973: whatever happens there, the positions go to JS.
++      try {
++        onHandedOver?.invoke()?.let { data.putDouble("delivery", it.toDouble()) }
++      } catch (e: Throwable) {
++        Log.w(TAG, "Delivery without a number", e)
++      }
        mTask?.execute(data, null, callback)
      } else {
        callback.onFinished(null)
-@@ -353,6 +352,14 @@ class LocationTaskConsumer(context: Context, taskManagerUtils: TaskManagerUtilsI
+@@ -353,6 +357,14 @@ class LocationTaskConsumer(context: Context, taskManagerUtils: TaskManagerUtilsI
      private const val TAG = "LocationTaskConsumer"
      private const val FOREGROUND_SERVICE_KEY = "foregroundService"
      private var sLastTimestamp: Long = 0
 +
 +    /**
-+     * 4VELO #973: told that positions go to JS now, without them. The ride-notification module
-+     * watches with it whether JS stores them.
++     * 4VELO #973: told that positions go to JS now, without them; gives this delivery its number.
++     * The ride-notification module watches with it whether JS stores them.
 +     */
 +    @Volatile
-+    var onHandedOver: (() -> Unit)? = null
++    var onHandedOver: (() -> Long)? = null
 +
      fun shouldUseForegroundService(options: Map<String?, Any?>): Boolean {
        return options.containsKey(FOREGROUND_SERVICE_KEY)
