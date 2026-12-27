@@ -14,14 +14,16 @@ import { recordedSeconds } from '../../utils/activityMetrics';
 import { EntryLink, EntryLogo } from '../../presentation/entry/parts';
 import type { RideEdgeMessage } from '../../services/apiRetry';
 import { HapticService } from '../../services/HapticService';
+import { ALPINE_DAY } from '../../theme/alpineIvory';
 import { ALPINE_LONG_TITLE_MAX_SCALE } from '../../theme/alpineIvoryParts';
 import { useAlpineFonts } from '../../theme/useAlpineFonts';
 import { formatClimb, formatDecimal, formatRideGap } from '../../utils/activityFormat';
 
 /**
  * ALPINE IVORY ride summary (#424 PR-11): same `RideFinishState`, sharing and way
- * back as `RideSummaryScreen`. "Sent" is said only when the server confirmed it, at
- * STOP or later (#476); a ride sent later gets no celebration and no rewards.
+ * back as `RideSummaryScreen`. A ride recorded on the phone is headed "Ride saved", with
+ * a small "Sent" or "Waiting to be sent" under it. "Sent" is said only when the server
+ * confirmed it, at STOP or later (#476); a ride sent later gets no celebration and no rewards.
  */
 interface RideSummaryAlpineProps {
   finishState: RideFinishState;
@@ -61,15 +63,14 @@ export const RideSummaryAlpine: React.FC<RideSummaryAlpineProps> = ({
   const { summary } = finishState;
   // Found after a restart: the ride was ended before, it only waits to be sent.
   const foundAfterRestart = finishState.kind === 'recovery-required' && !summary;
-  const [title, body] =
-    durableSuccess || deliveredLater
-      ? [text.sentTitle, text.sentBody]
-      : foundAfterRestart
-        ? [text.earlierTitle, text.waitingBody]
-        : finishState.kind === 'pending-finalization'
-          ? [text.waitingTitle, text.waitingBody]
-          : // STOP failed after it was recorded; otherwise the ride is still on the ride screen.
-            [text.waitingTitle, text.retryBody];
+  const sent = durableSuccess || deliveredLater;
+  const saved = sent || finishState.kind === 'pending-finalization';
+  // Not for `saved`: found after a restart, or STOP failed after it was recorded (otherwise the
+  // ride is still on the ride screen). Both keep their own words.
+  const [title, body] = foundAfterRestart
+    ? [text.earlierTitle, text.waitingBody]
+    : [text.waitingTitle, text.retryBody];
+  const statusTestID = deliveredLater ? 'ride-summary-delivered-later' : `ride-summary-${finishState.kind}`;
   const gap = formatRideGap((summary?.unrecordedKm ?? 0) * 1000, locale, t);
   // The way through a gap is movement: then the gap itself is explained below.
   const noMovement = summary != null && !(summary.distanceKm > 0) && !gap;
@@ -84,20 +85,26 @@ export const RideSummaryAlpine: React.FC<RideSummaryAlpineProps> = ({
         <EntryLogo width={150} />
       </View>
       <AlpineText variant="title" maxFontSizeMultiplier={ALPINE_LONG_TITLE_MAX_SCALE} style={styles.title}>
-        {text.title}
+        {saved ? text.savedTitle : text.title}
       </AlpineText>
 
       <EdgeNotice testID="ride-summary-message" message={rideEdgeMessage} onDismiss={onDismissRideEdgeMessage} />
 
-      <AlpineTile
-        testID={deliveredLater ? 'ride-summary-delivered-later' : `ride-summary-${finishState.kind}`}
-        style={styles.tile}
-      >
-        <View accessibilityLiveRegion="polite">
-          <AlpineText variant="label">{title}</AlpineText>
-          <AlpineText>{body}</AlpineText>
+      {saved ? (
+        <View testID={statusTestID} accessibilityLiveRegion="polite">
+          <AlpineText testID="ride-summary-send-state" variant="label" color={ALPINE_DAY.label}>
+            {sent ? text.sent : text.waiting}
+          </AlpineText>
+          {sent ? null : <AlpineText>{text.savedWaitingBody}</AlpineText>}
         </View>
-      </AlpineTile>
+      ) : (
+        <AlpineTile testID={statusTestID} style={styles.tile}>
+          <View accessibilityLiveRegion="polite">
+            <AlpineText variant="label">{title}</AlpineText>
+            <AlpineText>{body}</AlpineText>
+          </View>
+        </AlpineTile>
+      )}
 
       {summary ? (
         <View testID="ride-summary-metrics" style={styles.metrics}>
@@ -157,7 +164,6 @@ export const RideSummaryAlpine: React.FC<RideSummaryAlpineProps> = ({
         {durableSuccess ? (
           <AlpineButton
             label={text.share}
-            tone="secondary"
             arrow={false}
             testID="ride-summary-share"
             onPress={() => {
@@ -168,6 +174,7 @@ export const RideSummaryAlpine: React.FC<RideSummaryAlpineProps> = ({
         ) : null}
         <AlpineButton
           label={text.back}
+          tone="secondary"
           testID="ride-summary-back-home"
           onPress={() => {
             HapticService.heavy();

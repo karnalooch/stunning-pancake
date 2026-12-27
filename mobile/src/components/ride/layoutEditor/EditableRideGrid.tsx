@@ -11,10 +11,13 @@ import { showLayoutNotice } from '../../../ride/layoutNotice';
 import { crashCode, errorName } from '../../../services/appError';
 import { RideGrid, type RideGridProps } from '../grid/RideGrid';
 import { RideGridBoundary } from '../grid/RideGridBoundary';
+import { useRideMap, type RideMapFacts } from '../grid/RideMapField';
 import { RideLayoutEditor } from './RideLayoutEditor';
 
-interface EditableRideGridProps extends Omit<RideGridProps, 'onEdit' | 'openAt'> {
+interface EditableRideGridProps extends Omit<RideGridProps, 'onEdit' | 'openAt' | 'map' | 'stopping'> {
   ride: Parameters<typeof useRideMotion>[0];
+  /** What the map needs beyond the ride: the account and the position on the screen. */
+  position: Pick<RideMapFacts, 'accountId' | 'coord' | 'gpsSignal'>;
   /** STOP was pressed: nothing opens until its result. */
   stopping: boolean;
   editing: boolean;
@@ -23,11 +26,13 @@ interface EditableRideGridProps extends Omit<RideGridProps, 'onEdit' | 'openAt'>
   footer?: React.ReactNode;
 }
 
-export function EditableRideGrid({ ride, stopping, editing, onEditing, footer, ...grid }: EditableRideGridProps) {
+export function EditableRideGrid({ ride, position, stopping, editing, onEditing, footer, ...grid }: EditableRideGridProps) {
   const { t } = useI18n();
   const copy = t.rideLayout;
   const { motion, rideId } = useRideMotion(ride, grid.visible);
   const still = ride.ridePaused ? 'paused' : motion;
+  // Here, above the grid: the line goes on while the editor covers it.
+  const map = useRideMap({ ...position, rideId: ride.rideId, paused: ride.ridePaused, distanceKm: ride.liveDistanceKm });
   /** The screen on which a field was held; the grid comes back on it. */
   const [screen, setScreen] = useState<number>();
 
@@ -50,7 +55,9 @@ export function EditableRideGrid({ ride, stopping, editing, onEditing, footer, .
     onEditing(true);
   };
 
-  if (!editing) return <RideGrid {...grid} openAt={screen} onEdit={stopping ? undefined : edit} />;
+  if (!editing) {
+    return <RideGrid {...grid} map={map} stopping={stopping} openAt={screen} onEdit={stopping ? undefined : edit} />;
+  }
   return (
     <RideGridBoundary fallback={null} onError={failed}>
       <RideLayoutEditor

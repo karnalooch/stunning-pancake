@@ -25,6 +25,8 @@ jest.mock('../../src/components/ui/SkeletonBlock', () => ({ SkeletonBlock: () =>
 const mockPois = jest.fn();
 jest.mock('../../src/services/api', () => ({ POIService: { getPOIs: () => mockPois() } }));
 
+// No ride: what a ride does to these maps is in `mapsDuringRide.test.tsx`.
+jest.mock('../../src/map/useRideHoldsMaps', () => ({ useRideHoldsMaps: () => false }));
 import { RideMapView } from '../../src/components/RideMapView';
 import { useI18n } from '../../src/i18n/useI18n';
 import { setMapsOn } from '../../src/map/mapsSwitch';
@@ -61,5 +63,5 @@ test('no map in the app is without that element', () => {
   const files = (fs.readdirSync(src, { recursive: true }) as string[]).filter((f) => f.endsWith('.tsx'));
   const maps = files.map((f) => fs.readFileSync(path.join(src, f), 'utf8')).filter((code) => /<Map\s/.test(code));
   expect(maps.length).toBeGreaterThanOrEqual(2);
-  for (const code of maps) expect(code).toContain('<MapSourcesButton />');
+  for (const code of maps) expect(code).toContain('<MapSourcesButton');
 });

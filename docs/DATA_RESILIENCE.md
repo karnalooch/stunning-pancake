@@ -5,7 +5,7 @@
 | **Status** | ✅ Active |
 | **Document class** | REFERENCE |
 | **Owner role** | Mobile Lead / Platform Lead |
-| **Last reviewed** | 2026-12-23 |
+| **Last reviewed** | 2026-12-26 |
 | **Audience** | Mobile, backend, telemetry, reviewers |
 | **lang** | en |
 | **translation** | [Polski](pl/DATA_RESILIENCE.md) |
@@ -212,6 +212,10 @@ Receipt metadata records the original batch coverage (including intentionally pr
 The altitude of a point (`gps_points.altitude_m`) lives and dies with the point: a point dropped in a privacy zone leaves no altitude either. `NULL` means "not known": points from before the column existed, points without an altitude, and the value `0`, which phones up to APK 0.3.11 send when they do not know it. The payload fingerprint is still computed from what the phone sent, so a batch accepted before the column existed is recognised when it is sent again.
 
 Do not reconstruct missing telemetry with straight-line assumptions merely to make a route look complete.
+
+### Route picked from a GPX file (#933, switched off)
+
+Not ride data and not part of the durability chain: losing it costs only picking the file again. It can show where somebody lives, so it has its own MMKV file (`guide-route-encrypted-v1`, AES-256) and its own key in SecureStore, apart from rides and reports. Kept are only the simplified line, a name to show and the account number; at most one route, no copy of the file, nothing on the server or in logs. Signing out removes the file and the key; another account confirmed by the server removes them too, which also finishes a removal that failed. An expired session removes nothing. Without SecureStore nothing is kept and recording works as before. While `ROUTE_GUIDE_ENABLED = false` neither the file nor the key is made. The released versions do not remove it, so a revert after the feature was on keeps the removal in the code.
 
 ## 10. Operational configuration
 

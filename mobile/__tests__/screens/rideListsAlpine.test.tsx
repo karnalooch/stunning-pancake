@@ -1,6 +1,6 @@
 /** History, one ride, GPS checks and the settings list in the new look. */
 import React from 'react';
-import { AccessibilityInfo, AppState, Clipboard, Linking, Platform } from 'react-native';
+import { AccessibilityInfo, AppState, Clipboard, Linking, Platform, StyleSheet } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 
 jest.mock('react-native-safe-area-context', () =>
@@ -47,6 +47,8 @@ jest.mock('expo-location', () => ({
   hasStartedLocationUpdatesAsync: async () => false,
 }));
 
+// No ride: what a ride does to these maps is in `mapsDuringRide.test.tsx`.
+jest.mock('../../src/map/useRideHoldsMaps', () => ({ useRideHoldsMaps: () => false }));
 import { NetworkAppError } from '../../src/services/appError';
 import { ActivityAlpine } from '../../src/screens/alpine/ActivityAlpine';
 import { GpsAlpine } from '../../src/screens/alpine/GpsAlpine';
@@ -405,7 +407,7 @@ describe('GPS', () => {
 describe('phone settings that can interrupt a ride', () => {
   const os = Platform.OS;
   const problems = () => ['gps-location', 'gps-precise', 'gps-battery', 'gps-notifications'].filter((id) => find(id));
-  const value = (id: string) => find(id)!.props.value;
+  const value = (id: string) => find(id)!.props.value ?? find(id)!.props.detail;
   const screen = <GpsAlpine onBack={noop} onSendUnsent={noop} />;
   beforeEach(() => {
     Platform.OS = 'android';
@@ -422,6 +424,37 @@ describe('phone settings that can interrupt a ride', () => {
     expect([value('gps-battery-row'), value('gps-notifications-row')]).toEqual(['Wyłączone dla 4VELO', 'Dozwolone']);
     expect(text()).toContain('Tych ustawień aplikacja nie umie odczytać.');
     expect(text()).toContain('Ekran blokady');
+  });
+
+  // Jest does not lay text out: this checks the rule that gives a label the whole row, not the pixels.
+  test.each([
+    [360, 1, false],
+    [384, 1.15, false],
+    [360, 1.3, true],
+    [360, 1.5, true],
+    [384, 1.5, true],
+  ])('%i dp, text %f: every label has the whole row only with large text', async (width, fontScale, whole) => {
+    jest
+      .spyOn(require('react-native'), 'useWindowDimensions')
+      .mockReturnValue({ width, height: 780, scale: 3, fontScale });
+    await show(screen);
+    const labels = [
+      'Lokalizacja przy otwartej aplikacji',
+      'Dokładna lokalizacja',
+      'Lokalizacja w tle',
+      'Oszczędzanie baterii',
+      'Powiadomienia',
+      'Zapis w tle',
+    ];
+    for (const label of labels) {
+      const node = tree.root.findAll((n) => (n.type as unknown) === 'Text' && n.props.children === label)[0]!;
+      // The row that holds the label: with large text its value is under the label, not beside it.
+      let row = node.parent!;
+      while (row.props.label !== label) row = row.parent!;
+      expect([label, row.props.value === undefined, typeof row.props.detail === 'string']).toEqual([label, whole, whole]);
+      expect(node.props.numberOfLines).toBeUndefined();
+      expect(node.props.allowFontScaling).not.toBe(false);
+    }
   });
 
   test.each([
@@ -559,9 +592,10 @@ describe('settings', () => {
     <SettingsAlpine username="rider" onBack={noop} onOpenHistory={noop} onOpenGps={noop} onSendUnsent={noop} onOpenFontLicences={noop} onOpenMapLicence={noop} onOpenLicences={noop} onLogout={noop} />
   );
 
-  test('the grid is off in this build: neither its layout nor the simple ride screen is offered', async () => {
+  test('the grid is on in this build: its layout and the simple ride screen are offered (#719)', async () => {
     await show(settings);
-    expect([find('settings-ride-layout'), find('settings-simple-ride')]).toEqual([undefined, undefined]);
+    expect(find('settings-ride-layout')).toBeDefined();
+    expect(find('settings-simple-ride')).toBeDefined();
     expect(find('settings-keep-screen-on')).toBeUndefined();
   });
 

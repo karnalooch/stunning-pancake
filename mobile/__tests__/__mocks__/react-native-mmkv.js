@@ -58,7 +58,12 @@ function __resetMMKVMock() {
   createMMKV.mockClear();
 }
 
+const existsMMKV = jest.fn((id) => stores.has(id));
+const deleteMMKV = jest.fn((id) => stores.delete(id));
+
 module.exports = {
   createMMKV,
+  existsMMKV,
+  deleteMMKV,
   __resetMMKVMock,
 };

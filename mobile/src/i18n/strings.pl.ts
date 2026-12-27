@@ -263,8 +263,10 @@ export const stringsPl = {
   },
   rideSummaryAlpine: {
     title: 'Podsumowanie jazdy',
-    sentTitle: 'Jazda wysłana',
-    sentBody: 'Serwer potwierdził zapis jazdy.',
+    savedTitle: 'Jazda zapisana',
+    sent: 'Wysłana',
+    waiting: 'Czeka na wysłanie',
+    savedWaitingBody: 'Jest bezpieczna w telefonie i wyśle się, gdy będzie połączenie i otworzysz aplikację.',
     waitingTitle: 'Jazda zapisana w telefonie',
     waitingBody: 'Czeka na wysłanie. Jest bezpieczna w telefonie i wyśle się, gdy będzie połączenie i otworzysz aplikację.',
     earlierTitle: 'Poprzednia jazda jest w telefonie',
@@ -321,6 +323,17 @@ export const stringsPl = {
     copied: 'Skopiowano',
     account: 'Konto',
     signedInAs: 'Zalogowano jako',
+  },
+  logoutConfirm: {
+    title: 'Wylogować się?',
+    body: 'Żeby wrócić, trzeba będzie zalogować się ponownie.',
+    unsentTitle: 'Masz niewysłane jazdy',
+    unsentBody: 'Czekają na wysłanie: {n}. Najpierw je wyślij, a potem się wyloguj.',
+    cancel: 'Anuluj',
+    confirm: 'Wyloguj',
+    openRideTitle: 'Masz niezakończoną jazdę',
+    openRideBody: 'Po wylogowaniu trasa nie będzie się zapisywać. Najpierw zakończ jazdę, a potem się wyloguj.',
+    confirmAnyway: 'Wyloguj mimo to',
   },
   feedback: {
     title: 'Zgłoś uwagę',
@@ -460,6 +473,7 @@ export const stringsPl = {
     offBody:
       'Po włączeniu dostawca map OpenFreeMap zobaczy adres IP telefonu i oglądany obszar, czyli w przybliżeniu okolicę, w której jedziesz.',
     offRoute: 'Mapy są wyłączone. Po włączeniu dostawca map OpenFreeMap zobaczy adres IP telefonu i oglądany obszar.',
+    afterRide: 'Mapa wróci po zakończeniu jazdy.',
     turnOn: 'Włącz mapy',
     // Not on the board: said by the screen reader, the button that had the focus is gone.
     turnedOn: 'Mapy są włączone',
@@ -468,6 +482,28 @@ export const stringsPl = {
     // Not on the board: the switch could not be stored as off (#719).
     offNotSaved:
       'Telefon nie zapisał wyłączenia map. Mapy są wyłączone do zamknięcia aplikacji. Po ponownym otwarciu sprawdź ten przełącznik.',
+  },
+
+  // Board MAPA-JAZDA-01 and the texts after a crash of the map (#719).
+  rideMap: {
+    near: 'Blisko',
+    far: 'Daleko',
+    waiting: 'Czekam na GPS',
+    restart: 'Ślad rysuje się od tej chwili. Zapis jazdy trwa dalej.',
+    gap: 'Ślad na mapie ma przerwę. Zapis jazdy trwa dalej.',
+    offline: 'Brak sieci. Widać sam ślad.',
+    failed: 'Mapa wyłączyła się po błędzie',
+    recording: 'Zapis jazdy trwa dalej.',
+    onPause: 'Włączysz ją na pauzie.',
+    again: 'Włącz mapę ponownie',
+    closedResuming: 'Aplikacja się zamknęła. Wznawiamy zapis jazdy.',
+    closedWorking: 'Zapis znów działa, ale w trasie może być przerwa.',
+    closedPaused: 'Aplikacja się zamknęła. W trasie może być przerwa.',
+    isOff: 'Mapa jest wyłączona.',
+    offForRide: 'Mapa zostaje wyłączona do końca tej jazdy.',
+    previous: 'Mapa jest wyłączona po awarii.',
+    unavailable: 'Mapa jest teraz niedostępna.',
+    settingsDetail: 'Mapa na ekranie jazdy wyłączyła się po awarii.',
   },
 
   tabsAlpine: {
@@ -481,7 +517,6 @@ export const stringsPl = {
     tryLater: 'Spróbuj jeszcze raz za chwilę.',
     lastRoute: 'Twoja ostatnia trasa',
     city: 'Twoje miasto',
-    noRanking: 'Ranking miasta jeszcze nie działa.',
     routeLoading: 'Pobieranie trasy…',
     routeEmpty: 'Trasa pojawi się po pierwszej jeździe.',
     newerRouteWaiting: 'Nowsza jazda czeka na wysłanie. Jej trasa pojawi się po wysłaniu.',
@@ -569,7 +604,7 @@ export const stringsPl = {
     brandTagline: 'Jedź. Rywalizuj. Bądź częścią.',
     welcomeEyebrow: 'Twoja kolarska społeczność',
     welcomeTitle: 'Więcej niż jazda.',
-    welcomeBody: 'Twoje miasto. Twoi ludzie. Wspólna droga.',
+    welcomeBody: 'Odkrywaj i jedź razem z innymi.',
     welcomePrimary: 'UTWÓRZ KONTO',
     welcomeSecondary: 'MAM JUŻ KONTO',
     backToWelcome: 'Wróć',
@@ -599,7 +634,7 @@ export const stringsPl = {
     crashCode: 'Kod błędu:',
     rideLeftOpen:
       'Jazda może się jeszcze nagrywać. Nie blokuje logowania. Po zakończeniu wyśle ją konto, które ją zaczęło.',
-    heroAlt: 'Kolarz na alpejskiej drodze nad jeziorem',
+    heroAlt: 'Dwóch kolarzy na alpejskiej drodze nad jeziorem',
     createAccount: 'Utwórz konto',
     haveAccount: 'Mam już konto',
     signIn: 'Zaloguj się',

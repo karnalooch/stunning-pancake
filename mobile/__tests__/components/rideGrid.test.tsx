@@ -13,6 +13,7 @@ jest.mock('react-native-safe-area-context', () => {
   return { SafeAreaView: View };
 });
 let mockMapInApp = false;
+jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: jest.fn() }), useIsFocused: () => true }));
 jest.mock('../../src/ride/rideViews', () => ({
   RIDE_GRID_ENABLED: true,
   get RIDE_MAP_ENABLED() {

@@ -617,6 +617,7 @@ jobs:
         run: |
           python -m pip install "django==5.2.20" "cryptography>=50.0.1"
           python -m unittest scripts/test_mobile_update_package.py scripts/test_mobile_update_workflow.py scripts/test_mobile_update_sign.py -v
+          python -m unittest scripts/test_release_gui.py -v
 
       - name: Test driving APK contracts
         working-directory: scripts

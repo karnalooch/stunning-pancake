@@ -404,6 +404,50 @@
       "dimensions": "908x606"
     },
     {
+      "id": "auth_welcome_hero_v2",
+      "scope": "Auth/Onboarding",
+      "category": "hero_scene",
+      "priority": "P0",
+      "sourceStrategy": "original_generated_and_curated",
+      "status": "approved",
+      "replaceWithoutApproval": false,
+      "acceptance": [
+        "two anonymous road cyclists in an alpine landscape, rider in orange in front of the viewer",
+        "no embedded text or fake sponsor marks",
+        "safe composition for Welcome headline and primary CTA",
+        "Welcome only; Today and Ready keep auth_welcome_hero_v1"
+      ],
+      "provenance": {
+        "sourceType": "original_generated_and_curated",
+        "sourceReference": "mobile/assets/ui/alpine/hero-welcome.png",
+        "origin": "Wygenerowane przez AI 2026-12-22 16:37:46 (grafika „Południe v3”), wybrana przez właściciela projektu dla ekranu Powitania; nie jest to praca człowieka.",
+        "generatorTool": "generator obrazów w Codex, plan Plus; model gpt-image (prawdopodobnie gpt-image-2)",
+        "account": "konto właściciela projektu",
+        "generatorInput": "do generatora przekazano wyłącznie tekst; bez wgranych obrazów i bez obrazów odniesienia",
+        "viewedBeforePrompt": [
+          "zrzuty ekranów 4VELO",
+          "plansze ALPINE IVORY z Biblioteki ChatGPT z 2026-12-14, powstałe bez cudzych wzorów według oświadczenia właściciela",
+          "poprzednia wersja tej grafiki (v2)"
+        ],
+        "prompt": "One original landscape 3:2 full bleed illustration 1536 x 1024 PNG. An Alpine summer road cycling climb at bright clear noon. Meticulous high-resolution PIXEL ART sports illustration with realistic human proportions, like a luxurious illustrated cycling magazine cover made of precisely placed tiny pixels. Sculpt shapes in four or five distinct color values, tiny square flecks, stepped diagonal edges and selective thin dark accents. Restrained fine pixel stippling just in the midtones. Distinct pixels visible at full resolution, reads like a vivid realistic vintage travel print when small. No paint strokes, no thick outlines, no flat cartoon.\n\nComposition for a phone welcome screen. We are riding with TWO adult road cyclists, close behind, looking over a bend from slightly to their left at saddle height. Asymmetric medium close rear view. Both ride AWAY up the same road, diagonally towards the LEFT. Hero in bright mandarin orange short-sleeve racing jersey on the right, a friend in dark peacock teal one bike length ahead left of center. Their staggered diagonal leads straight into a beautiful receding hairpin etched into a spur of warm limestone. Broad vista over an intense blue lake through gaps in dark spruces on the right. A broken low stone boundary wall on the lake side sweeps sharply into the scene. The road curls left then hooks back up between rocks and a sunlit slope dotted with yellow wildflowers. Dramatic high angular snow-streaked peaks near the upper middle, layers of steel blue ridges fading to pale ice blue at left. Leave the top left quadrant open warm off-white ivory sky with faint distant pale summits dissolving into it. No buildings. \n\nFrame with precision: near cyclist helmet centered at x66% y32%, clear mountain space ABOVE his head. His whole athletic figure from helmet to calves visible, including both arms, hands and saddle. Lower edge cuts through the wheels. Leave space on right beyond his elbow. Teal rider x42%, helmet at y42%, fully visible to tires, about half frame height, distinct silhouette, different moment of pedal stroke. Keep the two friends close and clearly separated. Both lean forward naturally with relaxed bent elbows and gloved hands on the hoods, strongly foreshortened perspective, hips planted, knees tracking along the frame. Ivory helmets with deep shadowed vents and black straps, glimpse of sports sunglasses, sun on tanned forearms, narrow ivory sleeve grippers, three neatly stitched back pockets, fine folds forming across shoulder blades, midnight navy paneled bib shorts, ivory socks. Modern graphite carbon racing bikes with fine metallic highlights, slim tan sidewalls, black bar tape, elegant curved drop bars and brake levers, slim saddles, bottle cages, fine spokes, anatomically correct legs on opposing cranks.\n\nHigh hard sunlight from upper left, brilliant warm highlights balanced with deep ink blue shadows. Sparkles on distant water, golden olive foliage, short crisp wheel shadows over pale grey tarmac. Highest local contrast and finest pixels on the riders, simpler and softer marks in distance. Keep it unified, luminous and sophisticated. No peach cast, sunset, heavy texture, brush marks, blur, exaggerated muscles, extra cyclists, text, interface, lettering, branding, border, watermark, real people or recognizable landmarks.",
+        "sourceSha256": "847ba568fae1579dc0aeb12acfc681d32ae20f150a48b2e7662756d6b2c842fb",
+        "sourceDimensions": "1536x1024",
+        "sourceBytes": 3042491,
+        "sourcePreservation": "oryginalny PNG zachowany bez zmian poza repozytorium (metadane C2PA)",
+        "processing": "zmniejszono do 908x606 (Lanczos), kolory zaokrąglone do kroku 6 na kanał (pełny kolor RGB, bez palety; błąd najwyżej 3/255), zapisano jako PNG 678 290 B, bez dodawania elementów",
+        "terms": "OpenAI Terms of Use (Europa), wersja z 2026-01-16",
+        "rightsStatus": "dopuszczone do użycia publicznego i komercyjnego (APK/OTA, później Google Play) według oceny Mecenasa z grudnia 2026, bez blokad (nie jest to opinia radcy prawnego); bez gwarancji wyłączności, ochrony prawnoautorskiej i braku roszczeń osób trzecich",
+        "unconfirmed": [
+          "dokładny model obrazu użyty przez generator",
+          "przed komercyjnym startem do potwierdzenia przez radcę prawnego: użycie komercyjne w ramach planu Plus"
+        ],
+        "sha256": "3d09354b061a9e47211ff3a7e26b4e307aa2612150afc49a09b6a6b30317d5d9",
+        "createdAt": "2026-12-22",
+        "addedToRepository": "2026-12-26"
+      },
+      "dimensions": "908x606"
+    },
+    {
       "id": "onboarding_city_scene_v1",
       "scope": "Auth/Onboarding",
       "category": "hero_scene",
@@ -468,12 +512,12 @@
     "auth_welcome": {
       "status": "planned",
       "requiredTargets": [
-        "auth_welcome_hero_v1"
+        "auth_welcome_hero_v2"
       ],
       "temporaryApprovedFallback": [
         "home_hero_day_v1"
       ],
-      "rule": "Welcome requires a real cycling hero. The new look (#470) uses auth_welcome_hero_v1; its provenance must be completed before a public release. Home hero remains only in the old look, as an explicit bridge until that look is removed."
+      "rule": "Welcome requires a real cycling hero. The new look (#470) uses auth_welcome_hero_v2 on Welcome (#926); auth_welcome_hero_v1 stays on Today and Ready. Provenance must be confirmed by counsel before a commercial launch. Home hero remains only in the old look, as an explicit bridge until that look is removed."
     },
     "onboarding_city": {
       "status": "planned",

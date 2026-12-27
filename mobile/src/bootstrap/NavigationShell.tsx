@@ -205,6 +205,7 @@ function MainTabs({
   clearRideEdgeMessage,
 }: MainTabsProps) {
   const shellUser = user as {
+    id?: unknown;
     username?: string;
     email?: string;
     tenant_id?: string | null;
@@ -422,6 +423,7 @@ function MainTabs({
                 isRecording={isRecording}
                 isStopping={rideStopping}
                 rideId={rideId}
+                accountId={typeof shellUser?.id === 'number' ? shellUser.id : null}
                 liveElevationGainM={liveElevationGainM}
                 unsentPoints={unsentPoints}
                 unrecordedKm={unrecordedKm}

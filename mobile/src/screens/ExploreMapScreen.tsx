@@ -17,6 +17,8 @@ import { PrimaryButton, ProductCard } from '../components/product';
 import { SkeletonBlock } from '../components/ui/SkeletonBlock';
 import { useI18n } from '../i18n/useI18n';
 import { resolveRideMapStyle } from '../map/mapStyle';
+import { useMapsSwitch } from '../map/mapsSwitch';
+import { useRideHoldsMaps } from '../map/useRideHoldsMaps';
 import { POIService, type POI } from '../services/api';
 import { LAYOUT } from '../theme/layout';
 import { getSemanticColors } from '../theme/semantic';
@@ -132,6 +134,8 @@ export const ExploreMapScreen: React.FC<{ onOpenMarketplace?: () => void }> = ({
   const [pois, setPois] = useState<POI[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
+  const mapsOn = useMapsSwitch((state) => state.on);
+  const rideHolds = useRideHoldsMaps();
 
   const mapStyle = useMemo<string | StyleSpecification>(
     () => resolveRideMapStyle() as string | StyleSpecification,
@@ -221,6 +225,10 @@ export const ExploreMapScreen: React.FC<{ onOpenMarketplace?: () => void }> = ({
           ) : pois.length === 0 ? (
             <ProductCard testID="explore-poi-empty">
               <Text style={s.stateBody}>{t.explore.poiEmpty}</Text>
+            </ProductCard>
+          ) : mapCenter && poiGeoJson && mapsOn && rideHolds ? (
+            <ProductCard testID="explore-map-after-ride">
+              <Text style={s.stateBody}>{t.maps.afterRide}</Text>
             </ProductCard>
           ) : mapCenter && poiGeoJson ? (
             <MapGate off={<MapsOff />}>

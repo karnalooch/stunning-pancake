@@ -37,7 +37,11 @@ function createMMKV({ id = 'mmkv.default', encryptionKey }: { id?: string; encry
 /** The process ends, and the app starts with the given code. */
 function launch(source: string): Use {
   jest.resetModules();
-  jest.doMock('react-native-mmkv', () => ({ createMMKV }));
+  jest.doMock('react-native-mmkv', () => ({
+    createMMKV,
+    existsMMKV: (id: string) => files.has(id),
+    deleteMMKV: (id: string) => files.delete(id),
+  }));
   jest.doMock('expo-secure-store', () => ({
     AFTER_FIRST_UNLOCK: 1,
     isAvailableAsync: async () => true,
@@ -304,6 +308,30 @@ describe.each(released)('$name and the present code', ({ name, commit }) => {
       await old();
       expect(choice().useKeepScreenOnChoice.getState().on).toBe(on);
     }
+  });
+
+  // The released versions have no route from a file (#933): they neither show it nor remove it,
+  // so a withdrawn version that kept one leaves it on the phone, unreadable to them.
+  test('the route from a file stays through a withdrawn patch and opens after its return', async () => {
+    jest.doMock(`${PRESENT}/ride/routeGuideSwitch`, () => ({ ROUTE_GUIDE_ENABLED: true }));
+    const route = { name: null, segments: [[{ lat: 0, lon: 0 }, { lat: 0, lon: 0.001 }]] };
+    const kept = () => {
+      const fromVersion = launch(PRESENT);
+      signIn(fromVersion);
+      const owners = fromVersion<typeof import('../../src/services/gpsOwner')>('services/gpsOwner');
+      const guide = fromVersion<typeof import('../../src/services/guideRouteStore')>('services/guideRouteStore');
+      return { ...guide, session: { owner: 1, epoch: owners.getGpsSessionEpoch() } };
+    };
+    const first = kept();
+    await expect(first.saveGuideRoute(route, first.session)).resolves.toBe('saved');
+    const old = launch(before.source);
+    await tokens(old).setTokens('access', 'refresh');
+    await tokens(old).clearTokens();
+    const screen = await draw(launch(before.source));
+    await screen.change();
+    screen.close();
+    await expect(kept().loadGuideRoute()).resolves.toEqual(route);
+    jest.dontMock(`${PRESENT}/ride/routeGuideSwitch`);
   });
 
   // The released versions do not know the marker of the map (#719): it has to outlive them.

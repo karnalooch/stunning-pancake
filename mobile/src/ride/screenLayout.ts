@@ -1,7 +1,7 @@
 /**
  * Pure model of the ride screen layout from UKLAD-JAZDY-02 (#719).
  *
- * Read by the grid of the ride screen, which is switched off (`rideViews.ts`),
+ * Read by the grid of the ride screen, which is on (`rideViews.ts`),
  * and changed by its editor. A screen is an ordered list of fields on a two-column
  * grid. Positions are always derived from the order, so fields cannot overlap or
  * leave the grid. Every operation returns a new layout, or the very same object

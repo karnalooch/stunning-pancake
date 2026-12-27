@@ -6,13 +6,15 @@
  * domain/storage code can retain a small, testable contract.
  */
 
-import { createMMKV } from 'react-native-mmkv';
+import { createMMKV, deleteMMKV, existsMMKV } from 'react-native-mmkv';
 
 export type AppMmkvValue = string | number | boolean | ArrayBuffer;
 
 export interface AppMmkvConfig {
   id: string;
   encryptionKey?: string;
+  /** MMKV takes AES-128 when nothing is said. A store has to be opened the way it was made. */
+  encryptionType?: 'AES-256';
 }
 
 export interface AppMmkvStorage {
@@ -42,4 +44,14 @@ export function createAppMmkv(config?: AppMmkvConfig): AppMmkvStorage {
     getAllKeys: () => native.getAllKeys(),
     contains: (key) => native.contains(key),
   };
+}
+
+/** Whether the store has a file on the phone. Creates nothing. */
+export function appMmkvExists(id: string): boolean {
+  return existsMMKV(id);
+}
+
+/** Removes the files of a store without its key. Answers `false` when nothing was removed. */
+export function deleteAppMmkv(id: string): boolean {
+  return deleteMMKV(id);
 }

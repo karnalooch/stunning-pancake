@@ -5,7 +5,7 @@
 | **Status** | ✅ Active |
 | **Document class** | REFERENCE |
 | **Owner role** | Mobile Lead / Platform Lead |
-| **Last reviewed** | 2026-12-23 |
+| **Last reviewed** | 2026-12-26 |
 | **Audience** | Mobile, backend, telemetry, reviewerzy |
 | **lang** | pl |
 | **translation** | [English](../DATA_RESILIENCE.md) |
@@ -127,6 +127,10 @@ Czas po zmianie zegara telefonu, stan na `main`:
 - Nadal otwarte: cofnięcie mniejsze niż sen nie jest wykrywane, sprawdzanie pozycji sprzed Startu nadal używa `performance.now()`, a przestawienie zegara do przodu zawyża przerwę (#799); pauza wysyłki po 429/503 wydłuża się po cofnięciu zegara (#776).
 
 Otwarte są też: zakończenie z `distance` spoza skończonych liczb nieujemnych jest nadal przyjmowane (#804), a przy ochronie burst drugi telefon może zamknąć jazdę pierwszego jako pustą (#806).
+
+## Trasa z pliku GPX (#933, wyłączone)
+
+To nie są dane jazdy i nie należą do łańcucha trwałości: po utracie wystarczy wybrać plik jeszcze raz. Trasa może wskazywać, gdzie ktoś mieszka, więc ma osobny plik MMKV (`guide-route-encrypted-v1`, AES-256) i osobny klucz w SecureStore, inny niż jazdy i zgłoszenia. Trzymane są tylko uproszczona linia, nazwa do pokazania i numer konta; najwyżej jedna trasa, bez kopii pliku, nic na serwerze ani w logach. Wylogowanie usuwa plik i klucz; inne konto potwierdzone przez serwer też je usuwa, co kończy również nieudane wcześniej usunięcie. Wygaśnięcie sesji niczego nie usuwa. Bez SecureStore trasa nie jest zapisywana, a nagrywanie działa jak dotąd. Przy `ROUTE_GUIDE_ENABLED = false` nie powstaje ani plik, ani klucz. Wydane wersje jej nie usuwają, więc cofając włączoną funkcję zostawiamy usuwanie w kodzie.
 
 ## Powiązane
 
