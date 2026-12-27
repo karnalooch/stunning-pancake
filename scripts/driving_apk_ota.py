@@ -241,6 +241,30 @@ def update_settings(manifest: bytes, table: bytes) -> dict[str, list[Value]]:
     return found
 
 
+def application_id(manifest: bytes) -> str:
+    """`package` of <manifest> in the binary AndroidManifest.xml: the name Android installs."""
+    root = _root(manifest, _XML)
+    pool: list[str] = []
+    for chunk in _chunks(manifest, root.body, root.end):
+        if chunk.kind == _STRING_POOL:
+            pool = _strings(manifest, chunk)
+        elif chunk.kind == _START_ELEMENT:  # The first element is the root.
+            _ns, tag, first, size, count = struct.unpack_from("<IIHHH", manifest, chunk.body)
+            if pool[tag] != "manifest":
+                break
+            found = []
+            for number in range(count):
+                at = chunk.body + first + number * size
+                namespace, name = struct.unpack_from("<II", manifest, at)
+                kind, value = struct.unpack_from("<BI", manifest, at + 15)
+                if namespace == _NONE and pool[name] == "package" and kind == _IS_STRING:
+                    found.append(pool[value])
+            if len(found) == 1:
+                return found[0]
+            break
+    raise ApkError("the manifest does not name exactly one package")
+
+
 def read_settings(apk: Path) -> dict[str, list[Value]]:
     with zipfile.ZipFile(apk) as archive:
         names = archive.namelist()

@@ -615,6 +615,8 @@ jobs:
       # Django and cryptography: the signing tool ends with the check the server makes.
       - name: Test making and signing a fix of the mobile app
         run: |
+          # The signing tests run apksigner and zipalign; a missing folder fails them.
+          export TEST_ANDROID_TOOLS="${ANDROID_HOME:?}/build-tools/36.0.0"
           python -m pip install "django==5.2.20" "cryptography>=50.0.1"
           python -m unittest scripts/test_mobile_update_package.py scripts/test_mobile_update_workflow.py scripts/test_mobile_update_sign.py -v
           python -m unittest scripts/test_release_gui.py -v

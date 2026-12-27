@@ -1,8 +1,14 @@
-"""Temporary data only. No account, media, GitHub or service access."""
+"""Temporary data only. No account, media, GitHub or service access.
 
+The signing tests with real apksigner and zipalign need TEST_ANDROID_TOOLS: a build-tools 36.0.0
+folder (CI sets it; without it they are skipped) and Java.
+"""
+
+import contextlib
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -14,6 +20,8 @@ from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).parent))
 import release_actions as actions
+import release_demo
+import release_gui as gui
 import release_offline as offline
 import test_mobile_update_sign as fixture
 from release_actions import Build, Stop, digest
@@ -21,6 +29,39 @@ from test_driving_apk_ota import manifest, resources
 
 SHA = "a" * 40
 RUN = "1234"
+ANDROID = os.environ.get("TEST_ANDROID_TOOLS")
+ANY_SHA256 = re.compile(r"(?:[0-9a-f]{2}[\s:]?){32}", re.I)
+
+
+@contextlib.contextmanager
+def android_tools():
+    """The `android` folder of the program, filled from TEST_ANDROID_TOOLS.
+
+    On Windows the pins of the program stay as they are. Elsewhere zipalign and Java are other
+    files than on the signing computer, so only there their sums are those of the test machine.
+    """
+    source = Path(ANDROID)
+    windows = os.name == "nt"
+    jar = source / "lib" / "apksigner.jar"
+    files = {
+        "apksigner.jar": jar if jar.is_file() else source / "apksigner.jar",
+        "zipalign.exe": source / ("zipalign.exe" if windows else "zipalign"),
+    }
+    with tempfile.TemporaryDirectory() as name:
+        folder = Path(name)
+        for target, origin in files.items():
+            # A link, so zipalign still finds its libraries next to the original.
+            (shutil.copyfile if windows else os.symlink)(origin, folder / target)
+        with patch.object(offline, "SDK", folder):
+            if windows:
+                yield
+                return
+            java = Path(shutil.which("java")).resolve()
+            sums = {target: digest((folder / target).read_bytes()) for target in files}
+            with patch.multiple(
+                offline, JAVA=java, JAVA_SHA256=digest(java.read_bytes()), TOOLS=sums
+            ):
+                yield
 
 
 def artifact(build, cms=b"encrypted", plain=b"plain", transport="b" * 64, extra=None):
@@ -178,16 +219,115 @@ class OfflineTests(unittest.TestCase):
     def test_cms(self):
         self.envelope(Build("OTA", SHA, "0.0.1", 1), b"binary\r\n\x00")
 
-    @unittest.skipUnless(
-        os.name == "nt" and "TEST_ANDROID_TOOLS" in os.environ, "Windows build-tools 36 fixture"
-    )
+    def ota_release(self):
+        """A package for the OTA path: its envelope, plain bytes and the APK builder."""
+        data = fixture.SignTests()
+        self.addCleanup(data.doCleanups)
+        data.key = fixture.new_key()
+        (self.work / "ota-key.pem").write_bytes(fixture.pem(data.key, self.secret))
+        data.certificate = fixture.new_certificate(data.key)
+        (self.work / "ota-cert.pem").write_bytes(data.certificate)
+        fp = offline.fingerprint(offline.certificate(self.work / "ota-cert.pem"))
+        (self.work / "OTA.sha256").write_text(fp)
+        data.setUp()
+        build = Build("OTA", SHA, fixture.VERSION, 1)
+        plain = data.package().read_bytes()
+        return data, build, plain, self.envelope(build, plain), fp
+
+    def test_first_register_needs_a_person_and_no_earlier_signature(self):
+        data, build, plain, raw, fp = self.ota_release()
+        shutil.copyfile(data.apk(), self.work / "app.apk")
+        out, register = self.work / "out", self.work / "ota-rejestr.jsonl"
+        mark = self.work / offline.USED_MARK
+        args = [raw, build, RUN, digest(plain), self.work, self.work, lambda _: self.secret, out]
+        asked, warned = [], []
+
+        def yes(value):
+            asked.append(value)
+            return True
+
+        # The APK of the fixture is not signed; its signature is the matter of another test.
+        with patch.object(offline, "verify_final"):
+            for refused in (None, lambda _: False, lambda _: "yes"):
+                with self.assertRaises(Stop):
+                    offline.release(*args, refused)
+            with self.assertRaises(offline.ota.Refused):
+                offline.release(*args[:6], lambda _: "wrong", out, yes)
+            self.assertFalse(register.exists() or mark.exists() or out.exists())
+
+            result = offline.release(*args, yes)
+            self.assertTrue((result / "signature").is_file())
+            self.assertEqual(asked, [fp, fp])
+            self.assertEqual(len(register.read_text().splitlines()), 1)
+            self.assertEqual(mark.read_text().split(), [fp])
+
+            def refused_without_asking():
+                asked.clear()
+                with self.assertRaises(Stop):
+                    offline.release(*args, yes)
+                self.assertEqual(asked, [])
+                self.assertFalse(register.exists() and register.stat().st_size)
+
+            register.unlink()
+            refused_without_asking()  # The mark on the key drive says so.
+            mark.unlink()
+            refused_without_asking()  # The folder of the signed fix says so.
+            shutil.rmtree(out)
+            register.write_text("")
+            refused_without_asking()  # An empty register is a damaged one, not a first one.
+
+            register.unlink()
+            with patch.object(offline, "mark_used", side_effect=OSError("read only")):
+                result = offline.release(*args, yes, warned.append)
+            self.assertTrue((result / "signature").is_file())
+            self.assertEqual(len(warned), 1)
+
+    def test_only_our_application_is_signed(self):
+        cert = self.work / "ota-cert.pem"
+        build = Build("APK", SHA, "0.0.1", 42)
+        config = {
+            "version": build.version,
+            "android": {"versionCode": 42, "package": offline.APPLICATION_ID},
+            "extra": {"build": {"number": 42, "sha": SHA[:7]}},
+        }
+        fp = offline.fingerprint(offline.certificate(cert)).upper()
+        for package in (None, "com.sport.athlete.e2e", "com.example.other"):
+            buf = io.BytesIO()
+            with zipfile.ZipFile(buf, "w") as z:
+                z.writestr("AndroidManifest.xml", manifest([], package=package))
+                z.writestr("assets/app.config", json.dumps(config))
+            raw = self.envelope(build, buf.getvalue())
+            with (
+                patch.object(offline.verify, "EXPECTED_SIGNER_SHA256", fp),
+                patch.object(offline, "signer", return_value={"sha256": fp}),
+                patch.object(offline, "sign_apk") as sign,
+                self.assertRaises((Stop, offline.driving_apk_ota.ApkError)),
+            ):
+                offline.release(
+                    raw,
+                    build,
+                    RUN,
+                    digest(buf.getvalue()),
+                    self.work,
+                    self.work,
+                    lambda _: self.secret,
+                    self.work / "out",
+                )
+            sign.assert_not_called()
+        config_js = Path(__file__).parents[1] / "mobile" / "app.config.js"
+        self.assertIn(f'"package": "{offline.APPLICATION_ID}"', config_js.read_text("utf-8"))
+
+    @unittest.skipUnless(ANDROID, "TEST_ANDROID_TOOLS: build-tools 36.0.0")
+    def test_bundled_tools_of_the_self_test(self):
+        with android_tools():
+            release_demo.android_tools()
+
+    @unittest.skipUnless(ANDROID, "TEST_ANDROID_TOOLS: build-tools 36.0.0")
     def test_apksigner(self):
-        with patch.object(offline, "SDK", Path(os.environ["TEST_ANDROID_TOOLS"])):
+        with android_tools():
             self.android_roundtrip()
 
-    @unittest.skipUnless(
-        os.name == "nt" and "TEST_ANDROID_TOOLS" in os.environ, "Windows build-tools 36 fixture"
-    )
+    @unittest.skipUnless(ANDROID, "TEST_ANDROID_TOOLS: build-tools 36.0.0")
     def test_signed_base_required_for_ota(self):
         data = fixture.SignTests()
         self.addCleanup(data.doCleanups)
@@ -209,7 +349,7 @@ class OfflineTests(unittest.TestCase):
             lambda _: self.secret,
             self.work / "out",
         )
-        with patch.object(offline, "SDK", Path(os.environ["TEST_ANDROID_TOOLS"])):
+        with android_tools():
             with self.assertRaises(Stop):
                 offline.release(*args)
             signed = offline.sign_apk(
@@ -219,7 +359,7 @@ class OfflineTests(unittest.TestCase):
                 lambda _: self.secret,
             )
             shutil.copyfile(signed, base)
-            with self.assertRaises(offline.ota.Refused):
+            with self.assertRaises(Stop):  # No register and nobody to ask for a first one.
                 offline.release(*args)
             register = self.work / "ota-rejestr.jsonl"
             register.write_text(
@@ -250,7 +390,7 @@ class OfflineTests(unittest.TestCase):
             "extra": {"build": {"number": 42, "sha": SHA[:7]}},
         }
         with zipfile.ZipFile(src, "w") as z:
-            z.writestr("AndroidManifest.xml", manifest([]))
+            z.writestr("AndroidManifest.xml", manifest([], package=offline.APPLICATION_ID))
             z.writestr("resources.arsc", resources("0.0.1"))
             z.writestr("assets/app.config", json.dumps(config))
         cert = offline.certificate(self.work / "ota-cert.pem")
@@ -281,11 +421,138 @@ class OfflineTests(unittest.TestCase):
         self.assertFalse(list(self.work.rglob("*.p12")))
 
 
-@unittest.skipUnless(os.name == "nt", "Windows account checks")
+class ScreenTests(unittest.TestCase):
+    """What is on the screen before the person has typed the SHA-256."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.work = Path(tmp.name)
+        self.screen: list[str] = []
+        self.prompts: list[str] = []
+        for name, value in (("confirm", self.screen.append), ("guard", lambda: None)):
+            patcher = patch.object(gui, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def answers(self, *values):
+        """`ask` that records what was visible when each value was asked for."""
+        left = list(values)
+
+        def ask(prompt, secret=False):
+            self.prompts.append("\n".join([*self.screen, prompt]))
+            return left.pop(0)
+
+        return patch.object(gui, "ask", ask)
+
+    def test_signing_shows_the_sum_only_after_it_was_typed(self):
+        build = Build("OTA", SHA, "0.0.1", 1)
+        plain = digest(b"plain")
+        name = f"4velo-OTA-0.0.1-1-{SHA}-{RUN}.zip"
+        (self.work / name).write_bytes(artifact(build))
+        for typed, released in (("0" * 64, False), (f" {plain.upper()} ", True)):
+            self.screen.clear()
+            self.prompts.clear()
+            with (
+                patch.object(gui, "INBOX", self.work),
+                patch.object(gui, "medium", return_value=self.work),
+                patch.object(gui.offline, "release", return_value="done") as release,
+                self.answers(typed),
+            ):
+                if released:
+                    gui.sign(self.screen.append)
+                else:
+                    with self.assertRaises(Stop):
+                        gui.sign(self.screen.append)
+            self.assertNotIn(plain, "".join(self.prompts))
+            self.assertEqual(release.called, released)
+            if released:
+                self.assertEqual(release.call_args.args[3], plain)
+                self.assertIn(plain, "".join(self.screen))
+            else:
+                self.assertNotIn(plain, "".join(self.screen))
+
+    def test_trial_asks_for_both_sums_without_showing_them(self):
+        trial = self.work / "trial"
+        trial.mkdir()
+        sums = {}
+        for name in offline.TRIAL:
+            (trial / name).write_bytes(name.encode())
+            sums[name] = digest(name.encode())
+        key = fixture.new_key()
+        (self.work / "ota-cert.pem").write_bytes(fixture.new_certificate(key))
+        fp = offline.fingerprint(offline.certificate(self.work / "ota-cert.pem"))
+        card = ":".join(fp[i : i + 2] for i in range(0, 64, 2)).upper()
+        for typed, run in (((sums["paczka.zip"], card), True), (("0" * 64,), False)):
+            self.screen.clear()
+            self.prompts.clear()
+            with (
+                patch.object(gui, "TRIAL", trial),
+                patch.object(gui, "LOCAL", self.work),
+                patch.object(gui, "medium", return_value=self.work),
+                patch.object(gui.offline, "TRIAL", sums),
+                patch.object(gui.offline, "trial") as rehearsal,
+                self.answers(*typed),
+            ):
+                if run:
+                    gui.run_trial(self.screen.append)
+                else:
+                    with self.assertRaises(Stop):
+                        gui.run_trial(self.screen.append)
+            self.assertEqual(rehearsal.called, run)
+            self.assertNotRegex(self.prompts[0], ANY_SHA256)
+            self.assertNotRegex("".join(self.screen), ANY_SHA256)
+
+    def test_download_does_not_show_the_sum(self):
+        build = Build("OTA", SHA, "0.0.1", 1)
+        with (
+            patch.object(gui, "connected"),
+            patch.object(gui, "INBOX", self.work / "inbox"),
+            patch.object(gui.online, "approved", return_value=build),
+            patch.object(gui.online, "download", return_value=artifact(build)),
+            self.answers("1", RUN),
+        ):
+            gui.github("OTA", True, self.screen.append)
+        self.assertNotIn(digest(b"plain"), "".join(self.screen))
+
+    def test_first_register_is_asked_for_with_the_fingerprint_from_the_card(self):
+        fp = "ab" * 32
+        with self.answers(fp.upper()):
+            self.assertIs(gui.first_use(fp), True)
+        self.assertNotRegex(self.prompts[0], ANY_SHA256)
+        with self.answers("cd" * 32), self.assertRaises(Stop):
+            gui.first_use(fp)
+
+
+class BuildRecipeTests(unittest.TestCase):
+    def test_every_build_dependency_has_one_version_and_a_hash(self):
+        scripts = Path(__file__).parent
+        text = (scripts / "release_gui_requirements.txt").read_text("utf-8").replace("\\\n", "")
+        lines = [line for line in text.splitlines() if line and not line.startswith("#")]
+        for line in lines:
+            self.assertRegex(line, r"^[a-z0-9-]+==[0-9.]+\s+--hash=sha256:[0-9a-f]{64}$")
+        backend = (scripts.parent / "backend" / "requirements.txt").read_text("utf-8")
+        django = next(line for line in lines if line.startswith("django=="))
+        self.assertIn(django.split()[0], backend.splitlines())
+
+
+class DownloadTests(unittest.TestCase):
+    def test_a_download_has_more_time_than_a_call_and_says_when_it_runs_out(self):
+        done = Mock(returncode=0, stdout=b"")
+        with patch.object(actions.subprocess, "run", return_value=done) as run:
+            actions.api("commits/main")
+            actions.api("actions/artifacts/1/zip", binary=True)
+        self.assertEqual(
+            [call.kwargs["timeout"] for call in run.call_args_list], [180, 1800]
+        )
+        expired = subprocess.TimeoutExpired("gh", 1)
+        with patch.object(actions.subprocess, "run", side_effect=expired):
+            with self.assertRaisesRegex(Stop, "w wyznaczonym czasie"):
+                actions.api("actions/artifacts/1/zip", binary=True)
+
+
 class AccountTests(unittest.TestCase):
     def test_isolation_and_key_removal(self):
-        import release_gui as gui
-
         with (
             patch.object(gui, "signing_account", return_value=True),
             patch.object(gui, "removable") as drives,
@@ -303,8 +570,6 @@ class AccountTests(unittest.TestCase):
                 gui.guard()
 
     def test_fail_closed_before_key_lookup(self):
-        import release_gui as gui
-
         with (
             tempfile.TemporaryDirectory() as name,
             patch.dict(os.environ, {"APPDATA": name}, clear=True),

@@ -100,11 +100,30 @@ def password(folder, kind, prompt):
     return value
 
 
-def preview(build, run, sha):
+def preview(build, run):
+    """Never the SHA-256: the person brings it from the phone before the program shows it."""
     return (
         f"{build.kind}   •   {build.version}   •   nr {build.number}   •   przebieg {run}\n"
-        f"main   {build.sha}\nSHA-256   {sha}"
+        f"main   {build.sha}"
     )
+
+
+def typed(prompt, expected, refusal):
+    """A SHA-256 written by hand; spaces, colons and case do not count."""
+    value = re.sub(r"[\s:]", "", ask(prompt)).lower()
+    require(value == expected, refusal)
+    return value
+
+
+def first_use(fingerprint):
+    typed(
+        "Nie ma rejestru podpisów OTA. Zakłada się go tylko przy PIERWSZYM podpisie tego klucza.\n"
+        "Jeśli tym kluczem coś już podpisano, anuluj i przywróć kopię rejestru.\n"
+        "Aby założyć rejestr, przepisz z kartki cały odcisk SHA-256 certyfikatu OTA.",
+        fingerprint,
+        "Odcisk z kartki się nie zgadza. Rejestru nie założono.",
+    )
+    return True
 
 
 def run_trial(report):
@@ -120,14 +139,14 @@ def run_trial(report):
             (work / file).write_bytes(data)
         cert = LOCAL / "ota-cert.pem"
         fp = offline.fingerprint(offline.certificate(cert))
-        confirm(
-            "Próba OTA 0.0.1 • proba • nr 1\nSHA-256 paczki\n"
-            + offline.TRIAL["paczka.zip"]
-            + "\nOdcisk klucza\n"
-            + fp
-            + "\nCzy dane zgadzają się z kartką i telefonem?"
-            "\nPodłącz wyłącznie próbny nośnik 4VELO-OTA."
+        confirm("Próba OTA 0.0.1 • proba • nr 1\nPrzygotuj kartkę i telefon.")
+        typed(
+            "Przepisz z telefonu SHA-256 pliku paczka.zip.",
+            offline.TRIAL["paczka.zip"],
+            "Niezgodna suma z telefonu.",
         )
+        typed("Przepisz z kartki odcisk SHA-256 klucza próbnego.", fp, "Niezgodny odcisk z kartki.")
+        confirm("Suma i odcisk zgodne.\nPodłącz wyłącznie próbny nośnik 4VELO-OTA.")
         folder = medium("OTA")
         offline.trial(
             work,
@@ -154,14 +173,16 @@ def sign(report):
     build = online.Build(kind, sha, version, int(number))
     raw = file.read_bytes()
     _, plain, _, _ = online.unpack(raw, build, run)
-    text = preview(build, run, plain)
+    text = preview(build, run)
     report(text)
-    confirm(
-        text + "\nCzy na telefonie widzisz zgodne SHA, wersję, numer i zielone CI main?"
-        "\nPodłącz właściwy nośnik."
+    confirm(text + "\nCzy na telefonie widzisz zgodne SHA main, wersję, numer i zielone CI?")
+    expected = typed(
+        "Przepisz SHA-256 odszyfrowanej paczki z podsumowania Actions.",
+        plain,
+        "Niezgodna suma z telefonu.",
     )
-    expected = ask("Przepisz SHA-256 odszyfrowanej paczki z podsumowania Actions.").strip().lower()
-    require(expected == plain, "Niezgodna suma z telefonu.")
+    report(f"SHA-256 zgodne z telefonem   {plain}")
+    confirm("Suma zgodna.\nPodłącz właściwy nośnik.")
     folder = medium(kind)
     final = offline.release(
         raw,
@@ -172,6 +193,8 @@ def sign(report):
         folder,
         lambda _: password(folder, kind, f"Hasło klucza {kind}"),
         Path.home() / "Wynik-4VELO",
+        first_use,
+        report,
     )
     report(f"PODPIS SPRAWDZONY • wyjmij nośnik.\nEksport lokalny   {final}")
 
@@ -198,13 +221,17 @@ def github(kind, fetch, report):
         return
     run = ask("Numer z adresu GitHub Actions /runs/…")
     connected()
+    report("Pobieranie może potrwać do 30 minut; okno w tym czasie nie odpowiada.")
     raw = online.download(build, run)
-    _, plain, number, _ = online.unpack(raw, build, run)
+    _, _, number, _ = online.unpack(raw, build, run)
     INBOX.mkdir(exist_ok=True)
     file = INBOX / f"4velo-{kind}-{build.version}-{number}-{build.sha}-{run}.zip"
     with file.open("xb") as target:
         target.write(raw)
-    report(f"Sprawdzono przebieg {run} • nr {number}\nSHA-256   {plain}\n{file}")
+    report(
+        f"Sprawdzono przebieg {run} • nr {number}\n{file}\n"
+        "SHA-256 paczki zapisz w telefonie z podsumowania przebiegu w Actions."
+    )
 
 
 def main():
@@ -291,10 +318,19 @@ def main():
     root.mainloop()
 
 
+def self_test():
+    """Run by the build on the finished EXE: window toolkit, demo and the bundled Android tools."""
+    window = tk.Tk()
+    window.withdraw()
+    window.destroy()
+    release_demo.demo(lambda _: None)
+    release_demo.android_tools()
+
+
 if __name__ == "__main__":
     if sys.argv[1:] == ["--self-test"]:
         try:
-            release_demo.demo(lambda _: None)
+            self_test()
         except Exception:
             sys.exit(1)
     else:

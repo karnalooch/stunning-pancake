@@ -3,12 +3,12 @@
 |--|--|
 | **Status** | Active |
 | **Owner role** | Platform maintainer |
-| **Last reviewed** | 2026-12-26 |
+| **Last reviewed** | 2026-12-27 |
 | **Audience** | Operator |
 | **lang** | en |
 | **translation** | [Polski](../../pl/operations/DRIVING_APK.md) |
 | **translation_status** | reviewed |
-| **translation_reviewed** | 2026-12-26 |
+| **translation_reviewed** | 2026-12-27 |
 | **canonical_path** | docs/en/operations/DRIVING_APK.md |
 
 ---
@@ -19,13 +19,25 @@ Manual GitHub Actions workflow `.github/workflows/driving-apk.yml` that builds a
 ## Sign a 4VELO release on Windows
 
 1. Verify the trusted ZIP digest independently and extract the entire folder privately. Double-click “Podpisz wydanie 4VELO.exe”. “Demo bez nośnika” runs F4–F11 with a synthetic APK and an ephemeral key.
-2. For the December 26 rehearsal restart into the isolated podpis account without GitHub credentials, agents, remote access or network. Choose “Próba OTA”, compare the fingerprint and digest independently, then insert only the rehearsal drive when prompted. F4 and F5 must reject a bad digest and password. Enter the correct password for F6. Wait for F11 and “PRÓBA UDANA”. Remove the key before reconnecting. The app does not change services or networking.
-3. After the workflows land, use the online account with GitHub CLI under Program Files and contents read and Actions dispatch permissions. Disconnect drives, select “Zbuduj”, confirm main and after success choose “Pobierz” for the same main and provide the /runs/ ID. Keep one encrypted ZIP in Public\Documents\4velo-wydania. The current APK disables OTA, so the OTA workflow will refuse the build.
-4. Offline on podpis choose “Sprawdź i podpisz wydanie”. Verify the successful run, CI, revision and version on the phone and enter the plaintext digest and key password. Output goes to Wynik-4VELO under the profile. Preserve and back up the register. Unplug the drive. Upload is disabled.
+2. For the December 26 rehearsal restart into the isolated podpis account without GitHub credentials, agents, remote access or network. Choose “Próba OTA”. Type the SHA-256 of paczka.zip from the phone and the trial key fingerprint from the card; the app does not show them first. Insert only the rehearsal drive when prompted. F4 and F5 must reject a bad digest and password. Enter the correct password for F6. Wait for F11 and “PRÓBA UDANA”. Remove the key before reconnecting. The app does not change services or networking.
+3. After the workflows land, use the online account with GitHub CLI under Program Files and contents read and Actions dispatch permissions. Disconnect drives, select “Zbuduj”, confirm main and after success choose “Pobierz” for the same main and provide the /runs/ ID. A download may take up to 30 minutes. Write down the plaintext SHA-256 on the phone from the run summary in Actions; the app does not show it. Keep one encrypted ZIP in Public\Documents\4velo-wydania. The current APK disables OTA, so the OTA workflow will refuse the build.
+4. Offline on podpis choose “Sprawdź i podpisz wydanie”. Verify the successful run, CI, revision and version on the phone. Type the plaintext digest from the phone; only then does the app show it. Enter the key password. Output goes to Wynik-4VELO under the profile. Preserve and back up the register. Unplug the drive. Upload is disabled.
+5. First OTA signature of a key: without ota-rejestr.jsonl the app asks you to type the whole OTA certificate fingerprint from the card and only then creates the register. If the key has signed anything before, cancel and restore a copy of the register. The app refuses a new register when it sees a trace of a signature: ota-used.txt next to the key on the drive (it records the certificate fingerprint there after a successful signature) or a folder in Wynik-4VELO. A signature from the command line (mobile_update_sign.py) does not write that file. An empty register also means stop.
 
 The rehearsal expects app.apk, paczka.zip and paczka2.zip in Public\Documents\4velo-ota, ota-cert.pem under the profile in 4VELO-OTA, no register, and 4VELO-OTA\ota-key.pem on the drive. Use the approved Git for Windows OpenSSL. Trial output is temporary.
-For releases the private 4VELO-OTA directory requires distinct ota-cert.pem and signing-cert.pem with independently approved OTA.sha256 and APK.sha256, plus decrypt-cert.pem and decrypt-key.pem. OTA also needs the signed app.apk and existing nonempty ota-rejestr.jsonl. Use encrypted PEM keys on removable media in 4VELO-OTA\ota-key.pem or 4VELO-APK\signing-key.pem. APK requires Microsoft JDK 17.0.18.8-hotspot. Stop on any mismatch. Never copy production keys for rehearsal.
+For releases the private 4VELO-OTA directory requires distinct ota-cert.pem and signing-cert.pem with independently approved OTA.sha256 and APK.sha256, plus decrypt-cert.pem and decrypt-key.pem. OTA also needs the signed app.apk. Use encrypted PEM keys on removable media in 4VELO-OTA\ota-key.pem or 4VELO-APK\signing-key.pem. Only an APK with applicationId com.sport.athlete is signed. APK requires Microsoft JDK 17.0.18.8-hotspot. Stop on any mismatch. Never copy production keys for rehearsal.
 <!-- GUI -->
+
+## Building the signing app
+
+After the merge, in PowerShell 7, from a clean checkout at the merged commit. The script refuses a commit that is not on `main`, and a script that differs from the one of that commit. It needs Python 3.12.10 (64-bit), Android build-tools 36.0.0, the JDK and Git for Windows named above, and the network (git, pip). Dependencies go into its own venv with [pinned hashes](../../../scripts/release_gui_requirements.txt).
+
+```powershell
+pwsh -File scripts\build_release_gui.ps1 -SourceSha <40 characters> -Python <python.exe> `
+    -BuildTools <build-tools\36.0.0> -Destination <new folder>
+```
+
+The new folder gets `4VELO-podpis-<12 characters>.zip` and `SHA256SUMS.txt` with the sums of the ZIP and of the EXE. Write them down on the phone. Compare the sum of the ZIP (`Get-FileHash`) before extracting it; the sum of the EXE alone does not cover the rest of the folder. At the end of the build the finished EXE runs the F4–F11 demo and the bundled `zipalign` and `apksigner` with a one-use key.
 
 ## One-time setup (repository secrets)
 
