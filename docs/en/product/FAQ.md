@@ -39,11 +39,8 @@ After collecting the appropriate number of points (XP), go to the "Rewards" tab,
 3. Put your phone away - the system works in the background.
 4. When finished, hold "STOP" and wait for syncing.
 
-### Garmin integration
-1. Go to profile.
-2. Select "Integrations".
-3. Log in to your Garmin account and accept data transfer.
-4. Your new activities will automatically land in 4VELO.
+### Bike computers and other apps
+4VELO does not connect to Garmin, Strava or other service accounts today. Rides are recorded by the 4VELO app.
 
 ### 4. I lost my GPS signal while driving - will I lose my route?
 

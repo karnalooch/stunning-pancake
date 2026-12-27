@@ -397,29 +397,9 @@ sg.send(message)
 
 ---
 
-## 🔗 OAuth (Garmin) Setup
+## 🔗 Integracje z licznikami i platformami
 
-> Strava nie jest obsługiwana: nie da się połączyć konta ani zaimportować jazd, a zmienne środowiskowe tego nie włączają.
-
-### Garmin OAuth
-
-1. Zarejestruj aplikację na [developer.garmin.com](https://developer.garmin.com)
-2. Skopiuj Consumer Key i Consumer Secret
-3. Ustaw callback URL
-
-```bash
-GARMIN_CLIENT_ID=your-consumer-key
-GARMIN_CLIENT_SECRET=your-consumer-secret
-GARMIN_REDIRECT_URI=https://sport-platform.com/api/activities/wearables/garmin/callback/
-```
-
-### Endpointy OAuth
-
-| Endpoint | Opis |
-|----------|------|
-| `/api/activities/wearables/garmin/auth/` | URL autoryzacji Garmin |
-| `/api/activities/wearables/garmin/callback/` | Callback Garmin |
-| `/api/activities/wearables/sync/` | Manualna synchronizacja |
+Brak. 4VELO nie łączy się z kontami Garmin, Strava ani innych usług, a zmienne środowiskowe tego nie włączają. Zapisane wcześniej połączenia i jazdy zostają w bazie.
 
 ---
 

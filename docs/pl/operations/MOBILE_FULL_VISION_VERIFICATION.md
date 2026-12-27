@@ -31,8 +31,7 @@ Checklist dla przebudowy mobile 4VELO (full rebuild/full vision) przed merge/rel
   - stop confirmation hold,
   - voice cue przy GPS recovery/paused.
 - Settings:
-  - sekcje (`Ogólne`, `Sensory`, `Prywatność`, `Garaż`),
-  - connect Garmin i ręczna synchronizacja.
+  - sekcje (`Ogólne`, `Sensory`, `Prywatność`, `Garaż`).
 
 ## 4) Release hardening
 

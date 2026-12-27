@@ -250,18 +250,6 @@ export const POIService = {
       .then((r) => r.data),
 };
 
-export const WearableService = {
-  getGarminAuthUrl: () =>
-    api.get<{ auth_url: string }>(API_PATHS_FULL.wearablesGarminAuth).then((r) => r.data),
-  getStatus: () =>
-    api
-      .get<{
-        garmin: { connected: boolean; last_sync?: string };
-      }>(API_PATHS_FULL.wearablesSync)
-      .then((r) => r.data),
-  sync: () => api.post(API_PATHS_FULL.wearablesSync).then((r) => r.data),
-};
-
 export const DepartmentService = {
   getTree: () => api.get<DepartmentTreeNode[]>('/api/users/departments/tree/').then((r) => r.data),
   selfJoin: (departmentId: number) =>

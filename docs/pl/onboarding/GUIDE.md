@@ -42,14 +42,13 @@ Platforma wykorzystuje konteneryzację do zapewnienia spójności między środo
 Opcjonalnie: symulator obciążeniowy — [operations/SIMULATOR.md](../operations/SIMULATOR.md).
 
 ## 2. Onboarding Użytkownika (Wizard Flow)
-Aplikacja mobilna prowadzi użytkownika przez 7-krokowy proces incepcji:
+Aplikacja mobilna prowadzi użytkownika przez 6-krokowy proces incepcji:
 1. **Splash**: logo 4VELO na kości słoniowej, potem to samo logo z tekstem „Ładowanie…” (albo „Pobieranie aktualizacji…”).
 2. **Permissions**: GPS (Always), Motion, Bluetooth.
-3. **Integrations**: Garmin OAuth.
-4. **Biometrics**: Wzrost, waga, płeć (Auto-sync lub Manual).
-5. **Anti-Cheat**: Kalibracja i akceptacja zasad uczciwości.
-6. **Legal**: Akceptacja RODO i Regulaminu.
-7. **Identity**: Generowanie Athlete QR Identity.
+3. **Biometrics**: Wzrost, waga, płeć (Auto-sync lub Manual).
+4. **Anti-Cheat**: Kalibracja i akceptacja zasad uczciwości.
+5. **Legal**: Akceptacja RODO i Regulaminu.
+6. **Identity**: Generowanie Athlete QR Identity.
 
 ## 3. Proces Wdrażania Nowego Najemcy (Tenant)
 1. Utworzenie rekordu w tabeli `Tenant` (Owner Panel).

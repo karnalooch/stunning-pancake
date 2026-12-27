@@ -1,6 +1,7 @@
-"""Guard (#706): no Garmin password login, no upload to Garmin, no temporary mailboxes.
+"""Guard (#706, #954): no Garmin connection of any kind in the server or the apps.
 
-The official Garmin OAuth integration in ``wearables.py`` is allowed.
+No password login, upload, temporary mailbox, unofficial address, placeholder token or
+connector route. The load simulator in the panel creates local test rides and is allowed.
 """
 
 import re
@@ -18,7 +19,9 @@ BACKEND_ROOT = REPO_ROOT / "backend"
 
 FORBIDDEN = re.compile(
     r"garminconnect|\bgarth\b|garmin_upload|garmin_mailtm|GarminUploadService"
-    r"|mail\.tm|mailtm|sso\.garmin\.com|garmin-generate-emails|generateGarminEmails",
+    r"|mail\.tm|mailtm|sso\.garmin\.com|garmin-generate-emails|generateGarminEmails"
+    r"|connectapi\.garmin\.com|oauthConfirm|oauth-service|activitylist-service"
+    r"|mock_garmin|GARMIN_CLIENT|GARMIN_REDIRECT|wearables/(?:garmin|sync)",
     re.IGNORECASE,
 )
 SOURCE_SUFFIXES = {".py", ".ts", ".tsx", ".js", ".json", ".toml", ".yml", ".yaml", ".txt"}
