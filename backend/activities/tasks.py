@@ -130,6 +130,8 @@ def process_activity_async(self, activity_id: int) -> dict:
     # --- Step 2: FAST SELECTION GATE (Layer 1 Anti-Cheat) ---
     # O(N) pure math — no DB, no network. Catches trams, cars, GPS spoofs.
     gate = fast_rejection_gate(raw_points, activity.type)
+    # With automatic rejection off, what a detector calls suspicious waits for a moderator.
+    held = [] if gate["passed"] else ["held_gate"]  # codes for the moderator, no places
     if not gate["passed"] and auto_ban:
         logger.warning(
             "activity.rejected_gate activity_id=%d reason=%s details=%s",
@@ -154,7 +156,10 @@ def process_activity_async(self, activity_id: int) -> dict:
     try:
         from activities.ml_anomaly import is_ml_anomaly
 
-        if is_ml_anomaly(raw_points, sensitivity=ml_sensitivity) and auto_ban:
+        ml_anomaly = is_ml_anomaly(raw_points, sensitivity=ml_sensitivity)
+        if ml_anomaly:
+            held.append("held_ml")
+        if ml_anomaly and auto_ban:
             logger.warning("activity.rejected_ml activity_id=%d", activity_id)
             undecided.update(is_verified=False, verification_score=0.0)
             try:
@@ -170,6 +175,8 @@ def process_activity_async(self, activity_id: int) -> dict:
     # --- Step 3: Lightweight V-max Heuristics (Layer 2 Anti-Cheat) ---
     analysis = analyze_anomalies(motion_steps(raw_points), activity.type)
 
+    if analysis["is_suspicious"]:
+        held.append("held_speed")
     if analysis["is_suspicious"] and auto_ban:
         logger.warning(
             "activity.rejected_early activity_id=%d reason=%s", activity_id, analysis["reason"]
@@ -263,6 +270,15 @@ def process_activity_async(self, activity_id: int) -> dict:
             )
             is_verified = False
             verification_score = min(verification_score, 0.28)
+
+    # Last, so that the checks above still run and leave their marks for the moderator.
+    if held:
+        logger.info("activity.suspicious_for_moderator activity_id=%d", activity_id)
+        is_verified = False
+        verification_score = min(verification_score, 0.28)
+    activity.gpx_forensics_flags = held + [
+        flag for flag in activity.gpx_forensics_flags or [] if not flag.startswith("held_")
+    ]
 
     # --- Step 6: Persist results ---
     # Under the rider's lock, so that of two rides of one time at most one is counted.
@@ -599,7 +615,9 @@ def generate_gpx_task(activity_id: int) -> dict:
     digest = hashlib.sha256(gpx_xml.encode("utf-8")).hexdigest()
     storage_key = f"activities/{activity_id}.gpx"
     storage_uri = store_gpx(storage_key, gpx_xml.encode("utf-8"))
-    flags = scan_activity_forensics(activity)
+    # Why the ride waited stays with it after a moderator's decision.
+    flags = [f for f in activity.gpx_forensics_flags or [] if f.startswith("held_")]
+    flags += scan_activity_forensics(activity)
 
     update_fields = [
         "gpx_storage_key",

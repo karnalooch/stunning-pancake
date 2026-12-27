@@ -259,6 +259,11 @@ export const stringsEn = {
     decisionTitle: 'Moderation decision',
     assigneeUnknown: '—',
     queueAgeHours: 'In queue {hours} hours',
+    holdReasons: {
+      held_gate: 'Held: track check',
+      held_ml: 'Held: unusual pattern',
+      held_speed: 'Held: speed',
+    },
     reasons: {
       GPS_SPOOF: 'GPS spoofing suspected',
       DISTANCE_MISMATCH: 'Distance mismatch',
@@ -281,7 +286,7 @@ export const stringsEn = {
     detectionConfig: 'Detection Configuration',
     brouterDesc: 'GPS vs map distance ratio',
     mlDesc: 'IsolationForest anomaly threshold',
-    autoBanDesc: 'Rides the automatic check finds suspicious are rejected without a moderator',
+    autoBanDesc: 'On: rides the system finds suspicious are rejected without a moderator. Off: they wait for a moderator',
     recentAnomalies: 'Recent Anomalies',
     systemClean: 'No low-score anomalies — system clean',
     loadFailed: 'Failed to load data',

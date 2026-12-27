@@ -259,6 +259,11 @@ export const stringsPl = {
     decisionTitle: 'Decyzja moderacyjna',
     assigneeUnknown: '—',
     queueAgeHours: 'W kolejce {hours} godzin',
+    holdReasons: {
+      held_gate: 'Wstrzymana: kontrola śladu',
+      held_ml: 'Wstrzymana: nietypowy przebieg',
+      held_speed: 'Wstrzymana: prędkość',
+    },
     reasons: {
       GPS_SPOOF: 'Podejrzenie fałszowania GPS',
       DISTANCE_MISMATCH: 'Niezgodność dystansu',
@@ -281,7 +286,7 @@ export const stringsPl = {
     detectionConfig: 'Konfiguracja detekcji',
     brouterDesc: 'Stosunek GPS do dystansu mapy',
     mlDesc: 'Próg anomalii IsolationForest',
-    autoBanDesc: 'Jazdy, które automat uzna za podejrzane, są odrzucane bez udziału moderatora',
+    autoBanDesc: 'Włączone: jazdy uznane przez automat za podejrzane są odrzucane bez udziału moderatora. Wyłączone: czekają na moderatora',
     recentAnomalies: 'Ostatnie anomalie',
     systemClean: 'Brak anomalii — system czysty',
     loadFailed: 'Nie udało się załadować danych',

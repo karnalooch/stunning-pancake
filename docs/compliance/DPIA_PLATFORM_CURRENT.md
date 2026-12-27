@@ -103,6 +103,8 @@ lub podobnie istotnie wpływa na osobę.
 Dlatego przed pilotem obowiązuje zasada:
 
 - automatyczny scoring może służyć do wykrywania, triage i tymczasowego statusu;
+- przy wyłączonym automatycznym odrzucaniu jazda uznana za podejrzaną czeka na
+  moderatora i nie jest automatycznie zatwierdzana ani zaliczana;
 - gdy wynik może oznaczać utratę istotnej nagrody, wykluczenie z wydarzenia,
   blokadę konta lub inny istotny skutek, musi istnieć realna możliwość
   interwencji człowieka, przedstawienia stanowiska i zakwestionowania decyzji;

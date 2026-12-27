@@ -247,6 +247,8 @@ Jazdy nie można usunąć przez API (`DELETE` daje 405); usunięcie na prośbę 
 
 Automat nie zalicza jazdy, której czas przez ponad 60 s pokrywa się z zaliczoną jazdą tej samej osoby. Jazda zostaje zapisana i widoczna w historii i czeka na moderatora; `GET /admin/moderation/queue/` podaje dla niej `reason: "overlaps_own_ride"` i `overlaps_activity_id` (poza tym oba pola są `null`). Czas jazdy to czas od pierwszego do ostatniego zapisanego punktu, a gdy serwer go nie ma, od `start_time` do `end_time`. Zatwierdzenie przez moderatora zalicza jazdę i zdejmuje oznaczenie.
 
+Przy wyłączonym automatycznym odrzucaniu (`autoBan`) jazda uznana za podejrzaną nie jest zaliczana i czeka na moderatora. Kolejka podaje dla niej `hold_reasons` (kody `held_*`, bez miejsc); kody zostają przy jeździe po decyzji.
+
 ### Admin Activities
 
 | Endpoint | Metoda | Opis | Wymagana rola |
