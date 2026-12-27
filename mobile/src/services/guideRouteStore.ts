@@ -9,6 +9,7 @@ import * as SecureStore from 'expo-secure-store';
 import { appMmkvExists, createAppMmkv, deleteAppMmkv, type AppMmkvStorage } from './mmkvStorage';
 import { getActiveGpsOwner, getGpsSessionEpoch } from './gpsOwner';
 import { isRoutePoint, MAX_NAME_LENGTH, MAX_ROUTE_POINTS, type GuideRoute } from '../ride/gpxRoute';
+import { forgetGuide } from '../ride/guideProgress';
 import { ROUTE_GUIDE_ENABLED } from '../ride/routeGuideSwitch';
 
 export const GUIDE_ROUTE_KEY_ALIAS = '4velo.guide-route.mmkv.encryption-key-v1';
@@ -142,6 +143,27 @@ export function loadGuideRoute(): Promise<GuideRoute | null> {
   });
 }
 
+/**
+ * The route of the account whose ride is being recorded, for the location task (A1): there nobody
+ * may be signed in, after the session ended or in an app Android started without a screen. Null
+ * for a route of anybody else, and while another account is signed in.
+ */
+export function loadGuideRouteOfRide(owner: number): Promise<GuideRoute | null> {
+  const anotherSignedIn = () => {
+    const signedIn = getActiveGpsOwner();
+    return signedIn !== null && signedIn !== owner;
+  };
+  return inTurn(async () => {
+    if (!ROUTE_GUIDE_ENABLED || anotherSignedIn()) return null;
+    try {
+      const found = decode((await openExisting())?.getString(VALUE_KEY));
+      return found && found.owner === owner && !anotherSignedIn() ? found.route : null;
+    } catch {
+      return null;
+    }
+  });
+}
+
 /** Whether a route is stored, of whoever: said where nobody is signed in. A removed one can leave an empty file. */
 export function guideRouteKept(): Promise<boolean> {
   return inTurn(async () => ROUTE_GUIDE_ENABLED && ((await openExisting())?.contains(VALUE_KEY) ?? false)).catch(
@@ -154,6 +176,7 @@ export function guideRouteKept(): Promise<boolean> {
  * the app started stays, empty and without its key; the next start deletes it at a confirmed account.
  */
 async function removeAll(): Promise<void> {
+  forgetGuide();
   try {
     opened?.clearAll();
   } catch {

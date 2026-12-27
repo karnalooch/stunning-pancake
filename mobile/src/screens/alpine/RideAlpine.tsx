@@ -255,7 +255,7 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
 
             {/* Stays mounted with the editor open: what it counts and tells goes on. */}
             {guide ? (
-              <RouteGuideBar key={guide.id} route={guide.route} running={!isPaused && !isStopping} night={night} />
+              <RouteGuideBar key={guide.id} ride={guide.id} route={guide.route} running={!isPaused && !isStopping} night={night} />
             ) : null}
 
             {/* Outside the grid, so it is there with the fixed fields too. The pause decides, not the speed. */}

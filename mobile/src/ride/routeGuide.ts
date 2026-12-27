@@ -2,7 +2,7 @@
  * Where the rider is against the route (#933): distance from the line, progress along it,
  * what is left to the end, on or off it. Pure: the screen feeds it positions (A0-2).
  */
-import { metresBetween, toSegment, type GuideRoute, type RoutePoint } from './gpxRoute';
+import { M_PER_DEGREE, metresBetween, toSegment, type GuideRoute, type RoutePoint } from './gpxRoute';
 
 export const OFF_ROUTE_M = 50;
 export const BACK_ON_ROUTE_M = 30;
@@ -16,7 +16,12 @@ const WINDOW_AHEAD_M = 500;
 const SAME_PLACE_M = 15;
 
 type Edge = { a: RoutePoint; b: RoutePoint; startM: number; lengthM: number };
-export type PreparedRoute = { edges: Edge[]; totalM: number };
+/** The box around some edges in a row, so that far ones need no measuring one by one. */
+type Box = { from: number; to: number; south: number; north: number; west: number; east: number; mPerLon: number };
+export type PreparedRoute = { edges: Edge[]; totalM: number; boxes: Box[] };
+const BOX_EDGES = 50;
+/** For rounding: a box is left out only when it is surely too far. */
+const BOX_SPARE_M = 1;
 
 export type GuideSample = { lat: number; lon: number; accuracyM: number | null };
 export type GuideState = {
@@ -44,7 +49,31 @@ export function prepareRoute({ segments }: GuideRoute): PreparedRoute {
       totalM += lengthM;
     }
   }
-  return { edges, totalM };
+  const boxes: Box[] = [];
+  for (let from = 0; from < edges.length; from += BOX_EDGES) {
+    const box: Box = { from, to: from, south: 90, north: -90, west: 180, east: -180, mPerLon: M_PER_DEGREE };
+    for (; box.to < edges.length && box.to < from + BOX_EDGES; box.to += 1) {
+      const { a, b } = edges[box.to]!;
+      // Over the 180th meridian the edge lies outside of its own ends.
+      const over = Math.abs(a.lon - b.lon) > 180;
+      box.south = Math.min(box.south, a.lat, b.lat);
+      box.north = Math.max(box.north, a.lat, b.lat);
+      box.west = over ? -180 : Math.min(box.west, a.lon, b.lon);
+      box.east = over ? 180 : Math.max(box.east, a.lon, b.lon);
+      // As `toSegment` measures: by the latitude of the beginning of the edge.
+      box.mPerLon = Math.min(box.mPerLon, M_PER_DEGREE * Math.cos((a.lat * Math.PI) / 180));
+    }
+    boxes.push(box);
+  }
+  return { edges, totalM, boxes };
+}
+
+/** No edge of the box is nearer than this. */
+function atLeastM({ south, north, west, east, mPerLon }: Box, p: RoutePoint): number {
+  const lat = Math.max(0, south - p.lat, p.lat - north);
+  const around = (lon: number) => Math.min(Math.abs(p.lon - lon), 360 - Math.abs(p.lon - lon));
+  const lon = p.lon >= west && p.lon <= east ? 0 : Math.min(around(west), around(east));
+  return Math.hypot(lat * M_PER_DEGREE, lon * mPerLon) - BOX_SPARE_M;
 }
 
 export const initialGuideState = (): GuideState => ({
@@ -103,7 +132,25 @@ function place(route: PreparedRoute, p: RoutePoint, alongM: number | null): Plac
     const found = near.length > 0 ? choose(near, alongM) : null;
     if (found && found.distanceM <= OFF_ROUTE_M) return found;
   }
-  return choose(route.edges.map(measure), alongM ?? 0);
+  // The whole route: the nearest box first, then only those `choose` could take a place from.
+  const { boxes } = route;
+  const measured = (box: Box) => route.edges.slice(box.from, box.to).map(measure);
+  const nearestOf = (places: Place[], sofar: number) => places.reduce((m, x) => Math.min(m, x.distanceM), sofar);
+  const bounds = boxes.map((box) => atLeastM(box, p));
+  let first = 0;
+  bounds.forEach((bound, i) => {
+    if (bound < bounds[first]!) first = i;
+  });
+  const firstPlaces = measured(boxes[first]!);
+  let nearestM = nearestOf(firstPlaces, Infinity);
+  const places: Place[] = [];
+  boxes.forEach((box, i) => {
+    if (i !== first && bounds[i]! > nearestM + SAME_PLACE_M) return;
+    const here = i === first ? firstPlaces : measured(box);
+    nearestM = nearestOf(here, nearestM);
+    places.push(...here);
+  });
+  return choose(places, alongM ?? 0);
 }
 
 export function guideStep(

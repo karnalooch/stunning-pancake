@@ -18,13 +18,15 @@ import { formatKm } from '../../../utils/activityFormat';
 const BACK_SHOWN_MS = 15_000;
 
 interface Props {
+  /** `guideKey` of the ride. */
+  ride: string;
   route: PreparedRoute;
   /** False on pause and after STOP: nothing is counted or told. */
   running: boolean;
   night: boolean;
 }
 
-function Bar({ route, running, night }: Props) {
+function Bar({ ride, route, running, night }: Props) {
   const { t, locale } = useI18n();
   const copy = t.routeGuide;
   const [back, setBack] = useState(false);
@@ -42,7 +44,7 @@ function Bar({ route, running, night }: Props) {
     },
     [copy, offWords],
   );
-  const { state, failed } = useRouteGuide(route, running, onEvent);
+  const { state, failed } = useRouteGuide(ride, route, running, onEvent);
 
   useEffect(() => {
     if (!back) return undefined;
