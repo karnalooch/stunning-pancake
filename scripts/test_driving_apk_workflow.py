@@ -61,8 +61,11 @@ class DrivingApkWorkflowTests(unittest.TestCase):
         trigger = doc()["on"]["workflow_dispatch"]
         self.assertEqual(set(trigger["inputs"]), {"expected_sha"})
         raw = text()
-        self.assertIn('test "$APPROVED_SHA" = "$SOURCE_SHA" || exit 1', raw)
-        self.assertIn('APPROVED_SHA: ${{ inputs.expected_sha }}', raw)
+        # One use of one input in the whole file, as data of the step that compares it.
+        self.assertEqual(re.findall(r"\binputs\b\s*[.\[][\w'\]-]*", raw), ["inputs.expected_sha"])
+        step = doc()["jobs"]["driving-apk"]["steps"][step_index("Assert exact source checkout")]
+        self.assertEqual(step["env"], {"APPROVED_SHA": "${{ inputs.expected_sha }}"})
+        self.assertNotIn("${{", step["run"])
         self.assertNotIn("INPUT_API_URL", raw)
         for secret in (
             "DRIVING_APK_API_URL",
@@ -327,6 +330,24 @@ class LiteralShellStepTests(unittest.TestCase):
             self.assertEqual(written, "")
             self.assertNotIn("tail12", validate.stdout + validate.stderr)
             self.assertIn("box.tail12.ts.net", masks)  # the dotted form is still masked
+
+    def test_only_the_approved_revision_is_built(self):
+        head = subprocess.run(
+            ["git", "rev-parse", "HEAD"], capture_output=True, text=True, cwd=ROOT, check=True
+        ).stdout.strip()
+        for approved, source, passes in (
+            ("", head, True),  # A run started by hand on GitHub approves nothing.
+            (head, head, True),
+            ("0" * 40, head, False),
+            (head[:12], head, False),
+            ("0" * 40, "0" * 40, False),  # Approved, but not what was checked out.
+        ):
+            env = {**os.environ, "APPROVED_SHA": approved, "SOURCE_SHA": source}
+            result = subprocess.run(
+                [BASH, "-c", step_run("Assert exact source checkout")],
+                capture_output=True, text=True, env=env, cwd=ROOT,
+            )  # fmt: skip
+            self.assertEqual(result.returncode == 0, passes, (approved[:8], source[:8]))
 
     def run_build_tools_step(self, versions: tuple[str, ...]):
         with tempfile.TemporaryDirectory() as tmp:

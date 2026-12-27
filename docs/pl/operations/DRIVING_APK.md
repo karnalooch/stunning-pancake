@@ -3,12 +3,12 @@
 |--|--|
 | **Status** | Active |
 | **Owner role** | Platform maintainer |
-| **Last reviewed** | 2026-12-26 |
+| **Last reviewed** | 2026-12-27 |
 | **Audience** | Operator |
 | **lang** | pl |
 | **translation** | [English](../../en/operations/DRIVING_APK.md) |
 | **translation_status** | reviewed |
-| **translation_reviewed** | 2026-12-26 |
+| **translation_reviewed** | 2026-12-27 |
 | **canonical_path** | docs/pl/operations/DRIVING_APK.md |
 
 ---
@@ -19,13 +19,25 @@ Ręczny workflow GitHub Actions `.github/workflows/driving-apk.yml` buduje **rel
 ## Podpisz wydanie 4VELO na Windows
 
 1. Rozpakuj cały zaufany ZIP do prywatnego katalogu, po sprawdzeniu jego SHA-256 z osobnego źródła. Kliknij dwukrotnie „Podpisz wydanie 4VELO.exe”. „Demo bez nośnika” wykonuje F4–F11 na sztucznym APK i jednorazowym kluczu.
-2. Pełna próba z przygotowanym kluczem próbnym z 26.12 wymaga konta podpis bez GitHub CLI skonfigurowanego na tym koncie, tokenów, sieci, agentów i zdalnych pulpitów. Uruchom ponownie komputer i zaloguj się tylko na podpis. Wybierz „Próba OTA”. Porównaj odcisk i sumę z kartką i telefonem. Włóż próbny nośnik dopiero na prośbę programu. F4 i F5 mają odrzucić złą sumę i złe hasło. W F6 wpisz poprawne hasło. Poczekaj na F11 i komunikat „PRÓBA UDANA”. Wyjmij klucz przed włączeniem sieci. Program sam nie zmienia usług ani sieci.
-3. Budowa po scaleniu workflow wymaga konta online z GitHub CLI w Program Files i uprawnieniami odczytu kodu oraz uruchamiania Actions. Odłącz nośniki, wybierz „Zbuduj”, potwierdź main. Po sukcesie wybierz „Pobierz” dla tego samego main i podaj numer z adresu /runs/. W Public\Documents\4velo-wydania zostaw tylko jeden zaszyfrowany ZIP. Obecny APK ma wyłączone OTA, więc workflow OTA odmówi budowy.
-4. Offline na koncie podpis wybierz „Sprawdź i podpisz wydanie”. Na telefonie sprawdź udany przebieg, CI main, SHA i wersję. Przepisz SHA-256 jawnej paczki, podaj hasło właściwego klucza. Wynik znajdziesz w folderze Wynik-4VELO w profilu. Zachowaj rejestr OTA i jego kopię. Wyjmij nośnik. Wysyłka wyłączona.
+2. Pełna próba z przygotowanym kluczem próbnym z 26.12 wymaga konta podpis bez GitHub CLI skonfigurowanego na tym koncie, tokenów, sieci, agentów i zdalnych pulpitów. Uruchom ponownie komputer i zaloguj się tylko na podpis. Wybierz „Próba OTA”. Przepisz z telefonu SHA-256 pliku paczka.zip, a z kartki odcisk klucza próbnego; program nie pokazuje ich wcześniej. Włóż próbny nośnik dopiero na prośbę programu. F4 i F5 mają odrzucić złą sumę i złe hasło. W F6 wpisz poprawne hasło. Poczekaj na F11 i komunikat „PRÓBA UDANA”. Wyjmij klucz przed włączeniem sieci. Program sam nie zmienia usług ani sieci.
+3. Budowa po scaleniu workflow wymaga konta online z GitHub CLI w Program Files i uprawnieniami odczytu kodu oraz uruchamiania Actions. Odłącz nośniki, wybierz „Zbuduj”, potwierdź main. Po sukcesie wybierz „Pobierz” dla tego samego main i podaj numer z adresu /runs/. Pobieranie może trwać do 30 minut. SHA-256 jawnej paczki zapisz w telefonie z podsumowania przebiegu w Actions; program go nie pokazuje. W Public\Documents\4velo-wydania zostaw tylko jeden zaszyfrowany ZIP. Obecny APK ma wyłączone OTA, więc workflow OTA odmówi budowy.
+4. Offline na koncie podpis wybierz „Sprawdź i podpisz wydanie”. Na telefonie sprawdź udany przebieg, CI main, SHA i wersję. Przepisz SHA-256 jawnej paczki z telefonu; dopiero potem program go pokaże. Podaj hasło właściwego klucza. Wynik znajdziesz w folderze Wynik-4VELO w profilu. Zachowaj rejestr OTA i jego kopię. Wyjmij nośnik. Wysyłka wyłączona.
+5. Pierwszy podpis OTA danym kluczem: gdy nie ma ota-rejestr.jsonl, program prosi o przepisanie z kartki całego odcisku certyfikatu OTA i dopiero wtedy zakłada rejestr. Jeśli tym kluczem coś już podpisano, anuluj i przywróć kopię rejestru. Program odmawia założenia nowego, gdy widzi ślad podpisu: plik ota-used.txt obok klucza na nośniku (zapisuje w nim odcisk certyfikatu po udanym podpisie) albo folder w Wynik-4VELO. Podpis z wiersza poleceń (mobile_update_sign.py) tego pliku nie zapisuje. Pusty rejestr też oznacza STOP.
 
 Wymagania dla operatora. Próba używa plików app.apk, paczka.zip i paczka2.zip w Public\Documents\4velo-ota, certyfikatu ota-cert.pem z profilu w 4VELO-OTA i 4VELO-OTA\ota-key.pem z nośnika. Nie może istnieć rejestr. Wymagany Git for Windows z zatwierdzonym OpenSSL. Wyniki próby są tymczasowe.
-Dla wydań w prywatnym folderze 4VELO-OTA potrzebne są osobne certyfikaty ota-cert.pem, signing-cert.pem z niezależnie zatwierdzonymi odciskami OTA.sha256 i APK.sha256 oraz para transportowa decrypt-cert.pem i decrypt-key.pem. OTA wymaga też podpisanego app.apk i istniejącego niepustego ota-rejestr.jsonl. Klucze podpisu to zaszyfrowane PEM w 4VELO-OTA\ota-key.pem lub 4VELO-APK\signing-key.pem na nośniku. APK wymaga Microsoft JDK 17.0.18.8-hotspot. Brak pliku lub niezgodność oznacza STOP. Nie kopiuj kluczy produkcyjnych do próby.
+Dla wydań w prywatnym folderze 4VELO-OTA potrzebne są osobne certyfikaty ota-cert.pem, signing-cert.pem z niezależnie zatwierdzonymi odciskami OTA.sha256 i APK.sha256 oraz para transportowa decrypt-cert.pem i decrypt-key.pem. OTA wymaga też podpisanego app.apk. Klucze podpisu to zaszyfrowane PEM w 4VELO-OTA\ota-key.pem lub 4VELO-APK\signing-key.pem na nośniku. Podpisywany jest tylko APK o applicationId com.sport.athlete. APK wymaga Microsoft JDK 17.0.18.8-hotspot. Brak pliku lub niezgodność oznacza STOP. Nie kopiuj kluczy produkcyjnych do próby.
 <!-- GUI -->
+
+## Budowa programu do podpisu
+
+Po scaleniu, w PowerShell 7, z czystej kopii repozytorium na scalonym commicie. Skrypt odmawia budowy z commita spoza `main` i gdy sam różni się od wersji z tego commita. Potrzebne: Python 3.12.10 (64-bit), Android build-tools 36.0.0, wskazane wyżej JDK i Git for Windows oraz sieć (git, pip). Zależności instaluje we własnym venv z [przypiętymi sumami](../../../scripts/release_gui_requirements.txt).
+
+```powershell
+pwsh -File scripts\build_release_gui.ps1 -SourceSha <40 znaków> -Python <python.exe> `
+    -BuildTools <build-tools\36.0.0> -Destination <nowy folder>
+```
+
+W nowym folderze powstaje `4VELO-podpis-<12 znaków>.zip` i `SHA256SUMS.txt` z sumami ZIP i EXE. Zapisz je w telefonie. Przed rozpakowaniem porównaj sumę ZIP (`Get-FileHash`); suma samego EXE nie obejmuje reszty folderu. Na końcu budowy gotowy EXE sprawdza demo F4–F11 oraz dołączone `zipalign` i `apksigner` na jednorazowym kluczu.
 
 ## Jednorazowa konfiguracja (sekrety repozytorium)
 

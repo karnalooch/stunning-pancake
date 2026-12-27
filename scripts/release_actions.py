@@ -13,6 +13,8 @@ from pathlib import Path
 REPO = "karnalooch/stunning-pancake"
 GH = Path(r"C:\Program Files\GitHub CLI\gh.exe")
 LIMIT = 400_000_000
+# Seconds. An artifact of the size of LIMIT in 30 minutes needs about 1,8 Mbit/s.
+CALL_TIMEOUT, DOWNLOAD_TIMEOUT = 180, 1800
 WORKFLOWS = {
     "APK": (459754401, "driving-apk", "4velo-ADAM-TEST-ONLY", "apk"),
     "OTA": (465800144, "mobile-update", "4velo-mobile-update", "zip"),
@@ -36,14 +38,17 @@ def api(path, body=None, binary=False):
     cmd = [GH, "api", "--hostname", "github.com", f"repos/{REPO}/{path}"]
     if body:
         cmd += ["--method", "POST", "--input", "-"]
-    result = subprocess.run(
-        cmd,
-        cwd=GH.parent,
-        capture_output=True,
-        timeout=180,
-        creationflags=0x08000000,
-        input=json.dumps(body).encode() if body else b"",
-    )
+    try:
+        result = subprocess.run(
+            cmd,
+            cwd=GH.parent,
+            capture_output=True,
+            timeout=DOWNLOAD_TIMEOUT if binary else CALL_TIMEOUT,
+            creationflags=0x08000000,
+            input=json.dumps(body).encode() if body else b"",
+        )
+    except subprocess.TimeoutExpired:
+        raise Stop("GitHub nie odpowiedział w wyznaczonym czasie. Spróbuj ponownie.") from None
     require(
         result.returncode == 0,
         "GitHub nie odpowiedział poprawnie. Sprawdź dostęp i numer przebiegu.",

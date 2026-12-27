@@ -97,28 +97,59 @@ def apk(path, certificate):
     )
 
 
+def one_use_key(folder):
+    """A key of one run only: (encrypted PEM, certificate, password)."""
+    import secrets
+
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    from release_offline import example_certificate
+
+    secret = secrets.token_hex(32)
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    pem, cert = folder / "demo.pem", folder / "cert.pem"
+    pem.write_bytes(
+        key.private_bytes(
+            serialization.Encoding.PEM,
+            serialization.PrivateFormat.PKCS8,
+            serialization.BestAvailableEncryption(secret.encode()),
+        )
+    )
+    cert.write_bytes(example_certificate(key).public_bytes(serialization.Encoding.PEM))
+    return pem, cert, secret
+
+
+def android_tools():
+    """Sign a synthetic APK with the bundled zipalign and apksigner and check the result."""
+    import tempfile
+
+    import release_offline as offline
+    from release_fixture import manifest, resources
+
+    with tempfile.TemporaryDirectory() as name:
+        work = Path(name)
+        pem, cert, secret = one_use_key(work)
+        src = work / "src.apk"
+        write_zip(
+            src,
+            {
+                "AndroidManifest.xml": manifest([], package=offline.APPLICATION_ID),
+                "resources.arsc": resources(VERSION),
+            },
+        )
+        offline.sign_apk(src, pem, offline.certificate(cert), lambda _: secret)
+
+
 def demo(report):
     import secrets
     import tempfile
 
-    from cryptography.hazmat.primitives import serialization
-    from cryptography.hazmat.primitives.asymmetric import rsa
-    from release_offline import TRIAL, digest, example_certificate, trial
+    from release_offline import TRIAL, digest, trial
 
     report("DEMO • dane sztuczne, klucz jednorazowy. Bez sprawdzania konta i nośnika.")
     with tempfile.TemporaryDirectory() as name:
         work = Path(name)
-        secret = secrets.token_hex(32)
-        key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-        pem, cert = work / "demo.pem", work / "cert.pem"
-        pem.write_bytes(
-            key.private_bytes(
-                serialization.Encoding.PEM,
-                serialization.PrivateFormat.PKCS8,
-                serialization.BestAvailableEncryption(secret.encode()),
-            )
-        )
-        cert.write_bytes(example_certificate(key).public_bytes(serialization.Encoding.PEM))
+        pem, cert, secret = one_use_key(work)
         package(work / "paczka.zip", b"proba na sucho, poprawka pierwsza")
         package(work / "paczka2.zip", b"proba na sucho, poprawka druga")
         apk(work / "app.apk", cert)

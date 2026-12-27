@@ -13,6 +13,7 @@ import zipfile
 from pathlib import Path
 
 import driving_apk_local as apk
+import driving_apk_ota
 import driving_apk_verify as verify
 import mobile_update_sign as ota
 from cryptography import x509
@@ -24,6 +25,12 @@ from release_actions import LIMIT, Stop, digest, require, unpack
 
 SDK = Path(__file__).parent / "android"
 JAVA = Path(r"C:\Program Files\Microsoft\jdk-17.0.18.8-hotspot\bin\java.exe")
+JAVA_SHA256 = "6c249239de543fa6bf52f2236b776cc6b978234c743ad179318a7e7bf7fb635f"
+# `android.package` of mobile/app.config.js: the only app this program signs.
+APPLICATION_ID = "com.sport.athlete"
+# Kept next to the OTA key: fingerprints of the certificates that signed already. The register is
+# on the computer; without this a lost register would look like a key that never signed.
+USED_MARK = "ota-used.txt"
 TOOLS = {
     "apksigner.jar": "3716d9311e55d2b0918a2fd9d54ba9e406c5f6abeea700b287f11259bc163dec",
     "zipalign.exe": "c503c7da88bd4f6cddbcc8d3febd41e1e5022a525147f05f8caf4602353409c0",
@@ -69,11 +76,7 @@ def android(command, *args, data=b""):
     path = SDK / command
     require(digest(path.read_bytes()) == TOOLS[command], "Niezgodna suma narzędzia Android.")
     if command.endswith(".jar"):
-        require(
-            digest(JAVA.read_bytes())
-            == "6c249239de543fa6bf52f2236b776cc6b978234c743ad179318a7e7bf7fb635f",
-            "Niezgodna suma środowiska Java.",
-        )
+        require(digest(JAVA.read_bytes()) == JAVA_SHA256, "Niezgodna suma środowiska Java.")
     cmd = [JAVA, "-jar", path] if command.endswith(".jar") else [path]
     result = subprocess.run(
         [*cmd, *args],
@@ -81,8 +84,8 @@ def android(command, *args, data=b""):
         capture_output=True,
         timeout=180,
         cwd=SDK,
-        creationflags=0x08000000,
-        env={k: os.environ[k] for k in ("SystemRoot", "TEMP", "TMP", "USERPROFILE")},
+        creationflags=0x08000000 if os.name == "nt" else 0,
+        env={k: os.environ[k] for k in ("SystemRoot", "TEMP", "TMP", "USERPROFILE") if k in os.environ},
     )
     require(result.returncode == 0, f"{command} odrzucił APK. Sprawdź format i podpis.")
     return result.stdout.decode("utf-8", errors="replace")
@@ -140,7 +143,26 @@ def sign_update(src, sha, base, key, cert, register, out, password, new=False):
         return ota.sign(src, sha, base, key, cert, register, out, new, password)
 
 
-def release(raw, build, run, expected, local, medium, password, out):
+def signed_before(medium, fp, out):
+    """Any trace that this key signed a fix, when there is no register to say so."""
+    mark = medium / USED_MARK
+    if os.path.lexists(mark) and fp in mark.read_text("ascii").split():
+        return True
+    # A signed fix is a folder in the output folder; a signed APK is a file.
+    return out.is_dir() and any(p.is_dir() for p in out.iterdir())
+
+
+def mark_used(medium, fp):
+    mark = medium / USED_MARK
+    if not (os.path.lexists(mark) and fp in mark.read_text("ascii").split()):
+        require(not mark.is_symlink())
+        ota._write(mark, f"{fp}\n".encode("ascii"), "ab")
+
+
+def release(
+    raw, build, run, expected, local, medium, password, out, first_use=None, warn=lambda _: None
+):
+    """`first_use(fingerprint)` must return True only after the person asked for a new register."""
     cms, plain_sha, number, transport = unpack(raw, build, run)
     require(expected == plain_sha, "Suma z telefonu nie zgadza się z metadanymi.")
     plain = decrypt(cms, local, transport)
@@ -165,6 +187,12 @@ def release(raw, build, run, expected, local, medium, password, out):
                     and sum(i.file_size for i in z.infolist()) <= 3 * LIMIT
                 )
                 config = json.loads(z.read("assets/app.config"))
+                # What Android installs, not what assets/app.config says about itself.
+                manifest = z.read("AndroidManifest.xml")
+            require(
+                driving_apk_ota.application_id(manifest) == APPLICATION_ID,
+                "To nie jest aplikacja 4VELO (inny applicationId).",
+            )
             require(
                 config["version"] == build.version
                 and not verify.check_expo_build(config, str(number), build.sha)
@@ -187,8 +215,24 @@ def release(raw, build, run, expected, local, medium, password, out):
         base = local / "app.apk"
         verify_final(base, apk_cert)
         register = local / "ota-rejestr.jsonl"
-        require(bool(ota.read_register(register, False)), "Brak historii podpisów OTA.")
-        return sign_update(
+        fp = fingerprint(ota_cert)
+        new = not os.path.lexists(register)
+        if new:
+            require(
+                not signed_before(medium, fp, out),
+                "Brak rejestru, a jest ślad podpisu (ota-used.txt lub folder w Wynik-4VELO). "
+                "Przywróć kopię rejestru.",
+            )
+            require(
+                first_use is not None and first_use(fp) is True,
+                "Bez rejestru OTA i bez potwierdzenia pierwszego podpisu.",
+            )
+        else:
+            require(
+                bool(ota.read_register(register, False)),
+                "Rejestr OTA jest pusty. Przywróć kopię, nie zakładaj nowego.",
+            )
+        result = sign_update(
             src,
             expected,
             base,
@@ -197,7 +241,14 @@ def release(raw, build, run, expected, local, medium, password, out):
             register,
             out,
             password,
+            new,
         )
+        try:
+            mark_used(medium, fp)
+        except (OSError, UnicodeError, Stop):
+            # The signature is made and written down: keep the result, tell the person.
+            warn("UWAGA • nie zapisano znacznika ota-used.txt na nośniku.")
+        return result
 
 
 def example_certificate(key):
