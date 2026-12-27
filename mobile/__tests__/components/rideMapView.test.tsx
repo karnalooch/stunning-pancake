@@ -16,10 +16,10 @@ jest.mock('@maplibre/maplibre-react-native', () => {
   return { Map: part, Camera, GeoJSONSource: part, Layer: () => null };
 });
 
-import { Layer, Map } from '@maplibre/maplibre-react-native';
+import { Camera, Layer, Map } from '@maplibre/maplibre-react-native';
 import { RouteMap } from '../../src/components/ride/alpine/RouteMap';
 import { RideMapView, type RideMapViewProps } from '../../src/components/RideMapView';
-import { MAP_STYLE_4VELO, MAP_STYLE_4VELO_NIGHT, resolveRideMapStyle } from '../../src/map/mapStyle';
+import { MAP_STYLE_4VELO, MAP_STYLE_4VELO_NIGHT, RIDE_SCREEN_STYLE, RIDE_SCREEN_STYLE_NIGHT, resolveRideMapStyle } from '../../src/map/mapStyle';
 import { setMapsOn } from '../../src/map/mapsSwitch';
 import day from '../../assets/map/4velo-ride-v1.json';
 import night from '../../assets/map/4velo-ride-night-v1.json';
@@ -84,9 +84,61 @@ test('the map of a saved ride stays as it was: gestures, day style, one whole li
   open(<RouteMap route={route} height={280} testID="map" />);
   for (const gesture of GESTURES) expect(map().props[gesture]).toBe(true);
   expect(touch()).toBe('auto');
+  expect(mockEase.mock.calls.map(([stop]) => Object.keys(stop).sort())).toEqual([['center', 'duration', 'zoom']]);
   expect(map().props.mapStyle).toBe(MAP_STYLE_4VELO);
   const data = tree.root.findByProps({ id: 'ride-route' }).props.data as GeoJSON.FeatureCollection<GeoJSON.LineString>;
   expect(data.features.map((feature) => feature.geometry.coordinates)).toEqual([route]);
+});
+
+describe('the map of the ride screen (#964)', () => {
+  const position: [number, number] = [1, 1];
+  const camera = { bearing: 90, pitch: 45, height: 300, riderY: 200, heading: 90, instant: false };
+  const moves = () => mockEase.mock.calls.map(([stop]) => stop);
+  const arrow = () => StyleSheet.flatten(tree.root.findAllByProps({ testID: 'ride-marker-rider-v1' })[0]!.props.style);
+
+  test('every move gives the place, zoom, turn, lean and all sides of the padding, also the first', () => {
+    open(<RideMapView userCoordinate={position} zoomLevel={16} camera={camera} />);
+    const whole = { center: position, zoom: 16, bearing: 90, pitch: 45, padding: { top: 100, bottom: 0, left: 0, right: 0 } };
+    expect(tree.root.findByType(Camera as never).props.initialViewState).toEqual(whole);
+    update({ userCoordinate: position, zoomLevel: 16, camera: { ...camera, bearing: 0, pitch: 0, riderY: 150 } });
+    expect(moves()).toEqual([
+      { ...whole, duration: 300 },
+      { ...whole, bearing: 0, pitch: 0, padding: { top: 0, bottom: 0, left: 0, right: 0 }, duration: 300 },
+    ]);
+  });
+
+  test('the same camera in a new object does not move the map; under fingers it is not animated', () => {
+    open(<RideMapView userCoordinate={position} zoomLevel={16} camera={camera} />);
+    update({ userCoordinate: position, zoomLevel: 16, camera: { ...camera } });
+    expect(moves()).toHaveLength(1);
+    update({ userCoordinate: position, zoomLevel: 16.4, camera: { ...camera, instant: true } });
+    expect(moves()[1]).toMatchObject({ zoom: 16.4, duration: 0 });
+  });
+
+  test('the arrow points where the rider goes, on a turned map and with north up; a dot until it is known', () => {
+    open(<RideMapView userCoordinate={position} camera={camera} />);
+    expect(arrow()).toMatchObject({ transform: [{ rotate: '0deg' }] });
+    update({ userCoordinate: position, camera: { ...camera, bearing: 0 } });
+    expect(arrow()).toMatchObject({ transform: [{ rotate: '90deg' }] });
+    expect(tree.root.findAllByProps({ testID: 'ride-marker-dot' })).toHaveLength(0);
+    update({ userCoordinate: position, camera: { ...camera, bearing: 0, heading: null } });
+    expect(tree.root.findAllByProps({ testID: 'ride-marker-rider-v1' })).toHaveLength(0);
+    expect(tree.root.findAllByProps({ testID: 'ride-marker-dot' }).length).toBeGreaterThan(0);
+  });
+
+  test('no building stands on it, by day and by night; they lie flat, and the other maps keep theirs', () => {
+    type Style = { layers: { id: string; type: string; maxzoom?: number }[] };
+    const tall = (style: object) => (style as Style).layers.filter(({ type }) => type === 'fill-extrusion').length;
+    open(<RideMapView userCoordinate={position} camera={camera} />);
+    expect(map().props.mapStyle).toBe(RIDE_SCREEN_STYLE);
+    update({ userCoordinate: position, camera, night: true });
+    expect(map().props.mapStyle).toBe(RIDE_SCREEN_STYLE_NIGHT);
+    for (const style of [RIDE_SCREEN_STYLE, RIDE_SCREEN_STYLE_NIGHT]) {
+      expect(tall(style)).toBe(0);
+      expect((style as Style).layers.find(({ id }) => id === 'building')).not.toHaveProperty('maxzoom');
+    }
+    expect([tall(MAP_STYLE_4VELO), tall(MAP_STYLE_4VELO_NIGHT)]).toEqual([1, 1]);
+  });
 });
 
 test('the night style differs from the day one in colours only, and a configured style wins', () => {

@@ -171,6 +171,8 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
   const guide = useGuideRoute(isRecording || isPaused, accountId, rideId);
   /** The ride whose layout is being edited. */
   const [edited, setEdited] = useState<string | null>(null);
+  /** Two fingers are on the map: nothing under them scrolls. */
+  const [mapHeld, setMapHeld] = useState(false);
   // STOP, the end of the ride, another ride and a grid that failed close the editor in the same
   // frame, without asking or saving; a failed STOP comes back to the fields.
   const editing = edited !== null && edited === rideId && grid.on && !isStopping && (isRecording || isPaused);
@@ -238,7 +240,7 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
           {/* The editor scrolls its fields itself, between the status bar and the buttons. */}
           <ScrollView
             style={styles.scroll}
-            scrollEnabled={!editing}
+            scrollEnabled={!editing && !mapHeld}
             contentContainerStyle={[styles.content, editing ? styles.editing : null]}
           >
             <RideStatus
@@ -288,6 +290,8 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
                   }
                   elevationGainM={liveElevationGainM}
                   locked={brightness.open}
+                  mapHeld={mapHeld}
+                  onMapHeld={setMapHeld}
                   onError={grid.fail}
                 />
               </RideGridBoundary>

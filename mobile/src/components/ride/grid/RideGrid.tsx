@@ -2,7 +2,7 @@
  * The fields of the rider's own layout (UKLAD-JAZDY-02, #719, P2): up to three screens changed
  * with a swipe. A held field asks for the editor; the grid itself changes nothing. It gets ready values and reads nothing of the recording.
  */
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
   ScrollView,
@@ -57,9 +57,12 @@ export interface RideGridProps extends RideNumbersProps {
   map?: RideMapShared;
   /** STOP was pressed: the map is taken away. */
   stopping?: boolean;
+  /** Two fingers are on the map: the screens stand still. */
+  mapHeld?: boolean;
+  onMapHeld?: (held: boolean) => void;
 }
 
-export function RideGrid({ locked, onError, visible, openAt, onEdit, map, stopping = false, ...shared }: RideGridProps) {
+export function RideGrid({ locked, onError, visible, openAt, onEdit, map, stopping = false, mapHeld = false, onMapHeld, ...shared }: RideGridProps) {
   const drawsMap = RIDE_MAP_ENABLED && map !== undefined;
   const { night, compact } = shared;
   const { t } = useI18n();
@@ -104,6 +107,13 @@ export function RideGrid({ locked, onError, visible, openAt, onEdit, map, stoppi
       laidOut.current = contentWidth;
       pager.current?.scrollTo({ x: page * column, animated: false });
     })();
+  // A swipe stopped by a second finger would leave two halves of screens: the open one comes back.
+  const wasHeld = useRef(mapHeld);
+  useEffect(() => {
+    if (wasHeld.current === mapHeld) return;
+    wasHeld.current = mapHeld;
+    guard(() => pager.current?.scrollTo({ x: page * column, animated: true }))();
+  }, [mapHeld, page, column, guard]);
   const step = (event: AccessibilityActionEvent) =>
     guard(() => {
       const to = page + (['next', 'increment'].includes(event.nativeEvent.actionName) ? 1 : -1);
@@ -120,7 +130,7 @@ export function RideGrid({ locked, onError, visible, openAt, onEdit, map, stoppi
         testID="ride-grid-pager"
         horizontal
         pagingEnabled
-        scrollEnabled={!locked && screens.length > 1}
+        scrollEnabled={!locked && !mapHeld && screens.length > 1}
         showsHorizontalScrollIndicator={false}
         overScrollMode="never"
         contentOffset={opening}
@@ -175,6 +185,8 @@ export function RideGrid({ locked, onError, visible, openAt, onEdit, map, stoppi
                         open={open}
                         stopping={stopping}
                         onEdit={edit}
+                        held={mapHeld}
+                        onHeld={onMapHeld}
                       />
                     );
                   })}

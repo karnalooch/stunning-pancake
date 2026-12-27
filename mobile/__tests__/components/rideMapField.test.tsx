@@ -1,8 +1,11 @@
 /** The map as a field of the ride screen (#719, P6b), with both constants switched on. All places are made up. */
+import 'react-native-gesture-handler/jestSetup';
 import fs from 'fs';
 import path from 'path';
 import React from 'react';
-import { AccessibilityInfo, AppState, Platform } from 'react-native';
+import { AccessibilityInfo, AppState, Platform, ScrollView, StyleSheet } from 'react-native';
+import { State } from 'react-native-gesture-handler';
+import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 import TestRenderer, { act } from 'react-test-renderer';
 
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
@@ -35,6 +38,8 @@ jest.mock('expo-keep-awake', () => ({
 
 /** Where the map is made to throw. */
 let mockThrows: 'render' | 'effect' | null = null;
+/** Every move of the camera. */
+let mockMoves: { zoom: number; bearing: number; pitch: number; duration: number }[] = [];
 /** The stored marker at every mount of MapLibre. */
 let mockMarkers: (string | undefined)[] = [];
 jest.mock('@maplibre/maplibre-react-native', () => {
@@ -47,8 +52,9 @@ jest.mock('@maplibre/maplibre-react-native', () => {
   };
   const Camera = forwardRef((_: object, ref: unknown) => {
     useImperativeHandle(ref, () => ({
-      easeTo: () => {
+      easeTo: (stop: (typeof mockMoves)[number]) => {
         if (mockThrows === 'effect') throw new Error('made up');
+        mockMoves.push(stop);
       },
     }));
     return null;
@@ -89,7 +95,7 @@ jest.mock('../../src/services/RiderPreferencesService', () => ({
 import { Map as LibreMap } from '@maplibre/maplibre-react-native';
 import { useI18n } from '../../src/i18n/useI18n';
 import { MAP_GUARD_KEY } from '../../src/map/mapCrashGuard';
-import { MAP_STYLE_4VELO, MAP_STYLE_4VELO_NIGHT } from '../../src/map/mapStyle';
+import { RIDE_SCREEN_STYLE, RIDE_SCREEN_STYLE_NIGHT } from '../../src/map/mapStyle';
 import { setMapsOn, useMapsSwitch } from '../../src/map/mapsSwitch';
 import type { TrailPoint } from '../../src/ride/rideTrail';
 import { RideAlpine } from '../../src/screens/alpine/RideAlpine';
@@ -152,6 +158,7 @@ beforeEach(() => {
   mockDropWrites = false;
   mockThrows = null;
   mockMarkers = [];
+  mockMoves = [];
   mockNetwork = [];
   act(() => {
     useI18n.getState().setLocale('pl');
@@ -229,13 +236,13 @@ describe('the line and the notes', () => {
     await go(10, 20);
     await swipeTo(1);
     expect(line()).toEqual([[at(0), at(10), at(20)]]);
-    expect(maps()[0]!.props).toMatchObject({ dragPan: false, touchZoom: false, mapStyle: MAP_STYLE_4VELO });
+    expect(maps()[0]!.props).toMatchObject({ dragPan: false, touchZoom: false, mapStyle: RIDE_SCREEN_STYLE });
   });
 
   test('the night style by night', async () => {
     await mount({ night: true });
     await swipeTo(1);
-    expect(maps()[0]!.props.mapStyle).toBe(MAP_STYLE_4VELO_NIGHT);
+    expect(maps()[0]!.props.mapStyle).toBe(RIDE_SCREEN_STYLE_NIGHT);
   });
 
   test('two levels of zoom, remembered for the ride', async () => {
@@ -289,6 +296,193 @@ describe('the line and the notes', () => {
     await pass(60_000);
     await go(800, 810);
     expect(has('ride-map-note')).toBe(false);
+  });
+});
+
+describe('zoom with two fingers (#964)', () => {
+  const pinch = () => getByGestureTestId('ride-map-pinch') as unknown as { handlers: Record<string, (e?: unknown, ok?: boolean) => void> };
+  const touch = (numberOfTouches: number) => act(async () => pinch().handlers.onTouchesDown!({ numberOfTouches }));
+  const start = () => act(async () => pinch().handlers.onStart!({ scale: 1 }));
+  const spread = (scale: number) => act(async () => pinch().handlers.onUpdate!({ scale }));
+  const end = (ok = true) => act(async () => pinch().handlers.onFinalize!({}, ok));
+  const zoom = () => mockMoves.at(-1)!.zoom;
+  const pagerScrolls = () => find('ride-grid-pager').props.scrollEnabled;
+  /** The whole screen, and the grid in it. */
+  const scrolls = () => tree.root.findAllByType(ScrollView).map((view) => view.props.scrollEnabled !== false);
+  const onMap = async (change: Partial<Props> = {}) => {
+    await mount(change);
+    await swipeTo(1);
+  };
+
+  test('goes with the fingers, once a frame and without animation, and stays for the ride', async () => {
+    await onMap();
+    await touch(2);
+    await start();
+    const before = mockMoves.length;
+    await act(async () => {
+      for (const scale of [1.2, 1.5, 2]) pinch().handlers.onUpdate!({ scale });
+    });
+    await pass(20);
+    expect(mockMoves.slice(before)).toEqual([expect.objectContaining({ zoom: 17, duration: 0 })]);
+    // Neither of the two levels is the one chosen now.
+    for (const level of ['near', 'far']) expect(find(`ride-map-${level}`).props.accessibilityState.selected).toBe(false);
+    await end();
+    await swipeTo(0);
+    await swipeTo(1);
+    expect(zoom()).toBe(17);
+    await press('ride-map-near');
+    expect(zoom()).toBe(16);
+  });
+
+  test('a position that comes under the fingers does not take the zoom back', async () => {
+    await onMap();
+    await touch(2);
+    await start();
+    await spread(0.5);
+    await go(10);
+    expect(mockMoves.at(-1)).toMatchObject({ zoom: 15, center: at(10) });
+    await end();
+    await go(20);
+    expect(mockMoves.at(-1)).toMatchObject({ zoom: 15, center: at(20) });
+  });
+
+  test('has its limits', async () => {
+    await onMap();
+    await start();
+    await spread(100);
+    await pass(20);
+    expect(zoom()).toBe(18);
+    await spread(0.001);
+    await end();
+    expect(zoom()).toBe(12);
+  });
+
+  test('one finger changes nothing; the second stops the scrolling until the fingers go', async () => {
+    await onMap();
+    const free = scrolls();
+    await touch(1);
+    await end(false);
+    expect(scrolls()).toEqual(free);
+    expect(zoom()).toBe(16);
+    await touch(2);
+    expect(scrolls().slice(0, 2)).toEqual([false, false]);
+    await end(false); // cancelled before it began
+    expect(scrolls()).toEqual(free);
+    expect(zoom()).toBe(16);
+  });
+
+  test('a screen stopped half way by the second finger comes back whole', async () => {
+    await onMap();
+    const scrollTo = jest.spyOn(tree.root.findAllByType(ScrollView)[1]!.instance, 'scrollTo');
+    await touch(2);
+    expect(scrollTo).toHaveBeenLastCalledWith({ x: 360, y: undefined, animated: true });
+    await end();
+    expect(scrollTo).toHaveBeenCalledTimes(2);
+  });
+
+  test('two resting fingers do not open the editor', async () => {
+    await onMap({ isPaused: true, isRecording: false });
+    const held = () => find('ride-map').props.onLongPress;
+    expect(held()).toBeDefined();
+    await touch(2);
+    expect(held()).toBeUndefined();
+    await end();
+    expect(held()).toBeDefined();
+  });
+
+  test.each([
+    ['the map is taken away', () => update({ isStopping: true })],
+    ['the app leaves the screen', async () => {
+      AppState.currentState = 'background';
+      await update({ liveSpeed: 6 });
+    }],
+    ['the gesture fails', () => act(async () => pinch().handlers.onUpdate!(undefined))],
+  ])('scrolling comes back when %s', async (_name, happens) => {
+    await onMap();
+    await touch(2);
+    await start();
+    expect(pagerScrolls()).toBe(false);
+    await happens();
+    expect(maps()).toHaveLength(0);
+    expect(pagerScrolls()).toBe(true);
+    expect(scrolls()[0]).toBe(true);
+    expect(find('ride-grid')).toBeDefined();
+  });
+
+  test('an error of the gesture leaves the words of a failed map, and the ride goes on', async () => {
+    await onMap();
+    await start();
+    await act(async () => pinch().handlers.onUpdate!(undefined));
+    expect(texts()).toContain('Mapa wyłączyła się po błędzie');
+  });
+
+  test('works through the gesture handler too', async () => {
+    await onMap();
+    await act(async () =>
+      fireGestureHandler(getByGestureTestId('ride-map-pinch'), [
+        { state: State.BEGAN },
+        { state: State.ACTIVE, scale: 1 },
+        { state: State.ACTIVE, scale: 2 },
+        { state: State.END, scale: 2 },
+      ] as never),
+    );
+    expect(zoom()).toBe(17);
+  });
+});
+
+describe('the way ridden (#964)', () => {
+  /** About `m` metres east. */
+  const east = (m: number): TrailPoint => [21 + m / (111_320 * Math.cos((52 * Math.PI) / 180)), 52];
+  const ride30 = async () => {
+    for (const m of [0, 10, 20, 30, 40]) {
+      await pass(2_000);
+      await update({ liveCoord: east(m) });
+    }
+  };
+  const turned = (testID: string) => StyleSheet.flatten(find(testID).props.style).transform;
+
+  test('north up, flat and a dot until it is known, then the way is up and the map leans', async () => {
+    await mount({ liveCoord: east(0) });
+    await swipeTo(1);
+    expect(mockMoves.at(-1)).toMatchObject({ bearing: 0, pitch: 0 });
+    expect(has('ride-marker-dot')).toBe(true);
+    await ride30();
+    expect(mockMoves.at(-1)).toMatchObject({ bearing: 90, pitch: 45 });
+    expect(turned('ride-marker-rider-v1')).toEqual([{ rotate: '0deg' }]);
+    expect(turned('ride-map-north')).toEqual([{ rotate: '-90deg' }]);
+  });
+
+  test('one button puts north up, for the whole ride; the arrow keeps pointing the way', async () => {
+    await mount({ liveCoord: east(0) });
+    await swipeTo(1);
+    await ride30();
+    expect(find('ride-map-look').props.accessibilityLabel).toContain('Widok nawigacji');
+    await press('ride-map-look');
+    await swipeTo(0);
+    await swipeTo(1);
+    expect(mockMoves.at(-1)).toMatchObject({ bearing: 0, pitch: 0 });
+    expect(turned('ride-marker-rider-v1')).toEqual([{ rotate: '90deg' }]);
+    expect(find('ride-map-look').props.accessibilityLabel).toContain('Widok z góry');
+  });
+
+  test('stays on a pause', async () => {
+    await mount({ liveCoord: east(0) });
+    await swipeTo(1);
+    await ride30();
+    await update({ isPaused: true, isRecording: false, liveCoord: at(200) });
+    expect(mockMoves.at(-1)).toMatchObject({ bearing: 90, pitch: 45 });
+  });
+
+  test('the rider stands low in the leaning map, and above a note', async () => {
+    await mount({ liveCoord: east(0) });
+    await swipeTo(1);
+    await ride30();
+    const lay = (testID: string, layout: object) => act(async () => find(testID).props.onLayout({ nativeEvent: { layout } }));
+    await lay('ride-map-live', { height: 300 });
+    expect(mockMoves.at(-1)).toMatchObject({ padding: { top: 100, bottom: 0 } });
+    await network(false);
+    await lay('ride-map-note', { y: 150 });
+    expect(mockMoves.at(-1)).toMatchObject({ padding: { top: 0, bottom: 60 } });
   });
 });
 
@@ -473,8 +667,11 @@ test('the files of the map import nothing of the recording or of its store', () 
     'components/ride/grid/RideMapBoundary.tsx',
     'components/RideMapView.tsx',
     'hooks/useRideTrail.ts',
+    'hooks/useMapPinch.ts',
     'hooks/useMapCrashGuard.ts',
     'ride/rideTrail.ts',
+    'ride/travelBearing.ts',
+    'map/rideMapCamera.ts',
     'map/mapCrashGuard.ts',
   ];
   for (const file of files) {

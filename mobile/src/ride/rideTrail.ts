@@ -39,7 +39,7 @@ export interface TrailReading {
 
 const METRES_PER_DEGREE = 111_320;
 
-function distanceM([lngA, latA]: TrailPoint, [lngB, latB]: TrailPoint): number {
+export function distanceM([lngA, latA]: TrailPoint, [lngB, latB]: TrailPoint): number {
   const x = (((lngB - lngA + 540) % 360) - 180) * Math.cos((((latA + latB) / 2) * Math.PI) / 180);
   return Math.hypot(x, latB - latA) * METRES_PER_DEGREE;
 }
