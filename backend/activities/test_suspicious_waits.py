@@ -30,14 +30,21 @@ class SuspiciousRideWaitsTest(_Verification, TestCase):
     def setUp(self):
         self.set_up_world()
         redis = self.start_patches("core.redis_cluster.get_redis")[0]
-        redis.return_value.get.return_value = json.dumps({"autoBan": False})
         self.redis = redis
+        self.store(json.dumps({"autoBan": False}))
         self.credit.return_value = True
         self.moderator = User.objects.create_user(
             username="moderator", password="x", role="TENANT_MODERATOR", tenant=self.tenant
         )
         self.client = APIClient()
         self.client.force_authenticate(self.moderator)
+
+    def store(self, value=None, down=False):
+        """The setting as both ways of reading it see it: GET, and the script on the primary."""
+        client = self.redis.return_value
+        for read in (client.get, client.eval):
+            read.return_value = value
+            read.side_effect = ConnectionError if down else None
 
     def queued(self):
         response = self.client.get(QUEUE_URL)
@@ -96,13 +103,13 @@ class SuspiciousRideWaitsTest(_Verification, TestCase):
 
     def test_with_redis_down_the_ride_waits_for_a_decision(self):
         ride = self.recorded_ride()
-        self.redis.return_value.get.side_effect = ConnectionError
+        self.store(down=True)
         with self.assertRaises(Exception):  # noqa: B017
             self.process(ride)
         self.assert_waits_and_can_be_decided(ride, "reject")
 
     def test_with_the_router_down_the_ride_waits_for_a_decision(self):
-        self.redis.return_value.get.return_value = None
+        self.store()
         self.router.side_effect = None
         self.router.return_value = {"success": False, "classification": {"code": "down"}}
         ride = self.recorded_ride()
