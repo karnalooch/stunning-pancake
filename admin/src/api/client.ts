@@ -404,8 +404,8 @@ export const TelemetryApi = {
     const { data } = await apiClient.post(`/activities/admin/approve/${activityId}/`);
     return data;
   },
-  rejectActivity: async (activityId: number) => {
-    const { data } = await apiClient.post(`/activities/admin/reject/${activityId}/`);
+  rejectActivity: async (activityId: number, reason: string, notes = '') => {
+    const { data } = await apiClient.post(`/activities/admin/reject/${activityId}/`, { reason, notes });
     return data;
   },
 };
