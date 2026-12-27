@@ -28,7 +28,8 @@ import { STOP_HOLD_MS } from '../../src/components/ride/useHoldToEnd';
 import { RideField } from '../../src/components/ride/alpine/RideField';
 import { RideNumbers } from '../../src/components/ride/alpine/RideNumbers';
 import { useI18n } from '../../src/i18n/useI18n';
-import { RIDE_GRID_ENABLED } from '../../src/ride/rideViews';
+import { RIDE_GRID_ENABLED, RIDE_MAP_ENABLED } from '../../src/ride/rideViews';
+import { setSimpleRide } from '../../src/ride/simpleRide';
 import { HapticService } from '../../src/services/HapticService';
 import { VoiceCueService } from '../../src/services/VoiceCueService';
 import { RideAlpine } from '../../src/screens/alpine/RideAlpine';
@@ -121,14 +122,20 @@ test('riding: measured numbers, a bar without words and both actions', () => {
   expect(find('ride-paused-screen')).toBeUndefined();
 });
 
-test('the configurable grid is switched off: a ride with a number has the four fixed fields (#719)', () => {
-  expect(RIDE_GRID_ENABLED).toBe(false);
+test('the configurable grid is on: a ride with a number has it, and the simple ride screen brings the fixed fields back (#719)', () => {
+  expect([RIDE_GRID_ENABLED, RIDE_MAP_ENABLED]).toEqual([true, false]);
+  mount({ unrecordedKm: 0.7 });
+  const fixed = JSON.stringify(tree.toJSON());
+  act(() => tree.unmount());
   mount({ rideId: '601', unrecordedKm: 0.7 });
+  expect(find('ride-grid')).toBeDefined();
+  expect(tree.root.findAllByType(RideNumbers)).toHaveLength(0);
+  act(() => setSimpleRide(true));
+  expect(find('ride-grid')).toBeUndefined();
   expect(tree.root.findAllByType(RideNumbers)).toHaveLength(1);
-  expect([find('ride-grid'), find('ride-no-average')]).toEqual([undefined, undefined]);
-  const drawn = JSON.stringify(tree.toJSON());
-  update({ unrecordedKm: 0.7 });
-  expect(JSON.stringify(tree.toJSON())).toBe(drawn);
+  expect(JSON.stringify(tree.toJSON())).toBe(fixed);
+  act(() => setSimpleRide(false));
+  expect(find('ride-grid')).toBeDefined();
 });
 
 test.each([{}, { isPaused: true }, { gpsSignal: false }])('nothing is made up: %j', (props) => {
