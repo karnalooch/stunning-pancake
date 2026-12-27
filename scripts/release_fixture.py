@@ -34,7 +34,10 @@ def string_pool(texts: list[str], utf8: bool = False) -> bytes:
 def manifest(
     entries, parents=("manifest", "application"), utf8=False, twice=False, package=None
 ) -> bytes:
-    """`entries`: (name, value); int is a reference. `twice`: with a second, empty application."""
+    """`entries`: (name, value); int is a reference. `twice`: with a second, empty application.
+
+    `package`: a text, or a list of (raw, typed) for attributes whose two forms differ.
+    """
     pool = ["name", "value"]  # Their numbers are in the resource map, in this order.
 
     def text(value: str) -> int:
@@ -63,9 +66,12 @@ def manifest(
     def root(tag: str) -> bytes:  # <manifest package="...">: an attribute without a namespace
         if package is None:
             return start(tag)
-        name, value = text("package"), text(package)
-        body = struct.pack("<IIHHHHHH", 0xFFFFFFFF, text(tag), 20, 20, 1, 0, 0, 0)
-        body += struct.pack("<IIIHBBI", 0xFFFFFFFF, name, value, 8, 0, 0x03, value)
+        forms = [(package, package)] if isinstance(package, str) else package
+        body = struct.pack("<IIHHHHHH", 0xFFFFFFFF, text(tag), 20, 20, len(forms), 0, 0, 0)
+        for raw, value in forms:  # raw None: the attribute has no raw text
+            kind, data = typed(value)
+            raw = 0xFFFFFFFF if raw is None else text(raw)
+            body += struct.pack("<IIIHBBI", 0xFFFFFFFF, text("package"), raw, 8, 0, kind, data)
         return chunk(0x0102, bytes(8), body)
 
     nodes = b"".join(start(tag) if i else root(tag) for i, tag in enumerate(parents))

@@ -244,8 +244,10 @@ def load_key(
         pass  # It asks for a password, as it should.
     else:
         raise Refused("the key is not protected with a password")
+    # Outside the `try`: a refusal or a cancel while asking is not a wrong password.
+    typed = password("Password of the key: ")
     try:
-        key = serialization.load_pem_private_key(pem, password("Password of the key: ").encode())
+        key = serialization.load_pem_private_key(pem, typed.encode())
     except ValueError as error:
         raise Refused("wrong password or a damaged key") from error
     if not isinstance(key, rsa.RSAPrivateKey) or key.public_key() != certificate.public_key():
