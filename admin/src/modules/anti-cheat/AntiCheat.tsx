@@ -28,7 +28,8 @@ interface AnomalyRow {
 export const AntiCheat: React.FC = () => {
   const { user } = useAuth();
   const { t } = useI18n();
-  const readOnly = user?.role === 'TENANT_MODERATOR';
+  // One setting for the whole platform: only its owner changes it.
+  const readOnly = user?.role !== 'GLOBAL_OWNER';
   const [config, setConfig] = useState({ brouterCutoff: 1.5, mlSensitivity: 0.8, autoBan: true });
   const [anomalies, setAnomalies] = useState<AnomalyRow[]>([]);
   const [loading, setLoading] = useState(true);
