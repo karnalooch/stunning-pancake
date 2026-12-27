@@ -9,6 +9,7 @@ import {
   GUIDE_ROUTE_STORAGE_ID,
   loadGuideRoute,
   reconcileGuideRoute,
+  guideRouteKept,
   saveGuideRoute,
 } from '../../src/services/guideRouteStore';
 import type { GuideRoute } from '../../src/ride/gpxRoute';
@@ -240,4 +241,15 @@ test('nothing is logged, also when everything fails', async () => {
   await clearGuideRoute();
   for (const spy of spies) expect(spy).not.toHaveBeenCalled();
   spies.forEach((spy) => spy.mockRestore());
+});
+
+test('whether a route is kept: asked after a queued removal, false with the feature off', async () => {
+  setActiveGpsOwner(1);
+  await save();
+  await expect(guideRouteKept()).resolves.toBe(true);
+  mockEnabled = false;
+  await expect(guideRouteKept()).resolves.toBe(false);
+  mockEnabled = true;
+  void clearGuideRoute();
+  await expect(guideRouteKept()).resolves.toBe(false);
 });

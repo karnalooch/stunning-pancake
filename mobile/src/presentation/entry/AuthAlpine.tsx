@@ -8,6 +8,8 @@ import type { MobileCatalog } from '../../i18n/useI18n';
 import { useI18n } from '../../i18n/useI18n';
 import { ALPINE_DAY } from '../../theme/alpineIvory';
 import { EndOpenRide } from '../../updates/EndOpenRide';
+import { ROUTE_GUIDE_ENABLED } from '../../ride/routeGuideSwitch';
+import { guideRouteKept } from '../../services/guideRouteStore';
 import { AlpineButton } from '../alpine/AlpineButton';
 import { AlpineText } from '../alpine/AlpineText';
 import { ALPINE_WELCOME_HERO } from '../alpine/icons';
@@ -45,7 +47,13 @@ export const AuthAlpine = observer(function AuthAlpine(props: AuthAlpineProps) {
 
 /** Somebody signed out, or the session expired, with a ride that was not ended. */
 function RideLeftOpen({ style }: { style?: StyleProp<ViewStyle> }) {
-  const note = useI18n((s) => s.t).entry.rideLeftOpen;
+  const t = useI18n((s) => s.t);
+  // A ride with a route (#933): guidance is part of the ride screen, which is closed now.
+  const [routeKept, setRouteKept] = useState(false);
+  useEffect(() => {
+    if (ROUTE_GUIDE_ENABLED) void guideRouteKept().then(setRouteKept);
+  }, []);
+  const note = routeKept ? `${t.entry.rideLeftOpen} ${t.routeGuide.afterSignIn}` : t.entry.rideLeftOpen;
   return <EndOpenRide id="signed-out-end-ride" note={note} style={[styles.rideLeftOpen, style]} />;
 }
 

@@ -27,6 +27,8 @@ export type GuideState = {
   last: RoutePoint | null;
   alongM: number | null;
   remainingM: number | null;
+  /** How far from the line the last judged position was. */
+  distanceM: number | null;
 };
 export type GuideEvent = 'left' | 'returned' | null;
 
@@ -52,6 +54,7 @@ export const initialGuideState = (): GuideState => ({
   last: null,
   alongM: null,
   remainingM: null,
+  distanceM: null,
 });
 
 /** A pause or time in the background: the count starts again, what was told stays told. */
@@ -120,6 +123,7 @@ export function guideStep(
   const found = place(route, { lat, lon }, state.alongM);
   const on = found.distanceM < BACK_ON_ROUTE_M;
   const far = found.distanceM - accuracyM > OFF_ROUTE_M;
+  next.distanceM = found.distanceM;
   // Away from the line there is no progress along it: the last one is kept.
   if (found.distanceM <= OFF_ROUTE_M) {
     next.alongM = found.alongM;

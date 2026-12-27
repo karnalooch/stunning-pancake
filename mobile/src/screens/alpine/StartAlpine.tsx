@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { DevEnvironmentBanner } from '../../components/DevEnvironmentBanner';
 import { useRideRisk } from '../../hooks/useRideRisk';
+import { ROUTE_GUIDE_ENABLED } from '../../ride/routeGuideSwitch';
 import { useI18n } from '../../i18n/useI18n';
 import { AlpineButton } from '../../presentation/alpine/AlpineButton';
 import { AlpineText } from '../../presentation/alpine/AlpineText';
@@ -75,6 +76,13 @@ const Notice: React.FC<{
     ) : null}
   </View>
 );
+
+/** Loaded only with the feature on: it reaches into the files of the phone. */
+function RouteFile() {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { RouteFileCard } = require('./RouteFileCard') as typeof import('./RouteFileCard');
+  return <RouteFileCard />;
+}
 
 export const StartAlpine: React.FC<StartAlpineProps> = ({
   isRecording,
@@ -214,6 +222,7 @@ export const StartAlpine: React.FC<StartAlpineProps> = ({
             />
           ) : null}
           <Notice message={text.gpsNote} closeLabel={t.common.close} />
+          {ROUTE_GUIDE_ENABLED ? <RouteFile /> : null}
         </>
       )}
 

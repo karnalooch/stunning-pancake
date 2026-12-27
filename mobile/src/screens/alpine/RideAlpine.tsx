@@ -6,10 +6,12 @@ import { useBrightnessBelt } from '../../components/ride/brightness/useBrightnes
 import { RideLocationNotice, useRideLocationProblem, type RideLocationProblem } from '../../components/ride/alpine/RideLocationNotice';
 import { RideNumbers, type RideNumbersProps } from '../../components/ride/alpine/RideNumbers';
 import { RideStatus } from '../../components/ride/alpine/RideStatus';
+import { RouteGuideBar } from '../../components/ride/alpine/RouteGuideBar';
 import { rideReading } from '../../components/ride/alpine/rideReading';
 import { RideGridBoundary } from '../../components/ride/grid/RideGridBoundary';
 import { EditableRideGrid } from '../../components/ride/layoutEditor/EditableRideGrid';
 import { LayoutNotice } from '../../components/ride/layoutEditor/LayoutNotice';
+import { useGuideRoute } from '../../hooks/useGuideRoute';
 import { useI18n } from '../../i18n/useI18n';
 import { AlpineButton } from '../../presentation/alpine/AlpineButton';
 import { AlpineScreen } from '../../presentation/alpine/AlpineScreen';
@@ -18,6 +20,7 @@ import { UnsentNotice } from '../../presentation/alpine/AppParts';
 import { alpineColumnWidth, alpineGradient } from '../../presentation/alpine/styleHelpers';
 import { useRideGrid } from '../../ride/rideGrid';
 import { RIDE_GRID_ENABLED } from '../../ride/rideViews';
+import { ROUTE_GUIDE_ENABLED } from '../../ride/routeGuideSwitch';
 import { RiderPreferencesService } from '../../services/RiderPreferencesService';
 import { HapticService } from '../../services/HapticService';
 import { VoiceCueService } from '../../services/VoiceCueService';
@@ -90,6 +93,8 @@ const COMPACT_BELOW_HEIGHT = 700;
 /** From this height the numbers grow together with their fields. */
 const ROOMY_FROM_HEIGHT = 780;
 const ROOMY_NUMBERS = 1.2;
+/** The place of the route line on the map while there is none; undefined: the map has no such line. */
+const NO_GUIDE_LINE: [number, number][][] | undefined = ROUTE_GUIDE_ENABLED ? [] : undefined;
 
 export const RideAlpine: React.FC<RideAlpineProps> = ({
   isRecording,
@@ -163,6 +168,7 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
     night,
   });
   const grid = useRideGrid(rideId);
+  const guide = useGuideRoute(isRecording || isPaused, accountId, rideId);
   /** The ride whose layout is being edited. */
   const [edited, setEdited] = useState<string | null>(null);
   // STOP, the end of the ride, another ride and a grid that failed close the editor in the same
@@ -190,7 +196,7 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
   }
 
   // The notices with a button need the room too.
-  const compact = unsentOnScreen || locationProblem != null || height / fontScale < COMPACT_BELOW_HEIGHT;
+  const compact = unsentOnScreen || locationProblem != null || guide != null || height / fontScale < COMPACT_BELOW_HEIGHT;
   const numbers = !compact && height / fontScale >= ROOMY_FROM_HEIGHT ? ROOMY_NUMBERS : 1;
   const column = alpineColumnWidth(width);
   const reading = rideReading(
@@ -247,6 +253,11 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
 
             {RIDE_GRID_ENABLED ? <LayoutNotice rideId={rideId} shown={visible && !isStopping} night={night} /> : null}
 
+            {/* Stays mounted with the editor open: what it counts and tells goes on. */}
+            {guide ? (
+              <RouteGuideBar key={guide.id} route={guide.route} running={!isPaused && !isStopping} night={night} />
+            ) : null}
+
             {/* Outside the grid, so it is there with the fixed fields too. The pause decides, not the speed. */}
             {RIDE_GRID_ENABLED && onSetUpScreen && isPaused && !isStopping && !editing ? (
               <AlpineButton
@@ -265,7 +276,7 @@ export const RideAlpine: React.FC<RideAlpineProps> = ({
                 <EditableRideGrid
                   {...fields}
                   ride={{ isRecording, ridePaused: isPaused, rideId, liveDistanceKm }}
-                  position={{ accountId, coord: liveCoord, gpsSignal }}
+                  position={{ accountId, coord: liveCoord, gpsSignal, guideSegments: guide?.line ?? NO_GUIDE_LINE }}
                   stopping={isStopping}
                   editing={editing}
                   onEditing={(open) => setEdited(open ? rideId : null)}

@@ -10,6 +10,8 @@ import {
 } from '@maplibre/maplibre-react-native';
 import {
   DEFAULT_RIDE_MAP_ZOOM,
+  RIDE_GUIDE_COLOR,
+  RIDE_GUIDE_NIGHT_COLOR,
   RIDE_ROUTE_CASING_COLOR,
   RIDE_ROUTE_COLOR,
   RIDE_ROUTE_END_COLOR,
@@ -36,6 +38,11 @@ export interface RideMapViewProps {
   showRouteEnds?: boolean;
   /** The line in segments, drawn instead of `routeCoordinates`; nothing joins two of them. */
   routeSegments?: readonly (readonly [number, number][])[];
+  /**
+   * The route the rider follows, under the line ridden. Give an empty list while it is not read:
+   * a layer added later would be drawn on top. The camera does not look at it.
+   */
+  guideSegments?: readonly (readonly [number, number][])[];
   /** False: the map takes no touch, so a swipe over it reaches what is around it. */
   gestures?: boolean;
   night?: boolean;
@@ -66,6 +73,7 @@ const LibreRideMap: React.FC<RideMapViewProps> = ({
   showRiderMarker = true,
   showRouteEnds = false,
   routeSegments,
+  guideSegments,
   gestures = true,
   night = false,
   onLoadFailed,
@@ -95,6 +103,20 @@ const LibreRideMap: React.FC<RideMapViewProps> = ({
       })),
     } as unknown as GeoJSON.FeatureCollection;
   }, [routeCoordinates, routeSegments]);
+
+  const guideGeoJson = useMemo(() => {
+    if (!guideSegments) return null;
+    return {
+      type: 'FeatureCollection',
+      features: guideSegments
+        .filter((segment) => segment.length > 1)
+        .map((coordinates) => ({
+          type: 'Feature',
+          properties: {},
+          geometry: { type: 'LineString', coordinates },
+        })),
+    } as unknown as GeoJSON.FeatureCollection;
+  }, [guideSegments]);
 
   const endsGeoJson = useMemo(() => {
     if (!showRouteEnds || routeCoordinates.length < 2) return null;
@@ -142,6 +164,22 @@ const LibreRideMap: React.FC<RideMapViewProps> = ({
             ref={cameraRef}
             initialViewState={{ center, zoom: zoomLevel }}
           />
+          {guideGeoJson ? (
+            <GeoJSONSource id="guide-route" data={guideGeoJson} tolerance={ROUTE_TOLERANCE}>
+              <Layer
+                id="guide-route-line"
+                type="line"
+                source="guide-route"
+                style={{
+                  lineColor: night ? RIDE_GUIDE_NIGHT_COLOR : RIDE_GUIDE_COLOR,
+                  lineWidth: 6,
+                  lineCap: 'round',
+                  lineJoin: 'round',
+                  lineOpacity: 0.85,
+                }}
+              />
+            </GeoJSONSource>
+          ) : null}
           {routeGeoJson ? (
             <GeoJSONSource id="ride-route" data={routeGeoJson} tolerance={ROUTE_TOLERANCE}>
               <Layer
