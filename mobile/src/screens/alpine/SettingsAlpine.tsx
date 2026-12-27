@@ -4,15 +4,17 @@ import { AccessibilityInfo, Clipboard, StyleSheet } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { LayoutNotice } from '../../components/ride/layoutEditor/LayoutNotice';
 import { useI18n } from '../../i18n/useI18n';
+import { allowMapAgain, mapState } from '../../map/mapCrashGuard';
 import { setMapsOn, useMapsSwitch } from '../../map/mapsSwitch';
 import { AlpineButton } from '../../presentation/alpine/AlpineButton';
 import { AlpineText } from '../../presentation/alpine/AlpineText';
 import { EntryNotice } from '../../presentation/entry/parts';
 import { EdgeNotice, Row, Rows, SectionTitle, SubScreen } from '../../presentation/alpine/AppParts';
-import { RIDE_GRID_ENABLED } from '../../ride/rideViews';
+import { RIDE_GRID_ENABLED, RIDE_MAP_ENABLED } from '../../ride/rideViews';
 import { setSimpleRide, useSimpleRide } from '../../ride/simpleRide';
 import type { RideEdgeMessage } from '../../services/apiRetry';
 import { describeAppBuild, getAppBuild } from '../../services/appBuild';
+import { getOpenRideState } from '../../services/GpsSyncManager';
 import { RiderPreferencesService } from '../../services/RiderPreferencesService';
 import { ALPINE_NIGHT_RIDE } from '../../theme/alpineIvory';
 import { installFix, useAppUpdate } from '../../updates/appUpdate';
@@ -92,6 +94,30 @@ function RideSettings({ night = false, ...props }: RideSettingsProps & { night?:
 }
 
 /**
+ * The way to turn the map of the ride screen on again before the next ride (M3, #719). Only
+ * after a crash, and only when the phone certainly has no open ride: a state that cannot be read
+ * counts as a ride.
+ */
+function MapAgainRow() {
+  const { t } = useI18n();
+  const [, setAsked] = useState(0);
+  if (getOpenRideState() !== null || mapState(null) !== 'manual') return null;
+  return (
+    <Row
+      testID="settings-map-again"
+      label={t.rideMap.again}
+      detail={t.rideMap.settingsDetail}
+      onPress={() => {
+        if (getOpenRideState() === null && allowMapAgain(null)) {
+          AccessibilityInfo.announceForAccessibility(t.maps.turnedOn);
+        }
+        setAsked((n) => n + 1);
+      }}
+    />
+  );
+}
+
+/**
  * Only the part about rides, opened from a paused ride: no account and no signing out there, and
  * no sending by hand. In the colours the ride screen has at that time.
  */
@@ -160,6 +186,7 @@ export function SettingsAlpine(props: SettingsAlpineProps) {
           checked={mapsOn}
           onPress={() => setMapsOn(!mapsOn)}
         />
+        {RIDE_MAP_ENABLED && mapsOn ? <MapAgainRow /> : null}
         {mapsOffNotSaved ? (
           <EntryNotice error live={false} testID="settings-maps-unsaved">
             <AlpineText>{t.maps.offNotSaved}</AlpineText>

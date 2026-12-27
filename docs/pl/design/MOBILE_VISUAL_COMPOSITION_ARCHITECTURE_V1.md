@@ -61,6 +61,7 @@ Jeżeli po wyłączeniu artu znika primary action, układ się rozsypuje albo ni
 ## Mapa
 
 - kanoniczny styl mobile: `mobile/assets/map/4velo-ride-v1.json`;
+- nocny wariant w tych samych warstwach: `mobile/assets/map/4velo-ride-night-v1.json`;
 - format: MapLibre Style JSON, edytowalny w Maputniku;
 - GitHub jest authority; Maputnik jest edytorem;
 - runtime może użyć jawnego `EXPO_PUBLIC_MAP_STYLE_URL` tylko jako zgodnego override;

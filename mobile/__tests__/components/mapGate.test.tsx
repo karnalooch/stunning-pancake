@@ -172,6 +172,8 @@ test('only these two files draw with MapLibre, each inside the gate, and only th
 
 /** The reason names OpenFreeMap, so the style of the app must not ask anybody else. */
 test('every address in the style belongs to the named provider', () => {
-  const style = fs.readFileSync(path.resolve(__dirname, '../../assets/map/4velo-ride-v1.json'), 'utf8');
-  expect([...hosts(style)]).toEqual(['tiles.openfreemap.org']);
+  for (const file of ['4velo-ride-v1.json', '4velo-ride-night-v1.json']) {
+    const style = fs.readFileSync(path.resolve(__dirname, '../../assets/map', file), 'utf8');
+    expect([...hosts(style)]).toEqual(['tiles.openfreemap.org']);
+  }
 });

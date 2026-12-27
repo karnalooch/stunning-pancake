@@ -25,11 +25,25 @@ jest.mock('../../src/bootstrap/storage', () => ({ getAppStorage: () => storage }
 let mockSlept = 0;
 jest.mock('../../src/services/monotonicClock', () => ({ monotonicNowMs: () => performance.now() + mockSlept }));
 
+/** The app goes behind or comes back in front; only the running process hears it. */
+let goTo: (state: 'active' | 'background') => void;
+
 /** The process dies with all its timers, and the app starts again. */
 function start(): Guard {
   jest.clearAllTimers();
   let guard!: Guard;
   jest.isolateModules(() => {
+    const { AppState } = require('react-native') as { AppState: { currentState: string; addEventListener: unknown } };
+    const listeners: ((state: string) => void)[] = [];
+    AppState.currentState = 'active';
+    AppState.addEventListener = (_type: string, listener: (state: string) => void) => {
+      listeners.push(listener);
+      return { remove: () => undefined };
+    };
+    goTo = (state) => {
+      AppState.currentState = state;
+      listeners.forEach((listener) => listener(state));
+    };
     guard = require('../../src/map/mapCrashGuard') as Guard;
   });
   return guard;
@@ -83,7 +97,7 @@ describe('M1: stored and read back before the map mounts', () => {
     crash('7').allowMapAgain(paused('7'));
     expect([...kept.keys()]).toEqual(['map_crash_guard_v1']);
     const source = fs.readFileSync(`${__dirname}/../../src/map/mapCrashGuard.ts`, 'utf8');
-    expect(source.match(/from '[^']+'/g)).toEqual(["from '../bootstrap/storage'", "from '../services/monotonicClock'"]);
+    expect(source.match(/from '[^']+'/g)).toEqual(["from 'react-native'", "from '../bootstrap/storage'", "from '../services/monotonicClock'"]);
   });
 });
 
@@ -173,13 +187,110 @@ describe('M2: the marker goes a few seconds after the map', () => {
   });
 });
 
+describe('M2: the return, when the native map let go behind wakes up', () => {
+  /** The map goes with the screen; its marker goes with a position 6 s later. */
+  function behind(guard: Guard): void {
+    goTo('background');
+    guard.releaseMap();
+    mockSlept += 6_000;
+    guard.releaseIfDue();
+    expect(stored().running).toBe(false);
+  }
+
+  test('M2: a death right after the return counts, also when no map is to come back', () => {
+    const guard = start();
+    guard.armMap('7');
+    behind(guard);
+    goTo('active'); // nobody arms the map again
+    expect(stored()).toEqual({ rideId: '7', failures: 0, held: false, running: true });
+    expect(start().mapState('7')).toBe('manual');
+  });
+
+  test('M2: 5 s after the return nothing is left of it, and the next return marks nothing', () => {
+    const guard = start();
+    guard.armMap('7');
+    behind(guard);
+    goTo('active');
+    passed(4_999);
+    expect(stored().running).toBe(true);
+    passed(1);
+    expect(stored().running).toBe(false);
+    goTo('background');
+    goTo('active');
+    expect(stored().running).toBe(false);
+    expect(start().mapState('7')).toBe('ready');
+  });
+
+  test('M2: a return before the marker went: its 5 s begin anew', () => {
+    const guard = start();
+    guard.armMap('7');
+    goTo('background');
+    guard.releaseMap();
+    passed(4_000);
+    goTo('active');
+    passed(4_999);
+    expect(stored().running).toBe(true);
+    passed(1);
+    expect(stored().running).toBe(false);
+  });
+
+  test('M2: a map that comes back keeps the marker for as long as it runs', () => {
+    const guard = start();
+    guard.armMap('7');
+    behind(guard);
+    goTo('active');
+    expect(stored().running).toBe(true); // before anything arms it
+    expect(guard.armMap('7')).toBe(true);
+    passed(60_000);
+    behind(guard);
+    // This time the screen hears of the return before the guard does.
+    expect(guard.armMap('7')).toBe(true);
+    goTo('active');
+    passed(60_000);
+    expect(start().mapState('7')).toBe('manual');
+  });
+
+  test('M2/M3: the hold and the count outlive the return, and a death then is the second failure', () => {
+    const guard = start();
+    guard.armMap('7');
+    guard.reportMapError('7');
+    behind(guard);
+    goTo('active');
+    expect(stored()).toEqual({ rideId: '7', failures: 1, held: true, running: true });
+    expect(guard.mapState('7')).toBe('manual');
+    expect(guard.armMap('7')).toBe(false);
+    expect(start().mapState('7')).toBe('off-for-ride');
+  });
+
+  test('M2: a memory that cannot be read at the return: the next return marks it', () => {
+    const guard = start();
+    guard.armMap('7');
+    behind(guard);
+    reads = 'throw';
+    expect(() => goTo('active')).not.toThrow();
+    reads = 'work';
+    goTo('active');
+    expect(stored().running).toBe(true);
+  });
+});
+
 describe('M3: after a crash', () => {
   test('M3: a start with the marker leaves the map off, however often the app starts again', () => {
     for (const guard of [crash('7'), start(), start()]) {
       expect(guard.armMap('7')).toBe(false);
       expect(guard.mapState('7')).toBe('manual');
     }
-    expect(stored()).toEqual({ rideId: '7', failures: 1, held: true, running: false });
+    expect(stored()).toEqual({ rideId: '7', failures: 1, held: true, running: false, closed: true });
+  });
+
+  test('which failure waits for an answer: in which ride, and whether the app closed with it', () => {
+    expect(crash('7').mapFailure()).toEqual({ rideId: '7', closed: true });
+    const guard = start();
+    expect(guard.allowMapAgain(paused('7'))).toBe(true);
+    expect(guard.mapFailure()).toBeNull();
+    expect(guard.armMap('8')).toBe(true);
+    guard.reportMapError('8');
+    expect(guard.mapFailure()).toEqual({ rideId: '8', closed: false });
   });
 
   test('M3: the rider turns it on on a pause, not while riding and not without the number of the ride', () => {

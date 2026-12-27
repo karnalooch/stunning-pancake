@@ -63,5 +63,5 @@ test('no map in the app is without that element', () => {
   const files = (fs.readdirSync(src, { recursive: true }) as string[]).filter((f) => f.endsWith('.tsx'));
   const maps = files.map((f) => fs.readFileSync(path.join(src, f), 'utf8')).filter((code) => /<Map\s/.test(code));
   expect(maps.length).toBeGreaterThanOrEqual(2);
-  for (const code of maps) expect(code).toContain('<MapSourcesButton />');
+  for (const code of maps) expect(code).toContain('<MapSourcesButton');
 });

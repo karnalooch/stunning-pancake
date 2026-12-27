@@ -1,5 +1,6 @@
 /**
- * The marker of a running map (#719, P6a, conditions M1–M3). Nothing uses it yet.
+ * The marker of a running map (#719, conditions M1–M3). Only the map of the ride screen arms it, and
+ * that map is switched off (`rideViews.ts`).
  *
  * A native crash of MapLibre, or the memory it takes, ends the whole process, and no error
  * boundary sees it. So "the map is running" is stored before the map mounts and taken away a
@@ -8,6 +9,7 @@
  * Everything fails towards "no map". It lives in the memory of the app, never in the GPS store,
  * and it never changes the setting of the maps or a route.
  */
+import { AppState } from 'react-native';
 import { getAppStorage, type AppStorage } from '../bootstrap/storage';
 import { monotonicNowMs } from '../services/monotonicClock';
 
@@ -36,6 +38,8 @@ interface Guard {
   held: boolean;
   /** The map may be mounted. */
   running: boolean;
+  /** The last failure ended the process, so nobody saw it happen. */
+  closed?: boolean;
 }
 
 const NEVER_USED: Guard = { rideId: null, failures: 0, held: false, running: false };
@@ -48,19 +52,25 @@ let lostFailure = false;
 /** When the map was let go, while its marker still waits to be taken away. */
 let releasedAt: number | null = null;
 let release: ReturnType<typeof setTimeout> | null = null;
+/**
+ * The marker went while the app was behind. React Native changes no views there, so the native
+ * map is still alive, and MapLibre wakes it at the return, before the view is removed.
+ */
+let oldViewLeft = false;
+let watchesReturn = false;
 
 function read(storage: Storage): Guard {
   const raw = storage.getString(MAP_GUARD_KEY);
   if (raw === undefined) return NEVER_USED;
   try {
-    const { rideId, failures, held, running } = JSON.parse(raw) as Partial<Guard>;
+    const { rideId, failures, held, running, closed } = JSON.parse(raw) as Partial<Guard>;
     const whole =
       (rideId === null || typeof rideId === 'string') &&
       Number.isInteger(failures) &&
       failures! >= 0 &&
       typeof held === 'boolean' &&
       typeof running === 'boolean';
-    return whole ? { rideId, failures: failures!, held, running } : DAMAGED;
+    return whole ? { rideId, failures: failures!, held, running, ...(closed === true && { closed }) } : DAMAGED;
   } catch {
     return DAMAGED;
   }
@@ -90,7 +100,7 @@ const failed = (guard: Guard, rideId: string | null): Guard => ({
 function settled(storage: Storage): Guard {
   const guard = read(storage);
   if (!guard.running || armedHere) return guard;
-  const next = failed(guard, guard.rideId);
+  const next = { ...failed(guard, guard.rideId), closed: true };
   // When this write fails the marker stays, and the same crash is counted again from it.
   write(storage, next);
   return next;
@@ -111,16 +121,32 @@ export function mapState(rideId: string | null, storage: Storage = getAppStorage
   }
 }
 
+/**
+ * The failure the rider has not answered yet: in which ride, and whether the app closed with it.
+ * Only read, apart from counting the crash of an earlier process as every read does.
+ */
+export function mapFailure(storage: Storage = getAppStorage()): { rideId: string | null; closed: boolean } | null {
+  try {
+    const { held, rideId, closed } = settled(storage);
+    return held ? { rideId, closed: closed === true } : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Call before mounting the map (M1). Mount it only when this returns true. Never throws. */
 export function armMap(rideId: string, storage: Storage = getAppStorage()): boolean {
   if (lostFailure) return false;
   try {
     const guard = settled(storage);
     if (stateOf(guard, rideId) !== 'ready') return false;
+    watchReturn();
     stopWaiting();
     releasedAt = null;
+    oldViewLeft = false; // it goes under the marker of the new one
     armedHere = true;
-    if (write(storage, { rideId, failures: failuresIn(guard, rideId), held: false, running: true })) return true;
+    const failures = failuresIn(guard, rideId);
+    if (write(storage, { rideId, failures, held: false, running: true })) return true;
     releaseMap(storage); // the write may have reached the storage all the same
     return false;
   } catch {
@@ -144,6 +170,34 @@ function waitToRelease(storage: Storage, ms: number): void {
   }, ms);
 }
 
+function watchReturn(): void {
+  if (watchesReturn) return;
+  AppState.addEventListener('change', (state) => {
+    if (state === 'active') markOldView();
+  });
+  watchesReturn = true;
+}
+
+/**
+ * The app is in front again and the native map let go behind wakes up for a moment: it is marked
+ * at once, outside React and also when no map is to return, and for the usual time from now.
+ * The failures and the hold stay as they are.
+ */
+function markOldView(): void {
+  if (releasedAt === null && !oldViewLeft) return;
+  try {
+    const storage = getAppStorage();
+    if (oldViewLeft) {
+      const guard = read(storage);
+      armedHere = true;
+      write(storage, { ...guard, running: true });
+    }
+    releaseMap(storage);
+  } catch {
+    // Nothing can be marked: this return goes on without it.
+  }
+}
+
 /** The map is gone or the app left the screen: the marker goes a while later (M2). */
 export function releaseMap(storage: Storage = getAppStorage()): void {
   if (!armedHere) return;
@@ -155,8 +209,8 @@ export function releaseMap(storage: Storage = getAppStorage()): void {
  * Takes the marker of a map let go long enough ago away. Never throws.
  *
  * React Native stops the timers in the background, so the timer of `releaseMap` alone would
- * leave the marker behind a dark screen. P6b also calls this when a position arrives there,
- * outside the recording of the ride. Without either, a kill there is taken for a crash.
+ * leave the marker behind a dark screen. The location task also calls this when a position
+ * arrives, after it is recorded. Without either, a kill there is taken for a crash.
  */
 export function releaseIfDue(storage: Storage = getAppStorage()): void {
   // The failure that could not be stored is known only from this marker.
@@ -164,6 +218,7 @@ export function releaseIfDue(storage: Storage = getAppStorage()): void {
   try {
     if (monotonicNowMs() - releasedAt < RELEASE_AFTER_MS) return;
     if (!write(storage, { ...read(storage), running: false })) return;
+    oldViewLeft = AppState.currentState !== 'active';
     armedHere = false;
     releasedAt = null;
     stopWaiting();
