@@ -8,6 +8,7 @@ import {
   GUIDE_ROUTE_KEY_ALIAS,
   GUIDE_ROUTE_STORAGE_ID,
   loadGuideRoute,
+  loadGuideRouteOfRide,
   reconcileGuideRoute,
   guideRouteKept,
   saveGuideRoute,
@@ -252,4 +253,50 @@ test('whether a route is kept: asked after a queued removal, false with the feat
   mockEnabled = true;
   void clearGuideRoute();
   await expect(guideRouteKept()).resolves.toBe(false);
+});
+
+describe('for the ride being recorded (A1)', () => {
+  test('its owner gets the route also with nobody signed in; the screen gets nothing then', async () => {
+    await save();
+    lockGpsOwner();
+    await expect(loadGuideRouteOfRide(1)).resolves.toEqual(ROUTE);
+    await expect(loadGuideRoute()).resolves.toBeNull();
+    // As in an app Android started without a screen.
+    __closeGuideRouteStoreForTests();
+    await expect(loadGuideRouteOfRide(1)).resolves.toEqual(ROUTE);
+  });
+
+  test('nobody else: another ride owner, or another account signed in, also during the reading', async () => {
+    await save();
+    lockGpsOwner();
+    await expect(loadGuideRouteOfRide(2)).resolves.toBeNull();
+    setOfflineGpsOwner(2);
+    await expect(loadGuideRouteOfRide(1)).resolves.toBeNull();
+    lockGpsOwner();
+    __closeGuideRouteStoreForTests();
+    store.getItemAsync.mockImplementationOnce(async (key) => {
+      setOfflineGpsOwner(2);
+      return keystore.get(key) ?? null;
+    });
+    await expect(loadGuideRouteOfRide(1)).resolves.toBeNull();
+  });
+
+  test('it writes nothing, makes no key or file and removes nothing', async () => {
+    await expect(loadGuideRouteOfRide(1)).resolves.toBeNull();
+    expect(hasFile()).toBe(false);
+    await save();
+    const kept = stored();
+    jest.clearAllMocks();
+    await loadGuideRouteOfRide(1);
+    await loadGuideRouteOfRide(2);
+    store.getItemAsync.mockRejectedValue(new Error('locked'));
+    __closeGuideRouteStoreForTests();
+    await expect(loadGuideRouteOfRide(1)).resolves.toBeNull();
+    expect(store.setItemAsync).not.toHaveBeenCalled();
+    expect(store.deleteItemAsync).not.toHaveBeenCalled();
+    expect(mmkv.deleteMMKV).not.toHaveBeenCalled();
+    expect(stored()).toBe(kept);
+    mockEnabled = false;
+    await expect(loadGuideRouteOfRide(1)).resolves.toBeNull();
+  });
 });

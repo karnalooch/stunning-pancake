@@ -3,6 +3,7 @@
  * guidance and as a line for the map. With the feature off nothing is read.
  */
 import { useEffect, useState } from 'react';
+import { guideKey } from '../ride/guideProgress';
 import { prepareRoute, type PreparedRoute } from '../ride/routeGuide';
 import { ROUTE_GUIDE_ENABLED } from '../ride/routeGuideSwitch';
 import { errorName } from '../services/appError';
@@ -16,7 +17,7 @@ export type ScreenGuide = {
 };
 
 export function useGuideRoute(riding: boolean, accountId: number | null, rideId: string | null): ScreenGuide | null {
-  const id = ROUTE_GUIDE_ENABLED && riding ? `${accountId}/${rideId}` : null;
+  const id = ROUTE_GUIDE_ENABLED && riding ? guideKey(accountId, rideId) : null;
   const [loaded, setLoaded] = useState<ScreenGuide | null>(null);
 
   useEffect(() => {

@@ -1,31 +1,31 @@
 /**
  * Where the rider is against the route, while the ride screen exists (#933, A0-2). Position and
  * accuracy come from one reading of what the phone already knows; nothing is switched on and
- * nothing of the recording is touched. Positions count only while the app is in front.
+ * nothing of the recording is touched. Positions count only while the app is in front; behind a
+ * dark screen services/routeGuideBehind.ts counts, and what either told is known to both.
  *
  * A failure here ends the guidance alone: it is not passed on.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import * as Location from 'expo-location';
-import { guideStep, initialGuideState, resetContinuity, type GuideEvent, type GuideState, type PreparedRoute } from '../ride/routeGuide';
+import { freshProgress, guideProgress, keepGuideProgress } from '../ride/guideProgress';
+import { guideStep, type GuideEvent, type GuideState, type PreparedRoute } from '../ride/routeGuide';
 import { errorName } from '../services/appError';
 import { useWhileShown } from './useWhileShown';
 
 const READ_EVERY_MS = 2_000;
 
-/** The first position read from now on may be an old one, whatever was read before. */
-const fresh = (state: GuideState): GuideState => ({ ...resetContinuity(state), last: null });
-
 export function useRouteGuide(
+  /** `guideKey` of the ride. */
+  ride: string,
   route: PreparedRoute,
   running: boolean,
   onEvent: (event: NonNullable<GuideEvent>, state: GuideState) => void,
 ): { state: GuideState; failed: boolean } {
-  const kept = useRef(initialGuideState());
   /** A reading asked for before a pause or a time away says nothing after it. */
   const round = useRef(0);
-  const [state, setState] = useState(initialGuideState);
+  const [state, setState] = useState(() => guideProgress(ride));
   const [failed, setFailed] = useState(false);
   const tell = useRef(onEvent);
   useEffect(() => {
@@ -35,14 +35,16 @@ export function useRouteGuide(
   // Declared before the reading below, so it has run by the first read.
   useEffect(() => {
     round.current += 1;
-    kept.current = fresh(kept.current);
-    const away = AppState.addEventListener('change', (next) => {
-      if (next === 'active') return;
+    keepGuideProgress(ride, freshProgress(guideProgress(ride)));
+    const change = AppState.addEventListener('change', (next) => {
       round.current += 1;
-      kept.current = fresh(kept.current);
+      const told = freshProgress(guideProgress(ride));
+      keepGuideProgress(ride, told);
+      // What was told behind the screen is seen at once.
+      if (next === 'active') setState(told);
     });
-    return () => away.remove();
-  }, [running]);
+    return () => change.remove();
+  }, [ride, running]);
 
   const read = useCallback(() => {
     if (AppState.currentState !== 'active') return;
@@ -50,9 +52,10 @@ export function useRouteGuide(
     const take = (position: Location.LocationObject | null) => {
       if (!position || asked !== round.current || AppState.currentState !== 'active') return;
       const { latitude, longitude, accuracy } = position.coords;
-      const step = guideStep(route, kept.current, { lat: latitude, lon: longitude, accuracyM: accuracy });
-      if (step.state === kept.current) return;
-      kept.current = step.state;
+      const before = guideProgress(ride);
+      const step = guideStep(route, before, { lat: latitude, lon: longitude, accuracyM: accuracy });
+      if (step.state === before) return;
+      keepGuideProgress(ride, step.state);
       setState(step.state);
       if (step.event) tell.current(step.event, step.state);
     };
@@ -74,7 +77,7 @@ export function useRouteGuide(
     } catch (error) {
       broken(error);
     }
-  }, [route]);
+  }, [ride, route]);
   useWhileShown(running && !failed, READ_EVERY_MS, read);
 
   return { state, failed };

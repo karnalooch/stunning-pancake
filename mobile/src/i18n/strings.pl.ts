@@ -143,6 +143,7 @@ export const stringsPl = {
     unnamed: 'bez nazwy',
     off: 'Jesteś poza trasą (ok. {m} m)',
     back: 'Znów na trasie',
+    channel: 'Prowadzenie po trasie',
     remaining: 'Do końca trasy: {km}',
     waiting: 'Trasa wczytana. Czekam na pozycję.',
     afterSignIn: 'Prowadzenie po trasie wraca po zalogowaniu tego samego konta. Po zalogowaniu innego trasa znika.',

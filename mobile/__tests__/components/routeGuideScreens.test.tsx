@@ -39,6 +39,7 @@ import { RideMapView } from '../../src/components/RideMapView';
 import { RouteGuideBar } from '../../src/components/ride/alpine/RouteGuideBar';
 import { useI18n } from '../../src/i18n/useI18n';
 import { setMapsOn } from '../../src/map/mapsSwitch';
+import { guideProgress, keepGuideProgress } from '../../src/ride/guideProgress';
 import { prepareRoute } from '../../src/ride/routeGuide';
 import { RouteFileCard } from '../../src/screens/alpine/RouteFileCard';
 import { HapticService } from '../../src/services/HapticService';
@@ -67,7 +68,9 @@ const reading = async (eastM: number, accuracy?: number | null) => {
   at(eastM, accuracy);
   await act(async () => void jest.advanceTimersByTime(2000));
 };
-const bar = (running = true) => <RouteGuideBar route={route} running={running} night={false} />;
+/** A ride of its own for every test: what was told in one is remembered. */
+let ride = 0;
+const bar = (running = true) => <RouteGuideBar ride={`1/${ride}`} route={route} running={running} night={false} />;
 const mount = async (element: React.ReactElement) => {
   await act(async () => {
     tree = TestRenderer.create(element);
@@ -80,6 +83,7 @@ const felt = () => jest.mocked(HapticService.trigger).mock.calls.map(([pattern])
 beforeEach(() => {
   jest.useFakeTimers();
   step = 0;
+  ride += 1;
   mockPosition = null;
   mockLocationThrows = false;
   mockOpenRide = null;
@@ -168,6 +172,19 @@ describe('the bar of the ride screen', () => {
     await reading(100);
     expect(Location.getLastKnownPositionAsync).toHaveBeenCalledTimes(reads);
   });
+});
+
+test('told behind a dark screen: seen at once in front, and not told again', async () => {
+  at(100);
+  await mount(bar());
+  await appState('background');
+  keepGuideProgress(`1/${ride}`, { ...guideProgress(`1/${ride}`), off: true, distanceM: 120 });
+  await appState('active');
+  expect(screen()).toContain('Jesteś poza trasą (ok. 120 m)');
+  for (let i = 0; i < 5; i += 1) await reading(100);
+  expect(felt()).toEqual([]);
+  await reading(5);
+  expect(felt()).toEqual(['route_back']);
 });
 
 test('the route lies under the line ridden, on a source of its own; a single point is no line', async () => {
