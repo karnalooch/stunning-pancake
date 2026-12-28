@@ -201,6 +201,8 @@ describe.each(RIDES)('a ride %s', (_name, prepare) => {
     await m.endOpenRideOnPhone();
     await settle();
     expect(disks.length).toBeGreaterThan(2);
+    // The press is stored first, before anything else.
+    expect(disks.map((disk) => disk.has('gps_pressed_stop')).slice(0, 2)).toEqual([false, true]);
     const later = now + 30 * MINUTE;
     for (const disk of disks) {
       now = later;
@@ -213,13 +215,15 @@ describe.each(RIDES)('a ride %s', (_name, prepare) => {
       w.events = [];
       launch();
       const wasEnded = recordedEnd() !== undefined;
+      const wasPressed = wasEnded || disk.has('gps_pressed_stop');
       expect(m.getOpenRideState() === null).toBe(wasEnded);
       // The button is there only for an open ride. Otherwise the next position puts GPS off.
       if (wasEnded) await position(500);
       else await m.endOpenRideOnPhone();
       expect(m.getOpenRideState()).toBeNull();
       expect(w.taskRegistered).toBe(false);
-      await othersThenOwner(points, wasEnded ? end : iso(ceasedAt ?? now));
+      // The first press counts, not this one (#973).
+      await othersThenOwner(points, wasPressed ? end : iso(ceasedAt ?? now));
     }
   });
 
