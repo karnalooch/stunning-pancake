@@ -123,10 +123,12 @@ def import_ride(user, data: bytes, asked_type: str | None = None) -> tuple[Activ
     shown = [p for p, outside in zip(points, visible, strict=True) if outside]
 
     start, end = _moment(points[0]), _moment(points[-1])
-    # One line is all a ride can hold, so a track cut in the middle gets none at all.
+    # One line is all a ride can hold, so a track cut in the middle gets none at all; nor does
+    # one whose line would cross a zone between two points outside it.
     route = None
-    if len(shown) > 1 and _in_one_piece(visible):
-        route = LineString([(p.lon, p.lat) for p in shown], srid=4326)
+    line = [(p.lon, p.lat) for p in shown]
+    if len(line) > 1 and _in_one_piece(visible) and not PrivacyService.line_enters_zone(user, line):
+        route = LineString(line, srid=4326)
     kept = None
     if now - start <= MAX_AGE_WITH_POINTS:
         kept = [[p.time_ms, round(p.lat, 7), round(p.lon, 7)] for p in shown]

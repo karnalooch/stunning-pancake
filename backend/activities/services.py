@@ -2,6 +2,8 @@ import logging
 import os
 import threading
 import time
+from itertools import pairwise
+from math import cos, hypot, radians
 
 import requests
 from django.contrib.gis.geos import LineString
@@ -13,6 +15,18 @@ from .route_check import Leg, RouterUnavailable
 from .signal_processing import GpsPoint, haversine_m
 
 logger = logging.getLogger(__name__)
+
+_METRES_PER_DEGREE = 111_195.0  # of latitude, on the earth of ``haversine_m``
+# A stored line is simplified by about a metre, so it may pass that much nearer than its points.
+_DRAWN_LINE_SLACK_M = 2.0
+
+
+def _distance_from_origin(a: tuple[float, float], b: tuple[float, float]) -> float:
+    """From (0, 0) to the nearest place of the segment ``a``-``b``."""
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    length = dx * dx + dy * dy
+    t = max(0.0, min(1.0, -(a[0] * dx + a[1] * dy) / length)) if length else 0.0
+    return hypot(a[0] + t * dx, a[1] + t * dy)
 
 
 class BRouterService:
@@ -367,6 +381,25 @@ class PrivacyService:
             all(haversine_m(point[1], point[0], lat, lon) > radius for lon, lat, radius in areas)
             for point in coords
         ]
+
+    @classmethod
+    def line_enters_zone(cls, user, coords) -> bool:
+        """Does the line through ``coords`` (lon, lat) run into a privacy zone of ``user``?
+
+        Also between two points which are both outside. The line is straight in longitude and
+        latitude, as it is drawn, and is measured on a flat map around the middle of the zone.
+        """
+        for zone in PrivacyZone.objects.filter(user=user):
+            lon0, lat0 = zone.center.x, zone.center.y
+            radius = cls.get_effective_radius(zone) + _DRAWN_LINE_SLACK_M
+            east = _METRES_PER_DEGREE * cos(radians(lat0))
+            flat = [
+                (((lon - lon0 + 180) % 360 - 180) * east, (lat - lat0) * _METRES_PER_DEGREE)
+                for lon, lat in coords
+            ]
+            if any(_distance_from_origin(a, b) <= radius for a, b in pairwise(flat)):
+                return True
+        return False
 
     @classmethod
     def mask_track(cls, user, route_path) -> "LineString | None":

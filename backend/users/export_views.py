@@ -11,10 +11,9 @@ from django.http import HttpResponse
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import BasePermission, IsAuthenticated
 from rest_framework.response import Response
 
-from activities.models import RideImport
 from activities.ride_sources import is_impersonated
 from users.export_models import UserDataExport
 
@@ -30,13 +29,16 @@ def _ttl_hours() -> int:
         return 24
 
 
-def _kept_from_viewer(request) -> Response | None:
-    """The export holds the points of imported files: not for a viewer of the account (#962)."""
-    if is_impersonated(request) and RideImport.objects.filter(user=request.user).exists():
-        return Response(
-            {"detail": "Only the rider can export this account."}, status=status.HTTP_403_FORBIDDEN
-        )
-    return None
+class _RiderInPerson(BasePermission):
+    """The export is all of the account: not for somebody acting on it, on any of its paths.
+
+    Also one made before: it may hold what has been removed from the account since.
+    """
+
+    message = "Only the rider can export this account."
+
+    def has_permission(self, request, view):
+        return not is_impersonated(request)
 
 
 def _export_response(job: UserDataExport, *, replayed: bool) -> Response:
@@ -58,7 +60,7 @@ def _export_response(job: UserDataExport, *, replayed: bool) -> Response:
 
 
 @api_view(["GET", "POST"])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, _RiderInPerson])
 def user_data_export_view(request):
     """Queue (POST) or list recent export jobs (GET)."""
     if request.method == "GET":
@@ -80,9 +82,6 @@ def user_data_export_view(request):
         )
 
     from users.export_tasks import export_user_data_task
-
-    if refused := _kept_from_viewer(request):
-        return refused
 
     now = timezone.now()
     with transaction.atomic():
@@ -122,13 +121,10 @@ def user_data_export_view(request):
 
 
 @api_view(["GET"])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, _RiderInPerson])
 def user_data_export_download_view(request, job_id: str):
     """Download completed export ZIP (owner only, before expiry)."""
     from activities.gpx_storage import read_gpx
-
-    if refused := _kept_from_viewer(request):
-        return refused
 
     try:
         job = UserDataExport.objects.get(job_id=job_id, user=request.user)

@@ -305,6 +305,48 @@ class PrivacyAndAgeTest(_ImportTest):
         answer = self.client.get(f"{url}gpx/")
         self.assertEqual((answer.status_code, answer.data["code"]), (404, "no_route"))
 
+    def midway(self, points, i, lon_offset=0.0):
+        """Between point ``i`` and the next, which are 55 m apart."""
+        return (points[i][1] + points[i + 1][1]) / 2, points[i][2] + lon_offset
+
+    def test_a_line_through_a_zone_without_a_point_inside_is_no_route(self):
+        points = _fresh_points()
+        self.zone(*self.midway(points, 15), 20)  # 28 m from both points
+        ride = self.imported(gpx(points))
+        self.assertEqual(len(ride.file_import.points), 30)  # none is inside
+        self.assertIsNone(ride.route_path)
+        url = f"/api/activities/sessions/{ride.pk}/"
+        self.assertIsNone(self.client.get(f"{url}detail/").data["route_coords"])
+        answer = self.client.get(f"{url}gpx/")
+        self.assertEqual((answer.status_code, answer.data["code"]), (404, "no_route"))
+
+    def test_a_line_beside_a_zone_stays(self):
+        points = _fresh_points()
+        self.zone(*self.midway(points, 15, lon_offset=0.0009), 50)  # 99 m to the east
+        self.assertEqual(self.imported(gpx(points)).route_path.num_coords, 30)
+
+    def test_two_far_points_around_a_zone(self):
+        start = timezone.now().replace(microsecond=0) - timedelta(days=1)
+        points = [(start, 10.0, 20.0), (start + timedelta(minutes=3), 10.009, 20.0)]  # 1 km
+        self.zone(10.0045, 20.0, 75)
+        self.assertIsNone(self.imported(gpx(points)).route_path)
+
+    def test_a_zone_made_later_between_two_points_takes_the_gpx_only(self):
+        points = _fresh_points()
+        ride = self.imported(gpx(points))
+        phone = ride_of(
+            self.user,
+            start_time=points[0][0] - timedelta(days=1),
+            end_time=points[-1][0] - timedelta(days=1),
+            route_path=ride.route_path,
+        )
+        self.zone(*self.midway(points, 15), 20)
+        answer = self.client.get(f"/api/activities/sessions/{ride.pk}/gpx/")
+        self.assertEqual((answer.status_code, answer.data["code"]), (404, "no_route"))
+        # Rides of the phone are treated as before.
+        answer = self.client.get(f"/api/activities/sessions/{phone.pk}/gpx/")
+        self.assertEqual(answer.status_code, 200)
+
     def test_a_zone_at_the_end_only_trims_the_line(self):
         points = _fresh_points()
         self.zone(points[-1][1], points[-1][2], 150)
@@ -701,20 +743,56 @@ class OnlyTheRiderSeesItTest(_ImportTest):
             self.assertEqual(self.send(client=client).status_code, 403)
         read.assert_not_called()
 
-        self.assertEqual(client.post("/api/users/me/export/").status_code, 403)
-        job = UserDataExport.objects.create(
-            user=self.user,
-            job_id="viewer01",
-            status=UserDataExport.STATUS_READY,
-            storage_uri="nowhere",
-            expires_at=timezone.now() + timedelta(hours=1),
-        )
-        answer = client.get(f"/api/users/me/export/{job.job_id}/download/")
-        self.assertEqual(answer.status_code, 403)
 
-    def test_without_imports_a_viewer_exports_as_before(self):
-        RideImport.objects.all().delete()
-        self.assertEqual(self.viewer().post("/api/users/me/export/").status_code, 202)
+class ExportOnlyForTheRiderTest(_ImportTest):
+    """The export of the account, on all three of its paths."""
+
+    def setUp(self):
+        super().setUp()
+        root = TemporaryDirectory()
+        self.addCleanup(root.cleanup)
+        environment = patch.dict("os.environ", {"GPX_LOCAL_ROOT": root.name})
+        environment.start()
+        self.addCleanup(environment.stop)
+        self.ride = self.imported()
+        self.ride_id = self.ride.pk  # a delete clears it
+        answer = self.client.post("/api/users/me/export/")
+        self.assertEqual(answer.status_code, 202)
+        self.job = answer.data["job_id"]
+        export_user_data_task(self.user.pk, self.job)
+        self.download = f"/api/users/me/export/{self.job}/download/"
+        self.viewer = APIClient()
+        self.viewer.credentials(HTTP_AUTHORIZATION=f"Bearer {preview_token(self.owner, self.user)}")
+
+    def assert_viewer_gets_nothing(self):
+        for method, url in (
+            ("get", "/api/users/me/export/"),
+            ("post", "/api/users/me/export/"),
+            ("get", self.download),
+        ):
+            with self.subTest(method=method, url=url):
+                answer = getattr(self.viewer, method)(url)
+                self.assertEqual(answer.status_code, 403)
+                self.assertNotIn(self.job.encode(), answer.content)
+
+    def assert_rider_downloads(self):
+        listed = self.client.get("/api/users/me/export/")
+        self.assertEqual([row["job_id"] for row in listed.data], [self.job])
+        answer = self.client.get(self.download)
+        self.assertEqual(answer.status_code, 200)
+        with zipfile.ZipFile(BytesIO(answer.content)) as archive:
+            self.assertIn(f"activities/{self.ride_id}.json", archive.namelist())
+
+    def test_with_an_imported_ride(self):
+        self.assert_viewer_gets_nothing()
+        self.assert_rider_downloads()
+
+    def test_after_the_imported_ride_is_removed(self):
+        self.ride.delete()
+        self.assertFalse(RideImport.objects.exists())
+        self.assert_viewer_gets_nothing()
+        # The archive made before is still the rider's.
+        self.assert_rider_downloads()
 
 
 class UploadEdgesTest(_ImportTest):
