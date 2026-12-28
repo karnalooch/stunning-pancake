@@ -34,8 +34,6 @@ export const GPS_STORAGE_KEYS = {
   CRASH_RELOAD: 'gps_crash_reload',
   /** The last delivery of positions that was dealt with: its number and stretch (`noteLoss`). */
   LAST_DELIVERY: 'gps_last_delivery',
-  /** Written only to see whether the store takes anything at all. */
-  STORE_CHECK: 'gps_store_check',
 } as const;
 
 export type OutboxState = 'pending' | 'syncing' | 'acked';

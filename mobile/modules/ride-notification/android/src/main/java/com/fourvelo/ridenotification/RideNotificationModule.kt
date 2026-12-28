@@ -32,11 +32,11 @@ class RideNotificationModule : Module() {
       RideSaving.saved(leg, number.toLong())
     }
 
-    // The oldest delivery JS is not done with, of this stretch and between these numbers, or null.
+    // The oldest delivery JS is not done with, of this stretch and between these numbers. Null: there is
+    // none. An error: it cannot be read now.
     Function("takeDelivery") { ride: String, leg: String, after: Double, before: Double ->
-      appContext.reactContext?.applicationContext?.let { context ->
-        RideDeliveries.take(context, ride, leg, after, before)?.let { RideDeliveries.toJs(it) }
-      }
+      val context = appContext.reactContext?.applicationContext ?: throw RideDeliveries.Unreadable("no context")
+      RideDeliveries.take(context, ride, leg, after, before)?.let { RideDeliveries.toJs(it) }
     }
 
     // It could not be stored for want of a working store: taken for nothing.

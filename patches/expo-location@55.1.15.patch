@@ -59,7 +59,7 @@ index b4f6c06ab28e48d377e7ae7e63f334792b2c9633..880c6688733dadb0365a7e2abf57a48c
 +      try {
 +        onHandedOver?.invoke(data)
 +      } catch (e: Throwable) {
-+        Log.w(TAG, "Delivery not kept for the ride", e)
++        Log.w(TAG, "Delivery not kept for the ride: ${e.javaClass.simpleName}")
 +      }
        mTask?.execute(data, null, callback)
      } else {

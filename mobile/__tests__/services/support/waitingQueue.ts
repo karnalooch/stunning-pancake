@@ -17,10 +17,12 @@ export const queue = {
   saved: [] as number[],
   /** The queue is full, or its disk. */
   refuses: false,
+  /** The Keystore does not answer now. */
+  unreadable: false,
 };
 
 export function resetQueue(): void {
-  Object.assign(queue, { kept: [], number: 1_000, watched: null, saved: [], refuses: false });
+  Object.assign(queue, { kept: [], number: 1_000, watched: null, saved: [], refuses: false, unreadable: false });
 }
 
 const find = (of: string, number: number) => queue.kept.find((k) => k.of === of && k.number === number);
@@ -39,9 +41,11 @@ const native = {
   takeDelivery: (ride: string, leg: string, after: number, before: number) => {
     const of = `${ride}|${leg}`;
     const next = queue.kept
-      .filter((k) => k.of === of && k.number > after && k.number < before && k.taken < 2)
+      .filter((k) => k.of === of && k.number > after && k.number < before)
       .sort((a, b) => a.number - b.number)[0];
     if (!next) return null;
+    if (next.taken < 2 && queue.unreadable) throw new Error('InvalidKeyException');
+    if (next.taken >= 2) return { number: next.number, lost: true, cameMs: 0, cameWallMs: 0, locations: [] };
     next.taken += 1;
     return { number: next.number, cameMs: next.cameMs, cameWallMs: next.cameWallMs, locations: next.locations };
   },
@@ -61,8 +65,9 @@ export async function come(locations: Location[], dead = false): Promise<void> {
   queue.number += 1;
   const { number } = queue;
   const kept = queue.watched !== null && !queue.refuses;
-  if (kept) {
-    queue.kept.push({ of: queue.watched!, number, cameMs: performance.now(), cameWallMs: Date.now(), locations, taken: 0 });
+  if (queue.watched !== null) {
+    // Of one that is not accepted only the number stays.
+    queue.kept.push({ of: queue.watched, number, cameMs: performance.now(), cameWallMs: Date.now(), locations, taken: kept ? 0 : 2 });
   }
   if (!dead) await world().taskHandler!({ data: { locations, delivery: number, ...(kept && { kept }) } });
 }

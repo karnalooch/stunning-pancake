@@ -63,6 +63,16 @@ const route = () =>
   ((stored('gps_buffer') ?? []) as { lat: number; segment_break?: boolean }[]).map(
     (p) => `${p.segment_break ? '!' : ''}${Math.round(((p.lat - 52) * Math.PI * 6371e3) / 180) || 0}`,
   );
+/** Noted for good that positions of the ride are missing. */
+const incomplete = () => ((stored('ride_gaps') ?? []) as { activityId: number; incomplete?: boolean }[]).some((g) => g.activityId === RIDE && g.incomplete);
+/** The store takes everything but the list of the points, as when only something small fits in. */
+const listRefused = () => {
+  world().onWrite = (key) => {
+    if (key === 'gps_buffer') throw new Error('full');
+  };
+};
+/** The places without the marks of a new stretch. */
+const places = () => route().map((p) => p.replace('!', ''));
 /** In the ride, and in the gaps nobody recorded. */
 const way = () => {
   const { distanceM, unrecordedM } = stored('current_stats');
@@ -218,10 +228,95 @@ test('the store is full for a while: the deliveries wait and are not given up', 
     throw new Error('full');
   };
   for (const at of [50, 75, 100, 125, 150]) await go(at).catch(() => undefined);
+  listRefused();
+  for (const at of [175, 200, 225]) await go(at).catch(() => undefined);
   world().onWrite = null;
-  await go(175);
-  expect(route()).toEqual(['0', '25', '50', '75', '100', '125', '150', '175']);
+  await go(250);
+  expect(route()).toEqual(['0', '25', '50', '75', '100', '125', '150', '175', '200', '225', '250']);
+  expect(incomplete()).toBe(false);
 });
+
+test('the last delivery before a pause cannot be stored: the resume waits for the store and takes it', async () => {
+  listRefused();
+  await go(50).catch(() => undefined);
+  await ride.pauseTracking();
+  now += 60_000;
+  await expect(ride.resumeTracking()).rejects.toThrow('full');
+  expect(stored('tracking_state').isPaused).toBe(true);
+  world().onWrite = null;
+  await ride.resumeTracking();
+  m.stopGpsBackgroundSync();
+  await go(75);
+  expect(places()).toEqual(['0', '25', '50', '75']);
+  expect(incomplete()).toBe(false);
+});
+
+test('STOP works although the last delivery cannot be stored: the ride is noted as incomplete', async () => {
+  listRefused();
+  await go(50).catch(() => undefined);
+  // Only the sending fails on the full store. The end itself is recorded.
+  await ride.stopTracking().catch(() => undefined);
+  world().onWrite = null;
+  expect(stored('pending_finalizations')).toHaveLength(1);
+  expect(incomplete()).toBe(true);
+  // Android still has it, for its owner.
+  expect(queue.kept.find((k) => k.number === 1_003)!.taken).toBe(0);
+});
+
+test('the Keystore does not answer for a while: the present ones wait too, and then all are recorded', async () => {
+  await goDead(50);
+  startJs();
+  queue.unreadable = true;
+  await go(75).catch(() => undefined);
+  await go(100).catch(() => undefined);
+  expect(route()).toEqual(['0', '25']);
+  queue.unreadable = false;
+  await go(125);
+  expect(route()).toEqual(['0', '25', '50', '75', '100', '125']);
+  expect(way()).toEqual([125, 0]);
+});
+
+test('the Keystore does not answer any more: after a minute the ride goes on, with a marked gap', async () => {
+  await goDead(50);
+  startJs();
+  queue.unreadable = true;
+  for (let i = 3; i < 16; i += 1) await go(i * 25).catch(() => undefined);
+  expect(route()).toEqual(['0', '25', '!375']);
+  await go(400);
+  expect(way()).toEqual([50, 350]);
+  expect(incomplete()).toBe(true);
+});
+
+test('one that Android has not kept does not wait for those it cannot read', async () => {
+  await goDead(50);
+  startJs();
+  queue.unreadable = true;
+  queue.refuses = true;
+  await go(75);
+  await go(100);
+  expect(route()).toEqual(['0', '25', '!75', '100']);
+});
+
+test.each<[string, boolean]>([['STOP', false], ['a pause and a resume', true]])(
+  'the Keystore does not answer at %s: nothing is taken, and the ride is noted as incomplete',
+  async (_name, resumed) => {
+    await goDead(50);
+    startJs();
+    queue.unreadable = true;
+    if (resumed) {
+      await ride.pauseTracking();
+      expect(incomplete()).toBe(false);
+      now += 60_000;
+      // The ride must not stand still for it.
+      await expect(ride.resumeTracking()).resolves.toBe(true);
+      m.stopGpsBackgroundSync();
+    } else {
+      await ride.stopTracking();
+    }
+    expect(incomplete()).toBe(true);
+    expect(queue.kept.find((k) => k.number === 1_003)!.taken).toBe(0);
+  },
+);
 
 test('one that ends JS each time is given up after two times, with a mark, and the rest goes on', async () => {
   await goDead(50);
@@ -231,6 +326,30 @@ test('one that ends JS each time is given up after two times, with a mark, and t
   await go(100);
   expect(route()).toEqual(['0', '25', '!75', '100']);
   expect(way()).toEqual([50, 50]);
+  expect(incomplete()).toBe(true);
+});
+
+test.each<[string, () => Promise<unknown>]>([
+  ['STOP', () => ride.stopTracking()],
+  ['a pause', () => ride.pauseTracking()],
+])('one that is lost right before %s: no position follows, so the ride itself says it', async (_name, end) => {
+  await goDead(50);
+  queue.kept.at(-1)!.taken = 2;
+  startJs();
+  await end();
+  expect(incomplete()).toBe(true);
+  // Not a length: nobody knows it, and the screens show nothing they cannot tell.
+  expect(stored('ride_gaps')).toEqual([{ activityId: RIDE, owner: 1, metres: 0, seconds: 0, incomplete: true }]);
+});
+
+test('a loss that no good position follows before STOP is noted too', async () => {
+  queue.number += 5;
+  now += 5_000;
+  const poor = place(50, now);
+  await come([{ ...poor, coords: { ...poor.coords, accuracy: 900 } }]);
+  expect(incomplete()).toBe(false);
+  await ride.stopTracking();
+  expect(incomplete()).toBe(true);
 });
 
 test('one that Android could not keep is marked as lost', async () => {
@@ -266,11 +385,8 @@ test.each<[string, () => Promise<unknown>]>([
 test('they could not be stored at the sign-out: they wait for the owner, and another account gets none', async () => {
   await goDead(50);
   startJs();
-  world().onWrite = (key) => {
-    if (key === 'gps_buffer') throw new Error('full');
-  };
+  listRefused();
   m.setActiveGpsOwner(null);
-  world().onWrite = null;
   expect(stored('tracking_state').isPaused).toBe(true);
   expect(route()).toEqual(['0', '25']);
   // Between the pause and GPS off: not a part of the ride.
@@ -279,11 +395,15 @@ test('they could not be stored at the sign-out: they wait for the owner, and ano
 
   now += 60_000;
   m.setActiveGpsOwner(1);
+  // Still full at the resume: also that loses nothing.
+  await expect(ride.resumeTracking()).rejects.toThrow('full');
+  world().onWrite = null;
   await ride.resumeTracking();
   m.stopGpsBackgroundSync();
-  expect(route().map((p) => p.replace('!', ''))).toEqual(['0', '25', '50']);
+  expect(places()).toEqual(['0', '25', '50']);
   await go(75);
-  expect(route().map((p) => p.replace('!', ''))).toEqual(['0', '25', '50', '75']);
+  expect(places()).toEqual(['0', '25', '50', '75']);
+  expect(incomplete()).toBe(false);
 });
 
 test('the next ride, also of another account, gets nothing of the one before', async () => {

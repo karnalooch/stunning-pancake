@@ -59,7 +59,7 @@ test('expo-location hands a delivery to RideSaving at the one place where it goe
   const consumer = readFileSync(inPackage('expo-location', 'location/taskConsumers/LocationTaskConsumer.kt'), 'utf8');
   expect(consumer.replace(/\s+/g, ' ')).toContain(
     'try { onHandedOver?.invoke(data) } ' +
-      'catch (e: Throwable) { Log.w(TAG, "Delivery not kept for the ride", e) } mTask?.execute(data, null, callback)',
+      'catch (e: Throwable) { Log.w(TAG, "Delivery not kept for the ride: ${e.javaClass.simpleName}") } mTask?.execute(data, null, callback)',
   );
   expect(consumer.match(/\.execute\(/g)).toHaveLength(1);
 });

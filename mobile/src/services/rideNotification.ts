@@ -22,6 +22,8 @@ const AGE_LIMIT_MS = 10 * 60_000;
 /** A delivery of positions that Android kept because JS was not done with it. */
 export interface WaitingDelivery {
   number: number;
+  /** Only its number is left: it was not accepted, is damaged, or JS has died with it twice. */
+  lost?: boolean;
   /** When it came: by the clock of the phone's boot, and by the phone clock. */
   cameMs: number;
   cameWallMs: number;
@@ -153,9 +155,15 @@ export function noteDeliverySaved(sinceMs: number | null | undefined, delivery: 
   }
 }
 
+/** Android has waiting deliveries and cannot read them now. They stay where they are. */
+export class WaitingUnreadableError extends Error {
+  override name = 'WaitingUnreadableError';
+}
+
 /**
- * The oldest delivery that Android still keeps of this stretch, with a number between the two, or
- * null. The same one comes again until `noteDeliverySaved`, but not after JS has died with it twice.
+ * The oldest delivery that Android still keeps of this stretch, with a number between the two. Null:
+ * there is none, or the build is older. The same one comes again until `noteDeliverySaved`. Throws
+ * `WaitingUnreadableError`.
  */
 export function takeWaitingDelivery(
   sinceMs: number | null | undefined,
@@ -166,8 +174,7 @@ export function takeWaitingDelivery(
   try {
     return native()?.takeDelivery?.(ride, legOf(sinceMs), after, before) ?? null;
   } catch {
-    // The numbers then tell that it is missing.
-    return null;
+    throw new WaitingUnreadableError();
   }
 }
 

@@ -57,6 +57,9 @@ internal object RideSaving {
   private const val KEEP_AGAIN_MS = 10_000L
   /** A disk or a Keystore that hangs must not hold the positions back from JS. */
   private const val DISK_MS = 2_000L
+  /** A little over the time that RideDeliveries waits for the store of JS to be written down. */
+  private const val CLEAN_MS = 65_000L
+  private const val A_DAY_MS = 24L * 60 * 60_000
   /** Above the numbers of the last process that are not on the disk. */
   private const val NEW_PROCESS = 1_000_000L
 
@@ -88,6 +91,7 @@ internal object RideSaving {
   /** The store does not have `watch`: a next process would not know of the ride. Since when, or null. */
   private var notKeptAt: Long? = null
 
+  private val clean = Runnable { safely { context?.let { RideDeliveries.clean(it) } } }
   private val overdue = Runnable { safely { if (waiting.isNotEmpty()) tell() } }
 
   /** At the start of the process: a ride of an earlier one may be going on. */
@@ -97,6 +101,8 @@ internal object RideSaving {
     onThread {
       this.context = context
       if (watch == null) watch = kept(context)
+      // Only what JS took long ago: after a loss of power it may need the newer ones once more.
+      safely { RideDeliveries.clean(context, A_DAY_MS) }
     }
   }
 
@@ -109,6 +115,7 @@ internal object RideSaving {
     watch = next
     keep(context, next)
     safely { RideDeliveries.begins(context, ride, leg) }
+    cleanLater()
   }
 
   fun lastNumber(): Long = lastNumber.get()
@@ -157,6 +164,7 @@ internal object RideSaving {
     // At once: a process that ends now must not leave a ride to be watched.
     val context = context ?: return@onThread
     safely { RideDeliveries.ended(context) }
+    cleanLater()
     if (store(context).edit().clear().commit() || store(context).edit().clear().commit()) return@onThread
     // What stays there harms nobody, see `withCertainRide`: without a ride no position comes either.
     Log.w(TAG, "The end of the ride is not stored, its file removed: ${context.deleteSharedPreferences(STORE)}")
@@ -193,6 +201,11 @@ internal object RideSaving {
       else if (!told && waiting.size >= ENOUGH && delivery.at - since >= LIMIT_MS) tell()
     }
     if (kept.get(DISK_MS, TimeUnit.MILLISECONDS)) data.putBoolean("kept", true)
+  }
+
+  private fun cleanLater() {
+    handler.removeCallbacks(clean)
+    handler.postDelayed(clean, CLEAN_MS)
   }
 
   /** This timer runs only while the phone is awake. */
@@ -288,7 +301,8 @@ internal object RideSaving {
     try {
       block()
     } catch (error: Throwable) {
-      Log.w(TAG, "The saving of the ride is not watched", error)
+      // Only the name: a message may carry a path, and with it the account.
+      Log.w(TAG, "The saving of the ride is not watched: ${error.javaClass.simpleName}")
     }
   }
 }

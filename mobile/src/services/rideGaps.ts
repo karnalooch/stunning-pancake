@@ -11,7 +11,14 @@ const KEY = 'ride_gaps';
 /** The newest rides with a gap; a ride without one takes no place. */
 const MAX_RIDES = 200;
 
-type RideGap = { activityId: number; owner: number | null; metres: number; seconds?: number };
+type RideGap = {
+  activityId: number;
+  owner: number | null;
+  metres: number;
+  seconds?: number;
+  /** Positions of it are missing, or may be, and nobody knows how long the way was (#973). */
+  incomplete?: boolean;
+};
 
 function load(storage: GpsStorageAdapter): RideGap[] {
   try {
@@ -25,8 +32,17 @@ function load(storage: GpsStorageAdapter): RideGap[] {
 
 /** The whole unrecorded length and time of the ride so far, so writing it twice changes nothing. */
 export function saveRideGap(storage: GpsStorageAdapter, gap: RideGap): void {
-  const others = load(storage).filter((entry) => entry.activityId !== gap.activityId);
-  storage.set(KEY, JSON.stringify([...others, gap].slice(-MAX_RIDES)));
+  const all = load(storage);
+  const others = all.filter((entry) => entry.activityId !== gap.activityId);
+  const incomplete = gap.incomplete || all.find((entry) => entry.activityId === gap.activityId)?.incomplete;
+  storage.set(KEY, JSON.stringify([...others, incomplete ? { ...gap, incomplete } : gap].slice(-MAX_RIDES)));
+}
+
+/** Positions of the ride are missing without a way that could tell it. It stays so for good. */
+export function noteRideIncomplete(storage: GpsStorageAdapter, activityId: number, owner: number | null): void {
+  const known = load(storage).find((entry) => entry.activityId === activityId);
+  if (known?.incomplete) return;
+  saveRideGap(storage, { ...(known ?? { activityId, owner, metres: 0, seconds: 0 }), incomplete: true });
 }
 
 /**
