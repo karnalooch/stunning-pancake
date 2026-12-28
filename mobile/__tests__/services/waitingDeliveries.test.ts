@@ -110,9 +110,19 @@ test('a long death of JS is not taken for a clock set back (#696)', async () => 
   expect(way()).toEqual([42 * 25, 0]);
 });
 
-test('the process is killed at any write while it takes them: every place once', async () => {
-  await goDead(50);
-  await goDead(75, 100);
+test.each<[string, number[], () => Promise<void>]>([
+  ['several in one', [50, 75, 100], async () => {
+    await goDead(50);
+    await goDead(75, 100);
+  }],
+  // The later one is held until the next position tells whether it is true.
+  ['a gap inside of one', [50, 600], () => {
+    now += 125_000;
+    return come([place(50, now - 120_000), place(600, now)], true);
+  }],
+])('the process is killed at any write while it takes them (%s): every place once', async (_name, places0, die) => {
+  await die();
+  const end = places0.at(-1)!;
   const mem = new Map(world().mem);
   const kept = JSON.stringify(queue.kept);
   const from = now;
@@ -121,25 +131,25 @@ test('the process is killed at any write while it takes them: every place once',
   for (let at = 1; ; at += 1) {
     world().mem = new Map(mem);
     queue.kept = JSON.parse(kept);
-    queue.number = 1_004;
+    queue.number = 1_002 + (JSON.parse(kept) as { number: number }[]).filter((k) => k.number > 1_002).length;
     now = from;
     startJs();
     world().ops = 0;
     world().crashAtOp = at;
     // Whatever is caught on the way: this JS does nothing more.
     let killed = false;
-    await go(125).catch((e: Error) => {
+    await go(end + 25).catch((e: Error) => {
       killed = e.message === KILLED;
     });
     const done = world().crashAtOp !== null;
     world().crashAtOp = null;
     startJs();
-    await go(150);
+    await go(end + 50);
     const places = route().map((p) => p.replace('!', ''));
-    const all = ['0', '25', '50', '75', '100', '125', '150'];
+    const all = [0, 25, ...places0, end + 25, end + 50].map(String);
     // The filter notes a point before the point is stored, so the one being written may be missing.
     const missing = all.filter((p) => !places.includes(p));
-    if (places.length !== new Set(places).size || missing.length > 1 || way()[0]! + way()[1]! !== 150) {
+    if (places.length !== new Set(places).size || missing.length > 1 || way()[0]! + way()[1]! !== end + 50) {
       wrong.push(`${at}: ${route().join(' ')} way ${way().join('+')}`);
     }
     if (killed) kills += 1;
@@ -147,6 +157,49 @@ test('the process is killed at any write while it takes them: every place once',
   }
   expect(wrong).toEqual([]);
   expect(kills).toBeGreaterThan(10);
+});
+
+test('very many of them are taken in parts, and the present ones wait for their turn; STOP takes the rest', async () => {
+  for (let i = 2; i < 232; i += 1) await goDead(i * 25);
+  startJs();
+  await go(232 * 25);
+  expect(route()).toHaveLength(102);
+  await go(233 * 25);
+  expect(route()).toHaveLength(202);
+  await go(234 * 25);
+  expect(route()).toEqual(Array.from({ length: 235 }, (_, i) => String(i * 25)));
+  for (let i = 235; i < 365; i += 1) await goDead(i * 25);
+  await ride.pauseTracking();
+  expect(route()).toEqual(Array.from({ length: 365 }, (_, i) => String(i * 25)));
+  expect(way()).toEqual([364 * 25, 0]);
+});
+
+test('how far a delivery is dealt with is written together with the ride, not after it', async () => {
+  await goDead(50, 75);
+  startJs();
+  world().crashKey = 'gps_last_delivery';
+  await expect(go(100)).rejects.toThrow(KILLED);
+  expect(stored('tracking_state').delivered).toEqual({ n: 1_003, at: 1 });
+  // Whatever the filter would say of its positions now, they are not looked at again.
+  const kept = queue.kept.find((k) => k.number === 1_003)!;
+  kept.locations = [place(80, now + 1_000), place(90, now + 2_000)];
+  startJs();
+  await go(125);
+  expect(route()).toEqual(['0', '25', '50', '75', '100', '125']);
+});
+
+test('events of deliveries it has already taken come late, one by one: nothing is recorded again (#696)', async () => {
+  for (const at of [50, 75, 100, 125, 150]) await goDead(at);
+  startJs();
+  await go(175);
+  for (const { number, locations } of queue.kept.slice(2, 7)) {
+    now += 5_000;
+    await world().taskHandler!({ data: { locations, delivery: number, kept: true } });
+  }
+  now += 5_000;
+  await go(200);
+  expect(route()).toEqual(['0', '25', '50', '75', '100', '125', '150', '175', '200']);
+  expect(way()).toEqual([200, 0]);
 });
 
 test('the phone loses power and the store of the app is older than the queue: they are taken again', async () => {

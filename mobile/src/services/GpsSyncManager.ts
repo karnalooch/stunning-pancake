@@ -1506,9 +1506,16 @@ async function recordLocations({
 
     ensureBufferSchema(storage);
     noteRideTime(storage);
-    // First what came before it while no JS worked. When that fails, this one waits there too.
-    if (typeof number === 'number') state = recordWaiting(storage, state, number);
     locations.forEach(noteRecordedPosition);
+    // First what came before it while no JS worked. When that fails, this one waits there too.
+    if (typeof number === 'number') {
+      const waited = recordWaiting(storage, state, number, WAITING_AT_ONCE);
+      state = waited.state;
+      if (!waited.all) {
+        sendRideWhileHidden();
+        return 'stored';
+      }
+    }
     const recorded = recordDelivery(storage, state, { locations, number, kept });
     state = recorded.state;
     outcome = recorded.stored ? 'stored' : 'refused';
@@ -1598,16 +1605,27 @@ function recordDelivery(
 }
 
 /**
- * The deliveries that Android kept because JS was dead or could not store them (#973), in order and
- * up to `before`: into the same ride and stretch, through the same filter. The time of each is when
- * it came. Throws when one cannot be stored; it and all after it go on waiting.
+ * So many with one position that comes; it waits then for its turn as well. Each point rewrites the
+ * list of the points not sent yet, so a long death of JS taken at once would hold the app still.
  */
-function recordWaiting(storage: GpsStorageAdapter, before: TrackingState, beforeNumber = Infinity): TrackingState {
+const WAITING_AT_ONCE = 100;
+
+/**
+ * The deliveries that Android kept because JS was dead or could not store them (#973), in order and
+ * up to `beforeNumber`: into the same ride and stretch, through the same filter. The time of each is
+ * when it came. `all`: no more of them wait. Throws when one cannot be stored; it and all after it go on waiting.
+ */
+function recordWaiting(
+  storage: GpsStorageAdapter,
+  before: TrackingState,
+  beforeNumber = Infinity,
+  most = Infinity,
+): { state: TrackingState; all: boolean } {
   let state = before;
   const ride = rideKey(storage, state);
   const sinceMs = state.recordingSince?.wallMs;
   let count = 0;
-  for (;;) {
+  while (count < most) {
     const last = lastNumberOf(storage, state);
     const waiting = takeWaitingDelivery(sinceMs, ride, last, beforeNumber);
     if (!waiting || !(waiting.number > last)) break;
@@ -1628,7 +1646,7 @@ function recordWaiting(storage: GpsStorageAdapter, before: TrackingState, before
     count += 1;
   }
   if (count > 0) console.info(`[GPS] ${count} waiting deliveries recorded`);
-  return state;
+  return { state, all: count < most };
 }
 
 /**
@@ -1642,7 +1660,7 @@ function recordAllWaiting(storage: GpsStorageAdapter, state: TrackingState): Tra
     if (loadPendingFinalization(storage, state.activityId)) return state;
     renumberAfterLoss(storage);
     ensureBufferSchema(storage);
-    return recordWaiting(storage, loadTrackingState(storage) ?? state);
+    return recordWaiting(storage, loadTrackingState(storage) ?? state).state;
   } catch (error) {
     console.warn('[GPS] waiting deliveries not recorded', errorName(error));
     return loadTrackingState(storage) ?? state;
