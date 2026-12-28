@@ -47,7 +47,11 @@ import android.content.Context
 import android.os.Bundle
 import fake.Phone
 
-class Activity
+class Activity {
+  var isFinishing = false
+  var madeAnew = 0
+  fun recreate() { madeAnew += 1 }
+}
 open class Application : Context() {
   interface ActivityLifecycleCallbacks {
     fun onActivityCreated(activity: Activity, state: Bundle?)
@@ -176,7 +180,7 @@ class SharedPreferences {
 
 open class Context {
   val applicationContext get() = this
-  var noBackupFilesDir = java.io.File("none")
+  open var noBackupFilesDir = java.io.File("none")
   val packageName = "app"
   val packageManager = PackageManager()
   val applicationInfo = ApplicationInfo()
@@ -208,7 +212,7 @@ package android.os
 import fake.Phone
 
 class Bundle
-class Looper
+class Looper { companion object { fun getMainLooper() = Looper() } }
 class HandlerThread(val name: String) {
   val looper = Looper()
   fun start() = Unit

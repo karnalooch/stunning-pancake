@@ -3,9 +3,12 @@ package com.fourvelo.ridenotification
 import android.app.Activity
 import android.app.Application
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import com.facebook.react.ReactApplication
+import com.facebook.react.ReactHost
 import expo.modules.updates.errorrecovery.ErrorRecovery
 import java.io.File
 import java.io.FileOutputStream
@@ -13,8 +16,8 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 
 /**
@@ -38,7 +41,9 @@ internal object RideRevival : Application.ActivityLifecycleCallbacks {
 
   /** Null: the screens are not counted, so nothing is known about them. */
   @Volatile private var app: Application? = null
-  private val screens = AtomicInteger()
+  /** Those that exist, the hidden ones too. Changed only on the main thread. */
+  private val screens = CopyOnWriteArraySet<Activity>()
+  private val main by lazy { Handler(Looper.getMainLooper()) }
   /** JS was started anew, and no later delivery is stored yet. */
   @Volatile private var awaited: Awaited? = null
 
@@ -55,26 +60,30 @@ internal object RideRevival : Application.ActivityLifecycleCallbacks {
    * JS starts anew when the limit allows it. When it does not, or JS fails again, the watching of
    * RideSaving tells the rider.
    */
-  private fun keepProcess(): Boolean = decide { ride ->
-    if (takeReload(ride)) startJs(ride) else Log.w(TAG, "The process lives for the ride, JS does not: the limit")
-    true
-  }
+  private fun keepProcess(): Boolean = decide({ true }) { ride -> startJs(ride, counted = false) }
 
   /** The reload with a screen was refused. The limit is counted already, for the same attempt. */
-  fun revive(ride: String): Boolean = decide { it == ride && startJs(ride) }
+  fun revive(ride: String): Boolean = decide({ it == ride && host() != null }) { startJs(it, counted = true) }
 
-  /** False, as for a ride that is not known, also when there is no answer in time. */
-  private fun decide(then: (String) -> Boolean): Boolean {
+  /**
+   * Yes for a ride that goes on for certain and without a screen. No for all the rest, also when there
+   * is no answer in time. The answer is given once: `then` runs only after a yes that the caller gets
+   * too, so nothing begins behind the back of somebody who was told no and ends the process. What may
+   * take long, as the disk, belongs to `then` and to a thread of its own.
+   */
+  private fun decide(also: (String) -> Boolean, then: (String) -> Unit): Boolean {
     val answer = CompletableFuture<Boolean>()
     RideSaving.withCertainRide { ride ->
-      if (!answer.isDone) answer.complete(ride != null && app != null && screens.get() == 0 && then(ride))
+      val yes = ride != null && app != null && screens.isEmpty() && also(ride)
+      if (answer.complete(yes) && yes) then(ride!!)
     }
-    return try {
-      answer.get(ANSWER_MS, TimeUnit.MILLISECONDS)
+    try {
+      return answer.get(ANSWER_MS, TimeUnit.MILLISECONDS)
     } catch (error: Exception) {
-      answer.cancel(false)
+      // Refused, unless the answer came in this very moment.
+      if (!answer.complete(false)) return answer.getNow(false)
       Log.w(TAG, "No answer about the ride: as without one")
-      false
+      return false
     }
   }
 
@@ -122,34 +131,70 @@ internal object RideRevival : Application.ActivityLifecycleCallbacks {
     return file.readText() == text
   }
 
+  private fun host() = (app as? ReactApplication)?.reactHost
+
   /**
    * The old JS has to be gone first. React Native ends it by itself too, after the error, and that
    * end must not meet a new JS that is just starting: both then stand for good (measured, trial Z0b).
    */
-  private fun startJs(ride: String): Boolean {
-    val host = (app as? ReactApplication)?.reactHost ?: return false
-    awaited = Awaited(RideSaving.lastNumber(), SystemClock.elapsedRealtime())
+  private fun startJs(ride: String, counted: Boolean) {
     thread(name = TAG) {
       try {
+        if (!counted && !takeReload(ride)) {
+          Log.w(TAG, "The process lives for the ride, JS does not: the limit")
+          return@thread
+        }
+        val host = host() ?: return@thread
+        awaited = Awaited(RideSaving.lastNumber(), SystemClock.elapsedRealtime())
         if (!host.destroy("4VELO: JS starts anew for the ride", null).waitForCompletion(DESTROY_S, TimeUnit.SECONDS)) {
           Log.w(TAG, "The old JS does not end, no new one")
           return@thread
         }
-        Thread.sleep(SETTLE_MS)
-        // Meanwhile a pause, the end of the ride or a sign-out may have been carried out.
-        RideSaving.withCertainRide { now ->
-          if (now == ride) {
-            Log.w(TAG, "JS starts anew without a screen")
-            host.start()
-          } else {
-            Log.w(TAG, "The ride does not go on any more, JS is not started")
-          }
-        }
+        main.post { safely { afterDestroy(host, ride, screens.toList()) } }
       } catch (error: Throwable) {
-        Log.w(TAG, "JS not started anew: ${error.javaClass.simpleName}")
+        failed(error)
       }
     }
-    return true
+  }
+
+  /**
+   * On the main thread, where screens come and go. The rider may have opened the app meanwhile. A
+   * screen from before the end of the old JS (`early`) lost its content with it and would stay white:
+   * it is made anew, and it starts JS by itself, as a later screen does. Only without any the start is
+   * here.
+   */
+  private fun afterDestroy(host: ReactHost, ride: String, early: List<Activity>) {
+    main.postDelayed({
+      // Meanwhile a pause, the end of the ride or a sign-out may have been carried out.
+      RideSaving.withCertainRide { now ->
+        main.post {
+          safely {
+            val white = early.filter { it in screens && !it.isFinishing }
+            white.forEach { it.recreate() }
+            if (white.isNotEmpty()) {
+              Log.w(TAG, "The app was opened meanwhile, its screen is made anew")
+            } else if (screens.isNotEmpty()) {
+              Log.w(TAG, "The app was opened meanwhile, its screen starts JS")
+            } else if (now != ride) {
+              Log.w(TAG, "The ride does not go on any more, JS is not started")
+            } else {
+              Log.w(TAG, "JS starts anew without a screen")
+              host.start()
+            }
+          }
+        }
+      }
+    }, SETTLE_MS)
+  }
+
+  private fun failed(error: Throwable) = Log.w(TAG, "JS not started anew: ${error.javaClass.simpleName}")
+
+  private inline fun safely(work: () -> Unit) {
+    try {
+      work()
+    } catch (error: Throwable) {
+      failed(error)
+    }
   }
 
   /** A delivery of the ride is stored: that, and not the start of JS, says that the ride goes on. */
@@ -160,8 +205,8 @@ internal object RideRevival : Application.ActivityLifecycleCallbacks {
     Log.i(TAG, "The ride goes on ${SystemClock.elapsedRealtime() - since.sinceMs} ms after JS was started anew")
   }
 
-  override fun onActivityCreated(activity: Activity, state: Bundle?) { screens.incrementAndGet() }
-  override fun onActivityDestroyed(activity: Activity) { screens.decrementAndGet() }
+  override fun onActivityCreated(activity: Activity, state: Bundle?) { screens.add(activity) }
+  override fun onActivityDestroyed(activity: Activity) { screens.remove(activity) }
   override fun onActivityStarted(activity: Activity) = Unit
   override fun onActivityResumed(activity: Activity) = Unit
   override fun onActivityPaused(activity: Activity) = Unit

@@ -9,7 +9,7 @@ import expo.modules.location.taskConsumers.LocationTaskConsumer
 import expo.modules.updates.errorrecovery.ErrorRecovery
 import fake.Phone
 import java.io.File
-import java.util.concurrent.atomic.AtomicInteger
+import kotlin.concurrent.thread
 import kotlin.io.path.createTempDirectory
 
 /* The real RideRevival.kt with RideSaving.kt on a JVM: run by __tests__/services/rideSavingAndroid.test.ts. */
@@ -18,10 +18,14 @@ private const val MIN = 60_000L
 
 private class App : Application(), ReactApplication {
   override var reactHost: ReactHost? = ReactHost()
+  /** How long the disk takes. */
+  var slowMs = 0L
+  override var noBackupFilesDir = dir
+    get() { Thread.sleep(slowMs); return field }
 }
 
-private var app = App()
 private val dir = createTempDirectory("ride-reload").toFile()
+private var app = App()
 private val file = File(dir, "ride-reload")
 private val words = RideSaving.Words("channel", "it stands", "open the app")
 
@@ -42,9 +46,9 @@ private fun newProcess() {
   RideSaving::class.java.getDeclaredField("waiting").apply { isAccessible = true }.let { (it.get(RideSaving) as ArrayDeque<*>).clear() }
   for (field in listOf("watch", "cameAt", "notKeptAt")) set(RideSaving, field, null)
   for (field in listOf("app", "awaited")) set(RideRevival, field, null)
-  RideRevival::class.java.getDeclaredField("screens").apply { isAccessible = true }.let { (it.get(RideRevival) as AtomicInteger).set(0) }
+  RideRevival::class.java.getDeclaredField("screens").apply { isAccessible = true }.let { (it.get(RideRevival) as MutableSet<*>).clear() }
   ErrorRecovery.keepProcess = null
-  app = App().also { it.noBackupFilesDir = dir }
+  app = App()
   RideSavingStart().also { it.context = app }.onCreate()
 }
 
@@ -61,12 +65,18 @@ private fun begin() {
   position()
 }
 
-/** expo-updates has nothing left but to end the process: does it live, and what became of JS. */
-private fun crash(): Pair<Boolean, List<String>> {
-  val lives = ErrorRecovery.keepProcess!!.invoke()
+/** What became of JS; `meanwhile`: between the end of the old one and the start of the new one. */
+private fun outcome(meanwhile: () -> Unit = {}): List<String> {
   Thread.getAllStackTraces().keys.filter { it.name == "RideRevival" }.forEach { it.join() }
-  return lives to app.reactHost?.calls.orEmpty().toList().also { app.reactHost?.calls?.clear() }
+  Phone.pass(0)
+  meanwhile()
+  Phone.pass(250)
+  return app.reactHost?.calls.orEmpty().toList().also { app.reactHost?.calls?.clear() }
 }
+
+/** expo-updates has nothing left but to end the process: does it live, and what became of JS. */
+private fun crash(meanwhile: () -> Unit = {}): Pair<Boolean, List<String>> =
+  ErrorRecovery.keepProcess!!.invoke() to outcome(meanwhile)
 private val lets = false to emptyList<String>()
 private val revives = true to listOf("destroy", "start")
 private val onlyLives = true to emptyList<String>()
@@ -164,12 +174,67 @@ private fun whether() {
   Phone.atOnce = false
   check("no answer", crash(), lets)
   Phone.pass(0)
-  check("a late one", app.reactHost!!.calls, emptyList<String>())
+  check("a late one", outcome(), emptyList<String>())
   check("which does not count either", file.exists(), false)
 
   begin()
   app.reactHost = null
   check("no React Native", crash(), onlyLives)
+}
+
+/** Whoever was told no ends the process, so nothing may begin after that; and a slow disk is no no. */
+private fun answers() {
+  begin()
+  app.slowMs = 1_500
+  val from = System.nanoTime()
+  val lives = ErrorRecovery.keepProcess!!.invoke()
+  check("the answer does not wait for the disk", lives to ((System.nanoTime() - from) / 1_000_000 < 900), true to true)
+  check("nothing starts before the count is stored", app.reactHost!!.calls.toList(), emptyList<String>())
+  check("then once", outcome(), listOf("destroy", "start"))
+
+  // Both slow, and the one who asked has given up.
+  begin()
+  app.slowMs = 1_500
+  Phone.atOnce = false
+  check("given up", ErrorRecovery.keepProcess!!.invoke(), false)
+  Phone.pass(0)
+  Phone.atOnce = true
+  check("nothing after that", outcome() to file.exists(), emptyList<String>() to false)
+
+  // The answer comes at the very moment of giving up.
+  for (ms in 996L..1_003L) {
+    begin()
+    Phone.atOnce = false
+    val late = thread { Thread.sleep(ms); Phone.pass(0) }
+    val told = ErrorRecovery.keepProcess!!.invoke()
+    late.join()
+    Phone.atOnce = true
+    check("after $ms ms JS starts only when the process was to live", outcome().contains("start"), told)
+  }
+}
+
+/** The rider opens the app while JS is being started anew. */
+private fun opened() {
+  val screen = Activity()
+  fun open() = app.screens!!.onActivityCreated(screen, null)
+
+  begin()
+  app.reactHost!!.onDestroy = ::open
+  check("before the old JS ended: no start here", crash(), true to listOf("destroy"))
+  check("the screen without content is made anew", screen.madeAnew, 1)
+
+  begin()
+  check("right after it ended: the screen starts JS", crash(::open), true to listOf("destroy"))
+  check("and is left alone", screen.madeAnew, 1)
+
+  begin()
+  app.reactHost!!.onDestroy = ::open
+  check("opened and closed again", crash { app.screens!!.onActivityDestroyed(screen) }, revives)
+
+  begin()
+  app.reactHost!!.onDestroy = { open(); RideSaving.stop() }
+  check("opened, and the ride ended", crash(), true to listOf("destroy"))
+  check("its screen is not left white either", screen.madeAnew, 2)
 }
 
 /** The pause, the end and the sign-out all end the watching, before or during the new start. */
@@ -216,7 +281,7 @@ private fun afterwards() {
   begin()
   check("for another ride", RideRevival.revive("other"), false)
   RideRevival.takeReload("ride")
-  check("for this one", RideRevival.revive("ride") to crash(), true to revives)
+  check("for this one", RideRevival.revive("ride") to outcome(), true to listOf("destroy", "start"))
   check("counted once", file.readText().split('|')[1], "1")
   app.screens!!.onActivityCreated(Activity(), null)
   check("with a screen", RideRevival.revive("ride"), false)
@@ -226,6 +291,8 @@ fun main() {
   check("nobody asked before the start of the process", RideRevival.takeReload("ride"), false)
   limit()
   whether()
+  answers()
+  opened()
   races()
   afterwards()
   dir.deleteRecursively()

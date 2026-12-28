@@ -188,6 +188,25 @@ test.each<[string, () => unknown]>([
   expect(before.mock.calls).toEqual([[error, true]]);
 });
 
+test('the key of a ride stays through a pause, a resume and a new JS; another ride has another one', async () => {
+  const key = () => m.recordingRide()!.key;
+  const mine = key();
+  expect(mine).toMatch(/^1\.\d+$/);
+  await ride.pauseTracking();
+  pass(60_000);
+  await ride.resumeTracking();
+  expect(key()).toBe(mine);
+  startJs();
+  await deliver();
+  expect(key()).toBe(mine);
+  expect(new Set(mockWatch.mock.calls.map(([, given]) => given))).toEqual(new Set([mine]));
+  await ride.stopTracking();
+  pass(60_000);
+  world().serverOwners.set(RIDE + 1, 1);
+  await ride.startTracking(RIDE + 1);
+  expect(key()).not.toBe(mine);
+});
+
 test('a note that cannot be stored does not stop the reload: the limit is elsewhere', () => {
   world().onWrite = (key) => {
     if (key === KEY) throw new Error('full');

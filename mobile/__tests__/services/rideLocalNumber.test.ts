@@ -129,10 +129,14 @@ describe('a ride that starts without coverage (#788)', () => {
   test('the network returns: the ride is numbered once and all points go under that number', async () => {
     const local = await startOffline();
     for (const metres of [0, 10, 20, 30]) await go(metres);
+    const { key } = m.recordingRide()!;
     world().online = true;
     await m.recoverGpsDataOnLaunch();
     const server = ids.knownServerId(await storage(), local)!;
     expect(server).toBeGreaterThan(0);
+    // By this Android knows the ride, whatever its number (#973).
+    expect(key).toBe(`${OWNER}.${START}`);
+    expect(m.recordingRide()!.key).toBe(key);
     expect(world().sessionCreates).toBe(1);
     expectOnlyServerNumbers(server, 4);
     expect(buffered()).toEqual([]);
