@@ -198,6 +198,7 @@ REST_FRAMEWORK = {
         "mfa_code": "5/minute",
         "old_password": "5/minute",
         "password_reset": "3/hour",
+        "ride_import": "20/day",
     },
     # How many proxies in front of the server add to X-Forwarded-For. The address
     # of the client is read that far from the end; the rest may be made up by it.
@@ -496,6 +497,9 @@ CELERY_BEAT_SCHEDULE = {
 
 # Feedback reports copied to a private GitHub repository (#557). Off by default. The key
 # needs only the right to Issues in that one repository and is read only from the environment.
+# Import of a ride from a FIT or GPX file (#962). Off: the address answers 404.
+RIDE_FILE_IMPORT_ENABLED = os.getenv("RIDE_FILE_IMPORT_ENABLED", "false").lower() == "true"
+
 FEEDBACK_GITHUB_ENABLED = os.getenv("FEEDBACK_GITHUB_ENABLED", "false").lower() == "true"
 FEEDBACK_GITHUB_REPO = os.getenv("FEEDBACK_GITHUB_REPO", "").strip()
 FEEDBACK_GITHUB_TOKEN = os.getenv("FEEDBACK_GITHUB_TOKEN", "").strip()

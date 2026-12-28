@@ -10,6 +10,10 @@ on the five protected tables:
 * ``users_department``           - direct ``tenant_id``
 * ``users_userdepartment``       - via ``users_department.tenant_id``
 
+``activities_rideimport`` (migration ``0045_ride_import``) has the same policy, scoped
+through the ``tenant_id`` of its ride. The reverse / forward tests of T11 keep to the
+five tables above.
+
 The tests MUST FAIL - not skip - when:
 
 * the database backend is not PostgreSQL / PostGIS;
@@ -50,13 +54,15 @@ logger = logging.getLogger(__name__)
 pytestmark = pytest.mark.django_db
 
 
-PROTECTED_TABLES = (
+# The tables of 0036 / 0022, and the ones protected since.
+T11_TABLES = (
     "activities_activity",
     "activities_poi",
     "activities_voucher",
     "users_department",
     "users_userdepartment",
 )
+PROTECTED_TABLES = (*T11_TABLES, "activities_rideimport")
 
 CANONICAL_POLICY = "fourvelo_tenant_isolation"
 APP_TENANT_GUC = "app.tenant_id"
@@ -1016,6 +1022,66 @@ class TestActivityIsolation:
             )
 
 
+class TestRideImportIsolation:
+    """The record of an imported ride follows the organisation of its ride."""
+
+    _INSERT = (
+        "INSERT INTO activities_rideimport "
+        "(activity_id, user_id, file_format, indoor, virtual, e_bike, "
+        " file_sha256, points_sha256, points, imported_at) "
+        "VALUES (%s, %s, 'gpx', false, false, false, '', %s, NULL, NOW())"
+    )
+
+    def _insert(self, fixtures, side: str) -> None:
+        _exec(
+            self._INSERT,
+            [fixtures[f"act_{side}"].id, fixtures[f"user_{side}"].id, f"digest-{side}"],
+        )
+
+    def _count(self) -> int:
+        return _scalar("SELECT count(*) FROM activities_rideimport")
+
+    def test_each_tenant_sees_only_its_own(self, rls_fixtures):
+        _require_postgres()
+        with _as_test_role(), _with_gucs(None, is_global_owner=True):
+            self._insert(rls_fixtures, "a")
+            self._insert(rls_fixtures, "b")
+            assert self._count() == 2
+        for side in ("a", "b"):
+            with _as_test_role(), _with_gucs(str(rls_fixtures[f"tenant_{side}"].id)):
+                rows = _fetchall("SELECT points_sha256 FROM activities_rideimport")
+                assert rows == [(f"digest-{side}",)]
+        with _as_test_role(), _with_gucs(None):
+            assert self._count() == 0
+
+    def test_nothing_is_written_across_tenants(self, rls_fixtures):
+        _require_postgres()
+        tenant_a = str(rls_fixtures["tenant_a"].id)
+        with _as_test_role(), _with_gucs(tenant_a):
+            with (
+                pytest.raises(DatabaseError, match="row-level security"),
+                transaction.atomic(),
+            ):
+                self._insert(rls_fixtures, "b")
+            self._insert(rls_fixtures, "a")
+            with (
+                pytest.raises(DatabaseError, match="row-level security"),
+                transaction.atomic(),
+            ):
+                _exec(
+                    "UPDATE activities_rideimport SET activity_id = %s",
+                    [rls_fixtures["act_b"].id],
+                )
+        with _as_test_role(), _with_gucs(str(rls_fixtures["tenant_b"].id)):
+            self._insert(rls_fixtures, "b")
+        with _as_test_role(), _with_gucs(tenant_a):
+            _exec("UPDATE activities_rideimport SET points_sha256 = 'taken'")
+            _exec("DELETE FROM activities_rideimport")
+        with _as_test_role(), _with_gucs(str(rls_fixtures["tenant_b"].id)):
+            rows = _fetchall("SELECT points_sha256 FROM activities_rideimport")
+            assert rows == [("digest-b",)]
+
+
 class TestPOIIsolation:
     def test_tenant_a_sees_only_a(self, rls_fixtures):
         _require_postgres()
@@ -1399,7 +1465,7 @@ class TestRLSReverseForward:
 
     def test_reverse_drops_canonical_policy(self):
         reverse_blocks = list(_load_reverse_sql().values())
-        for table in PROTECTED_TABLES:
+        for table in T11_TABLES:
             drop_stmt = f"DROP POLICY IF EXISTS {CANONICAL_POLICY} ON {table}"
             assert any(drop_stmt in block for block in reverse_blocks), (
                 f"reverse_sql must drop ``{drop_stmt}``"
@@ -1466,7 +1532,7 @@ class TestRLSReverseForward:
           pre-T11 state).
         """
         reverse_blocks = list(_load_reverse_sql().values())
-        for table in PROTECTED_TABLES:
+        for table in T11_TABLES:
             expected_no_force = f"ALTER TABLE {table} NO FORCE ROW LEVEL SECURITY"
             assert any(expected_no_force in " ".join(block.split()) for block in reverse_blocks), (
                 f"reverse_sql must remove FORCE on {table} via "
@@ -1508,7 +1574,7 @@ class TestRLSReverseForward:
 
             # After reverse: ENABLE RLS stays on, FORCE is removed, T11
             # policy is gone, historical policies are recreated.
-            for table in PROTECTED_TABLES:
+            for table in T11_TABLES:
                 relrowsecurity, relforcerowsecurity = _relflags(table)
                 assert relrowsecurity is True, (
                     f"{table}: relrowsecurity must remain True after "
@@ -1566,7 +1632,7 @@ class TestRLSReverseForward:
                 for block in forward_blocks:
                     cursor.execute(block)
 
-            for table in PROTECTED_TABLES:
+            for table in T11_TABLES:
                 relrowsecurity, relforcerowsecurity = _relflags(table)
                 assert relrowsecurity is True
                 assert relforcerowsecurity is True

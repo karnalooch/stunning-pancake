@@ -27,5 +27,19 @@ def shareable_q() -> Q:
     return Q(external_source__isnull=True) | Q(external_source__in=_SHARED_SOURCES)
 
 
+# A file the rider uploaded (#962). Not in _SHARED_SOURCES, so it counts nowhere.
+IMPORTED_FILE = "FILE"
+
+
+def moderatable_q() -> Q:
+    """Rides that may wait for a moderator. An imported file does not: there is nothing to
+    decide while no import can count. The server never verifies it either."""
+    return ~Q(external_source=IMPORTED_FILE)
+
+
+def is_imported_file(activity) -> bool:
+    return activity.external_source == IMPORTED_FILE
+
+
 def is_shareable(activity) -> bool:
     return activity.external_source is None or activity.external_source in _SHARED_SOURCES

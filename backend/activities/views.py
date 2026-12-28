@@ -8,12 +8,14 @@ from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, permissions, serializers, status, views, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import APIException
 from rest_framework.renderers import BaseRenderer
 from rest_framework.response import Response
 
 from . import anti_cheat_config
 from .live_map_rbac import LiveMapAccess, OperatorAccess, has_live_map_access
 from .models import POI, Activity, PrivacyZone, Voucher
+from .ride_sources import is_imported_file
 from .serializers import (
     ActivityCreateSerializer,
     ActivityDetailSerializer,
@@ -93,6 +95,15 @@ class TelemetryConfigView(views.APIView):
         )
 
 
+class ImportedRide(APIException):
+    """A ride read from a file stays what the file said (#962)."""
+
+    status_code = status.HTTP_409_CONFLICT
+
+    def __init__(self):
+        super().__init__({"code": "imported_ride"})
+
+
 class ActivityViewSet(viewsets.ModelViewSet):
     """
     ViewSet for managing sports activities.
@@ -117,6 +128,8 @@ class ActivityViewSet(viewsets.ModelViewSet):
     def perform_update(self, serializer):
         # The whole row is saved, so it is locked and read again: what a finalization, the
         # verification or a moderator wrote in the meantime stays.
+        if is_imported_file(serializer.instance):
+            raise ImportedRide()
         with transaction.atomic():
             serializer.instance = get_object_or_404(
                 self.get_queryset().select_for_update(), pk=serializer.instance.pk
@@ -142,6 +155,8 @@ class ActivityViewSet(viewsets.ModelViewSet):
         'telemetry').
         """
         activity = self.get_object()  # ownership enforced by get_queryset()
+        if is_imported_file(activity):  # nothing is recorded into it
+            raise ImportedRide()
         token, expires_at = issue_telemetry_ingest_token(
             user=request.user,
             activity=activity,

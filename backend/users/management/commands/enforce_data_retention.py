@@ -22,6 +22,7 @@ class Command(BaseCommand):
                 f"raw_gps_days={RAW_GPS_RETENTION_DAYS} "
                 f"unfinished_ride_days={UNFINISHED_RIDE_RETENTION_DAYS} "
                 f"gps_points={done['gps_points']} "
+                f"import_points={done['import_points']} "
                 f"receipts={done['telemetry_ingest_receipts']} "
                 f"export_objects={done['export_objects']} "
                 f"export_rows={done['export_rows']} "

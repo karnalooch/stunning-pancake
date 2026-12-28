@@ -139,6 +139,7 @@ def ogc_collection_items(request: Request, collection_id: str) -> Response:
     Format: OGC GeoJSON MF-JSON (simplified)
     """
     from activities.pilot_activity_access import scoped_activity_queryset
+    from activities.ride_sources import shareable_q
 
     limit = min(_page_param(request, "limit", 20), 100)
     offset = _page_param(request, "offset", 0)
@@ -152,6 +153,7 @@ def ogc_collection_items(request: Request, collection_id: str) -> Response:
     activities = (
         scoped_activity_queryset(request.user)
         .filter(
+            shareable_q(),
             is_verified=True,
             start_time__gte=event.start_date,
             route_path__isnull=False,
@@ -215,12 +217,14 @@ def ogc_single_item(request: Request, collection_id: str, feature_id: str) -> Re
     """
     from activities.models import Activity
     from activities.pilot_activity_access import scoped_activity_queryset
+    from activities.ride_sources import shareable_q
 
     if _get_collection_event(request.user, collection_id) is None:
         return Response({"error": "Collection not found."}, status=404)
 
     try:
-        act = scoped_activity_queryset(request.user).get(pk=int(feature_id), is_verified=True)
+        rides = scoped_activity_queryset(request.user).filter(shareable_q())
+        act = rides.get(pk=int(feature_id), is_verified=True)
     except (ValueError, Activity.DoesNotExist):
         return Response({"error": "Feature not found."}, status=404)
 

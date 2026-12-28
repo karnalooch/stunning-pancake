@@ -1201,9 +1201,11 @@ class AntiCheatEngine:
     @staticmethod
     def get_recent_anomalies(tenant_id=None, limit=20):
         from .models import Activity
+        from .ride_sources import moderatable_q
 
         qs = (
             Activity.objects.filter(
+                moderatable_q(),
                 is_verified=False,
                 moderated_at__isnull=True,
                 verification_score__lt=AntiCheatEngine.ANOMALY_SCORE_THRESHOLD,

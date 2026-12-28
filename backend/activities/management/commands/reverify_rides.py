@@ -4,6 +4,7 @@ from django.core.management.base import BaseCommand
 
 from activities.models import Activity
 from activities.ride_points import recorded_points
+from activities.ride_sources import moderatable_q
 from activities.signal_processing import analyze_anomalies, fast_rejection_gate, motion_steps
 from activities.tasks import process_activity_async
 from core.rls import clear_all_context, set_global_owner_context
@@ -29,6 +30,7 @@ class Command(BaseCommand):
 
     def run(self, ids, apply):
         rides = Activity.objects.filter(
+            moderatable_q(),  # not an imported file
             is_verified=False,
             moderated_at__isnull=True,
             overlaps_activity_id__isnull=True,  # waits for a moderator

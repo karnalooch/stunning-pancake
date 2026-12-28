@@ -118,7 +118,7 @@ def run_wipe_sync():
     from django.contrib.auth import get_user_model
 
     from activities import simulator_state as sim
-    from activities.models import Activity
+    from activities.models import Activity, RideImport
     from users.departments import Department, UserDepartment
     from users.models import Tenant, User
 
@@ -140,6 +140,8 @@ def run_wipe_sync():
     try:
         activity_estimate = Activity.objects.count()
         ws.set_wipe_state(phase="activities", progress_pct=5)
+        # PostgreSQL also cascades; other databases have no constraint for it.
+        _chunk_delete(RideImport.objects.all(), "ride_imports", deleted, 5, 0, raw_delete=True)
         deleted["activities"] = _chunk_delete(
             Activity.objects.all(),
             "activities",

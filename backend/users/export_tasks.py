@@ -12,6 +12,21 @@ from celery import shared_task
 logger = logging.getLogger(__name__)
 
 
+def _import_for_export(record) -> dict:
+    """What is stored about a ride read from a file (#962)."""
+    return {
+        "format": record.file_format,
+        "indoor": record.indoor,
+        "virtual": record.virtual,
+        "e_bike": record.e_bike,
+        "imported_at": record.imported_at.isoformat(),
+        "file_sha256": record.file_sha256,
+        "points_sha256": record.points_sha256,
+        # [[Unix ms, latitude, longitude], ...]; empty after 30 days.
+        "points": record.points or [],
+    }
+
+
 @shared_task(queue="default", name="users.export_user_data_task")
 def export_user_data_task(user_id: int, job_id: str) -> dict:
     from django.contrib.auth import get_user_model
@@ -69,6 +84,7 @@ def export_user_data_task(user_id: int, job_id: str) -> dict:
         zf.writestr("raw_gps.json", json.dumps(raw_gps, indent=2))
         zf.writestr("feedback.json", json.dumps(feedback_for_export(user), indent=2))
 
+        imports = {record.activity_id: record for record in user.ride_imports.defer("points")}
         for activity in user.activities.order_by("-start_time").iterator():
             activity_count += 1
             has_canonical_route = activity.end_time is not None and activity.route_path is not None
@@ -82,6 +98,9 @@ def export_user_data_task(user_id: int, job_id: str) -> dict:
                 "has_canonical_route": has_canonical_route,
                 "route_state": "canonical" if has_canonical_route else "pending_or_unavailable",
             }
+            record = imports.get(activity.id)
+            if record:
+                metadata["file_import"] = _import_for_export(record)
             zf.writestr(
                 f"activities/{activity.id}.json",
                 json.dumps(metadata, indent=2),
