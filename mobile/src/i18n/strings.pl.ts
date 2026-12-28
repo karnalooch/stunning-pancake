@@ -509,6 +509,10 @@ export const stringsPl = {
   rideMap: {
     near: 'Blisko',
     far: 'Daleko',
+    north: 'N',
+    lookNavigation: 'Widok nawigacji: u góry kierunek jazdy',
+    lookAbove: 'Widok z góry: u góry północ',
+    lookHint: 'Zmienia widok mapy',
     waiting: 'Czekam na GPS',
     restart: 'Na mapie brakuje początku śladu. Zapis jazdy trwa dalej.',
     gap: 'Ślad na mapie ma przerwę. Zapis jazdy trwa dalej.',

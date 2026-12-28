@@ -10,6 +10,8 @@ export interface RecordedLine {
   segments: readonly (readonly TrailPoint[])[];
   /** Somewhere the way is not known; a pause is no such place. */
   gapped: boolean;
+  /** It began with the ride, not in its middle. */
+  fromStart: boolean;
 }
 
 let line: RecordedLine | null = null;
@@ -21,8 +23,9 @@ export const rideKey = (owner: number | null, ride: number | string) => `${owner
 export const recordedLine = (): RecordedLine | null => line;
 
 export function showRecordedLine(next: RecordedLine | null): void {
+  // `fromStart` is told once, with the first points of a line, so another value comes with another array.
   if (next?.ride === line?.ride && next?.segments === line?.segments && next?.gapped === line?.gapped) return;
-  line = next && { ride: next.ride, segments: next.segments, gapped: next.gapped };
+  line = next && { ride: next.ride, segments: next.segments, gapped: next.gapped, fromStart: next.fromStart };
   for (const listener of listeners) listener();
 }
 

@@ -12,6 +12,8 @@ import {
   DEFAULT_RIDE_MAP_ZOOM,
   RIDE_GUIDE_COLOR,
   RIDE_GUIDE_NIGHT_COLOR,
+  RIDE_POSITION_COLOR,
+  RIDE_POSITION_RING_COLOR,
   RIDE_ROUTE_CASING_COLOR,
   RIDE_ROUTE_COLOR,
   RIDE_ROUTE_END_COLOR,
@@ -20,6 +22,7 @@ import {
   RIDE_ROUTE_START_COLOR,
   resolveRideMapStyle,
 } from '../map/mapStyle';
+import { RIDER_SIZE, cameraPadding, type RideMapCamera } from '../map/rideMapCamera';
 import { APPROVED_ASSETS } from '../assets/approvedAssets';
 import { MapGate } from './MapGate';
 import { MapSourcesButton } from './MapSourcesButton';
@@ -46,6 +49,11 @@ export interface RideMapViewProps {
   /** False: the map takes no touch, so a swipe over it reaches what is around it. */
   gestures?: boolean;
   night?: boolean;
+  /**
+   * How the map of the ride screen turns, leans and shows the rider. Without it the map is flat with
+   * north up, and the marker does not turn.
+   */
+  camera?: RideMapCamera;
   /** True when the style could not be loaded, false once a map has loaded. */
   onLoadFailed?: (failed: boolean) => void;
   /** Around what a touch on the map's own button does, which no error boundary watches. */
@@ -76,14 +84,16 @@ const LibreRideMap: React.FC<RideMapViewProps> = ({
   guideSegments,
   gestures = true,
   night = false,
+  camera,
   onLoadFailed,
   guard,
 }) => {
   const cameraRef = useRef<CameraRef>(null);
   const center = userCoordinate ?? FALLBACK_CENTER;
+  const turns = camera !== undefined;
   const mapStyle = useMemo<string | StyleSpecification>(
-    () => resolveRideMapStyle(night) as string | StyleSpecification,
-    [night],
+    () => resolveRideMapStyle(night, turns) as string | StyleSpecification,
+    [night, turns],
   );
   const casingColor = night ? RIDE_ROUTE_NIGHT_CASING_COLOR : RIDE_ROUTE_CASING_COLOR;
   const routeGeoJson = useMemo(() => {
@@ -134,13 +144,21 @@ const LibreRideMap: React.FC<RideMapViewProps> = ({
     } as unknown as GeoJSON.FeatureCollection;
   }, [routeCoordinates, showRouteEnds]);
 
+  const { bearing = 0, pitch = 0, instant = false } = camera ?? {};
+  const { top, bottom } = cameraPadding(camera ?? { riderY: null, height: 0 });
+  // Every move of a map that turns gives all of it: what is left out Android keeps from the move before.
+  const stance = useMemo(
+    () => (turns ? { bearing, pitch, padding: { top, bottom, left: 0, right: 0 } } : null),
+    [turns, bearing, pitch, top, bottom],
+  );
   useEffect(() => {
     cameraRef.current?.easeTo?.({
       center,
       zoom: zoomLevel,
-      duration: userCoordinate ? 300 : 0,
+      ...stance,
+      duration: userCoordinate && !instant ? 300 : 0,
     });
-  }, [center, zoomLevel, userCoordinate]);
+  }, [center, zoomLevel, userCoordinate, stance, instant]);
 
   return (
     <View style={styles.wrap}>
@@ -162,7 +180,7 @@ const LibreRideMap: React.FC<RideMapViewProps> = ({
         >
           <Camera
             ref={cameraRef}
-            initialViewState={{ center, zoom: zoomLevel }}
+            initialViewState={{ center, zoom: zoomLevel, ...stance }}
           />
           {guideGeoJson ? (
             <GeoJSONSource id="guide-route" data={guideGeoJson} tolerance={ROUTE_TOLERANCE}>
@@ -225,7 +243,8 @@ const LibreRideMap: React.FC<RideMapViewProps> = ({
           ) : null}
         </Map>
       </View>
-      {userCoordinate && showRiderMarker && (
+      {userCoordinate && showRiderMarker && camera ? <Rider {...camera} /> : null}
+      {userCoordinate && showRiderMarker && !camera && (
         <View style={styles.markerWrap} pointerEvents="none">
           <View style={styles.markerOffset}>
             <Image
@@ -242,6 +261,27 @@ const LibreRideMap: React.FC<RideMapViewProps> = ({
   );
 };
 
+/** The arrow shows the way the rider goes on the map as it is turned now; a dot claims no way. */
+function Rider({ riderY, heading, bearing }: RideMapCamera) {
+  return (
+    <View
+      style={riderY === null ? styles.markerWrap : [styles.rider, { top: riderY - RIDER_SIZE / 2 }]}
+      pointerEvents="none"
+    >
+      {heading === null ? (
+        <View testID="ride-marker-dot" style={styles.dot} />
+      ) : (
+        <Image
+          source={APPROVED_ASSETS.rideMarkerRider}
+          resizeMode="contain"
+          style={[styles.riderMarker, { transform: [{ rotate: `${heading - bearing}deg` }] }]}
+          testID="ride-marker-rider-v1"
+        />
+      )}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   wrap: { flex: 1 },
   markerWrap: {
@@ -250,5 +290,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   markerOffset: { marginBottom: 24 },
-  riderMarker: { width: 44, height: 44 },
+  riderMarker: { width: RIDER_SIZE, height: RIDER_SIZE },
+  rider: { position: 'absolute', left: 0, right: 0, height: RIDER_SIZE, alignItems: 'center', justifyContent: 'center' },
+  dot: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 3,
+    borderColor: RIDE_POSITION_RING_COLOR,
+    backgroundColor: RIDE_POSITION_COLOR,
+  },
 });

@@ -10,13 +10,14 @@
  */
 import { AppState } from 'react-native';
 import { onRecordedLineLeft, rideKey, showRecordedLine, type RecordedLine } from '../ride/recordedLine';
-import { TRAIL_JUMP_M, distanceM, trimTrail, type TrailPoint } from '../ride/rideTrail';
+import { TRAIL_JUMP_M, beganWithRide, distanceM, trimTrail, type TrailPoint } from '../ride/rideTrail';
 import { RIDE_MAP_ENABLED, RIDE_TRAIL_FROM_RECORDING } from '../ride/rideViews';
 import { errorName } from './appError';
 import { getGpsStorage } from './gpsEncryptedStorage';
 import { getActiveGpsOwner, subscribeActiveGpsOwner } from './gpsOwner';
 import {
   loadBuffer,
+  loadCurrentStats,
   loadOutbox,
   loadPointSeqState,
   loadTrackingState,
@@ -25,6 +26,7 @@ import {
   type GpsStorageAdapter,
 } from './gpsSyncStorage';
 import { watchRecordedPositions, type RecordingRide } from './recordedPositions';
+import { rideDistanceM } from './rideStartFix';
 
 interface Kept extends RecordedLine {
   owner: number;
@@ -76,7 +78,7 @@ function newPoints(storage: GpsStorageAdapter, { id, lastS, seq }: Kept): GpsPoi
   return [...byTime.values()].sort((a, b) => a.timestamp - b.timestamp);
 }
 
-function add(line: Kept, points: GpsPoint[], resumed: boolean): void {
+function add(line: Kept, points: GpsPoint[], resumed: boolean, storage: GpsStorageAdapter): void {
   const segments = [...line.segments];
   let open: TrailPoint[] | null = null;
   let afterPause = resumed;
@@ -94,6 +96,8 @@ function add(line: Kept, points: GpsPoint[], resumed: boolean): void {
     if (!open) segments[segments.length - 1] = open = [...segments.at(-1)!];
     open.push(place);
   }
+  // Before the trim, which makes the line shorter: a whole ride may wait on the phone.
+  if (line.segments.length === 0) line.fromStart = beganWithRide(segments, rideDistanceM(loadCurrentStats(storage)));
   line.segments = trimTrail(segments);
 }
 
@@ -105,7 +109,7 @@ function onPositions(recordingRide: () => RecordingRide | null): void {
   const key = rideKey(ride.owner, ride.id);
   if (kept?.ride !== key) {
     kept = {
-      ride: key, owner: ride.owner, id: ride.id, sinceMs: ride.sinceMs, segments: [], gapped: false,
+      ride: key, owner: ride.owner, id: ride.id, sinceMs: ride.sinceMs, segments: [], gapped: false, fromStart: true,
       seq: null, lastS: -Infinity, failed: false,
     };
   }
@@ -118,7 +122,7 @@ function onPositions(recordingRide: () => RecordingRide | null): void {
     const points = newPoints(storage, line);
     line.seq = given;
     if (points.length > 0) {
-      add(line, points, line.sinceMs !== ride.sinceMs);
+      add(line, points, line.sinceMs !== ride.sinceMs, storage);
       line.lastS = points.at(-1)!.timestamp;
       line.sinceMs = ride.sinceMs;
     }

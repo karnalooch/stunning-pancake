@@ -252,6 +252,44 @@ describe('numbers that do not follow each other', () => {
   });
 });
 
+describe('whether the line has the beginning of the ride', () => {
+  const fromStart = () => (screen('active'), trail.recordedLine()!.fromStart);
+  /** The limit of points, as a long ride meets it: of every segment only the ends stay. */
+  const trimmed = () => {
+    const lines = require('../../src/ride/rideTrail') as typeof import('../../src/ride/rideTrail');
+    jest.spyOn(lines, 'trimTrail').mockImplementation((segments) => segments.map((s) => [s[0]!, s.at(-1)!]));
+  };
+  /** 20 m to and fro: the line between its ends is much shorter than the way. */
+  const toAndFro = async () => {
+    for (let i = 0; i < 20; i += 1) await deliver(place(1 + (i % 2)));
+  };
+
+  test('a long line that lost points still has it, also in a new process with the whole ride on the phone', async () => {
+    world().online = false;
+    trimmed();
+    await toAndFro();
+    expect(fromStart()).toBe(true);
+    expect(steps()!.flat().length).toBeLessThan(5);
+    startProcess();
+    trimmed();
+    await go(1);
+    expect(fromStart()).toBe(true);
+    expect(steps()!.flat().length).toBeLessThan(5);
+  });
+
+  test('not after a new process, with the first points already on the server', async () => {
+    m.startGpsBackgroundSync();
+    await go(60);
+    expect(world().batches.length).toBeGreaterThan(0);
+    startProcess();
+    await go(1);
+    expect(fromStart()).toBe(false);
+    // Told once: it does not come back with a longer line.
+    await go(20);
+    expect(fromStart()).toBe(false);
+  });
+});
+
 describe('whose line it is, and when it goes', () => {
   const line = () => (screen('active'), trail.recordedLine());
 
@@ -271,18 +309,41 @@ describe('whose line it is, and when it goes', () => {
     expect(trail.recordedLine()).toBeNull();
   });
 
+  test('a ride ended without its screen, after a crash, takes it too', async () => {
+    await go(3);
+    expect(line()).not.toBeNull();
+    await m.endOpenRideOnPhone();
+    expect(trail.recordedLine()).toBeNull();
+  });
+
+  test('an error there stops neither the end of the ride nor GPS going off', async () => {
+    await go(3);
+    const left = jest.fn(() => {
+      throw new Error('made up 52.0012');
+    });
+    trail.onRecordedLineLeft(left);
+    await m.endOpenRideOnPhone();
+    expect(left).toHaveBeenCalledTimes(1);
+    expect(m.getOpenRideState()).toBeNull();
+    expect(stored('pending_finalizations')).toEqual([expect.objectContaining({ activity_id: RIDE })]);
+    expect(world().taskRegistered).toBe(false);
+    expect(warned).toHaveBeenCalledWith('[RIDE] line of the ended ride', 'Error');
+    expect(JSON.stringify(warned.mock.calls)).not.toContain('52.0012');
+  });
+
   test('signing out takes it at once, also behind a dark screen; another account too', async () => {
-    for (const leave of [() => m.setActiveGpsOwner(null), () => m.setActiveGpsOwner(2)]) {
+    for (const next of [null, 2]) {
       m.setActiveGpsOwner(1);
       await go(3);
       ask();
       screen('active');
       screen('background');
-      leave();
+      m.setActiveGpsOwner(next);
       expect(trail.recordedLine()).toBeNull();
-      // Nor does the ride of the first account come back to the second one.
-      ask();
-      if (leave.toString().includes('2')) expect(line()).toBeNull();
+      // Nor does it come back with the next positions, or on the screen of the other account.
+      await go(2);
+      if (next === 2) ask();
+      expect(line()).toBeNull();
       screen('background');
       resetWorld();
       world().serverOwners.set(RIDE, 1);

@@ -6,22 +6,34 @@
  * marker of the crash guard stored. In every other case the field says why, or stays empty.
  */
 import React, { useEffect, useMemo, useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type ImageSourcePropType } from 'react-native';
+import {
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+  useWindowDimensions,
+  type ImageSourcePropType,
+  type LayoutChangeEvent,
+} from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
 import { useIsFocused } from '@react-navigation/native';
 import { useKeepScreenOnWithMap } from '../../../hooks/useKeepScreenOnWithMap';
 import { useMapCrashGuard } from '../../../hooks/useMapCrashGuard';
+import { useMapPinch, type GridFingers } from '../../../hooks/useMapPinch';
 import { useRideTrail } from '../../../hooks/useRideTrail';
 import { useI18n } from '../../../i18n/useI18n';
 import { mapFailure } from '../../../map/mapCrashGuard';
 import { RIDE_MAP_ZOOM } from '../../../map/mapStyle';
 import { useMapsSwitch } from '../../../map/mapsSwitch';
+import { lookFrom, riderPlace, type RideMapLook } from '../../../map/rideMapCamera';
 import { AlpineButton } from '../../../presentation/alpine/AlpineButton';
 import { AlpineText } from '../../../presentation/alpine/AlpineText';
 import { ALPINE_STATUS_ICONS, RIDE_STATUS_ICONS } from '../../../presentation/alpine/icons';
 import { guardWith, type Guard } from '../../../ride/guard';
-import { trailKm, type TrailPoint } from '../../../ride/rideTrail';
+import type { TrailPoint } from '../../../ride/rideTrail';
 import { RIDE_MAP_ENABLED } from '../../../ride/rideViews';
+import { NO_TRAVEL, readTravel } from '../../../ride/travelBearing';
 import { crashCode, errorName } from '../../../services/appError';
 import { ALPINE_DAY, ALPINE_NIGHT_RIDE } from '../../../theme/alpineIvory';
 import { ALPINE_RIDE_SPEED_DAY, ALPINE_TODAY } from '../../../theme/alpineIvoryParts';
@@ -30,10 +42,8 @@ import { RIDE_FIELD_FACE } from '../alpine/RideField';
 import { EDIT_HOLD_MS } from './RideGridField';
 import { RideMapBoundary } from './RideMapBoundary';
 
-/** With this much of the ride missing the line begins in its middle, after a new start of the app. */
-const STARTED_KM = 0.1;
-
-type Zoom = keyof typeof RIDE_MAP_ZOOM;
+/** The names of the map sources lie over the map from here down. */
+const SOURCES_DP = 48;
 
 export interface RideMapFacts {
   accountId: number | null;
@@ -49,12 +59,13 @@ export interface RideMapFacts {
 
 /**
  * What the map of one ride keeps while it is not on the screen. Call it in a part that stays
- * mounted with the grid: the line, the chosen zoom and the notes closed by the rider live here.
+ * mounted with the grid: the line, the way ridden, the chosen
+ * zoom and look, and the notes closed by the rider live here.
  */
 export function useRideMap({ accountId, rideId, coord, gpsSignal, paused, distanceKm, guideSegments }: RideMapFacts) {
   // A version without a map keeps no line.
   const at = RIDE_MAP_ENABLED ? coord : null;
-  const { position, segments, gapped, recorded: ofRecording } = useRideTrail({ accountId, rideId, coord: at, gpsSignal, paused });
+  const { position, segments, gapped, fromStart } = useRideTrail({ accountId, rideId, coord: at, gpsSignal, paused, distanceKm });
 
   /** The first value may be a point recorded before a crash; only another one shows recording. */
   const [first, setFirst] = useState<TrailPoint | null>(null);
@@ -62,15 +73,15 @@ export function useRideMap({ accountId, rideId, coord, gpsSignal, paused, distan
   if (at && !first) setFirst(at);
   else if (at && first && !recorded && (at[0] !== first[0] || at[1] !== first[1])) setRecorded(true);
 
-  /** Whether the line lacks the beginning of the ride; decided once for the line of each source. */
-  const [begun, setBegun] = useState<{ ofRecording: boolean; late: boolean }>();
-  if (segments.length > 0 && begun?.ofRecording !== ofRecording) {
-    setBegun({ ofRecording, late: distanceKm - trailKm(segments) >= STARTED_KM });
-  }
+  const [travel, setTravel] = useState(NO_TRAVEL);
+  const travelNow = readTravel(travel, segments.at(-1));
+  if (travelNow !== travel) setTravel(travelNow);
 
-  const [zoom, setZoom] = useState<Zoom>('near');
+  const [zoom, setZoom] = useState<number>(RIDE_MAP_ZOOM.near);
+  const [look, setLook] = useState<RideMapLook>('navigation');
   const [closed, setClosed] = useState({ restart: false, gap: false });
-  const note: 'restart' | 'gap' | null = begun?.late && !closed.restart ? 'restart' : gapped && !closed.gap ? 'gap' : null;
+  const late = segments.length > 0 && !fromStart;
+  const note: 'restart' | 'gap' | null = late && !closed.restart ? 'restart' : gapped && !closed.gap ? 'gap' : null;
 
   return {
     rideId,
@@ -79,8 +90,11 @@ export function useRideMap({ accountId, rideId, coord, gpsSignal, paused, distan
     segments,
     guideSegments,
     recorded,
+    travelDeg: travelNow.deg,
     zoom,
     setZoom,
+    look,
+    setLook,
     note,
     closeNote: () => note && setClosed((now) => ({ ...now, [note]: true })),
   };
@@ -109,11 +123,13 @@ interface LiveMapProps {
   position: TrailPoint;
   night: boolean;
   guard: Guard;
+  fingers: GridFingers;
+  onHeld?: (held: boolean) => void;
   editActions: Pick<React.ComponentProps<typeof View>, 'accessibilityActions' | 'onAccessibilityAction'>;
 }
 
 /** The map with what lies over it. Everything in it is inside the boundary of the map. */
-function LiveMap({ map, position, night, guard, editActions }: LiveMapProps) {
+function LiveMap({ map, position, night, guard, fingers, onHeld, editActions }: LiveMapProps) {
   const { t } = useI18n();
   const copy = t.rideMap;
   const offline = useOffline(guard);
@@ -123,6 +139,19 @@ function LiveMap({ map, position, night, guard, editActions }: LiveMapProps) {
   const face = night ? ALPINE_NIGHT_RIDE.speedFace : ALPINE_DAY.bgTop;
   const note = offline || styleFailed ? copy.offline : map.note === 'restart' ? copy.restart : map.note === 'gap' ? copy.gap : null;
   const closable = note !== null && note !== copy.offline;
+  const { zoom, pinching } = useMapPinch({ chosen: map.zoom, onChosen: map.setZoom, onHeld, fingers, guard });
+  const [height, setHeight] = useState(0);
+  const [noteY, setNoteY] = useState<number | null>(null);
+  const { bearing, pitch, share } = lookFrom(map.look, map.travelDeg);
+  const freeTo = note !== null && noteY !== null ? noteY : height - SOURCES_DP;
+  const camera = {
+    bearing,
+    pitch,
+    height,
+    riderY: height > 0 ? riderPlace(height, share, freeTo) : null,
+    heading: map.travelDeg,
+    instant: pinching,
+  };
   // Loaded here, so the ride screen of a version without a map never asks for MapLibre. A module that
   // fails to load is a fatal error of the app, which the boundary of the map cannot stop: what protects
   // then is the marker, stored before this render, so the next start finds the map off.
@@ -130,29 +159,45 @@ function LiveMap({ map, position, night, guard, editActions }: LiveMapProps) {
   const { RideMapView } = require('../../RideMapView') as typeof import('../../RideMapView');
 
   return (
-    <View style={styles.live}>
+    <View testID="ride-map-live" onLayout={guard((e: LayoutChangeEvent) => setHeight(e.nativeEvent.layout.height))} style={styles.live}>
       <View accessible accessibilityLabel={t.rideLayout.fields.map} {...editActions} style={StyleSheet.absoluteFill}>
         <RideMapView
           userCoordinate={position}
-          zoomLevel={RIDE_MAP_ZOOM[map.zoom]}
+          zoomLevel={zoom}
           routeSegments={map.segments}
           guideSegments={map.guideSegments}
           gestures={false}
           night={night}
+          camera={camera}
           onLoadFailed={loadFailed}
           guard={guard}
         />
       </View>
+      <Pressable
+        testID="ride-map-look"
+        accessibilityRole="button"
+        accessibilityLabel={map.look === 'navigation' ? copy.lookNavigation : copy.lookAbove}
+        accessibilityHint={copy.lookHint}
+        onPress={guard(() => map.setLook(map.look === 'navigation' ? 'above' : 'navigation'))}
+        style={[styles.look, { backgroundColor: face }]}
+      >
+        <View testID="ride-map-north" style={[styles.north, { transform: [{ rotate: `${-bearing}deg` }] }]}>
+          <View style={[styles.needle, { borderBottomColor: ink }]} />
+          <AlpineText color={ink} maxFontSizeMultiplier={1.1} style={styles.levelText}>
+            {copy.north}
+          </AlpineText>
+        </View>
+      </Pressable>
       <View style={[styles.levels, { backgroundColor: face }]}>
         {(['near', 'far'] as const).map((level) => {
-          const on = map.zoom === level;
+          const on = zoom === RIDE_MAP_ZOOM[level];
           return (
             <Pressable
               key={level}
               testID={`ride-map-${level}`}
               accessibilityRole="button"
               accessibilityState={{ selected: on }}
-              onPress={guard(() => map.setZoom(level))}
+              onPress={guard(() => map.setZoom(RIDE_MAP_ZOOM[level]))}
               style={[styles.level, on ? { backgroundColor: ink } : null]}
             >
               <AlpineText color={on ? face : ink} maxFontSizeMultiplier={1.3} style={styles.levelText}>
@@ -168,6 +213,7 @@ function LiveMap({ map, position, night, guard, editActions }: LiveMapProps) {
           accessibilityRole={closable ? 'button' : 'text'}
           disabled={!closable}
           onPress={guard(() => map.closeNote())}
+          onLayout={guard((e: LayoutChangeEvent) => setNoteY(e.nativeEvent.layout.y))}
           style={[styles.note, { backgroundColor: face }]}
         >
           <AlpineText color={ink} maxFontSizeMultiplier={1.5} style={styles.centred}>
@@ -228,9 +274,12 @@ interface RideMapFieldProps {
   stopping: boolean;
   /** The field was held, or a screen reader asked to change it. */
   onEdit?: () => void;
+  /** The fingers on the grid, and who is told that two of them hold it. */
+  fingers: GridFingers;
+  onHeld?: (held: boolean) => void;
 }
 
-export function RideMapField({ map, width, night, shown, open, stopping, onEdit }: RideMapFieldProps) {
+export function RideMapField({ map, width, night, shown, open, stopping, onEdit, fingers, onHeld }: RideMapFieldProps) {
   const { t } = useI18n();
   const copy = t.rideMap;
   const { rideId, paused, position, recorded } = map;
@@ -331,7 +380,7 @@ export function RideMapField({ map, width, night, shown, open, stopping, onEdit 
         <Message testID="ride-map-waiting" {...message} icon={RIDE_STATUS_ICONS['gps-searching']} title={copy.waiting} />
       ) : mayMount ? (
         <RideMapBoundary onError={onMapError}>
-          <LiveMap map={map} position={position} night={night} guard={guard} editActions={editActions} />
+          <LiveMap map={map} position={position} night={night} guard={guard} fingers={fingers} onHeld={onHeld} editActions={editActions} />
         </RideMapBoundary>
       ) : null}
     </Pressable>
@@ -351,6 +400,24 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   levelText: { fontWeight: '700' },
+  look: {
+    position: 'absolute',
+    top: 8,
+    left: 8,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  north: { alignItems: 'center' },
+  needle: {
+    borderLeftWidth: 5,
+    borderRightWidth: 5,
+    borderBottomWidth: 9,
+    borderLeftColor: 'transparent',
+    borderRightColor: 'transparent',
+  },
   // Above the names of the map sources, which have to stay visible.
   note: {
     position: 'absolute',

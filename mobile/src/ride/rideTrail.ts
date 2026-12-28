@@ -64,9 +64,18 @@ export const trimTrail = (segments: RideTrail['segments']): RideTrail['segments'
   return kept;
 };
 
-/** How much way the line shows, in km. */
-export const trailKm = (segments: RideTrail['segments']): number =>
-  segments.reduce((sum, segment) => segment.reduce((m, point, i) => (i ? m + distanceM(segment[i - 1]!, point) : m), sum), 0) / 1000;
+/** With this much of the ride missing the line began in its middle, after a new start of the app. */
+const STARTED_M = 100;
+
+/**
+ * Does the line have the beginning of the ride? Ask when the line begins and keep the answer: a long
+ * line loses points later, and is then shorter than the ride with its beginning still there.
+ */
+export function beganWithRide(segments: RideTrail['segments'], rideM: number): boolean {
+  let lineM = 0;
+  for (const segment of segments) for (let i = 1; i < segment.length; i += 1) lineM += distanceM(segment[i - 1]!, segment[i]!);
+  return rideM - lineM < STARTED_M;
+}
 
 /**
  * The trail after one look of the screen. `nowMs` is of a monotonic clock that counts sleep.

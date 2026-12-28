@@ -1,6 +1,8 @@
 /** The rider's own fields on the ride screen (#719, P2), with the constant switched on: values, screens, failures. */
+import 'react-native-gesture-handler/jestSetup';
 import React from 'react';
 import { AccessibilityInfo, AppState, Platform, StyleSheet, Text } from 'react-native';
+import { getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 import TestRenderer, { act } from 'react-test-renderer';
 
 let mockWindow = { width: 360, height: 800, scale: 3, fontScale: 1 };
@@ -323,6 +325,49 @@ describe('screens', () => {
     await act(async () => pager().props.onContentSizeChange(2 * COLUMN, 500));
     await act(async () => pager().props.onContentSizeChange(2 * COLUMN, 400));
     expect(scrollTo.mock.calls).toEqual([[{ x: COLUMN, animated: false }]]);
+  });
+
+  test('without a map a second finger during a swipe changes nothing', async () => {
+    saveTwo();
+    await mount();
+    const handlers = (id: string) => (getByGestureTestId(id) as unknown as { handlers: Record<string, (event: object) => void> }).handlers;
+    await act(async () => handlers('ride-grid-swipe').onStart!({}));
+    await act(async () => handlers('ride-map-pinch').onTouchesDown!({ numberOfTouches: 2 }));
+    expect(pager().props.scrollEnabled).toBe(true);
+  });
+
+  describe('a swipe taken away under the finger comes back to a whole screen', () => {
+    const swipe = () => getByGestureTestId('ride-grid-swipe') as unknown as { handlers: { onEnd: (event: object, ended: boolean) => void } };
+    const halfWay = async (at: number) => {
+      saveTwo();
+      await mount();
+      const scrollTo = jest.fn();
+      nativePager().scrollTo = scrollTo;
+      await scroll('onScroll', at * COLUMN);
+      expect(scrollTo).not.toHaveBeenCalled();
+      return scrollTo;
+    };
+
+    test.each([
+      [0.3, 0],
+      [0.6, 1],
+    ])('when the app goes to the background and is back, from %p', async (at, page) => {
+      const scrollTo = await halfWay(at);
+      for (const state of ['background', 'active']) {
+        scrollTo.mockClear();
+        await act(async () => appState.forEach((listener) => listener(state)));
+        expect(scrollTo.mock.calls).toEqual([[{ x: page * COLUMN, animated: false }]]);
+      }
+      expect(label('ride-grid-dots')).toBe(`Ekran ${page + 1} z 2`);
+    });
+
+    test('when Android takes the touch with the app in front, and not when the finger is lifted', async () => {
+      const scrollTo = await halfWay(0.3);
+      await act(async () => swipe().handlers.onEnd({}, true));
+      expect(scrollTo).not.toHaveBeenCalled(); // React Native does it
+      await act(async () => swipe().handlers.onEnd({}, false));
+      expect(scrollTo.mock.calls).toEqual([[{ x: 0, animated: false }]]);
+    });
   });
 
   test('the open brightness belt holds the screen; a screen reader is not offered what would not work', async () => {

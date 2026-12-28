@@ -36,6 +36,7 @@
 - **Druga awaria w tej samej jeździe:** mapa zostaje wyłączona do końca tej jazdy, bez przycisku i bez zapowiedzi włączenia na pauzie (osobnego ekranu nie rysowano).
 - **Czekam na GPS:** puste pole z napisem, bez znacznika i przełącznika przybliżenia; ikona GPS na belce pokazuje szukanie.
 - **Przybliżenie:** jeden przełącznik z napisami „Blisko” i „Daleko”; wybrany poziom jest wypełniony.
+- **Poza planszą (#964, uwagi właściciela po jeździe):** zoom dwoma palcami (po geście żaden z dwóch poziomów nie jest wypełniony), widok „nawigacja” (domyślny: kierunek jazdy u góry, pochylenie 45°) i „z góry” (północ u góry) pod okrągłym przyciskiem z północą w lewym górnym rogu, strzałka według kierunku jazdy, a do jego poznania kropka. Budynki 3D są na tej mapie płaskie.
 - **Edycja:** „Dodaj ekran” i „Usuń ekran” z napisami, w drugim rzędzie pod „Ekran N z M”.
 - **Ustawienia:** sekcja „Mapy” z wierszami „Mapy” i „Nie wygaszaj ekranu przy mapie” oraz „Więcej o prywatności”.
 - **Tekst 200%:** przy wyłączonej mapie pole się przewija; przycisk „Włącz mapy” stoi po całym tekście (`17`).
