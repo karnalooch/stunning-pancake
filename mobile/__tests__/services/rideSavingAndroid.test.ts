@@ -1,7 +1,8 @@
 /* eslint-env jest */
 /**
  * The real Kotlin on a plain JVM (#973). RideSaving: a ride that is not being saved brings up one
- * notification, and a missing GPS signal or a sleeping phone does not. RideRevival: a ride without a
+ * notification, and a missing GPS signal or a sleeping phone does not. RideDeliveries: the positions
+ * wait on the disk until JS has stored them. RideRevival: a ride without a
  * screen gets a new JS, within the limit, and nothing else does. ErrorRecoveryHandler of expo-updates
  * with our patch: the process of such a ride lives, and in all other cases it is as in the original.
  * It needs `kotlinc`, which the CI runner has; without it the test is skipped, in CI it fails.
@@ -12,7 +13,7 @@ import { tmpdir } from 'os';
 import { dirname, join } from 'path';
 
 const MAIN = join(__dirname, '../../modules/ride-notification/android/src/main');
-const OURS = ['RideSaving.kt', 'RideSavingStart.kt', 'RideRevival.kt'].map((f) => join(MAIN, 'java/com/fourvelo/ridenotification', f));
+const OURS = ['RideSaving.kt', 'RideDeliveries.kt', 'RideSavingStart.kt', 'RideRevival.kt'].map((f) => join(MAIN, 'java/com/fourvelo/ridenotification', f));
 const inPackage = (name: string, path: string) =>
   join(dirname(require.resolve(`${name}/package.json`, { paths: [__dirname] })), 'android/src/main/java/expo/modules', path);
 const RECOVERY = ['ErrorRecoveryHandler.kt', 'ErrorRecoveryDelegate.kt'].map((f) => inPackage('expo-updates', `updates/errorrecovery/${f}`));
@@ -28,6 +29,7 @@ const stubs = (support: string, out: string) =>
 
 (hasKotlin || process.env.CI ? test : test.skip).each([
   ['Android notices by itself that a ride is not being saved', 'rideSaving', OURS, 'com.fourvelo.ridenotification.RideSavingTest'],
+  ['what a dead JS did not get waits on the disk, encrypted', 'rideSaving', OURS, 'com.fourvelo.ridenotification.RideDeliveriesTest'],
   ['a ride without a screen gets a new JS, once', 'rideSaving', OURS, 'com.fourvelo.ridenotification.RideRevivalTest'],
   ['the last step of expo-updates', 'errorRecovery', RECOVERY, 'expo.modules.updates.errorrecovery.ErrorRecoveryTest'],
 ])('%s', (_name, dir, sources, main) => {
@@ -53,11 +55,11 @@ test('Android makes RideSavingStart in every process, for this app only', () => 
   );
 });
 
-test('expo-location numbers a delivery at the one place where it goes to JS, and a fault there stops nothing', () => {
+test('expo-location hands a delivery to RideSaving at the one place where it goes to JS, and a fault there stops nothing', () => {
   const consumer = readFileSync(inPackage('expo-location', 'location/taskConsumers/LocationTaskConsumer.kt'), 'utf8');
   expect(consumer.replace(/\s+/g, ' ')).toContain(
-    'try { onHandedOver?.invoke()?.let { data.putDouble("delivery", it.toDouble()) } } ' +
-      'catch (e: Throwable) { Log.w(TAG, "Delivery without a number", e) } mTask?.execute(data, null, callback)',
+    'try { onHandedOver?.invoke(data) } ' +
+      'catch (e: Throwable) { Log.w(TAG, "Delivery not kept for the ride", e) } mTask?.execute(data, null, callback)',
   );
   expect(consumer.match(/\.execute\(/g)).toHaveLength(1);
 });

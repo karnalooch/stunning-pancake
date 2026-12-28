@@ -32,6 +32,19 @@ class RideNotificationModule : Module() {
       RideSaving.saved(leg, number.toLong())
     }
 
+    // The oldest delivery JS is not done with, of this stretch and between these numbers, or null.
+    Function("takeDelivery") { ride: String, leg: String, after: Double, before: Double ->
+      appContext.reactContext?.applicationContext?.let { context ->
+        RideDeliveries.take(context, ride, leg, after, before)?.let { RideDeliveries.toJs(it) }
+      }
+    }
+
+    // It could not be stored for want of a working store: taken for nothing.
+    Function("putBackDelivery") { ride: String, leg: String, number: Double ->
+      appContext.reactContext?.applicationContext?.let { RideDeliveries.putBack(it, ride, leg, number.toLong()) }
+      Unit
+    }
+
     Function("update") { taskName: String, startedAtMs: Double, afterMs: List<Double>, texts: List<String>, ageMs: Double, show: Boolean ->
       appContext.reactContext?.applicationContext?.let { context ->
         RideNotification.update(

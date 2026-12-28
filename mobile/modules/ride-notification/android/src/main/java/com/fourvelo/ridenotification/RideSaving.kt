@@ -6,12 +6,15 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
+import android.os.Bundle
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.SystemClock
 import android.util.Log
 import expo.modules.location.services.LocationTaskService
 import expo.modules.location.taskConsumers.LocationTaskConsumer
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 
 /**
@@ -21,8 +24,9 @@ import java.util.concurrent.atomic.AtomicLong
  * a stop look the same.
  *
  * It works without JS: on a thread of its own, from the first moment of the process
- * (RideSavingStart), and what to say is kept in the phone. It gets no position, only the fact of
- * one. An error here never reaches the recording.
+ * (RideSavingStart), and what to say is kept in the phone. It gives the positions of a ride to
+ * RideDeliveries before JS gets them, and knows only their numbers itself. An error here never
+ * reaches the recording.
  */
 internal object RideSaving {
   data class Words(val channel: String, val title: String, val text: String)
@@ -51,6 +55,10 @@ internal object RideSaving {
   /** A position that came this lately says that the ride is going on. */
   private const val FRESH_MS = 60_000L
   private const val KEEP_AGAIN_MS = 10_000L
+  /** A disk or a Keystore that hangs must not hold the positions back from JS. */
+  private const val DISK_MS = 2_000L
+  /** Above the numbers of the last process that are not on the disk. */
+  private const val NEW_PROCESS = 1_000_000L
 
   private val handler by lazy {
     Handler(HandlerThread(TAG).apply { start() }.looper)
@@ -60,7 +68,8 @@ internal object RideSaving {
    * Grows by one through the whole life of the process, also over a reload of JS and over rides. A
    * new process begins far above the old one, so JS sees from the number alone that something may be
    * missing before it: a delivery nobody stored, or whatever the old process still had (`noteLoss`
-   * in GpsSyncManager.ts). With the clock set back it begins lower, which says the same.
+   * in GpsSyncManager.ts). Also with the clock set back it begins above every number that is kept, for
+   * JS skips a lower one as already stored.
    */
   private val lastNumber = AtomicLong(System.currentTimeMillis() * 1_000)
 
@@ -83,7 +92,8 @@ internal object RideSaving {
 
   /** At the start of the process: a ride of an earlier one may be going on. */
   fun restore(context: Context) {
-    LocationTaskConsumer.onHandedOver = { handedOver() }
+    LocationTaskConsumer.onHandedOver = { data -> handedOver(data) }
+    safely { RideDeliveries.highestNumber(context)?.let { lastNumber.accumulateAndGet(it + NEW_PROCESS, ::maxOf) } }
     onThread {
       this.context = context
       if (watch == null) watch = kept(context)
@@ -98,6 +108,7 @@ internal object RideSaving {
     if (leg != watch?.leg) forgetWaiting()
     watch = next
     keep(context, next)
+    safely { RideDeliveries.begins(context, ride, leg) }
   }
 
   fun lastNumber(): Long = lastNumber.get()
@@ -127,6 +138,7 @@ internal object RideSaving {
   fun saved(leg: String, number: Long) = onThread {
     if (leg != watch?.leg) return@onThread
     RideRevival.saved(number)
+    context?.let { context -> watch?.let { safely { RideDeliveries.done(context, it.ride, it.leg, number) } } }
     val oldest = waiting.firstOrNull() ?: return@onThread
     if (number < oldest.number) return@onThread
     var lost = 0
@@ -144,17 +156,34 @@ internal object RideSaving {
     forgetWaiting()
     // At once: a process that ends now must not leave a ride to be watched.
     val context = context ?: return@onThread
+    safely { RideDeliveries.ended(context) }
     if (store(context).edit().clear().commit() || store(context).edit().clear().commit()) return@onThread
     // What stays there harms nobody, see `withCertainRide`: without a ride no position comes either.
     Log.w(TAG, "The end of the ride is not stored, its file removed: ${context.deleteSharedPreferences(STORE)}")
   }
 
-  /** Called by expo-location (our patch) for each delivery of positions to JS. Gives it its number. */
-  fun handedOver(): Long {
+  /**
+   * Called by expo-location (our patch) for each delivery of positions, right before it goes to JS.
+   * Gives it its number and, in a ride, keeps it on the disk first; `kept` tells JS that it is there.
+   */
+  fun handedOver(data: Bundle) {
     val number = lastNumber.incrementAndGet()
+    data.putDouble("delivery", number.toDouble())
     val delivery = Delivery(number, SystemClock.elapsedRealtime(), SystemClock.uptimeMillis())
+    val cameWallMs = System.currentTimeMillis()
+    val kept = CompletableFuture<Boolean>()
     onThread {
-      val watch = watch ?: return@onThread
+      val watch = watch
+      val context = context
+      try {
+        if (watch != null && context != null) {
+          val positions = RideDeliveries.positionsOf(data)
+          kept.complete(RideDeliveries.keep(context, watch.ride, watch.leg, RideDeliveries.Delivery(number, delivery.at, cameWallMs, positions)))
+        }
+      } finally {
+        kept.complete(false)
+      }
+      if (watch == null) return@onThread
       cameAt = delivery.at
       if (notKeptAt?.let { delivery.at - it >= KEEP_AGAIN_MS } == true) context?.let { keep(it, watch) }
       waiting.addLast(delivery)
@@ -163,7 +192,7 @@ internal object RideSaving {
       if (waiting.size == 1) waitForOldest(0)
       else if (!told && waiting.size >= ENOUGH && delivery.at - since >= LIMIT_MS) tell()
     }
-    return number
+    if (kept.get(DISK_MS, TimeUnit.MILLISECONDS)) data.putBoolean("kept", true)
   }
 
   /** This timer runs only while the phone is awake. */

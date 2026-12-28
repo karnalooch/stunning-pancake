@@ -36,7 +36,7 @@ private fun check(what: String, got: Any?, expected: Any?) {
   println("FAIL $what: $got, expected $expected")
 }
 
-private fun position(): Long = LocationTaskConsumer.onHandedOver!!.invoke()
+private fun position(): Long = android.os.Bundle().also { LocationTaskConsumer.onHandedOver!!.invoke(it) }.getDouble("delivery", 0.0).toLong()
 private fun start(leg: String = "leg", ride: String = "ride") = RideSaving.start(app, leg, ride, words)
 private fun set(of: Any, field: String, value: Any?) =
   of.javaClass.getDeclaredField(field).apply { isAccessible = true }.set(of, value)

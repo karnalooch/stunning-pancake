@@ -211,7 +211,15 @@ package android.os
 
 import fake.Phone
 
-class Bundle
+class Bundle {
+  val values = mutableMapOf<String, Any?>()
+  fun putDouble(key: String, value: Double) { values[key] = value }
+  fun putBoolean(key: String, value: Boolean) { values[key] = value }
+  fun getDouble(key: String, other: Double) = values[key] as? Double ?: other
+  fun getBundle(key: String) = values[key] as? Bundle
+  @Suppress("UNCHECKED_CAST")
+  fun <T> getParcelableArrayList(key: String) = values[key] as ArrayList<T>?
+}
 class Looper { companion object { fun getMainLooper() = Looper() } }
 class HandlerThread(val name: String) {
   val looper = Looper()
@@ -242,7 +250,7 @@ object Log {
 package expo.modules.location.taskConsumers
 
 /** The one line of our patch of expo-location that this needs. */
-class LocationTaskConsumer { companion object { var onHandedOver: (() -> Long)? = null } }
+class LocationTaskConsumer { companion object { var onHandedOver: ((android.os.Bundle) -> Unit)? = null } }
 
 package expo.modules.location.services
 
@@ -270,3 +278,27 @@ class ReactHost {
   fun start(): Task { calls += "start"; return Task(true) }
 }
 interface ReactApplication { val reactHost: ReactHost? }
+
+package android.security.keystore
+
+import java.security.InvalidKeyException
+import java.security.spec.AlgorithmParameterSpec
+
+/** Only to compile the real Keystore: the tests use a key of their own. */
+class KeyPermanentlyInvalidatedException : InvalidKeyException()
+object KeyProperties {
+  const val KEY_ALGORITHM_AES = "AES"
+  const val PURPOSE_ENCRYPT = 1
+  const val PURPOSE_DECRYPT = 2
+  const val BLOCK_MODE_GCM = "GCM"
+  const val ENCRYPTION_PADDING_NONE = "NoPadding"
+}
+class KeyGenParameterSpec : AlgorithmParameterSpec {
+  @Suppress("UNUSED_PARAMETER")
+  class Builder(name: String, purposes: Int) {
+    fun setBlockModes(mode: String) = this
+    fun setEncryptionPaddings(padding: String) = this
+    fun setKeySize(bits: Int) = this
+    fun build() = KeyGenParameterSpec()
+  }
+}

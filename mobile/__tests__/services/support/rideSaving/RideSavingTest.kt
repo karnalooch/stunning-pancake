@@ -1,6 +1,7 @@
 package com.fourvelo.ridenotification
 
 import android.app.Application
+import android.os.Bundle
 import android.util.Log
 import expo.modules.location.taskConsumers.LocationTaskConsumer
 import fake.Phone
@@ -18,7 +19,7 @@ private fun check(what: String, got: Any?, expected: Any?) {
 }
 
 /** GPS hands positions over to JS; the number this delivery got. */
-private fun position(): Long = LocationTaskConsumer.onHandedOver!!.invoke().also { Phone.pass(100) }
+private fun position(): Long = Bundle().also { LocationTaskConsumer.onHandedOver!!.invoke(it) }.getDouble("delivery", 0.0).toLong().also { Phone.pass(100) }
 private fun saved(number: Long, leg: String = "leg") { RideSaving.saved(leg, number); Phone.pass(0) }
 private fun start(leg: String = "leg") { RideSaving.start(context, leg, "ride", words); Phone.pass(0) }
 private fun stop() { RideSaving.stop(); Phone.pass(0) }
@@ -42,6 +43,8 @@ private fun newProcess() {
 }
 
 fun main() {
+  // The delivery waits for the thread of RideSaving, which keeps it on the disk.
+  Phone.atOnce = true
   newProcess()
 
   begin()

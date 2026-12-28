@@ -57,9 +57,9 @@ index b4f6c06ab28e48d377e7ae7e63f334792b2c9633..880c6688733dadb0365a7e2abf57a48c
        data.putParcelableArrayList("locations", locationBundles)
 +      // 4VELO #973: whatever happens there, the positions go to JS.
 +      try {
-+        onHandedOver?.invoke()?.let { data.putDouble("delivery", it.toDouble()) }
++        onHandedOver?.invoke(data)
 +      } catch (e: Throwable) {
-+        Log.w(TAG, "Delivery without a number", e)
++        Log.w(TAG, "Delivery not kept for the ride", e)
 +      }
        mTask?.execute(data, null, callback)
      } else {
@@ -70,11 +70,11 @@ index b4f6c06ab28e48d377e7ae7e63f334792b2c9633..880c6688733dadb0365a7e2abf57a48c
      private var sLastTimestamp: Long = 0
 +
 +    /**
-+     * 4VELO #973: told that positions go to JS now, without them; gives this delivery its number.
-+     * The ride-notification module watches with it whether JS stores them.
++     * 4VELO #973: gets what goes to JS now, right before it. The ride-notification module gives it a
++     * number, keeps the positions of a ride until JS has stored them, and watches whether it does.
 +     */
 +    @Volatile
-+    var onHandedOver: (() -> Long)? = null
++    var onHandedOver: ((Bundle) -> Unit)? = null
 +
      fun shouldUseForegroundService(options: Map<String?, Any?>): Boolean {
        return options.containsKey(FOREGROUND_SERVICE_KEY)
