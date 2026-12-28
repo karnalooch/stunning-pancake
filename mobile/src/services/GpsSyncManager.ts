@@ -1559,7 +1559,7 @@ type LastDelivery = { leg: number; n: number };
  * them, one after another, and a new process begins far above: then nobody knows whether something
  * was lost, so it counts as lost too. The way to the next recorded position is then told apart like
  * a gap, however short, and never added to the ride as if it were recorded. The server does not know
- * of it: it counts a gap from 90 s on.
+ * of it: in the track it checks the distance against, a gap begins at 90 s.
  */
 function noteLoss(storage: GpsStorageAdapter, state: TrackingState, n: unknown): TrackingState {
   if (typeof n !== 'number') return state;
