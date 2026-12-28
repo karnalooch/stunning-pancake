@@ -2,10 +2,12 @@
 
 import hashlib
 import json
+import re
 import time
 import zipfile
 from datetime import timedelta
 from io import BytesIO
+from math import cos, radians, sin
 from tempfile import TemporaryDirectory
 from threading import Event, Thread
 from types import SimpleNamespace
@@ -38,7 +40,8 @@ from activities.models import Activity, PrivacyZone, RideImport
 from activities.moderation_views import apply_moderation_approve
 from activities.ride_file import MAX_FILE_BYTES
 from activities.ride_overlap import overlapping_ride
-from activities.services import AntiCheatEngine
+from activities.services import AntiCheatEngine, PrivacyService
+from activities.signal_processing import haversine_m
 from activities.tasks import (
     generate_gpx_task,
     process_activity_async,
@@ -345,6 +348,70 @@ class PrivacyAndAgeTest(_ImportTest):
         self.assertEqual((answer.status_code, answer.data["code"]), (404, "no_route"))
         # Rides of the phone are treated as before.
         answer = self.client.get(f"/api/activities/sessions/{phone.pk}/gpx/")
+        self.assertEqual(answer.status_code, 200)
+
+    def test_a_ride_from_home_and_back_keeps_its_line(self):
+        """A point a metre past the zone is cut with it; it is not a crossing of the zone."""
+        start = timezone.now().replace(microsecond=0) - timedelta(days=1)
+        out = range(1, 402, 5)  # metres from home: ..., 196, 201, 206, ...
+        places = [(metres, 0.0) for metres in out]  # north, ...
+        places += [(401 * cos(radians(a)), 401 * sin(radians(a))) for a in range(1, 90)]
+        places += [(0.0, metres) for metres in reversed(out)]  # ... and home from the east
+        points = [
+            (
+                start + timedelta(seconds=i),
+                10.0 + north / 111_195,
+                20.0 + east / (111_195 * cos(radians(10.0))),
+            )
+            for i, (north, east) in enumerate(places)
+        ]
+        self.zone(10.0, 20.0, 200)
+
+        ride = self.imported(gpx(points))
+
+        self.assertIsNotNone(ride.route_path)
+        for lon, lat in (ride.route_path.coords[0], ride.route_path.coords[-1]):
+            self.assertAlmostEqual(haversine_m(10.0, 20.0, lat, lon), 206, delta=0.5)
+        answer = self.client.get(f"/api/activities/sessions/{ride.pk}/gpx/")
+        self.assertEqual(answer.status_code, 200)
+        exported = re.findall(rb'<trkpt lat="([-0-9.]+)" lon="([-0-9.]+)"', answer.content)
+        self.assertGreater(len(exported), 2)
+        for lat, lon in exported:
+            self.assertGreater(haversine_m(10.0, 20.0, float(lat), float(lon)), 202)
+
+    def assert_line(self, line, zone, enters, radius=200):
+        """``line`` is [(lon, lat), ...]; ``zone`` is (lat, lon)."""
+        PrivacyZone.objects.filter(user=self.user).delete()
+        self.zone(*zone, radius)
+        self.assertIs(PrivacyService.line_enters_zone(self.user, line), enters, zone)
+
+    def test_a_line_over_the_antimeridian_goes_the_short_way(self):
+        line = [(179.99, 10.0), (-179.99, 10.0)]  # 2 km, not all around the world
+        for far in (0.0, 90.0, -90.0, 179.9, -179.9):
+            self.assert_line(line, (10.0, far), False)
+            self.assert_line(line[::-1], (10.0, far), False)
+        for near in (180.0, -180.0, 179.995, -179.995):
+            self.assert_line(line, (10.0, near), True)
+        self.assert_line(line, (10.0027, 180.0), False)  # 300 m beside
+
+    def test_a_long_segment_is_straight_in_longitude_and_latitude(self):
+        parallel = [(20.0, 52.0), (24.0, 52.0)]  # 274 km
+        self.assert_line(parallel, (52.0, 22.0), True)
+        # The great circle between the ends passes 1.9 km north; the line does not.
+        self.assert_line(parallel, (52.017, 22.0), False)
+        self.assert_line(parallel, (52.0027, 22.0), False)  # 300 m beside
+        slanted = [(20.0, 50.0), (24.0, 52.0)]
+        self.assert_line(slanted, (51.0, 22.0), True)
+        self.assert_line(slanted, (51.003521, 21.995555), False)  # 500 m across from it
+        self.assert_line(slanted, (52.01, 24.02), False)  # past the end
+
+    def test_a_file_over_the_antimeridian_keeps_its_line(self):
+        start = timezone.now().replace(microsecond=0) - timedelta(days=1)
+        points = [(start, 10.0, 179.99), (start + timedelta(minutes=3), 10.0, -179.99)]
+        self.zone(10.0, 0.0, 200)
+        ride = self.imported(gpx(points))
+        self.assertEqual(ride.route_path.num_coords, 2)
+        answer = self.client.get(f"/api/activities/sessions/{ride.pk}/gpx/")
         self.assertEqual(answer.status_code, 200)
 
     def test_a_zone_at_the_end_only_trims_the_line(self):

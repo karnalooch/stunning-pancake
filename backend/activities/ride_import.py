@@ -119,15 +119,16 @@ def import_ride(user, data: bytes, asked_type: str | None = None) -> tuple[Activ
     # From all points, before anything is hidden.
     digest = points_digest(points)
     # The rule of the server for privacy zones: what is inside is left out, nothing is added.
-    visible = PrivacyService.visible_points(user, [(p.lon, p.lat) for p in points])
+    coords = [(p.lon, p.lat) for p in points]
+    visible = PrivacyService.visible_points(user, coords)
     shown = [p for p, outside in zip(points, visible, strict=True) if outside]
 
     start, end = _moment(points[0]), _moment(points[-1])
-    # One line is all a ride can hold, so a track cut in the middle gets none at all; nor does
-    # one whose line would cross a zone between two points outside it.
+    # One line is all a ride can hold, so a track cut in the middle gets none at all.
     route = None
-    line = [(p.lon, p.lat) for p in shown]
-    if len(line) > 1 and _in_one_piece(visible) and not PrivacyService.line_enters_zone(user, line):
+    clear = PrivacyService.line_points_outside(user, coords)
+    line = [place for place, outside in zip(coords, clear, strict=True) if outside]
+    if len(line) > 1 and _in_one_piece(clear):
         route = LineString(line, srid=4326)
     kept = None
     if now - start <= MAX_AGE_WITH_POINTS:
@@ -154,6 +155,12 @@ def import_ride(user, data: bytes, asked_type: str | None = None) -> tuple[Activ
                 recorded_from=start,
                 recorded_to=end,
             )
+            # Nor does a line which crosses a zone between two points outside it. Asked of the
+            # line as save() has stored it, simplified: the GPX asks the same of the same line.
+            stored = activity.route_path
+            if stored and PrivacyService.line_enters_zone(user, stored.coords):
+                activity.route_path = None
+                Activity.objects.filter(pk=activity.pk).update(route_path=None)
             overlapped = overlapping_unrejected_ride(activity)
             if overlapped:
                 activity.overlaps_activity_id = overlapped

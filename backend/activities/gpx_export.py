@@ -238,14 +238,15 @@ def public_route(activity) -> list[list[tuple[float, float]]]:
     from .services import PrivacyService
 
     coords = [(coord[0], coord[1]) for coord in activity.route_path.coords]
-    visible = PrivacyService.visible_points(activity.user, coords)
+    # A file ride is held to the limit of its line, as at import.
+    imported = is_imported_file(activity)
+    outside = PrivacyService.line_points_outside if imported else PrivacyService.visible_points
+    visible = outside(activity.user, coords)
     parts = groupby(zip(coords, visible, strict=True), key=lambda pair: pair[1])
     runs = [[coord for coord, _ in part] for shown, part in parts if shown]
     runs = [run for run in runs if len(run) > 1]
     # A zone made after the import may lie between two points of a file: then no route.
-    if is_imported_file(activity) and any(
-        PrivacyService.line_enters_zone(activity.user, run) for run in runs
-    ):
+    if imported and any(PrivacyService.line_enters_zone(activity.user, run) for run in runs):
         return []
     return runs
 

@@ -17,8 +17,15 @@ from .signal_processing import GpsPoint, haversine_m
 logger = logging.getLogger(__name__)
 
 _METRES_PER_DEGREE = 111_195.0  # of latitude, on the earth of ``haversine_m``
-# A stored line is simplified by about a metre, so it may pass that much nearer than its points.
-_DRAWN_LINE_SLACK_M = 2.0
+# The line of a file ride keeps this much farther from a zone than the zone's radius: a stored
+# line is simplified by about a metre. Its points and the line between them are held to the one
+# limit; were they not, a point just past the radius would take the whole line with it.
+_LINE_SLACK_M = 2.0
+
+
+def _degrees_east(degrees: float) -> float:
+    """The short way round: across the antimeridian is not around the world."""
+    return (degrees + 180) % 360 - 180
 
 
 def _distance_from_origin(a: tuple[float, float], b: tuple[float, float]) -> float:
@@ -383,22 +390,49 @@ class PrivacyService:
         ]
 
     @classmethod
+    def _line_areas(cls, user) -> list[tuple[float, float, float, float]]:
+        """What the line of a file ride keeps clear of: (lon, lat, radius, metres a degree east)."""
+        return [
+            (
+                zone.center.x,
+                zone.center.y,
+                cls.get_effective_radius(zone) + _LINE_SLACK_M,
+                _METRES_PER_DEGREE * cos(radians(zone.center.y)),
+            )
+            for zone in PrivacyZone.objects.filter(user=user)
+        ]
+
+    @classmethod
+    def line_points_outside(cls, user, coords) -> list[bool]:
+        """For each (lon, lat): may it be a point of the line of a file ride?
+
+        As ``visible_points``, but by the limit and the measure of ``line_enters_zone``.
+        """
+        areas = cls._line_areas(user)
+        return [
+            all(
+                hypot(_degrees_east(lon - lon0) * east, (lat - lat0) * _METRES_PER_DEGREE) > radius
+                for lon0, lat0, radius, east in areas
+            )
+            for lon, lat in coords
+        ]
+
+    @classmethod
     def line_enters_zone(cls, user, coords) -> bool:
         """Does the line through ``coords`` (lon, lat) run into a privacy zone of ``user``?
 
-        Also between two points which are both outside. The line is straight in longitude and
-        latitude, as it is drawn, and is measured on a flat map around the middle of the zone.
+        Also between two points which are both outside. A segment is straight in longitude and
+        latitude (not a great circle), as GeoJSON has it, and goes the short way round; it is
+        measured on a flat map around the middle of the zone.
         """
-        for zone in PrivacyZone.objects.filter(user=user):
-            lon0, lat0 = zone.center.x, zone.center.y
-            radius = cls.get_effective_radius(zone) + _DRAWN_LINE_SLACK_M
-            east = _METRES_PER_DEGREE * cos(radians(lat0))
-            flat = [
-                (((lon - lon0 + 180) % 360 - 180) * east, (lat - lat0) * _METRES_PER_DEGREE)
-                for lon, lat in coords
-            ]
-            if any(_distance_from_origin(a, b) <= radius for a, b in pairwise(flat)):
-                return True
+        for lon0, lat0, radius, east in cls._line_areas(user):
+            for (lon_a, lat_a), (lon_b, lat_b) in pairwise(coords):
+                from_a = _degrees_east(lon_a - lon0)
+                from_b = from_a + _degrees_east(lon_b - lon_a)
+                a = (from_a * east, (lat_a - lat0) * _METRES_PER_DEGREE)
+                b = (from_b * east, (lat_b - lat0) * _METRES_PER_DEGREE)
+                if _distance_from_origin(a, b) <= radius:
+                    return True
         return False
 
     @classmethod
