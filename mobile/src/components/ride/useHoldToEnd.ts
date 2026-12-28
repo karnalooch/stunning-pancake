@@ -1,11 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, type AccessibilityActionEvent } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, type AccessibilityActionEvent, type GestureResponderEvent } from 'react-native';
 import { HapticService } from '../../services/HapticService';
 
 export const STOP_HOLD_MS = 900;
 /** How long the "hold longer" hint stays visible. */
 export const HOLD_HINT_MS = 5000;
+/** The timer is this late: JS was busy, and the release of the finger may be waiting behind it. */
+const LATE_MS = 100;
+/** Then so long for it to come first. */
+const LET_RELEASE_IN_MS = 50;
 const END_ACTION = 'endRide';
+
+/** When the phone felt the touch, by its own clock that nobody sets; undefined: it does not say. */
+function touchedAt(event?: GestureResponderEvent): number | undefined {
+  const ms = Number(event?.nativeEvent?.timestamp);
+  return ms > 0 ? ms : undefined;
+}
 
 interface HoldToEnd {
   onEnd: () => void;
@@ -20,9 +30,13 @@ interface HoldToEnd {
  * How a ride is ended, the same on the ride screen and after a crash: the button is held
  * for 900 ms, releasing early cancels and says what to do. With a screen reader a
  * deliberate activation or the "End ride" action does it. Uses React Native only.
+ *
+ * How long the finger was down is told by the times of the touch (#973): a busy JS gets the press and
+ * the release late, also both at once, and its timer would then take a long hold for a tap.
  */
 export function useHoldToEnd({ onEnd, blocked, holdText, actionLabel }: HoldToEnd) {
   const stopTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pressedAt = useRef<number | undefined>(undefined);
   const [stopArmed, setStopArmed] = useState(false);
   const [holdProgress] = useState(() => new Animated.Value(0));
   const [holdHint, setHoldHint] = useState(false);
@@ -94,11 +108,20 @@ export function useHoldToEnd({ onEnd, blocked, holdText, actionLabel }: HoldToEn
     setStopArmed(false);
   };
 
-  /** Finger lifted before the hold completed: cancel and tell the rider what to do. */
-  const releaseStop = () => {
+  /** The finger was down for long enough. */
+  const endByHold = () => {
+    gestureStopped.current = true;
+    stopNow();
+  };
+
+  /** Finger lifted before the timer: held long enough all the same, or cancel and say what to do. */
+  const releaseStop = (event?: GestureResponderEvent) => {
     const wasPending = stopTimer.current !== null;
+    const releasedAt = touchedAt(event);
+    const heldMs = releasedAt !== undefined && pressedAt.current !== undefined ? releasedAt - pressedAt.current : 0;
     clearStopTimer();
-    if (wasPending) showHoldHint();
+    if (wasPending && heldMs >= STOP_HOLD_MS) endByHold();
+    else if (wasPending) showHoldHint();
     if (gestureStopped.current) {
       // onPress of this same release runs synchronously after onPressOut; clear afterwards.
       if (gestureTimer.current) clearTimeout(gestureTimer.current);
@@ -116,8 +139,9 @@ export function useHoldToEnd({ onEnd, blocked, holdText, actionLabel }: HoldToEn
     onEnd();
   };
 
-  const startStopHold = () => {
+  const startStopHold = (event?: GestureResponderEvent) => {
     clearStopTimer();
+    pressedAt.current = touchedAt(event);
     hideHoldHint();
     setStopArmed(true);
     Animated.timing(holdProgress, {
@@ -132,11 +156,10 @@ export function useHoldToEnd({ onEnd, blocked, holdText, actionLabel }: HoldToEn
       clearTimeout(gestureTimer.current);
       gestureTimer.current = null;
     }
+    const dueMs = performance.now() + STOP_HOLD_MS;
     stopTimer.current = setTimeout(() => {
-      stopTimer.current = null;
-      setStopArmed(false);
-      gestureStopped.current = true;
-      stopNow();
+      if (performance.now() - dueMs <= LATE_MS) endByHold();
+      else stopTimer.current = setTimeout(endByHold, LET_RELEASE_IN_MS);
     }, STOP_HOLD_MS);
   };
 

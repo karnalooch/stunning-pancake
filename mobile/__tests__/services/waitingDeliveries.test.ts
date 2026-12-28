@@ -125,6 +125,9 @@ test.each<[string, number[], () => Promise<void>]>([
     await goDead(50);
     await goDead(75, 100);
   }],
+  ['more than one turn', [50, 75, 100, 125, 150, 175, 200], async () => {
+    for (let at = 50; at <= 200; at += 25) await goDead(at);
+  }],
   // The later one is held until the next position tells whether it is true.
   ['a gap inside of one', [50, 600], () => {
     now += 125_000;
@@ -416,4 +419,164 @@ test('the next ride, also of another account, gets nothing of the one before', a
   await go(1_000);
   const points = [...((stored('gps_outbox') ?? []) as { points: object[] }[]).flatMap((e) => e.points), ...stored('gps_buffer')] as { activity_id: number; user_id: number; lat: number }[];
   expect(points.map((p) => [p.activity_id, p.user_id])).toEqual([[RIDE, 1], [RIDE, 1], [RIDE, 1], [902, 2]]);
+});
+
+describe('they are taken a few at a time, and JS is free in between', () => {
+  /** Every place of the ride, also those that STOP has put away for sending. */
+  const recorded = () =>
+    [...((stored('gps_outbox') ?? []) as { points: { lat: number }[] }[]).flatMap((e) => e.points), ...((stored('gps_buffer') ?? []) as { lat: number }[])]
+      .map((p) => Math.round(((p.lat - 52) * Math.PI * 6371e3) / 180) || 0);
+  const upTo = (last: number) => Array.from({ length: last + 1 }, (_, i) => i * 25);
+  /** Runs in each break, with the number of places recorded by then; it may take its time. */
+  const inBreaks = (work: (n: number) => Promise<void> | void) =>
+    Object.defineProperty(world(), 'hasStartedGate', { configurable: true, get: () => work(recorded().length) ?? null, set: () => undefined });
+  /** Once, in the first break with 12 places recorded. What it starts takes breaks as well. */
+  const inTheMiddle = (work: () => void) => {
+    let done = false;
+    inBreaks((n) => {
+      if (n < 12 || done) return;
+      done = true;
+      work();
+    });
+  };
+  const noBreaks = () => Object.defineProperty(world(), 'hasStartedGate', { configurable: true, writable: true, value: null });
+  const dead = async (from: number, to: number) => {
+    for (let i = from; i <= to; i += 1) await goDead(i * 25);
+  };
+
+  test.each<[string, () => Promise<unknown>]>([
+    ['a position', () => go(42 * 25)],
+    ['STOP', () => ride.stopTracking()],
+    ['the end from the crash screen', () => m.endOpenRideOnPhone()],
+  ])('%s takes 40 of them, never more than 5 without a break', async (_name, take) => {
+    await dead(2, 41);
+    startJs();
+    const at: number[] = [2];
+    inBreaks((n) => void at.push(n));
+    await take();
+    noBreaks();
+    at.push(recorded().length);
+    expect(Math.max(...at.slice(1).map((n, i) => n - at[i]!))).toBeLessThanOrEqual(6);
+    expect(recorded().slice(0, 42)).toEqual(upTo(41));
+    expect(incomplete()).toBe(false);
+  });
+
+  test('STOP in the middle of it: all until the press, once, and nothing after it', async () => {
+    await dead(2, 31);
+    startJs();
+    let stopping: Promise<unknown> | undefined;
+    let pressedAt = 0;
+    const later: Promise<void>[] = [];
+    inTheMiddle(() => {
+      pressedAt = now;
+      stopping = ride.stopTracking();
+      // The phone goes on giving positions until the end is recorded.
+      later.push(go(33 * 25), go(34 * 25));
+    });
+    await go(32 * 25);
+    await stopping;
+    noBreaks();
+    await Promise.all(later);
+    expect(recorded()).toEqual(upTo(32));
+    expect(way()).toEqual([32 * 25, 0]);
+    expect(incomplete()).toBe(false);
+    const ends = stored('pending_finalizations') as { end_time: string }[];
+    expect(ends.map((e) => Date.parse(e.end_time))).toEqual([pressedAt]);
+    // Nothing of the ride waits in the phone any more.
+    expect(queue.saved.slice(-1)).toEqual([queue.number]);
+    expect(queue.watched).toBeNull();
+  });
+
+  test('that STOP fails: the ride goes on, and what came after the press is in it', async () => {
+    await dead(2, 21);
+    startJs();
+    let failed: Promise<unknown> | undefined;
+    const later: Promise<void>[] = [];
+    inTheMiddle(() => {
+      world().onWrite = (key) => {
+        if (key === 'pending_finalizations') throw new Error('full');
+      };
+      failed = ride.stopTracking().then(() => 'ended', () => 'failed');
+      later.push(go(23 * 25));
+    });
+    await go(22 * 25);
+    expect(await failed).toBe('failed');
+    noBreaks();
+    world().onWrite = null;
+    await Promise.all(later);
+    m.stopGpsBackgroundSync();
+    await go(24 * 25);
+    expect(recorded()).toEqual(upTo(24));
+    expect(incomplete()).toBe(false);
+  });
+
+  test.each<[string, () => Promise<unknown> | void]>([
+    ['a pause', () => ride.pauseTracking()],
+    ['a sign-out', () => m.setActiveGpsOwner(null)],
+    ['the sign-in of another account', () => m.setActiveGpsOwner(2)],
+  ])('%s in the middle of it: all of them, once', async (_name, end) => {
+    await dead(2, 31);
+    startJs();
+    let ended: Promise<unknown> | void | undefined;
+    inTheMiddle(() => {
+      ended = end();
+    });
+    await go(32 * 25);
+    await ended;
+    noBreaks();
+    expect(recorded()).toEqual(upTo(32));
+    expect(stored('tracking_state').isPaused).toBe(true);
+    expect(incomplete()).toBe(false);
+  });
+
+  test('one that Android has not kept meets a pause in the middle of it: the ride is noted as incomplete', async () => {
+    await dead(2, 21);
+    startJs();
+    queue.refuses = true;
+    let ended: Promise<unknown> | undefined;
+    inTheMiddle(() => {
+      ended = ride.pauseTracking();
+    });
+    const last = go(22 * 25);
+    // Its number alone is here: that it is lost is what the pause would hear.
+    queue.kept.pop();
+    await last;
+    await ended;
+    noBreaks();
+    expect(recorded()).toEqual(upTo(21));
+    expect(incomplete()).toBe(true);
+  });
+
+  test('the next positions wait until those before them are recorded', async () => {
+    await dead(2, 31);
+    startJs();
+    const later: Promise<void>[] = [];
+    inTheMiddle(() => void later.push(go(33 * 25), go(34 * 25)));
+    await go(32 * 25);
+    await Promise.all(later);
+    noBreaks();
+    expect(recorded()).toEqual(upTo(34));
+    expect(way()).toEqual([34 * 25, 0]);
+  });
+});
+
+test('a waiting position that the filter refuses is told by its number and why, never by its place', async () => {
+  const info = console.info as jest.Mock;
+  await goDead(50);
+  now += 2_000;
+  // On the spot.
+  await come([{ ...place(51, now), coords: { ...place(51, now).coords, speed: 0 } }], true);
+  now += 5_000;
+  await come([{ ...place(75, now), coords: { ...place(75, now).coords, accuracy: 900 } }], true);
+  await goDead(100);
+  startJs();
+  await go(125);
+  expect(places()).toEqual(['0', '25', '50', '100', '125']);
+  const said = info.mock.calls.map((c) => c.join(' ')).filter((line) => line.includes('waiting deliver'));
+  expect(said).toEqual([
+    '[GPS] waiting delivery 1004 refused: stationary_dup',
+    '[GPS] waiting delivery 1005 refused: accuracy',
+    '[GPS] 4 waiting deliveries recorded',
+  ]);
+  expect(incomplete()).toBe(false);
 });

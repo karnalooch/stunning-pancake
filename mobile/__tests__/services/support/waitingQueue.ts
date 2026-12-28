@@ -35,6 +35,7 @@ const native = {
     queue.watched = null;
   },
   update: () => undefined,
+  elapsedRealtimeMs: () => performance.now(),
   deliverySaved: (_leg: string, number: number) => {
     queue.saved.push(number);
   },

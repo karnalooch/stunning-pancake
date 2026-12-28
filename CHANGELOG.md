@@ -23,6 +23,7 @@
 - Pozycje, które przyszły, gdy JS nie działał, nie giną: Android trzyma je zaszyfrowane na dysku, a aplikacja dopisuje je do tej samej jazdy po ponownym starcie, przy pauzie, STOP albo wylogowaniu. Wymaga APK z tą zmianą. Przed oddaniem testerom trzeba uzupełnić politykę prywatności i DPIA.
 - Nieudany zapis pozycji w telefonie nie gubi jej już po cichu: zostaje w kolejce i jest zapisywana ponownie. Po pauzie wznowienie odmawia, dopóki telefon nie przyjmuje zapisu; pozycje stracone na pewno zostawiają w telefonie trwały znacznik przy jeździe, którego ekrany jeszcze nie pokazują.
 - Gdy porcja pozycji przepadła albo jazdę przejął nowy proces, telefon oznacza tę drogę jako przerwę i nie dolicza jej do dystansu, także poniżej 90 s. Kontrola na serwerze liczy przerwy nadal od 90 s, więc jazda, która straciła w ten sposób ponad 15% dystansu, zostaje niezweryfikowana.
+- Przytrzymanie „Zakończ” działa też wtedy, gdy aplikacja dopisuje dużo zaległych pozycji: robi to po kilka, z przerwami na dotknięcie i ekran, a długość przytrzymania liczy ze znaczników czasu dotyku. Krótkie dotknięcie nadal nie kończy jazdy. Pozycje po naciśnięciu „Zakończ” nie wchodzą do jazdy.
 - Kompilacja natywna i próby na emulatorze: wyniki dla konkretnego SHA są w PR #974. Niesprawdzone na prawdziwym telefonie.
 
 ### Ride screen
