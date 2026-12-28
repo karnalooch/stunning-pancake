@@ -24,6 +24,7 @@ from core.throttling import RideImportRateThrottle, UserRateThrottle
 
 from .ride_file import MAX_FILE_BYTES, RideFileError
 from .ride_import import import_ride, one_import_at_a_time
+from .ride_sources import is_impersonated
 from .serializers import ActivitySerializer
 
 logger = logging.getLogger(__name__)
@@ -60,8 +61,17 @@ def _refused(code: str, status_code: int = status.HTTP_400_BAD_REQUEST) -> Respo
     return Response({"code": code}, status=status_code)
 
 
+class _InPerson(permissions.BasePermission):
+    """The file and the rides made of it are the rider's own, not a viewer's of the account."""
+
+    message = "A ride cannot be imported while impersonating a user."
+
+    def has_permission(self, request, view):
+        return not is_impersonated(request)
+
+
 class RideImportView(APIView):
-    permission_classes = (permissions.IsAuthenticated,)
+    permission_classes = (permissions.IsAuthenticated, _InPerson)
     throttle_classes = (UserRateThrottle, RideImportRateThrottle)
     parser_classes = (MultiPartParser,)
 

@@ -14,6 +14,8 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from activities.models import RideImport
+from activities.ride_sources import is_impersonated
 from users.export_models import UserDataExport
 
 logger = logging.getLogger(__name__)
@@ -26,6 +28,15 @@ def _ttl_hours() -> int:
         return int(os.getenv("RODO_EXPORT_TTL_HOURS", "24"))
     except ValueError:
         return 24
+
+
+def _kept_from_viewer(request) -> Response | None:
+    """The export holds the points of imported files: not for a viewer of the account (#962)."""
+    if is_impersonated(request) and RideImport.objects.filter(user=request.user).exists():
+        return Response(
+            {"detail": "Only the rider can export this account."}, status=status.HTTP_403_FORBIDDEN
+        )
+    return None
 
 
 def _export_response(job: UserDataExport, *, replayed: bool) -> Response:
@@ -70,6 +81,9 @@ def user_data_export_view(request):
 
     from users.export_tasks import export_user_data_task
 
+    if refused := _kept_from_viewer(request):
+        return refused
+
     now = timezone.now()
     with transaction.atomic():
         # Serialize export creation per user so concurrent retries cannot queue
@@ -112,6 +126,9 @@ def user_data_export_view(request):
 def user_data_export_download_view(request, job_id: str):
     """Download completed export ZIP (owner only, before expiry)."""
     from activities.gpx_storage import read_gpx
+
+    if refused := _kept_from_viewer(request):
+        return refused
 
     try:
         job = UserDataExport.objects.get(job_id=job_id, user=request.user)

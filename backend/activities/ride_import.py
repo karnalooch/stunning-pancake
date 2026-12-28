@@ -82,6 +82,12 @@ def points_digest(points: list[Point]) -> str:
     return digest.hexdigest()
 
 
+def _in_one_piece(visible: list[bool]) -> bool:
+    """Is what the zones leave one unbroken stretch? A line over a gap would cross the zone."""
+    shown = [i for i, outside in enumerate(visible) if outside]
+    return bool(shown) and shown[-1] - shown[0] == len(shown) - 1
+
+
 def _moment(point: Point) -> datetime:
     return datetime.fromtimestamp(point.time_ms / 1000, tz=UTC)
 
@@ -117,7 +123,10 @@ def import_ride(user, data: bytes, asked_type: str | None = None) -> tuple[Activ
     shown = [p for p, outside in zip(points, visible, strict=True) if outside]
 
     start, end = _moment(points[0]), _moment(points[-1])
-    route = LineString([(p.lon, p.lat) for p in shown], srid=4326) if len(shown) > 1 else None
+    # One line is all a ride can hold, so a track cut in the middle gets none at all.
+    route = None
+    if len(shown) > 1 and _in_one_piece(visible):
+        route = LineString([(p.lon, p.lat) for p in shown], srid=4326)
     kept = None
     if now - start <= MAX_AGE_WITH_POINTS:
         kept = [[p.time_ms, round(p.lat, 7), round(p.lon, 7)] for p in shown]

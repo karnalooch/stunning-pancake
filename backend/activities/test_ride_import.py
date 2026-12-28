@@ -7,6 +7,7 @@ import zipfile
 from datetime import timedelta
 from io import BytesIO
 from tempfile import TemporaryDirectory
+from threading import Event, Thread
 from types import SimpleNamespace
 from unittest import skipUnless
 from unittest.mock import patch
@@ -18,7 +19,7 @@ from django.core.cache import caches
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.files.uploadhandler import TemporaryFileUploadHandler
 from django.db import connection
-from django.test import TestCase, override_settings
+from django.test import TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
 from rest_framework.parsers import MultiPartParser
 from rest_framework.test import APIClient
@@ -35,6 +36,7 @@ from activities.leaderboard_credit import credit_verified_activity
 from activities.leaderboards import LeaderboardService
 from activities.models import Activity, PrivacyZone, RideImport
 from activities.moderation_views import apply_moderation_approve
+from activities.ride_file import MAX_FILE_BYTES
 from activities.ride_overlap import overlapping_ride
 from activities.services import AntiCheatEngine
 from activities.tasks import (
@@ -53,6 +55,7 @@ from users.export_models import UserDataExport
 from users.export_tasks import export_user_data_task
 from users.models import Tenant
 from users.tasks import enforce_data_retention
+from users.token_revocation import preview_token
 
 User = get_user_model()
 
@@ -283,6 +286,30 @@ class PrivacyAndAgeTest(_ImportTest):
         again = self.send(gpx(points))
         PrivacyZone.objects.all().delete()
         self.assertEqual((again.status_code, self.send(gpx(points)).status_code), (200, 200))
+
+    def test_a_zone_in_the_middle_leaves_no_line_across_it(self):
+        points = _fresh_points()
+        self.zone(points[15][1], points[15][2], 150)  # points 13 to 17
+        ride = self.imported(gpx(points))
+        record = ride.file_import
+        self.assertEqual(len(record.points), 25)
+        inside = {round(lat, 7) for _, lat, _ in points[13:18]}
+        self.assertFalse(inside & {lat for _, lat, _ in record.points})
+        # One line would run from the point before the zone to the point after it.
+        self.assertIsNone(ride.route_path)
+        self.assertAlmostEqual(ride.distance, 29 * 55.6, delta=30)
+
+        url = f"/api/activities/sessions/{ride.pk}/"
+        self.assertIsNone(self.client.get(f"{url}detail/").data["route_coords"])
+        self.assertIsNone(self.client.get(url).data["route_path"])
+        answer = self.client.get(f"{url}gpx/")
+        self.assertEqual((answer.status_code, answer.data["code"]), (404, "no_route"))
+
+    def test_a_zone_at_the_end_only_trims_the_line(self):
+        points = _fresh_points()
+        self.zone(points[-1][1], points[-1][2], 150)
+        ride = self.imported(gpx(points))
+        self.assertEqual(ride.route_path.num_coords, 27)
 
     def test_a_ride_wholly_in_a_zone_has_no_route(self):
         self.zone(10.007, 20.0, 5000)
@@ -543,3 +570,215 @@ class RetentionExportAndRemovalTest(_ImportTest):
             self.assertEqual([row[0] for row in cursor.fetchall()], ["c", "c"])
             cursor.execute("DELETE FROM activities_activity WHERE id = %s", [ride.pk])
         self.assertFalse(RideImport.objects.exists())
+
+
+class OnlyTheRiderSeesItTest(_ImportTest):
+    """Whatever the role of anybody else; other rides are seen as before."""
+
+    def setUp(self):
+        super().setUp()
+        self.ride = self.imported()
+        self.url = f"/api/activities/sessions/{self.ride.pk}/"
+        # A ride of the phone beside it, to show that those are seen as before.
+        start = timezone.now() - timedelta(days=3)
+        self.phone = ride_of(
+            self.user,
+            start_time=start,
+            end_time=start + timedelta(hours=1),
+            route_path=LineString((20.0, 10.0), (20.0, 10.01), srid=4326),
+        )
+        other = Tenant.objects.create(name="Other org", is_active=True)
+
+        def user(name, role, tenant):
+            return User.objects.create_user(username=name, password="x", role=role, tenant=tenant)
+
+        self.peer = user("peer", "ATHLETE", self.tenant)
+        self.admin = user("admin", "TENANT_ADMIN", self.tenant)
+        self.moderator = user("moderator", "TENANT_MODERATOR", self.tenant)
+        self.others = [
+            self.peer,
+            self.admin,
+            self.moderator,
+            user("far_peer", "ATHLETE", other),
+            user("far_admin", "TENANT_ADMIN", other),
+            user("far_moderator", "TENANT_MODERATOR", other),
+            self.owner,
+        ]
+
+    def listed(self, client, url):
+        """The ids of the rides a list shows; empty when it is refused."""
+        response = client.get(url)
+        if response.status_code != 200:
+            return set()
+        rows = response.data
+        if isinstance(rows, dict):
+            rows = rows.get("results", rows.get("data"))
+        return {row["id"] for row in rows}
+
+    def test_the_rider_gets_route_and_gpx(self):
+        detail = self.client.get(f"{self.url}detail/")
+        self.assertEqual((detail.status_code, len(detail.data["route_coords"])), (200, 30))
+        export = self.client.get(f"{self.url}gpx/")
+        self.assertEqual(export.status_code, 200)
+        self.assertEqual(export.content.decode().count("<trkpt"), 30)
+        self.assertEqual(self.client.get(self.url).status_code, 200)
+        self.assertIn(self.ride.pk, self.listed(self.client, "/api/activities/sessions/"))
+
+    def test_nobody_else_gets_route_or_gpx(self):
+        for user in self.others:
+            client = self.client_of(user)
+            for url in (f"{self.url}detail/", f"{self.url}gpx/", self.url):
+                with self.subTest(user=user.username, url=url):
+                    response = client.get(url)
+                    self.assertEqual(response.status_code, 404)
+                    self.assertNotIn(b"trkpt", response.content)
+
+    def test_admin_lists_and_exports_leave_it_out(self):
+        urls = (
+            "/api/activities/admin/all/",
+            "/api/activities/admin/tenant/",
+            "/api/activities/export/activities/",
+        )
+        for user in self.others:
+            client = self.client_of(user)
+            for url in urls:
+                with self.subTest(user=user.username, url=url):
+                    self.assertNotIn(self.ride.pk, self.listed(client, url))
+        # The other rides of the rider stay where they were.
+        for user in (self.admin, self.owner):
+            for url in urls:
+                with self.subTest(user=user.username, url=url):
+                    self.assertIn(self.phone.pk, self.listed(self.client_of(user), url))
+        for user in (self.admin, self.moderator, self.owner):
+            url = f"/api/activities/sessions/{self.phone.pk}/detail/"
+            self.assertEqual(self.client_of(user).get(url).status_code, 200)
+
+    def test_an_admin_sees_their_own_import(self):
+        User.objects.filter(pk=self.user.pk).update(role="TENANT_ADMIN")
+        self.user.refresh_from_db()
+        client = self.client_of(self.user)
+        self.assertIn(self.ride.pk, self.listed(client, "/api/activities/admin/all/"))
+        self.assertEqual(client.get(f"{self.url}detail/").status_code, 200)
+
+    def test_moderation_does_not_reach_it(self):
+        for user in (self.admin, self.owner):
+            client = self.client_of(user)
+            with self.subTest(user=user.username):
+                for path, body in (
+                    (f"approve/{self.ride.pk}/", {}),
+                    (f"reject/{self.ride.pk}/", {"reason": "OTHER"}),
+                ):
+                    response = client.post(f"/api/activities/admin/{path}", body, format="json")
+                    self.assertEqual(response.status_code, 404)
+                response = client.patch(
+                    f"/api/activities/admin/moderation/assign/{self.ride.pk}/", {}, format="json"
+                )
+                self.assertEqual(response.status_code, 404)
+                rides = Activity.objects.filter(pk=self.ride.pk)
+                rides.update(moderated_by=user, moderated_at=timezone.now())
+                history = client.get("/api/activities/admin/moderation/history/")
+                self.assertEqual(history.data["results"], [])
+                rides.update(moderated_by=None, moderated_at=None)
+
+    def viewer(self):
+        """The platform owner looking at the account of the rider."""
+        client = APIClient()
+        client.credentials(HTTP_AUTHORIZATION=f"Bearer {preview_token(self.owner, self.user)}")
+        return client
+
+    def test_somebody_acting_on_the_account_gets_none_of_it(self):
+        client = self.viewer()
+        for url in (f"{self.url}detail/", f"{self.url}gpx/", self.url):
+            with self.subTest(url=url):
+                self.assertEqual(client.get(url).status_code, 404)
+        self.assertEqual(self.listed(client, "/api/activities/sessions/"), {self.phone.pk})
+        done = client.post(f"{self.url}finalize-durable/", {}, format="json")
+        self.assertEqual(done.status_code, 404)
+        phone = f"/api/activities/sessions/{self.phone.pk}/detail/"
+        self.assertEqual(client.get(phone).status_code, 200)
+
+        with patch.object(MultiPartParser, "parse") as read:
+            self.assertEqual(self.send(client=client).status_code, 403)
+        read.assert_not_called()
+
+        self.assertEqual(client.post("/api/users/me/export/").status_code, 403)
+        job = UserDataExport.objects.create(
+            user=self.user,
+            job_id="viewer01",
+            status=UserDataExport.STATUS_READY,
+            storage_uri="nowhere",
+            expires_at=timezone.now() + timedelta(hours=1),
+        )
+        answer = client.get(f"/api/users/me/export/{job.job_id}/download/")
+        self.assertEqual(answer.status_code, 403)
+
+    def test_without_imports_a_viewer_exports_as_before(self):
+        RideImport.objects.all().delete()
+        self.assertEqual(self.viewer().post("/api/users/me/export/").status_code, 202)
+
+
+class UploadEdgesTest(_ImportTest):
+    """Against the application; the proxy of a server is not part of this."""
+
+    def test_the_largest_size_and_one_byte_more(self):
+        data = gpx(_fresh_points())
+        largest = data + b" " * (MAX_FILE_BYTES - len(data))
+        self.assert_refused(self.send(largest + b" "), "file_too_large")
+        self.assertFalse(Activity.objects.exists())
+        self.imported(largest)
+
+    def test_a_missing_or_short_length_makes_no_ride(self):
+        for length in ("", "200", "x"):
+            with self.subTest(length=length):
+                body = {"file": SimpleUploadedFile("morning.gpx", gpx(_fresh_points()))}
+                response = self.client.post(URL, body, format="multipart", CONTENT_LENGTH=length)
+                self.assertEqual(response.status_code, 400, response.data)
+        self.assertFalse(Activity.objects.exists())
+
+
+@skipUnless(REAL_GEOS and connection.vendor == "postgresql", "two connections of PostgreSQL")
+@override_settings(RIDE_FILE_IMPORT_ENABLED=True, SECURE_SSL_REDIRECT=False)
+class ParallelImportTest(TransactionTestCase):
+    def setUp(self):
+        for name in ("limits", "limits_fallback"):
+            caches[name].clear()
+        tenant = Tenant.objects.create(name="Parallel org", is_active=True)
+        self.user = User.objects.create_user(username="twice", password="x", tenant=tenant)
+
+    def send(self, data):
+        client = APIClient()
+        client.force_authenticate(self.user)
+        body = {"file": SimpleUploadedFile("morning.gpx", data)}
+        return client.post(URL, body, format="multipart")
+
+    def test_two_at_once_make_one_ride(self):
+        data = gpx(_fresh_points())
+        inside, go_on = Event(), Event()
+        first = {}
+        real = ride_import.import_ride
+
+        def slow(*args):
+            inside.set()
+            go_on.wait(20)
+            return real(*args)
+
+        def run():
+            try:
+                first["response"] = self.send(data)
+            finally:
+                connection.close()
+
+        with patch("activities.import_views.import_ride", side_effect=slow):
+            worker = Thread(target=run, daemon=True)
+            worker.start()
+            self.assertTrue(inside.wait(20))
+            second = self.send(data)  # while the first still holds its place
+            go_on.set()
+            worker.join(30)
+
+        self.assertEqual((second.status_code, second.data), (429, {"code": "import_busy"}))
+        self.assertEqual(first["response"].status_code, 201)
+        retry = self.send(data)
+        self.assertEqual((retry.status_code, retry.data["id"]), (200, first["response"].data["id"]))
+        self.assertEqual(Activity.objects.count(), 1)
+        self.assertEqual(RideImport.objects.count(), 1)

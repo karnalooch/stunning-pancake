@@ -51,7 +51,9 @@ def _get_moderatable_activity(request, activity_id: int) -> Activity:
     user = request.user
     role = getattr(user, "role", None)
     if role == "GLOBAL_OWNER" or role in MODERATION_TENANT_ROLES:
-        activity = Activity.objects.select_related("user", "tenant").get(pk=activity_id)
+        # An imported file is no moderator's: to them it is not there.
+        rides = Activity.objects.select_related("user", "tenant").filter(moderatable_q())
+        activity = rides.get(pk=activity_id)
         if not scope_moderation_queryset(user, Activity.objects.filter(pk=activity.id)).exists():
             raise PermissionDenied("Cross-tenant moderation is not allowed.")
         return activity
@@ -300,7 +302,9 @@ class ModerationHistoryView(APIView):
 
     def get(self, request):
         base = (
-            Activity.objects.filter(moderated_by=request.user, moderated_at__isnull=False)
+            Activity.objects.filter(
+                moderatable_q(), moderated_by=request.user, moderated_at__isnull=False
+            )
             .select_related("user")
             .order_by("-moderated_at")
         )

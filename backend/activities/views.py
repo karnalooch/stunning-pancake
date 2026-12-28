@@ -15,7 +15,7 @@ from rest_framework.response import Response
 from . import anti_cheat_config
 from .live_map_rbac import LiveMapAccess, OperatorAccess, has_live_map_access
 from .models import POI, Activity, PrivacyZone, Voucher
-from .ride_sources import is_imported_file
+from .ride_sources import is_impersonated, is_imported_file, viewable_q
 from .serializers import (
     ActivityCreateSerializer,
     ActivityDetailSerializer,
@@ -120,7 +120,7 @@ class ActivityViewSet(viewsets.ModelViewSet):
         return super().get_serializer_class()
 
     def get_queryset(self):
-        return Activity.objects.filter(user=self.request.user)
+        return Activity.objects.filter(viewable_q(self.request), user=self.request.user)
 
     def perform_create(self, serializer):
         serializer.save(user=self.request.user)
@@ -361,7 +361,7 @@ class ActivityDetailView(generics.RetrieveAPIView):
     def get_queryset(self):
         from .pilot_activity_access import scoped_activity_queryset
 
-        return scoped_activity_queryset(self.request.user)
+        return scoped_activity_queryset(self.request)
 
 
 class ActivityGpxExportView(ActivityDetailView):
@@ -377,8 +377,7 @@ class ActivityGpxExportView(ActivityDetailView):
     @staticmethod
     def _is_owner(request, activity):
         """The rider's own session, not an administrator acting on the rider's account."""
-        impersonated = hasattr(request.auth, "get") and request.auth.get("impersonated", False)
-        return activity.user_id == request.user.pk and not impersonated
+        return activity.user_id == request.user.pk and not is_impersonated(request)
 
     @staticmethod
     def _refused(code, detail, status_code):

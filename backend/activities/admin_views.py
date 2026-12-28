@@ -21,7 +21,7 @@ from users.permissions import IsAdminOrModerator, IsGlobalOwner, IsTenantAdmin
 from . import simulator_state as sim
 from .garmin_simulator_tasks import schedule_garmin_rides
 from .models import Activity
-from .ride_sources import shareable_q
+from .ride_sources import shareable_q, viewable_q
 from .serializers import ActivitySerializer
 from .sim_lab_proxy import (
     assert_prod_heavy_sim_allowed,
@@ -133,10 +133,14 @@ class ActivityPagination(PageNumberPagination):
     max_page_size = 500
 
 
-def _scoped_admin_activity_queryset(user):
-    """GLOBAL_OWNER: all tenants; TENANT_ADMIN/MODERATOR: own tenant only."""
+def _scoped_admin_activity_queryset(request):
+    """GLOBAL_OWNER: all tenants; TENANT_ADMIN/MODERATOR: own tenant only.
+
+    Rides imported from a file are listed only to their rider.
+    """
+    user = request.user
     role = getattr(user, "role", None)
-    qs = Activity.objects.select_related("user", "tenant").all()
+    qs = Activity.objects.select_related("user", "tenant").filter(viewable_q(request))
     if role == "GLOBAL_OWNER":
         return qs
     if role in ("TENANT_ADMIN", "TENANT_MODERATOR") and getattr(user, "tenant_id", None):
@@ -180,7 +184,7 @@ class GlobalActivityListView(generics.ListAPIView):
     pagination_class = ActivityPagination
 
     def get_queryset(self):
-        qs = _scoped_admin_activity_queryset(self.request.user)
+        qs = _scoped_admin_activity_queryset(self.request)
         return _apply_admin_activity_filters(qs, self.request)
 
 
@@ -194,7 +198,7 @@ class TenantActivityListView(generics.ListAPIView):
     pagination_class = ActivityPagination
 
     def get_queryset(self):
-        qs = _scoped_admin_activity_queryset(self.request.user)
+        qs = _scoped_admin_activity_queryset(self.request)
         return _apply_admin_activity_filters(qs, self.request)
 
 
@@ -409,7 +413,8 @@ class ExportDataView(APIView):
         return qs.none()
 
     def _export_activities(self, request, fmt):
-        qs = self._tenant_scope_qs(request, Activity.objects.select_related("user").all())[:10000]
+        rides = Activity.objects.select_related("user").filter(viewable_q(request))
+        qs = self._tenant_scope_qs(request, rides)[:10000]
         activities = []
         for a in qs:
             activities.append(

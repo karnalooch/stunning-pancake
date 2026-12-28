@@ -41,5 +41,21 @@ def is_imported_file(activity) -> bool:
     return activity.external_source == IMPORTED_FILE
 
 
+def is_impersonated(request) -> bool:
+    """Somebody acting on another account, with a token of ``preview_token``."""
+    auth = getattr(request, "auth", None)
+    return bool(auth.get("impersonated", False)) if hasattr(auth, "get") else False
+
+
+def viewable_q(request) -> Q:
+    """Rides this request may be shown or act on (#962).
+
+    A ride read from a file is its rider's alone, whatever the role of anybody else, and is
+    not shown to somebody acting on the rider's account. Other rides are not narrowed here.
+    """
+    others = ~Q(external_source=IMPORTED_FILE)
+    return others if is_impersonated(request) else others | Q(user=request.user)
+
+
 def is_shareable(activity) -> bool:
     return activity.external_source is None or activity.external_source in _SHARED_SOURCES

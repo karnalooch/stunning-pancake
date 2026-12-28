@@ -49,14 +49,17 @@ def _message(local, number, fields):
     return definition + data
 
 
+_NO_POSITION = 0x7FFFFFFF  # FIT: the value of a field that was not recorded
+
+
 def _record(moment, lat, lon):
     scale = 2**31 / 180
     return struct.pack(
         "<BIii",
         3,
         int((moment - _FIT_EPOCH).total_seconds()),
-        round(lat * scale),
-        round(lon * scale),
+        _NO_POSITION if lat is None else round(lat * scale),
+        _NO_POSITION if lon is None else round(lon * scale),
     )
 
 
@@ -209,6 +212,13 @@ class FitTest(_Reads):
 
     def test_a_course_is_nobodys_ride(self):
         self.assert_refused("not_an_activity", fit(ride_points(), file_type=6))
+
+    def test_an_indoor_ride_without_positions_is_refused(self):
+        points = [(moment, None, None) for moment, _, _ in ride_points()]
+        for sub_sport in (6, 58):  # indoor cycling, virtual activity
+            with self.subTest(sub_sport=sub_sport):
+                self.assert_refused("no_timed_track", fit(points, sub_sport=sub_sport))
+        self.assert_refused("no_timed_track", gpx([], sport="indoor_cycling"))
 
     def test_one_file_at_a_time(self):
         self.assert_refused("chained_fit", fit(ride_points()) + fit(ride_points()))

@@ -213,13 +213,15 @@ Przy wyłączonym automatycznym odrzucaniu (`autoBan`) jazda uznana za podejrzan
 
 #### Import jazdy z pliku
 
+Jazdę z pliku widzi tylko jej właściciel, we własnej sesji: szczegóły, GPX, listy i eksporty nie pokazują jej nikomu innemu w żadnej roli (404 albo brak na liście), a zatwierdzenie, odrzucenie i przypisanie po numerze dają 404. Przy podglądzie cudzego konta (impersonacja) nie ma jej także pod kontem właściciela, import daje 403, a eksport konta z importami 403.
+
 `POST /api/activities/imports/` (`multipart/form-data`: `file`, opcjonalnie `type` = `RUN`, `BIKE` albo `WALK`) zapisuje jazdę z pliku FIT albo GPX (źródło `FILE`). Działa tylko przy `RIDE_FILE_IMPORT_ENABLED=true`; inaczej odpowiada 404 i nie czyta treści żądania.
 
 Odpowiedzi: 201 — nowa jazda; 200 — ten sam zapis (te same punkty i czasy) był już zaimportowany; 400 `{"code": "..."}`; 429 — ponad 20 prób na dobę na konto albo trwa inny import (`import_busy`); 503 `import_failed`. Kody 400: `file_missing`, `file_too_large`, `unknown_format`, `file_invalid`, `xml_forbidden`, `chained_fit`, `not_an_activity`, `no_timed_track`, `time_without_zone`, `times_not_increasing`, `in_the_future`, `bad_coordinates`, `too_long`, `too_far`, `too_many_points`, `parse_too_slow`, `sport_unknown`, `unsupported_sport`, `tenant_context_required`.
 
 Limity: 10 MB, 100 000 punktów, 48 godzin, 2000 km; czasy najwyżej 5 minut w przyszłość, ze strefą i ściśle rosnące.
 
-Jazda z pliku jest w historii właściciela i nie liczy się nigdzie wspólnie (rankingi, wydarzenia, punkty nagród, vouchery, statystyki, mapa ciepła, widok OGC, uczenie modelu), także po zatwierdzeniu przez moderatora. Nie trafia do kolejki moderatora, listy anomalii ani oczekujących na pulpicie, a automat jej nie weryfikuje. `PUT`/`PATCH` i `telemetry-token` dają dla niej 409 `imported_ride`. Strefy prywatności są odcinane przed zapisem. Jazda nakładająca się ponad 60 s na nieodrzuconą jazdę tej osoby dostaje `overlaps_activity_id`. Plik nie jest przechowywany; punkty z czasami zostają 30 dni od importu, a dla jazdy starszej niż 14 dni nie są zapisywane ([retencja](../security/T72_DATA_LIFECYCLE_CONTRACT.md#retention-classes)).
+Jazda z pliku jest w historii właściciela i nie liczy się nigdzie wspólnie (rankingi, wydarzenia, punkty nagród, vouchery, statystyki, mapa ciepła, widok OGC, uczenie modelu), także po zatwierdzeniu przez moderatora. Nie trafia do kolejki moderatora, listy anomalii ani oczekujących na pulpicie, a automat jej nie weryfikuje. `PUT`/`PATCH` i `telemetry-token` dają dla niej 409 `imported_ride`. Strefy prywatności są odcinane przed zapisem; gdy strefa przecina ślad w środku, jazda nie ma trasy ani GPX, żeby linia nie przechodziła przez strefę (strefa na początku albo końcu tylko skraca trasę). Jazda nakładająca się ponad 60 s na nieodrzuconą jazdę tej osoby dostaje `overlaps_activity_id`. Plik nie jest przechowywany; punkty z czasami zostają 30 dni od importu, a dla jazdy starszej niż 14 dni nie są zapisywane ([retencja](../security/T72_DATA_LIFECYCLE_CONTRACT.md#retention-classes)).
 
 ### Admin Activities
 
