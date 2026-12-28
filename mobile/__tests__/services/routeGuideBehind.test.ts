@@ -484,7 +484,7 @@ test('the watcher is asked only when the position is stored, also when the recor
     expect(world().ops).toBe(writes);
   });
   await rideTo(3);
-  const recording = { id: RIDE, owner: 1, sinceMs: expect.any(Number) };
+  const recording = { id: RIDE, owner: 1, sinceMs: expect.any(Number), key: expect.stringMatching(/^1\.\d+$/) };
   expect(seen).toEqual([[1, 1, recording], [2, 1, recording]]);
   world().onRead = () => {
     world().onRead = null;
