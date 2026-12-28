@@ -34,6 +34,8 @@ export const GPS_STORAGE_KEYS = {
   CRASH_RELOAD: 'gps_crash_reload',
   /** The last delivery of positions that was dealt with: its number and stretch (`noteLoss`). */
   LAST_DELIVERY: 'gps_last_delivery',
+  /** Written only to see whether the store takes anything at all. */
+  STORE_CHECK: 'gps_store_check',
 } as const;
 
 export type OutboxState = 'pending' | 'syncing' | 'acked';
@@ -132,6 +134,12 @@ export interface TrackingState {
   heldPosition?: HeldPosition;
   /** Positions were lost, or may have been, since the last recorded or held one (#973). */
   lossPending?: boolean;
+  /**
+   * How far the delivery with number `n` is dealt with: up to its position `at`. Written together with
+   * what that position changed, so a delivery that broke off goes on from there and nothing is
+   * recorded twice (#973).
+   */
+  delivered?: { n: number; at: number };
 }
 
 /** The phone clock, and how far it is from the clock nobody can set. */

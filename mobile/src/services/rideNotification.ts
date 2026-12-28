@@ -4,6 +4,7 @@
  * Without the native module (iOS, an older build) the usual notification stays.
  */
 import { requireOptionalNativeModule } from 'expo';
+import type { LocationObject } from 'expo-location';
 import { useI18n } from '../i18n/useI18n';
 import { formatDecimal, formatKm } from '../utils/activityFormat';
 import type { GpsStorageAdapter } from './gpsSyncStorage';
@@ -17,6 +18,15 @@ const NO_POSITION_MS = 60_000;
 const CLOCK_POSITIONS = 5;
 /** A larger age says that somebody has set the clock, not that the position is old. */
 const AGE_LIMIT_MS = 10 * 60_000;
+
+/** A delivery of positions that Android kept because JS was not done with it. */
+export interface WaitingDelivery {
+  number: number;
+  /** When it came: by the clock of the phone's boot, and by the phone clock. */
+  cameMs: number;
+  cameWallMs: number;
+  locations: Pick<LocationObject, 'coords' | 'timestamp'>[];
+}
 
 type RideNotificationModule = {
   /** `texts[i]` is shown once the last position is `afterMs[i]` old; Android watches that. */
@@ -32,6 +42,8 @@ type RideNotificationModule = {
   /** Missing in a build older than #973. */
   watchSaving?(leg: string, ride: string, channel: string, title: string, text: string): void;
   deliverySaved?(leg: string, delivery: number): void;
+  takeDelivery?(ride: string, leg: string, after: number, before: number): WaitingDelivery | null;
+  putBackDelivery?(ride: string, leg: string, delivery: number): void;
   takeReload?(ride: string): boolean;
   reviveWithoutScreen?(ride: string): boolean;
 };
@@ -138,6 +150,33 @@ export function noteDeliverySaved(sinceMs: number | null | undefined, delivery: 
     native()?.deliverySaved?.(legOf(sinceMs), delivery);
   } catch {
     // Android then says that the ride is not being saved, although it is.
+  }
+}
+
+/**
+ * The oldest delivery that Android still keeps of this stretch, with a number between the two, or
+ * null. The same one comes again until `noteDeliverySaved`, but not after JS has died with it twice.
+ */
+export function takeWaitingDelivery(
+  sinceMs: number | null | undefined,
+  ride: string,
+  after: number,
+  before: number,
+): WaitingDelivery | null {
+  try {
+    return native()?.takeDelivery?.(ride, legOf(sinceMs), after, before) ?? null;
+  } catch {
+    // The numbers then tell that it is missing.
+    return null;
+  }
+}
+
+/** It could not be stored, and that is not the fault of this delivery. */
+export function putBackDelivery(sinceMs: number | null | undefined, ride: string, delivery: number): void {
+  try {
+    native()?.putBackDelivery?.(ride, legOf(sinceMs), delivery);
+  } catch {
+    // It only counts as taken once more.
   }
 }
 

@@ -6,6 +6,7 @@
  * the server follows telemetry/durable_routes.py and route_reconciliation.py.
  */
 import { resetWorld, SEQ_BLOCK as mockBlock, world } from './support/gpsWorld';
+import { come, resetQueue } from './support/waitingQueue';
 
 type Packet = { seq: number; timestamp: number; lat: number; lon: number };
 type Server = {
@@ -68,6 +69,13 @@ jest.mock('../../src/services/gpsBackgroundProofLogging', () => ({
   isGpsBackgroundProofEnabled: () => false,
   logGpsBackgroundProof: () => undefined,
 }));
+jest.mock('expo', () => require('./support/waitingQueue').expoWithQueue());
+// One queue for this file and for every new process.
+jest.mock('./support/waitingQueue', () => {
+  const g = globalThis as unknown as { __waitingQueue?: unknown };
+  g.__waitingQueue ??= jest.requireActual('./support/waitingQueue');
+  return g.__waitingQueue;
+});
 jest.mock('@react-native-community/netinfo', () => require('./support/gpsWorld').factories.netInfo());
 jest.mock('expo-location', () => require('./support/gpsWorld').factories.location());
 jest.mock('expo-task-manager', () => require('./support/gpsWorld').factories.taskManager());
@@ -114,18 +122,17 @@ function start(): void {
   m.setActiveGpsOwner(1);
 }
 
-async function ride(points: number): Promise<void> {
+/** `kept`: by a build whose Android keeps the deliveries (#973). */
+async function ride(points: number, kept = false): Promise<void> {
   for (let i = 0; i < points; i += 1) {
     const n = taken.length + 1;
     const timestamp = START + n * 10_000;
     taken.push(timestamp / 1000);
-    await world().taskHandler!({
-      data: {
-        locations: [
-          { coords: { latitude: 52 + n * 0.0003, longitude: 21, altitude: 100, speed: 3, accuracy: 5 }, timestamp },
-        ],
-      },
-    });
+    const locations = [
+      { coords: { latitude: 52 + n * 0.0003, longitude: 21, altitude: 100, speed: 3, accuracy: 5 }, timestamp },
+    ];
+    if (kept) await come(locations);
+    else await world().taskHandler!({ data: { locations } });
   }
 }
 
@@ -152,10 +159,17 @@ async function openApp(): Promise<void> {
   expect(await m.restoreRideTrackingAfterRelaunch()).toBe('active');
 }
 
-/** What must be true at the end: the ride is finished and has every point once. */
-async function endRide(): Promise<void> {
+/**
+ * What must be true at the end: the ride is finished and has every point once. `copies`: a point the
+ * server had already may be there under two numbers, and counts once (`_without_copies` there).
+ */
+async function endRide(copies = false): Promise<void> {
   await new m.GpsSyncManager('dev', 1).stopTracking();
-  const rows = [...mockServer().rows.values()];
+  let rows = [...mockServer().rows.values()];
+  if (copies) {
+    rows.sort((a, b) => a.seq - b.seq);
+    rows = rows.filter((p, i) => rows.findIndex((q) => q.timestamp === p.timestamp && q.lat === p.lat) === i);
+  }
   expect({
     refusals: [...new Set(mockServer().refusals)],
     finished: world().finalized.has(901),
@@ -170,6 +184,7 @@ const START = Date.UTC(2026, 5, 1, 12);
 
 beforeEach(async () => {
   resetWorld();
+  resetQueue();
   (globalThis as unknown as { __server: Server }).__server = {
     rows: new Map(),
     receipts: new Map(),
@@ -538,3 +553,16 @@ describe('the first position after a gap is held (#876) and the power is lost at
     for (const disk of disks) await play(disk);
   });
 });
+
+test.each([['nothing of it was sent', false], ['the server has a part of it', true]])(
+  'Android still keeps what the store forgot: the ride is whole, %s (#973)',
+  async (_name, sent) => {
+    await ride(2, true);
+    const disk = diskNow();
+    await ride(3, true);
+    if (sent) await send();
+    await losePower(disk);
+    await ride(2, true);
+    await endRide(sent);
+  },
+);

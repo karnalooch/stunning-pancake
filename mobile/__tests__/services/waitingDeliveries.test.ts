@@ -1,0 +1,246 @@
+/* eslint-env jest */
+/* eslint-disable @typescript-eslint/no-require-imports -- a new run of JS loads the modules anew */
+/**
+ * Positions that came while JS was dead (#973). Android keeps them, and the next JS takes them into
+ * the same ride and stretch, in order, each once. The GPS code is real, the queue of Android is
+ * modelled in `support/waitingQueue`; all places are made up.
+ */
+import { KILLED, resetWorld, world } from './support/gpsWorld';
+import { come, queue, resetQueue } from './support/waitingQueue';
+
+jest.mock('expo', () => require('./support/waitingQueue').expoWithQueue());
+jest.mock('@react-native-community/netinfo', () => require('./support/gpsWorld').factories.netInfo());
+jest.mock('expo-location', () => require('./support/gpsWorld').factories.location());
+jest.mock('expo-task-manager', () => require('./support/gpsWorld').factories.taskManager());
+jest.mock('../../src/services/FirebaseService', () => ({ firebaseCapture: jest.fn(), setAnalyticsEvent: jest.fn() }));
+jest.mock('../../src/services/gpsLocalExport', () => ({ saveLocalRideSnapshot: async () => null }));
+jest.mock('../../src/services/gpsWsIngest', () => ({ WS_INGEST_ENABLED: false, postTelemetryBatchViaWs: async () => null }));
+jest.mock('../../src/services/gpsTelemetryUrl', () => ({ TELEMETRY_URL: 'http://telemetry.test' }));
+jest.mock('../../src/services/gpsEncryptedStorage', () => require('./support/gpsWorld').factories.encryptedStorage());
+jest.mock('../../src/services/gpsFinalization', () => require('./support/gpsWorld').factories.finalization());
+jest.mock('../../src/services/apiClient', () => require('./support/gpsWorld').factories.apiClient());
+jest.mock('axios', () => require('./support/gpsWorld').factories.axios());
+
+jest.setTimeout(60_000);
+
+const RIDE = 901;
+let now = 1_700_000_000_000;
+let m: typeof import('../../src/services/GpsSyncManager');
+let ride: InstanceType<typeof m.GpsSyncManager>;
+
+// The mock of `expo` and this file have to see the same queue after `resetModules`.
+jest.mock('./support/waitingQueue', () => {
+  const g = globalThis as unknown as { __waitingQueue?: unknown };
+  g.__waitingQueue ??= jest.requireActual('./support/waitingQueue');
+  return g.__waitingQueue;
+});
+
+function startJs(owner: number | null = 1): void {
+  m?.stopGpsBackgroundSync();
+  jest.resetModules();
+  world().taskHandler = null;
+  m = require('../../src/services/GpsSyncManager');
+  if (owner) m.setActiveGpsOwner(owner);
+  ride = new m.GpsSyncManager('dev', owner ?? 1);
+}
+
+const place = (metres: number, timestamp: number) => ({
+  coords: { latitude: 52 + (metres / 6371e3) * (180 / Math.PI), longitude: 21, altitude: 100, speed: 5, accuracy: 5 },
+  timestamp,
+});
+/** 5 s later the phone is `metres` north of the start; several places: one delivery of all of them. */
+async function go(...metres: number[]): Promise<void> {
+  now += 5_000 * metres.length;
+  await come(metres.map((at, i) => place(at, now - 5_000 * (metres.length - 1 - i))));
+}
+/** The same while JS is dead. */
+function goDead(...metres: number[]): Promise<void> {
+  now += 5_000 * metres.length;
+  return come(metres.map((at, i) => place(at, now - 5_000 * (metres.length - 1 - i))), true);
+}
+const stored = (key: string) => JSON.parse(world().mem.get(key) ?? 'null');
+const route = () =>
+  ((stored('gps_buffer') ?? []) as { lat: number; segment_break?: boolean }[]).map(
+    (p) => `${p.segment_break ? '!' : ''}${Math.round(((p.lat - 52) * Math.PI * 6371e3) / 180) || 0}`,
+  );
+/** In the ride, and in the gaps nobody recorded. */
+const way = () => {
+  const { distanceM, unrecordedM } = stored('current_stats');
+  return [Math.round(distanceM), Math.round(unrecordedM ?? 0)];
+};
+
+beforeAll(() => startJs(), 120_000); // the first load of the app code is slow
+beforeEach(async () => {
+  resetWorld();
+  resetQueue();
+  world().online = false;
+  world().serverOwners.set(RIDE, 1);
+  jest.spyOn(Date, 'now').mockImplementation(() => now);
+  jest.spyOn(performance, 'now').mockImplementation(() => now);
+  for (const how of ['error', 'warn', 'info'] as const) jest.spyOn(console, how).mockImplementation(() => undefined);
+  startJs();
+  await ride.startTracking(RIDE);
+  m.stopGpsBackgroundSync();
+  await go(0);
+  await go(25);
+});
+afterEach(() => jest.restoreAllMocks());
+
+test('JS dies twice in a ride: everything that came meanwhile is in it, in order and once', async () => {
+  await goDead(50);
+  await goDead(75, 100);
+  startJs();
+  await go(125);
+  await goDead(150);
+  await goDead(175);
+  startJs();
+  await go(200);
+  await go(225);
+  expect(route()).toEqual(['0', '25', '50', '75', '100', '125', '150', '175', '200', '225']);
+  // Nothing is lost, so nothing is told apart as a gap.
+  expect(way()).toEqual([225, 0]);
+  expect(queue.saved.slice(-1)).toEqual([queue.number]);
+});
+
+test('a long death of JS is not taken for a clock set back (#696)', async () => {
+  for (let i = 2; i < 42; i += 1) await goDead(i * 25);
+  startJs();
+  await go(42 * 25);
+  expect(route()).toEqual(Array.from({ length: 43 }, (_, i) => String(i * 25)));
+  expect(way()).toEqual([42 * 25, 0]);
+});
+
+test('the process is killed at any write while it takes them: every place once', async () => {
+  await goDead(50);
+  await goDead(75, 100);
+  const mem = new Map(world().mem);
+  const kept = JSON.stringify(queue.kept);
+  const from = now;
+  const wrong: string[] = [];
+  let kills = 0;
+  for (let at = 1; ; at += 1) {
+    world().mem = new Map(mem);
+    queue.kept = JSON.parse(kept);
+    queue.number = 1_004;
+    now = from;
+    startJs();
+    world().ops = 0;
+    world().crashAtOp = at;
+    // Whatever is caught on the way: this JS does nothing more.
+    let killed = false;
+    await go(125).catch((e: Error) => {
+      killed = e.message === KILLED;
+    });
+    const done = world().crashAtOp !== null;
+    world().crashAtOp = null;
+    startJs();
+    await go(150);
+    const places = route().map((p) => p.replace('!', ''));
+    const all = ['0', '25', '50', '75', '100', '125', '150'];
+    // The filter notes a point before the point is stored, so the one being written may be missing.
+    const missing = all.filter((p) => !places.includes(p));
+    if (places.length !== new Set(places).size || missing.length > 1 || way()[0]! + way()[1]! !== 150) {
+      wrong.push(`${at}: ${route().join(' ')} way ${way().join('+')}`);
+    }
+    if (killed) kills += 1;
+    if (done) break;
+  }
+  expect(wrong).toEqual([]);
+  expect(kills).toBeGreaterThan(10);
+});
+
+test('the phone loses power and the store of the app is older than the queue: they are taken again', async () => {
+  const mem = new Map(world().mem);
+  await go(50);
+  await go(75);
+  world().mem = new Map(mem);
+  startJs();
+  await go(100);
+  expect(route()).toEqual(['0', '25', '50', '75', '100']);
+  expect(way()).toEqual([100, 0]);
+});
+
+test('the store is full for a while: the deliveries wait and are not given up', async () => {
+  world().onWrite = () => {
+    throw new Error('full');
+  };
+  for (const at of [50, 75, 100, 125, 150]) await go(at).catch(() => undefined);
+  world().onWrite = null;
+  await go(175);
+  expect(route()).toEqual(['0', '25', '50', '75', '100', '125', '150', '175']);
+});
+
+test('one that ends JS each time is given up after two times, with a mark, and the rest goes on', async () => {
+  await goDead(50);
+  await goDead(75);
+  queue.kept.find((k) => k.number === 1_003)!.taken = 2;
+  startJs();
+  await go(100);
+  expect(route()).toEqual(['0', '25', '!75', '100']);
+  expect(way()).toEqual([50, 50]);
+});
+
+test('one that Android could not keep is marked as lost', async () => {
+  queue.refuses = true;
+  await goDead(50);
+  queue.refuses = false;
+  await goDead(75);
+  startJs();
+  await go(100);
+  expect(route()).toEqual(['0', '25', '!75', '100']);
+});
+
+test.each<[string, () => Promise<unknown>]>([
+  ['STOP', () => ride.stopTracking()],
+  ['the end from the crash screen', () => m.endOpenRideOnPhone()],
+  ['a pause', () => ride.pauseTracking()],
+  ['a sign-out', async () => m.setActiveGpsOwner(null)],
+  ['the sign-in of another account', async () => m.setActiveGpsOwner(2)],
+])('%s first takes what a dead JS left, and nothing comes after it', async (_name, end) => {
+  await goDead(50);
+  await goDead(75);
+  startJs();
+  await end();
+  await new Promise((r) => setImmediate(r));
+  const all = [...((stored('gps_outbox') ?? []) as { points: { lat: number }[] }[]).flatMap((e) => e.points), ...(stored('gps_buffer') ?? [])];
+  expect(all).toHaveLength(4);
+  expect(way()).toEqual([75, 0]);
+  expect(queue.watched).toBeNull();
+  await go(500).catch(() => undefined);
+  expect(way()).toEqual([75, 0]);
+});
+
+test('they could not be stored at the sign-out: they wait for the owner, and another account gets none', async () => {
+  await goDead(50);
+  startJs();
+  world().onWrite = (key) => {
+    if (key === 'gps_buffer') throw new Error('full');
+  };
+  m.setActiveGpsOwner(null);
+  world().onWrite = null;
+  expect(stored('tracking_state').isPaused).toBe(true);
+  expect(route()).toEqual(['0', '25']);
+  // Between the pause and GPS off: not a part of the ride.
+  now += 1_000;
+  queue.kept.push({ ...queue.kept.at(-1)!, number: 1_004, cameWallMs: now, locations: [place(900, now)] });
+
+  now += 60_000;
+  m.setActiveGpsOwner(1);
+  await ride.resumeTracking();
+  m.stopGpsBackgroundSync();
+  expect(route().map((p) => p.replace('!', ''))).toEqual(['0', '25', '50']);
+  await go(75);
+  expect(route().map((p) => p.replace('!', ''))).toEqual(['0', '25', '50', '75']);
+});
+
+test('the next ride, also of another account, gets nothing of the one before', async () => {
+  await goDead(50);
+  startJs(2);
+  world().serverOwners.set(902, 2);
+  now += 1_000;
+  await ride.startTracking(902);
+  m.stopGpsBackgroundSync();
+  await go(1_000);
+  const points = [...((stored('gps_outbox') ?? []) as { points: object[] }[]).flatMap((e) => e.points), ...stored('gps_buffer')] as { activity_id: number; user_id: number; lat: number }[];
+  expect(points.map((p) => [p.activity_id, p.user_id])).toEqual([[RIDE, 1], [RIDE, 1], [RIDE, 1], [902, 2]]);
+});

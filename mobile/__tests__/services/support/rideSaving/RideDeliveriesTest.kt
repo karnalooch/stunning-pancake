@@ -104,7 +104,7 @@ fun main() {
   file(old).renameTo(File(file(old).parentFile, "${old + 5_000_000_000_000}.0"))
   newProcess()
   check("the numbers grow", came(52.25).first > old + 5_000_000_000_000, true)
-  check("both", takeAll(), listOf(52.5, 52.25))
+  check("under another number a file is not read", takeAll(), listOf(52.25))
 
   // Whose it is.
   begin()
@@ -209,7 +209,7 @@ fun main() {
   check("later it can", came(52.125).second to takeAll(), true to listOf(52.5, 52.125))
   begin()
   came(52.5)
-  repeat(RideDeliveries.MOST - 1) { File(files().first().parentFile, "$it.0").createNewFile() }
+  files().single().parentFile.let { full -> repeat(RideDeliveries.MOST - 1) { File(full, "$it.0").createNewFile() } }
   newProcess()
   check("full", came(52.25).second to files().size, false to RideDeliveries.MOST)
   check("said without a place", Log.lines.last(), "RideDeliveries: Not kept: full")

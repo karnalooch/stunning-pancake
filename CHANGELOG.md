@@ -20,6 +20,8 @@
 ### Recording after a crash (prototyp, #973)
 - Po krytycznym błędzie JS w trakcie jazdy aplikacja przeładowuje się sama i ta sama jazda jest zapisywana dalej, najwyżej raz na 10 minut i 3 razy na jazdę. Bez żadnego ekranu robi to Android, w tym samym procesie, tylko gdy jazda na pewno trwa; cofanie wadliwych poprawek OTA zostaje bez zmian. Pozostałe błędy obsługuje to, co dotąd.
 - Gdy telefon oddaje pozycje, a aplikacja ich nie zapisuje, Android pokazuje jedno ciche powiadomienie „4VELO: zapis jazdy stoi”. Bez zgody na powiadomienia go nie widać.
+- Pozycje, które przyszły, gdy JS nie działał, nie giną: Android trzyma je zaszyfrowane na dysku, a aplikacja dopisuje je do tej samej jazdy po ponownym starcie, przy pauzie, STOP albo wylogowaniu. Wymaga APK z tą zmianą. Przed oddaniem testerom trzeba uzupełnić politykę prywatności i DPIA.
+- Nieudany zapis pozycji w telefonie nie gubi jej już po cichu: zostaje w kolejce i jest zapisywana ponownie.
 - Gdy porcja pozycji przepadła albo jazdę przejął nowy proces, telefon oznacza tę drogę jako przerwę i nie dolicza jej do dystansu, także poniżej 90 s. Kontrola na serwerze liczy przerwy nadal od 90 s, więc jazda, która straciła w ten sposób ponad 15% dystansu, zostaje niezweryfikowana.
 - Niesprawdzone na telefonie i w natywnej kompilacji.
 
