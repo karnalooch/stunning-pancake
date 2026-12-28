@@ -327,6 +327,15 @@ describe('screens', () => {
     expect(scrollTo.mock.calls).toEqual([[{ x: COLUMN, animated: false }]]);
   });
 
+  test('without a map a second finger during a swipe changes nothing', async () => {
+    saveTwo();
+    await mount();
+    const handlers = (id: string) => (getByGestureTestId(id) as unknown as { handlers: Record<string, (event: object) => void> }).handlers;
+    await act(async () => handlers('ride-grid-swipe').onStart!({}));
+    await act(async () => handlers('ride-map-pinch').onTouchesDown!({ numberOfTouches: 2 }));
+    expect(pager().props.scrollEnabled).toBe(true);
+  });
+
   describe('a swipe taken away under the finger comes back to a whole screen', () => {
     const swipe = () => getByGestureTestId('ride-grid-swipe') as unknown as { handlers: { onEnd: (event: object, ended: boolean) => void } };
     const halfWay = async (at: number) => {

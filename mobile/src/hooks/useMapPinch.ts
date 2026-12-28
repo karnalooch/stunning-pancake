@@ -29,17 +29,32 @@ interface MapFingers {
  * finger that swipes first: a gesture on the map alone would never see one that came down outside of
  * it, and Android cancels every gesture that is not told to go on beside a scroll that began.
  *
+ * `onCaught`: a second finger came down on a swipe, and later all of them are gone. The grid is told
+ * itself, because less than half way to the map there is no map yet.
  * `onDropped`: Android took a swipe away under the finger.
  */
-export function createGridFingers(onDropped: () => void) {
+export function createGridFingers({ onCaught, onDropped }: { onCaught: (caught: boolean) => void; onDropped: () => void }) {
   let map: MapFingers | null = null;
+  let swiping = false;
   // Not written in place below: the Babel plugin of Reanimated makes a worklet of a function written in
   // a gesture, and that one would keep `map` as it is now, so no map at all.
-  const on: MapFingers & { swiped: (event: unknown, ended: boolean) => void } = {
-    touch: (event) => map?.touch(event),
+  const on: MapFingers & Record<'swipe' | 'swipeOver', () => void> & { swiped: (event: unknown, ended: boolean) => void } = {
+    touch: (event) => {
+      map?.touch(event);
+      if (swiping && event.numberOfTouches >= 2) onCaught(true);
+    },
     start: () => map?.start(),
     spread: (event) => map?.spread(event),
-    letGo: () => map?.letGo(),
+    letGo: () => {
+      map?.letGo();
+      onCaught(false);
+    },
+    swipe: () => {
+      swiping = true;
+    },
+    swipeOver: () => {
+      swiping = false;
+    },
     swiped: (_event, ended) => {
       if (!ended) onDropped();
     },
@@ -50,7 +65,9 @@ export function createGridFingers(onDropped: () => void) {
     .runOnJS(true)
     .disallowInterruption(true)
     .shouldCancelWhenOutside(false)
-    .onEnd(on.swiped);
+    .onStart(on.swipe)
+    .onEnd(on.swiped)
+    .onFinalize(on.swipeOver);
   const pinch = Gesture.Pinch()
     .withTestId('ride-map-pinch')
     .runOnJS(true)

@@ -112,20 +112,24 @@ export function RideGrid({ locked, onError, visible, openAt, onEdit, map, stoppi
     })();
   /** How many times a swipe may have been taken away under the finger: by Android, or as the app left. */
   const [dropped, setDropped] = useState(0);
-  const [fingers] = useState(() => createGridFingers(() => setDropped((times) => times + 1)));
+  /** A second finger came down on a swipe, and the fingers are still there. */
+  const [caught, setCaught] = useState(false);
+  const [fingers] = useState(() => createGridFingers({ onCaught: setCaught, onDropped: () => setDropped((times) => times + 1) }));
+  // Without a map on any screen there is nothing to zoom, and a second finger changes nothing.
+  const held = mapHeld || (caught && drawsMap && screens.some(({ fields }) => !fields.every(isNumber)));
   useEffect(() => {
     const change = AppState.addEventListener('change', () => setDropped((times) => times + 1));
     return () => change.remove();
   }, []);
   // React Native puts a page right only when the finger is lifted. A swipe stopped by a second finger,
   // or taken away, would leave two halves of screens: the open one comes back.
-  const settled = useRef({ mapHeld, dropped });
+  const settled = useRef({ held, dropped });
   useEffect(() => {
     const before = settled.current;
-    if (before.mapHeld === mapHeld && before.dropped === dropped) return;
-    settled.current = { mapHeld, dropped };
+    if (before.held === held && before.dropped === dropped) return;
+    settled.current = { held, dropped };
     guard(() => pager.current?.scrollTo({ x: page * column, animated: before.dropped === dropped }))();
-  }, [mapHeld, dropped, page, column, guard]);
+  }, [held, dropped, page, column, guard]);
   const step = (event: AccessibilityActionEvent) =>
     guard(() => {
       const to = page + (['next', 'increment'].includes(event.nativeEvent.actionName) ? 1 : -1);
@@ -143,7 +147,7 @@ export function RideGrid({ locked, onError, visible, openAt, onEdit, map, stoppi
           testID="ride-grid-pager"
           horizontal
           pagingEnabled
-          scrollEnabled={!locked && !mapHeld && screens.length > 1}
+          scrollEnabled={!locked && !held && screens.length > 1}
           showsHorizontalScrollIndicator={false}
           overScrollMode="never"
           contentOffset={opening}
@@ -177,7 +181,7 @@ export function RideGrid({ locked, onError, visible, openAt, onEdit, map, stoppi
                   >
                     {row.map((field) => {
                       // Two resting fingers ask for a zoom, not for the editor.
-                      const edit = onEdit && !locked && !mapHeld ? () => onEdit(index) : undefined;
+                      const edit = onEdit && !locked && !held ? () => onEdit(index) : undefined;
                       return isNumber(field) ? (
                         <RideGridField
                           key={field.data}

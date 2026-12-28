@@ -446,6 +446,41 @@ describe('zoom with two fingers (#964)', () => {
       expect(zoom()).toBe(15);
     });
 
+    const swipe = (handler: 'onStart' | 'onFinalize') =>
+      act(async () => (getByGestureTestId('ride-grid-swipe') as unknown as ReturnType<typeof pinch>).handlers[handler]!({}, true));
+
+    test('less than half way to the map the numbers come back whole at once, until the fingers go', async () => {
+      await mount();
+      await touch(1);
+      await swipe('onStart');
+      await swipeTo(0.3);
+      expect(maps()).toHaveLength(0);
+      const scrolled = scrollTo();
+      await touch(2);
+      expect(scrolled.mock.calls).toEqual([[{ x: 0, y: undefined, animated: true }]]);
+      expect(pagerScrolls()).toBe(false);
+      await swipeTo(0); // the way back
+      await start();
+      await spread(2);
+      expect(pagerScrolls()).toBe(false);
+      await swipe('onFinalize');
+      await end();
+      expect(pagerScrolls()).toBe(true);
+      await swipeTo(1);
+      expect(zoom()).toBe(16); // no map was there to zoom
+    });
+
+    test('two fingers that come down together, or after the swipe, leave the numbers free to scroll', async () => {
+      await mount();
+      await touch(2);
+      await swipe('onStart');
+      expect(pagerScrolls()).toBe(true);
+      await swipe('onFinalize');
+      await end();
+      await touch(2);
+      expect(pagerScrolls()).toBe(true);
+    });
+
     test('a map that comes under two spreading fingers holds the screens too', async () => {
       await mount();
       await touch(2);
