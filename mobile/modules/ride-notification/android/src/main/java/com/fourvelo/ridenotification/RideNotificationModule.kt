@@ -10,11 +10,21 @@ class RideNotificationModule : Module() {
     Name("RideNotification")
 
     // The recording of a ride starts or is resumed (#973); `clear` ends the watching.
-    Function("watchSaving") { leg: String, channel: String, title: String, text: String ->
+    Function("watchSaving") { leg: String, ride: String, channel: String, title: String, text: String ->
       appContext.reactContext?.applicationContext?.let { context ->
-        RideSaving.start(context, leg, RideSaving.Words(channel, title, text))
+        RideSaving.start(context, leg, ride, RideSaving.Words(channel, title, text))
       }
       Unit
+    }
+
+    // The limit of new starts of JS after a fatal error: counted and stored, or false.
+    Function("takeReload") { ride: String ->
+      RideRevival.takeReload(ride)
+    }
+
+    // For that attempt, when the reload was refused for want of a screen. False: nothing happens.
+    Function("reviveWithoutScreen") { ride: String ->
+      RideRevival.revive(ride)
     }
 
     // JS has stored the positions of the delivery with this number.

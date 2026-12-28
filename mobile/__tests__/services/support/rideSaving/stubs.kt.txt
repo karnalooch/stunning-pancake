@@ -12,9 +12,16 @@ object Phone {
   /** Every notification that came up, and what is there now. */
   val cameUp = mutableListOf<String>()
   var shown: android.app.Notification? = null
+  /** On the disk. */
   val kept = mutableMapOf<String, String>()
+  /** Nothing gets to the disk, and its file cannot be removed either. */
+  var storeBroken = false
+  var fileStuck = false
+  var gpsServiceRuns = false
+  /** What is posted without a delay runs at once, as on a thread that is free. */
+  var atOnce = false
 
-  fun post(run: Runnable, delayMs: Long) { jobs += Job(awake + delayMs, run) }
+  fun post(run: Runnable, delayMs: Long) { if (atOnce && delayMs == 0L) run.run() else jobs += Job(awake + delayMs, run) }
   fun remove(run: Runnable) { jobs.removeAll { it.run === run } }
 
   fun pass(ms: Long) {
@@ -35,7 +42,34 @@ object Phone {
 
 package android.app
 
+import android.content.ComponentName
+import android.content.Context
+import android.os.Bundle
 import fake.Phone
+
+class Activity
+open class Application : Context() {
+  interface ActivityLifecycleCallbacks {
+    fun onActivityCreated(activity: Activity, state: Bundle?)
+    fun onActivityStarted(activity: Activity)
+    fun onActivityResumed(activity: Activity)
+    fun onActivityPaused(activity: Activity)
+    fun onActivityStopped(activity: Activity)
+    fun onActivitySaveInstanceState(activity: Activity, state: Bundle)
+    fun onActivityDestroyed(activity: Activity)
+  }
+  var screens: ActivityLifecycleCallbacks? = null
+  fun registerActivityLifecycleCallbacks(callbacks: ActivityLifecycleCallbacks) { screens = callbacks }
+}
+
+class ActivityManager {
+  class RunningServiceInfo(val foreground: Boolean, val service: ComponentName)
+  @Suppress("UNUSED_PARAMETER")
+  fun getRunningServices(most: Int): List<RunningServiceInfo> = listOf(
+    RunningServiceInfo(true, ComponentName("another")),
+    RunningServiceInfo(Phone.gpsServiceRuns, ComponentName("expo.modules.location.services.LocationTaskService"))
+  )
+}
 
 class Notification(val channel: String, val title: String, val text: String) {
   class BigTextStyle { fun bigText(text: String) = apply { check(text.isNotEmpty()) } }
@@ -104,12 +138,14 @@ class PendingIntent {
 
 package android.content
 
+import android.app.ActivityManager
 import android.app.NotificationManager
 import android.database.Cursor
 import android.net.Uri
 import fake.Phone
 
 class Intent
+class ComponentName(val className: String)
 class ContentValues
 abstract class ContentProvider {
   var context: Context? = null
@@ -134,20 +170,27 @@ class SharedPreferences {
     private val work = mutableListOf<() -> Unit>()
     fun putString(key: String, value: String) = apply { work += { Phone.kept[key] = value } }
     fun clear() = apply { work += { Phone.kept.clear() } }
-    fun commit(): Boolean { work.forEach { it() }; return true }
+    fun commit(): Boolean { if (!Phone.storeBroken) work.forEach { it() }; return !Phone.storeBroken }
   }
 }
 
-class Context {
+open class Context {
   val applicationContext get() = this
+  var noBackupFilesDir = java.io.File("none")
   val packageName = "app"
   val packageManager = PackageManager()
   val applicationInfo = ApplicationInfo()
   private val manager = NotificationManager()
   @Suppress("UNCHECKED_CAST")
-  fun <T> getSystemService(type: Class<T>): T? = if (type == NotificationManager::class.java) manager as T else null
+  fun <T> getSystemService(type: Class<T>): T? = when (type) {
+    NotificationManager::class.java -> manager as T
+    ActivityManager::class.java -> ActivityManager() as T
+    else -> null
+  }
   @Suppress("UNUSED_PARAMETER")
   fun getSharedPreferences(name: String, mode: Int) = SharedPreferences()
+  @Suppress("UNUSED_PARAMETER")
+  fun deleteSharedPreferences(name: String): Boolean { if (!Phone.fileStuck) Phone.kept.clear(); return !Phone.fileStuck }
 
   companion object { const val MODE_PRIVATE = 0 }
 }
@@ -164,6 +207,7 @@ package android.os
 
 import fake.Phone
 
+class Bundle
 class Looper
 class HandlerThread(val name: String) {
   val looper = Looper()
@@ -186,6 +230,7 @@ package android.util
 
 object Log {
   val lines = mutableListOf<String>()
+  fun i(tag: String, message: String): Int = w(tag, message)
   fun w(tag: String, message: String): Int { lines += "$tag: $message"; return 0 }
   fun w(tag: String, message: String, error: Throwable): Int = w(tag, "$message: ${error.message}")
 }
@@ -194,3 +239,30 @@ package expo.modules.location.taskConsumers
 
 /** The one line of our patch of expo-location that this needs. */
 class LocationTaskConsumer { companion object { var onHandedOver: (() -> Long)? = null } }
+
+package expo.modules.location.services
+
+class LocationTaskService
+
+package expo.modules.updates.errorrecovery
+
+/** The one line of our patch of expo-updates that this needs. */
+class ErrorRecovery { companion object { var keepProcess: (() -> Boolean)? = null } }
+
+package com.facebook.react
+
+import java.util.concurrent.TimeUnit
+
+class Task(private val ends: Boolean) {
+  @Suppress("UNUSED_PARAMETER")
+  fun waitForCompletion(duration: Long, unit: TimeUnit) = ends
+}
+class ReactHost {
+  val calls = mutableListOf<String>()
+  var ends = true
+  var onDestroy: () -> Unit = {}
+  @Suppress("UNUSED_PARAMETER")
+  fun destroy(reason: String, error: Exception?): Task { calls += "destroy"; onDestroy(); return Task(ends) }
+  fun start(): Task { calls += "start"; return Task(true) }
+}
+interface ReactApplication { val reactHost: ReactHost? }

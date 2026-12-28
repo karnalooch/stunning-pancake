@@ -30,8 +30,10 @@ export const GPS_STORAGE_KEYS = {
   PENDING_METRICS: 'gps_pending_metrics',
   /** The oldest unsent point of the running ride and since when it waits. */
   WAITING_SINCE: 'gps_waiting_since',
-  /** The last reload after a fatal error, and how many the ride had (crashReload.ts). */
+  /** The last reload after a fatal error (crashReload.ts). */
   CRASH_RELOAD: 'gps_crash_reload',
+  /** The last delivery of positions that was dealt with: its number and stretch (`noteLoss`). */
+  LAST_DELIVERY: 'gps_last_delivery',
 } as const;
 
 export type OutboxState = 'pending' | 'syncing' | 'acked';
@@ -128,6 +130,8 @@ export interface TrackingState {
   recordingSince?: ClockReading;
   /** The first position, not recorded yet: it may be older than the start (#561). */
   heldPosition?: HeldPosition;
+  /** Positions were lost, or may have been, since the last recorded or held one (#973). */
+  lossPending?: boolean;
 }
 
 /** The phone clock, and how far it is from the clock nobody can set. */
@@ -145,6 +149,8 @@ export interface HeldPosition {
    * loss and recorded again after it has to be the same, or the server refuses the ride.
    */
   segmentBreak?: boolean;
+  /** `lossPending` then: what is lost after the held position is another loss. */
+  loss?: boolean;
 }
 
 function isHeldPosition(value: unknown): value is HeldPosition {

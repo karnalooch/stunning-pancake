@@ -1,13 +1,13 @@
 package com.fourvelo.ridenotification
 
-import android.content.Context
+import android.app.Application
 import android.util.Log
 import expo.modules.location.taskConsumers.LocationTaskConsumer
 import fake.Phone
 
 /* The real RideSaving.kt and RideSavingStart.kt on a JVM: run by __tests__/services/rideSavingAndroid.test.ts. */
 
-private val context = Context()
+private val context = Application()
 private val words = RideSaving.Words("channel", "it stands", "open the app")
 
 private var failed = 0
@@ -20,7 +20,7 @@ private fun check(what: String, got: Any?, expected: Any?) {
 /** GPS hands positions over to JS; the number this delivery got. */
 private fun position(): Long = LocationTaskConsumer.onHandedOver!!.invoke().also { Phone.pass(100) }
 private fun saved(number: Long, leg: String = "leg") { RideSaving.saved(leg, number); Phone.pass(0) }
-private fun start(leg: String = "leg") { RideSaving.start(context, leg, words); Phone.pass(0) }
+private fun start(leg: String = "leg") { RideSaving.start(context, leg, "ride", words); Phone.pass(0) }
 private fun stop() { RideSaving.stop(); Phone.pass(0) }
 private fun up() = Phone.shown != null
 private fun begin() {
@@ -117,6 +117,36 @@ fun main() {
   saved(old + 100)
   Phone.pass(20_000)
   check("an answer of another leg stores nothing of this one", up(), true)
+
+  // The phone does not store the start: this process watches all the same, and tries again.
+  begin()
+  stop()
+  Phone.storeBroken = true
+  start("full")
+  repeat(3) { saved(position(), "full"); Phone.pass(5_000) }
+  check("a start that is not stored", Phone.kept["leg"], null)
+  check("said once", Log.lines.count { it.contains("would not outlive") }, 1)
+  Phone.storeBroken = false
+  repeat(3) { saved(position(), "full"); Phone.pass(5_000) }
+  check("stored with a later position", Phone.kept["leg"] to Phone.kept["ride"], "full" to "ride")
+
+  // The end is not stored: its file goes instead, and when not even that, it watches nothing.
+  Phone.storeBroken = true
+  stop()
+  check("the end that is not stored", Phone.kept.isEmpty(), true)
+  Phone.storeBroken = false
+  start("stuck")
+  Phone.storeBroken = true
+  Phone.fileStuck = true
+  stop()
+  Phone.storeBroken = false
+  Phone.fileStuck = false
+  check("what is left of an ended ride", Phone.kept["leg"], "stuck")
+  newProcess()
+  Phone.pass(3_600_000)
+  check("brings up nothing", up(), false)
+  start("next")
+  check("and the next ride takes its place", Phone.kept["leg"], "next")
 
   // The same leg is started once more (the account was confirmed): what waits goes on waiting.
   begin()

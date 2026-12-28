@@ -110,7 +110,7 @@ function readsOf(work: () => void): string[] {
 const ask = (sinceMs: number | null = null) => {
   const { positionWatcher } = require('../../src/services/recordedPositions') as typeof import('../../src/services/recordedPositions');
   const state = JSON.parse(world().mem.get('tracking_state')!) as { recordingSince?: { wallMs: number } };
-  positionWatcher()?.(() => ({ id: RIDE, owner: 1, sinceMs: sinceMs ?? state.recordingSince?.wallMs ?? null }), []);
+  positionWatcher()?.(() => ({ id: RIDE, owner: 1, sinceMs: sinceMs ?? state.recordingSince?.wallMs ?? null, key: '1.1' }), []);
 };
 
 let warned: jest.SpyInstance;

@@ -30,8 +30,10 @@ type RideNotificationModule = {
   ): void;
   clear(): void;
   /** Missing in a build older than #973. */
-  watchSaving?(leg: string, channel: string, title: string, text: string): void;
+  watchSaving?(leg: string, ride: string, channel: string, title: string, text: string): void;
   deliverySaved?(leg: string, delivery: number): void;
+  takeReload?(ride: string): boolean;
+  reviveWithoutScreen?(ride: string): boolean;
 };
 
 let shownAt: number | null = null;
@@ -118,12 +120,12 @@ const legOf = (sinceMs: number | null | undefined) => String(sinceMs ?? 0);
  * positions that `noteDeliverySaved` does not name within 20 s brings up one silent notification.
  * It goes when the saving goes on, and with `clearRideNumbers`. It needs no JS for that. Without the
  * permission for notifications the rider sees nothing. Called again for the same stretch it changes
- * nothing.
+ * nothing. `ride` is `RecordingRide.key`.
  */
-export function watchRideSaving(sinceMs: number | null | undefined): void {
+export function watchRideSaving(sinceMs: number | null | undefined, ride: string): void {
   try {
     const { channel, title, body } = useI18n.getState().t.rideNotSaved;
-    native()?.watchSaving?.(legOf(sinceMs), channel, title, body);
+    native()?.watchSaving?.(legOf(sinceMs), ride, channel, title, body);
   } catch {
     // The ride is recorded, only not watched.
   }
@@ -136,6 +138,28 @@ export function noteDeliverySaved(sinceMs: number | null | undefined, delivery: 
     native()?.deliverySaved?.(legOf(sinceMs), delivery);
   } catch {
     // Android then says that the ride is not being saved, although it is.
+  }
+}
+
+/**
+ * May JS be started anew in this ride after a fatal error (#973)? Android counts it, for the whole
+ * phone and also for the starts it makes by itself: at most once in 10 minutes and three times in a
+ * ride. True only when that is stored already.
+ */
+export function takeReload(ride: string): boolean {
+  try {
+    return native()?.takeReload?.(ride) === true;
+  } catch {
+    return false;
+  }
+}
+
+/** The reload was refused for want of a screen: Android starts JS anew. False: it does not. */
+export function reviveWithoutScreen(ride: string): boolean {
+  try {
+    return native()?.reviveWithoutScreen?.(ride) === true;
+  } catch {
+    return false;
   }
 }
 

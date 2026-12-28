@@ -1,11 +1,12 @@
 /**
  * A fatal error of JS during a ride (#973). React Native then destroys JS and leaves a white screen,
  * and the recording may stay dead under it until the rider opens the app again. While a ride is being
- * recorded the app reloads its JS instead: the stored ride goes on, with the same number.
+ * recorded the app reloads its JS instead: the stored ride goes on, with the same number. Without a
+ * screen there is no reload, and Android starts JS anew (RideRevival.kt).
  *
  * Everything else belongs to the handler that was there before, which also reports the error and lets
  * expo-updates take a broken fix back: no ride, a pause, the first seconds of a start, a used up
- * limit. The reload is not trusted: its promise is kept before anything happens, so what proves it is
+ * limit, which Android keeps. The reload is not trusted: its promise is kept before anything happens, so what proves it is
  * the next point of the same ride, stored by the new JS.
  */
 import { Platform } from 'react-native';
@@ -17,11 +18,10 @@ import { firebaseCapture } from './FirebaseService';
 import { getGpsStorage } from './gpsEncryptedStorage';
 import { recordingRide } from './GpsSyncManager';
 import { GPS_STORAGE_KEYS, peekNextPointSeq, type GpsStorageAdapter } from './gpsSyncStorage';
-import { monotonicNowMs, readMonotonic } from './monotonicClock';
+import { monotonicNowMs } from './monotonicClock';
 import { watchRecordedPositions, type RecordingRide } from './recordedPositions';
+import { reviveWithoutScreen, takeReload } from './rideNotification';
 
-export const MAX_RELOADS_OF_RIDE = 3;
-export const RELOAD_GAP_MS = 10 * 60_000;
 /** For this long after the first screen expo-updates takes a broken fix back by itself. */
 export const START_MS = 10_000;
 /** A reload that has not ended this JS by then will not. */
@@ -30,12 +30,10 @@ export const RELOAD_WAIT_MS = 5_000;
 type Handler = (error: unknown, isFatal?: boolean) => void;
 type ErrorUtilsLike = { getGlobalHandler(): Handler; setGlobalHandler(handler: Handler): void };
 
-/** The last reload, stored before it happens. */
+/** The last reload, stored before it happens. Only for the log: the limit is not here. */
 interface Note {
   ride: number;
   owner: number;
-  /** Reloads in this ride. */
-  tries: number;
   /** By the clock of the phone's boot: nobody can set it. */
   atMs: number;
   /** The number the next point was to get. */
@@ -59,37 +57,24 @@ function isStarting(): boolean {
 function readNote(storage: GpsStorageAdapter): Note | null {
   try {
     const note = JSON.parse(storage.getString(GPS_STORAGE_KEYS.CRASH_RELOAD) ?? 'null') as Note | null;
-    const good = note && [note.ride, note.owner, note.tries, note.atMs, note.seq].every(Number.isFinite);
+    const good = note && [note.ride, note.owner, note.atMs, note.seq].every(Number.isFinite);
     return good ? note : null;
   } catch {
     return null;
   }
 }
 
-/** Counts this reload for the ride and stores that. False: no reload, whatever the reason. */
-function mayReload(): boolean {
-  if (isStarting()) return false;
-  const storage = getGpsStorage();
-  const ride = recordingRide();
-  const now = readMonotonic();
-  // A clock that begins with every run of JS cannot tell when the last reload was.
-  if (!storage || !ride || !now.sinceBoot) return false;
-  const last = readNote(storage);
-  // A smaller reading than the stored one: the phone was started anew meanwhile.
-  if (last && now.ms >= last.atMs && now.ms - last.atMs < RELOAD_GAP_MS) return false;
-  const tries = last && last.ride === ride.id && last.owner === ride.owner ? last.tries : 0;
-  if (tries >= MAX_RELOADS_OF_RIDE) return false;
-  const note = JSON.stringify({
-    ride: ride.id,
-    owner: ride.owner,
-    tries: tries + 1,
-    atMs: now.ms,
-    seq: peekNextPointSeq(storage, ride.id),
-    goesOn: false,
-  } satisfies Note);
-  storage.set(GPS_STORAGE_KEYS.CRASH_RELOAD, note);
-  // Not stored means not counted, and that would be a loop.
-  return storage.getString(GPS_STORAGE_KEYS.CRASH_RELOAD) === note;
+function noteReload(ride: RecordingRide): void {
+  try {
+    const storage = getGpsStorage();
+    const note = { ride: ride.id, owner: ride.owner, atMs: monotonicNowMs(), goesOn: false };
+    storage?.set(
+      GPS_STORAGE_KEYS.CRASH_RELOAD,
+      JSON.stringify({ ...note, seq: peekNextPointSeq(storage, ride.id) } satisfies Note),
+    );
+  } catch (fault) {
+    console.warn('[CRASH] not noted', errorName(fault));
+  }
 }
 
 function reload(error: unknown, isFatal: boolean | undefined): void {
@@ -99,18 +84,21 @@ function reload(error: unknown, isFatal: boolean | undefined): void {
     previous?.(error, isFatal);
   };
   leaving = { sinceMs: monotonicNowMs(), giveUp };
-  let allowed = false;
+  let ride: RecordingRide | null = null;
   try {
-    allowed = mayReload();
+    ride = isStarting() ? null : recordingRide();
   } catch (fault) {
     console.warn('[CRASH] no reload', errorName(fault));
   }
-  if (!allowed) return giveUp();
+  if (!ride?.key || !takeReload(ride.key)) return giveUp();
+  noteReload(ride);
   report(error);
   // Timers may stand behind a dark screen: a position looks at it too, see `onPositions`.
   setTimeout(giveUp, RELOAD_WAIT_MS);
-  // Rejected without a screen. Kept, it means nothing.
-  reloadAppAsync('js-fatal').catch(giveUp);
+  // Rejected without a screen: the same attempt then, by another way. Kept, it means nothing.
+  reloadAppAsync('js-fatal').catch(() => {
+    if (!reviveWithoutScreen(ride.key)) giveUp();
+  });
 }
 
 function report(error: unknown): void {
@@ -147,7 +135,7 @@ function onPositions(rideNow: () => RecordingRide | null): void {
   if (peekNextPointSeq(storage, ride.id) <= note.seq) return;
   told = true;
   storage.set(GPS_STORAGE_KEYS.CRASH_RELOAD, JSON.stringify({ ...note, goesOn: true } satisfies Note));
-  console.info(`[CRASH] the ride goes on after ${Math.round((monotonicNowMs() - note.atMs) / 1000)} s, reload ${note.tries}`);
+  console.info(`[CRASH] the ride goes on after ${Math.round((monotonicNowMs() - note.atMs) / 1000)} s`);
 }
 
 /** Once, from index.ts. In development the red box of React Native is more useful. */

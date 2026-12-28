@@ -34,19 +34,24 @@ let mockBoot: number | null = 0;
 const mockSaved = jest.fn();
 const mockWatch = jest.fn();
 const mockClear = jest.fn();
+/** The limit that Android keeps, and its start of JS without a screen (rideSavingAndroid.test.ts). */
+const mockTake = jest.fn<boolean, [string]>();
+const mockRevive = jest.fn<boolean, [string]>();
 jest.mock('expo', () => ({
   ...jest.requireActual('expo'),
   reloadAppAsync: (reason: string) => mockReload(reason),
   requireOptionalNativeModule: (name: string) =>
     name === 'RideNotification' && mockBoot !== null
-      ? { elapsedRealtimeMs: () => mockBoot, update: () => undefined, clear: mockClear, watchSaving: mockWatch, deliverySaved: mockSaved }
+      ? {
+          elapsedRealtimeMs: () => mockBoot, update: () => undefined, clear: mockClear, watchSaving: mockWatch,
+          deliverySaved: mockSaved, takeReload: mockTake, reviveWithoutScreen: mockRevive,
+        }
       : null,
 }));
 
 jest.setTimeout(30_000);
 
 const RIDE = 901;
-const MIN = 60_000;
 const KEY = 'gps_crash_reload';
 type Mgr = typeof import('../../src/services/GpsSyncManager');
 type Handler = (error: unknown, isFatal?: boolean) => void;
@@ -108,6 +113,8 @@ beforeEach(async () => {
   mockOta = false;
   mockBoot = 5_000_000;
   mockReload.mockReset().mockResolvedValue(undefined);
+  mockTake.mockReset().mockReturnValue(true);
+  mockRevive.mockReset().mockReturnValue(false);
   [before, mockCapture, mockSaved, mockWatch, mockClear].forEach((mock) => mock.mockReset());
   jest.spyOn(console, 'warn').mockImplementation(() => undefined);
   jest.spyOn(console, 'info').mockImplementation(() => undefined);
@@ -131,7 +138,7 @@ test('a fatal error reloads JS once, leaves the ride as it was, and its next poi
   expect(before).not.toHaveBeenCalled();
   expect(mockCapture).toHaveBeenCalledTimes(2);
   expect(rideInStore()).toEqual(stored);
-  expect(note()).toMatchObject({ ride: RIDE, owner: 1, tries: 1, goesOn: false });
+  expect(note()).toMatchObject({ ride: RIDE, owner: 1, goesOn: false });
 
   // A point of the old JS, which is still there, proves nothing.
   await deliver();
@@ -140,7 +147,7 @@ test('a fatal error reloads JS once, leaves the ride as it was, and its next poi
   startJs();
   expect(note()).toMatchObject({ goesOn: false });
   await deliver();
-  expect(note()).toMatchObject({ ride: RIDE, tries: 1, goesOn: true });
+  expect(note()).toMatchObject({ ride: RIDE, goesOn: true });
   const { activityId } = JSON.parse(world().mem.get('tracking_state')!) as { activityId: number };
   expect(activityId).toBe(RIDE);
 });
@@ -149,7 +156,7 @@ test('a run that fails before its first position: what it still stores is no pro
   startJs();
   crash();
   await deliver();
-  expect(note()).toMatchObject({ tries: 1, goesOn: false });
+  expect(note()).toMatchObject({ goesOn: false });
 });
 
 test('an error that is not fatal is for the handler of before', () => {
@@ -159,46 +166,34 @@ test('an error that is not fatal is for the handler of before', () => {
   expect(mockReload).not.toHaveBeenCalled();
 });
 
-test('once in 10 minutes and three times in a ride, by a clock nobody can set', async () => {
-  const again = async (ms: number) => {
-    startJs();
-    pass(ms);
-    // The phone clock says a day later: it does not count.
-    jest.setSystemTime(Date.now() + 24 * 60 * MIN);
-    before.mockClear();
-    mockReload.mockClear();
-    crash();
-    return [mockReload.mock.calls.length, before.mock.calls.length];
-  };
+test('the limit is asked before the reload, by the account and the start of the ride', () => {
   crash();
-  expect(await again(10 * MIN - 1)).toEqual([0, 1]);
-  expect(await again(1)).toEqual([1, 0]);
-  expect(await again(10 * MIN)).toEqual([1, 0]);
-  expect(note()).toMatchObject({ tries: 3 });
-  expect(await again(60 * MIN)).toEqual([0, 1]);
-});
-
-test('after a restart of the phone the 10 minutes begin anew, the count of the ride does not', () => {
-  crash();
-  startJs();
-  mockBoot = 60_000;
-  crash();
-  expect(mockReload).toHaveBeenCalledTimes(2);
-  expect(note()).toMatchObject({ tries: 2 });
+  expect(mockTake.mock.calls).toEqual([[`1.${world().mem.get('ride_wall_start_ms')}`]]);
+  expect(mockTake.mock.invocationCallOrder[0]).toBeLessThan(mockReload.mock.invocationCallOrder[0]!);
 });
 
 test.each<[string, () => unknown]>([
   ['a pause', () => ride.pauseTracking()],
   ['an ended ride', () => ride.stopTracking()],
-  ['a build without the clock of the boot', () => void (mockBoot = null)],
-  ['a store that does not keep the count', () => void (world().onWrite = (key) => {
-    if (key === KEY) throw new Error('full');
+  ['a build without the native part', () => void (mockBoot = null)],
+  ['a used up limit, or one that is not stored', () => mockTake.mockReturnValue(false)],
+  ['a fault of the limit', () => mockTake.mockImplementation(() => {
+    throw new Error('native');
   })],
 ])('%s: no reload, the handler of before gets the error', async (_name, given) => {
   await given();
   const error = crash();
   expect(mockReload).not.toHaveBeenCalled();
+  expect(mockRevive).not.toHaveBeenCalled();
   expect(before.mock.calls).toEqual([[error, true]]);
+});
+
+test('a note that cannot be stored does not stop the reload: the limit is elsewhere', () => {
+  world().onWrite = (key) => {
+    if (key === KEY) throw new Error('full');
+  };
+  crash();
+  expect(mockReload).toHaveBeenCalledTimes(1);
 });
 
 test('a start belongs to expo-updates, with and without a screen', () => {
@@ -221,11 +216,24 @@ test('a start belongs to expo-updates, with and without a screen', () => {
   expect(tries({ ready: false, screen: false }, 60_000)).toBe(0);
 });
 
-test('a refused reload: the handler of before gets the error, once', async () => {
+test('a refused reload, and Android does not start JS either: the handler of before gets the error, once', async () => {
   mockReload.mockRejectedValue(new Error('no screen'));
   const error = crash();
   await deliver();
   jest.advanceTimersByTime(10_000);
+  expect(before.mock.calls).toEqual([[error, true]]);
+});
+
+test('a refused reload: Android starts JS anew, for the attempt that is counted already', async () => {
+  mockReload.mockRejectedValue(new Error('no screen'));
+  mockRevive.mockReturnValue(true);
+  const error = crash();
+  await new Promise((r) => setImmediate(r));
+  expect(mockRevive.mock.calls).toEqual(mockTake.mock.calls);
+  expect(mockTake).toHaveBeenCalledTimes(1);
+  expect(before).not.toHaveBeenCalled();
+  // This JS is still here: nothing came of it.
+  jest.advanceTimersByTime(5_000);
   expect(before.mock.calls).toEqual([[error, true]]);
 });
 
@@ -243,6 +251,7 @@ test.each<[string, () => unknown]>([
 
 describe('Android watches the saving', () => {
   const leg = () => String((JSON.parse(world().mem.get('tracking_state')!) as { recordingSince: { wallMs: number } }).recordingSince.wallMs);
+  const key = () => `1.${world().mem.get('ride_wall_start_ms')}`;
   const full = () => {
     world().onWrite = () => {
       throw new Error('full');
@@ -250,7 +259,7 @@ describe('Android watches the saving', () => {
   };
 
   test('from the start on, and hears the number of each stored delivery', () => {
-    expect(mockWatch.mock.calls).toEqual([[leg(), expect.any(String), expect.any(String), expect.any(String)]]);
+    expect(mockWatch.mock.calls).toEqual([[leg(), key(), expect.any(String), expect.any(String), expect.any(String)]]);
     expect(mockSaved.mock.calls).toEqual([[leg(), 1], [leg(), 2]]);
   });
 
@@ -268,15 +277,16 @@ describe('Android watches the saving', () => {
     expect(mockSaved).toHaveBeenLastCalledWith(mine, 5);
   });
 
-  test('a delivery handled after the pause is not named, and the resume is another stretch', async () => {
+  test('a delivery handled after the pause is not named, and the resume is another stretch of the same ride', async () => {
     const mine = leg();
+    const mineKey = key();
     await ride.pauseTracking();
     expect(mockClear).toHaveBeenCalled();
     await deliver();
     expect(mockSaved).toHaveBeenCalledTimes(2);
     await ride.resumeTracking();
     expect(leg()).not.toBe(mine);
-    expect(mockWatch).toHaveBeenLastCalledWith(leg(), expect.any(String), expect.any(String), expect.any(String));
+    expect(mockWatch).toHaveBeenLastCalledWith(leg(), mineKey, expect.any(String), expect.any(String), expect.any(String));
     await deliver();
     expect(mockSaved).toHaveBeenLastCalledWith(leg(), 4);
   });

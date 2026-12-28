@@ -18,8 +18,9 @@
 - „GPS i uprawnienia”: przy tekście większym niż 115% wartość stoi pod nazwą wiersza, więc „Powiadomienia” nie łamie się w środku słowa. Tylko JS (#926).
 
 ### Recording after a crash (prototyp, #973)
-- Po krytycznym błędzie JS w trakcie jazdy aplikacja przeładowuje się sama i ta sama jazda jest zapisywana dalej, najwyżej raz na 10 minut i 3 razy na jazdę. Pozostałe błędy obsługuje to, co dotąd.
+- Po krytycznym błędzie JS w trakcie jazdy aplikacja przeładowuje się sama i ta sama jazda jest zapisywana dalej, najwyżej raz na 10 minut i 3 razy na jazdę. Bez żadnego ekranu robi to Android, w tym samym procesie, tylko gdy jazda na pewno trwa; cofanie wadliwych poprawek OTA zostaje bez zmian. Pozostałe błędy obsługuje to, co dotąd.
 - Gdy telefon oddaje pozycje, a aplikacja ich nie zapisuje, Android pokazuje jedno ciche powiadomienie „4VELO: zapis jazdy stoi”. Bez zgody na powiadomienia go nie widać.
+- Gdy porcja pozycji przepadła albo jazdę przejął nowy proces, telefon oznacza tę drogę jako przerwę i nie dolicza jej do dystansu, także poniżej 90 s. Serwer liczy przerwy nadal od 90 s, więc jego dystans może być większy.
 - Niesprawdzone na telefonie i w natywnej kompilacji.
 
 ### Ride screen
@@ -189,7 +190,7 @@
 
 ## v0.3.24-dev (2026-12-27) — Zapis jazdy po błędzie, prototyp (#973)
 
-- Wersja 0.3.24-dev: zmienił się moduł `ride-notification` i łatka `expo-location`, więc zmiana wymaga nowego APK, a poprawki OTA z nowego kodu pasują dopiero do niego.
+- Wersja 0.3.24-dev: zmienił się moduł `ride-notification` i łatki `expo-location` i `expo-updates`, więc zmiana wymaga nowego APK, a poprawki OTA z nowego kodu pasują dopiero do niego.
 
 ## v0.3.23-dev (2026-12-26) — Ekran nie gaśnie przy mapie (#719)
 

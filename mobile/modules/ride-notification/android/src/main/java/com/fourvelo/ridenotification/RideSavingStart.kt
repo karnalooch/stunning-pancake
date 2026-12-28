@@ -1,5 +1,6 @@
 package com.fourvelo.ridenotification
 
+import android.app.Application
 import android.content.ContentProvider
 import android.content.ContentValues
 import android.database.Cursor
@@ -12,7 +13,10 @@ import android.net.Uri
  */
 class RideSavingStart : ContentProvider() {
   override fun onCreate(): Boolean {
-    context?.applicationContext?.let { RideSaving.restore(it) }
+    val app = context?.applicationContext ?: return true
+    RideSaving.restore(app)
+    // Here no screen can exist yet, so they are counted from the first one.
+    (app as? Application)?.let { RideRevival.attach(it) }
     return true
   }
 
