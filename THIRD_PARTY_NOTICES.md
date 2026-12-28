@@ -858,6 +858,7 @@ node scripts/compliance/generate-third-party-notices.mjs
 
 - `django-allauth@65.14.1` — MIT
 - `django-stubs@5.1.1` — MIT
+- `fitdecode@0.11.0` — MIT
 - `djangorestframework-simplejwt@5.5.1` — MIT
 - `gunicorn@23.0.0` — MIT
 - `Pillow@12.2.0` — MIT-Camera
@@ -886,6 +887,10 @@ node scripts/compliance/generate-third-party-notices.mjs
 - `drf-spectacular@0.28.0` — BSD
 - `python-dotenv@1.2.2` — BSD-3-Clause
 - `scikit-learn@1.5.0` — new BSD
+
+### PSF-2.0
+
+- `defusedxml@0.7.1` — PSF-2.0
 
 ### LGPL
 

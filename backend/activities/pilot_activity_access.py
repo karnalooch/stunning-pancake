@@ -3,20 +3,23 @@
 from __future__ import annotations
 
 from .models import Activity
+from .ride_sources import viewable_q
 from .views import ActivityDetailView, ActivityGpxExportView
 
 TENANT_READ_ROLES = ("TENANT_ADMIN", "TENANT_MODERATOR")
 
 
-def scoped_activity_queryset(user):
-    """Return the strongest allowed activity read scope for ``user``.
+def scoped_activity_queryset(request):
+    """Return the strongest allowed activity read scope of ``request``.
 
     This is explicit ORM defence in depth on top of PostgreSQL FORCE RLS. A
     tenant-scoped role without a tenant is never promoted to a platform-wide
     read; it receives an empty queryset. Regular athletes remain owner-only.
+    Rides imported from a file are their rider's alone (``viewable_q``).
     """
 
-    qs = Activity.objects.select_related("user")
+    user = request.user
+    qs = Activity.objects.select_related("user").filter(viewable_q(request))
     role = getattr(user, "role", None)
     if role == "GLOBAL_OWNER":
         return qs
@@ -30,9 +33,9 @@ def scoped_activity_queryset(user):
 
 class PilotSafeActivityDetailView(ActivityDetailView):
     def get_queryset(self):
-        return scoped_activity_queryset(self.request.user)
+        return scoped_activity_queryset(self.request)
 
 
 class PilotSafeActivityGpxExportView(ActivityGpxExportView):
     def get_queryset(self):
-        return scoped_activity_queryset(self.request.user)
+        return scoped_activity_queryset(self.request)

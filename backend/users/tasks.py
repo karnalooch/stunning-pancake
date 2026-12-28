@@ -10,7 +10,7 @@ from activities.beta_feedback import purge_closed_feedback
 from activities.gpx_storage import delete_storage_uri
 
 from .bulk_tasks import bulk_action_task  # noqa: F401
-from .data_lifecycle import purge_expired_raw_gps
+from .data_lifecycle import purge_expired_import_points, purge_expired_raw_gps
 from .export_models import UserDataExport
 from .push_tasks import (  # noqa: F401
     send_city_ranking_push,
@@ -23,7 +23,8 @@ from .push_tasks import (  # noqa: F401
 def enforce_data_retention() -> dict[str, int]:
     """Purge expired exports, long closed feedback and raw GPS while preserving retryable failures.
 
-    Raw GPS goes last: its failure fails the job, but does not hold up the rest.
+    The points of rides go last, those of imported files and then the raw GPS: a failure
+    fails the job, but does not hold up the rest.
     """
 
     now = timezone.now()
@@ -45,8 +46,12 @@ def enforce_data_retention() -> dict[str, int]:
     try:
         feedback = purge_closed_feedback(now=now)
     finally:
-        telemetry = purge_expired_raw_gps(now=now)
+        try:
+            import_points = purge_expired_import_points(now=now)
+        finally:
+            telemetry = purge_expired_raw_gps(now=now)
     return {
+        "import_points": import_points,
         "gps_points": telemetry["gps_points"],
         "telemetry_ingest_receipts": telemetry["telemetry_ingest_receipts"],
         "export_objects": removed_objects,

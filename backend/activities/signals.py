@@ -9,6 +9,7 @@ from django.dispatch import receiver
 from core.task_rls import tenant_task_headers
 
 from .models import Activity, PrivacyZone
+from .ride_sources import is_imported_file
 
 logger = logging.getLogger(__name__)
 
@@ -29,6 +30,8 @@ def validate_activity_on_completion(sender, instance, created, **kwargs):
     if created or instance.moderated_at:  # a moderator has decided
         return
     if instance.overlaps_activity_id:  # waits for a moderator
+        return
+    if is_imported_file(instance):  # never verified by the server
         return
 
     try:

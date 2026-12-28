@@ -11,6 +11,7 @@ from users.permissions import IsAdminOrModerator
 
 from .models import Activity
 from .ride_overlap import lock_rider
+from .ride_sources import is_imported_file, moderatable_q
 
 MODERATION_TENANT_ROLES = ("TENANT_ADMIN", "TENANT_MODERATOR")
 MODERATION_ALLOWED_ASSIGNEE_ROLES = MODERATION_TENANT_ROLES + ("GLOBAL_OWNER",)
@@ -50,7 +51,9 @@ def _get_moderatable_activity(request, activity_id: int) -> Activity:
     user = request.user
     role = getattr(user, "role", None)
     if role == "GLOBAL_OWNER" or role in MODERATION_TENANT_ROLES:
-        activity = Activity.objects.select_related("user", "tenant").get(pk=activity_id)
+        # An imported file is no moderator's: to them it is not there.
+        rides = Activity.objects.select_related("user", "tenant").filter(moderatable_q())
+        activity = rides.get(pk=activity_id)
         if not scope_moderation_queryset(user, Activity.objects.filter(pk=activity.id)).exists():
             raise PermissionDenied("Cross-tenant moderation is not allowed.")
         return activity
@@ -96,7 +99,7 @@ class ModerationQueueView(APIView):
 
         qs = scope_moderation_queryset(
             request.user,
-            Activity.objects.filter(is_verified=False, moderated_at__isnull=True)
+            Activity.objects.filter(moderatable_q(), is_verified=False, moderated_at__isnull=True)
             .select_related("user", "moderation_assignee")
             .order_by("-created_at"),
         )
@@ -184,7 +187,8 @@ def apply_moderation_approve(request, activity: Activity) -> dict:
     invalidate_dashboard_stats_cache(str(activity.tenant_id) if activity.tenant_id else None)
 
     gpx_archived = False
-    if activity.route_path and activity.route_path.num_coords >= 2:
+    archivable = not is_imported_file(activity)
+    if archivable and activity.route_path and activity.route_path.num_coords >= 2:
         from activities.tasks import generate_gpx_task
 
         generate_gpx_task.delay(activity.id)
@@ -298,7 +302,9 @@ class ModerationHistoryView(APIView):
 
     def get(self, request):
         base = (
-            Activity.objects.filter(moderated_by=request.user, moderated_at__isnull=False)
+            Activity.objects.filter(
+                moderatable_q(), moderated_by=request.user, moderated_at__isnull=False
+            )
             .select_related("user")
             .order_by("-moderated_at")
         )

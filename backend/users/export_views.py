@@ -11,9 +11,10 @@ from django.http import HttpResponse
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import BasePermission, IsAuthenticated
 from rest_framework.response import Response
 
+from activities.ride_sources import is_impersonated
 from users.export_models import UserDataExport
 
 logger = logging.getLogger(__name__)
@@ -26,6 +27,18 @@ def _ttl_hours() -> int:
         return int(os.getenv("RODO_EXPORT_TTL_HOURS", "24"))
     except ValueError:
         return 24
+
+
+class _RiderInPerson(BasePermission):
+    """The export is all of the account: not for somebody acting on it, on any of its paths.
+
+    Also one made before: it may hold what has been removed from the account since.
+    """
+
+    message = "Only the rider can export this account."
+
+    def has_permission(self, request, view):
+        return not is_impersonated(request)
 
 
 def _export_response(job: UserDataExport, *, replayed: bool) -> Response:
@@ -47,7 +60,7 @@ def _export_response(job: UserDataExport, *, replayed: bool) -> Response:
 
 
 @api_view(["GET", "POST"])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, _RiderInPerson])
 def user_data_export_view(request):
     """Queue (POST) or list recent export jobs (GET)."""
     if request.method == "GET":
@@ -108,7 +121,7 @@ def user_data_export_view(request):
 
 
 @api_view(["GET"])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, _RiderInPerson])
 def user_data_export_download_view(request, job_id: str):
     """Download completed export ZIP (owner only, before expiry)."""
     from activities.gpx_storage import read_gpx

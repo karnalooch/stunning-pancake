@@ -221,7 +221,7 @@ class GpxAnswersTest(_ExportCase):
             return SimpleNamespace(
                 **{
                     name: getattr(activity, name)
-                    for name in ("pk", "id", "type", "user", "user_id")
+                    for name in ("pk", "id", "type", "user", "user_id", "external_source")
                 },
                 start_time=activity.start_time,
                 end_time=activity.end_time,

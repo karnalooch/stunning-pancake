@@ -3,6 +3,9 @@
 A ride that overlaps a counted ride of the same rider is not counted by the server itself:
 it waits for a moderator. The mark stays on the ride (``Activity.overlaps_activity_id``)
 until a moderator approves it.
+
+A ride imported from a file is marked when it overlaps any ride of the rider that was not
+rejected. It is never counted, so the mark only records it.
 """
 
 from __future__ import annotations
@@ -41,6 +44,17 @@ def ride_interval(activity: Activity) -> tuple[datetime, datetime] | None:
 
 def overlapping_ride(activity: Activity) -> int | None:
     """The number of a counted ride of the same rider that shares the time of this one."""
+    return _sharing_time(activity, Activity.objects.filter(shareable_q(), is_verified=True))
+
+
+def overlapping_unrejected_ride(activity: Activity) -> int | None:
+    """The number of any ride of the same rider, counted or not, that shares the time."""
+    # Rejected: a moderator has decided and did not approve.
+    rides = Activity.objects.exclude(moderated_at__isnull=False, is_verified=False)
+    return _sharing_time(activity, rides)
+
+
+def _sharing_time(activity: Activity, rides) -> int | None:
     interval = ride_interval(activity)
     if interval is None:
         return None
@@ -48,12 +62,7 @@ def overlapping_ride(activity: Activity) -> int | None:
     if end - start <= OVERLAP_TOLERANCE:
         return None
     return (
-        Activity.objects.filter(
-            shareable_q(),
-            user_id=activity.user_id,
-            is_verified=True,
-            end_time__isnull=False,
-        )
+        rides.filter(user_id=activity.user_id, end_time__isnull=False)
         .exclude(pk=activity.pk)
         .annotate(
             counted_from=Coalesce("recorded_from", "start_time"),

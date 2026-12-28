@@ -158,16 +158,41 @@ def purge_cutoffs(now) -> dict[str, object]:
     }
 
 
-def _assert_rides_visible(cursor) -> None:
+def _assert_rides_visible(cursor, table: str = "activities_activity") -> None:
     """Without the scope RLS hides every ride, and an unfinished one looks like a deleted one."""
 
     cursor.execute(
-        "SELECT row_security_active('activities_activity'),"
-        " current_setting('app.is_global_owner', true)"
+        "SELECT row_security_active(%s), current_setting('app.is_global_owner', true)", [table]
     )
     hidden_by_policy, global_owner = cursor.fetchone()
     if hidden_by_policy and global_owner != "true":
         raise RuntimeError("rides are not visible to the retention job; nothing was deleted")
+
+
+def purge_expired_import_points(*, now=None) -> int:
+    """Drop the points of imported rides 30 days after the import (#962).
+
+    Apart from the telemetry tables, which may not exist. The record and the digests stay,
+    so that the same file is still known.
+    """
+
+    from activities.models import RideImport
+
+    cutoff = (now or timezone.now()) - timedelta(days=RAW_GPS_RETENTION_DAYS)
+    try:
+        with global_owner_context(), transaction.atomic():
+            if connection.vendor == "postgresql":
+                with connection.cursor() as cursor:
+                    _assert_rides_visible(cursor, "activities_rideimport")
+            purged = RideImport.objects.filter(imported_at__lt=cutoff, points__isnull=False).update(
+                points=None
+            )
+    except Exception as exc:
+        logger.error("privacy.import_purge failed error_type=%s", type(exc).__name__)
+        raise
+
+    logger.info("privacy.import_purge imports=%d cutoff=%s", purged, cutoff.isoformat())
+    return purged
 
 
 def purge_expired_raw_gps(*, now=None) -> dict[str, int]:

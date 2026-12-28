@@ -6,6 +6,7 @@ import os
 from cryptography.fernet import Fernet, InvalidToken
 from django.conf import settings
 from django.contrib.gis.db import models
+from django.utils import timezone
 
 logger = logging.getLogger(__name__)
 
@@ -28,6 +29,7 @@ class Activity(models.Model):
     EXTERNAL_SOURCES = (
         ("STRAVA", "Strava"),
         ("GARMIN", "Garmin"),
+        ("FILE", "File"),
     )
 
     user = models.ForeignKey(
@@ -150,6 +152,46 @@ class Activity(models.Model):
 
     def __str__(self):
         return f"{self.user.username} - {self.type} - {self.start_time.date()}"
+
+
+class RideImport(models.Model):
+    """A ride read from a file of the rider (#962); the file itself is not kept.
+
+    The foreign keys cascade in the database too (migration), so that code which does not
+    know this table can still delete a ride or an account.
+    """
+
+    activity = models.OneToOneField(
+        Activity, on_delete=models.CASCADE, related_name="file_import", db_constraint=False
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="ride_imports",
+        db_constraint=False,
+    )
+    file_format = models.CharField(max_length=3)
+    indoor = models.BooleanField(default=False)
+    virtual = models.BooleanField(default=False)
+    e_bike = models.BooleanField(default=False)
+    # Both are personal data: they go into the export and away with the account.
+    file_sha256 = models.CharField(max_length=64)
+    # Of all points and their times, before the privacy zones: the same ride is one entry.
+    points_sha256 = models.CharField(max_length=64)
+    # [[Unix ms, lat, lon], ...] outside the privacy zones; None: never kept or purged.
+    points = models.JSONField(null=True, blank=True)
+    imported_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "points_sha256"], name="activities_rideimport_user_points_unique"
+            )
+        ]
+        indexes = [models.Index(fields=["imported_at"], name="activities_rideimport_time")]
+
+    def __str__(self):
+        return f"file import of activity {self.activity_id}"
 
 
 class PrivacyZone(models.Model):

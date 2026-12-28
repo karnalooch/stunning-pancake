@@ -21,6 +21,9 @@
       "get": { "operationId": "activities_sessions_list", "responses": { "200": { "description": "OK" } } },
       "post": { "operationId": "activities_sessions_create", "responses": { "201": { "description": "Created" } } }
     },
+    "/api/activities/imports/": {
+      "post": { "operationId": "activities_imports_create", "responses": { "200": { "description": "Imported before" }, "201": { "description": "Created" }, "400": { "description": "Refused, with a code" }, "404": { "description": "Switched off" }, "429": { "description": "Too many attempts or another import runs" } } }
+    },
     "/api/activities/admin/scale-preflight/": {
       "get": { "operationId": "activities_admin_scale_preflight_retrieve", "responses": { "200": { "description": "OK" } } }
     },

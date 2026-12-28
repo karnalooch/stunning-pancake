@@ -245,6 +245,8 @@ class ActivityInputSerializer(ActivitySerializer):
         )
 
     def update(self, instance, validated_data):
+        # The identity of the start of a ride, so it is set once.
+        validated_data.pop("client_request_id", None)
         if instance.end_time:
             # A finished ride keeps its sport and start, like its end and distance.
             validated_data.pop("type", None)

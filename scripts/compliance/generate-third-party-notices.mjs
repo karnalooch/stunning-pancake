@@ -59,6 +59,8 @@ const PY_LICENSE_FALLBACK_RAW = {
   sendgrid: 'MIT',
   cryptography: 'Apache-2.0 OR BSD-3-Clause',
   'django-stubs': 'MIT',
+  defusedxml: 'PSF-2.0',
+  fitdecode: 'MIT',
 };
 
 /** One package-key function for every map, lookup and allowlist (PEP 503). */

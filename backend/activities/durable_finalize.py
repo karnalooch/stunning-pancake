@@ -13,6 +13,7 @@ from rest_framework import permissions, status, views
 from rest_framework.response import Response
 
 from .models import Activity
+from .ride_sources import viewable_q
 from .route_reconciliation import reconcile_activity_route
 from .serializers import ActivitySerializer
 
@@ -62,7 +63,7 @@ class DurableActivityFinalizeView(views.APIView):
 
     def post(self, request, pk: int):
         activity = get_object_or_404(
-            Activity.objects.select_related("user"),
+            Activity.objects.select_related("user").filter(viewable_q(request)),
             pk=pk,
             user=request.user,
         )

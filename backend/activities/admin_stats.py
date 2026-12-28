@@ -15,7 +15,7 @@ from django.db.models.functions import TruncDay
 from django.utils import timezone
 
 from activities.models import Activity
-from activities.ride_sources import shareable_q
+from activities.ride_sources import moderatable_q, shareable_q
 from users.models import Tenant
 
 logger = logging.getLogger(__name__)
@@ -326,7 +326,7 @@ def _activity_to_unverified_row(a) -> dict:
 def _recent_unverified_for_tenant(tenant_id: str, *, limit: int = 25) -> list[dict]:
     """Pending moderation queue for a single tenant."""
     qs = (
-        Activity.objects.filter(tenant_id=tenant_id, is_verified=False)
+        Activity.objects.filter(moderatable_q(), tenant_id=tenant_id, is_verified=False)
         .select_related("user")
         .order_by("-created_at")[:limit]
     )
@@ -336,7 +336,7 @@ def _recent_unverified_for_tenant(tenant_id: str, *, limit: int = 25) -> list[di
 def _recent_unverified_platform(*, limit: int = 50) -> list[dict]:
     """Platform-wide moderation queue for GLOBAL_OWNER (newest first)."""
     qs = (
-        Activity.objects.filter(is_verified=False)
+        Activity.objects.filter(moderatable_q(), is_verified=False)
         .select_related("user")
         .order_by("-created_at")[:limit]
     )
@@ -353,7 +353,7 @@ def _recent_unverified_by_tenant(
         return {}
     cap = limit_per_tenant * len(tenant_ids)
     qs = (
-        Activity.objects.filter(tenant_id__in=tenant_ids, is_verified=False)
+        Activity.objects.filter(moderatable_q(), tenant_id__in=tenant_ids, is_verified=False)
         .select_related("user")
         .order_by("-created_at")[:cap]
     )

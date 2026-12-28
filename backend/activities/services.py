@@ -2,6 +2,8 @@ import logging
 import os
 import threading
 import time
+from itertools import pairwise
+from math import cos, hypot, radians
 
 import requests
 from django.contrib.gis.geos import LineString
@@ -13,6 +15,25 @@ from .route_check import Leg, RouterUnavailable
 from .signal_processing import GpsPoint, haversine_m
 
 logger = logging.getLogger(__name__)
+
+_METRES_PER_DEGREE = 111_195.0  # of latitude, on the earth of ``haversine_m``
+# The line of a file ride keeps this much farther from a zone than the zone's radius: a stored
+# line is simplified by about a metre. Its points and the line between them are held to the one
+# limit; were they not, a point just past the radius would take the whole line with it.
+_LINE_SLACK_M = 2.0
+
+
+def _degrees_east(degrees: float) -> float:
+    """The short way round: across the antimeridian is not around the world."""
+    return (degrees + 180) % 360 - 180
+
+
+def _distance_from_origin(a: tuple[float, float], b: tuple[float, float]) -> float:
+    """From (0, 0) to the nearest place of the segment ``a``-``b``."""
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    length = dx * dx + dy * dy
+    t = max(0.0, min(1.0, -(a[0] * dx + a[1] * dy) / length)) if length else 0.0
+    return hypot(a[0] + t * dx, a[1] + t * dy)
 
 
 class BRouterService:
@@ -367,6 +388,52 @@ class PrivacyService:
             all(haversine_m(point[1], point[0], lat, lon) > radius for lon, lat, radius in areas)
             for point in coords
         ]
+
+    @classmethod
+    def _line_areas(cls, user) -> list[tuple[float, float, float, float]]:
+        """What the line of a file ride keeps clear of: (lon, lat, radius, metres a degree east)."""
+        return [
+            (
+                zone.center.x,
+                zone.center.y,
+                cls.get_effective_radius(zone) + _LINE_SLACK_M,
+                _METRES_PER_DEGREE * cos(radians(zone.center.y)),
+            )
+            for zone in PrivacyZone.objects.filter(user=user)
+        ]
+
+    @classmethod
+    def line_points_outside(cls, user, coords) -> list[bool]:
+        """For each (lon, lat): may it be a point of the line of a file ride?
+
+        As ``visible_points``, but by the limit and the measure of ``line_enters_zone``.
+        """
+        areas = cls._line_areas(user)
+        return [
+            all(
+                hypot(_degrees_east(lon - lon0) * east, (lat - lat0) * _METRES_PER_DEGREE) > radius
+                for lon0, lat0, radius, east in areas
+            )
+            for lon, lat in coords
+        ]
+
+    @classmethod
+    def line_enters_zone(cls, user, coords) -> bool:
+        """Does the line through ``coords`` (lon, lat) run into a privacy zone of ``user``?
+
+        Also between two points which are both outside. A segment is straight in longitude and
+        latitude (not a great circle), as GeoJSON has it, and goes the short way round; it is
+        measured on a flat map around the middle of the zone.
+        """
+        for lon0, lat0, radius, east in cls._line_areas(user):
+            for (lon_a, lat_a), (lon_b, lat_b) in pairwise(coords):
+                from_a = _degrees_east(lon_a - lon0)
+                from_b = from_a + _degrees_east(lon_b - lon_a)
+                a = (from_a * east, (lat_a - lat0) * _METRES_PER_DEGREE)
+                b = (from_b * east, (lat_b - lat0) * _METRES_PER_DEGREE)
+                if _distance_from_origin(a, b) <= radius:
+                    return True
+        return False
 
     @classmethod
     def mask_track(cls, user, route_path) -> "LineString | None":
@@ -1201,9 +1268,11 @@ class AntiCheatEngine:
     @staticmethod
     def get_recent_anomalies(tenant_id=None, limit=20):
         from .models import Activity
+        from .ride_sources import moderatable_q
 
         qs = (
             Activity.objects.filter(
+                moderatable_q(),
                 is_verified=False,
                 moderated_at__isnull=True,
                 verification_score__lt=AntiCheatEngine.ANOMALY_SCORE_THRESHOLD,

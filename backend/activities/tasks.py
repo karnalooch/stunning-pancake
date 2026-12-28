@@ -62,6 +62,7 @@ def process_activity_async(self, activity_id: int) -> dict:
     from activities.models import Activity
     from activities.ride_overlap import lock_rider, overlapping_ride
     from activities.ride_points import recorded_points
+    from activities.ride_sources import is_imported_file
     from activities.route_check import RoadCheck, RouterUnavailable, check_roads
     from activities.services import BRouterService, PrivacyService
     from activities.signal_processing import (
@@ -85,6 +86,10 @@ def process_activity_async(self, activity_id: int) -> dict:
     except Activity.DoesNotExist:
         logger.error("process_activity_async: activity_id=%d not found", activity_id)
         return {"status": "error", "reason": "not_found"}
+
+    # Before anything is written: an imported file is never verified by the server.
+    if is_imported_file(activity):
+        return {"status": "skipped", "reason": "imported_file"}
 
     if activity.is_verified or not activity.route_path or not activity.end_time:
         return {"status": "skipped", "reason": "already_processed_or_incomplete"}
@@ -593,11 +598,16 @@ def generate_gpx_task(activity_id: int) -> dict:
     )
     from activities.gpx_storage import store_gpx
     from activities.models import Activity
+    from activities.ride_sources import is_imported_file
 
     try:
         activity = Activity.objects.get(pk=activity_id)
     except Activity.DoesNotExist:
         return {"status": "missing", "activity_id": activity_id}
+
+    # Also after a moderator approved it: its route is not archived or fingerprinted.
+    if is_imported_file(activity):
+        return {"status": "skipped", "reason": "imported_file", "activity_id": activity_id}
 
     if not activity.route_path or activity.route_path.num_coords < 2:
         return {"status": "no_route", "activity_id": activity_id}
@@ -677,9 +687,10 @@ def purge_gpx_archives_task(retention_days: int | None = None) -> dict:
 def reverify_activities_batch(limit: int = 50) -> dict:
     """P2 F3: Re-run verification pipeline on recent verified activities."""
     from activities.models import Activity
+    from activities.ride_sources import moderatable_q
 
     ids = list(
-        Activity.objects.filter(is_verified=True, route_path__isnull=False)
+        Activity.objects.filter(moderatable_q(), is_verified=True, route_path__isnull=False)
         .order_by("-id")
         .values_list("id", flat=True)[:limit]
     )

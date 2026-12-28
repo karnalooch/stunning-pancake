@@ -25,6 +25,7 @@ from .admin_views import (
 )
 from .beta_feedback import BetaFeedbackCreateView, BetaFeedbackListView, BetaFeedbackResolveView
 from .heatmap import analytics_summary_view, heatmap_view
+from .import_views import RideImportView
 from .leaderboard_views import (
     admin_clear_leaderboard,
     admin_leaderboard_list,
@@ -73,6 +74,7 @@ urlpatterns = [
         PilotSafeActivityGpxExportView.as_view(),
         name="activity-gpx",
     ),
+    path("imports/", RideImportView.as_view(), name="ride-import"),
     path("", include(router.urls)),
     path("admin/all/", GlobalActivityListView.as_view(), name="global-activities"),
     path("admin/tenant/", TenantActivityListView.as_view(), name="tenant-activities"),

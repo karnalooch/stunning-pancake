@@ -93,6 +93,12 @@ class _AddressLimit(SharedLimit):
         return self.cache_format % {"scope": self.scope, "ident": self.get_ident(request)}
 
 
+class RideImportRateThrottle(UserRateThrottle):
+    """Uploaded ride files of one account, taken or refused (#962)."""
+
+    scope = "ride_import"
+
+
 class LoginRateThrottle(_AddressLimit):
     scope = "login"
 
