@@ -70,5 +70,23 @@ export async function come(locations: Location[], dead = false): Promise<void> {
     // Of one that is not accepted only the number stays.
     queue.kept.push({ of: queue.watched, number, cameMs: performance.now(), cameWallMs: Date.now(), locations, taken: kept ? 0 : 2 });
   }
-  if (!dead) await world().taskHandler!({ data: { locations, delivery: number, ...(kept && { kept }) } });
+  const came = { cameMs: performance.now(), cameWallMs: Date.now() };
+  if (!dead) await world().taskHandler!({ data: { locations, delivery: number, ...came, ...(kept && { kept }) } });
+}
+
+/**
+ * Positions come, and Android has not written them within its limit: it does not know yet whether it
+ * will keep them. `write`: now it has; `refuse`: only the number stays; `tell`: JS gets them.
+ */
+export function comeLate(locations: Location[]) {
+  queue.number += 1;
+  const { number, watched: of } = queue;
+  const came = { cameMs: performance.now(), cameWallMs: Date.now() };
+  const keep = (taken: number) => void queue.kept.push({ of: of!, number, ...came, locations, taken });
+  return {
+    number,
+    write: () => keep(0),
+    refuse: () => keep(2),
+    tell: () => world().taskHandler!({ data: { locations, delivery: number, ...came, late: true } }),
+  };
 }
