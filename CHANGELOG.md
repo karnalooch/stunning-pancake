@@ -25,6 +25,7 @@
 - Gdy porcja pozycji przepadła albo jazdę przejął nowy proces, telefon oznacza tę drogę jako przerwę i nie dolicza jej do dystansu, także poniżej 90 s. Kontrola na serwerze liczy przerwy nadal od 90 s, więc jazda, która straciła w ten sposób ponad 15% dystansu, zostaje niezweryfikowana.
 - Przytrzymanie „Zakończ” działa też wtedy, gdy aplikacja dopisuje dużo zaległych pozycji: robi to po kilka, z przerwami na dotknięcie i ekran, a długość przytrzymania liczy ze znaczników czasu dotyku. Krótkie dotknięcie nadal nie kończy jazdy. Pozycje po naciśnięciu „Zakończ” nie wchodzą do jazdy.
 - Gdy aplikacja padnie po „Zakończ”, a przed zapisaniem końca jazdy, następne uruchomienie kończy tę jazdę z czasem naciśnięcia i wyłącza GPS. Dotąd nagrywałoby ją dalej.
+- Gdy po restarcie telefonu nie wiadomo, czy pozycja przyszła przed „Zakończ”, zostaje zaszyfrowana w telefonie, a jazda jest tam oznaczona jako niepełna.
 - Kompilacja natywna i próby na emulatorze: wyniki dla konkretnego SHA są w PR #974. Niesprawdzone na prawdziwym telefonie.
 
 ### Ride screen
