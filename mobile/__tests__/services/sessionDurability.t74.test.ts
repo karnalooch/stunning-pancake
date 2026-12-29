@@ -16,6 +16,7 @@ jest.mock('../../src/services/gpsSyncStorage', () => ({
   loadPendingSession: (...args: unknown[]) => mockLoadPendingSession(...args),
   savePendingSession: (...args: unknown[]) => mockSavePendingSession(...args),
   clearPendingSession: (...args: unknown[]) => mockClearPendingSession(...args),
+  sessionStartBody: jest.requireActual('../../src/services/gpsSyncStorage').sessionStartBody,
 }));
 
 import { createSessionWithDurability } from '../../src/services/sessionDurability';

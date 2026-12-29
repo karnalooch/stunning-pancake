@@ -68,6 +68,7 @@ import {
   removePendingFinalization,
   savePendingFinalization,
   savePendingSession,
+  sessionStartBody,
   setRecoveryPending,
   TrackingState,
   type CountedPoint,
@@ -633,13 +634,8 @@ export async function retryPendingSessionCreate(): Promise<number | null> {
   const request = rideRequest();
   try {
     if (!isGpsDeliveryContextCurrent(ctx)) return null;
-    const body: Record<string, unknown> = {
-      type: pending.type,
-      start_time: pending.start_time,
-    };
-    if (pending.event_id != null) body.event_id = pending.event_id;
     request.begin();
-    const res = await api.post<{ id: number }>(API_PATHS_FULL.activitiesSessions, body);
+    const res = await api.post<{ id: number }>(API_PATHS_FULL.activitiesSessions, sessionStartBody(pending));
     const activityId = res.data?.id;
     if (activityId) {
       // Re-attribute ONLY points recorded under the temporary (id-less) session.

@@ -28,6 +28,7 @@
 - Gdy po restarcie telefonu nie wiadomo, czy pozycja przyszła przed „Zakończ”, zostaje zaszyfrowana w telefonie, a jazda jest tam oznaczona jako niepełna.
 - Jazda nie zostaje już oznaczona jako niepełna tylko dlatego, że telefon wolno zapisywał pozycję w chwili „Zakończ”. Znacznik zdejmuje dopiero dowód, że pozycja jest w jeździe albo przyszła po „Zakończ”; prawdziwa strata zostaje oznaczona, także gdy wychodzi na jaw po zapisaniu końca jazdy.
 - Powiadomienie „4VELO: zapis jazdy stoi” nie pojawia się już, gdy aplikacja dopisuje zaległe pozycje. Wymaga nowego APK.
+- Start jazdy ma stały identyfikator żądania, zapisany w telefonie i ten sam przy każdym ponowieniu, także po restarcie (#806, część w aplikacji). Jazdy zaczęte w starszej wersji są ponawiane bez niego. Tylko JS.
 - Kompilacja natywna i próby na emulatorze: wyniki dla konkretnego SHA są w PR #974. Niesprawdzone na prawdziwym telefonie.
 
 ### Ride screen

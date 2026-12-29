@@ -74,10 +74,29 @@ export interface OutboxEntry {
   incomplete?: boolean;
 }
 
-export interface PendingSessionPayload {
+/** What asks the server for a ride. Asked again it stays the same, or the server makes a second ride. */
+export interface SessionStart {
   type: string;
   start_time: string;
   event_id?: number;
+  /**
+   * Made with the START and stored with it. Absent on a ride started by an older version: the server
+   * knows that one by its `start_time`, and an id added later would make it another ride.
+   */
+  client_request_id?: string;
+}
+
+/** Every request that creates a session, also a repeated one. */
+export function sessionStartBody({ type, start_time, event_id, client_request_id }: SessionStart): Record<string, unknown> {
+  return {
+    type,
+    start_time,
+    ...(event_id != null && { event_id }),
+    ...(client_request_id && { client_request_id }),
+  };
+}
+
+export interface PendingSessionPayload extends SessionStart {
   created_at: number;
   attempts: number;
   /** Account that started the ride. Absent on intents from older versions. */

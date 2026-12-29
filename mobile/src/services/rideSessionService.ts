@@ -9,10 +9,11 @@ import { getGpsSessionEpoch } from './gpsOwner';
 import { AppRestartingError, asRideAction, isAppRestarting, LocalRideNotSavedError } from './rideActions';
 import { requireRideLocationPermissions } from './locationPermission';
 import { askForRideNotification } from './rideNotificationPermission';
-import { dropStartIntent, forgetOtherUnrecordedIntent, sameRideStartTime } from './sessionDurability';
+import { dropStartIntent, forgetOtherUnrecordedIntent, sameRideStart } from './sessionDurability';
 import { isTemporaryNetworkError } from './appError';
 import { isActiveGpsOwner } from './gpsOwner';
 import { forgetUnstartedLocalRide, isLocalRideId, registerLocalRide } from './rideIds';
+import { createClientBatchId, type SessionStart } from './gpsSyncStorage';
 import {
   GpsSyncManager,
   PollingResolution,
@@ -78,6 +79,8 @@ async function startRide(options: StartRideOptions): Promise<number> {
     type: options.type ?? 'BIKE',
     start_time: new Date().toISOString(),
     event_id: options.event_id,
+    // Stored with the ride before the first request, and the same in each one after it (#806).
+    client_request_id: createClientBatchId(),
     owner_user_id: options.userId,
   };
   await forgetOtherUnrecordedIntent(request);
@@ -128,7 +131,7 @@ async function startRide(options: StartRideOptions): Promise<number> {
  */
 async function startWithoutNetwork(
   options: StartRideOptions,
-  request: { type: string; start_time: string; event_id?: number },
+  request: SessionStart,
   error: unknown,
   epoch: number,
 ): Promise<number | null> {
@@ -137,13 +140,16 @@ async function startWithoutNetwork(
   if (getGpsSessionEpoch() !== epoch) return null;
   const storage = await initializeGpsStorage();
   if (!storage) return null;
-  // The same ride as a START that did not end keeps its start time: the server may have made it.
-  const startTime = (await sameRideStartTime({ ...request, owner_user_id: owner })) ?? request.start_time;
+  // The same ride as a START that did not end keeps its start time and id: the server may have made it.
+  // One of an older version has no id, and gets none now.
+  const { start_time: startTime, client_request_id } =
+    (await sameRideStart({ ...request, owner_user_id: owner })) ?? request;
   const id = registerLocalRide(storage, {
     owner,
     type: request.type,
     start_time: startTime,
     event_id: request.event_id,
+    client_request_id,
   });
   // Not "needs the internet": the phone could not keep the ride.
   if (id == null) throw new LocalRideNotSavedError();

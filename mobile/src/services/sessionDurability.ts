@@ -14,6 +14,8 @@ import {
   PendingSessionPayload,
   savePendingSession,
   type GpsStorageAdapter,
+  type SessionStart,
+  sessionStartBody,
 } from './gpsSyncStorage';
 import { initializeGpsStorage } from './gpsEncryptedStorage';
 import { captureGpsDeliveryContext, isActiveGpsOwner } from './gpsOwner';
@@ -80,11 +82,13 @@ export async function dropStartIntent(owner: number, startTime: string): Promise
 }
 
 /**
- * The start time of the START that did not end (its intent is stored) when this one is the same
- * ride (type, event): the server may already have made that ride, and a second START without a
- * network must be the same ride, not a new one with a new time (#796). Otherwise null.
+ * The START that did not end (its intent is stored) when this one is the same ride (type, event): the
+ * server may already have made that ride, and a second START without a network must be the same ride,
+ * with the same time and id, not a new one (#796). Otherwise null.
  */
-export async function sameRideStartTime(request: SessionRequest): Promise<string | null> {
+export async function sameRideStart(
+  request: SessionRequest,
+): Promise<Pick<SessionStart, 'start_time' | 'client_request_id'> | null> {
   const storage = await initializeGpsStorage();
   const owner = request.owner_user_id ?? null;
   if (!storage || owner == null) return null;
@@ -94,7 +98,8 @@ export async function sameRideStartTime(request: SessionRequest): Promise<string
     settleUnrecordedIntent(storage, owner);
     return null;
   }
-  return sameRide(intent, request) ? intent.start_time : null;
+  if (!sameRide(intent, request)) return null;
+  return { start_time: intent.start_time, client_request_id: intent.client_request_id };
 }
 
 /** The rider starts something else than the START that failed before. */
@@ -141,20 +146,14 @@ export async function createSessionWithDurability(payload: SessionRequest): Prom
       attempts: 0,
     };
     // Persist intent before the request. If the server commits but the app dies
-    // before receiving the response, launch recovery retries this same start_time;
-    // the backend maps it to the same database request identity.
+    // before receiving the response, launch recovery retries this same request; by its id (or
+    // start_time, without one) the backend maps it to the same ride.
     savePendingSession(storage, pending);
   }
 
-  const body: Record<string, unknown> = {
-    type: pending.type,
-    start_time: pending.start_time,
-  };
-  if (pending.event_id != null) body.event_id = pending.event_id;
-
   creating.add(pending.start_time);
   try {
-    const res = await api.post<{ id: number }>(API_PATHS_FULL.activitiesSessions, body);
+    const res = await api.post<{ id: number }>(API_PATHS_FULL.activitiesSessions, sessionStartBody(pending));
     const id = res.data?.id;
     if (!id) throw new Error('Session create returned no id');
     // Launch recovery may have resolved this intent while we waited and a newer
