@@ -112,6 +112,23 @@ fun main() {
   } }, false)
   check("nor in the log", Log.lines.any { "52" in it || "21.1" in it || RIDE in it }, false)
 
+  // The disk hangs: JS gets the positions all the same, and hears that it is not known yet whether they
+  // are kept. The file comes later, with the same time.
+  begin()
+  Phone.atOnce = false
+  val slow = bundle("locations" to ArrayList(listOf(bundle("timestamp" to 5.0, "coords" to bundle("latitude" to 52.5)))))
+  LocationTaskConsumer.onHandedOver!!.invoke(slow)
+  check("late, not kept", slow.values["late"] to slow.values["kept"], true to null)
+  check("nothing there yet", files().size, 0)
+  Phone.atOnce = true
+  Phone.pass(0)
+  check("there in the end", take()?.let { listOf(it.number.toDouble(), it.cameMs.toDouble(), it.cameWallMs.toDouble()) }, listOf("delivery", "cameMs", "cameWallMs").map { slow.values[it] })
+  check("only its number in the log", Log.lines.last(), "RideSaving: Number ${slow.getDouble("delivery", 0.0).toLong()} is not on the disk yet")
+  RideSaving.stop()
+  val after = bundle("locations" to ArrayList<Bundle>())
+  LocationTaskConsumer.onHandedOver!!.invoke(after)
+  check("no ride: neither", after.values["late"] to after.values["kept"], null to null)
+
   // Another process has everything too, and its numbers are higher, also with the clock set back.
   begin()
   val old = came(52.5).first

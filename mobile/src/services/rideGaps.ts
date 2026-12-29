@@ -18,6 +18,18 @@ type RideGap = {
   seconds?: number;
   /** Positions of it are missing, or may be, and nobody knows how long the way was (#973). */
   incomplete?: boolean;
+  /** With these `incomplete` is not for good: it goes when each of them is proven not to be missing. */
+  doubts?: Doubt[];
+};
+
+/** A delivery of positions that JS did not record, and Android did not know yet whether it keeps it. */
+export type Doubt = {
+  /** The stretch of the ride, as `legOfState`. */
+  leg: number;
+  n: number;
+  /** When it came: by the clock of the phone's boot, and by the phone clock. */
+  cameMs?: number;
+  cameWallMs?: number;
 };
 
 function load(storage: GpsStorageAdapter): RideGap[] {
@@ -34,15 +46,49 @@ function load(storage: GpsStorageAdapter): RideGap[] {
 export function saveRideGap(storage: GpsStorageAdapter, gap: RideGap): void {
   const all = load(storage);
   const others = all.filter((entry) => entry.activityId !== gap.activityId);
-  const incomplete = gap.incomplete || all.find((entry) => entry.activityId === gap.activityId)?.incomplete;
-  storage.set(KEY, JSON.stringify([...others, incomplete ? { ...gap, incomplete } : gap].slice(-MAX_RIDES)));
+  const { incomplete, doubts } = (gap.incomplete ? gap : all.find((entry) => entry.activityId === gap.activityId)) ?? {};
+  storage.set(KEY, JSON.stringify([...others, incomplete ? { ...gap, incomplete, doubts } : gap].slice(-MAX_RIDES)));
 }
+
+const entryOf = (storage: GpsStorageAdapter, activityId: number, owner: number | null): RideGap =>
+  load(storage).find((entry) => entry.activityId === activityId) ?? { activityId, owner, metres: 0, seconds: 0 };
 
 /** Positions of the ride are missing without a way that could tell it. It stays so for good. */
 export function noteRideIncomplete(storage: GpsStorageAdapter, activityId: number, owner: number | null): void {
-  const known = load(storage).find((entry) => entry.activityId === activityId);
-  if (known?.incomplete) return;
-  saveRideGap(storage, { ...(known ?? { activityId, owner, metres: 0, seconds: 0 }), incomplete: true });
+  const known = entryOf(storage, activityId, owner);
+  if (known.incomplete && !known.doubts) return;
+  saveRideGap(storage, { ...known, incomplete: true, doubts: undefined });
+}
+
+/** This delivery may be missing in the ride: it is incomplete until `settleRideDoubts` proves otherwise. */
+export function noteRideDoubt(storage: GpsStorageAdapter, activityId: number, owner: number | null, doubt: Doubt): void {
+  const known = entryOf(storage, activityId, owner);
+  if (known.incomplete && !known.doubts) return;
+  saveRideGap(storage, { ...known, incomplete: true, doubts: [...(known.doubts ?? []), doubt] });
+}
+
+export const hasRideDoubt = (storage: GpsStorageAdapter, isIt: (doubt: Doubt) => boolean): boolean =>
+  load(storage).some((entry) => entry.doubts?.some(isIt));
+
+/** These are proven not to be missing. A ride that is incomplete for good stays so. */
+export function settleRideDoubts(storage: GpsStorageAdapter, isSettled: (doubt: Doubt) => boolean): void {
+  try {
+    // Asked for every waiting delivery, and there is hardly ever one.
+    if (!storage.getString(KEY)?.includes('"doubts"')) return;
+    const all = load(storage);
+    if (!all.some((entry) => entry.doubts?.some(isSettled))) return;
+    const left = all.flatMap((entry): RideGap[] => {
+      if (!entry.doubts) return [entry];
+      const doubts = entry.doubts.filter((doubt) => !isSettled(doubt));
+      if (doubts.length > 0) return [{ ...entry, doubts }];
+      const { doubts: _none, incomplete: _no, ...gap } = entry;
+      return gap.metres || gap.seconds ? [gap] : [];
+    });
+    storage.set(KEY, JSON.stringify(left));
+  } catch (error) {
+    // The ride stays incomplete, which may only be too much.
+    console.warn('[GPS] doubt about positions not settled', error instanceof Error ? error.name : 'error');
+  }
 }
 
 /**

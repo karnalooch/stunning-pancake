@@ -36,8 +36,11 @@ private fun begin() {
 
 /** A new process: Android makes the provider, and nothing but the store is left of the old one. */
 private fun newProcess() {
-  val watch = RideSaving::class.java.getDeclaredField("watch").apply { isAccessible = true }
-  watch.set(RideSaving, null)
+  fun field(name: String) = RideSaving::class.java.getDeclaredField(name).apply { isAccessible = true }
+  for ((name, atFirst) in listOf("watch" to null, "savedAt" to null, "lastSaved" to 0L, "told" to false, "mayBeShown" to true)) {
+    field(name).set(RideSaving, atFirst)
+  }
+  (field("waiting").get(RideSaving) as ArrayDeque<*>).clear()
   LocationTaskConsumer.onHandedOver = null
   RideSavingStart().also { it.context = context }.onCreate()
 }
@@ -104,6 +107,47 @@ fun main() {
   check("late", Phone.cameUp.size, 1)
   late.forEach { saved(it); Phone.pass(1_000) }
   check("one by one", up() to Phone.cameUp.size, false to 1)
+
+  // The next process works off what a dead one left, while GPS goes on: that is saving too, although
+  // nothing of its own positions is stored for a long time.
+  begin()
+  val left = List(40) { position().also { Phone.pass(1_000) } }
+  check("a dead JS", Phone.cameUp.size, 1)
+  newProcess()
+  Phone.pass(0)
+  Phone.cameUp.clear()
+  left.dropLast(1).forEach { saved(it); position(); Phone.pass(1_000) }
+  check("working off the queue of another process", up() to Phone.cameUp.size, false to 0)
+  // As long as the longest break that was measured, with positions in it.
+  repeat(6) { position(); Phone.pass(1_000) }
+  check("a break in it", Phone.cameUp.size, 0)
+  saved(left.last())
+  check("and on", up(), false)
+  // JS dies in the middle of it.
+  repeat(8) { position(); Phone.pass(1_000) }
+  check("not at once", up(), false)
+  repeat(3) { position(); Phone.pass(1_000) }
+  check("it stands still again", up() to Phone.cameUp.size, true to 1)
+  saved(left.last())
+  saved(left.first())
+  check("one stored before proves nothing", up(), true)
+  val present = position()
+  check("the first of its own", present > left.last(), true)
+  saved(present)
+  check("then it goes", up(), false)
+
+  // The same without a new position: only the timer watches.
+  begin()
+  val rest = List(3) { position() }
+  newProcess()
+  Phone.pass(0)
+  position()
+  Phone.pass(15_000)
+  saved(rest[0])
+  Phone.pass(9_900)
+  check("ten seconds after the last one stored", up(), false)
+  Phone.pass(200)
+  check("and no longer", up(), true)
 
   // Answers that come too late: after a pause, and after the resume that followed it.
   begin()

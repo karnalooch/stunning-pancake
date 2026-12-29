@@ -75,7 +75,7 @@ const upTo = (last: number) => Array.from({ length: last + 1 }, (_, i) => i);
 const ends = () => ((stored('pending_finalizations') ?? []) as { end_time: string }[]).map((e) => Date.parse(e.end_time));
 const gap = () => ((stored('ride_gaps') ?? []) as { activityId: number; incomplete?: boolean }[]).find((g) => g.activityId === RIDE);
 const incomplete = () => Boolean(gap()?.incomplete);
-/** `work` in the first break of JS; `isLast`: only when STOP has nothing left to take. */
+/** `work` in the first break of JS. */
 const inFirstBreak = (work: () => Promise<void> | void) => {
   let done = false;
   Object.defineProperty(world(), 'hasStartedGate', {
@@ -166,18 +166,19 @@ describe.each(PATHS)('a late delivery meets %s', (_name, stop) => {
   test('STOP has taken it, and only then JS hears of it: it is in the ride', async () => {
     const late = goLate(22);
     late.write();
-    let breaks = 0;
+    let isTold = false;
     Object.defineProperty(world(), 'hasStartedGate', {
       configurable: true,
       get: () => {
-        breaks += 1;
-        return recorded().length === 23 && breaks < 1_000 ? ((breaks = 1_000), late.tell()) : null;
+        if (isTold || !recorded().includes(22)) return null;
+        isTold = true;
+        return late.tell();
       },
       set: () => undefined,
     });
     await goDead(23, 27);
     await stop();
-    expect(breaks).toBeGreaterThanOrEqual(1_000);
+    expect(isTold).toBe(true);
     expect(recorded()).toEqual(upTo(27));
     expect(incomplete()).toBe(false);
   });

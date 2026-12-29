@@ -15,6 +15,7 @@ import expo.modules.location.services.LocationTaskService
 import expo.modules.location.taskConsumers.LocationTaskConsumer
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicLong
 
 /**
@@ -48,8 +49,11 @@ internal object RideSaving {
   private const val LIMIT_MS = 20_000L
   /** The phone may sleep between two positions and JS with it, so time alone proves nothing. */
   private const val ENOUGH = 3
-  /** JS has just stored something, so what is late may only be the rest of a queue. */
-  private const val GOING_ON_MS = 5_000L
+  /**
+   * JS has just stored something, so what is late may only be the rest of a queue. The longest break of a
+   * JS that was working off 1000 of them was 6.6 s.
+   */
+  private const val GOING_ON_MS = 10_000L
   /** Of a dead JS; more of them tell nothing new. */
   private const val MOST = 500
   /** A position that came this lately says that the ride is going on. */
@@ -82,6 +86,9 @@ internal object RideSaving {
   private var watch: Watch? = null
   /** Handed over and not stored yet, the oldest first. */
   private val waiting = ArrayDeque<Delivery>()
+  /** The highest number JS has stored, and when, by the clock of the phone's boot. */
+  private var lastSaved = 0L
+  private var savedAt: Long? = null
   /** Once for each time the saving stops, also when the rider removed the notification. */
   private var told = false
   /** Also one of an earlier process, which this one does not remember. */
@@ -140,14 +147,17 @@ internal object RideSaving {
   /**
    * JS has stored delivery `number`. That proves nothing about a later one: it goes on waiting. An
    * earlier one that is still here was lost or failed, but the saving works, so it is only logged.
-   * One of another stretch says nothing about this one, and cannot begin the watching anew.
+   * So it does while JS works off what an earlier process left, although nothing of this one is stored
+   * yet. The same one twice proves nothing. One of another stretch says nothing about this one, and
+   * cannot begin the watching anew.
    */
   fun saved(leg: String, number: Long) = onThread {
     if (leg != watch?.leg) return@onThread
     RideRevival.saved(number)
     context?.let { context -> watch?.let { safely { RideDeliveries.done(context, it.ride, it.leg, number) } } }
-    val oldest = waiting.firstOrNull() ?: return@onThread
-    if (number < oldest.number) return@onThread
+    if (number <= lastSaved) return@onThread
+    lastSaved = number
+    savedAt = SystemClock.elapsedRealtime()
     var lost = 0
     while (waiting.isNotEmpty() && waiting.first().number <= number) {
       if (waiting.removeFirst().number < number) lost += 1
@@ -172,13 +182,16 @@ internal object RideSaving {
 
   /**
    * Called by expo-location (our patch) for each delivery of positions, right before it goes to JS.
-   * Gives it its number and, in a ride, keeps it on the disk first; `kept` tells JS that it is there.
+   * Gives it its number and the time and, in a ride, keeps it on the disk first; `kept` tells JS that it
+   * is there. `late`: that took too long, so it may be there in a moment, or not at all.
    */
   fun handedOver(data: Bundle) {
     val number = lastNumber.incrementAndGet()
     data.putDouble("delivery", number.toDouble())
     val delivery = Delivery(number, SystemClock.elapsedRealtime(), SystemClock.uptimeMillis())
     val cameWallMs = System.currentTimeMillis()
+    data.putDouble("cameMs", delivery.at.toDouble())
+    data.putDouble("cameWallMs", cameWallMs.toDouble())
     val kept = CompletableFuture<Boolean>()
     onThread {
       val watch = watch
@@ -198,10 +211,17 @@ internal object RideSaving {
       if (waiting.size > MOST) waiting.removeFirst()
       val since = waiting.first().at
       if (waiting.size == 1) waitForOldest(0)
-      else if (!told && waiting.size >= ENOUGH && delivery.at - since >= LIMIT_MS) tell()
+      else if (!told && waiting.size >= ENOUGH && delivery.at - since >= LIMIT_MS && !goesOn(delivery.at)) tell()
     }
-    if (kept.get(DISK_MS, TimeUnit.MILLISECONDS)) data.putBoolean("kept", true)
+    try {
+      if (kept.get(DISK_MS, TimeUnit.MILLISECONDS)) data.putBoolean("kept", true)
+    } catch (_: TimeoutException) {
+      data.putBoolean("late", true)
+      Log.w(TAG, "Number $number is not on the disk yet")
+    }
   }
+
+  private fun goesOn(now: Long): Boolean = savedAt?.let { now - it < GOING_ON_MS } ?: false
 
   private fun cleanLater() {
     handler.removeCallbacks(clean)
@@ -219,6 +239,7 @@ internal object RideSaving {
   private fun forgetWaiting() {
     cameAt = null
     notKeptAt = null
+    savedAt = null
     waiting.clear()
     handler.removeCallbacks(overdue)
     hide()
