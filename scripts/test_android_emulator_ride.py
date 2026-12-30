@@ -1,9 +1,12 @@
 """Contract of the emulator proof: when it may run, what it may publish, and its helpers."""
 
 import re
+import subprocess
+import tempfile
 import unittest
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
+from unittest.mock import patch
 
 HERE = Path(__file__).resolve().parent
 WORKFLOW = (HERE.parent / ".github" / "workflows" / "android-emulator-ride.yml").read_text(
@@ -72,10 +75,14 @@ class HelperTests(unittest.TestCase):
         self.assertIsNone(ride.find_node(self.XML, testid="absent"))
         self.assertIsNone(ride.find_node("", testid="a"))
 
-    def test_field_length(self):
-        self.assertEqual(ride.field_length(self.XML, "start-ride-primary"), 5)
-        self.assertEqual(ride.field_length(self.XML, "absent"), 0)
-        self.assertEqual(ride.field_length("", "a"), 0)
+    def test_field_and_holds(self):
+        self.assertIsNone(ride.field("", "a"))
+        self.assertIsNone(ride.field(self.XML, "absent"))
+        self.assertTrue(ride.holds(ride.field(self.XML, "start-ride-primary"), "Start"))
+        self.assertFalse(ride.holds(ride.field(self.XML, "start-ride-primary"), "Other"))
+        self.assertTrue(ride.holds({"password": "true", "text": "\u2022\u2022\u2022"}, "abc"))
+        self.assertFalse(ride.holds({"password": "true", "text": ""}, "abc"))
+        self.assertFalse(ride.holds(None, ""))
 
     def test_redact(self):
         text = ride.redact("Bearer abc.def eyJa.eyJb.c_d {'password': 'x1'} pw=s3cret", "s3cret")
@@ -87,6 +94,54 @@ class HelperTests(unittest.TestCase):
         self.assertEqual(ride.latest_ride(output), {"distance_m": 412.5, "points": 88})
         with self.assertRaises(ride.Failed):
             ride.latest_ride("header only")
+
+
+class TypingTests(unittest.TestCase):
+    SECRET = "Secret123Value"
+
+    def typed(self, **node):
+        """What `type` sent to the phone for a field with these attributes, and its error."""
+        attrs = {"resource-id": "f", "bounds": "[0,0][10,10]", "text": "", **node}
+        xml = "<h><node {} /></h>".format(" ".join(f'{k}="{v}"' for k, v in attrs.items()))
+        sent = []
+        with tempfile.TemporaryDirectory() as out:
+            app = ride.App(Path(out))
+            with (
+                patch.object(app, "dump", return_value=xml),
+                patch.object(ride, "adb", side_effect=lambda *a, **k: sent.append(a) or ""),
+                patch.object(ride.time, "sleep"),
+                self.assertRaises(ride.Failed) as failed,
+            ):
+                app.type("f", self.SECRET, secret=True)
+        return [a for a in sent if a[:3] == ("shell", "input", "text")], str(failed.exception)
+
+    def test_a_secret_goes_only_into_a_focused_masked_field(self):
+        for node in ({"focused": "false", "password": "true"}, {"focused": "true"}):
+            self.assertEqual(self.typed(**node)[0], [], node)
+
+    def test_text_that_did_not_arrive_fails_without_the_secret(self):
+        sent, message = self.typed(focused="true", password="true")
+        self.assertEqual(len(sent), 3)
+        self.assertNotIn(self.SECRET, message)
+
+    def test_a_timeout_does_not_carry_the_command(self):
+        def hang(*args, **_):
+            if args[:3] == ("shell", "input", "text"):
+                raise subprocess.TimeoutExpired(["adb", *args], 60)
+            return ""
+
+        node = {"focused": "true", "password": "true"}
+        with (
+            patch.object(ride, "field", return_value=node),
+            patch.object(ride, "adb", side_effect=hang),
+            patch.object(ride.time, "sleep"),
+            patch.object(ride.App, "tap"),
+            patch.object(ride.App, "dump", return_value=""),
+            self.assertRaises(ride.Failed) as failed,
+        ):
+            ride.App(HERE).type("f", self.SECRET, secret=True)
+        self.assertNotIn(self.SECRET, str(failed.exception))
+        self.assertTrue(failed.exception.__suppress_context__)
 
 
 if __name__ == "__main__":

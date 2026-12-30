@@ -64,15 +64,21 @@ def find_node(xml: str, *, testid: str | None = None, text: str | None = None):
     return None
 
 
-def field_length(xml: str, testid: str) -> int:
-    """Characters in the input with this testID; a password shows as as many dots."""
+def field(xml: str, testid: str):
+    """Attributes of the input with this testID, or None."""
     try:
         root = ET.fromstring(xml)
     except ET.ParseError:
-        return 0
-    return next(
-        (len(n.get("text", "")) for n in root.iter("node") if n.get("resource-id") == testid), 0
-    )
+        return None
+    return next((n.attrib for n in root.iter("node") if n.get("resource-id") == testid), None)
+
+
+def holds(node, value: str) -> bool:
+    """The input shows the value; a password shows only as many dots."""
+    if node is None:
+        return False
+    text = node.get("text", "")
+    return len(text) == len(value) if node.get("password") == "true" else text == value
 
 
 def redact(text: str, *values: str) -> str:
@@ -170,19 +176,37 @@ class App:
         x, y = self.wait(testid)
         adb("shell", "input", "swipe", str(x), str(y), str(x), str(y), str(ms))
 
-    def type(self, testid: str, value: str) -> None:
-        # A slow emulator can drop what is typed before the field has the focus.
+    def type(self, testid: str, value: str, *, secret: bool = False) -> None:
+        # A slow emulator can drop what is typed before the field has the focus. The value is
+        # typed only into the focused field, a secret only into a masked one.
         for _ in range(3):
             self.tap(testid)
             time.sleep(2)
-            adb("shell", "input", "text", value.replace(" ", "%s"))
+            node = field(self.dump(), testid)
+            if node is None or node.get("focused") != "true":
+                continue
+            if secret and node.get("password") != "true":
+                continue
+            try:
+                adb("shell", "input", "text", value.replace(" ", "%s"))
+            except subprocess.TimeoutExpired:
+                # Its message would carry the whole command, the value too.
+                raise Failed(f"typing timed out: {testid}") from None
             time.sleep(2)
-            typed = field_length(self.dump(), testid)
-            if typed == len(value):
+            node = field(self.dump(), testid)
+            if holds(node, value):
                 return
-            adb("shell", "input", "keyevent", "KEYCODE_MOVE_END")
+            typed = len(node.get("text", "")) if node else 0
+            adb("shell", "input", "keyevent", "KEYCODE_MOVE_END", check=False)
             adb("shell", "input", "keyevent", *["KEYCODE_DEL"] * typed, check=False)
         raise Failed(f"the text did not reach the field: {testid}")
+
+    def require(self, testid: str, value: str) -> None:
+        for _ in range(3):
+            if holds(field(self.dump(), testid), value):
+                return
+            time.sleep(2)
+        raise Failed(f"the field lost its text: {testid}")
 
     def shot(self, name: str) -> None:
         self.shots += 1
@@ -226,7 +250,10 @@ def ride(app: App, gps: Gps, apk: Path, password: str) -> dict[str, float]:
 
     app.tap("auth-welcome-login")
     app.type("auth-email", USER)
-    app.type("auth-password", password)
+    app.type("auth-password", password, secret=True)
+    # Both still there before the form is sent.
+    app.require("auth-email", USER)
+    app.require("auth-password", password)
     app.tap("auth-submit")
     app.wait("onboarding-city-next", seconds=90)
     app.step("login")
