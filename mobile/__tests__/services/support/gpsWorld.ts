@@ -90,8 +90,10 @@ export type World = {
   sessionCreateAttempts: number;
   /** What the server answers a session create instead of a ride of its own (a burst start). */
   sessionAnswer: ((body: { start_time?: string }) => { id: number; start_time?: string }) | null;
-  /** Like the backend: one activity id per request identity (start_time). */
+  /** Like the backend: one activity id per request identity (`client_request_id`, or without it start_time). */
   idPerStartTime: Map<string, number> | null;
+  /** Every session create that was asked for, also one that failed. */
+  sessionBodies: { start_time?: string; client_request_id?: string }[];
   /** Slow native edges. Each call waits for the gate that is set when it is made. */
   permissionGate: Promise<void> | null;
   nativeStartGate: Promise<void> | null;
@@ -148,6 +150,7 @@ function fresh(): World {
     sessionCreateAttempts: 0,
     sessionAnswer: null,
     idPerStartTime: null,
+    sessionBodies: [],
     permissionGate: null,
     nativeStartGate: null,
     nativeStopGate: null,
@@ -326,16 +329,17 @@ export const factories = {
         await w.onAnswer?.('route');
         return { data: {} };
       },
-      post: async (path: string, body: { distance?: number; end_time?: string; ride_seconds?: number; elevation_gain_m?: number; start_time?: string }) => {
+      post: async (path: string, body: { distance?: number; end_time?: string; ride_seconds?: number; elevation_gain_m?: number; start_time?: string; client_request_id?: string }) => {
         const w = world();
         if (/\/api\/activities\/sessions\/?$/.test(path)) {
           w.sessionCreateAttempts += 1;
+          w.sessionBodies.push(body);
           if (w.onSessionCreate) await w.onSessionCreate(w.sessionCreateAttempts);
           if (!w.online || w.sessionCreateFails) throw new Error('session create failed');
           w.sessionCreates += 1;
           if (w.sessionAnswer) return { data: w.sessionAnswer(body) };
           if (w.idPerStartTime) {
-            const key = body.start_time ?? '';
+            const key = body.client_request_id ?? body.start_time ?? '';
             const id = w.idPerStartTime.get(key) ?? w.nextSessionId + w.idPerStartTime.size;
             w.idPerStartTime.set(key, id);
             await w.onAnswer?.('number');

@@ -27,11 +27,13 @@ const PRESENT = `${__dirname}/../../src`;
  * What released code does not know yet. Written down here and not asked of the code, so that a
  * version that forgets something fails. A version that is not here knows all of it.
  */
-const LACKS: Record<string, { missingAltitude?: true; localRides?: true; startFix?: true }> = {
+const LACKS: Record<string, { missingAltitude?: true; localRides?: true; startFix?: true; requestId?: true }> = {
   // 0.3.18: no note of the way without an altitude (#638), no ride started without a network (#796).
-  '6f9c627a2e599162120f5aa91a719c593221037d': { missingAltitude: true, localRides: true, startFix: true },
-  // 0.3.19: no note of the way before the first accurate position (#824).
-  'ed29a7725f5bbcf3f56e14e4c7e44745b2690c1d': { startFix: true },
+  '6f9c627a2e599162120f5aa91a719c593221037d': { missingAltitude: true, localRides: true, startFix: true, requestId: true },
+  // 0.3.19: no note of the way before the first accurate position (#824), no id of the request that makes a ride (#806).
+  'ed29a7725f5bbcf3f56e14e4c7e44745b2690c1d': { startFix: true, requestId: true },
+  // 0.3.23: no id of the request that makes a ride (#806).
+  'e65ea8fc3fcad7df99b58c07d1aad07598eabad3': { requestId: true },
 };
 
 let born = START;
@@ -629,7 +631,9 @@ describe.each(released)('$name and the present code', ({ name, commit }) => {
     }
   });
 
-  // Also between the answer with the number and the note of it.
+  // Also between the answer with the number and the note of it. A known effect of going back to released code at that
+  // very moment: it repeats the request without the id it does not know, so the server makes the ride anew. The whole
+  // ride is in the new one; the first one stays without a point and without an end.
   test('started without a network: the app ends while it sends, at every write to the store', async () => {
     for (const [first, second] of [[before, present], [present, before]] as const) {
       let lostNumber = 0;
@@ -646,11 +650,14 @@ describe.each(released)('$name and the present code', ({ name, commit }) => {
         });
         killed = world().crashAtOp === null;
         world().crashAtOp = null;
-        if (world().sessionCreates === 1 && numbers()[0] === undefined) lostNumber += 1;
+        const lost = world().sessionCreates === 1 && numbers()[0] === undefined;
+        if (lost) lostNumber += 1;
+        const madeAnew = lost && first === present && lacks.requestId;
+        const id = madeAnew ? RIDE + 1 : RIDE;
         launch(second.source);
-        await deliver();
-        expect([first.name, write, result().rides]).toEqual([first.name, write, [expect.objectContaining({ id: RIDE, endTime: end_time })]]);
-        expect([...world().idPerStartTime!.values()]).toEqual([RIDE]);
+        await deliver(id);
+        expect([first.name, write, result().rides]).toEqual([first.name, write, [expect.objectContaining({ id, endTime: end_time })]]);
+        expect([...world().idPerStartTime!.values()]).toEqual(madeAnew ? [RIDE, id] : [RIDE]);
       }
       expect([first.name, lostNumber > 0]).toEqual([first.name, true]);
     }

@@ -1,0 +1,85 @@
+diff --git a/android/src/main/java/expo/modules/updates/errorrecovery/ErrorRecovery.kt b/android/src/main/java/expo/modules/updates/errorrecovery/ErrorRecovery.kt
+index c216e1cfaff3b6c0bcae4f0fd68f02cadac7aabd..2e7e0fbec9675e0fa30e5f703536430e4824e5bf 100644
+--- a/android/src/main/java/expo/modules/updates/errorrecovery/ErrorRecovery.kt
++++ b/android/src/main/java/expo/modules/updates/errorrecovery/ErrorRecovery.kt
+@@ -97,4 +97,14 @@ class ErrorRecovery(
+   private fun unregisterErrorHandler() {
+     shouldHandleReactInstanceException = false
+   }
++
++  companion object {
++    /**
++     * 4VELO #973: asked when nothing is left of the recovery but to end the process. True: the
++     * process has to live (a ride is being recorded and the app has no screen). Without an answer
++     * all is as in the original.
++     */
++    @Volatile
++    var keepProcess: (() -> Boolean)? = null
++  }
+ }
+diff --git a/android/src/main/java/expo/modules/updates/errorrecovery/ErrorRecoveryHandler.kt b/android/src/main/java/expo/modules/updates/errorrecovery/ErrorRecoveryHandler.kt
+index 2c0689781d013381b27a36eba43d739f97cac956..3aaa608083dfd8c0c9dca72072a0b2d56fd90f0b 100644
+--- a/android/src/main/java/expo/modules/updates/errorrecovery/ErrorRecoveryHandler.kt
++++ b/android/src/main/java/expo/modules/updates/errorrecovery/ErrorRecoveryHandler.kt
+@@ -50,6 +50,7 @@ internal class ErrorRecoveryHandler(
+   private var isWaitingForRemoteUpdate = false
+   private var hasContentAppeared = false
+   private val encounteredErrors = ArrayList<Exception>()
++  private val endOfWaiting = Runnable { handleRemoteLoadStatusChanged(ErrorRecoveryDelegate.RemoteLoadStatus.IDLE) }
+ 
+   object MessageType {
+     const val EXCEPTION_ENCOUNTERED = 0
+@@ -107,6 +108,11 @@ internal class ErrorRecoveryHandler(
+         tryRelaunchFromCache()
+       }
+       Task.CRASH -> {
++        if (hasToLive()) {
++          logger.error("UpdatesErrorRecovery: could not recover from error, the process is kept", encounteredErrors[0], UpdatesErrorCode.Unknown)
++          startOver()
++          return
++        }
+         logger.error("UpdatesErrorRecovery: could not recover from error, crashing", encounteredErrors[0], UpdatesErrorCode.Unknown)
+         crash()
+       }
+@@ -146,7 +152,7 @@ internal class ErrorRecoveryHandler(
+         // has finished
+         delegate.loadRemoteUpdate()
+       }
+-      postDelayed({ handleRemoteLoadStatusChanged(ErrorRecoveryDelegate.RemoteLoadStatus.IDLE) }, REMOTE_LOAD_TIMEOUT_MS)
++      postDelayed(endOfWaiting, REMOTE_LOAD_TIMEOUT_MS)
+     } else {
+       // there's no remote update, so move to the next step in the pipeline
+       pipeline.remove(Task.LAUNCH_NEW_UPDATE)
+@@ -174,6 +180,32 @@ internal class ErrorRecoveryHandler(
+     })
+   }
+ 
++  /** 4VELO #973: see ErrorRecovery.keepProcess. */
++  private fun hasToLive(): Boolean = try {
++    ErrorRecovery.keepProcess?.invoke() ?: false
++  } catch (e: Throwable) {
++    false
++  }
++
++  /**
++   * 4VELO #973: the process goes on, so the next error, of a JS started anew in it, has to meet the
++   * whole pipeline, as it would in a new process. After the first screen there is still no way back
++   * to an older update.
++   */
++  private fun startOver() {
++    removeCallbacks(endOfWaiting)
++    isWaitingForRemoteUpdate = false
++    encounteredErrors.clear()
++    pipeline.clear()
++    pipeline.add(Task.WAIT_FOR_REMOTE_UPDATE)
++    if (!hasContentAppeared) {
++      pipeline.add(Task.LAUNCH_NEW_UPDATE)
++      pipeline.add(Task.LAUNCH_CACHED_UPDATE)
++    }
++    pipeline.add(Task.CRASH)
++    isPipelineRunning = false
++  }
++
+   private fun crash() {
+     // throw the initial exception to preserve its stacktrace
+     // rather than creating a new (aggregate) one

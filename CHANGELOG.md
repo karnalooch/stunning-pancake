@@ -17,6 +17,20 @@
 - Klub: karta „Ranking miasta jeszcze nie działa” zniknęła; nic w jej miejsce nie doszło. Tylko JS (#926).
 - „GPS i uprawnienia”: przy tekście większym niż 115% wartość stoi pod nazwą wiersza, więc „Powiadomienia” nie łamie się w środku słowa. Tylko JS (#926).
 
+### Recording after a crash (prototyp, #973)
+- Po krytycznym błędzie JS w trakcie jazdy aplikacja przeładowuje się sama i ta sama jazda jest zapisywana dalej, najwyżej raz na 10 minut i 3 razy na jazdę. Bez żadnego ekranu robi to Android, w tym samym procesie, tylko gdy jazda na pewno trwa; cofanie wadliwych poprawek OTA zostaje bez zmian. Pozostałe błędy obsługuje to, co dotąd.
+- Gdy telefon oddaje pozycje, a aplikacja ich nie zapisuje, Android pokazuje jedno powiadomienie „4VELO: zapis jazdy stoi” i raz wibruje, bez dźwięku. Bez zgody na powiadomienia go nie widać.
+- Pozycje, które przyszły, gdy JS nie działał, nie giną: Android trzyma je zaszyfrowane na dysku, a aplikacja dopisuje je do tej samej jazdy po ponownym starcie, przy pauzie, STOP albo wylogowaniu. Wymaga APK z tą zmianą. Przed oddaniem testerom trzeba uzupełnić politykę prywatności i DPIA.
+- Nieudany zapis pozycji w telefonie nie gubi jej już po cichu: zostaje w kolejce i jest zapisywana ponownie. Po pauzie wznowienie odmawia, dopóki telefon nie przyjmuje zapisu; pozycje stracone na pewno zostawiają w telefonie trwały znacznik przy jeździe. Historia i szczegóły jazdy mówią wtedy „Zapis może być niepełny”.
+- Gdy porcja pozycji przepadła albo jazdę przejął nowy proces, telefon oznacza tę drogę jako przerwę i nie dolicza jej do dystansu, także poniżej 90 s. Kontrola na serwerze liczy przerwy nadal od 90 s, więc jazda, która straciła w ten sposób ponad 15% dystansu, zostaje niezweryfikowana.
+- Przytrzymanie „Zakończ” działa też wtedy, gdy aplikacja dopisuje dużo zaległych pozycji: robi to po kilka, z przerwami na dotknięcie i ekran, a długość przytrzymania liczy ze znaczników czasu dotyku. Krótkie dotknięcie nadal nie kończy jazdy. Pozycje po naciśnięciu „Zakończ” nie wchodzą do jazdy.
+- Gdy aplikacja padnie po „Zakończ”, a przed zapisaniem końca jazdy, następne uruchomienie kończy tę jazdę z czasem naciśnięcia i wyłącza GPS. Dotąd nagrywałoby ją dalej.
+- Gdy po restarcie telefonu nie wiadomo, czy pozycja przyszła przed „Zakończ”, zostaje zaszyfrowana w telefonie, a jazda jest tam oznaczona jako niepełna.
+- Jazda nie zostaje już oznaczona jako niepełna tylko dlatego, że telefon wolno zapisywał pozycję w chwili „Zakończ”. Znacznik zdejmuje dopiero dowód, że pozycja jest w jeździe albo przyszła po „Zakończ”; prawdziwa strata zostaje oznaczona, także gdy wychodzi na jaw po zapisaniu końca jazdy.
+- Powiadomienie „4VELO: zapis jazdy stoi” nie pojawia się już, gdy aplikacja dopisuje zaległe pozycje. Wymaga nowego APK.
+- Start jazdy ma stały identyfikator żądania, zapisany w telefonie i ten sam przy każdym ponowieniu, także po restarcie (#806, część w aplikacji). Jazdy zaczęte w starszej wersji są ponawiane bez niego. Tylko JS.
+- Kompilacja natywna i próby na emulatorze: wyniki dla konkretnego SHA są w PR #974. Niesprawdzone na prawdziwym telefonie.
+
 ### Ride screen
 - Ślad na mapie jazdy obejmuje drogę przejechaną przy zgaszonym ekranie (#964): powstaje z punktów zapisanych w telefonie, a nie z odczytów ekranu, który wtedy stoi. Komunikat o przerwie zostaje tam, gdzie przerwę ma sam zapis; po zamknięciu aplikacji przez Android mapa mówi, że brakuje początku śladu. Zapis i wysyłka jazdy bez zmian; tylko JS. Niesprawdzone na telefonie i emulatorze.
 - Leaving the route told with the screen off (#933, A1), still switched off (`ROUTE_GUIDE_BEHIND_ENABLED = false`, works only together with `ROUTE_GUIDE_ENABLED`): after a position is stored the GPS task counts as the ride screen does; the phone vibrates and shows one notification without a sound. The recording neither waits for it nor hears of its errors. Finding the place on a long route measures only the near part of it, with the same result. JS only.
@@ -181,6 +195,10 @@
 - The server can hand out signed fixes of the app to phones (#560). It is off by default, there is no fix on it, and the app does not ask yet. The server holds no key: it only passes on packages signed elsewhere, after checking the signature, the channel, the version and every file.
 - The server also refuses a signed fix that phones would reject or silently take in another way: a certificate not made for signing code, a date in another form, a file without its extension or under a key that is not the hash of its content (#560).
 - Home lab: "Send feedback" no longer answers 404 over the private address. The whole prefix is published, also the operators' list and closing, which require their role. A test compares every address the app uses with the published list (#557).
+
+## v0.3.24-dev (2026-12-27) — Zapis jazdy po błędzie, prototyp (#973)
+
+- Wersja 0.3.24-dev: zmienił się moduł `ride-notification` i łatki `expo-location` i `expo-updates`, więc zmiana wymaga nowego APK, a poprawki OTA z nowego kodu pasują dopiero do niego.
 
 ## v0.3.23-dev (2026-12-26) — Ekran nie gaśnie przy mapie (#719)
 

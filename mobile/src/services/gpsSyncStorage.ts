@@ -30,6 +30,12 @@ export const GPS_STORAGE_KEYS = {
   PENDING_METRICS: 'gps_pending_metrics',
   /** The oldest unsent point of the running ride and since when it waits. */
   WAITING_SINCE: 'gps_waiting_since',
+  /** The last reload after a fatal error (crashReload.ts). */
+  CRASH_RELOAD: 'gps_crash_reload',
+  /** The last delivery of positions that was dealt with: its number and stretch (`noteLoss`). */
+  LAST_DELIVERY: 'gps_last_delivery',
+  /** STOP was pressed and the end of the ride is not recorded yet (`PressedStop`). */
+  PRESSED_STOP: 'gps_pressed_stop',
 } as const;
 
 export type OutboxState = 'pending' | 'syncing' | 'acked';
@@ -68,10 +74,29 @@ export interface OutboxEntry {
   incomplete?: boolean;
 }
 
-export interface PendingSessionPayload {
+/** What asks the server for a ride. Asked again it stays the same, or the server makes a second ride. */
+export interface SessionStart {
   type: string;
   start_time: string;
   event_id?: number;
+  /**
+   * Made with the START and stored with it. Absent on a ride started by an older version: the server
+   * knows that one by its `start_time`, and an id added later would make it another ride.
+   */
+  client_request_id?: string;
+}
+
+/** Every request that creates a session, also a repeated one. */
+export function sessionStartBody({ type, start_time, event_id, client_request_id }: SessionStart): Record<string, unknown> {
+  return {
+    type,
+    start_time,
+    ...(event_id != null && { event_id }),
+    ...(client_request_id && { client_request_id }),
+  };
+}
+
+export interface PendingSessionPayload extends SessionStart {
   created_at: number;
   attempts: number;
   /** Account that started the ride. Absent on intents from older versions. */
@@ -126,6 +151,14 @@ export interface TrackingState {
   recordingSince?: ClockReading;
   /** The first position, not recorded yet: it may be older than the start (#561). */
   heldPosition?: HeldPosition;
+  /** Positions were lost, or may have been, since the last recorded or held one (#973). */
+  lossPending?: boolean;
+  /**
+   * How far the delivery with number `n` is dealt with: up to its position `at`. Written together with
+   * what that position changed, so a delivery that broke off goes on from there and nothing is
+   * recorded twice (#973).
+   */
+  delivered?: { n: number; at: number };
 }
 
 /** The phone clock, and how far it is from the clock nobody can set. */
@@ -143,6 +176,8 @@ export interface HeldPosition {
    * loss and recorded again after it has to be the same, or the server refuses the ride.
    */
   segmentBreak?: boolean;
+  /** `lossPending` then: what is lost after the held position is another loss. */
+  loss?: boolean;
 }
 
 function isHeldPosition(value: unknown): value is HeldPosition {

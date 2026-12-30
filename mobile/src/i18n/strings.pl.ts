@@ -194,6 +194,10 @@ export const stringsPl = {
     noAverageWhy: 'Dlatego nie liczymy średniej prędkości.',
     noAverageShort: 'przerwa w zapisie',
     averageWithout: 'Średnia nie liczy czasu tej przerwy.',
+    incomplete: 'Zapis może być niepełny',
+    incompleteShort: 'zapis może być niepełny',
+    incompleteNumbers: 'Telefon mógł nie zapisać części trasy. Dystans i średnia mogą być zaniżone.',
+    incompleteDistance: 'Telefon mógł nie zapisać części trasy. Dystans może być zaniżony.',
     hint: 'Telefon mógł uśpić 4VELO. Sprawdź ustawienia. Przyczyną mógł też być brak sygnału GPS.',
     check: 'Sprawdź GPS',
   },
@@ -599,6 +603,11 @@ export const stringsPl = {
     tipLockScreen: 'Ekran blokady: pozwól telefonowi pokazywać na nim powiadomienia 4VELO, także ciche.',
   },
   /** What the phone shows during a ride, also on the lock screen. */
+  rideNotSaved: {
+    channel: 'Zapis jazdy stoi',
+    title: '4VELO: zapis jazdy stoi',
+    body: 'Otwórz 4VELO, żeby zapis ruszył. Jeśli ekran jest biały, zamknij aplikację i otwórz ją ponownie. Zapisane punkty zostają w telefonie.',
+  },
   rideNotification: {
     title: '4VELO: jazda trwa',
     body: 'Zapis trasy jest włączony. Dotknij, aby wrócić do jazdy.',

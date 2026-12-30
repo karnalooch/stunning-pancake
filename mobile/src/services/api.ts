@@ -154,6 +154,7 @@ export const ActivityService = {
     type: ActivitySportType | string;
     start_time: string;
     event_id?: number;
+    client_request_id?: string;
     owner_user_id?: number | null;
   }) =>
     createSessionWithDurability(body),

@@ -172,6 +172,31 @@ describe('START without a network (#796)', () => {
     expect(world().finalizeCalls).toEqual([server]);
   });
 
+  test('the server ends the ride and its answer is lost: not told as sent, and the next try ends the same ride', async () => {
+    noNetwork();
+    await press();
+    for (const metres of [0, 10, 20]) await go(metres);
+    networkBack();
+    world().onAnswer = (what) => {
+      if (what === 'end') throw new Error('no answer');
+    };
+    const stopped = await svc.stopRideSession(OWNER);
+    const sent = (await stopped.sending) ?? stopped;
+    expect([stopped.finalized, sent.finalized]).toEqual([false, false]);
+    expect(world().finalized.size).toBe(1);
+    expect(m.hasRideWaitingToBeSent(OWNER)).toBe(true);
+
+    launch();
+    now += 60_000;
+    world().onAnswer = null;
+    await m.recoverGpsDataOnLaunch();
+    expect(m.hasRideWaitingToBeSent(OWNER)).toBe(false);
+    const { finalizeCalls, finalizeEnds, finalized, idPerStartTime } = world();
+    expect(finalizeCalls.length).toBeGreaterThan(1);
+    expect([new Set(finalizeCalls).size, new Set(finalizeEnds).size, finalized.size, idPerStartTime!.size]).toEqual([1, 1, 1, 1]);
+    expectOnlyServerNumbers(finalizeCalls[0]!, 3);
+  });
+
   test('two rides in a row without a network are two rides on the server', async () => {
     noNetwork();
     const first = await press();
@@ -340,16 +365,16 @@ describe('START without a network (#796)', () => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { savePendingSession } = require('../../src/services/gpsSyncStorage');
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { sameRideStartTime } = require('../../src/services/sessionDurability');
+    const { sameRideStart } = require('../../src/services/sessionDurability');
     const request = { type: 'BIKE', start_time: new Date().toISOString(), owner_user_id: OWNER };
     const old = new Date(new Date().getTime() - 7 * 60 * 60 * 1000).toISOString();
     savePendingSession(s, { type: 'BIKE', start_time: old, created_at: 0, attempts: 0, owner_user_id: OWNER });
-    expect(await sameRideStartTime(request)).toBeNull();
+    expect(await sameRideStart(request)).toBeNull();
     // The old intent is gone: a START with a network does not reuse its date either.
     expect(world().mem.get('pending_sessions')).toBeUndefined();
     const recent = new Date(new Date().getTime() - 60 * 1000).toISOString();
     savePendingSession(s, { type: 'BIKE', start_time: recent, created_at: 0, attempts: 0, owner_user_id: OWNER });
-    expect(await sameRideStartTime(request)).toBe(recent);
+    expect((await sameRideStart(request))?.start_time).toBe(recent);
   });
 
   test('an old START that got no answer: the next START with a network gets a new date (W1 age)', async () => {
@@ -590,21 +615,21 @@ describe('START without a network (#796)', () => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { savePendingSession } = require('../../src/services/gpsSyncStorage');
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { sameRideStartTime } = require('../../src/services/sessionDurability');
+    const { sameRideStart } = require('../../src/services/sessionDurability');
     const request = { type: 'BIKE', start_time: new Date().toISOString(), owner_user_id: OWNER };
     for (const ms of [6 * 3600_000 - 5000, -3600_000]) {
       const start = new Date(new Date().getTime() - ms).toISOString();
       savePendingSession(s, { type: 'BIKE', start_time: start, created_at: 0, attempts: 0, owner_user_id: OWNER });
-      expect(await sameRideStartTime(request)).toBe(start);
+      expect((await sameRideStart(request))?.start_time).toBe(start);
     }
     // A clock set back by more than 6 h is the same: the start is in the future, and kept.
     const future = new Date(new Date().getTime() + 7 * 3600_000).toISOString();
     savePendingSession(s, { type: 'BIKE', start_time: future, created_at: 0, attempts: 0, owner_user_id: OWNER });
-    expect(await sameRideStartTime(request)).toBe(future);
+    expect((await sameRideStart(request))?.start_time).toBe(future);
     // Just over 6 h: dropped.
     const over = new Date(new Date().getTime() - (6 * 3600_000 + 5000)).toISOString();
     savePendingSession(s, { type: 'BIKE', start_time: over, created_at: 0, attempts: 0, owner_user_id: OWNER });
-    expect(await sameRideStartTime(request)).toBeNull();
+    expect(await sameRideStart(request)).toBeNull();
   });
 
   test('a START the server refused, then another kind of ride: the second is not held by the first (D2)', async () => {
@@ -656,4 +681,115 @@ describe('START without a network (#796)', () => {
     await durability.dropStartIntent(OWNER, '2026-12-22T10:00:00.000Z');
     expect(gps.loadPendingSession(s, OWNER)).toBeNull();
   });
+});
+
+describe('the id of the request that makes the ride (#806)', () => {
+  /** The ids of all requests so far; `undefined`: one without. */
+  const sentIds = () => world().sessionBodies.map((body) => body.client_request_id);
+  /** The server makes the ride, and its answer is lost. */
+  const lostAnswer = () => {
+    world().onSessionCreate = () => {
+      const { client_request_id, start_time } = world().sessionBodies.at(-1)!;
+      world().idPerStartTime!.set(client_request_id ?? start_time!, world().nextSessionId + world().idPerStartTime!.size);
+      throw new NetworkAppError('Brak połączenia');
+    };
+  };
+
+  test('a lost answer, a restart and more tries: the same id each time, and one ride', async () => {
+    lostAnswer();
+    const local = await press();
+    expect(ids.isLocalRideId(local)).toBe(true);
+    for (const metres of [0, 10, 20]) await go(metres);
+    noNetwork();
+    await stopOffline();
+    launch();
+    await m.recoverGpsDataOnLaunch();
+    launch();
+    networkBack();
+    await m.recoverGpsDataOnLaunch();
+    expect(sentIds().length).toBeGreaterThan(1);
+    expect(sentIds()[0]).toMatch(/^[0-9a-f-]{36}$/);
+    expect(new Set(sentIds()).size).toBe(1);
+    expect(world().idPerStartTime!.size).toBe(1);
+    expectOnlyServerNumbers(ids.knownServerId(await storage(), local)!, 3);
+  });
+
+  test('START fails, the app is closed and START is pressed again: the same id; the ride after it has another', async () => {
+    world().onSessionCreate = () => {
+      throw new Error('killed');
+    };
+    await expect(press()).rejects.toThrow();
+    launch();
+    networkBack();
+    const first = await press();
+    expect(new Set(sentIds()).size).toBe(1);
+    await go(0);
+    await stopOffline();
+    now += 60_000;
+    expect(await press()).not.toBe(first);
+    expect(sentIds().at(-1)).toMatch(/^[0-9a-f-]{36}$/);
+    expect(new Set(sentIds()).size).toBe(2);
+  });
+
+  // The server made it under its start time. An id added now would make a second ride.
+  test.each([
+    ['with a network', false],
+    ['without a network', true],
+  ])('a START of an older version that got no answer, pressed again %s: no id is added', async (_how, isOffline) => {
+    const started = new Date().toISOString();
+    const { savePendingSession } = require('../../src/services/gpsSyncStorage');
+    savePendingSession(await storage(), { type: 'BIKE', start_time: started, created_at: now, attempts: 1, owner_user_id: OWNER });
+    world().idPerStartTime!.set(started, 7001);
+    if (isOffline) noNetwork();
+    const id = await press();
+    await go(0);
+    await go(10);
+    if (isOffline) {
+      await stopOffline();
+      launch();
+      networkBack();
+      await m.recoverGpsDataOnLaunch();
+    }
+    expect(ids.knownServerId(await storage(), id)).toBe(7001);
+    expect(sentIds().length).toBeGreaterThan(0);
+    expect(sentIds().every((sent) => sent === undefined)).toBe(true);
+    expect(world().sessionBodies.every((body) => body.start_time === started)).toBe(true);
+    expect(world().idPerStartTime!.size).toBe(1);
+  });
+
+  test('the app is updated in the middle of a ride without a number: its request stays without an id', async () => {
+    noNetwork();
+    const local = await press();
+    await go(0);
+    // As an older version stored it.
+    const s = await storage();
+    const table = JSON.parse(s.getString('ride_server_ids')!);
+    delete table[String(local)].client_request_id;
+    s.set('ride_server_ids', JSON.stringify(table));
+    const started = table[String(local)].start_time as string;
+    world().idPerStartTime!.set(started, 7001);
+    world().sessionBodies = [];
+    launch();
+    await go(10);
+    await stopOffline();
+    networkBack();
+    await m.recoverGpsDataOnLaunch();
+    expect(ids.knownServerId(await storage(), local)).toBe(7001);
+    expect(sentIds().length).toBeGreaterThan(0);
+    expect(sentIds().every((sent) => sent === undefined)).toBe(true);
+    expect(world().idPerStartTime!.size).toBe(1);
+  });
+
+  test.each([[undefined], ['11111111-1111-4111-8111-111111111111']])(
+    'points recorded before START was answered are sent for the request as it was stored: id %s',
+    async (id) => {
+      const started = new Date().toISOString();
+      const { savePendingSession } = require('../../src/services/gpsSyncStorage');
+      const s = await storage();
+      savePendingSession(s, { type: 'BIKE', start_time: started, created_at: now, attempts: 1, owner_user_id: OWNER, client_request_id: id });
+      s.set('gps_buffer', JSON.stringify([{ device_id: 'd', user_id: OWNER, activity_id: null, lat: 52, lon: 21, altitude_m: 1, speed_ms: 5, accuracy_m: 5, timestamp: now / 1000, seq: 1 }]));
+      await m.retryPendingSessionCreate();
+      expect(world().sessionBodies).toEqual([{ type: 'BIKE', start_time: started, ...(id && { client_request_id: id }) }]);
+    },
+  );
 });

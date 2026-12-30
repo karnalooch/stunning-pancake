@@ -25,9 +25,10 @@ jest.mock('../../src/services/GpsSyncManager', () => ({
 jest.mock('../../src/services/gpsEncryptedStorage', () => ({ initializeGpsStorage: async () => ({}) }));
 let mockGaps: Record<number, number> = {};
 let mockGapS: number | undefined;
+let mockIncomplete: number[] = [];
 jest.mock('../../src/services/rideGaps', () => ({
   getRideGapM: (id: number) => mockGaps[id] ?? 0,
-  getRideGap: (id: number) => ({ metres: mockGaps[id] ?? 0, seconds: mockGapS }),
+  getRideGap: (id: number) => ({ metres: mockGaps[id] ?? 0, seconds: mockGapS, ...(mockIncomplete.includes(id) && { incomplete: true }) }),
 }));
 const mockBackground = jest.fn();
 const mockForeground = jest.fn();
@@ -92,6 +93,7 @@ beforeEach(() => {
   mockOverdue = false;
   mockGaps = {};
   mockGapS = undefined;
+  mockIncomplete = [];
   Object.assign(mockSync, { pendingPoints: 0, ingestPaused: false, pauseUntil: 0, ridesWaitingForNumber: 0, refusedRides: 0 });
   mockGetDetail.mockReset();
   mockBackground.mockReset().mockResolvedValue({ status: 'granted' });
@@ -121,6 +123,22 @@ describe('history', () => {
     act(() => useI18n.getState().setLocale('en'));
     expect(text()).toContain('about 0.7 km not recorded');
     act(() => useI18n.getState().setLocale('pl'));
+  });
+
+  test('INC-01: only the ride that may be incomplete says so, also aloud and next to a known gap (#973)', async () => {
+    mockIncomplete = [7];
+    mockStats = { ...mockStats, items: [RIDE, { ...RIDE, id: 8 }] };
+    await show(<HistoryAlpine onBack={noop} onOpenActivity={noop} />);
+    expect(text().match(/zapis może być niepełny/g)).toHaveLength(1);
+    expect(find('training-activity-7')!.props.detail).toMatch(/ · zapis może być niepełny$/);
+    expect(tree.root.findAll((n) => /zapis może być niepełny/.test(n.props.accessibilityLabel ?? ''))).not.toHaveLength(0);
+    act(() => useI18n.getState().setLocale('en'));
+    expect(text()).toContain('recording may be incomplete');
+    act(() => useI18n.getState().setLocale('pl'));
+    act(() => tree.unmount());
+    mockGaps = { 7: 712 };
+    await show(<HistoryAlpine onBack={noop} onOpenActivity={noop} />);
+    expect(text()).toContain('ok. 0,7 km bez zapisu · zapis może być niepełny');
   });
 
   test.each([
@@ -310,6 +328,29 @@ describe('one ride', () => {
     await show(<ActivityAlpine activityId={7} onBack={noop} />);
     expect(find('activity-detail-gap')).toBeUndefined();
     expect(average()).toMatch(/\d km\/h$/);
+  });
+
+  test('INC-01: a ride that may be incomplete says so, and which numbers may be too low (#973)', async () => {
+    mockIncomplete = [7];
+    mockGetDetail.mockResolvedValue(RIDE);
+    await show(<ActivityAlpine activityId={7} onBack={noop} />);
+    expect(text()).toContain('12,40 km');
+    expect(text()).toContain('Zapis może być niepełny');
+    expect(text()).toContain('Dystans i średnia mogą być zaniżone.');
+    expect(find('activity-detail-gap')).toBeUndefined();
+    act(() => tree.unmount());
+    // With a gap of an unknown time there is no average to speak of.
+    mockGaps = { 7: 712 };
+    await show(<ActivityAlpine activityId={7} onBack={noop} />);
+    expect(text()).toContain('ok. 0,7 km bez zapisu');
+    expect(text()).toContain('Dystans może być zaniżony.');
+    expect(text()).not.toContain('średnia mogą');
+    act(() => tree.unmount());
+    mockGaps = {};
+    mockIncomplete = [8];
+    await show(<ActivityAlpine activityId={7} onBack={noop} />);
+    expect(find('activity-detail-incomplete')).toBeUndefined();
+    expect(text()).not.toContain('niepełny');
   });
 
   test('without coverage shows the copy from the phone and says the route is missing', async () => {

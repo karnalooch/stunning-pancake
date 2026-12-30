@@ -1,5 +1,5 @@
 diff --git a/android/src/main/java/expo/modules/location/taskConsumers/LocationTaskConsumer.kt b/android/src/main/java/expo/modules/location/taskConsumers/LocationTaskConsumer.kt
-index b4f6c06ab28e48d377e7ae7e63f334792b2c9633..150b19e7fa0ca7d9644b6e776de5c726a8930b41 100644
+index b4f6c06ab28e48d377e7ae7e63f334792b2c9633..880c6688733dadb0365a7e2abf57a48ca8e681d6 100644
 --- a/android/src/main/java/expo/modules/location/taskConsumers/LocationTaskConsumer.kt
 +++ b/android/src/main/java/expo/modules/location/taskConsumers/LocationTaskConsumer.kt
 @@ -83,15 +83,9 @@ class LocationTaskConsumer(context: Context, taskManagerUtils: TaskManagerUtilsI
@@ -51,6 +51,34 @@ index b4f6c06ab28e48d377e7ae7e63f334792b2c9633..150b19e7fa0ca7d9644b6e776de5c726
    }
  
    private fun preparePendingIntent(): PendingIntent {
+@@ -330,6 +328,12 @@ class LocationTaskConsumer(context: Context, taskManagerUtils: TaskManagerUtilsI
+     if (locationBundles.isNotEmpty() && mTask != null) {
+       val data = Bundle()
+       data.putParcelableArrayList("locations", locationBundles)
++      // 4VELO #973: whatever happens there, the positions go to JS.
++      try {
++        onHandedOver?.invoke(data)
++      } catch (e: Throwable) {
++        Log.w(TAG, "Delivery not kept for the ride: ${e.javaClass.simpleName}")
++      }
+       mTask?.execute(data, null, callback)
+     } else {
+       callback.onFinished(null)
+@@ -353,6 +357,14 @@ class LocationTaskConsumer(context: Context, taskManagerUtils: TaskManagerUtilsI
+     private const val TAG = "LocationTaskConsumer"
+     private const val FOREGROUND_SERVICE_KEY = "foregroundService"
+     private var sLastTimestamp: Long = 0
++
++    /**
++     * 4VELO #973: gets what goes to JS now, right before it. The ride-notification module gives it a
++     * number, keeps the positions of a ride until JS has stored them, and watches whether it does.
++     */
++    @Volatile
++    var onHandedOver: ((Bundle) -> Unit)? = null
++
+     fun shouldUseForegroundService(options: Map<String?, Any?>): Boolean {
+       return options.containsKey(FOREGROUND_SERVICE_KEY)
+     }
 diff --git a/android/src/main/java/expo/modules/location/services/LocationTaskService.kt b/android/src/main/java/expo/modules/location/services/LocationTaskService.kt
 index 4b30e78..2edb52c 100644
 --- a/android/src/main/java/expo/modules/location/services/LocationTaskService.kt

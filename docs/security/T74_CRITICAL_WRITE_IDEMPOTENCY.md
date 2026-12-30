@@ -6,7 +6,7 @@ T74 reviews pilot-critical writes for the commit/response-cut case: the server m
 
 | Write path | Retry contract | T74 result |
 | --- | --- | --- |
-| Activity/session create | Mobile persists the start intent before the request. Backend derives a stable request identity from `start_time` when no explicit `client_request_id` is supplied. `(user, client_request_id)` is unique in PostgreSQL. Reusing an explicit id for a different type/time/tenant fails with `idempotency_conflict`. | Hardened in T74. |
+| Activity/session create | Mobile makes a `client_request_id` at START, persists it with the start intent before the request and repeats the same one (#806). A ride started by an app version without it is repeated without it: an id added later would name another ride. Backend derives a stable request identity from `start_time` when no explicit `client_request_id` is supplied. `(user, client_request_id)` is unique in PostgreSQL. Reusing an explicit id for a different type/time/tenant fails with `idempotency_conflict`. | Hardened in T74. |
 | Activity finalize | `POST .../finalize/` returns the already-finalized activity when `end_time` is present; the first durable finalization is protected by the T63 receipt/reconciliation barrier. | Existing contract retained. |
 | Route sync | Client path hash + canonical merge prevent a repeated path submission from appending the same route as a new business effect. | Existing contract retained. |
 | Telemetry ingest | Point/batch identity and durable telemetry receipts from T60–T63 own this contract. | Existing contract retained; not reimplemented here. |
@@ -29,7 +29,7 @@ These constraints are the final race boundary; application-side `exists()` check
 
 ## Mobile durability boundary
 
-`createSessionWithDurability()` now stores the pending session **before** sending the create request. If the response is lost after the database commit, the rider's next START of the same kind retries the same `start_time`, so the server resolves the retry to the same Activity. Recovery (launch, sign-in, manual) retries the intent only when points were recorded for it; otherwise it drops the intent, because replaying a START the rider saw fail would only create an empty ride (#477). An activity that had already been committed then stays empty on the server; closing a ride without points is #443.
+`createSessionWithDurability()` now stores the pending session **before** sending the create request. If the response is lost after the database commit, the rider's next START of the same kind retries the same `client_request_id` and `start_time`, so the server resolves the retry to the same Activity. Recovery (launch, sign-in, manual) retries the intent only when points were recorded for it; otherwise it drops the intent, because replaying a START the rider saw fail would only create an empty ride (#477). An activity that had already been committed then stays empty on the server; closing a ride without points is #443.
 
 Voucher redemption sends an `Idempotency-Key` on the request. The optional key argument on `RewardsService.redeemVoucher` allows a caller/retry layer to retain the same user-intent identity across an explicit retry.
 

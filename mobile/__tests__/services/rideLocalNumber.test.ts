@@ -129,10 +129,14 @@ describe('a ride that starts without coverage (#788)', () => {
   test('the network returns: the ride is numbered once and all points go under that number', async () => {
     const local = await startOffline();
     for (const metres of [0, 10, 20, 30]) await go(metres);
+    const { key } = m.recordingRide()!;
     world().online = true;
     await m.recoverGpsDataOnLaunch();
     const server = ids.knownServerId(await storage(), local)!;
     expect(server).toBeGreaterThan(0);
+    // By this Android knows the ride, whatever its number (#973).
+    expect(key).toBe(`${OWNER}.${START}`);
+    expect(m.recordingRide()!.key).toBe(key);
     expect(world().sessionCreates).toBe(1);
     expectOnlyServerNumbers(server, 4);
     expect(buffered()).toEqual([]);
@@ -558,5 +562,19 @@ describe('the numbers of the phone', () => {
     world().online = true;
     const server = (await ids.ensureServerId(s, local, OWNER))!;
     expect(gaps.getRideGap(server)).toEqual({ metres: 120, seconds: 30 });
+    // Noted before the ride got its number, or after it (INC-01).
+    gaps.noteRideIncomplete(s, server, OWNER);
+    expect(gaps.getRideGap(server)).toEqual({ metres: 120, seconds: 30, incomplete: true });
+  });
+
+  test('INC-01: the mark of an incomplete ride is told to its account only, and goes with the last doubt', async () => {
+    const s = await storage();
+    gaps.noteRideDoubt(s, 700, OWNER, { leg: 1, n: 5 });
+    gaps.noteRideIncomplete(s, 701, OWNER);
+    gaps.noteRideIncomplete(s, 702, OWNER + 1);
+    const marks = () => [700, 701, 702, 703].map((id) => gaps.getRideGap(id).incomplete);
+    expect(marks()).toEqual([true, true, undefined, undefined]);
+    gaps.settleRideDoubts(s, () => true);
+    expect(marks()).toEqual([undefined, true, undefined, undefined]);
   });
 });

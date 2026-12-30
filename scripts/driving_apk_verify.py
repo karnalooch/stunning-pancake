@@ -42,6 +42,7 @@ PATCH_MARKERS = {
         "Headless app kept, a screen exists",
     ),
     "expo-task-manager": ("' kept for its screen",),
+    "expo-updates": ("could not recover from error, the process is kept",),
 }
 
 FORBIDDEN_EXTRA_PREFIXES = ("EXPO_PUBLIC_E2E_",)

@@ -194,6 +194,10 @@ export const stringsEn = {
     noAverageWhy: 'That is why there is no average speed.',
     noAverageShort: 'gap in recording',
     averageWithout: 'The average does not count the time of this gap.',
+    incomplete: 'The recording may be incomplete',
+    incompleteShort: 'recording may be incomplete',
+    incompleteNumbers: 'The phone may not have recorded a part of the route. The distance and the average may be too low.',
+    incompleteDistance: 'The phone may not have recorded a part of the route. The distance may be too low.',
     hint: 'The phone may have put 4VELO to sleep. Check the settings. It may also have been a lost GPS signal.',
     check: 'Check GPS',
   },
@@ -596,6 +600,11 @@ export const stringsEn = {
     tipLockScreen: 'Lock screen: let the phone show 4VELO notifications on it, silent ones too.',
   },
   /** What the phone shows during a ride, also on the lock screen. */
+  rideNotSaved: {
+    channel: 'Ride not being recorded',
+    title: '4VELO: the ride is not being recorded',
+    body: 'Open 4VELO to go on recording. If the screen is white, close the app and open it again. The points recorded so far stay on the phone.',
+  },
   rideNotification: {
     title: '4VELO: ride in progress',
     body: 'Route recording is on. Tap to go back to the ride.',

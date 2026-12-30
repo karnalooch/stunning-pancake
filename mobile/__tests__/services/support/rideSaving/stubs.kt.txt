@@ -1,0 +1,309 @@
+package fake
+
+/** The clocks of a phone: one that runs always, and one that stops while the phone sleeps. */
+object Phone {
+  var now = 0L
+  var awake = 0L
+    private set
+  private class Job(val at: Long, val run: Runnable)
+  private val jobs = mutableListOf<Job>()
+  var notificationsOn = true
+  var broken = false
+  /** Every notification that came up, and what is there now. */
+  val cameUp = mutableListOf<String>()
+  var shown: android.app.Notification? = null
+  /** Of this app, also from its earlier versions: an update keeps them. */
+  val channels = mutableMapOf<String, android.app.NotificationChannel>()
+  /** How many of `cameUp` vibrated. */
+  var vibrated = 0
+  /** On the disk. */
+  val kept = mutableMapOf<String, String>()
+  /** Nothing gets to the disk, and its file cannot be removed either. */
+  var storeBroken = false
+  var fileStuck = false
+  var gpsServiceRuns = false
+  /** What is posted without a delay runs at once, as on a thread that is free. */
+  var atOnce = false
+
+  fun post(run: Runnable, delayMs: Long) { if (atOnce && delayMs == 0L) run.run() else jobs += Job(awake + delayMs, run) }
+  fun remove(run: Runnable) { jobs.removeAll { it.run === run } }
+
+  fun pass(ms: Long) {
+    val until = awake + ms
+    while (true) {
+      val next = jobs.filter { it.at <= until }.minByOrNull { it.at } ?: break
+      jobs.remove(next)
+      now += next.at - awake
+      awake = next.at
+      next.run.run()
+    }
+    now += until - awake
+    awake = until
+  }
+
+  fun sleep(ms: Long) { now += ms }
+}
+
+package android.app
+
+import android.content.ComponentName
+import android.content.Context
+import android.os.Bundle
+import fake.Phone
+
+class Activity {
+  var isFinishing = false
+  var madeAnew = 0
+  fun recreate() { madeAnew += 1 }
+}
+open class Application : Context() {
+  interface ActivityLifecycleCallbacks {
+    fun onActivityCreated(activity: Activity, state: Bundle?)
+    fun onActivityStarted(activity: Activity)
+    fun onActivityResumed(activity: Activity)
+    fun onActivityPaused(activity: Activity)
+    fun onActivityStopped(activity: Activity)
+    fun onActivitySaveInstanceState(activity: Activity, state: Bundle)
+    fun onActivityDestroyed(activity: Activity)
+  }
+  var screens: ActivityLifecycleCallbacks? = null
+  fun registerActivityLifecycleCallbacks(callbacks: ActivityLifecycleCallbacks) { screens = callbacks }
+}
+
+class ActivityManager {
+  class RunningServiceInfo(val foreground: Boolean, val service: ComponentName)
+  @Suppress("UNUSED_PARAMETER")
+  fun getRunningServices(most: Int): List<RunningServiceInfo> = listOf(
+    RunningServiceInfo(true, ComponentName("another")),
+    RunningServiceInfo(Phone.gpsServiceRuns, ComponentName("expo.modules.location.services.LocationTaskService"))
+  )
+}
+
+class Notification(val channel: String, val title: String, val text: String) {
+  class BigTextStyle { fun bigText(text: String) = apply { check(text.isNotEmpty()) } }
+
+  @Suppress("UNUSED_PARAMETER")
+  class Builder(context: android.content.Context, private val channel: String) {
+    private var title = ""
+    private var text = ""
+    fun setSmallIcon(icon: Int) = apply { check(icon != 0) }
+    fun setContentTitle(title: String) = apply { this.title = title }
+    fun setContentText(text: String) = apply { this.text = text }
+    fun setStyle(style: BigTextStyle) = this
+    fun setCategory(category: String) = this
+    fun setVisibility(visibility: Int) = apply { check(visibility == VISIBILITY_PUBLIC) }
+    fun setContentIntent(open: PendingIntent?) = apply { checkNotNull(open) }
+    fun build() = Notification(channel, title, text)
+  }
+
+  companion object {
+    const val VISIBILITY_PUBLIC = 1
+    const val CATEGORY_ERROR = "err"
+  }
+}
+
+class NotificationChannel(val id: String, val name: CharSequence, val importance: Int) {
+  var sound: Any? = "default"
+  var vibrates = false
+  var vibrationPattern: LongArray? = null
+    set(pattern) { field = pattern; vibrates = pattern != null && pattern.isNotEmpty() }
+  var lockscreenVisibility = 0
+  @Suppress("UNUSED_PARAMETER")
+  fun setSound(sound: Any?, how: Any?) { this.sound = sound }
+  fun enableVibration(on: Boolean) { vibrates = on }
+  @Suppress("UNUSED_PARAMETER")
+  fun setShowBadge(on: Boolean) = Unit
+}
+
+class NotificationManager {
+  fun areNotificationsEnabled() = Phone.notificationsOn
+  /** As Android: one that is there already stays as it is, with what the rider has changed. */
+  fun createNotificationChannel(channel: NotificationChannel) { Phone.channels.putIfAbsent(channel.id, channel) }
+  @Suppress("UNUSED_PARAMETER")
+  fun notify(id: Int, notification: Notification) {
+    check(!Phone.broken) { "broken" }
+    val channel = checkNotNull(Phone.channels[notification.channel])
+    if (!Phone.notificationsOn) return
+    if (channel.vibrates) Phone.vibrated += 1
+    Phone.shown = notification
+    Phone.cameUp += notification.title
+  }
+  @Suppress("UNUSED_PARAMETER")
+  fun cancel(id: Int) { Phone.shown = null }
+
+  companion object { const val IMPORTANCE_HIGH = 4 }
+}
+
+class PendingIntent {
+  companion object {
+    const val FLAG_IMMUTABLE = 1
+    @Suppress("UNUSED_PARAMETER")
+    fun getActivity(context: android.content.Context, code: Int, intent: android.content.Intent, flags: Int): PendingIntent {
+      check(flags == FLAG_IMMUTABLE)
+      return PendingIntent()
+    }
+  }
+}
+
+package android.content
+
+import android.app.ActivityManager
+import android.app.NotificationManager
+import android.database.Cursor
+import android.net.Uri
+import fake.Phone
+
+class Intent
+class ComponentName(val className: String)
+class ContentValues
+abstract class ContentProvider {
+  var context: Context? = null
+  abstract fun onCreate(): Boolean
+  abstract fun query(uri: Uri, columns: Array<String>?, which: String?, args: Array<String>?, order: String?): Cursor?
+  abstract fun getType(uri: Uri): String?
+  abstract fun insert(uri: Uri, values: ContentValues?): Uri?
+  abstract fun delete(uri: Uri, which: String?, args: Array<String>?): Int
+  abstract fun update(uri: Uri, values: ContentValues?, which: String?, args: Array<String>?): Int
+}
+class ApplicationInfo { val icon = 7 }
+class PackageManager {
+  @Suppress("UNUSED_PARAMETER")
+  fun getLaunchIntentForPackage(name: String): Intent? = Intent()
+}
+
+class SharedPreferences {
+  @Suppress("UNUSED_PARAMETER")
+  fun getString(key: String, other: String?): String? = Phone.kept[key]
+  fun edit() = Editor()
+  class Editor {
+    private val work = mutableListOf<() -> Unit>()
+    fun putString(key: String, value: String) = apply { work += { Phone.kept[key] = value } }
+    fun clear() = apply { work += { Phone.kept.clear() } }
+    fun commit(): Boolean { if (!Phone.storeBroken) work.forEach { it() }; return !Phone.storeBroken }
+  }
+}
+
+open class Context {
+  val applicationContext get() = this
+  open var noBackupFilesDir = java.io.File("none")
+  val packageName = "app"
+  val packageManager = PackageManager()
+  val applicationInfo = ApplicationInfo()
+  private val manager = NotificationManager()
+  @Suppress("UNCHECKED_CAST")
+  fun <T> getSystemService(type: Class<T>): T? = when (type) {
+    NotificationManager::class.java -> manager as T
+    ActivityManager::class.java -> ActivityManager() as T
+    else -> null
+  }
+  @Suppress("UNUSED_PARAMETER")
+  fun getSharedPreferences(name: String, mode: Int) = SharedPreferences()
+  @Suppress("UNUSED_PARAMETER")
+  fun deleteSharedPreferences(name: String): Boolean { if (!Phone.fileStuck) Phone.kept.clear(); return !Phone.fileStuck }
+
+  companion object { const val MODE_PRIVATE = 0 }
+}
+
+package android.database
+
+interface Cursor
+
+package android.net
+
+class Uri
+
+package android.os
+
+import fake.Phone
+
+class Bundle {
+  val values = mutableMapOf<String, Any?>()
+  fun putDouble(key: String, value: Double) { values[key] = value }
+  fun putBoolean(key: String, value: Boolean) { values[key] = value }
+  fun getDouble(key: String, other: Double) = values[key] as? Double ?: other
+  fun getBundle(key: String) = values[key] as? Bundle
+  @Suppress("UNCHECKED_CAST")
+  fun <T> getParcelableArrayList(key: String) = values[key] as ArrayList<T>?
+}
+class Looper { companion object { fun getMainLooper() = Looper() } }
+class HandlerThread(val name: String) {
+  val looper = Looper()
+  fun start() = Unit
+}
+
+@Suppress("UNUSED_PARAMETER")
+class Handler(looper: Looper) {
+  fun post(run: Runnable) = Phone.post(run, 0)
+  fun postDelayed(run: Runnable, delayMs: Long) = Phone.post(run, delayMs)
+  fun removeCallbacks(run: Runnable) = Phone.remove(run)
+}
+
+object SystemClock {
+  fun elapsedRealtime() = Phone.now
+  fun uptimeMillis() = Phone.awake
+}
+
+package android.util
+
+object Log {
+  val lines = mutableListOf<String>()
+  fun i(tag: String, message: String): Int = w(tag, message)
+  fun w(tag: String, message: String): Int { lines += "$tag: $message"; return 0 }
+  fun w(tag: String, message: String, error: Throwable): Int = w(tag, "$message: ${error.message}")
+}
+
+package expo.modules.location.taskConsumers
+
+/** The one line of our patch of expo-location that this needs. */
+class LocationTaskConsumer { companion object { var onHandedOver: ((android.os.Bundle) -> Unit)? = null } }
+
+package expo.modules.location.services
+
+class LocationTaskService
+
+package expo.modules.updates.errorrecovery
+
+/** The one line of our patch of expo-updates that this needs. */
+class ErrorRecovery { companion object { var keepProcess: (() -> Boolean)? = null } }
+
+package com.facebook.react
+
+import java.util.concurrent.TimeUnit
+
+class Task(private val ends: Boolean) {
+  @Suppress("UNUSED_PARAMETER")
+  fun waitForCompletion(duration: Long, unit: TimeUnit) = ends
+}
+class ReactHost {
+  val calls = mutableListOf<String>()
+  var ends = true
+  var onDestroy: () -> Unit = {}
+  @Suppress("UNUSED_PARAMETER")
+  fun destroy(reason: String, error: Exception?): Task { calls += "destroy"; onDestroy(); return Task(ends) }
+  fun start(): Task { calls += "start"; return Task(true) }
+}
+interface ReactApplication { val reactHost: ReactHost? }
+
+package android.security.keystore
+
+import java.security.InvalidKeyException
+import java.security.spec.AlgorithmParameterSpec
+
+/** Only to compile the real Keystore: the tests use a key of their own. */
+class KeyPermanentlyInvalidatedException : InvalidKeyException()
+object KeyProperties {
+  const val KEY_ALGORITHM_AES = "AES"
+  const val PURPOSE_ENCRYPT = 1
+  const val PURPOSE_DECRYPT = 2
+  const val BLOCK_MODE_GCM = "GCM"
+  const val ENCRYPTION_PADDING_NONE = "NoPadding"
+}
+class KeyGenParameterSpec : AlgorithmParameterSpec {
+  @Suppress("UNUSED_PARAMETER")
+  class Builder(name: String, purposes: Int) {
+    fun setBlockModes(mode: String) = this
+    fun setEncryptionPaddings(padding: String) = this
+    fun setKeySize(bits: Int) = this
+    fun build() = KeyGenParameterSpec()
+  }
+}

@@ -6,6 +6,7 @@ import { useI18n } from '../i18n/useI18n';
 import { AppUpdateBar } from './AppUpdateBar';
 import { EndRideBar } from './EndRideBar';
 import { reportCrash, useAppUpdate } from './appUpdate';
+import { noteFirstScreen } from '../bootstrap/startMarks';
 
 class Guard extends React.Component<
   { children: React.ReactNode; fallback: React.ReactNode; onError?: () => void },
@@ -61,6 +62,7 @@ function Restarting() {
 /** The root of the app: the way to a fix stands next to the app, not inside it. */
 export function withAppUpdates(App: React.ComponentType): React.ComponentType {
   return function AppWithUpdates() {
+    React.useEffect(noteFirstScreen, []);
     return (
       <View style={styles.page}>
         <Guard fallback={null}>

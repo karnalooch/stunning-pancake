@@ -15,6 +15,7 @@ import { firebaseCapture } from './FirebaseService';
 import {
   acceptGpsPoint,
   createGpsFilterState,
+  evaluateGpsPoint,
   gpsFilterStateAfterPause,
   gpsFilterStateForHeld,
   DEFAULT_GPS_FILTER_PROFILE,
@@ -67,6 +68,7 @@ import {
   removePendingFinalization,
   savePendingFinalization,
   savePendingSession,
+  sessionStartBody,
   setRecoveryPending,
   TrackingState,
   type CountedPoint,
@@ -108,9 +110,9 @@ import {
   noteRecordedPosition,
   resetGpsSignal,
 } from './gpsSignal';
-import { anchorRideClock, noteOpenRideTime, noteRideTime, pressNow, rideEnd, rideNowMs } from './rideClock';
+import { anchorRideClock, noteOpenRideTime, noteRideTime, pressNow, type Press, rideEnd, rideNowMs } from './rideClock';
 import { countElevation, ELEVATION, knownAltitude } from './rideElevation';
-import { saveRideGap } from './rideGaps';
+import { hasRideDoubt, noteRideDoubt, noteRideIncomplete, saveRideGap, settleRideDoubts } from './rideGaps';
 import {
   ensureServerId,
   forgetUnstartedLocalRide,
@@ -125,12 +127,20 @@ import { positionWatcher, type RecordingRide } from './recordedPositions';
 import { isRideActionRunning } from './rideActions';
 import { asRideRequest, rideRequest, type RideRequest } from './rideRequests';
 import { LocationPermissionError, requireRideLocationPermissions } from './locationPermission';
-import { clearRideNumbers, showRideNumbers } from './rideNotification';
+import {
+  clearRideNumbers,
+  noteDeliverySaved,
+  putBackDelivery,
+  showRideNumbers,
+  takeWaitingDelivery,
+  WaitingUnreadableError,
+  watchRideSaving,
+} from './rideNotification';
 import { cancelRideDelivery, scheduleRideDelivery } from './rideDeliveryWork';
 import { isRefreshAnswerLost, noteServerWait, serverWaitLeftMs } from './serverWait';
 import { waitOnScreen } from './waitOnScreen';
 import { settleUnrecordedIntent } from './sessionDurability';
-import { monotonicNowMs } from './monotonicClock';
+import { monotonicNowMs, readMonotonic } from './monotonicClock';
 import { releaseIfDue } from '../map/mapCrashGuard';
 import { startSessionRetry } from '../bootstrap/sessionRetry';
 import {
@@ -390,6 +400,9 @@ async function startProducerForRide(
     resetGpsSignal();
     _taskStartedHere = true;
   }
+  // From here on Android itself watches that positions get stored (#973).
+  const recorded = loadTrackingState(storage);
+  watchRideSaving(recorded?.recordingSince?.wallMs, rideKey(storage, recorded));
   const notification = useI18n.getState().t.rideNotification;
   await Location.startLocationUpdatesAsync(LOCATION_TASK_NAME, {
     ...RESOLUTION_CONFIG[resolution],
@@ -405,12 +418,30 @@ async function startProducerForRide(
 }
 
 /**
+ * The recording did not begin, and the store says so already. Nothing may go on as if it had: neither
+ * a producer the phone registered before it failed, nor the watching of the saving (#973).
+ */
+async function undoFailedStart(storage: GpsStorageAdapter): Promise<void> {
+  // Another start came first and works.
+  if (recordingRide()) return;
+  clearRideNumbers();
+  let registered = false;
+  try {
+    registered = await Location.hasStartedLocationUpdatesAsync(LOCATION_TASK_NAME);
+  } catch {
+    registered = false;
+  }
+  if (registered) await stopProducerIfIdle(storage, 'GPS_LOCATION_LATE_START_STOP_FAILED');
+}
+
+/**
  * Pause a recording ride durably; its points stay in the store and it waits
  * for its owner. Returns whether there was one to pause.
  */
 function suspendRecordingRide(storage: GpsStorageAdapter): boolean {
-  const state = loadTrackingState(storage);
+  let state = loadTrackingState(storage);
   if (!state?.activityId || !state.isTracking || state.isPaused) return false;
+  state = recordAllWaiting(storage, state, 'pause');
   noteOpenRideTime(storage);
   storage.set(
     GPS_STORAGE_KEYS.TRACKING_STATE,
@@ -462,6 +493,12 @@ function loadWallStartMs(storage: GpsStorageAdapter): number | null {
   return raw ? parseInt(raw, 10) : null;
 }
 
+/** See `RecordingRide.key`. */
+function rideKey(storage: GpsStorageAdapter, state: TrackingState | null): string {
+  const startMs = loadWallStartMs(storage);
+  return state?.userId != null && startMs ? `${state.userId}.${startMs}` : '';
+}
+
 /**
  * The slot is about to be given to another ride. One that was never stopped
  * (paused, or suspended when its account signed out) must not vanish: record
@@ -477,12 +514,13 @@ function queueUnstoppedRide(storage: GpsStorageAdapter, nextActivityId: number):
   ) {
     return;
   }
-  const endMs = unstopped.pausedAtMs ?? rideNowMs(storage);
+  // Its STOP was pressed, and this START came before the end was recorded.
+  const endMs = pressedStop(storage, unstopped)?.endMs ?? unstopped.pausedAtMs ?? rideNowMs(storage);
   savePendingFinalization(storage, {
     activity_id: unstopped.activityId,
     distance_m: currentDistanceM(storage),
     attempts: 0,
-    ...rideEnd(unstopped, loadWallStartMs(storage), endMs),
+    ...endOfRide(storage, unstopped, endMs),
     elevation_gain_m: currentClimbM(storage),
     owner_user_id: unstopped.userId ?? null,
   });
@@ -498,8 +536,9 @@ function takeRideSlot(
   state: TrackingState & { activityId: number },
 ): void {
   const previous = loadTrackingState(storage);
-  if (previous) settleHeldPosition(storage, previous);
+  if (previous) settleHeldPosition(storage, recordAllWaiting(storage, previous, 'end'));
   queueUnstoppedRide(storage, state.activityId);
+  forgetStop(storage);
   storage.set(
     GPS_STORAGE_KEYS.CURRENT_STATS,
     JSON.stringify({ distanceM: 0, elevationGainM: 0, climbKnown: false, climbMissedM: 0, speedMs: 0, paceSecPerKm: 0, startFix: { heldM: 0 } }),
@@ -595,13 +634,8 @@ export async function retryPendingSessionCreate(): Promise<number | null> {
   const request = rideRequest();
   try {
     if (!isGpsDeliveryContextCurrent(ctx)) return null;
-    const body: Record<string, unknown> = {
-      type: pending.type,
-      start_time: pending.start_time,
-    };
-    if (pending.event_id != null) body.event_id = pending.event_id;
     request.begin();
-    const res = await api.post<{ id: number }>(API_PATHS_FULL.activitiesSessions, body);
+    const res = await api.post<{ id: number }>(API_PATHS_FULL.activitiesSessions, sessionStartBody(pending));
     const activityId = res.data?.id;
     if (activityId) {
       // Re-attribute ONLY points recorded under the temporary (id-less) session.
@@ -732,6 +766,7 @@ export async function recoverGpsDataOnLaunch(): Promise<RecoveryResult> {
   if (!storage) return empty;
 
   ensureBufferSchema(storage);
+  await finishedStop(storage);
   normalizeStopIntent(storage);
   sweepUnstartedLocalRides(storage);
   await retryPendingSessionCreate();
@@ -906,42 +941,224 @@ export function getOpenRideId(): number | null {
  */
 export async function endOpenRideOnPhone(): Promise<void> {
   const press = pressNow();
-  const storage = await initializeGpsStorage();
+  const storage = getGpsStorage() ?? (await initializeGpsStorage());
   if (!storage) throw new Error('Durable encrypted GPS storage unavailable while ending ride');
-  const pressedAt = rideNowMs(storage, press);
-
   const open = loadTrackingState(storage);
-  if (open?.activityId && (open.isTracking || open.isPaused)) {
-    // A recorded STOP stays as it is: its time is the first one.
-    if (!loadPendingFinalization(storage, open.activityId)) {
-      settleHeldPosition(storage, open);
-      // A paused ride, or one left by a sign-out, ended when recording ceased.
-      const endMs = (open.isPaused ? open.pausedAtMs : null) ?? pressedAt;
-      savePendingFinalization(storage, {
-        activity_id: open.activityId,
-        distance_m: currentDistanceM(storage),
-        attempts: 0,
-        ...rideEnd(open, loadWallStartMs(storage), endMs),
-        elevation_gain_m: currentClimbM(storage),
-        owner_user_id: open.userId ?? null,
-      });
-    }
-    // The end is recorded: nothing below may say that the ride goes on.
-    try {
-      normalizeStopIntent(storage);
-      setRecoveryPending(storage, true);
-      scheduleRideDelivery();
-    } catch (error) {
-      console.warn('[GPS] ended ride not tidied up', errorName(error));
-    }
-  }
+  // A paused ride, or one left by a sign-out, ended when recording ceased.
+  const stop = noteStop(storage, open, press, (open?.isPaused ? open.pausedAtMs : null) ?? rideNowMs(storage, press));
   try {
+    await endInStore(storage, stop);
+  } catch (error) {
+    undoStop(storage, stop);
+    throw error;
+  }
+  await afterEndInStore(storage, stop);
+}
+
+/** The end of the ride in the slot, if it is still that of `stop`. Rejects when it could not be recorded. */
+async function endInStore(storage: GpsStorageAdapter, stop: PressedStop | null): Promise<void> {
+  if (!stop) return;
+  const catchingUp = catchUpBeforeEnd(storage);
+  if (catchingUp) await catchingUp;
+  const open = loadTrackingState(storage);
+  // Another ride may have begun meanwhile; that START recorded the end of this one.
+  if (!isOpen(open) || rideKey(storage, open) !== stop.ride) return;
+  // A recorded STOP stays as it is: its time is the first one.
+  if (!loadPendingFinalization(storage, open.activityId)) {
+    settleHeldPosition(storage, recordAllWaiting(storage, open, 'end'));
+    savePendingFinalization(storage, {
+      activity_id: open.activityId,
+      distance_m: currentDistanceM(storage),
+      attempts: 0,
+      ...endOfRide(storage, open, stop.endMs),
+      elevation_gain_m: currentClimbM(storage),
+      owner_user_id: open.userId ?? null,
+    });
+  }
+  // The end is recorded: nothing below may say that the ride goes on.
+  try {
+    normalizeStopIntent(storage);
+    setRecoveryPending(storage, true);
+    scheduleRideDelivery();
+  } catch (error) {
+    console.warn('[GPS] ended ride not tidied up', errorName(error));
+  }
+}
+
+/** GPS off and the sending. Never rejects: the end is recorded. */
+async function afterEndInStore(storage: GpsStorageAdapter, stop: PressedStop | null): Promise<void> {
+  try {
+    forgetStop(storage, stop);
     stopGpsBackgroundSync();
+    if (stop) await forgetAfterEnd(storage, stop);
     await stopProducerIfIdle(storage, 'GPS_LOCATION_STOP_FAILED');
     // Only for the account that is signed in and only its own rides.
     continueDelivery();
   } catch (error) {
     console.warn('[GPS] ended ride not sent yet', errorName(error));
+  }
+}
+
+/** Seconds and end of a ride; a pause that a sign-out made after the press of STOP does not count. */
+function endOfRide(storage: GpsStorageAdapter, state: TrackingState | null, endMs: number): ReturnType<typeof rideEnd> {
+  const pausedLater = state?.isPaused && state.pausedAtMs != null && state.pausedAtMs > endMs;
+  return rideEnd(pausedLater ? { ...state, pausedAtMs: endMs } : state, loadWallStartMs(storage), endMs);
+}
+
+type OpenRide = TrackingState & { activityId: number };
+const isOpen = (state: TrackingState | null): state is OpenRide =>
+  Boolean(state?.activityId && (state.isTracking || state.isPaused));
+
+/**
+ * STOP was pressed in a ride and its end is not recorded yet (#973): first the positions from before the
+ * press are, and JS or the process may die meanwhile. It is in the store before anything waits, so
+ * the next JS ends the ride at the moment of the press and records nothing after it.
+ */
+interface PressedStop {
+  /** `RecordingRide.key`, with the owner in it. */
+  ride: string;
+  /** As `legOfState`: a ride that was resumed since goes on. */
+  leg: number;
+  press: Press;
+  /** The press by the clock of the ride. */
+  endMs: number;
+  /** Pressed in this very run of JS, so the phone has not restarted since. Not stored. */
+  here?: boolean;
+  /** Number of the last delivery that was left with Android, see `whenCame`. Not stored. */
+  passed?: number;
+}
+
+/** The STOP that this JS carries out. */
+let _stop: PressedStop | null = null;
+/** The last one whose end is recorded: JS may hear of a delivery only after that. */
+let _ended: PressedStop | null = null;
+/** A STOP that failed, whose note the store did not let go: the ride goes on. */
+let _undone = false;
+
+/** Null: there is no ride to end. When the store does not take the note, STOP goes on without it. */
+function noteStop(storage: GpsStorageAdapter, state: TrackingState | null, press: Press, endMs: number): PressedStop | null {
+  if (!isOpen(state)) return null;
+  try {
+    // The first press counts, also one of an earlier JS.
+    const before = pressedStop(storage, state);
+    if (before) return (_stop = before);
+  } catch {
+    // The store refuses for now; so may the note, and then STOP itself.
+  }
+  _stop = { ride: rideKey(storage, state), leg: legOfState(state), press, endMs };
+  try {
+    storage.set(GPS_STORAGE_KEYS.PRESSED_STOP, JSON.stringify(_stop));
+    _undone = false;
+  } catch (error) {
+    console.warn('[GPS] press of STOP not noted', errorName(error));
+  }
+  _stop.here = true;
+  return _stop;
+}
+
+/** The STOP that was pressed in this very stretch of this ride. */
+function pressedStop(storage: GpsStorageAdapter, state: TrackingState | null): PressedStop | null {
+  const stop = _stop ?? storedStop(storage);
+  if (!stop || !isOpen(state) || stop.ride !== rideKey(storage, state) || stop.leg !== legOfState(state)) return null;
+  return stop;
+}
+
+function storedStop(storage: GpsStorageAdapter): PressedStop | null {
+  if (_undone) {
+    // Throws while the store refuses: nothing may be recorded that this note would cut off later.
+    storage.delete(GPS_STORAGE_KEYS.PRESSED_STOP);
+    _undone = false;
+  }
+  const stop = parseJson<Partial<PressedStop> | null>(storage.getString(GPS_STORAGE_KEYS.PRESSED_STOP), null);
+  const good = stop?.ride && [stop.leg, stop.endMs, stop.press?.wallMs, stop.press?.mono?.ms].every(Number.isFinite);
+  return good ? (stop as PressedStop) : null;
+}
+
+/** The end is recorded. A note that stays belongs to no open ride any more. */
+function forgetStop(storage: GpsStorageAdapter, stop: PressedStop | null = _stop): void {
+  // Meanwhile another ride may have been started and stopped.
+  if (_stop && _stop !== stop) return;
+  // Before the note goes: a JS that dies in between leaves this to the next one.
+  if (stop) settleAfterStop(storage, stop);
+  _stop = null;
+  try {
+    if (storage.getString(GPS_STORAGE_KEYS.PRESSED_STOP)) storage.delete(GPS_STORAGE_KEYS.PRESSED_STOP);
+  } catch {
+    // It stays, see above.
+  }
+}
+
+/** The end is recorded at the press, so a delivery that came after it is not missing in the ride. */
+function settleAfterStop(storage: GpsStorageAdapter, stop: PressedStop): void {
+  try {
+    const state = loadTrackingState(storage);
+    if (!state?.activityId || rideKey(storage, state) !== stop.ride || legOfState(state) !== stop.leg) return;
+    if (isOpen(state) && !loadPendingFinalization(storage, state.activityId)) return;
+    _ended = stop;
+    settleRideDoubts(storage, (doubt) => doubt.leg === stop.leg && isAfterStop(doubt, stop));
+  } catch {
+    // They stay noted.
+  }
+}
+
+/** For certain; without its clocks nobody knows. */
+const isAfterStop = ({ cameMs, cameWallMs }: { cameMs?: number; cameWallMs?: number }, stop: PressedStop): boolean =>
+  cameMs !== undefined && cameWallMs !== undefined && whenCame({ cameMs, cameWallMs }, stop) === 'after';
+
+/** STOP failed: the rider hears it, and the ride goes on. */
+function undoStop(storage: GpsStorageAdapter, stop: PressedStop | null | undefined): void {
+  // Not once the end is recorded.
+  if (!stop || _stop !== stop) return;
+  _stop = null;
+  try {
+    storage.delete(GPS_STORAGE_KEYS.PRESSED_STOP);
+  } catch {
+    _undone = true;
+  }
+}
+
+let _finishing: Promise<void> | null = null;
+
+/**
+ * STOP was pressed and that JS died before the end was recorded: this one records it, before it does
+ * anything else with the ride, whoever is signed in; only its owner sends it. Null: there is nothing to
+ * finish, or STOP is being carried out here. Rejects when it could not be recorded: the note stays, and
+ * the next position tries again.
+ */
+function finishPressedStop(storage: GpsStorageAdapter): Promise<void> | null {
+  if (_finishing) return _finishing;
+  if (_stop) return null;
+  const stop = storedStop(storage);
+  if (!stop) return null;
+  const state = loadTrackingState(storage);
+  if (!pressedStop(storage, state) || loadPendingFinalization(storage, state!.activityId!)) {
+    forgetStop(storage, stop);
+    return null;
+  }
+  console.info('[GPS] STOP pressed before this start of JS is being finished');
+  _stop = stop;
+  const work = endInStore(storage, stop)
+    .then(
+      () => afterEndInStore(storage, stop),
+      (error) => {
+        // Not when a STOP pressed here has taken over.
+        if (_stop === stop) _stop = null;
+        throw error;
+      },
+    )
+    .finally(() => {
+      _finishing = null;
+    });
+  _finishing = work;
+  return work;
+}
+
+/** The same for those who only ask about the ride. */
+async function finishedStop(storage: GpsStorageAdapter): Promise<void> {
+  try {
+    await finishPressedStop(storage);
+  } catch (error) {
+    console.warn('[GPS] STOP not finished yet', errorName(error));
   }
 }
 
@@ -967,9 +1184,10 @@ export async function resumeTrackingAfterRelaunch(
 ): Promise<boolean> {
   const storage = await initializeGpsStorage();
   if (!storage) return false;
+  await finishedStop(storage);
   normalizeStopIntent(storage);
   const state = loadTrackingState(storage);
-  if (!state?.isTracking || state.isPaused || !state.activityId) return false;
+  if (!state?.isTracking || state.isPaused || !state.activityId || pressedStop(storage, state)) return false;
   // Only the signed-in owner's ride is resumed; unknown owner: not resumed.
   if (owner == null || state.userId !== owner) return false;
 
@@ -1024,6 +1242,7 @@ export async function restoreRideTrackingAfterRelaunch(
   const storage = await initializeGpsStorage();
   if (!storage) return null;
 
+  await finishedStop(storage);
   normalizeStopIntent(storage);
   const state = loadTrackingState(storage);
   if (!state?.activityId) return null;
@@ -1045,6 +1264,7 @@ export async function restoreRideTrackingAfterRelaunch(
 export async function hasUnfinishedRideOf(owner: number): Promise<boolean> {
   const storage = await initializeGpsStorage();
   if (!storage) return false;
+  await finishedStop(storage);
   normalizeStopIntent(storage);
   const state = loadTrackingState(storage);
   return Boolean(
@@ -1361,6 +1581,7 @@ export function holdAppStartedInBackground(): boolean {
  */
 TaskManager.defineTask(LOCATION_TASK_NAME, async (event) => {
   const keepOpen = Platform.OS === 'android' && !_taskStartedHere && !_keepsAppOpen;
+  noteTaskEvent(event, keepOpen ? 'came, will be held' : 'came');
   if (!keepOpen) return recordThenFreeMap(event);
   _keepsAppOpen = true;
   try {
@@ -1371,14 +1592,30 @@ TaskManager.defineTask(LOCATION_TASK_NAME, async (event) => {
   return new Promise<void>(() => undefined);
 });
 
+/** This run of JS: a reload begins a new one in the same process. */
+const JS_RUN = Math.random().toString(36).slice(2, 8);
+
+/**
+ * Which run of JS got which event of Android, and what became of it (#973): an event held by a run
+ * that is gone may keep the timers of the next one still. Only names and numbers of events, no place.
+ * In a release build only: that is what the trials run.
+ */
+function noteTaskEvent(event: { data?: unknown; executionInfo?: { eventId?: string } }, what: string): void {
+  if (__DEV__) return;
+  const { delivery } = (event.data ?? {}) as { delivery?: number };
+  console.info(`[GPS EVENT] run=${JS_RUN} id=${event.executionInfo?.eventId ?? '-'} delivery=${delivery ?? '-'} ${what}`);
+}
+
 /**
  * The timers stand behind a dark screen, so a position is what takes the marker of a map that is
  * gone away (#719). Only after the recording, whose result, also an error, stays as it is.
  */
-async function recordThenFreeMap(event: Parameters<typeof recordLocations>[0]): Promise<void> {
+async function recordThenFreeMap(event: TaskManager.TaskManagerTaskBody): Promise<void> {
+  let outcome: SaveOutcome = 'failed';
   try {
-    await recordLocations(event);
+    outcome = await recordLocations(event);
   } finally {
+    noteTaskEvent(event, outcome);
     try {
       releaseIfDue();
     } catch {
@@ -1394,12 +1631,13 @@ async function recordThenFreeMap(event: Parameters<typeof recordLocations>[0]): 
 }
 
 /** The ride being recorded, whoever is signed in; null on pause and after STOP. Only reads the store. */
-function recordingRide(): RecordingRide | null {
+export function recordingRide(): RecordingRide | null {
   const storage = getGpsStorage();
   const state = storage && loadTrackingState(storage);
   if (!storage || !state?.activityId || state.userId == null || !state.isTracking || state.isPaused) return null;
   if (peekPendingFinalizations(storage).some((e) => e.activity_id === state.activityId)) return null;
-  return { id: state.activityId, owner: state.userId, sinceMs: state.recordingSince?.wallMs ?? null };
+  const sinceMs = state.recordingSince?.wallMs ?? null;
+  return { id: state.activityId, owner: state.userId, sinceMs, key: rideKey(storage, state) };
 }
 
 /**
@@ -1410,86 +1648,586 @@ async function stopLeftoverProducer(storage: GpsStorageAdapter): Promise<void> {
   if (!_taskStartedHere) await stopProducerIfIdle(storage, 'GPS_LOCATION_STOP_FAILED');
 }
 
+/** `refused`: the filter took none of the positions; `no ride`: a pause, an ended ride or no positions. */
+type SaveOutcome = 'stored' | 'refused' | 'no ride' | 'failed';
+
 async function recordLocations({
   data,
   error,
-}: Pick<TaskManager.TaskManagerTaskBody, 'data' | 'error'>): Promise<void> {
+}: Pick<TaskManager.TaskManagerTaskBody, 'data' | 'error'>): Promise<SaveOutcome> {
   if (error) {
     firebaseCapture(error, 'BACKGROUND_LOCATION_TASK_ERROR');
-    return;
+    return 'failed';
   }
 
   const storage = await initializeGpsStorage();
   if (!storage) {
     firebaseCapture(new Error('Durable encrypted GPS storage unavailable'), 'GPS_STORAGE_UNAVAILABLE');
-    return;
+    return 'failed';
   }
+  // Before any new position, see `PressedStop`.
+  const finishing = finishPressedStop(storage);
+  if (finishing) await finishing;
+  // One of them still takes what waited before it: this one comes after it.
+  while (_catchingUp) await _catchingUp;
 
+  let outcome: SaveOutcome = 'no ride';
   if (data) {
-    const { locations } = data as { locations: Location.LocationObject[] };
+    const given = data as GivenDelivery;
+    const { locations, delivery: number, kept } = given;
     renumberAfterLoss(storage);
     let state = loadTrackingState(storage);
 
     if (state?.activityId && loadPendingFinalization(storage, state.activityId)) {
+      noteLateAfterEnd(storage, state, given);
       normalizeStopIntent(storage);
       await stopLeftoverProducer(storage);
-      return;
+      return outcome;
     }
-    if (state?.isPaused) return;
-    if (!state?.isTracking) return stopLeftoverProducer(storage);
+    if (state?.isPaused) {
+      // The resume or the end takes it, if Android has it by then.
+      if (given.late) noteNotRecorded(storage, state, given);
+      return outcome;
+    }
+    if (!state?.isTracking) {
+      noteLateAfterEnd(storage, state, given);
+      await stopLeftoverProducer(storage);
+      return outcome;
+    }
     const activityId = state.activityId;
-    if (activityId == null) return;
+    if (activityId == null) return outcome;
+    // STOP was pressed and takes what waits: this one only if it came before that.
+    if (pressedStop(storage, state)) {
+      noteNotRecorded(storage, state, given);
+      return outcome;
+    }
 
     ensureBufferSchema(storage);
     noteRideTime(storage);
-
-    let numbers: RideNumbers | null = null;
-    const delivery = newDelivery(locations);
-    for (const loc of locations) {
-      noteRecordedPosition(loc);
-      const held = state.heldPosition;
-      let passedOver: Arrived | undefined;
-      let clockWasBack = false;
-      if (held && isHeldAfterGap(state)) {
-        const decided = decideAfterGap(storage, state, held, loc);
-        if (!decided) continue;
-        ({ state, passedOver } = decided);
-      } else if (held) {
-        // It decides only if it can be recorded itself: a ride never ends without a point.
-        if (!isAccurateEnough(loc)) continue;
-        clockWasBack = isClockSetBack(state, held, loc);
-        if (loc.timestamp <= held.position.timestamp && !clockWasBack) continue;
-        if (!clockWasBack && tooSoonToDecide(state, loc, held)) continue;
-        // Left out together with the record of this position, in one write.
-        if (!clockWasBack && wasBeforeStart(state, held, loc)) state = { ...state, heldPosition: undefined };
-        else state = settleHeldPosition(storage, state);
-        if (clockWasBack) state = afterHeldOnOtherClock(storage, state, held, loc);
+    locations.forEach(noteRecordedPosition);
+    // First what came before it while no JS worked. When that fails, this one waits there too.
+    if (typeof number === 'number') {
+      try {
+        const goesOn = (now: TrackingState) =>
+          Boolean(now.isTracking && !now.isPaused) && !pressedStop(storage, now);
+        let waited: Waited | null = recordWaiting(storage, state, { beforeNumber: number, most: WAITING_TURN });
+        if (waited.all) tellRecorded(waited.count);
+        else {
+          const rest = recordRest(storage, waited, { beforeNumber: number, most: WAITING_AT_ONCE }, goesOn);
+          const settled = rest.then(() => undefined, () => undefined);
+          _catchingUp = settled;
+          try {
+            waited = await rest;
+          } finally {
+            if (_catchingUp === settled) _catchingUp = null;
+          }
+        }
+        if (!waited) {
+          // A pause or STOP came in between and took it with the others, if Android has it.
+          noteNotRecorded(storage, state, given);
+          return outcome;
+        }
+        state = waited.state;
+        if (!waited.all) {
+          sendRideWhileHidden();
+          return 'stored';
+        }
+      } catch (error) {
+        // Recorded before those that wait, it would shut them out. But it waits only when it is kept too,
+        // and not for ever: a gap is better than nothing at all from here on.
+        if (!(error instanceof WaitingUnreadableError) || (kept && !isUnreadableForLong())) throw error;
+        state = loadTrackingState(storage) ?? state;
+        noteRideIncomplete(storage, activityId, state.userId);
       }
-      // By a clock set back every position is from before the start.
-      if (!clockWasBack && mayBeFromBeforeStart(storage, state, loc)) {
-        state = holdPosition(storage, state, loc);
-        continue;
-      }
-      if (isFirstAfterGap(storage, state, loc)) {
-        state = holdPosition(storage, state, loc);
-        _heldAfterGap = { position: loc, delivery, wallMs: Date.now(), passedOver };
-        // GPS is back: said at once. The way through the gap is not in the distance anyway.
-        numbers = { distanceM: loadCurrentStats(storage).distanceM, speedMs: loc.coords.speed, gpsTimeMs: loc.timestamp };
-        continue;
-      }
-      const recorded = recordPosition(storage, state, activityId, loc, delivery);
-      state = recorded.state;
-      numbers = recorded.numbers ?? numbers;
     }
-    if (numbers) {
-      showRideNumbers(LOCATION_TASK_NAME, storage, state.accumulatedPausedMs ?? 0, numbers);
+    const recorded = recordDelivery(storage, state, { locations, number, kept });
+    state = recorded.state;
+    outcome = recorded.stored ? 'stored' : 'refused';
+    if (recorded.numbers) {
+      showRideNumbers(LOCATION_TASK_NAME, storage, state.accumulatedPausedMs ?? 0, recorded.numbers);
       // Notes since when the points wait, also while no screen is open.
       isRunningRideLate(storage, undeliveredOf(storage, state.userId));
     }
     // Only now, when the positions are stored.
     sendRideWhileHidden();
   }
+  return outcome;
 }
+
+/** What Android hands over. Without its module there are only the positions. */
+interface GivenDelivery {
+  locations: Location.LocationObject[];
+  delivery?: number;
+  /** Android keeps it until `noteDeliverySaved`. */
+  kept?: boolean;
+  /** Writing it down took too long: Android did not know yet whether it keeps it. */
+  late?: boolean;
+  cameMs?: number;
+  cameWallMs?: number;
+}
+
+/**
+ * JS does not record this one: a pause or STOP came before it. If Android did not say that it keeps it,
+ * the ride is incomplete until it is recorded after all, or proven to have come after STOP.
+ */
+function noteNotRecorded(
+  storage: GpsStorageAdapter,
+  state: TrackingState,
+  { delivery: n, kept, cameMs, cameWallMs }: GivenDelivery,
+): void {
+  if (kept) return;
+  if (n === undefined) return noteRideIncomplete(storage, state.activityId!, state.userId);
+  // Android writes them in order and JS takes the oldest first, so this one was taken too.
+  if (n <= lastNumberOf(storage, state)) return;
+  noteRideDoubt(storage, state.activityId!, state.userId, { leg: legOfState(state), n, cameMs, cameWallMs });
+}
+
+/** JS hears of it only when the end is recorded, and nothing can add it to the ride any more. */
+function noteLateAfterEnd(storage: GpsStorageAdapter, state: TrackingState | null, given: GivenDelivery): void {
+  if (!given.late || !state?.activityId || given.delivery! <= lastNumberOf(storage, state)) return;
+  if (_ended && _ended.leg === legOfState(state) && isAfterStop(given, _ended)) return;
+  noteRideIncomplete(storage, state.activityId, state.userId);
+}
+
+/** The positions of one call of Android; `came`: when, if it waited since. */
+interface Delivery {
+  locations: Position[];
+  number?: number;
+  /** Android keeps it, so it may come once more. */
+  kept?: boolean;
+  came?: { perfMs: number; wallMs: number };
+}
+
+/** Every position of it goes through the filter into the ride, and then Android may forget it. */
+function recordDelivery(
+  storage: GpsStorageAdapter,
+  before: TrackingState,
+  { locations, number, kept, came }: Delivery,
+): { state: TrackingState; numbers: RideNumbers | null; stored: boolean } {
+  let state: TrackingState = before;
+  let numbers: RideNumbers | null = null;
+  let stored = false;
+  const activityId = state.activityId!;
+  const known = kept && number !== undefined;
+  // Only the note for Android was lost.
+  const again = known && number <= lastNumberOf(storage, state);
+  if (!again) {
+    state = noteLoss(storage, state, number);
+    const delivery = newDelivery(locations, came?.perfMs);
+    const from = known && state.delivered?.n === number ? state.delivered.at + 1 : 0;
+    for (let at = from; at < locations.length; at += 1) {
+      const loc = locations[at]!;
+      const held = state.heldPosition;
+      let passedOver: Arrived | undefined;
+      let clockWasBack = false;
+      if (held && isHeldAfterGap(state)) {
+        const decided = decideAfterGap(storage, state, held, loc);
+        if (!decided) {
+          _refusals?.push('undecided');
+          continue;
+        }
+        ({ state, passedOver } = decided);
+      } else if (held) {
+        // It decides only if it can be recorded itself: a ride never ends without a point.
+        const poor = !isAccurateEnough(loc);
+        if (!poor) clockWasBack = isClockSetBack(state, held, loc);
+        const older = loc.timestamp <= held.position.timestamp && !clockWasBack;
+        if (poor || older || (!clockWasBack && tooSoonToDecide(state, loc, held))) {
+          _refusals?.push(poor ? 'accuracy' : older ? 'monotonic_time' : 'undecided');
+          continue;
+        }
+        // Left out together with the record of this position, in one write.
+        if (!clockWasBack && wasBeforeStart(state, held, loc)) state = withoutHeld(state);
+        else state = settleHeldPosition(storage, state);
+        if (clockWasBack) state = afterHeldOnOtherClock(storage, state, held, loc);
+      }
+      // Not before: it is written with what this position itself changes.
+      if (known) state = { ...state, delivered: { n: number, at } };
+      // By a clock set back every position is from before the start.
+      if (!clockWasBack && mayBeFromBeforeStart(storage, state, loc)) {
+        state = holdPosition(storage, state, loc);
+        stored = true;
+        continue;
+      }
+      if (isFirstAfterGap(storage, state, loc)) {
+        state = holdPosition(storage, state, loc);
+        _heldAfterGap = { position: loc, delivery, wallMs: came?.wallMs ?? Date.now(), passedOver };
+        // GPS is back: said at once. The way through the gap is not in the distance anyway.
+        numbers = { distanceM: loadCurrentStats(storage).distanceM, speedMs: loc.coords.speed, gpsTimeMs: loc.timestamp };
+        stored = true;
+        continue;
+      }
+      const recorded = recordPosition(storage, state, activityId, loc, delivery, came?.wallMs);
+      state = recorded.state;
+      numbers = recorded.numbers ?? numbers;
+      if (recorded.numbers) stored = true;
+    }
+    noteDealtWith(storage, state, number);
+  }
+  // A refused position is not a fault of the saving: it works, and GPS is poor or stands still.
+  noteDeliverySaved(state.recordingSince?.wallMs, number);
+  return { state, numbers, stored };
+}
+
+/** So many with one position that comes; it waits then for its turn as well. */
+const WAITING_AT_ONCE = 100;
+
+/**
+ * So many without a break. Each point rewrites the list of the points not sent yet, which took up to
+ * 66 ms on an emulator: a touch then waits for much less than the 900 ms that end a ride.
+ */
+const WAITING_TURN = 5;
+
+/** A delivery is taking those that waited before it; the next deliveries wait for it. */
+let _catchingUp: Promise<void> | null = null;
+
+/** So long at most, or a phone that does not answer would hold STOP. */
+const BREAK_MS = 1_000;
+
+/**
+ * A touch and the screen go first. An answer of the phone, and a timer only as the limit: timers may
+ * stand behind a dark screen.
+ */
+async function letOthersRun(): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limit = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, BREAK_MS);
+  });
+  try {
+    await Promise.race([Location.hasStartedLocationUpdatesAsync(LOCATION_TASK_NAME), limit]);
+  } catch {
+    // Only the break matters.
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** So long the positions wait for those before them that Android cannot read. */
+const UNREADABLE_MS = 60_000;
+let _unreadableSinceMs: number | null = null;
+
+const isUnreadableForLong = () =>
+  _unreadableSinceMs !== null && monotonicNowMs() - _unreadableSinceMs >= UNREADABLE_MS;
+
+/** The store, and whether it has refused anything: that is never the fault of what was to be stored. */
+function watchStore(storage: GpsStorageAdapter): GpsStorageAdapter & { refused: boolean } {
+  const watched = {
+    refused: false,
+    getString: (key: string) => trying(() => storage.getString(key)),
+    set: (key: string, value: string) => trying(() => storage.set(key, value)),
+    delete: (key: string) => trying(() => storage.delete(key)),
+  };
+  function trying<T>(work: () => T): T {
+    try {
+      return work();
+    } catch (error) {
+      watched.refused = true;
+      throw error;
+    }
+  }
+  return watched;
+}
+
+/**
+ * The deliveries that Android kept because JS was dead or could not store them (#973), in order and
+ * up to `beforeNumber`: into the same ride and stretch, through the same filter. The time of each is
+ * when it came. Throws when one cannot be stored or read; it and all after it go on waiting.
+ */
+function recordWaiting(
+  storage: GpsStorageAdapter,
+  before: TrackingState,
+  { beforeNumber = Infinity, most = Infinity }: WaitingLimits = {},
+): Waited {
+  let state = before;
+  const ride = rideKey(storage, state);
+  const sinceMs = state.recordingSince?.wallMs;
+  const stop = pressedStop(storage, state);
+  const leg = legOfState(state);
+  const recorded = (n: number) => settleRideDoubts(storage, (doubt) => doubt.leg === leg && doubt.n === n);
+  // JS may have died right after it recorded that one.
+  recorded(lastNumberOf(storage, state));
+  let count = 0;
+  while (count < most) {
+    const last = Math.max(lastNumberOf(storage, state), stop?.passed ?? 0);
+    let waiting: ReturnType<typeof takeWaitingDelivery>;
+    try {
+      waiting = takeWaitingDelivery(sinceMs, ride, last, beforeNumber);
+      _unreadableSinceMs = null;
+    } catch (error) {
+      _unreadableSinceMs ??= monotonicNowMs();
+      throw error;
+    }
+    if (!waiting || !(waiting.number > last)) break;
+    if (waiting.lost) {
+      const lost = waiting.number;
+      // Only its number is left. JS has got it too, with the time: from after STOP, as all that follow.
+      if (stop && hasRideDoubt(storage, (doubt) => doubt.leg === leg && doubt.n === lost && isAfterStop(doubt, stop))) {
+        return { state, all: true, count };
+      }
+      state = noteLostDelivery(storage, state, waiting.number);
+      count += 1;
+      continue;
+    }
+    const when = stop ? whenCame(waiting, stop) : 'before';
+    if (when !== 'before') {
+      putBackDelivery(sinceMs, ride, waiting.number);
+      // Android numbers them in order, so all that follow came after STOP too.
+      if (when === 'after') return { state, all: true, count };
+      // It stays with Android, encrypted, and the ride says that something is missing.
+      console.info(`[GPS] waiting delivery ${waiting.number} refused: unknown_time`);
+      noteRideIncomplete(storage, state.activityId!, state.userId);
+      stop!.passed = waiting.number;
+      count += 1;
+      continue;
+    }
+    // Between the pause and the moment GPS was off: not a part of the ride.
+    const late = Boolean(state.isPaused && waiting.cameWallMs > (state.pausedWallMs ?? Infinity));
+    const store = watchStore(storage);
+    _refusals = [];
+    try {
+      state = recordDelivery(store, state, {
+        locations: late ? [] : waiting.locations,
+        number: waiting.number,
+        kept: true,
+        // The clock of the boot begins anew with the phone: a later reading is one of before that.
+        came: { perfMs: Math.min(waiting.cameMs, monotonicNowMs()), wallMs: waiting.cameWallMs },
+      }).state;
+      // JS has it and it is not in the ride: a trial has to tell that from a loss. Never a place.
+      if (late) _refusals.push('after_pause');
+      if (_refusals.length > 0) console.info(`[GPS] waiting delivery ${waiting.number} refused: ${_refusals.join(' ')}`);
+    } catch (error) {
+      if (store.refused) putBackDelivery(sinceMs, ride, waiting.number);
+      throw error;
+    } finally {
+      _refusals = null;
+    }
+    recorded(waiting.number);
+    count += 1;
+  }
+  return { state, all: count < most, count };
+}
+
+interface WaitingLimits {
+  beforeNumber?: number;
+  most?: number;
+}
+
+/** `all`: no more of them wait. */
+interface Waited {
+  state: TrackingState;
+  all: boolean;
+  count: number;
+}
+
+/** Why positions of the waiting delivery being recorded are not in the ride; null: nobody asks. */
+let _refusals: string[] | null = null;
+
+/** One clock gets corrected by a few seconds; a restart of the phone makes a far greater difference. */
+const SAME_BOOT_MS = 30_000;
+
+/**
+ * Before or after the press of STOP. The clock of the phone's boot tells it, but it begins anew with the
+ * phone; how far it is from the phone clock tells the boots apart. That clock may have been set too,
+ * and then nobody knows.
+ */
+function whenCame(
+  { cameMs, cameWallMs }: { cameMs: number; cameWallMs: number },
+  { press, here }: PressedStop,
+): 'before' | 'after' | 'unknown' {
+  const { ms, sinceBoot } = press.mono;
+  if (!sinceBoot) return here ? 'before' : 'unknown';
+  const isBootOfPress = (wallMs: number, bootMs: number) => Math.abs(wallMs - bootMs - (press.wallMs - ms)) <= SAME_BOOT_MS;
+  if (isBootOfPress(cameWallMs, cameMs)) return cameMs > ms ? 'after' : 'before';
+  const now = readMonotonic();
+  if (!here && !(now.sinceBoot && now.ms >= ms && isBootOfPress(Date.now(), now.ms))) return 'unknown';
+  // The phone has not restarted since the press: a later reading than now is one of an earlier boot.
+  if (cameMs <= ms || cameMs > now.ms) return 'before';
+  return cameWallMs > press.wallMs ? 'after' : 'unknown';
+}
+
+/**
+ * What still waits after the first turn, `WAITING_TURN` at a time. In between anything may happen to
+ * the ride, so each turn reads it anew. Null: it is another stretch now, its end is recorded, or it
+ * does not go on as `goesOn` wants.
+ */
+async function recordRest(
+  storage: GpsStorageAdapter,
+  first: Waited,
+  { most = Infinity, ...limits }: WaitingLimits,
+  goesOn: (state: TrackingState) => boolean,
+): Promise<Waited | null> {
+  const ride = rideKey(storage, first.state);
+  const leg = legOfState(first.state);
+  let { count } = first;
+  try {
+    for (;;) {
+      await letOthersRun();
+      const state = loadTrackingState(storage);
+      if (
+        !state?.activityId ||
+        rideKey(storage, state) !== ride ||
+        legOfState(state) !== leg ||
+        loadPendingFinalization(storage, state.activityId) ||
+        !goesOn(state)
+      ) {
+        return null;
+      }
+      const turn = recordWaiting(storage, state, { ...limits, most: Math.min(WAITING_TURN, most - count) });
+      count += turn.count;
+      if (turn.all || count >= most) return { ...turn, count };
+    }
+  } finally {
+    tellRecorded(count);
+  }
+}
+
+function tellRecorded(count: number): void {
+  if (count > 0) console.info(`[GPS] ${count} waiting deliveries recorded`);
+}
+
+/**
+ * STOP was pressed: first what a dead JS left, in turns, so that the screen can say that the ride is
+ * being ended. The ride goes on until its end is recorded, so a STOP that fails finds it as it was.
+ * Null: there is nothing to wait for.
+ */
+function catchUpBeforeEnd(storage: GpsStorageAdapter): Promise<void> | null {
+  try {
+    const open = loadTrackingState(storage);
+    if (!isOpen(open) || loadPendingFinalization(storage, open.activityId)) return null;
+    renumberAfterLoss(storage);
+    ensureBufferSchema(storage);
+    const first = recordWaiting(storage, loadTrackingState(storage)!, { most: WAITING_TURN });
+    if (first.all) {
+      tellRecorded(first.count);
+      return null;
+    }
+    return recordRest(storage, first, {}, isOpen).then(
+      () => undefined,
+      (error) => console.warn('[GPS] waiting deliveries not recorded', errorName(error)),
+    );
+  } catch {
+    // `recordAllWaiting` tries once more, and notes what is missing.
+    return null;
+  }
+}
+
+/** So many without a break: nothing is stored for them. */
+const FORGET_TURN = 25;
+
+/**
+ * The end is recorded: Android may forget what came after the press of STOP. Before GPS is off, as
+ * Android then closes this stretch; it goes on giving positions until then.
+ */
+async function forgetAfterEnd(storage: GpsStorageAdapter, stop: PressedStop): Promise<void> {
+  try {
+    const state = loadTrackingState(storage);
+    const activityId = rideKey(storage, state) === stop.ride ? state?.activityId : null;
+    const last = parseJson<LastDelivery | null>(storage.getString(GPS_STORAGE_KEYS.LAST_DELIVERY), null);
+    let after = Math.max(last?.leg === stop.leg ? last.n : 0, stop.passed ?? 0);
+    // Android numbers them in order: all that follow one from after STOP came after it too.
+    let isAfter = false;
+    for (let n = 1; ; n += 1) {
+      const waiting = takeWaitingDelivery(stop.leg, stop.ride, after, Infinity);
+      if (!waiting || !(waiting.number > after)) return;
+      isAfter ||= !waiting.lost && whenCame(waiting, stop) === 'after';
+      if (waiting.lost || isAfter) noteDeliverySaved(stop.leg, waiting.number);
+      else {
+        putBackDelivery(stop.leg, stop.ride, waiting.number);
+        // Android wrote it down only when the ride had been counted.
+        if (activityId) noteRideIncomplete(storage, activityId, state!.userId);
+      }
+      after = waiting.number;
+      if (n % FORGET_TURN === 0) await letOthersRun();
+    }
+  } catch {
+    // They stay encrypted, and nothing takes them into the ride.
+  }
+}
+
+/** It is not coming any more: said in the ride for good, also when no position follows that could show it. */
+function noteLostDelivery(storage: GpsStorageAdapter, before: TrackingState, number: number): TrackingState {
+  const state: TrackingState = { ...before, lossPending: true };
+  storage.set(GPS_STORAGE_KEYS.TRACKING_STATE, JSON.stringify(state));
+  noteRideIncomplete(storage, state.activityId!, state.userId);
+  noteDealtWith(storage, state, number);
+  noteDeliverySaved(state.recordingSince?.wallMs, number);
+  return state;
+}
+
+/**
+ * All that still waits, before the stretch ends (`pause`: also a sign-out; `end`: STOP or another ride)
+ * or the next one begins (`resume`). An end comes also when this fails: then they stay encrypted, for
+ * this account and ride. After a pause the resume takes them, and it is refused while the store takes
+ * nothing. When no later step can take them any more, the ride is noted as incomplete.
+ */
+function recordAllWaiting(
+  storage: GpsStorageAdapter,
+  state: TrackingState,
+  at: 'pause' | 'resume' | 'end',
+): TrackingState {
+  if (!state.activityId || !(state.isTracking || state.isPaused)) return state;
+  let next = state;
+  let missing = false;
+  try {
+    // The end of the ride is recorded: nothing may be added.
+    if (loadPendingFinalization(storage, state.activityId)) return state;
+    renumberAfterLoss(storage);
+    ensureBufferSchema(storage);
+    const waited = recordWaiting(storage, loadTrackingState(storage) ?? state);
+    next = waited.state;
+    tellRecorded(waited.count);
+  } catch (error) {
+    console.warn('[GPS] waiting deliveries not recorded', errorName(error));
+    if (at === 'resume' && !(error instanceof WaitingUnreadableError)) throw error;
+    missing = at !== 'pause';
+    next = loadTrackingState(storage) ?? state;
+  }
+  // A loss that no later position has shown: the next stretch would forget it.
+  if (missing || next.lossPending) {
+    try {
+      noteRideIncomplete(storage, state.activityId, state.userId);
+    } catch (error) {
+      console.warn('[GPS] missing positions not noted', errorName(error));
+    }
+  }
+  return next;
+}
+
+/** The last delivery of this stretch that was dealt with, or 0. */
+function lastNumberOf(storage: GpsStorageAdapter, state: TrackingState): number {
+  const last = parseJson<LastDelivery | null>(storage.getString(GPS_STORAGE_KEYS.LAST_DELIVERY), null);
+  return last?.leg === legOfState(state) ? last.n : 0;
+}
+
+/** Of one stretch of recording, as `legOf` in rideNotification.ts. */
+type LastDelivery = { leg: number; n: number };
+
+/**
+ * Were deliveries of positions lost since the last one that was dealt with (#973)? Android numbers
+ * them, one after another, and a new process begins far above: then nobody knows whether something
+ * was lost, so it counts as lost too. The way to the next recorded position is then told apart like
+ * a gap, however short, and never added to the ride as if it were recorded. The server does not know
+ * of it: in the track it checks the distance against, a gap begins at 90 s.
+ */
+function noteLoss(storage: GpsStorageAdapter, state: TrackingState, n: unknown): TrackingState {
+  if (typeof n !== 'number') return state;
+  const last = parseJson<LastDelivery | null>(storage.getString(GPS_STORAGE_KEYS.LAST_DELIVERY), null);
+  // The first delivery of a stretch has nothing before it. The same one twice: nothing was lost.
+  const lost = last?.leg === legOfState(state) ? n !== last.n && n !== last.n + 1 : state.lastCoord != null;
+  if (!lost || state.lossPending) return state;
+  const next: TrackingState = { ...state, lossPending: true };
+  // Before the positions: a process that ends among them must not forget it.
+  storage.set(GPS_STORAGE_KEYS.TRACKING_STATE, JSON.stringify(next));
+  return next;
+}
+
+/** After the positions: a delivery that broke off in the middle counts as lost. */
+function noteDealtWith(storage: GpsStorageAdapter, state: TrackingState, n: unknown): void {
+  if (typeof n !== 'number') return;
+  storage.set(GPS_STORAGE_KEYS.LAST_DELIVERY, JSON.stringify({ leg: legOfState(state), n } satisfies LastDelivery));
+}
+
+const legOfState = (state: TrackingState) => state.recordingSince?.wallMs ?? 0;
 
 type RideNumbers = Parameters<typeof showRideNumbers>[3];
 type Position = HeldPosition['position'];
@@ -1664,11 +2402,12 @@ function decideAfterGap(
     if (before && !tooFastFrom(before.position)) {
       // Two agree against the held one: it was the wrong one, not the one before it.
       _heldAfterGap = before;
+      _refusals?.push('held_left_out');
       return { state: settleHeldPosition(storage, { ...state, heldPosition: { ...held, position: before.position } }) };
     }
     if (!isTooFast(last, asPoint(loc, filterState))) {
       // Left out together with the record of this position, or of the note about it, in one write.
-      return { state: { ...state, heldPosition: undefined }, passedOver: here && { ...here, passedOver: undefined } };
+      return { state: withoutHeld(state), passedOver: here && { ...here, passedOver: undefined } };
     }
   }
   return { state: settleHeldPosition(storage, state) };
@@ -1678,14 +2417,22 @@ function arrivedHere(held: HeldPosition): Arrived | undefined {
   return _heldAfterGap?.position.timestamp === held.position.timestamp ? _heldAfterGap : undefined;
 }
 
+/** The held position is left out: what was lost before it is then lost before the next one. */
+function withoutHeld(state: TrackingState): TrackingState {
+  _refusals?.push('held_left_out');
+  return { ...state, heldPosition: undefined, lossPending: state.lossPending || state.heldPosition?.loss };
+}
+
 function holdPosition(storage: GpsStorageAdapter, state: TrackingState, loc: Position): TrackingState {
   const activityId = state.activityId!;
   const next: TrackingState = {
     ...state,
+    lossPending: undefined,
     heldPosition: {
       position: { coords: loc.coords, timestamp: loc.timestamp },
       nextSeq: peekNextPointSeq(storage, activityId),
       segmentBreak: Boolean(state.resumeSegmentBreakPending),
+      loss: state.lossPending,
     },
   };
   storage.set(GPS_STORAGE_KEYS.TRACKING_STATE, JSON.stringify(next));
@@ -1714,6 +2461,7 @@ function settleHeldPosition(storage: GpsStorageAdapter, state: TrackingState): T
   const asHeld = {
     ...rest,
     resumeSegmentBreakPending: held.segmentBreak ?? rest.resumeSegmentBreakPending,
+    lossPending: held.loss,
   };
   // After a gap it is recorded as if at once, when it came: that is when a stop may have begun.
   const here = afterGap ? arrivedHere(held) : undefined;
@@ -1721,19 +2469,26 @@ function settleHeldPosition(storage: GpsStorageAdapter, state: TrackingState): T
   const settled = recordPosition(storage, asHeld, activityId, held.position, here?.delivery, cameAtMs).state;
   // Another process may have recorded it and sent what followed before the power was lost.
   if (!here) _numberedHere.delete(activityId);
-  return settled;
+  if (!rest.lossPending || settled.lossPending) return settled;
+  // Lost after the held position, so it is for the next one.
+  const next: TrackingState = { ...settled, lossPending: true };
+  storage.set(GPS_STORAGE_KEYS.TRACKING_STATE, JSON.stringify(next));
+  return next;
 }
 
-/** One position of the ride in the slot: filtered, numbered, counted and stored. */
+/** A shorter way between two points is only their error. */
+const COUNTED_WAY_M = 2;
+
 let _deliveryCounter = 0;
 /** The positions of one call are one delivery: the filter compares deliveries, not positions. */
-function newDelivery(locations: Position[]): PointDelivery {
+function newDelivery(locations: Position[], cameMs = monotonicNowMs()): PointDelivery {
   // The last one, not the greatest: after a clock set back in the middle of a batch the greatest
   // time is from before it, and the next delivery would not follow it.
   const newest = locations.length ? locations[locations.length - 1]!.timestamp : 0;
-  return { id: ++_deliveryCounter, newestRaw: newest / 1000, perfMs: monotonicNowMs() };
+  return { id: ++_deliveryCounter, newestRaw: newest / 1000, perfMs: cameMs };
 }
 
+/** One position of the ride in the slot: filtered, numbered, counted and stored. */
 function recordPosition(
   storage: GpsStorageAdapter,
   state: TrackingState,
@@ -1746,6 +2501,7 @@ function recordPosition(
   const currentStats = loadCurrentStats(storage);
 
   const filterState = loadFilterState(storage, activityId);
+  const filterBefore = JSON.stringify(filterState);
   const prevAccepted = filterState.lastAccepted;
   const prevAcceptedTs = prevAccepted?.timestamp ?? 0;
   const resumeSegmentBreak = Boolean(state.resumeSegmentBreakPending);
@@ -1784,10 +2540,11 @@ function recordPosition(
     seq,
   );
   if (!acceptGpsPoint(candidate, filterState, undefined, timing)) {
+    // On a copy: it counts what it refuses.
+    _refusals?.push(evaluateGpsPoint(candidate, { ...filterState }, undefined, timing.backS !== undefined).reason ?? 'filter');
     persistFilterStates(storage);
     return { state, numbers: null };
   }
-  persistFilterStates(storage);
 
   const gpsActiveTimeS =
     (currentStats.gpsActiveTimeS ?? 0) +
@@ -1810,9 +2567,13 @@ function recordPosition(
     ? calculateDistance([countedTo.lon, countedTo.lat], [candidate.lon, candidate.lat])
     : 0;
   const afterBack = timing.backS !== undefined;
-  // After a set-back the way is a gap whatever the time: it is not known how long it took.
+  // After a set-back the way is a gap whatever the time: it is not known how long it took. After a
+  // loss too, when it is a way at all.
   const afterGap =
-    countedTo != null && (isRecordingGap(countedTo, candidate) || (afterBack && movedBeyondError(countedTo, candidate)));
+    countedTo != null &&
+    (isRecordingGap(countedTo, candidate) ||
+      (afterBack && movedBeyondError(countedTo, candidate)) ||
+      (Boolean(state.lossPending) && increment > COUNTED_WAY_M));
   // Nobody knows the way through a gap: it is told apart, not added to the ride.
   const unrecordedM = (currentStats.unrecordedM ?? 0) + (afterGap ? increment : 0);
   // An earlier gap without a time (an older version) leaves the whole time unknown.
@@ -1843,7 +2604,7 @@ function recordPosition(
     candidate,
     loc,
   );
-  const way = !afterGap && increment > 2 ? increment : 0;
+  const way = !afterGap && increment > COUNTED_WAY_M ? increment : 0;
   const counted = {
     startFix: currentStats.startFix,
     distanceM: currentStats.distanceM + way,
@@ -1881,10 +2642,17 @@ function recordPosition(
   const rideS = rideElapsedSeconds(state, loadWallStartMs(storage), rideNowMs(storage) - ageMs);
   const newStats = countFromStartFix(counted, candidate, rideS);
 
-  appendToBuffer(storage, {
-    ...candidate,
-    segment_break: resumeSegmentBreak || afterGap || afterBack || undefined,
-  });
+  try {
+    persistFilterStates(storage);
+    appendToBuffer(storage, {
+      ...candidate,
+      segment_break: resumeSegmentBreak || afterGap || afterBack || undefined,
+    });
+  } catch (error) {
+    // Not recorded: when it comes again (`recordWaiting`), the filter must not know it yet.
+    _filterStateByActivity.set(activityId, JSON.parse(filterBefore) as GpsFilterState);
+    throw error;
+  }
   _numberedHere.set(activityId, seq);
   commitPointSeq(storage, activityId, seq);
   if (afterBack) logGpsBackgroundProof('CLOCK_SET_BACK', { activityId, backS: Math.round(timing.backS!) });
@@ -1895,6 +2663,7 @@ function recordPosition(
     // Only for an older version of the app, which would count the way up from an unknown 0.
     lastAltitude: knownAltitude(loc.coords.altitude) ?? state.lastAltitude,
     resumeSegmentBreakPending: false,
+    lossPending: undefined,
   };
   if (afterGap) saveRideGap(storage, { activityId, owner: state.userId, metres: unrecordedM, seconds: unrecordedS });
   storage.set(GPS_STORAGE_KEYS.CURRENT_STATS, JSON.stringify(newStats));
@@ -2138,6 +2907,7 @@ export class GpsSyncManager {
           JSON.stringify({ ...state, isTracking: false, isPaused: false, pausedAtMs: null, pausedWallMs: null }),
         );
       }
+      await undoFailedStart(storage);
       await retryPendingFinalization();
       continueDelivery();
       throw error;
@@ -2195,6 +2965,7 @@ export class GpsSyncManager {
     if (!state.isTracking) return false;
 
     // Before the stop is closed: after a gap it begins at the held position.
+    state = recordAllWaiting(storage, state, 'pause');
     if (isHeldAfterGap(state)) state = settleHeldPosition(storage, state);
     noteOpenRideTime(storage);
     const pausedState = pauseTrackingState(state, rideNowMs(storage));
@@ -2250,7 +3021,7 @@ export class GpsSyncManager {
     }
     if (!state.isPaused) return state.isTracking;
 
-    state = settleHeldPosition(storage, state);
+    state = settleHeldPosition(storage, recordAllWaiting(storage, state, 'resume'));
     const activityId = state.activityId!;
     noteOpenRideTime(storage);
     const now = rideNowMs(storage);
@@ -2285,6 +3056,7 @@ export class GpsSyncManager {
       }
 
       if (!started) started = await startProducerForRide(storage, activityId, resolution);
+      else watchRideSaving(activeState.recordingSince?.wallMs, rideKey(storage, activeState));
       // Suspended or stopped while this waited: that decision stands.
       if (!started || !isRecordingRide(storage, activityId)) return false;
     } catch (error) {
@@ -2300,6 +3072,7 @@ export class GpsSyncManager {
         );
       }
       firebaseCapture(error, 'GPS_LOCATION_RESUME_FAILED');
+      await undoFailedStart(storage);
       throw error;
     }
 
@@ -2309,9 +3082,12 @@ export class GpsSyncManager {
   }
 
   async stopTracking(): Promise<StopResult> {
+    const pressed: { stop?: PressedStop | null } = {};
     try {
-      return await this._stopTracking();
+      return await this._stopTracking(pressed);
     } catch (error) {
+      const storage = getGpsStorage();
+      if (storage) undoStop(storage, pressed.stop);
       await this._afterFailedStop();
       throw error;
     }
@@ -2337,7 +3113,7 @@ export class GpsSyncManager {
     }
   }
 
-  private async _stopTracking(): Promise<StopResult> {
+  private async _stopTracking(pressed: { stop?: PressedStop | null }): Promise<StopResult> {
     const press = pressNow();
     const storage = getGpsStorage() ?? (await initializeGpsStorage());
     if (!storage) {
@@ -2350,26 +3126,37 @@ export class GpsSyncManager {
     const stopRequestedMs = rideNowMs(storage, press);
 
     let state = loadTrackingState(storage);
-    const activityId = state?.activityId ?? null;
 
     // Another account's ride (or one with no known owner) is not this rider's
     // to end. STOP still always silences a working GPS: the ride is paused and
     // waits for its owner.
-    if (activityId != null && !isActiveGpsOwner(state?.userId)) {
+    if (state?.activityId != null && !isActiveGpsOwner(state.userId)) {
       suspendRecordingRide(storage);
       await stopProducerIfIdle(storage, 'GPS_LOCATION_STOP_FAILED');
       return { finalized: false, pendingUpload: 0 };
     }
 
+    const ctx = captureGpsDeliveryContext();
+    const stop = noteStop(storage, state, press, stopRequestedMs);
+    pressed.stop = stop;
+    const catchingUp = stop && catchUpBeforeEnd(storage);
+    if (catchingUp) {
+      await catchingUp;
+      state = loadTrackingState(storage);
+      // Another ride began meanwhile; that START recorded the end of this one. After a sign-out
+      // it is still this ride: STOP was pressed by its owner.
+      if (rideKey(storage, state) !== stop.ride) return { finalized: false, pendingUpload: 0 };
+    }
+    const activityId = state?.activityId ?? null;
+
     // Everything that describes the stopped ride is read and persisted BEFORE
-    // the first await: GPS stopping, the route PATCH and uploads can each take
+    // the next await: GPS stopping, the route PATCH and uploads can each take
     // long enough for the process to be killed or for another ride to own the
     // shared slots. The flag below also fences the producer, so the distance
     // is final.
-    const ctx = captureGpsDeliveryContext();
     const rideOwner = state?.userId ?? null;
     // Before the STOP is recorded: from then on the ride is only sent.
-    if (state) state = settleHeldPosition(storage, state);
+    if (state) state = settleHeldPosition(storage, recordAllWaiting(storage, state, 'end'));
     let rideSeconds: number | undefined;
     let elevationGainM: number | undefined;
     let stoppedSeconds: number | undefined;
@@ -2384,7 +3171,7 @@ export class GpsSyncManager {
         stats = countFromFirst(stats);
         storage.set(GPS_STORAGE_KEYS.CURRENT_STATS, JSON.stringify(stats));
       }
-      stoppedSeconds = (stats.stoppedS ?? 0) + openStopS(stats, state, stopWallMs);
+      stoppedSeconds = (stats.stoppedS ?? 0) + openStopS(stats, state, stop?.press.wallMs ?? stopWallMs);
       stoppedMeters = stats.stoppedM ?? 0;
       unrecordedM = stats.unrecordedM ?? 0;
       unrecordedS = stats.unrecordedS;
@@ -2396,7 +3183,7 @@ export class GpsSyncManager {
       // The first recorded STOP is authoritative: a repeated STOP (after a
       // restart that found the intent) never moves the end time.
       const firstStop = loadPendingFinalization(storage, activityId);
-      const end = rideEnd(state, loadWallStartMs(storage), stopRequestedMs);
+      const end = endOfRide(storage, state, stop?.endMs ?? stopRequestedMs);
       rideSeconds = firstStop ? firstStop.ride_seconds : end.ride_seconds;
       elevationGainM = firstStop ? firstStop.elevation_gain_m : currentClimbM(storage);
       distanceM = currentDistanceM(storage);
@@ -2418,7 +3205,9 @@ export class GpsSyncManager {
         JSON.stringify({ ...state, isTracking: false, isPaused: false, pausedAtMs: null, pausedWallMs: null }),
       );
     }
+    forgetStop(storage, stop);
     this._stopBackgroundWork();
+    if (stop) await forgetAfterEnd(storage, stop);
     await stopProducerIfIdle(storage, 'GPS_LOCATION_STOP_FAILED');
 
     // The ride is ended and stored. The rest needs the server, which may not answer for minutes.
