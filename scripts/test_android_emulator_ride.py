@@ -2,9 +2,8 @@
 
 import re
 import unittest
-from pathlib import Path
-
 from importlib.util import module_from_spec, spec_from_file_location
+from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 WORKFLOW = (HERE.parent / ".github" / "workflows" / "android-emulator-ride.yml").read_text(

@@ -106,8 +106,16 @@ class Gps(threading.Thread):
             if self.moving.is_set():
                 self.steps += 1
             try:
-                adb("emu", "geo", "fix", f"{START_LON:.6f}",
-                    f"{START_LAT + self.steps * STEP_DEG:.6f}", "120", check=False, timeout=20)
+                adb(
+                    "emu",
+                    "geo",
+                    "fix",
+                    f"{START_LON:.6f}",
+                    f"{START_LAT + self.steps * STEP_DEG:.6f}",
+                    "120",
+                    check=False,
+                    timeout=20,
+                )
             except subprocess.TimeoutExpired:
                 pass
             self.stopped.wait(1.0)
@@ -180,8 +188,9 @@ def home_lab(*args: str, stdin: str | None = None) -> str:
 
 def ride(app: App, gps: Gps, apk: Path, password: str) -> dict[str, float]:
     home_lab("create-tenant", TENANT)
-    home_lab("create-test-account", USER, "--tenant", TENANT, "--password-stdin",
-             stdin=password + "\n")
+    home_lab(
+        "create-test-account", USER, "--tenant", TENANT, "--password-stdin", stdin=password + "\n"
+    )
     app.step("synthetic tenant and account on the server of this job")
 
     adb("install", "-r", str(apk), timeout=600)
@@ -274,7 +283,6 @@ def main() -> int:
     args.out.mkdir(parents=True, exist_ok=True)
 
     password = "".join(secrets.choice(string.ascii_letters + string.digits) for _ in range(24))
-    print(f"::add-mask::{password}", flush=True)
     app, gps = App(args.out), Gps()
     problem, result = "", {}
     try:
@@ -284,14 +292,19 @@ def main() -> int:
         print(f"FAIL: {problem}", file=sys.stderr, flush=True)
         app.shot("failure")
         # The log of the job only, filtered; never an artifact.
-        log = adb("logcat", "-d", "-t", "200", "-s", "ReactNativeJS:*", "AndroidRuntime:E",
-                  check=False)
+        log = adb(
+            "logcat", "-d", "-t", "200", "-s", "ReactNativeJS:*", "AndroidRuntime:E", check=False
+        )
         print(redact(log, password))
     finally:
         gps.stopped.set()
 
-    lines = ["# Android emulator ride (synthetic data)", "",
-             f"Result: {'FAIL: ' + problem if problem else 'PASS'}", ""]
+    lines = [
+        "# Android emulator ride (synthetic data)",
+        "",
+        f"Result: {'FAIL: ' + problem if problem else 'PASS'}",
+        "",
+    ]
     lines += [f"- {name}" for name in app.done]
     if result:
         lines += ["", f"Server: {result['points']} points, {result['distance_m']} m"]
