@@ -64,6 +64,17 @@ def find_node(xml: str, *, testid: str | None = None, text: str | None = None):
     return None
 
 
+def field_length(xml: str, testid: str) -> int:
+    """Characters in the input with this testID; a password shows as as many dots."""
+    try:
+        root = ET.fromstring(xml)
+    except ET.ParseError:
+        return 0
+    return next(
+        (len(n.get("text", "")) for n in root.iter("node") if n.get("resource-id") == testid), 0
+    )
+
+
 def redact(text: str, *values: str) -> str:
     """Tokens and the given values never reach the public log."""
     text = re.sub(r"eyJ[\w-]+\.[\w-]+\.[\w-]+", "<token>", text)
@@ -160,9 +171,18 @@ class App:
         adb("shell", "input", "swipe", str(x), str(y), str(x), str(y), str(ms))
 
     def type(self, testid: str, value: str) -> None:
-        self.tap(testid)
-        adb("shell", "input", "text", value.replace(" ", "%s"))
-        time.sleep(1)
+        # A slow emulator can drop what is typed before the field has the focus.
+        for _ in range(3):
+            self.tap(testid)
+            time.sleep(2)
+            adb("shell", "input", "text", value.replace(" ", "%s"))
+            time.sleep(2)
+            typed = field_length(self.dump(), testid)
+            if typed == len(value):
+                return
+            adb("shell", "input", "keyevent", "KEYCODE_MOVE_END")
+            adb("shell", "input", "keyevent", *["KEYCODE_DEL"] * typed, check=False)
+        raise Failed(f"the text did not reach the field: {testid}")
 
     def shot(self, name: str) -> None:
         self.shots += 1

@@ -126,6 +126,7 @@ jobs:
           for scale in window_animation_scale transition_animation_scale animator_duration_scale; do
             "$ADB" shell settings put global "$scale" 0
           done
+          "$ADB" shell settings put secure show_ime_with_hard_keyboard 0
           "$ADB" shell cmd location set-location-enabled true
           "$ADB" shell input keyevent 82
 

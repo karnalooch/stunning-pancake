@@ -72,6 +72,11 @@ class HelperTests(unittest.TestCase):
         self.assertIsNone(ride.find_node(self.XML, testid="absent"))
         self.assertIsNone(ride.find_node("", testid="a"))
 
+    def test_field_length(self):
+        self.assertEqual(ride.field_length(self.XML, "start-ride-primary"), 5)
+        self.assertEqual(ride.field_length(self.XML, "absent"), 0)
+        self.assertEqual(ride.field_length("", "a"), 0)
+
     def test_redact(self):
         text = ride.redact("Bearer abc.def eyJa.eyJb.c_d {'password': 'x1'} pw=s3cret", "s3cret")
         for hidden in ("abc.def", "eyJa", "x1", "s3cret"):
