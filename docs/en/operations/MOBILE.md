@@ -95,6 +95,12 @@ Before any runtime acceptance or Maestro session, run the strict preflight again
 
 ---
 
+## Ride proof on an emulator in CI
+
+The `Android emulator ride` workflow (`.github/workflows/android-emulator-ride.yml`) builds a `pilot-local` test APK (x86_64 only), starts the Home Lab server in the same job and takes the emulator through login, onboarding and one ride with simulated GPS; the server confirms it with `verify-ride`. Data and secrets are synthetic and disappear with the runner; the artifact holds screenshots and a report, never the APK.
+
+It is run by hand (`workflow_dispatch`, available once it is on `main`); a PR starts it only when it changes the files of the proof itself. It does not replace a phone: it does not check riding with the screen off, battery, a real GPS receiver, loss of network, HTTPS or the driving APK.
+
 ## Environment variables (names only)
 
 | Variable | Purpose |

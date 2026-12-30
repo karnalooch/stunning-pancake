@@ -1,0 +1,147 @@
+name: Android emulator ride
+
+# A test build of the app, installed on an emulator, drives one synthetic ride against the
+# Home Lab stack started in the same job. Screenshots are the artifact.
+#  - No repository secrets, no connection to any real server; the repository, the log and the
+#    artifacts are public. The APK is never uploaded.
+#  - Cost (Gumball CI Cost Governor): manual runs only. The `pull_request` trigger, limited to
+#    the files of this proof, exists because a new workflow cannot be dispatched before it is
+#    on main; no other change of the app or the server starts it.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/android-emulator-ride.yml"
+      - "scripts/android_emulator_ride.py"
+      - "scripts/test_android_emulator_ride.py"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-emulator-ride-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  emulator-ride:
+    name: Emulator ride with server in the job
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      # The test variant of the phone: localhost over `adb reverse`, cleartext only here.
+      NODE_ENV: production
+      EAS_BUILD_PROFILE: pilot-local
+      MOBILE_RUNTIME_ACCEPTANCE: "true"
+      EXPO_PUBLIC_API_URL: http://localhost:8000
+      EXPO_PUBLIC_TELEMETRY_URL: http://localhost:8001
+      EXPO_PUBLIC_TELEMETRY_WS_INGEST: "false"
+      EXPO_PUBLIC_ENABLE_FIREBASE: "false"
+      EXPO_PUBLIC_VISION_FIXTURES: "false"
+      SYSTEM_IMAGE: system-images;android-34;google_apis;x86_64
+
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.12"
+
+      - name: Contract of this proof
+        run: python -m unittest scripts/test_android_emulator_ride.py -v
+
+      - name: Require hardware virtualisation and free some disk
+        run: |
+          set -euo pipefail
+          test -e /dev/kvm
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sudo rm -rf /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24.21.0
+
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Frozen workspace install
+        run: |
+          corepack enable
+          corepack prepare pnpm@12.4.2 --activate
+          pnpm install --frozen-lockfile
+
+      - name: Clean Android prebuild
+        working-directory: mobile
+        run: pnpm exec expo prebuild --clean --platform android --no-install
+
+      - name: Compile the test APK (release bundle, emulator ABI only)
+        working-directory: mobile/android
+        run: |
+          set -euo pipefail
+          sed -i 's/-Xmx2048m/-Xmx4096m/; s/-XX:MaxMetaspaceSize=512m/-XX:MaxMetaspaceSize=1g/' gradle.properties
+          ./gradlew assembleRelease --no-daemon --stacktrace --max-workers=2 \
+            -PreactNativeArchitectures=x86_64
+          mv app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/test.apk"
+
+      - name: Start the server of this job (Home Lab stack, fresh secrets)
+        run: |
+          set -euo pipefail
+          python -m pip install -r scripts/requirements-home-lab.txt
+          python scripts/home_lab.py init
+          while IFS='=' read -r name value; do
+            case "$name" in
+              *PASSWORD|*SECRET|*SECRET_KEY|*ENCRYPTION_KEY) echo "::add-mask::$value" ;;
+            esac
+          done < .env.home
+          python scripts/home_lab.py up
+
+      - name: Boot the emulator
+        run: |
+          set -euo pipefail
+          SDK="$ANDROID_HOME"
+          TOOLS="$SDK/cmdline-tools/latest/bin"
+          yes | "$TOOLS/sdkmanager" --licenses > /dev/null || true
+          "$TOOLS/sdkmanager" --install platform-tools emulator "$SYSTEM_IMAGE" > /dev/null
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | "$TOOLS/avdmanager" create avd -n ride -k "$SYSTEM_IMAGE" -d pixel_5
+          # A hardware keyboard keeps the on-screen one from covering the buttons.
+          echo "hw.keyboard=yes" >> "$ANDROID_AVD_HOME/ride.avd/config.ini"
+          echo "$SDK/platform-tools" >> "$GITHUB_PATH"
+          nohup "$SDK/emulator/emulator" -avd ride -no-window -no-audio -no-boot-anim \
+            -no-snapshot -gpu swiftshader_indirect -memory 4096 > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          ADB="$SDK/platform-tools/adb"
+          timeout 600 "$ADB" wait-for-device
+          timeout 600 bash -c "until [ \"\$($ADB shell getprop sys.boot_completed | tr -d '\r')\" = 1 ]; do sleep 3; done" \
+            || { tail -n 50 "$RUNNER_TEMP/emulator.log"; exit 1; }
+          for scale in window_animation_scale transition_animation_scale animator_duration_scale; do
+            "$ADB" shell settings put global "$scale" 0
+          done
+          "$ADB" shell settings put secure show_ime_with_hard_keyboard 0
+          # No screenshot shows the last typed character of a password.
+          "$ADB" shell settings put system show_password 0
+          "$ADB" shell cmd location set-location-enabled true
+          "$ADB" shell input keyevent 82
+
+      - name: Drive one synthetic ride
+        run: python scripts/android_emulator_ride.py --apk "$RUNNER_TEMP/test.apk" --out artifacts/emulator-ride
+
+      - name: Upload screenshots and report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: emulator-ride-${{ github.run_id }}
+          path: |
+            artifacts/emulator-ride/*.png
+            artifacts/emulator-ride/report.md
+          if-no-files-found: ignore
+          retention-days: 7

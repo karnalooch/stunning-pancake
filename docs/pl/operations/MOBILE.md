@@ -96,6 +96,12 @@ Przed runtime acceptance lub sesją Maestro uruchom ścisły preflight ponownie,
 
 ---
 
+## Próba jazdy na emulatorze w CI
+
+Workflow `Android emulator ride` (`.github/workflows/android-emulator-ride.yml`) buduje testowy APK `pilot-local` (tylko x86_64), stawia serwer Home Lab w tym samym jobie i przechodzi na emulatorze przez logowanie, onboarding i jedną jazdę z symulowanym GPS; serwer potwierdza ją przez `verify-ride`. Dane i sekrety są syntetyczne i znikają z runnerem; artefaktem są zrzuty ekranu i raport, bez APK.
+
+Uruchamianie ręczne (`workflow_dispatch`, dostępne po scaleniu z `main`); PR uruchamia próbę tylko wtedy, gdy zmienia jej własne pliki. Próba nie zastępuje telefonu: nie sprawdza jazdy przy zgaszonym ekranie, baterii, prawdziwego odbiornika GPS, utraty sieci, HTTPS ani APK do jazdy.
+
 ## Zmienne środowiskowe (nazwy)
 
 | Zmienna | Cel |
