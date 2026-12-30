@@ -11,8 +11,7 @@ from rest_framework.decorators import action
 from rest_framework.renderers import BaseRenderer
 from rest_framework.response import Response
 
-from core.redis_cluster import get_redis
-
+from . import anti_cheat_config
 from .live_map_rbac import LiveMapAccess, OperatorAccess, has_live_map_access
 from .models import POI, Activity, PrivacyZone, Voucher
 from .serializers import (
@@ -29,46 +28,24 @@ from .social import SocialSharingService
 logger = logging.getLogger(__name__)
 
 
-ANTI_CHEAT_DEFAULTS = {"brouterCutoff": 1.5, "mlSensitivity": 0.8, "autoBan": True}
-# The same ranges as the sliders of the admin panel.
-ANTI_CHEAT_RANGES = {"brouterCutoff": (1.0, 3.0), "mlSensitivity": (0.5, 1.0)}
-
-
-def _anti_cheat_value_ok(key, value) -> bool:
-    if key == "autoBan":
-        return isinstance(value, bool)
-    low, high = ANTI_CHEAT_RANGES[key]
-    # bool is an int in Python; NaN and infinity fail the comparison.
-    return type(value) in (int, float) and low <= value <= high
-
-
 class TelemetryConfigView(views.APIView):
     """
     View for getting and setting anti-cheat configuration.
     Stored in Redis for real-time dynamic updates across the cluster.
     """
 
-    permission_classes = (permissions.IsAuthenticated,)
+    def get_permissions(self):
+        # Operators read it; who may write is checked in post().
+        if self.request.method == "POST":
+            return [permissions.IsAuthenticated()]
+        return [OperatorAccess()]
 
     def get(self, request):
-        stored = {}
         try:
-            config_raw = get_redis().get("telemetry:config")
-            if config_raw:
-                stored = json.loads(config_raw)
-        except Exception:
-            pass
-        if not isinstance(stored, dict):
-            stored = {}
-
-        return Response(
-            {
-                key: stored[key]
-                if key in stored and _anti_cheat_value_ok(key, stored[key])
-                else default
-                for key, default in ANTI_CHEAT_DEFAULTS.items()
-            }
-        )
+            _, config, version = anti_cheat_config.read_state()
+        except anti_cheat_config.ConfigUnavailable:
+            return self._unavailable()
+        return Response({**config, "version": version})
 
     def post(self, request):
         # One setting for the whole platform, so no organisation may change it.
@@ -80,20 +57,40 @@ class TelemetryConfigView(views.APIView):
         data = request.data if isinstance(request.data, dict) else {}
         invalid = [
             key
-            for key in ANTI_CHEAT_DEFAULTS
-            if key not in data or not _anti_cheat_value_ok(key, data[key])
+            for key in anti_cheat_config.DEFAULTS
+            if key not in data or not anti_cheat_config.value_ok(key, data[key])
         ]
+        # The version of the setting the sender saw, so that nobody else's change is lost.
+        if type(data.get("version")) is not int:
+            invalid.append("version")
         if invalid:
             return Response(
                 {"detail": f"Missing or invalid anti-cheat values: {', '.join(invalid)}."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        config = {key: data[key] for key in ANTI_CHEAT_DEFAULTS}
+        config = {key: data[key] for key in anti_cheat_config.DEFAULTS}
         try:
-            get_redis().set("telemetry:config", json.dumps(config))
-            return Response({"status": "ok", "config": config})
-        except Exception:
-            return Response({"status": "ok", "config": config})
+            outcome, version = anti_cheat_config.change_config(request, config, data["version"])
+        except anti_cheat_config.ConfigUnavailable:
+            return self._unavailable()
+        if outcome == "conflict":
+            return Response(
+                {"detail": "The anti-cheat config was changed meanwhile. Read it again."},
+                status=status.HTTP_409_CONFLICT,
+            )
+        if outcome == "unknown":
+            return Response(
+                {"detail": "It is not known whether the change was saved.", "outcome": outcome},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+        return Response({"status": "ok", "config": config, "version": version})
+
+    @staticmethod
+    def _unavailable():
+        return Response(
+            {"detail": "Anti-cheat config is temporarily unavailable."},
+            status=status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
 
 
 class ActivityViewSet(viewsets.ModelViewSet):

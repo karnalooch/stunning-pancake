@@ -74,6 +74,7 @@ def _queue_row(activity: Activity) -> dict:
         # Why it waits, and the ride it shares its time with.
         "reason": "overlaps_own_ride" if activity.overlaps_activity_id else None,
         "overlaps_activity_id": activity.overlaps_activity_id,
+        "hold_reasons": [f for f in activity.gpx_forensics_flags or [] if f.startswith("held_")],
     }
 
 
@@ -124,7 +125,12 @@ class ModerationQueueView(APIView):
 def record_moderation_audit(request, activity: Activity, action: str, details: dict | None = None):
     from users.models import AuditLog
 
+    # The person who decided; under impersonation, the one behind it.
+    auth = getattr(request, "auth", None)
+    impersonated = hasattr(auth, "get") and auth.get("impersonated")
+
     AuditLog.objects.create(
+        impersonator_id=auth.get("impersonator_id") if impersonated else request.user.id,
         action=action,
         status_code=200,
         ip_address=request.META.get("REMOTE_ADDR"),

@@ -238,14 +238,16 @@ Odpowiedź nie zawiera tokenu `refresh`: podglądu nie można przedłużyć. Ko�
 | `/vouchers/redeem/<code>/` | POST | Redeem vouchera | Authenticated |
 | `/telemetry/live/` | GET | Live telemetry (HTTP) | Global Owner; Tenant Admin / Moderator z tenantem |
 | `/telemetry/anomalies/` | GET | Lista anomalii (bez jazd już ocenionych) | GLOBAL_OWNER; TENANT_ADMIN / TENANT_MODERATOR (własna organizacja) |
-| `/telemetry/config/` | GET | Konfiguracja telemetrii | Authenticated |
-| `/telemetry/config/` | POST | Aktualizacja konfiguracji anti-cheat (jedna dla platformy): `brouterCutoff` 1.0–3.0, `mlSensitivity` 0.5–1.0, `autoBan` (automatyczne odrzucanie jazd) `true`/`false`; wymagane wszystkie trzy, inaczej 400 | GLOBAL_OWNER |
+| `/telemetry/config/` | GET | Konfiguracja anti-cheat; 503, gdy magazyn ustawień jest niedostępny; odpowiedź zawiera `version` | GLOBAL_OWNER, TENANT_ADMIN, TENANT_MODERATOR |
+| `/telemetry/config/` | POST | Aktualizacja konfiguracji anti-cheat (jedna dla platformy): `brouterCutoff` 1.0–3.0, `mlSensitivity` 0.5–1.0, `autoBan` (automatyczne odrzucanie jazd) `true`/`false`; wymagane wszystkie trzy i `version` z odczytu, inaczej 400; 409, gdy ktoś zmienił ustawienia w międzyczasie; 503, gdy magazyn jest niedostępny albo (`outcome: "unknown"`) nie wiadomo, czy zmiana się zapisała. Zmiana nie jest operacją atomową: w dzienniku audytu najpierw powstaje wpis o zamiarze (kto, kiedy, z jakiej wartości na jaką), potem o wyniku; brak wpisu o wyniku znaczy, że wynik trzeba sprawdzić odczytem | GLOBAL_OWNER |
 
 `POST /sessions/` przyjmuje `type`, `start_time`, `event_id` i `client_request_id`; wysłane `end_time`, `distance` i `route_path` są pomijane. `POST /sessions/<id>/finalize-durable/` zapisuje `distance` tylko od 0 do 2 000 000 m; inną liczbę pomija i kończy jazdę.
 
 Jazdy nie można usunąć przez API (`DELETE` daje 405); usunięcie na prośbę osoby wykonuje obsługa według [procedury](security/T72_DATA_LIFECYCLE_CONTRACT.md#deleting-one-ride-on-a-persons-request). Po zakończeniu jazdy `PUT`/`PATCH` pomija `type` i `start_time`.
 
 Automat nie zalicza jazdy, której czas przez ponad 60 s pokrywa się z zaliczoną jazdą tej samej osoby. Jazda zostaje zapisana i widoczna w historii i czeka na moderatora; `GET /admin/moderation/queue/` podaje dla niej `reason: "overlaps_own_ride"` i `overlaps_activity_id` (poza tym oba pola są `null`). Czas jazdy to czas od pierwszego do ostatniego zapisanego punktu, a gdy serwer go nie ma, od `start_time` do `end_time`. Zatwierdzenie przez moderatora zalicza jazdę i zdejmuje oznaczenie.
+
+Przy wyłączonym automatycznym odrzucaniu (`autoBan`) jazda uznana za podejrzaną nie jest zaliczana i czeka na moderatora. Kolejka podaje dla niej `hold_reasons` (kody `held_*`, bez miejsc); kody zostają przy jeździe po decyzji.
 
 ### Admin Activities
 
