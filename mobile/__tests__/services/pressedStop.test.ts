@@ -111,11 +111,11 @@ async function dies(work: () => Promise<unknown>, arm: (kill: () => void) => voi
   return true;
 }
 /** STOP is pressed and JS dies in its first break. */
-async function diesInStop(stop: () => Promise<unknown>): Promise<number> {
+async function diesInStop(stop: () => Promise<unknown>, activityId = RIDE): Promise<number> {
   const pressedAt = now;
   expect(await dies(stop, (kill) => inBreaks(kill))).toBe(true);
   // Something was taken, not all, and the end is not recorded.
-  expect(recorded().length).toBeGreaterThan(2);
+  expect(recorded(activityId).length).toBeGreaterThan(2);
   expect(ends()).toEqual([]);
   expect(isGpsOn()).toEqual([true, true]);
   return pressedAt;
@@ -269,6 +269,44 @@ describe.each(PATHS)('JS dies while %s takes what waited', (_name, stop) => {
     expect(recorded()).toEqual(upTo(21));
     expect(isGpsOn()).toEqual([false, false]);
     expect(queue.saved).not.toContain(queue.number);
+  });
+
+  test('a ride started without a network, and the phone restarts: sent later it is one ride that ends at the press', async () => {
+    resetWorld();
+    resetQueue();
+    Object.assign(world(), { online: false, idPerStartTime: new Map() });
+    startJs();
+    const storage = (await require('../../src/services/gpsEncryptedStorage').initializeGpsStorage())!;
+    const request = { type: 'BIKE', start_time: new Date(now).toISOString(), client_request_id: 'made-at-start' };
+    const local: number = require('../../src/services/rideIds').registerLocalRide(storage, { owner: 1, ...request });
+    await ride.startTracking(local);
+    m.stopGpsBackgroundSync();
+    await go(0);
+    await goDead(1, 21);
+    startJs();
+    const pressedAt = await diesInStop(stop, local);
+    now += 60_000;
+    bootAt = now - 20_000;
+    startJs();
+    await m.recoverGpsDataOnLaunch();
+    expect(ends()).toEqual([[local, 1, pressedAt]]);
+    expect(isGpsOn()).toEqual([false, false]);
+    expect(world().sessionCreates).toBe(0);
+
+    now += 600_000;
+    startJs();
+    world().online = true;
+    await m.recoverGpsDataOnLaunch();
+    // The asking without a network and with it is the same request.
+    expect(world().sessionBodies.every((b) => b.client_request_id === 'made-at-start')).toBe(true);
+    const [server] = [...world().idPerStartTime!.values()];
+    expect(world().idPerStartTime!.size).toBe(1);
+    expect([...world().finalized.keys()]).toEqual([server]);
+    expect(Date.parse(world().finalized.get(server!)!.endTime!)).toBe(pressedAt);
+    expect(world().batches.every((b) => b.activityId === server)).toBe(true);
+    expect(world().batches.flatMap((b) => b.lats)).toHaveLength(22);
+    expect(new Set(world().batches.flatMap((b) => b.lats)).size).toBe(22);
+    expect(ends()).toEqual([]);
   });
 
   test('the phone does not answer in a break: STOP waits a second for it, no longer', async () => {

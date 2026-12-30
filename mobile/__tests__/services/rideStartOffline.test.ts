@@ -172,6 +172,31 @@ describe('START without a network (#796)', () => {
     expect(world().finalizeCalls).toEqual([server]);
   });
 
+  test('the server ends the ride and its answer is lost: not told as sent, and the next try ends the same ride', async () => {
+    noNetwork();
+    await press();
+    for (const metres of [0, 10, 20]) await go(metres);
+    networkBack();
+    world().onAnswer = (what) => {
+      if (what === 'end') throw new Error('no answer');
+    };
+    const stopped = await svc.stopRideSession(OWNER);
+    const sent = (await stopped.sending) ?? stopped;
+    expect([stopped.finalized, sent.finalized]).toEqual([false, false]);
+    expect(world().finalized.size).toBe(1);
+    expect(m.hasRideWaitingToBeSent(OWNER)).toBe(true);
+
+    launch();
+    now += 60_000;
+    world().onAnswer = null;
+    await m.recoverGpsDataOnLaunch();
+    expect(m.hasRideWaitingToBeSent(OWNER)).toBe(false);
+    const { finalizeCalls, finalizeEnds, finalized, idPerStartTime } = world();
+    expect(finalizeCalls.length).toBeGreaterThan(1);
+    expect([new Set(finalizeCalls).size, new Set(finalizeEnds).size, finalized.size, idPerStartTime!.size]).toEqual([1, 1, 1, 1]);
+    expectOnlyServerNumbers(finalizeCalls[0]!, 3);
+  });
+
   test('two rides in a row without a network are two rides on the server', async () => {
     noNetwork();
     const first = await press();

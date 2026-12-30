@@ -32,6 +32,8 @@ const LACKS: Record<string, { missingAltitude?: true; localRides?: true; startFi
   '6f9c627a2e599162120f5aa91a719c593221037d': { missingAltitude: true, localRides: true, startFix: true, requestId: true },
   // 0.3.19: no note of the way before the first accurate position (#824), no id of the request that makes a ride (#806).
   'ed29a7725f5bbcf3f56e14e4c7e44745b2690c1d': { startFix: true, requestId: true },
+  // 0.3.23: no id of the request that makes a ride (#806).
+  'e65ea8fc3fcad7df99b58c07d1aad07598eabad3': { requestId: true },
 };
 
 let born = START;
