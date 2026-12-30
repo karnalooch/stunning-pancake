@@ -193,6 +193,10 @@ function FinishStep(props: OnboardingAlpineProps & { onDeniedShown: () => void }
           </View>
         ))}
       </AlpineTile>
+      {/* Before the phone asks: why the location is needed with the screen off too. */}
+      <AlpineText testID="onboarding-location-why" style={styles.locationWhy}>
+        {t.gpsAlpine.permissionBody}
+      </AlpineText>
       <AlpineButton
         label={props.isSubmitting ? t.entry.starting : t.entry.enter}
         onPress={props.onFinish}
@@ -245,6 +249,7 @@ const styles = StyleSheet.create({
   },
   summaryLine: { borderBottomWidth: 1, borderBottomColor: ALPINE_DAY.line },
   summaryText: { flexShrink: 1, lineHeight: 20 },
+  locationWhy: { marginBottom: 12.8 },
   denied: {
     marginTop: 16,
     padding: 11.2,
