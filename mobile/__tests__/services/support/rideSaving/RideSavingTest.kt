@@ -1,6 +1,9 @@
 package com.fourvelo.ridenotification
 
 import android.app.Application
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.os.Bundle
 import android.util.Log
 import expo.modules.location.taskConsumers.LocationTaskConsumer
@@ -28,10 +31,20 @@ private fun begin() {
   stop()
   Phone.pass(60_000)
   Phone.cameUp.clear()
+  Phone.vibrated = 0
   Phone.notificationsOn = true
   Phone.broken = false
   Log.lines.clear()
   start()
+}
+
+/** The saving stops and goes on again. */
+private fun standstill() {
+  begin()
+  val number = position()
+  Phone.pass(20_000)
+  repeat(20) { position(); Phone.pass(5_000) }
+  saved(number + 20)
 }
 
 /** A new process: Android makes the provider, and nothing but the store is left of the old one. */
@@ -250,6 +263,33 @@ fun main() {
   Phone.broken = false
   repeat(3) { position(); Phone.pass(10_000) }
   check("a failed notification is tried again", Phone.cameUp.size, 1)
+
+  // ALR-01, a new installation: the alert vibrates, once for each time the saving stops, without a sound.
+  Phone.channels.clear()
+  begin()
+  repeat(20) { saved(position()); Phone.pass(5_000) }
+  check("a ride that is saved has no alert and no channel", Phone.vibrated to Phone.channels.size, 0 to 0)
+  standstill()
+  check("one alert, one vibration", Phone.cameUp.size to Phone.vibrated, 1 to 1)
+  val channel = Phone.channels.values.single()
+  check("no sound", channel.sound, null)
+  check("two pairs", channel.vibrationPattern?.toList(), listOf<Long>(0, 200, 100, 200, 400, 200, 100, 200))
+  check("over the screen, also a locked one", channel.importance to channel.lockscreenVisibility, NotificationManager.IMPORTANCE_HIGH to Notification.VISIBILITY_PUBLIC)
+
+  // The rider turned its vibration off in the settings of the phone: it stays so.
+  channel.enableVibration(false)
+  standstill()
+  check("the setting of the rider stays", Phone.cameUp.size to Phone.vibrated, 1 to 0)
+  check("in the same channel", Phone.channels.values.single() === channel, true)
+
+  // ALR-02, an update from 0.3.23 (22), which had the channel of the ride only: that one stays as it was.
+  val ofTheRide = NotificationChannel("ride", "ride", 2).apply { setSound(null, null) }
+  Phone.channels.clear()
+  Phone.channels[ofTheRide.id] = ofTheRide
+  standstill()
+  check("the alert vibrates after an update", Phone.cameUp.size to Phone.vibrated, 1 to 1)
+  check("the old channel is not touched", Phone.channels["ride"] === ofTheRide && !ofTheRide.vibrates && ofTheRide.importance == 2, true)
+  check("one new channel", Phone.channels.size, 2)
 
   println(if (failed == 0) "ok" else "$failed failed")
 }

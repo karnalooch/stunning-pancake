@@ -66,6 +66,8 @@ internal object RideSaving {
   private const val A_DAY_MS = 24L * 60 * 60_000
   /** Above the numbers of the last process that are not on the disk. */
   private const val NEW_PROCESS = 1_000_000L
+  /** Two pairs, as `ride_warning` in HapticService.ts, but longer: the phone may be in a pocket. */
+  private val VIBRATION = longArrayOf(0, 200, 100, 200, 400, 200, 100, 200)
 
   private val handler by lazy {
     Handler(HandlerThread(TAG).apply { start() }.looper)
@@ -262,10 +264,12 @@ internal object RideSaving {
     // The rider sees nothing then, and nothing here can change that.
     if (!manager.areNotificationsEnabled()) Log.w(TAG, "The ride is not being saved; notifications are off")
     manager.createNotificationChannel(
-      // High: shown over the screen. The app makes no sounds (#521).
+      // High: shown over the screen. The app makes no sounds, it only vibrates (#521). This counts when
+      // the channel is made for the first time; later the phone keeps what the rider has set for it.
       NotificationChannel(CHANNEL, words.channel, NotificationManager.IMPORTANCE_HIGH).apply {
         setSound(null, null)
-        enableVibration(false)
+        enableVibration(true)
+        vibrationPattern = VIBRATION
         setShowBadge(false)
         lockscreenVisibility = Notification.VISIBILITY_PUBLIC
       }

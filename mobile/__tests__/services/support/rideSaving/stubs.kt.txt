@@ -12,6 +12,10 @@ object Phone {
   /** Every notification that came up, and what is there now. */
   val cameUp = mutableListOf<String>()
   var shown: android.app.Notification? = null
+  /** Of this app, also from its earlier versions: an update keeps them. */
+  val channels = mutableMapOf<String, android.app.NotificationChannel>()
+  /** How many of `cameUp` vibrated. */
+  var vibrated = 0
   /** On the disk. */
   val kept = mutableMapOf<String, String>()
   /** Nothing gets to the disk, and its file cannot be removed either. */
@@ -100,7 +104,9 @@ class Notification(val channel: String, val title: String, val text: String) {
 
 class NotificationChannel(val id: String, val name: CharSequence, val importance: Int) {
   var sound: Any? = "default"
-  var vibrates = true
+  var vibrates = false
+  var vibrationPattern: LongArray? = null
+    set(pattern) { field = pattern; vibrates = pattern != null && pattern.isNotEmpty() }
   var lockscreenVisibility = 0
   @Suppress("UNUSED_PARAMETER")
   fun setSound(sound: Any?, how: Any?) { this.sound = sound }
@@ -110,16 +116,15 @@ class NotificationChannel(val id: String, val name: CharSequence, val importance
 }
 
 class NotificationManager {
-  private var channel: NotificationChannel? = null
   fun areNotificationsEnabled() = Phone.notificationsOn
-  fun createNotificationChannel(channel: NotificationChannel) { this.channel = channel }
+  /** As Android: one that is there already stays as it is, with what the rider has changed. */
+  fun createNotificationChannel(channel: NotificationChannel) { Phone.channels.putIfAbsent(channel.id, channel) }
   @Suppress("UNUSED_PARAMETER")
   fun notify(id: Int, notification: Notification) {
     check(!Phone.broken) { "broken" }
-    val channel = checkNotNull(channel)
-    check(channel.id == notification.channel && channel.importance == IMPORTANCE_HIGH)
-    check(channel.sound == null && !channel.vibrates && channel.lockscreenVisibility == Notification.VISIBILITY_PUBLIC)
+    val channel = checkNotNull(Phone.channels[notification.channel])
     if (!Phone.notificationsOn) return
+    if (channel.vibrates) Phone.vibrated += 1
     Phone.shown = notification
     Phone.cameUp += notification.title
   }
