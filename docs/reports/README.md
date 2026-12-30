@@ -40,6 +40,7 @@ Snapshoty z konkretnych dat — **nie** zastępują runbooków w [../operations/
 | [../admin/P1_ROADMAP.md](../admin/P1_ROADMAP.md) | P1 paczki 1–6, decyzje Q&A, deploy bez staging |
 | [DOCS_STATE_AUDIT_2026-12-22.md](./DOCS_STATE_AUDIT_2026-12-22.md) | Audyt dokumentacji względem main i GitHuba |
 | [POST_MVP_PROPOSAL_2026-12-22.md](./POST_MVP_PROPOSAL_2026-12-22.md) | Po MVP — propozycje, nie decyzje |
+| [WEEK_PLAN_2026-12-30.md](./WEEK_PLAN_2026-12-30.md) | Plan tygodnia 30.12 – 3.01 (snapshot) |
 
 Pakiet sprzedażowy GTM (Tier 0):
 - [../gtm/README.md](../gtm/README.md) — one-pager, DPIA, anti-cheat policy, campaign kit, runbook peak.
