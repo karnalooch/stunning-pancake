@@ -77,6 +77,7 @@ BACKEND_SUITE_TESTS = {
         "rewards/tests/test_t74_idempotency.py",
     ),
     "events_domain": (
+        "events/test_access_event_by_role.py",
         "events/test_event_burst.py",
         "events/test_event_join_leave.py",
         "events/test_event_ranking.py",
