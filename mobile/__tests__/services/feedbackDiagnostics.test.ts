@@ -1,5 +1,8 @@
 /** What a report says about the phone (#557): only the agreed fields, never a place, a person or a message. */
+import { readFileSync } from 'fs';
+import { join } from 'path';
 import { Platform } from 'react-native';
+import { createMMKV } from 'react-native-mmkv';
 
 const mockLocation = {
   getForegroundPermissionsAsync: jest.fn(),
@@ -31,7 +34,14 @@ jest.mock('../../src/services/appBuild', () => ({
 import { collectDiagnostics } from '../../src/services/feedbackDiagnostics';
 import { firebaseCapture } from '../../src/services/FirebaseService';
 import { lockGpsOwner, setActiveGpsOwner } from '../../src/services/gpsOwner';
-import { getRecentErrors } from '../../src/services/recentErrors';
+import {
+  KEEP_ERRORS_MS,
+  REPORTED_ERROR_CODES,
+  __restartErrorLogForTests,
+  getRecentErrors,
+  installErrorLog,
+  noteError,
+} from '../../src/services/recentErrors';
 import { stringsEn } from '../../src/i18n/strings.en';
 import { stringsPl } from '../../src/i18n/strings.pl';
 import { feedbackLines } from '../../src/presentation/alpine/feedbackLines';
@@ -168,4 +178,87 @@ test.each([['pl', stringsPl], ['en', stringsEn]] as const)('%s: every field that
   expect(lines).toHaveLength(Object.keys(data).length);
   expect(lines.join('\n')).not.toMatch(/undefined|null|object/);
   expect(lines.at(-1)!.replace(/\u200B/g, '')).toContain('API_ERROR');
+});
+
+describe('the error log on the phone', () => {
+  const day = 24 * 60 * 60 * 1000;
+  const file = () => createMMKV({ id: 'error-log-v1' });
+  const codes = () => getRecentErrors().map(({ code }) => code);
+
+  beforeEach(() => {
+    file().clearAll();
+    __restartErrorLogForTests();
+  });
+
+  test('outlives the app; only codes and times are written', () => {
+    setActiveGpsOwner(1);
+    firebaseCapture(new Error('rider@example.com 51.234567,19.876543'), 'APP_CRASH');
+    __restartErrorLogForTests();
+    expect(codes()).toEqual(['APP_CRASH']);
+    expect(JSON.parse(file().getString('log')!)).toEqual({
+      account: 1,
+      errors: [{ code: 'APP_CRASH', at: '2026-12-20T12:00:00.000Z' }],
+    });
+  });
+
+  test('after a restart another account does not get it, the same one does', () => {
+    setActiveGpsOwner(1);
+    noteError('APP_FATAL');
+    __restartErrorLogForTests();
+    setActiveGpsOwner(1);
+    expect(codes()).toEqual(['APP_FATAL']);
+    __restartErrorLogForTests();
+    setActiveGpsOwner(2);
+    expect(codes()).toEqual([]);
+  });
+
+  test('drops what is old, from the future, unknown or more than a code and a time', () => {
+    const at = (ms: number) => new Date(Date.now() + ms).toISOString();
+    file().set(
+      'log',
+      JSON.stringify({
+        account: 1,
+        errors: [
+          { code: 'API_ERROR', at: at(-KEEP_ERRORS_MS - 1) },
+          { code: 'APP_FATAL', at: at(2 * day) },
+          { code: '51.234567', at: at(0) },
+          null,
+          { code: 'APP_CRASH', at: at(-day), message: 'Bearer abc' },
+        ],
+      }),
+    );
+    expect(getRecentErrors()).toEqual([{ code: 'APP_CRASH', at: at(-day) }]);
+  });
+
+  test('a broken file does not stop the next note', () => {
+    file().set('log', '{');
+    noteError('API_ERROR');
+    expect(codes()).toEqual(['API_ERROR']);
+  });
+
+  test('a fatal error is noted and goes on to the handler that was there', () => {
+    const global_ = globalThis as { ErrorUtils?: unknown };
+    const before = global_.ErrorUtils;
+    const previous = jest.fn();
+    let handler: (error: unknown, isFatal?: boolean) => void = previous;
+    global_.ErrorUtils = {
+      getGlobalHandler: () => handler,
+      setGlobalHandler: (next: typeof handler) => (handler = next),
+    };
+    installErrorLog();
+    installErrorLog();
+    const error = new Error('x');
+    handler(error, false);
+    expect(codes()).toEqual([]);
+    handler(error, true);
+    expect(codes()).toEqual(['APP_FATAL']);
+    expect(previous.mock.calls).toEqual([[error, false], [error, true]]);
+    global_.ErrorUtils = before;
+  });
+
+  test('the server accepts every code the app sends', () => {
+    const python = readFileSync(join(__dirname, '../../../backend/activities/feedback_diagnostics.py'), 'utf8');
+    const list = /ERROR_CODES = frozenset\(\s*\{([^}]*)\}/.exec(python)![1]!;
+    expect([...list.matchAll(/"(\w+)"/g)].map((found) => found[1]).sort()).toEqual([...REPORTED_ERROR_CODES].sort());
+  });
 });
