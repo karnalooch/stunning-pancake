@@ -34,6 +34,7 @@ Snapshots from specific dates - **do not** replace runbooks in [../operations/](
 | [../admin/UI_AUDIT_2026-06-02.md](../../admin/UI_AUDIT_2026-06-02.md) | Admin UI crawl + roadmap (2026-06-02); §8 P0 done |
 | [../admin/P0_SMOKE_CHECKLIST.md](../../admin/P0_SMOKE_CHECKLIST.md) | Post-deploy P0 smoke per role (printable) |
 | [../admin/P1_ROADMAP.md](../../admin/P1_ROADMAP.md) | P1 packages 1–6, Q&A decisions, deploy without staging |
+| [WEEK_PLAN_2026-12-30.md](../../reports/WEEK_PLAN_2026-12-30.md) | Week plan 30.12 – 3.01 (snapshot, Polish only) |
 
 Related operational documents:
 - [../operations/PRE_RELEASE_VERIFICATION.md](../operations/PRE_RELEASE_VERIFICATION.md) - practical gate before release.
