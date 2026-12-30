@@ -6,7 +6,7 @@ import { AlpineText } from '../../presentation/alpine/AlpineText';
 import { AlpineTile } from '../../presentation/alpine/AlpineTile';
 import { ErrorNotice, LoadingNotice, OfflineNotice, Row, Rows, SubScreen } from '../../presentation/alpine/AppParts';
 import type { ActivityItem } from '../../services/api';
-import { getRideGapM } from '../../services/rideGaps';
+import { getRideGap } from '../../services/rideGaps';
 import { activityTypeLabel, formatActivityDate, formatKm, formatRideGap, formatRideTime, newestFirst } from '../../utils/activityFormat';
 
 /** Saved rides: the same history and phone copy as Today. */
@@ -34,21 +34,25 @@ export function HistoryAlpine({
         />
       ) : items.length > 0 ? (
         <Rows>
-          {items.map((item) => (
-            <Row
-              key={item.id}
-              testID={`training-activity-${item.id}`}
-              label={`${activityTypeLabel(item.type, t)} · ${formatKm(item.distance, locale)}`}
-              detail={[
-                formatActivityDate(item.start_time, locale),
-                formatRideTime(item, t),
-                formatRideGap(getRideGapM(item.id), locale, t),
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-              onPress={() => onOpenActivity(item.id)}
-            />
-          ))}
+          {items.map((item) => {
+            const { metres, incomplete } = getRideGap(item.id);
+            return (
+              <Row
+                key={item.id}
+                testID={`training-activity-${item.id}`}
+                label={`${activityTypeLabel(item.type, t)} · ${formatKm(item.distance, locale)}`}
+                detail={[
+                  formatActivityDate(item.start_time, locale),
+                  formatRideTime(item, t),
+                  formatRideGap(metres, locale, t),
+                  incomplete ? t.rideGap.incompleteShort : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+                onPress={() => onOpenActivity(item.id)}
+              />
+            );
+          })}
         </Rows>
       ) : loading ? (
         <LoadingNotice />

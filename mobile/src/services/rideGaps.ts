@@ -94,20 +94,25 @@ export function settleRideDoubts(storage: GpsStorageAdapter, isSettled: (doubt: 
 /**
  * What was not recorded in a ride of the signed-in account; 0 metres when this phone
  * knows of nothing: also a ride from another phone or an older version. Without
- * `seconds` the time is not known.
+ * `seconds` the time is not known. `incomplete`: positions are missing, or may be, and
+ * nobody knows how long the way was.
  */
-export function getRideGap(activityId: number): { metres: number; seconds?: number } {
+export function getRideGap(activityId: number): { metres: number; seconds?: number; incomplete?: true } {
   try {
     const storage = getGpsStorage();
     const owner = getActiveGpsOwner();
     if (!storage || owner == null) return { metres: 0 };
     // A ride recorded before the server numbered it keeps its gap under the number of the phone (#788).
     const localId = localIdOfServerId(storage, activityId);
-    const gap = load(storage).find(
+    const entries = load(storage).filter(
       (entry) => (entry.activityId === activityId || entry.activityId === localId) && entry.owner === owner,
     );
-    if (!gap || !Number.isFinite(gap.metres)) return { metres: 0 };
-    return { metres: gap.metres, seconds: Number.isFinite(gap.seconds) && gap.seconds! >= 0 ? gap.seconds : undefined };
+    const gap = entries[0];
+    // It may have been noted under the other number of the ride.
+    const mark = entries.some((entry) => entry.incomplete) ? { incomplete: true as const } : {};
+    if (!gap || !Number.isFinite(gap.metres)) return { metres: 0, ...mark };
+    const seconds = Number.isFinite(gap.seconds) && gap.seconds! >= 0 ? gap.seconds : undefined;
+    return { metres: gap.metres, seconds, ...mark };
   } catch {
     return { metres: 0 };
   }

@@ -92,7 +92,7 @@ export function ActivityAlpine({ activityId, onBack }: { activityId: number; onB
   const { ride } = loaded;
   const route = loaded.state === 'ready' ? (loaded.ride.route_coords ?? []) : [];
   const hasMap = route.length >= 2;
-  const { metres, seconds } = getRideGap(ride.id);
+  const { metres, seconds, incomplete } = getRideGap(ride.id);
   const gap = formatRideGap(metres, locale, t);
   const noRoute =
     loaded.state === 'ready'
@@ -126,6 +126,13 @@ export function ActivityAlpine({ activityId, onBack }: { activityId: number; onB
             ]
               .filter(Boolean)
               .join(' ')}
+          />
+        ) : null}
+        {incomplete ? (
+          <Row
+            testID="activity-detail-incomplete"
+            label={t.rideGap.incomplete}
+            detail={noAverage ? t.rideGap.incompleteDistance : t.rideGap.incompleteNumbers}
           />
         ) : null}
         <Row
