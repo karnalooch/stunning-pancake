@@ -2,6 +2,7 @@ import React from 'react';
 
 import { CrashScreen } from '../presentation/entry/CrashScreen';
 import { crashCode, errorName } from '../services/appError';
+import { noteError } from '../services/recentErrors';
 import { reportCrash } from '../updates/appUpdate';
 
 export class ErrorBoundary extends React.Component<
@@ -19,6 +20,7 @@ export class ErrorBoundary extends React.Component<
 
   componentDidCatch(error: unknown) {
     console.warn(`[APP] crash ${crashCode(error)}`, errorName(error));
+    noteError('APP_CRASH');
     reportCrash();
   }
 

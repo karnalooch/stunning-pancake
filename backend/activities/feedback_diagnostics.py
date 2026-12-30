@@ -25,6 +25,8 @@ ERROR_MAX_AGE = timedelta(days=90)
 ERROR_CODES = frozenset(
     {
         "API_ERROR",
+        "APP_CRASH",
+        "APP_FATAL",
         "AUTH_ACCOUNT_STORE_FAILED",
         "AUTH_REFRESH_FAILED",
         "AUTH_TOKEN_CLEAR_FAILED",
@@ -41,6 +43,7 @@ ERROR_CODES = frozenset(
         "GPS_STORAGE_UNAVAILABLE",
         "GPS_SYNC_PATH_FAILED",
         "GPS_UPLOAD_FAILED",
+        "JS_FATAL_RELOAD",
         "PENDING_SESSION_RETRY_FAILED",
     }
 )

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Feedback reports
+- Kody błędów aplikacji zostają w telefonie także po awarii i restarcie, a dochodzą kody awarii. Idą tylko ze zgłoszeniem testera, za jego zgodą; bez treści błędów i pozycji. Nowe kody wymagają wdrożenia serwera. Tylko JS.
+
 ### Rides (server)
 - Sprawdzanie jazdy z siecią dróg (BRouter) nie zawyża już długości i nie zmienia zapisanej trasy (#971): router jest pytany o krótkie odcinki, a wynik porównywany z nagraniem. Progi bez zmian. BRouter pozostaje wyłączony; zmiana wymaga wdrożenia serwera.
 - Jazda, której czas przez ponad minutę pokrywa się z zaliczoną jazdą tej samej osoby, nie jest zaliczana automatycznie: zostaje w historii i czeka na moderatora, który widzi, z którą się nakłada (#962). Dotyczy też jazd z telefonu; zapis jazdy bez zmian.
