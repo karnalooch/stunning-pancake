@@ -370,6 +370,9 @@ describe('onboarding', () => {
     const onFinish = await start();
     await toFinish();
     expectAccessible();
+    // The reason stands on the screen before the phone is asked.
+    expect(find('onboarding-location-why')).toBeDefined();
+    expect(Location.requestForegroundPermissionsAsync).not.toHaveBeenCalled();
     await press('onboarding-finish-join');
     expect(alert).not.toHaveBeenCalled();
     expect(find('onboarding-location-denied')).toBeDefined();
