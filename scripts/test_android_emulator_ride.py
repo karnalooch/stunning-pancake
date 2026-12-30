@@ -121,7 +121,7 @@ class TypingTests(unittest.TestCase):
 
     def test_text_that_did_not_arrive_fails_without_the_secret(self):
         sent, message = self.typed(focused="true", password="true")
-        self.assertEqual(len(sent), 3)
+        self.assertEqual(len(sent), 5)
         self.assertNotIn(self.SECRET, message)
 
     def test_a_timeout_does_not_carry_the_command(self):
@@ -142,6 +142,31 @@ class TypingTests(unittest.TestCase):
             ride.App(HERE).type("f", self.SECRET, secret=True)
         self.assertNotIn(self.SECRET, str(failed.exception))
         self.assertTrue(failed.exception.__suppress_context__)
+
+
+class BusyEmulatorTests(unittest.TestCase):
+    ANR = '<h><node resource-id="android:id/aerr_wait" bounds="[0,0][10,10]" /></h>'
+    APP = '<h><node resource-id="auth-email" bounds="[0,0][10,10]" /></h>'
+
+    def test_every_look_at_the_screen_answers_a_not_responding_dialog(self):
+        sent = []
+        with (
+            patch.object(ride.App, "_dump", side_effect=[self.ANR, self.APP]),
+            patch.object(ride, "adb", side_effect=lambda *a, **k: sent.append(a) or ""),
+            patch.object(ride.time, "sleep"),
+        ):
+            self.assertEqual(ride.App(HERE).dump(), self.APP)
+        self.assertEqual(sent, [("shell", "input", "tap", "5", "5")])
+
+    def test_settle_waits_for_a_low_load_that_lasts(self):
+        loads = ["9.1", "3.0", "8.0", "3.0", "2.0", "1.0"]
+        with (
+            patch.object(ride.App, "dump", return_value=""),
+            patch.object(ride, "adb", side_effect=lambda *a, **k: loads.pop(0) + " 0 0"),
+            patch.object(ride.time, "sleep"),
+        ):
+            ride.App(HERE).settle()
+        self.assertEqual(loads, [])
 
 
 if __name__ == "__main__":

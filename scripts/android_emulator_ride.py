@@ -32,6 +32,10 @@ START_LAT, START_LON = 52.0, 21.0
 STEP_DEG = 0.000045
 MIN_POINTS = 30
 MIN_DISTANCE_M = 150.0
+# A freshly booted emulator is busy for minutes; its launcher then "isn't responding".
+CALM_LOAD = 4.0
+CALM_SAMPLES = 3
+SETTLE_SECONDS = 300
 PERMISSIONS = (
     "ACCESS_FINE_LOCATION",
     "ACCESS_COARSE_LOCATION",
@@ -145,6 +149,19 @@ class App:
         self.shots = 0
 
     def dump(self) -> str:
+        """The screen, with a "... isn't responding" dialog answered "Wait" first."""
+        xml = self._dump()
+        for _ in range(3):
+            anr = find_node(xml, testid="android:id/aerr_wait")
+            if not anr:
+                break
+            print("dismissing a not-responding dialog", flush=True)
+            adb("shell", "input", "tap", *map(str, anr))
+            time.sleep(2)
+            xml = self._dump()
+        return xml
+
+    def _dump(self) -> str:
         # The dump fails while the screen is busy; the caller asks again.
         try:
             adb("shell", "rm", "-f", "/sdcard/ui.xml", check=False)
@@ -156,16 +173,25 @@ class App:
     def wait(self, testid: str | None = None, *, text: str | None = None, seconds: int = 45):
         deadline = time.monotonic() + seconds
         while time.monotonic() < deadline:
-            xml = self.dump()
-            found = find_node(xml, testid=testid, text=text)
+            found = find_node(self.dump(), testid=testid, text=text)
             if found:
                 return found
-            # A slow runner shows "... isn't responding" over the app.
-            anr = find_node(xml, testid="android:id/aerr_wait")
-            if anr:
-                adb("shell", "input", "tap", *map(str, anr))
             time.sleep(1)
         raise Failed(f"not on screen after {seconds} s: {testid or text}")
+
+    def settle(self) -> None:
+        """Waits until the load stays low; goes on after a while, the steps have their checks."""
+        deadline = time.monotonic() + SETTLE_SECONDS
+        calm, load = 0, ""
+        while time.monotonic() < deadline:
+            self.dump()
+            load = (adb("shell", "cat", "/proc/loadavg", check=False).split() or [""])[0]
+            calm = calm + 1 if load and float(load) < CALM_LOAD else 0
+            if calm >= CALM_SAMPLES:
+                print(f"emulator calm, load {load}", flush=True)
+                return
+            time.sleep(5)
+        print(f"emulator still busy after {SETTLE_SECONDS} s, load {load}; going on", flush=True)
 
     def tap(self, testid: str | None = None, **options) -> None:
         x, y = self.wait(testid, **options)
@@ -179,7 +205,7 @@ class App:
     def type(self, testid: str, value: str, *, secret: bool = False) -> None:
         # A slow emulator can drop what is typed before the field has the focus. The value is
         # typed only into the focused field, a secret only into a masked one.
-        for _ in range(3):
+        for _ in range(5):
             self.tap(testid)
             time.sleep(2)
             node = field(self.dump(), testid)
@@ -242,6 +268,7 @@ def ride(app: App, gps: Gps, apk: Path, password: str) -> dict[str, float]:
         adb("shell", "pm", "grant", APP_ID, f"android.permission.{permission}")
     for port in (8000, 8001):
         adb("reverse", f"tcp:{port}", f"tcp:{port}")
+    app.settle()
     gps.start()
     adb("shell", "am", "start", "-W", "-n", f"{APP_ID}/.MainActivity", timeout=180)
     app.wait("auth-welcome-login", seconds=180)
