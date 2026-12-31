@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   isolated-test:
-    if: github.event.created && github.ref == 'refs/heads/chan-gps-test-20261231' && github.run_attempt == 1
+    if: github.event.before == 'c0e87158bb0d372bb491a33c3110b9f8e0ac1710' && github.ref == 'refs/heads/chan-gps-test-20261231' && github.run_attempt == 1
     runs-on: ubuntu-latest
     timeout-minutes: 75
     env:
@@ -30,13 +30,16 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
+          fetch-depth: 3
       - name: Assert mobile source projection
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test "$(git rev-parse HEAD:mobile)" = 10928d782176857b21f1c97d620286e6b361ddf7
-          test "$(git rev-parse HEAD^)" = b3b1a89b3c747622dade3c5434a203e38497e276
-          git diff --exit-code HEAD^ HEAD -- backend telemetry infrastructure .env.example .env.home.example
+          test "$(git rev-parse HEAD^)" = c0e87158bb0d372bb491a33c3110b9f8e0ac1710
+          test "$(git rev-parse HEAD^^)" = b3b1a89b3c747622dade3c5434a203e38497e276
+          git diff --exit-code HEAD^^ HEAD -- backend telemetry infrastructure .env.example .env.home.example
+          test "$(git diff --name-only HEAD^ HEAD)" = '.github/workflows/chan-isolated-gps-test.yml'
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
           node-version: 24.21.0
