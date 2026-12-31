@@ -1,4 +1,5 @@
 import { getAppStorage } from '../bootstrap/storage';
+import { accountStorage } from '../services/accountKeys';
 import type { DataFieldLayout, RideProfileId, StoredDataFieldLayouts } from './types';
 
 export const LAYOUT_SCHEMA_VERSION = 1;
@@ -74,9 +75,8 @@ function migrateStored(raw: unknown): StoredDataFieldLayouts {
   };
 }
 
-export function loadStoredLayouts(): StoredDataFieldLayouts {
-  const storage = getAppStorage();
-  const raw = storage.getString(STORAGE_KEY);
+export function loadStoredLayouts(owner: number | null): StoredDataFieldLayouts {
+  const raw = accountStorage(getAppStorage(), owner).getString(STORAGE_KEY);
   if (!raw) return createDefaultStoredLayouts();
   try {
     return migrateStored(JSON.parse(raw));
@@ -85,9 +85,9 @@ export function loadStoredLayouts(): StoredDataFieldLayouts {
   }
 }
 
-export function saveStoredLayouts(stored: StoredDataFieldLayouts): void {
-  const storage = getAppStorage();
-  storage.set(STORAGE_KEY, JSON.stringify(stored));
+/** `owner`: the account these layouts were read for. */
+export function saveStoredLayouts(stored: StoredDataFieldLayouts, owner: number | null): void {
+  accountStorage(getAppStorage(), owner).set(STORAGE_KEY, JSON.stringify(stored));
 }
 
 export function getActiveLayout(stored: StoredDataFieldLayouts): DataFieldLayout {

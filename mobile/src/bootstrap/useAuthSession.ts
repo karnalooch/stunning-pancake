@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { Linking } from 'react-native';
 import { useObservable } from '@legendapp/state/react';
 import type { UserProfile } from '@4velo/api-client';
@@ -22,6 +22,7 @@ import { AuthService } from '../services/api';
 import { OfflineCacheService } from '../services/OfflineCacheService';
 import { clearGpxExports } from '../services/gpxExport';
 import { clearGuideRoute, reconcileGuideRoute } from '../services/guideRouteStore';
+import { clearHistory, reconcileHistory } from '../services/historyStore';
 import { registerDevicePushToken } from '../services/PushNotificationService';
 import { setOnSessionExpired } from '../services/apiClient';
 import { errorName, isTemporaryNetworkError, type NetworkAppError } from '../services/appError';
@@ -41,6 +42,7 @@ import {
 import { e2eConfig, isE2eAutoLoginEnabled, shouldSkipOnboardingForE2e } from './e2eConfig';
 import { isVisionFixtures } from './visionFixtures';
 import { authFailureReason, type AuthBanner } from './authBanner';
+import { isSocialLoginEnabled } from './socialLogin';
 import { useI18n } from '../i18n/useI18n';
 import { buildRegistrationPayload } from './authRegistration';
 import { initializeGpsStorage } from '../services/gpsEncryptedStorage';
@@ -60,6 +62,9 @@ const RIDE_PATIENCE_MS = 4_000;
 const NO_RIDE_PATIENCE_MS = 6_000;
 
 const MAX_SERVER_WAIT_MS = 5 * 60_000;
+
+/** A sign-in page opened from here has this much time to come back. */
+const SOCIAL_SIGN_IN_MS = 10 * 60_000;
 
 const serverWaitMs = (e: NetworkAppError) =>
   Math.min(Number(e.context?.retryAfterMs) || 0, MAX_SERVER_WAIT_MS);
@@ -107,6 +112,7 @@ export function useAuthSession(
       const userId = user?.id != null ? Number(user.id) : null;
       // The account is confirmed: a route somebody else loaded on this phone goes (#933).
       if (userId != null) void reconcileGuideRoute(userId);
+      if (userId != null) void reconcileHistory(userId);
       const ready = onUserReady(userId);
       const epoch = getGpsSessionEpoch();
       await ready;
@@ -176,6 +182,10 @@ export function useAuthSession(
           if (offline) {
             suspendSession();
             handleSessionExpired();
+          } else {
+            // Kept until now, because the failure at launch was a passing one.
+            OfflineCacheService.clear();
+            clearGpxExports();
           }
           return null;
         }
@@ -230,6 +240,7 @@ export function useAuthSession(
         auth.isLoading.set(false);
         return;
       }
+      const before = getGpsSessionEpoch();
       const epoch = await restoreSessionFromStorage();
       if (epoch != null) {
         let userId: number | null = null;
@@ -268,7 +279,8 @@ export function useAuthSession(
           const temporary = isTemporaryNetworkError(e);
           const wait = temporary ? serverWaitMs(e) : 0;
           if (temporary && (await signInOffline(epoch, wait))) return;
-          OfflineCacheService.clear();
+          // A passing failure is not a refusal: the history stays, and nobody sees it meanwhile.
+          if (!temporary) OfflineCacheService.clear();
           clearGpxExports();
           suspendSession();
           if (temporary) finishSignInLater(getGpsSessionEpoch(), wait);
@@ -279,6 +291,9 @@ export function useAuthSession(
         return;
       }
 
+      // No stored session, and nobody signed in meanwhile: a history left here (the app was killed
+      // in the middle of a sign-out) is nobody's.
+      if (getGpsSessionEpoch() === before) void clearHistory();
       auth.isLoading.set(false);
     })();
 
@@ -297,11 +312,22 @@ export function useAuthSession(
     [applyUserSession],
   );
 
+  /** When the rider opened a Google or Facebook page from here; null when none is awaited. */
+  const socialSignInAt = useRef<number | null>(null);
+
   useEffect(() => {
-    const handleOAuthUrl = async (url: string | null) => {
-      if (!url) return;
+    // Any app or page can open this address, so it counts only as the answer to a sign-in
+    // started here, once and while nobody is signed in. A process started by the address
+    // has started no sign-in, so the first address of the app is not read.
+    const handleOAuthUrl = async (url: string) => {
       const tokens = SocialAuthService.parseCallbackUrl(url);
       if (!tokens) return;
+      const startedAt = socialSignInAt.current;
+      socialSignInAt.current = null;
+      if (startedAt == null || !isSocialLoginEnabled() || auth.isAuthenticated.get()) return;
+      // Below zero the clock was set back: how long it took is then unknown.
+      const took = Date.now() - startedAt;
+      if (took < 0 || took > SOCIAL_SIGN_IN_MS) return;
       auth.isSubmitting.set(true);
       try {
         await completeOAuthLogin(tokens.access, tokens.refresh);
@@ -321,7 +347,6 @@ export function useAuthSession(
       }
     };
 
-    void Linking.getInitialURL().then(handleOAuthUrl);
     const sub = Linking.addEventListener('url', ({ url }) => void handleOAuthUrl(url));
     return () => sub.remove();
   }, [auth, completeOAuthLogin, handleSessionExpired, setBanner, t]);
@@ -339,9 +364,11 @@ export function useAuthSession(
       });
       return;
     }
+    socialSignInAt.current = Date.now();
     try {
       await Linking.openURL(url);
     } catch {
+      socialSignInAt.current = null;
       setBanner({
         title: t.authErrors.linkFailed,
         message: t.authErrors.linkFailed,

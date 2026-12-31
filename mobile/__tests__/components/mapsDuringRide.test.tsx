@@ -34,7 +34,7 @@ jest.mock('../../src/components/product/PrimaryButton', () => ({ PrimaryButton: 
 jest.mock('../../src/components/ui/SkeletonBlock', () => ({ SkeletonBlock: () => null }));
 jest.mock('../../src/components/ui/EmptyState', () => ({ EmptyState: () => null }));
 jest.mock('../../src/components/ui/EdgeStateBanner', () => ({ EdgeStateBanner: () => null }));
-jest.mock('../../src/services/OfflineCacheService', () => ({ OfflineCacheService: { getHistory: () => null } }));
+jest.mock('../../src/services/OfflineCacheService', () => ({ OfflineCacheService: { currentOwner: () => ({ owner: 1, epoch: 0 }), historyAfter: async () => null } }));
 jest.mock('../../src/services/api', () => ({
   POIService: { getPOIs: async () => [{ id: 1, name: 'Place', category: 'y', latitude: 1, longitude: 1 }] },
   ActivityService: {

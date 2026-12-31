@@ -223,10 +223,12 @@ describe.each(released)('$name and the present code', ({ name, commit }) => {
   test('the layout of the ride screen: the default one after a patch, the saved one after its withdrawal and return', async () => {
     const grid = () => {
       const fromVersion = launch(PRESENT);
+      signIn(fromVersion);
       const layouts = fromVersion<typeof import('../../src/ride/screenLayout')>('ride/screenLayout');
       const { GRID_FAILED_STORAGE_KEY } = fromVersion<typeof import('../../src/ride/rideGrid')>('ride/rideGrid');
-      const store = fromVersion<typeof import('../../src/bootstrap/storage')>('bootstrap/storage').getAppStorage();
-      return { ...layouts, store, GRID_FAILED_STORAGE_KEY };
+      const phone = fromVersion<typeof import('../../src/bootstrap/storage')>('bootstrap/storage').getAppStorage();
+      const { accountStorage } = fromVersion<typeof import('../../src/services/accountKeys')>('services/accountKeys');
+      return { ...layouts, phone, store: accountStorage(phone, 1), GRID_FAILED_STORAGE_KEY };
     };
     let screen = await draw(launch(before.source));
     screen.close();
@@ -236,7 +238,7 @@ describe.each(released)('$name and the present code', ({ name, commit }) => {
     const own = now.removeScreen(now.resizeField(first, 0, 1, 'wide'), 1, true);
     now.saveScreenLayout(now.store, own);
     now.rememberPreviousLayout(now.store, { rideId: '601', layout: first });
-    now.store.set(now.GRID_FAILED_STORAGE_KEY, '601');
+    now.phone.set(now.GRID_FAILED_STORAGE_KEY, '601');
 
     screen = await draw(launch(before.source));
     expect(screen.now()).toEqual({ locale: 'pl', start: 'object', theme: 'grandPrix', notice: 1 });
@@ -246,7 +248,7 @@ describe.each(released)('$name and the present code', ({ name, commit }) => {
     now = grid();
     expect(now.loadScreenLayout(now.store)).toEqual(own);
     expect(now.loadPreviousLayout(now.store)).toEqual({ rideId: '601', layout: first });
-    expect(now.store.getString(now.GRID_FAILED_STORAGE_KEY)).toBe('601');
+    expect(now.phone.getString(now.GRID_FAILED_STORAGE_KEY)).toBe('601');
     screen = await draw(launch(PRESENT));
     expect(screen.now()).toMatchObject({ locale: 'en', theme: 'grandPrixNight' });
     screen.close();

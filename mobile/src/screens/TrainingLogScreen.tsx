@@ -1,12 +1,10 @@
-/* eslint-disable react-hooks/set-state-in-effect -- T94 legacy lint baseline: preserve existing mount/load behavior while real mobile lint is activated. */
-import React, { useCallback, useEffect, useState } from 'react';
+import React from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StyleSheet } from 'react-native-unistyles';
 
-import { ActivityService, type ActivityItem } from '../services/api';
-import { OfflineCacheService } from '../services/OfflineCacheService';
-import { isOfflineTransportError } from '../services/apiRetry';
+import type { ActivityItem } from '../services/api';
+import { useRideHistory } from '../hooks/useAccountAnswer';
 import { useI18n } from '../i18n/useI18n';
 import { SkeletonBlock } from '../components/ui/SkeletonBlock';
 import { EmptyState } from '../components/ui/EmptyState';
@@ -98,56 +96,16 @@ interface TrainingLogScreenProps {
   onOpenActivity?: (activityId: number) => void;
 }
 
+const NOT_ASKED = { loading: false, offline: false, failed: false };
+
 export const TrainingLogScreen: React.FC<TrainingLogScreenProps> = ({ onBack, onOpenActivity }) => {
   const { t, locale } = useI18n();
   const s = stylesheet;
   const localeTag = locale === 'pl' ? 'pl-PL' : 'en-US';
-  const [items, setItems] = useState<ActivityItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [offline, setOffline] = useState(false);
-  const [loadError, setLoadError] = useState(false);
-
-  const loadHistory = useCallback(async () => {
-    const cached = OfflineCacheService.getHistory();
-    if (cached?.length) {
-      setItems(cached);
-      setOffline(true);
-    }
-
-    setLoading(true);
-    setLoadError(false);
-    const owner = OfflineCacheService.currentOwner();
-    try {
-      const data = await ActivityService.getHistory();
-      const list = Array.isArray(data) ? data : [];
-      OfflineCacheService.setHistory(list, owner);
-      setItems(list);
-      setOffline(false);
-    } catch (error) {
-      const canUseCachedFallback = Boolean(cached?.length) && isOfflineTransportError(error);
-      if (canUseCachedFallback) {
-        setOffline(true);
-      } else {
-        setItems([]);
-        setOffline(false);
-        setLoadError(true);
-      }
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    const fixture = getVisionActivityHistoryFixture(isVisionFixtures());
-    if (fixture) {
-      setItems(fixture as unknown as ActivityItem[]);
-      setOffline(false);
-      setLoadError(false);
-      setLoading(false);
-      return;
-    }
-    void loadHistory();
-  }, [loadHistory]);
+  const fixture = getVisionActivityHistoryFixture(isVisionFixtures()) as unknown as ActivityItem[] | null;
+  const saved = useRideHistory({ skip: fixture !== null });
+  const items = fixture ?? saved.items;
+  const { loading, offline, failed: loadError } = fixture ? NOT_ASKED : saved;
 
   return (
     <SafeAreaView style={s.container} edges={['top']}>
@@ -179,7 +137,7 @@ export const TrainingLogScreen: React.FC<TrainingLogScreenProps> = ({ onBack, on
           />
           <PrimaryButton
             label={t.common.retry}
-            onPress={() => void loadHistory()}
+            onPress={() => void saved.reload()}
             variant="secondary"
             testID="training-log-retry"
           />

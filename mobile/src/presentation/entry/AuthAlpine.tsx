@@ -10,6 +10,7 @@ import { ALPINE_DAY } from '../../theme/alpineIvory';
 import { EndOpenRide } from '../../updates/EndOpenRide';
 import { ROUTE_GUIDE_ENABLED } from '../../ride/routeGuideSwitch';
 import { guideRouteKept } from '../../services/guideRouteStore';
+import { PrivacyAlpine } from '../../screens/alpine/PrivacyAlpine';
 import { AlpineButton } from '../alpine/AlpineButton';
 import { AlpineText } from '../alpine/AlpineText';
 import { ALPINE_WELCOME_HERO } from '../alpine/icons';
@@ -27,6 +28,8 @@ import {
   EntrySubmitContext,
   useEntryLayout,
 } from './parts';
+import { ResetPasswordAlpine } from './ResetPasswordAlpine';
+import { usePhoneBack } from './usePhoneBack';
 
 type AuthAlpineProps = Omit<AuthScreenProps, 'colors'>;
 
@@ -41,9 +44,21 @@ function bannerText(banner: AuthBanner, isRegister: boolean, t: MobileCatalog) {
 // when the mode or a field changes.
 export const AuthAlpine = observer(function AuthAlpine(props: AuthAlpineProps) {
   const mode = props.auth.mode.get();
+  const [beside, setBeside] = useState<'privacy' | 'reset' | null>(null);
+  if (mode === 'welcome') return <Welcome onModeChange={props.onModeChange} />;
+  if (beside === 'privacy') return <SignedOutPrivacy onBack={() => setBeside(null)} />;
+  if (beside === 'reset') {
+    const typed = props.auth.email.peek().trim();
+    return <ResetPasswordAlpine initialEmail={typed.includes('@') ? typed : ''} onBack={() => setBeside(null)} />;
+  }
   // A new form for each mode: the password is hidden again.
-  return mode === 'welcome' ? <Welcome onModeChange={props.onModeChange} /> : <AuthForm key={mode} {...props} />;
+  return <AuthForm key={mode} {...props} onOpenBeside={setBeside} />;
 });
+
+function SignedOutPrivacy({ onBack }: { onBack: () => void }) {
+  usePhoneBack(onBack);
+  return <PrivacyAlpine onBack={onBack} />;
+}
 
 /** Somebody signed out, or the session expired, with a ride that was not ended. */
 function RideLeftOpen({ style }: { style?: StyleProp<ViewStyle> }) {
@@ -104,7 +119,8 @@ const AuthForm = observer(function AuthForm({
   onSubmit,
   onModeChange,
   onSocialLogin,
-}: AuthAlpineProps) {
+  onOpenBeside,
+}: AuthAlpineProps & { onOpenBeside: (screen: 'privacy' | 'reset') => void }) {
   const { t } = useI18n();
   const { twoColumns } = useEntryLayout();
   const [passwordVisible, setPasswordVisible] = useState(false);
@@ -219,6 +235,17 @@ const AuthForm = observer(function AuthForm({
               testID="auth-submit"
             />
           </View>
+          {isRegister ? null : (
+            <EntryLink
+              testID="auth-forgot-password"
+              label={t.password.forgot}
+              onPress={() => {
+                onDismissBanner?.();
+                onOpenBeside('reset');
+              }}
+              disabled={submitting}
+            />
+          )}
           <EntryLink
             testID="auth-switch-mode"
             label={isRegister ? t.auth.toggleLogin : t.auth.toggleRegister}
@@ -249,6 +276,7 @@ const AuthForm = observer(function AuthForm({
               </View>
             </>
           ) : null}
+          <EntryLink testID="auth-privacy" label={t.privacyInfo.title} onPress={() => onOpenBeside('privacy')} disabled={submitting} />
         </View>
       </EntryScreen>
     </EntrySubmitContext.Provider>

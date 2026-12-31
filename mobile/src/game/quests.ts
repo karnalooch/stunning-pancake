@@ -1,5 +1,6 @@
 import { getAppStorage } from '../bootstrap/storage';
-import { awardQuestXp, keyOfAccount } from './progression';
+import { awardQuestXp } from './progression';
+import { keyOfAccount } from '../services/accountKeys';
 import { triggerEngine, TriggerPriority } from '../services/TriggerEngine';
 import { trackEngagement } from '../services/EngagementAnalytics';
 

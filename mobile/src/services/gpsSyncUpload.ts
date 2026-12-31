@@ -28,6 +28,7 @@ import {
   removeOutboxEntry,
   removePointsFromBuffer,
   sameSeqBlock,
+  splitMixedBatches,
   setIngestPauseUntil,
   updateOutboxEntry,
 } from './gpsSyncStorage';
@@ -264,9 +265,9 @@ async function uploadBatch(
   }
 
   // Delivery is bound to the account signed in NOW and to this session epoch.
-  // The batch must belong to that account; otherwise nothing is sent.
+  // Every point must belong to that account; otherwise nothing is sent.
   const ctx = captureGpsDeliveryContext();
-  if (!ctx || points[0]?.user_id !== ctx.owner) return { acked: false, inserted: 0 };
+  if (!ctx || points.some((p) => p.user_id !== ctx.owner)) return { acked: false, inserted: 0 };
 
   const activityId = points[0]?.activity_id;
   if (activityId != null) {
@@ -355,6 +356,7 @@ export async function processGpsOutbox(firstAttempt = 1): Promise<void> {
     ensureBufferSchema(storage);
     reconcileBufferWithOutbox(storage);
     renumberAfterLoss(storage);
+    splitMixedBatches(storage);
     // Older finalization records get their owner stamped before delivery erases the evidence.
     loadPendingFinalizations(storage);
     // Data from older versions has no owner: the server decides whose it is.

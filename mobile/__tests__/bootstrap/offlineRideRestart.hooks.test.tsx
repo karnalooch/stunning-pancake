@@ -6,6 +6,7 @@
  * encrypted store and the native GPS. Time is faked, so waiting is explicit.
  */
 import { AxiosError, AxiosHeaders, type InternalAxiosRequestConfig } from 'axios';
+import type { TrackingState } from '../../src/services/gpsSyncStorage';
 import { resetWorld, SEQ_BLOCK, world } from '../services/support/gpsWorld';
 
 jest.setTimeout(30_000);
@@ -42,6 +43,27 @@ jest.mock('expo-secure-store', () => {
     deleteItemAsync: async (k: string) => void phone().keystore.delete(k),
   };
 });
+// The files stay when the process dies; the shared mock would lose them with its module.
+jest.mock('react-native-mmkv', () => {
+  const files = () => (globalThis as unknown as { __phone461: Phone }).__phone461.files;
+  return {
+    existsMMKV: (id: string) => files().has(id),
+    deleteMMKV: (id: string) => files().delete(id),
+    createMMKV: ({ id }: { id: string }) => {
+      const file = () => files().get(id) ?? files().set(id, new Map()).get(id)!;
+      return {
+        getString: (key: string) => file().get(key),
+        set: (key: string, value: string) => void file().set(key, value),
+        remove: (key: string) => file().delete(key),
+        clearAll: () => file().clear(),
+        getAllKeys: () => [...file().keys()],
+        contains: (key: string) => file().has(key),
+        encrypt: () => undefined,
+      };
+    },
+  };
+});
+jest.mock('expo-crypto', () => ({ getRandomBytesAsync: async (size: number) => new Uint8Array(size).fill(7) }));
 jest.mock('expo-location', () => require('../services/support/gpsWorld').factories.location());
 jest.mock('expo-task-manager', () => require('../services/support/gpsWorld').factories.taskManager());
 jest.mock('../../src/services/gpsEncryptedStorage', () => {
@@ -75,6 +97,7 @@ jest.mock('../../src/services/BrandingService', () => ({ BrandingService: { fetc
 jest.mock('../../src/services/socialAuth', () => ({
   SocialAuthService: {
     parseCallbackUrl: () => (globalThis as unknown as { __phone461: Phone }).__phone461.oauth,
+    googleLoginUrl: () => 'https://server.test/google',
   },
 }));
 jest.mock('../../src/services/PushNotificationService', () => ({ registerDevicePushToken: async () => undefined }));
@@ -133,6 +156,8 @@ type Phone = {
   logged: string[];
   /** The ordinary store of the app, with the saved history in it. */
   appStore: Map<string, string>;
+  /** The MMKV files by their id: here only the kept history is in one. */
+  files: Map<string, Map<string, string>>;
   /** What the runs of the WorkManager task answered: `<run>:<nothing waits>`. */
   runs: string[];
 };
@@ -156,6 +181,8 @@ const fresh = () => ({
   refreshFailure: null as Failure | null,
   profileFailure: null as Failure | null,
   ingestFailure: null as Failure | null,
+  /** Answer to the question for the history. */
+  historyFailure: null as Failure | null,
   finalizeFailure: null as Failure | null,
   /** Awaited by telemetry batches before they are answered. */
   ingestGate: null as Promise<void> | null,
@@ -174,8 +201,8 @@ const fresh = () => ({
   loginGate: null as Promise<void> | null,
   requests: [] as { method: string; path: string; user: number | null }[],
   nextRide: 501,
-  /** One ride per account and start time, as in the backend. */
-  rideByStart: new Map<string, number>(),
+  /** One ride per account and request ID, falling back to start time for old clients. */
+  rideByRequest: new Map<string, number>(),
   /** The ride is created, but the answer never arrives. */
   createReplyLost: false,
   /** Awaited by a ride create before it is answered. */
@@ -233,10 +260,11 @@ async function answer(path: string, token: string, body: any): Promise<Failure> 
   const user = Number(token.split(':')[1]);
   if (isProfile) return { status: 200, data: { id: user, username: `u${user}`, tenant_id: null } };
   const ride = Number(/sessions\/(\d+)/.exec(path)?.[1]);
+  if (!ride && body.start_time === undefined) return server.historyFailure ?? { status: 200, data: [] };
   if (!ride) {
-    const start = `${user}:${body.start_time}`;
-    const id = server.rideByStart.get(start) ?? server.nextRide++;
-    server.rideByStart.set(start, id);
+    const request = `${user}:${body.client_request_id || `start:${body.start_time}`}`;
+    const id = server.rideByRequest.get(request) ?? server.nextRide++;
+    server.rideByRequest.set(request, id);
     server.owners.set(id, user);
     if (server.createGate) await server.createGate;
     if (server.createReplyLost) return 'timeout';
@@ -291,6 +319,7 @@ type Env = {
   gps: typeof import('../../src/services/GpsSyncManager');
   svc: typeof import('../../src/services/rideSessionService');
   cache: typeof import('../../src/services/OfflineCacheService').OfflineCacheService;
+  api: typeof import('../../src/services/api').ActivityService;
   act: typeof import('react-test-renderer').act;
   unmount: () => void;
   foreground: () => void;
@@ -337,7 +366,7 @@ async function launch({ reset = true } = {}): Promise<void> {
     appState.push(cb);
     return { remove: () => appState.splice(appState.indexOf(cb), 1) };
   }) as never);
-  jest.spyOn(Linking, 'getInitialURL').mockResolvedValue(null);
+  jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
   jest.spyOn(Linking, 'addEventListener').mockImplementation(((_: string, cb: (e: { url: string }) => void) => {
     urls.push(cb);
     return { remove: () => undefined };
@@ -355,6 +384,7 @@ async function launch({ reset = true } = {}): Promise<void> {
     gps: require('../../src/services/GpsSyncManager'),
     svc: require('../../src/services/rideSessionService'),
     cache: require('../../src/services/OfflineCacheService').OfflineCacheService,
+    api: require('../../src/services/api').ActivityService,
     act: TestRenderer.act,
     messages,
     edges,
@@ -416,10 +446,20 @@ async function login(email: string) {
   await env.act(async () => env.auth.handleAuth());
   await settle();
 }
+/** A link with working credentials of B opens the app. */
+const openLink = () =>
+  env.act(async () => {
+    phone().oauth = issue(2);
+    env.openUrl();
+    await tick();
+  });
 async function logout() {
   await env.act(async () => env.auth.handleLogout());
   await settle();
 }
+/** The kept history as the signed-in account sees it, and whose histories are on the phone at all. */
+const keptIds = async () => (await env.cache.loadHistory())?.items.map((item) => item.id) ?? null;
+const keptEntries = () => [...(phone().files.get('history-encrypted-v1')?.keys() ?? [])];
 let clock = 1_900_000_000_000;
 async function record(n: number) {
   await env.act(async () => {
@@ -436,9 +476,7 @@ async function record(n: number) {
   });
 }
 const tracking = () =>
-  JSON.parse(world().mem.get('tracking_state') ?? 'null') as {
-    isTracking: boolean; isPaused?: boolean; activityId: number | null; userId: number | null;
-  } | null;
+  JSON.parse(world().mem.get('tracking_state') ?? 'null') as TrackingState | null;
 const queued = () =>
   JSON.parse(world().mem.get('pending_finalizations') ?? '[]') as {
     activity_id: number; owner_user_id: number; end_time: string; distance_m: number; ride_seconds?: number; elevation_gain_m?: number;
@@ -516,16 +554,19 @@ beforeEach(async () => {
   for (const level of ['log', 'warn'] as const) {
     jest.spyOn(console, level).mockImplementation((...args) => void consoleOutput.push(args.join(' ')));
   }
+  // The most open build: the link itself has to be refused, not only the buttons hidden.
+  process.env.EXPO_PUBLIC_SOCIAL_LOGIN = 'true';
   resetWorld();
   server = fresh();
   (globalThis as unknown as { __phone461: Phone }).__phone461 = {
     keystore: new Map(), netListeners: new Set(), connected: true, readGate: null, storeGate: null, oauth: null,
-    logged: [], appStore: new Map(), runs: [],
+    logged: [], appStore: new Map(), files: new Map(), runs: [],
   };
   await launch();
 });
 afterEach(() => {
   kill();
+  delete process.env.EXPO_PUBLIC_SOCIAL_LOGIN;
   // Neither tokens nor positions in the console or in error reports, in any scenario.
   const output = [...consoleOutput, ...phone().logged].join('\n');
   jest.useRealTimers();
@@ -924,28 +965,18 @@ describe('5. somebody else', () => {
     expect(tracking()).toMatchObject({ activityId: ride, userId: 1 });
   });
 
-  test('signs in by link while the ride of A is shown offline: A disappears, also without a profile', async () => {
+  test('has a sign-in link opened while the ride of A is shown offline: A and the ride stay', async () => {
     const ride = await aRides();
     offline();
     await restart();
     expect(env.ride.isRecording).toBe(true);
-    const openLink = () =>
-      env.act(async () => {
-        phone().oauth = issue(2);
-        env.openUrl();
-        await tick();
-      });
     server.down = null;
-    server.profileFailure = 'offline';
-    await openLink();
-    expect([signedIn(), shownUser(), env.ride.isRecording]).toEqual([false, null, false]);
-    expect(phone().keystore.has(ACCOUNT)).toBe(false);
-    server.profileFailure = null;
     await openLink();
     await pass(120_000);
-    expect([signedIn(), shownUser(), env.ride.isRecording]).toEqual([true, 2, false]);
-    expect(tracking()).toMatchObject({ activityId: ride, userId: 1, isPaused: true });
-    expect(requestsTo(`sessions/${ride}`).filter((r) => r.user === 2)).toEqual([]);
+    expect([signedIn(), shownUser(), env.ride.isRecording]).toEqual([true, 1, true]);
+    expect(tracking()).toMatchObject({ activityId: ride, userId: 1, isTracking: true });
+    expect(phone().keystore.get(ACCESS)).toMatch(/^a:1/);
+    expect(server.requests.filter((r) => r.user === 2)).toEqual([]);
   });
 
   test('is remembered while the ride of A is being recorded: not shown and not touched', async () => {
@@ -1213,23 +1244,23 @@ describe('6. no unfinished ride', () => {
 
   test('A without coverage signs out, then B without coverage: nothing of A is left for B', async () => {
     const ride = await aRides();
-    env.cache.setHistory([{ id: ride, type: 'BIKE' }] as never, 1);
+    env.cache.setHistory([{ id: ride, type: 'BIKE' }] as never, env.cache.currentOwner());
     offline();
     await env.act(async () => void env.ride.handleStopRide());
     await pass(2_000);
     await restart();
     expect(onToday()).toEqual(TODAY_OF_A);
-    expect([env.cache.getHistory()?.[0]?.id, env.ride.gpsRecoveryVisible]).toEqual([ride, true]);
+    expect([await keptIds(), env.ride.gpsRecoveryVisible]).toEqual([[ride], true]);
     await logout();
-    expect([...phone().appStore.keys()]).toEqual([]);
+    expect([...phone().appStore.keys(), ...keptEntries()]).toEqual([]);
 
     await coverage();
     await login('b@x.pl');
     offline();
     await restart();
     expect(onToday()).toEqual([false, true, 2, false, false]);
-    expect([env.cache.getHistory(), env.ride.gpsRecoveryVisible, env.ride.rideFinishState]).toEqual([null, false, null]);
-    expect([...phone().appStore.keys()]).toEqual([]);
+    expect([await keptIds(), env.ride.gpsRecoveryVisible, env.ride.rideFinishState]).toEqual([null, false, null]);
+    expect([...phone().appStore.keys(), ...keptEntries()]).toEqual([]);
     expect(queued().map((e) => [e.activity_id, e.owner_user_id])).toEqual([[ride, 1]]); // it waits for A
   });
 
@@ -1312,44 +1343,32 @@ describe('6. no unfinished ride', () => {
 });
 
 describe('7. the account changes while the offline start is waiting', () => {
-  test('signed in by link while the remembered account is being read', async () => {
-    await aRides();
-    offline();
-    const g = gate();
-    phone().readGate = { key: ACCOUNT, wait: g.wait };
-    await restart();
-    server.down = null;
-    phone().oauth = issue(2);
-    await env.act(async () => {
-      env.openUrl();
-      await tick();
-      phone().readGate = null;
-      g.open();
-      await tick();
-    });
-    await settle();
-    expect([loading(), signedIn(), shownUser(), env.ride.isRecording]).toEqual([false, true, 2, false]);
-    expect(env.shown).not.toContain(true);
-  });
-
-  /** B signs in by link while `hold` keeps the offline start of A waiting. */
+  /** A link with the credentials of B opens while `g` keeps the offline start of A waiting. */
   async function linkDuring(g: ReturnType<typeof gate>, release: () => void) {
     server.down = null;
-    phone().oauth = issue(2);
+    await openLink();
     await env.act(async () => {
-      env.openUrl();
-      await tick();
       release();
       g.open();
       await tick();
     });
     await settle();
-    expect([signedIn(), shownUser(), env.gps.getActiveGpsOwner()]).toEqual([true, 2, 2]);
-    expect([loading(), env.ride.isRecording, env.auth.auth.isOfflineRide.get()]).toEqual([false, false, false]);
-    expect(tracking()).toMatchObject({ userId: 1, isPaused: true });
+    expect([signedIn(), shownUser(), env.gps.getActiveGpsOwner()]).toEqual([true, 1, 1]);
+    expect([loading(), env.ride.isRecording]).toEqual([false, true]);
+    expect(tracking()).toMatchObject({ userId: 1, isTracking: true });
+    expect(server.requests.filter((r) => r.user === 2)).toEqual([]);
   }
 
-  test('signed in by link while the ride is being looked up', async () => {
+  test('a link is not read while the remembered account is being read', async () => {
+    await aRides();
+    offline();
+    const g = gate();
+    phone().readGate = { key: ACCOUNT, wait: g.wait };
+    await restart();
+    await linkDuring(g, () => (phone().readGate = null));
+  });
+
+  test('a link is not read while the ride is being looked up', async () => {
     await aRides();
     offline();
     const account = gate();
@@ -1363,7 +1382,7 @@ describe('7. the account changes while the offline start is waiting', () => {
     await linkDuring(g, () => (phone().storeGate = null));
   });
 
-  test('signed in by link while the ride is being restored', async () => {
+  test('a link is not read while the ride is being restored', async () => {
     await aRides();
     offline();
     const g = gate();
@@ -1419,6 +1438,56 @@ describe('7. the account changes while the offline start is waiting', () => {
     await settle();
     expect([signedIn(), env.ride.isRecording]).toEqual([false, false]);
     expect(tracking()).toMatchObject({ userId: 1, isPaused: true });
+  });
+});
+
+describe('sign-in by link', () => {
+  const tapGoogle = () => env.act(async () => env.auth.openSocialLogin('google'));
+
+  test('answers a sign-in started here', async () => {
+    await tapGoogle();
+    await openLink();
+    expect([signedIn(), shownUser()]).toEqual([true, 2]);
+  });
+
+  const ignored: [string, () => Promise<unknown>][] = [
+    ['nothing was started here', async () => undefined],
+    ['the build does not offer it', async () => {
+      delete process.env.EXPO_PUBLIC_SOCIAL_LOGIN;
+      await tapGoogle();
+    }],
+    ['it comes much later', async () => {
+      await tapGoogle();
+      jest.setSystemTime(Date.now() + 11 * 60_000);
+    }],
+    ['the clock was set back', async () => {
+      await tapGoogle();
+      jest.setSystemTime(Date.now() - 60_000);
+    }],
+    ['one was already used', async () => {
+      await tapGoogle();
+      await openLink();
+      await logout();
+    }],
+    ['the app was started again', async () => {
+      await tapGoogle();
+      await restart();
+    }],
+  ];
+  test.each(ignored)('is ignored when %s', async (_n, before) => {
+    await before();
+    const asked = server.requests.length;
+    await openLink();
+    expect([signedIn(), shownUser(), phone().keystore.has(ACCESS)]).toEqual([false, null, false]);
+    expect(server.requests).toHaveLength(asked);
+  });
+
+  test('is ignored when somebody signed in by hand in the meantime', async () => {
+    await tapGoogle();
+    await login('a@x.pl');
+    await openLink();
+    expect([signedIn(), shownUser()]).toEqual([true, 1]);
+    expect(phone().keystore.get(ACCESS)).toMatch(/^a:1/);
   });
 });
 
@@ -1956,7 +2025,15 @@ describe('8. STOP while the server does not answer (#463)', () => {
     const stopping = env.ride.handleStopRide();
     await settle();
     expect(server.batches).toHaveLength(1);
+    const before = tracking()!.startSlot!;
+    const ends = queued();
+    expect(ends).toMatchObject([{ activity_id: first, owner_user_id: 1 }]);
     await press(async () => expect(await env.ride.handleStartRide('BIKE')).toBe(true));
+    const after = tracking()!.startSlot!;
+    expect(after.start_time).toBe(before.start_time);
+    expect(after.client_request_id).not.toBe(before.client_request_id);
+    expect(after.activityId).not.toBe(first);
+    expect(queued()).toEqual(ends);
     await pass(65_000);
     await env.act(async () => env.foreground());
     await pass(1_000);
@@ -3151,5 +3228,111 @@ describe('13. WorkManager sends next to the screens (#758)', () => {
     await runTask('r2');
     expect(server.requests.length).toBe(before);
     expect(phone().runs).toEqual(['r1:true', 'r2:true']);
+  });
+});
+
+describe('14. the ride history kept for use without coverage', () => {
+  /** A is signed in, has a history on the phone and a stopped ride that waits; no coverage. */
+  async function aWithHistory(): Promise<number> {
+    const ride = await aRides();
+    env.cache.setHistory([{ id: 40, type: 'BIKE' }] as never, env.cache.currentOwner());
+    offline();
+    await env.act(async () => void env.ride.handleStopRide());
+    await pass(2_000);
+    return ride;
+  }
+  const waiting = () => queued().map((e) => [e.activity_id, e.owner_user_id]);
+
+  test('there after the app is killed and opened without coverage, and after the server confirms the account', async () => {
+    await aWithHistory();
+    await restart();
+    expect(await keptIds()).toEqual([40]);
+    await coverage();
+    await pass(10_000);
+    expect([env.auth.auth.user.get()?.username, await keptIds()]).toEqual(['u1', [40]]);
+  });
+
+  test('OFF-J2: a passing failure with the account not known hides it, and it is back with the account', async () => {
+    await aWithHistory();
+    phone().keystore.delete(ACCOUNT);
+    await restart();
+    expect([signedIn(), await keptIds(), keptEntries()]).toEqual([false, null, ['history_1']]);
+    await coverage();
+    await pass(6_000);
+    expect([shownUser(), await keptIds()]).toEqual([1, [40]]);
+  });
+
+  test('then the server refuses the account behind the login screen: the history goes', async () => {
+    await aWithHistory();
+    phone().keystore.delete(ACCOUNT);
+    await restart();
+    server.profileFailure = { status: 403, data: {} };
+    await coverage();
+    await pass(6_000);
+    expect([signedIn(), keptEntries()]).toEqual([false, []]);
+  });
+
+  test('OFF-J9: a session revoked meanwhile ends when coverage is back; the unsent ride stays for its owner', async () => {
+    const ride = await aWithHistory();
+    await restart();
+    server.validAccess.clear();
+    server.refreshFailure = REFUSED;
+    await coverage();
+    await pass(6_000);
+    expect([signedIn(), keptEntries()]).toEqual([false, []]);
+    expect(waiting()).toEqual([[ride, 1]]);
+
+    server.refreshFailure = null;
+    await login('a@x.pl');
+    await pass(10_000);
+    expect([server.finalized.has(ride), waiting()]).toEqual([true, []]);
+  });
+
+  test.each<[string, Reply, number[] | null, string[]]>([
+    ['403', { status: 403, data: {} }, null, []],
+    ['401 also with a renewed token', { status: 401, data: {} }, null, []],
+    ['503', { status: 503, data: {} }, [40], ['history_1']],
+  ])('coverage is back, but the history is answered %s: the copy only after no decision, the unsent ride always stays', async (_n, reply, shown, left) => {
+    const ride = await aWithHistory();
+    await restart();
+    server.ingestFailure = { status: 503, data: {} };
+    server.historyFailure = reply;
+    await coverage();
+    await pass(6_000);
+    const session = env.cache.currentOwner();
+    const cause = await env.api.getHistory().then(() => null, (error: unknown) => error);
+    const kept = await env.cache.historyAfter(cause, session);
+    expect([kept?.items.map((item) => item.id) ?? null, keptEntries()]).toEqual([shown, left]);
+    expect([signedIn(), shownUser(), waiting()]).toEqual([true, 1, [[ride, 1]]]);
+  });
+
+  test('killed in the middle of a sign-out: no stored session at the next launch, so the history goes', async () => {
+    const ride = await aWithHistory();
+    [ACCOUNT, ACCESS, REFRESH].forEach((key) => phone().keystore.delete(key));
+    expect(keptEntries()).toEqual(['history_1']);
+    await restart();
+    expect([signedIn(), keptEntries(), waiting()]).toEqual([false, [], [[ride, 1]]]);
+  });
+
+  test('unsolicited B link keeps A history; logout and initiated B sign-in isolate it, preserving the unsent A ride', async () => {
+    const ride = await aWithHistory();
+    await restart();
+    await coverage();
+    server.ingestFailure = { status: 503, data: {} };
+    await openLink();
+    await settle();
+    expect([shownUser(), await keptIds(), keptEntries()]).toEqual([1, [40], ['history_1']]);
+    expect(waiting()).toEqual([[ride, 1]]);
+    expect(server.requests.filter((r) => r.user === 2)).toEqual([]);
+
+    await logout();
+    expect([signedIn(), await keptIds(), keptEntries()]).toEqual([false, null, []]);
+    expect(waiting()).toEqual([[ride, 1]]);
+    await env.act(async () => env.auth.openSocialLogin('google'));
+    await openLink();
+    await settle();
+    expect([shownUser(), await keptIds(), keptEntries()]).toEqual([2, null, []]);
+    expect(waiting()).toEqual([[ride, 1]]);
+    expect(requestsTo(`sessions/${ride}`).filter((r) => r.user === 2)).toEqual([]);
   });
 });

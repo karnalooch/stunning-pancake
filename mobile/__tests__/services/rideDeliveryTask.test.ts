@@ -137,6 +137,15 @@ async function stop(): Promise<void> {
   expect(done).toBe(true);
 }
 
+/** `work` that also waits for timers. */
+async function finish<T>(what: string, work: Promise<T>): Promise<T> {
+  let done = false;
+  void work.finally(() => (done = true)).catch(() => undefined);
+  for (let i = 0; i < 60 && !done; i += 1) await pass(1);
+  if (!done) throw new Error(`${what} does not end`);
+  return work;
+}
+
 /** WorkManager runs the task, as it does with a network. */
 async function runTask(runId: string): Promise<void> {
   let finished = false;
@@ -390,6 +399,61 @@ describe('Android', () => {
     await pass(10);
     expect(finished).toBe(false);
     await runTask('run-2');
+  });
+
+  test.each([
+    ['the sending', false],
+    ['a position', true],
+  ])('started for %s, opened while it sends, in the middle of the next ride: GPS goes on', async (_what, isPositionFirst) => {
+    const NEXT = 902;
+    world().serverOwners.set(NEXT, 1);
+    await rideStoppedOffline();
+    await finish('START', ride.startTracking(NEXT));
+    await positions(3);
+    // Android ends the process and starts the app without a screen.
+    const killedAt = Date.now();
+    startProcess({ screens: false });
+    // `clearAllTimers` has set the clock back.
+    jest.setSystemTime(killedAt + 10 * S);
+    /* eslint-disable-next-line @typescript-eslint/no-require-imports */
+    const { Platform } = require('react-native') as typeof import('react-native');
+    jest.replaceProperty(Platform, 'OS', 'android');
+    // As expo-task-manager does: when no event of such an app is open, its receiver goes for good.
+    let events = 0;
+    let isClosed = false;
+    const track = (handler: (event: never) => unknown) => async (event: unknown) => {
+      if (isClosed) return;
+      events += 1;
+      await handler(event as never);
+      events -= 1;
+      if (events === 0) isClosed = true;
+    };
+    world().taskHandler = track(world().taskHandler!) as never;
+    world().deliveryTask = track(world().deliveryTask!) as never;
+    // That event never ends (#493), so nobody can wait for it.
+    if (isPositionFirst) void positions(1);
+    await pass(1);
+    online();
+    let opened = false;
+    world().onIngestRequest = () => {
+      if (opened) return;
+      opened = true;
+      owner.noteScreensDecideAccount();
+      m.setActiveGpsOwner(1);
+    };
+    void world().deliveryTask!({ data: { runId: 'run-1' } });
+    const reported = () => mockWork.some((entry) => entry.startsWith('run-1:'));
+    for (let i = 0; i < 90 && !reported(); i += 1) await pass(1);
+    expect([opened, reported()]).toEqual([true, true]);
+    expect(await finish('the opening', m.resumeTrackingAfterRelaunch(1))).toBe(true);
+    await finish('positions after the opening', positions(4));
+    await pass(60);
+    expect([isClosed, world().taskRegistered, m.recordingRide()?.id]).toEqual([false, true, NEXT]);
+    // Each once; a new process numbers its points from a block of its own.
+    const points = [...received(NEXT), ...stored(NEXT)];
+    expect([points.length, new Set(points).size]).toEqual(isPositionFirst ? [8, 8] : [7, 7]);
+    expect(received(RIDE)).toEqual(upTo(6));
+    expect(world().finalizeCalls).toEqual([RIDE]);
   });
 
   test('with the app on the screen the run ends', async () => {

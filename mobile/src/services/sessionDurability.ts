@@ -6,20 +6,35 @@ import { API_PATHS_FULL } from '@4velo/api-client';
 import { api } from './apiClient';
 import {
   clearPendingSession,
+  findSamePendingSession,
   loadBuffer,
   loadOutbox,
   loadPendingSession,
   loadTrackingState,
+  readTrackingStateForStart,
+  matchesStartSlot,
+  peekPendingFinalizations,
   ownerOfOutboxEntry,
+  readStopFinalization,
   PendingSessionPayload,
   savePendingSession,
+  quarantinePendingSession,
   type GpsStorageAdapter,
+  type SessionStart,
+  sessionStartBody,
 } from './gpsSyncStorage';
 import { initializeGpsStorage } from './gpsEncryptedStorage';
 import { captureGpsDeliveryContext, isActiveGpsOwner } from './gpsOwner';
-import { NetworkAppError } from './appError';
+import { NetworkAppError, isTemporaryNetworkError } from './appError';
+import { noteServerWait } from './serverWait';
 
-type SessionRequest = Omit<PendingSessionPayload, 'created_at' | 'attempts'>;
+type SessionRequest = Omit<PendingSessionPayload, 'created_at' | 'attempts' | 'returned_activity_id' | 'handoff_pending' | 'handoff_conflict' | 'handoff_blocked_ids'>;
+
+export interface SessionStartHandoff {
+  preflight(storage: GpsStorageAdapter): void;
+  received(): void;
+  startTracking(activityId: number, intent?: PendingSessionPayload): Promise<void>;
+}
 
 /** How long a START that got no answer may still be the same ride as the next one. */
 const SAME_RIDE_MAX_AGE_MS = 6 * 60 * 60 * 1000;
@@ -53,6 +68,9 @@ export function settleUnrecordedIntent(
 ): PendingSessionPayload | null {
   const intent = loadPendingSession(storage, owner);
   if (!intent) return null;
+  if (intent.returned_activity_id != null) {
+    return creating.has(intent.start_time) ? null : intent;
+  }
   const state = loadTrackingState(storage);
   const recorded =
     loadBuffer(storage).some((p) => p.activity_id == null && p.user_id === owner) ||
@@ -64,7 +82,9 @@ export function settleUnrecordedIntent(
     ) ||
     (state?.isTracking && state.activityId == null && state.userId === owner);
   if (recorded) return intent;
-  if (!creating.has(intent.start_time)) clearPendingSession(storage, owner);
+  // A handoff request might have committed while its response/ID write was lost.
+  // Retain its identity, but do not POST a new session automatically without points.
+  if (!intent.handoff_pending && !creating.has(intent.start_time)) clearPendingSession(storage, owner);
   return null;
 }
 
@@ -76,25 +96,30 @@ export async function dropStartIntent(owner: number, startTime: string): Promise
   const storage = await initializeGpsStorage();
   if (!storage) return;
   const intent = loadPendingSession(storage, owner);
-  if (intent?.start_time === startTime && !creating.has(startTime)) clearPendingSession(storage, owner);
+  if (intent?.start_time === startTime && intent.returned_activity_id == null && !creating.has(startTime)) {
+    clearPendingSession(storage, owner);
+  }
 }
 
 /**
- * The start time of the START that did not end (its intent is stored) when this one is the same
- * ride (type, event): the server may already have made that ride, and a second START without a
- * network must be the same ride, not a new one with a new time (#796). Otherwise null.
+ * The START that did not end (its intent is stored) when this one is the same ride (type, event): the
+ * server may already have made that ride, and a second START without a network must be the same ride,
+ * with the same time and id, not a new one (#796). Otherwise null.
  */
-export async function sameRideStartTime(request: SessionRequest): Promise<string | null> {
+export async function sameRideStart(
+  request: SessionRequest,
+): Promise<Pick<SessionStart, 'start_time' | 'client_request_id'> | null> {
   const storage = await initializeGpsStorage();
   const owner = request.owner_user_id ?? null;
   if (!storage || owner == null) return null;
   const intent = loadPendingSession(storage, owner);
   if (!intent) return null;
-  if (isStale(intent)) {
+  if (isStale(intent) && !intent.handoff_pending && intent.returned_activity_id == null) {
     settleUnrecordedIntent(storage, owner);
     return null;
   }
-  return sameRide(intent, request) ? intent.start_time : null;
+  if (!sameRide(intent, request)) return null;
+  return { start_time: intent.start_time, client_request_id: intent.client_request_id };
 }
 
 /** The rider starts something else than the START that failed before. */
@@ -106,7 +131,10 @@ export async function forgetOtherUnrecordedIntent(request: SessionRequest): Prom
   if (intent && (!sameRide(intent, request) || isStale(intent))) settleUnrecordedIntent(storage, owner);
 }
 
-export async function createSessionWithDurability(payload: SessionRequest): Promise<number> {
+export async function createSessionWithDurability(
+  payload: SessionRequest,
+  handoff?: SessionStartHandoff,
+): Promise<number> {
   const storage = await initializeGpsStorage();
   if (!storage) {
     throw new Error('Durable encrypted GPS storage unavailable');
@@ -118,13 +146,23 @@ export async function createSessionWithDurability(payload: SessionRequest): Prom
   if (owner != null && !isActiveGpsOwner(owner)) {
     throw new Error('Signed-in account changed before the ride session was created');
   }
+  handoff?.preflight(storage);
+  // One unresolved intent per account: another account's intent neither blocks nor is overwritten.
+  let existingPending = loadPendingSession(storage, owner);
+  // A known ended slot is not the next ride. It may still carry an intent
+  // if the earlier process died just after writing the recording.
+  if (handoff && existingPending?.returned_activity_id != null) {
+    const state = readTrackingStateForStart(storage);
+    if (state && !state.isTracking && !state.isPaused && matchesStartSlot(storage, state, existingPending)) {
+      clearPendingSession(storage, owner);
+      existingPending = null;
+    }
+  }
+  if (existingPending?.handoff_conflict) throw new Error('Pending ride session has a conflicting recording identity');
   // Signed in offline only: the server has not confirmed the account yet.
-  if (owner != null && !captureGpsDeliveryContext()) {
+  if (owner != null && existingPending?.returned_activity_id == null && !captureGpsDeliveryContext()) {
     throw new NetworkAppError('Brak połączenia z serwerem. Sprawdź internet i spróbuj ponownie.');
   }
-  // One unresolved intent per account: another account's intent neither blocks
-  // nor is overwritten by this start.
-  const existingPending = loadPendingSession(storage, owner);
   let pending: PendingSessionPayload;
   if (existingPending) {
     if (!sameRide(existingPending, payload)) {
@@ -133,38 +171,126 @@ export async function createSessionWithDurability(payload: SessionRequest): Prom
     // Never overwrite the original request identity after an ambiguous failure.
     // The original start_time may already have committed on the server.
     pending = existingPending;
+    if (!handoff && (pending.handoff_pending || pending.returned_activity_id != null)) {
+      throw new Error('Pending ride handoff must be resolved by START');
+    }
   } else {
     pending = {
       ...payload,
       owner_user_id: owner,
       created_at: Date.now(),
       attempts: 0,
+      ...(handoff && { handoff_pending: true as const }),
     };
     // Persist intent before the request. If the server commits but the app dies
-    // before receiving the response, launch recovery retries this same start_time;
-    // the backend maps it to the same database request identity.
+    // before receiving the response, launch recovery retries this same request; by its id (or
+    // start_time, without one) the backend maps it to the same ride.
     savePendingSession(storage, pending);
   }
 
-  const body: Record<string, unknown> = {
-    type: pending.type,
-    start_time: pending.start_time,
-  };
-  if (pending.event_id != null) body.event_id = pending.event_id;
-
+  if (handoff && creating.has(pending.start_time)) throw new Error('Ride session start already in progress');
+  // Mark the exact request before POST, including an intent created by an older app.
+  // A crash or refused ID write must not erase the only idempotency key.
+  if (handoff && !pending.handoff_pending) {
+    pending = { ...pending, handoff_pending: true };
+    savePendingSession(storage, pending);
+  }
+  if (handoff && pending.returned_activity_id == null) {
+    // Snapshot evidence before the request. A successful response may be lost
+    // and the old end delivered before restart. Keep its identity nonetheless.
+    const previous = readTrackingStateForStart(storage);
+    const blocked = new Set(pending.handoff_blocked_ids ?? []);
+    if (previous?.activityId && previous.activityId > 0) blocked.add(previous.activityId);
+    for (const end of peekPendingFinalizations(storage)) if (end.activity_id > 0) blocked.add(end.activity_id);
+    if (blocked.size !== (pending.handoff_blocked_ids?.length ?? 0)) {
+      pending = { ...pending, handoff_blocked_ids: [...blocked] };
+      savePendingSession(storage, pending);
+    }
+    handoff.preflight(storage);
+  }
   creating.add(pending.start_time);
   try {
-    const res = await api.post<{ id: number }>(API_PATHS_FULL.activitiesSessions, body);
-    const id = res.data?.id;
-    if (!id) throw new Error('Session create returned no id');
+    let id = pending.returned_activity_id;
+    if (id != null && (!Number.isSafeInteger(id) || id <= 0)) {
+      throw new Error('Stored ride session ID is invalid');
+    }
+    if (id == null) {
+      try {
+        const res = await api.post<{ id: number }>(API_PATHS_FULL.activitiesSessions, sessionStartBody(pending));
+        id = res.data?.id;
+      } catch (error) {
+        // An event's first 429 may already have queued this start. Keep its wait
+        // for the offline sender before it attempts to obtain the server number.
+        noteServerWait(error);
+        // A definite HTTP refusal is not an ambiguous create. Leave the old retry
+        // semantics for that intent, but preserve it if this storage write fails.
+        if (handoff && error instanceof NetworkAppError && !isTemporaryNetworkError(error)) {
+          const current = findSamePendingSession(storage, pending);
+          if (current && current.returned_activity_id == null) {
+            savePendingSession(storage, { ...current, handoff_pending: undefined });
+          }
+        }
+        throw error;
+      }
+      if (id == null || !Number.isSafeInteger(id) || id <= 0) throw new Error('Session create returned no valid id');
+      if (handoff) {
+        handoff.received();
+        const current = findSamePendingSession(storage, pending);
+        if (!current) throw new Error('Ride start intent changed during session create');
+        // Capture a known conflict before the old end can be delivered/removed.
+        // A later START must never assume such an ID has become safe just because
+        // the conflicting local evidence was subsequently cleared.
+        let conflict = false;
+        try {
+          const state = readTrackingStateForStart(storage);
+          conflict = Boolean(current.handoff_blocked_ids?.includes(id)) ||
+            readStopFinalization(storage, id).status !== 'not-ended' || state?.activityId === id;
+        } catch {
+          // A malformed slot cannot prove the identity of this returned ID.
+          conflict = true;
+        }
+        if (conflict) {
+          quarantinePendingSession(storage, { ...current, returned_activity_id: id, handoff_conflict: true });
+          throw new Error('Cannot start a ride with an existing STOP finalization or incompatible slot');
+        }
+        savePendingSession(storage, { ...current, returned_activity_id: id });
+      }
+    } else {
+      handoff?.received();
+      if (pending.handoff_blocked_ids?.includes(id)) throw new Error('Pending ride session has a conflicting recording identity');
+    }
+    if (handoff) {
+      try {
+        const current = findSamePendingSession(storage, pending);
+        if (!current || current.returned_activity_id !== id || current.handoff_conflict) {
+          throw new Error('Pending ride handoff identity changed');
+        }
+        await handoff.startTracking(id, current);
+      } catch (error) {
+        // A conflicting target can also appear during the asynchronous native
+        // permission check. Preserve that known collision before a later retry.
+        try {
+          const state = readTrackingStateForStart(storage);
+          const target = readStopFinalization(storage, id);
+          const conflict = error instanceof Error && error.message.startsWith('Cannot start a ride with an existing') &&
+            (target.status === 'ended' || state?.activityId === id);
+          const current = findSamePendingSession(storage, pending);
+          if (conflict && current?.returned_activity_id === id) {
+            quarantinePendingSession(storage, { ...current, handoff_conflict: true });
+          }
+        } catch {
+          // Do not replace the original error; the durable response/request remains.
+        }
+        throw error;
+      }
+    }
     // Launch recovery may have resolved this intent while we waited and a newer
     // one may be stored by now: only this request's own intent is cleared.
-    const stored = loadPendingSession(storage, owner);
-    if (!stored || stored.start_time === pending.start_time) clearPendingSession(storage, owner);
+    if ((handoff || pending.returned_activity_id == null) &&
+        (findSamePendingSession(storage, pending) || (!handoff && !loadPendingSession(storage, owner)))) {
+      clearPendingSession(storage, owner);
+    }
     return id;
-  } catch (err) {
-    // Keep the pre-request intent for the next START.
-    throw err;
   } finally {
     creating.delete(pending.start_time);
   }

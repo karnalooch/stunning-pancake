@@ -11,9 +11,9 @@ jest.mock('../../src/services/HapticService', () => ({ HapticService: { trigger:
  * Drives the REAL Pressable (no mocked press handlers): a touch is
  * grant -> (time passes) -> release, exactly what the responder system sends.
  */
-function touchEvent() {
+function touchEvent(timestamp = Date.now()) {
   return {
-    nativeEvent: { touches: [], changedTouches: [], pageX: 0, pageY: 0, locationX: 0, locationY: 0, timestamp: Date.now() },
+    nativeEvent: { touches: [], changedTouches: [], pageX: 0, pageY: 0, locationX: 0, locationY: 0, timestamp },
     persist: () => {},
     currentTarget: 1,
     target: 1,
@@ -178,5 +178,87 @@ describe('AlpineRideActions on a real Pressable: one press stops at most once', 
     expect(onStop).toHaveBeenCalledTimes(3);
     act(() => host(tree).props.onClick(touchEvent()));
     expect(onStop).toHaveBeenCalledTimes(4);
+  });
+});
+
+describe('JS is busy: the touch comes late, and its own times tell how long it was (#973)', () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  /** Pressed at 1 000 000 and held so long; JS gets the press and the release at once, only later. */
+  async function together(tree: TestRenderer.ReactTestRenderer, heldMs: number) {
+    const h = host(tree);
+    await act(async () => {
+      h.props.onResponderGrant(touchEvent(1_000_000));
+      h.props.onResponderRelease(touchEvent(1_000_000 + heldMs));
+    });
+    await act(async () => {
+      jest.advanceTimersByTime(3_000);
+    });
+  }
+
+  test.each([
+    [false, 80, 0],
+    [false, 850, 0],
+    [false, 900, 1],
+    [false, 1700, 1],
+    [true, 1700, 1],
+  ])('screen reader=%s, held %i ms, press and release at once -> %i onStop', async (reader, held, expected) => {
+    const onStop = jest.fn();
+    const tree = mount(reader, onStop);
+    await settle();
+    await together(tree, held);
+    expect(onStop).toHaveBeenCalledTimes(expected);
+  });
+
+  test.each([
+    [true, 1700, 1],
+    [false, 1700, 1],
+    [false, 300, 0],
+  ])('screen reader=%s, the release comes before the timer after a hold of %i ms -> %i onStop', async (reader, held, expected) => {
+    const onStop = jest.fn();
+    const tree = mount(reader, onStop);
+    await settle();
+    const h = host(tree);
+    await act(async () => {
+      h.props.onResponderGrant(touchEvent(1_000_000));
+    });
+    await act(async () => {
+      jest.advanceTimersByTime(400);
+    });
+    await act(async () => {
+      h.props.onResponderRelease(touchEvent(1_000_000 + held));
+    });
+    await act(async () => {
+      jest.advanceTimersByTime(3_000);
+    });
+    expect(onStop).toHaveBeenCalledTimes(expected);
+  });
+
+  test.each([
+    ['a tap whose release waits behind the late timer', 200, 0],
+    ['a finger that is still down', null, 1],
+  ])('%s', async (_name, held, expected) => {
+    const onStop = jest.fn();
+    const tree = mount(false, onStop);
+    await settle();
+    const h = host(tree);
+    const clock = jest.spyOn(performance, 'now').mockReturnValue(0);
+    await act(async () => {
+      h.props.onResponderGrant(touchEvent(1_000_000));
+    });
+    // JS did nothing for 5 s, and the timer is the first to run.
+    clock.mockReturnValue(5_000);
+    await act(async () => {
+      jest.advanceTimersByTime(900);
+    });
+    if (held !== null) {
+      await act(async () => {
+        h.props.onResponderRelease(touchEvent(1_000_000 + held));
+      });
+    }
+    await act(async () => {
+      jest.advanceTimersByTime(3_000);
+    });
+    expect(onStop).toHaveBeenCalledTimes(expected);
   });
 });

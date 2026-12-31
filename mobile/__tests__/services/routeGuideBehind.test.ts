@@ -321,6 +321,38 @@ describe('whose route', () => {
     expect(mockLoad).toHaveBeenCalledTimes(2);
   });
 
+  test('an A callback suspended before reading storage cannot feed B route after B starts and loads it', async () => {
+    await rideTo(3); // A's route is loaded.
+    const encrypted = require('../../src/services/gpsEncryptedStorage') as typeof import('../../src/services/gpsEncryptedStorage');
+    const storage = await encrypted.initializeGpsStorage();
+    const delayedRead = later<Awaited<ReturnType<typeof encrypted.initializeGpsStorage>>>();
+    const original = encrypted.initializeGpsStorage;
+    jest.spyOn(encrypted, 'initializeGpsStorage').mockImplementationOnce(() => delayedRead.promise);
+    // All of these positions are well away from B's route, and arrived while A rode.
+    const stale = Array.from({ length: 5 }, (_, i) => ({
+      coords: { latitude: lat(12 + i), longitude: 21, altitude: 100, speed: 3, accuracy: 5 },
+      timestamp: Date.now() + i * 10_000,
+    }));
+    const old = world().taskHandler!({ data: { locations: stale } });
+    owner.setActiveGpsOwner(2);
+    jest.setSystemTime(Date.now() + 1000);
+    const B = RIDE + 1;
+    world().serverOwners.set(B, 2);
+    await new m.GpsSyncManager('dev', 2).startTracking(B);
+    // Load B's route with a real callback, then keep one known on-route position.
+    await deliver([place()]);
+    await deliver([{ ...place(), coords: { ...place().coords, latitude: lat(1) } }]);
+    expect(mockLoad.mock.calls).toEqual([[1], [2]]);
+    const before = progress.guideProgress(`2/${B}`);
+    const alerts = felt();
+    delayedRead.resolve(storage ?? await original());
+    await old;
+    await flush();
+    expect(progress.guideProgress(`2/${B}`)).toEqual(before);
+    expect(felt()).toEqual(alerts);
+    expect(shown()).toEqual([]);
+  });
+
   test('a sign-out forgets the route and what was told', async () => {
     await rideTo(TOLD_AT);
     expect(progress.guideProgress(`1/${RIDE}`).off).toBe(true);
@@ -484,7 +516,7 @@ test('the watcher is asked only when the position is stored, also when the recor
     expect(world().ops).toBe(writes);
   });
   await rideTo(3);
-  const recording = { id: RIDE, owner: 1, sinceMs: expect.any(Number) };
+  const recording = { id: RIDE, owner: 1, sinceMs: expect.any(Number), key: `1.${world().mem.get('ride_wall_start_ms')}` };
   expect(seen).toEqual([[1, 1, recording], [2, 1, recording]]);
   world().onRead = () => {
     world().onRead = null;

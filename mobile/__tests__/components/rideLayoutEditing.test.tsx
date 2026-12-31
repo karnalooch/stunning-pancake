@@ -69,10 +69,13 @@ import { NOTICE_MS } from '../../src/components/ride/layoutEditor/LayoutNotice';
 import { STOP_HOLD_MS } from '../../src/components/ride/useHoldToEnd';
 import { useI18n } from '../../src/i18n/useI18n';
 import { useLayoutNotice } from '../../src/ride/layoutNotice';
-import { SCREEN_LAYOUT_STORAGE_KEY, parseScreenLayout, serializeScreenLayout, type Field } from '../../src/ride/screenLayout';
+import { parseScreenLayout, serializeScreenLayout, type Field } from '../../src/ride/screenLayout';
 import { RideAlpine } from '../../src/screens/alpine/RideAlpine';
+import { setActiveGpsOwner } from '../../src/services/gpsOwner';
 import { ALPINE_NIGHT_RIDE } from '../../src/theme/alpineIvory';
 
+/** The layout of the signed-in account (#471). */
+const SCREEN_LAYOUT_STORAGE_KEY = 'ride_screen_layout_1';
 type Props = React.ComponentProps<typeof RideAlpine>;
 const ACTIONS = { onPause: jest.fn(), onResume: jest.fn(), onStop: jest.fn(), onBackToToday: jest.fn() };
 const COLUMN = 360;
@@ -171,6 +174,7 @@ beforeEach(() => {
     coords: { latitude: 52, longitude: 21, accuracy: 5, speed: mockSpeed },
     timestamp: Date.now(),
   });
+  setActiveGpsOwner(1);
   mockStored.clear();
   save(small('speed', 'distance'), small('clock', 'time'));
   useLayoutNotice.setState({ notice: null });

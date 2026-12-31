@@ -1,5 +1,4 @@
-/* eslint-disable react-hooks/set-state-in-effect -- T94 legacy lint baseline: preserve existing mount/load behavior while real mobile lint is activated. */
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import { ScrollView, View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 
@@ -10,9 +9,9 @@ import { EdgeStateBanner } from '../components/ui/EdgeStateBanner';
 import { EmptyState } from '../components/ui/EmptyState';
 import { SkeletonBlock } from '../components/ui/SkeletonBlock';
 import { getVisionActivityHistoryFixture, isVisionFixtures } from '../bootstrap/visionFixtures';
+import { useRideHistory } from '../hooks/useAccountAnswer';
 import { useI18n } from '../i18n/useI18n';
-import { ActivityService, type ActivityItem } from '../services/api';
-import { OfflineCacheService } from '../services/OfflineCacheService';
+import type { ActivityItem } from '../services/api';
 import { getSemanticColors } from '../theme/semantic';
 
 const stylesheet = StyleSheet.create((theme) => {
@@ -36,56 +35,15 @@ const stylesheet = StyleSheet.create((theme) => {
   };
 });
 
+const NOT_ASKED = { loading: false, offline: false, failed: false };
+
 export const PerformanceTrendsScreen: React.FC = () => {
   const { t } = useI18n();
   const s = stylesheet;
-  const [history, setHistory] = useState<ActivityItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [usingCached, setUsingCached] = useState(false);
-  const [loadError, setLoadError] = useState(false);
-
-  const load = useCallback(() => {
-    const fixture = getVisionActivityHistoryFixture(isVisionFixtures());
-    if (fixture) {
-      setHistory(fixture as unknown as ActivityItem[]);
-      setUsingCached(false);
-      setLoadError(false);
-      setLoading(false);
-      return;
-    }
-
-    const cached = OfflineCacheService.getHistory();
-    const hasCachedHistory = Boolean(cached?.length);
-    if (hasCachedHistory && cached) {
-      setHistory(cached);
-      setUsingCached(true);
-    }
-
-    setLoadError(false);
-    setLoading(true);
-    const owner = OfflineCacheService.currentOwner();
-    ActivityService.getHistory()
-      .then((rows) => {
-        const list = Array.isArray(rows) ? rows : [];
-        OfflineCacheService.setHistory(list, owner);
-        setHistory(list);
-        setUsingCached(false);
-        setLoadError(false);
-      })
-      .catch(() => {
-        if (hasCachedHistory) {
-          setUsingCached(true);
-        } else {
-          setHistory([]);
-          setLoadError(true);
-        }
-      })
-      .finally(() => setLoading(false));
-  }, []);
-
-  useEffect(() => {
-    load();
-  }, [load]);
+  const fixture = getVisionActivityHistoryFixture(isVisionFixtures()) as unknown as ActivityItem[] | null;
+  const saved = useRideHistory({ skip: fixture !== null });
+  const history = fixture ?? saved.items;
+  const { loading, offline: usingCached, failed: loadError } = fixture ? NOT_ASKED : saved;
 
   const stats = useMemo(() => {
     const recent = history.slice(0, 8);
@@ -124,7 +82,7 @@ export const PerformanceTrendsScreen: React.FC = () => {
               variant="error"
             />
             <View style={s.retry}>
-              <PrimaryButton label={t.common.retry} onPress={load} />
+              <PrimaryButton label={t.common.retry} onPress={() => void saved.reload()} />
             </View>
           </View>
         ) : stats.rides === 0 ? (

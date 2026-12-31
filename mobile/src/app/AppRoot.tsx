@@ -10,7 +10,7 @@ import { useAlpineFonts } from '../theme/useAlpineFonts';
 import { OnboardingScreen } from '../screens/OnboardingScreen';
 import { useAuthSession } from '../bootstrap/useAuthSession';
 import { AuthScreen } from '../bootstrap/AuthScreen';
-import { settleSharedProgress } from '../game/progression';
+import { settleSharedData } from '../services/accountKeys';
 import { OfflineCacheService } from '../services/OfflineCacheService';
 import { useChromeNight } from '../hooks/useChromeNight';
 import {
@@ -84,7 +84,7 @@ const AppContent = observer(function AppContent({
   presentation,
 }: AppContentProps) {
   useEffect(() => OfflineCacheService.dropExpired(), []);
-  useEffect(settleSharedProgress, []); // above useAuthSession: before anyone new signs in
+  useEffect(settleSharedData, []); // above useAuthSession: before anyone new signs in
   const [fontsLoaded] = useFonts({
     PressStart2P: PressStart2P_400Regular,
     Silkscreen: Silkscreen_700Bold,
@@ -134,7 +134,13 @@ const AppContent = observer(function AppContent({
   }
 
   if (!auth.isOnboarded.get()) {
-    return <OnboardingScreen user={user} onFinish={handleOnboardingFinish} />;
+    return (
+      <OnboardingScreen
+        user={user}
+        onFinish={handleOnboardingFinish}
+        onLogout={() => void handleLogout()}
+      />
+    );
   }
 
   return (

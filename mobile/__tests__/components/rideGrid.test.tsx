@@ -60,11 +60,14 @@ import { DRAWN_PADDING } from '../../src/components/ride/grid/fieldSizes';
 import { STOP_HOLD_MS } from '../../src/components/ride/useHoldToEnd';
 import { useI18n } from '../../src/i18n/useI18n';
 import { UnsentNotice } from '../../src/presentation/alpine/AppParts';
-import { SCREEN_LAYOUT_STORAGE_KEY, createDefaultScreenLayout, serializeScreenLayout, type Field } from '../../src/ride/screenLayout';
+import { createDefaultScreenLayout, serializeScreenLayout, type Field } from '../../src/ride/screenLayout';
 import { RideAlpine } from '../../src/screens/alpine/RideAlpine';
+import { setActiveGpsOwner } from '../../src/services/gpsOwner';
 import { VoiceCueService } from '../../src/services/VoiceCueService';
 import { ALPINE_NIGHT_RIDE } from '../../src/theme/alpineIvory';
 
+/** The layout of the signed-in account (#471). */
+const SCREEN_LAYOUT_STORAGE_KEY = 'ride_screen_layout_1';
 type Props = React.ComponentProps<typeof RideAlpine>;
 const onPause = jest.fn();
 const onResume = jest.fn();
@@ -128,6 +131,7 @@ beforeEach(() => {
     return { remove: () => (appState = appState.filter((one) => one !== listener)) };
   }) as never);
   mockWindow = { width: COLUMN, height: 800, scale: 3, fontScale: 1 };
+  setActiveGpsOwner(1);
   mockStored = new Map();
   mockStorage = () => ({
     getString: (key) => mockStored.get(key),
@@ -224,6 +228,19 @@ describe('the default second screen without a map (decision of 24.12.2026)', () 
     expect(shown()).toEqual(['metric-clock']);
     expect(all('ride-grid-dots')).toHaveLength(0);
     expect(mockStored.get(SCREEN_LAYOUT_STORAGE_KEY)).toBe(saved);
+  });
+
+  test('another account with the ride screen open: its own layout is read, nothing is written (#471)', async () => {
+    save(small('clock'));
+    mockStored.set('ride_screen_layout_2', serializeScreenLayout({ screens: [{ fields: small('battery') }] }));
+    const saved = [...mockStored];
+    await mount();
+    expect(shown()).toEqual(['metric-clock']);
+    await act(async () => setActiveGpsOwner(2));
+    expect(shown()).toEqual(['metric-battery']);
+    await act(async () => setActiveGpsOwner(null));
+    expect(shown()).toEqual(['speed', 'metric-distance', 'metric-time', 'metric-average']);
+    expect([...mockStored]).toEqual(saved);
   });
 
   test('a version with a map shows it', async () => {

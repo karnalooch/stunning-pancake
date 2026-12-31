@@ -18,9 +18,10 @@ jest.mock('../../src/services/TriggerEngine', () => ({
 }));
 
 import { setOnboardingCompleteForUser, setOnboardingCompleteGlobal } from '../../src/bootstrap/storage';
-import { loadProgression, recordRideComplete, settleSharedProgress } from '../../src/game/progression';
+import { loadProgression, recordRideComplete } from '../../src/game/progression';
 import { loadDailyQuests, syncRideQuestProgress } from '../../src/game/quests';
 import { useGameProgress } from '../../src/hooks/useGameProgress';
+import { settleSharedData } from '../../src/services/accountKeys';
 import { lockGpsOwner, setActiveGpsOwner, setOfflineGpsOwner } from '../../src/services/gpsOwner';
 
 const A = 1;
@@ -87,14 +88,14 @@ describe('the progress shared by the whole phone in the older version', () => {
 
   test('goes once to the only account that used the app, also when another signs in first', () => {
     setOnboardingCompleteForUser(A);
-    settleSharedProgress();
+    settleSharedData();
     setOnboardingCompleteForUser(B);
     setActiveGpsOwner(B);
     expect(seen()).toEqual(NOTHING);
     setActiveGpsOwner(A);
     expect(seen()).toEqual([1640, 6, 9]);
     recordRideComplete(1, 0);
-    settleSharedProgress(); // the next launch changes nothing
+    settleSharedData(); // the next launch changes nothing
     expect(seen()[0]).toBe(1650);
   });
 
@@ -104,10 +105,10 @@ describe('the progress shared by the whole phone in the older version', () => {
     ['no mark', () => undefined],
   ])('%s: shown to no one, but not deleted', (_name, marks) => {
     marks();
-    settleSharedProgress();
+    settleSharedData();
     for (const account of [A, B]) {
       setOnboardingCompleteForUser(account);
-      settleSharedProgress();
+      settleSharedData();
       setActiveGpsOwner(account);
       expect(seen()).toEqual(NOTHING);
     }

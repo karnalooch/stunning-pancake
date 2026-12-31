@@ -30,7 +30,7 @@ jest.mock('expo-location', () => ({
   requestBackgroundPermissionsAsync: jest.fn(async () => ({ status: 'denied' })),
 }));
 jest.mock('../../src/services/api', () => ({
-  AuthService: { getPublicTenants: jest.fn(), updateProfile: jest.fn(async () => ({})) },
+  AuthService: { getPublicTenants: jest.fn(), updateProfile: jest.fn(async () => ({ id: 1, tenant_id: 'a' })) },
   DepartmentService: { getTree: jest.fn(), selfJoin: jest.fn(async () => ({})) },
   EventService: { list: jest.fn(async () => []), join: jest.fn() },
 }));
@@ -323,6 +323,29 @@ describe('welcome, sign-in, registration', () => {
     }
   });
 
+  test('a forgotten password is asked for from the sign-in form only', async () => {
+    await render(authScreen('register').element);
+    expect(find('auth-forgot-password')).toBeUndefined();
+    const { element, handlers } = authScreen('login');
+    await render(element);
+    await press('auth-forgot-password');
+    expect(handlers.onDismissBanner).toHaveBeenCalled();
+    expect(find('reset-password-screen')).toBeDefined();
+    expectAccessible();
+    await act(async () => tree!.root.findAllByProps({ accessibilityLabel: 'Wróć' })[0]!.props.onPress());
+    expect(find('auth-submit')).toBeDefined();
+  });
+
+  test.each(['login', 'register'] as const)('%s: privacy and contact, and back to the form', async (mode) => {
+    await render(authScreen(mode).element);
+    await press('auth-privacy');
+    expect(find('privacy-screen')).toBeDefined();
+    expect(find('auth-submit')).toBeUndefined();
+    expectAccessible();
+    await act(async () => tree!.root.findAllByProps({ accessibilityLabel: 'Wróć' })[0]!.props.onPress());
+    expect(find('auth-submit')).toBeDefined();
+  });
+
   test('a message without details is shown once', async () => {
     const title = 'Uzupełnij wszystkie pola';
     await render(authScreen('login', { banner: { title, message: title, variant: 'warning' } }).element);
@@ -332,8 +355,9 @@ describe('welcome, sign-in, registration', () => {
 });
 
 describe('onboarding', () => {
+  const onLogout = jest.fn();
   const start = async (onFinish = jest.fn()) => {
-    await render(<OnboardingScreen user={{ username: 'rider' }} onFinish={onFinish} />);
+    await render(<OnboardingScreen user={{ username: 'rider' }} onFinish={onFinish} onLogout={onLogout} />);
     return onFinish;
   };
   const toFinish = async () => {
@@ -354,6 +378,21 @@ describe('onboarding', () => {
     await press('onboarding-city-retry');
     expect(text()).toContain('Toruń');
     expectAccessible();
+  });
+
+  test('a city that was not saved keeps the rider here and can be sent again', async () => {
+    jest.mocked(AuthService.updateProfile).mockRejectedValueOnce(new Error('offline'));
+    await start();
+    await act(async () => tree!.root.findAllByProps({ accessibilityLabel: 'Łódź' })[0]!.props.onPress());
+    await press('onboarding-city-next');
+    expect(text()).toContain('Nie udało się zapisać miasta. Spróbuj ponownie.');
+    expect(text()).not.toContain('Wybierz ekipę');
+    expectAccessible();
+    await press('onboarding-logout');
+    expect(onLogout).toHaveBeenCalledTimes(1);
+    await press('onboarding-city-next');
+    expect(text()).toContain('Wybierz ekipę');
+    expect(AuthService.updateProfile).toHaveBeenLastCalledWith({ tenant_id: 'a' });
   });
 
   test('the chosen city is announced as selected', async () => {

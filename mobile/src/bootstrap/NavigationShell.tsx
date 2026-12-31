@@ -13,7 +13,9 @@ import type { MainTabParamList, RootStackParamList } from '../navigation/types';
 import { RideDashboardScreen } from '../screens/RideDashboardScreen';
 import { StartRideScreen } from '../screens/StartRideScreen';
 import { ActivityAlpine } from '../screens/alpine/ActivityAlpine';
+import { ChangePasswordAlpine } from '../screens/alpine/ChangePasswordAlpine';
 import { ClubAlpine } from '../screens/alpine/ClubAlpine';
+import { DeleteAccountAlpine } from '../screens/alpine/DeleteAccountAlpine';
 import { DiscoverAlpine } from '../screens/alpine/DiscoverAlpine';
 import { FeedbackAlpine } from '../screens/alpine/FeedbackAlpine';
 import { FontLicencesAlpine } from '../screens/alpine/FontLicencesAlpine';
@@ -22,6 +24,8 @@ import { OpenSourceLicenceAlpine, OpenSourceLicencesAlpine } from '../screens/al
 import { GpsAlpine } from '../screens/alpine/GpsAlpine';
 import { HistoryAlpine } from '../screens/alpine/HistoryAlpine';
 import { InPreparation } from '../screens/alpine/InPreparation';
+import { PrivacyAlpine } from '../screens/alpine/PrivacyAlpine';
+import { PrivacyZonesAlpine } from '../screens/alpine/PrivacyZonesAlpine';
 import { RideSettingsAlpine, SettingsAlpine } from '../screens/alpine/SettingsAlpine';
 import { RideAlpine } from '../screens/alpine/RideAlpine';
 import { RideLayoutAlpine } from '../screens/alpine/RideLayoutAlpine';
@@ -624,6 +628,10 @@ export function NavigationShell(props: NavigationShellProps) {
                   gpsRecoveryBusy={gpsRecoveryBusy}
                   onSendUnsent={onGpsRecoveryPress}
                   onReport={isRecording ? undefined : () => navigation.navigate('Feedback', { from: 'settings' })}
+                  onOpenPrivacy={() => navigation.navigate('Privacy')}
+                  onChangePassword={isRecording ? undefined : () => navigation.navigate('ChangePassword')}
+                  onOpenZones={isRecording ? undefined : () => navigation.navigate('PrivacyZones')}
+                  onDeleteAccount={isRecording ? undefined : () => navigation.navigate('DeleteAccount')}
                   onOpenFontLicences={() => navigation.navigate('FontLicences')}
                   onOpenMapLicence={() => navigation.navigate('MapLicence')}
                   onOpenLicences={() => navigation.navigate('Licences')}
@@ -726,6 +734,24 @@ export function NavigationShell(props: NavigationShellProps) {
           <Stack.Screen name="Feedback">
             {({ navigation, route }: RootScreenProps<'Feedback'>) => (
               <FeedbackAlpine from={route.params.from} isRecording={isRecording} onBack={() => leave(navigation)} />
+            )}
+          </Stack.Screen>
+          <Stack.Screen name="Privacy">
+            {({ navigation }: RootScreenProps<'Privacy'>) => <PrivacyAlpine onBack={() => leave(navigation)} />}
+          </Stack.Screen>
+          <Stack.Screen name="ChangePassword">
+            {({ navigation }: RootScreenProps<'ChangePassword'>) => (
+              <ChangePasswordAlpine username={shellUser?.username} isRecording={isRecording} onBack={() => leave(navigation)} />
+            )}
+          </Stack.Screen>
+          <Stack.Screen name="PrivacyZones">
+            {({ navigation }: RootScreenProps<'PrivacyZones'>) => (
+              <PrivacyZonesAlpine isRecording={isRecording} onBack={() => leave(navigation)} />
+            )}
+          </Stack.Screen>
+          <Stack.Screen name="DeleteAccount">
+            {({ navigation }: RootScreenProps<'DeleteAccount'>) => (
+              <DeleteAccountAlpine isRecording={isRecording} onBack={() => leave(navigation)} />
             )}
           </Stack.Screen>
           <Stack.Screen name="FontLicences">

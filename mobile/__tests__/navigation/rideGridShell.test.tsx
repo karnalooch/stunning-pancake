@@ -75,7 +75,7 @@ jest.mock('../../src/hooks/useRiderStats', () => ({
   useRiderStats: () => ({ items: [], latest: null, loading: false, offline: false, error: false, refresh: async () => undefined }),
 }));
 jest.mock('../../src/services/api', () => ({ ActivityService: { getHistory: async () => [] } }));
-jest.mock('../../src/services/OfflineCacheService', () => ({ OfflineCacheService: { getHistory: () => null } }));
+jest.mock('../../src/services/OfflineCacheService', () => ({ OfflineCacheService: { currentOwner: () => ({ owner: 1, epoch: 0 }), historyAfter: async () => null } }));
 jest.mock('../../src/services/FirebaseService', () => ({ firebaseCapture: () => undefined, setAnalyticsEvent: () => undefined }));
 jest.mock('../../src/services/HapticService', () => ({ HapticService: { trigger: () => undefined, medium: () => undefined, success: () => undefined, heavy: () => undefined } }));
 jest.mock('../../src/services/VoiceCueService', () => ({
@@ -109,7 +109,7 @@ jest.mock('../../src/services/rideSessionService', () => ({
     startStatsUpdates: () => undefined,
   }),
   restoreRideSessionIfNeeded: async () => null,
-  startRideSession: jest.fn(async () => 501),
+  startRideSession: jest.fn(async () => { mockOpenRide = 'active'; return 501; }),
   pauseRideSession: jest.fn(async () => true),
   resumeRideSession: jest.fn(async () => true),
   stopRideSession: jest.fn(),
@@ -120,7 +120,6 @@ import { useRideLifecycle } from '../../src/bootstrap/useRideLifecycle';
 import { STOP_HOLD_MS } from '../../src/components/ride/useHoldToEnd';
 import type { RideControllerNotice } from '../../src/features/ride/controller/RideController';
 import { ROUTE_PATHS } from '../../src/navigation/routeContract';
-import { SCREEN_LAYOUT_STORAGE_KEY } from '../../src/ride/screenLayout';
 import { setSimpleRide, SIMPLE_RIDE_STORAGE_KEY } from '../../src/ride/simpleRide';
 import { ALPINE_DAY, ALPINE_NIGHT_RIDE } from '../../src/theme/alpineIvory';
 import { pauseRideSession, resumeRideSession, startRideSession, stopRideSession } from '../../src/services/rideSessionService';
@@ -128,6 +127,8 @@ import { pauseRideSession, resumeRideSession, startRideSession, stopRideSession 
 // Whole rides with real time for holding STOP; a busy machine needs more than 5 s.
 jest.setTimeout(30_000);
 
+/** The layout of the signed-in account (#471). */
+const SCREEN_LAYOUT_STORAGE_KEY = 'ride_screen_layout_1';
 const USER = { id: 1, username: 'rider', tenant_id: null };
 /** Signs in somebody else, or nobody, as AppRoot does: without an account there is no shell. */
 let setUser: (user: typeof USER | null) => void = () => undefined;

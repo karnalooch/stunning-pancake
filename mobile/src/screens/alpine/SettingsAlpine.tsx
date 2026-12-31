@@ -49,6 +49,11 @@ interface SettingsAlpineProps extends RideSettingsProps {
   onOpenFontLicences: () => void;
   onOpenLicences: () => void;
   onOpenMapLicence: () => void;
+  onOpenPrivacy?: () => void;
+  /** Screens about the account; missing during a ride, as `onReport`. */
+  onChangePassword?: () => void;
+  onOpenZones?: () => void;
+  onDeleteAccount?: () => void;
   onLogout: () => void;
 }
 
@@ -255,6 +260,9 @@ export function SettingsAlpine(props: SettingsAlpineProps) {
           detail={props.onReport ? t.feedback.entryHint : t.feedback.afterRide}
           onPress={props.onReport}
         />
+        {props.onOpenPrivacy ? (
+          <Row testID="settings-privacy" label={t.privacyInfo.title} detail={t.privacyInfo.hint} onPress={props.onOpenPrivacy} />
+        ) : null}
         <Row
           testID="settings-build"
           label={`${copy.version} ${build.version ?? '—'}`}
@@ -279,6 +287,26 @@ export function SettingsAlpine(props: SettingsAlpineProps) {
 
       <SectionTitle>{copy.account}</SectionTitle>
       {props.username ? <AlpineText style={styles.user}>{`${copy.signedInAs} ${props.username}`}</AlpineText> : null}
+      <Rows>
+        <Row
+          testID="settings-password"
+          label={t.password.title}
+          detail={props.onChangePassword ? undefined : t.feedback.afterRide}
+          onPress={props.onChangePassword}
+        />
+        <Row
+          testID="settings-zones"
+          label={t.zones.title}
+          detail={props.onOpenZones ? t.zones.hint : t.feedback.afterRide}
+          onPress={props.onOpenZones}
+        />
+        <Row
+          testID="settings-delete-account"
+          label={t.deletion.title}
+          detail={props.onDeleteAccount ? t.deletion.hint : t.feedback.afterRide}
+          onPress={props.onDeleteAccount}
+        />
+      </Rows>
       <AlpineButton
         testID="profile-logout-button"
         tone="secondary"

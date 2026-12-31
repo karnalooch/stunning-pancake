@@ -7,7 +7,7 @@
  * leave the grid. Every operation returns a new layout, or the very same object
  * when the change is not allowed.
  */
-import type { AppStorage } from '../bootstrap/storage';
+import type { PersonalStorage } from '../services/accountKeys';
 
 export type FieldData =
   | 'speed'
@@ -347,7 +347,8 @@ export function parseScreenLayout(raw: string | undefined): ScreenLayout {
   return readScreenLayout(raw) ?? createDefaultScreenLayout();
 }
 
-type LayoutStorage = Pick<AppStorage, 'getString' | 'set'>;
+/** Of one account (#471): `accountStorage`. */
+type LayoutStorage = PersonalStorage;
 
 /** Reading never writes, so a layout of a newer app version survives a rollback. */
 export function loadScreenLayout(storage: LayoutStorage): ScreenLayout {
@@ -358,7 +359,7 @@ export function loadScreenLayout(storage: LayoutStorage): ScreenLayout {
   }
 }
 
-/** Throws unless the layout is really stored: the fallback storage drops writes silently. */
+/** Throws unless the layout is really stored: the fallback storage, and that of another account, drop writes silently. */
 export function saveScreenLayout(storage: LayoutStorage, layout: ScreenLayout): void {
   const text = serializeScreenLayout(layout);
   storage.set(SCREEN_LAYOUT_STORAGE_KEY, text);

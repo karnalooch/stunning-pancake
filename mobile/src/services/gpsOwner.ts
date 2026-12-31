@@ -34,6 +34,10 @@ type OwnerListener = (
 ) => void;
 
 let activeOwner: number | null = null;
+/** undefined: no account decision yet (including a temporary lock/headless process). */
+let recordingOwner: number | null | undefined;
+let lastExplicitRecordingOwner: number | null | undefined;
+let recordingEpoch = 0;
 /** The screens of the app run in this process; they decide who is signed in (useAuthSession). */
 let screensDecide = false;
 /** The server confirmed activeOwner; without that nothing may be delivered. */
@@ -44,11 +48,26 @@ const listeners = new Set<OwnerListener>();
 function changeOwner(next: number | null, change: GpsOwnerChange): void {
   const previous = activeOwner;
   activeOwner = next;
+  recordingOwner = change === 'locked' ? undefined : next;
+  if (change !== 'locked') {
+    // A temporary lock/reconfirmation of the same rider is not a GPS boundary.
+    if (next === null || (lastExplicitRecordingOwner !== undefined && next !== lastExplicitRecordingOwner)) recordingEpoch += 1;
+    lastExplicitRecordingOwner = next;
+  }
   // Every sign-out, lock and new credential is a session boundary even when
   // nobody was signed in before it.
   if (next !== previous || next == null) {
     epoch += 1;
-    listeners.forEach((cb) => cb(next, previous, change));
+    let failed = false;
+    listeners.forEach((cb) => {
+      try {
+        cb(next, previous, change);
+      } catch {
+        // Every subscriber must see the session boundary, even if an earlier one failed.
+        failed = true;
+      }
+    });
+    if (failed) console.warn('[GPS] Account change listener failed');
   }
 }
 
@@ -94,6 +113,16 @@ export function getGpsSessionEpoch(): number {
 /** True only when `owner` is a known account and it is the signed-in one. */
 export function isActiveGpsOwner(owner: number | null | undefined): boolean {
   return owner != null && activeOwner != null && owner === activeOwner;
+}
+
+/** Local recording is allowed through a temporary lock, never for a known different account/logout. */
+export function gpsOwnerAllowsRecording(owner: number | null | undefined): boolean {
+  return owner != null && (recordingOwner === undefined || recordingOwner === owner);
+}
+
+/** Changes only on a real recording-account boundary, not a temporary lock. */
+export function getGpsRecordingEpoch(): number {
+  return recordingEpoch;
 }
 
 /** A captured delivery context stays valid only while owner and epoch are unchanged. */

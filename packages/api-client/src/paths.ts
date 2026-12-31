@@ -35,6 +35,10 @@ export const API_PATHS = {
   cityHubSummary: '/events/city-hub/',
   usersTenantsPublic: '/users/tenants/public/',
   usersPushRegister: '/users/push/register/',
+  usersDeletionRequest: '/users/me/deletion-request/',
+  usersPasswordChange: '/users/password/change/',
+  usersPasswordReset: '/users/password/reset/',
+  usersPasswordResetConfirm: '/users/password/reset/confirm/',
   betaFeedback: '/activities/beta-feedback/',
   noticesActive: '/core/notices/active/',
 } as const;
@@ -73,6 +77,10 @@ export const API_PATHS_FULL = {
   cityHubSummary: '/api/events/city-hub/',
   usersTenantsPublic: '/api/users/tenants/public/',
   usersPushRegister: '/api/users/push/register/',
+  usersDeletionRequest: '/api/users/me/deletion-request/',
+  usersPasswordChange: '/api/users/password/change/',
+  usersPasswordReset: '/api/users/password/reset/',
+  usersPasswordResetConfirm: '/api/users/password/reset/confirm/',
   betaFeedback: '/api/activities/beta-feedback/',
   noticesActive: '/api/core/notices/active/',
 } as const;

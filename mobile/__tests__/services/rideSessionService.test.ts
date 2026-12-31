@@ -6,6 +6,9 @@ const mockCreateSession = jest.fn();
 const mockStartTracking = jest.fn();
 const mockStopTracking = jest.fn();
 const mockSetUserId = jest.fn();
+const mockAssertRideStart = jest.fn();
+jest.mock('../../src/services/gpsEncryptedStorage', () => ({ initializeGpsStorage: async () => ({}) }));
+jest.mock('../../src/services/sessionDurability', () => ({ forgetOtherUnrecordedIntent: async () => undefined }));
 
 jest.mock('react-native-mmkv', () => ({
   createMMKV: jest.fn().mockImplementation(() => ({
@@ -30,7 +33,13 @@ jest.mock('../../src/services/rideNotificationPermission', () => ({
 
 jest.mock('../../src/services/api', () => ({
   ActivityService: {
-    createSession: (...args: unknown[]) => mockCreateSession(...args),
+    createSession: async (body: unknown, handoff: import('../../src/services/sessionDurability').SessionStartHandoff) => {
+      handoff.preflight({} as never);
+      const id = await mockCreateSession(body, handoff);
+      handoff.received();
+      await handoff.startTracking(id);
+      return id;
+    },
   },
 }));
 
@@ -41,6 +50,7 @@ jest.mock('../../src/services/GpsSyncManager', () => ({
     setUserId: mockSetUserId,
   })),
   PollingResolution: { BALANCED: 'balanced' },
+  assertRideStartAllowed: (...args: unknown[]) => mockAssertRideStart(...args),
   isRideTrackingActive: jest.fn(() => false),
   resumeTrackingAfterRelaunch: jest.fn(),
 }));
@@ -65,6 +75,7 @@ describe('rideSessionService', () => {
         event_id: 3,
         start_time: expect.any(String),
       }),
+      expect.objectContaining({ preflight: expect.any(Function), received: expect.any(Function), startTracking: expect.any(Function) }),
     );
     expect(mockStartTracking).toHaveBeenCalledWith(99, 'balanced');
   });
@@ -95,6 +106,7 @@ describe('rideSessionService', () => {
 
     expect(mockCreateSession).toHaveBeenCalledWith(
       expect.objectContaining({ type: 'BIKE' }),
+      expect.objectContaining({ preflight: expect.any(Function), startTracking: expect.any(Function) }),
     );
   });
 });

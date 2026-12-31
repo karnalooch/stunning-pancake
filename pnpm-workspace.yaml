@@ -53,7 +53,7 @@ overrides:
   compression: 1.8.2
   'cross-spawn@>=7.0.0 <8.0.0': 7.1.1
   follow-redirects: 1.16.2
-  node-forge: 1.4.1
+  node-forge: 1.5.0
   react-router: 7.18.5
   source-map-js: 1.2.2
   websocket-driver: 0.8.3
@@ -82,3 +82,4 @@ patchedDependencies:
   expo-location@55.1.15: patches/expo-location@55.1.15.patch
   expo-modules-core@55.0.27: patches/expo-modules-core@55.0.27.patch
   expo-task-manager@55.0.20: patches/expo-task-manager@55.0.20.patch
+  expo-updates@55.0.33: patches/expo-updates@55.0.33.patch

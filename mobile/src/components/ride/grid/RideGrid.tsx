@@ -20,6 +20,8 @@ import { AlpineText } from '../../../presentation/alpine/AlpineText';
 import { guardWith } from '../../../ride/guard';
 import { RIDE_MAP_ENABLED } from '../../../ride/rideViews';
 import { GRID_GAP_DP, loadScreenLayout, rowsOf, shownScreens, type Field, type RideScreen } from '../../../ride/screenLayout';
+import { useAccount } from '../../../hooks/useAccount';
+import { accountStorage } from '../../../services/accountKeys';
 import { ALPINE_DAY, ALPINE_NIGHT_RIDE } from '../../../theme/alpineIvory';
 import type { RideNumbersProps } from '../alpine/RideNumbers';
 import { RideGridField, type NumberField } from './RideGridField';
@@ -42,7 +44,8 @@ export function openingScreen(screens: readonly RideScreen[]): number {
   return Math.max(0, screens.findIndex(({ fields }) => fields.every(({ data }) => data !== 'map')));
 }
 
-const savedScreens = () => shownScreens(loadScreenLayout(getAppStorage()), RIDE_MAP_ENABLED);
+const savedScreens = (owner: number | null) =>
+  shownScreens(loadScreenLayout(accountStorage(getAppStorage(), owner)), RIDE_MAP_ENABLED);
 
 export interface RideGridProps extends RideNumbersProps {
   elevationGainM: number;
@@ -65,14 +68,15 @@ export function RideGrid({ locked, onError, visible, openAt, onEdit, map, stoppi
   const { t } = useI18n();
   const { width, fontScale = 1 } = useWindowDimensions();
   const column = alpineColumnWidth(width);
-  const [screens, setScreens] = useState(savedScreens);
+  const owner = useAccount();
+  const [screens, setScreens] = useState(() => savedScreens(owner));
   const [page, setPage] = useState(() => (openAt === undefined ? openingScreen(screens) : Math.min(openAt, screens.length - 1)));
-  // The layout may have been changed in Settings, which covered the ride.
-  const [seen, setSeen] = useState(visible);
-  if (seen !== visible) {
-    setSeen(visible);
-    if (visible) {
-      const saved = savedScreens();
+  // The layout may have been changed in Settings, which covered the ride, or be of another account.
+  const [seen, setSeen] = useState({ visible, owner });
+  if (seen.visible !== visible || seen.owner !== owner) {
+    setSeen({ visible, owner });
+    if (visible || seen.owner !== owner) {
+      const saved = savedScreens(owner);
       setScreens(saved);
       setPage(Math.min(page, saved.length - 1));
     }

@@ -17,12 +17,16 @@ export const GPS_STORAGE_KEYS = {
   POINT_SEQ_STATE: 'gps_point_seq_state',
   INGEST_PAUSE_UNTIL: 'gps_ingest_pause_until',
   TRACKING_STATE: 'tracking_state',
+  /** Account boundary recorded independently of the tracking slot: a failed pause must not allow GPS. */
+  OWNER_RECORDING_BOUNDARY: 'gps_owner_recording_boundary',
   CURRENT_STATS: 'current_stats',
   RECOVERY_PENDING: 'tracking_recovery_pending',
   /** Legacy single-slot session intent (read + migrated, never written). */
   PENDING_SESSION: 'pending_session',
   /** Durable session-create intents, at most one per owner. */
   PENDING_SESSIONS: 'pending_sessions',
+  /** Independent fallback when the queue refuses a known collision write. */
+  PENDING_SESSION_QUARANTINE: 'pending_session_quarantine',
   /** Legacy single-slot finalization record (read + migrated, never written). */
   PENDING_FINALIZATION: 'pending_finalization',
   /** Durable finalization queue keyed by activity_id. */
@@ -30,6 +34,12 @@ export const GPS_STORAGE_KEYS = {
   PENDING_METRICS: 'gps_pending_metrics',
   /** The oldest unsent point of the running ride and since when it waits. */
   WAITING_SINCE: 'gps_waiting_since',
+  /** The last reload after a fatal error (crashReload.ts). */
+  CRASH_RELOAD: 'gps_crash_reload',
+  /** The last delivery of positions that was dealt with: its number and stretch (`noteLoss`). */
+  LAST_DELIVERY: 'gps_last_delivery',
+  /** STOP was pressed and the end of the ride is not recorded yet (`PressedStop`). */
+  PRESSED_STOP: 'gps_pressed_stop',
 } as const;
 
 export type OutboxState = 'pending' | 'syncing' | 'acked';
@@ -68,14 +78,41 @@ export interface OutboxEntry {
   incomplete?: boolean;
 }
 
-export interface PendingSessionPayload {
+/** What asks the server for a ride. Asked again it stays the same, or the server makes a second ride. */
+export interface SessionStart {
   type: string;
   start_time: string;
   event_id?: number;
+  /**
+   * Made with the START and stored with it. Absent on a ride started by an older version: the server
+   * knows that one by its `start_time`, and an id added later would make it another ride.
+   */
+  client_request_id?: string;
+}
+
+/** Every request that creates a session, also a repeated one. */
+export function sessionStartBody({ type, start_time, event_id, client_request_id }: SessionStart): Record<string, unknown> {
+  return {
+    type,
+    start_time,
+    ...(event_id != null && { event_id }),
+    ...(client_request_id && { client_request_id }),
+  };
+}
+
+export interface PendingSessionPayload extends SessionStart {
   created_at: number;
   attempts: number;
   /** Account that started the ride. Absent on intents from older versions. */
   owner_user_id?: number | null;
+  /** A request may have committed; never discard its identity merely because GPS has not started. */
+  handoff_pending?: true;
+  /** Server response durably stored before handing the session to GPS. */
+  returned_activity_id?: number;
+  /** The returned ID was already bound to another/ended recording; hold for reconciliation. */
+  handoff_conflict?: true;
+  /** Existing local ride IDs observed before or while this request is unresolved. */
+  handoff_blocked_ids?: number[];
 }
 
 export interface PendingFinalizationPayload {
@@ -97,9 +134,22 @@ export interface PendingFinalizationPayload {
   elevation_gain_m?: number;
   /** Account that recorded the ride. Absent on records from older versions. */
   owner_user_id?: number | null;
+  /** Local recording identity, never sent to the server. Absent on older records. */
+  stop_scope?: { ride: string; leg: number };
+}
+
+/** Exact START request and the recording slot that accepted it. Never sent to the server. */
+export interface StartSlotBinding extends SessionStart {
+  activityId: number;
+  owner: number | null;
+  created_at: number;
+  rideStartMs: number;
+  leg: number;
 }
 
 export interface TrackingState {
+  /** Absent on rides predating the durable START handoff. */
+  startSlot?: StartSlotBinding;
   /** True only while the GPS producer is allowed to append new ride points. */
   isTracking: boolean;
   /** Persisted Ride lifecycle state. PAUSED survives process death. */
@@ -126,6 +176,14 @@ export interface TrackingState {
   recordingSince?: ClockReading;
   /** The first position, not recorded yet: it may be older than the start (#561). */
   heldPosition?: HeldPosition;
+  /** Positions were lost, or may have been, since the last recorded or held one (#973). */
+  lossPending?: boolean;
+  /**
+   * How far the delivery with number `n` is dealt with: up to its position `at`. Written together with
+   * what that position changed, so a delivery that broke off goes on from there and nothing is
+   * recorded twice (#973).
+   */
+  delivered?: { n: number; at: number };
 }
 
 /** The phone clock, and how far it is from the clock nobody can set. */
@@ -143,6 +201,8 @@ export interface HeldPosition {
    * loss and recorded again after it has to be the same, or the server refuses the ride.
    */
   segmentBreak?: boolean;
+  /** `lossPending` then: what is lost after the held position is another loss. */
+  loss?: boolean;
 }
 
 function isHeldPosition(value: unknown): value is HeldPosition {
@@ -750,6 +810,48 @@ export function ownerOfOutboxEntry(entry: OutboxEntry): number | null {
 }
 
 /**
+ * An app from before one batch meant one ride took the oldest points of the buffer, whatever they
+ * were, under the number of the first ride: also two rides of two accounts together. Such a batch
+ * is divided by ride before anything is decided about it, so that an owner, the count of what
+ * waits and the sending concern one ride (#471). One write, so it is divided whole or not at all.
+ * The parts are new batches: with new numbers, because the server may know the old one with other
+ * content, and not sent, whatever the old one was. An `acked` one too: the server does not confirm
+ * two rides together, so that says nothing about each of them, and `acked` is removed without
+ * sending. A point it already has is stored once. A batch of one ride is not touched.
+ */
+export function splitMixedBatches(storage: GpsStorageAdapter): void {
+  const outbox = loadOutbox(storage);
+  const divided = outbox.flatMap((entry) => {
+    const entryRide = entry.activity_id ?? entry.points[0]?.activity_id ?? null;
+    // A point without a ride stays where it was.
+    const rideOf = (point: GpsPoint) => point.activity_id ?? entryRide;
+    const rides = [...new Set(entry.points.map(rideOf))];
+    if (rides.length <= 1) return [entry];
+    return rides.map((ride): OutboxEntry => {
+      const points = entry.points.filter((point) => rideOf(point) === ride);
+      return {
+        client_batch_id: createClientBatchId(),
+        points,
+        created_at: entry.created_at,
+        attempts: 0,
+        state: 'pending',
+        activity_id: ride,
+        // Not the owner of the whole batch: a later version may have given it to the first one.
+        owner_user_id: uniformPointOwner(points),
+        point_count: points.length,
+        max_seq: points.reduce<number | undefined>(
+          (max, { seq }) => (seq == null ? max : Math.max(max ?? seq, seq)),
+          undefined,
+        ),
+        // Whose points are missing is not known: each part is numbered again (renumberAfterLoss).
+        ...(entry.incomplete && { incomplete: true }),
+      };
+    });
+  });
+  if (divided.length !== outbox.length) saveOutbox(storage, divided);
+}
+
+/**
  * Owner of a queued finalization. Older records carry none; only a recorded
  * fact may stand in (the owner stored on that ride's undelivered points or on
  * its tracking state). Otherwise the record is unowned and is held.
@@ -863,6 +965,33 @@ export function loadTrackingState(storage: GpsStorageAdapter): TrackingState | n
   return { ...state, heldPosition: undefined };
 }
 
+/** START is destructive to the old slot: unlike recovery, it must distinguish damage from absence. */
+export function readTrackingStateForStart(storage: GpsStorageAdapter): TrackingState | null {
+  const raw = storage.getString(GPS_STORAGE_KEYS.TRACKING_STATE);
+  if (raw == null) return null;
+  const state: unknown = JSON.parse(raw);
+  const optionalNumber = (v: unknown) => v == null || Number.isFinite(v);
+  if (!isRecord(state) || typeof state.isTracking !== 'boolean' ||
+      (state.isPaused !== undefined && typeof state.isPaused !== 'boolean') ||
+      (state.isTracking && state.isPaused) ||
+      !(state.activityId === null || (Number.isSafeInteger(state.activityId) && state.activityId !== 0)) ||
+      !(state.userId === null || (Number.isSafeInteger(state.userId) && (state.userId as number) > 0)) ||
+      (state.deviceId !== undefined && typeof state.deviceId !== 'string') ||
+      !optionalNumber(state.pausedAtMs) || !optionalNumber(state.pausedWallMs) ||
+      !optionalNumber(state.accumulatedPausedMs) ||
+      (state.recordingSince !== undefined && (!isRecord(state.recordingSince) ||
+        !Number.isFinite(state.recordingSince.wallMs) || !Number.isFinite(state.recordingSince.offsetMs))) ||
+      (state.heldPosition != null && !isHeldPosition(state.heldPosition)) ||
+      (state.startSlot !== undefined && (!isRecord(state.startSlot) ||
+        !Number.isSafeInteger(state.startSlot.activityId) || (state.startSlot.activityId as number) <= 0 ||
+        !(state.startSlot.owner === null || (Number.isSafeInteger(state.startSlot.owner) && (state.startSlot.owner as number) > 0)) ||
+        !Number.isFinite(state.startSlot.rideStartMs) || !Number.isFinite(state.startSlot.leg) ||
+        !isSessionPayload({ ...state.startSlot, attempts: 0, owner_user_id: state.startSlot.owner })))) {
+    throw new Error('Tracking state is damaged');
+  }
+  return state as unknown as TrackingState;
+}
+
 export function pauseTrackingState(
   state: TrackingState,
   nowMs: number,
@@ -884,6 +1013,7 @@ export function resumeTrackingState(
   nowMs: number,
 ): TrackingState {
   const pauseStartedMs = state.pausedAtMs ?? nowMs;
+  const recordingSince = readClock();
   return {
     ...state,
     isTracking: true,
@@ -895,7 +1025,8 @@ export function resumeTrackingState(
     resumeSegmentBreakPending: true,
     lastCoord: null,
     lastAltitude: null,
-    recordingSince: readClock(),
+    recordingSince,
+    ...(state.startSlot && { startSlot: { ...state.startSlot, leg: recordingSince.wallMs } }),
   };
 }
 
@@ -951,9 +1082,85 @@ export function createClientBatchId(): string {
 }
 
 function isSessionPayload(v: unknown): v is PendingSessionPayload {
-  if (!v || typeof v !== 'object') return false;
-  const o = v as Record<string, unknown>;
-  return typeof o.type === 'string' && typeof o.start_time === 'string';
+  if (!isRecord(v)) return false;
+  const validId = (id: unknown) => Number.isSafeInteger(id) && (id as number) > 0;
+  return typeof v.type === 'string' && v.type.length > 0 &&
+    typeof v.start_time === 'string' && Number.isFinite(Date.parse(v.start_time)) &&
+    Number.isFinite(v.created_at) && Number.isSafeInteger(v.attempts) && (v.attempts as number) >= 0 &&
+    (v.owner_user_id == null || validId(v.owner_user_id)) &&
+    (v.event_id == null || validId(v.event_id)) &&
+    (v.client_request_id === undefined || (typeof v.client_request_id === 'string' && v.client_request_id.length > 0)) &&
+    (v.handoff_pending === undefined || v.handoff_pending === true) &&
+    (v.handoff_conflict === undefined || (v.handoff_conflict === true && validId(v.returned_activity_id))) &&
+    (v.returned_activity_id === undefined || (v.handoff_pending === true && validId(v.returned_activity_id))) &&
+    (v.handoff_blocked_ids === undefined || (Array.isArray(v.handoff_blocked_ids) &&
+      v.handoff_blocked_ids.every(validId)));
+}
+
+function sameSessionRequest(a: PendingSessionPayload, b: PendingSessionPayload): boolean {
+  return sameOwner(a.owner_user_id, b.owner_user_id) &&
+    a.start_time === b.start_time && a.created_at === b.created_at &&
+    a.type === b.type && (a.event_id ?? null) === (b.event_id ?? null) &&
+    a.client_request_id === b.client_request_id;
+}
+
+/**
+ * A returned session belongs to this exact slot only if the request, owner,
+ * ride clock and current recording leg all agree. An acknowledged STOP leaves
+ * activityId=null, but retains the binding until the slot is replaced.
+ */
+export function matchesStartSlot(storage: GpsStorageAdapter, state: TrackingState | null, intent: PendingSessionPayload): boolean {
+  const b = state?.startSlot;
+  if (!state || !b || intent.handoff_conflict || !intent.handoff_pending ||
+      intent.returned_activity_id !== b.activityId || intent.handoff_blocked_ids?.includes(b.activityId) ||
+      state.userId !== b.owner || !sameOwner(intent.owner_user_id, b.owner) ||
+      !(state.activityId === b.activityId || (state.activityId === null && !state.isTracking && !state.isPaused)) ||
+      b.rideStartMs !== Number(storage.getString('ride_wall_start_ms')) ||
+      b.leg !== state.recordingSince?.wallMs || !sameSessionRequest(intent, {
+        ...b, owner_user_id: b.owner, attempts: 0,
+      })) return false;
+  const end = readStopFinalization(storage, b.activityId);
+  if (end.status === 'unknown') return false;
+  if (end.status === 'ended') {
+    return end.pending.owner_user_id === b.owner && (!end.pending.stop_scope ||
+      (end.pending.stop_scope.ride === `${b.owner}.${b.rideStartMs}` && end.pending.stop_scope.leg === b.leg));
+  }
+  return true;
+}
+
+function readSessionSources(storage: GpsStorageAdapter): { queue: PendingSessionPayload[]; legacy?: PendingSessionPayload } {
+  const queueRaw = storage.getString(GPS_STORAGE_KEYS.PENDING_SESSIONS);
+  const legacyRaw = storage.getString(GPS_STORAGE_KEYS.PENDING_SESSION);
+  const queue: unknown = queueRaw == null ? [] : JSON.parse(queueRaw);
+  const legacy: unknown = legacyRaw == null ? undefined : JSON.parse(legacyRaw);
+  if (!Array.isArray(queue) || !queue.every(isSessionPayload) ||
+      new Set(queue.map((e) => e.owner_user_id ?? null)).size !== queue.length ||
+      (legacy !== undefined && !isSessionPayload(legacy))) {
+    throw new Error('Pending session storage is damaged');
+  }
+  const duplicate = legacy && queue.find((e) => sameOwner(e.owner_user_id, legacy.owner_user_id));
+  if (duplicate && (!sameSessionRequest(duplicate, legacy) || duplicate.attempts !== legacy.attempts ||
+      duplicate.handoff_pending !== legacy.handoff_pending ||
+      duplicate.returned_activity_id !== legacy.returned_activity_id ||
+      duplicate.handoff_conflict !== legacy.handoff_conflict ||
+      JSON.stringify(duplicate.handoff_blocked_ids) !== JSON.stringify(legacy.handoff_blocked_ids))) {
+    throw new Error('Pending session copies conflict');
+  }
+  const quarantineRaw = storage.getString(GPS_STORAGE_KEYS.PENDING_SESSION_QUARANTINE);
+  const quarantine: unknown = quarantineRaw == null ? [] : JSON.parse(quarantineRaw);
+  if (!Array.isArray(quarantine) || !quarantine.every((e) => isSessionPayload(e) && e.handoff_conflict === true) ||
+      new Set(quarantine.map((e) => e.owner_user_id ?? null)).size !== quarantine.length) {
+    throw new Error('Pending session quarantine is damaged');
+  }
+  for (const held of quarantine as PendingSessionPayload[]) {
+    const index = queue.findIndex((e) => sameSessionRequest(e, held));
+    if (index < 0 || (queue[index]!.returned_activity_id != null &&
+        queue[index]!.returned_activity_id !== held.returned_activity_id)) {
+      throw new Error('Pending session quarantine identity conflict');
+    }
+    queue[index] = { ...queue[index]!, returned_activity_id: held.returned_activity_id, handoff_conflict: true };
+  }
+  return { queue, legacy };
 }
 
 function sameOwner(a: number | null | undefined, b: number | null | undefined): boolean {
@@ -971,13 +1178,10 @@ function writeSessionQueue(storage: GpsStorageAdapter, queue: PendingSessionPayl
  * whoever happens to be signed in; it is held and ignored by delivery.
  */
 export function loadPendingSessions(storage: GpsStorageAdapter): PendingSessionPayload[] {
-  const raw = parseJson<unknown>(storage.getString(GPS_STORAGE_KEYS.PENDING_SESSIONS), []);
-  const queue = Array.isArray(raw) ? raw.filter(isSessionPayload) : [];
-  const legacyRaw = storage.getString(GPS_STORAGE_KEYS.PENDING_SESSION);
-  if (!legacyRaw) return queue;
-  const legacy = parseJson<unknown>(legacyRaw, null);
-  if (isSessionPayload(legacy) && !queue.some((e) => sameOwner(e.owner_user_id, legacy.owner_user_id))) {
-    queue.push({ ...legacy, owner_user_id: legacy.owner_user_id ?? null });
+  const { queue, legacy } = readSessionSources(storage);
+  if (!legacy) return queue;
+  if (!queue.some((e) => sameOwner(e.owner_user_id, legacy.owner_user_id))) {
+    queue.push(legacy);
     writeSessionQueue(storage, queue);
   }
   storage.delete(GPS_STORAGE_KEYS.PENDING_SESSION);
@@ -999,9 +1203,33 @@ export function savePendingSession(
 ): void {
   const queue = loadPendingSessions(storage);
   const i = queue.findIndex((e) => sameOwner(e.owner_user_id, payload.owner_user_id));
-  if (i >= 0) queue[i] = payload;
-  else queue.push(payload);
+  if (!isSessionPayload(payload)) throw new Error('Pending session payload is damaged');
+  if (i >= 0) {
+    const current = queue[i]!;
+    if (current.handoff_pending && !sameSessionRequest(current, payload)) {
+      throw new Error('Pending session identity conflict');
+    }
+    if (current.handoff_conflict && (!payload.handoff_conflict || current.returned_activity_id !== payload.returned_activity_id)) {
+      throw new Error('Pending session quarantine cannot be overwritten');
+    }
+    queue[i] = payload;
+  } else queue.push(payload);
   writeSessionQueue(storage, queue);
+}
+
+/** A known collision must survive a refused queue write. Both writes use independent keys. */
+export function quarantinePendingSession(storage: GpsStorageAdapter, payload: PendingSessionPayload): void {
+  if (!isSessionPayload(payload) || !payload.handoff_conflict) throw new Error('Invalid quarantined session');
+  try {
+    savePendingSession(storage, payload);
+  } catch (error) {
+    const raw = storage.getString(GPS_STORAGE_KEYS.PENDING_SESSION_QUARANTINE);
+    const queue: unknown = raw == null ? [] : JSON.parse(raw);
+    if (!Array.isArray(queue) || !queue.every((e) => isSessionPayload(e) && e.handoff_conflict === true)) throw error;
+    if (queue.some((e) => sameOwner(e.owner_user_id, payload.owner_user_id))) throw error;
+    storage.set(GPS_STORAGE_KEYS.PENDING_SESSION_QUARANTINE, JSON.stringify([...queue, payload]));
+    throw error;
+  }
 }
 
 export function clearPendingSession(
@@ -1009,14 +1237,16 @@ export function clearPendingSession(
   owner?: number | null,
 ): void {
   if (owner === undefined) {
+    storage.delete(GPS_STORAGE_KEYS.PENDING_SESSION_QUARANTINE);
     storage.delete(GPS_STORAGE_KEYS.PENDING_SESSION);
     storage.delete(GPS_STORAGE_KEYS.PENDING_SESSIONS);
     return;
   }
-  writeSessionQueue(
-    storage,
-    loadPendingSessions(storage).filter((e) => !sameOwner(e.owner_user_id, owner)),
-  );
+  const queue = loadPendingSessions(storage);
+  if (queue.some((e) => sameOwner(e.owner_user_id, owner) && e.handoff_conflict)) {
+    throw new Error('Pending session quarantine cannot be cleared automatically');
+  }
+  writeSessionQueue(storage, queue.filter((e) => !sameOwner(e.owner_user_id, owner)));
 }
 
 /**
@@ -1030,27 +1260,66 @@ export function findSamePendingSession(
   intent: PendingSessionPayload,
 ): PendingSessionPayload | null {
   const stored = loadPendingSession(storage, intent.owner_user_id ?? null);
-  return stored &&
-    stored.start_time === intent.start_time &&
-    stored.created_at === intent.created_at
+  return stored && sameSessionRequest(stored, intent)
     ? stored
     : null;
 }
 
 function isFinalizationPayload(v: unknown): v is PendingFinalizationPayload {
-  if (!v || typeof v !== 'object') return false;
-  const o = v as Record<string, unknown>;
+  if (!isRecord(v)) return false;
   return (
-    typeof o.activity_id === 'number' &&
-    Number.isFinite(o.activity_id) &&
-    typeof o.distance_m === 'number' &&
-    typeof o.attempts === 'number'
+    Number.isSafeInteger(v.activity_id) && v.activity_id !== 0 &&
+    Number.isFinite(v.distance_m) &&
+    Number.isSafeInteger(v.attempts) &&
+    (v.owner_user_id == null || Number.isSafeInteger(v.owner_user_id)) &&
+    (v.end_time === undefined || (typeof v.end_time === 'string' && Number.isFinite(Date.parse(v.end_time)))) &&
+    (v.ride_seconds === undefined || Number.isFinite(v.ride_seconds)) &&
+    (v.elevation_gain_m === undefined || Number.isFinite(v.elevation_gain_m)) &&
+    (v.stop_scope === undefined ||
+      (isRecord(v.stop_scope) && typeof v.stop_scope.ride === 'string' && Number.isFinite(v.stop_scope.leg)))
   );
 }
 
-function readFinalizationQueue(storage: GpsStorageAdapter): PendingFinalizationPayload[] {
-  const raw = parseJson<unknown>(storage.getString(GPS_STORAGE_KEYS.PENDING_FINALIZATIONS), []);
-  return Array.isArray(raw) ? raw.filter(isFinalizationPayload) : [];
+function readFinalizationSources(storage: GpsStorageAdapter): {
+  queue: PendingFinalizationPayload[];
+  legacy: PendingFinalizationPayload | null;
+} {
+  const queueRaw = storage.getString(GPS_STORAGE_KEYS.PENDING_FINALIZATIONS);
+  const legacyRaw = storage.getString(GPS_STORAGE_KEYS.PENDING_FINALIZATION);
+  const queue: unknown = queueRaw == null ? [] : JSON.parse(queueRaw);
+  const legacy: unknown = legacyRaw == null ? undefined : JSON.parse(legacyRaw);
+  if (!Array.isArray(queue) || !queue.every(isFinalizationPayload) ||
+      new Set(queue.map((e) => e.activity_id)).size !== queue.length ||
+      (legacy !== undefined && !isFinalizationPayload(legacy))) {
+    throw new Error('Pending finalization storage is damaged');
+  }
+  const duplicate = legacy && queue.find((e) => e.activity_id === legacy.activity_id);
+  // A crash between the migration write and legacy delete can leave two
+  // copies. The migration may only have added the owner to the queued copy.
+  if (duplicate && (
+    (legacy.owner_user_id != null && legacy.owner_user_id !== duplicate.owner_user_id) ||
+    legacy.distance_m !== duplicate.distance_m || legacy.attempts !== duplicate.attempts ||
+    legacy.end_time !== duplicate.end_time || legacy.ride_seconds !== duplicate.ride_seconds ||
+    legacy.elevation_gain_m !== duplicate.elevation_gain_m ||
+    legacy.stop_scope?.ride !== duplicate.stop_scope?.ride || legacy.stop_scope?.leg !== duplicate.stop_scope?.leg
+  )) {
+    throw new Error('Pending finalization copies conflict');
+  }
+  return { queue, legacy: legacy ?? null };
+}
+
+/** A STOP decision must neither repair the queue nor infer absence from corrupt bytes. */
+export function readStopFinalization(storage: GpsStorageAdapter, activityId?: number):
+  | { status: 'ended'; pending: PendingFinalizationPayload }
+  | { status: 'not-ended' | 'unknown' } {
+  try {
+    const { queue, legacy } = readFinalizationSources(storage);
+    const pending = queue.find((e) => e.activity_id === activityId) ??
+      (legacy?.activity_id === activityId ? legacy : null);
+    return pending ? { status: 'ended', pending } : { status: 'not-ended' };
+  } catch {
+    return { status: 'unknown' };
+  }
 }
 
 function writeFinalizationQueue(
@@ -1073,11 +1342,9 @@ function writeFinalizationQueue(
 export function loadPendingFinalizations(
   storage: GpsStorageAdapter,
 ): PendingFinalizationPayload[] {
-  const queue = readFinalizationQueue(storage);
+  const { queue, legacy } = readFinalizationSources(storage);
   let changed = false;
-  const legacyRaw = storage.getString(GPS_STORAGE_KEYS.PENDING_FINALIZATION);
-  const legacy = legacyRaw ? parseJson<unknown>(legacyRaw, null) : null;
-  if (isFinalizationPayload(legacy) && !queue.some((e) => e.activity_id === legacy.activity_id)) {
+  if (legacy && !queue.some((e) => e.activity_id === legacy.activity_id)) {
     queue.unshift(legacy);
     changed = true;
   }
@@ -1094,15 +1361,14 @@ export function loadPendingFinalizations(
   }
   if (changed) writeFinalizationQueue(storage, queue);
   // Queue is durable first; only then is the legacy slot dropped.
-  if (legacyRaw) storage.delete(GPS_STORAGE_KEYS.PENDING_FINALIZATION);
+  if (legacy) storage.delete(GPS_STORAGE_KEYS.PENDING_FINALIZATION);
   return queue;
 }
 
 /** The records `loadPendingFinalizations` returns, for a screen: nothing is written. */
 export function peekPendingFinalizations(storage: GpsStorageAdapter): PendingFinalizationPayload[] {
-  const queue = readFinalizationQueue(storage);
-  const legacy = parseJson<unknown>(storage.getString(GPS_STORAGE_KEYS.PENDING_FINALIZATION), null);
-  return isFinalizationPayload(legacy) && !queue.some((e) => e.activity_id === legacy.activity_id)
+  const { queue, legacy } = readFinalizationSources(storage);
+  return legacy && !queue.some((e) => e.activity_id === legacy.activity_id)
     ? [legacy, ...queue]
     : queue;
 }
@@ -1133,6 +1399,18 @@ export function removePendingFinalization(
   storage: GpsStorageAdapter,
   activityId: number,
 ): void {
+  // Do not lose evidence of a conflicting returned ID while a START response
+  // is unresolved (including a refused response write or a process crash).
+  // If this write fails, keep the old end; delivery can retry safely.
+  if (activityId > 0) {
+    for (const intent of loadPendingSessions(storage)) {
+      if (!intent.handoff_pending || intent.returned_activity_id != null ||
+          intent.handoff_blocked_ids?.includes(activityId)) continue;
+      savePendingSession(storage, {
+        ...intent, handoff_blocked_ids: [...(intent.handoff_blocked_ids ?? []), activityId],
+      });
+    }
+  }
   const queue = loadPendingFinalizations(storage).filter((e) => e.activity_id !== activityId);
   writeFinalizationQueue(storage, queue);
 }

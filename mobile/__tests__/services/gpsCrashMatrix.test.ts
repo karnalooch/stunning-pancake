@@ -243,7 +243,11 @@ describe('GPS pipeline survives the process being killed at every write', () => 
           if ((e as Error).message !== KILLED) throw e;
           died = true;
         }
-        if (!died) continue;
+        if (!died) {
+          // The app went on without this write: this JS may not send in the tests after this one.
+          m0.stopGpsBackgroundSync();
+          continue;
+        }
 
         w.online = true;
         const intentBefore = queuedEndTime(sc.activity);

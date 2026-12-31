@@ -34,7 +34,7 @@ jest.mock('expo-location', () => ({
 jest.mock('../../src/services/api', () => ({
   AuthService: {
     getPublicTenants: async () => [{ id: 'a', name: 'Testowo' }],
-    updateProfile: async () => ({}),
+    updateProfile: async () => ({ id: 1, tenant_id: 'a' }),
   },
   DepartmentService: { getTree: jest.fn(), selfJoin: jest.fn() },
   EventService: { list: async () => [], join: jest.fn() },
@@ -69,7 +69,7 @@ describe.each(['legacy', 'alpine'] as const)('%s look without animations', (look
     usePresentation.setState({ presentation: look });
     const onFinish = jest.fn();
     await act(async () => {
-      tree = TestRenderer.create(<OnboardingScreen user={{ username: 'rider' }} onFinish={onFinish} />);
+      tree = TestRenderer.create(<OnboardingScreen user={{ username: 'rider' }} onFinish={onFinish} onLogout={jest.fn()} />);
     });
 
     await press('onboarding-city-next');

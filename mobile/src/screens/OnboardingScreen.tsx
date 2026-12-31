@@ -29,6 +29,7 @@ import {
   type DepartmentTreeNode,
   type PublicTenantOption,
 } from '../services/api';
+import { AppError } from '../services/appError';
 import { filterTenants, flattenDepartments, isJoinableDepartmentId } from './onboardingModel';
 
 type OnboardingStep = 0 | 1 | 2;
@@ -37,7 +38,14 @@ type ThemeColorMap = Record<string, string>;
 
 interface OnboardingUser {
   username?: string | null;
+  role?: string;
+  tenant_id?: string | null;
+  tenant_name?: string;
 }
+
+/** The server lets only an athlete without a city choose one; for the rest it is settled. */
+const cityIsSettled = (account: OnboardingUser | null | undefined): boolean =>
+  account?.tenant_id != null || (account?.role != null && account.role !== 'ATHLETE');
 
 interface OnboardingFinishPayload {
   refreshProfile: true;
@@ -46,6 +54,7 @@ interface OnboardingFinishPayload {
 interface OnboardingProps {
   user: OnboardingUser | null;
   onFinish: (data: OnboardingFinishPayload) => void | Promise<void>;
+  onLogout: () => void;
 }
 
 interface PrimaryButtonProps {
@@ -133,20 +142,25 @@ function ChoiceCard({ label, selected, onPress, C, leading, compact = false }: C
   );
 }
 
-export const OnboardingScreen: React.FC<OnboardingProps> = ({ user, onFinish }) => {
+export const OnboardingScreen: React.FC<OnboardingProps> = ({ user, onFinish, onLogout }) => {
   const { t } = useI18n();
   const { theme } = useUnistyles();
   const C = theme.colors as ThemeColorMap;
   const { enabled: immersiveEnabled } = useImmersiveTheme();
   const alpine = usePresentation((state) => state.presentation) === 'alpine';
 
-  const [step, setStep] = useState<OnboardingStep>(0);
+  const [reachedStep, setStep] = useState<OnboardingStep>(0);
+  /** The account as the server gave it here; `user` is from before. */
+  const [savedAccount, setSavedAccount] = useState<OnboardingUser | null>(null);
+  const skipCity = cityIsSettled(user);
+  const step = reachedStep === 0 && skipCity ? 1 : reachedStep;
   const [tenants, setTenants] = useState<PublicTenantOption[]>([]);
   const [tenantState, setTenantState] = useState<LoadState>('loading');
   const [tenantQuery, setTenantQuery] = useState('');
   const [departments, setDepartments] = useState<DepartmentTreeNode[]>([]);
   const [departmentState, setDepartmentState] = useState<LoadState>('empty');
   const [selectedTenantId, setSelectedTenantId] = useState('');
+  const [citySaveFailed, setCitySaveFailed] = useState(false);
   const [selectedDepartmentId, setSelectedDepartmentId] = useState<number | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [locationDenied, setLocationDenied] = useState(false);
@@ -156,7 +170,7 @@ export const OnboardingScreen: React.FC<OnboardingProps> = ({ user, onFinish }) 
     () => filterTenants(tenants, tenantQuery),
     [tenantQuery, tenants],
   );
-  const selectedTenant = tenants.find((tenant) => tenant.id === selectedTenantId);
+  const city = (savedAccount ?? user)?.tenant_name || undefined;
   const selectedDepartment = flatDepartments.find(
     (department) => department.id === selectedDepartmentId,
   );
@@ -180,22 +194,10 @@ export const OnboardingScreen: React.FC<OnboardingProps> = ({ user, onFinish }) 
     }
   }, []);
 
-  useEffect(() => {
-    void loadTenants();
-  }, [loadTenants]);
-
-  const loadDepartmentsForTenant = async (tenantId: string) => {
+  const loadDepartments = useCallback(async () => {
     setDepartmentState('loading');
     setDepartments([]);
     setSelectedDepartmentId(null);
-
-    if (tenantId) {
-      try {
-        await AuthService.updateProfile({ tenant_id: tenantId });
-      } catch {
-        // Keep onboarding recoverable. Profile refresh at completion may retry.
-      }
-    }
 
     try {
       const rows = await DepartmentService.getTree();
@@ -205,13 +207,47 @@ export const OnboardingScreen: React.FC<OnboardingProps> = ({ user, onFinish }) 
       setDepartments([]);
       setDepartmentState('error');
     }
+  }, []);
+
+  useEffect(() => {
+    if (reachedStep !== 0) return;
+    if (skipCity) {
+      setStep(1);
+      void loadDepartments();
+    } else {
+      void loadTenants();
+    }
+  }, [loadDepartments, loadTenants, reachedStep, skipCity]);
+
+  /** The account with its city, as the server has it; throws when it has none. */
+  const saveCity = async (): Promise<OnboardingUser> => {
+    let account: OnboardingUser;
+    try {
+      account = await AuthService.updateProfile({ tenant_id: selectedTenantId });
+    } catch (e) {
+      // Refused: the city may have been settled elsewhere, e.g. by an administrator.
+      if (!(e instanceof AppError) || e.context?.status !== 403) throw e;
+      account = await AuthService.getProfile();
+    }
+    // Also a 200 that is not from our server (captive portal, proxy).
+    if (!cityIsSettled(account)) throw new Error('no city in the answer');
+    return account;
   };
 
   const advanceFromCity = async () => {
     if (!selectedTenantId || isSubmitting) return;
     setIsSubmitting(true);
+    setCitySaveFailed(false);
     try {
-      await loadDepartmentsForTenant(selectedTenantId);
+      // The server refuses every ride of an account without a city, and this is the only
+      // screen that sets one: nobody goes on before the server has it.
+      try {
+        setSavedAccount(await saveCity());
+      } catch {
+        setCitySaveFailed(true);
+        return;
+      }
+      await loadDepartments();
       setStep(1);
     } finally {
       setIsSubmitting(false);
@@ -231,14 +267,6 @@ export const OnboardingScreen: React.FC<OnboardingProps> = ({ user, onFinish }) 
     if (isSubmitting) return;
     setIsSubmitting(true);
     try {
-      if (selectedTenantId) {
-        try {
-          await AuthService.updateProfile({ tenant_id: selectedTenantId });
-        } catch {
-          // Local completion remains available if profile sync is temporarily unavailable.
-        }
-      }
-
       if (isJoinableDepartmentId(selectedDepartmentId)) {
         try {
           await DepartmentService.selfJoin(selectedDepartmentId as number);
@@ -298,6 +326,8 @@ export const OnboardingScreen: React.FC<OnboardingProps> = ({ user, onFinish }) 
         selectedTenantId={selectedTenantId}
         onSelectTenant={setSelectedTenantId}
         onRetryTenants={() => void loadTenants()}
+        citySaveFailed={citySaveFailed}
+        onLogout={onLogout}
         canLeaveCity={Boolean(selectedTenantId) && tenantState === 'ready' && !isSubmitting}
         onCityNext={() => void advanceFromCity()}
         departmentState={departmentState}
@@ -309,7 +339,7 @@ export const OnboardingScreen: React.FC<OnboardingProps> = ({ user, onFinish }) 
         onTeamSkip={skipTeam}
         summary={{
           user: user?.username,
-          city: selectedTenant?.name,
+          city,
           team: selectedDepartment?.name,
         }}
         onFinish={() => void requestPermissionsAndFinish()}
@@ -412,6 +442,21 @@ export const OnboardingScreen: React.FC<OnboardingProps> = ({ user, onFinish }) 
                 </View>
               )}
 
+              {citySaveFailed ? (
+                <View style={styles.stateBlock}>
+                  <Text accessibilityRole="alert" style={[styles.stateText, { color: C.secondary }]}>
+                    {t.onboarding.city.saveError}
+                  </Text>
+                  <PrimaryButton
+                    label={t.common.logout}
+                    onPress={onLogout}
+                    C={C}
+                    variant="secondary"
+                    testID="onboarding-logout"
+                  />
+                </View>
+              ) : null}
+
               <PrimaryButton
                 label={isSubmitting ? t.common.loading : t.onboarding.city.next}
                 onPress={() => void advanceFromCity()}
@@ -494,7 +539,7 @@ export const OnboardingScreen: React.FC<OnboardingProps> = ({ user, onFinish }) 
                 >
                   <CyclistSprite size={94} state="idle" expressionMode />
                 </View>
-                {selectedTenant ? <CrestIcon tenant={selectedTenant.name} size={46} /> : null}
+                {city ? <CrestIcon tenant={city} size={46} /> : null}
               </View>
 
               <Text style={[styles.eyebrow, { color: C.secondary }]}>
@@ -515,7 +560,7 @@ export const OnboardingScreen: React.FC<OnboardingProps> = ({ user, onFinish }) 
                 ]}
               >
                 <SummaryRow label={t.onboarding.finish.user} value={user?.username ?? '—'} C={C} />
-                <SummaryRow label={t.onboarding.finish.city} value={selectedTenant?.name ?? '—'} C={C} />
+                <SummaryRow label={t.onboarding.finish.city} value={city ?? '—'} C={C} />
                 <SummaryRow
                   label={t.onboarding.finish.department}
                   value={selectedDepartment?.name ?? t.onboarding.finish.teamSkipped}

@@ -6,7 +6,8 @@ import {
   type RegisterPayload,
 } from '@4velo/api-client';
 import { api, setAuthToken } from './apiClient';
-import { createSessionWithDurability } from './sessionDurability';
+import { NetworkAppError } from './appError';
+import { createSessionWithDurability, type SessionStartHandoff } from './sessionDurability';
 import type { ActivitySportType } from '../types/activitySport';
 
 export { api, setAuthToken };
@@ -154,9 +155,10 @@ export const ActivityService = {
     type: ActivitySportType | string;
     start_time: string;
     event_id?: number;
+    client_request_id?: string;
     owner_user_id?: number | null;
-  }) =>
-    createSessionWithDurability(body),
+  }, handoff?: SessionStartHandoff) =>
+    createSessionWithDurability(body, handoff),
   syncPath: (activityId: number, route_path: [number, number][], path_hash?: string) =>
     api
       .patch(mobileActivityPaths.sessionSyncPath(activityId), {
@@ -219,10 +221,31 @@ export const AuthService = {
     api.get<PublicTenantOption[]>(API_PATHS_FULL.usersTenantsPublic).then((r) => r.data),
 };
 
+/** Without its place: the app does not show where a zone is. */
+export interface PrivacyZone {
+  id: string;
+  label: string;
+  /** Metres. */
+  radius: number;
+}
+
+type ZoneFeature = { id: number | string; properties: { label: string; radius: number } };
+
 export const PrivacyService = {
-  getZones: () => api.get(API_PATHS_FULL.activitiesPrivacyZones).then((r) => r.data),
-  createZone: (zone: { label: string; center: [number, number]; radius: number }) =>
-    api.post(API_PATHS_FULL.activitiesPrivacyZones, zone).then((r) => r.data),
+  getZones: () =>
+    api.get<{ features?: ZoneFeature[] }>(API_PATHS_FULL.activitiesPrivacyZones).then((r): PrivacyZone[] => {
+      // Another answer must not look like "no zones": the rider would think the home is not covered.
+      if (!Array.isArray(r.data?.features)) throw new NetworkAppError('No answer of the server');
+      return r.data.features.map(({ id, properties }) => ({ id: String(id), ...properties }));
+    }),
+  createZone: (zone: { label: string; longitude: number; latitude: number; radius: number }) =>
+    api
+      .post(API_PATHS_FULL.activitiesPrivacyZones, {
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: [zone.longitude, zone.latitude] },
+        properties: { label: zone.label, radius: zone.radius },
+      })
+      .then(() => undefined),
   deleteZone: (id: string) => api.delete(mobileActivityPaths.privacyZone(id)),
 };
 

@@ -56,7 +56,6 @@ const PY_LICENSE_FALLBACK_RAW = {
   'sentry-sdk': 'MIT',
   whitenoise: 'MIT',
   'scikit-learn': 'BSD-3-Clause',
-  sendgrid: 'MIT',
   cryptography: 'Apache-2.0 OR BSD-3-Clause',
   'django-stubs': 'MIT',
 };

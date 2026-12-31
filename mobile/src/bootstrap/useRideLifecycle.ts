@@ -378,15 +378,19 @@ export function useRideLifecycle(options: RideLifecycleOptions = {}) {
           userId,
         });
         if (!sameAccount()) return false;
+        // A durable retry may restore the same paused ride rather than start GPS.
+        const open = getOpenRideState();
+        if (open !== 'active' && open !== 'paused') throw new Error(t.errors.startRide);
         rideViewRef.current += 1;
         setRideId(String(id));
         setIsRecording(true);
-        setRidePaused(false);
+        setRidePaused(open === 'paused');
+        if (open === 'paused') setLiveSpeed(0);
         setRideStopping(false);
         refreshGpsRecoveryFlag();
         vibrate('ride_start');
         options.onStartRideSuccess?.();
-        void warnIfApproximate(captureView().sameRide);
+        if (open === 'active') void warnIfApproximate(captureView().sameRide);
         return true;
       } catch (e: unknown) {
         if (!sameAccount()) return false;

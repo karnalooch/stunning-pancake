@@ -4,7 +4,8 @@
  * Its number on the phone is negative and local: every record of the ride (points, queue, state)
  * keeps it until the ride ends. The server's number is asked for only where something leaves the
  * phone, and the question is the same each time: the stored request to create the session, which
- * the server answers with the same ride for the same `start_time`. So a lost answer, a restart of
+ * the server answers with the same ride for the same request id, or for the same `start_time` when
+ * an older version started the ride without one. So a lost answer, a restart of
  * the app or two senders at once never make a second ride.
  */
 import { API_PATHS_FULL } from '@4velo/api-client';
@@ -20,6 +21,8 @@ import {
   loadPendingFinalization,
   loadTrackingState,
   type GpsStorageAdapter,
+  type SessionStart,
+  sessionStartBody,
 } from './gpsSyncStorage';
 
 const KEY = 'ride_server_ids';
@@ -35,11 +38,8 @@ const REFUSED_SLOW_RETRY_MS = 24 * 60 * 60_000;
 /** A wait longer than this was set by a clock that has gone back; it is not a wait. */
 const REFUSED_MAX_WAIT_MS = 25 * 60 * 60_000;
 
-export interface LocalRide {
+export interface LocalRide extends SessionStart {
   owner: number;
-  type: string;
-  start_time: string;
-  event_id?: number;
   /** Known after the server created the session. */
   serverId?: number;
   attempts: number;
@@ -320,9 +320,10 @@ export function ensureServerId(
     const request = rideRequest();
     try {
       request.begin();
-      const body: Record<string, unknown> = { type: ride.type, start_time: ride.start_time };
-      if (ride.event_id != null) body.event_id = ride.event_id;
-      const res = await api.post<{ id: number; start_time?: string }>(API_PATHS_FULL.activitiesSessions, body);
+      const res = await api.post<{ id: number; start_time?: string }>(
+        API_PATHS_FULL.activitiesSessions,
+        sessionStartBody(ride),
+      );
       const serverId = res.data?.id;
       if (!serverId) throw new Error('Session create returned no id');
       // The account changed while the server answered: the answer is nobody's here. The same

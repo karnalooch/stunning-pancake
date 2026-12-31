@@ -8,6 +8,7 @@ import { ProductCard } from '../components/product/ProductCard';
 import { useI18n } from '../i18n/useI18n';
 import { useImmersiveTheme } from '../hooks/useImmersiveTheme';
 import { PrivacyService } from '../services/api';
+import { useAccount } from '../hooks/useAccount';
 import { RiderPreferencesService } from '../services/RiderPreferencesService';
 import { getSemanticColors } from '../theme/semantic';
 import { PRODUCT_TYPOGRAPHY } from '../theme/typography';
@@ -116,7 +117,13 @@ interface SettingsScreenProps {
   embedded?: boolean;
 }
 
-export const SettingsScreen: React.FC<SettingsScreenProps> = ({ embedded = false }) => {
+/** Another account reads everything anew (#471). */
+export const SettingsScreen: React.FC<SettingsScreenProps> = (props) => {
+  const owner = useAccount();
+  return <SettingsOfAccount key={owner} owner={owner} {...props} />;
+};
+
+const SettingsOfAccount: React.FC<SettingsScreenProps & { owner: number | null }> = ({ owner, embedded = false }) => {
   const s = stylesheet;
   const { t, locale, toggleLocale } = useI18n();
   const { enabled: immersiveEnabled, toggle: toggleImmersive } = useImmersiveTheme();
@@ -200,7 +207,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ embedded = false
                 if (!Number.isFinite(n)) return;
                 const clamped = Math.max(30, Math.min(200, n));
                 setWeightKg(clamped);
-                RiderPreferencesService.setWeightKg(clamped);
+                RiderPreferencesService.setWeightKg(clamped, owner);
               }}
               accessibilityLabel={t.settings.riderWeight}
             />
@@ -221,7 +228,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ embedded = false
                 if (!Number.isFinite(n)) return;
                 const clamped = Math.max(100, Math.min(230, n));
                 setMaxHr(clamped);
-                RiderPreferencesService.setMaxHr(clamped);
+                RiderPreferencesService.setMaxHr(clamped, owner);
               }}
               accessibilityLabel={t.settings.maxHr}
             />

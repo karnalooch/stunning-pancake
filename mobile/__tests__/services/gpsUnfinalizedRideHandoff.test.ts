@@ -503,7 +503,7 @@ describe('review blockers', () => {
     });
     mockMem.set('gps_buffer_schema', '2');
     mockMem.set('gps_buffer', JSON.stringify([mk(1, 601), mk(2, 601), mk(1, null), mk(2, null), mk(3, null)]));
-    mockMem.set('pending_session', JSON.stringify({ type: 'BIKE', start_time: 'x', created_at: 1, attempts: 0, owner_user_id: 1 }));
+    mockMem.set('pending_session', JSON.stringify({ type: 'BIKE', start_time: '2026-12-18T10:00:00Z', created_at: 1, attempts: 0, owner_user_id: 1 }));
     mockNet.nextSessionId = 602;
 
     mockCrash.key = 'gps_buffer';

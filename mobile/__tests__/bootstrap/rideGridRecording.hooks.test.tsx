@@ -112,8 +112,8 @@ jest.mock('axios', () => require('../services/support/gpsWorld').factories.axios
 jest.mock('../../src/services/apiClient', () => require('../services/support/gpsWorld').factories.apiClient());
 jest.mock('../../src/services/api', () => ({
   ActivityService: {
-    createSession: (body: Record<string, unknown>) =>
-      require('../../src/services/sessionDurability').createSessionWithDurability(body),
+    createSession: (body: Record<string, unknown>, handoff?: import('../../src/services/sessionDurability').SessionStartHandoff) =>
+      require('../../src/services/sessionDurability').createSessionWithDurability(body, handoff),
   },
 }));
 jest.mock('../../src/game/progression', () => ({ recordRideComplete: jest.fn() }));
@@ -261,7 +261,7 @@ async function record(look: Look, guide: typeof mockGuide = null) {
   mockThrows = look === 'a map throwing in render' ? 'render' : look === 'a map throwing in an effect' ? 'effect' : null;
   mockMounts = 0;
   if (withMap) mockAppStore.set('maps_enabled', 'true');
-  mockAppStore.set('ride_screen_layout', withMap ? MAP_SCREEN : TWO_SCREENS);
+  mockAppStore.set('ride_screen_layout_1', withMap ? MAP_SCREEN : TWO_SCREENS);
   north = 0;
   failedAction = null;
   const swipe = async (page: number) => {
@@ -278,7 +278,7 @@ async function record(look: Look, guide: typeof mockGuide = null) {
     await press(() => find('layout-back').props.onPress());
     expect(has('layout-editor')).toBe(true);
   };
-  const layout = () => mockAppStore.get('ride_screen_layout');
+  const layout = () => mockAppStore.get('ride_screen_layout_1');
   await launch();
   expect(has('ride-none')).toBe(true);
 

@@ -19,6 +19,7 @@ import {
   MAX_BUFFER_SIZE,
   nextPointSeq,
   pendingPointCount,
+  readStopFinalization,
   removeOutboxEntry,
   removePointsFromBuffer,
   saveBuffer,
@@ -55,6 +56,34 @@ const samplePoint = (ts: number) => ({
 });
 
 describe('gpsSyncStorage', () => {
+  test('STOP-2 reads a legacy finalization and a stamped queue without any storage writes', () => {
+    const storage = mockStorage();
+    const legacy = { activity_id: 42, distance_m: 70, attempts: 0 };
+    const queued = { activity_id: 43, distance_m: 80, attempts: 0, owner_user_id: 2 };
+    storage.set(GPS_STORAGE_KEYS.PENDING_FINALIZATION, JSON.stringify(legacy));
+    storage.set(GPS_STORAGE_KEYS.PENDING_FINALIZATIONS, JSON.stringify([queued]));
+    const before = { ...storage._data };
+    const set = jest.spyOn(storage, 'set');
+    const remove = jest.spyOn(storage, 'delete');
+    expect(readStopFinalization(storage, 42)).toEqual({ status: 'ended', pending: legacy });
+    expect(readStopFinalization(storage, 43)).toEqual({ status: 'ended', pending: queued });
+    expect(readStopFinalization(storage, 44)).toEqual({ status: 'not-ended' });
+    expect(set).not.toHaveBeenCalled();
+    expect(remove).not.toHaveBeenCalled();
+    expect(storage._data).toEqual(before);
+  });
+
+  test('STOP-2 refuses queue writes before migration when a sibling record is corrupt', () => {
+    const storage = mockStorage();
+    const legacy = { activity_id: 42, distance_m: 70, attempts: 0 };
+    storage.set(GPS_STORAGE_KEYS.PENDING_FINALIZATION, JSON.stringify(legacy));
+    storage.set(GPS_STORAGE_KEYS.PENDING_FINALIZATIONS, '[{"activity_id":43,"attempts":0}]');
+    const before = { ...storage._data };
+    expect(readStopFinalization(storage, 42)).toEqual({ status: 'unknown' });
+    expect(() => savePendingFinalization(storage, legacy)).toThrow('Pending finalization storage is damaged');
+    expect(storage._data).toEqual(before);
+  });
+
   test('appendToOutbox persists and removeOutboxEntry clears entry', () => {
     const storage = mockStorage();
     appendToOutbox(storage, {

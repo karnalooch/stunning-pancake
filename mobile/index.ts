@@ -12,6 +12,10 @@ import './src/services/routeGuideBehind';
 // Also here: the line of the ride has to grow in an app that Android brought back without a screen (#964).
 import './src/services/recordedTrail';
 
+// After the location task as well. Does nothing until a fatal error comes in a ride (#973).
+import { installCrashReload } from './src/services/crashReload';
+import { noteCodeReady } from './src/bootstrap/startMarks';
+
 import { registerRootComponent } from 'expo';
 
 import App from './App';
@@ -20,6 +24,8 @@ import { withAppUpdates } from './src/updates/withAppUpdates';
 import { clearGpxExports } from './src/services/gpxExport';
 import { runE2eGpsLostKeyHarnessIfEnabled } from './src/bootstrap/e2eGpsLostKeyHarness';
 import { runE2eGpsBackgroundHarnessIfEnabled } from './src/bootstrap/e2eGpsBackgroundHarness';
+
+if (!__DEV__) installCrashReload();
 
 // Runtime-proof harnesses must not depend on a React commit. A render-time
 // failure elsewhere in AppContent would otherwise prevent a storage-only E2E
@@ -45,3 +51,4 @@ try {
 }
 
 registerRootComponent(withAppUpdates(App));
+noteCodeReady();

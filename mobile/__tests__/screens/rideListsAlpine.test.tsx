@@ -13,7 +13,9 @@ jest.mock('../../src/hooks/useRiderStats', () => ({ useRiderStats: () => mockSta
 const mockGetDetail = jest.fn();
 jest.mock('../../src/services/api', () => ({ ActivityService: { getDetail: (id: number) => mockGetDetail(id) } }));
 let mockCached: unknown[] | null = null;
-jest.mock('../../src/services/OfflineCacheService', () => ({ OfflineCacheService: { getHistory: () => mockCached } }));
+jest.mock('../../src/services/OfflineCacheService', () => ({
+  OfflineCacheService: { currentOwner: () => ({ owner: 1, epoch: 0 }), historyAfter: async () => mockCached && { items: mockCached, savedAt: 0 } },
+}));
 let mockOverdue = false;
 const mockSync = { pendingPoints: 0, ingestPaused: false, pauseUntil: 0, ridesWaitingForNumber: 0, refusedRides: 0 };
 jest.mock('../../src/services/GpsSyncManager', () => ({
@@ -25,9 +27,15 @@ jest.mock('../../src/services/GpsSyncManager', () => ({
 jest.mock('../../src/services/gpsEncryptedStorage', () => ({ initializeGpsStorage: async () => ({}) }));
 let mockGaps: Record<number, number> = {};
 let mockGapS: number | undefined;
+let mockIncomplete: number[] = [];
 jest.mock('../../src/services/rideGaps', () => ({
   getRideGapM: (id: number) => mockGaps[id] ?? 0,
-  getRideGap: (id: number) => ({ metres: mockGaps[id] ?? 0, seconds: mockGapS }),
+  getRideGap: (id: number) => ({ metres: mockGaps[id] ?? 0, seconds: mockGapS, ...(mockIncomplete.includes(id) && { incomplete: true }) }),
+}));
+let mockWaiting: unknown[] | null = [];
+jest.mock('../../src/services/waitingRides', () => ({
+  ...jest.requireActual('../../src/services/waitingRides'),
+  listWaitingRides: () => mockWaiting,
 }));
 const mockBackground = jest.fn();
 const mockForeground = jest.fn();
@@ -58,6 +66,8 @@ import { RideSummaryAlpine } from '../../src/screens/alpine/RideSummaryAlpine';
 import { SettingsAlpine } from '../../src/screens/alpine/SettingsAlpine';
 import { useI18n } from '../../src/i18n/useI18n';
 import { setMapsOn, useMapsSwitch } from '../../src/map/mapsSwitch';
+import { setActiveGpsOwner } from '../../src/services/gpsOwner';
+import { WAITING_LIST_CHECK_MS } from '../../src/hooks/useWaitingRideList';
 import { RiderPreferencesService } from '../../src/services/RiderPreferencesService';
 import { useAppUpdate } from '../../src/updates/appUpdate';
 
@@ -92,6 +102,7 @@ beforeEach(() => {
   mockOverdue = false;
   mockGaps = {};
   mockGapS = undefined;
+  mockIncomplete = [];
   Object.assign(mockSync, { pendingPoints: 0, ingestPaused: false, pauseUntil: 0, ridesWaitingForNumber: 0, refusedRides: 0 });
   mockGetDetail.mockReset();
   mockBackground.mockReset().mockResolvedValue({ status: 'granted' });
@@ -121,6 +132,22 @@ describe('history', () => {
     act(() => useI18n.getState().setLocale('en'));
     expect(text()).toContain('about 0.7 km not recorded');
     act(() => useI18n.getState().setLocale('pl'));
+  });
+
+  test('INC-01: only the ride that may be incomplete says so, also aloud and next to a known gap (#973)', async () => {
+    mockIncomplete = [7];
+    mockStats = { ...mockStats, items: [RIDE, { ...RIDE, id: 8 }] };
+    await show(<HistoryAlpine onBack={noop} onOpenActivity={noop} />);
+    expect(text().match(/zapis może być niepełny/g)).toHaveLength(1);
+    expect(find('training-activity-7')!.props.detail).toMatch(/ · zapis może być niepełny$/);
+    expect(tree.root.findAll((n) => /zapis może być niepełny/.test(n.props.accessibilityLabel ?? ''))).not.toHaveLength(0);
+    act(() => useI18n.getState().setLocale('en'));
+    expect(text()).toContain('recording may be incomplete');
+    act(() => useI18n.getState().setLocale('pl'));
+    act(() => tree.unmount());
+    mockGaps = { 7: 712 };
+    await show(<HistoryAlpine onBack={noop} onOpenActivity={noop} />);
+    expect(text()).toContain('ok. 0,7 km bez zapisu · zapis może być niepełny');
   });
 
   test.each([
@@ -173,6 +200,123 @@ describe('history', () => {
     await show(<HistoryAlpine onBack={noop} onOpenActivity={noop} />);
     expect(text()).toContain('Zapisane dane');
     expect(text()).not.toContain('Brak połączenia');
+  });
+});
+
+describe('history: rides still to be sent', () => {
+  const WAITING = {
+    id: -100, type: 'BIKE', startTime: '2026-07-02T08:00:00Z', endMs: Date.parse('2026-07-02T09:00:00Z'),
+    distanceM: 8300, seconds: 2400,
+  };
+  const rows = () =>
+    tree.root
+      .findAll((n) => typeof n.type === 'string' && /^(training-activity|history-waiting)-/.test(n.props.testID ?? ''))
+      .map((n) => n.props.testID);
+  beforeEach(() => {
+    setActiveGpsOwner(1);
+    mockWaiting = [WAITING];
+  });
+  afterEach(() => {
+    setActiveGpsOwner(null);
+    mockWaiting = [];
+    jest.useRealTimers();
+  });
+
+  test('OFF-T3: on top, marked, with the distance, the end and the time; also without the saved rides', async () => {
+    mockStats = { ...mockStats, offline: true, savedAt: Date.parse('2026-07-01T10:00:00Z') };
+    await show(<HistoryAlpine onBack={noop} onOpenActivity={noop} />);
+    expect(rows()).toEqual(['history-waiting--100', 'training-activity-7']);
+    expect(text()).toMatch(/Rower · 8,3 km\|Czeka na wysłanie · koniec: 2 lipca 2026.* · 00:40:00/);
+    expect(text()).toMatch(/Pobrano: 1 lipca 2026/);
+    act(() => tree.unmount());
+
+    mockStats = { ...mockStats, items: [], offline: false, error: true, savedAt: null };
+    await show(<HistoryAlpine onBack={noop} onOpenActivity={noop} />);
+    expect(rows()).toEqual(['history-waiting--100']);
+    expect(find('training-log-retry')).toBeDefined();
+    expect(text()).not.toContain('Pobrano');
+    act(() => tree.unmount());
+
+    mockStats = { ...mockStats, error: false };
+    await show(<HistoryAlpine onBack={noop} onOpenActivity={noop} />);
+    expect(text()).not.toContain('Jeszcze bez przejazdów');
+  });
+
+  test('without a number or a distance: a dash, never a made up value', async () => {
+    mockWaiting = [{ id: -100 }];
+    await show(<HistoryAlpine onBack={noop} onOpenActivity={noop} />);
+    expect(text()).toMatch(/Rower · —\|Czeka na wysłanie\|/);
+  });
+
+  test('another ride of the same type and start stays visible without a confirmed server ID', async () => {
+    mockWaiting = [{ ...WAITING, startTime: RIDE.start_time }];
+    await show(<HistoryAlpine onBack={noop} onOpenActivity={noop} />);
+    expect(rows()).toEqual(['history-waiting--100', 'training-activity-7']);
+  });
+
+  test('OFF-T4: one row before and after sending; once sent the list is loaded again', async () => {
+    jest.useFakeTimers({ doNotFake: ['setImmediate'] });
+    const refresh = jest.fn();
+    mockStats = { ...mockStats, refresh };
+    mockWaiting = [{ ...WAITING, serverId: 7 }];
+    await show(<HistoryAlpine onBack={noop} onOpenActivity={noop} />);
+    expect(rows()).toEqual(['history-waiting--100']);
+    act(() => jest.advanceTimersByTime(WAITING_LIST_CHECK_MS));
+    expect(refresh).not.toHaveBeenCalled();
+    mockWaiting = null;
+    act(() => jest.advanceTimersByTime(WAITING_LIST_CHECK_MS));
+    expect(rows()).toEqual(['training-activity-7']);
+    expect(refresh).not.toHaveBeenCalled();
+    mockWaiting = [];
+    act(() => jest.advanceTimersByTime(WAITING_LIST_CHECK_MS));
+    expect(rows()).toEqual(['training-activity-7']);
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  test('the same owner signing in again cannot refresh for a waiting row from the old session', async () => {
+    jest.useFakeTimers({ doNotFake: ['setImmediate'] });
+    const refresh = jest.fn();
+    mockStats = { ...mockStats, refresh };
+    await show(<HistoryAlpine onBack={noop} onOpenActivity={noop} />);
+    expect(rows()).toContain('history-waiting--100');
+
+    mockWaiting = null;
+    act(() => {
+      setActiveGpsOwner(null);
+      setActiveGpsOwner(1);
+    });
+    expect(rows()).not.toContain('history-waiting--100');
+    mockWaiting = [];
+    act(() => jest.advanceTimersByTime(WAITING_LIST_CHECK_MS));
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ['there was none', []],
+    ['the store was not open yet', null],
+  ])('%s when the list was shown: a ride that waits later comes up by itself', async (_name, atFirst) => {
+    jest.useFakeTimers({ doNotFake: ['setImmediate'] });
+    const refresh = jest.fn();
+    mockStats = { ...mockStats, items: [], refresh };
+    mockWaiting = atFirst;
+    await show(<HistoryAlpine onBack={noop} onOpenActivity={noop} />);
+    expect(rows()).toEqual([]);
+    act(() => jest.advanceTimersByTime(3 * WAITING_LIST_CHECK_MS));
+    mockWaiting = [WAITING];
+    act(() => jest.advanceTimersByTime(WAITING_LIST_CHECK_MS));
+    expect(rows()).toEqual(['history-waiting--100']);
+    expect(text()).not.toContain('Jeszcze bez przejazdów');
+    expect(refresh).not.toHaveBeenCalled();
+    // One is sent just when the next one ends: as many rows, and still loaded again.
+    mockWaiting = [{ ...WAITING, id: -200 }];
+    act(() => jest.advanceTimersByTime(WAITING_LIST_CHECK_MS));
+    expect([rows(), refresh.mock.calls.length]).toEqual([['history-waiting--200'], 1]);
+  });
+
+  test('nobody is signed in any more: the row goes at once', async () => {
+    await show(<HistoryAlpine onBack={noop} onOpenActivity={noop} />);
+    act(() => setActiveGpsOwner(null));
+    expect(rows()).toEqual(['training-activity-7']);
   });
 });
 
@@ -310,6 +454,29 @@ describe('one ride', () => {
     await show(<ActivityAlpine activityId={7} onBack={noop} />);
     expect(find('activity-detail-gap')).toBeUndefined();
     expect(average()).toMatch(/\d km\/h$/);
+  });
+
+  test('INC-01: a ride that may be incomplete says so, and which numbers may be too low (#973)', async () => {
+    mockIncomplete = [7];
+    mockGetDetail.mockResolvedValue(RIDE);
+    await show(<ActivityAlpine activityId={7} onBack={noop} />);
+    expect(text()).toContain('12,40 km');
+    expect(text()).toContain('Zapis może być niepełny');
+    expect(text()).toContain('Dystans i średnia mogą być zaniżone.');
+    expect(find('activity-detail-gap')).toBeUndefined();
+    act(() => tree.unmount());
+    // With a gap of an unknown time there is no average to speak of.
+    mockGaps = { 7: 712 };
+    await show(<ActivityAlpine activityId={7} onBack={noop} />);
+    expect(text()).toContain('ok. 0,7 km bez zapisu');
+    expect(text()).toContain('Dystans może być zaniżony.');
+    expect(text()).not.toContain('średnia mogą');
+    act(() => tree.unmount());
+    mockGaps = {};
+    mockIncomplete = [8];
+    await show(<ActivityAlpine activityId={7} onBack={noop} />);
+    expect(find('activity-detail-incomplete')).toBeUndefined();
+    expect(text()).not.toContain('niepełny');
   });
 
   test('without coverage shows the copy from the phone and says the route is missing', async () => {

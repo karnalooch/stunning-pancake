@@ -74,10 +74,12 @@ jest.mock('../../src/hooks/useRiderStats', () => ({
     items: [mockRide], latest: mockRide, loading: false, offline: false, error: false, refresh: mockRefresh,
   }),
 }));
+jest.mock('../../src/services/accountApi', () => ({ AccountService: { getDeletionRequest: async () => null } }));
 jest.mock('../../src/services/api', () => ({
+  PrivacyService: { getZones: async () => [] },
   ActivityService: { getDetail: async () => ({ ...mockRide, route_coords: mockRoute }), getHistory: async () => [{ ...mockRide, id: 3, start_time: '2026-06-01T08:00:00Z' }, mockRide], getShareData: (id: number) => mockShareData(id) },
 }));
-jest.mock('../../src/services/OfflineCacheService', () => ({ OfflineCacheService: { getHistory: () => null } }));
+jest.mock('../../src/services/OfflineCacheService', () => ({ OfflineCacheService: { currentOwner: () => ({ owner: 1, epoch: 0 }), historyAfter: async () => null } }));
 jest.mock('../../src/services/HapticService', () => ({ HapticService: { trigger: () => undefined, medium: () => undefined, success: () => undefined, heavy: () => undefined } }));
 jest.mock('../../src/services/GpsSyncManager', () => ({
   getGpsSyncStatus: () => ({ pendingPoints: 3, ingestPaused: false, pauseUntil: 0 }),
@@ -339,6 +341,32 @@ test.each([
   expect(oldLook()).toEqual([]);
   await pressBack(back);
   expect(has('settings-screen')).toBe(true);
+});
+
+test('Settings, privacy and contact, and back', async () => {
+  await open(`fourvelo://${ROUTE_PATHS.settings}`);
+  await press('settings-privacy');
+  expect(has('privacy-screen')).toBe(true);
+  expect(oldLook()).toEqual([]);
+  await pressBack();
+  expect(has('settings-screen')).toBe(true);
+});
+
+test.each([
+  ['settings-password', 'change-password-screen'],
+  ['settings-zones', 'zones-screen'],
+  ['settings-delete-account', 'delete-account-screen'],
+])('Settings, %s and back; not during a ride', async (row, screen) => {
+  await open(`fourvelo://${ROUTE_PATHS.settings}`);
+  await press(row);
+  expect(has(screen)).toBe(true);
+  expect(oldLook()).toEqual([]);
+  await pressBack();
+  expect(has('settings-screen')).toBe(true);
+  act(() => tree.unmount());
+  await open(`fourvelo://${ROUTE_PATHS.settings}`, { isRecording: true });
+  expect(has(row)).toBe(true);
+  expect(() => last((p) => p.testID === row)).toThrow('not on the screen');
 });
 
 test.each([

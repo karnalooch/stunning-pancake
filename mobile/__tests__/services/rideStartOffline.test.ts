@@ -172,6 +172,31 @@ describe('START without a network (#796)', () => {
     expect(world().finalizeCalls).toEqual([server]);
   });
 
+  test('the server ends the ride and its answer is lost: not told as sent, and the next try ends the same ride', async () => {
+    noNetwork();
+    await press();
+    for (const metres of [0, 10, 20]) await go(metres);
+    networkBack();
+    world().onAnswer = (what) => {
+      if (what === 'end') throw new Error('no answer');
+    };
+    const stopped = await svc.stopRideSession(OWNER);
+    const sent = (await stopped.sending) ?? stopped;
+    expect([stopped.finalized, sent.finalized]).toEqual([false, false]);
+    expect(world().finalized.size).toBe(1);
+    expect(m.hasRideWaitingToBeSent(OWNER)).toBe(true);
+
+    launch();
+    now += 60_000;
+    world().onAnswer = null;
+    await m.recoverGpsDataOnLaunch();
+    expect(m.hasRideWaitingToBeSent(OWNER)).toBe(false);
+    const { finalizeCalls, finalizeEnds, finalized, idPerStartTime } = world();
+    expect(finalizeCalls.length).toBeGreaterThan(1);
+    expect([new Set(finalizeCalls).size, new Set(finalizeEnds).size, finalized.size, idPerStartTime!.size]).toEqual([1, 1, 1, 1]);
+    expectOnlyServerNumbers(finalizeCalls[0]!, 3);
+  });
+
   test('two rides in a row without a network are two rides on the server', async () => {
     noNetwork();
     const first = await press();
@@ -340,16 +365,16 @@ describe('START without a network (#796)', () => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { savePendingSession } = require('../../src/services/gpsSyncStorage');
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { sameRideStartTime } = require('../../src/services/sessionDurability');
+    const { sameRideStart } = require('../../src/services/sessionDurability');
     const request = { type: 'BIKE', start_time: new Date().toISOString(), owner_user_id: OWNER };
     const old = new Date(new Date().getTime() - 7 * 60 * 60 * 1000).toISOString();
     savePendingSession(s, { type: 'BIKE', start_time: old, created_at: 0, attempts: 0, owner_user_id: OWNER });
-    expect(await sameRideStartTime(request)).toBeNull();
+    expect(await sameRideStart(request)).toBeNull();
     // The old intent is gone: a START with a network does not reuse its date either.
     expect(world().mem.get('pending_sessions')).toBeUndefined();
     const recent = new Date(new Date().getTime() - 60 * 1000).toISOString();
     savePendingSession(s, { type: 'BIKE', start_time: recent, created_at: 0, attempts: 0, owner_user_id: OWNER });
-    expect(await sameRideStartTime(request)).toBe(recent);
+    expect((await sameRideStart(request))?.start_time).toBe(recent);
   });
 
   test('an old START that got no answer: the next START with a network gets a new date (W1 age)', async () => {
@@ -590,21 +615,21 @@ describe('START without a network (#796)', () => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { savePendingSession } = require('../../src/services/gpsSyncStorage');
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { sameRideStartTime } = require('../../src/services/sessionDurability');
+    const { sameRideStart } = require('../../src/services/sessionDurability');
     const request = { type: 'BIKE', start_time: new Date().toISOString(), owner_user_id: OWNER };
     for (const ms of [6 * 3600_000 - 5000, -3600_000]) {
       const start = new Date(new Date().getTime() - ms).toISOString();
       savePendingSession(s, { type: 'BIKE', start_time: start, created_at: 0, attempts: 0, owner_user_id: OWNER });
-      expect(await sameRideStartTime(request)).toBe(start);
+      expect((await sameRideStart(request))?.start_time).toBe(start);
     }
     // A clock set back by more than 6 h is the same: the start is in the future, and kept.
     const future = new Date(new Date().getTime() + 7 * 3600_000).toISOString();
     savePendingSession(s, { type: 'BIKE', start_time: future, created_at: 0, attempts: 0, owner_user_id: OWNER });
-    expect(await sameRideStartTime(request)).toBe(future);
+    expect((await sameRideStart(request))?.start_time).toBe(future);
     // Just over 6 h: dropped.
     const over = new Date(new Date().getTime() - (6 * 3600_000 + 5000)).toISOString();
     savePendingSession(s, { type: 'BIKE', start_time: over, created_at: 0, attempts: 0, owner_user_id: OWNER });
-    expect(await sameRideStartTime(request)).toBeNull();
+    expect(await sameRideStart(request)).toBeNull();
   });
 
   test('a START the server refused, then another kind of ride: the second is not held by the first (D2)', async () => {
@@ -655,5 +680,512 @@ describe('START without a network (#796)', () => {
     expect(gps.loadPendingSession(s, OWNER)).not.toBeNull();
     await durability.dropStartIntent(OWNER, '2026-12-22T10:00:00.000Z');
     expect(gps.loadPendingSession(s, OWNER)).toBeNull();
+  });
+});
+
+describe('the id of the request that makes the ride (#806)', () => {
+  /** The ids of all requests so far; `undefined`: one without. */
+  const sentIds = () => world().sessionBodies.map((body) => body.client_request_id);
+  /** The server makes the ride, and its answer is lost. */
+  const lostAnswer = () => {
+    world().onSessionCreate = () => {
+      const { client_request_id, start_time } = world().sessionBodies.at(-1)!;
+      world().idPerStartTime!.set(client_request_id ?? start_time!, world().nextSessionId + world().idPerStartTime!.size);
+      throw new NetworkAppError('Brak połączenia');
+    };
+  };
+
+  test('a lost answer, a restart and more tries: the same id each time, and one ride', async () => {
+    lostAnswer();
+    const local = await press();
+    expect(ids.isLocalRideId(local)).toBe(true);
+    for (const metres of [0, 10, 20]) await go(metres);
+    noNetwork();
+    await stopOffline();
+    launch();
+    await m.recoverGpsDataOnLaunch();
+    launch();
+    networkBack();
+    await m.recoverGpsDataOnLaunch();
+    expect(sentIds().length).toBeGreaterThan(1);
+    expect(sentIds()[0]).toMatch(/^[0-9a-f-]{36}$/);
+    expect(new Set(sentIds()).size).toBe(1);
+    expect(world().idPerStartTime!.size).toBe(1);
+    expectOnlyServerNumbers(ids.knownServerId(await storage(), local)!, 3);
+  });
+
+  test('START fails, the app is closed and START is pressed again: the same id; the ride after it has another', async () => {
+    world().onSessionCreate = () => {
+      throw new Error('killed');
+    };
+    await expect(press()).rejects.toThrow();
+    launch();
+    networkBack();
+    const first = await press();
+    expect(new Set(sentIds()).size).toBe(1);
+    await go(0);
+    await stopOffline();
+    now += 60_000;
+    expect(await press()).not.toBe(first);
+    expect(sentIds().at(-1)).toMatch(/^[0-9a-f-]{36}$/);
+    expect(new Set(sentIds()).size).toBe(2);
+  });
+
+  // The server made it under its start time. An id added now would make a second ride.
+  test.each([
+    ['with a network', false],
+    ['without a network', true],
+  ])('a START of an older version that got no answer, pressed again %s: no id is added', async (_how, isOffline) => {
+    const started = new Date().toISOString();
+    const { savePendingSession } = require('../../src/services/gpsSyncStorage');
+    savePendingSession(await storage(), { type: 'BIKE', start_time: started, created_at: now, attempts: 1, owner_user_id: OWNER });
+    world().idPerStartTime!.set(started, 7001);
+    if (isOffline) noNetwork();
+    const id = await press();
+    await go(0);
+    await go(10);
+    if (isOffline) {
+      await stopOffline();
+      launch();
+      networkBack();
+      await m.recoverGpsDataOnLaunch();
+    }
+    expect(ids.knownServerId(await storage(), id)).toBe(7001);
+    expect(sentIds().length).toBeGreaterThan(0);
+    expect(sentIds().every((sent) => sent === undefined)).toBe(true);
+    expect(world().sessionBodies.every((body) => body.start_time === started)).toBe(true);
+    expect(world().idPerStartTime!.size).toBe(1);
+  });
+
+  test('the app is updated in the middle of a ride without a number: its request stays without an id', async () => {
+    noNetwork();
+    const local = await press();
+    await go(0);
+    // As an older version stored it.
+    const s = await storage();
+    const table = JSON.parse(s.getString('ride_server_ids')!);
+    delete table[String(local)].client_request_id;
+    s.set('ride_server_ids', JSON.stringify(table));
+    const started = table[String(local)].start_time as string;
+    world().idPerStartTime!.set(started, 7001);
+    world().sessionBodies = [];
+    launch();
+    await go(10);
+    await stopOffline();
+    networkBack();
+    await m.recoverGpsDataOnLaunch();
+    expect(ids.knownServerId(await storage(), local)).toBe(7001);
+    expect(sentIds().length).toBeGreaterThan(0);
+    expect(sentIds().every((sent) => sent === undefined)).toBe(true);
+    expect(world().idPerStartTime!.size).toBe(1);
+  });
+
+  test.each([[undefined], ['11111111-1111-4111-8111-111111111111']])(
+    'points recorded before START was answered are sent for the request as it was stored: id %s',
+    async (id) => {
+      const started = new Date().toISOString();
+      const { savePendingSession } = require('../../src/services/gpsSyncStorage');
+      const s = await storage();
+      savePendingSession(s, { type: 'BIKE', start_time: started, created_at: now, attempts: 1, owner_user_id: OWNER, client_request_id: id });
+      s.set('gps_buffer', JSON.stringify([{ device_id: 'd', user_id: OWNER, activity_id: null, lat: 52, lon: 21, altitude_m: 1, speed_ms: 5, accuracy_m: 5, timestamp: now / 1000, seq: 1 }]));
+      await m.retryPendingSessionCreate();
+      expect(world().sessionBodies).toEqual([{ type: 'BIKE', start_time: started, ...(id && { client_request_id: id }) }]);
+    },
+  );
+});
+
+/** Event START uses the same durable identity contract as an ordinary START. */
+describe('EVENT-START identity and deferred retry', () => {
+  const event = 7;
+  const startEvent = (eventId = event) => svc.startRideSession({ type: 'BIKE', event_id: eventId, userId: OWNER });
+
+  test('EVENT-START-01: queued 429 retains event/owner/key/moment through STOP and relaunch', async () => {
+    // The burst queue has the request and its eventual server ID, but the phone
+    // receives a 429 rather than that answer. Later retries must name the same ride.
+    world().onSessionCreate = () => {
+      const body = world().sessionBodies.at(-1)!;
+      expect(body.event_id).toBe(event);
+      world().idPerStartTime!.set(body.client_request_id!, 7001);
+      throw new NetworkAppError('queued', { status: 429, retryAfterMs: 20_000 });
+    };
+    const local = await startEvent();
+    expect(ids.isLocalRideId(local)).toBe(true);
+    const initial = world().sessionBodies[0]!;
+    expect(initial.client_request_id).toMatch(/^[0-9a-f-]{36}$/);
+    expect(initial).toMatchObject({ event_id: event, type: 'BIKE' });
+    expect(initial).not.toHaveProperty('owner_user_id'); // owner is the signed-in account
+    expect(ids.localRideOf(await storage(), local)).toMatchObject({
+      owner: OWNER, event_id: event, start_time: initial.start_time, client_request_id: initial.client_request_id,
+    });
+
+    noNetwork();
+    for (const metres of [0, 10, 20]) await go(metres);
+    await stopOffline();
+    launch();
+    // A different account must not ask the server to number the old event ride.
+    const before = world().sessionCreateAttempts;
+    launch(2);
+    networkBack();
+    await m.recoverGpsDataOnLaunch();
+    expect(world().sessionCreateAttempts).toBe(before);
+    launch();
+    networkBack();
+    now += 20_000;
+    await m.recoverGpsDataOnLaunch();
+    expect(ids.knownServerId(await storage(), local)).toBe(7001);
+    expect(world().sessionBodies.length).toBeGreaterThan(1);
+    expect(world().sessionBodies.every((body) => JSON.stringify(body) === JSON.stringify(initial))).toBe(true);
+    expect(world().idPerStartTime!.size).toBe(1);
+    expectOnlyServerNumbers(7001, 3);
+    expect(world().finalizeCalls).toEqual([7001]);
+  });
+
+  test('EVENT-START-02: unresolved event identity cannot be reused for a different event', async () => {
+    world().onSessionCreate = () => { throw new Error('answer was lost'); };
+    await expect(startEvent()).rejects.toThrow('answer was lost');
+    const first = world().sessionBodies[0]!;
+    expect(first).toMatchObject({ event_id: event, type: 'BIKE' });
+    launch();
+    networkBack();
+    await expect(startEvent(event + 1)).rejects.toThrow('Pending session recovery required');
+    expect(world().sessionBodies).toEqual([first]);
+    const stored = JSON.parse((await storage()).getString('pending_sessions')!);
+    expect(stored[0]).toMatchObject({ owner_user_id: OWNER, event_id: event,
+      start_time: first.start_time, client_request_id: first.client_request_id });
+    expect(await startEvent()).toBeGreaterThan(0);
+    expect(world().sessionBodies).toEqual([first, first]);
+  });
+
+  test('EVENT-START-03: first 429 Retry-After stops delivery before its deadline', async () => {
+    world().onSessionCreate = () => { throw new NetworkAppError('queued', { status: 429, retryAfterMs: 20_000 }); };
+    const local = await startEvent();
+    const wait = require('../../src/services/serverWait') as typeof import('../../src/services/serverWait');
+    expect(wait.serverWaitLeftMs()).toBe(20_000);
+    expect(m.getOpenRideState()).toBe('active');
+    const first = world().sessionBodies[0]!;
+    networkBack();
+    for (const metres of [0, 10, 20]) await go(metres);
+    const stopped = await stopOffline();
+    expect(stopped.finalized).toBe(false);
+    expect(m.getOpenRideState()).toBeNull();
+    expect(JSON.parse((await storage()).getString('pending_finalizations') ?? '[]')).toEqual([
+      expect.objectContaining({ activity_id: local, owner_user_id: OWNER }),
+    ]);
+    await m.runManualGpsRecovery();
+    expect(world().sessionCreateAttempts).toBe(1);
+    expect(ids.knownServerId(await storage(), local)).toBeUndefined();
+    expect(world().finalizeCalls).toEqual([]);
+    now += 20_000;
+    await m.runManualGpsRecovery();
+    expect(wait.serverWaitLeftMs()).toBe(0);
+    const server = ids.knownServerId(await storage(), local)!;
+    expect(server).toBeGreaterThan(0);
+    expect(world().sessionBodies.every((body) => JSON.stringify(body) === JSON.stringify(first))).toBe(true);
+    expect(world().idPerStartTime!.size).toBe(1);
+    expectOnlyServerNumbers(server, 3);
+    expect(world().finalizeCalls).toEqual([server]);
+  });
+});
+
+/** The public entry point checks the previous slot before creating a server session. */
+describe('STOP-3: public START handoff', () => {
+  const storedEnd = (activity_id: number, owner_user_id: number) => ({
+    activity_id, owner_user_id, distance_m: 0, attempts: 0,
+  });
+  const seedClosedConflict = () => {
+    world().mem.set('tracking_state', JSON.stringify({
+      activityId: 901, userId: 2, isTracking: false, isPaused: false,
+    }));
+    world().mem.set('pending_finalizations', JSON.stringify([storedEnd(901, 3)]));
+  };
+  const pendingStart = () => JSON.parse(world().mem.get('pending_sessions') ?? '[]');
+
+  test('an existing closed-slot owner conflict prevents any POST and preserves the slot', async () => {
+    seedClosedConflict();
+    const before = [...world().mem.entries()];
+    await expect(press()).rejects.toThrow('STOP finalization could not be verified');
+    expect(world().sessionCreateAttempts).toBe(0);
+    expect(world().locationStarts).toBe(0);
+    expect(pendingStart()).toEqual([]);
+    for (const [k, v] of before) expect(world().mem.get(k)).toBe(v);
+  });
+
+  test('a conflict during POST holds the returned ID and request across restart, no second POST', async () => {
+    world().onAnswer = (what) => { if (what === 'number') seedClosedConflict(); };
+    await expect(press()).rejects.toThrow('STOP finalization could not be verified');
+    expect(world().sessionCreateAttempts).toBe(1);
+    const held = pendingStart();
+    expect(held).toEqual([expect.objectContaining({
+      owner_user_id: OWNER, returned_activity_id: world().nextSessionId,
+      handoff_pending: true, client_request_id: world().sessionBodies[0]!.client_request_id,
+    })]);
+    launch();
+    await expect(press()).rejects.toThrow('STOP finalization could not be verified');
+    expect(world().sessionCreateAttempts).toBe(1);
+    expect(pendingStart()).toEqual(held);
+    expect(world().locationStarts).toBe(0);
+    // Once the synthetic conflict is resolved, recovery can durably queue only B's
+    // returned session under its own owner, without POSTing another START.
+    world().mem.delete('tracking_state');
+    world().mem.delete('pending_finalizations');
+    world().onAnswer = null;
+    await expect(m.retryPendingSessionCreate()).resolves.toBe(world().nextSessionId);
+    expect(world().sessionCreateAttempts).toBe(1);
+    expect(pendingStart()).toEqual([]);
+    expect(JSON.parse(world().mem.get('pending_finalizations') ?? '[]')).toEqual([
+      expect.objectContaining({ activity_id: world().nextSessionId, owner_user_id: OWNER }),
+    ]);
+  });
+
+  test.each([1, 2])('a returned ID that already has an end (owner %s) never starts GPS', async (owner) => {
+    const end = storedEnd(world().nextSessionId, owner);
+    world().mem.set('pending_finalizations', JSON.stringify([end]));
+    await expect(press()).rejects.toThrow('Cannot start a ride with an existing STOP finalization');
+    expect(world().locationStarts).toBe(0);
+    expect(world().sessionCreateAttempts).toBe(1);
+    expect(pendingStart()).toEqual([expect.objectContaining({
+      returned_activity_id: world().nextSessionId, owner_user_id: OWNER, handoff_conflict: true,
+    })]);
+    expect(JSON.parse(world().mem.get('pending_finalizations')!)).toEqual([end]);
+    // Delivery can remove the old end; that cannot make the conflicting ID reusable.
+    world().mem.delete('pending_finalizations');
+    launch();
+    await expect(press()).rejects.toThrow('conflicting recording identity');
+    expect(await m.retryPendingSessionCreate()).toBeNull();
+    expect(pendingStart()).toEqual([expect.objectContaining({ handoff_conflict: true })]);
+    expect(world().sessionCreateAttempts).toBe(1);
+    expect(world().locationStarts).toBe(0);
+  });
+
+  test('a returned ID that names another owner’s active recording never takes its slot', async () => {
+    const other = { activityId: world().nextSessionId, userId: 2, isTracking: true, isPaused: false };
+    world().onAnswer = (what) => {
+      if (what === 'number') world().mem.set('tracking_state', JSON.stringify(other));
+    };
+    await expect(press()).rejects.toThrow('incompatible slot');
+    expect(world().sessionCreateAttempts).toBe(1);
+    expect(world().locationStarts).toBe(0);
+    expect(JSON.parse(world().mem.get('tracking_state')!)).toEqual(other);
+    expect(pendingStart()).toEqual([expect.objectContaining({
+      owner_user_id: OWNER, returned_activity_id: world().nextSessionId, handoff_conflict: true,
+    })]);
+  });
+
+  const intent = (extra = {}) => ({
+    type: 'BIKE', start_time: new Date().toISOString(), created_at: now, attempts: 0,
+    owner_user_id: OWNER, client_request_id: 'old-request', ...extra,
+  });
+
+  test.each([
+    ['pending_sessions', '{'],
+    ['pending_sessions', JSON.stringify([null])],
+    ['pending_sessions', JSON.stringify([intent({ returned_activity_id: 'bad' })])],
+    ['pending_sessions', JSON.stringify([intent(), intent({ client_request_id: 'different' })])],
+    ['pending_session', '{'],
+    ['pending_session', JSON.stringify(intent({ attempts: -1 }))],
+  ])('damaged pending START storage (%s) cannot be overwritten or POSTed', async (key, raw) => {
+    world().mem.set(key, raw);
+    await expect(press()).rejects.toThrow();
+    expect(world().sessionCreateAttempts).toBe(0);
+    expect(world().mem.get(key)).toBe(raw);
+    expect(world().locationStarts).toBe(0);
+  });
+
+  test('conflicting legacy and queue copies stay byte-for-byte, with no POST', async () => {
+    const queue = JSON.stringify([intent()]);
+    const legacy = JSON.stringify(intent({ client_request_id: 'other' }));
+    world().mem.set('pending_sessions', queue);
+    world().mem.set('pending_session', legacy);
+    await expect(press()).rejects.toThrow('Pending session copies conflict');
+    expect(world().mem.get('pending_sessions')).toBe(queue);
+    expect(world().mem.get('pending_session')).toBe(legacy);
+    expect(world().sessionCreateAttempts).toBe(0);
+  });
+
+  test('valid legacy ownerless intent is retained without acquiring current owner', async () => {
+    const old = intent({ owner_user_id: undefined, client_request_id: undefined });
+    world().mem.set('pending_session', JSON.stringify(old));
+    await expect(press()).resolves.toBe(world().nextSessionId);
+    expect(pendingStart()).toEqual([JSON.parse(JSON.stringify(old))]);
+    expect(world().sessionCreateAttempts).toBe(1);
+  });
+
+  test.each([
+    '{',
+    JSON.stringify({ activityId: '901', userId: 1, isTracking: true }),
+    JSON.stringify({ activityId: 901, userId: '1', isTracking: true }),
+    JSON.stringify({ activityId: 901, userId: 1, isTracking: true, recordingSince: { wallMs: 'bad', offsetMs: 1 } }),
+  ])('damaged tracking slot is never replaced by START: %s', async (raw) => {
+    world().mem.set('tracking_state', raw);
+    await expect(press()).rejects.toThrow();
+    expect(world().mem.get('tracking_state')).toBe(raw);
+    expect(world().sessionCreateAttempts).toBe(0);
+    expect(world().locationStarts).toBe(0);
+  });
+
+  test.each([false, true])('same-owner existing recording remains untouched, paused=%s', async (paused) => {
+    const old = {
+      activityId: world().nextSessionId, userId: OWNER, isTracking: !paused,
+      isPaused: paused, recordingSince: { wallMs: now - 60_000, offsetMs: 0 },
+    };
+    const stats = JSON.stringify({ distanceM: 123 });
+    world().mem.set('tracking_state', JSON.stringify(old));
+    world().mem.set('current_stats', stats);
+    await expect(press()).rejects.toThrow('incompatible slot');
+    expect(world().mem.get('tracking_state')).toBe(JSON.stringify(old));
+    expect(world().mem.get('current_stats')).toBe(stats);
+    expect(world().locationStarts).toBe(0);
+    expect(pendingStart()[0].handoff_conflict).toBe(true);
+    expect(world().sessionCreateAttempts).toBe(1);
+  });
+
+  test('known collision plus refused queue write and delivered old end survives restart without another POST', async () => {
+    world().onAnswer = (what) => {
+      if (what !== 'number') return;
+      world().mem.set('pending_finalizations', JSON.stringify([storedEnd(world().nextSessionId, OWNER)]));
+      world().onWrite = (key) => {
+        if (key === 'pending_sessions') throw new Error('conflicting id write refused');
+      };
+    };
+    await expect(press()).rejects.toThrow('conflicting id write refused');
+    expect(world().mem.get('pending_session_quarantine')).toBeDefined();
+    world().onWrite = null;
+    world().onAnswer = null;
+    // The old finalization can be acknowledged; the collision is kept under a distinct key.
+    const { removePendingFinalization } = require('../../src/services/gpsSyncStorage');
+    removePendingFinalization(await storage(), world().nextSessionId);
+    expect(world().mem.get('pending_finalizations')).toBeUndefined();
+    launch();
+    await expect(press()).rejects.toThrow('conflicting recording identity');
+    expect(await m.retryPendingSessionCreate()).toBeNull();
+    expect(world().sessionCreateAttempts).toBe(1);
+    expect(world().locationStarts).toBe(0);
+  });
+
+  const refuseIntentClear = () => {
+    world().onWrite = (key) => {
+      if (key === 'pending_sessions' && world().locationStarts > 0) {
+        throw new Error('intent clear refused');
+      }
+    };
+  };
+
+  test('process lost after the tracking slot write, before native GPS, restores the exact slot without a POST', async () => {
+    world().nativeStartGate = new Promise<void>(() => undefined);
+    const interrupted = press();
+    void interrupted.catch(() => undefined);
+    for (let i = 0; i < 80 && !JSON.parse(world().mem.get('tracking_state') ?? 'null')?.startSlot; i += 1) {
+      await new Promise<void>((done) => setImmediate(done));
+    }
+    const original = JSON.parse(world().mem.get('tracking_state')!);
+    expect(original.startSlot).toEqual(expect.objectContaining({
+      activityId: world().nextSessionId, owner: OWNER, client_request_id: world().sessionBodies[0]!.client_request_id,
+    }));
+    expect(world().locationStarts).toBe(0);
+    expect(pendingStart()).toHaveLength(1);
+    world().nativeStartGate = null;
+    launch();
+    await expect(m.retryPendingSessionCreate()).resolves.toBe(original.activityId);
+    expect(pendingStart()).toEqual([]);
+    await expect(svc.restoreRideSessionIfNeeded(OWNER)).resolves.toBe('active');
+    expect(world().sessionCreateAttempts).toBe(1);
+    expect(world().locationStarts).toBe(1);
+    expect(JSON.parse(world().mem.get('tracking_state')!).startSlot).toEqual(original.startSlot);
+    await go(0);
+    await go(10);
+    await stopOffline();
+    now += 60_000;
+    await expect(press()).resolves.not.toBe(original.activityId);
+    expect(world().sessionCreateAttempts).toBe(2);
+  });
+
+  test.each([false, true])('a refused intent clear after native GPS is restored without reset, paused=%s', async (paused) => {
+    refuseIntentClear();
+    await expect(press()).rejects.toThrow('intent clear refused');
+    world().onWrite = null;
+    const original = JSON.parse(world().mem.get('tracking_state')!);
+    expect(original.startSlot).toBeDefined();
+    expect(pendingStart()).toHaveLength(1);
+    await go(0);
+    await go(30);
+    if (paused) await svc.pauseRideSession(OWNER);
+    const stats = JSON.parse(world().mem.get('current_stats')!);
+    const starts = world().locationStarts;
+    launch();
+    await expect(press()).resolves.toBe(original.activityId);
+    expect(world().sessionCreateAttempts).toBe(1);
+    expect(JSON.parse(world().mem.get('current_stats')!).distanceM).toBe(stats.distanceM);
+    expect(m.getOpenRideState()).toBe(paused ? 'paused' : 'active');
+    if (paused) expect(world().locationStarts).toBe(starts);
+    expect(pendingStart()).toEqual([]);
+    await stopOffline();
+    now += 60_000;
+    await expect(press()).resolves.not.toBe(original.activityId);
+    expect(world().sessionCreateAttempts).toBe(2);
+  });
+
+  test('STOP after a refused intent clear acknowledges its own binding before the end disappears', async () => {
+    refuseIntentClear();
+    await expect(press()).rejects.toThrow('intent clear refused');
+    world().onWrite = null;
+    const id = JSON.parse(world().mem.get('tracking_state')!).activityId;
+    await go(0);
+    await go(30);
+    await svc.pauseRideSession(OWNER);
+    now += 1000;
+    await svc.resumeRideSession(OWNER);
+    const resumed = JSON.parse(world().mem.get('tracking_state')!);
+    expect(resumed.startSlot.leg).toBe(resumed.recordingSince.wallMs);
+    await stopOffline();
+    expect(pendingStart()).toEqual([]);
+    expect(world().sessionCreateAttempts).toBe(1);
+    launch();
+    now += 60_000;
+    await expect(press()).resolves.not.toBe(id);
+    expect(world().sessionCreateAttempts).toBe(2);
+  });
+
+  test('a forged/different recording leg in a same-owner slot is not accepted as the old START', async () => {
+    refuseIntentClear();
+    await expect(press()).rejects.toThrow('intent clear refused');
+    world().onWrite = null;
+    const original = JSON.parse(world().mem.get('tracking_state')!);
+    original.recordingSince.wallMs += 1;
+    const raw = JSON.stringify(original);
+    world().mem.set('tracking_state', raw);
+    launch();
+    await expect(m.retryPendingSessionCreate()).resolves.toBeNull();
+    await expect(press()).rejects.toThrow('incompatible recording slot');
+    expect(world().mem.get('tracking_state')).toBe(raw);
+    expect(world().sessionCreateAttempts).toBe(1);
+    expect(pendingStart()[0].handoff_conflict).toBe(true);
+  });
+
+  test('a refused returned ID write preserves the original idempotency key after restart', async () => {
+    world().onAnswer = (what) => {
+      if (what === 'number') world().onWrite = (key) => {
+        if (key === 'pending_sessions') {
+          world().onWrite = null;
+          throw new Error('returned id write refused');
+        }
+      };
+    };
+    await expect(press()).rejects.toThrow('returned id write refused');
+    expect(pendingStart()).toEqual([expect.objectContaining({
+      owner_user_id: OWNER, handoff_pending: true,
+      client_request_id: world().sessionBodies[0]!.client_request_id,
+    })]);
+    expect(world().locationStarts).toBe(0);
+    launch();
+    world().onAnswer = null;
+    await m.retryPendingSessionCreate();
+    expect(world().sessionCreateAttempts).toBe(1);
+    expect(pendingStart()).toHaveLength(1);
+    await expect(press()).resolves.toBe(world().nextSessionId);
+    expect(world().sessionCreateAttempts).toBe(2);
+    expect(world().idPerStartTime!.size).toBe(1);
+    expect(world().sessionBodies[0]).toEqual(world().sessionBodies[1]);
+    expect(pendingStart()).toEqual([]);
+    expect(world().locationStarts).toBe(1);
   });
 });

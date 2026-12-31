@@ -20,6 +20,10 @@ export type RootStackParamList = {
   TrainingLog: undefined;
   GpsDiagnostics: undefined;
   Feedback: { from: FeedbackScreen };
+  Privacy: undefined;
+  ChangePassword: undefined;
+  PrivacyZones: undefined;
+  DeleteAccount: undefined;
   FontLicences: undefined;
   MapLicence: undefined;
   Licences: undefined;

@@ -1,0 +1,139 @@
+name: Chan isolated GPS TEST one-shot
+on:
+  push:
+    branches: [chan-gps-test-20261231]
+    paths: ['.github/workflows/chan-isolated-gps-test.yml']
+permissions:
+  contents: read
+concurrency:
+  group: chan-gps-test-20261231
+  cancel-in-progress: false
+jobs:
+  isolated-test:
+    if: github.event.created && github.ref == 'refs/heads/chan-gps-test-20261231' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      NODE_ENV: production
+      EAS_BUILD_PROFILE: pilot-local
+      MOBILE_RUNTIME_ACCEPTANCE: 'true'
+      MOBILE_ISOLATED_GPS_TEST: 'true'
+      MOBILE_SOURCE_SHA: ${{ github.sha }}
+      EXPO_PUBLIC_API_URL: http://localhost:8000
+      EXPO_PUBLIC_TELEMETRY_URL: http://localhost:8001
+      EXPO_PUBLIC_ENABLE_FIREBASE: 'false'
+      EXPO_PUBLIC_SOCIAL_LOGIN: 'false'
+      EXPO_PUBLIC_VISION_FIXTURES: 'false'
+      EXPO_PUBLIC_TELEMETRY_WS_INGEST: 'false'
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Assert mobile source projection
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD:mobile)" = 10928d782176857b21f1c97d620286e6b361ddf7
+          test "$(git rev-parse HEAD^)" = b3b1a89b3c747622dade3c5434a203e38497e276
+          git diff --exit-code HEAD^ HEAD -- backend telemetry infrastructure .env.example .env.home.example
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24.21.0
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: SDK and frozen workspace
+        run: |
+          set -euo pipefail
+          sdkmanager --install 'platforms;android-36' 'build-tools;36.0.0' 'ndk;27.1.12297006' 'cmake;3.22.1'
+          corepack enable
+          corepack prepare pnpm@12.4.2 --activate
+          pnpm install --frozen-lockfile --prod=false
+          node scripts/compliance/generate-app-licences.mjs
+          python -m unittest scripts/test_verify_isolated_gps_apk.py -v
+      - name: Resolve and prebuild TEST (never deployment)
+        working-directory: mobile
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/chan-gps-test"
+          pnpm exec expo config --type public --json > "$RUNNER_TEMP/chan-gps-test/expo-public.json"
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          c=json.loads((Path(os.environ['RUNNER_TEMP'])/'chan-gps-test/expo-public.json').read_text())
+          assert c['name']=='4VELO TEST' and c['scheme']=='fourvelo-test'
+          assert c['android']['package']=='com.sport.athlete.test' and c['updates']['enabled'] is False
+          e=c['extra']
+          assert e['isolatedGpsTest'] is True
+          assert e['EXPO_PUBLIC_API_URL']=='http://localhost:8000' and e['EXPO_PUBLIC_TELEMETRY_URL']=='http://localhost:8001'
+          for k,v in e.items():
+              if k.startswith('EXPO_PUBLIC_E2E_') or k in ('EXPO_PUBLIC_ENABLE_FIREBASE','EXPO_PUBLIC_SOCIAL_LOGIN','EXPO_PUBLIC_VISION_FIXTURES','EXPO_PUBLIC_TELEMETRY_WS_INGEST','EXPO_PUBLIC_LLM_API_KEY'):
+                  assert v in ('false','0',''), k
+          assert not any('firebase' in str(p).lower() for p in c.get('plugins', []))
+          assert not c['android'].get('googleServicesFile')
+          PY
+          pnpm exec expo prebuild --clean --platform android --no-install
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          s=Path('android/app/build.gradle').read_text()
+          for key in ('applicationId','namespace'):
+              assert re.search(r'(?m)^\s*'+key+r'\s+["\']com\.sport\.athlete\.test["\']',s),key
+          PY
+          grep -Eq 'signingConfig[[:space:]]+signingConfigs\.debug' android/app/build.gradle
+          test -f android/app/debug.keystore
+          keytool -genkeypair -keystore "$RUNNER_TEMP/chan-test.jks" -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 365 -dname 'CN=4VELO isolated GPS TEST' -storetype JKS -noprompt
+          cp "$RUNNER_TEMP/chan-test.jks" android/app/debug.keystore
+          keytool -exportcert -keystore "$RUNNER_TEMP/chan-test.jks" -storepass android -alias androiddebugkey > "$RUNNER_TEMP/test-cert.der"
+          sha256sum "$RUNNER_TEMP/test-cert.der" | cut -d' ' -f1 > "$RUNNER_TEMP/chan-gps-test/test-cert-sha256.txt"
+      - name: Native licenses and one arm64 release build
+        working-directory: mobile/android
+        run: |
+          set -euo pipefail
+          ./gradlew :app:licenseeAndroidRelease --no-daemon --stacktrace --max-workers=2
+          node "$GITHUB_WORKSPACE/scripts/compliance/check-native-licences.mjs" app/build/reports/licensee/androidRelease/artifacts.json
+          cp app/build/reports/licensee/androidRelease/artifacts.json "$RUNNER_TEMP/chan-gps-test/native-licences.json"
+          sed -i 's/-Xmx2048m/-Xmx4096m/; s/-XX:MaxMetaspaceSize=512m/-XX:MaxMetaspaceSize=1g/' gradle.properties
+          ./gradlew :app:assembleRelease --no-daemon --stacktrace --max-workers=2 -PreactNativeArchitectures=arm64-v8a
+      - name: Verify the actual APK and provenance
+        run: |
+          set -euo pipefail
+          D="$RUNNER_TEMP/chan-gps-test"
+          BT="$ANDROID_HOME/build-tools/36.0.0"
+          cp mobile/android/app/build/outputs/apk/release/app-release.apk "$D/4VELO-TEST.apk"
+          "$BT/aapt" dump badging "$D/4VELO-TEST.apk" > "$D/badging.txt"
+          "$BT/apksigner" verify --print-certs "$D/4VELO-TEST.apk" > "$D/signing.txt"
+          "$BT/aapt2" dump xmltree --file AndroidManifest.xml "$D/4VELO-TEST.apk" > "$D/native-manifest.txt"
+          grep -F "native-code: 'arm64-v8a'" "$D/badging.txt"
+          python - "$D/native-manifest.txt" <<'PY'
+          import sys,re
+          s=open(sys.argv[1]).read()
+          blocks=re.split(r'(?m)^\s*E: ',s)
+          matches=[b for b in blocks if b.startswith('meta-data ') and 'expo.modules.updates.ENABLED' in b]
+          assert len(matches)==1 and re.search(r'android:value[^\n]*\(type 0x12\)0x0\b',matches[0]),'native OTA disabled not proven'
+          PY
+          python - <<'PY'
+          import hashlib,json,os,subprocess
+          from pathlib import Path
+          d=Path(os.environ['RUNNER_TEMP'])/'chan-gps-test'
+          sha=lambda f: hashlib.file_digest(f.open('rb'),'sha256').hexdigest()
+          head=subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip()
+          assert head==os.environ['GITHUB_SHA']
+          m=dict(sourceHeadSha=head,builtGitSha=head,coreTreeSha='425e82553df6e77ec9a74f9d75c1afbea67fb3a0',
+                 reviewedSourceProjection='34aac390f04cdad0c8ca8d4bca78853555ef500a',mobileTreeSha='10928d782176857b21f1c97d620286e6b361ddf7',
+                 buildTreeSha=subprocess.check_output(['git','rev-parse','HEAD^{tree}'],text=True).strip(),workflowRunId=os.environ['GITHUB_RUN_ID'],
+                 apkSha256=sha(d/'4VELO-TEST.apk'),resolvedConfigSha256=sha(d/'expo-public.json'),
+                 packageId='com.sport.athlete.test',buildProfile='pilot-local',isolatedGpsTest=True,updatesEnabled=False,
+                 visionFixtures=False,runtimeAcceptance=True,firebaseEnabled=False,e2eAutoLogin=False,
+                 apiUrl='http://localhost:8000',telemetryUrl='http://localhost:8001')
+          d.joinpath('manifest.json').write_text(json.dumps(m,indent=2)+'\n')
+          PY
+          python scripts/verify_isolated_gps_apk.py --apk "$D/4VELO-TEST.apk" --manifest "$D/manifest.json" --resolved-config "$D/expo-public.json" --aapt "$BT/aapt" --apksigner "$BT/apksigner" --source-sha "$GITHUB_SHA" --core-tree 425e82553df6e77ec9a74f9d75c1afbea67fb3a0 --test-cert-sha256 "$(cat "$D/test-cert-sha256.txt")"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: chan-isolated-gps-test-${{ github.run_id }}
+          path: ${{ runner.temp }}/chan-gps-test/
+          if-no-files-found: error
+          retention-days: 3

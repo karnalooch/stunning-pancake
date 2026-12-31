@@ -40,6 +40,9 @@ import {
   type Field,
   type ScreenLayout,
 } from '../../src/ride/screenLayout';
+import { getAppStorage } from '../../src/bootstrap/storage';
+import { accountStorage } from '../../src/services/accountKeys';
+import { setActiveGpsOwner } from '../../src/services/gpsOwner';
 import { ALPINE_DAY, ALPINE_DAY_COMPONENT, ALPINE_NIGHT_RIDE } from '../../src/theme/alpineIvory';
 import { ALPINE_NIGHT_ACTION_SHADOW } from '../../src/theme/alpineIvoryParts';
 
@@ -537,6 +540,65 @@ describe('riding, pause and standing', () => {
     expect(before).toBeUndefined();
     // Only the layout was tried: nothing else of the ride is written.
     expect(storage.set.mock.calls.map(([key]) => key)).toEqual([SCREEN_LAYOUT_STORAGE_KEY]);
+  });
+});
+
+describe('the account changes with the editor open (#471)', () => {
+  const layoutOf = (account: number) => {
+    setActiveGpsOwner(account);
+    return accountStorage(getAppStorage(), account).getString(SCREEN_LAYOUT_STORAGE_KEY);
+  };
+  const own = serializeScreenLayout({ screens: [{ fields: [{ data: 'clock', size: 'large' }] }] });
+  beforeEach(() => {
+    look = { storage: undefined }; // the one of the app
+    setActiveGpsOwner(2);
+    accountStorage(getAppStorage(), 2).set(SCREEN_LAYOUT_STORAGE_KEY, own);
+    setActiveGpsOwner(1);
+  });
+  afterEach(() => setActiveGpsOwner(null));
+
+  it.each([['another one signs in', 2, ['clock']], ['the session expires', null, ['speed', 'distance', 'time', 'avgSpeed']]])(
+    '%s: the draft is gone, the editor shows what that account has, and "Done" writes nothing',
+    (_name, next, shows) => {
+      mount();
+      const drawn = () => ['speed', 'distance', 'time', 'avgSpeed', 'clock', 'battery'].filter((data) => all(`layout-field-${data}`).length > 0);
+      press('layout-field-distance');
+      press('layout-remove-field');
+      expect(drawn()).toEqual(['speed', 'time', 'avgSpeed']);
+      act(() => setActiveGpsOwner(next));
+      expect(drawn()).toEqual(shows);
+      press('layout-done');
+      expect(onClose).toHaveBeenCalledTimes(1);
+      expect([layoutOf(1), layoutOf(2)]).toEqual([undefined, own]);
+    },
+  );
+
+  it('the account comes back: its draft does not', () => {
+    mount();
+    gesture('layout-resize-distance', 130, 0);
+    act(() => setActiveGpsOwner(2));
+    act(() => setActiveGpsOwner(1));
+    press('layout-done');
+    expect([layoutOf(1), layoutOf(2)]).toEqual([undefined, own]);
+  });
+
+  it('movement right after the change: nothing of the draft is saved for anyone and no save is claimed', async () => {
+    mount('standing');
+    gesture('layout-resize-distance', 130, 0);
+    act(() => setActiveGpsOwner(2));
+    await become('moving');
+    expect(onClose.mock.calls).toEqual([['Ruszasz. Edycja zamknięta.']]);
+    expect([layoutOf(1), layoutOf(2)]).toEqual([undefined, own]);
+  });
+
+  it('a save already on its way when the account changes does not reach the next one', async () => {
+    mount('standing');
+    gesture('layout-resize-distance', 130, 0);
+    await act(async () => {
+      tree.update(element('moving'));
+      setActiveGpsOwner(2);
+    });
+    expect(layoutOf(2)).toBe(own);
   });
 });
 

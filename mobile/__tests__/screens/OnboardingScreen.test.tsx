@@ -4,6 +4,7 @@ import TestRenderer, { act } from 'react-test-renderer';
 import { stringsEn } from '../../src/i18n/strings.en';
 import { usePresentation } from '../../src/presentation/usePresentation';
 import { OnboardingScreen } from '../../src/screens/OnboardingScreen';
+import { NetworkAppError } from '../../src/services/appError';
 
 jest.mock('react-native-unistyles', () => ({
   useUnistyles: () => ({
@@ -84,6 +85,7 @@ jest.mock('../../src/components/ui/DepartmentIcon', () => {
 jest.mock('../../src/services/api', () => ({
   AuthService: {
     getPublicTenants: jest.fn(),
+    getProfile: jest.fn(),
     updateProfile: jest.fn(),
   },
   DepartmentService: {
@@ -113,6 +115,7 @@ jest.mock('../../src/i18n/useI18n', () => {
 type ApiMocks = {
   AuthService: {
     getPublicTenants: jest.Mock;
+    getProfile: jest.Mock;
     updateProfile: jest.Mock;
   };
   DepartmentService: {
@@ -195,15 +198,22 @@ const flattenRenderedText = (node: unknown): string => {
   return '';
 };
 
-const renderOnboarding = async (onFinish = jest.fn()) => {
+type Account = React.ComponentProps<typeof OnboardingScreen>['user'];
+
+const renderOnboarding = async (
+  onFinish = jest.fn(),
+  user: Account = { username: 'rider', role: 'ATHLETE', tenant_id: null },
+  firstControl = 'onboarding-city-next',
+) => {
+  const onLogout = jest.fn();
   await act(async () => {
     tree = TestRenderer.create(
-      <OnboardingScreen user={{ username: 'rider' }} onFinish={onFinish} />,
+      <OnboardingScreen user={user} onFinish={onFinish} onLogout={onLogout} />,
     );
   });
-  await waitForEnabledControl('onboarding-city-next');
+  await waitForEnabledControl(firstControl);
   if (!tree) throw new Error('onboarding renderer failed to mount');
-  return { tree, onFinish };
+  return { tree, onFinish, onLogout };
 };
 
 beforeEach(() => {
@@ -213,7 +223,10 @@ beforeEach(() => {
   api.AuthService.getPublicTenants
     .mockReset()
     .mockResolvedValue([{ id: 'waw', name: 'Warszawa' }]);
-  api.AuthService.updateProfile.mockReset().mockResolvedValue({});
+  api.AuthService.updateProfile
+    .mockReset()
+    .mockResolvedValue({ id: 1, role: 'ATHLETE', tenant_id: 'waw', tenant_name: 'Warszawa' });
+  api.AuthService.getProfile.mockReset().mockRejectedValue(new Error('not asked for'));
   api.DepartmentService.getTree
     .mockReset()
     .mockResolvedValue([{ id: 1, name: 'Team Alpha', children: [] }]);
@@ -270,11 +283,9 @@ describe('OnboardingScreen', () => {
     expect(api.EventService.join).not.toHaveBeenCalled();
   });
 
-  test('calls onFinish even when the final profile update fails', async () => {
+  test('the city is saved once and a failed team does not stop the rider', async () => {
     const api = apiMocks();
-    api.AuthService.updateProfile
-      .mockResolvedValueOnce({})
-      .mockRejectedValueOnce(new Error('network'));
+    api.DepartmentService.getTree.mockRejectedValue(new Error('network'));
 
     const onFinish = jest.fn();
     await renderOnboarding(onFinish);
@@ -291,6 +302,93 @@ describe('OnboardingScreen', () => {
       return true;
     }, 'onboarding completion callback');
 
+    expect(api.AuthService.updateProfile).toHaveBeenCalledTimes(1);
+  });
+
+  test.each<[string, () => Promise<unknown>]>([
+    ['no network', () => Promise.reject(new NetworkAppError('offline'))],
+    ['the server fails', () => Promise.reject(new NetworkAppError('error', { status: 500 }))],
+    ['an answer without a profile', () => Promise.resolve('<html>')],
+    ['a profile still without a city', () =>
+      Promise.resolve({ id: 1, role: 'ATHLETE', tenant_id: null })],
+  ])('nobody goes on without a saved city: %s', async (_name, answer) => {
+    const api = apiMocks();
+    api.AuthService.updateProfile.mockImplementationOnce(answer);
+    const { tree: rendered, onFinish, onLogout } = await renderOnboarding();
+
+    await pressControl('onboarding-city-next');
+    await waitForEnabledControl('onboarding-city-next');
+    expect(flattenRenderedText(rendered.toJSON())).toContain(stringsEn.onboarding.city.saveError);
+    expect(rendered.root.findAllByProps({ testID: 'onboarding-department-skip' })).toHaveLength(0);
+    expect(api.DepartmentService.getTree).not.toHaveBeenCalled();
+    expect(onFinish).not.toHaveBeenCalled();
+    expect(api.AuthService.getProfile).not.toHaveBeenCalled();
+    await pressControl('onboarding-logout');
+    expect(onLogout).toHaveBeenCalledTimes(1);
+
+    // The same button tries again.
+    await pressControl('onboarding-city-next');
+    await waitForEnabledControl('onboarding-department-skip');
     expect(api.AuthService.updateProfile).toHaveBeenCalledTimes(2);
+  });
+
+  const enter = async () => {
+    await pressControl('onboarding-department-skip');
+    await waitForEnabledControl('onboarding-finish-join');
+    const summary = flattenRenderedText(tree?.toJSON());
+    await pressControl('onboarding-finish-join');
+    return summary;
+  };
+
+  test.each<[string, Account, string]>([
+    ['an athlete with an organisation',
+      { username: 'rider', role: 'ATHLETE', tenant_id: 'lodz', tenant_name: 'Łódź' }, 'Łódź'],
+    ['an administrator of an organisation',
+      { username: 'admin', role: 'TENANT_ADMIN', tenant_id: 'lodz', tenant_name: 'Łódź' }, 'Łódź'],
+    ['the owner, who never has one',
+      { username: 'owner', role: 'GLOBAL_OWNER', tenant_id: null, tenant_name: '' }, '—'],
+  ])('%s is not asked for a city and enters', async (_name, user, city) => {
+    const api = apiMocks();
+    const { onFinish } = await renderOnboarding(jest.fn(), user, 'onboarding-department-skip');
+    const summary = await enter();
+    await waitForResult(() => expect(onFinish).toHaveBeenCalledTimes(1), 'onFinish');
+    expect(summary).toContain(`${stringsEn.onboarding.finish.city}${city}`);
+    expect(summary).not.toContain('Warszawa');
+    expect(api.AuthService.updateProfile).not.toHaveBeenCalled();
+    expect(api.DepartmentService.getTree).toHaveBeenCalledTimes(1);
+  });
+
+  const refused = () => Promise.reject(new NetworkAppError('refused', { status: 403 }));
+
+  test.each<[string, object, string]>([
+    ['the organisation it already has',
+      { id: 1, role: 'ATHLETE', tenant_id: 'lodz', tenant_name: 'Łódź' }, 'Łódź'],
+    ['the role of the owner',
+      { id: 1, role: 'GLOBAL_OWNER', tenant_id: null, tenant_name: '' }, '—'],
+  ])('a refused choice lets the account in with %s', async (_name, profile, city) => {
+    const api = apiMocks();
+    api.AuthService.updateProfile.mockImplementationOnce(refused);
+    api.AuthService.getProfile.mockResolvedValue(profile);
+    // Started offline: only the number of the account is known.
+    const { onFinish } = await renderOnboarding(jest.fn(), { username: 'rider' });
+    await pressControl('onboarding-city-next');
+    await waitForEnabledControl('onboarding-department-skip');
+    const summary = await enter();
+    await waitForResult(() => expect(onFinish).toHaveBeenCalledTimes(1), 'onFinish');
+    expect(summary).toContain(`${stringsEn.onboarding.finish.city}${city}`);
+    expect(summary).not.toContain('Warszawa');
+  });
+
+  test.each<[string, () => Promise<unknown>]>([
+    ['has no city', () => Promise.resolve({ id: 1, role: 'ATHLETE', tenant_id: null })],
+    ['cannot be read', () => Promise.reject(new NetworkAppError('offline'))],
+  ])('a refused choice keeps the rider here when the profile %s', async (_name, profile) => {
+    const api = apiMocks();
+    api.AuthService.updateProfile.mockImplementationOnce(refused);
+    api.AuthService.getProfile.mockImplementation(profile);
+    const { tree: rendered } = await renderOnboarding();
+    await pressControl('onboarding-city-next');
+    await waitForEnabledControl('onboarding-logout');
+    expect(rendered.root.findAllByProps({ testID: 'onboarding-department-skip' })).toHaveLength(0);
   });
 });

@@ -32,8 +32,8 @@ jest.mock('axios', () => require('../services/support/gpsWorld').factories.axios
 jest.mock('../../src/services/apiClient', () => require('../services/support/gpsWorld').factories.apiClient());
 jest.mock('../../src/services/api', () => ({
   ActivityService: {
-    createSession: (body: Record<string, unknown>) =>
-      require('../../src/services/sessionDurability').createSessionWithDurability(body),
+    createSession: (body: Record<string, unknown>, handoff?: import('../../src/services/sessionDurability').SessionStartHandoff) =>
+      require('../../src/services/sessionDurability').createSessionWithDurability(body, handoff),
   },
 }));
 jest.mock('../../src/game/progression', () => ({ recordRideComplete: jest.fn() }));
@@ -173,6 +173,41 @@ test('START: the first render that moves already has the number of the ride', as
   const riding = renders.filter((r) => r.isRecording || r.motion !== 'none' || r.rideId !== null);
   expect(riding.length).toBeGreaterThan(0);
   for (const render of riding) expect(render).toEqual({ isRecording: true, rideId: '601', motion: 'moving' });
+});
+
+test('START recovery of the same paused ride shows pause, never moving or another GPS start', async () => {
+  world().nextSessionId = 601;
+  world().serverOwners.set(601, 1);
+  // The slot and native task were saved, but acknowledging the intent failed.
+  world().onWrite = (key) => {
+    if (key === 'pending_sessions' && world().locationStarts > 0) throw new Error('intent clear refused');
+  };
+  await press(async () => expect(await env.ride.handleStartRide('BIKE')).toBe(false));
+  expect(world().sessionCreateAttempts).toBe(1);
+  const old = JSON.parse(world().mem.get('tracking_state')!);
+  expect(old.startSlot).toBeDefined();
+  // The phone's existing recording was paused before this view retried START.
+  const { pauseRideSession } = require('../../src/services/rideSessionService') as typeof import('../../src/services/rideSessionService');
+  await press(async () => expect(await pauseRideSession(1)).toBe(true));
+  expect(env.gps.getOpenRideState()).toBe('paused');
+  expect(JSON.parse(world().mem.get('pending_sessions')!)).toHaveLength(1);
+  world().onWrite = null;
+
+  const nativeStarts = world().locationStarts;
+  renders = [];
+  await press(async () => expect(await env.ride.handleStartRide('BIKE')).toBe(true));
+  expect(env.ride).toMatchObject({ isRecording: true, rideId: '601', ridePaused: true, liveSpeed: 0 });
+  expect(now()).toEqual({ isRecording: true, rideId: '601', motion: 'none' });
+  expect(renders.every((render) => render.motion === 'none')).toBe(true);
+  expect(world().locationStarts).toBe(nativeStarts);
+  expect(world().sessionCreateAttempts).toBe(1);
+  expect(world().mem.get('pending_sessions')).toBeUndefined();
+
+  await press(async () => expect(await env.ride.resume()).toBe(true));
+  expect(env.ride).toMatchObject({ rideId: '601', ridePaused: false });
+  expect(now().motion).toBe('moving');
+  expect(world().locationStarts).toBe(nativeStarts + 1);
+  expect(world().sessionCreateAttempts).toBe(1);
 });
 
 test.each([

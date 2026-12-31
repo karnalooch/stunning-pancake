@@ -26,6 +26,7 @@ import {
 } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import { getAppStorage } from '../../../bootstrap/storage';
+import { useAccount } from '../../../hooks/useAccount';
 import { useI18n } from '../../../i18n/useI18n';
 import { AlpineButton } from '../../../presentation/alpine/AlpineButton';
 import { AlpineScreen } from '../../../presentation/alpine/AlpineScreen';
@@ -59,6 +60,8 @@ import {
   type ScreenLayout,
 } from '../../../ride/screenLayout';
 import { useSimpleRide } from '../../../ride/simpleRide';
+import { accountStorage } from '../../../services/accountKeys';
+import { getActiveGpsOwner } from '../../../services/gpsOwner';
 import { ALPINE_NIGHT_RIDE } from '../../../theme/alpineIvory';
 import { ALPINE_SCREEN_PADDING } from '../../../theme/alpineIvoryParts';
 import type { RideReading } from '../alpine/rideReading';
@@ -101,7 +104,12 @@ export interface RideLayoutEditorProps {
   storage?: Parameters<typeof loadScreenLayout>[0];
 }
 
-export function RideLayoutEditor({
+/** The draft belongs to the account that made it: with another one, or none, the editor starts anew (#471). */
+export function RideLayoutEditor(props: RideLayoutEditorProps) {
+  return <EditorOfAccount key={useAccount()} {...props} />;
+}
+
+function EditorOfAccount({
   ride,
   rideId,
   reading,
@@ -118,7 +126,8 @@ export function RideLayoutEditor({
   const { t } = useI18n();
   const copy = t.rideLayout;
   const { width, fontScale = 1 } = useWindowDimensions();
-  const [storage] = useState(() => givenStorage ?? getAppStorage());
+  /** Of the account that opened it: a save that comes after the account changed is dropped (#471). */
+  const [storage] = useState(() => givenStorage ?? accountStorage(getAppStorage(), getActiveGpsOwner()));
   const [saved] = useState(() => loadScreenLayout(storage));
   const [draft, setDraft] = useState<ScreenLayout>(saved);
   const [page, setPage] = useState(firstScreen);

@@ -117,6 +117,38 @@ const isPilotLocalBuild = () =>
 const isRuntimeAcceptanceBuild = () =>
   process.env.MOBILE_RUNTIME_ACCEPTANCE === 'true';
 
+// Dedicated opt-in for real GPS tests, never a production or visual-fixture build.
+// Exact URLs prohibit production fallback or ambiguous loopback spellings.
+const resolveIsolatedGpsTest = () => {
+  const flag = process.env.MOBILE_ISOLATED_GPS_TEST;
+  if (flag == null || flag === '' || flag === 'false') return false;
+  if (flag !== 'true' || !isPilotLocalBuild() || !isRuntimeAcceptanceBuild()) {
+    throw new Error('Isolated GPS test requires explicit true, pilot-local and runtime acceptance');
+  }
+  const endpoints = {
+    EXPO_PUBLIC_API_URL: 'http://localhost:8000',
+    EXPO_PUBLIC_TELEMETRY_URL: 'http://localhost:8001',
+  };
+  for (const [key, expected] of Object.entries(endpoints)) {
+    if (process.env[key] !== expected) throw new Error(`Isolated GPS test requires exact ${key}`);
+  }
+  const disabled = [
+    'EXPO_PUBLIC_ENABLE_FIREBASE', 'EXPO_PUBLIC_VISION_FIXTURES', 'EXPO_PUBLIC_SOCIAL_LOGIN',
+    'EXPO_PUBLIC_E2E_AUTO_LOGIN', 'EXPO_PUBLIC_E2E_SKIP_ONBOARDING',
+    'EXPO_PUBLIC_E2E_GPS_RECOVERY', 'EXPO_PUBLIC_E2E_GPS_LOST_KEY',
+    'EXPO_PUBLIC_E2E_GPS_BACKGROUND_PROOF', 'EXPO_PUBLIC_TELEMETRY_WS_INGEST',
+  ];
+  for (const key of disabled) {
+    if (!['', 'false', '0'].includes(String(process.env[key] ?? ''))) {
+      throw new Error(`Isolated GPS test forbids ${key}`);
+    }
+  }
+  for (const key of ['EXPO_PUBLIC_E2E_EMAIL', 'EXPO_PUBLIC_E2E_PASSWORD', 'EXPO_PUBLIC_LLM_API_KEY']) {
+    if (process.env[key]) throw new Error(`Isolated GPS test forbids ${key}`);
+  }
+  return true;
+};
+
 // Firebase gating is shared for the plugins, but Google Services files are
 // platform-specific. A tracked Android google-services.json must never make the
 // iOS config point at a missing GoogleService-Info.plist (and vice versa).
@@ -160,6 +192,7 @@ const resolveBuildIdentity = () => {
 
 export default ({ config }) => {
   assertReleaseSafePublicEnv();
+  const isolatedGpsTest = resolveIsolatedGpsTest();
 
   const {
     enableFirebase,
@@ -170,13 +203,13 @@ export default ({ config }) => {
 
   return {
     ...config,
-    "name": "4VELO",
+    "name": isolatedGpsTest ? "4VELO TEST" : "4VELO",
     "slug": "mobile",
-    "scheme": "fourvelo",
+    "scheme": isolatedGpsTest ? "fourvelo-test" : "fourvelo",
     "version": releaseVersion.version,
     "updates": {
       "url": "https://u.expo.dev/e25228a6-071c-4421-a75f-7939ba464c8a",
-      "enabled": !isRuntimeAcceptanceBuild()
+      "enabled": !isolatedGpsTest && !isRuntimeAcceptanceBuild()
     },
     "runtimeVersion": {
       "policy": "appVersion"
@@ -191,7 +224,7 @@ export default ({ config }) => {
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.sport.athlete",
+      "bundleIdentifier": isolatedGpsTest ? "com.sport.athlete.test" : "com.sport.athlete",
       "googleServicesFile": enableIosGoogleServices ? "./GoogleService-Info.plist" : undefined,
       "infoPlist": {
         "UIBackgroundModes": [
@@ -201,7 +234,7 @@ export default ({ config }) => {
       }
     },
     "android": {
-      "package": "com.sport.athlete",
+      "package": isolatedGpsTest ? "com.sport.athlete.test" : "com.sport.athlete",
       ...(build.number ? { "versionCode": build.number } : {}),
       "googleServicesFile": enableAndroidGoogleServices ? "./google-services.json" : undefined,
       "adaptiveIcon": {
@@ -228,6 +261,7 @@ export default ({ config }) => {
       "eas": {
         "projectId": "e25228a6-071c-4421-a75f-7939ba464c8a"
       },
+      ...(isolatedGpsTest ? { isolatedGpsTest: true } : {}),
       ...(Object.keys(build).length > 0 ? { "build": build } : {}),
       ...Object.fromEntries(
         Object.entries({ ...resolvePublicRuntimeExtra(), ...resolveE2eExtra() }).filter(

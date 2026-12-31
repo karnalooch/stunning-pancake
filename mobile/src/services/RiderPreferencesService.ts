@@ -1,4 +1,5 @@
 import { getAppStorage } from '../bootstrap/storage';
+import { accountStorage, type PersonalKey } from './accountKeys';
 import { getActiveGpsOwner } from './gpsOwner';
 
 const WEIGHT_KEY = 'rider_weight_kg';
@@ -14,25 +15,31 @@ const DEFAULTS = {
   voiceCues: false,
 };
 
+/** A number of the signed-in account (#471); the default without one. */
+function readOwn(key: PersonalKey, fallback: number): number {
+  const raw = accountStorage(getAppStorage(), getActiveGpsOwner()).getString(key);
+  const n = raw ? Number(raw) : fallback;
+  return Number.isFinite(n) && n > 0 ? n : fallback;
+}
+
 export const RiderPreferencesService = {
   getWeightKg(): number {
-    const raw = getAppStorage().getString(WEIGHT_KEY);
-    const n = raw ? Number(raw) : DEFAULTS.weightKg;
-    return Number.isFinite(n) && n > 0 ? n : DEFAULTS.weightKg;
+    return readOwn(WEIGHT_KEY, DEFAULTS.weightKg);
   },
 
-  setWeightKg(kg: number): void {
-    getAppStorage().set(WEIGHT_KEY, String(Math.max(30, Math.min(200, Math.round(kg)))));
+  /** `owner`: the account the screen showed the weight of. */
+  setWeightKg(kg: number, owner: number | null): void {
+    const value = String(Math.max(30, Math.min(200, Math.round(kg))));
+    accountStorage(getAppStorage(), owner).set(WEIGHT_KEY, value);
   },
 
   getMaxHr(): number {
-    const raw = getAppStorage().getString(MAX_HR_KEY);
-    const n = raw ? Number(raw) : DEFAULTS.maxHr;
-    return Number.isFinite(n) && n > 0 ? n : DEFAULTS.maxHr;
+    return readOwn(MAX_HR_KEY, DEFAULTS.maxHr);
   },
 
-  setMaxHr(bpm: number): void {
-    getAppStorage().set(MAX_HR_KEY, String(Math.max(100, Math.min(230, Math.round(bpm)))));
+  setMaxHr(bpm: number, owner: number | null): void {
+    const value = String(Math.max(100, Math.min(230, Math.round(bpm))));
+    accountStorage(getAppStorage(), owner).set(MAX_HR_KEY, value);
   },
 
   isHapticsEnabled(): boolean {

@@ -33,6 +33,8 @@ export interface OnboardingAlpineProps {
   selectedTenantId: string;
   onSelectTenant: (id: string) => void;
   onRetryTenants: () => void;
+  citySaveFailed: boolean;
+  onLogout: () => void;
   canLeaveCity: boolean;
   onCityNext: () => void;
   departmentState: LoadState;
@@ -112,6 +114,18 @@ function CityStep(props: OnboardingAlpineProps) {
           onSelect={props.onSelectTenant}
         />
       )}
+      {props.citySaveFailed ? (
+        <EntryNotice error style={styles.state}>
+          <AlpineText>{copy.saveError}</AlpineText>
+          <AlpineButton
+            label={t.common.logout}
+            tone="secondary"
+            onPress={props.onLogout}
+            testID="onboarding-logout"
+            style={styles.retry}
+          />
+        </EntryNotice>
+      ) : null}
       <AlpineButton
         label={props.isSubmitting ? t.common.loading : t.entry.next}
         onPress={props.onCityNext}

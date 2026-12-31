@@ -89,7 +89,8 @@ describe('T83-D Frozen UI secondary-surface contract', () => {
     expect(source).toContain('<Metric');
     expect(source).toContain('usingCached');
     expect(source).toContain('loadError');
-    expect(source).toContain('OfflineCacheService.getHistory()');
+    expect(source).toContain('useRideHistory(');
+    expect(source).not.toContain('OfflineCacheService');
   });
 
   test('Global Leaderboard uses Frozen UI rows and distinguishes cache/error/empty', () => {

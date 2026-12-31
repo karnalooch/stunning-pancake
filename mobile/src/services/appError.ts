@@ -42,6 +42,13 @@ export function isTemporaryNetworkError(err: unknown): err is NetworkAppError {
   return typeof status !== 'number' || status === 408 || status === 429 || status >= 500;
 }
 
+/** The server knows who asks and says no (401, 403), as opposed to no answer or another fault. */
+export function isAccessRefused(err: unknown): boolean {
+  if (err instanceof AuthAppError) return true;
+  const status = err instanceof NetworkAppError ? err.context?.status : undefined;
+  return status === 401 || status === 403;
+}
+
 /** The API client wraps its errors; one without a status never reached the server. */
 export function isNoConnection(err: unknown): boolean {
   return err instanceof NetworkAppError && err.context?.status === undefined;

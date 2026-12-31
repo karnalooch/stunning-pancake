@@ -1,0 +1,53 @@
+package android.os
+
+class Looper
+class Message(val what: Int, val obj: Any?)
+
+/** One queue; the time passes only in `pass`. */
+open class Handler(@Suppress("UNUSED_PARAMETER") looper: Looper) {
+  private class Job(val at: Long, val run: Runnable)
+  private var now = 0L
+  private val jobs = mutableListOf<Job>()
+
+  open fun handleMessage(msg: Message) = Unit
+  fun post(run: Runnable) = postDelayed(run, 0)
+  fun postDelayed(run: Runnable, delayMs: Long) { jobs += Job(now + delayMs, run) }
+  fun removeCallbacks(run: Runnable) { jobs.removeAll { it.run === run } }
+  fun pass(ms: Long) {
+    val until = now + ms
+    while (true) {
+      val next = jobs.filter { it.at <= until }.minByOrNull { it.at } ?: break
+      jobs.remove(next)
+      now = next.at
+      next.run.run()
+    }
+    now = until
+  }
+}
+
+package expo.modules.updates
+
+class UpdatesConfiguration { enum class CheckAutomaticallyConfiguration { NEVER, ALWAYS } }
+
+package expo.modules.updates.launcher
+
+class Launcher {
+  interface LauncherCallback {
+    fun onFailure(e: Exception)
+    fun onSuccess()
+  }
+}
+
+package expo.modules.updates.logging
+
+enum class UpdatesErrorCode { Unknown }
+@Suppress("UNUSED_PARAMETER")
+class UpdatesLogger {
+  fun info(message: String) = Unit
+  fun error(message: String, cause: Exception, code: UpdatesErrorCode) = Unit
+}
+
+package expo.modules.updates.errorrecovery
+
+/** The one line of our patch that the handler needs. */
+class ErrorRecovery { companion object { var keepProcess: (() -> Boolean)? = null } }

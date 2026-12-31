@@ -41,11 +41,12 @@ describe('T82 History + Activity Detail data contract', () => {
   test('Training Log distinguishes API failure from a genuinely empty history', () => {
     const history = read('screens/TrainingLogScreen.tsx');
 
-    expect(history).toContain('setLoadError(true)');
     expect(history).toContain('t.training.loadError');
     expect(history).toContain('training-log-retry');
-    expect(history).toContain('OfflineCacheService.getHistory()');
-    expect(history).toContain('OfflineCacheService.setHistory(list, owner)');
+    // The answer, its error and the history kept on the phone: one hook, tested in historyRefused.
+    expect(history).toContain('useRideHistory(');
+    expect(history).toContain('failed: loadError');
+    expect(history).not.toContain('OfflineCacheService');
     expect(history).toContain('<ProductCard');
     expect(history).toContain('<Metric');
     expect(history).not.toContain('OrnateFrame');

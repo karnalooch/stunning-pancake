@@ -1,13 +1,11 @@
-/* eslint-disable react-hooks/set-state-in-effect -- T94 legacy lint baseline: preserve existing mount/load behavior while real mobile lint is activated. */
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 import * as Haptics from 'expo-haptics';
 
-import { ActivityService, type ActivityDetail, type ActivityItem } from '../services/api';
-import { OfflineCacheService } from '../services/OfflineCacheService';
-import { isOfflineTransportError } from '../services/apiRetry';
+import { useAccountAnswer } from '../hooks/useAccountAnswer';
+import { ActivityService } from '../services/api';
 import { APP_BRAND_NAME } from '../theme/brand';
 import { useI18n } from '../i18n/useI18n';
 import { ProductCard } from '../components/product/ProductCard';
@@ -125,10 +123,6 @@ function activityLabel(
   return type;
 }
 
-function cacheFallback(activityId: number): ActivityItem | null {
-  return OfflineCacheService.getHistory()?.find((item) => item.id === activityId) ?? null;
-}
-
 export const ActivityDetailScreen: React.FC<ActivityDetailScreenProps> = ({
   activityId,
   onBack,
@@ -145,53 +139,11 @@ export const ActivityDetailScreen: React.FC<ActivityDetailScreenProps> = ({
   // The screen without the padding of its content, of the card and the card's border.
   const lineWidth = useWindowDimensions().width - 66;
 
-  const [detail, setDetail] = useState<ActivityDetail | null>(null);
-  const [fallback, setFallback] = useState<ActivityItem | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [offline, setOffline] = useState(false);
-  const [loadError, setLoadError] = useState(false);
-
-  const load = useCallback(async () => {
-    if (!activityId) {
-      setLoading(false);
-      setDetail(null);
-      setFallback(null);
-      return;
-    }
-
-    const cached = cacheFallback(activityId);
-    setDetail(null);
-    setFallback(cached);
-    setOffline(Boolean(cached));
-    setLoading(true);
-    setLoadError(false);
-
-    try {
-      const data = await ActivityService.getDetail(activityId);
-      setDetail(data);
-      setOffline(false);
-    } catch (error) {
-      const canUseCachedFallback = Boolean(cached) && isOfflineTransportError(error);
-      setDetail(null);
-      if (canUseCachedFallback) {
-        setFallback(cached);
-        setOffline(true);
-        setLoadError(false);
-      } else {
-        setFallback(null);
-        setOffline(false);
-        setLoadError(true);
-      }
-    } finally {
-      setLoading(false);
-    }
-  }, [activityId]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  const data = detail ?? fallback;
+  const ask = useMemo(() => (activityId ? () => ActivityService.getDetail(activityId) : null), [activityId]);
+  const { data: detail, kept, loading, reload } = useAccountAnswer(ask);
+  // Without an answer: the summary kept on the phone, without the route.
+  const data = detail ?? kept?.items.find((item) => item.id === activityId) ?? null;
+  const offline = !detail && data !== null;
   const routeCoordinates = detail?.route_coords ?? [];
   const viewport = useMemo(() => routeViewport(routeCoordinates), [routeCoordinates]);
   const avgSpeed = data ? averageSpeedKmh(data.distance, data.duration) : null;
@@ -230,7 +182,7 @@ export const ActivityDetailScreen: React.FC<ActivityDetailScreenProps> = ({
 
       {loading && !data ? (
         <SkeletonBlock height={240} style={{ margin: 16 }} />
-      ) : loadError || !data ? (
+      ) : !data ? (
         <View style={s.stateWrap}>
           <EmptyState
             message={t.activityDetail.unavailable}
@@ -239,7 +191,7 @@ export const ActivityDetailScreen: React.FC<ActivityDetailScreenProps> = ({
           />
           <PrimaryButton
             label={t.common.retry}
-            onPress={() => void load()}
+            onPress={() => void reload()}
             variant="secondary"
             testID="activity-detail-retry"
           />

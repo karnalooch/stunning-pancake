@@ -864,7 +864,6 @@ node scripts/compliance/generate-third-party-notices.mjs
 - `pluggy@1.5.0` — MIT
 - `pydantic@2.10.6` — MIT
 - `redis@5.2.1` — MIT
-- `sendgrid@6.11.0` — MIT
 - `sentry-sdk@2.22.0` — MIT
 - `stripe@11.5.0` — MIT
 

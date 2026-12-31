@@ -5,9 +5,17 @@ jest.mock('../../src/services/GpsSyncManager', () => ({
     return mockManager;
   },
   PollingResolution: {},
+  assertRideStartAllowed: jest.fn(),
 }));
 const mockCreate = jest.fn();
-jest.mock('../../src/services/api', () => ({ ActivityService: { createSession: () => mockCreate() } }));
+jest.mock('../../src/services/api', () => ({ ActivityService: { createSession: async (_body: unknown, handoff: import('../../src/services/sessionDurability').SessionStartHandoff) => {
+  handoff.preflight({} as never);
+  const id = await mockCreate();
+  handoff.received();
+  await handoff.startTracking(id);
+  return id;
+} } }));
+jest.mock('../../src/services/gpsEncryptedStorage', () => ({ initializeGpsStorage: async () => ({}) }));
 const mockPermissions = jest.fn(async () => undefined);
 jest.mock('../../src/services/locationPermission', () => ({ requireRideLocationPermissions: () => mockPermissions() }));
 jest.mock('../../src/services/sessionDurability', () => ({ forgetOtherUnrecordedIntent: async () => undefined }));

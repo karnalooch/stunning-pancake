@@ -87,8 +87,8 @@ jest.mock('../../src/services/api', () => {
       },
     },
     ActivityService: {
-      createSession: (body: Record<string, unknown>) =>
-        require('../../src/services/sessionDurability').createSessionWithDurability(body),
+      createSession: (body: Record<string, unknown>, handoff?: import('../../src/services/sessionDurability').SessionStartHandoff) =>
+        require('../../src/services/sessionDurability').createSessionWithDurability(body, handoff),
     },
   };
 });
@@ -128,6 +128,7 @@ jest.mock('@legendapp/state/react', () => ({
 type Probe = {
   ride: ReturnType<typeof import('../../src/bootstrap/useRideLifecycle').useRideLifecycle>;
   auth: ReturnType<typeof import('../../src/bootstrap/useAuthSession').useAuthSession>;
+  historyWaiting?: number[];
 };
 
 type Env = {
@@ -149,7 +150,7 @@ const settle = async (env: Pick<Env, 'act'>, rounds = 40) => {
 };
 
 /** Start the app as on a fresh launch (module memory lost; store and keystore kept). */
-async function launch(): Promise<Env> {
+async function launch(withHistory = false): Promise<Env> {
   jest.resetModules();
   (globalThis as unknown as { __users: Record<string, number> }).__users = USERS;
   world().taskHandler = null;
@@ -158,6 +159,7 @@ async function launch(): Promise<Env> {
   const TestRenderer = require('react-test-renderer') as typeof import('react-test-renderer');
   const { useRideLifecycle } = require('../../src/bootstrap/useRideLifecycle');
   const { useAuthSession } = require('../../src/bootstrap/useAuthSession');
+  const { useWaitingRideList } = require('../../src/hooks/useWaitingRideList') as typeof import('../../src/hooks/useWaitingRideList');
   const gps = require('../../src/services/GpsSyncManager') as Env['gps'];
   const svc = require('../../src/services/rideSessionService') as Env['svc'];
   /* eslint-enable @typescript-eslint/no-require-imports */
@@ -171,12 +173,16 @@ async function launch(): Promise<Env> {
     },
     onStartRideError: (m: string | null) => void (m && messages.push(m)),
   };
+  function HistoryProbe() {
+    probe.historyWaiting = useWaitingRideList(() => undefined).map(({ id }) => id);
+    return null;
+  }
   function Harness() {
     const ride = useRideLifecycle(options);
     const auth = useAuthSession(ride.onUserSessionReady);
     probe.ride = ride;
     probe.auth = auth;
-    return null;
+    return withHistory ? React.createElement(HistoryProbe) : null;
   }
   let renderer!: import('react-test-renderer').ReactTestRenderer;
   await TestRenderer.act(async () => {
@@ -274,6 +280,49 @@ describe('account change without an app restart (real hooks)', () => {
     expect(env.probe.ride.isRecording).toBe(true);
     expect(env.probe.ride.liveDistanceKm).toBeGreaterThan(0);
   }
+
+  test.each(['read', 'write'] as const)('actual GPS listener fails on %s: B History changes without remount and late points never enter A', async (fault) => {
+    const env = await launch(true);
+    try {
+      await accountARides(env);
+      const old = ['gps_buffer', 'gps_buffer_overflow', 'gps_outbox'].map((key) => world().mem.get(key));
+      const own = tracking()!.activityId;
+      world().mem.set('pending_finalizations', JSON.stringify([
+        { activity_id: -501, owner_user_id: 1, distance_m: 5, attempts: 0 },
+        { activity_id: -502, owner_user_id: 2, distance_m: 6, attempts: 0 },
+      ]));
+      // Re-render this mounted History queue under the same owner.
+      await env.act(async () => { env.gps.lockGpsOwner(); env.gps.setActiveGpsOwner(1); });
+      await settle(env);
+      expect(env.probe.historyWaiting).toEqual([-501]);
+
+      const refuse = (key: string) => {
+        if (key === 'tracking_state') {
+          world().onRead = null;
+          world().onWrite = null;
+          throw new Error('injected tracking state failure');
+        }
+      };
+      if (fault === 'read') world().onRead = refuse;
+      else world().onWrite = refuse;
+      await env.act(async () => env.gps.setActiveGpsOwner(2));
+      await settle(env);
+      expect(env.probe.historyWaiting).toEqual([-502]);
+      expect(tracking()).toMatchObject({ activityId: own, userId: 1, isTracking: true });
+      const fenced = env.gps.recordingRide();
+      // This is the actual Android callback after the failed switch, not a fake subscriber.
+      await record(env, 2, 1_900_001_000_000);
+      expect(['gps_buffer', 'gps_buffer_overflow', 'gps_outbox'].map((key) => world().mem.get(key))).toEqual(old);
+      expect(fenced).toBeNull();
+      expect(tracking()).toMatchObject({ activityId: own, userId: 1, isTracking: false, isPaused: true });
+      expect(env.probe.historyWaiting).toEqual([-502]);
+    } finally {
+      world().onRead = null;
+      world().onWrite = null;
+      stopBackground(env);
+      env.unmount();
+    }
+  });
 
   test('logout then another account: nothing of the first ride is shown, and it cannot be controlled', async () => {
     const env = await launch();
