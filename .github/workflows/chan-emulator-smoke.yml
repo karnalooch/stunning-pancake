@@ -1,0 +1,97 @@
+name: Chan Android emulator one-shot TEST
+on:
+  push:
+    branches: [chan-gps-test-20261231]
+    paths: ['.github/workflows/chan-emulator-smoke.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: chan-emulator-smoke-20270101
+  cancel-in-progress: false
+jobs:
+  emulator-smoke:
+    if: github.event.before == 'd033f7c68408a474d377bb5aa7cb16fb4c73a095' && github.ref == 'refs/heads/chan-gps-test-20261231' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Check hardware acceleration and resolve existing SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = x86_64
+          test -c /dev/kvm
+          sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
+          SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          test -d "$SDK/cmdline-tools"
+          MANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$MANAGER" ]; then
+            MANAGER="$(find "$SDK/cmdline-tools" -name sdkmanager -type f | sort -V | tail -n 1)"
+          fi
+          test -x "$MANAGER"
+          test -x "$(dirname "$MANAGER")/avdmanager"
+          printf 'ANDROID_HOME=%s\nANDROID_SDK_ROOT=%s\nSDKMANAGER=%s\n' "$SDK" "$SDK" "$MANAGER" >> "$GITHUB_ENV"
+          printf '%s\n' "$(dirname "$MANAGER")" "$SDK/platform-tools" "$SDK/emulator" >> "$GITHUB_PATH"
+          "$MANAGER" --version
+      - name: Install API 35 x86_64 emulator image and boot once
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          D="$RUNNER_TEMP/chan-emu-evidence"
+          mkdir -p "$D"
+          AVD_HOME="$RUNNER_TEMP/chan-emu-avd"; mkdir -p "$AVD_HOME"; export ANDROID_AVD_HOME="$AVD_HOME"
+          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --install 'emulator' 'platform-tools' 'system-images;android-35;google_apis;x86_64'
+          EMU="$ANDROID_HOME/emulator/emulator"; ADB="$ANDROID_HOME/platform-tools/adb"
+          "$EMU" -accel-check | tee "$D/acceleration.txt"
+          printf 'no\n' | "$(dirname "$SDKMANAGER")/avdmanager" create avd --name chan_ci_api35 --package 'system-images;android-35;google_apis;x86_64' --force
+          "$EMU" -avd chan_ci_api35 -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect -accel on -memory 2048 -cores 2 > "$D/emulator.log" 2>&1 &
+          PID=$!
+          trap '"$ADB" -s emulator-5554 emu kill >/dev/null 2>&1 || true; kill "$PID" >/dev/null 2>&1 || true' EXIT
+          export ADB
+          timeout 360 bash -c '"$ADB" -s emulator-5554 wait-for-device; until [ "$("$ADB" -s emulator-5554 shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'
+          test "$("$ADB" -s emulator-5554 shell getprop ro.build.version.sdk | tr -d '\r')" = 35
+          "$ADB" -s emulator-5554 shell getprop ro.product.cpu.abilist | tee "$D/device-abi.txt"
+          "$ADB" -s emulator-5554 exec-out screencap -p > "$D/emulator-boot.png"
+          echo 'EMULATOR_BOOT=PASS' | tee "$D/result.txt"
+          echo 'Android API 35 emulator booted with KVM.' >> "$GITHUB_STEP_SUMMARY"
+          # Reuse only the already-public, previously audited synthetic runtime artifact; never build or sign a real release here.
+          A="$RUNNER_TEMP/chan-runtime-fixture.zip"
+          curl --fail --silent --show-error --location --max-time 120 -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' 'https://api.github.com/repos/karnalooch/stunning-pancake/actions/artifacts/18247945595/zip' -o "$A"
+          echo '60c0abe81be1b6c04acb21670cc19efc5075a5e1558b816961e9dbd86ec0273b  '"$A" | sha256sum -c -
+          F="$RUNNER_TEMP/chan-runtime.apk"
+          unzip -p "$A" app-release.apk > "$F"
+          unzip -p "$A" manifest.json > "$RUNNER_TEMP/chan-runtime-manifest.json"
+          echo '82380a44a0321065231f931bf6b08dde52cbdfb80729dc481356c15365286f69  '"$F" | sha256sum -c -
+          jq -e '.sourceHeadSha == "c6ca7b8f05d31a2bc950022773f4eaf82af365ee" and .builtGitSha == .sourceHeadSha and .packageId == "com.sport.athlete" and .updatesEnabled == false and (.runtimeAcceptance|tostring) == "true"' "$RUNNER_TEMP/chan-runtime-manifest.json" >/dev/null
+          python - "$F" <<'PY' > "$D/apk-abi.txt"
+          import sys, zipfile
+          with zipfile.ZipFile(sys.argv[1]) as z:
+              print('\n'.join(sorted({n.split('/')[1] for n in z.namelist() if n.startswith('lib/') and n.endswith('.so')})))
+          PY
+          if ! grep -Fxq x86_64 "$D/apk-abi.txt"; then
+            echo 'APP_SMOKE=NOT_RUN (APK has no x86_64 native ABI; no ARM fallback)' | tee -a "$D/result.txt" "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          "$ADB" -s emulator-5554 shell cmd connectivity airplane-mode enable
+          "$ADB" -s emulator-5554 shell svc wifi disable
+          "$ADB" -s emulator-5554 shell svc data disable
+          "$ADB" -s emulator-5554 install "$F"
+          "$ADB" -s emulator-5554 shell pm path com.sport.athlete
+          COMPONENT="$("$ADB" -s emulator-5554 shell cmd package resolve-activity --brief com.sport.athlete | tr -d '\r' | tail -n 1)"
+          [[ "$COMPONENT" == com.sport.athlete/* ]]
+          "$ADB" -s emulator-5554 shell am start -W -n "$COMPONENT" | tee "$D/activity-start.txt"
+          grep -q 'Status: ok' "$D/activity-start.txt"
+          sleep 5
+          "$ADB" -s emulator-5554 shell pidof com.sport.athlete | grep -Eq '[0-9]+'
+          "$ADB" -s emulator-5554 exec-out screencap -p > "$D/app-offline.png"
+          echo 'APP_SMOKE=PASS (offline boot only; no GPS/backend/real-user test)' | tee -a "$D/result.txt" "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: chan-emulator-smoke-${{ github.run_id }}
+          path: ${{ runner.temp }}/chan-emu-evidence/
+          if-no-files-found: warn
+          retention-days: 3
