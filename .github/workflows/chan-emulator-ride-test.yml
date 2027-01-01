@@ -1,0 +1,158 @@
+name: Chan synthetic ride one-shot TEST
+# Isolated ephemeral Android test. No production endpoint, signing key, deployment or APK publication.
+on:
+  push:
+    branches: [chan-gps-test-20261231]
+    paths: ['.github/workflows/chan-emulator-ride-test.yml']
+permissions:
+  contents: read
+concurrency:
+  group: chan-synthetic-ride-20270101
+  cancel-in-progress: false
+jobs:
+  emulator-ride:
+    name: Emulator ride with server in the job
+    if: github.event.before == '80108b8d1bfb276248e31245de7c454d6102c44b' && github.ref == 'refs/heads/chan-gps-test-20261231' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      # The test variant of the phone: localhost over `adb reverse`, cleartext only here.
+      NODE_ENV: production
+      EAS_BUILD_PROFILE: pilot-local
+      MOBILE_RUNTIME_ACCEPTANCE: "true"
+      EXPO_PUBLIC_API_URL: http://localhost:8000
+      EXPO_PUBLIC_TELEMETRY_URL: http://localhost:8001
+      EXPO_PUBLIC_TELEMETRY_WS_INGEST: "false"
+      EXPO_PUBLIC_ENABLE_FIREBASE: "false"
+      EXPO_PUBLIC_VISION_FIXTURES: "false"
+      SYSTEM_IMAGE: system-images;android-35;google_apis;x86_64
+
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: bf6499c8a7a55229e485fd1ffccb9eb3bfcac8e6
+          persist-credentials: false
+
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.12"
+
+      - name: Apply exact reviewed launcher-only ANR harness delta
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 'bf6499c8a7a55229e485fd1ffccb9eb3bfcac8e6'
+          # Exact diff limited to two synthetic harness files, bf6499c8..d1bf7ae7.
+          printf %s ZGlmZiAtLWdpdCBhL3NjcmlwdHMvYW5kcm9pZF9lbXVsYXRvcl9yaWRlLnB5IGIvc2NyaXB0cy9hbmRyb2lkX2VtdWxhdG9yX3JpZGUucHkKaW5kZXggMzdmZGYyNDMuLmExNTE4OWUxIDEwMDY0NAotLS0gYS9zY3JpcHRzL2FuZHJvaWRfZW11bGF0b3JfcmlkZS5weQorKysgYi9zY3JpcHRzL2FuZHJvaWRfZW11bGF0b3JfcmlkZS5weQpAQCAtMzYsNiArMzYsOSBAQCBNSU5fRElTVEFOQ0VfTSA9IDE1MC4wCiBDQUxNX0xPQUQgPSA0LjAKIENBTE1fU0FNUExFUyA9IDMKIFNFVFRMRV9TRUNPTkRTID0gMzAwCisjIFRoZSBvbmx5ICJpc24ndCByZXNwb25kaW5nIiBkaWFsb2cgdGhhdCBtYXkgYmUgd2FpdGVkIG91dDogdGhlIGhvbWUgc2NyZWVuIG9mIHRoZSBzeXN0ZW0gaW1hZ2UuCisjIE9uZSBvZiB0aGUgYXBwLCBvZiBhbm90aGVyIHByb2Nlc3Mgb3Igd2l0aG91dCBhIHJlYWRhYmxlIHRpdGxlIGZhaWxzIHRoZSBydW4uCitMQVVOQ0hFUl9BTlIgPSByZS5jb21waWxlKHIiUGl4ZWwgTGF1bmNoZXIgaXNuWydcdTIwMTlddCByZXNwb25kaW5nIikKIFBFUk1JU1NJT05TID0gKAogICAgICJBQ0NFU1NfRklORV9MT0NBVElPTiIsCiAgICAgIkFDQ0VTU19DT0FSU0VfTE9DQVRJT04iLApAQCAtNzcsNiArODAsMTIgQEAgZGVmIGZpZWxkKHhtbDogc3RyLCB0ZXN0aWQ6IHN0cik6CiAgICAgcmV0dXJuIG5leHQoKG4uYXR0cmliIGZvciBuIGluIHJvb3QuaXRlcigibm9kZSIpIGlmIG4uZ2V0KCJyZXNvdXJjZS1pZCIpID09IHRlc3RpZCksIE5vbmUpCiAKIAorZGVmIGFucl90aXRsZSh4bWw6IHN0cikgLT4gc3RyOgorICAgICIiIlRpdGxlIG9mIHRoZSBzeXN0ZW0gZGlhbG9nIG9uIHRoZSBzY3JlZW4sIG9yICIiIHdoZW4gaXQgY2Fubm90IGJlIHJlYWQuIiIiCisgICAgbm9kZSA9IGZpZWxkKHhtbCwgImFuZHJvaWQ6aWQvYWxlcnRUaXRsZSIpCisgICAgcmV0dXJuIG5vZGUuZ2V0KCJ0ZXh0IiwgIiIpIGlmIG5vZGUgZWxzZSAiIgorCisKIGRlZiBob2xkcyhub2RlLCB2YWx1ZTogc3RyKSAtPiBib29sOgogICAgICIiIlRoZSBpbnB1dCBzaG93cyB0aGUgdmFsdWU7IGEgcGFzc3dvcmQgc2hvd3Mgb25seSBhcyBtYW55IGRvdHMuIiIiCiAgICAgaWYgbm9kZSBpcyBOb25lOgpAQCAtMTQ5LDEzICsxNTgsMTYgQEAgY2xhc3MgQXBwOgogICAgICAgICBzZWxmLnNob3RzID0gMAogCiAgICAgZGVmIGR1bXAoc2VsZikgLT4gc3RyOgotICAgICAgICAiIiJUaGUgc2NyZWVuLCB3aXRoIGEgIi4uLiBpc24ndCByZXNwb25kaW5nIiBkaWFsb2cgYW5zd2VyZWQgIldhaXQiIGZpcnN0LiIiIgorICAgICAgICAiIiJUaGUgc2NyZWVuOyBhIG5vdC1yZXNwb25kaW5nIGRpYWxvZyBvZiB0aGUgbGF1bmNoZXIgaXMgYW5zd2VyZWQgIldhaXQiIGZpcnN0LiIiIgogICAgICAgICB4bWwgPSBzZWxmLl9kdW1wKCkKICAgICAgICAgZm9yIF8gaW4gcmFuZ2UoMyk6CiAgICAgICAgICAgICBhbnIgPSBmaW5kX25vZGUoeG1sLCB0ZXN0aWQ9ImFuZHJvaWQ6aWQvYWVycl93YWl0IikKICAgICAgICAgICAgIGlmIG5vdCBhbnI6CiAgICAgICAgICAgICAgICAgYnJlYWsKLSAgICAgICAgICAgIHByaW50KCJkaXNtaXNzaW5nIGEgbm90LXJlc3BvbmRpbmcgZGlhbG9nIiwgZmx1c2g9VHJ1ZSkKKyAgICAgICAgICAgIHRpdGxlID0gYW5yX3RpdGxlKHhtbCkKKyAgICAgICAgICAgIGlmIG5vdCBMQVVOQ0hFUl9BTlIuZnVsbG1hdGNoKHRpdGxlKToKKyAgICAgICAgICAgICAgICByYWlzZSBGYWlsZWQoZiJub3QtcmVzcG9uZGluZyBkaWFsb2c6IHt0aXRsZSBvciAndW5rbm93biBwcm9jZXNzJ30iKQorICAgICAgICAgICAgcHJpbnQoZiJ3YWl0aW5nIG91dDoge3RpdGxlfSIsIGZsdXNoPVRydWUpCiAgICAgICAgICAgICBhZGIoInNoZWxsIiwgImlucHV0IiwgInRhcCIsICptYXAoc3RyLCBhbnIpKQogICAgICAgICAgICAgdGltZS5zbGVlcCgyKQogICAgICAgICAgICAgeG1sID0gc2VsZi5fZHVtcCgpCkBAIC0zNjUsNiArMzc3LDEwIEBAIGRlZiBtYWluKCkgLT4gaW50OgogICAgICAgICBwcm9ibGVtID0gcmVkYWN0KHN0cihlcnJvciksIHBhc3N3b3JkKQogICAgICAgICBwcmludChmIkZBSUw6IHtwcm9ibGVtfSIsIGZpbGU9c3lzLnN0ZGVyciwgZmx1c2g9VHJ1ZSkKICAgICAgICAgYXBwLnNob3QoImZhaWx1cmUiKQorICAgICAgICBmb2N1cyA9IGFkYigic2hlbGwiLCAiZHVtcHN5cyIsICJ3aW5kb3ciLCBjaGVjaz1GYWxzZSkKKyAgICAgICAgZm9yIGxpbmUgaW4gZm9jdXMuc3BsaXRsaW5lcygpOgorICAgICAgICAgICAgaWYgIm1DdXJyZW50Rm9jdXMiIGluIGxpbmUgb3IgIm1Gb2N1c2VkQXBwIiBpbiBsaW5lOgorICAgICAgICAgICAgICAgIHByaW50KGxpbmUuc3RyaXAoKSkKICAgICAgICAgIyBUaGUgbG9nIG9mIHRoZSBqb2Igb25seSwgZmlsdGVyZWQ7IG5ldmVyIGFuIGFydGlmYWN0LgogICAgICAgICBsb2cgPSBhZGIoCiAgICAgICAgICAgICAibG9nY2F0IiwgIi1kIiwgIi10IiwgIjIwMCIsICItcyIsICJSZWFjdE5hdGl2ZUpTOioiLCAiQW5kcm9pZFJ1bnRpbWU6RSIsIGNoZWNrPUZhbHNlCmRpZmYgLS1naXQgYS9zY3JpcHRzL3Rlc3RfYW5kcm9pZF9lbXVsYXRvcl9yaWRlLnB5IGIvc2NyaXB0cy90ZXN0X2FuZHJvaWRfZW11bGF0b3JfcmlkZS5weQppbmRleCA5YjZkYmFlYS4uZTRmNmZjOGEgMTAwNjQ0Ci0tLSBhL3NjcmlwdHMvdGVzdF9hbmRyb2lkX2VtdWxhdG9yX3JpZGUucHkKKysrIGIvc2NyaXB0cy90ZXN0X2FuZHJvaWRfZW11bGF0b3JfcmlkZS5weQpAQCAtMTQ1LDE5ICsxNDUsNDAgQEAgY2xhc3MgVHlwaW5nVGVzdHModW5pdHRlc3QuVGVzdENhc2UpOgogCiAKIGNsYXNzIEJ1c3lFbXVsYXRvclRlc3RzKHVuaXR0ZXN0LlRlc3RDYXNlKToKLSAgICBBTlIgPSAnPGg+PG5vZGUgcmVzb3VyY2UtaWQ9ImFuZHJvaWQ6aWQvYWVycl93YWl0IiBib3VuZHM9IlswLDBdWzEwLDEwXSIgLz48L2g+JworICAgIEBzdGF0aWNtZXRob2QKKyAgICBkZWYgYW5yKHRpdGxlOiBzdHIgfCBOb25lKSAtPiBzdHI6CisgICAgICAgIGhlYWQgPSBmJzxub2RlIHJlc291cmNlLWlkPSJhbmRyb2lkOmlkL2FsZXJ0VGl0bGUiIHRleHQ9Int0aXRsZX0iIC8+JyBpZiB0aXRsZSBlbHNlICIiCisgICAgICAgIHJldHVybiBmJzxoPntoZWFkfTxub2RlIHJlc291cmNlLWlkPSJhbmRyb2lkOmlkL2FlcnJfd2FpdCIgYm91bmRzPSJbMCwwXVsxMCwxMF0iIC8+PC9oPicKKwogICAgIEFQUCA9ICc8aD48bm9kZSByZXNvdXJjZS1pZD0iYXV0aC1lbWFpbCIgYm91bmRzPSJbMCwwXVsxMCwxMF0iIC8+PC9oPicKIAotICAgIGRlZiB0ZXN0X2V2ZXJ5X2xvb2tfYXRfdGhlX3NjcmVlbl9hbnN3ZXJzX2Ffbm90X3Jlc3BvbmRpbmdfZGlhbG9nKHNlbGYpOgorICAgIGRlZiB0ZXN0X2V2ZXJ5X2xvb2tfYXRfdGhlX3NjcmVlbl93YWl0c19vdXRfdGhlX2xhdW5jaGVyKHNlbGYpOgogICAgICAgICBzZW50ID0gW10KICAgICAgICAgd2l0aCAoCi0gICAgICAgICAgICBwYXRjaC5vYmplY3QocmlkZS5BcHAsICJfZHVtcCIsIHNpZGVfZWZmZWN0PVtzZWxmLkFOUiwgc2VsZi5BUFBdKSwKKyAgICAgICAgICAgIHBhdGNoLm9iamVjdCgKKyAgICAgICAgICAgICAgICByaWRlLkFwcCwKKyAgICAgICAgICAgICAgICAiX2R1bXAiLAorICAgICAgICAgICAgICAgIHNpZGVfZWZmZWN0PVtzZWxmLmFucigiUGl4ZWwgTGF1bmNoZXIgaXNuJ3QgcmVzcG9uZGluZyIpLCBzZWxmLkFQUF0sCisgICAgICAgICAgICApLAogICAgICAgICAgICAgcGF0Y2gub2JqZWN0KHJpZGUsICJhZGIiLCBzaWRlX2VmZmVjdD1sYW1iZGEgKmEsICoqazogc2VudC5hcHBlbmQoYSkgb3IgIiIpLAogICAgICAgICAgICAgcGF0Y2gub2JqZWN0KHJpZGUudGltZSwgInNsZWVwIiksCiAgICAgICAgICk6CiAgICAgICAgICAgICBzZWxmLmFzc2VydEVxdWFsKHJpZGUuQXBwKEhFUkUpLmR1bXAoKSwgc2VsZi5BUFApCiAgICAgICAgIHNlbGYuYXNzZXJ0RXF1YWwoc2VudCwgWygic2hlbGwiLCAiaW5wdXQiLCAidGFwIiwgIjUiLCAiNSIpXSkKIAorICAgIGRlZiB0ZXN0X3RoZV9hcHBfb3JfYW5fdW5rbm93bl9wcm9jZXNzX25vdF9yZXNwb25kaW5nX2ZhaWxzKHNlbGYpOgorICAgICAgICBmb3IgdGl0bGUgaW4gKCI0VkVMTyBpc24ndCByZXNwb25kaW5nIiwgIlN5c3RlbSBVSSBpc24ndCByZXNwb25kaW5nIiwgTm9uZSk6CisgICAgICAgICAgICBzZW50ID0gW10KKyAgICAgICAgICAgIHdpdGggKAorICAgICAgICAgICAgICAgIHBhdGNoLm9iamVjdChyaWRlLkFwcCwgIl9kdW1wIiwgcmV0dXJuX3ZhbHVlPXNlbGYuYW5yKHRpdGxlKSksCisgICAgICAgICAgICAgICAgcGF0Y2gub2JqZWN0KAorICAgICAgICAgICAgICAgICAgICByaWRlLCAiYWRiIiwgc2lkZV9lZmZlY3Q9bGFtYmRhICphLCBsb2c9c2VudCwgKiprOiBsb2cuYXBwZW5kKGEpIG9yICIiCisgICAgICAgICAgICAgICAgKSwKKyAgICAgICAgICAgICAgICBzZWxmLmFzc2VydFJhaXNlc1JlZ2V4KHJpZGUuRmFpbGVkLCB0aXRsZSBvciAidW5rbm93biBwcm9jZXNzIiksCisgICAgICAgICAgICApOgorICAgICAgICAgICAgICAgIHJpZGUuQXBwKEhFUkUpLmR1bXAoKQorICAgICAgICAgICAgc2VsZi5hc3NlcnRFcXVhbChzZW50LCBbXSwgdGl0bGUpCisKICAgICBkZWYgdGVzdF9zZXR0bGVfd2FpdHNfZm9yX2FfbG93X2xvYWRfdGhhdF9sYXN0cyhzZWxmKToKICAgICAgICAgbG9hZHMgPSBbIjkuMSIsICIzLjAiLCAiOC4wIiwgIjMuMCIsICIyLjAiLCAiMS4wIl0KICAgICAgICAgd2l0aCAoCg== | base64 -d > "$RUNNER_TEMP/chan-harness.patch"
+          echo 'e0fdff269148c5ea5ae005331c734b4fcc9cababb38c966a59d31b4f8b35c8be  '"$RUNNER_TEMP/chan-harness.patch" | sha256sum -c -
+          git apply --check "$RUNNER_TEMP/chan-harness.patch"
+          git apply "$RUNNER_TEMP/chan-harness.patch"
+          git diff --check
+          test "$(git diff --name-only | sort | tr '\n' ' ')" = 'scripts/android_emulator_ride.py scripts/test_android_emulator_ride.py '
+      - name: Contract of this proof
+        run: python -m unittest scripts/test_android_emulator_ride.py -v
+
+      - name: Require hardware virtualisation and free some disk
+        run: |
+          set -euo pipefail
+          test -c /dev/kvm
+          sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
+          sudo rm -rf /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24.21.0
+
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Frozen workspace install
+        run: |
+          corepack enable
+          corepack prepare pnpm@12.4.2 --activate
+          pnpm install --frozen-lockfile
+
+      - name: Verify the embedded runtime is local-only and OTA disabled
+        working-directory: mobile
+        shell: bash
+        run: |
+          set -euo pipefail
+          pnpm exec expo config --type public --json > "$RUNNER_TEMP/chan-expo-config.json"
+          jq -e '(.extra.EXPO_PUBLIC_API_URL == "http://localhost:8000") and (.extra.EXPO_PUBLIC_TELEMETRY_URL == "http://localhost:8001") and (.updates.enabled == false) and (.android.package == "com.sport.athlete") and (.extra.EXPO_PUBLIC_E2E_AUTO_LOGIN // "false" | . == "false") and (.extra.EXPO_PUBLIC_E2E_SKIP_ONBOARDING // "false" | . == "false")' "$RUNNER_TEMP/chan-expo-config.json" >/dev/null
+          echo 'Synthetic-only localhost endpoints and embedded bundle verified.'
+
+      - name: Clean Android prebuild
+        working-directory: mobile
+        run: pnpm exec expo prebuild --clean --platform android --no-install
+
+      - name: Compile the test APK (release bundle, emulator ABI only)
+        working-directory: mobile/android
+        run: |
+          set -euo pipefail
+          sed -i 's/-Xmx2048m/-Xmx4096m/; s/-XX:MaxMetaspaceSize=512m/-XX:MaxMetaspaceSize=1g/' gradle.properties
+          ./gradlew assembleRelease --no-daemon --stacktrace --max-workers=2 \
+            -PreactNativeArchitectures=x86_64
+          mv app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/test.apk"
+
+      - name: Start the server of this job (Home Lab stack, fresh secrets)
+        run: |
+          set -euo pipefail
+          python -m pip install -r scripts/requirements-home-lab.txt
+          python scripts/home_lab.py init
+          while IFS='=' read -r name value; do
+            case "$name" in
+              *PASSWORD|*SECRET|*SECRET_KEY|*ENCRYPTION_KEY) echo "::add-mask::$value" ;;
+            esac
+          done < .env.home
+          python scripts/home_lab.py up
+
+      - name: Boot the emulator
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          MANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$MANAGER" ]; then MANAGER="$(find "$SDK/cmdline-tools" -name sdkmanager -type f | sort -V | tail -n 1)"; fi
+          test -x "$MANAGER"
+          TOOLS="$(dirname "$MANAGER")"
+          yes | "$TOOLS/sdkmanager" --licenses > /dev/null || true
+          "$TOOLS/sdkmanager" --install platform-tools emulator "$SYSTEM_IMAGE" > /dev/null
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | "$TOOLS/avdmanager" create avd -n ride -k "$SYSTEM_IMAGE" -d pixel_5
+          # A hardware keyboard keeps the on-screen one from covering the buttons.
+          echo "hw.keyboard=yes" >> "$ANDROID_AVD_HOME/ride.avd/config.ini"
+          echo "$SDK/platform-tools" >> "$GITHUB_PATH"
+          "$SDK/emulator/emulator" -accel-check
+          nohup "$SDK/emulator/emulator" -avd ride -no-window -no-audio -no-boot-anim \
+            -no-snapshot -gpu swiftshader_indirect -accel on -memory 3072 -cores 2 > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          ADB="$SDK/platform-tools/adb"
+          timeout 600 "$ADB" wait-for-device
+          timeout 600 bash -c "until [ \"\$($ADB shell getprop sys.boot_completed | tr -d '\r')\" = 1 ]; do sleep 3; done" \
+            || { tail -n 50 "$RUNNER_TEMP/emulator.log"; exit 1; }
+          test "$("$ADB" shell getprop ro.build.version.sdk | tr -d '\r')" = 35
+          for scale in window_animation_scale transition_animation_scale animator_duration_scale; do
+            "$ADB" shell settings put global "$scale" 0
+          done
+          "$ADB" shell settings put secure show_ime_with_hard_keyboard 0
+          # No screenshot shows the last typed character of a password.
+          "$ADB" shell settings put system show_password 0
+          "$ADB" shell cmd location set-location-enabled true
+          "$ADB" shell input keyevent 82
+
+      - name: Drive one synthetic ride
+        run: python scripts/android_emulator_ride.py --apk "$RUNNER_TEMP/test.apk" --out artifacts/emulator-ride
+
+      - name: Upload screenshots and report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: chan-synthetic-ride-${{ github.run_id }}
+          path: |
+            artifacts/emulator-ride/*.png
+            artifacts/emulator-ride/report.md
+          if-no-files-found: ignore
+          retention-days: 7
